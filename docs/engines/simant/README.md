@@ -20,7 +20,7 @@ doesn't run.
   the music, the sound effects and every window.
 - Games are saved and loaded by the game's own menus.
 - Every control can be changed in Game Controls.
-- Its help isn't shown: [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
+- Its help is shown, by F1, its menu, its buttons and the help pointer.
 
 ## Using it
 
@@ -41,6 +41,7 @@ the original floppy disks: install from them first.
 | This page | The games, where the engine stands, how to use it |
 | [systems/running.md](systems/running.md) | How the program is run: its files, screen, time and sound |
 | [systems/controls.md](systems/controls.md) | Its keys, and how changed ones reach it |
+| [systems/help.md](systems/help.md) | Its help, and what it asks for |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -52,6 +53,7 @@ the original floppy disks: install from them first.
 |---|---|
 | `simant.cpp` | The `MetaEngine` (detection, import, checking files, options) and the `Engine` |
 | `host.cpp` | The computer the program runs on: input, screen, time |
+| `help.cpp` | Its help, over the game |
 | `game_folders.cpp` | Where its files are read and written |
 | `controls.cpp` | Its controls, and the player's bindings of them |
 | `tools/` | `reluva-tool simant` commands (`reluva-tool help simant` lists them) |

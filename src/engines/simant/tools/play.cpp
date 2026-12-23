@@ -85,8 +85,12 @@ public:
         HeadlessSystem::updateScreen(screen);
         for (int y = 0; y < screen.h; ++y)
             for (int x = 0; x < screen.w; ++x) {
-                const Color &c = _palette[screen.row(y)[x]];
                 uint8_t *p = &_picture.rgba[(size_t(y) * size_t(screen.w) + size_t(x)) * 4];
+                if (screen.format == PixelFormat::kRGBA32) {
+                    std::copy_n(screen.row(y) + size_t(x) * 4, 3, p);
+                    continue;
+                }
+                const Color &c = _palette[screen.row(y)[x]];
                 p[0] = c.r;
                 p[1] = c.g;
                 p[2] = c.b;

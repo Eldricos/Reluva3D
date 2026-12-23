@@ -24,7 +24,8 @@ it hasn't been seen running on Windows 3.1.
 
 ## Guessed
 
-None yet.
+- **Help for something with no topic** opens at the contents. What
+  Windows 3.0 did with a number that isn't in the file wasn't checked.
 
 ## Settled
 

@@ -13,6 +13,7 @@
 #include "emulation/x86/win16_user.h"
 #include "engines/simant/controls.h"
 #include "engines/simant/game_folders.h"
+#include "engines/simant/help.h"
 
 #include <algorithm>
 #include <array>
@@ -73,6 +74,9 @@ private:
             _drawnPointer = true;
             showPointer();
         };
+        _user.help = [this](const std::string &path, uint16_t command, uint32_t number) {
+            return showHelp(path, command, number);
+        };
         _controls.key = [this](uint8_t key, uint8_t scan, bool down) { _user.key(key, scan, down); };
         _controls.button = [this](int button, bool down) { _user.mouseButton(button, down); };
         if (_options.mixer)
@@ -120,10 +124,7 @@ private:
         switch (event.type) {
         case EventType::kQuit:
         case EventType::kReturnToLauncher:
-            if (!_options.confirmQuit || _options.confirmQuit(event.type == EventType::kReturnToLauncher)) {
-                _left = true;
-                _cpu.abort("The player left");
-            }
+            leave(event);
             return;
         case EventType::kFocusLost:
             _controls.release();
@@ -149,6 +150,55 @@ private:
             break;
         }
         _controls.event(event, _user.takesKeys(), _lookedAt);
+    }
+
+    // True if the player does leave.
+    bool leave(const Event &event) {
+        if (_options.confirmQuit && !_options.confirmQuit(event.type == EventType::kReturnToLauncher))
+            return false;
+        _left = true;
+        _cpu.abort("The player left");
+        return true;
+    }
+
+    // The program waits meanwhile. False if there's no such help.
+    bool showHelp(const std::string &path, uint16_t command, uint32_t number) {
+        if (command == Help::kQuit)
+            return true; // it closes with the player
+        const auto file = _folders.find(_process.fullPath(path), false);
+        const Error error = file ? _help.open(*file, command, number) : Error::fail(path + " is missing.");
+        if (error) {
+            _sys.showError("SimAnt's help can't be shown", error.message);
+            return false;
+        }
+        _controls.release();
+        Surface game;
+        game.create(_options.width, _options.height, PixelFormat::kRGBA32);
+        for (int y = 0; y < game.h; ++y)
+            for (int x = 0; x < game.w; ++x) {
+                const uint32_t color = _gdi.palette().colors()[_gdi.screen().row(y)[x]];
+                uint8_t *p = game.row(y) + size_t(x) * 4;
+                p[0] = uint8_t(color);
+                p[1] = uint8_t(color >> 8);
+                p[2] = uint8_t(color >> 16);
+                p[3] = 255;
+            }
+        if (const Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kRGBA32)) {
+            _cpu.abort(e.message);
+            return false;
+        }
+        _sys.setMouseCursor(nullptr);
+        _sys.setMouseCursorVisible(true);
+        _pointer = _help.read(_sys, game, _pointer, [this](const Event &event) { return leave(event); });
+        if (const Error e = _sys.initGraphics(_options.width, _options.height, PixelFormat::kCLUT8)) {
+            _cpu.abort(e.message);
+            return false;
+        }
+        _shownAt.reset(); // the palette is to be set again
+        _drawnPointer = false;
+        showPointer();
+        _user.mouseMove(_pointer);
+        return true;
     }
 
     // The system's pointer, but where the program has moved it (the arrow
@@ -234,6 +284,7 @@ private:
     x86::Win16User _user{_process, _gdi};
     std::unique_ptr<x86::Win16Multimedia> _multimedia;
     Controls _controls;
+    Help _help;
 
     uint64_t _started = 0;
     uint64_t _askedAt = 0;

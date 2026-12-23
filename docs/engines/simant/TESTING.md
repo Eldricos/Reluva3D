@@ -11,6 +11,7 @@ files):
 |---|---|
 | `simant.unit.detection` | Recognising a made-up install, importing it, and Verify Game Files naming what's missing or damaged |
 | `simant.unit.controls` | The keys and buttons the program is given: by default, changed, repeating, and in a dialog |
+| `simant.unit.help` | Topics' titles without their numbers, and a help file that's missing |
 | `simant.unit.game_folders` | Writing beside the game's folder, never in it, and listing both |
 
 ### The basic engine test
@@ -39,7 +40,8 @@ there was sound; the pictures are left in `build/gamedata/simant/`.
 | `save` | A game saved, in Reluva's folder and not the game's |
 | `quit` | That game loaded, and the game's own Quit |
 | `controls` | Two controls changed, and the same keys typed in a dialog |
-| `screen-size` | The larger desktops |
+| `help` | The help by F1, the `?` button, the menu and the help pointer: links, a picture clicked, the index, and leaving from it |
+| `screen-size` | The larger desktops, and the help on one |
 
 ### What the automated checks don't cover
 
@@ -52,6 +54,8 @@ How it sounds; how fast it is; a game won; a controller in hand.
 - [ ] A quick game: move the ant, recruit, fight, dig, to a win.
 - [ ] Each window from the Window menu and the buttons.
 - [ ] Music and Sound Effects off and on from Options.
+- [ ] F1; click a link, a picture, and Topics; search in Find; Esc.
+- [ ] Shift+F1, then click a button or window: its own page opens.
 - [ ] Save, quit with the game's own Quit, start again and load it.
 - [ ] Change a control in Game Controls, and use it.
 - [ ] A full game, mating and placing queens in the yard and the house.

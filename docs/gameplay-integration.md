@@ -2187,12 +2187,11 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
-  - **SimAnt:** `README.WRI`, in the install.
+  - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
+    Reluva shows in the game.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
-  - **SimAnt's `SIMANT.HLP`:** no Windows of today opens Windows 3.0's help,
-    nor does Reluva yet.
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
   - **Need for Speed II SE:** the setup copies a readme and licence per

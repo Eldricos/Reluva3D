@@ -11,15 +11,17 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   launcher asks Reluva's question, and doesn't offer to save as the game's
   own Quit does.
 
+- **Help** opens in Reluva's own viewer, over the game, which waits until
+  it's closed. Windows' was a program with a window of its own, and the
+  game went on beside it. The viewer uses its own font, and puts each
+  picture on lines of its own: [help.md](systems/help.md).
+
 ## Bugs fixed
 
 None.
 
 ## Not yet as the original
 
-- **Help isn't shown.** Help in the Window menu, F1 and the help pointer do
-  nothing: `SIMANT.HLP` is in the form of Windows 3.0's help, and Reluva
-  reads only [3.1's](../../common/winhelp.md).
 - **Text** is in Reluva's own fonts where the game asks for Windows' own
   (its menus, titles and dialogs), so its widths differ a little.
 - **Music** is played by Reluva's synthesizer, not a sound card's.
