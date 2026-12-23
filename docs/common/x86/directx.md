@@ -107,6 +107,30 @@ headers' (`directx/interfaces.cpp`).
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
     window for it.
+- **`DINPUT8.dll`**, DirectInput 8, in the same file, for an engine that
+  asks for it (`DirectInput::provideVersion8`): it isn't always there, as
+  its interfaces take room in the program's memory, which would move what
+  the programs hosted without it have in their tests' records.
+  - `DirectInput8Create`, or its class through `CoCreateInstance`, gives
+    an `IDirectInput8A` or `W`, and that `IDirectInputDevice8A` or `W`.
+    None of them can be had from the older objects, nor the older
+    interfaces from them.
+  - A version other than 0x0800 is refused: a later one with
+    `DIERR_OLDDIRECTINPUTVERSION`, an earlier one with
+    `DIERR_BETADIRECTINPUTVERSION` *(inferred)*: the documentation names
+    both errors but not which versions give them.
+  - The mouse and the keyboard are DirectInput 7's, with version 8's
+    types: a traditional mouse (0x0212) and an enhanced PC keyboard
+    (0x0413). `EnumDevices` lists them by class (all, pointers,
+    keyboards) or type, and none with force feedback.
+  - `GetDeviceData`'s 20-byte records have an action (`uAppData`) of 0,
+    as no action map is ever set.
+- **Not stood in for,** in either version: joysticks and other game
+  controllers, which aren't listed (WINMM's are:
+  [joystick.md](joystick.md)). `EnumObjects`, `GetObjectInfo`, `FindDevice`,
+  effects, and DirectInput 8's action mapping (`EnumDevicesBySemantics`,
+  `ConfigureDevices`, `BuildActionMap`, `SetActionMap`, `GetImageInfo`)
+  end the run, naming the method.
 
 ## How it works
 
@@ -269,7 +293,10 @@ use.
 
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
-  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`).
+  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`); for
+  DirectInput 8, Microsoft's published reference (`DirectInput8Create`,
+  `IDirectInput8`, `DIDEVICEOBJECTDATA`) and the Windows SDK's `dinput.h`
+  for its method orders, GUIDs, types and structures.
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
@@ -294,7 +321,10 @@ use.
   and render states.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
-  the last read, its buffer) and keyboard.
+  the last read, its buffer) and keyboard. `testInput8` checks
+  DirectInput 8's: both ways to make it, the versions and interfaces
+  refused, the devices listed by class and type, the Unicode names, a
+  buffer of 20-byte records and a key. No game has run on it yet.
 - **Confidence:** published unless marked.
 
 ## Used by

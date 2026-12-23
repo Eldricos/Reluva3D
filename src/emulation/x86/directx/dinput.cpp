@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// DirectInput, as the DirectX 7 documentation describes it. Interface
-// method orders, GUIDs and structure layouts are the SDK's dinput.h.
+// DirectInput, as the DirectX 7 documentation describes it, and DirectInput
+// 8 as Microsoft's documentation of that does. Interface method orders,
+// GUIDs and structure layouts are the SDK's dinput.h.
 
 #include "emulation/x86/directx/dinput.h"
 
@@ -23,6 +24,11 @@ const char *const kIidDirectInput7 = "{9a4cb684-236d-11d3-8e9d-00c04f6844ae}";
 const char *const kIidDevice = "{5944e680-c92e-11cf-bfc7-444553540000}";
 const char *const kIidDevice2 = "{5944e682-c92e-11cf-bfc7-444553540000}";
 const char *const kIidDevice7 = "{57d7c6bc-2356-11d3-8e9d-00c04f6844ae}";
+const char *const kClsidDirectInput8 = "{25e609e4-b259-11cf-bfc7-444553540000}";
+const char *const kIidDirectInput8A = "{bf798030-483a-4da2-aa99-5d64ed369700}";
+const char *const kIidDirectInput8W = "{bf798031-483a-4da2-aa99-5d64ed369700}";
+const char *const kIidDevice8A = "{54d41080-dc15-4833-a41b-748f73a38179}";
+const char *const kIidDevice8W = "{54d41081-dc15-4833-a41b-748f73a38179}";
 const char *const kSysMouse = "{6f1d2b60-d5a0-11cf-bfc7-444553540000}";
 const char *const kSysKeyboard = "{6f1d2b61-d5a0-11cf-bfc7-444553540000}";
 const char *const kXAxis = "{a36d02e0-c9f3-11cf-bfc7-444553540000}";
@@ -39,6 +45,8 @@ constexpr uint32_t kErrNotAcquired = 0x8007000cu;
 constexpr uint32_t kErrDeviceNotReg = 0x80040154u;
 constexpr uint32_t kErrNotFound = 0x80070002u;
 constexpr uint32_t kErrUnsupported = 0x80004001u;
+constexpr uint32_t kErrOldVersion = 0x8007047eu;  // DIERR_OLDDIRECTINPUTVERSION
+constexpr uint32_t kErrBetaVersion = 0x80070481u; // DIERR_BETADIRECTINPUTVERSION
 // Data format object types (DIDFT_).
 constexpr uint32_t kTypeAxis = 0x3;
 constexpr uint32_t kTypeButton = 0xc;
@@ -47,6 +55,15 @@ constexpr uint32_t kTypeOptional = 0x80000000u;
 constexpr uint32_t kRelativeAxes = 2; // DIDF_RELAXIS
 constexpr uint32_t kDevTypeMouse = 2;
 constexpr uint32_t kDevTypeKeyboard = 3;
+// DirectInput 8's device types, a subtype in the second byte, and the
+// classes EnumDevices takes besides them.
+constexpr uint32_t kDev8TypeMouse = 0x12 | 2 << 8;    // DI8DEVTYPEMOUSE_TRADITIONAL
+constexpr uint32_t kDev8TypeKeyboard = 0x13 | 4 << 8; // DI8DEVTYPEKEYBOARD_PCENH
+constexpr uint32_t kClassAll = 0;
+constexpr uint32_t kClassPointer = 2;
+constexpr uint32_t kClassKeyboard = 3;
+constexpr uint32_t kForceFeedbackOnly = 0x100; // DIEDFL_FORCEFEEDBACK
+constexpr uint32_t kVersion8 = 0x800;
 
 const std::vector<ComInterface::Method> kUnknown = {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}};
 std::vector<ComInterface::Method> with(std::vector<ComInterface::Method> m) {
@@ -95,6 +112,21 @@ const std::vector<ComInterface::Method> kDevice7 = with({
     {"WriteEffectToFile", 4}, // 7
 });
 
+// DirectInput 8's: 7's methods but CreateDeviceEx, and action mapping's.
+const std::vector<ComInterface::Method> kDirectInput8 = [] {
+    std::vector<ComInterface::Method> m = first(kDirectInput7, 9);
+    m.push_back({"EnumDevicesBySemantics", 5});
+    m.push_back({"ConfigureDevices", 4});
+    return m;
+}();
+const std::vector<ComInterface::Method> kDevice8 = [] {
+    std::vector<ComInterface::Method> m = kDevice7;
+    m.push_back({"BuildActionMap", 3});
+    m.push_back({"SetActionMap", 3});
+    m.push_back({"GetImageInfo", 1});
+    return m;
+}();
+
 } // namespace
 
 struct DirectInput::State {
@@ -107,6 +139,10 @@ struct DirectInput::State {
     ComInterface device{"IDirectInputDeviceA", kIidDevice, first(kDevice7, 18)};
     ComInterface device2{"IDirectInputDevice2A", kIidDevice2, first(kDevice7, 27)};
     ComInterface device7{"IDirectInputDevice7A", kIidDevice7, kDevice7};
+    ComInterface directInput8A{"IDirectInput8A", kIidDirectInput8A, kDirectInput8};
+    ComInterface directInput8W{"IDirectInput8W", kIidDirectInput8W, kDirectInput8};
+    ComInterface device8A{"IDirectInputDevice8A", kIidDevice8A, kDevice8};
+    ComInterface device8W{"IDirectInputDevice8W", kIidDevice8W, kDevice8};
     int miceHeld = 0; // mice acquired exclusively
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(p) {}
 };
@@ -118,6 +154,7 @@ class Device : public ComObject {
 public:
     DirectInput::State *s = nullptr;
     bool mouse = false;
+    bool version8 = false; // made by an IDirectInput8
     bool acquired = false;
     bool exclusive = false; // DISCL_EXCLUSIVE
     bool counted = false;   // in State::miceHeld
@@ -149,6 +186,8 @@ public:
     bool overflowed = false;
 
     const ComInterface *query(const std::string &iid) override {
+        if (version8)
+            return iid == kIidDevice8A ? &s->device8A : iid == kIidDevice8W ? &s->device8W : nullptr;
         for (ComInterface *f : {&s->device7, &s->device2, &s->device})
             if (iid == f->iid)
                 return f;
@@ -280,16 +319,37 @@ public:
         return kOk;
     }
 
-    // DIDEVICEINSTANCEA: size, instance and product GUIDs, type, names.
-    void writeInstance(Cpu &c, uint32_t p) const {
-        const uint32_t size = c.read32(p) >= 580 ? 580 : 560;
+    uint32_t deviceType() const {
+        if (version8)
+            return mouse ? kDev8TypeMouse : kDev8TypeKeyboard;
+        return mouse ? kDevTypeMouse : kDevTypeKeyboard;
+    }
+
+    // The bytes of a DIDEVICEINSTANCE writeInstance fills in, by the size the
+    // program gives: DirectX 5's, or DirectX 3's without its last members.
+    static uint32_t instanceSize(uint32_t given, bool wide) {
+        const uint32_t names = wide ? 1040 : 520;
+        return given >= names + 60 ? names + 60 : names + 40;
+    }
+    // DIDEVICEINSTANCEA, or W with `wide`: size, instance and product GUIDs,
+    // type, names (260 characters each).
+    void writeInstance(Cpu &c, uint32_t p, bool wide = false) const {
+        const uint32_t size = instanceSize(c.read32(p), wide);
         std::memset(c.memory().data() + p + 4, 0, size - 4);
         c.write32(p, size);
         ComHost::writeGuid(c, p + 4, mouse ? kSysMouse : kSysKeyboard);
         ComHost::writeGuid(c, p + 20, mouse ? kSysMouse : kSysKeyboard);
-        c.write32(p + 36, mouse ? kDevTypeMouse : kDevTypeKeyboard);
-        c.writeString(p + 40, mouse ? "Mouse" : "Keyboard", 260);
-        c.writeString(p + 300, mouse ? "Mouse" : "Keyboard", 260);
+        c.write32(p + 36, deviceType());
+        const std::string_view name = mouse ? "Mouse" : "Keyboard";
+        if (wide) {
+            for (uint32_t i = 0; i < name.size(); ++i) {
+                c.write16(p + 40 + 2 * i, uint16_t(name[i]));
+                c.write16(p + 560 + 2 * i, uint16_t(name[i]));
+            }
+            return;
+        }
+        c.writeString(p + 40, name, 260);
+        c.writeString(p + 300, name, 260);
     }
 
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
@@ -320,13 +380,17 @@ public:
             const uint32_t size = std::min<uint32_t>(c.read32(p), 44);
             std::memset(c.memory().data() + p + 4, 0, size - 4);
             c.write32(p + 4, 1); // DIDC_ATTACHED
-            c.write32(p + 8, mouse ? kDevTypeMouse : kDevTypeKeyboard);
+            c.write32(p + 8, deviceType());
             c.write32(p + 12, mouse ? 3 : 0);
             c.write32(p + 16, mouse ? 4 : 256);
             return kOk;
         }
         if (m == "GetDeviceInfo") {
-            writeInstance(c, c.arg(1));
+            const bool wide = &iface == &s->device8W;
+            const uint32_t p = c.arg(1);
+            if (!c.valid(p, 4) || !c.valid(p, instanceSize(c.read32(p), wide)))
+                return kErrInvalidParam;
+            writeInstance(c, p, wide);
             return kOk;
         }
         // GetDeviceState(size, data): the objects' state at their offsets;
@@ -374,12 +438,15 @@ public:
                     continue;
                 const Event &e = buffer[n];
                 const uint32_t at = p + n * objSize;
-                if (!c.valid(at, 16))
+                const bool appData = version8 && objSize >= 20;
+                if (!c.valid(at, appData ? 20 : 16))
                     return kErrInvalidParam;
                 c.write32(at, e.offset);
                 c.write32(at + 4, e.data);
                 c.write32(at + 8, e.time);
                 c.write32(at + 12, e.sequence);
+                if (appData) // uAppData: an action map's, and none is ever set
+                    c.write32(at + 16, 0);
             }
             c.write32(countAt, n);
             if (!(flags & 1))
@@ -422,7 +489,12 @@ public:
 class Input : public ComObject {
 public:
     DirectInput::State *s = nullptr;
+    bool version8 = false; // an IDirectInput8, which has none of the older interfaces, nor they it
     const ComInterface *query(const std::string &iid) override {
+        if (version8)
+            return iid == kIidDirectInput8A   ? &s->directInput8A
+                   : iid == kIidDirectInput8W ? &s->directInput8W
+                                              : nullptr;
         for (ComInterface *f : {&s->directInput7, &s->directInput2, &s->directInput})
             if (iid == f->iid)
                 return f;
@@ -435,12 +507,23 @@ public:
         auto d = std::make_shared<Device>();
         d->s = s;
         d->mouse = guid == kSysMouse;
+        d->version8 = version8;
         std::weak_ptr<Device> weak = d;
         s->process.rawInput.push_back([weak](const Win32Process::RawInput &r) {
             if (auto device = weak.lock())
                 device->hear(r);
         });
         return d;
+    }
+    // Whether EnumDevices, asked for `type` with `flags`, lists the mouse (or
+    // the keyboard).
+    bool lists(bool isMouse, uint32_t type, uint32_t flags) const {
+        if (!version8) // 0: every kind of device
+            return !(type & 0xff) || (type & 0xff) == (isMouse ? kDevTypeMouse : kDevTypeKeyboard);
+        if (flags & kForceFeedbackOnly)
+            return false;
+        return type == kClassAll || type == (isMouse ? kClassPointer : kClassKeyboard) ||
+               (type & 0xff) == ((isMouse ? kDev8TypeMouse : kDev8TypeKeyboard) & 0xff);
     }
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
         const std::string_view m = iface.methods[size_t(index)].name;
@@ -455,29 +538,34 @@ public:
                 c.write32(out, 0);
                 return kErrDeviceNotReg;
             }
-            const ComInterface *f = ex                           ? d->query(ComHost::guid(c, c.arg(2)))
-                                    : &iface == &s->directInput7 ? &s->device7
-                                    : &iface == &s->directInput2 ? &s->device2
-                                                                 : &s->device;
+            const ComInterface *f = ex                            ? d->query(ComHost::guid(c, c.arg(2)))
+                                    : &iface == &s->directInput8A ? &s->device8A
+                                    : &iface == &s->directInput8W ? &s->device8W
+                                    : &iface == &s->directInput7  ? &s->device7
+                                    : &iface == &s->directInput2  ? &s->device2
+                                                                  : &s->device;
             if (!f)
                 return kErrInvalidParam;
             c.write32(out, s->com.pointer(d, *f));
             return kOk;
         }
-        // EnumDevices(type, callback(DIDEVICEINSTANCEA*, context), context, flags)
+        // EnumDevices(type, callback(DIDEVICEINSTANCE*, context), context, flags)
         if (m == "EnumDevices") {
-            const uint32_t type = c.arg(1) & 0xff;
+            const bool wide = &iface == &s->directInput8W;
             const uint32_t callback = c.arg(2);
             const uint32_t context = c.arg(3);
-            const uint32_t desc = s->process.memory().alloc(580);
+            const uint32_t size = Device::instanceSize(~0u, wide);
+            const uint32_t desc = s->process.memory().alloc(size);
+            if (!desc)
+                return kEOutOfMemory;
             for (bool isMouse : {true, false}) {
-                const uint32_t devType = isMouse ? kDevTypeMouse : kDevTypeKeyboard;
-                if (type && type != devType) // 0: every kind of device
+                if (!lists(isMouse, c.arg(1), c.arg(4)))
                     continue;
                 Device d;
                 d.mouse = isMouse;
-                c.write32(desc, 580);
-                d.writeInstance(c, desc);
+                d.version8 = version8;
+                c.write32(desc, size);
+                d.writeInstance(c, desc, wide);
                 uint32_t keepGoing = 0;
                 if (Error e = c.call(callback, {desc, context}, keepGoing))
                     break;
@@ -534,6 +622,40 @@ DirectInput::DirectInput(Win32Process &process) : _s(std::make_unique<State>(pro
         c.write32(c.arg(3), s->com.pointer(input, *f));
         return kOk;
     });
+}
+
+void DirectInput::provideVersion8() {
+    State *s = _s.get();
+    Win32Process &process = s->process;
+    for (ComInterface *f : {&s->directInput8A, &s->directInput8W, &s->device8A, &s->device8W})
+        s->com.define(*f);
+    const auto create = [s](const std::string &iid, uint32_t out) {
+        if (!s->cpu.valid(out, 4))
+            return kErrInvalidParam;
+        s->cpu.write32(out, 0);
+        auto input = std::make_shared<Input>();
+        input->s = s;
+        input->version8 = true;
+        const ComInterface *f = input->query(iid);
+        if (!f)
+            return kENoInterface;
+        s->cpu.write32(out, s->com.pointer(input, *f));
+        return kOk;
+    };
+    // DirectInput8Create(instance, version, iid, out, outer)
+    process.provideStdcall("DINPUT8.dll", "DirectInput8Create", 5, [create](Cpu &c) {
+        if (c.arg(1) != kVersion8)
+            return c.arg(1) > kVersion8 ? kErrOldVersion : kErrBetaVersion;
+        if (!c.valid(c.arg(2), 16))
+            return kErrInvalidParam;
+        return create(ComHost::guid(c, c.arg(2)), c.arg(3));
+    });
+    auto earlier = process.createComObject;
+    process.createComObject = [create, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
+        if (clsid != kClsidDirectInput8)
+            return earlier ? earlier(clsid, iid, out) : kClassNotRegistered;
+        return create(iid, out);
+    };
 }
 
 } // namespace reluva::x86
