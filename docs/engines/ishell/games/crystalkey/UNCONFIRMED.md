@@ -18,8 +18,8 @@ None yet.
   BT.601 has it; what QuickTime showed hasn't been compared. A screenshot
   of the original's intro would settle it
   ([svq1.md](../../../../common/video/svq1.md#colour)).
-- **Regions don't cut off pictures**
-  ([drawing.md](systems/drawing.md#open-questions)).
+- **Regions cut off pictures** only where an element is `Clipping`
+  ([drawing.md](systems/drawing.md#order)).
 - **The tilt's limits** hold the view's edges
   ([panorama.md](systems/panorama.md#how-it-works)).
 - **Text is compared by case**

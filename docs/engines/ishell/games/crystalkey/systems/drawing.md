@@ -21,10 +21,11 @@ left, centre, right, top, middle, bottom. Without them it keeps its
 ### Order
 
 An element, then its children in their order. A hidden one hides its
-children. One that is `Clipping` cuts its children off at its edges. An
-element's `Region` is for the mouse and doesn't cut off its picture, as the
-close-ups' pictures are only whole that way *(inferred)*; a `DrawFilter`
-box that is `Clipping` too lights only what is in it *(guessed)*.
+children. One that is `Clipping` cuts itself and its children off at its
+`Region`, or at its edges without one *(inferred)*: the lit parts of World
+3's round locks have a light corner outside theirs. Without `Clipping` a
+`Region` is for the mouse alone, as the close-ups' pictures are only whole
+that way *(inferred)*.
 
 ### Elements
 
@@ -55,9 +56,9 @@ differs a little where a colour is near white.
 
 - **Where the facts come from:** the classes `cImage`, `cBox`, `cField`
   and `cShellElement`; the numbers of the filter are in the documents.
-- **How it was checked:** by eye, on the logos, the main menu, the intro
-  and the credits.
+- **How it was checked:** by eye, on the logos, the main menu, the intro,
+  the credits, every close-up and the round locks.
 
 ## Open questions
 
-- Whether a button's light fills its region or its rectangle.
+None.

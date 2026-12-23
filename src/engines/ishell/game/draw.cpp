@@ -18,7 +18,7 @@ namespace {
 constexpr int kTransparentColour = 36;
 constexpr int kStraightAlpha = 256;
 
-// Where an element is, and the part of the screen it may draw in. Its region is for the mouse, not for this.
+// Where an element is, and the part of the screen it may draw in.
 struct Place {
     Rect clip;
     int x = 0;
@@ -214,6 +214,11 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
     const int top = originY + element.y;
     Place place{{left, top, left + element.width, top + element.height}, left, top};
     place.clip.clip(clip);
+    // Drawn whole, then what was behind it put back around its region.
+    const bool shaped = element.clipping && element.hasRegion;
+    std::vector<uint8_t> behind;
+    if (shaped)
+        eachPixel(out, place, [&](uint8_t *from, int, int) { behind.insert(behind.end(), from, from + 3); });
     if (!place.clip.isEmpty()) {
         switch (element.kind) {
         case ElementKind::kBox:
@@ -222,10 +227,7 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
                                         part(*element.object, "Blue", 0)};
                 eachPixel(out, place, [&](uint8_t *to, int, int) { put(to, fill); });
             } else if (element.boxKind == "DrawFilter") {
-                const bool shaped = element.clipping && element.hasRegion;
-                eachPixel(out, place, [&](uint8_t *to, int x, int y) {
-                    if (shaped && !element.region.contains(x - left, y - top))
-                        return;
+                eachPixel(out, place, [&](uint8_t *to, int, int) {
                     for (int n = 0; n < 3; n++)
                         to[n] = uint8_t(std::min(to[n] * element.brightness, 255.0));
                 });
@@ -262,6 +264,14 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
     if (!clip.isEmpty())
         for (const ElementPtr &child : element.children)
             drawElement(*child, out, left, top, clip);
+    if (shaped) {
+        size_t at = 0;
+        eachPixel(out, place, [&](uint8_t *to, int x, int y) {
+            if (!element.region.contains(x - left, y - top))
+                put(to, &behind[at]);
+            at += 3;
+        });
+    }
 }
 
 void Runtime::draw(Surface &out) {

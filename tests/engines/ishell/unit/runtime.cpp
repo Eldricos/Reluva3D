@@ -186,6 +186,24 @@ void testMouse(const std::filesystem::path &tmp) {
     CHECK(title.get("inner").empty());
 }
 
+void testClipping(const std::filesystem::path &tmp) {
+    // Both of the region (10, 20) to (30, 40).
+    const auto shape = [](const char *name, const char *x, const char *more) {
+        return std::string("object ") + name + " is cBox\nwith\nX is " + x +
+               "; Width is 50; Height is 50; Kind is DrawOpaque; Red is 65535; "
+               "Region is {$FFFF000A,$0014000A,$0028001E}; " +
+               more + "\nend;\n";
+    };
+    Title title(tmp, {{"MAIN.K",
+                       "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oCut, oWhole];\nend;\n" +
+                           shape("oCut", "0", "Clipping is true; Elements is [oInner];") + shape("oWhole", "100", "") +
+                           shape("oInner", "20", "")}});
+    title.run(20);
+    CHECK(title.red(10, 20) == 255 && title.red(29, 39) == 255);
+    CHECK(title.red(9, 20) == 0 && title.red(30, 39) == 0 && title.red(45, 30) == 0);
+    CHECK(title.red(100, 0) == 255 && title.red(149, 49) == 255);
+}
+
 void testClock(const std::filesystem::path &tmp) {
     const std::string run = "cOnscreenEvent with Commands is [cRunCommand with end]; end, ";
     const std::string finished = "cFinishedEvent with Commands is [" + assign("done", "yes") + "]; end, ";
@@ -334,6 +352,7 @@ static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                             {"arithmetic and loops", testArithmetic},
                                             {"lists", testCollections},
                                             {"the mouse", testMouse},
+                                            {"clipping", testClipping},
                                             {"clocks", testClock},
                                             {"documents in documents", testDocuments},
                                             {"links", testLinks},
