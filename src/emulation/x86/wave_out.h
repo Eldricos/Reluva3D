@@ -20,6 +20,13 @@ public:
     WaveOut(Win32Process &process, audio::Mixer *mixer);
     ~WaveOut();
 
+    /**
+     * Provides the rest of waveOut's functions too: pausing, the position,
+     * looped buffers, and the volume by the device's number. Apart, as the
+     * programs that ran before them were met without.
+     */
+    void provideAll();
+
 private:
     struct State;
     std::unique_ptr<State> _state;

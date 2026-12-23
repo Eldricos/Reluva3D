@@ -49,6 +49,18 @@ void testSoundQueue() {
     CHECK(out[0] == 0 && out[2] == 50 && out[4] == 100 && half.playing() == 1);
     half.read(out, 3, 22050);
     CHECK(out[0] == 150 && out[2] == 200 && out[4] == 200 && half.playing() == 2);
+
+    // Played again, each time running into the next, until it's told not to.
+    SoundQueue again;
+    again.push(mono(11025, {0, 100}), 1, 100);
+    again.push(mono(11025, {300}), 2);
+    again.read(out, 5, 22050);
+    CHECK(out[4] == 100 && out[6] == 50 && out[8] == 0 && again.played() == 2.5);
+    again.endRepeats();
+    again.read(out, 5, 22050);
+    CHECK(out[2] == 100 && out[4] == 200 && out[6] == 300 && again.playing() == 2);
+    again.read(out, 1, 22050);
+    CHECK(again.playing() == -1 && again.played() == 5);
 }
 
 std::shared_ptr<audio::Sound> mono(int rate, std::vector<int16_t> samples) {

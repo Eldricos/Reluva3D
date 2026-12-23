@@ -137,6 +137,79 @@ static void testWaveOut() {
     CHECK((messages == std::vector<uint32_t>{0x3bb, 0x3bd, 0x3bd, 0x3bc}));
 }
 
+// The rest of waveOut: paused, looped, asked where it is, turned down by number.
+static void testWaveOutAll() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(8000);
+    x86::WaveOut wave(process, &mixer);
+    wave.provideAll();
+    const uint32_t format = process.memory().alloc(18);
+    cpu.write16(format, 1);
+    cpu.write16(format + 2, 1);
+    cpu.write32(format + 4, 8000);
+    cpu.write16(format + 12, 1);
+    cpu.write16(format + 14, 8);
+    const uint32_t out = process.memory().alloc(16);
+    // Two buffers of 4 samples, played three times over as one loop.
+    const uint32_t headers = process.memory().alloc(64);
+    const uint32_t pcm = process.memory().alloc(8);
+    cpu.write32(pcm, 0xc0c0c0c0);
+    cpu.write32(pcm + 4, 0xa0a0a0a0);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        CHECK(call("waveOutOpen", {out, 0xffffffff, format, 0, 0, 0}) == 0);
+        const uint32_t device = cpu.read32(out);
+        const auto write = [&](uint32_t which, uint32_t flags, uint32_t loops) {
+            const uint32_t header = headers + which * 32;
+            cpu.write32(header, pcm + which * 4);
+            cpu.write32(header + 4, 4);
+            cpu.write32(header + 16, 2 | flags);
+            cpu.write32(header + 20, loops);
+            return call("waveOutWrite", {device, header, 32});
+        };
+        const auto position = [&](uint32_t kind) {
+            cpu.write32(out, kind);
+            CHECK(call("waveOutGetPosition", {device, out, 12}) == 0 && cpu.read32(out) == kind);
+            return cpu.read32(out + 4);
+        };
+        CHECK(call("waveOutPause", {device}) == 0 && write(0, 4, 3) == 0 && write(1, 8, 0) == 0);
+        std::vector<int16_t> samples(80);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0 && position(2) == 0 && call("waveOutRestart", {device}) == 0);
+        mixer.mix(samples.data(), 40);
+        CHECK(samples[0] == 0x4000 && samples[2 * 6] == 0x2000 && samples[2 * 8] == 0x4000 &&
+              samples[2 * 22] == 0x2000 && samples[2 * 25] == 0);
+        CHECK(position(4) == 24 && position(1) == 3);
+        CHECK(process.wait([&] { return cpu.read32(headers + 16) == 7 && cpu.read32(headers + 48) == 11; }, 500));
+        // Told to leave the loop, it ends with the turn it's on; a loop not closed yet is handed back.
+        CHECK(write(0, 4 | 8, 1000000) == 0 && call("waveOutBreakLoop", {device}) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0x4000 && samples[2 * 5] == 0);
+        CHECK(process.wait([&] { return (cpu.read32(headers + 16) & 1) != 0; }, 500));
+        CHECK(write(0, 4, 2) == 0 && call("waveOutClose", {device}) == 33 && call("waveOutReset", {device}) == 0 &&
+              (cpu.read32(headers + 16) & 17) == 1);
+        // Half as loud, by the device's number.
+        CHECK(call("waveOutSetVolume", {0, 0x7fff7fff}) == 0 && call("waveOutGetVolume", {device, out}) == 0 &&
+              cpu.read32(out) == 0x7fff7fff);
+        CHECK(write(0, 0, 0) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] > 0x1f00 && samples[0] < 0x2100);
+        CHECK(call("waveOutReset", {device}) == 0 && call("waveOutClose", {device}) == 0 &&
+              call("waveOutPause", {device}) == 5);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+}
+
 // MIDI out: messages, and a stream played in time, on a synthesizer that
 // writes down what it's sent.
 static void testMidiOut() {
@@ -3932,6 +4005,7 @@ static const test::Suite
            {
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
+               {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},
                {"WinMM MIDI output", [](const std::filesystem::path &) { testMidiOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},

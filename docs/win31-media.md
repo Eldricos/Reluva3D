@@ -46,7 +46,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
 | QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | The Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs, whose published descriptions couldn't be reached |
 | FLIC, Smacker | Both decode | Nothing known |
-| Video for Windows' calls | `MCIWnd` in part; `DrawDib` for uncompressed pictures | MCI's `avivideo` device, `ICOpen` and the `ICDecompress` calls, `AVIFile`; `DrawDib` with a codec |
+| Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `DrawDib` for uncompressed pictures | `ICOpen` and the `ICDecompress` calls, `AVIFile`; `DrawDib` with a codec |
 
 ### Audio
 
@@ -57,7 +57,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | MIDI files | A reader for `.mid` (formats 0 and 1) and `.rmi`, and a sequencer ([page](common/audio/midi.md)) | Nothing known |
 | MIDI synthesis | [FM](common/audio/fm.md), and samples from a DLS file or a [SoundFont](common/audio/soundfont.md) | The setting for a player's own file, which waits for a game that plays MIDI |
 | WINMM's MIDI (`src/emulation/x86/midi_out.cpp`) | `midiOut`, `midiStream` and the Mapper, where an engine asks; else no device ([page](common/x86/midi-out.md)) | `midiConnect` |
-| WINMM's wave output (`src/emulation/x86/wave_out.cpp`) | Opening, writing, reset, volume, callbacks; needs host threads | Pause, restart, position, looped buffers |
+| WINMM's wave output (`src/emulation/x86/wave_out.cpp`) | Opening, writing, reset, volume, callbacks; where an engine asks, pause, position and loops ([page](common/x86/wave-out.md)); needs host threads | Nothing known |
 | Simple sounds | Nothing | `sndPlaySound` and `PlaySound`, from files, memory and resources |
 | MCI (`src/emulation/x86/mci.cpp`) | `cdaudio`, `waveaudio`, `sequencer` and `avivideo`, by numbers and words ([page](common/x86/mci.md)) | Recording; movies in full screen |
 | CD audio, mixing, joystick, timer | All there | Nothing known |
@@ -132,9 +132,9 @@ its tests in `tests/common/` and its page in `docs/common/`.
      its messages, and animation.
 5. **MCI, wave and MIDI output** (next):
    - MCI's core taken out of the CD audio stand-in: devices, aliases,
-     the string parser, errors, notification (done);
-   - `waveaudio`, `sequencer` and `avivideo` on phases 2 and 3 (done);
-   - `midiOut`, `midiStream` and the Mapper on phase 2's synthesizers (done);
+     the string parser, errors, notification;
+   - `waveaudio`, `sequencer` and `avivideo` on phases 2 and 3;
+   - `midiOut`, `midiStream` and the Mapper on phase 2's synthesizers;
    - `sndPlaySound`, `PlaySound`, and the rest of `waveOut`;
    - `ICOpen` and the `ICDecompress` calls, and `DrawDib` with a codec.
      `AVIFile` waits for a game that needs it.

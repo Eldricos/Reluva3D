@@ -36,7 +36,12 @@ constexpr uint32_t kDoneMessage = 0x3bd;
 
 struct WaveDevice : KernelObject {
     std::shared_ptr<audio::SoundQueue> queue;
-    std::deque<uint32_t> pending;
+    // The headers of each sound queued: more than one for a loop of several.
+    std::deque<std::vector<uint32_t>> pending;
+    // A loop whose last buffer hasn't been written yet.
+    std::shared_ptr<audio::Sound> loop;
+    std::vector<uint32_t> loopHeaders;
+    uint32_t loopCount = 0;
     audio::SoundHandle output = audio::kNoSound;
     uint32_t handle = 0;
     DriverCallback callback;
@@ -69,6 +74,8 @@ struct WaveOut::State {
     std::map<uint32_t, std::shared_ptr<WaveDevice>> devices;
     std::deque<Notification> notifications;
     bool workerStarted = false;
+    bool all = false;             // provideAll()
+    uint32_t volume = 0xffffffff; // a new device's; with provideAll()
 
     State(Win32Process &process, audio::Mixer *mixer) : process(process), mixer(mixer) {}
 
@@ -91,6 +98,30 @@ struct WaveOut::State {
         setVolume(dev);
     }
 
+    // Queues a buffer's sound. A loop's are joined into one, played when its
+    // last is written, as often as its first says.
+    void queue(const Cpu &cpu, WaveDevice &dev, uint32_t header, std::shared_ptr<audio::Sound> sound) const {
+        constexpr uint32_t kLoopCount = 20; // where dwLoops is
+        constexpr uint32_t kBeginLoop = 4;
+        constexpr uint32_t kEndLoop = 8;
+        const uint32_t flags = all ? cpu.read32(header + kHeaderFlags) : 0;
+        if (flags & kBeginLoop && !dev.loop) {
+            dev.loop = sound;
+            dev.loopCount = std::max(1u, cpu.read32(header + kLoopCount));
+        } else if (dev.loop) {
+            dev.loop->samples.insert(dev.loop->samples.end(), sound->samples.begin(), sound->samples.end());
+        } else {
+            dev.pending.push_back({header});
+            dev.queue->push(std::move(sound), 0);
+            return;
+        }
+        dev.loopHeaders.push_back(header);
+        if (flags & kEndLoop) {
+            dev.pending.push_back(std::exchange(dev.loopHeaders, {}));
+            dev.queue->push(std::exchange(dev.loop, nullptr), 0, dev.loopCount - 1);
+        }
+    }
+
     bool ready() const {
         return !notifications.empty() || std::any_of(devices.begin(), devices.end(), [](const auto &entry) {
             const auto &dev = *entry.second;
@@ -103,10 +134,11 @@ struct WaveOut::State {
         for (const auto &[handle, dev] : devices) {
             const size_t queued = dev->queue->queued();
             while (dev->pending.size() > queued) {
-                const uint32_t header = dev->pending.front();
+                for (const uint32_t header : dev->pending.front()) {
+                    markDone(cpu, header);
+                    notifications.push_back({dev, kDoneMessage, header});
+                }
                 dev->pending.pop_front();
-                markDone(cpu, header);
-                notifications.push_back({dev, kDoneMessage, header});
             }
         }
         while (!notifications.empty()) {
@@ -166,6 +198,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
         dev->channels = channels;
         dev->bits = bits;
         dev->callback = callback;
+        dev->volume = _state->volume;
         _state->start(*dev);
         dev->handle = _state->process.addHandle(dev);
         _state->devices.emplace(dev->handle, dev);
@@ -249,8 +282,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
                 sound->samples[i] = int16_t((int(data[i]) - 128) * 256);
         }
         cpu.write32(header + kHeaderFlags, (flags & ~kDone) | kInQueue);
-        dev->pending.push_back(header);
-        dev->queue->push(std::move(sound), 0);
+        _state->queue(cpu, *dev, header, std::move(sound));
         return 0u;
     });
     add("waveOutSetVolume", 2, [this](Cpu &cpu) {
@@ -267,24 +299,94 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
             return kInvalidHandle;
         _state->mixer->stop(dev->output);
         _state->start(*dev);
-        std::deque<uint32_t> pending;
+        std::deque<std::vector<uint32_t>> pending;
         pending.swap(dev->pending);
-        for (uint32_t header : pending) {
-            markDone(cpu, header);
-            _state->notifications.push_back({dev, kDoneMessage, header});
-        }
+        pending.push_back(std::exchange(dev->loopHeaders, {}));
+        dev->loop = nullptr;
+        for (const std::vector<uint32_t> &headers : pending)
+            for (const uint32_t header : headers) {
+                markDone(cpu, header);
+                _state->notifications.push_back({dev, kDoneMessage, header});
+            }
         return 0u;
     });
     add("waveOutClose", 1, [this](Cpu &cpu) {
         const auto dev = _state->device(cpu.arg(0));
         if (!dev)
             return kInvalidHandle;
-        if (!dev->pending.empty())
+        if (!dev->pending.empty() || dev->loop)
             return kStillPlaying;
         _state->mixer->stop(dev->output);
         _state->devices.erase(dev->handle);
         _state->notifications.push_back({dev, kCloseMessage, 0});
         _state->process.closeHandle(dev->handle);
+        return 0u;
+    });
+}
+
+void WaveOut::provideAll() {
+    State *s = _state.get();
+    s->all = true;
+    const auto add = [s](const char *name, int arguments, std::function<uint32_t(Cpu &, WaveDevice &)> function) {
+        s->process.provideStdcall("WINMM.dll", name, arguments, [s, function = std::move(function)](Cpu &cpu) {
+            const auto dev = s->device(cpu.arg(0));
+            return dev ? function(cpu, *dev) : kInvalidHandle;
+        });
+    };
+    add("waveOutPause", 1, [s](Cpu &, WaveDevice &dev) {
+        s->mixer->setPaused(dev.output, true);
+        return 0u;
+    });
+    add("waveOutRestart", 1, [s](Cpu &, WaveDevice &dev) {
+        s->mixer->setPaused(dev.output, false);
+        return 0u;
+    });
+    add("waveOutBreakLoop", 1, [](Cpu &, WaveDevice &dev) {
+        dev.queue->endRepeats();
+        return 0u;
+    });
+    // waveOutGetPosition(device, MMTIME, size): in samples or milliseconds
+    // if it asks for them, else in bytes.
+    add("waveOutGetPosition", 3, [](Cpu &cpu, WaveDevice &dev) {
+        constexpr uint32_t kMs = 1;
+        constexpr uint32_t kSamples = 2;
+        constexpr uint32_t kBytes = 4;
+        const uint32_t at = cpu.arg(1);
+        if (cpu.arg(2) < 8 || !cpu.valid(at, 8))
+            return kInvalidParameter;
+        const auto frames = uint64_t(dev.queue->played());
+        const uint32_t kind = cpu.read32(at);
+        const uint64_t value = kind == kMs        ? frames * 1000 / uint64_t(dev.rate)
+                               : kind == kSamples ? frames
+                                                  : frames * uint64_t(dev.channels * dev.bits / 8);
+        cpu.write32(at, kind == kMs || kind == kSamples ? kind : kBytes);
+        cpu.write32(at + 4, uint32_t(value));
+        return 0u;
+    });
+    for (const char *name : {"waveOutGetPitch", "waveOutSetPitch", "waveOutGetPlaybackRate", "waveOutSetPlaybackRate"})
+        add(name, 2, [](Cpu &, WaveDevice &) { return 8u; }); // MMSYSERR_NOTSUPPORTED
+    // The volume of a device by its handle, or by its number: that of any open, and of the next.
+    const auto numbered = [](uint32_t device) { return device == 0 || device == 0xffffffff; };
+    s->process.provideStdcall("WINMM.dll", "waveOutSetVolume", 2, [s, numbered](Cpu &cpu) {
+        const auto dev = s->device(cpu.arg(0));
+        if (!s->mixer || (!dev && !numbered(cpu.arg(0))))
+            return kInvalidHandle;
+        if (!dev)
+            s->volume = cpu.arg(1);
+        for (const auto &[handle, each] : s->devices)
+            if (!dev || each == dev) {
+                each->volume = cpu.arg(1);
+                s->setVolume(*each);
+            }
+        return 0u;
+    });
+    s->process.provideStdcall("WINMM.dll", "waveOutGetVolume", 2, [s, numbered](Cpu &cpu) {
+        const auto dev = s->device(cpu.arg(0));
+        if (!s->mixer || (!dev && !numbered(cpu.arg(0))))
+            return kInvalidHandle;
+        if (!cpu.valid(cpu.arg(1), 4))
+            return kInvalidParameter;
+        cpu.write32(cpu.arg(1), dev ? dev->volume : s->volume);
         return 0u;
     });
 }
