@@ -38,7 +38,9 @@ Laid out as `src/common/` is, a page per component:
   [bitmap and vector fonts](common/graphics/windows-fonts.md) and
   [metafiles](common/graphics/metafile.md), on
   [GDI's shapes](common/graphics/shapes.md).
-- **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
+- **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
+  [Creative Voice files](common/audio/voc.md);
+  [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); and [the mixer](common/audio/mixer.md)'s filters,
