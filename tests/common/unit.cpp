@@ -808,6 +808,54 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// Joliet's tree beside the primary one, naming the same file.
+static void testJoliet(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    constexpr size_t kSector = 2048;
+    std::vector<uint8_t> image = test::makeIsoImage({{"LONGNA~1.TXT", {'h', 'i'}}}, "DISC");
+    test::writeFile(tmp / "plain.iso", image);
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "plain.iso", IsoImage::Names::kLong) && disc.find("LONGNA~1.TXT"));
+    const uint32_t fileSector = disc.files()[0].sector;
+
+    const uint32_t root = uint32_t(image.size() / kSector);
+    image.resize(image.size() + kSector);
+    const auto record = [&](uint8_t *p, uint32_t sector, uint32_t size, int flags, const std::vector<uint8_t> &name) {
+        p[0] = uint8_t((33 + name.size() + 1) & ~size_t(1));
+        writeLE32(p + 2, sector);
+        writeBE32(p + 6, sector);
+        writeLE32(p + 10, size);
+        writeBE32(p + 14, size);
+        p[25] = uint8_t(flags);
+        p[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), p + 33);
+        return size_t(p[0]);
+    };
+    std::vector<uint8_t> name;
+    for (const char c : std::string("Long Name \xe9.txt;1")) {
+        name.push_back(0);
+        name.push_back(uint8_t(c));
+    }
+    uint8_t *folder = &image[size_t(root) * kSector];
+    folder += record(folder, root, kSector, 2, {0});
+    folder += record(folder, root, kSector, 2, {1});
+    record(folder, fileSector, 2, 0, name);
+    uint8_t *joliet = &image[17 * kSector];
+    std::copy_n(&image[16 * kSector], kSector, joliet);
+    joliet[0] = 2;
+    joliet[88] = '%';
+    joliet[89] = '/';
+    joliet[90] = 'E';
+    record(joliet + 156, root, kSector, 2, {0});
+    test::writeFile(tmp / "joliet.iso", image);
+    CHECK(!disc.openFile(tmp / "joliet.iso") && disc.files().size() == 1 && disc.find("LONGNA~1.TXT"));
+    CHECK(!disc.openFile(tmp / "joliet.iso", IsoImage::Names::kLong) && disc.files().size() == 1);
+    const IsoFile *found = disc.find("Long Name \xc3\xa9.txt");
+    std::vector<uint8_t> bytes;
+    CHECK(found && !disc.readAll(*found, bytes) && bytes == std::vector<uint8_t>({'h', 'i'}) &&
+          disc.volume() == "DISC");
+}
+
 // A patch that fails or is stopped leaves the game as it was.
 static void testImportUndo(const std::filesystem::path &tmp) {
     const auto source = tmp / "patch";
@@ -1751,6 +1799,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 
 static const reluva::test::Suite kArchivesSuite(
