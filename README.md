@@ -31,6 +31,7 @@ Each engine is a module that can run a family of games.
 | `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
 | `legoisland` | LEGO Island (English 1.0, Windows) | Playable: the retail game hosted, from its intro through Acts 1, 2 and 3, its builds and saving; its 3D drawn on the GPU or the processor; a data viewer of its files | [docs/engines/legoisland](docs/engines/legoisland/README.md) |
 | `phoenixvr` | Sherlock Holmes: The Mystery of the Mummy (English, Windows); later, other Phoenix VR games | Playable from a new game to the credits: its panoramas, puzzles, inventory, movies, sound, saving and loading; a data viewer of its files; being checked against the original | [docs/engines/phoenixvr](docs/engines/phoenixvr/README.md) |
+| `ishell` | The Crystal Key (English 1.1, Windows, two CDs); later, perhaps other iShell titles | Imported from its CDs; plays from a new game to its ending, compared in part with a recording of the original | [docs/engines/ishell](docs/engines/ishell/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
@@ -395,7 +396,7 @@ tests/               the tests (reluva-tests) and their data: shared code's in c
                      engine's in engines/<engine>/
 tools/               scripts for working on Reluva (docs checks, moving files)
 third_party/         outside code built in, each with its licence (minimp3, stb_image,
-                     stb_truetype, stb_vorbis, dr_flac)
+                     stb_truetype, stb_vorbis, dr_flac, the Liberation fonts)
 docs/                documentation: shared in docs/common/, each engine's in docs/engines/<engine>/
 ```
 
@@ -454,6 +455,9 @@ changed. Each source file says the same in its first lines
 the license's "How to Apply These Terms" asks; `tools/check-headers.py`
 checks that every file does. Code in `third_party/` keeps its own
 licenses.
+
+The Liberation fonts built in (`third_party/liberation/`) are under the SIL
+Open Font License 1.1.
 
 The Indeo 5 decoder (`src/video/indeo5*`) is derived from FFmpeg's
 LGPL 2.1+ decoder by Maxim Poliakovski, used under the GPL 3 as the LGPL

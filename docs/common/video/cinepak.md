@@ -51,3 +51,5 @@ around it are read by [avi.md](avi.md)'s reader.
   ([videos.md](../../engines/clue/formats/videos.md)).
 - **`unreal`**: The Fallen's intro movie
   ([its README](../../engines/unreal/games/ds9fallen/README.md#where-it-stands)).
+- **`ishell`**: most of The Crystal Key's films, in
+  [QuickTime files](quicktime.md).

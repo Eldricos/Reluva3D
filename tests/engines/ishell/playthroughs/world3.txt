@@ -1,0 +1,154 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The third world of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# The third world: both locks of round buttons.
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 85
+arrive 60
+spot 172
+arrive 60
+spot 183
+arrive 60
+spot 142
+arrive 60
+spot 5
+arrive 60
+spot 50
+wait 10
+press oJBSsimonOn13
+press oJBSsimonOn35
+wait 1
+press oBack_Box7
+wait 15
+press oobjects95
+arrive 60
+spot 66
+arrive 60
+spot 172
+wait 12
+press oJBSsimonOn24
+press oJBSsimonOn35
+wait 1
+press oBack_Box7
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key b
+key l
+key u
+key e
+key s
+key h
+key i
+key p
+key return
+arrive 20
+
+# The clamps, and the shuttle.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 142
+arrive 60
+spot 59
+arrive 60
+spot 152
+arrive 60
+spot 47
+arrive 60
+spot 10
+arrive 60
+spot 218
+arrive 60
+spot 19
+arrive 60
+spot 212
+arrive 60
+spot 57
+arrive 60
+spot 65
+arrive 60
+spot 73
+arrive 60
+spot 150
+arrive 60
+spot 129
+arrive 60
+spot 59
+arrive 60
+spot 65
+arrive 60
+spot 219
+arrive 60
+spot 19
+arrive 60
+wait 3.5
+arrive 60
+spot 46
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key h
+key u
+key t
+key t
+key l
+key e
+key return
+arrive 20
+
+# To the fourth world by shuttle.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 57
+wait 15
+press oleft99
+wait 8
+press oright100
+wait 4
+arrive 120
+wait 20
+key s
+wait 2
+press oGame_16
+wait 1
+key f
+key o
+key u
+key r
+key return
+arrive 20
+cookies currentQTVR worldSelected numberOfWorlds invItems

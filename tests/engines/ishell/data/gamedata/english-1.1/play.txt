@@ -1,0 +1,6 @@
+world1: ef2e2c6b4e147e2c | numberOfWorlds = 2
+ship: 19613546e4eb0866 | numberOfWorlds = 2
+world2: c2d2c13a92cd2f5c | numberOfWorlds = 3
+world3: 14c13d5d9b5437e1 | numberOfWorlds = 3
+world4: ce901ef46ea61317 | numberOfWorlds = 4
+ending: 5b24d4ba71a7395c | cDocument oMain_Screen4 (32, 24) 576x324 onscreen disabled 102_Win.k

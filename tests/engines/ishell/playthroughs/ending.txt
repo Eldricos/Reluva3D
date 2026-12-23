@@ -1,0 +1,251 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The second world again, the ship, and the winning ending of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# The imager.
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 3
+arrive 60
+spot 22
+arrive 60
+spot 28
+arrive 60
+spot 30
+arrive 60
+spot 32
+arrive 60
+spot 34
+arrive 60
+spot 59
+arrive 60
+spot 59
+arrive 60
+spot 55
+arrive 60
+wait 3
+press oholo_off382
+wait 5
+arrive 60
+spot 142
+wait 10
+click 60 410
+wait 3
+click 276 418
+wait 1
+press oScrew6
+wait 20
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key i
+key m
+key a
+key return
+arrive 20
+
+# The code, and back to the ship.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+click 60 410
+wait 3
+click 276 418
+wait 1
+wait 6
+press oc31
+wait 1
+press ob30
+wait 1
+press og35
+wait 1
+press oh36
+wait 1
+press od32
+wait 1
+press oe33
+wait 1
+press od32
+wait 1
+press oh36
+wait 1
+press oc31
+wait 1
+wait 10
+arrive 90
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key h
+key i
+key p
+key 2
+key return
+arrive 20
+
+# The ship's controls, and the imager put in.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 100
+arrive 60
+spot 50
+arrive 60
+spot 59
+arrive 60
+spot 13
+arrive 60
+spot 59
+arrive 60
+spot 119
+arrive 60
+spot 66
+arrive 60
+wait 3.5
+arrive 60
+wait 5
+spot 13
+arrive 60
+spot 66
+arrive 60
+wait 3.5
+arrive 60
+wait 5
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key e
+key m
+key p
+key t
+key y
+key return
+arrive 20
+spot 172
+arrive 60
+spot 66
+arrive 60
+spot 60
+arrive 60
+click 60 410
+wait 3
+click 436 418
+wait 1
+spot 13
+wait 5
+arrive 60
+spot 84
+wait 8
+press oright4
+wait 12
+press oleft3
+wait 5
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key h
+key i
+key p
+key 3
+key return
+arrive 20
+
+# The false sun.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+click 60 410
+wait 3
+click 276 418
+wait 1
+spot 80
+wait 5
+arrive 60
+spot 146
+wait 5
+press oRight_Button5
+wait 4
+press oRight_Button5
+wait 4
+press oRight_Button5
+wait 4
+press oIcon6
+wait 15
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key s
+key h
+key i
+key p
+key 4
+key return
+arrive 20
+
+# The last code, and the ending.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 142
+wait 8
+press of8
+wait 1
+press og9
+wait 1
+press oh10
+wait 1
+press oi11
+wait 1
+wait 5
+wait 40
+tree

@@ -1,3 +1,4 @@
 # Binary test data: never converted.
 *.tga binary
 *.pk3 binary
+*.ttf binary
