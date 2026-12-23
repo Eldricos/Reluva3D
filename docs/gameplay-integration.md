@@ -1386,7 +1386,9 @@ hat are launcher actions and take part in its sync, by DefUser.ini's
 names for them
 ([playing.md](engines/unreal/games/ds9fallen/systems/playing.md#the-players-input)).
 
-**Still open.** NFS II SE needs its
+**Still open.** The games whose controls can't all be remapped to any
+input are in [Remapping controls](launcher-integration.md#remapping-controls).
+NFS II SE needs its
 `config.dat` recorded (one key changed in its Controls menu, the file
 before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
@@ -1992,7 +1994,7 @@ detection-only default, broken.
 ## LEGO Island and Ultimate Yahtzee in the launcher
 
 Both came from `main` before the launcher checklist
-([ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md#launcher-integration-checklist-every-new-game))
+([launcher-integration.md](launcher-integration.md#checklist))
 applied to them, and were brought in line in December 2026:
 
 - **Game details:** `metadata/legoisland.ini` and `metadata/yahtzee.ini`,
@@ -2116,9 +2118,10 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 ## Missing content: what a game plays without
 
 Some games can be played without part of what's on their CD, but play
-silent or with less: Discs Needed would lock them out, and two of them
-have no import to add the part with. The launcher says what's missing
-instead, and adds the game.
+silent or with less: Discs Needed would lock them out. The launcher says
+what's missing instead, and adds the game. How to choose between the two,
+and the games that still need one, are in
+[Files left on the CD](launcher-integration.md#files-left-on-the-cd).
 
 - **The rule** is the engine's (`MetaEngine::missingContent`):
   - **Birth of the Federation:** a minimum install leaves `music.snd` and
