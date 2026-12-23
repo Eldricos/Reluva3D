@@ -10,6 +10,7 @@
 #include "audio/midi_file.h"
 #include "audio/midi_player.h"
 #include "audio/prologic.h"
+#include "audio/sample_synth.h"
 #include "audio/wav.h"
 #include "common/cue.h"
 #include "image/image.h"
@@ -370,7 +371,7 @@ int cmdProLogic(int argc, char **argv) {
 
 int cmdMidiRender(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav>\n");
+        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls]\n");
         return 2;
     }
     using namespace reluva::audio;
@@ -386,7 +387,20 @@ int cmdMidiRender(int argc, char **argv) {
                 hasTwoParts(*file) ? ", two parts: the extended one is played" : "");
     if (hasTwoParts(*file))
         keepPart(*file, MidiPart::kExtended);
-    MidiPlayer player(file, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    auto instruments = std::make_shared<DlsCollection>();
+    if (argc > 4) {
+        if (!readFile(argv[4], data))
+            return 1;
+        if (reluva::Error err = readInstruments(data, *instruments)) {
+            std::fprintf(stderr, "%s: %s\n", argv[4], err.message.c_str());
+            return 1;
+        }
+    }
+    MidiPlayer player(file, [&](int rate) -> std::unique_ptr<MidiSynth> {
+        if (argc > 4)
+            return std::make_unique<SampleSynth>(rate, instruments);
+        return std::make_unique<FMSynth>(rate);
+    });
     Sound sound;
     sound.rate = 44100;
     sound.channels = 2;
@@ -411,7 +425,9 @@ const Commands kCommands(
          "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
         {"cue-rip", "<file.cue> [output dir]",
          "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
-        {"midi-render", "<file.mid> <out.wav>", "play a MIDI file into a WAV, on the FM synthesizer", cmdMidiRender},
+        {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls]",
+         "play a MIDI file into a WAV, on the FM synthesizer or on a SoundFont's or DLS file's instruments",
+         cmdMidiRender},
         {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
          "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
          cmdProLogic},

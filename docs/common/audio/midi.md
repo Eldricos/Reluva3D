@@ -5,7 +5,8 @@
 Standard MIDI Files: music as notes for a synthesizer. Read by
 `src/audio/midi_file.cpp` (`readMidi`) and played by
 `src/audio/midi_player.cpp`: `MidiSequencer` sends the messages in time,
-to anything; `MidiPlayer` plays them through the mixer on [FM](fm.md).
+to anything; `MidiPlayer` plays them through the mixer on one of two
+synthesizers, [FM](fm.md) or [samples](soundfont.md).
 `reluva-tool midi-render` writes a file's music as a WAV.
 
 ## What Reluva supports
@@ -16,11 +17,14 @@ to anything; `MidiPlayer` plays them through the mixer on [FM](fm.md).
   the position in seconds or ticks.
 - Windows 3.1's files with their music twice: `hasTwoParts` finds them, and
   `keepPart` keeps one part.
-- Program, bank, volume, expression, pan, modulation,
+- On either synthesizer: program, bank, volume, expression, pan, modulation,
   the sustain pedal, pitch bend and its range, and the resets.
 
 Left out: format 2, system exclusive messages, texts and lyrics, key and
 channel pressure, and the Roland GS and Yamaha XG extensions but for banks.
+
+There's no setting for a player's own instrument file yet: it comes with
+the first game that plays MIDI.
 
 ## How it works
 

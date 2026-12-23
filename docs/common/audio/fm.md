@@ -3,7 +3,8 @@
 ## What it is
 
 MIDI as a Sound Blaster or AdLib played it, on Yamaha's FM chip:
-`FMSynth` in `src/audio/fm_synth.cpp`. [MIDI](midi.md) plays on it.
+`FMSynth` in `src/audio/fm_synth.cpp`. It's what [MIDI](midi.md) plays on
+when the player has given no instruments of their own.
 
 ## What Reluva supports
 

@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Windows 3.1's sound and music: Microsoft ADPCM, A-law and mu-law WAVs,
-// Creative Voice files, MIDI files, the sequencer, and MIDI on FM.
+// Creative Voice files, MIDI files, the sequencer, and MIDI on FM and on a
+// SoundFont's samples.
 //
 //   reluva-tests common.unit.midi
 
@@ -10,6 +11,7 @@
 #include "audio/fm_synth.h"
 #include "audio/midi_file.h"
 #include "audio/midi_player.h"
+#include "audio/sample_synth.h"
 #include "audio/voc.h"
 #include "audio/wav.h"
 #include "tests/support/test.h"
@@ -307,6 +309,113 @@ void testFMSynth() {
         CHECK(drum.instrument < fmDrumInstruments().size());
 }
 
+void chunk(Bytes &b, std::string_view id, const Bytes &body) {
+    put(b, id);
+    put(b, uint32_t(body.size()), 4);
+    b.insert(b.end(), body.begin(), body.end());
+}
+
+void name(Bytes &b, std::string_view text) {
+    put(b, text);
+    b.resize(b.size() + 20 - text.size(), 0);
+}
+
+void generators(Bytes &b, const std::vector<std::pair<int, int>> &list) {
+    for (const auto &[number, amount] : list) {
+        put(b, uint32_t(number), 2);
+        put(b, uint32_t(amount), 2);
+    }
+}
+
+// One preset, of an instrument with two zones: keys up to 63 play a square
+// wave of 100 frames at 44,100 Hz, its root key 69, and an octave above it
+// plays along, quieter; the preset lowers it all by 6 dB.
+Bytes soundFont() {
+    Bytes samples;
+    for (int i = 0; i < 200; ++i)
+        put(samples, uint32_t(i % 100 < 50 ? 16000 : -16000), 2);
+    Bytes phdr;
+    for (int i = 0; i < 2; ++i) {
+        name(phdr, i ? "EOP" : "Square");
+        put(phdr, i ? 0 : 5, 2);
+        put(phdr, 0, 2);
+        put(phdr, uint32_t(i), 2);
+        put(phdr, 0, 4);
+        put(phdr, 0, 4);
+        put(phdr, 0, 4);
+    }
+    Bytes pgen;
+    generators(pgen, {{48, 150}, {41, 0}, {0, 0}});
+    Bytes inst;
+    name(inst, "Square");
+    put(inst, 0, 2);
+    name(inst, "EOI");
+    put(inst, 3, 2);
+    // A zone for all the others (it loops), and the two.
+    Bytes igen;
+    generators(igen, {{54, 1}, {43, 63 << 8}, {53, 0}, {43, 63 << 8}, {48, 200}, {51, 12}, {53, 0}, {0, 0}});
+    Bytes ibag;
+    generators(ibag, {{0, 0}, {1, 0}, {3, 0}, {7, 0}});
+    Bytes shdr;
+    for (int i = 0; i < 2; ++i) {
+        name(shdr, i ? "EOS" : "Square");
+        for (const uint32_t v : {0u, 200u, 0u, 100u, 44100u})
+            put(shdr, i ? 0 : v, 4);
+        put(shdr, 69, 1);
+        put(shdr, 0, 1);
+        put(shdr, 0, 2);
+        put(shdr, 1, 2);
+    }
+    Bytes pbag;
+    generators(pbag, {{0, 0}, {2, 0}});
+    Bytes data;
+    put(data, "sfbk");
+    const auto list = [&](std::string_view type, const std::vector<std::pair<const char *, Bytes>> &chunks) {
+        Bytes body;
+        put(body, type);
+        for (const auto &[id, bytes] : chunks)
+            chunk(body, id, bytes);
+        chunk(data, "LIST", body);
+    };
+    list("INFO", {{"ifil", {2, 0, 1, 0}}});
+    list("sdta", {{"smpl", samples}});
+    list("pdta", {{"phdr", phdr},
+                  {"pbag", pbag},
+                  {"pgen", pgen},
+                  {"inst", inst},
+                  {"ibag", ibag},
+                  {"igen", igen},
+                  {"shdr", shdr}});
+    Bytes file;
+    chunk(file, "RIFF", data);
+    return file;
+}
+
+void testSoundFont() {
+    const Bytes data = soundFont();
+    auto fonts = std::make_shared<DlsCollection>();
+    CHECK(!readInstruments(data, *fonts));
+    CHECK(fonts->waves.size() == 1 && fonts->instruments.size() == 1);
+    const DlsInstrument *square = fonts->find(0, 5);
+    CHECK(square && square->layered && square->regions.size() == 2 && square->regions[1].info.fineTune == 1200);
+    CHECK(square && square->regions[0].info.looped && square->regions[0].info.loopLength == 100);
+    SampleSynth synth(44100, fonts);
+    synth.send(0xc0, 5, 0);
+    synth.send(0x90, 57, 127); // an octave below its root: 220.5 Hz
+    measure(synth, 4410);
+    const Tone tone = measure(synth, 44100);
+    CHECK(std::abs(tone.frequency - 220.5) < 1.5);
+    CHECK(tone.level > 0.08 && tone.level < 0.25);
+    synth.send(0xb0, 120, 0);
+    CHECK(measure(synth, 100).level == 0);
+    synth.send(0x90, 64, 127); // above both zones
+    CHECK(measure(synth, 1000).level == 0);
+    for (size_t size = 0; size < data.size(); ++size) {
+        DlsCollection cut;
+        readInstruments({data.begin(), data.begin() + ptrdiff_t(size)}, cut);
+    }
+}
+
 void testMidiPlayer() {
     // A quarter of a second's rest, a note for as long, and no more.
     auto file = std::make_shared<MidiFile>();
@@ -338,5 +447,6 @@ static const reluva::test::Suite kSuite("common.unit.midi",
                                             {"MIDI files", [](const std::filesystem::path &) { testMidiFile(); }},
                                             {"sequencer", [](const std::filesystem::path &) { testSequencer(); }},
                                             {"FM synthesizer", [](const std::filesystem::path &) { testFMSynth(); }},
+                                            {"SoundFont", [](const std::filesystem::path &) { testSoundFont(); }},
                                             {"MIDI player", [](const std::filesystem::path &) { testMidiPlayer(); }},
                                         });

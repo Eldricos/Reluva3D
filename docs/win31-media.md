@@ -52,10 +52,10 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 
 | System | Now | Missing for the era |
 |---|---|---|
-| WAV (`src/audio/wav.cpp`) | PCM, IMA ADPCM | Microsoft ADPCM; A-law and mu-law |
-| Creative VOC | Nothing shared | A reader |
-| MIDI files | Nothing | A reader for `.mid` (formats 0 and 1) and `.rmi`, and a sequencer |
-| MIDI synthesis | A synthesizer for DLS instruments (`src/audio/synth.cpp`), with no General MIDI set to play | An instrument source for ordinary MIDI, and FM synthesis as an AdLib or Sound Blaster did it |
+| WAV (`src/audio/wav.cpp`) | PCM, IMA and Microsoft ADPCM, A-law, mu-law ([page](common/audio/wav.md)) | Nothing known |
+| Creative VOC | A reader ([page](common/audio/voc.md)) | Creative's own ADPCM |
+| MIDI files | A reader for `.mid` (formats 0 and 1) and `.rmi`, and a sequencer ([page](common/audio/midi.md)) | Nothing known |
+| MIDI synthesis | [FM](common/audio/fm.md), and samples from a DLS file or a [SoundFont](common/audio/soundfont.md) | The setting for a player's own file, which waits for a game that plays MIDI |
 | WINMM's MIDI (`src/emulation/x86/win32_midi.cpp`) | Answers that there's no device | `midiOut` and `midiStream` that play; the MIDI Mapper |
 | WINMM's wave output (`src/emulation/x86/wave_out.cpp`) | Opening, writing, reset, volume, callbacks; needs host threads | Pause, restart, position, looped buffers |
 | Simple sounds | Nothing | `sndPlaySound` and `PlaySound`, from files, memory and resources |
@@ -104,7 +104,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - FNT and FON fonts, drawn to CLUT8 and RGBA32;
    - a WMF player, which the help file reader then uses. Its lines, shapes
      and brushes are the drawing routines phase 4 gives GDI.
-2. **Sound files and MIDI music** (next):
+2. **Sound files and MIDI music** (done):
    - Microsoft ADPCM, A-law, mu-law and VOC;
    - the MIDI file reader, and a sequencer with tempo, looping, seeking,
      pausing and position, playing through the mixer;
@@ -114,7 +114,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - Windows 3.1's two-part MIDI files, which carry the music twice, for
      base-level devices (channels 13 to 16) and extended ones (1 to 10):
      one part is played, never both.
-3. **Movies:**
+3. **Movies** (next):
    - in AVI: uncompressed frames, Microsoft RLE, ADPCM sound, palette
      changes, and Cinepak named only in `strf`;
    - Indeo 3, then Indeo 2;
