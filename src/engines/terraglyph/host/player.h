@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <mutex>
 #include <set>
@@ -44,6 +45,13 @@ public:
     Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
     /** Stops the game and waits for its thread. */
     ~Player();
+
+    /**
+     * For the developer tools: `hook` is called on each game's thread with
+     * its process once it's made, before it's loaded; empty for none. Set
+     * before start().
+     */
+    static void setProcessHook(std::function<void(GameProcess &)> hook);
 
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
@@ -98,6 +106,7 @@ private:
     std::shared_ptr<x86::PauseGate> _pause; // the program's, from when it's made
     std::set<uint32_t> _keysHeld;
     std::set<MouseButton> _buttonsHeld;
+    bool _pointerMoved = false; // since the last frame shown
     int _pointerX = 0;
     int _pointerY = 0;
     bool _stopping = false;

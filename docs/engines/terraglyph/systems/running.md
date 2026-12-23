@@ -58,6 +58,21 @@ In order (the frames with no input):
    Phantom of the Knight(TM)\`, the folder from
    `SHGetSpecialFolderLocation`.
 6. Choosing one plays the opening film: the gang in the van, by night.
+7. The first room is the castle's drawbridge (`ROOM_P01_Drawbridge`),
+   about two minutes in. Four flags fly on the castle and four on
+   poles below; a click on a pole's flag turns it to the next, in the
+   order blue-green, green-yellow, red-yellow, checks. Which flags fly
+   is chosen at random as the room starts, from the program's own
+   clock (0x4049af). With the poles' flags made the same as the
+   castle's, the drawbridge comes down. This and what follows were
+   checked against a published walkthrough *(published)*.
+8. The fallen door is the way on (`OBJ_P01_TO_P04`, to
+   `ROOM_P04_Town`). Clicked, it writes `[Exits]` to the save and has
+   the gang say a line, that they won't go *(inferred)*, and the
+   toolbar comes up: *Main Menu*,
+   Scooby, the Scooby Snacks, the suspects, the clues and the van. A
+   snack from the box given to Shaggy (or Scooby) closes it; the door
+   clicked again, the gang walk through into the town.
 
 - **Skipping:** Escape skips the title film, straight to the Guest Book.
   Neither logo film skips, by Escape, Space or a click, and a click
@@ -69,13 +84,20 @@ In order (the frames with no input):
   from DirectInput (`GetDeviceState`, 0x43f4a0), raises it to a power
   (1.0, at 0x45f848), and adds it to where its input manager has the
   pointer (+0x144 and +0x148), held to the screen. It reads the buttons
-  there too, as they are, once a frame.
+  there too, as they are, once a frame. What's under the pointer is
+  found only when the mouse moves: an exit's pointer (a pointing hand)
+  shows, and a click on the exit is taken, only after a motion over it.
 - **Its sound** is four streams, each a DirectSound buffer it asks to
   be told of as it plays (`IDirectSoundNotify`). Each stream's thread
-  sleeps until it's given a sound (0x446860), then fills its buffer. A
-  voice that can't be played this way is never finished, and the
-  program waits for it: *Play* went no further than Shaggy's line until
-  the notifications were stood in for.
+  sleeps until it's given a sound (0x446860), then waits on a
+  notification, a second of sound apart, and fills the second just
+  played. A voice that can't be played this way is never finished, and
+  the program waits for it: *Play* went no further than Shaggy's line
+  until the notifications were stood in for. A stream ends once the end
+  of its sound lies between where it last wrote and where play is
+  (0x446c20). On a notification's offset exactly, the end is never
+  between, and the voice never ends, so the program needs to wake a
+  little after the offset is passed, as it would with a card.
 
 ## In Reluva
 
@@ -100,16 +122,20 @@ In order (the frames with no input):
 - The screen is 640 by 480.
 - **The pointer:** the program moves its pointer by the mouse's
   motion, from where it was, so the host's pointer is written into its
-  input manager instead (`GameProcess::pointTo`). That manager is found
-  from the factory at 0x474d68, at +0xc, and checked by its vtable
-  (0x45f808) before it's written. Before the manager is made, nothing
-  is written.
+  input manager instead (`GameProcess::pointTo`), a pixel short, with a
+  pixel's motion to bring it there, as it looks for what's under the
+  pointer only when the mouse moves. The host's pointer is moved that
+  pixel towards the screen's middle, so it never stops at an edge.
+  That manager is found from the factory at 0x474d68, at +0xc, and
+  checked by its vtable (0x45f808) before it's written. Before the
+  manager is made, nothing is written.
 - **The engine** runs the program on a thread of its own (`Player`),
   as Jinx's runs its own: frames are copied out as the program shows
   them, its sound is played through the mixer, and pausing suspends
   its threads. A button's or key's change is given to it once a frame,
   at most: given a press and its release in one frame, it would see
-  only the release.
+  only the release. A button's change waits a frame after the pointer
+  moves, so the program has found what's under it first.
 
 ### Running it by hand
 
@@ -140,7 +166,17 @@ real time, as a player would, with no window:
 - `-for <seconds>` is how long, 60 unless said;
 - `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then;
 - `-shots <folder>` writes a frame a second;
-- `-save <folder>` is where its saves go.
+- `-save <folder>` is where its saves go;
+- `-input <file>` follows a file as lines are added to it, for playing
+  by hand while it runs: `click x,y`, `move x,y`, `key name`, `log on`
+  (each stand-in called, with its thread and where it was called from),
+  `log some` (the same, less what every frame calls), `log off`,
+  `threads`, `at <address> [register]` (the registers each time the
+  program gets there, and the words a register points at; with
+  `-trace`, which slows it), `at off` and `quit`.
+
+A puzzle that's set up at random, as the drawbridge's flags are, can't
+be solved by clicks given beforehand: look at the frames and add lines.
 
 Signing in as SCOOBY and choosing *Spooky*:
 
@@ -157,7 +193,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   - `reluva-tool terraglyph run` on an import of the English GSP CD,
     looking at the frames it wrote;
   - `reluva-tool terraglyph play`, signing in and choosing *Spooky*,
-    on to the opening film, and finding the save written;
+    on to the opening film, and finding the save written; and with
+    `-input`, the drawbridge's flags matched, a snack given to Shaggy,
+    and the gang into the town;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -173,4 +211,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the opening film.
+- What's past the town.
+- A click on a pole's flag sometimes does nothing: in three of five
+  runs, the first click of the room's first flag was lost, with the
+  pointer moved there first *(seen, not traced)*. Whether the room
+  takes no clicks while a line is said.
+- What the gang say at each step: the runs had no sound to hear.

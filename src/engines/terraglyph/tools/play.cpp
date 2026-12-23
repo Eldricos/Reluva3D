@@ -3,20 +3,29 @@
 
 // reluva-tool's TerraGlyph command that plays the game as reluva does, on
 // a System with no window, for a time, with keys and clicks at given
-// moments (docs/engines/terraglyph/systems/running.md).
+// moments or read from a file as it's written
+// (docs/engines/terraglyph/systems/running.md).
 
 #include "common/events.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/win32.h"
 #include "engines/registry.h"
+#include "engines/terraglyph/host/game_process.h"
+#include "engines/terraglyph/host/player.h"
 #include "image/image.h"
 
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <fstream>
+#include <atomic>
 #include <map>
+#include <mutex>
+#include <set>
 #include <string>
 #include <system_error>
 #include <thread>
@@ -25,6 +34,14 @@
 namespace {
 
 using namespace reluva;
+
+const std::map<std::string, uint32_t> kKeyNames = {
+    {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
+
+uint32_t keyCode(const std::string &name) {
+    const auto found = kKeyNames.find(name);
+    return found != kKeyNames.end() ? found->second : uint32_t(uint8_t(name.empty() ? 0 : name[0]));
+}
 
 // The headless System, its clock kept with the real one, as the game's own
 // threads go on by themselves; events at given times, and a screen a
@@ -37,7 +54,44 @@ public:
     };
     std::vector<Input> inputs;
     std::filesystem::path shots;
+    // Lines read as they're added: "click x,y", "move x,y", "key name",
+    // "log on", "log some" (leaving out what every frame calls), "log off",
+    // "threads", "at address [register]", "at off" or "quit".
+    std::filesystem::path inputFile;
     uint64_t quitAt = 0;
+    // The stand-ins called, printed while it's on; the threads' state,
+    // printed when asked, from the program's own thread.
+    std::atomic<bool> logging{false};
+    std::atomic<bool> loggingSome{false};
+    std::atomic<bool> threadsAsked{false};
+    // "at": where to print the registers, and which one's words besides
+    // (-1 for none); 0 for nowhere.
+    std::atomic<uint32_t> at{0};
+    std::atomic<int> atRegister{-1};
+
+    // A click: a move there, the press, and its release a tenth of a second on.
+    void click(uint64_t ms, int x, int y) {
+        Event e;
+        e.button = MouseButton::kLeft;
+        e.mouseX = x;
+        e.mouseY = y;
+        e.type = EventType::kMouseMove;
+        add(ms, e);
+        e.type = EventType::kMouseDown;
+        e.clicks = 1;
+        add(ms, e);
+        e.type = EventType::kMouseUp;
+        e.clicks = 0;
+        add(ms + 100, e);
+    }
+    void press(uint64_t ms, uint32_t code) {
+        Event e;
+        e.key = code;
+        e.type = EventType::kKeyDown;
+        add(ms, e);
+        e.type = EventType::kKeyUp;
+        add(ms + 100, e);
+    }
 
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
@@ -53,6 +107,7 @@ public:
         writeFile(shots / name, image::encodeTga(picture));
     }
     bool pollEvent(Event &ev) override {
+        readInputFile();
         if (_next < inputs.size() && inputs[_next].at <= getMillis()) {
             ev = inputs[_next++].event;
             return true;
@@ -70,7 +125,69 @@ public:
     }
 
 private:
+    // Kept in time order from _next on, as they're added while it runs.
+    void add(uint64_t ms, const Event &e) {
+        auto at = inputs.begin() + std::ptrdiff_t(_next);
+        while (at != inputs.end() && at->at <= ms)
+            ++at;
+        inputs.insert(at, {ms, e});
+    }
+    // Each whole line added since last read, every tenth of a second.
+    void readInputFile() {
+        if (inputFile.empty() || getMillis() < _nextRead)
+            return;
+        _nextRead = getMillis() + 100;
+        std::ifstream in(inputFile, std::ios::binary);
+        if (!in || !in.seekg(std::streamoff(_inputRead)))
+            return;
+        std::string line;
+        while (std::getline(in, line)) {
+            if (in.eof())
+                break; // not yet ended
+            _inputRead += line.size() + 1;
+            char word[16] = {};
+            char name[16] = {};
+            int x = 0;
+            int y = 0;
+            if (std::sscanf(line.c_str(), "click %d,%d", &x, &y) == 2) {
+                click(getMillis(), x, y);
+            } else if (std::sscanf(line.c_str(), "move %d,%d", &x, &y) == 2) {
+                Event e;
+                e.type = EventType::kMouseMove;
+                e.mouseX = x;
+                e.mouseY = y;
+                add(getMillis(), e);
+            } else if (std::sscanf(line.c_str(), "key %15s", name) == 1) {
+                press(getMillis(), keyCode(name));
+            } else if (line == "log on" || line == "log some" || line == "log off") {
+                loggingSome = line == "log some";
+                logging = line != "log off";
+            } else if (line == "threads") {
+                threadsAsked = true;
+            } else if (line == "at off") {
+                at = 0;
+            } else if (line.rfind("at ", 0) == 0) {
+                unsigned address = 0;
+                char reg[8] = {};
+                const int n = std::sscanf(line.c_str(), "at %x %7s", &address, reg);
+                static const char *const kRegisters[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
+                int which = -1;
+                for (int r = 0; n == 2 && r < 8; ++r)
+                    if (std::string(reg) == kRegisters[r])
+                        which = r;
+                atRegister = which;
+                at = n >= 1 ? address : 0;
+            } else if (std::sscanf(line.c_str(), "%15s", word) == 1 && std::string(word) == "quit") {
+                quitAt = getMillis();
+            }
+            std::printf("[input] %s at %.1f s\n", line.c_str(), double(getMillis()) / 1000);
+            std::fflush(stdout);
+        }
+    }
+
     size_t _next = 0;
+    size_t _inputRead = 0;
+    uint64_t _nextRead = 0;
     uint64_t _lastShot = ~uint64_t(0);
     bool _quit = false;
 };
@@ -78,20 +195,25 @@ private:
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool terraglyph play <game folder> [-for seconds] [-save folder] "
-                             "[-shots folder] [-click seconds@x,y]... [-key seconds@key]...\n");
+                             "[-shots folder] [-click seconds@x,y]... [-key seconds@key]... [-input file] [-trace]\n");
         return 2;
     }
     PlayingSystem sys;
     double seconds = 60;
+    bool trace = false;
     GameTarget target;
     target.engineId = "terraglyph";
     target.gameId = "phantom";
     target.description = "Scooby-Doo! Phantom of the Knight";
     target.path = argv[2];
-    static const std::map<std::string, uint32_t> kNames = {
-        {"space", key::kSpace}, {"return", key::kReturn}, {"escape", key::kEscape}};
-    for (int a = 3; a + 1 < argc; ++a) {
+    for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
+        if (arg == "-trace") {
+            trace = true;
+            continue;
+        }
+        if (a + 1 >= argc)
+            break;
         const char *value = argv[++a];
         if (arg == "-for") {
             seconds = std::atof(value);
@@ -105,44 +227,81 @@ int cmdPlay(int argc, char **argv) {
             double at = 0;
             int x = 0;
             int y = 0;
-            if (std::sscanf(value, "%lf@%d,%d", &at, &x, &y) != 3)
-                continue;
-            Event e;
-            e.button = MouseButton::kLeft;
-            e.mouseX = x;
-            e.mouseY = y;
-            const auto ms = uint64_t(at * 1000);
-            e.type = EventType::kMouseMove;
-            sys.inputs.push_back({ms, e});
-            e.type = EventType::kMouseDown;
-            e.clicks = 1;
-            sys.inputs.push_back({ms, e});
-            e.type = EventType::kMouseUp;
-            e.clicks = 0;
-            sys.inputs.push_back({ms + 100, e});
+            if (std::sscanf(value, "%lf@%d,%d", &at, &x, &y) == 3)
+                sys.click(uint64_t(at * 1000), x, y);
         } else if (arg == "-key") {
             double at = 0;
             char name[16] = {};
-            if (std::sscanf(value, "%lf@%15s", &at, name) != 2)
-                continue;
-            const auto found = kNames.find(name);
-            const uint32_t code = found != kNames.end() ? found->second : uint32_t(uint8_t(name[0]));
-            Event e;
-            e.key = code;
-            e.type = EventType::kKeyDown;
-            sys.inputs.push_back({uint64_t(at * 1000), e});
-            e.type = EventType::kKeyUp;
-            sys.inputs.push_back({uint64_t(at * 1000) + 100, e});
+            if (std::sscanf(value, "%lf@%15s", &at, name) == 2)
+                sys.press(uint64_t(at * 1000), keyCode(name));
+        } else if (arg == "-input") {
+            sys.inputFile = value;
         }
     }
-    std::stable_sort(sys.inputs.begin(), sys.inputs.end(),
-                     [](const PlayingSystem::Input &a, const PlayingSystem::Input &b) { return a.at < b.at; });
     sys.quitAt = uint64_t(seconds * 1000);
+    // The program's threads each run on a host thread, so the log is taken
+    // in turn; repeats are counted.
+    std::mutex logMutex;
+    std::string last;
+    unsigned repeats = 0;
+    terraglyph::Player::setProcessHook([&](terraglyph::GameProcess &game) {
+        x86::Win32Process *process = &game.process();
+        // At the start of a block (a function's, a jump's target) only; it
+        // slows every jump, so only with -trace.
+        if (trace)
+            game.cpu().transferTrace = [&, process](x86::Cpu &c, uint32_t) {
+                if (!sys.at || c.eip != sys.at)
+                    return;
+                std::lock_guard<std::mutex> lock(logMutex);
+                const x86::Win32Process::Thread *t = process->currentThread();
+                std::printf("[at] %08x, thread %u:", c.eip, t ? t->id : 0);
+                static const char *const kRegisters[] = {"eax", "ecx", "edx", "ebx", "esp", "ebp", "esi", "edi"};
+                for (int r = 0; r < 8; ++r)
+                    std::printf(" %s=%08x", kRegisters[r], c.reg[r]);
+                std::printf("\n");
+                const int r = sys.atRegister;
+                if (r >= 0 && c.valid(c.reg[r], 48 * 4))
+                    for (uint32_t i = 0; i < 48; ++i)
+                        std::printf("%s+%02x=%08x%s", i % 8 ? " " : "  ", i * 4, c.read32(c.reg[r] + i * 4),
+                                    i % 8 == 7 ? "\n" : "");
+                std::fflush(stdout);
+            };
+        game.cpu().nativeTrace = [&, process](x86::Cpu &c, const std::string &name) {
+            if (sys.threadsAsked.exchange(false))
+                std::printf("%s", process->describeThreads().c_str());
+            if (!sys.logging)
+                return;
+            // What the program's loop calls each time round, or each frame.
+            static const std::set<std::string> kEveryFrame = {
+                "WINMM.dll!timeGetTime",        "USER32.dll!PeekMessageA",    "KERNEL32.dll!GlobalAlloc",
+                "KERNEL32.dll!GlobalFree",      "KERNEL32.dll!GlobalSize",    "USER32.dll!GetAsyncKeyState",
+                "USER32.dll!GetKeyboardLayout", "IMM32.dll!ImmIsIME",         "IDirectInputDevice7A::GetDeviceState",
+                "IDirectDrawSurface::Lock",     "IDirectDrawSurface::Unlock", "IDirectDrawSurface::Flip",
+                "KERNEL32.dll!TlsGetValue",     "KERNEL32.dll!GetLastError",  "KERNEL32.dll!SetLastError",
+            };
+            if (sys.loggingSome && kEveryFrame.count(name))
+                return;
+            std::lock_guard<std::mutex> lock(logMutex);
+            if (name == last) {
+                repeats++;
+                return;
+            }
+            if (repeats > 1)
+                std::printf("  (x%u)\n", repeats);
+            const x86::Win32Process::Thread *t = process->currentThread();
+            // Where it's called from: the return address, on the stack's top.
+            const uint32_t esp = c.reg[x86::Cpu::ESP];
+            std::printf("[call] %u %s <- %08x\n", t ? t->id : 0, name.c_str(), c.valid(esp, 4) ? c.read32(esp) : 0);
+            last = name;
+            repeats = 1;
+        };
+    });
     const MetaEngine *engine = findEngine("terraglyph");
     if (!engine)
         return 1;
     auto game = engine->create(sys, target);
     const Error e = game->run();
+    terraglyph::Player::setProcessHook(nullptr);
     std::printf("%d screens shown in %.1f s%s%s\n", sys.frames(), double(sys.getMillis()) / 1000, e ? ": " : "",
                 e ? e.message.c_str() : "");
     return e ? 1 : 0;
@@ -153,9 +312,9 @@ const reluva::tool::Commands
               {
                   {"play",
                    "<game folder> [-for seconds] [-save folder] [-shots folder] [-click seconds@x,y]... "
-                   "[-key seconds@key]...",
+                   "[-key seconds@key]... [-input file] [-trace]",
                    "play the game as reluva does, with no window, for a time (60 s), with clicks and keys at given "
-                   "moments, writing a screen a second",
+                   "moments or read from a file as lines are added to it, writing a screen a second",
                    cmdPlay},
               });
 

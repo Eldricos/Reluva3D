@@ -46,6 +46,20 @@ title, the Guest Book with the name spelt, the choice of how hard, and
 then the opening film; the save folder should hold `SCOOBY.sav`
 ([systems/running.md](systems/running.md#how-far-it-gets)).
 
+On past the film, the first room's flags are chosen at random, so play
+it by hand: run with `-for 3000 -input <file>` as well, look at the
+newest frame, and add lines to the file as you go:
+
+1. about two minutes in, at the drawbridge, a `click` on each pole's
+   flag (x 220, 320, 410, 480; y 250 to 262) until they match the
+   castle's, four seconds apart;
+2. `click 200,440` on the box of Scooby Snacks, then `click 515,300`
+   on Shaggy;
+3. `move 320,200`, then `click 322,200` on the fallen door.
+
+The gang should walk into the town
+([systems/running.md](systems/running.md#how-far-it-gets)).
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -53,3 +67,4 @@ then the opening film; the save folder should hold `SCOOBY.sav`
 | December 2026 | English, GSP CD | Linux | `reluva-tool import` on the CD's image, and `reluva-tool detect` on the result: the English release found |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph run` on the import: the logos, the title and the Guest Book shown |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on the import: signed in as SCOOBY, *Spooky* chosen, the opening film shown, `SCOOBY.sav` written |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |

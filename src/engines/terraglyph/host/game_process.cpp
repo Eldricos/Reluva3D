@@ -100,8 +100,17 @@ bool GameProcess::pointTo(int x, int y) {
     const uint32_t input = c.read32(factory + kInputManager);
     if (!input || !c.valid(input, kPointer + 8) || c.read32(input) != kInputVtable)
         return false;
-    c.write32(input + kPointer, uint32_t(std::clamp(x, 0, kScreenWidth - 1)));
-    c.write32(input + kPointer + 4, uint32_t(std::clamp(y, 0, kScreenHeight - 1)));
+    // A pixel short, then a pixel's motion: it looks for what's under the
+    // pointer only when the mouse moves, and an exit takes a click only
+    // once its pointer is shown.
+    x = std::clamp(x, 0, kScreenWidth - 1);
+    y = std::clamp(y, 0, kScreenHeight - 1);
+    // Towards the middle, so the host's pointer, held to the window, has
+    // room to move.
+    const int step = _process->cursorX < kScreenWidth / 2 ? 1 : -1;
+    c.write32(input + kPointer, uint32_t(std::clamp(x - step, 0, kScreenWidth - 1)));
+    c.write32(input + kPointer + 4, uint32_t(y));
+    _process->mouseMoveTo(_process->cursorX + step, _process->cursorY);
     return true;
 }
 

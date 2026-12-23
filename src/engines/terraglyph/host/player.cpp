@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <utility>
 
 namespace reluva::terraglyph {
 
@@ -35,6 +36,16 @@ void Player::start() {
 
 void Player::input(const Event &event) {
     std::lock_guard<std::mutex> lock(_mutex);
+    // A button's change elsewhere than the pointer is: the pointer goes
+    // there first, as the program moves it only by motion.
+    if ((event.type == EventType::kMouseDown || event.type == EventType::kMouseUp) &&
+        (event.mouseX != _pointerX || event.mouseY != _pointerY)) {
+        Event move;
+        move.type = EventType::kMouseMove;
+        move.mouseX = event.mouseX;
+        move.mouseY = event.mouseY;
+        _events.push_back(move);
+    }
     _events.push_back(event);
     switch (event.type) {
     case EventType::kKeyDown:
@@ -119,8 +130,23 @@ bool Player::finished(bool &ended, std::string &error) {
     return _finished;
 }
 
+namespace {
+
+std::function<void(GameProcess &)> &processHook() {
+    static std::function<void(GameProcess &)> hook;
+    return hook;
+}
+
+} // namespace
+
+void Player::setProcessHook(std::function<void(GameProcess &)> hook) {
+    processHook() = std::move(hook);
+}
+
 void Player::work() {
     GameProcess game(_dir, _saveDir, _mixer);
+    if (processHook())
+        processHook()(game);
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);
@@ -177,22 +203,28 @@ void Player::drain(bool frameShown) {
     x86::Win32Process &p = _game->process();
     // The program reads DirectInput's state, not its changes, once a frame
     // (0x43f4a0): a press and its release in one frame would leave it only
-    // the release to see. So one button or key change a frame.
+    // the release to see. So one button or key change a frame. It finds
+    // what's under the pointer a frame before it acts on a button, so a
+    // button's change waits a frame after the pointer moves.
     std::deque<Event> events;
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _cursorShown = p.cursorShown();
         while (!_events.empty()) {
             const EventType type = _events.front().type;
-            const bool change = type == EventType::kMouseDown || type == EventType::kMouseUp ||
-                                type == EventType::kKeyDown || type == EventType::kKeyUp;
-            if (change && !frameShown)
+            const bool button = type == EventType::kMouseDown || type == EventType::kMouseUp;
+            const bool change = button || type == EventType::kKeyDown || type == EventType::kKeyUp;
+            if (change && (!frameShown || (button && _pointerMoved)))
                 break;
             events.push_back(_events.front());
             _events.pop_front();
+            if (type == EventType::kMouseMove)
+                _pointerMoved = true;
             if (change)
                 break;
         }
+        if (frameShown)
+            _pointerMoved = false;
     }
     for (const Event &ev : events) {
         switch (ev.type) {
@@ -201,7 +233,6 @@ void Player::drain(bool frameShown) {
             break;
         case EventType::kMouseDown:
         case EventType::kMouseUp: {
-            _game->pointTo(ev.mouseX, ev.mouseY);
             const int button = ev.button == MouseButton::kLeft     ? 0
                                : ev.button == MouseButton::kRight  ? 1
                                : ev.button == MouseButton::kMiddle ? 2

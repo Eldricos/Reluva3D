@@ -17,6 +17,10 @@ None yet.
 - TerraGlyph's logo shows a white band across its top as it turns red;
   to settle, by the film's frames decoded by themselves
   ([systems/running.md](systems/running.md#open-questions)).
+- The drawbridge's first flag sometimes takes no notice of its first
+  click; to settle, by the room's click handling in the code, or a run
+  logged from the room's start
+  ([systems/running.md](systems/running.md#open-questions)).
 
 ## Inferred
 

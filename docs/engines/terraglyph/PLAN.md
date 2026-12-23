@@ -20,8 +20,9 @@ Each phase ends with something that runs, is tested and is committed.
    CD drive ([systems/running.md](systems/running.md)). Done: every
    function the two import stood in for; the engine's player (its
    thread, its frames shown, the pointer and input, pause, sound
-   through the mixer); a run tool and a play tool. It signs in and
-   reaches the opening film. Next: playing on through the game, and
+   through the mixer); a run tool and a play tool, which can be played
+   by hand as it runs. It signs in, and the first room's puzzle is
+   solved, through to the town. Next: playing on through the game, and
    listening to its sound.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)

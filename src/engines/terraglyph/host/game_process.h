@@ -51,8 +51,9 @@ public:
     /**
      * Puts the program's own pointer at (x, y) on the screen, as a mouse
      * moved there would. Its pointer takes DirectInput's motion from where
-     * it put it last, which the host's own pointer can't follow, so the
-     * motion isn't given. On the program's thread only.
+     * it put it last, which the host's own pointer can't follow, so it's
+     * put a pixel short and given a pixel's motion. On the program's
+     * thread only.
      * @return False before the program has made its input manager.
      */
     bool pointTo(int x, int y);
