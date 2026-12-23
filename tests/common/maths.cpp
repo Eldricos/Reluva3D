@@ -128,33 +128,33 @@ void check(const char *name, uint64_t asDouble, uint64_t asFloat, uint64_t wantD
         test::fail(std::string(name) + " of floats isn't what it is on other systems");
 }
 
-#define ONE(name, wantDouble, wantFloat)                                                                               \
-    check(#name, sumOf<double>([](double x) { return maths::name(x); }),                                               \
-          sumOf<float>([](float x) { return maths::name(x); }), wantDouble, wantFloat)
-#define TWO(name, wantDouble, wantFloat)                                                                               \
-    check(#name, sumOf2<double>([](double x, double y) { return maths::name(x, y); }),                                 \
-          sumOf2<float>([](float x, float y) { return maths::name(x, y); }), wantDouble, wantFloat)
-
-void testSameEverywhere() {
-    ONE(acos, 0xf74879eee728f611, 0x48f7a1186851ecc8);
-    ONE(asin, 0x6f0a93d222ff6e66, 0x5006727e385c7cf3);
-    ONE(atan, 0x13729c4b1c7434c7, 0x14cfc9ac990c83b3);
-    ONE(cos, 0x8770e1c8dbc36c4f, 0x3d950892b5ef93d6);
-    ONE(exp, 0x52c30b4131fa90e4, 0xf69eae40da60eee0);
-    ONE(exp2, 0x17b7800f43b55eea, 0xe6aae34277a16054);
-    ONE(log, 0xd97fee74e6cecbcf, 0xe0550832435a1ad0);
-    ONE(log10, 0xbf154bd1b35d1122, 0x18769e5971477d26);
-    ONE(log1p, 0x38deb00bba7dc6ea, 0x2bd2137131e01fd8);
-    ONE(log2, 0x745e9d59fae931b1, 0x92a48f243e63e7d5);
-    ONE(sin, 0xc71402a867a12cff, 0x4a278eda37bed719);
-    ONE(tan, 0x8eaecd43e6bc25fa, 0x38f74929f5f2e890);
-    TWO(atan2, 0x29875a7f3aeedab0, 0x88d91c8951a581a3);
-    TWO(hypot, 0x2aa5fa4ed4fdfb02, 0x544b178fa5d59fb6);
-    TWO(pow, 0x2a5ff63eeef16149, 0x85b13fb8dbe69ccf);
+template<typename F>
+void one(const char *name, F f, uint64_t wantDouble, uint64_t wantFloat) {
+    check(name, sumOf<double>(f), sumOf<float>(f), wantDouble, wantFloat);
 }
 
-#undef ONE
-#undef TWO
+template<typename F>
+void two(const char *name, F f, uint64_t wantDouble, uint64_t wantFloat) {
+    check(name, sumOf2<double>(f), sumOf2<float>(f), wantDouble, wantFloat);
+}
+
+void testSameEverywhere() {
+    one("acos", [](auto x) { return maths::acos(x); }, 0xf74879eee728f611, 0x48f7a1186851ecc8);
+    one("asin", [](auto x) { return maths::asin(x); }, 0x6f0a93d222ff6e66, 0x5006727e385c7cf3);
+    one("atan", [](auto x) { return maths::atan(x); }, 0x13729c4b1c7434c7, 0x14cfc9ac990c83b3);
+    one("cos", [](auto x) { return maths::cos(x); }, 0x8770e1c8dbc36c4f, 0x3d950892b5ef93d6);
+    one("exp", [](auto x) { return maths::exp(x); }, 0x52c30b4131fa90e4, 0xf69eae40da60eee0);
+    one("exp2", [](auto x) { return maths::exp2(x); }, 0x17b7800f43b55eea, 0xe6aae34277a16054);
+    one("log", [](auto x) { return maths::log(x); }, 0xd97fee74e6cecbcf, 0xe0550832435a1ad0);
+    one("log10", [](auto x) { return maths::log10(x); }, 0xbf154bd1b35d1122, 0x18769e5971477d26);
+    one("log1p", [](auto x) { return maths::log1p(x); }, 0x38deb00bba7dc6ea, 0x2bd2137131e01fd8);
+    one("log2", [](auto x) { return maths::log2(x); }, 0x745e9d59fae931b1, 0x92a48f243e63e7d5);
+    one("sin", [](auto x) { return maths::sin(x); }, 0xc71402a867a12cff, 0x4a278eda37bed719);
+    one("tan", [](auto x) { return maths::tan(x); }, 0x8eaecd43e6bc25fa, 0x38f74929f5f2e890);
+    two("atan2", [](auto x, auto y) { return maths::atan2(x, y); }, 0x29875a7f3aeedab0, 0x88d91c8951a581a3);
+    two("hypot", [](auto x, auto y) { return maths::hypot(x, y); }, 0x2aa5fa4ed4fdfb02, 0x544b178fa5d59fb6);
+    two("pow", [](auto x, auto y) { return maths::pow(x, y); }, 0x2a5ff63eeef16149, 0x85b13fb8dbe69ccf);
+}
 
 // What the code outside this library relies on being exact everywhere
 // too: IEEE 754's operations, and <cmath>'s that C defines exactly.
@@ -188,32 +188,32 @@ void testAccuracy() {
         worstFloat = std::max(worstFloat, std::fabs(double(got) - want) / std::max(std::fabs(want), 1e-30));
     };
     // NOLINTBEGIN(reluva-maths): the system's own functions are what it compares with
-#define BOTH(name, x)                                                                                                  \
-    near(maths::name(x), std::name(x));                                                                                \
-    nearFloat(maths::name(float(x)), std::name(double(float(x))))
+    const auto both = [&near, &nearFloat](auto ours, auto system, double x) {
+        near(ours(x), system(x));
+        nearFloat(ours(float(x)), system(double(float(x))));
+    };
     for (int i = 0; i < kEach / 10; ++i) {
         const double unit = n.within(1);
         const double any = n.within(64);
         const double positive = std::fabs(any) + 1.0 / 1024;
-        BOTH(acos, unit);
-        BOTH(asin, unit);
-        BOTH(atan, any);
-        BOTH(cos, any);
-        BOTH(exp, any);
-        BOTH(exp2, any);
-        BOTH(log, positive);
-        BOTH(log10, positive);
-        BOTH(log1p, positive);
-        BOTH(log2, positive);
-        BOTH(sin, any);
-        BOTH(tan, any);
+        both([](auto x) { return maths::acos(x); }, [](double x) { return std::acos(x); }, unit);
+        both([](auto x) { return maths::asin(x); }, [](double x) { return std::asin(x); }, unit);
+        both([](auto x) { return maths::atan(x); }, [](double x) { return std::atan(x); }, any);
+        both([](auto x) { return maths::cos(x); }, [](double x) { return std::cos(x); }, any);
+        both([](auto x) { return maths::exp(x); }, [](double x) { return std::exp(x); }, any);
+        both([](auto x) { return maths::exp2(x); }, [](double x) { return std::exp2(x); }, any);
+        both([](auto x) { return maths::log(x); }, [](double x) { return std::log(x); }, positive);
+        both([](auto x) { return maths::log10(x); }, [](double x) { return std::log10(x); }, positive);
+        both([](auto x) { return maths::log1p(x); }, [](double x) { return std::log1p(x); }, positive);
+        both([](auto x) { return maths::log2(x); }, [](double x) { return std::log2(x); }, positive);
+        both([](auto x) { return maths::sin(x); }, [](double x) { return std::sin(x); }, any);
+        both([](auto x) { return maths::tan(x); }, [](double x) { return std::tan(x); }, any);
         near(maths::atan2(any, unit), std::atan2(any, unit));
         near(maths::hypot(any, unit), std::hypot(any, unit));
         near(maths::pow(positive, unit), std::pow(positive, unit));
         nearFloat(maths::hypot(float(any), float(unit), 3.0f),
                   std::hypot(double(float(any)), double(float(unit)), 3.0));
     }
-#undef BOTH
     // NOLINTEND(reluva-maths)
     std::printf("  worst: %.3g of a double, %.3g of a float\n", worst, worstFloat);
     CHECK(worst < 1e-15);

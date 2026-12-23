@@ -19,17 +19,16 @@
  */
 namespace reluva::maths {
 
+/** Whether these are all numbers, and no long double: its size differs between systems. */
+template<typename... T>
+inline constexpr bool kNumbers = ((std::is_arithmetic_v<T> && !std::is_same_v<T, long double>) && ...);
+
 /** The type <cmath> computes in for these arguments: float if all are, else double. */
 template<typename... T>
-using Result = std::conditional_t<(std::is_same_v<T, float> && ...), float, double>;
-
-/** Only numbers, and no long double: its size differs between systems. */
-template<typename... T>
-concept Numbers = ((std::is_arithmetic_v<T> && !std::is_same_v<T, long double>) && ...);
+using Result = std::enable_if_t<kNumbers<T...>, std::conditional_t<(std::is_same_v<T, float> && ...), float, double>>;
 
 /** The angle whose cosine is `x`, 0 to pi. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> acos(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_acosf(x);
@@ -39,7 +38,6 @@ inline Result<T> acos(T x) {
 
 /** The angle whose sine is `x`, -pi/2 to pi/2. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> asin(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_asinf(x);
@@ -49,7 +47,6 @@ inline Result<T> asin(T x) {
 
 /** The angle whose tangent is `x`, -pi/2 to pi/2. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> atan(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_atanf(x);
@@ -59,7 +56,6 @@ inline Result<T> atan(T x) {
 
 /** The cosine of `x`, in radians. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> cos(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_cosf(x);
@@ -69,7 +65,6 @@ inline Result<T> cos(T x) {
 
 /** e to the power `x`. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> exp(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_expf(x);
@@ -79,7 +74,6 @@ inline Result<T> exp(T x) {
 
 /** 2 to the power `x`. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> exp2(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_exp2f(x);
@@ -89,7 +83,6 @@ inline Result<T> exp2(T x) {
 
 /** The natural logarithm of `x`. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> log(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_logf(x);
@@ -99,7 +92,6 @@ inline Result<T> log(T x) {
 
 /** The logarithm of `x` to base 10. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> log10(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_log10f(x);
@@ -109,7 +101,6 @@ inline Result<T> log10(T x) {
 
 /** The natural logarithm of 1 + `x`, accurate near 0. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> log1p(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_log1pf(x);
@@ -119,7 +110,6 @@ inline Result<T> log1p(T x) {
 
 /** The logarithm of `x` to base 2. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> log2(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_log2f(x);
@@ -129,7 +119,6 @@ inline Result<T> log2(T x) {
 
 /** The sine of `x`, in radians. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> sin(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_sinf(x);
@@ -139,7 +128,6 @@ inline Result<T> sin(T x) {
 
 /** The tangent of `x`, in radians. */
 template<typename T>
-    requires Numbers<T>
 inline Result<T> tan(T x) {
     if constexpr (std::is_same_v<T, float>)
         return reluva_musl_tanf(x);
@@ -149,7 +137,6 @@ inline Result<T> tan(T x) {
 
 /** The angle of the point (`x`, `y`), -pi to pi. */
 template<typename T, typename U>
-    requires Numbers<T, U>
 inline Result<T, U> atan2(T y, U x) {
     if constexpr (std::is_same_v<Result<T, U>, float>)
         return reluva_musl_atan2f(y, x);
@@ -159,7 +146,6 @@ inline Result<T, U> atan2(T y, U x) {
 
 /** The length of (`x`, `y`), without overflowing on the way. */
 template<typename T, typename U>
-    requires Numbers<T, U>
 inline Result<T, U> hypot(T x, U y) {
     if constexpr (std::is_same_v<Result<T, U>, float>)
         return reluva_musl_hypotf(x, y);
@@ -169,7 +155,6 @@ inline Result<T, U> hypot(T x, U y) {
 
 /** `x` to the power `y`. */
 template<typename T, typename U>
-    requires Numbers<T, U>
 inline Result<T, U> pow(T x, U y) {
     if constexpr (std::is_same_v<Result<T, U>, float>)
         return reluva_musl_powf(x, y);
@@ -179,7 +164,6 @@ inline Result<T, U> pow(T x, U y) {
 
 /** The length of (`x`, `y`, `z`): in doubles for floats, which can't overflow there. */
 template<typename T, typename U, typename V>
-    requires Numbers<T, U, V>
 inline Result<T, U, V> hypot(T x, U y, V z) {
     if constexpr (std::is_same_v<Result<T, U, V>, float>)
         return float(std::sqrt(double(x) * double(x) + double(y) * double(y) + double(z) * double(z)));
