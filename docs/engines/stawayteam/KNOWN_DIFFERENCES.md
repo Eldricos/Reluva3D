@@ -62,6 +62,12 @@ None yet.
 - **The game's options** are kept in `options.ini` where Reluva keeps
   the game's files, not where the game keeps them
   ([systems/menus.md](systems/menus.md#the-settings-window)).
+- **Saved games** are kept where Reluva keeps the game's files: its own
+  in `Save Games`, and each again in the original's format in `Save
+  Game`, not in the game's folder as the original keeps them (`0x640008`).
+  The original's saves in the game's folder are still listed to load;
+  to play Reluva's in the original, copy its `Save Game` files into the
+  game's ([systems/menus.md](systems/menus.md#in-reluva)).
 - **A voice-over playing as the game's saved** goes on from where it
   was as Reluva's save is loaded; the original's saves name none
   ([systems/menus.md](systems/menus.md#in-reluva)).

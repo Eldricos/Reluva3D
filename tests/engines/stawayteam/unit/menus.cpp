@@ -1116,6 +1116,22 @@ void testSaveScreen(const std::filesystem::path &tmp) {
     CHECK(load.saves()[0].second.picture.w == 129 && load.saves()[0].second.picture.h == 97);
     CHECK(load.handleEvent(enter, nullptr) == SaveGameScreen::Choice::kLoad && load.chosen().campaign.mission == 3 &&
           load.chosen().state == std::vector<uint8_t>{7});
+    // The original's saves, from the install's Save Game and from Reluva's
+    // copies for it, after Reluva's; the copy of a save of Reluva's, the
+    // same name at the same time, listed once.
+    auto original = [](const std::filesystem::path &dsc, const char *name, const char *time) {
+        std::filesystem::create_directories(dsc.parent_path());
+        std::ofstream(dsc, std::ios::binary)
+            << "CSaveGameDescription\r\n{\r\n\tVersion=2\r\n\tMission Time=" << time
+            << "\r\n\tTotal Time=1\r\n\tMission=Mission 01/Mission 01\r\n\tMission Desc=" << name << "\r\n}\r\n";
+    };
+    original(tmp / "install" / "Save Game" / "SaveGame01.DSC", "Played in the original", "5");
+    original(tmp / "Save Game" / "SaveGame01.DSC", "Mission 03: The Tower", "0");
+    original(tmp / "Save Game" / "SaveGame02.DSC", "Another copy", "7");
+    SaveGameScreen both(data, rules, SaveGameScreen::Mode::kLoad, folder);
+    both.addOriginals({tmp / "install" / "Save Game", tmp / "Save Game"});
+    CHECK(both.saves().size() == 3 && both.saves()[0].second.original.empty() &&
+          both.saves()[1].second.name == "Played in the original" && both.saves()[2].second.name == "Another copy");
 }
 
 void testMusic() {

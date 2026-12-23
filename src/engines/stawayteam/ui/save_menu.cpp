@@ -98,8 +98,8 @@ void SaveGameScreen::refresh() {
     // The original's saves too, but those Reluva wrote as it saved its
     // own (MainMenu::writeOriginal): the same name at the same moment.
     const size_t own = _saves.size();
-    if (_mode == Mode::kLoad && !_originals.empty())
-        for (auto &save : listOriginalSaves(_originals)) {
+    for (const auto &folder : _mode == Mode::kLoad ? _originals : std::vector<std::filesystem::path>{})
+        for (auto &save : listOriginalSaves(folder)) {
             const auto same = std::find_if(_saves.begin(), _saves.begin() + std::ptrdiff_t(own), [&](const auto &s) {
                 return s.second.name == save.second.name &&
                        std::abs(s.second.missionTime - save.second.missionTime) < 0.01f;

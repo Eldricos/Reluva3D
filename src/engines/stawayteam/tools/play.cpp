@@ -451,8 +451,8 @@ int cmdMissionPlay(int argc, char **argv) {
             c.options.pauseWhenHit = false;
     }
     c.screen.create(640, 480, PixelFormat::kRGBA32);
-    c.menu =
-        std::make_unique<MainMenu>(c.sys, c.screen, c.data, game, rules, c.options, nullptr, mission, out / "saves");
+    c.menu = std::make_unique<MainMenu>(c.sys, c.screen, c.data, game, rules, c.options, nullptr, mission,
+                                        out / "saves", out / "Save Game");
     c.thread = std::thread([&c] { c.menu->run(); });
     Player player(c, out, scriptPath.parent_path());
     for (const Line &line : script)

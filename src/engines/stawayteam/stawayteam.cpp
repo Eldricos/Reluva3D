@@ -139,9 +139,13 @@ public:
             if (const auto it = _target.settings.find(kFirstMission); it != _target.settings.end())
                 firstMission = std::clamp(std::atoi(it->second.c_str()), 1, kMissions);
         // Saved games in Save Games where Reluva keeps the game's files, as
-        // the game keeps them by its own (0x501a4a).
+        // the game keeps them by its own (0x501a4a); each written again for
+        // the original program in Save Game beside it, not in the install,
+        // so Backup takes them and the game's folder is left as it was.
+        const bool saves = !_target.savePath.empty();
         MainMenu menu(_sys, screen, _data, _target.path, _rules, options, sound, firstMission,
-                      _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "Save Games");
+                      saves ? _target.savePath / "Save Games" : std::filesystem::path(),
+                      saves ? _target.savePath / "Save Game" : std::filesystem::path());
         menu.run();
         return Error::success();
     }

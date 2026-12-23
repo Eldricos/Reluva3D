@@ -966,7 +966,8 @@ one, not yet loaded by the program *(inferred)*:
   RESTART; not as a save's loaded, nor in a network game. A start save of the original's has no
   maps, so loads the same way.
 - **The original's saves** (`game/original_save.cpp`): the load screen
-  lists those in `Save Game` in the game's folder after Reluva's, by
+  lists those in `Save Game` in the game's folder, then those Reluva
+  wrote for the program (below), after Reluva's own, by
   their `.DSC`s, their name its `Mission Desc`, mission time and picture
   as above; DELETE GAME is off for them. Loading one reads its `.sav`: the
   mission, score and items found from its `CStarTrekSaveData`, the time
@@ -997,8 +998,11 @@ one, not yet loaded by the program *(inferred)*:
 - **Writing the original's saves** (`game/original_write.cpp`,
   `ui/map_original.cpp`, `MainMenu::writeOriginal`): each of Reluva's
   saves is written again for the program, as the first free
-  `SaveGameNN` in `Save Game`, as [above](#writing-the-originals-saves)
-  says; the load screen lists it once, Reluva's own beside it. Not
+  `SaveGameNN` in `Save Game` where Reluva keeps the game's files,
+  beside `Save Games`, not in the game's folder, so that Backup takes it
+  and the install is left as it was; copied into the game's own `Save
+  Game`, the program loads it, as [above](#writing-the-originals-saves)
+  says. The load screen lists it once, Reluva's own beside it. Not
   written: the officers' orders under way, whose AI's fields aren't
   known, so they stand where they are.
 

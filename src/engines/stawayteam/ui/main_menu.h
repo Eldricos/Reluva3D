@@ -109,11 +109,14 @@ public:
      * install's movies, the settings window changing `options`; `sys`,
      * `screen`, `data`, `options` and `mixer` (nullptr: no sound) must
      * outlive it. A new game starts at mission `firstMission` (1 to 18).
-     * Games are saved in `saves` (none without it).
+     * Games are saved in `saves` (none without it), and each again in the
+     * original program's format in `originalSaves` (none without it). The
+     * load screen lists the original's saves from there and from the
+     * install's `Save Game`.
      */
     MainMenu(System &sys, Surface &screen, const Archive &data, const std::filesystem::path &install,
              const TextObject &rules, GameOptions &options, audio::Mixer *mixer, int firstMission = 1,
-             std::filesystem::path saves = {});
+             std::filesystem::path saves = {}, std::filesystem::path originalSaves = {});
     ~MainMenu();
 
     /** The map shown, once a mission's begun; nullptr before. */
@@ -223,6 +226,7 @@ private:
     Campaign _campaign;
     Campaign _missionStart;
     std::filesystem::path _saves;
+    std::filesystem::path _originalSaves; // where each save is written again for the original; empty for none
     std::unique_ptr<SaveGameScreen> _saveScreen;
     std::unique_ptr<ChooseNetGameScreen> _chooseNetGame;
     std::unique_ptr<NetLobbyScreen> _netLobby;

@@ -123,9 +123,10 @@ void ConfirmDialog::draw(Surface &screen) const {
 
 MainMenu::MainMenu(System &sys, Surface &screen, const Archive &data, const std::filesystem::path &install,
                    const TextObject &rules, GameOptions &options, audio::Mixer *mixer, int firstMission,
-                   std::filesystem::path saves)
+                   std::filesystem::path saves, std::filesystem::path originalSaves)
     : _sys(sys), _screen(screen), _data(data), _install(install), _rules(rules), _options(options), _mixer(mixer),
-      _loading(data), _music(data, mixer), _firstMission(firstMission), _saves(std::move(saves)) {
+      _loading(data), _music(data, mixer), _firstMission(firstMission), _saves(std::move(saves)),
+      _originalSaves(std::move(originalSaves)) {
     (void)_pointer.loadFile(data, kPointer);
     const TextObject *menu = menuDefinition(rules, "Main Menu");
     const TextObject *nernies = menu ? menu->object("Nernie") : nullptr;
@@ -527,8 +528,14 @@ void MainMenu::openSaveScreen(SaveGameScreen::Mode mode) {
     _saveScreen = std::make_unique<SaveGameScreen>(_data, _rules, mode, _saves, std::move(save));
     // The game's own saves, in Save Game in its folder (0x640008; "Save
     // Games" is only the list's name, 0x501a49), to load too.
-    if (mode == SaveGameScreen::Mode::kLoad && !_install.empty())
-        _saveScreen->addOriginals(_install / "Save Game");
+    // The original's own saves, from the install, and Reluva's copies for it.
+    std::vector<std::filesystem::path> originals;
+    if (!_install.empty())
+        originals.push_back(_install / "Save Game");
+    if (!_originalSaves.empty())
+        originals.push_back(_originalSaves);
+    if (mode == SaveGameScreen::Mode::kLoad)
+        _saveScreen->addOriginals(std::move(originals));
 }
 
 void MainMenu::loadGame(const SaveGame &save) {
@@ -610,7 +617,7 @@ void MainMenu::loadOriginal(const SaveGame &save) {
 }
 
 void MainMenu::writeOriginal(const SaveGame &save) {
-    if (_install.empty() || !_mapScreen || _maps.empty())
+    if (_originalSaves.empty() || !_mapScreen || _maps.empty())
         return;
     char mission[64];
     std::snprintf(mission, sizeof mission, "Mission %02d/Mission %02d", _mission.number, _mission.number);
@@ -687,7 +694,7 @@ void MainMenu::writeOriginal(const SaveGame &save) {
     out.missionTime = state.missionTime;
     out.clock = clock;
     out.picture = save.picture;
-    const std::filesystem::path dsc = freeOriginalSavePath(_install / "Save Game");
+    const std::filesystem::path dsc = freeOriginalSavePath(_originalSaves);
     if (Error err = writeOriginalGame(dsc, out))
         log::warning("Saving for the original program: %s", err.message.c_str());
 }

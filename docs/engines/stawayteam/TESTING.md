@@ -64,7 +64,8 @@ clicks are the retail `Rules.txt`'s.
 folder>` plays the game with no window or sound, by a script, to compare
 a mission with a recording of the original
 (`src/engines/stawayteam/tools/play.cpp`). The game's own saves go in
-the output folder's `saves`, with its screenshots and nothing else.
+the output folder's `saves`, and their copies for the original program
+in its `Save Game`, with its screenshots and nothing else.
 
 The script has a command a line, `#` starting a comment. They run one
 after another as fast as they can; only `wait` lets time pass, at the
