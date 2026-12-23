@@ -74,3 +74,4 @@ was made in.
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play` on the import: signed in as SCOOBY, *Spooky* chosen, the opening film shown, `SCOOBY.sav` written |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: the drawbridge's flags matched, a snack given to Shaggy, and the gang through the fallen door into the town |
 | December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the import: on from the town into the hall of doors, the armoury (the duster taken), the throne room (given to Jane) and the dining room; then a new run on that save, SCOOBY picked and *Play*, straight to the throne room |
+| December 2026 | English, GSP CD | Linux | `reluva-tool terraglyph play -input` on the throne room's save: on to the dining room, Maria's trays balanced (each dish let go above its tray), Maria added to the suspects, `MariaPuzzle=Yes` saved |

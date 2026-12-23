@@ -81,7 +81,19 @@ In order (the frames with no input):
    duster is given to her; and, once the jester has appeared and been
    clicked, the left door to the dining room (`ROOM_P12_Dining_Room`),
    where Maria's trays are balanced with bowls and cups picked up and
-   put down by clicks.
+   put down by clicks. Balanced, the dining room's table is shown, and
+   Maria is added to the suspects (`Suspect0=MARIA`, `MariaPuzzle=Yes`).
+
+- **Maria's trays** (from the code): each dish is made with a colour
+  (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
+  (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
+  says. A tray is a stack, and only its top dish can be taken
+  (0x429270). A dish taken follows the pointer, and is let go with the
+  pointer's speed (0x428340); it falls, and lands on a tray only if it
+  was let go above that tray's top dish (0x427e71), so, with dishes on
+  it, above the tray. Let go lower, it falls to the floor. The dishes
+  are chosen at random: in two runs, two bowls and four cups, so a bowl
+  and two cups a side.
 
 - **The save** is written as the gang move between rooms: `[Game]`
   holds `StartRoom`, the clues and suspects, the films seen and the
@@ -213,8 +225,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     on to the opening film, and finding the save written; and with
     `-input`, the drawbridge's flags matched, a snack given to Shaggy,
     and the gang into the town, the castle's hall of doors, the
-    armoury, the throne room and the dining room; and a save from the
-    throne room loaded in a new run;
+    armoury, the throne room and the dining room, with Maria's trays
+    balanced; and a save from the throne room loaded in a new run;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -230,8 +242,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the dining room: the last two cups on Maria's trays were
-  put back on the floor each time, perhaps for the spoons' weight.
+- What's past the dining room.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
