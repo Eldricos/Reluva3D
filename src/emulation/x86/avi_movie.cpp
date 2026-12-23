@@ -20,9 +20,19 @@ bool AviMovie::open(std::vector<uint8_t> file) {
     _file = std::make_shared<const std::vector<uint8_t>>(std::move(file));
     _decoder = std::make_unique<avi::Decoder>();
     if (!_decoder->load(std::make_unique<MemoryReadStream>(_file, 0, uint32_t(_file->size()))) ||
-        !_decoder->canDecode() || _decoder->frameCount() == 0)
+        _decoder->frameCount() == 0)
         return false;
     const avi::Decoder &d = *_decoder;
+    _indeo.reset();
+    if (d.videoCodec() == avi::fourcc("IV50") || d.videoCodec() == avi::fourcc("iv50")) {
+        if (d.width() <= 0 || d.height() <= 0)
+            return false;
+        _indeo.emplace();
+        _indeoShown = -1;
+        _indeoPicture.create(d.width(), d.height(), PixelFormat::kRGBA32);
+    } else if (!d.canDecode()) {
+        return false;
+    }
     if (!d.hasAudio() || (d.audioBits() != 16 && d.audioBits() != 8) || d.audioChannels() <= 0)
         return true;
     _sound = std::make_shared<audio::Sound>();
@@ -42,6 +52,8 @@ bool AviMovie::open(std::vector<uint8_t> file) {
 
 bool AviMovie::show(int frame) {
     frame = std::clamp(frame, 0, frames() - 1);
+    if (_indeo)
+        return showIndeo(frame);
     // An earlier one is decoded again from the start.
     if (frame < _decoder->currentFrame()) {
         _decoder = std::make_unique<avi::Decoder>();
@@ -53,8 +65,29 @@ bool AviMovie::show(int frame) {
     return changed;
 }
 
+bool AviMovie::showIndeo(int frame) {
+    if (frame == _indeoShown)
+        return false;
+    // An earlier one is decoded again from the start.
+    if (frame < _indeoShown) {
+        _indeo.emplace();
+        _indeoShown = -1;
+    }
+    std::vector<uint8_t> data;
+    bool decoded = false;
+    while (_indeoShown < frame)
+        // The picture stays for a dropped frame, and for a damaged one until the next key frame mends it.
+        if (_decoder->readFrame(++_indeoShown, data) && !data.empty() && !_indeo->decode(data.data(), data.size()))
+            decoded = true;
+    // The picture's size is the stream's own to say: one unlike the film's wouldn't fit.
+    if (!decoded || _indeo->width() != width() || _indeo->height() != height())
+        return false;
+    _indeo->rgba(_indeoPicture.pixels.data(), _indeoPicture.pitch);
+    return true;
+}
+
 void AviMovie::draw(Win32Process &process, uint32_t window, const std::array<int, 4> &to) const {
-    const Surface &s = _decoder->surface();
+    const Surface &s = picture();
     const auto [left, top, w, h] = to;
     if (s.w <= 0 || s.h <= 0 || w <= 0 || h <= 0)
         return;
