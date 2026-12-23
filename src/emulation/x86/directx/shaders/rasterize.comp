@@ -37,14 +37,19 @@ const int sZTest = 0, sZWrite = 1, sZFunc = 2, sZMax = 3, sZMask = 4, sAlphaTest
 const int sAlphaRef = 7, sBlend = 8, sSrcBlend = 9, sDestBlend = 10, sFog = 11, sFogTableMode = 12;
 const int sFogStart = 13, sFogEnd = 14, sFogDensity = 15, sFogByZ = 16, sFogColor = 17, sColorKey = 21;
 const int sSpecular = 22, sFlat = 23, sFactor = 24, sStages = 28, sTarget = 29, sBound = 30;
-const int sStage = 32, sStageWords = 9;
+// The stencil's: its mask in the depth buffer's pixels (0: none kept), its
+// shift; the operations, the function, the reference and the masks.
+const int sStencil = 31, sStencilMask = 32, sStencilShift = 33, sStencilFail = 34, sStencilZFail = 35;
+const int sStencilPass = 36, sStencilFunc = 37, sStencilRef = 38, sStencilRead = 39, sStencilWrite = 40;
+const int sStage = 41, sStageWords = 15;
 // Within a stage's words.
 const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1 = 4, cAlphaArg2 = 5;
-const int cAddressU = 6, cAddressV = 7, cBorder = 8;
+const int cAddressU = 6, cAddressV = 7, cBorder = 8, cBump = 9, cLuminanceScale = 13, cLuminanceOffset = 14;
 // A triangle's words (gpu_raster.cpp, PrimWord).
 const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWords = 5, pFlat = 44, pPlanes = 52;
 // A clear or a blit instead of a triangle: what it does (1 fills the target,
-// 2 the depth buffer, 4 copies its pixels), the target's value and depth's;
+// 2 the depth buffer, 4 copies its pixels), the target's value and depth's
+// (and, at pKeyLow, which of the depth's bits it fills);
 // a blit's pixels (in the batch, the rows of its rectangle), whether it's
 // keyed, its key's range and its width.
 const int pClear = 130, pClearColor = 131, pClearDepth = 132, pKeyLow = 133, pKeyHigh = 134, pBlitWidth = 135;
@@ -77,6 +82,20 @@ bool compareFunc(uint func, float a, float b) { // a (new) against b (stored)
     case 6u: return a != b;
     case 7u: return a >= b;
     default: return true;
+    }
+}
+
+// What a stencil operation makes of v, 0 to m (stencilOp).
+uint stencilOp(uint op, uint v, uint ref, uint m) {
+    switch (op) {
+    case 2u: return 0u;
+    case 3u: return ref & m;
+    case 4u: return v < m ? v + 1u : m;
+    case 5u: return v != 0u ? v - 1u : 0u;
+    case 6u: return ~v & m;
+    case 7u: return (v + 1u) & m;
+    case 8u: return (v - 1u) & m;
+    default: return v;
     }
 }
 
@@ -199,8 +218,10 @@ vec4 operation(uint op, vec4 x1, vec4 x2, float diffuseA, float texA, float fact
     case 15u: r = x1 + x2 * (1.0 - texA); break;
     case 16u: r = x1 * currentA + x2 * (1.0 - currentA); break;
     case 18u: r = x1 + x1.a * x2; break;
-    case 19u: r = vec4(x1.rgb + x2.rgb, x1.a * x2.a); break;
+    case 19u: r = x1 * x2 + x1.a; break;
     case 20u: r = x1 + (1.0 - x1.a) * x2; break;
+    case 21u: r = (1.0 - x1) * x2 + x1.a; break;
+    case 24u: r = vec4(4.0 * dot(x1.rgb - 0.5, x2.rgb - 0.5)); break;
     default: r = x1 * x2; break;
     }
     return clamp(r, 0.0, 1.0);
@@ -259,7 +280,7 @@ void main() {
             if ((clearing & 1u) != 0u)
                 color = P(pClearColor);
             if ((clearing & 2u) != 0u && hasDepth) {
-                depth = P(pClearDepth);
+                depth = (depth & ~P(pKeyLow)) | P(pClearDepth);
                 depthWritten = true;
             }
             continue;
@@ -268,12 +289,31 @@ void main() {
         float fx = float(x);
         float fy = float(y);
         float z = plane(0, fx, fy);
-        // Depth (Draw::depthTest).
-        uint zNew = 0u;
+        // Depth and stencil (Draw::depthTest).
+        uint depthNew = depth;
         bool zTest = S(sZTest) != 0u && hasDepth;
-        if (zTest) {
-            zNew = uint(clamp(z, 0.0, 1.0) * SF(sZMax) + 0.5);
-            if (!compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask))))
+        bool stencil = S(sStencil) != 0u && hasDepth;
+        bool hidden = false;
+        if (zTest || stencil) {
+            uint zNew = uint(clamp(z, 0.0, 1.0) * SF(sZMax) + 0.5);
+            hidden = zTest && !compareFunc(S(sZFunc), float(zNew), float(depth & S(sZMask)));
+            uint stencilMask = S(sStencilMask);
+            if (stencil) {
+                uint shift = S(sStencilShift);
+                uint most = stencilMask >> shift;
+                uint stored = (depth & stencilMask) >> shift;
+                uint ref = S(sStencilRef);
+                bool passes = compareFunc(S(sStencilFunc), float(ref & S(sStencilRead) & most),
+                                          float(stored & S(sStencilRead)));
+                uint op = S(!passes ? sStencilFail : hidden ? sStencilZFail : sStencilPass);
+                uint made = stencilOp(op, stored, ref, most);
+                uint writes = S(sStencilWrite);
+                hidden = hidden || !passes;
+                depthNew = (depth & ~stencilMask) | ((stored & ~writes) | (made & writes)) << shift;
+            }
+            if (!hidden && zTest && S(sZWrite) != 0u)
+                depthNew = (depthNew & stencilMask) | zNew;
+            if (hidden && depthNew == depth)
                 continue;
         }
         float rhw = plane(1, fx, fy);
@@ -292,16 +332,34 @@ void main() {
         // Texture stages (Draw::shade).
         vec4 current = diffuse;
         bool keyed = false;
+        vec2 moved = vec2(0.0); // what a bump mapping stage does to the next
+        float dim = 1.0;
         for (int st = 0; st < stages; ++st) {
             bool k;
-            vec4 tex = unpackArgb(sampleStage(st, plane(10 + 2 * st, fx, fy) * inv,
-                                                    plane(11 + 2 * st, fx, fy) * inv, k));
+            vec4 tex = unpackArgb(sampleStage(st, plane(10 + 2 * st, fx, fy) * inv + moved.x,
+                                                    plane(11 + 2 * st, fx, fy) * inv + moved.y, k));
+            tex.rgb *= dim;
+            moved = vec2(0.0);
+            dim = 1.0;
+            uint colorOp = stage(st, cColorOp);
+            bool bump = colorOp == 22u || colorOp == 23u;
+            if (bump && (S(sBound) >> st & 1u) != 0u) {
+                vec2 d = (tex.rg * 255.0 - 128.0) / 128.0;
+                moved.x = d.x * uintBitsToFloat(stage(st, cBump)) + d.y * uintBitsToFloat(stage(st, cBump + 2));
+                moved.y = d.x * uintBitsToFloat(stage(st, cBump + 1)) + d.y * uintBitsToFloat(stage(st, cBump + 3));
+                if (colorOp == 23u)
+                    dim = clamp(tex.b * uintBitsToFloat(stage(st, cLuminanceScale)) +
+                                uintBitsToFloat(stage(st, cLuminanceOffset)), 0.0, 1.0);
+            }
             if ((S(sBound) >> st & 1u) != 0u && k)
                 keyed = true;
             vec4 result = current;
             vec4 c1 = argument(stage(st, cColorArg1), diffuse, tex, factor, specular, current);
             vec4 c2 = argument(stage(st, cColorArg2), diffuse, tex, factor, specular, current);
-            result.rgb = operation(stage(st, cColorOp), c1, c2, diffuse.a, tex.a, factor.a, current.a).rgb;
+            if (!bump) {
+                vec4 made = operation(colorOp, c1, c2, diffuse.a, tex.a, factor.a, current.a);
+                result = colorOp == 24u ? made : vec4(made.rgb, result.a);
+            }
             if (stage(st, cAlphaOp) != 1u) {
                 vec4 a1 = argument(stage(st, cAlphaArg1), diffuse, tex, factor, specular, current);
                 vec4 a2 = argument(stage(st, cAlphaArg2), diffuse, tex, factor, specular, current);
@@ -316,6 +374,11 @@ void main() {
             current.rgb = min(vec3(1.0), current.rgb + specular.rgb);
         if (S(sAlphaTest) != 0u && !compareFunc(S(sAlphaFunc), floor(current.a * 255.0 + 0.5), SF(sAlphaRef)))
             continue;
+        if (hidden) { // its stencil alone
+            depth = depthNew;
+            depthWritten = true;
+            continue;
+        }
         if (S(sFog) != 0u) {
             float f = specular.a;
             uint mode = S(sFogTableMode);
@@ -349,8 +412,8 @@ void main() {
             color = channel(outColor.r, 31.0) << 11 | channel(outColor.g, 63.0) << 5 | channel(outColor.b, 31.0);
         else
             color = channel(outColor.r, 255.0) << 16 | channel(outColor.g, 255.0) << 8 | channel(outColor.b, 255.0);
-        if (zTest && S(sZWrite) != 0u) {
-            depth = zNew;
+        if (depthNew != depth) {
+            depth = depthNew;
             depthWritten = true;
         }
     }

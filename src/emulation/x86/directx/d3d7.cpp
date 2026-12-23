@@ -194,10 +194,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         const uint32_t callback = c.arg(2);
         const uint32_t context = c.arg(3);
         const uint32_t pf = s->process.memory().alloc(32);
-        for (int bits : {16, 24, 32}) {
-            PixelFormat f = zFormat(bits == 24 ? 32 : bits);
-            if (bits == 24)
-                f.g = 0xffffff;
+        for (const PixelFormat &f : depthFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(callback, {pf, context}, keepGoing))
@@ -298,6 +295,12 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     renderStates[25] = 8;            // ALPHAFUNC: always
     renderStates[37] = asBits(1.0f); // FOGEND
     renderStates[38] = asBits(1.0f); // FOGDENSITY
+    renderStates[53] = 1;            // STENCILFAIL: keep
+    renderStates[54] = 1;            // STENCILZFAIL: keep
+    renderStates[55] = 1;            // STENCILPASS: keep
+    renderStates[56] = 8;            // STENCILFUNC: always
+    renderStates[58] = 0xffffffffu;  // STENCILMASK
+    renderStates[59] = 0xffffffffu;  // STENCILWRITEMASK
     renderStates[60] = 0xffffffffu;  // TEXTUREFACTOR
     renderStates[136] = 1;           // CLIPPING
     renderStates[137] = 1;           // LIGHTING
@@ -352,7 +355,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)
         const uint32_t pf = s->process.memory().alloc(32);
-        for (const PixelFormat &f : textureFormats()) {
+        for (const PixelFormat &f : textureFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(c.arg(1), {pf, c.arg(2)}, keepGoing))
@@ -393,7 +396,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         return kDDOk;
     }
     if (m == "Clear") { // (count, D3DRECT*, flags, colour, z, stencil)
-        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)));
+        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)), c.arg(6));
         return kDDOk;
     }
     if (m == "SetTransform" || m == "MultiplyTransform") {

@@ -373,7 +373,7 @@ std::optional<uint32_t> LegacyViewport::invoke(const ComInterface &iface, int in
         Device &d = *device->device;
         if (set)
             d.viewport = viewport;
-        d.clear(c.arg(1), c.arg(2), c.arg(3) & 3, color, 1.0f);
+        d.clear(c.arg(1), c.arg(2), c.arg(3) & 3, color, 1.0f, 0);
         return kDDOk;
     }
     if (m == "Initialize" || m == "SetBackgroundDepth" || m == "AddLight" || m == "DeleteLight")
@@ -634,7 +634,7 @@ std::optional<uint32_t> LegacyDevice::invoke(const ComInterface &iface, int inde
     // EnumTextureFormats(callback(DDSURFACEDESC*, context), context)
     if (m == "EnumTextureFormats") {
         const uint32_t desc = s->process.memory().alloc(108);
-        for (const PixelFormat &f : textureFormats()) {
+        for (const PixelFormat &f : textureFormats(DirectX::Formats::kPlain)) {
             std::memset(c.memory().data() + desc, 0, 108);
             c.write32(desc, 108);
             c.write32(desc + 4, 0x1000); // DDSD_PIXELFORMAT
@@ -902,7 +902,7 @@ std::optional<uint32_t> Device::invoke2(std::string_view m, Cpu &c) const {
         const uint32_t desc = s->process.memory().alloc(108);
         if (!desc)
             return kDDErrOutOfMemory;
-        for (const PixelFormat &f : textureFormats()) {
+        for (const PixelFormat &f : textureFormats(DirectX::Formats::kPlain)) {
             std::memset(c.memory().data() + desc, 0, 108);
             c.write32(desc, 108);
             c.write32(desc + 4, 0x1000); // DDSD_PIXELFORMAT

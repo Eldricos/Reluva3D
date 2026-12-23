@@ -79,6 +79,8 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     // The program's and Smacker's threads each on a thread of this machine.
     p.useHostThreads();
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX().formats = x86::DirectX::Formats::kPlain;
     // The menus and the software renderer draw in 8-bit colour.
     std::vector<x86::DirectX::Mode> &modes = directX().modes;
     modes.insert(modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});

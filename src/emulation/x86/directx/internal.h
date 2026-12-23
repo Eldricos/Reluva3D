@@ -9,6 +9,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/directx.h"
 
+#include <algorithm>
 #include <array>
 #include <map>
 #include <cstdint>
@@ -39,6 +40,8 @@ constexpr uint32_t kDDErrNotFlippable = 0x887601e5u;
 constexpr uint32_t kDDErrNoColorKey = 0x887600d7u;
 constexpr uint32_t kD3DErrInvalidVertexType = 0x887602d4u;
 constexpr uint32_t kDDErrCantCreateDc = 0x8876024bu;
+constexpr uint32_t kDDErrInvalidPixelFormat = 0x88760091u;
+constexpr uint32_t kDDErrUnsupportedFormat = 0x887601feu;
 ///@}
 
 /** DDPIXELFORMAT's flags. */
@@ -48,12 +51,18 @@ enum : uint32_t {
     kPfPaletteIndexed8 = 0x20,
     kPfRgb = 0x40,
     kPfZBuffer = 0x400,
+    kPfStencilBuffer = 0x4000,
     kPfLuminance = 0x20000,
+    kPfBumpLuminance = 0x40000,
     kPfBumpDuDv = 0x80000
 };
 /**
  * A DDPIXELFORMAT: the channels' masks. For a Z buffer, `bits` is its
- * depth and `g` its Z mask (zFormat()).
+ * depth (with its stencil), `g` its Z mask and `b` its stencil mask, as
+ * DDPIXELFORMAT's unions put them (zFormat()). For a bump map, `r` and `g`
+ * are the masks of its signed du and dv and `b` of its luminance. A
+ * compressed one (DXT1 to DXT5) has only its `fourCC`; its pixels are read
+ * decoded, as 0xAARRGGBB.
  */
 struct PixelFormat {
     uint32_t flags = 0;
@@ -69,8 +78,19 @@ struct PixelFormat {
     }
     /** Whether it's a Z buffer's. */
     bool isZ() const { return flags & kPfZBuffer; }
-    /** Bytes per pixel. */
+    /** A Z buffer's stencil mask; 0 without stencil. */
+    uint32_t stencilMask() const { return (flags & kPfStencilBuffer) ? b : 0; }
+    /** Whether it's one of DXT1 to DXT5, stored as blocks of 4x4 pixels. */
+    bool compressed() const;
+    /** Bytes per pixel; 0 if it's compressed. */
     uint32_t bytes() const { return (bits + 7) / 8; }
+    /** Bytes a row of `width` pixels takes (of blocks, compressed), unpadded; and how many such rows `height` is. */
+    ///@{
+    uint32_t rowBytes(int width) const;
+    int rows(int height) const { return compressed() ? (height + 3) / 4 : height; }
+    ///@}
+    /** Where pixel `x`, `y`, or the block it's in, starts, with rows `pitch` bytes apart. */
+    uint32_t offset(int x, int y, int pitch) const;
     /** The DDPIXELFORMAT at `p` in the process's memory, and one written there (with its dwSize, 32). */
     ///@{
     static PixelFormat read(Cpu &c, uint32_t p);
@@ -80,7 +100,8 @@ struct PixelFormat {
      * A pixel's value as 0xAARRGGBB (alpha 255 without an alpha mask), and
      * back. A palettized value is looked up in `palette` (256 colours as
      * 0xAARRGGBB; without one, a grey of the index); from 0xAARRGGBB, it is
-     * the blue taken as the index.
+     * the blue taken as the index. A bump map's du and dv, -128 to 127, come
+     * as the red and green less 128, its luminance as the blue (255 without).
      */
     ///@{
     uint32_t toArgb(uint32_t value, const uint32_t *palette) const;
@@ -131,7 +152,7 @@ private:
     };
     PixelFormat _format;
     const uint32_t *_palette;
-    bool _general = false; // palettized or luminance: toArgb itself
+    bool _general = false; // palettized, luminance, a bump map or compressed: toArgb itself
     uint32_t _alpha = 0;   // 0xff000000 without an alpha channel
     std::vector<Channel> _channels;
     // 16-bit formats: every value's colour, shared by every converter of
@@ -143,10 +164,18 @@ private:
 };
 /** The display's format at `bits` per pixel: 8 (palettized), 16 (565), 24, 32 (X888). */
 PixelFormat rgbFormat(int bits);
+/** The compressed textures' FourCCs. */
+enum : uint32_t { kDxt1 = 0x31545844, kDxt2 = 0x32545844, kDxt3 = 0x33545844, kDxt4 = 0x34545844, kDxt5 = 0x35545844 };
 /** A Z buffer's format at `bits` per pixel, all of them Z. */
 PixelFormat zFormat(int bits);
-/** Texture formats offered: 565, 1555, 4444, 555, 8888, X888. */
-std::vector<PixelFormat> textureFormats();
+/** Texture formats offered, by DirectX::formats: 565, 1555, 4444, 555, 8888, X888, then the rest with kAll. */
+std::vector<PixelFormat> textureFormats(DirectX::Formats formats);
+/** Z buffer formats offered: 16, 24 (in 32) and 32 bits, then 24 with 8 of stencil with Formats::kAll. */
+std::vector<PixelFormat> depthFormats(DirectX::Formats formats);
+/** The FourCCs offered: DXT1 to DXT5 with Formats::kAll, or none. */
+std::vector<uint32_t> fourCCs(DirectX::Formats formats);
+/** A block of a DXT1 to DXT5 texture (8 bytes for DXT1, else 16) as 16 pixels, 0xAARRGGBB, by rows. */
+void decodeBlock(uint32_t fourCC, const uint8_t *block, uint32_t *pixels);
 
 /** DDSCAPS2's first word's flags. */
 enum : uint32_t {
@@ -204,6 +233,8 @@ struct SurfaceData {
     PixelFormat format;
     std::array<uint32_t, 4> caps{};
     uint64_t version = 1; // changes whenever the pixels may have
+    /** The bytes its pixels take. */
+    uint32_t size() const { return uint32_t(pitch * std::max(format.rows(height), 1)); }
 };
 
 /** An IDirectDrawSurface7 (and the older surface interfaces). */
@@ -275,10 +306,18 @@ public:
     bool bltOnGpu(const Surface &src, const Rect &from, const Rect &to, bool keyed, uint32_t keyLow, uint32_t keyHigh);
     /**
      * Copies src's `from` onto `to` here, stretching and clipped to both
-     * surfaces; with a source colour key, its colours are left out.
+     * surfaces; with a source colour key, its colours are left out. Into a
+     * compressed surface only canCopy's copies are done.
      */
     void copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t keyLow, uint32_t keyHigh);
-    /** Fills `r`, clipped to the surface, with a pixel's value. */
+    /**
+     * Whether copy can do that: any copy but one that would compress, as
+     * only whole blocks of the same format go into a compressed surface.
+     */
+    bool canCopy(const Surface &src, const Rect &from, const Rect &to) const;
+    /** Every pixel's value, as pixel gives it, by rows. */
+    std::vector<uint32_t> pixels() const;
+    /** Fills `r`, clipped to the surface, with a pixel's value; a compressed one isn't. */
     void fill(Rect r, uint32_t value);
     /** The whole surface. */
     Rect bounds() const { return {0, 0, d.width, d.height}; }
@@ -287,11 +326,16 @@ public:
 /** An IDirectDrawPalette. */
 class Palette : public ComObject {
 public:
-    std::array<uint32_t, 256> argb{}; // from PALETTEENTRY's r, g, b
+    std::array<uint32_t, 256> argb{}; // from PALETTEENTRY's r, g, b, and its flags with DDPCAPS_ALPHA
     uint32_t caps = 0;
     DirectX::State *s = nullptr;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
+    /** A PALETTEENTRY as 0xAARRGGBB, and back: its flags are its alpha if the palette has any. */
+    ///@{
+    uint32_t fromEntry(uint32_t entry) const;
+    uint32_t toEntry(uint32_t color) const;
+    ///@}
 };
 
 /** An IDirectDrawClipper: only the window it clips to. */

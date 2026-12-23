@@ -132,6 +132,14 @@ public:
     // Called each time a new frame is shown.
     std::function<void(const Frame &)> presented;
 
+    /**
+     * The texture and Z buffer formats offered: every one there is here, or
+     * (kPlain) only RGB textures and Z buffers without stencil. A program
+     * chooses among them by its own rules, so one checked with the plain
+     * ones may draw differently with the rest.
+     */
+    enum class Formats { kAll, kPlain } formats = Formats::kAll;
+
     /** A display mode offered: its size, and bits per pixel. */
     struct Mode {
         int width;

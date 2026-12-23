@@ -79,6 +79,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     machine.directSound = false;
     machine.a3d = true;
     _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX().formats = x86::DirectX::Formats::kPlain;
 }
 
 Error GameProcess::load() {

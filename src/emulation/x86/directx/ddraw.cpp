@@ -71,8 +71,9 @@ void DirectDraw::writeCaps(Cpu &c, uint32_t p, bool hardware) const {
     };
     put(4, kDdCaps);
     put(8, kDdCaps2);
-    put(12, 0x200);                 // dwCKeyCaps: DDCKEYCAPS_SRCBLT
-    put(24, 0x4);                   // dwPalCaps: DDPCAPS_8BIT
+    put(12, 0x200); // dwCKeyCaps: DDCKEYCAPS_SRCBLT
+    put(24, 0x4);   // dwPalCaps: DDPCAPS_8BIT
+    put(76, uint32_t(fourCCs(s->owner.formats).size()));
     put(56, 0x400 | 0x200 | 0x100); // dwZBufferBitDepths: 16, 24, 32
     const uint32_t total = hardware ? s->owner.videoMemory : 0;
     put(60, total);
@@ -138,6 +139,8 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
     int width = int(c.read32(p + 12));
     int height = int(c.read32(p + 8));
     PixelFormat format = (flags & kSdPixelFormat) ? PixelFormat::read(c, p + 72) : rgbFormat(displayBits);
+    if ((format.flags & kPfFourCC) && !format.compressed())
+        return kDDErrInvalidPixelFormat;
     if (!(caps[0] & kCapsSystemMemory) && !(caps[1] & kCaps2TextureManage))
         caps[0] |= kCapsVideoMemory | kCapsLocalVidMem;
 
@@ -311,16 +314,21 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         palette->caps = c.arg(1);
         const uint32_t entries = c.arg(2);
         if (entries && c.valid(entries, 256 * 4))
-            for (uint32_t i = 0; i < 256; ++i) {
-                const uint32_t e = c.read32(entries + 4 * i);
-                palette->argb[i] = 0xff000000u | (e & 0xff) << 16 | (e & 0xff00) | (e >> 16 & 0xff);
-            }
+            for (uint32_t i = 0; i < 256; ++i)
+                palette->argb[i] = palette->fromEntry(c.read32(entries + 4 * i));
         c.write32(c.arg(3), s->com.pointer(palette, s->interfaces.palette));
         return kDDOk;
     }
-    if (m == "GetFourCCCodes") {
-        if (c.arg(1))
-            c.write32(c.arg(1), 0);
+    if (m == "GetFourCCCodes") { // (count, codes): as many as there's room for; the count there is
+        const std::vector<uint32_t> codes = fourCCs(s->owner.formats);
+        const uint32_t count = c.arg(1);
+        if (!c.valid(count, 4))
+            return kDDErrInvalidParams;
+        const uint32_t room = std::min(c.read32(count), uint32_t(codes.size()));
+        if (c.arg(2) && c.valid(c.arg(2), 4 * room))
+            for (uint32_t i = 0; i < room; ++i)
+                c.write32(c.arg(2) + 4 * i, codes[i]);
+        c.write32(count, uint32_t(codes.size()));
         return kDDOk;
     }
     if (m == "GetMonitorFrequency") {

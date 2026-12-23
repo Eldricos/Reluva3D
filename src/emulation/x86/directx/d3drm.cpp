@@ -1562,7 +1562,7 @@ public:
             const dx::Viewport was = d.viewport;
             d.viewport = {x, y, width, height, 0, 1};
             const uint32_t color = camera ? camera->scene()->background : 0;
-            d.clear(0, 0, 0x1 | 0x2, color, 1.0f);
+            d.clear(0, 0, 0x1 | 0x2, color, 1.0f, 0);
             d.viewport = was;
             return kRmOk;
         }

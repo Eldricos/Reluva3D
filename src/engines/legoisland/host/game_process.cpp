@@ -74,6 +74,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     for (const auto &[name, value] : kSetupValues)
         _process->setRegistryString(kRegistryKey, name, value);
     _media = std::make_unique<x86::MediaLibraries>(*_process, x86::MediaLibraries::Machine{});
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX().formats = x86::DirectX::Formats::kPlain;
     // Its bricks' chirps, at rolloff 3, fall off as the steeper rule has it
     // (docs/common/x86/dsound.md); the gentler one leaves them as loud far
     // off as near.
