@@ -22,14 +22,18 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The pointers over a scene** are Reluva's own drawings; the original's
   are QuickTime's ([panorama.md](systems/panorama.md#pointers-over-a-scene)).
 
+- **Text** is in Liberation Sans and Liberation Serif, which are free, in
+  place of Windows' Arial and Times New Roman. The letters are as wide,
+  and differ a little in shape
+  ([drawing.md](systems/drawing.md#text)).
+
 ## Bugs fixed
 
 None yet.
 
 ## Not yet as the original
 
-- **Text** is in Reluva's own letters, not Helvetica
-  ([drawing.md](systems/drawing.md#in-reluva)).
+None known. What isn't sure is in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 

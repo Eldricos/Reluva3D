@@ -9,6 +9,8 @@
 #include "engines/ishell/game/cookies.h"
 #include "engines/ishell/game/element.h"
 #include "graphics/draw.h"
+#include "graphics/standard_fonts.h"
+#include "graphics/truetype.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -153,6 +155,7 @@ private:
     void drawElement(Element &element, Surface &out, int originX, int originY, Rect clip);
     void showScreen();
     void dissolve(const Surface &from, const Surface &to);
+    ttf::Font &font(ttf::StandardFont which);
     static double filterBrightness(const Value &description);
 
     // Clocks, sound.
@@ -267,6 +270,7 @@ private:
     bool _ended = false;
     int _depth = 0; // of events run by commands of events
     Surface _screen;
+    std::map<ttf::StandardFont, ttf::Font> _fonts;
 
     // The effect the next picture is brought in with, in milliseconds; below 0 for none.
     double _effect = -1;

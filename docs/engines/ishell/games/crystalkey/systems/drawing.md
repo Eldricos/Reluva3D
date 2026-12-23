@@ -1,6 +1,6 @@
 # The Crystal Key: drawing
 
-> **Status:** partial · **Code:** `src/engines/ishell/game/draw.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/ishell/game/draw.cpp` · **Checked against:** the code, and a recording for text · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -40,8 +40,19 @@ that way *(inferred)*.
   Despite the effect's name for it, "Lightness", what is multiplied is the
   colour's largest part. That stops at 255, and the other two keep their
   share of it, so hue and saturation don't change.
-- **Fields** (`cField`): text, wrapped to their width, in Helvetica 12
-  or 14.
+- **Fields** (`cField`): text, wrapped to their width. See below.
+
+### Text
+
+`FontName` is Helvetica, for which Windows gives Arial. The names of saved
+games, in the two dialogs, have none, and are in Times New Roman *(seen,
+not traced)*. `FontSize`, 12 if not given, is the em's size in pixels.
+Lines of size 14 are 16 pixels apart *(seen, not traced)*. A line goes on
+as long as its words fit the field, the space after the last left out:
+"To Save or Replace, click" fills all 176 pixels of its own.
+
+Text begins at the field's left edge and top. What is selected is white on
+the system's blue, 0, 120, 215 on the recording's computer.
 
 ### Dissolves
 
@@ -50,8 +61,11 @@ time. Nothing else happens meanwhile.
 
 ## In Reluva
 
-The whole screen is drawn again when something changed. Text is in
-Reluva's own letters, about as large as the original's.
+The whole screen is drawn again when something changed. Text is
+in Liberation Sans and Serif, built in
+([truetype.md](../../../../../common/truetype.md#built-in-typefaces)).
+They are drawn as wide and as high as the original's: at size 12 a pixel
+lower than their outlines ask, as Windows has it *(seen, not traced)*.
 
 ## Sources and checks
 
@@ -59,6 +73,10 @@ Reluva's own letters, about as large as the original's.
   and `cShellElement`; the numbers of the filter are in the documents.
   What it does with them is from `QuickTimeEffects.qtx` of QuickTime 4.0.3
   (0x66f82a90, for 32-bit pictures).
+- **The text** was laid over the
+  [recording](../REVERSE_ENGINEERING.md#sources), parts 29, 32 and 37: the
+  restore and save pages and their dialogs. Beside the picture around it,
+  each text is within half a pixel of the original's.
 - **How it was checked:** by eye, on the logos, the main menu, the intro,
   the credits, every close-up and the round locks.
 

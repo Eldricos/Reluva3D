@@ -211,6 +211,41 @@ void testClipping(const std::filesystem::path &tmp) {
     CHECK(title.red(100, 0) == 255 && title.red(149, 49) == 255);
 }
 
+void testText(const std::filesystem::path &tmp) {
+    const auto field = [](const char *name, const char *y, const char *more) {
+        return std::string("object ") + name + " is cField\nwith\nX is 100; Y is " + y +
+               "; Width is 176; Height is 41; Clipping is true; Editable is false; " + more + "\nend;\n";
+    };
+    Title title(
+        tmp,
+        {{"MAIN.K", "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oTwo, oPlain];\nend;\n" +
+                        field("oTwo", "100",
+                              "Text is \"To Save or Replace, click in any slot below:\"; FontSize is 14; Bold is "
+                              "true; FontName is \"Helvetica\"; FontRed is 161; FontGreen is 161; FontBlue is 161;") +
+                        field("oPlain", "200", "Text is \"HHH\"; Transparent is false;")}});
+    title.run(20);
+    // The last column with some of a letter.
+    const auto right = [&](int top, int bottom) {
+        int last = 0;
+        for (int y = top; y < bottom; y++)
+            for (int x = 0; x < 640; x++)
+                if (title.red(x, y) > 80)
+                    last = std::max(last, x);
+        return last;
+    };
+    // The first line fills the field's width, "click" on it, and the second is shorter.
+    CHECK(right(100, 116) >= 270 && right(100, 116) < 276);
+    CHECK(right(116, 132) > 200 && right(116, 132) < 250);
+    CHECK(right(132, 141) == 0);
+    // Black on white, the letters' feet 12 below the top.
+    int lowest = 0;
+    for (int y = 200; y < 241; y++)
+        for (int x = 100; x < 140; x++)
+            if (title.red(x, y) < 128)
+                lowest = y;
+    CHECK(lowest == 211 && title.red(270, 240) == 255);
+}
+
 void testFilter(const std::filesystem::path &tmp) {
     // Two boxes, each 1.5 times as bright: the second's red would pass white's.
     const auto pair = [](const std::string &name, const char *x, const char *colour) {
@@ -384,6 +419,7 @@ static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                             {"the mouse", testMouse},
                                             {"clipping", testClipping},
                                             {"filters", testFilter},
+                                            {"text", testText},
                                             {"clocks", testClock},
                                             {"documents in documents", testDocuments},
                                             {"links", testLinks},

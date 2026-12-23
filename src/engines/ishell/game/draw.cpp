@@ -6,9 +6,9 @@
 
 #include "engines/ishell/game/panorama.h"
 #include "engines/ishell/game/runtime.h"
-#include "graphics/font.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace reluva::ishell {
 
@@ -17,6 +17,10 @@ namespace {
 // How a picture's own colours are used: its Mode, as QuickDraw numbers them.
 constexpr int kTransparentColour = 36;
 constexpr int kStraightAlpha = 256;
+
+// The size of a field that names none. Windows makes both typefaces' lines a pixel taller above the letters at this
+// size than their outlines ask for.
+constexpr int kDefaultTextSize = 12;
 
 // Where an element is, and the part of the screen it may draw in.
 struct Place {
@@ -103,38 +107,44 @@ void drawFrame(const Element &e, const Surface &frame, Surface &out, const Place
     });
 }
 
-void drawText(const Element &e, Surface &out, const Place &place, bool typing, bool selected) {
+// How a field's letters are drawn: Windows gives Arial for Helvetica, and Times New Roman where none is named.
+ttf::StandardFont typeface(const Object &object) {
+    if (object.text("FontName").empty())
+        return ttf::StandardFont::kTimesNewRoman;
+    return object.flag("Bold") ? ttf::StandardFont::kArialBold : ttf::StandardFont::kArial;
+}
+
+void drawText(const Element &e, ttf::Font &font, Surface &out, const Place &place, bool typing, bool selected) {
     const Object &object = *e.object;
     if (!object.flag("Transparent", true))
         eachPixel(out, place, [](uint8_t *to, int, int) { to[0] = to[1] = to[2] = 255; });
-    // Reluva's own letters, about as tall and wide as the typeface's.
-    const int size = object.number("FontSize", 12);
-    font::RasterFont letters;
-    letters.capHeight = std::max(size * 3 / 4, font::kCapHeight);
-    letters.advance = std::max(size * 6 / 11, font::kAdvance);
-    letters.spacing = font::Spacing::kProportional;
-    letters.weight = object.flag("Bold") ? font::Weight::kBold : font::Weight::kRegular;
+    // FontSize is the em's, in pixels: there are 72 points to the inch, and as many pixels.
+    const int pixels = object.number("FontSize", kDefaultTextSize);
+    const float size = font.sizeForPoints(float(pixels) * 72 / 96);
+    const int above = pixels == kDefaultTextSize ? 1 : 0;
+    const int lineHeight = int(std::lround(size)) + above;
     const Color color{part(object, "FontRed", 0), part(object, "FontGreen", 0), part(object, "FontBlue", 0)};
-    const Color inverse{uint8_t(255 - color.r), uint8_t(255 - color.g), uint8_t(255 - color.b)};
-    const int lineHeight = size * 6 / 5;
-    int y = place.y + 1;
+    // Windows' own colours for what is selected.
+    constexpr Color kSelected{255, 255, 255};
+    constexpr uint8_t kBehindSelected[] = {0, 120, 215};
+    const int x = place.x;
+    int y = place.y;
+    const auto fill = [&](Rect area, const uint8_t *with) {
+        area.clip(place.clip);
+        eachPixel(out, {area, place.x, place.y}, [&](uint8_t *to, int, int) { put(to, with); });
+    };
     const auto line = [&](const std::string &text) {
-        if (selected && !text.empty()) {
-            Rect behind = {place.x + 1, y - 1, place.x + 1 + letters.measure(text), y + letters.capHeight + 2};
-            behind.clip(place.clip);
-            eachPixel(out, {behind, place.x, place.y}, [&](uint8_t *to, int, int) {
-                to[0] = color.r;
-                to[1] = color.g;
-                to[2] = color.b;
-            });
-        }
-        letters.draw(out, place.x + 1, y, text, selected ? inverse : color, place.clip);
+        if (selected && !text.empty())
+            fill({x, y, x + font.width(text, size), y + lineHeight}, kBehindSelected);
+        font.draw(out, x, y + above, text, size, selected ? kSelected : color, 255, place.clip);
         y += lineHeight;
     };
     std::string text; // the line so far
     std::string word;
     const auto endWord = [&] {
-        if (!text.empty() && letters.measure(text + word) > e.width - 2) {
+        // The space after a word may pass the edge.
+        const std::string shown = text + word.substr(0, word.find_last_not_of(' ') + 1);
+        if (!text.empty() && font.width(shown, size) > e.width) {
             line(text);
             text.clear();
         }
@@ -153,10 +163,22 @@ void drawText(const Element &e, Surface &out, const Place &place, bool typing, b
         }
     }
     endWord();
-    line(typing && !selected ? text + "|" : text);
+    line(text);
+    if (typing && !selected) {
+        const uint8_t caret[] = {color.r, color.g, color.b};
+        const int after = x + font.width(text, size);
+        fill({after, y - lineHeight, after + 1, y}, caret);
+    }
 }
 
 } // namespace
+
+ttf::Font &Runtime::font(ttf::StandardFont which) {
+    ttf::Font &font = _fonts[which];
+    if (!font.loaded())
+        (void)ttf::loadStandardFont(which, font); // built in, so it loads
+    return font;
+}
 
 double Runtime::filterBrightness(const Value &description) {
     // A QuickTime effect's description: the brightness is multiplied by the number in its atom "vmul", in hundredths,
@@ -254,9 +276,9 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
             break;
         case ElementKind::kField:
             if (_keyElement.lock().get() == &element && element.object->flag("Editable", true))
-                drawText(element, out, place, true, _textSelected);
+                drawText(element, font(typeface(*element.object)), out, place, true, _textSelected);
             else
-                drawText(element, out, place, false, false);
+                drawText(element, font(typeface(*element.object)), out, place, false, false);
             break;
         case ElementKind::kPanorama:
             if (element.panorama)
