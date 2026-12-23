@@ -98,7 +98,6 @@ public:
             return Error::fail("DATA.dat: Rules.txt: " + err.message);
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kRGBA32))
             return err;
-        _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
         Surface screen;
         screen.create(kWidth, kHeight, PixelFormat::kRGBA32);
 
