@@ -17,6 +17,14 @@ add_library(reluva_video STATIC
     movie.cpp
     mpeg1.cpp
     msvideo1.cpp
+    pict.cpp
+    qtrle.cpp
+    quicktime.cpp
+    quicktime_pictures.cpp
+    rpza.cpp
     smacker.cpp
-    smush.cpp)
-target_link_libraries(reluva_video PUBLIC reluva_common reluva_audio reluva_graphics PRIVATE reluva_warnings)
+    smc.cpp
+    smush.cpp
+    svq1.cpp
+    svq1_tables.cpp)
+target_link_libraries(reluva_video PUBLIC reluva_common reluva_audio reluva_graphics reluva_image PRIVATE reluva_warnings)

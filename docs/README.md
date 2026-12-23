@@ -35,8 +35,9 @@ Laid out as `src/common/` is, a page per component:
 - **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
-  (MOD, S3M, XM, IT); and [the mixer](common/audio/mixer.md)'s filters,
-  reverb and muffling.
+  (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
+  [IMA 4:1](common/audio/ima4.md); and [the mixer](common/audio/mixer.md)'s
+  filters, reverb and muffling.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
@@ -45,8 +46,14 @@ Laid out as `src/common/` is, a page per component:
   [AVI files](common/video/avi.md),
   [Intel Indeo 5](common/video/indeo5.md),
   [MDEC frames](common/video/mdec.md),
-  [FLIC animations](common/video/flic.md) and
-  [4X movies](common/video/fourxm.md).
+  [FLIC animations](common/video/flic.md),
+  [4X movies](common/video/fourxm.md), and
+  [QuickTime movies](common/video/quicktime.md) with
+  [Sorenson Video 1](common/video/svq1.md),
+  [Apple Graphics](common/video/smc.md),
+  [Apple Video](common/video/rpza.md) and
+  [Apple Animation](common/video/qtrle.md); and pictures:
+  [Macintosh ones](common/video/pict.md) and [TIFF](common/video/tiff.md).
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
