@@ -488,8 +488,11 @@ Error ContentManager::editProfile(std::string_view profileId, const std::functio
 }
 
 Error ContentManager::setEnabled(std::string_view profileId, std::string_view localId, bool enabled) {
-    if (enabled && !findMod(localId))
+    const auto *mod = findMod(localId);
+    if (enabled && !mod)
         return Error::fail("Mod is not registered for this game");
+    if (enabled && mod->metadataUsable && mod->observed.kind == ContentKind::kTranslation)
+        return Error::fail("A translation is chosen as the profile's language, not enabled as a mod");
     return editProfile(profileId, [&](ContentProfile &choices) {
         auto &mods = choices.enabledMods;
         const auto it = std::find(mods.begin(), mods.end(), localId);
@@ -566,6 +569,20 @@ Error ContentManager::setNative(std::string_view profileId, std::string_view loc
             std::find(choices.enabledMods.begin(), choices.enabledMods.end(), localId) == choices.enabledMods.end())
             return Error::fail("Enable the native mod before selecting it");
         choices.nativeMod = localId;
+        return Error::success();
+    });
+}
+
+Error ContentManager::setTranslation(std::string_view profileId, std::string_view localId) {
+    if (!localId.empty()) {
+        const auto *mod = findMod(localId);
+        if (!mod || !mod->metadataUsable || mod->observed.kind != ContentKind::kTranslation)
+            return Error::fail("Only a translation can be the profile's language");
+        if (mod->observed.engine != _engine || mod->observed.game != _gameId)
+            return Error::fail("The translation is for another game");
+    }
+    return editProfile(profileId, [&](ContentProfile &choices) {
+        choices.translation = localId;
         return Error::success();
     });
 }

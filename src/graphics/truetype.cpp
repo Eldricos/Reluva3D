@@ -75,6 +75,10 @@ float Font::scale(float pixels) const {
     return _info ? stbtt_ScaleForPixelHeight(&_info->font, pixels) : 0;
 }
 
+bool Font::hasLetter(uint32_t codepoint) const {
+    return _info && stbtt_FindGlyphIndex(&_info->font, int(codepoint)) != 0;
+}
+
 int Font::lineHeight(float pixels) const {
     return int(std::ceil(float(_ascent - _descent + _lineGap) * scale(pixels)));
 }

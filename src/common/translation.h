@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+
+#include <compare>
+#include <cstddef>
+#include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
+#include <string_view>
+#include <vector>
+
+namespace reluva {
+
+class Archive;
+
+/** A translation pack's tables: every file of the pack with this suffix. */
+inline constexpr std::string_view kTranslationTableSuffix = ".tsv";
+
+/** The most bytes one table may hold, and the most lines a pack may hold. */
+///@{
+inline constexpr size_t kTranslationTableBytes = 16 * 1024 * 1024;
+inline constexpr size_t kTranslationLines = 500000;
+///@}
+
+/**
+ * Whether `tag` names a language as a pack's manifest may: lower case, two
+ * or three letters, then up to three subtags of two to eight letters or
+ * digits after hyphens ("fr", "pt-br", "sr-latn").
+ */
+bool validTranslationLanguage(std::string_view tag);
+
+/** Which of a game's text a line is: its file, the row's key in that file, and the column. */
+struct TranslationKey {
+    std::string file;   ///< the game's file, as normalizeArchiveName gives it
+    std::string key;    ///< what names the row, as the engine's adapter says
+    std::string column; ///< the column's heading, or empty where a file has one text per row
+    auto operator<=>(const TranslationKey &) const = default;
+};
+
+/** One line of a translation pack. */
+struct TranslationLine {
+    TranslationKey key;
+    std::string english;     ///< the game's text the translation was made from
+    std::string translation; ///< empty: not translated yet
+    std::string table;       ///< the pack's table it's in, for messages
+    size_t line = 0;         ///< its line in that table, from 1
+    bool operator==(const TranslationLine &) const = default;
+};
+
+/**
+ * A pack's table: UTF-8 (a byte-order mark allowed), lines ended by LF or
+ * CRLF, cells split by tabs. The first line is the headings `file`, `key`,
+ * `column`, `english` and `translation`; lines that are empty or start
+ * with `#` are skipped. In a cell but the file's, `\t`, `\n` and `\\`
+ * stand for a tab, a line end and a backslash. `name` is the table's, for the lines and
+ * messages.
+ */
+Error parseTranslationTable(std::string_view text, std::string_view name, std::vector<TranslationLine> &out);
+
+/** The lines as parseTranslationTable reads them, headings first. */
+std::string formatTranslationTable(const std::vector<TranslationLine> &lines);
+
+/**
+ * Every table of a pack, by name, with no key in two lines. The manifest
+ * isn't one: the archive leaves it out.
+ */
+Error readTranslationPack(const Archive &pack, std::vector<TranslationLine> &out);
+
+/** A line of the game's own text that a translation can replace, as the engine's adapter finds it. */
+struct TranslatableText {
+    TranslationKey key;
+    std::string english;
+    std::string font; ///< the font it's drawn in, as TranslationFonts names it; empty: not known
+};
+
+/** Whether a font draws a code point, by the font's name. */
+using TranslationFonts = std::map<std::string, std::function<bool(uint32_t)>>;
+
+/** A pack held up to the game's text: what to show, and what the translator should know. */
+struct TranslationCheck {
+    /** The translations to show, by key: lines the game has, made from its English. */
+    std::map<TranslationKey, std::string> applied;
+    std::vector<TranslationKey> untranslated; ///< the game's lines the pack has no translation for
+    std::vector<TranslationKey> unknown;      ///< the pack's lines naming text the game doesn't have
+    std::vector<TranslationKey> outOfDate;    ///< translated from English the game no longer has
+    /** Translated lines with letters their font can't draw, and those letters in order. */
+    std::vector<std::pair<TranslationKey, std::u32string>> missingLetters;
+};
+
+/**
+ * Holds `pack` up to `game`'s text. A line made from other English than
+ * the game's isn't shown, since what it says may have changed (a patch,
+ * a mod); the player sees the game's English there until the translator
+ * updates it. A line whose letters its font lacks is still shown.
+ */
+TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, const std::vector<TranslatableText> &game,
+                                  const TranslationFonts &fonts = {});
+
+} // namespace reluva

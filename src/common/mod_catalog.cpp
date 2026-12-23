@@ -8,6 +8,8 @@
 #include "common/content_read.h"
 #include "common/content_limits.h"
 #include "common/fs.h"
+#include "common/text.h"
+#include "common/translation.h"
 
 #include <algorithm>
 #include <map>
@@ -64,45 +66,6 @@ Error parseIds(std::string_view text, std::vector<std::string> &out) {
     }
 }
 
-// Reject overlong encodings, surrogate code points and truncated sequences.
-bool validManifestUtf8(std::string_view text) {
-    size_t i = 0;
-    while (i < text.size()) {
-        const auto lead = static_cast<unsigned char>(text[i++]);
-        if (lead < 0x80)
-            continue;
-        unsigned count = 0;
-        uint32_t code = 0;
-        uint32_t minimum = 0;
-        if (lead >= 0xc2 && lead <= 0xdf) {
-            count = 1;
-            code = lead & 0x1f;
-            minimum = 0x80;
-        } else if (lead >= 0xe0 && lead <= 0xef) {
-            count = 2;
-            code = lead & 0x0f;
-            minimum = 0x800;
-        } else if (lead >= 0xf0 && lead <= 0xf4) {
-            count = 3;
-            code = lead & 0x07;
-            minimum = 0x10000;
-        } else {
-            return false;
-        }
-        if (text.size() - i < count)
-            return false;
-        while (count--) {
-            const auto byte = static_cast<unsigned char>(text[i++]);
-            if ((byte & 0xc0) != 0x80)
-                return false;
-            code = (code << 6) | (byte & 0x3f);
-        }
-        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
-            return false;
-    }
-    return true;
-}
-
 Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::error_code ec;
     const auto absolute = std::filesystem::absolute(path, ec);
@@ -114,7 +77,7 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
     std::string contents(bytes.begin(), bytes.end());
     if (contents.starts_with("\xef\xbb\xbf"))
         contents.erase(0, 3);
-    if (!validManifestUtf8(contents))
+    if (!text::validUtf8(contents))
         return Error::fail("Invalid UTF-8 manifest");
     std::istringstream in(contents);
     std::map<std::pair<std::string, std::string>, std::string> fields;
@@ -167,8 +130,22 @@ Error readManifest(const std::filesystem::path &path, ModInfo &mod) {
         mod.kind = ContentKind::kNativeMod;
     else if (type == "patch")
         mod.kind = ContentKind::kCompatibilityPatch;
+    else if (type == "translation")
+        mod.kind = ContentKind::kTranslation;
     else if (!type.empty() && type != "assets")
         return Error::fail("Unsupported community mod type: " + type);
+    const auto named = fields.find({"translation", "language"});
+    const auto language = named == fields.end() ? std::string() : fs::toLower(named->second);
+    if (mod.kind == ContentKind::kTranslation) {
+        // A pack's keys are one game's text, so it names the game.
+        if (mod.engine.empty() || mod.game.empty())
+            return Error::fail("A translation names its engine and game");
+        if (!validTranslationLanguage(language))
+            return Error::fail("A translation names its language, as fr or pt-br");
+        mod.translationLanguage = language;
+    } else if (named != fields.end()) {
+        return Error::fail("Only a translation names a language");
+    }
     if (Error e = parseIds(fields[{"dependencies", "required"}], mod.required))
         return e;
     if (Error e = parseIds(fields[{"dependencies", "optional"}], mod.optional))
@@ -244,7 +221,7 @@ Error inspectFolder(ModInfo &mod, size_t &remaining, int maxDepth, bool &exhaust
             return Error::fail("Unsafe linked mod file: " + utf8Path(it->path()));
         const auto relativeBytes = it->path().lexically_relative(mod.folder).generic_u8string();
         const std::string relative(relativeBytes.begin(), relativeBytes.end());
-        if (!validManifestUtf8(relative) || !validContentName(relative) || relative.find('\\') != std::string::npos)
+        if (!text::validUtf8(relative) || !validContentName(relative) || relative.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod entry: " + relative);
         const auto name = normalizeArchiveName(relative);
         if (!names.insert(name).second)
@@ -307,7 +284,7 @@ Error discoverMods(const std::filesystem::path &root, std::vector<ModInfo> &out,
         mod.name = utf8Path(mod.folder.filename());
         if (mod.name.starts_with("."))
             continue;
-        if (!validManifestUtf8(mod.name) || !validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
+        if (!text::validUtf8(mod.name) || !validContentName(mod.name) || mod.name.find('\\') != std::string::npos)
             return Error::fail("Unsafe mod folder name: " + mod.name);
         if (!folders.insert(fs::toLower(mod.name)).second)
             return Error::fail("Case collision in mod folders: " + mod.name);
@@ -357,7 +334,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
             ModInfo observed;
             observed.folder = record.folder;
             observed.name = utf8Path(record.folder.filename());
-            if (!validManifestUtf8(observed.name) || !validContentName(observed.name) ||
+            if (!text::validUtf8(observed.name) || !validContentName(observed.name) ||
                 observed.name.find('\\') != std::string::npos) {
                 row.diagnostic = "Unsafe registered mod folder name";
                 next.push_back(std::move(row));
@@ -380,8 +357,7 @@ Error inspectRegisteredMods(const LocalModRegistry &registry, std::vector<Regist
                     if (Error e = classify(record, hint)) {
                         row.metadataUsable = false;
                         row.diagnostic = e.message;
-                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos ||
-                               !validManifestUtf8(hint)) {
+                    } else if (hint.size() > 65536 || hint.find('\0') != std::string::npos || !text::validUtf8(hint)) {
                         row.metadataUsable = false;
                         row.diagnostic = "Invalid native classification hint";
                     } else if (!hint.empty()) {
@@ -512,7 +488,7 @@ Error selectRegisteredModCopies(const std::vector<RegisteredModObservation> &obs
 
 ModVersionMatch matchModVersion(std::string_view installed, ModVersionOperator op, std::string_view required) {
     if (required.empty() || required.size() > 65536 || required.find('\0') != std::string_view::npos ||
-        !validManifestUtf8(required))
+        !text::validUtf8(required))
         return ModVersionMatch::kInvalidConstraint;
     if (op == ModVersionOperator::kExact) {
         if (installed.empty())
@@ -778,7 +754,8 @@ Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::s
         if (!validContentId(mod.id) || !byId.emplace(mod.id, &mod).second)
             return Error::fail("Invalid or duplicate mod ID: " + mod.id);
         if (mod.kind != ContentKind::kCommunityOverlay && mod.kind != ContentKind::kNativeMod &&
-            mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement)
+            mod.kind != ContentKind::kCompatibilityPatch && mod.kind != ContentKind::kEnhancement &&
+            mod.kind != ContentKind::kTranslation)
             return Error::fail("Invalid community content kind: " + mod.id);
         if ((!mod.engine.empty() && !validContentId(mod.engine)) || (!mod.game.empty() && !validContentId(mod.game)))
             return Error::fail("Invalid community catalog compatibility identity: " + mod.id);
@@ -791,6 +768,8 @@ Error validateMods(const std::vector<ModInfo> &catalog, const std::vector<std::s
     for (const auto &id : enabled) {
         if (!byId.count(id))
             return Error::fail("Missing mod: " + id);
+        if (byId.at(id)->kind == ContentKind::kTranslation)
+            return Error::fail("A translation is chosen as a language, not enabled as a mod: " + id);
         if (!active.insert(id).second)
             return Error::fail("Repeated enabled mod: " + id);
     }

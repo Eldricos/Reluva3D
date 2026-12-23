@@ -132,7 +132,10 @@ None under a profile, since done
 
 Base, official patch, official expansion, official bonus content,
 community overlay, native mod, compatibility patch and optional Reluva
-enhancement share one resolution model (`ContentKind`). Only the
+enhancement share one resolution model (`ContentKind`). A translation
+pack is a kind too, kept in the library as mods are but never mounted:
+a profile chooses it as its language
+([translation.md](translation.md#a-profiles-language)). Only the
 official importer establishes trusted official identity; a manifest
 cannot grant it.
 
@@ -249,7 +252,8 @@ first checks every profile and draft that refers to the copy.
 enumeration and gives each its own diagnostic (available, missing,
 unsafe), so one bad copy does not hide the others. `reluva.mod.ini`
 schema 1 has `id`, `name`, `version`, `author`, `description`, `type`
-and optional compatibility, dependency, conflict and order sections.
+and optional compatibility, dependency, conflict and order sections;
+`type=translation` adds a `[translation]` section naming its language.
 Unknown ordinary keys are ignored; a nonempty `required_features`
 fails closed.
 

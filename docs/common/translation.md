@@ -26,11 +26,88 @@ mods are, and never committed here.
 
 ## What Reluva supports
 
-Nothing of it yet: what is below is the plan. What Reluva already does,
-for Orient Express, is show a table's Translation cell in place of the
-English, as [Sources and checks](#sources-and-checks) says, so a mod
-that replaces a table with its Translation cells filled translates
-that table today, undoing any other mod's change to it.
+The pack and a profile's choice of it (T2), shared by every engine. No
+engine shows one yet: that is T3 for Orient Express. Until then a game's
+engine says it can't show translations, and a profile that chooses one
+doesn't start. What Reluva already does, for Orient Express, is show a
+table's Translation cell in place of the English, as
+[Sources and checks](#sources-and-checks) says, so a mod that replaces a
+table with its Translation cells filled translates that table today,
+undoing any other mod's change to it.
+
+### A translation pack
+
+A folder, added to the library as a mod is, whose `reluva.mod.ini` says
+what it is:
+
+```ini
+[mod]
+schema = 1
+id = motoe-french
+name = Français
+version = 1
+type = translation
+
+[compatibility]
+engine = awe
+game = motoe
+
+[translation]
+language = fr
+```
+
+The engine and game are required, since a pack's keys are one game's
+text; the language is a tag of two or three letters and up to three
+subtags (`fr`, `pt-br`, `sr-latn`). Only a translation names a language.
+
+Its tables are every `.tsv` file in the folder, read in the order of
+their names: UTF-8, tab-separated, the first line the headings `file`,
+`key`, `column`, `english`, `translation`, then one line of the game's
+text each:
+
+```text
+file	key	column	english	translation
+text/itemlist.txt	knife	In-game Item Description	A kitchen knife.	Un couteau de cuisine.
+```
+
+- `file` is the game's file, as the game names it (`Text\itemlist.txt`
+  is `text/itemlist.txt`); `key` and `column` name the row and column,
+  as the engine's adapter keys them (T3).
+- In every cell but `file`, `\t`, `\n` and `\\` stand for a tab, a line
+  end and a backslash. Lines that are empty or start with `#` are
+  skipped.
+- An empty `translation` is a line not translated yet. The same file,
+  key and column in two lines is refused, naming both.
+- At most 16 MiB a table and 500,000 lines a pack.
+
+### Held up to the game
+
+`checkTranslation` (`common/translation.h`) holds a pack up to the
+game's text, as the engine's adapter lists it with the font each line
+is drawn in. It shows a translation only where the game has that line
+and its English is the one the translation was made from. It reports:
+
+- **untranslated**: the game's lines the pack doesn't translate;
+- **unknown**: the pack's lines for text the game doesn't have;
+- **out of date**: made from other English than the game's, after a
+  patch or a mod changed it. The game's English is shown there until the
+  translator updates the line;
+- **missing letters**: letters the line's font can't draw, each once. The
+  line is still shown.
+
+### A profile's language
+
+A profile plays in at most one translation, chosen apart from its mods
+(`ContentManager::setTranslation`): a translation can't be enabled as a
+mod, and only one registered for the profile's game can be chosen. It
+is kept in the profile's own file (`translation` under `[content]`) and
+reaches the game through its session (`ContentSession::translation`),
+checked again as the game starts: its folder still there, still a
+translation for this game, and the engine one that can show it
+(`ContentSupport::translations`). Safe mode plays without it. Removing
+the pack from the library is refused while a profile, or a profile's
+previous copy, still names it. A profile with a translation can't be
+shared yet (T5).
 
 ### The plan
 
@@ -38,14 +115,14 @@ The rounds of the first phase, each tested with synthetic data, then the
 real game:
 
 1. **T1, audit** (done: [Sources and checks](#sources-and-checks)).
-2. **T2, the pack** (next): a translation pack as a kind of mod, with a
+2. **T2, the pack** (done: [A translation pack](#a-translation-pack)): a translation pack as a kind of mod, with a
    `reluva.mod.ini` naming its game and language. It holds UTF-8 tables
    of `file`, `key`, `column`, the English and the translation. A
    profile chooses at most one language per game, above its mods. The
    pack is read and checked: every key known, the English it was made
    from still the game's (else *out of date*), and its letters drawn by
    the fonts the text uses.
-3. **T3, Orient Express's text**: the tables' Translation cells filled
+3. **T3, Orient Express's text** (next): the tables' Translation cells filled
    from the pack as the game reads them, above any mod that changes the
    same tables. Each table's rows keyed by what names them (*Name* for a
    line, *Item Name*, *Tag*, a journal's heading and row). Exits'
@@ -82,6 +159,10 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | Orient Express first; Latin-script languages first | The owner's choice. Its text is in tables made for translation, Reluva draws it with TrueType fonts, and it already has subtitles |
 | 2026-12-23 | Fill the tables' Translation columns, not replace the tables | The game reads those columns itself. The other columns are its scripts, which a mod may change; a pack that replaced whole tables would undo the mod's changes |
 | 2026-12-23 | Packs as a kind of mod | Profiles, order, provenance, signatures and sharing come with it |
+| 2026-12-23 | A pack's tables are tab-separated UTF-8 with the English beside each line | A spreadsheet or text editor opens them; the English shows the translator what to translate and the check what changed |
+| 2026-12-23 | An out-of-date line isn't shown | Its English changed, so what it says may be wrong; the game's English is the safer thing to show until the translator looks |
+| 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
+| 2026-12-23 | The language is the profile's own choice, not one of its mods | One language at a time, never mounted as files, and above whatever the mods change |
 
 ## Sources and checks
 

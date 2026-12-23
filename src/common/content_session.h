@@ -10,6 +10,7 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -18,8 +19,9 @@ namespace reluva {
 
 /** What an engine's content adapter applies from a profile at launch. */
 struct ContentSupport {
-    bool overlays = false;   ///< community overlays and compatibility patches
-    bool nativeMods = false; ///< the game's own mod mechanism, one at a time
+    bool overlays = false;     ///< community overlays and compatibility patches
+    bool nativeMods = false;   ///< the game's own mod mechanism, one at a time
+    bool translations = false; ///< a translation pack's text in place of the game's (common/translation.h)
     bool operator==(const ContentSupport &) const = default;
 };
 
@@ -41,6 +43,12 @@ struct ContentGame {
     std::vector<std::string> capabilities;
     ContentSupport support;
     bool operator==(const ContentGame &) const = default;
+};
+
+/** A profile's translation as a session finds it: its pack's metadata and folder. */
+struct ContentTranslation {
+    ModInfo info; ///< its translationLanguage the language
+    std::filesystem::path folder;
 };
 
 /** A native mod as a session finds it: its metadata and its folder. */
@@ -130,6 +138,8 @@ public:
     const ContentGame &game() const { return _game; }
     const ContentReviewScope &scope() const { return _scope; }
     const ContentLaunchPlan &plan() const { return _plan; }
+    /** The profile's translation, or null for the game's own language. */
+    const ContentTranslation *translation() const { return _translation ? &*_translation : nullptr; }
     /** The folder of a mod the plan enables, or empty if it enables none by that ID. */
     std::filesystem::path folder(std::string_view localId) const;
     /**
@@ -164,6 +174,7 @@ private:
     ContentReviewScope _scope;
     ContentLaunchPlan _plan;
     std::map<std::string, std::filesystem::path> _folders;
+    std::optional<ContentTranslation> _translation;
     // By container and normalized name.
     std::map<std::pair<std::string, std::string>, std::shared_ptr<const std::vector<uint8_t>>> _code;
     std::vector<ContentApprovedPatch> _patches;

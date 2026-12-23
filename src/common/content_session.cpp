@@ -18,6 +18,31 @@ Error refuse(ReviewFailure *failure, ReviewFailureCode code, const std::string &
     return Error::fail(message);
 }
 
+// The profile's translation among this game's registered mods, as it is
+// now; none if the profile plays the game's own language.
+Error findTranslation(const ContentGame &game, const ContentProfile &choices,
+                      const std::vector<RegisteredModObservation> &observations, std::optional<ContentTranslation> &out,
+                      ReviewFailure *failure) {
+    out.reset();
+    const auto &id = choices.translation;
+    if (id.empty())
+        return Error::success();
+    const auto row = std::find_if(observations.begin(), observations.end(),
+                                  [&](const auto &entry) { return entry.record.id == id; });
+    if (row == observations.end() || !row->metadataUsable || row->folderState != LocalModFolderState::kAvailable)
+        return refuse(failure, ReviewFailureCode::kInvalidInventory, "The profile's translation isn't readable: " + id,
+                      id);
+    const auto &mod = row->observed;
+    if (mod.kind != ContentKind::kTranslation || mod.engine != game.engine || mod.game != game.game)
+        return refuse(failure, ReviewFailureCode::kHardCompatibility,
+                      "The profile's translation isn't one for this game: " + (mod.name.empty() ? id : mod.name), id);
+    if (!game.support.translations)
+        return refuse(failure, ReviewFailureCode::kHardCompatibility,
+                      "This game's engine can't show translations yet: " + (mod.name.empty() ? id : mod.name), id);
+    out = ContentTranslation{mod, row->record.folder};
+    return Error::success();
+}
+
 std::string joined(const std::vector<std::string> &values) {
     std::string text;
     for (const auto &value : values)
@@ -149,6 +174,9 @@ Error prepareContentSession(const ContentGame &game, const StoredContentProfile 
     if (Error e = proposeOfficialConfiguration(game.graph, game.evidence, release, official))
         return refuse(failure, ReviewFailureCode::kOfficialConfiguration, e.message, {});
     next.effective.release = official.configuration.release;
+    std::optional<ContentTranslation> translation;
+    if (Error e = findTranslation(game, profile.choices, observations, translation, failure))
+        return e;
     if (Error e = prepareInstalledNativeCandidates(game.graph, game.evidence, official, next.effective, observations,
                                                    profile.choices, next.candidates, failure))
         return e;
@@ -231,6 +259,8 @@ Error startContentSession(const ContentGame &game, const ContentSessionReview &r
                                                 review.profile.choices, accepted, plan, failure))
         return e;
     ContentSession next;
+    if (Error e = findTranslation(game, review.profile.choices, observations, next._translation, failure))
+        return e;
     next._game = game;
     next._scope = review.effective.scope;
     for (const auto &mod : plan.enabledMods()) {

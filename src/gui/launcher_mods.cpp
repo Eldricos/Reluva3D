@@ -35,6 +35,8 @@ const char *contentKindLabel(ContentKind kind) {
         return "Patch";
     case ContentKind::kEnhancement:
         return "Enhancement";
+    case ContentKind::kTranslation:
+        return "Translation";
     default:
         return "Overlay";
     }

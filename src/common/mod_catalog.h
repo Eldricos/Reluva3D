@@ -47,6 +47,8 @@ public:
     std::vector<std::string> languages;
     std::vector<std::string> components;
     std::vector<std::string> capabilities;
+    /** A translation pack's language, as "fr" or "pt-br"; empty for any other kind. */
+    std::string translationLanguage;
     /** Registered metadata cannot be used as a legacy launch catalog. */
     bool requiresRegisteredAuthorization() const { return _registeredAuthorization; }
     /** Preserve the restriction on copies and derived metadata. */

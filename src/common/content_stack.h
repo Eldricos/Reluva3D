@@ -24,7 +24,9 @@ enum class ContentKind {
     kCommunityOverlay,
     kNativeMod,
     kCompatibilityPatch,
-    kEnhancement
+    kEnhancement,
+    /** A translation pack: chosen as a profile's language, never mounted as a layer (docs/common/translation.md). */
+    kTranslation
 };
 
 /** A read-only archive and the names it hides in lower layers.

@@ -577,6 +577,83 @@ void testLaunchSession(const std::filesystem::path &tmp) {
         CHECK(manager.startLaunch(game(both), *review, true, refused));
 }
 
+// A profile's language: a translation pack, chosen apart from its mods and
+// handed to the session of a game whose engine can show it.
+void testTranslation(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    const auto pack = [&](const std::string &folder, const std::string &game) {
+        std::filesystem::create_directories(fixture.mods / folder);
+        std::ofstream(fixture.mods / folder / "reluva.mod.ini")
+            << "[mod]\nschema=1\nname=" << folder
+            << "\ntype=translation\n[compatibility]\nengine=idtech3\ngame=" << game << "\n[translation]\nlanguage=fr\n";
+        std::ofstream(fixture.mods / folder / "fr.tsv") << "file\tkey\tcolumn\tenglish\ttranslation\n";
+    };
+    pack("French", "stvef");
+    pack("Other", "stvoy");
+    ContentManager manager;
+    CHECK(!fixture.open(manager));
+    std::string alpha;
+    std::string french;
+    std::string other;
+    CHECK(ok(manager.addModFolder(fixture.mods / "alpha", alpha)));
+    CHECK(ok(manager.addModFolder(fixture.mods / "French", french)));
+    manager.addModFolder(fixture.mods / "Other", other);
+    std::string profile;
+    CHECK(ok(manager.createProfile("Main", profile)));
+    if (!manager.findProfile(profile))
+        return;
+    CHECK(ok(manager.setEnabled(profile, alpha, true)));
+    // Not a mod to enable; nothing but a translation for this game is a language.
+    CHECK(manager.setEnabled(profile, french, true));
+    CHECK(manager.setTranslation(profile, alpha));
+    CHECK(other.empty() || manager.setTranslation(profile, other));
+    CHECK(manager.findProfile(profile)->choices.translation.empty());
+    CHECK(ok(manager.setTranslation(profile, french)));
+    CHECK(manager.findProfile(profile)->choices.translation == french);
+    CHECK((manager.findProfile(profile)->choices.enabledMods == std::vector<std::string>{alpha}));
+    // Kept in the profile's file.
+    ContentManager reopened;
+    CHECK(!fixture.open(reopened));
+    CHECK(reopened.findProfile(profile) && reopened.findProfile(profile)->choices.translation == french);
+
+    // Started only where the engine can show it; then the session has it.
+    CHECK(ok(manager.select(profile)));
+    const auto game = [](bool translations) {
+        return baseContentGame("idtech3", "stvef", "install", {true, false, translations});
+    };
+    std::optional<ContentSessionReview> review;
+    CHECK(manager.prepareLaunch(game(false), review) && !review);
+    CHECK(ok(manager.prepareLaunch(game(true), review)) && review);
+    std::shared_ptr<const ContentSession> session;
+    if (review)
+        CHECK(ok(manager.startLaunch(game(true), *review, false, session)) && session);
+    if (session) {
+        const auto *translation = session->translation();
+        CHECK(translation && translation->info.translationLanguage == "fr" &&
+              std::filesystem::equivalent(translation->folder, fixture.mods / "French"));
+        CHECK(session->plan().mountedMods().size() == 1 && session->plan().mountedMods()[0].id == alpha);
+    }
+    // Its folder gone since the review: refused.
+    CHECK(ok(manager.prepareLaunch(game(true), review)) && review);
+    std::filesystem::rename(fixture.mods / "French", fixture.mods / "Moved");
+    std::shared_ptr<const ContentSession> refused;
+    if (review)
+        CHECK(manager.startLaunch(game(true), *review, false, refused) && !refused);
+    std::filesystem::rename(fixture.mods / "Moved", fixture.mods / "French");
+    CHECK(ok(manager.refresh()));
+
+    // Not shared yet; not removed while a profile plays in it.
+    CHECK(manager.exportProfile(profile, tmp / "shared.reluva-profile"));
+    CHECK(manager.removeMod(french));
+    CHECK(ok(manager.setTranslation(profile, "")));
+    CHECK(manager.findProfile(profile)->choices.translation.empty());
+    // The profile's previous copy, kept to restore, names it until the next change.
+    CHECK(manager.removeMod(french));
+    CHECK(ok(manager.setEnabled(profile, alpha, false)));
+    CHECK(ok(manager.removeMod(french)));
+    CHECK(!manager.findMod(french));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.content_manager",
@@ -588,4 +665,5 @@ static const reluva::test::Suite kSuite("common.unit.content_manager",
                                             {"launcher import drafts", testImportDrafts},
                                             {"launcher launch session", testLaunchSession},
                                             {"game through a link", testGameThroughLink},
+                                            {"translation", testTranslation},
                                         });

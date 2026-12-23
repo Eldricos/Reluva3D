@@ -8,6 +8,7 @@
 //
 //   reluva-tests common.unit.truetype
 
+#include "graphics/truetype.h"
 #include "graphics/truetype_hinting.h"
 #include "tests/support/test.h"
 
@@ -36,10 +37,50 @@ struct TestGlyph {
     int advance = 200;
 };
 
+// A Windows Unicode character map (format 4) giving codes[i] glyph i + 1;
+// codes sorted, below U+FFFF.
+std::vector<uint8_t> characterMap(const std::vector<uint32_t> &codes) {
+    const int segments = int(codes.size()) + 1; // and the closing U+FFFF
+    int range = 2;
+    int selector = 0;
+    while (range * 2 <= segments * 2)
+        range *= 2, selector++;
+    std::vector<uint8_t> sub;
+    put16(sub, 4);
+    put16(sub, 16 + 8 * segments);
+    put16(sub, 0);
+    put16(sub, segments * 2);
+    put16(sub, range);
+    put16(sub, selector);
+    put16(sub, segments * 2 - range);
+    for (uint32_t c : codes)
+        put16(sub, int(c));
+    put16(sub, 0xffff);
+    put16(sub, 0);
+    for (uint32_t c : codes)
+        put16(sub, int(c));
+    put16(sub, 0xffff);
+    for (size_t i = 0; i < codes.size(); i++)
+        put16(sub, int((i + 1 - codes[i]) & 0xffff));
+    put16(sub, 1);
+    for (int i = 0; i < segments; i++)
+        put16(sub, 0);
+    std::vector<uint8_t> cmap;
+    put16(cmap, 0);
+    put16(cmap, 1);
+    put16(cmap, 3); // Windows
+    put16(cmap, 1); // Unicode BMP
+    put32(cmap, 12);
+    cmap.insert(cmap.end(), sub.begin(), sub.end());
+    return cmap;
+}
+
 // A TrueType font of these glyphs (glyph 0 empty), its control values,
-// font program and control value program.
+// font program and control value program, and a character map giving
+// codes[i] glyph i + 1 where there are codes.
 std::vector<uint8_t> testFont(const std::vector<TestGlyph> &glyphs, const std::vector<int> &cvt,
-                              const std::vector<uint8_t> &fpgm, const std::vector<uint8_t> &prep) {
+                              const std::vector<uint8_t> &fpgm, const std::vector<uint8_t> &prep,
+                              const std::vector<uint32_t> &codes = {}) {
     std::vector<std::pair<std::string, std::vector<uint8_t>>> tables;
     std::vector<uint8_t> head(54, 0);
     head[18] = 1024 >> 8; // unitsPerEm
@@ -101,6 +142,8 @@ std::vector<uint8_t> testFont(const std::vector<TestGlyph> &glyphs, const std::v
     tables.push_back({"cvt ", cvtTable});
     tables.push_back({"fpgm", fpgm});
     tables.push_back({"prep", prep});
+    if (!codes.empty())
+        tables.push_back({"cmap", characterMap(codes)});
 
     std::vector<uint8_t> font;
     put32(font, 0x00010000);
@@ -206,9 +249,20 @@ void testHinting() {
     CHECK(!none.load(std::vector<uint8_t>(64, 0)));
 }
 
+// The letters a font has, for a translation's check (common/translation.h).
+void testLetters() {
+    const TestGlyph square{{{0, 0}, {0, 100}, {100, 100}, {100, 0}}, {3}, {}};
+    ttf::Font font;
+    CHECK(!font.hasLetter('A'));
+    CHECK(!font.load(testFont({square, square, square}, {}, {}, {}, {'A', 0xe9, 0x2019})));
+    CHECK(font.hasLetter('A') && font.hasLetter(0xe9) && font.hasLetter(0x2019));
+    CHECK(!font.hasLetter('B') && !font.hasLetter(0x142) && !font.hasLetter(0x1f600));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.truetype",
                                         {
                                             {"hinting", [](const std::filesystem::path &) { testHinting(); }},
+                                            {"letters", [](const std::filesystem::path &) { testLetters(); }},
                                         });

@@ -71,6 +71,13 @@ Error validateProfile(const ContentProfile &profile) {
         if (!found)
             return Error::fail("Native selection is not enabled: " + profile.nativeMod);
     }
+    if (!profile.translation.empty()) {
+        if (Error e = validateIds({profile.translation}))
+            return e;
+        if (std::find(profile.enabledMods.begin(), profile.enabledMods.end(), profile.translation) !=
+            profile.enabledMods.end())
+            return Error::fail("A translation is chosen as a language, not enabled as a mod: " + profile.translation);
+    }
     if (profile.resourceChoices.size() > kMaxResourceChoices)
         return Error::fail("Too many per-resource choices");
     for (const auto &[name, id] : profile.resourceChoices) {
@@ -173,6 +180,8 @@ Error storeContentProfile(Config &config, const std::string &target, const std::
         return e;
     if (!profile.resourceChoices.empty())
         return Error::fail("Per-resource choices are kept only in a profile's own file");
+    if (!profile.translation.empty())
+        return Error::fail("A translation is kept only in a profile's own file");
     const auto key = prefix(profileId);
     config.set(target, key + "schema", "1");
     config.set(target, key + "mods", joinList(profile.enabledMods));
@@ -277,6 +286,8 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     if (Error e = parseList(file.get("content", "official"), next.choices.officialContent))
         return e;
     next.choices.nativeMod = file.get("content", "native");
+    // Absent from profiles saved before translations.
+    next.choices.translation = file.get("content", "translation");
     if (Error e = decodeResourceChoices(file, next.choices.resourceChoices))
         return e;
     if (Error e = validateProfile(next.choices))
@@ -284,6 +295,8 @@ Error decodeStoredProfile(const Config &file, std::string_view targetId, std::st
     for (const auto &id : next.choices.enabledMods)
         if (!validLocalContentId(id))
             return Error::fail("Stored profile requires local mod identities");
+    if (!next.choices.translation.empty() && !validLocalContentId(next.choices.translation))
+        return Error::fail("Stored profile requires local mod identities");
     out = std::move(next);
     return Error::success();
 }
@@ -318,6 +331,8 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
     for (const auto &id : profile.choices.enabledMods)
         if (!validLocalContentId(id))
             return failed(Error::fail("Stored profile requires local mod identities"));
+    if (!profile.choices.translation.empty() && !validLocalContentId(profile.choices.translation))
+        return failed(Error::fail("Stored profile requires local mod identities"));
     Config file;
     if (Error e = file.loadStrict(path, true, kProfileIniLimit, IniValueEncoding::kManaged)) {
         if (Error pending = Config::checkNoPendingTransaction(path))
@@ -340,6 +355,10 @@ ConfigSaveResult writeStoredContentProfileDetailed(const std::filesystem::path &
     file.set("content", "mods", joinList(profile.choices.enabledMods));
     file.set("content", "official", joinList(profile.choices.officialContent));
     file.set("content", "native", profile.choices.nativeMod);
+    if (profile.choices.translation.empty())
+        file.unset("content", "translation");
+    else
+        file.set("content", "translation", profile.choices.translation);
     encodeResourceChoices(file, profile.choices.resourceChoices);
     auto result = file.saveRecoverableDetailed(
         fault,
@@ -494,6 +513,7 @@ ContentSelection inspectContentSelection(const Config &config, const std::string
         result.profile.choices.enabledMods.clear();
         result.profile.choices.nativeMod.clear();
         result.profile.choices.resourceChoices.clear();
+        result.profile.choices.translation.clear();
         result.state = ContentSelectionState::kTemporaryVanilla;
     }
     return result;
@@ -1097,7 +1117,8 @@ Error inspectStoredModReferences(const std::filesystem::path &root, std::string_
                     return e;
                 }
                 if (std::find(profile.choices.enabledMods.begin(), profile.choices.enabledMods.end(), localId) !=
-                    profile.choices.enabledMods.end())
+                        profile.choices.enabledMods.end() ||
+                    profile.choices.translation == localId)
                     references.push_back({targetId, id, previous});
             }
         }

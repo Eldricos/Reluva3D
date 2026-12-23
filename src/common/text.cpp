@@ -75,6 +75,44 @@ uint8_t toWindows1252(uint32_t codePoint) {
     return '?';
 }
 
+bool validUtf8(std::string_view text) {
+    size_t i = 0;
+    while (i < text.size()) {
+        const auto lead = static_cast<unsigned char>(text[i++]);
+        if (lead < 0x80)
+            continue;
+        unsigned count = 0;
+        uint32_t code = 0;
+        uint32_t minimum = 0;
+        if (lead >= 0xc2 && lead <= 0xdf) {
+            count = 1;
+            code = lead & 0x1f;
+            minimum = 0x80;
+        } else if (lead >= 0xe0 && lead <= 0xef) {
+            count = 2;
+            code = lead & 0x0f;
+            minimum = 0x800;
+        } else if (lead >= 0xf0 && lead <= 0xf4) {
+            count = 3;
+            code = lead & 0x07;
+            minimum = 0x10000;
+        } else {
+            return false;
+        }
+        if (text.size() - i < count)
+            return false;
+        while (count--) {
+            const auto byte = static_cast<unsigned char>(text[i++]);
+            if ((byte & 0xc0) != 0x80)
+                return false;
+            code = (code << 6) | (byte & 0x3f);
+        }
+        if (code < minimum || code > 0x10ffff || (code >= 0xd800 && code <= 0xdfff))
+            return false;
+    }
+    return true;
+}
+
 uint32_t nextUtf8(std::string_view s, size_t &i) {
     const auto b = [&](size_t k) { return uint8_t(s[k]); };
     const uint8_t c = b(i++);

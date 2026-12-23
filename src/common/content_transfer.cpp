@@ -111,6 +111,9 @@ Error exportContentProfile(const StoredContentProfile &profile, std::string_view
         return e;
     if (!validContentIds(profile.choices.enabledMods))
         return Error::fail("Invalid enabled mod list");
+    // Rather than share a profile that plays in another language than its own.
+    if (!profile.choices.translation.empty())
+        return Error::fail("A profile with a translation can't be shared yet");
     PortableContentProfile next;
     next.engine = engine;
     next.game = game;

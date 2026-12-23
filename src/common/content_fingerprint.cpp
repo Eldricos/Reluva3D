@@ -45,6 +45,8 @@ const char *kindName(ContentKind kind) {
         return "compatibility";
     case ContentKind::kEnhancement:
         return "enhancement";
+    case ContentKind::kTranslation:
+        return "translation";
     }
     return "unknown";
 }

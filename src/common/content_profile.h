@@ -29,6 +29,12 @@ struct ContentProfile {
      * while the chosen one has the file; contentSearchLayers says how.
      */
     std::map<std::string, std::string> resourceChoices = {};
+    /**
+     * The language the game is played in: a translation pack's local ID
+     * (ContentKind::kTranslation), never one of enabledMods; empty for the
+     * game's own. Kept only in a profile's own file.
+     */
+    std::string translation = {};
     bool operator==(const ContentProfile &) const = default;
 };
 

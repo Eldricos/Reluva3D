@@ -39,6 +39,9 @@ public:
     /** Whether a font was loaded. */
     bool loaded() const { return !_data.empty(); }
 
+    /** Whether the font has a glyph for the code point, not its missing-glyph box. */
+    bool hasLetter(uint32_t codepoint) const;
+
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;
     /**
