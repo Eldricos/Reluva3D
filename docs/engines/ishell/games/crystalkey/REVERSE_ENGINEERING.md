@@ -54,6 +54,8 @@ The original hasn't been seen running.
 | `reluva-tool ishell documents <folder> [folder]` | lists the archive's documents, and extracts them |
 | `reluva-tool ishell document <folder> <name>` | prints a document as it's parsed |
 | `reluva-tool ishell types <folder>` | parses every document, and counts the classes they use |
+| `reluva-tool ishell media <folder> [-v]` | reads every film, picture, sound and scene |
+| `reluva-tool ishell scene <file>` | lists a scene's nodes, or draws a view of one |
 | `reluva-tool ishell play <folder> [moves] [saves]` | plays without a window, from a list of moves |
 | `reluva-tool mov-frames <file> [folder]` | a movie's tracks; writes its frames and sounds |
 | `reluva-tool picture <file> [out.tga]` | reads a picture; writes it as a TGA |

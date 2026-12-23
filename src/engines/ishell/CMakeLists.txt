@@ -38,6 +38,7 @@ reluva_add_engine_tools(ishell
     SOURCES
         tools/documents.cpp
         tools/files.cpp
+        tools/media.cpp
         tools/play.cpp
         tools/scenes.cpp)
 
@@ -58,10 +59,11 @@ reluva_add_engine_tests(ishell
     TOPICS
         unit.controls unit.detection unit.documents unit.import unit.panorama unit.runtime unit.saves engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(ishell
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files (tests/engines/ishell/gamedata.cmake):
+# RELUVA_CRYSTALKEY=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
+# (Engine tests).
+reluva_add_gamedata_test(ishell
+    GAME crystalkey
+    ENV RELUVA_CRYSTALKEY
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release documents media play)
