@@ -115,6 +115,8 @@ public:
     void update(uint64_t nowMs);
     /** Whether the player chose Exit Game, Yes. */
     bool quit() const { return _quit; }
+    /** Whether a name, a message or a note is being typed: keys are text, not controls. */
+    bool typing() const;
 
 private:
     enum class Screen {
@@ -205,6 +207,12 @@ private:
     Screen _prefsReturn = Screen::kMainMenu;
     Screen _rulesReturn = Screen::kMainMenu;
     bool _quit = false;
+    bool _textInput = false;
+    /** Typed text on or off, kept for typing(). */
+    void setTextInput(bool on) {
+        _textInput = on;
+        _sys.setTextInput(on);
+    }
     uint64_t _now = 0;
     int _mouseX = 320;
     int _mouseY = 240;

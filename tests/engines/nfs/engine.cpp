@@ -296,6 +296,22 @@ void engineTest(const stdfs::path &tmp) {
 
     readFormats(install, folders.cd, rec);
 
+    // Without its CD the game won't start: the install alone isn't added,
+    // the install with the CD beside it (or merged in, as an import has it) is.
+    if (!engine->missingParts("nfs3", install, {}).empty())
+        test::fail("the install with its CD beside it is said to need it");
+    const stdfs::path alone = tmp / "alone" / "Need For Speed III";
+    stdfs::create_directories(alone);
+    stdfs::copy(install, alone, stdfs::copy_options::recursive);
+    if (engine->missingParts("nfs3", alone, {}).empty())
+        test::fail("the install without its CD isn't said to need it");
+    if (!engine->missingParts("nfs3", alone, {{"cdpath", (tmp / "NFS3-CD").string()}}).empty())
+        test::fail("the install with cdpath naming its CD is said to need it");
+    if (!engine->missingParts("nfs3", tmp / "NFS3-CD", {}).empty())
+        test::fail("the CD alone is said to need the CD");
+    if (!engine->missingParts("nfs2se", alone, {}).empty())
+        test::fail("NFS III's reason is given for NFS II SE");
+
     // Played in the viewer: each page in turn (Tab), with the keys its page
     // takes, then back to the launcher.
     // Played from the test's folder with the install named relative to it,

@@ -159,8 +159,7 @@ game itself looks as it starts.
 | Game | What's missing |
 |---|---|
 | Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
-| Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
-| Jedi Knight | Missing content: without its CDs' audio tracks it plays without music, and the launcher doesn't say so |
+| Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD needs InstallShield 6's cabinets read |
 
 ### Discs Needed
 
@@ -180,7 +179,8 @@ would fail later, and leads them to a copy that works.
   being played, or finished: Harbinger starts from disc 1, but reads its
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
-- **Used by** Star Trek: Generations, LEGO Island and Harbinger. The rules
+- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight
+  and Mysteries of the Sith. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
@@ -194,8 +194,10 @@ the CD, not broken, and how to get it.
   there; Add Game's status line says to look there.
 - **What the engine does:** says what's missing (music, movies, modes only
   the CD has) and how to add it.
-- **Used by** Birth of the Federation (music and movies), Clue (music) and
-  Ultimate Yahtzee (movies, and every mode but Classic). The rules are in
+- **Used by** Birth of the Federation (music and movies), Clue (music),
+  Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
+  but one of each city's announcers) and Ultimate Yahtzee (movies, and
+  every mode but Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
@@ -204,7 +206,10 @@ the CD, not broken, and how to get it.
   into a folder of their own. For several install languages, one plan
   each, the default first: the same engine, game ID and platform, a
   language code of its own, and every file needed to play in it, the shared
-  ones too. The launcher offers a choice when there are two or more. While
+  ones too. The launcher offers a choice when there are two or more. A
+  game sold under another name in another country has a game ID of its
+  own: its plans share an `ImportPlan::languageGroup`, and are offered as
+  languages of one game (Clue's CD, with Clue and Cluedo). While
   something the game can't play without is missing,
   `ImportPlan::incomplete` says what, as a sentence for the player, and
   Import Game waits for it; empty, the import can go ahead.
@@ -253,8 +258,8 @@ viewer, or says where the game shows the document itself. Tested by
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
   Mysteries of the Sith, Need for Speed III, New Worlds, Star Trek:
-  Generations and Ultimate Yahtzee. What other games ship and why it
-  isn't offered is in
+  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
+  games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves
@@ -309,6 +314,9 @@ load. Never write to a save to resume it. See
 - Set `manualPause` (Pause/Break) only after checking audio, held
   controls, timers, animation, physics, and quitting while paused. See
   [Pause and timing](gameplay-integration.md#pause-and-timing).
+- Where it's offered only in some modes, `pauseRestriction` says which:
+  the details panel shows it beside *Available in eligible modes* (Jedi
+  Knight and Mysteries of the Sith: only with *Network Play* Off).
 
 ### Frame rate
 
@@ -340,14 +348,16 @@ The engine:
 A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
-mouse and controller inputs need the engine to send the key as well.
+mouse and controller inputs need the engine to send the key as well, as
+Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), and Need
+for Speed III (`nfs3::KeyActions`).
 
 **Known gaps**, still to be brought up to this:
 
 | Game | What's missing |
 |---|---|
-| Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
 | LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 

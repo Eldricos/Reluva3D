@@ -142,11 +142,16 @@ Each engine reports what a title's own key configuration is to these
 bindings (`GameplayCapabilities::nativeControls`): Launcher only (it has
 none), Synced (opt-in two-way synchronization) or Limited (it has one that
 can't follow, with a notice the launcher shows in its controls editor).
-Clue and Cluedo expose the initial board-camera action adapter. Its four
-camera actions accept keyboard, mouse, joystick events and polled controller
-bindings; native arrow repeat and Shift acceleration are retained. Note entry
-and modal menus suppress camera input. Board commands and native mouse
-interaction are unchanged. The adapter has automated build and regression coverage; retail game acceptance remains open.
+Clue and Cluedo expose every control: the four camera moves and Camera
+Faster (Shift, held with a move), and `input::AdventurePointer`'s basic set
+(`PointerCommands::kBasic`: the pointer, the left button, Escape and Enter),
+whose mapped inputs reach the game as mouse and key events, so a controller
+plays the menus and the board. The camera accepts keyboard, mouse, joystick
+events and polled controller bindings, its controller defaults on the right
+stick and D-pad as the left moves the pointer; native arrow repeat is
+retained. Note entry and modal menus suppress camera input, and typed text
+suppresses mapped keys. The adapter has automated build and regression
+coverage; retail game acceptance remains open.
 AWE's Murder on the Orient Express exposes inventory, game menu, save/load
 menus and quick-save/load shortcuts in the adventure context. The adapter
 calls native handlers, keeps Escape and ordinary pointer interaction native,
@@ -286,6 +291,9 @@ The backend owns pointer confinement. Engines may call
 System::setMouseConfinementAllowed(false) while menus or dialogs require a free
 cursor, and restore true for play. Relative mouse mode remains authoritative.
 Test focus loss, Alt+Tab, native dialogs and return to launcher.
+Jedi Knight and Mysteries of the Sith release it while the game's menus
+show its pointer, and allow it again in play, where the window holds the
+mouse; untried by hand.
 
 Keep the game's internal rendering resolution independent of its desktop window.
 Test fullscreen toggling, exclusive-mode fallback, window resizes and return to
@@ -1370,7 +1378,9 @@ and checked for conflicts together). A refusal is shown beside the action
 being bound. For a hosted game with sync off, a launcher key sends the
 game's own key for its action, and the game's key of a moved action does
 nothing (`input::NativeKeyTranslation`, used by NFS III and the Sith
-games).
+games). The Sith games' actions bound to a mouse or controller input press
+the game's key for them as well, the input held back from the game in
+play (`sith::ActionKeys`).
 
 **Decisions.** The maintainer owns every supported game and runs retail
 acceptance; a case that can't be run is recorded as blocked, never as a
@@ -2055,7 +2065,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Three games are:
+library as it is. Five games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2074,6 +2084,15 @@ library as it is. Three games are:
   side or imported, pass, and so does a folder with no CD's mark
   (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
   told apart from a complete one.
+- **Jedi Knight** checks for a CD before its opening and before each step
+  of its episode, and asks for it until it's in: CD 1 for levels 1 to 8,
+  CD 2 for 9 to 21 and their cut scenes
+  ([jk-cd.md](engines/sith/games/jk/formats/jk-cd.md)). **Mysteries of the
+  Sith** asks for its own CD the same way, and once for Jedi Knight's CD 2
+  on its first start ([README.md](engines/sith/games/mots/README.md#proof-of-owning-jedi-knight)).
+  Asked for while a copy of either CD isn't found where the engine finds
+  them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
+  folder (an import's `cd1/` and `cd2/`) or beside it.
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2086,7 +2105,9 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
   CDs' files are in it; for LEGO Island, until the game's own files and
-  the CD's scripts are; for Harbinger, until both CDs are. The reason is shown under the plan's notes and on
+  the CD's scripts are; for Harbinger, until both CDs are; for Jedi
+  Knight, until CD 2 is, and for Mysteries of the Sith until Jedi Knight's
+  CD 2 is (CD 1 or the game's own CD is what the import starts from). The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
@@ -2121,6 +2142,11 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
   parts; stharbinger.unit.detection, disc 1 alone asked for, both discs,
   an install and the import passing, and the plan incomplete until it has
   both discs. Neither has been tried in the popup with real discs.
+  sith.unit.folders' "missing discs" checks each game with neither CD,
+  one, both, and the second found through `cd2path`; sith.unit.import, each
+  plan incomplete until its CD 2 is added; library_scan's "locate game",
+  a Jedi Knight install alone asked for and taken as it is with the check
+  off. Not yet tried in the popup.
 
 ## Missing content: what a game plays without
 
@@ -2142,6 +2168,14 @@ and the games that still need one, are in
     Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
+  - **Jedi Knight and Mysteries of the Sith:** the music is the audio
+    tracks of the CD in the drive, played from those beside a CD copy's
+    files: a cue sheet's, or ripped as `track02` and on
+    ([hosting.md](engines/sith/games/jk/systems/hosting.md)). Missing when
+    a CD copy that's found has none: either of Jedi Knight's, or
+    Mysteries of the Sith's own (Jedi Knight's CD 2 isn't its music).
+    It says which, and to import again from an image or put the ripped
+    tracks there. Tested by sith.unit.folders' "missing music".
   - **Ultimate Yahtzee:** the movies and every mode but Classic read the
     CD's files, found beside the game (`YAHTZEE.ID` above or in its
     folder). Missing when they aren't, as after an import from the SETUP
@@ -2191,6 +2225,15 @@ be recorded where an install has it, not guessed.
     `README.TXT` (the same file, by its hash) and opens in Notepad; the
     import copies it too
     ([README.md](engines/stgenerations/README.md#releases)).
+  - **Harbinger:** disc 1's `README.TXT`, at the CD's top and in an
+    import's `disc1/`, by a listing of both CDs
+    ([stharbinger](engines/stharbinger/README.md#in-the-launcher)).
+    Where an install keeps one isn't recorded.
+  - **Midtown Madness 2:** its booklet (`Booklet.pdf`), Readme
+    (`Readme.rtf`) and troubleshooting (`TROUBLE.RTF`) beside its help
+    file, by listings of a retail install and CD
+    ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
+    CD has the first two at its top, which its import copies too.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
@@ -2279,8 +2322,9 @@ files not yet recorded.
 - **Added: Clue 2.2,** from a zip of the patch's files
   ([README](engines/clue/README.md#the-22-patch)).
   - Recognised by `Clue.exe`: 2.2 installed, 2.0 available, an unknown
-    release unsupported. Cluedo isn't offered it: the patch's dialogs are
-    the US game's.
+    release unsupported. Cluedo is offered it too, but keeps its own
+    dialogs, as the patch's `dialogInfo.res` is the US game's; the rest
+    is the same for both languages.
   - *Apply Patch...* and Import Game's *Add Patch...* take `Patch.exe`
     (or any file beside it) once unzipped, and put its eight game files
     beside `Clue.exe`, where Reluva looks first. Import Game copies an
@@ -2303,7 +2347,9 @@ files not yet recorded.
 - **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
   each size: recognised, applied to a game's folder from the CD, and to
   an import from a file in the patch's folder) and clue.unit.detection's
-  "import" (the CD's plans; what isn't the patch, and Cluedo, refused).
+  "import" (the CD's plans, offered as one game's two languages; what
+  isn't the patch refused; Cluedo's own dialogs read in a copy of the CD
+  patched for Clue).
   Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
   `reluva-tool import` of a made-up 2.0 install with the real patch
   (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight

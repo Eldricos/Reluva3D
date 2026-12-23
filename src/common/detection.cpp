@@ -71,8 +71,11 @@ std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) 
     std::vector<size_t> choices;
     for (size_t index = 0; index < plans.size(); ++index) {
         const DetectedGame &game = plans[index].game;
-        if (game.engineId == first.engineId && game.gameId == first.gameId && game.platform == first.platform &&
-            !game.language.empty() && seen.insert(game.language).second)
+        const bool sameGame =
+            game.gameId == first.gameId ||
+            (!plans.front().languageGroup.empty() && plans[index].languageGroup == plans.front().languageGroup);
+        if (game.engineId == first.engineId && sameGame && game.platform == first.platform && !game.language.empty() &&
+            seen.insert(game.language).second)
             choices.push_back(index);
     }
     return choices.size() > 1 ? choices : std::vector<size_t>{};

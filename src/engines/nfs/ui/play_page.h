@@ -151,6 +151,9 @@ private:
     std::set<std::string> _heldKeys;
     input::NativeKeyTranslation _keyTranslation;
     uint64_t _nativeKeysReadMs = 0;
+    nfs3::KeyActions _keyActions;
+    std::map<std::string, int> _nativeKeys; // the game's scan code by action, from config.dat
+    void pollKeyActions();
     bool _inputFocused = true;
     bool _inputArmed = false;
     settings::TransmissionProfile _transmission;
