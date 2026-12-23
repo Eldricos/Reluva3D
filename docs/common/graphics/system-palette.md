@@ -46,4 +46,5 @@ The nearest colour is the one with the least sum of squared differences
 
 ## Used by
 
-- Nothing yet: hosted Windows programs' palettes come next.
+- [Hosted Windows programs](../x86/windows.md) on a display of 8 bits,
+  where their engine asks for `useEraGdi()`.

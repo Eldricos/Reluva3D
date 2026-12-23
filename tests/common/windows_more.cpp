@@ -271,6 +271,209 @@ void testGdi() {
     CHECK(h.call(g, "GdiSetBatchLimit", {1}) == 20 && h.call(g, "GdiSetBatchLimit", {0}) == 1);
 }
 
+// GDI for games of Windows 3.1's time: shapes, brushes, masks, clipping, text.
+void testEraGdi() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    const char *g = "GDI32.dll";
+    const char *u = "USER32.dll";
+    h.process.useEraGdi();
+    // Room for a 16 by 8 top-down DIB section's header, a RECT, points and text.
+    const uint32_t info = h.process.memory().alloc(48);
+    cpu.write32(info, 40);
+    cpu.write32(info + 4, 16);
+    cpu.write32(info + 8, uint32_t(-8));
+    cpu.write16(info + 12, 1);
+    cpu.write16(info + 14, 32);
+    const uint32_t out = h.process.memory().alloc(64);
+    const uint32_t dc = h.call(g, "CreateCompatibleDC", {0});
+    const uint32_t dib = h.call(g, "CreateDIBSection", {dc, info, 0, out, 0, 0});
+    const uint32_t pixels = cpu.read32(out);
+    h.call(g, "SelectObject", {dc, dib});
+    const auto at = [&](uint32_t x, uint32_t y) { return cpu.read32(pixels + y * 64 + x * 4) & 0xffffff; };
+    const auto words = [&](const std::vector<int> &v) {
+        for (size_t i = 0; i < v.size(); ++i)
+            cpu.write32(out + uint32_t(i) * 4, uint32_t(v[i]));
+        return out;
+    };
+    const auto clear = [&] { h.call(g, "PatBlt", {dc, 0, 0, 16, 8, 0x42}); };
+
+    // A rectangle: a red pen round a green brush, its right and bottom left out.
+    const uint32_t pen = h.call(g, "CreatePen", {0, 1, 0x0000ff});
+    const uint32_t blackPen = h.call(g, "SelectObject", {dc, pen});
+    CHECK(blackPen == h.call(g, "GetStockObject", {7}) && h.call(g, "SelectObject", {dc, pen}) == pen);
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateSolidBrush", {0x00ff00})});
+    CHECK(h.call(g, "Rectangle", {dc, 1, 1, 6, 5}) == 1);
+    CHECK(at(1, 1) == 0xff0000 && at(5, 4) == 0xff0000 && at(2, 2) == 0x00ff00 && at(6, 4) == 0 && at(5, 5) == 0);
+    // A line stops short of its end, which is where the next starts.
+    clear();
+    h.call(g, "MoveToEx", {dc, 2, 3, 0});
+    CHECK(h.call(g, "LineTo", {dc, 6, 3}) == 1 && at(2, 3) == 0xff0000 && at(5, 3) == 0xff0000 && at(6, 3) == 0);
+    CHECK(h.call(g, "GetCurrentPositionEx", {dc, out}) == 1 && cpu.read32(out) == 6 && cpu.read32(out + 4) == 3);
+    // R2_XORPEN twice leaves what was there.
+    CHECK(h.call(g, "SetROP2", {dc, 7}) == 13 && h.call(g, "SetROP2", {dc, 17}) == 0);
+    h.call(g, "MoveToEx", {dc, 2, 3, 0});
+    h.call(g, "LineTo", {dc, 6, 3});
+    CHECK(at(2, 3) == 0 && at(5, 3) == 0 && h.call(g, "SetROP2", {dc, 13}) == 7);
+    // A polygon's inside, with no pen; too few points, or none to read.
+    h.call(g, "SelectObject", {dc, h.call(g, "GetStockObject", {8})});
+    CHECK(h.call(g, "Polygon", {dc, words({0, 0, 8, 0, 8, 6, 0, 6}), 4}) == 1 && at(3, 3) == 0x00ff00 && at(9, 3) == 0);
+    CHECK(h.call(g, "Polygon", {dc, out, 1}) == 0 && h.call(g, "Polyline", {dc, 0xfffffff0u, 2}) == 0);
+    CHECK(h.call(g, "PolyPolygon", {dc, out, 0xfffffff0u, 1}) == 0);
+    // An ellipse leaves its corners.
+    clear();
+    CHECK(h.call(g, "Ellipse", {dc, 0, 0, 16, 8}) == 1 && at(8, 4) == 0x00ff00 && at(0, 0) == 0 && at(15, 7) == 0);
+    // Filling up to a border, then all of one colour.
+    clear();
+    h.call(u, "FrameRect", {dc, words({2, 2, 8, 7}), h.call(g, "GetStockObject", {0})});
+    CHECK(at(2, 2) == 0xffffff && at(7, 6) == 0xffffff && at(3, 3) == 0);
+    CHECK(h.call(g, "FloodFill", {dc, 4, 4, 0xffffff}) == 1 && at(3, 3) == 0x00ff00 && at(6, 5) == 0x00ff00 &&
+          at(1, 1) == 0);
+    CHECK(h.call(g, "ExtFloodFill", {dc, 0, 0, 0, 1}) == 1 && at(15, 7) == 0x00ff00 && at(2, 2) == 0xffffff);
+    CHECK(h.call(g, "ExtFloodFill", {dc, 0, 0, 0, 1}) == 0);
+
+    // A 1-bit pattern: 0s in the text colour, 1s in the background's, from the brush's origin.
+    clear();
+    cpu.write16(out, 0x00aa);
+    const uint32_t stripes = h.call(g, "CreateBitmap", {8, 1, 1, 1, out});
+    const uint32_t pattern = h.call(g, "CreatePatternBrush", {stripes});
+    h.call(g, "SetTextColor", {dc, 0x0000ff});
+    h.call(g, "SetBkColor", {dc, 0xff0000});
+    h.call(g, "SelectObject", {dc, pattern});
+    h.call(g, "PatBlt", {dc, 0, 0, 16, 8, 0xf00021});
+    CHECK(at(0, 0) == 0x0000ff && at(1, 0) == 0xff0000 && at(8, 7) == 0x0000ff);
+    h.call(g, "SetBrushOrgEx", {dc, 1, 0, 0});
+    h.call(g, "PatBlt", {dc, 0, 0, 16, 8, 0xf00021});
+    CHECK(at(0, 0) == 0xff0000 && at(1, 0) == 0x0000ff);
+    // A hatched one leaves its gaps when the background is transparent.
+    clear();
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateHatchBrush", {1, 0x00ff00})});
+    h.call(g, "SetBkMode", {dc, 1});
+    h.call(g, "PatBlt", {dc, 0, 0, 16, 8, 0xf00021});
+    int lines = 0;
+    for (uint32_t x = 0; x < 8; ++x)
+        lines += at(x, 0) == 0x00ff00;
+    CHECK(lines == 1 && h.call(g, "CreateHatchBrush", {6, 0}) == 0);
+
+    // A sprite's mask: its background colour made 1s, then used to keep what's behind.
+    const uint32_t maskDc = h.call(g, "CreateCompatibleDC", {dc});
+    const uint32_t mask = h.call(g, "CreateBitmap", {16, 8, 1, 1, 0});
+    h.call(g, "SelectObject", {maskDc, mask});
+    clear();
+    h.call(g, "SetPixel", {dc, 3, 2, 0x123456});
+    CHECK(h.call(g, "GetPixel", {dc, 3, 2}) == 0x123456 && h.call(g, "GetPixel", {dc, 16, 0}) == 0xffffffff);
+    h.call(g, "SetBkColor", {dc, 0});
+    CHECK(h.call(g, "BitBlt", {maskDc, 0, 0, 16, 8, dc, 0, 0, 0xcc0020}) == 1);
+    CHECK(h.call(g, "GetPixel", {maskDc, 3, 2}) == 0 && h.call(g, "GetPixel", {maskDc, 4, 2}) == 0xffffff);
+    h.call(g, "SetBkColor", {dc, 0xffffff});
+    h.call(g, "SetTextColor", {dc, 0x0000ff});
+    CHECK(h.call(g, "BitBlt", {dc, 0, 0, 16, 8, maskDc, 0, 0, 0xcc0020}) == 1 && at(3, 2) == 0xff0000 &&
+          at(4, 2) == 0xffffff);
+    // An operation with the source and the brush: MERGECOPY, both.
+    h.call(g, "SelectObject", {dc, h.call(g, "CreateSolidBrush", {0x00ffff})});
+    CHECK(h.call(g, "BitBlt", {dc, 0, 0, 16, 8, maskDc, 0, 0, 0xc000ca}) == 1 && at(4, 2) == 0xffff00);
+
+    // Blits and shapes keep to the clipping rectangle and the origins, which are saved and restored.
+    clear();
+    CHECK(h.call(g, "SaveDC", {dc}) == 1 && h.call(g, "IntersectClipRect", {dc, 4, 2, 100, 6}) == 2);
+    h.call(g, "SetViewportOrgEx", {dc, 1, 0, 0});
+    CHECK(h.call(g, "GetClipBox", {dc, out}) == 2 && cpu.read32(out) == 3 && cpu.read32(out + 8) == 15);
+    h.call(g, "BitBlt", {dc, 0, 0, 16, 8, maskDc, 1, 0, 0xcc0020});
+    CHECK(at(3, 3) == 0 && at(4, 1) == 0 && at(4, 2) == 0xffffff && at(4, 5) == 0xffffff && at(4, 6) == 0);
+    CHECK(h.call(g, "RestoreDC", {dc, uint32_t(-1)}) == 1 && h.call(g, "RestoreDC", {dc, uint32_t(-1)}) == 0);
+    CHECK(h.call(g, "GetClipBox", {dc, out}) == 2 && cpu.read32(out) == 0 && cpu.read32(out + 8) == 16);
+
+    // The bottom row of a bottom-up DIB of 4 bits, by itself, to the device.
+    clear();
+    const uint32_t four = h.process.memory().alloc(40 + 64);
+    cpu.write32(four, 40);
+    cpu.write32(four + 4, 2);
+    cpu.write32(four + 8, 2);
+    cpu.write16(four + 12, 1);
+    cpu.write16(four + 14, 4);
+    cpu.write32(four + 40 + 4, 0xff0000); // RGBQUADs: red, then blue
+    cpu.write32(four + 40 + 8, 0x0000ff);
+    cpu.write32(out, 0x12);
+    CHECK(h.call(g, "SetDIBitsToDevice", {dc, 5, 1, 2, 2, 0, 0, 0, 1, out, four, 0, 0xcc0020}) == 1);
+    CHECK(at(5, 2) == 0xff0000 && at(6, 2) == 0x0000ff && at(5, 1) == 0);
+    CHECK(h.call(g, "SetDIBitsToDevice", {dc, 5, 1, 2, 2, 0, 0, 2, 1, out, four, 0}) == 0);
+
+    // Text: its measures, its height in a rectangle, and that it's centred.
+    clear();
+    CHECK(h.call(g, "GetTextMetricsA", {dc, out}) == 1 && cpu.read32(out) == cpu.read32(out + 4) + cpu.read32(out + 8));
+    const uint32_t line = cpu.read32(out);
+    const uint32_t two = h.text("one two");
+    CHECK(h.call(u, "DrawTextA", {dc, two, uint32_t(-1), words({0, 0, 24, 100}), 0x410}) == 2 * line);
+    CHECK(h.call(u, "DrawTextA", {dc, two, uint32_t(-1), words({0, 0, 24, 100}), 0x420}) == line);
+    CHECK(h.call(u, "DrawTextA", {dc, h.text("&I"), uint32_t(-1), words({0, 0, 16, 8}), 0x21}) == line);
+    bool inked = false;
+    for (uint32_t y = 0; y < 8; ++y) {
+        CHECK(at(0, y) == 0 && at(15, y) == 0);
+        for (uint32_t x = 5; x < 11; ++x)
+            inked |= at(x, y) == 0xff0000;
+    }
+    CHECK(inked);
+}
+
+// The palette of an 8-bit display, shared by the windows and bitmaps on it.
+void testSharedPalette() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process &process = h.process;
+    const char *g = "GDI32.dll";
+    process.screenBits = 8;
+    process.useEraGdi();
+    std::vector<uint32_t> received;
+    const uint32_t proc = cpu.addNative("test!PaletteProc", [&](x86::Cpu &c) {
+        if (c.arg(1) == 0x311)
+            received.push_back(c.arg(2));
+        c.reg[x86::Cpu::EAX] = c.arg(1) == 0x81 ? 1 : 0;
+        return 16u;
+    });
+    const uint32_t wc = process.memory().alloc(40);
+    cpu.write32(wc + 4, proc);
+    cpu.write32(wc + 36, h.text("Shown"));
+    CHECK(h.call("USER32.dll", "RegisterClassA", {wc}) != 0);
+    const uint32_t window =
+        h.call("USER32.dll", "CreateWindowExA",
+               {0, h.text("Shown"), 0, 0x90000000u, 0, 0, 8, 4, 0, 0, 0, 0}); // WS_POPUP | WS_VISIBLE
+    CHECK(window != 0);
+    uint32_t shown = 0;
+    process.windowDrawn = [&](uint32_t, const uint32_t *pixels, int, int) { shown = pixels[0] & 0xffffff; };
+
+    const uint32_t dc = h.call("USER32.dll", "GetDC", {window});
+    CHECK((h.call(g, "GetDeviceCaps", {dc, 38}) & 0x100) != 0 && h.call(g, "GetDeviceCaps", {dc, 104}) == 256);
+    // LOGPALETTE: one plain colour, one to animate.
+    const uint32_t logical = process.memory().alloc(12);
+    cpu.write16(logical, 0x300);
+    cpu.write16(logical + 2, 2);
+    cpu.write32(logical + 4, 0x00332211);
+    cpu.write32(logical + 8, 0x01665544);
+    const uint32_t palette = h.call(g, "CreatePalette", {logical});
+    h.call(g, "SelectPalette", {dc, palette, 0});
+    CHECK(h.call(g, "RealizePalette", {dc}) == 2 && received.size() == 1 && received[0] == window);
+    CHECK(h.call(g, "RealizePalette", {dc}) == 2 && received.size() == 1);
+    const uint32_t entry = process.memory().alloc(8);
+    CHECK(h.call(g, "GetSystemPaletteEntries", {dc, 10, 2, entry}) == 2 && cpu.read32(entry) == 0x332211 &&
+          cpu.read32(entry + 4) == 0x665544);
+
+    // A pixel of the animated entry changes on the window with no drawing.
+    h.call(g, "SetPixel", {dc, 0, 0, 0x01000001});
+    CHECK(shown == 0x445566);
+    cpu.write32(entry, 0x01000080);
+    CHECK(h.call(g, "AnimatePalette", {palette, 1, 1, entry}) == 1 && shown == 0x800000);
+    // A bitmap for the window takes its pixels as they are, slots and all.
+    const uint32_t memory = h.call(g, "CreateCompatibleDC", {dc});
+    h.call(g, "SelectObject", {memory, h.call(g, "CreateCompatibleBitmap", {dc, 8, 4})});
+    CHECK(h.call(g, "BitBlt", {memory, 0, 0, 8, 4, dc, 0, 0, 0xcc0020}) == 1);
+    cpu.write32(entry, 0x01ff0000);
+    h.call(g, "AnimatePalette", {palette, 1, 1, entry});
+    CHECK(h.call(g, "GetPixel", {memory, 0, 0}) == 0xff0000 && shown == 0x0000ff);
+
+    CHECK(h.call(g, "GetSystemPaletteUse", {dc}) == 1 && h.call(g, "SetSystemPaletteUse", {dc, 2}) == 1 &&
+          h.call(g, "GetSystemPaletteUse", {dc}) == 2);
+}
+
 // An AVI of three 8 x 4 frames of Microsoft Video 1, ten a second: red,
 // green, then blue, each two blocks of one colour.
 std::vector<uint8_t> threeColourMovie() {
@@ -399,6 +602,8 @@ const test::Suite kSuite("common.unit.windows_more",
                              {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
                              {"user", [](const std::filesystem::path &) { testUser(); }},
                              {"gdi", [](const std::filesystem::path &) { testGdi(); }},
+                             {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
+                             {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
                              {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
                          });
 

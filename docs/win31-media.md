@@ -32,9 +32,9 @@ executables are 32-bit, so on Windows 3.1 they would need Win32s
 | Metafiles | A WMF player ([page](common/graphics/metafile.md)) | Regions, flood fills, turned text |
 | Fonts | A built-in bitmap font; TrueType with hinting; Windows' FNT and FON files, bitmap and vector ([page](common/graphics/windows-fonts.md)) | Nothing known |
 | Resources | 32-bit PE files (`src/common/pe.cpp`) and 16-bit NE ones ([page](common/ne.md)) | Nothing known |
-| GDI (`src/emulation/x86/win32_gdi.cpp`) | 8 bits a pixel and up; blits, DIB sections, solid brushes, text | 1- and 4-bit bitmaps; lines and shapes; pattern and hatch brushes, and blits that use them; `SetDIBitsToDevice`, `GetPixel`, `SaveDC`, `SetMapMode`, `GetTextMetricsA`, `CreateFontIndirectA`; clipping of blits and text |
+| GDI (`src/emulation/x86/win32_gdi.cpp`, `src/emulation/x86/win32_gdi_era.cpp`) | Bitmaps of every depth, blits, shapes, brushes, clipping and text, where an engine asks ([page](common/x86/windows.md)) | Regions that aren't rectangles; mapping modes but `MM_TEXT`; dithered brushes; RLE DIBs |
 | GDI, Yahtzee's own (`src/engines/yahtzee/gdi.cpp`) | 1- and 4-bit DIBs, `LoadBitmapA`, `CreateBitmap`, `CreateDIBitmap`, `SetDIBits`, `SetPixel`, `DrawTextA`, `SetSystemPaletteUse` | Nothing new, but no other engine can use it |
-| The system palette | Palettes kept; entries mapped on an 8-bit desktop | One hardware palette shared by windows: the 20 static colours, realizing, `WM_QUERYNEWPALETTE` and `WM_PALETTECHANGED`, and animation showing at once |
+| The system palette | One shared by windows, with its messages and animation ([page](common/graphics/system-palette.md)) | `UpdateColors` |
 | WinG, DISPDIB | Nothing | All of both |
 
 DirectDraw, Direct3D and Glide came later and need nothing here.
@@ -123,13 +123,14 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - the MOV container and its three codecs, resource forks flattened as
      Windows' files have them;
    - the shared movie player takes whatever the AVI reader decodes.
-4. **GDI and the palette** (next):
+4. **GDI and the palette** (done, but for Yahtzee's):
    - the general part of Yahtzee's GDI moves to the shared one, in a commit
-     that changes no behaviour, Yahtzee's tests passing before and after;
+     that changes no behaviour, Yahtzee's tests passing before and after.
+     It waits for a copy of the game, which those tests need;
    - the missing drawing, brushes, 1- and 4-bit bitmaps and clipping;
    - the system palette as its own class: static colours, realizing,
      its messages, and animation.
-5. **MCI, wave and MIDI output:**
+5. **MCI, wave and MIDI output** (next):
    - MCI's core taken out of the CD audio stand-in: devices, aliases,
      the string parser, errors, notification;
    - `waveaudio`, `sequencer` and `avivideo` on phases 2 and 3;
