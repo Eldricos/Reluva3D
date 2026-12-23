@@ -119,7 +119,11 @@ colours, what pressed buttons and the main menu behind look like.
 
 ### The launcher
 
-Not checked yet; with the game's own files:
+With the game's own files, in the launcher, not checked yet. Without a
+window, in December 2026: `trek.exe` holds an icon (one `RT_GROUP_ICON`
+resource), and `reluva-tool import` of a folder holding the install and
+the CD copied the install, then the CD's `music.snd` and its `ENGLISH`
+folder's movie, the copy recognised as the English release.
 
 1. The library: the game's icon (from `trek.exe`), the details panel, and
    the version 1.0.2 in its column and, where chosen, in the window title.
