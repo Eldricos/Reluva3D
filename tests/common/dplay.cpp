@@ -199,8 +199,11 @@ void testNetwork() {
     Peer host(network);
     Peer guest(network);
 
-    // The host's session, made; its GUID written back into the desc.
+    // The host's session, made; its GUID written back into the desc. In
+    // one only once it's open (the engine doesn't pause then).
+    CHECK(!host.play.inSession());
     CHECK(host.method(host.dp, kOpen, {host.desc("Loco", 4), 2}) == 0);
+    CHECK(host.play.inSession());
     const std::string session = x86::ComHost::guid(host.cpu, host.mem + 512 + 8);
     const uint32_t hostPlayer = host.player("Host");
     CHECK(host.method(host.dp, kGetCaps, {host.mem + 800, 0}) == 0);
@@ -227,7 +230,9 @@ void testNetwork() {
 
     // Joined, with a player: the host is told (DPSYS_CREATEPLAYERORGROUP).
     guest.guid(any + 8, found.c_str());
+    CHECK(!guest.play.inSession());
     CHECK(guest.method(guest.dp, kOpen, {any, 1}) == 0);
+    CHECK(guest.play.inSession());
     const uint32_t guestPlayer = guest.player("Guest");
     CHECK(guestPlayer != hostPlayer);
     uint32_t from = 1;
@@ -275,10 +280,12 @@ void testNetwork() {
     // The host gone: the guest hears its player and group are gone, and
     // the session lost.
     CHECK(host.method(host.dp, kClose, {}) == 0);
+    CHECK(!host.play.inSession());
     CHECK(guest.receive(from) == 0 && guest.received(0) == 5 && guest.received(8) == hostPlayer);
     CHECK(guest.receive(from) == 0 && guest.received(0) == 5 && guest.received(8) == group);
     CHECK(guest.receive(from) == 0 && guest.received(0) == 0x31);
     CHECK(guest.method(guest.dp, kClose, {}) == 0);
+    CHECK(!guest.play.inSession());
 }
 
 } // namespace

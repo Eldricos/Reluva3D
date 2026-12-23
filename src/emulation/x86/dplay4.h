@@ -61,6 +61,11 @@ public:
     };
     /** What it's done so far. */
     Summary summary() const;
+    /**
+     * Whether it's in a session now, hosted or joined: one that the other
+     * players' copies go on with. Any thread.
+     */
+    bool inSession() const;
 
     struct State;
 

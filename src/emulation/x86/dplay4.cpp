@@ -217,6 +217,11 @@ DirectPlay4::Summary DirectPlay4::summary() const {
     return _s->summary;
 }
 
+bool DirectPlay4::inSession() const {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    return _s->inSession && _s->inSession->session();
+}
+
 std::shared_ptr<DirectPlay4::Network> DirectPlay4::Network::inMemory() {
     auto network = std::make_shared<Network>();
     auto loopback = net::LoopbackNetwork::create();
