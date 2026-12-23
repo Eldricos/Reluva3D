@@ -234,8 +234,11 @@ the CD, not broken, and how to get it.
   also set for itself (sound volumes, developer options). They make the
   engine's tab in Settings, and join the game's in Game Settings.
 - A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
-  first the default) or a line typed in (`text`, empty by default).
+  first the default) or a line typed in (`text`, empty by default); with
+  `fileTypes`, that line is a file, and has a *Browse...* button.
   Labels in Title Case; `tools/check-labels.py` checks them.
+- An engine that plays MIDI offers `settings::kMidiInstruments` and gives
+  the file to `audio::loadInstruments`, as SimAnt does.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 

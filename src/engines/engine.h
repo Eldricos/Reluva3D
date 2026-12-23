@@ -52,6 +52,9 @@ struct GameOption {
     // A line typed in instead, empty by default (an engine's own settings
     // alone, engineOptions): `choices` and `defaultOn` aren't used.
     bool text = false;
+    // With `text`: it's a file, which the launcher can browse for, with these
+    // endings ("sf2;dls").
+    std::string fileTypes;
 };
 
 /** Installed add-on status, determined from the actual game files.
@@ -66,6 +69,7 @@ struct GameTitleInfo {
     std::string language;
 };
 
+/** What's known of a game's patch and expansion. */
 struct GameAddons {
     AddonStatus patch = AddonStatus::kUnsupported;
     AddonStatus expansion = AddonStatus::kUnsupported;
@@ -81,7 +85,7 @@ struct SavedGameInfo {
 /** An input action in a particular gameplay context, not a global key substitution. */
 using InputAction = input::Action;
 
-/** Engine opt-in for features whose safety depends on simulation or input handling. */
+/** Which joystick events the game takes: the device's own, or calibrated ones. */
 enum class JoystickEventMode { kUnspecified, kRaw, kNormalized };
 
 /** What a game's own key configuration is to the launcher's bindings. */
@@ -92,6 +96,7 @@ enum class NativeControls {
     kLimited,      ///< Has one that can't be kept in step; nativeControlsNotice says how it behaves.
 };
 
+/** Engine opt-in for features whose safety depends on simulation or input handling. */
 struct GameplayCapabilities {
     bool resume = false;
     bool actionBindings = false;
@@ -173,8 +178,8 @@ public:
      * sentence for the person adding it; empty when it can. The launcher
      * won't add or locate such a folder: it asks for what's missing, and
      * imports the game with it (planImport, addToImport) instead.
-     * @param settings the library entry's settings, when there's one
-     *        already (Locate Game): where they say the game looks too.
+     * The last argument is the library entry's settings, when there's one
+     * already (Locate Game): where they say the game looks too.
      */
     virtual std::string missingParts(const std::string & /*gameId*/, const std::filesystem::path & /*dir*/,
                                      const std::map<std::string, std::string> & /*settings*/) const {
