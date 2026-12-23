@@ -97,7 +97,7 @@ public:
 
     /** The file's first i32: 2 in every file. */
     uint32_t kind() const { return _kind; }
-    /** How many bytes were read; the files end there. */
+    /** How many bytes were read: the file's end, but for leftover widgets after it (wdf.md). */
     size_t used() const { return _used; }
     /** The screen's or dialog's own window. */
     const Widget &root() const { return _root; }

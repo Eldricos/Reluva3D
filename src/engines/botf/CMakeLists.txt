@@ -61,7 +61,8 @@ reluva_add_engine_viewers(botf
 reluva_add_engine_tools(botf
     SOURCES
         tools/files.cpp
-        tools/archives.cpp)
+        tools/archives.cpp
+        tools/play.cpp)
 
 # Its tests (tests/engines/botf/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -81,10 +82,11 @@ reluva_add_engine_tests(botf
     TOPICS
         unit.detection unit.archives unit.saving unit.fonts unit.tables unit.layouts unit.screens engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(botf
-#     GAME <game id>
-#     ENV RELUVA_<GAME>
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its engine test with the game's own files:
+# RELUVA_BOTF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
+# (Engine tests).
+reluva_add_gamedata_test(botf
+    GAME botf
+    ENV RELUVA_BOTF
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files saves play viewer)

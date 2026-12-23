@@ -42,7 +42,45 @@ game, the install's own left as they were
 
 ### The game-files test
 
-Not yet.
+Point `RELUVA_BOTF` at the game's folder (the install, the one holding
+`trek.exe` and `stbof.res`) and run the steps labelled `gamedata`
+(`tests/engines/botf/gamedata.cmake`):
+
+    RELUVA_BOTF=/path/to/BotF ctest --test-dir build -L gamedata -R botf
+
+On Windows: `set RELUVA_BOTF=C:\Games\BotF`, then
+`ctest --test-dir build -C Release -L gamedata -R botf`. Without the
+variable the steps show as skipped.
+
+| Step | What it runs |
+|---|---|
+| `botf.gamedata.release` | What the game is (`detect`) |
+| `botf.gamedata.files` | Every file of `stbof.res` read with its reader (pictures, animations, fonts, text and data tables, layouts, menus, the lexicon), every file of `alt.res`, and every sound of the `.snd` archives decoded (`botf check`) |
+| `botf.gamedata.saves` | Every saved game in the folder read into a game state and written back, the same byte for byte (`botf saves`) |
+| `botf.gamedata.play` | The game itself, headless, as below (`botf game-run`) |
+| `botf.gamedata.viewer` | The data viewer, headless, as below (`botf viewer-run`) |
+
+`reluva-tool botf game-run <game folder> [-shots <folder>]` plays the game
+on a System with no window whose clock moves only as the game waits, so
+every run is the same, clicking the game's own buttons where its layouts
+put them: the opening movie skipped, Load Game and the first slot's game
+opened on the galaxy screen, a right click for the game menu and the
+system screen, Esc to the main menu, Save Game into the sixth slot, the
+options accepted, and Quit Game. It prints a checksum of every screen
+shown, the saved game's description, and whether `Stbof.ini` was written;
+the saves go to a folder of its own, not the install. `-shots` writes a
+screen a second as PNG files, to look at.
+
+`reluva-tool botf viewer-run <game folder> [-shots <folder>]` runs the
+data viewer the same way: **Tab** through the pictures, fonts, sounds,
+text, data tables and layouts, two or three keys on each, round to the
+pictures, and **Esc**. It prints a checksum of every screen shown, the
+window's titles, and whether Esc ended it.
+
+The records are in `tests/engines/botf/data/gamedata/`: `english`, the
+English retail install with its four tutorial saves; `german`, the
+German CD's `GERMAN` folder, which has the same files as a German
+install but for `sfx.snd`. Make others with `RELUVA_GAMEDATA_UPDATE=1`.
 
 ### What the automated checks don't cover
 
@@ -107,4 +145,5 @@ Not checked yet; with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English retail install, German CD | Linux (headless) | The game-files test's steps, every one passing, and screenshots of its play runs: the main menu, Load Game, a tutorial's galaxy and system screens, Save Game, in both languages |
 | November 2026 | English retail | Windows (by the user) and Linux (headless) | The screens' text over stills of a recording; the viewer's pages on the game's files (in the ReluvaBOTF repository, before the move) |
