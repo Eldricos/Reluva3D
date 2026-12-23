@@ -10,6 +10,7 @@
 #include "common/ne.h"
 #include "common/winhelp.h"
 #include "graphics/shapes.h"
+#include "graphics/halftone.h"
 #include "graphics/system_palette.h"
 #include "graphics/windows_font.h"
 #include "gui/game_icon.h"
@@ -530,6 +531,42 @@ void testSystemPalette() {
 
 } // namespace
 
+// The halftone palette holds its own on a display, and its patterns come to
+// the colour asked for.
+void testHalftone() {
+    const std::array<uint32_t, 256> &colors = halftonePalette();
+    SystemPalette display;
+    const SystemPalette::Realized r = display.realize(colors, true);
+    for (size_t i = 0; i < 256; ++i)
+        CHECK(r.slots[i] == i && display.colors()[i] == colors[i]);
+    for (size_t i = 10; i < 246; ++i)
+        CHECK((colors[i] ^ colors[255 - i]) == 0xffffff);
+    CHECK(halftoneSlot(0, 0, 0) == 0 && halftoneSlot(5, 5, 5) == 255);
+    for (int i = 0; i < 216; ++i)
+        CHECK(colors[halftoneSlot(i % 6, i / 6 % 6, i / 36)] ==
+              uint32_t(i % 6 * 51 | i / 6 % 6 * 51 << 8 | i / 36 * 51 << 16));
+
+    const auto sums = [&](uint32_t color, HalftoneDither dither) {
+        std::array<int, 3> sum{};
+        for (const uint8_t slot : halftonePattern(color, dither))
+            for (size_t i = 0; i < 3; ++i)
+                sum[i] += int(colors[slot] >> (8 * i) & 0xff);
+        return sum;
+    };
+    for (const HalftoneDither dither :
+         {HalftoneDither::kDispersed4x4, HalftoneDither::kDispersed8x8, HalftoneDither::kClustered4x4}) {
+        const std::array<int, 3> sum = sums(0x3380ff, dither); // blue on a step, green between two, red the most
+        CHECK(sum[0] == 255 * 64 && std::abs(sum[1] - 128 * 64) <= 51 * 2 && sum[2] == 51 * 64);
+    }
+    // Half way: every other place, or one dot.
+    const uint8_t low = halftoneSlot(0, 0, 0);
+    const std::array<uint8_t, 64> dispersed = halftonePattern(25, HalftoneDither::kDispersed4x4);
+    CHECK((dispersed[0] == low) != (dispersed[1] == low) && (dispersed[0] == low) == (dispersed[9] == low));
+    const std::array<uint8_t, 64> clustered = halftonePattern(13, HalftoneDither::kClustered4x4);
+    CHECK(clustered[9] != low && clustered[10] != low && clustered[17] != low && clustered[18] != low &&
+          clustered[0] == low && clustered[8] == low);
+}
+
 static const reluva::test::Suite
     kSuite("common.unit.windows_formats",
            {
@@ -538,5 +575,6 @@ static const reluva::test::Suite
                {"fonts", [](const std::filesystem::path &) { testFonts(); }},
                {"shapes", [](const std::filesystem::path &) { testShapes(); }},
                {"metafiles", [](const std::filesystem::path &) { testMetafile(); }},
+               {"halftone", [](const std::filesystem::path &) { testHalftone(); }},
                {"system palette", [](const std::filesystem::path &) { testSystemPalette(); }},
            });

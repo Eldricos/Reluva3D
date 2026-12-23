@@ -48,3 +48,4 @@ The nearest colour is the one with the least sum of squared differences
 
 - [Hosted Windows programs](../x86/windows.md) on a display of 8 bits,
   where their engine asks for `useEraGdi()`.
+- [WinG's halftones](halftone.md) keep Windows' colours in their slots.
