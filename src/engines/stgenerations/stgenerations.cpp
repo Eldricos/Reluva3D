@@ -150,6 +150,14 @@ public:
         return gameId == "stgenerations" ? std::vector<std::string>{"sgens.exe"} : std::vector<std::string>{};
     }
 
+    // The setup copies the CD's README.TXT beside sgens.exe and opens it in
+    // Notepad (SETUP.INS); the import copies it too.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kGameId)
+            return {};
+        return {{"readme.txt", "Readme", ""}};
+    }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         std::vector<DetectedGame> found = detectInstall(id(), kVariants, dir);
         // Without its CDs the game has no story to play: say so.

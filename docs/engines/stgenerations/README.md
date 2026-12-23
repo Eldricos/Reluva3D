@@ -19,7 +19,7 @@ One game: MicroProse's Star Trek: Generations (1997, Windows, two CDs).
 
 | Release | Recognised by |
 |---|---|
-| The 2 CD Windows release (English), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
+| The 2 CD Windows release (English, sold in Europe: its `readme.txt` is the "Read Me File (Europe)"), installed | `sgens.exe` and `DATA/COMMON.DAT` (`kVariants`, `src/engines/stgenerations/stgenerations.cpp`) |
 
 Any other release is still found by its executable naming the game, and is
 shown as *a release Reluva doesn't know*; it runs the same way. To add one

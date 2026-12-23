@@ -2176,6 +2176,11 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **Star Trek: Generations:** `readme.txt`, the European release's
+    readme, which the setup copies beside `sgens.exe` from disc 1's
+    `README.TXT` (the same file, by its hash) and opens in Notepad; the
+    import copies it too
+    ([README.md](engines/stgenerations/README.md#releases)).
 - **Not added, and why:**
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
@@ -2186,8 +2191,6 @@ be recorded where an install has it, not guessed.
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
-  - **Star Trek: Generations:** its install has a README, but its name
-    isn't recorded.
 - **Tested** by gui.unit.library_maintenance's "game documents", which
   covers these games (and NFS II SE naming none), and Readme was seen listed in the details
   panel for a made-up Orient Express folder.

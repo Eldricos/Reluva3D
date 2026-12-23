@@ -62,6 +62,4 @@ from, see [PORTING.md](PORTING.md).)
   it.
 - **Patches and expansions:** none is known
   ([README.md](README.md#releases)).
-- **Manual and Documents:** the install's readme isn't offered, as its
-  file name isn't recorded.
 - **Two players or driving devices:** the game is for one player.
