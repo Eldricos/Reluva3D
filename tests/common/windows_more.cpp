@@ -3,12 +3,18 @@
 
 // More of the Windows a program sees in the x86 emulator: atoms, INI
 // files and messages; each thread's message queue; window properties and
-// the display's mode; brushes, regions and DrawDib; MCIWnd's movies.
+// the display's mode; brushes, regions and DrawDib; MCIWnd's movies,
+// and MCI's devices.
 //
 //   reluva-tests common.unit.windows_more
 
+#include "audio/midi_synth.h"
+#include "audio/mixer.h"
+#include "audio/wav.h"
 #include "common/stream.h"
+#include "emulation/x86/cdaudio.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/mci.h"
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/win32.h"
 #include "tests/support/test.h"
@@ -597,14 +603,197 @@ void testMciWnd(const std::filesystem::path &tmp) {
     CHECK(h.call("USER32.dll", "DestroyWindow", {w}) == 1);
 }
 
-const test::Suite kSuite("common.unit.windows_more",
-                         {
-                             {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
-                             {"user", [](const std::filesystem::path &) { testUser(); }},
-                             {"gdi", [](const std::filesystem::path &) { testGdi(); }},
-                             {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
-                             {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
-                             {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
-                         });
+// MCI by its words and its numbers: a sound, music, a movie and a CD, each
+// played by the clock, its answers, and what a window is told.
+void testMci(const std::filesystem::path &tmp) {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    x86::Win32Process &process = h.process;
+    std::filesystem::create_directories(tmp);
+    // Half a second of 8-bit sound, all 0x40 steps up from silence.
+    audio::Sound tone;
+    tone.rate = 8000;
+    tone.channels = 1;
+    tone.samples.assign(4000, 0x2000);
+    CHECK(writeFile(tmp / "tone.wav", audio::encodePcmWav(tone)));
+    CHECK(writeFile(tmp / "movie.avi", threeColourMovie()));
+    CHECK(writeFile(tmp / "text.wav", std::vector<uint8_t>{'n', 'o'}));
+    // Two quarter notes at 120 a minute: format 0, 96 ticks to each.
+    const uint8_t music[] = {'M', 'T', 'h',  'd',  0,  0,  0,    6,    0,    0,    0,    1,    0,    96,
+                             'M', 'T', 'r',  'k',  0,  0,  0,    20,   0x00, 0x90, 60,   64,   0x60, 0x80,
+                             60,  0,   0x00, 0x90, 62, 64, 0x60, 0x80, 62,   0,    0x00, 0xff, 0x2f, 0};
+    CHECK(writeFile(tmp / "song.mid", std::vector<uint8_t>(std::begin(music), std::end(music))));
+    process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        return tmp / path.substr(path.rfind('\\') + 1);
+    };
+    uint32_t now = 1000;
+    process.milliseconds = [&] { return now; };
+    audio::Mixer mixer(8000);
+    x86::CdAudio cd(process);
+    cd.disc = [] {
+        x86::CdAudio::Disc disc;
+        disc.tracks = 2;
+        disc.lengthMs = [](int track) { return track == 2 ? 61000u : 0u; };
+        return disc;
+    };
+    x86::Mci mci(process, {&mixer, nullptr, &cd});
+
+    const uint32_t out = process.memory().alloc(128);
+    const uint32_t message = process.memory().alloc(28);
+    const uint32_t notified =
+        h.call("USER32.dll", "CreateWindowExA", {0, h.text("STATIC"), 0, 0x80000000, 0, 0, 10, 10, 0, 0, 0, 0});
+    std::string said;
+    const auto say = [&](const std::string &command) {
+        const uint32_t error = h.call("WINMM.dll", "mciSendStringA", {h.text(command), out, 128, notified});
+        said = cpu.string(out);
+        return error;
+    };
+    const auto ask = [&](const std::string &command) { return say(command) == 0 ? said : "error"; };
+    // The last MM_MCINOTIFY's answer and device; 0 if there's none.
+    const auto told = [&] {
+        uint32_t last = 0;
+        while (h.call("USER32.dll", "PeekMessageA", {message, notified, 0x3b9, 0x3b9, 1}))
+            last = cpu.read32(message + 8) << 16 | cpu.read32(message + 12);
+        return last;
+    };
+
+    // What's wrong with a command.
+    CHECK(say("") == 267 && say("jump tone") == 261 && say("play") == 292 && say("status tone mode") == 263);
+    CHECK(say("open \"tone.wav") == 294 && say("open none.wav") == 275 && say("open text.wav") == 296);
+    CHECK(say("open tone.xyz") == 281 && say("open waveaudio") == 304 && say("open tone.wav loudly") == 259);
+    CHECK(h.call("WINMM.dll", "mciGetErrorStringA", {275, out, 128}) == 1 && !cpu.string(out).empty() &&
+          h.call("WINMM.dll", "mciGetErrorStringA", {5, out, 128}) == 0);
+
+    // A sound: its measures, a part of it played, then told at the end.
+    CHECK(ask("open tone.wav type waveaudio alias Beep") == "1" && say("open song.mid alias beep") == 289);
+    CHECK(ask("status beep length") == "500" && ask("status beep mode") == "stopped" &&
+          ask("status beep bitspersample") == "16" && ask("status beep time format") == "milliseconds");
+    CHECK(say("set beep time format samples") == 0 && ask("status beep length") == "4000" &&
+          say("set beep time format frames") == 293 && say("set beep time format ms") == 0);
+    CHECK(say("play beep from 100 to 200 notify") == 0 && ask("status beep mode") == "playing" && told() == 0);
+    std::vector<int16_t> samples(2 * 1000);
+    mixer.mix(samples.data(), 1000);
+    CHECK(samples[0] == 0x2000 && samples[2 * 798] == 0x2000 && samples[2 * 801] == 0);
+    now += 60;
+    CHECK(ask("status beep position") == "160");
+    now += 60;
+    mci.update();
+    CHECK(told() == (1u << 16 | 1) && ask("status beep position") == "200" && ask("status beep mode") == "stopped");
+    // Paused it keeps its place, and what it has to tell; stopped, it tells so; and played anew.
+    CHECK(say("play beep from 0 notify") == 0);
+    now += 100;
+    CHECK(say("pause beep") == 0 && ask("status beep mode") == "paused" && told() == 0);
+    now += 1000;
+    CHECK(ask("status beep position") == "100" && say("resume beep") == 0 && ask("status beep mode") == "playing");
+    CHECK(say("play beep from 0 notify") == 0 && told() == (2u << 16 | 1));
+    CHECK(say("stop beep") == 0 && told() == (4u << 16 | 1));
+    CHECK(say("play beep from 600") == 282 && say("seek beep to end") == 0 && ask("status beep position") == "500");
+    CHECK(ask("capability beep can record") == "false" && ask("capability beep device type") == "waveaudio" &&
+          ask("info beep file") == "tone.wav" && ask("sysinfo waveaudio quantity open") == "1");
+    CHECK(h.call("WINMM.dll", "mciGetDeviceIDA", {h.text("BEEP")}) == 1);
+
+    // By numbers: MCI_STATUS's length; a device that isn't there.
+    const uint32_t parameters = process.memory().alloc(32);
+    cpu.write32(parameters + 8, 1);
+    CHECK(h.call("WINMM.dll", "mciSendCommandA", {1, 0x814, 0x100, parameters}) == 0 &&
+          cpu.read32(parameters + 4) == 500);
+    CHECK(h.call("WINMM.dll", "mciSendCommandA", {9, 0x814, 0x100, parameters}) == 257 &&
+          h.call("WINMM.dll", "mciSendCommandA", {1, 0x814, 0x100, 0xfffffff0}) == 273);
+    // Played with no opening, it's gone at its end.
+    CHECK(say("play tone.wav") == 0 && ask("sysinfo all quantity open") == "2");
+    now += 600;
+    mci.update();
+    CHECK(ask("sysinfo all quantity open") == "1");
+
+    // Music: in sixteenths, faster at another tempo.
+    CHECK(ask("open sequencer!song.mid alias song") == "2");
+    CHECK(ask("status song time format") == "song pointer" && ask("status song length") == "8" &&
+          ask("status song tempo") == "120" && ask("status song port") == "mapper");
+    CHECK(say("play song from 4") == 0 && say("set song tempo 240") == 0 && ask("status song tempo") == "240");
+    now += 130;
+    CHECK(ask("status song position") == "6");
+    now += 130;
+    CHECK(ask("status song mode") == "stopped" && say("close song") == 0 && say("close song") == 263);
+
+    // A CD, one at a time unless it's shared.
+    CHECK(ask("open cdaudio alias disc shareable") == "2" && say("open cdaudio alias other") == 291 &&
+          ask("open cdaudio alias other shareable") == "3" && say("close other") == 0);
+    CHECK(ask("status disc number of tracks") == "2" && say("set disc time format tmsf") == 0 &&
+          ask("status disc length track 2") == "01:01:00" && ask("status disc type track 2") == "audio");
+    CHECK(say("play disc from 2:00:30") == 0);
+    now += 1000;
+    CHECK(ask("status disc position") == "02:00:31:00" && ask("status disc mode") == "playing");
+    CHECK(say("close disc") == 0 && cd.trackPlaying() == 0);
+
+    // A movie, in its own window and then in the program's.
+    std::vector<uint32_t> shown; // the last picture: its window, size and first pixel
+    process.windowDrawn = [&](uint32_t window, const uint32_t *pixels, int width, int height) {
+        shown = {window, uint32_t(width), uint32_t(height), pixels[0] & 0xffffff};
+    };
+    CHECK(ask("open movie.avi alias film") == "2" && ask("status film length") == "3" &&
+          ask("where film source") == "0 0 8 4" && ask("status film nominal frame rate") == "10000");
+    const uint32_t own = uint32_t(std::stoul(ask("status film window handle")));
+    CHECK(shown.empty() && !process.window(own)->visible && say("play film") == 0 && process.window(own)->visible);
+    CHECK((shown == std::vector<uint32_t>{own, 8, 4, 0xff0000}));
+    now += 110;
+    mci.update();
+    CHECK(shown[3] == 0x00ff00 && ask("status film position") == "1");
+    CHECK(say("window film handle " + std::to_string(notified)) == 0 && say("put film destination at 2 0 6 8") == 0 &&
+          !process.window(own)->visible && shown[0] == notified);
+    CHECK(ask("where film destination") == "2 0 6 8");
+    CHECK(say("put film destination") == 0 && shown[3] == 0x00ff00);
+    CHECK(say("step film by 1") == 0 && shown[3] == 0x0000ff && say("step film") == 282 &&
+          say("seek film to start") == 0 && shown[3] == 0xff0000);
+    CHECK(say("play film repeat") == 0);
+    now += 310;
+    CHECK(ask("status film mode") == "playing" && ask("status film position") == "0");
+    CHECK(say("close all") == 0 && ask("sysinfo all quantity open") == "0" && !process.window(own));
+}
+
+// With threads, a command waits, and what has ended is told by itself.
+void testMciThreads(const std::filesystem::path &tmp) {
+    Harness h;
+    x86::Win32Process &process = h.process;
+    process.useHostThreads();
+    std::filesystem::create_directories(tmp);
+    audio::Sound tone;
+    tone.rate = 8000;
+    tone.channels = 1;
+    tone.samples.assign(320, 100); // 40 ms
+    CHECK(writeFile(tmp / "tone.wav", audio::encodePcmWav(tone)));
+    process.mapPath = [&](const std::string &, bool) { return std::optional(tmp / "tone.wav"); };
+    x86::Mci mci(process, {});
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        const auto say = [&](const char *command, uint32_t window) {
+            return h.call("WINMM.dll", "mciSendStringA", {h.text(command), 0, 0, window});
+        };
+        const uint32_t start = process.milliseconds();
+        CHECK(say("play tone.wav wait", 0) == 0 && process.milliseconds() - start >= 40);
+        const uint32_t window =
+            h.call("USER32.dll", "CreateWindowExA", {0, h.text("STATIC"), 0, 0x80000000, 0, 0, 10, 10, 0, 0, 0, 0});
+        CHECK(say("open tone.wav alias tone", 0) == 0 && say("play tone notify", window) == 0);
+        const uint32_t message = process.memory().alloc(28);
+        CHECK(h.call("USER32.dll", "GetMessageA", {message, window, 0x3b9, 0x3b9}) == 1);
+        CHECK(h.cpu.read32(message + 8) == 1);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+}
+
+const test::Suite
+    kSuite("common.unit.windows_more",
+           {
+               {"kernel", [](const std::filesystem::path &tmp) { testKernel(tmp / "kernel"); }},
+               {"user", [](const std::filesystem::path &) { testUser(); }},
+               {"gdi", [](const std::filesystem::path &) { testGdi(); }},
+               {"era gdi", [](const std::filesystem::path &) { testEraGdi(); }},
+               {"shared palette", [](const std::filesystem::path &) { testSharedPalette(); }},
+               {"mciwnd", [](const std::filesystem::path &tmp) { testMciWnd(tmp / "mciwnd"); }},
+               {"mci", [](const std::filesystem::path &tmp) { testMci(tmp / "mci"); }},
+               {"mci with threads", [](const std::filesystem::path &tmp) { testMciThreads(tmp / "mci-threads"); }},
+           });
 
 } // namespace

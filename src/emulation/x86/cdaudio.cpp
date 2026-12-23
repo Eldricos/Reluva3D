@@ -350,6 +350,16 @@ struct CdAudio::State {
         sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic,
                                   mixerVolume());
     }
+    void openDrive() {
+        disc = owner.disc ? owner.disc() : Disc();
+        open = true;
+        timeFormat = kMilliseconds;
+        stoppedMs = 0;
+    }
+    uint32_t mode() {
+        position(); // a track played to its end stops
+        return !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
+    }
     void stop() {
         stoppedMs = position();
         playing = false;
@@ -376,10 +386,7 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint
         }
         if (!cd)
             return kErrInvalidDeviceName;
-        disc = owner.disc ? owner.disc() : Disc();
-        open = true;
-        timeFormat = kMilliseconds;
-        stoppedMs = 0;
+        openDrive();
         c.write32(parms + 4, kDevice);
         return 0;
     }
@@ -455,8 +462,7 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t device, uint32_t message, uint
             result = uint32_t(disc.tracks);
             break;
         case kItemMode:
-            position(); // a track played to its end stops
-            result = !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
+            result = mode();
             break;
         case kItemMediaPresent:
         case kItemReady:
@@ -525,6 +531,23 @@ CdAudio::CdAudio(Win32Process &process) : _s(std::make_unique<State>(*this, proc
 
 CdAudio::~CdAudio() {
     _s->silence();
+}
+
+void CdAudio::open() {
+    _s->openDrive();
+}
+
+void CdAudio::close() {
+    _s->stop();
+    _s->open = false;
+}
+
+uint32_t CdAudio::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) {
+    return _s->command(c, kDevice, message, flags, parameters);
+}
+
+uint32_t CdAudio::mode() const {
+    return _s->mode();
 }
 
 void CdAudio::discChanged() {

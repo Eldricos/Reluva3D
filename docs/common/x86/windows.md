@@ -492,7 +492,7 @@ executable's entry point on the main thread until it ends the process.
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
-  - [MCIWnd](mciwnd.md) playing a movie.
+  - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 
 ## Used by
 

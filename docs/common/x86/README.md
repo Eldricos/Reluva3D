@@ -18,6 +18,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |
 | [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
+| [mci.md](mci.md) | MCI: sounds, music, movies and CDs played by commands |
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
