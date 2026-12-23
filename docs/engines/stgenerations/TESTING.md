@@ -94,9 +94,10 @@ with **Make my baseline**, before making the changes it's to check.
   with the game's own files:
   - Add Game on an install without its CDs shows Discs Needed, and *Add
     Disc...* imports it with them; Locate Game finds a moved folder;
-    Verify Game Files names a removed or damaged archive.
-  - The icon from `sgens.exe`, and the generated one without it; the
-    details panel; the window title's options.
+    Verify Game Files' report in the launcher.
+  - The icon in the library, and the generated one without `sgens.exe`;
+    the details panel, and its Readme opening; the window title's
+    options.
   - Losing focus in a mission, on the bridge, in space combat and during a
     movie: the game, its music and speech stop and go on, and no key stays
     held.
@@ -119,6 +120,7 @@ with **Make my baseline**, before making the changes it's to check.
 |---|---|---|---|
 | Not recorded | The 2 CD English release, an import | Linux | The game-files test's records made ([With the game's files](#with-the-games-files)) |
 | Not recorded | The 2 CD English release, installed, and both CDs | Not recorded | Its files read, imported and played ([below](#checked-on-the-games-own-files)) |
+| 2026-12-23 | The same copy, installed, and both CDs; and its import | Linux, without a window | The launcher's parts that need no window ([below](#the-launchers-parts-without-a-window)) |
 
 ### Checked on the game's own files
 
@@ -157,7 +159,35 @@ would:
 | Disc 1's `STELLAR.DAT`: `SOUND/VOICES/COMP0213`, `COMP0152` | Damaged; disc 2's copy is whole | Import Game copies disc 2's |
 | `GALORN1.DAT`: `galorn1/sounds/troi0083.wav` | Damaged, in the install and on disc 2 alike | That line of Troi's is silent; a whole `GALORN1.DAT` (in the install or on a CD) is the one Import Game copies |
 
+Verify Game Files names the three archives these are in (`GALORN1.DAT`,
+and in an import `MUSIC.1` and `MUSIC.2`), so this copy fails it though
+it plays.
+
 The install also holds folders of files someone took out of the archives
 (`DATA/amargos1/`, `COMMON/` and others, 194 pictures); the game doesn't
 read loose files below `DATA/` (nor did the original), so they make no
 difference.
+
+### The launcher's parts without a window
+
+With the same copy, downloaded again (one loose file below `DATA/`,
+`arvada1/sounds/sora0069.txt`, didn't come), installed and both CDs, then
+imported with `reluva-tool import`:
+
+- **Recognised:** the install alone as the game *without its CDs*
+  (Discs Needed's reason given), and the import whole.
+- **Icon:** the launcher's own icon code finds `sgens.exe`'s, 48 by 48,
+  the combadge, in the install and in the import.
+- **Readme:** `readme.txt` is in both; it is disc 1's `README.TXT`, by its
+  hash, and the setup opens it in Notepad (`SETUP.INS`).
+- **Verify Game Files:** on the import, the three damaged archives above
+  and nothing else; with an archive cut short and a movie taken out of
+  `disc2/`, both are named as well.
+- **The game-files test:** archives, pictures, levels, sounds, movies,
+  the front end and the mission pass. *release* differs, by the file that
+  didn't come. *combat* differs from its record of November 2026, but the
+  same on every run: the briefing, the helm closing on the target,
+  phasers and torpedoes, then the bridge, all drawn as they should be. The
+  change since the record hasn't been found, so the record isn't renewed.
+- **Saves:** the install's `SAVEGAME` folder is there and empty, and it
+  has no `SGENS.CFG`, as the original writes both when it's played.
