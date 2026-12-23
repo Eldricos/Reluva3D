@@ -135,7 +135,8 @@ std::optional<Box> Frame::hierarchyBox() {
     const std::vector<Placed> placed = place(*this, identity());
     for (const Placed &p : placed)
         for (const auto &v : p.frame->visuals) {
-            auto *mesh = dynamic_cast<Mesh *>(v.get());
+            auto *o = dynamic_cast<RmObject *>(v.get());
+            const Mesh *mesh = o ? o->mesh(false) : nullptr;
             if (!mesh)
                 continue;
             for (const Mesh::Group &g : mesh->groups)

@@ -68,13 +68,19 @@ std::optional<uint32_t> Rm::invoke(const ComInterface &iface, int index, Cpu &c)
         auto t = s->make<Texture>();
         t->colors = s->defaultTextureColors;
         t->shades = s->defaultTextureShades;
+        if (m == "LoadTextureFromResource" && two) { // (module, name, type, out)
+            const uint32_t r = t->initFromResource(c, c.arg(1), c.arg(2), c.arg(3));
+            return r == kRmOk ? s->giveNew(c.arg(4), t, f.texture2) : r;
+        }
         const uint32_t r = m == "CreateTexture" ? t->initFromImage(c, c.arg(1))
                            : m == "LoadTexture" ? t->initFromName(c, c.arg(1) ? c.string(c.arg(1)) : "", !two)
-                                                : t->initFromResource(c, c.arg(1), !two);
+                                                : t->initFromResource(c, c.arg(1), true);
         return r == kRmOk ? s->giveNew(c.arg(2), t, two ? f.texture2 : f.texture) : r;
     }
-    if (m == "CreateMesh")
-        return s->giveNew(c.arg(1), s->make<Mesh>(), f.mesh);
+    if (m == "CreateMeshBuilder")
+        return s->giveNew(c.arg(1), s->make<MeshBuilder>(), two ? f.meshBuilder2 : f.meshBuilder);
+    if (auto r = meshMethod(m, c))
+        return r;
     if (m == "SetDefaultTextureColors" || m == "SetDefaultTextureShades") {
         (m == "SetDefaultTextureColors" ? s->defaultTextureColors : s->defaultTextureShades) = c.arg(1);
         return kRmOk;
@@ -142,6 +148,20 @@ std::optional<uint32_t> Rm::deviceMethod(std::string_view m, const ComInterface 
     return std::nullopt;
 }
 
+std::optional<uint32_t> Rm::meshMethod(std::string_view m, Cpu &c) const {
+    const Interfaces &f = s->interfaces;
+    if (m == "CreateMesh")
+        return s->giveNew(c.arg(1), s->make<Mesh>(), f.mesh);
+    if (m == "CreateFace")
+        return s->giveNew(c.arg(1), s->make<Face>(), f.face);
+    if (m == "CreateWrap") { // (Init's, out)
+        const auto wrap = s->make<Wrap>();
+        const uint32_t r = wrap->init(c);
+        return r == kRmOk ? s->giveNew(c.arg(16), wrap, f.wrap) : r;
+    }
+    return std::nullopt;
+}
+
 std::optional<uint32_t> Rm::objectsMethod(std::string_view m, Cpu &c) const {
     if (m == "GetNamedObject") { // (name, out): the first of the name; none, and it's still D3DRM_OK
         const std::string name = c.arg(1) ? c.string(c.arg(1)) : "";
@@ -178,6 +198,12 @@ std::shared_ptr<RmObject> Rm::makeByClass(const std::string &id) const {
         return s->make<Frame>();
     if (id == "{4fa35691" + tail)
         return s->make<Mesh>();
+    if (id == "{4fa35692" + tail)
+        return s->make<MeshBuilder>();
+    if (id == "{4fa35693" + tail)
+        return s->make<Face>();
+    if (id == "{4fa35696" + tail)
+        return s->make<Wrap>();
     if (id == "{4fa35694" + tail)
         return s->make<Light>();
     if (id == "{4fa35695" + tail)

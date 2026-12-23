@@ -28,6 +28,14 @@ const ComInterface *Mesh::query(const std::string &iid) {
     return iid == s->interfaces.mesh.iid || iid == kIidVisual || iid == kIidObject ? &s->interfaces.mesh : nullptr;
 }
 
+Mesh *RmObject::mesh(bool) {
+    return nullptr;
+}
+
+Mesh *Mesh::mesh(bool) {
+    return this;
+}
+
 void Box::add(const Vector &p) {
     for (size_t k = 0; k < 3; ++k) {
         low[k] = std::min(low[k], p[k]);

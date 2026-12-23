@@ -291,6 +291,79 @@ std::vector<ComInterface::Method> meshMethods() {
                        {"GetGroupTexture", 2}});
 }
 
+// IDirect3DRMMeshBuilder and IDirect3DRMMeshBuilder2, which adds to its end.
+std::vector<ComInterface::Method> meshBuilderMethods(bool two) {
+    std::vector<ComInterface::Method> m = {{"Load", 5},
+                                           {"Save", 3},
+                                           {"Scale", 3},
+                                           {"Translate", 3},
+                                           {"SetColorSource", 1},
+                                           {"GetBox", 1},
+                                           {"GenerateNormals", 0},
+                                           {"GetColorSource", 0},
+                                           {"AddMesh", 1},
+                                           {"AddMeshBuilder", 1},
+                                           {"AddFrame", 1},
+                                           {"AddFace", 1},
+                                           {"AddFaces", 6},
+                                           {"ReserveSpace", 3},
+                                           {"SetColorRGB", 3},
+                                           {"SetColor", 1},
+                                           {"SetTexture", 1},
+                                           {"SetMaterial", 1},
+                                           {"SetTextureTopology", 2},
+                                           {"SetQuality", 1},
+                                           {"SetPerspective", 1},
+                                           {"SetVertex", 4},
+                                           {"SetNormal", 4},
+                                           {"SetTextureCoordinates", 3},
+                                           {"SetVertexColor", 2},
+                                           {"SetVertexColorRGB", 4},
+                                           {"GetFaces", 1},
+                                           {"GetVertices", 6},
+                                           {"GetTextureCoordinates", 3},
+                                           {"AddVertex", 3},
+                                           {"AddNormal", 3},
+                                           {"CreateFace", 1},
+                                           {"GetQuality", 0},
+                                           {"GetPerspective", 0},
+                                           {"GetFaceCount", 0},
+                                           {"GetVertexCount", 0},
+                                           {"GetVertexColor", 1},
+                                           {"CreateMesh", 1}};
+    if (two) {
+        m.push_back({"GenerateNormals2", 2});
+        m.push_back({"GetFace", 2});
+    }
+    return withObject(std::move(m));
+}
+
+std::vector<ComInterface::Method> faceMethods() {
+    return withObject({{"AddVertex", 3},
+                       {"AddVertexAndNormalIndexed", 2},
+                       {"SetColorRGB", 3},
+                       {"SetColor", 1},
+                       {"SetTexture", 1},
+                       {"SetTextureCoordinates", 3},
+                       {"SetMaterial", 1},
+                       {"SetTextureTopology", 2},
+                       {"GetVertex", 3},
+                       {"GetVertices", 3},
+                       {"GetTextureCoordinates", 3},
+                       {"GetTextureTopology", 2},
+                       {"GetNormal", 1},
+                       {"GetTexture", 1},
+                       {"GetMaterial", 1},
+                       {"GetVertexCount", 0},
+                       {"GetVertexIndex", 1},
+                       {"GetTextureCoordinateIndex", 1},
+                       {"GetColor", 0}});
+}
+
+std::vector<ComInterface::Method> wrapMethods() {
+    return withObject({{"Init", 15}, {"Apply", 1}, {"ApplyRelative", 2}});
+}
+
 // IDirect3DRMPickedArray and Picked2Array: no IDirect3DRMObject methods.
 std::vector<ComInterface::Method> pickedArrayMethods() {
     return with({{"GetSize", 0}, {"GetPick", 4}});
@@ -317,19 +390,25 @@ Interfaces::Interfaces()
       texture{"IDirect3DRMTexture", "{eb16cb09-d271-11ce-ac48-0000c03825a1}", textureMethods(false), 0},
       texture2{"IDirect3DRMTexture2", "{120f30c0-1629-11d0-941c-0080c80cfa7b}", textureMethods(true), 0},
       mesh{"IDirect3DRMMesh", "{a3a80d01-6e12-11cf-ac4a-0000c03825a1}", meshMethods(), 0},
+      meshBuilder{"IDirect3DRMMeshBuilder", "{a3a80d02-6e12-11cf-ac4a-0000c03825a1}", meshBuilderMethods(false), 0},
+      meshBuilder2{"IDirect3DRMMeshBuilder2", "{4516ec77-8f20-11d0-9b6d-0000c0781bc3}", meshBuilderMethods(true), 0},
+      face{"IDirect3DRMFace", "{eb16cb07-d271-11ce-ac48-0000c03825a1}", faceMethods(), 0},
+      wrap{"IDirect3DRMWrap", "{eb16cb0a-d271-11ce-ac48-0000c03825a1}", wrapMethods(), 0},
       pickedArray{"IDirect3DRMPickedArray", "{eb16cb16-d271-11ce-ac48-0000c03825a1}", pickedArrayMethods(), 0},
       picked2Array{"IDirect3DRMPicked2Array", "{4516ec7b-8f20-11d0-9b6d-0000c0781bc3}", pickedArrayMethods(), 0},
       deviceArray{"IDirect3DRMDeviceArray", "{eb16cb10-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       viewportArray{"IDirect3DRMViewportArray", "{eb16cb11-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       frameArray{"IDirect3DRMFrameArray", "{eb16cb12-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      faceArray{"IDirect3DRMFaceArray", "{eb16cb17-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       lightArray{"IDirect3DRMLightArray", "{eb16cb14-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       visualArray{"IDirect3DRMVisualArray", "{eb16cb13-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0} {
 }
 
 std::vector<ComInterface *> Interfaces::all() {
-    return {&rm,          &rm2,           &frame,      &frame2,     &device,     &device2,     &viewport,
-            &light,       &material,      &texture,    &texture2,   &mesh,       &pickedArray, &picked2Array,
-            &deviceArray, &viewportArray, &frameArray, &lightArray, &visualArray};
+    return {&rm,           &rm2,          &frame,         &frame2,     &device,     &device2,
+            &viewport,     &light,        &material,      &texture,    &texture2,   &mesh,
+            &meshBuilder,  &meshBuilder2, &face,          &wrap,       &faceArray,  &pickedArray,
+            &picked2Array, &deviceArray,  &viewportArray, &frameArray, &lightArray, &visualArray};
 }
 
 } // namespace reluva::x86::rm

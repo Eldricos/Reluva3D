@@ -40,7 +40,7 @@ the COM host does when a method isn't stood in for
 | Direct3D 3 (DirectX 6) | `IDirect3D3`, its device, viewports, materials and vertex buffers | Background depth surfaces aren't copied in |
 | Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers, clip planes | `GetInfo` has no figures, as outside DirectX's debugging version |
 | The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
-| Direct3D Retained Mode | Frames and their motion, devices, viewports, lights, meshes, textures, picking | Mesh builders, animations, `.x` files |
+| Direct3D Retained Mode | Frames and their motion, devices, viewports, lights, meshes, mesh builders, textures, wraps, picking | Animations, `.x` files, shadows, interpolators, progressive meshes |
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
 | **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |

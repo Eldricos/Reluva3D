@@ -41,6 +41,8 @@ enum : uint32_t {
     kRsAmbient = 139,
     kRsColorVertex = 141,
     kRsNormalizeNormals = 143,
+    kRsDiffuseMaterialSource = 145,
+    kRsAmbientMaterialSource = 147,
     kRsFogEnable = 28,
     kRsFogColor = 34,
     kRsFogTableMode = 35,
@@ -74,6 +76,38 @@ constexpr TextureFilter kTextureFilters[] = {{1, 1}, {2, 1}, {1, 2}, {1, 3}, {2,
 // TEX1): its position, normal, the group's colour (for when it's unlit) and
 // its texture coordinates.
 constexpr uint32_t kRmVertexFvf = 0x152;
+
+// D3DRMFILLMODE: points 0, then these.
+constexpr uint32_t kFillMask = 0x1c0;
+constexpr uint32_t kFillWireframe = 0x40;
+constexpr uint32_t kFillSolid = 0x80;
+
+// Each part of a quality, shading, lighting and filling, the lower of two's.
+uint32_t lowest(uint32_t a, uint32_t b) {
+    uint32_t r = 0;
+    for (const uint32_t part : {kShadeMask, 0x38u, kFillMask})
+        r |= std::min(a & part, b & part);
+    return r;
+}
+
+// What's drawn of a visual, if it's a kind of mesh.
+Mesh *meshOf(const std::shared_ptr<ComObject> &visual, bool flat) {
+    auto *o = dynamic_cast<RmObject *>(visual.get());
+    return o ? o->mesh(flat) : nullptr;
+}
+
+// Whether a face is seen from its front: its vertices clockwise there.
+bool facesCamera(const Mesh::Group &g, const std::vector<uint32_t> &face, const Matrix &world, const Matrix &view,
+                 uint32_t projection) {
+    const Matrix toCamera = multiply(world, view);
+    Vector at[3];
+    for (size_t i = 0; i < 3; ++i)
+        at[i] = transformPoint(g.vertices[face[i]].position, toCamera);
+    const Vector n = cross({at[1][0] - at[0][0], at[1][1] - at[0][1], at[1][2] - at[0][2]},
+                           {at[2][0] - at[0][0], at[2][1] - at[0][1], at[2][2] - at[0][2]});
+    const bool orthographic = projection == 1 || projection == 3;
+    return (orthographic ? n[2] : dot(n, at[0])) < 0;
+}
 
 dx::Color colorOf(uint32_t argb) {
     return {float((argb >> 16) & 0xff) / 255.0f, float((argb >> 8) & 0xff) / 255.0f, float(argb & 0xff) / 255.0f,
@@ -248,19 +282,28 @@ void Viewport::render(Frame &root) {
     struct Source {
         uint32_t color;
         Texture *texture;
+        uint32_t wraps;    // the texture's topology: kMapWrapU and kMapWrapV
+        bool vertexColors; // the vertices' colours, not `color`
     };
     auto sourceOf = [](const Frame &frame, const Mesh::Group &g) {
         const Frame *from = &frame;
         for (int up = 0; from && from->materialMode == kMaterialFromParent && up < 256; ++up)
             from = from->parent.lock().get();
-        if (from && from->materialMode == kMaterialFromFrame)
-            return Source{from->color, from->texture ? from->texture.get() : g.texture.get()};
-        return Source{g.color, g.texture ? g.texture.get() : frame.texture.get()};
+        const bool all = from && from->materialMode == kMaterialFromFrame;
+        const Frame *textured = all ? (from->texture ? from : nullptr) : g.texture ? nullptr : &frame;
+        Source source;
+        source.color = all ? from->color : g.color;
+        source.texture = textured ? textured->texture.get() : g.texture.get();
+        source.wraps = textured ? (textured->wrapU ? kMapWrapU : 0) | (textured->wrapV ? kMapWrapV : 0)
+                                : g.mapping & (kMapWrapU | kMapWrapV);
+        source.vertexColors = !all && g.vertexColors;
+        return source;
     };
     std::vector<uint8_t> vertices;
     std::vector<uint32_t> indices;
-    auto drawGroup = [&](const Placed &p, const Mesh::Group &g) {
-        const uint32_t quality = g.quality; // a mesh's own, whatever the device's ("Mesh objects ignore")
+    auto drawGroup = [&](const Placed &p, const Mesh::Group &g, bool lowered) {
+        // A mesh's own, whatever the device's ("Mesh objects ignore the device's quality settings").
+        const uint32_t quality = lowered ? lowest(g.quality, device->quality) : g.quality;
         const Source source = sourceOf(*p.frame, g);
         const uint32_t argb = source.color;
         const dx::Color color = colorOf(argb);
@@ -276,7 +319,13 @@ void Viewport::render(Frame &root) {
         d.renderStates[kRsLighting] = (quality & kLightOn) ? 1 : 0;
         d.renderStates[kRsSpecularEnable] = g.material && mat.power > 0 ? 1 : 0;
         d.renderStates[kRsShadeMode] = (quality & kShadeMask) == 0 ? 1 : 2; // flat, else Gouraud
-        const bool translucent = color.a < 1;
+        d.renderStates[kRsColorVertex] = source.vertexColors ? 1 : 0;
+        d.renderStates[kRsDiffuseMaterialSource] = 1; // D3DMCS_COLOR1
+        d.renderStates[kRsAmbientMaterialSource] = 1;
+        const bool translucent = source.vertexColors
+                                     ? std::any_of(g.vertices.begin(), g.vertices.end(),
+                                                   [](const Mesh::Vertex &v) { return (v.color >> 24) < 0xff; })
+                                     : color.a < 1;
         d.renderStates[kRsAlphaBlendEnable] = translucent ? 1 : 0;
         d.renderStates[kRsSrcBlend] = 5;  // D3DBLEND_SRCALPHA
         d.renderStates[kRsDestBlend] = 6; // D3DBLEND_INVSRCALPHA
@@ -299,28 +348,64 @@ void Viewport::render(Frame &root) {
         d.stageStates[1][kTssColorOp] = 1; // D3DTOP_DISABLE
         d.stageStates[1][kTssAlphaOp] = 1;
 
-        vertices.resize(g.vertices.size() * 36);
-        for (size_t i = 0; i < g.vertices.size(); ++i) {
-            const Mesh::Vertex &mv = g.vertices[i];
-            uint8_t *o = vertices.data() + i * 36;
-            std::memcpy(o, mv.position.data(), 12);
-            std::memcpy(o + 12, mv.normal.data(), 12);
-            std::memcpy(o + 24, &argb, 4);
-            std::memcpy(o + 28, &mv.u, 4);
-            std::memcpy(o + 32, &mv.v, 4);
-        }
+        vertices.clear();
         indices.clear();
-        for (const auto &face : g.faces) // each face a fan
-            for (size_t i = 1; i + 1 < face.size(); ++i)
-                if (face[0] < g.vertices.size() && face[i] < g.vertices.size() && face[i + 1] < g.vertices.size())
-                    indices.insert(indices.end(), {face[0], face[i], face[i + 1]});
+        auto put = [&](const Mesh::Vertex &v, float u, float w) {
+            const size_t at = vertices.size();
+            vertices.resize(at + 36);
+            uint8_t *o = vertices.data() + at;
+            const uint32_t vertexColor = source.vertexColors ? v.color : argb;
+            std::memcpy(o, v.position.data(), 12);
+            std::memcpy(o + 12, v.normal.data(), 12);
+            std::memcpy(o + 24, &vertexColor, 4);
+            std::memcpy(o + 28, &u, 4);
+            std::memcpy(o + 32, &w, 4);
+        };
+        for (const Mesh::Vertex &v : g.vertices)
+            put(v, v.u, v.v);
+        const uint32_t fill = quality & kFillMask;
+        const bool wraps = source.texture && source.wraps && fill >= kFillSolid;
+        size_t triangles = 0;
+        for (const auto &face : g.faces) {
+            if (face.size() < 3 ||
+                std::any_of(face.begin(), face.end(), [&](uint32_t i) { return i >= g.vertices.size(); }))
+                continue;
+            triangles += face.size() - 2;
+            if (fill < kFillSolid) { // its corners, or its edges, where it faces the camera
+                if (!facesCamera(g, face, p.world, d.transforms[2], projection))
+                    continue;
+                for (size_t i = 0; i < face.size(); ++i) {
+                    indices.push_back(face[i]);
+                    if (fill == kFillWireframe)
+                        indices.push_back(face[(i + 1) % face.size()]);
+                }
+                continue;
+            }
+            std::vector<uint32_t> corners = face;
+            if (wraps)
+                // Its vertices apart from its neighbours', their coordinates
+                // the shorter way round from its first's.
+                for (uint32_t &i : corners) {
+                    const Mesh::Vertex &v = g.vertices[i];
+                    const Mesh::Vertex &first = g.vertices[face[0]];
+                    i = uint32_t(vertices.size() / 36);
+                    put(v, (source.wraps & kMapWrapU) ? v.u + std::round(first.u - v.u) : v.u,
+                        (source.wraps & kMapWrapV) ? v.v + std::round(first.v - v.v) : v.v);
+                }
+            for (size_t i = 1; i + 1 < corners.size(); ++i) // a fan
+                indices.insert(indices.end(), {corners[0], corners[i], corners[i + 1]});
+        }
         if (!indices.empty())
-            d.drawVertices(4, kRmVertexFvf, vertices.data(), 36, uint32_t(g.vertices.size()), &indices);
-        device->trianglesDrawn += uint32_t(indices.size() / 3);
+            d.drawVertices(fill >= kFillSolid       ? 4
+                           : fill == kFillWireframe ? 2
+                                                    : 1,
+                           kRmVertexFvf, vertices.data(), 36, uint32_t(vertices.size() / 36), &indices);
+        device->trianglesDrawn += uint32_t(triangles);
     };
+    const bool flat = (device->quality & kShadeMask) == 0;
     for (const Placed &p : placed)
         for (const auto &v : p.frame->visuals) {
-            auto *mesh = dynamic_cast<Mesh *>(v.get());
+            Mesh *mesh = meshOf(v, flat);
             if (!mesh || !mesh->bounds() || outside(*mesh->bounds(), multiply(p.world, viewProjection)))
                 continue;
             aim(p, *mesh);
@@ -335,7 +420,7 @@ void Viewport::render(Frame &root) {
                     continue;
                 }
                 d.transforms[1] = p.world;
-                drawGroup(p, g);
+                drawGroup(p, g, mesh->deviceQuality);
             }
         }
     std::stable_sort(later.begin(), later.end(), [](const Later &a, const Later &b) { return a.depth > b.depth; });
@@ -344,7 +429,7 @@ void Viewport::render(Frame &root) {
     for (const Later &l : later) {
         aim(*l.p, *l.mesh);
         d.transforms[1] = l.p->world;
-        drawGroup(*l.p, *l.g);
+        drawGroup(*l.p, *l.g, l.mesh->deviceQuality);
     }
     // Decals: textures as visuals, drawn after the rest.
     for (const Placed &p : placed)
@@ -434,7 +519,7 @@ std::vector<PickHit> Viewport::pick(int px, int py) {
     const float fy = float(py) + 0.5f;
     for (const Placed &p : place(*camera->scene(), camera->scene()->world(), &viewProjection))
         for (const auto &v : p.frame->visuals) {
-            const auto *mesh = dynamic_cast<Mesh *>(v.get());
+            const Mesh *mesh = meshOf(v, false);
             if (!mesh)
                 continue;
             const Matrix all = multiply(p.world, viewProjection);
@@ -530,7 +615,7 @@ std::optional<PickHit> rayMesh(const Mesh &mesh, const Vector &from, const Vecto
                 const float weight[3] = {1 - wb - wc, wb, wc};
                 const size_t nearest = size_t(std::max_element(weight, weight + 3) - weight);
                 PickHit h;
-                h.face = uint32_t(fi);
+                h.face = g.faceIds.empty() ? uint32_t(fi) : g.faceIds[fi];
                 h.group = int32_t(gi);
                 h.distance = t;
                 // Each as asked: between the corners, or the nearest's.
@@ -587,7 +672,7 @@ std::vector<PickHit> rayPick(Frame &root, const Matrix &reference, const Vector 
     std::vector<PickHit> hits;
     for (const Placed &p : place(root, root.world()))
         for (const auto &v : p.frame->visuals) {
-            auto *mesh = dynamic_cast<Mesh *>(v.get());
+            Mesh *mesh = meshOf(v, false);
             if (!mesh || !mesh->bounds())
                 continue;
             // Distances along the ray are the same in its terms and the mesh's.

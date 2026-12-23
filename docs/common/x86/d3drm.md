@@ -17,7 +17,8 @@ it draws to.
 ## What Reluva supports
 
 - **`IDirect3DRM`, `IDirect3DRM2`:** making frames, viewports, lights
-  (`CreateLight`, `CreateLightRGB`), materials, meshes (`CreateMesh`) and
+  (`CreateLight`, `CreateLightRGB`), materials, meshes, mesh builders and
+  their faces, wraps, and
   textures ([Textures](#textures)); devices
   from a Direct3D device (`CreateDeviceFromD3D`), a surface or a
   clipper's window; objects by class (`CreateObject`), by name
@@ -70,9 +71,14 @@ it draws to.
   (`D3DRMVERTEX`: position, normal, texture coordinates, colour), each
   group's colour, mapping, quality, material and texture, read back
   (`GetGroup`, `GetVertices`), scaled, moved, and its box.
-- **Not yet:** in drawing, a frame's texture topology (wrapping) and
-  Retained Mode's own lighting (colour ramps, shades); mesh builders,
-  animations, loading files, and the other kinds of object.
+- **`IDirect3DRMMeshBuilder`, `IDirect3DRMMeshBuilder2`,
+  `IDirect3DRMFace`:** every method but `Load` and `Save`
+  ([Mesh builders](#mesh-builders)).
+- **`IDirect3DRMWrap`:** flat, cylindrical, spherical and chrome wraps
+  ([Wraps](#wraps)).
+- **Not yet:** in drawing, Retained Mode's own lighting (colour ramps,
+  shades), and textures without perspective correction, which are all
+  corrected; animations, loading files, and the other kinds of object.
   Calling a method nothing stands in for ends the run naming it.
 
 ## How it works
@@ -189,7 +195,10 @@ facing the camera, with the Z buffer if the device has one. A render
 quality (`D3DRMRENDERQUALITY`) is a shade in bits 0 to 2 (flat 0,
 Gouraud 1), lighting in 3 to 5 (on 8) and fill in 6 and 7 (solid
 0x80); the group's says whether it's lit and how it's shaded, whatever
-the device's: meshes ignore it, as documented. Lit (its normals made unit length, as a frame
+the device's: meshes ignore it, as documented. A mesh builder's is
+lowered to the device's, in each of the three parts, as documented too.
+Points and wire frames are its faces' corners and edges, of the faces
+turned to the camera. Lit (its normals made unit length, as a frame
 may be scaled), its colour is its material's diffuse and ambient colour, with the material's specular power and colour and
 emissive colour; unlit, its colour as it is. A colour less than opaque
 is blended. A group's texture is its surface's pixels times its colour,
@@ -200,7 +209,10 @@ says (`D3DRMMATERIALMODE`): its own (`FROMMESH`, the default), its
 frame's colour (`FROMFRAME`), or as its frame's parent has them
 (`FROMPARENT`), up the frames to one that says. A frame's texture is
 the group's under `FROMFRAME`, and else only where the group has none
-(the documentation doesn't say when it's used) *(inferred)*.
+(the documentation doesn't say when it's used) *(inferred)*. With a
+texture topology (the group's mapping, or the frame's for its own
+texture), its coordinates go the shorter way round between a face's
+vertices, from 0.9 up to 1.1 rather than down to 0.1.
 
 A texture added to a frame as a visual is a decal, drawn after the
 meshes "into a viewport-aligned rectangle": its origin, a point of the
@@ -210,6 +222,44 @@ frame's position; its size the decal's, in model units at that depth
 *(inferred)*; behind what's nearer, and written into the Z buffer
 *(inferred)*; its transparent colour, with `SetDecalTransparency`, left
 out.
+
+### Mesh builders
+
+A builder has vertices (a position, texture coordinates, a colour) and
+normals, numbered apart, and faces, each corner of a face a vertex and a
+normal of these. A face made on its own (`CreateFace`) has vertices of
+its own, which join the builder's when it's added to one; it can't be
+added to another. `AddFrame` adds the meshes in a frame and those under
+it, each where it is in the frame's parent *(inferred)*.
+
+What's drawn, and what `CreateMesh` gives, is a mesh made from it, a
+group for each colour, texture, material and topology its faces have. A
+corner without a normal has its face's, as does every corner shaded flat
+*(inferred)*; a face's normal points to where its vertices go round
+clockwise. `GenerateNormals` gives each vertex the mean of its faces'
+normals; `GenerateNormals2` can keep them apart where two faces meet at
+more than the crease angle, and first make one of vertices the same in
+position, texture coordinates and colour *(inferred: the documentation
+says only "the same")*.
+
+A pick gives a builder's face by its number in the builder.
+
+### Wraps
+
+A wrap has an origin, a z axis (its direction) and a y axis (its up),
+and gives a vertex at x, y and z along them these coordinates, times its
+scale and less its texture's origin:
+
+| Wrap | u | v |
+|---|---|---|
+| Flat | x | y |
+| Cylinder | atan(x / y) / 2π, all the way round | z |
+| Sphere | the same | atan(z / √(x² + y² + z²)) / π |
+| Chrome | the sphere's, of the way the origin is seen reflected in the vertex's normal, on a sphere far off *(inferred)* | the same |
+
+The sphere's v is as the documentation prints it, though it reaches only
+a quarter at the poles. `ApplyRelative` takes each vertex to the wrap's
+reference frame first; `Apply` as it is.
 
 ### Textures
 
@@ -267,7 +317,8 @@ it in `EAX`.
 - **How it was checked:** `common.unit.windows`'s `retained mode` case,
   on a DirectX 5 Direct3D device, and `common.unit.retained_mode`, for
   what's moved, boxed, turned by its axes, met by a ray and made without
-  a Direct3D device, and textures of each kind, seen on a square: frames placed and turned relative to
+  a Direct3D device, textures of each kind, seen on a
+  square, and mesh builders' faces, normals and colours, and wraps: frames placed and turned relative to
   each other and the world, points taken to the world and back, names,
   a device, a viewport's field and view edges and its clear to the
   scene's background, a light and a material, their floats on the x87

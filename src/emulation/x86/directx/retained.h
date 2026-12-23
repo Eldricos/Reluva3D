@@ -32,6 +32,7 @@ namespace reluva::x86::rm {
 ///@{
 constexpr uint32_t kRmOk = 0;
 constexpr uint32_t kRmErrBadObject = 0x8876030du;
+constexpr uint32_t kRmErrFaceUsed = 0x88760310u;
 constexpr uint32_t kRmErrNotFound = 0x88760311u;
 constexpr uint32_t kRmErrFileNotFound = 0x88760313u;
 constexpr uint32_t kRmErrBadFile = 0x88760314u;
@@ -66,18 +67,25 @@ struct Interfaces {
     ComInterface texture;
     ComInterface texture2;
     ComInterface mesh;
+    ComInterface meshBuilder;
+    ComInterface meshBuilder2;
+    ComInterface face;
+    ComInterface wrap;
     // The arrays, handed out only: never asked for by an IID.
     ComInterface pickedArray;
     ComInterface picked2Array;
     ComInterface deviceArray;
     ComInterface viewportArray;
     ComInterface frameArray;
+    ComInterface faceArray;
     ComInterface lightArray;
     ComInterface visualArray;
     Interfaces();
     /** Every interface above, each given its vtable as the object's made. */
     std::vector<ComInterface *> all();
 };
+
+class Mesh;
 
 /** What every Retained Mode object has (IDirect3DRMObject): a name, the program's data, callbacks for when it goes. */
 class RmObject : public ComObject {
@@ -92,6 +100,12 @@ public:
     virtual const char *className() const = 0;
     /** A copy of it, for Clone; null for a kind that isn't copied. */
     virtual std::unique_ptr<RmObject> copy() const { return nullptr; }
+    /**
+     * What's drawn of it, if it's a kind of mesh; else null. A builder's is
+     * made when asked, and kept until the builder changes.
+     * @param flat For flat shading: every face with its own normal, if it knows them.
+     */
+    virtual Mesh *mesh(bool flat);
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) final;
 
 protected:
@@ -238,8 +252,12 @@ public:
         uint32_t quality = kQualityGouraud;
         std::shared_ptr<Material> material;
         std::shared_ptr<Texture> texture;
+        std::vector<uint32_t> faceIds; // each face's number in the builder it's of; none if it's of none
     };
     std::vector<Group> groups;
+    bool deviceQuality = false; // drawn at the lower of its quality and the device's, as a builder's is
+
+    Mesh *mesh(bool flat) override;
 
     const char *className() const override { return "Mesh"; }
     std::unique_ptr<RmObject> copy() const override { return std::make_unique<Mesh>(*this); }
@@ -275,7 +293,7 @@ public:
     uint32_t color = 0xffffffff;
     uint32_t materialMode = 0; // D3DRMMATERIAL_FROMMESH
     std::shared_ptr<Texture> texture;
-    bool wrapU = false; // SetTextureTopology's, kept (not drawn)
+    bool wrapU = false; // SetTextureTopology's, for its own texture
     bool wrapV = false;
     uint32_t sortMode = 0;
     uint32_t zbufferMode = 0;
@@ -399,6 +417,133 @@ struct PickHit {
     uint32_t color = 0;
 };
 
+/** D3DRMMAP_: a texture's coordinates go round in u and v, and are corrected for perspective. */
+///@{
+constexpr uint32_t kMapWrapU = 1;
+constexpr uint32_t kMapWrapV = 2;
+constexpr uint32_t kMapPerspective = 4;
+///@}
+
+/** A mesh builder's vertices and normals, numbered apart, which its faces share. */
+struct Geometry {
+    std::vector<Mesh::Vertex> vertices; // without their normals
+    std::vector<Vector> normals;
+    uint64_t version = 1; // changes with anything drawn: these, or a face
+};
+/** A face's vertex without a normal: it's drawn with the face's. */
+constexpr uint32_t kNoNormal = ~0u;
+
+/** A mesh builder's face; or one made on its own, with vertices of its own until it's added to one. */
+class Face : public RmObject {
+public:
+    /** Its vertex, and that one's normal, by their numbers in the geometry. */
+    struct Corner {
+        uint32_t vertex;
+        uint32_t normal;
+    };
+    std::vector<Corner> corners;
+    std::shared_ptr<Geometry> geometry = std::make_shared<Geometry>();
+    bool inMesh = false;
+    uint32_t color = 0xffffffff;
+    uint32_t mapping = 0; // kMapWrapU and kMapWrapV
+    std::shared_ptr<Texture> texture;
+    std::shared_ptr<Material> material;
+
+    const char *className() const override { return "Face"; }
+    std::unique_ptr<RmObject> copy() const override;
+    const ComInterface *query(const std::string &iid) override;
+    /** Towards where it's seen from: where its vertices go round clockwise. */
+    Vector normal() const;
+    /** A corner's normal, or the face's if it has none. */
+    Vector normalAt(size_t corner) const;
+    /** Takes another's colour, texture, material and topology. */
+    void look(const Face &from) {
+        color = from.color;
+        mapping = from.mapping;
+        texture = from.texture;
+        material = from.material;
+    }
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** An IDirect3DRMMeshBuilder: a mesh whose faces and vertices can each be changed. */
+class MeshBuilder : public RmObject {
+public:
+    std::shared_ptr<Geometry> geometry = std::make_shared<Geometry>();
+    std::vector<std::shared_ptr<Face>> faces;
+    uint32_t colorSource = 0; // D3DRMCOLORSOURCE: 0 the faces', 1 the vertices'
+    bool perspective = false;
+    uint32_t quality = kQualityGouraud;
+
+    const char *className() const override { return "MeshBuilder"; }
+    std::unique_ptr<RmObject> copy() const override;
+    const ComInterface *query(const std::string &iid) override;
+    Mesh *mesh(bool flat) override { return &shape(flat); }
+
+    /** A face of its own with no vertices yet. */
+    std::shared_ptr<Face> newFace();
+    /** Copies of another's faces and vertices; a mesh's, each taken by `to`; and a frame's. */
+    ///@{
+    void add(const MeshBuilder &from);
+    void add(const Mesh &mesh, const Matrix &to);
+    void add(Frame &frame);
+    ///@}
+    /**
+     * Each vertex's normal, the mean of its faces'.
+     * @param crease The angle, in radians, from which two faces that meet at an edge don't share theirs.
+     */
+    void generateNormals(std::optional<float> crease);
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+
+private:
+    // The mesh it makes, and the geometry's version then; [1] with every
+    // face's own normal.
+    struct Shape {
+        std::unique_ptr<Mesh> mesh;
+        uint64_t version = 0;
+    };
+    Shape _shapes[2];
+
+    // Its methods on its faces, and on its vertices; nothing for any other.
+    std::optional<uint32_t> facesMethod(std::string_view m, Cpu &c);
+    std::optional<uint32_t> verticesMethod(std::string_view m, Cpu &c);
+    uint32_t addFaces(Cpu &c);
+    uint32_t getVertices(Cpu &c) const;
+    // Vertices the same in everything made one.
+    void compact();
+    Mesh &shape(bool flat);
+};
+
+/** An IDirect3DRMWrap: how texture coordinates are laid over an object. */
+class Wrap : public RmObject {
+public:
+    uint32_t type = 0; // D3DRMWRAPTYPE
+    std::shared_ptr<Frame> reference;
+    Vector origin{};
+    Vector direction{0, 0, 1};
+    Vector up{0, 1, 0};
+    std::array<float, 2> textureOrigin{};
+    std::array<float, 2> textureScale{1, 1};
+
+    const char *className() const override { return "Wrap"; }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Wrap>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+    /** Init's arguments, read from the call, as CreateWrap's first ones are too. */
+    uint32_t init(Cpu &c);
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+
+private:
+    std::array<float, 2> coordinates(const Vector &position, const Vector &normal) const;
+    // Sets the coordinates of a face's, mesh's or builder's vertices, each taken by `toReference` first.
+    uint32_t apply(RmObject *object, const Matrix &toReference) const;
+};
+
 /** A frame where it's drawn: its world transform, and the frames from the root down to it. */
 struct Placed {
     Frame *frame;
@@ -500,6 +645,7 @@ private:
     // nothing for any other.
     std::optional<uint32_t> deviceMethod(std::string_view m, const ComInterface &as, Cpu &c) const;
     std::optional<uint32_t> objectsMethod(std::string_view m, Cpu &c) const;
+    std::optional<uint32_t> meshMethod(std::string_view m, Cpu &c) const;
     std::shared_ptr<RmObject> makeByClass(const std::string &id) const;
     void tick(Cpu &c, float delta) const;
 };

@@ -590,7 +590,8 @@ void testTextures(const std::filesystem::path &tmp) {
 
     const uint32_t dll = s.loadDll("pictures.dll", dllOf(2, 7, dibOf())); // RT_BITMAP
     const uint32_t handle = s.function("KERNEL32.dll", "FindResourceA", {dll, s.text("#7"), 2});
-    CHECK(seen(s, square, s.make(s.rm, "LoadTextureFromResource", {handle})) == upright);
+    CHECK(seen(s, square, s.make(first, "LoadTextureFromResource", {handle})) == inverted);
+    CHECK(seen(s, square, s.make(s.rm, "LoadTextureFromResource", {dll, 7, 2})) == upright);
     CHECK(s.call(texture, "InitFromResource2", {dll, 7, 2}) == 0 && seen(s, square, texture) == upright);
     CHECK(s.call(texture, "InitFromResource2", {dll, 8, 2}) == 0x88760311u); // D3DRMERR_NOTFOUND
 }
@@ -617,6 +618,159 @@ void testMipMaps() {
     CHECK(grey >= 14 && grey <= 17);
 }
 
+// A builder's square: two triangles back down z, their corners in common.
+uint32_t builderSquare(Scene &s) {
+    const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+    const uint32_t corners = s.floats({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0});
+    CHECK(s.call(builder, "AddFaces", {4, corners, 0, 0, s.words({3, 3, 2, 1, 3, 3, 1, 0, 0}), 0}) == 0);
+    return builder;
+}
+
+// A builder's faces and vertices, made, read back and changed.
+void testMeshBuilder() {
+    Scene s;
+    const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+    CHECK(s.interfaceOf(builder) == "IDirect3DRMMeshBuilder2" && s.call(builder, "GetQuality", {}) == 0x89);
+    const uint32_t corners = s.floats({-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0});
+    const uint32_t normal = s.floats({0, 0, -1});
+    const std::vector<uint32_t> given{3, 3, 0, 2, 0, 1, 0, 3, 3, 0, 1, 0, 0, 0, 0};
+    CHECK(s.call(builder, "AddFaces", {4, corners, 1, normal, s.words(given), s.out}) == 0);
+    const uint32_t array = s.cpu.read32(s.out);
+    CHECK(s.call(array, "GetSize", {}) == 2 && s.call(builder, "GetFaceCount", {}) == 2);
+    CHECK(s.call(builder, "AddFaces", {4, corners, 0, 0, s.words({3, 0, 1, 4, 0}), 0}) == 0x88760316u);
+    const uint32_t counts = s.words({0, 0, 0});
+    CHECK(s.call(builder, "GetVertices", {counts, 0, counts + 4, 0, counts + 8, 0}) == 0);
+    CHECK(s.value32(counts) == 4 && s.value32(counts + 4) == 1 && s.value32(counts + 8) == given.size());
+    const uint32_t data = s.memory(4 * 32);
+    CHECK(s.call(builder, "GetVertices", {counts, data + 64, counts + 4, 0, counts + 8, data}) == 0);
+    for (uint32_t i = 0; i < given.size(); ++i)
+        CHECK(s.value32(data + 4 * i) == given[i]);
+    CHECK(near(s.vector(data + 64 + 24), {1, 1, 0}));
+
+    const uint32_t face = s.make(array, "GetElement", {1});
+    CHECK(s.make(builder, "GetFace", {1}) == face);
+    CHECK(s.call(face, "GetVertexCount", {}) == 3 && s.call(face, "GetVertexIndex", {1}) == 1);
+    CHECK(s.call(face, "GetNormal", {s.out}) == 0 && near(s.vector(s.out), {0, 0, -1}));
+    CHECK(s.call(face, "SetTextureCoordinates", {2, bits(0.25f), bits(0.75f)}) == 0);
+    CHECK(s.call(builder, "GetTextureCoordinates", {0, s.out, s.out + 4}) == 0);
+    CHECK(near(s.value(s.out), 0.25f) && near(s.value(s.out + 4), 0.75f));
+    CHECK(s.call(builder, "AddVertex", {0, 0, 0}) == 4 && s.call(builder, "AddNormal", {0, 0, bits(1)}) == 1);
+
+    // A face made on its own is one mesh's from then on.
+    const uint32_t loose = s.make(s.rm, "CreateFace", {});
+    for (const float x : {0.0f, 5.0f, 5.0f})
+        CHECK(s.call(loose, "AddVertex", {bits(x), 0, bits(x)}) == 0);
+    CHECK(s.call(loose, "AddVertexAndNormalIndexed", {0, 0}) != 0);
+    CHECK(s.call(builder, "AddFace", {loose}) == 0 && s.call(loose, "GetVertexIndex", {0}) == 5);
+    CHECK(s.call(builder, "AddFace", {loose}) == 0x88760310u); // D3DRMERR_FACEUSED
+    CHECK(s.call(loose, "AddVertexAndNormalIndexed", {0, 1}) == 0 && s.call(loose, "GetVertexCount", {}) == 4);
+    const uint32_t box = s.memory(24);
+    CHECK(s.call(builder, "Scale", {bits(2), bits(1), bits(1)}) == 0 && s.call(builder, "GetBox", {box}) == 0);
+    CHECK(near(s.vector(box), {-2, -1, 0}) && near(s.vector(box + 12), {10, 1, 5}));
+
+    const uint32_t mesh = s.make(builder, "CreateMesh", {});
+    CHECK(s.interfaceOf(mesh) == "IDirect3DRMMesh" && s.call(mesh, "GetGroupCount", {}) == 1);
+    CHECK(s.call(face, "SetColor", {0xff0000ff}) == 0);
+    CHECK(s.call(s.make(builder, "CreateMesh", {}), "GetGroupCount", {}) == 2);
+    // Copies of a builder, of a mesh, and of what's in a frame where that puts it.
+    const uint32_t all = s.make(s.rm, "CreateMeshBuilder", {});
+    CHECK(s.call(all, "AddMeshBuilder", {builder}) == 0 && s.call(all, "AddMesh", {mesh}) == 0);
+    CHECK(s.call(all, "GetFaceCount", {}) == 6);
+    const uint32_t frame = s.frameAt(s.scene, 0, 0, 100);
+    CHECK(s.call(frame, "AddVisual", {builder}) == 0 && s.call(all, "AddFrame", {frame}) == 0);
+    CHECK(s.call(all, "GetFaceCount", {}) == 9 && s.call(all, "GetBox", {box}) == 0);
+    CHECK(near(s.vector(box + 12), {10, 1, 105}));
+}
+
+// Normals: the mean of the faces round a vertex, or apart at a crease.
+void testNormals() {
+    Scene s;
+    // Two triangles at a right angle, their common edge given twice.
+    auto fold = [&] {
+        const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+        const uint32_t at = s.floats({0, 0, 0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, 1});
+        CHECK(s.call(builder, "AddFaces", {6, at, 0, 0, s.words({3, 0, 1, 2, 3, 3, 5, 4, 0}), 0}) == 0);
+        return builder;
+    };
+    auto normalOf = [&](uint32_t builder, uint32_t face, uint32_t corner) {
+        CHECK(s.call(s.make(builder, "GetFace", {face}), "GetVertex", {corner, 0, s.out}) == 0);
+        return s.vector(s.out);
+    };
+    const uint32_t apart = fold();
+    CHECK(near(normalOf(apart, 0, 0), {0, 0, -1}) && near(normalOf(apart, 1, 0), {-1, 0, 0}));
+    CHECK(s.call(apart, "GenerateNormals", {}) == 0);
+    CHECK(near(normalOf(apart, 0, 0), {0, 0, -1}));
+    const float half = std::sqrt(0.5f);
+    const uint32_t joined = fold();
+    CHECK(s.call(joined, "GenerateNormals2", {0, 1}) == 0); // D3DRMGENERATENORMALS_PRECOMPACT
+    CHECK(s.call(joined, "GetVertexCount", {}) == 4);
+    CHECK(near(normalOf(joined, 0, 0), {-half, 0, -half}) && near(normalOf(joined, 0, 2), {0, 0, -1}));
+    CHECK(s.call(joined, "GenerateNormals2", {bits(1), 2}) == 0); // USECREASEANGLE: 57 degrees
+    CHECK(near(normalOf(joined, 0, 0), {0, 0, -1}) && near(normalOf(joined, 1, 0), {-1, 0, 0}));
+    CHECK(s.call(joined, "GenerateNormals2", {bits(1.6f), 2}) == 0);
+    CHECK(near(normalOf(joined, 0, 0), {-half, 0, -half}));
+}
+
+// A builder drawn: at the lower of its quality and the device's, by its
+// faces' colours or its vertices', and picked by its faces' numbers.
+void testBuilderDrawn() {
+    Scene s;
+    const uint32_t builder = builderSquare(s);
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 5), "AddVisual", {builder}) == 0);
+    CHECK(s.call(builder, "SetColor", {0xff00ff00}) == 0);
+    s.draw();
+    CHECK(s.pixel(30, 26) == 0); // lit, and no light
+    CHECK(s.call(s.device, "SetQuality", {0x81}) == 0);
+    s.draw();
+    CHECK(s.pixel(30, 26) == kGreen && s.pixel(34, 22) == kGreen);
+    CHECK(s.call(builder, "SetVertexColor", {0, 0xffff0000}) == 0 && s.call(builder, "SetColorSource", {1}) == 0);
+    s.draw();
+    CHECK(s.pixel(20, 35) != kGreen && (s.pixel(20, 35) >> 11) > 16); // near its lower left: red
+    CHECK(s.call(builder, "SetColorSource", {0}) == 0);
+    CHECK(s.call(s.device, "SetQuality", {0x41}) == 0); // wire frame: its edges, not its middle
+    s.draw();
+    int edge = 0;
+    for (int x = 0; x < 32; ++x)
+        edge += s.pixel(x, 28) == kGreen;
+    CHECK(edge >= 1 && edge <= 2 && s.pixel(28, 26) == 0);
+    const uint32_t picked = s.make(s.viewport, "Pick", {28, 30});
+    const uint32_t desc = s.memory(20);
+    CHECK(s.call(picked, "GetPick", {0, s.out, 0, desc}) == 0 && s.cpu.read32(desc) == 1);
+}
+
+// Texture coordinates by each wrap, and a texture that goes round.
+void testWraps() {
+    Scene s;
+    const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+    CHECK(s.call(builder, "AddVertex", {bits(2), 0, bits(3)}) == 0);
+    auto wrapped = [&](uint32_t type, float ou, float su, float sv) {
+        const uint32_t wrap =
+            s.make(s.rm, "CreateWrap",
+                   {type, 0, 0, 0, bits(1), 0, 0, bits(1), 0, bits(1), 0, bits(ou), 0, bits(su), bits(sv)});
+        CHECK(s.call(wrap, "Apply", {builder}) == 0);
+        CHECK(s.call(builder, "GetTextureCoordinates", {0, s.out, s.out + 4}) == 0);
+        return Vector{s.value(s.out), s.value(s.out + 4), 0};
+    };
+    CHECK(near(wrapped(0, 0.5f, 2, 1), {3.5f, 0, 0}));
+    CHECK(near(wrapped(1, 0, 1, 0.5f), {0.25f, 1, 0})); // a quarter round from y, and 2 along
+    CHECK(near(wrapped(2, 0, 1, 1), {0.25f, std::atan(std::sqrt(0.5f)) / 3.1415927f, 0}));
+
+    // From 0.9 round to 1.1 is a fifth of it: the left of the texture.
+    const uint32_t square = builderSquare(s);
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 5), "AddVisual", {square}) == 0);
+    CHECK(s.call(s.device, "SetQuality", {0x81}) == 0);
+    for (uint32_t i = 0; i < 4; ++i)
+        CHECK(s.call(square, "SetTextureCoordinates", {i, bits(i == 1 || i == 2 ? 0.1f : 0.9f), 0}) == 0);
+    const uint32_t image = s.words(
+        {4, 1, 1, 1, 32, 1, 16, s.words({0xff0000, 0x00ff00, 0x00ff00, 0xff0000}), 0, 0xff0000, 0xff00, 0xff, 0, 0, 0});
+    CHECK(s.call(square, "SetTexture", {s.make(s.rm, "CreateTexture", {image})}) == 0);
+    s.draw();
+    CHECK(s.pixel(32, 24) == kGreen);
+    CHECK(s.call(square, "SetTextureTopology", {1, 0}) == 0);
+    s.draw();
+    CHECK(s.pixel(32, 24) == kRed && s.pixel(24, 24) == kRed && s.pixel(40, 24) == kRed);
+}
+
 test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
@@ -632,6 +786,10 @@ const test::Suite kSuite("common.unit.retained_mode", {plain("motion", testMotio
                                                        plain("devices", testDevices),
                                                        plain("functions", testFunctions),
                                                        {"textures", testTextures},
-                                                       plain("mipmaps", testMipMaps)});
+                                                       plain("mipmaps", testMipMaps),
+                                                       plain("mesh builder", testMeshBuilder),
+                                                       plain("normals", testNormals),
+                                                       plain("builder drawn", testBuilderDrawn),
+                                                       plain("wraps", testWraps)});
 
 } // namespace

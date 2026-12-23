@@ -41,24 +41,22 @@ const std::set<std::string> kMissing = {
     "IA3dSource::LoadWaveFile",
     "IDirect3DRM2::CreateAnimation",
     "IDirect3DRM2::CreateAnimationSet",
-    "IDirect3DRM2::CreateFace",
-    "IDirect3DRM2::CreateMeshBuilder",
     "IDirect3DRM2::CreateProgressiveMesh",
     "IDirect3DRM2::CreateShadow",
     "IDirect3DRM2::CreateUserVisual",
-    "IDirect3DRM2::CreateWrap",
     "IDirect3DRM2::Load",
     "IDirect3DRM::CreateAnimation",
     "IDirect3DRM::CreateAnimationSet",
-    "IDirect3DRM::CreateFace",
-    "IDirect3DRM::CreateMeshBuilder",
     "IDirect3DRM::CreateShadow",
     "IDirect3DRM::CreateUserVisual",
-    "IDirect3DRM::CreateWrap",
     "IDirect3DRM::Load",
     "IDirect3DRMFrame2::Load",
     "IDirect3DRMFrame2::Save",
     "IDirect3DRMFrame::Load",
+    "IDirect3DRMMeshBuilder2::Load",
+    "IDirect3DRMMeshBuilder2::Save",
+    "IDirect3DRMMeshBuilder::Load",
+    "IDirect3DRMMeshBuilder::Save",
     "IDirectInput2A::FindDevice",
     "IDirectInput7A::FindDevice",
     "IDirectInputDevice2A::CreateEffect",
@@ -200,6 +198,10 @@ struct Objects : test::ComProgram {
         make(scene, "GetVisuals", {}, 0);
         make(viewport, "Pick", {32, 24}, 2);
         make(rm, "GetDevices", {}, 0);
+        const uint32_t builder = make(rm, "CreateMeshBuilder", {}, 0);
+        make(builder, "CreateFace", {}, 0);
+        make(builder, "GetFaces", {}, 0);
+        make(rm, "CreateWrap", std::vector<uint32_t>(15, 0), 15);
         make(device, "GetViewports", {}, 0);
         make(scene, "RayPick", {0, memory(24), 0}, 3);
     }
