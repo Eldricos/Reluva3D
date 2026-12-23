@@ -28,9 +28,9 @@ and ratios (`Environment`), and the reverb that makes them heard
   muffles the direct sound; occlusion, by a wall between two places, which
   muffles what's reflected too; what the air takes; and corrections to the
   direct sound and the reflected.
-- **DirectSound 3D's buffers** are heard in an environment once an engine
-  gives one (`DirectSound::setEnvironment`,
-  [dsound.md](../x86/dsound.md)).
+- **DirectSound 3D's buffers** are heard in an environment once the program
+  sets one by EAX 2.0's property sets, or an engine gives one
+  (`DirectSound::setEnvironment`, [dsound.md](../x86/dsound.md)).
 - **What's missing:** the colour of places of about 2 metres or less, which
   the lines' lengths would have to follow; EAX 1.0's reverb mix, which sets
   how much of a source is reflected whatever its distance; and EAX 3's echo and modulation, which its later versions of
@@ -80,8 +80,8 @@ and ratios (`Environment`), and the reverb that makes them heard
   Audio eXtensions* (1998) and *Environmental Audio Extensions: EAX 2.0*
   (1999), as the
   [kX project](https://github.com/kxproject/kx-audio-driver-documentation)
-  keeps them. They leave the identifiers of the property sets and of each
-  property in them to Creative's `eax.h`, which hasn't been read. The later
+  keeps them. Where the 2.0 guide's names for the size's flags are mixed
+  up, Creative's `eax.h` of July 1999 says which is which. The later
   [Effects Extension Guide](https://svn.ict.usc.edu/svn_vh_public/trunk/lib/vhcl/openal/docs/Effects%20Extension%20Guide.pdf)
   (2006), whose reverb is EAX's, agrees. The 26 environments' values and
   sizes are from the header of the same SDK, `EFX-Util.h`; the auditorium
@@ -100,5 +100,6 @@ and ratios (`Environment`), and the reverb that makes them heard
 
 ## Used by
 
-- [DirectSound](../x86/dsound.md)'s 3D buffers, in the environment an
-  engine gives. None gives one yet.
+- [DirectSound](../x86/dsound.md)'s 3D buffers, in the environment the
+  program sets. It can only on a card with hardware buffers, which no
+  engine offers yet.

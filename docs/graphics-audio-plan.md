@@ -47,8 +47,8 @@ the COM host does when a method isn't stood in for
 | **OpenGL** | Nothing | `opengl32.dll`, GDI's pixel formats, the MiniGLs |
 | **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
-| DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only; EAX's property sets |
-| **EAX** | Its environments, for an engine to choose | EAX 1 and 2 as programs use them |
+| DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |
+| **EAX** | EAX 2; EAX 1's environments | EAX 1's property sets |
 | **DirectMusic** | A player of its files for `age`, and a DLS synthesizer | The COM objects a hosted program asks for |
 | A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
 | WINMM wave out | Open, write, reset, volume, callbacks | `waveOutPause`, `waveOutRestart`, `waveOutGetPosition`, `waveOutGetVolume`, `waveOutBreakLoop`; wave in |
@@ -126,12 +126,12 @@ for every interface.
 
 ### 4. DirectSound in full, and EAX (next)
 
-- EAX 1 and 2, as property sets. All that their properties do is done, but
-  EAX 1's reverb mix ([environments.md](common/audio/environments.md)):
-  the environments and their size, occlusion and obstruction. What's left
-  is the sets themselves, by which a game sets them. Creative's
-  documentation leaves the identifiers to the SDK's `eax.h`; this waits for
-  a copy that may be used.
+- EAX 2 is done ([dsound.md](common/x86/dsound.md)). EAX 1 waits for its
+  property sets' identifiers: its documentation leaves them to its own
+  `eax.h`, and version 2.0's doesn't have them. A game that asks for them
+  has their GUIDs logged. Its reverb mix goes with them.
+- No engine offers a card with hardware buffers, without which games don't
+  use EAX: each is to be tried with its own game.
 - Need for Speed III has a DirectSound of its own. Moving it to this one
   is a change apart, once this one does all it does.
 
@@ -244,7 +244,7 @@ MIDI is next, as games with it have no music at all now.
 | DirectX, WINMM, ACM, WinG, DCI | Microsoft's SDK documentation and headers |
 | OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
 | Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); an SDK of the `glide.dll` years is still to be found |
-| EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)); their `eax.h` is still to be found |
+| EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)) and 2.0's `eax.h`; 1.0's is still to be found |
 | A3D | Aureal's SDK documentation; which copy may be used is to be settled before phase 8 |
 | Card makers' libraries | Not found yet, one by one in phase 9 |
 

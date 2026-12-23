@@ -44,6 +44,7 @@ add_library(reluva_emulation STATIC
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
     x86/directx/dsound.cpp
+    x86/directx/eax.cpp
     x86/directx/interfaces.cpp
     x86/directx/formats.cpp
     x86/directx/gpu_raster.cpp

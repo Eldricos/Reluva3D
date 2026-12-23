@@ -10,7 +10,9 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
+#include "common/log.h"
 #include "emulation/x86/com.h"
+#include "emulation/x86/directx/eax.h"
 #include "emulation/x86/directx/sound3d.h"
 
 #include <algorithm>
@@ -47,6 +49,9 @@ constexpr uint32_t kErrControlUnavailable = 0x8878001eu;
 constexpr uint32_t kErrPriorityNeeded = 0x88780046u;
 constexpr uint32_t kErrNoDriver = 0x88780078u;
 constexpr uint32_t kErrBufferLost = 0x88780096u;
+// KSPROPERTY_SUPPORT_GET and _SET.
+constexpr uint32_t kSupportGet = 1;
+constexpr uint32_t kSupportSet = 2;
 constexpr uint32_t kErrUninitialized = 0x887800aau;
 
 // DSBUFFERDESC's flags.
@@ -230,6 +235,9 @@ struct DirectSound::State {
     uint32_t hardwareUsed = 0;
     // The listener's surroundings, and the 3D buffers' sound in them.
     std::optional<audio::Environment> environment;
+    EaxProperties eaxListener{EaxProperties::Set::kListener};
+    bool eaxUsed = false;
+    std::set<std::string> unknownSets; // asked for, and reported
     audio::EnvironmentReverb reverb;
     std::vector<double> reflecting;
     std::vector<double> reflected;
@@ -290,6 +298,7 @@ public:
     // The mixer's own place in it (frames), kept to the play position.
     double outCursor = 0;
     bool outSynced = false;
+    EaxProperties eax{EaxProperties::Set::kSource};
     double rearLow[2]{};
     double directLow[2]{};
     double roomLow = 0;
@@ -417,8 +426,78 @@ public:
         if (&iface == &s->notify)
             return setNotifications(c);
         if (&iface == &s->dsProperties || &iface == &s->ksProperties)
-            return kErrUnsupported; // the answer for a property set the card hasn't
+            return invokeProperties(m, c, &iface == &s->ksProperties);
         return invokeBuffer(m, c);
+    }
+
+    // The card's property sets, EAX 2.0's: (set, property, instance[, its
+    // size], value[, its size][, size out]), the sizes IKsPropertySet's
+    // only. EAX has no use for instances.
+    uint32_t invokeProperties(std::string_view m, Cpu &c, bool sized) {
+        const std::string name = ComHost::guid(c, c.arg(1));
+        const std::optional<EaxProperties::Set> set = EaxProperties::named(name);
+        if (!set) {
+            if (s->unknownSets.insert(name).second)
+                log::warning("DirectSound: the program asks for property set %s, which the card hasn't", name.c_str());
+            return kErrUnsupported;
+        }
+        const bool listens = *set == EaxProperties::Set::kListener;
+        EaxProperties &properties = listens ? s->eaxListener : eax;
+        const uint32_t property = c.arg(2);
+        if (m == "QuerySupport") {
+            if (property && !properties.has(property))
+                return kErrUnsupported;
+            // IDirectSoundPropertySet's result is the answer.
+            if (sized && c.valid(c.arg(3), 4))
+                c.write32(c.arg(3), kSupportSet | (property ? kSupportGet : 0));
+            return kOk;
+        }
+        const bool setting = m == "Set" || m == "SetProperty";
+        if (setting && EaxProperties::commits(property)) {
+            properties.commit();
+            if (listens)
+                commitListener();
+            else
+                commitPlace();
+            useEax();
+            return kOk;
+        }
+        if (!properties.has(property))
+            return kErrUnsupported;
+        const uint32_t p = c.arg(sized ? 5 : 4);
+        const uint32_t count = properties.valuesOf(property);
+        if ((sized && c.arg(6) < 4 * count) || !c.valid(p, 4 * count))
+            return kErrInvalidParam;
+        if (setting) {
+            std::vector<uint32_t> values;
+            for (uint32_t i = 0; i < count; ++i)
+                values.push_back(c.read32(p + 4 * i));
+            properties.set(property, values);
+            useEax();
+            return kOk;
+        }
+        const std::vector<uint32_t> values = properties.get(property);
+        for (uint32_t i = 0; i < count; ++i)
+            c.write32(p + 4 * i, values[i]);
+        if (sized && c.valid(c.arg(7), 4))
+            c.write32(c.arg(7), 4 * count);
+        return kOk;
+    }
+    // The program's environment is the listener's from its first setting of
+    // EAX's: one that sets nothing is heard without it.
+    void useEax() const {
+        s->eaxUsed = true;
+        s->environment = s->eaxListener.environment();
+    }
+    void commitListener() const {
+        if (s->listenerPending)
+            s->listenerNow = s->listenerDeferred;
+        s->listenerPending = false;
+    }
+    void commitPlace() {
+        if (pending)
+            place = deferredPlace;
+        pending = false;
     }
 
     // SetNotificationPositions(count, DSBPOSITIONNOTIFY*), in place of any
@@ -801,16 +880,16 @@ public:
             return kOk;
         }
         // Every setting made with DS3D_DEFERRED, the listener's and the
-        // buffers', applied at once.
+        // buffers', applied at once, and EAX's.
         if (m == "CommitDeferredSettings") {
-            if (s->listenerPending)
-                s->listenerNow = s->listenerDeferred;
-            s->listenerPending = false;
-            for (Buffer *b : s->buffers)
-                if (b->pending) {
-                    b->place = b->deferredPlace;
-                    b->pending = false;
-                }
+            commitListener();
+            s->eaxListener.commit();
+            for (Buffer *b : s->buffers) {
+                b->commitPlace();
+                b->eax.commit();
+            }
+            if (s->eaxUsed)
+                useEax();
             return kOk;
         }
         return std::nullopt;
@@ -911,6 +990,7 @@ public:
                 b->volume = from->volume;
                 b->pan = from->pan;
                 b->place = from->place;
+                b->eax = from->eax;
             }
             if (!b->takeHardware())
                 return kErrAllocated;
@@ -1000,7 +1080,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
                                               double(b->place.outsideCone),
                                               b->place.coneOutsideVolume};
                 const bool disabled = b->place.mode == 2; // DS3DMODE_DISABLE
-                sends = audio::sendsOf(*environment, {}, disabled ? nullptr : &at3d);
+                sends = audio::sendsOf(*environment, b->eax.source(), disabled ? nullptr : &at3d);
                 left *= sends.direct;
                 right *= sends.direct;
                 toRoom = gain * sends.room;

@@ -341,10 +341,109 @@ test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
 
+// EAX 2.0 as a program sets it: through a hardware buffer's property sets,
+// by the numbers of Creative's eax.h.
+void testEax() {
+    Sounds p;
+    p.sound.offerHardware(4);
+    const uint32_t first = p.buffer(kCtrl3d, 400);
+    const uint32_t second = p.buffer(kCtrl3d, 400);
+    CHECK(p.fill(first, 200, 8000) == 0);
+    const uint32_t eax = p.query(first, "{31efac30-515c-11d0-a9aa-00aa0061be93}");
+    const uint32_t other = p.query(second, "{31efac30-515c-11d0-a9aa-00aa0061be93}");
+    const uint32_t listener = p.guid("{0306a6a8-b224-11d2-99e5-0000e8d8c722}");
+    const uint32_t source = p.guid("{0306a6a7-b224-11d2-99e5-0000e8d8c722}");
+    const uint32_t value = p.memory(64);
+    auto set = [&](uint32_t which, uint32_t property, uint32_t v) {
+        p.cpu.write32(value, v);
+        return p.call(eax, "Set", {which, property, 0, 0, value, 4});
+    };
+    auto get = [&](uint32_t from, uint32_t which, uint32_t property) {
+        CHECK(p.call(from, "Get", {which, property, 0, 0, value, 4, p.out}) == 0 && p.cpu.read32(p.out) == 4);
+        return p.cpu.read32(value);
+    };
+    // What is left of a tenth of a second of sound, or the sound itself.
+    auto play = [&](bool direct = false) {
+        CHECK(p.call(first, "SetCurrentPosition", {0}) == 0 && p.call(first, "Play", {0, 0, 1}) == 0);
+        int loudest = 0;
+        for (int i = 0; i < 10; ++i) {
+            p.clock += 10;
+            loudest = p.heard();
+        }
+        CHECK(p.call(first, "Stop", {}) == 0);
+        const int echo = p.heard();
+        for (int i = 0; i < 3000; ++i)
+            p.heard();
+        return direct ? loudest : echo;
+    };
+
+    // Both sets, to be read and set; and one the card hasn't.
+    for (const uint32_t which : {listener, source}) {
+        CHECK(p.call(eax, "QuerySupport", {which, 1, p.out}) == 0 && p.cpu.read32(p.out) == 3);
+        CHECK(p.call(eax, "QuerySupport", {which, 16, p.out}) == 0x80004001u); // E_NOTIMPL
+    }
+    CHECK(play() == 0); // nothing's set yet
+    CHECK(get(eax, listener, 2) == uint32_t(-1000) && play() == 0);
+
+    // The environment sets all the others, for every buffer.
+    CHECK(set(listener, 11, 10) == 0); // EAX_ENVIRONMENT_HANGAR
+    CHECK(get(other, listener, 5) == bits(10.05f) && get(other, listener, 15) == 0x3f);
+    const int hangar = play();
+    CHECK(hangar > 100);
+    CHECK(set(listener, 2, uint32_t(-10000)) == 0 && play() == 0);
+    CHECK(set(listener, 2, 500) == 0 && get(eax, listener, 2) == 0); // the nearest in range
+    CHECK(p.call(eax, "Set", {listener, 2, 0, 0, value, 2}) == 0x80070057u);
+
+    // Its size changes what its flags say.
+    CHECK(set(listener, 11, 6) == 0 && set(listener, 15, 0x3e) == 0 && set(listener, 12, bits(43.2f)) == 0);
+    CHECK(get(eax, listener, 5) == bits(4.32f) && get(eax, listener, 9) == uint32_t(-289 - 1806));
+    CHECK(get(eax, listener, 10) == bits(0.06f) && get(eax, listener, 11) == 6);
+
+    // All at once, as they are: the auditorium of Creative's guide.
+    const std::vector<uint32_t> all = {
+        uint32_t(-789), uint32_t(-476), 0,           bits(4.32f), bits(0.59f), 0, bits(0.02f), 8, bits(0.03f), 6,
+        bits(21.6f),    bits(1),        bits(-5.0f), 0x2f};
+    for (uint32_t i = 0; i < all.size(); ++i)
+        p.cpu.write32(value + 4 * i, all[i]);
+    CHECK(p.call(eax, "Set", {listener, 1, 0, 0, value, 52}) == 0x80070057u);
+    CHECK(p.call(eax, "Set", {listener, 1, 0, 0, value, 56}) == 0);
+    for (uint32_t i = 0; i < all.size(); ++i)
+        CHECK(get(eax, listener, 2 + i) == all[i]);
+
+    // A wall between: what's heard and what's reflected, this buffer's only.
+    CHECK(set(listener, 11, 10) == 0);
+    const int direct = play(true);
+    CHECK(set(source, 10, bits(1)) == 0 && set(source, 9, uint32_t(-2000)) == 0);
+    CHECK(play(true) < direct / 5 && play() < hangar / 5);
+    CHECK(get(other, source, 9) == 0);
+    CHECK(set(source, 9, 0) == 0);
+
+    // Deferred: until one that isn't, or either way of committing.
+    const uint32_t deferred = 0x80000000u;
+    CHECK(set(source, 4 | deferred, uint32_t(-10000)) == 0 && get(eax, source, 4) == 0 && play() > 100);
+    CHECK(p.call(eax, "Set", {source, 0, 0, 0, 0, 0}) == 0 && play() == 0);
+    CHECK(set(source, 4 | deferred, 0) == 0 && set(source, 2, 0) == 0 && play() > 100);
+    CHECK(set(listener, 2 | deferred, uint32_t(-10000)) == 0 && play() > 100);
+    const uint32_t desc = p.memory(20);
+    p.cpu.write32(desc, 20);
+    p.cpu.write32(desc + 4, kPrimary | kCtrl3d);
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0);
+    const uint32_t primary = p.cpu.read32(p.out);
+    CHECK(p.call(p.query(primary, "{279afa84-4981-11ce-a521-0020af0be560}"), "CommitDeferredSettings", {}) == 0);
+    CHECK(play() == 0);
+
+    // DirectX 5's interface, which gives no sizes.
+    const uint32_t old = p.query(first, "{48d09e80-7b0c-11d0-9294-444553540000}");
+    p.cpu.write32(value, 7);
+    CHECK(p.call(old, "QuerySupport", {listener, 0, 0}) == 0);
+    CHECK(p.call(old, "SetProperty", {listener, 11, 0, value}) == 0);
+    CHECK(p.call(old, "GetProperty", {listener, 5, 0, value}) == 0 && p.cpu.read32(value) == bits(3.92f));
+}
+
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
-                          plain("hardware", testHardware), plain("environment", testEnvironment),
+                          plain("hardware", testHardware), plain("environment", testEnvironment), plain("eax", testEax),
                           plain("classes", testClasses)});
 
 } // namespace

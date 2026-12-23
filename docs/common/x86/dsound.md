@@ -41,15 +41,23 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   which are lost until the program takes another level and restores them.
   It is 16384 bytes then, Reluva's choice, as a card makes its own.
 - **Property sets:** a hardware 3D buffer has `IDirectSoundPropertySet`
-  (DirectX 5's) and `IKsPropertySet` (DirectX 6's). The card has no sets of
-  its own yet, so each is answered `E_NOTIMPL`, as the documentation has it
-  for one that isn't supported.
+  (DirectX 5's) and `IKsPropertySet` (DirectX 6's). The card's own sets are
+  EAX 2.0's; any other is answered `E_NOTIMPL`, as the documentation has it
+  for one that isn't supported, and logged once by its GUID.
 - **Environments:** 3D buffers reverberate in the one an engine gives
   (`setEnvironment`, [environments.md](../audio/environments.md)), by their
   distance and cone; one with its 3D turned off does as if it were at the
-  minimum distance. EAX, by which programs choose one themselves, isn't
-  stood in for: its property sets' identifiers aren't known from a source
-  that may be used.
+  minimum distance.
+- **EAX 2.0** (`eax.h`), by which programs choose the environment
+  themselves: the listener's and the source's sets, every property, by
+  itself or all at once, now or deferred, to be read and set. An
+  environment sets all of the listener's others; its size changes those
+  its flags name. A value out of its range is taken as the nearest in it
+  *(inferred)*. Nothing reverberates until the program sets something,
+  where a card would start in the generic environment *(inferred)*.
+- **What's missing of EAX:** 1.0's two property sets, whose identifiers
+  aren't known from a source that may be used; and the functions and
+  classes of `EAX.DLL`, which gave EAX to cards without it.
 - **Capture:** none, as on a machine with nothing to record from.
   `DirectSoundCaptureEnumerateA` and `W` list no device;
   `DirectSoundCaptureCreate`, and `Initialize` on an object made by
@@ -93,7 +101,10 @@ output is silent.
 
 - **Where the facts come from:** the DirectX 5 documentation and SDK
   headers (`dsound.h`): the interfaces' methods in order, their
-  arguments, flags, structures and errors. That a buffer reaching its end
+  arguments, flags, structures and errors. EAX 2.0's identifiers,
+  structures, ranges and flags are from Creative's `eax.h` of 8 July 1999,
+  as [EAXManagerEAL](https://github.com/senneschall/EAXManagerEAL) keeps
+  it; the rules are [environments.md](../audio/environments.md)'s. That a buffer reaching its end
   counts as stopping is from Microsoft's page on
   [DSBPOSITIONNOTIFY](https://learn.microsoft.com/en-us/previous-versions/windows/desktop/ee416819(v=vs.85)).
 - `testDirectSound` (`common.unit.windows`) streams into a looping buffer
@@ -106,7 +117,8 @@ output is silent.
 - `common.unit.directsound` checks notifications as the clock moves, and a
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
-  they leave free; an environment; and capture and the classes.
+  they leave free; an environment; EAX 2.0's properties, and what's heard
+  of them; and capture and the classes.
 - **Confidence:** published, but what's marked inferred, and the rear's
   muffling, which is Reluva's own.
 
