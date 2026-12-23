@@ -3517,6 +3517,30 @@ I-CCs were bought, Joinder leading and Prosecutor behind it.
     Not won outright: the Joinder's heavy weapons can't be used on the
     Federation ships, and they're gone within about 1,100 frames of the
     transport.
+  - In the late era, with J'Accuse's fleet (two I-BBs and an I-CVA,
+    as J'Accuse was won), named in a copy of that save and
+    offered on the first move *(confirmed)*:
+    - USS Clark and USS Ryan are F-BBs in this era, and slower to the
+      transport: still at (-390, 480) at 24,000, there about 28,000.
+      The transport sent the secret by itself ("The transport is
+      transmitting the secret... There, we've got it"), without a
+      hail.
+    - The pilot sent at Clark, then Ryan: phasers only, as before, the
+      plasma and PPD at 0-0. Clark was worn to about 0.55 to 0.75 by
+      36,000; Ryan was never marked, and was at y 2,690, off the map's
+      north edge, by about 37,500, Clark by 38,600.
+    - ALL MARINES clicked every 120 frames while fighting took neither.
+    - The comms menu offered DEMAND SURRENDER (85, 208) under HAIL
+      only at times, with the pilot within about range 5; held to range
+      1 to 4 (`-standoff 1 4`) and clicked every 200 frames, it showed
+      only HAIL in every shot, and the clicks took the Federation
+      captain's hail answers ("You can say nothing that would change my
+      orders", "We cannot permit our enemies access to privileged
+      information"). The pilot's own hail of Clark at 36,010, 36,800 or
+      37,400 brought no surrender either *(confirmed)*.
+
+    Not won outright: one ship, phasers only, can't bring down two
+    battleships in the 10,000 frames before they leave.
 - **A Thief In The Night** (`ISC_X4M1BThief`), named in another copy,
   the Federation's mission from the other side: four unmanned ISC
   transports, each by an ISC Defense Platform, and two Hydran ships
