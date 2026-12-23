@@ -2191,6 +2191,10 @@ be recorded where an install has it, not guessed.
     `README.TXT` (the same file, by its hash) and opens in Notepad; the
     import copies it too
     ([README.md](engines/stgenerations/README.md#releases)).
+  - **Harbinger:** disc 1's `README.TXT`, at the CD's top and in an
+    import's `disc1/`, by a listing of both CDs
+    ([stharbinger](engines/stharbinger/README.md#in-the-launcher)).
+    Where an install keeps one isn't recorded.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.

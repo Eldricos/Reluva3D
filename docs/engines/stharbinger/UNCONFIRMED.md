@@ -61,6 +61,9 @@ None yet.
 * The action sequences' gunsight is drawn everywhere on screen, not only over
   the video (the mouse handler probably draws it outside the video too).
 * The behaviour when `art\buttons.rle` is missing (treated as "next scene").
+* The game had no official patch or expansion: none is known, and no
+  release in the table differs from another by one. The launcher offers
+  neither.
 
 ## Settled
 
