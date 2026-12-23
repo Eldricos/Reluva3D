@@ -406,7 +406,7 @@ public:
             choice("forcefeedback", "Force Feedback", "The game's forces to a wheel's motor or a pad's rumble.",
                    {{"on", "On"}, {"off", "Off"}}),
             choice("network", "Network Play",
-                   "The game's network play over the machine's network. Turn off for local pause.",
+                   "The game's network play over the machine's network. A race over a link can't be paused.",
                    {{"on", "On"}, {"off", "Off"}}),
             choice("positionalupdates", "Positional Updates",
                    "Network races with the game's positional updates (for slow links); every player needs the "
@@ -428,13 +428,21 @@ public:
             // file isn't recorded well enough to write.
             if (gameId == "nfs3") {
                 caps.nativeControls = NativeControls::kSynced;
+                // Split screen: player 2's bindings name a joystick of
+                // their own (0x43c040), its controller the second.
+                caps.localPlayers = 2;
             } else {
                 caps.nativeControls = NativeControls::kLimited;
                 caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
                                             "controller set up here; set those there.";
             }
         }
-        caps.resumeRestriction = "The game has no saved games to load.";
+        // NFS III's readme: it saves replays, ghosts, knockouts and
+        // tournaments (.kot and .trn, by name: nfs3.exe's strings).
+        caps.resumeRestriction = gameId == "nfs3"
+                                     ? "The game keeps its own saved tournaments and knockouts, and loads them from "
+                                       "its own menus."
+                                     : "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }
