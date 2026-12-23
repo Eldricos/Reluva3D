@@ -844,6 +844,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     // The testbed checks the backend, with no game: for developers only.
     if (viewing && !busy && ImGui::Button("Run Testbed", bsize))
         launch = GameTarget{"testbed", "testbed", "testbed", "Testbed", {}, {}, _config.settingsFor("testbed")};
+    if (viewing && ImGui::Button("Testbed Achievements...", bsize))
+        openAchievements("testbed", "testbed", "Testbed");
 
     ImGui::Spacing();
     if (ImGui::Button("Quit", bsize))
@@ -886,6 +888,7 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawRemoveConfirmation();
     drawResetConfirmation();
     drawScreenshotGallery();
+    drawAchievements();
     drawLogViewer();
     drawSystemInformation();
     drawControllerProfiles();

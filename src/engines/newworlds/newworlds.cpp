@@ -83,6 +83,7 @@ public:
         caps.resumeRestriction = "Star Trek: New Worlds can't be played yet; reluva-viewer shows its data.";
         caps.pauseRestriction = caps.resumeRestriction;
         caps.fpsRestriction = caps.resumeRestriction;
+        caps.achievementsRestriction = caps.resumeRestriction;
         return caps;
     }
 

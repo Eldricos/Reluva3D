@@ -41,23 +41,20 @@ AchievementSet readSet() {
 
 // A game whose facts the test sets, and what its session has told the player.
 struct FakeGame {
-    std::map<std::string, int64_t> facts;
     std::vector<Event> events;
     int64_t time = 100;
     Session session;
 
     FakeGame(UnlockStore &store, Play play)
         : session(
-              kGame, readSet(), play, store,
-              [this](const std::string &name) {
-                  const auto fact = facts.find(name);
-                  return fact == facts.end() ? std::nullopt : std::optional(fact->second);
-              },
-              [this](const Event &event) { events.push_back(event); }, [this] { return time; }) {}
+              kGame, readSet(), play, store, [this](const Event &event) { events.push_back(event); },
+              [this] { return time; }) {}
 
     void tick(const std::map<std::string, int64_t> &now) {
-        facts = now;
-        session.tick();
+        session.tick([&](const std::string &name) {
+            const auto fact = now.find(name);
+            return fact == now.end() ? std::nullopt : std::optional(fact->second);
+        });
     }
     bool unlocked(size_t event, const std::string &id, Play play) const {
         return event < events.size() && events[event].kind == Event::Kind::kUnlocked &&
@@ -133,13 +130,11 @@ void testComparisons() {
             UnlockStore store;
             int64_t go = 0;
             int count = 0;
-            Session session(
-                kGame, set, Play::kFair, store,
-                [&](const std::string &name) { return std::optional(name == "go" ? go : value); },
-                [&](const Event &) { ++count; }, [] { return int64_t(1); });
-            session.tick();
+            Session session(kGame, set, Play::kFair, store, [&](const Event &) { ++count; }, [] { return int64_t(1); });
+            const auto facts = [&](const std::string &name) { return std::optional(name == "go" ? go : value); };
+            session.tick(facts);
             go = 1;
-            session.tick();
+            session.tick(facts);
             return count == 1;
         };
         CHECK(earns(4) == row.below && earns(5) == row.equal && earns(6) == row.above);

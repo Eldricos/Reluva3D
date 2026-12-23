@@ -207,6 +207,8 @@ public:
                                 "hasn't been tried with it yet.";
         caps.fpsRestriction = "The game's own program paces itself, moving on every 33 ms; a shared frame cap hasn't "
                               "been tested with it.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 

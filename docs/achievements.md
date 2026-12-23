@@ -1,8 +1,8 @@
 # Achievements: design
 
-> **Status:** the shared core is built
-> ([common/achievements.md](common/achievements.md)); the rest is proposed,
-> and no game has achievements. The rules of RetroAchievements quoted here
+> **Status:** the shared core, the messages and the launcher's list are
+> built ([common/achievements.md](common/achievements.md)); the rest is
+> proposed. Only the testbed has achievements, made up; no game does. The rules of RetroAchievements quoted here
 > were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -68,7 +68,7 @@ engine ──facts, ticks, fair play reports──> session ──> display
 ### Reluva's own sets
 
 A text file for each game, in [the core's format](common/achievements.md#the-format),
-to be built into the program as [game details](launcher-integration.md#game-details)
+built into the program as [game details](launcher-integration.md#game-details)
 are. Its conditions are on named facts (`race.place`), not on addresses in
 memory, so one set serves a game run in the emulator or rewritten, in every
 release.
@@ -132,8 +132,7 @@ would otherwise be missed, or not, by the speed of the display.
 
 `MetaEngine` declares what a game supports, in
 `GameplayCapabilities`, with a reason where it doesn't. It is an *Offer or
-explain* item of the [launcher checklist](launcher-integration.md#checklist),
-added there when the hook is.
+explain* item of the [launcher checklist](launcher-integration.md#checklist).
 
 ## Fair play
 
@@ -153,7 +152,7 @@ does by itself, and Reluva can only notice, **drops** it to casual.
 | What | Now | In a fair session |
 |---|---|---|
 | Debug keys, *Developer:* settings | Off in player builds (`RELUVA_DEVELOPER_KEYS=OFF`), else behind *Developer Mode* | A build that has them can't start one |
-| The data viewer, `reluva-tool` (memory pokes, scripted input) | Programs of their own | They have no achievements |
+| The data viewer, `reluva-tool` (memory pokes, scripted input) | Programs of their own | They have none but the testbed's |
 | `RELUVA_...` environment variables that change a run | Read by some engines | Refused, but for those that only affect speed of emulation, as `RELUVA_NO_JIT` |
 | The game's own cheats | Work as in the original | Dropped, or refused where the engine is Reluva's |
 | Mods, and patches Reluva doesn't know | `stvef` has a *Mod* setting, and its menus change it while it runs | Refused at the start, dropped if changed later |
@@ -216,8 +215,8 @@ game's state alone.
 
 ## The launcher and the display
 
-- **In the game's details:** its achievements, locked and unlocked, fair
-  or casual, and why it has none.
+- **In the game's details:** whether it has achievements, or why not; in
+  *More...*, the list of them, locked and unlocked, fair or casual.
 - **Starting it:** the choice of fair or casual, with every reason it
   can't be fair listed at once.
 - **While playing:** a message for the session's kind, each unlock, and a
@@ -261,13 +260,14 @@ Each is useful without the next, and only the last needs anything of RA.
 
 1. **The core:** sets, sessions and unlocks. Built.
 2. **Seeing them:** the engine's hook, sets built into the program, the
-   message over the game and the list in the launcher.
+   message over the game and the list in the launcher. Built, and tried on
+   the testbed.
 3. **Fair play:** the refusals, separate saves, and the file lists and
    cheats of the two pilot games. Until then every session is casual.
 4. **The pilot games:** `nfs3` (in the emulator, with its cheats known) and
    `ds9harbinger` (rewritten). They test both ways of finding facts.
 5. **More games,** each with its cheats looked for, its files listed and
-   its set tested. The checklist item is added here.
+   its set tested.
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.
 

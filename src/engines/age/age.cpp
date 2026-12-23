@@ -299,6 +299,8 @@ public:
         caps.resumeRestriction = "Midtown Madness 2 has no saved games: each driver's record carries over by itself.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
     }
 

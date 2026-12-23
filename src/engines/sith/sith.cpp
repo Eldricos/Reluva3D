@@ -566,6 +566,8 @@ public:
                                 "Play setting Off.";
         caps.fpsRestriction = "The game's own Frame Rate setting paces it; a second limit on top would upset the "
                               "game's timing.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 

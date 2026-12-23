@@ -6,6 +6,7 @@
 // What the launcher's own files (launcher*.cpp) share: Launcher is one
 // class drawn from several files, one per part of its window.
 
+#include "common/achievements.h"
 #include "common/config.h"
 #include "gui/library_view.h"
 #include "engines/engine.h"
@@ -78,6 +79,19 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
  */
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
                      const GameTitleInfo &release, const std::string &missing);
+/** An achievement as the Achievements window lists it. */
+struct AchievementRow {
+    std::string title;
+    std::string description; ///< a hidden one's only once it's earned
+    std::string status;      ///< when it was earned, and whether in fair play
+    int points = 0;
+    bool earned = false;
+};
+/** `set`'s achievements in its order, with what `store` holds for `game` (UnlockStore's name for it). */
+std::vector<AchievementRow> achievementRows(const achievements::AchievementSet &set,
+                                            const achievements::UnlockStore &store, const std::string &game);
+/** How many of them are earned, and their points: "1 of 4 unlocked, 5 of 35 points". */
+std::string achievementTotals(const std::vector<AchievementRow> &rows);
 /** A language's name in English for its code ("de"), or the code when unknown. */
 std::string languageName(const std::string &code);
 /** A size in bytes, in the largest binary unit that keeps it at 1 or more. */

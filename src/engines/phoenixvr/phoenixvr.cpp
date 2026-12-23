@@ -448,6 +448,8 @@ public:
         // A cap below the 60 steps a second would slow the game in its once-a-step frames, which step as drawn.
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = 240;
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
     }
 

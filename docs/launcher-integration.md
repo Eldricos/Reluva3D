@@ -76,6 +76,8 @@ shown. There's no reason by default, and a test fails without one.
   it.
 - [ ] [Frame rate](#frame-rate): `maximumSafeFps` and `minimumSafeFps`, or
   `fpsRestriction`.
+- [ ] [Achievements](#achievements): `achievementFacts` and a set, or
+  `achievementsRestriction`.
 
 **Check only:** Reluva does these already; check they work with the game.
 
@@ -287,7 +289,7 @@ Document any save the original game keeps elsewhere.
 `gameplayCapabilities(gameId)` returns what a game has been checked to do,
 for that game, not its engine: a new game inherits nothing. Every feature
 it doesn't offer gets a reason (`resumeRestriction`, `pauseRestriction`,
-`fpsRestriction`), a fact about the game, which the details panel shows.
+`fpsRestriction`, `achievementsRestriction`), a fact about the game, which the details panel shows.
 *capability reasons* holds every game to that. The rules are in
 [Stage 5](gameplay-integration.md#stage-5-engine-capabilities-rules-and-decisions).
 
@@ -322,6 +324,24 @@ use, only where the game's simulation and input stay right at every rate
 in it. A `maximumSafeFps` of zero, the default, offers no cap;
 `minimumSafeFps` is 30 unless set. A cap doesn't fix physics tied to the
 frame rate; test both VSync settings, low rates and the maximum.
+
+### Achievements
+
+Reluva's own, in *More...* > *Achievements...*. The game's set is
+`src/engines/<engine>/achievements/<game-id>.ini`, which CMake embeds; its
+format is in [common/achievements.md](common/achievements.md#the-format).
+List every fact the engine answers for in `achievementFacts`, and call
+`GameTarget::achievements`' `tick()` after each step of the simulation, on
+the thread that owns the game's state; it is null when there is no set.
+Call `interrupt()` when a saved game is loaded.
+
+- Record each fact in the game's docs, with where it came from.
+- Titles and descriptions are our own words, not the game's.
+- Everything is earned in casual play until there are checks for fair play
+  ([the design](achievements.md#fair-play)).
+- Tested by *sets built in* in `common.unit.achievement_sets`: a set that
+  can't be read, or uses a fact the engine doesn't list, fails. Earn each
+  one by hand too.
 
 ## Controls
 
@@ -497,7 +517,7 @@ to *native controls groups* with its group, and to *game documents* and
 | *every game listed* | `everyGame()` holds every game with metadata |
 | *compiled game metadata* | The metadata record is valid and its known-issues page exists |
 | *native controls groups* | The game's `nativeControls`, and a notice only for Limited; every game has an entry |
-| *capability reasons* | Continue Game, manual pause and the frame cap, each offered or explained |
+| *capability reasons* | Continue Game, manual pause, the frame cap and achievements, each offered or explained |
 | *game documents* | Documents are relative to the install and labelled |
 | *verify an empty folder* | Verify Game Files finds nothing in an empty folder |
 | *list titles* | `titleInfo` gives the plain name without the game's files |

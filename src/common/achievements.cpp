@@ -212,10 +212,9 @@ Error UnlockStore::save() {
     return result;
 }
 
-Session::Session(std::string game, AchievementSet set, Play play, UnlockStore &store, FactReader reader,
-                 Listener listener, Clock clock)
-    : _game(std::move(game)), _set(std::move(set)), _play(play), _store(store), _reader(std::move(reader)),
-      _listener(std::move(listener)), _clock(std::move(clock)), _now(_set.facts.size()), _before(_set.facts.size()) {
+Session::Session(std::string game, AchievementSet set, Play play, UnlockStore &store, Listener listener, Clock clock)
+    : _game(std::move(game)), _set(std::move(set)), _play(play), _store(store), _listener(std::move(listener)),
+      _clock(std::move(clock)), _now(_set.facts.size()), _before(_set.facts.size()) {
 }
 
 // One earned casually can still be earned in fair play, not the reverse.
@@ -250,9 +249,9 @@ bool Session::holds(const Condition &condition) const {
     return false;
 }
 
-void Session::tick() {
+void Session::tick(const FactReader &facts) {
     for (size_t i = 0; i < _now.size(); ++i)
-        _now[i] = _reader(_set.facts[i]);
+        _now[i] = facts(_set.facts[i]);
     for (const Achievement &achievement : _set.achievements) {
         if (!open(achievement) || !std::all_of(achievement.when.begin(), achievement.when.end(),
                                                [this](const Condition &condition) { return holds(condition); }))

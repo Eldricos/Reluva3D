@@ -295,6 +295,8 @@ public:
             caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.fpsRestriction = "Generations paces itself at 60 frames a second, and its punch moves on at most one "
                               "picture a frame, so a lower cap would slow it.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
     }
 

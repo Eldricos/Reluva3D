@@ -17,6 +17,10 @@
 
 namespace reluva {
 
+namespace achievements {
+class Session;
+}
+
 /** A game the user has added, as stored in the config file. */
 struct GameTarget {
     std::string target; // config section name, unique per install
@@ -35,6 +39,9 @@ struct GameTarget {
     std::string resumeSave; ///< Empty starts normally; otherwise an engine-owned validated save ID.
     // Optional frontend-owned configuration, valid only during this game session.
     Config *bindingConfig = nullptr;
+    // The game's achievements (common/achievements.h), the frontend's and
+    // alive for as long as the engine; null when it has none.
+    achievements::Session *achievements = nullptr;
 };
 
 /**
@@ -109,6 +116,13 @@ struct GameplayCapabilities {
     std::string fpsRestriction;    ///< Why the shared presentation cap is unavailable.
     std::string resumeRestriction; ///< Why Continue Game isn't offered, where it isn't.
     std::string pauseRestriction;  ///< Why manual pause isn't offered, where it isn't.
+    /**
+     * The facts the engine answers for as it ticks GameTarget::achievements:
+     * all that the game's set (`achievements/` in the engine's folder) may use.
+     * None: the game has no achievements.
+     */
+    std::vector<std::string> achievementFacts;
+    std::string achievementsRestriction; ///< Why the game has no achievements, where it has none.
 };
 
 /** A document that came with a game: its manual, a tutorial, a readme. */

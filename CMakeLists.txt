@@ -189,12 +189,13 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/achievements.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/achievement_sets.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/messages.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.achievements
-        unit.messages)
+        unit.achievement_sets unit.messages)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp

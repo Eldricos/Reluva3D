@@ -7,6 +7,7 @@
 // switches between the system's pointer and a cursor of the game's own
 // (System::setMouseCursor).
 
+#include "common/achievements.h"
 #include "common/save_replace.h"
 #include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
@@ -19,6 +20,7 @@
 #include <cmath>
 #include <cstdio>
 #include <iterator>
+#include <optional>
 
 namespace reluva {
 
@@ -30,7 +32,8 @@ constexpr double kPi = 3.14159265358979323846;
 
 class TestbedEngine : public Engine {
 public:
-    TestbedEngine(System &system, const std::filesystem::path &savePath) : _sys(system), _savePath(savePath) {}
+    TestbedEngine(System &system, const GameTarget &target)
+        : _sys(system), _savePath(target.savePath), _achievements(target.achievements) {}
 
     ~TestbedEngine() override { cleanup(); }
 
@@ -109,6 +112,8 @@ public:
             if (!running)
                 break;
             const uint64_t t = testbed::elapsedCounter(_sys.getMillis(), start);
+            if (_achievements)
+                _achievements->tick([&](const std::string &name) { return fact(name, t); });
             drawFrame(t);
             _sys.updateScreen(_screen);
             recordFrame();
@@ -125,6 +130,17 @@ public:
     }
 
 private:
+    // The facts of achievements/testbed.ini, `t` ms into the run.
+    std::optional<int64_t> fact(const std::string &name, uint64_t t) const {
+        if (name == "tone")
+            return _toneOn.load();
+        if (name == "cursor")
+            return _customCursor;
+        if (name == "seconds")
+            return int64_t(t / 1000);
+        return std::nullopt;
+    }
+
     using Clock = std::chrono::steady_clock;
 
     void cleanup() {
@@ -403,6 +419,7 @@ private:
 
     System &_sys;
     std::filesystem::path _savePath;
+    achievements::Session *_achievements;
     bool _cleanupNeeded = false;
     bool _audioStopped = false;
     Surface _screen;
@@ -457,11 +474,12 @@ public:
         caps.minimumSafeFps = 15;
         caps.maximumSafeFps = 360; // diagnostic, wall-clock animation only
         caps.resumeRestriction = "The test bed has no saved games.";
+        caps.achievementFacts = {"tone", "cursor", "seconds"};
         return caps;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
-        return std::make_unique<TestbedEngine>(system, target.savePath);
+        return std::make_unique<TestbedEngine>(system, target);
     }
 };
 

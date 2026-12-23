@@ -96,6 +96,7 @@ private:
 
 /** Something a session tells the player. */
 struct Event {
+    /** An achievement earned, or fair play over. */
     enum class Kind { kUnlocked, kBecameCasual };
     Kind kind = Kind::kUnlocked;
     const Achievement *achievement = nullptr; ///< kUnlocked's; good for as long as the session.
@@ -117,6 +118,7 @@ public:
      * place, in the menus). Asked once a tick for each fact the set uses.
      */
     using FactReader = std::function<std::optional<int64_t>(const std::string &name)>;
+    /** Told of each event as it happens. */
     using Listener = std::function<void(const Event &event)>;
     /** The time, in Unix seconds. */
     using Clock = std::function<int64_t()>;
@@ -126,14 +128,16 @@ public:
      *        the game's releases and installs: "<engine>/<game id>".
      * @param store Must outlive the session.
      */
-    Session(std::string game, AchievementSet set, Play play, UnlockStore &store, FactReader reader, Listener listener,
-            Clock clock);
+    Session(std::string game, AchievementSet set, Play play, UnlockStore &store, Listener listener, Clock clock);
 
     Session(const Session &) = delete; // events point into the set
     Session &operator=(const Session &) = delete;
 
-    /** Judges the set, after each step of the game's simulation (not each frame shown). */
-    void tick();
+    /**
+     * Judges the set, after each step of the game's simulation (not each
+     * frame shown), by what `facts` says is true then.
+     */
+    void tick(const FactReader &facts);
 
     /**
      * Forgets the last tick, so that what changes by the next one doesn't
@@ -149,7 +153,9 @@ public:
      */
     void becomeCasual(const std::string &reason);
 
+    /** How it is played now. */
     Play play() const { return _play; }
+    /** The game's set, which events' achievements point into. */
     const AchievementSet &set() const { return _set; }
 
 private:
@@ -160,7 +166,6 @@ private:
     AchievementSet _set;
     Play _play;
     UnlockStore &_store;
-    FactReader _reader;
     Listener _listener;
     Clock _clock;
     // By fact, as AchievementSet::facts.

@@ -338,6 +338,8 @@ public:
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.achievementsRestriction =
+            "None have been made yet: the game's logic, as Reluva runs it, doesn't report its progress for them.";
         return caps;
     }
 

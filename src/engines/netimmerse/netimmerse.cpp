@@ -379,6 +379,8 @@ public:
             caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.fpsRestriction = "LEGO Alpha Team uses its native 60 Hz virtual display pacing.";
         caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 

@@ -700,6 +700,7 @@ public:
         caps.resumeRestriction = "Only the menus and the start of a new game are implemented so far.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
+        caps.achievementsRestriction = caps.resumeRestriction;
         return caps;
     }
 

@@ -444,6 +444,8 @@ public:
                                        "its own menus."
                                      : "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 

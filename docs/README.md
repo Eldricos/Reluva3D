@@ -49,7 +49,8 @@ Laid out as `src/common/` is, a page per component:
   [FLIC animations](common/video/flic.md) and
   [4X movies](common/video/fourxm.md).
 - **[achievements.md](common/achievements.md):** Reluva's own
-  achievements: a set's file, a session's fair play, what was earned.
+  achievements: a set's file, a session's fair play, what was earned, and
+  the messages over a game.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.

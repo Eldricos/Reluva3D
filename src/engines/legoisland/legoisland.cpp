@@ -196,6 +196,8 @@ public:
                                 "focus pauses it.";
         caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "
                               "how fast the player turns.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "gui/binding_capture.h"
+#include "gui/launcher_parts.h"
 #include "gui/library_view.h"
 #include "gui/system_info.h"
 
@@ -193,6 +194,8 @@ private:
     void drawResetConfirmation();
     std::string _resetTarget; // The game whose settings Reset is asking about; empty for none.
     void drawScreenshotGallery();
+    void openAchievements(const std::string &engineId, const std::string &gameId, const std::string &title);
+    void drawAchievements();
     void drawLogViewer();
     void drawSystemInformation();
     // Sets a player's choice and saves it; if the save fails, puts the old
@@ -212,6 +215,11 @@ private:
     char _logFilter[128]{};
     std::string _logFilterApplied;   // The filter _logVisible was made for.
     std::vector<size_t> _logVisible; // Indexes of _logLines that match the filter.
+    // The Achievements window: a game's, read as it opens.
+    bool _achievementsOpen = false;
+    std::string _achievementsTitle;
+    std::string _achievementsMissing; // why there are none, when there are none
+    std::vector<launcher_parts::AchievementRow> _achievementRows;
     bool _screenshotsOpen = false;
     std::string _screenshotsTarget;
     std::filesystem::path _screenshotSelected;

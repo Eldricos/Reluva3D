@@ -260,6 +260,8 @@ public:
             caps.pauseRestriction = "Pause has only been checked with The Fallen.";
             caps.fpsRestriction = "The frame rate cap has only been checked with The Fallen.";
         }
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
     }
 

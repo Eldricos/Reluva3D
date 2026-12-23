@@ -9,6 +9,7 @@
 #include "common/log.h"
 #include "common/settings.h"
 #include "common/frame_pacer.h"
+#include "engines/achievement_sets.h"
 #include "engines/registry.h"
 #include "gui/launcher.h"
 #include "gui/library_maintenance.h"
@@ -269,6 +270,11 @@ int main(int argc, char **argv) {
             system.setJoystickEventPlayers(capabilities.joystickEventPlayers);
         }
         target->bindingConfig = &config;
+        achievements::UnlockStore unlocks;
+        if (Error storeError = unlocks.load(achievementsPath(dataDir())))
+            SDL_Log("Achievements: %s", storeError.message.c_str());
+        const auto achievementSession = startAchievements(system, *target, unlocks);
+        target->achievements = achievementSession.get();
         auto engine = meta->create(system, *target);
         const auto started = std::chrono::steady_clock::now();
         const auto pausedBefore = system.focusPausedMillis();

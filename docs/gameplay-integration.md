@@ -1822,10 +1822,10 @@ answer for it: it offers the feature, or says why not.
 
 ### Rules
 
-- **Say why not.** A game without Continue Game, manual pause or the
-  shared frame cap gives a reason (`GameplayCapabilities`'
-  `resumeRestriction`, `pauseRestriction`, `fpsRestriction`), shown in the
-  details panel. Reasons are the engine's facts, not guesses;
+- **Say why not.** A game without Continue Game, manual pause, the
+  shared frame cap or achievements gives a reason (`GameplayCapabilities`'
+  `resumeRestriction`, `pauseRestriction`, `fpsRestriction`,
+  `achievementsRestriction`), shown in the details panel. Reasons are the engine's facts, not guesses;
   `library_maintenance`'s *capability reasons* test holds every game to it.
 - **Verify Game Files** (`common/verify.h`): an engine lists the files it
   needs, each with a test: its release's size and hash, where detection

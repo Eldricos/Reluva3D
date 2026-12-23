@@ -433,7 +433,8 @@ void testAdventureActions(const fs::path &) {
     CHECK(awe->gameplayCapabilities("attwn").actionBindings);
 }
 
-// Every game offers Continue Game, manual pause and the frame cap, or says
+// Every game offers Continue Game, manual pause, the frame cap and
+// achievements, or says
 // why not, so the player can tell an unfinished feature from a fault.
 void testCapabilityReasons(const fs::path &) {
     for (const auto &known : everyGame()) {
@@ -444,6 +445,7 @@ void testCapabilityReasons(const fs::path &) {
         CHECK(caps.resume || !caps.resumeRestriction.empty());
         CHECK(caps.manualPause || !caps.pauseRestriction.empty());
         CHECK(caps.maximumSafeFps > 0 || !caps.fpsRestriction.empty());
+        CHECK(caps.achievementFacts.empty() != caps.achievementsRestriction.empty());
     }
 }
 

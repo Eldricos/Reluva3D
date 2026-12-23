@@ -491,6 +491,8 @@ public:
         caps.resumeRestriction = "The game keeps its own saved matches and loads them from its own menus.";
         caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
+        caps.achievementsRestriction =
+            "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
     }
 
