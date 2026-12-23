@@ -89,7 +89,7 @@ SDK documentation, through Reluva's mixer:
   model, with each source's minimum and maximum distance) and a stereo
   pan from their side of the listener.
 - **Not heard:** A3D's geometry (occlusion and reflections), materials,
-  sound cones, Doppler, EQ and its HRTF positioning (sounds behind you
+  EQ and its HRTF positioning (sounds behind you
   sound like sounds beside you). `IsFeatureAvailable` reports none of
   them, so the game takes the paths it takes on a card without them.
 

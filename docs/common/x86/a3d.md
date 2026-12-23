@@ -39,7 +39,20 @@ machine has an A3D card.
   success to mean the wave is already loaded: answering success, every
   sound loaded from a file (the actors' skills, the interface) stayed
   empty and silent. Only the streamed ones (music, voices) were heard.
-- Geometry (occlusion, reflections), materials, cones, Doppler and EQ
+- A source's pitch (`SetPitch`) and its Doppler shift change how fast it
+  goes through its wave, and what's heard is that much higher or lower.
+  The shift is that of the speeds of the source and the listener along the
+  line between them, sound going at 340 m/s, `SetUnitsPerMeter` units to a
+  metre, slowed by both `SetDopplerScale`s (0 for no shift). It's kept to
+  two octaves either way *(inferred)*. What moved is heard from the next
+  `Flush`, or once the source is changed.
+- A source's cone (`SetCone`): its full gain up to the inner angle from its
+  front, the cone's gain past the outer, and in a straight line between.
+- Orientations are given as front and top vectors, or as degrees of
+  heading, pitch and roll about y, x and z, applied in that order. Positive
+  ones turn each axis's next towards the one after (y to z, z to x)
+  *(inferred)*.
+- Geometry (occlusion, reflections), materials and EQ
   are accepted and not heard. `IsFeatureAvailable` reports none.
 - A material can be copied, but not loaded, saved or put into bytes:
   what it is as a file isn't in any documentation found, so those fail.
@@ -58,11 +71,16 @@ machine has an A3D card.
   from Aureal's public SDK documentation (`ia3dapi.h`). Each method a
   program calls was checked against its call site: the vtable slot and the
   number of words pushed.
+- The distance model, Doppler, cones and orientations: Aureal's *A3D 3.0
+  API Reference Guide* (DO3010-030100), read for its facts.
 
 - `testA3d` creates A3D through `CoCreateInstance` and makes a source. It
   fills the source through a `Lock` that wraps round, plays it once and
   then looped as the clock moves, and checks its position, its status,
   the samples the mixer hears, and a wave event set as play passes it.
+- `common.unit.a3d` listens to a source of known pitch and level: shifted
+  by its movement, the listener's, the scales and the units, and quietened
+  by its cone; and turns angles into vectors and back.
 - `testA3dFiles` loads a WAVE file into a source, and copies a material.
 - **Confidence:** published unless marked.
 

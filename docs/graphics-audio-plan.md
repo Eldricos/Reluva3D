@@ -50,7 +50,7 @@ the COM host does when a method isn't stood in for
 | DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |
 | **EAX** | EAX 2; EAX 1's environments | EAX 1's property sets |
 | **DirectMusic** | A player of its files, a DLS synthesizer, and [its objects](common/x86/directmusic.md) up to DirectX 7 | A program's own tools and tracks, chordmaps' chords |
-| A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
+| A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections and occlusion are accepted and not heard |
 | WINMM wave out | All of it for 8 and 16-bit PCM | Wave in, which has no device |
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |

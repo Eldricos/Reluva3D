@@ -15,6 +15,7 @@
 #include "emulation/x86/com.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -264,6 +265,76 @@ uint32_t bits(float f) {
     return v;
 }
 
+/** Where something is, how it moves and which way it faces, by methods the listener and the sources share. */
+struct Placement {
+    std::array<float, 3> position{};
+    std::array<float, 3> velocity{};
+    std::array<float, 3> front{0, 0, -1};
+    std::array<float, 3> top{0, 1, 0};
+
+    // Whether the method `m` was one of these, which it then did.
+    bool call(std::string_view m, Cpu &c, bool leftHanded) {
+        const bool sets = m.substr(0, 3) == "Set";
+        const bool byAddress = m.back() == 'v';
+        const std::string_view what = m.substr(3, m.find_first_of("36") - 3);
+        const bool isAngles = what == "OrientationAngles";
+        if (what != "Position" && what != "Velocity" && what != "Orientation" && !isAngles)
+            return false;
+        std::array<float, 6> v{};
+        const int count = what == "Orientation" ? 6 : 3;
+        const uint32_t at = c.arg(1);
+        if (sets) {
+            for (int i = 0; i < count; ++i)
+                v[size_t(i)] = asFloat(byAddress ? c.read32(at + 4 * uint32_t(i)) : c.arg(1 + i));
+            if (byAddress && !c.valid(at, 4 * uint32_t(count)))
+                return true;
+            if (isAngles)
+                turn(v, leftHanded);
+            else if (count == 6)
+                std::copy(v.begin(), v.begin() + 3, front.begin()), std::copy(v.begin() + 3, v.end(), top.begin());
+            else
+                std::copy(v.begin(), v.begin() + 3, (what == "Position" ? position : velocity).begin());
+            return true;
+        }
+        if (isAngles) {
+            const std::array<float, 3> turned = angles(leftHanded);
+            std::copy(turned.begin(), turned.end(), v.begin());
+        } else {
+            const std::array<float, 3> &first = count == 6 ? front : what == "Position" ? position : velocity;
+            std::copy(first.begin(), first.end(), v.begin());
+            std::copy(top.begin(), top.end(), v.begin() + 3);
+        }
+        for (int i = 0; i < count; ++i)
+            c.write32(byAddress ? at + 4 * uint32_t(i) : c.arg(1 + i), bits(v[size_t(i)]));
+        return true;
+    }
+
+private:
+    static constexpr double kDegree = 3.14159265358979323846 / 180;
+
+    // Heading about y, then pitch about x, then roll about z, in degrees.
+    void turn(const std::array<float, 6> &by, bool leftHanded) {
+        const double h = double(by[0]) * kDegree;
+        const double p = double(by[1]) * kDegree;
+        const double r = double(by[2]) * kDegree;
+        const double ahead = leftHanded ? 1 : -1; // along z
+        front = {float(ahead * std::cos(p) * std::sin(h)), float(-ahead * std::sin(p)),
+                 float(ahead * std::cos(p) * std::cos(h))};
+        top = {float(std::cos(r) * std::sin(p) * std::sin(h) - std::sin(r) * std::cos(h)),
+               float(std::cos(r) * std::cos(p)),
+               float(std::cos(r) * std::sin(p) * std::cos(h) + std::sin(r) * std::sin(h))};
+    }
+    std::array<float, 3> angles(bool leftHanded) const {
+        const double ahead = leftHanded ? 1 : -1;
+        const double x = ahead * double(front[0]);
+        const double y = ahead * double(front[1]);
+        const double z = ahead * double(front[2]);
+        const double rightY = double(top[2]) * x - double(top[0]) * z;
+        return {float(std::atan2(x, z) / kDegree), float(std::asin(std::clamp(-y, -1.0, 1.0)) / kDegree),
+                float(std::atan2(rightY, double(top[1])) / kDegree)};
+    }
+};
+
 } // namespace
 
 struct A3d::State {
@@ -276,13 +347,11 @@ struct A3d::State {
     ComInterface material = makeMaterial();
     ComInterface source = makeSource();
     audio::Mixer *mixer = nullptr;
-    // The listener, for the sources' gains and pans.
-    float listenerPos[3]{};
-    float listenerFront[3]{0, 0, -1};
-    float listenerTop[3]{0, 1, 0};
+    Placement listenerAt;
     float outputGain = 1;
     float unitsPerMeter = 1;
     float distanceModelScale = 1;
+    float dopplerScale = 1;
     bool leftHanded = false; // SetCoordinateSystem: A3D_RIGHT_HANDED_CS 0, A3D_LEFT_HANDED_CS 1
     size_t made = 0;
     std::vector<std::weak_ptr<ComObject>> sources;
@@ -317,11 +386,21 @@ public:
     // where it was when last started, or stopped
     uint32_t startMs = 0;
     uint32_t startPos = 0;
+    double movedBefore = 0; // bytes played from startPos by startMs, at pitches it had before
     uint32_t stoppedPos = 0;
     uint32_t fed = 0; // how far it's been handed to the mixer
     float gain = 1;
     float pitch = 1;
-    float position[3]{};
+    double step = 1;  // frames passed for each at the wave's own rate: its pitch and its Doppler shift
+    double taken = 0; // how far into what's handed over next its next frame is
+    std::array<int16_t, 2> last{};
+    Placement placed;
+    float dopplerScale = 1;
+    // Its cone: full gain up to the inner angle from its front, coneGain
+    // past the outer, in degrees; none when the outer is 0.
+    float coneInner = 0;
+    float coneOuter = 0;
+    float coneGain = 1;
     float minDistance = 1;
     float maxDistance = 1e9f;
     float priority = 0.5f;
@@ -378,12 +457,15 @@ public:
         return kSOk;
     }
 
+    // How far it's played since startPos, in bytes, as of the process's clock.
+    double movedNow() const {
+        return movedBefore + double(s->now() - startMs) / 1000.0 * double(bytesPerSecond) * step;
+    }
     // The play position (bytes, a whole block), as of the process's clock.
     uint32_t cursor() {
         if (!playing || !size)
             return stoppedPos;
-        const double elapsed = double(s->now() - startMs) / 1000.0;
-        uint64_t moved = uint64_t(elapsed * double(bytesPerSecond) * double(pitch));
+        uint64_t moved = uint64_t(movedNow());
         moved -= moved % std::max<uint32_t>(blockAlign, 1);
         const uint64_t at = uint64_t(startPos) + moved;
         if (looped)
@@ -442,7 +524,30 @@ public:
             std::memcpy(out.data(), p, out.size() * 2);
         }
         out.resize(out.size() - out.size() % channels);
+        if (step != 1)
+            out = shifted(out);
+        else
+            taken = 0;
         stream->push(out.data(), out.size());
+    }
+    // Frames as many times fewer as `step` says, between which it goes in a
+    // straight line, carrying on from those handed over before.
+    std::vector<int16_t> shifted(const std::vector<int16_t> &in) {
+        const size_t frames = in.size() / channels;
+        std::vector<int16_t> out;
+        if (!frames || step <= 0)
+            return out;
+        for (; taken < double(frames); taken += step) {
+            const auto at = size_t(taken);
+            const double part = taken - double(at);
+            for (size_t i = 0; i < channels; ++i) {
+                const double from = at ? in[(at - 1) * channels + i] : last[i];
+                out.push_back(int16_t(from + (in[at * channels + i] - from) * part));
+            }
+        }
+        taken -= double(frames);
+        std::copy(in.end() - channels, in.end(), last.begin());
+        return out;
     }
     void start(bool loop) {
         silence();
@@ -450,6 +555,10 @@ public:
         startPos = stoppedPos;
         fed = startPos;
         startMs = s->now();
+        movedBefore = 0;
+        taken = 0;
+        last = {};
+        step = pitchHeard();
         playing = size > 0;
         if (playing && s->mixer && formatTag == 1 && (bitsPerSample == 8 || bitsPerSample == 16) && channels >= 1 &&
             channels <= 2) {
@@ -468,24 +577,78 @@ public:
         sound = audio::kNoSound;
         stream.reset();
     }
-    // The gain heard, 0..256: the source's own, the output's, and its
-    // distance from the listener. Beyond its minimum distance it fades as
+    // The vector to the listener, and how long it is.
+    std::pair<std::array<double, 3>, double> toListener() const {
+        std::array<double, 3> to{};
+        for (size_t i = 0; i < 3; ++i)
+            to[i] = double(s->listenerAt.position[i] - placed.position[i]);
+        return {to, std::sqrt(dot(to, to))};
+    }
+    template<class A, class B>
+    static double dot(const A &a, const B &b) {
+        return double(a[0]) * double(b[0]) + double(a[1]) * double(b[1]) + double(a[2]) * double(b[2]);
+    }
+    // Its pitch and its Doppler shift together, as a factor on its rate.
+    double pitchHeard() const {
+        constexpr double kSoundSpeed = 340; // in air, in metres a second, as A3D has it
+        constexpr double kMostShift = 4;
+        constexpr double kMostPitch = 20;
+        double shift = 1;
+        const double scale = double(dopplerScale) * double(s->dopplerScale);
+        const auto [to, distance] = toListener();
+        if (!(type & 0x1) && scale > 0 && distance > 0) {
+            const double sound = kSoundSpeed * double(s->unitsPerMeter) / scale;
+            const double coming = dot(placed.velocity, to) / distance;
+            const double going = dot(s->listenerAt.velocity, to) / distance;
+            // One that outruns its sound has no pitch of its own.
+            shift = coming < sound ? std::clamp((sound - going) / (sound - coming), 1 / kMostShift, kMostShift)
+                                   : kMostShift;
+        }
+        const double heard = double(pitch) * shift;
+        return std::isfinite(heard) ? std::clamp(heard, 0.0, kMostPitch) : 1;
+    }
+    // Passes on a change of pitch from where it's playing now.
+    void retune() {
+        const double next = pitchHeard();
+        if (next == step)
+            return;
+        advance();
+        if (playing) {
+            movedBefore = movedNow();
+            startMs = s->now();
+        }
+        step = next;
+    }
+    // The part of its gain that goes the listener's way.
+    double cone() const {
+        const auto [to, distance] = toListener();
+        const double length = std::sqrt(dot(placed.front, placed.front));
+        if (coneOuter <= 0 || coneGain == 1 || distance <= 0 || length <= 0)
+            return 1;
+        constexpr double kDegrees = 180 / 3.14159265358979323846;
+        const double angle = std::acos(std::clamp(dot(placed.front, to) / (distance * length), -1.0, 1.0)) * kDegrees;
+        if (angle <= double(coneInner))
+            return 1;
+        if (angle >= double(coneOuter))
+            return double(coneGain);
+        return 1 + (double(coneGain) - 1) * (angle - double(coneInner)) / double(coneOuter - coneInner);
+    }
+    // The gain heard, 0..256: the source's own, its cone's, the output's,
+    // and its distance from the listener. Beyond its minimum distance it fades as
     // min / (min + scale * (distance - min)), the distance going no further
     // than its maximum, the scale being its own and the A3D object's
     // distance model scales (1: inverse distance).
     int volume() const {
         double g = double(gain) * double(s->outputGain);
         if (!(type & 0x1)) { // 3D unless A3DSOURCE_INITIAL_RENDERMODE_NATIVE (bit 0)
-            double d = 0;
-            for (int i = 0; i < 3; ++i)
-                d += double(position[i] - s->listenerPos[i]) * double(position[i] - s->listenerPos[i]);
-            d = std::sqrt(d);
+            double d = toListener().second;
             if (muteBeyondMax && d > maxDistance)
                 return 0;
             d = std::min<double>(d, std::max<double>(maxDistance, minDistance));
             const double scale = std::max(0.0, double(distanceScale) * double(s->distanceModelScale));
             if (d > minDistance && minDistance > 0)
                 g *= double(minDistance) / (double(minDistance) + scale * (d - double(minDistance)));
+            g *= cone();
         }
         const auto [left, right] = s->lines->gains(SoundLines::kWave);
         return int(std::clamp(g, 0.0, 1.0) * std::max(left, right) * audio::kMaxVolume);
@@ -494,26 +657,21 @@ public:
     int pan() const {
         if (type & 0x1)
             return 0;
-        const float *f = s->listenerFront;
-        const float *u = s->listenerTop;
+        const std::array<float, 3> &f = s->listenerAt.front;
+        const std::array<float, 3> &u = s->listenerAt.top;
         // Front x top points right in a right-handed system, left in a
         // left-handed one.
         const float side = s->leftHanded ? -1.0f : 1.0f;
         const float right[3] = {side * (f[1] * u[2] - f[2] * u[1]), side * (f[2] * u[0] - f[0] * u[2]),
                                 side * (f[0] * u[1] - f[1] * u[0])};
-        double dx = 0;
-        double d = 0;
-        for (int i = 0; i < 3; ++i) {
-            const double r = double(position[i] - s->listenerPos[i]);
-            dx += r * double(right[i]);
-            d += r * r;
-        }
-        if (d <= 0)
+        const auto [to, distance] = toListener();
+        if (distance <= 0)
             return 0;
-        return int(std::clamp(dx / std::sqrt(d), -1.0, 1.0) * audio::kMaxPan * 0.8);
+        return int(std::clamp(-dot(to, right) / distance, -1.0, 1.0) * audio::kMaxPan * 0.8);
     }
-    // NOLINTNEXTLINE(readability-make-member-function-const): sets its sound's volume and pan
+    // Has it heard as it now is.
     void heard() {
+        retune();
         if (sound != audio::kNoSound && s->mixer) {
             s->mixer->setVolume(sound, volume());
             s->mixer->setPan(sound, pan());
@@ -668,28 +826,36 @@ public:
             events.clear();
             return kSOk;
         }
-        if (m == "SetPosition3f" || m == "SetPosition3fv") {
-            const bool v = m == "SetPosition3fv";
-            for (int i = 0; i < 3; ++i)
-                position[i] =
-                    asFloat(v ? (c.valid(c.arg(1), 12) ? c.read32(c.arg(1) + 4 * uint32_t(i)) : 0) : c.arg(1 + i));
+        if (placed.call(m, c, s->leftHanded)) {
+            if (m.substr(0, 3) == "Set")
+                heard();
+            return kSOk;
+        }
+        if (m == "SetCone") {
+            coneInner = asFloat(c.arg(1));
+            coneOuter = asFloat(c.arg(2));
+            coneGain = asFloat(c.arg(3));
             heard();
             return kSOk;
         }
-        if (m == "GetPosition3f") {
-            for (int i = 0; i < 3; ++i)
-                outF(1 + i, position[i]);
+        if (m == "GetCone") {
+            outF(1, coneInner);
+            outF(2, coneOuter);
+            outF(3, coneGain);
+            return kSOk;
+        }
+        if (m == "SetDopplerScale") {
+            dopplerScale = std::max(0.0f, asFloat(c.arg(1)));
+            heard();
+            return kSOk;
+        }
+        if (m == "GetDopplerScale") {
+            outF(1, dopplerScale);
             return kSOk;
         }
         if (m == "SetGain" || m == "SetPitch" || m == "SetPriority" || m == "SetDistanceModelScale") {
             const float v = asFloat(c.arg(1));
             (m == "SetGain" ? gain : m == "SetPitch" ? pitch : m == "SetPriority" ? priority : distanceScale) = v;
-            if (m == "SetPitch" && playing) { // its rate changes from here
-                const uint32_t at = cursor();
-                stoppedPos = at;
-                startPos = at;
-                startMs = s->now();
-            }
             heard();
             return kSOk;
         }
@@ -731,8 +897,7 @@ public:
             outF(1, 0.0f);
             return kSOk;
         }
-        // The rest is kept as nothing: orientation, velocity, cones,
-        // Doppler, EQ, reflections. A Get gives zeros.
+        // The rest is kept as nothing: EQ, reflections. A Get gives zeros.
         if (m.substr(0, 3) == "Set")
             return kSOk;
         if (m.substr(0, 3) == "Get") {
@@ -799,24 +964,8 @@ public:
             return kSOk;
         }
         if (&iface == &s->listener) {
-            float *target = m == "SetPosition3f" ? s->listenerPos : nullptr;
-            if (target) {
-                for (int i = 0; i < 3; ++i)
-                    target[i] = asFloat(c.arg(1 + i));
+            if (s->listenerAt.call(m, c, s->leftHanded))
                 return kSOk;
-            }
-            if (m == "SetOrientation6f") { // front, then top
-                for (int i = 0; i < 3; ++i) {
-                    s->listenerFront[i] = asFloat(c.arg(1 + i));
-                    s->listenerTop[i] = asFloat(c.arg(4 + i));
-                }
-                return kSOk;
-            }
-            if (m == "GetPosition3f") {
-                for (int i = 0; i < 3; ++i)
-                    out(1 + i, bits(s->listenerPos[i]));
-                return kSOk;
-            }
             if (m.substr(0, 3) == "Set")
                 return kSOk;
             if (m.substr(0, 3) == "Get") {
@@ -848,8 +997,11 @@ public:
             m == "RegisterVersion" || m == "RegisterApp" || m == "SetOutputMode" || m == "SetResourceManagerMode" ||
             m == "Compat" || m == "Shutdown" || m == "DisableViewer")
             return kSOk;
-        if (m == "Flush")
-            return kSOk; // the sources are brought up to date on every call
+        if (m == "Flush") {
+            // What moved is heard from here.
+            s->heard();
+            return kSOk;
+        }
         if (m == "IsFeatureAvailable")
             return 0u; // FALSE: no reflections, occlusions or other features
         // NewSource(type, out); DuplicateSource(source, out)
@@ -869,6 +1021,12 @@ public:
                 if (source->data)
                     std::memcpy(c.memory().data() + source->data, c.memory().data() + from->data, from->size);
                 source->gain = from->gain, source->pitch = from->pitch;
+                source->placed = from->placed;
+                source->minDistance = from->minDistance, source->maxDistance = from->maxDistance;
+                source->muteBeyondMax = from->muteBeyondMax, source->distanceScale = from->distanceScale;
+                source->dopplerScale = from->dopplerScale;
+                source->coneInner = from->coneInner, source->coneOuter = from->coneOuter;
+                source->coneGain = from->coneGain;
             }
             s->sources.push_back(source);
             ++s->made;
@@ -877,6 +1035,7 @@ public:
         }
         float *value = m == "SetOutputGain" || m == "GetOutputGain"                   ? &s->outputGain
                        : m == "SetUnitsPerMeter" || m == "GetUnitsPerMeter"           ? &s->unitsPerMeter
+                       : m == "SetDopplerScale" || m == "GetDopplerScale"             ? &s->dopplerScale
                        : m == "SetDistanceModelScale" || m == "GetDistanceModelScale" ? &s->distanceModelScale
                                                                                       : nullptr;
         if (value && m.substr(0, 3) == "Set") {
