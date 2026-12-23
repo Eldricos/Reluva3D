@@ -97,6 +97,13 @@ Error ContentCheck::addPackage(const std::string &name, const std::map<std::stri
     return used ? _manager.setEnabled(_modded, id, true) : Error::success();
 }
 
+Error ContentCheck::use(const std::string &name, bool used) {
+    const auto it = _ids.find(name);
+    if (it == _ids.end())
+        return Error::fail("No mod added as " + name);
+    return _manager.setEnabled(_modded, it->second, used);
+}
+
 Error ContentCheck::choose(const std::string &resource, const std::string &name) {
     const auto it = _ids.find(name);
     if (!name.empty() && it == _ids.end())
@@ -231,6 +238,18 @@ std::string stampPatch(const std::filesystem::path &file, uint32_t &address, uin
     char edit[64];
     std::snprintf(edit, sizeof edit, "%x %02x %02x\n", address, before, after);
     return "reluva-patch 1\nprogram " + digestBytes(bytes) + "\n" + edit;
+}
+
+std::string invertedBitmap(const std::string &bytes) {
+    // BITMAPFILEHEADER: "BM", then at 10 where the pixels start.
+    if (bytes.size() < 54 || bytes[0] != 'B' || bytes[1] != 'M')
+        return bytes;
+    const auto at = [&](size_t i) { return uint32_t(uint8_t(bytes[i])); };
+    const uint32_t pixels = at(10) | at(11) << 8 | at(12) << 16 | at(13) << 24;
+    std::string out = bytes;
+    for (size_t i = pixels; i < out.size(); ++i)
+        out[i] = char(~uint8_t(out[i]));
+    return out;
 }
 
 std::string digestBytes(const std::string &bytes) {

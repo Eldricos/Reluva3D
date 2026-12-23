@@ -51,6 +51,8 @@ public:
      * release.
      */
     Error choose(const std::string &resource, const std::string &name);
+    /** Enable the mod added as `name` in the modded profile, at the top of its order, or disable it. */
+    Error use(const std::string &name, bool used);
     /**
      * The game as the launcher starts it with the empty or the modded
      * profile, its save folders in the scratch folder; warnings accepted,
@@ -95,6 +97,12 @@ using FileDigests = std::map<std::string, std::string>;
 FileDigests digestFiles(const std::filesystem::path &root);
 /** A .zip of `files` (names with '/', and their bytes), each stored as it is. */
 std::string storedZip(const std::map<std::string, std::string> &files);
+/**
+ * `bytes`, a Windows bitmap, with its pixels' bytes inverted: the same
+ * size and format, each pixel another colour, or another of its palette's.
+ * Unchanged if it isn't one.
+ */
+std::string invertedBitmap(const std::string &bytes);
 /** The SHA-256 of some bytes, in hex. */
 std::string digestBytes(const std::string &bytes);
 /**

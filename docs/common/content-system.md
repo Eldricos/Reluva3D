@@ -3968,7 +3968,8 @@ Not done, carried forward:
   None not run under a profile; Birth of the Federation and New Worlds
   not audited.
 - Elite Force's settings still read in `Session::run`, beside its
-  start step (P8.4a).
+  start step (P8.4a). Taken up in P9.4, as are the games played on
+  until a mod's file is shown.
 - Open Folder and a shared profile's Open link, which start the
   system's own programs, untested (P8.2c).
 - A game folder reached through a symbolic link is refused with a
@@ -4049,7 +4050,7 @@ owner's hardware.
 | P9.1 | Audit: what main's *Apply Patch...* and *Add Expansion...* read and write for each game that has them (Clue's 2.2 patch, Elite Force's 1.2 patch and Expansion Pack, Need for Speed III's Voodoo3 DLL), against the official layers each engine already splits (`officialLayersIn`, `officialFiles`); where each engine's Continue Game (`savedGames`), key bindings and gameplay settings read and write under a profile; what *Back Up Game...*, *Restore Game...*, *Move Game...* and *Remove Game* do with a profile's files | done, below |
 | P9.2 | Add-ons as official layers: the engine reads the add-on as it does now (`addToImport`), and its files become a new official layer in the content system's store, checked against the release's files, not copied into the game's folder; the release graph offers it, a profile chooses it; the buttons' *installed* state means the layer is there; a folder patched before (by main, or by the game's own installer) taken apart with *Keep Them as Releases*; with the content system off, the buttons disabled. Tested with synthetic add-ons, then the real ones | done, below |
 | P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | done, below |
-| P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | to do |
+| P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | done, below |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | to do |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
 | P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
@@ -4283,6 +4284,78 @@ Checked:
   profile still chosen.
 - `sith.unit.controls` (*across profiles*): a key changed under each
   of two profiles reaches the other, and the install is never written.
+
+#### P9.4: mods seen in play
+
+Until now, the content checks of Generations, Harbinger and The Fallen
+ran the game with the test mod but compared its screens with nothing,
+and the test mod's file (a text file with a line more) doesn't change
+what's shown. Ultimate Yahtzee's check found its test mod's file among
+those the program read, but its copy was byte for byte the release's.
+
+**Audit.** What each run shows, traced with the files read during it:
+
+| Game | What its 15 s run shows | A file of it that a mod changes visibly |
+|---|---|---|
+| Generations | its movies, then the captains' menu from 2 s | `OPTIONS.DAT/CAPTAINS.BMP` |
+| Harbinger | the setup screen, from its first frame | `PALETTES/SETUP.PAL` |
+| The Fallen | its intro until Esc at 2 s, then the title level (`LocalMap=title.dsm` of `System/Default.ini`), which headless runs showed only as a page saying 3D wasn't available | `System/Default.ini`, made to start in `Entry.dsm` |
+| Ultimate Yahtzee | its program, played in real time to the Classic table's first roll | `yahtzee/english/clstop8.bmp`, the table's top |
+
+**The shared check** (`setContentCheck`) now records a digest and a
+time for each screen of a run (`ScreenLog`, from `runHeadless`). The run
+with the test, rival and script mods must show the same screens as the
+run without a profile, as none of their files is shown. Then the game's
+`shown` file, changed by its `showChanged`, is put in a mod of its own,
+added unused at the start (so the mods are unchanged after), enabled and
+chosen. The run with it must show the same screens until the file is
+shown, then different ones. The check prints where they first differ. A
+run with no difference is a problem.
+
+Two holes in what a run could see had to be filled first:
+
+- An 8-bit screen's digest now includes its palette, as set through
+  `setPalette`. Before, Harbinger's palette changed nothing the check
+  saw.
+- A game that draws in 3D can be lent a renderer for its runs
+  (`SetContentGame::renderer3D`), and each frame it finished is that
+  screen, read through `captureNextFrame`/`takeCapture`. The Fallen's is
+  the software renderer from `reluva-tool unreal play`, so its level is
+  drawn as the window would show it, more slowly.
+
+**Ultimate Yahtzee** plays on wall-clock time, so its screens can't be
+compared one by one. Its check keeps the table's frame just before the
+first roll (`Run::table`) for the run without a profile, the run with
+the test mod and a run with a mod of the table's top inverted
+(`invertedBitmap`). The inverted top must change more pixels of the
+table than the test mod's copy does.
+
+**Elite Force's settings.** `startedSettings` gives, for the mod played,
+the folder its settings are written to, the folder they're read from now
+(`settingsFolder`) and the launcher's settings. It sits beside
+`mountStarted` and `startedFingerprint`. `Session::startSettings` takes
+them from it at the start and on each mod switch, in place of building
+them from its page context. Its content check holds each profile's
+folders to the profile's save folder, or for reading to the game's
+outside any profile until the profile has settings of its own; in safe
+mode they must be the game's. Reading `default.cfg` and the config
+stays in the session, as it needs the files mounted.
+
+Checked:
+
+| Check | Shown | Result |
+|---|---|---|
+| `stgenerations content-check` | `options.dat/captains.bmp` inverted | the same 201 screens, then changed from screen 202 of 208, at 2.0 s |
+| `stharbinger content-check` | `palettes/setup.pal` with its colours changed (each byte XOR 0x3f, within VGA's six bits) | changed from the first screen of 750 |
+| `unreal content-check` (The Fallen) | `system/default.ini` starting `Entry.dsm` | the same 54 screens (the intro), then changed from screen 55 of 447, at 2.1 s |
+| `yahtzee content-check` | `yahtzee/english/clstop8.bmp` inverted | the table 9,780 pixels changed, 0 with the test mod's copy |
+| `idtech3 content-check`, the three releases | settings with each profile, and in safe mode | 0 problems; with `own` put outside the profile, 2 |
+
+- Before the palette was in the digest, Harbinger's check failed:
+  "never shown changed".
+- Before The Fallen had a renderer, its check failed the same way.
+- `idtech3.unit.content` checks `startedSettings`' folders, with and
+  without a mod, under a profile and outside one.
 
 ### Later phases
 

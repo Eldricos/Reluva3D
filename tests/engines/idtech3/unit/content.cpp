@@ -354,6 +354,22 @@ void testSessionChoices(const std::filesystem::path &tmp) {
     CHECK(settingsFolder(own, "campaign", home, shared) == own);
     // Without a mod, a mod folder's settings aren't the game's.
     CHECK(settingsFolder(own, "", tmp / "elsewhere", shared) == own);
+
+    // A start's, for the mod played: the same folders, and the launcher's
+    // settings as the target has them.
+    GameTarget target;
+    target.gameSavePath = shared;
+    target.savePath = home;
+    target.settings = {{"key_jump", "space"}};
+    const StartedSettings modded = startedSettings(target, "campaign");
+    CHECK(modded.own == own && modded.from == own && modded.launcher == target.settings);
+    std::filesystem::remove(own / "reluva.cfg");
+    CHECK(startedSettings(target, "campaign").from == home);
+    const StartedSettings game = startedSettings(target, "");
+    CHECK(game.own == home && game.from == home);
+    target.savePath = shared;
+    target.gameSavePath.clear();
+    CHECK(startedSettings(target, "").own == shared);
 }
 
 // The launcher's start, through both questions, with Elite Force's code review.

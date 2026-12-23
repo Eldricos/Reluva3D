@@ -360,6 +360,19 @@ int cmdContentCheck(int argc, char **argv) {
                         spDir.string().c_str());
             ++problems;
         }
+        // Its settings kept in the profile's folder, read from there or,
+        // until it has its own, from the game's outside any profile.
+        const idtech3::StartedSettings settings = idtech3::startedSettings(target, started.mod);
+        const auto inProfile = [&](const std::filesystem::path &folder) {
+            const std::filesystem::path relative = folder.lexically_normal().lexically_relative(target.savePath);
+            return !relative.empty() && *relative.begin() != "..";
+        };
+        if (!inProfile(settings.own) || (!inProfile(settings.from) && settings.from != sharedSavePath(target)) ||
+            settings.launcher != target.settings) {
+            std::printf("  settings kept in %s, read from %s\n", settings.own.string().c_str(),
+                        settings.from.string().c_str());
+            ++problems;
+        }
         const FileDigests played = playedFiles(set);
         const std::string run = runHolomatch(set);
         const std::string sp = runSinglePlayer(set, spDll, started.patches);
@@ -448,7 +461,8 @@ int cmdContentCheck(int argc, char **argv) {
         ContentFingerprint print;
         if (Error err = fingerprintGameContent("idtech3", base.gameId, target.official, {}, print))
             return fail(err);
-        if (run != vanillaRun || print != vanillaPrint || target.savePath != sharedSavePath(target)) {
+        if (run != vanillaRun || print != vanillaPrint || target.savePath != sharedSavePath(target) ||
+            idtech3::startedSettings(target, {}).own != sharedSavePath(target)) {
             std::printf("  safe mode isn't the game without a profile\n");
             ++problems;
         }
@@ -488,8 +502,8 @@ const reluva::tool::Commands kCommands(
         {"content-check", "<install folder> [scratch folder]",
          "Elite Force under mod profiles of a scratch content system, started as the launcher starts them: what "
          "an empty profile, a test mod (from a package, with a rival's files chosen against) and safe mode play "
-         "against no profile, Holomatch run with each, their fingerprints, and the install and mods unchanged "
-         "after",
+         "against no profile, Holomatch run with each, their fingerprints, where the start keeps their settings, "
+         "and the install and mods unchanged after",
          cmdContentCheck},
         {"capture-check", "<release folder> <patched copy> [scratch folder]",
          "a copy of Elite Force patched outside Reluva against a release: what is the same, what is kept as a "

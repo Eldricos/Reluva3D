@@ -22,6 +22,7 @@
 #include <atomic>
 #include <chrono>
 #include <cstdio>
+#include <cstring>
 #include <deque>
 #include <fstream>
 #include <map>
@@ -1992,7 +1993,19 @@ struct Run {
     std::vector<std::string> read;
     std::set<std::string> fromMod;
     std::set<std::string> fromRival;
+    Surface table; // the table before its first roll
 };
+
+// The pixels of `a` that aren't `b`'s, all of them if they aren't the same size.
+size_t pixelsChanged(const Surface &a, const Surface &b) {
+    if (a.w != b.w || a.h != b.h || a.pixels.size() != b.pixels.size())
+        return size_t(std::max(a.w * a.h, b.w * b.h));
+    const size_t bytes = size_t(bytesPerPixel(a.format));
+    size_t changed = 0;
+    for (size_t i = 0; i + bytes <= a.pixels.size(); i += bytes)
+        changed += std::memcmp(&a.pixels[i], &b.pixels[i], bytes) != 0 ? 1 : 0;
+    return changed;
+}
 
 Run runTable(const yahtzee::HostOptions &options, const std::filesystem::path &release,
              const std::filesystem::path &work, const std::filesystem::path &mod = {},
@@ -2019,6 +2032,12 @@ Run runTable(const yahtzee::HostOptions &options, const std::filesystem::path &r
     RetailTestSystem system;
     const Table classic = localizedTable(kClassic, options.language);
     openTable(system, classic);
+    system.add({"the table", [&](const Surface &f) {
+                    if (fingerprint(f, classic.plaque) != classic.ready)
+                        return false;
+                    out.table = f;
+                    return true;
+                }});
     roll(system, classic);
     out.passed = ::run(system, run, work / "failure.png");
     return out;
@@ -2068,6 +2087,13 @@ int cmdContentCheck(int argc, char **argv) {
         return fail(Error::fail("The game didn't start as expected"));
     const std::string copied = fromGame[0];
     const std::string rivalled = fromGame[1];
+    // The Classic table's top, shown before the first roll: a mod of its
+    // own has it inverted.
+    const auto top = std::find_if(fromGame.begin(), fromGame.end(),
+                                  [](const std::string &n) { return n.ends_with("/clstop8.bmp"); });
+    if (top == fromGame.end())
+        return fail(Error::fail("The game didn't read the Classic table's top"));
+    const std::string shown = *top;
     std::printf("the test mod's copy of a file it reads: %s\n", copied.c_str());
     std::printf("a rival mod above it changes readme.txt and %s, taken from the release\n", rivalled.c_str());
     std::map<std::string, std::string> testFiles{{"readme.txt", "changed by the test mod\r\n"},
@@ -2108,6 +2134,17 @@ int cmdContentCheck(int argc, char **argv) {
         (err = check.choose("readme.txt", "test")) || (err = check.choose(rivalled, "")) ||
         (err = check.addMod("unused", {{"readme.txt", marker}, {copied, marker}}, false)))
         return fail(err);
+    {
+        std::vector<uint8_t> bytes;
+        const auto file = fs::findFile(release, shown);
+        if (!file || !readFile(*file, bytes))
+            return fail(Error::fail("Can't read " + shown));
+        if (Error err =
+                check.addMod("shown", {{shown, tool::invertedBitmap(std::string(bytes.begin(), bytes.end()))}}, false))
+            return fail(err);
+        std::printf("a mod of the file the table shows: %s, inverted\n", shown.c_str());
+    }
+    Surface moddedTable;
     const tool::FileDigests modsBefore = tool::digestFiles(scratch / "mods");
     for (const bool withMod : {false, true}) {
         GameTarget target;
@@ -2180,6 +2217,7 @@ int cmdContentCheck(int argc, char **argv) {
         const Run run = runTable(options, release, scratch / "run", check.modFolder("test"), check.modFolder("rival"));
         std::printf("the game run with the test mod: %s\n", run.passed ? "reached the table and rolled" : "failed");
         problems += run.passed ? 0 : 1;
+        moddedTable = run.table;
         for (const std::string &name : run.fromMod)
             std::printf("  from the test mod: %s\n", name.c_str());
         for (const std::string &name : run.fromRival)
@@ -2197,6 +2235,27 @@ int cmdContentCheck(int argc, char **argv) {
                 std::printf("  written outside the profile's folder: %s\n", name.c_str());
                 ++problems;
             }
+    }
+    // The mod of the table's top too: the table not as without a profile,
+    // by more than the test mod's (a copy of a file) is.
+    {
+        GameTarget target;
+        ContentFolderStart content;
+        if (Error err = check.use("shown", true); err || (err = check.choose(shown, "shown")) ||
+                                                  (err = check.launch(*meta, true, target)) ||
+                                                  (err = yahtzee::startContent(target, content)))
+            return fail(err);
+        const yahtzee::HostOptions options = profileOptions(edition, target, content);
+        const Run run = runTable(options, release, scratch / "shown", check.modFolder("shown"));
+        const size_t copy = pixelsChanged(probe.table, moddedTable);
+        const size_t inverted = pixelsChanged(probe.table, run.table);
+        std::printf("the game run with the shown mod too: %s; the table, against none: %zu pixels changed, "
+                    "%zu with the test mod\n",
+                    run.passed ? "reached the table and rolled" : "failed", inverted, copy);
+        if (!run.passed || run.fromMod.count(shown) == 0 || inverted <= copy) {
+            std::printf("  %s isn't shown changed\n", shown.c_str());
+            ++problems;
+        }
     }
     // Safe mode, the modded profile selected: what the game finds without a
     // profile, the game's own save folder, no mod's code, and the profile
@@ -2256,8 +2315,9 @@ const tool::Commands
                            "the game under mod profiles of a scratch content system, started as the launcher starts "
                            "them: the files it finds on its drives with an empty profile and a test mod (a copy of "
                            "a file it reads, a patch to its program and a script) against none, a rival's file "
-                           "taken from the release, its program run to the classic table's first roll, safe mode, "
-                           "and the game's folder and mods unchanged after",
+                           "taken from the release, its program run to the classic table's first roll, and again "
+                           "with a mod of the table's top inverted, the table changed by more than the test mod's "
+                           "copy changes it; safe mode, and the game's folder and mods unchanged after",
                            cmdContentCheck},
                           {"capture-check", "<release folder> <changed copy> [scratch folder]",
                            "a copy of the game changed outside Reluva against a release: what is the same, what is "

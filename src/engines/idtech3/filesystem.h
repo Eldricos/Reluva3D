@@ -216,6 +216,17 @@ Error bindContent(const GameTarget &target, const GameInfo &game, ContentGameSta
  */
 Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &game, const ContentGameStart &start,
                    std::string_view mod, std::vector<std::string> &warnings);
+/** Where a start's settings are kept, and the launcher's for it. */
+struct StartedSettings {
+    /** Written to: the mod's save folder, or the game's (a profile's own under one). */
+    std::filesystem::path own;
+    /** Read from now (settingsFolder): `own`, else the game's, else the game's outside any profile. */
+    std::filesystem::path from;
+    /** The launcher's settings for the target: its actions' keys among them. */
+    std::map<std::string, std::string> launcher;
+};
+/** The settings `target` is played with, playing `mod` (empty: the game itself). */
+StartedSettings startedSettings(const GameTarget &target, std::string_view mod);
 /**
  * The digest of what `start` plays with `mod` mounted (P6.3): its
  * profile's, or without one the official layers' and `mod`'s folder in

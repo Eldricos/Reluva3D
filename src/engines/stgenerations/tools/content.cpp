@@ -70,6 +70,9 @@ int cmdContentCheck(int argc, char **argv) {
     // The opening movies skipped, then the title and the menu.
     game.keys = {{2000, key::kEscape}, {4000, key::kEscape}, {6000, key::kEscape}};
     game.runMillis = 15000;
+    // The captains' menu, the first screen after the movies.
+    game.shown = "options.dat/captains.bmp";
+    game.showChanged = tool::invertedBitmap;
     return tool::setContentCheck(game, scratch) ? 1 : 0;
 }
 
@@ -94,7 +97,8 @@ const tool::Commands kCommands(
         {"content-check", "<game folder> [scratch folder]",
          "the game under mod profiles of a scratch content system, started as the launcher starts them: the files "
          "it reads with an empty profile and a test mod (a member of STELLAR.DAT with a line more, from a "
-         "package), a rival's files left out by the profile's choices, a script, against none; runs of the game; "
+         "package), a rival's files left out by the profile's choices, a script, against none; runs of the game, "
+         "the same screens as without a profile, then with a mod of CAPTAINS.BMP inverted, not after it's shown; "
          "safe mode; the install and mods unchanged after",
          cmdContentCheck},
         {"capture-check", "<release folder> <changed copy> [scratch folder]",

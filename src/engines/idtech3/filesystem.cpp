@@ -489,6 +489,14 @@ Error mountStarted(SearchSet &set, const GameTarget &target, const GameInfo &gam
     return mountGame(set, target.path, target.savePath, game.baseDir, mod, warnings, start.skip, target.official);
 }
 
+StartedSettings startedSettings(const GameTarget &target, std::string_view mod) {
+    StartedSettings out;
+    out.own = modSavePath(target.savePath, mod);
+    out.from = settingsFolder(out.own, mod, target.savePath, sharedSavePath(target));
+    out.launcher = target.settings;
+    return out;
+}
+
 std::string startedFingerprint(const GameTarget &target, const ContentGameStart &start, std::string_view mod) {
     ContentFingerprint fingerprint;
     Error err;

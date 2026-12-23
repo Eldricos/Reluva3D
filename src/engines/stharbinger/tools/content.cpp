@@ -73,6 +73,13 @@ int cmdContentCheck(int argc, char **argv) {
     // The opening video skipped, then its first scene.
     game.keys = {{2000, key::kEscape}, {4000, key::kEscape}};
     game.runMillis = 15000;
+    // The setup screen's colours, VGA's six bits a channel.
+    game.shown = "palettes/setup.pal";
+    game.showChanged = [](std::string bytes) {
+        for (char &c : bytes)
+            c = char(uint8_t(c) ^ 0x3f);
+        return bytes;
+    };
     return tool::setContentCheck(game, scratch) ? 1 : 0;
 }
 
@@ -96,8 +103,9 @@ const tool::Commands kCommands(
         {"content-check", "<game folder> [scratch folder]",
          "the game under mod profiles of a scratch content system, started as the launcher starts them: the files "
          "it reads with an empty profile and a test mod (DS9.LCC with a line more, from a package), a rival's "
-         "files left out by the profile's choices, a script, against none; runs of the game; safe mode; the "
-         "install and mods unchanged after",
+         "files left out by the profile's choices, a script, against none; runs of the game, the same screens as "
+         "without a profile, then with a mod of SETUP.PAL's colours changed, not; safe mode; the install and mods "
+         "unchanged after",
          cmdContentCheck},
         {"capture-check", "<release folder> <changed copy> [scratch folder]",
          "a copy of the game changed outside Reluva against a release: what is the same, what is kept as a mod, "

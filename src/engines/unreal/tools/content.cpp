@@ -15,6 +15,7 @@
 #include "engines/unreal/content.h"
 #include "engines/unreal/formats/game_files.h"
 #include "engines/unreal/games.h"
+#include "engines/unreal/tools/soft_renderer.h"
 
 #include <cstdio>
 #include <fstream>
@@ -124,6 +125,21 @@ int cmdContentCheck(int argc, char **argv) {
     game.runMillis = 15000;
     // Its level loop takes a frame for each screen, never waiting.
     game.frameMillis = 33;
+    // Its level drawn in software, as the window would show it.
+    game.renderer3D = [](int width, int height) -> std::unique_ptr<gfx::Renderer3D> {
+        return std::make_unique<tools::SoftRenderer3D>(width, height);
+    };
+    // The level it starts in, the title's, made another of the game's.
+    game.shown = "system/default.ini";
+    game.showChanged = [](std::string text) {
+        const std::string key = "LocalMap=";
+        const auto at = text.find(key);
+        if (at == std::string::npos)
+            return text;
+        const auto end = text.find_first_of("\r\n", at);
+        return text.replace(at + key.size(), end == std::string::npos ? std::string::npos : end - at - key.size(),
+                            "Entry.dsm");
+    };
     return tool::setContentCheck(game, scratch) ? 1 : 0;
 }
 
@@ -147,8 +163,9 @@ const tool::Commands kCommands(
         {"content-check", "<game folder> [scratch folder]",
          "the game under mod profiles of a scratch content system, started as the launcher starts them: the files "
          "it reads with an empty profile and a test mod (System/Default.ini with a line more, from a package), a "
-         "rival's files left out by the profile's choices, a script, against none; runs of the game; safe mode; "
-         "the install and mods unchanged after",
+         "rival's files left out by the profile's choices, a script, against none; runs of the game, its level "
+         "drawn in software, the same screens as without a profile, then with a mod of Default.ini starting "
+         "another level, not once it's shown; safe mode; the install and mods unchanged after",
          cmdContentCheck},
         {"capture-check", "<release folder> <changed copy> [scratch folder]",
          "a copy of the game changed outside Reluva against a release: what is the same, what is kept as a mod, "

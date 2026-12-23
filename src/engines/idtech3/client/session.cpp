@@ -111,7 +111,6 @@ Error Session::run() {
         ctx.modList = listContentMods(_start.content);
         ctx.modAllowed = [this](const std::string &name) { return _start.content.allows(name); };
     }
-    ctx.actionSettings = _target.settings;
     startSettings(ctx);
     // Opt in per target. Mods have separate native configuration and must
     // not share a baseline with the unmodified game.
@@ -206,7 +205,6 @@ Error Session::run() {
         ctx.savePath = modSavePath(_target.savePath, next);
         ctx.cvars = CvarStore();
         ctx.bindings = KeyBindings();
-        ctx.actionSettings = _target.settings;
         startSettings(ctx);
         synchronize(true);
         resumePage = switchedFrom;
@@ -247,13 +245,15 @@ std::string Session::contentFingerprint() {
     return *_fingerprint;
 }
 
-// The settings for the files mounted (settingsFolder), saved to the
-// mod's or profile's own folder. fs_game says which mod is played (set
-// only from the command line, as the original's, but for the menus'
-// Mods screens).
+// The settings for the files mounted, from where the start keeps them
+// for the mod played (startedSettings), saved to its own folder. fs_game
+// says which mod is played (set only from the command line, as the
+// original's, but for the menus' Mods screens).
 void Session::startSettings(PageContext &ctx) {
-    const std::filesystem::path own = ctx.savePath;
-    ctx.savePath = settingsFolder(own, ctx.gameDir, ctx.homePath, ctx.gamePath);
+    const StartedSettings settings = startedSettings(_target, ctx.gameDir);
+    const std::filesystem::path own = settings.own;
+    ctx.actionSettings = settings.launcher;
+    ctx.savePath = settings.from;
     loadConfig(ctx);
     if (ctx.savePath != own) {
         // Inherited base settings are not the mod's own file. The latter
