@@ -2,10 +2,12 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // NFS III's 13 keys: config.dat's records read and written, kept in step
-// with the launcher, and launcher keys moved onto the game's in play.
+// with the launcher, and launcher keys moved onto the game's in play. NFS
+// II SE's 10: read from its config.dat, or its defaults without one.
 //
 //   reluva-tests nfs.unit.controls
 
+#include "engines/nfs/nfs2se/controls.h"
 #include "engines/nfs/nfs3/controls.h"
 #include "common/events.h"
 #include "common/native_key_translation.h"
@@ -250,6 +252,41 @@ void testContract(const std::filesystem::path &tmp) {
     test::checkNativeSynchronization(tmp, f);
 }
 
+// NFS II SE's config.dat as the game wrote it, Shift Up changed in its
+// menu from A to Q, and its stand-in before the game first exits.
+void testNfs2seKeys(const std::filesystem::path &tmp) {
+    namespace se = nfs::nfs2se;
+    std::string bytes(se::kConfigSize, '\0');
+    const uint8_t records[10][4] = {{4, 0x4b, 0, 0},   {4, 0x4d, 0, 0},   {4, 0x48, 0, 0},   {4, 0x50, 0, 0},
+                                    {4, 0x30, 0, 'B'}, {4, 0x2e, 0, 'C'}, {4, 0x39, 0, ' '}, {4, 0x23, 0, 'H'},
+                                    {4, 0x10, 0, 'Q'}, {4, 0x2c, 0, 'Z'}};
+    for (int i = 0; i < 10; ++i)
+        for (int b = 0; b < 4; ++b)
+            bytes[se::kKeysAt + 4 * i + b] = char(records[i][b]);
+    auto keys = se::readKeys(bytes);
+    CHECK(keys.size() == 10 && keys.at("shift_up") == 0x10 && keys.at("look_behind") == 0x30 &&
+          keys.at("handbrake") == 0x39 && keys.at("steer_left") == 0x4b);
+    bytes[se::kKeysAt + 4 * 7] = 2; // not a key's record
+    CHECK(se::readKeys(bytes).at("horn") == -1);
+    keys = se::readKeys("nfs2\r\n");
+    CHECK(keys.at("shift_up") == 0x1e && keys.at("accelerate") == 0x48 && keys.at("horn") == 0x23);
+
+    const auto actions = se::keyboardActions();
+    CHECK(actions.size() == 10 && actions[0].id == "steer_left" && actions[0].context == "keyboard");
+    CHECK((actions[5].defaultBindings == std::vector<std::string>{"key:A"}));
+    CHECK((actions[2].defaultBindings == std::vector<std::string>{"key:UpArrow", "key:Keypad8"}));
+    CHECK((input::boundWith(actions[2], "key:Keypad8") == std::vector<std::string>{"key:Keypad8", "key:UpArrow"}));
+    // The arrows by their own names, as the game's defaults name them.
+    CHECK(se::scanKeyName(0x48) == "up" && se::scanKeyName(0x52) == "insert" && se::scanKeyName(0x10) == "q");
+
+    // The copy the game writes, in the save folder, over the install's.
+    writeAll(tmp / "install/FeData/pc/config/CONFIG.DAT", "nfs2\r\n");
+    CHECK(se::configFile(tmp / "install", tmp / "save") == tmp / "install/FeData/pc/config/CONFIG.DAT");
+    writeAll(tmp / "save/FeData/pc/config/CONFIG.DAT", bytes);
+    CHECK(se::configFile(tmp / "install", tmp / "save") == tmp / "save/FeData/pc/config/CONFIG.DAT");
+    CHECK(se::configFile(tmp / "nothing", {}).empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -260,4 +297,5 @@ static const reluva::test::Suite
                                      [](const std::filesystem::path &) { testKeyActions(); }},
                                     {"native binding contract", testContract},
                                     {"export as the launcher captures", testExport},
+                                    {"nfs2se's config.dat", testNfs2seKeys},
                                 });

@@ -3,6 +3,7 @@
 
 #include "audio/decode.h"
 
+#include "audio/aiff.h"
 #include "audio/compressed.h"
 #include "audio/mp3.h"
 #include "audio/wav.h"
@@ -14,6 +15,8 @@ namespace reluva::audio {
 Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
     if (data.size() >= 12 && std::memcmp(data.data(), "RIFF", 4) == 0 && std::memcmp(data.data() + 8, "WAVE", 4) == 0)
         return decodeWav(data, out);
+    if (isAiff(data))
+        return decodeAiff(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "OggS", 4) == 0)
         return decodeVorbis(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "fLaC", 4) == 0)

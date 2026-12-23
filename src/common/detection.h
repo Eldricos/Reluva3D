@@ -104,6 +104,8 @@ struct ImportPlan {
         // the track's image file), and the file's first sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
+        // When it was unpacked already, from a small installer: its bytes.
+        std::shared_ptr<const std::vector<uint8_t>> contents;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is

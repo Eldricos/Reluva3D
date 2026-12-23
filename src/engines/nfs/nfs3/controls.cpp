@@ -323,8 +323,8 @@ bool KeyBindingAdapter::applyBindings(const input::BindingSnapshot &expected, co
     return true;
 }
 
-std::vector<std::string> KeyActions::configure(const std::map<std::string, std::string> &settings) {
-    std::vector<input::Action> actions = keyboardActions();
+std::vector<std::string> KeyActions::configure(const std::map<std::string, std::string> &settings,
+                                               std::vector<input::Action> actions) {
     std::map<std::string, std::string> overrides;
     std::vector<std::string> other;
     _held.clear();

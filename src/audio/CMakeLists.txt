@@ -5,11 +5,13 @@
 # tracker music (MOD, S3M, XM, IT), and DirectMusic's player with its DLS
 # synthesizer.
 add_library(reluva_audio STATIC
+    aiff.cpp
     compressed.cpp
     decode.cpp
     directmusic.cpp
     dls.cpp
     ea_audio.cpp
+    ima4.cpp
     mixer.cpp
     mp3.cpp
     prologic.cpp

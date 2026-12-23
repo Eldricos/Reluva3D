@@ -309,7 +309,8 @@ void engineTest(const stdfs::path &tmp) {
         test::fail("the install with cdpath naming its CD is said to need it");
     if (!engine->missingParts("nfs3", tmp / "NFS3-CD", {}).empty())
         test::fail("the CD alone is said to need the CD");
-    if (!engine->missingParts("nfs2se", alone, {}).empty())
+    // NFS II SE's own reason, as no tracks are there, and not NFS III's.
+    if (engine->missingParts("nfs2se", alone, {}).find("Need for Speed III") != std::string::npos)
         test::fail("NFS III's reason is given for NFS II SE");
 
     // Played in the viewer: each page in turn (Tab), with the keys its page
@@ -441,6 +442,7 @@ void nfs2seTest(const stdfs::path &tmp) {
     rec.add("detect.cd", found.empty() ? "(none)" : found[0].gameId + " " + found[0].description);
     const GameFolders folders = findFolders(install, {}, "nfs2sen.exe");
     rec.add("folders.cd", folders.cd.empty() ? "(none)" : folders.cd.lexically_relative(tmp).generic_string());
+    rec.add("missing parts.with cd", engine->missingParts("nfs2se", install, {}));
 
     // Played from the test's folder, the install named relative to it, so
     // the Status page, which shows the folders, draws the same everywhere.
@@ -484,6 +486,11 @@ void nfs2seTest(const stdfs::path &tmp) {
     PlayingSystem noCd;
     const Error noCdErr = engine->create(noCd, target)->run();
     rec.add("game.without cd", noCdErr ? "error: " + noCdErr.message : std::string("ok"));
+    // The launcher won't add the install alone, but Locate Game takes it
+    // with cdpath= naming where the CD's copy went.
+    rec.add("missing parts.without cd", engine->missingParts("nfs2se", install, {}));
+    rec.add("missing parts.cdpath",
+            engine->missingParts("nfs2se", install, {{"cdpath", (tmp / "put away/NFS2SE-CD").string()}}));
 
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/nfs/data/engine-record-nfs2se.txt", "nfs.engine",
               "tests/engines/nfs/engine.cpp");
@@ -522,6 +529,9 @@ void verifyTest(const std::filesystem::path &tmp) {
     write(mus, music());
     write(mad, movie());
     test::checkVerifyGameFiles("nfs", "nfs3", tmp / "Need For Speed III", "nfs3.exe", "GameData/CarModel/Diab/car.viv");
+    makeNfs2seInstall(tmp / "Need For Speed II SE");
+    test::checkVerifyGameFiles("nfs", "nfs2se", tmp / "Need For Speed II SE", "nfs2sen.exe",
+                               "GameData/Sim/CarData/CARDATA.VIV");
 
     const MetaEngine *engine = findEngine("nfs");
     if (!engine)

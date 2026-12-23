@@ -158,7 +158,6 @@ game itself looks as it starts.
 
 | Game | What's missing |
 |---|---|
-| Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
 | Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD needs InstallShield 6's cabinets read |
 
 ### Discs Needed
@@ -179,8 +178,8 @@ would fail later, and leads them to a copy that works.
   being played, or finished: Harbinger starts from disc 1, but reads its
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
-- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight
-  and Mysteries of the Sith. The rules
+- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
+  Mysteries of the Sith and Need for Speed II SE. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
@@ -356,9 +355,10 @@ for Speed III (`nfs3::KeyActions`).
 
 | Game | What's missing |
 |---|---|
-| Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| Need for Speed II SE | Its *Keyboard* actions are sent as the game's own keys, which Reluva reads but doesn't change (Limited): a key changed in the game's menu counts once the game has been left, as it saves its keys only then. In split screen they are still the one player's, some of them player two's keys there |
 | Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+| LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 
 ### The game's own controls
 

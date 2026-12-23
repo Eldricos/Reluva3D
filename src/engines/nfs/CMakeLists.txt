@@ -38,6 +38,7 @@ reluva_add_engine(nfs
         host/serial.cpp
         host/thrash.cpp
         nfs3/host/thrash_native.cpp
+        nfs2se/controls.cpp
         nfs2se/files.cpp
         nfs2se/host/road_driver.cpp
         nfs2se/formats/can.cpp
