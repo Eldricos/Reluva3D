@@ -559,6 +559,8 @@ void testMciWnd(const std::filesystem::path &tmp) {
     process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
         if (path == "C:\\MOVIE.AVI")
             return tmp / "movie.avi";
+        if (path == "C:\\TEXT.AVI")
+            return tmp / "text.avi";
         return std::nullopt;
     };
     uint32_t now = 1000;
@@ -575,6 +577,8 @@ void testMciWnd(const std::filesystem::path &tmp) {
     CHECK(w != 0);
     CHECK(process.sendMessage(w, 0x46a, 0, 0) == 524); // not ready
     CHECK(process.sendMessage(w, 0x499, 0, h.text("C:\\NONE.AVI")) == 275);
+    std::ofstream(tmp / "text.avi") << "not a movie";
+    CHECK(process.sendMessage(w, 0x499, 0, h.text("C:\\TEXT.AVI")) == 296);
     // Opened: the window takes the movie's size and shows its first frame.
     CHECK(process.sendMessage(w, 0x499, 0, h.text("C:\\MOVIE.AVI")) == 0);
     CHECK(process.window(w)->width == 8 && process.window(w)->height == 4 && shown == 0xff0000);
