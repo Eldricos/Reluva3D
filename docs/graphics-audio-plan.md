@@ -1,0 +1,265 @@
+# Windows 95 and 98 graphics and audio: plan
+
+## Goal
+
+A game of the Windows 95 and 98 years, run by its own program in the
+[x86 emulator](common/x86/README.md), finds the graphics and sound
+libraries it was written for, whichever of them it chose. "Done" is:
+
+- **DirectX 1 to 7**: every graphics and sound interface of each version
+  answers, and each method either works or returns a documented result.
+  None ends the run.
+- **Glide 2 and 3** in full, and the earlier Glide of the first Voodoo
+  games.
+- **OpenGL 1.1**, and the cut-down OpenGL drivers games shipped.
+- **Windows' own**: WinG, WINMM's MIDI, mixer and wave functions, and the
+  Audio Compression Manager.
+- **3D sound**: DirectSound 3D with EAX 1 and 2, and A3D 1 to 3.
+- **The card makers' own 3D libraries**, each only where a game needs it
+  and a source [CONTRIBUTING.md](../CONTRIBUTING.md) allows describes it.
+
+The years covered are 1995 to 1999, by a library's release. DirectX 8
+(2000), OpenAL, EAX 3 and later, and Voodoo 4 and 5 are outside them. So
+are DOS programs' libraries (`glide2x.ovl`, VESA), as the emulator runs
+32-bit Windows code.
+
+This is about games hosted in the emulator. Engines rewritten from
+scratch draw through `src/graphics/gfx3d.h` and play through `src/audio/`,
+and need none of it.
+
+### What there is
+
+Read from the source at `5e437594`, December 2026. "Ends the run" is what
+the COM host does when a method isn't stood in for
+(`src/emulation/x86/com.cpp`).
+
+| System | There now | Missing |
+|---|---|---|
+| DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma | 8-bit modes aren't offered by default (an engine can add them); overlays and FourCC formats; clip lists; `BltBatch`, `EnumSurfaces`, `EnumAttachedSurfaces`, `GetSurfaceFromDC`, private data and mode tests end the run; `DirectDrawEnumerateW` |
+| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, textures | `Begin`, `Vertex`, `End`, current viewports, light states, `TransformVertices` and `Pick` end the run; lights are kept, not lit with; no Ramp device listed |
+| **Direct3D 3 (DirectX 6)** | Nothing: only its DirectDraw 4 | The whole version: `IDirect3D3`, its device, viewport, material and vertex buffers |
+| Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending | `ProcessVertices`, strided draws, clip planes, `GetLight`, `GetInfo` and `ComputeSphereVisibility` end the run |
+| The rasterizer, for all of them | Software and GPU, 565 to 8888 textures | **Stencil buffers** (a clear's stencil value is ignored), **compressed textures** (DXT1 to 5), palettized textures aren't listed, bump mapping, anisotropic filtering |
+| Direct3D Retained Mode | What LEGO Island calls | Mesh builders, animations, `.x` files, textures from files, move callbacks |
+| Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
+| Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
+| **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |
+| **OpenGL** | Nothing | `opengl32.dll`, GDI's pixel formats, the MiniGLs |
+| **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
+| **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
+| DirectSound | Playback, 3D buffers and listener | PCM only; `IDirectSoundNotify`, `IKsPropertySet` and capture aren't found; no hardware buffers reported; `DirectSoundEnumerateW` |
+| **EAX** | Nothing | EAX 1 and 2 |
+| **DirectMusic** | A player of its files for `age`, and a DLS synthesizer | The COM objects a hosted program asks for |
+| A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
+| WINMM wave out | Open, write, reset, volume, callbacks | `waveOutPause`, `waveOutRestart`, `waveOutGetPosition`, `waveOutGetVolume`, `waveOutBreakLoop`; wave in |
+| **WINMM MIDI** | Reports no MIDI device | Any music at all: `midiOutOpen`, `midiOutShortMsg`, streams |
+| WINMM, the rest | `mciSendCommandA` for CD audio, joysticks, `mmio` | The mixer functions, `PlaySound`, `mciSendStringA`, MCI's wave, MIDI and movie devices, `MCI_NOTIFY` |
+| **Audio Compression Manager** | Nothing | `msacm32.dll`, for ADPCM and other compressed waves |
+| DirectShow (ActiveMovie) | Nothing | A program's films and MP3 music through `quartz.dll` |
+
+Miles, Smacker, Bink, QMixer and the like need no work of their own: they
+ship with their games and run in the emulator, on the systems above.
+
+## Phases
+
+Each phase is a pull request or more of its own, one topic each
+([COMMIT_STANDARD.md](COMMIT_STANDARD.md#pull-requests)). Each ends with:
+
+- suites in `tests/common/` that call the interface as a program would,
+  with data made in the test, and are listed in the root `CMakeLists.txt`;
+- its page in `docs/common/`, new or changed, saying what is supported,
+  what isn't, and the source and confidence of each fact;
+- the tests, style tools and docs checks of
+  [AGENTS.md](../AGENTS.md#before-you-finish) passing;
+- the games already hosted drawing and sounding as before: their
+  records unchanged, or each change explained.
+
+### 1. Groundwork (next)
+
+- **What games need.** `reluva-tool pe-info` already lists a program's
+  imports. A new command goes through a game's folder and names the
+  graphics and sound libraries each program imports or loads by name, the
+  COM interfaces whose IDs it holds, and which of those Reluva has. Run on
+  the games to hand, its list decides the order of phases 7 and 9.
+- **No surprises.** A test calls each method of each DirectX interface,
+  and lists those that end the run. The list only gets shorter.
+- **One way to add them all.** A shared set-up gives a process every
+  library here, so each game's host doesn't choose and wire its own.
+- **A small fault.** `DirectDraw::invoke` in
+  `src/emulation/x86/directx/ddraw.cpp` waits for the draws on every call,
+  just before the test meant to spare the GPU that wait.
+
+Done when: the command and the test run, and the hosted games start through
+the shared set-up.
+
+### 2. DirectX 6, and the rasterizer's gaps
+
+The one DirectX version missing, and what it brought.
+
+- Direct3D 3's interfaces, on the Direct3D 7 device as Direct3D 2's are:
+  its device, viewport, material, lights and vertex buffers.
+- Stencil buffers: the formats, clears, tests and operations.
+- DXT1 to DXT5 textures, palettized and luminance textures, bump mapping.
+- Each in the software rasterizer first, then the same in the GPU's, and
+  the two compared in the tests.
+
+Done when: a test program draws a stencilled, multitextured, compressed
+scene through Direct3D 3, the same in software and, within a rounding step,
+on the GPU.
+
+### 3. The rest of DirectDraw and Direct3D 1 to 7
+
+- Every method on phase 1's list: overlays with YUY2 and UYVY, clip
+  lists, surface enumeration, private data, `Begin` to `End`, light
+  states, `ProcessVertices`, strided draws, clip planes.
+- Direct3D 1 and 2 lights, and the Ramp device for 8-bit games.
+- 8-bit display modes offered where a game wants them.
+- Retained Mode's mesh builders, animations and `.x` files.
+
+Done when: phase 1's list is empty for DirectDraw and Direct3D.
+
+### 4. DirectSound in full, and EAX
+
+- `IDirectSoundNotify`, needed by programs that stream by events.
+- `IKsPropertySet`, then EAX 1 and 2 over it: the environments, their
+  reverb, and EAX 2's occlusion and obstruction, on the mixer's reverb
+  and filters ([mixer.md](common/audio/mixer.md)).
+- Hardware buffers reported where a program will only then use 3D.
+- Capture, as a machine with no microphone.
+- Need for Speed III has a DirectSound of its own. Moving it to this one
+  is a change apart, once this one does all it does.
+
+Done when: a test streams by notifications, and hears a source reverberate
+by its EAX environment.
+
+### 5. MIDI, and the rest of WINMM
+
+- **A MIDI device**: `midiOut` and `midiStream` on the DLS synthesizer
+  ([dls.md](common/audio/dls.md)).
+- **Instruments of Reluva's own**: a General MIDI set, its 128
+  instruments and drums generated by code from waveforms and envelopes
+  written here, with no recording from anyone else's set. A player who has
+  Windows' `gm.dls` can choose it instead, for the sound the games had.
+- MCI's sequencer, wave and movie devices, `mciSendStringA` and
+  `MCI_NOTIFY`; `PlaySound`.
+- The mixer functions, on the game's own volumes, never the computer's.
+- What wave out lacks; wave in, as a machine with none.
+- The Audio Compression Manager: PCM conversion, Microsoft and IMA ADPCM,
+  then others as games need them.
+
+Done when: a test plays a MIDI stream it made on Reluva's own instruments,
+hears its notes, and gets its callbacks on time.
+
+### 6. OpenGL
+
+- `opengl32.dll`: OpenGL 1.1's functions and `wgl`'s, GDI's pixel format
+  functions, and `glu32.dll`'s.
+- The extensions games of the time looked for, multitexture first.
+- Drawn by the DirectX rasterizer's pixel code, software and GPU, once
+  phase 2 has given it stencil. Its set-up differs: OpenGL's pixel centres
+  and depth range.
+- The MiniGLs (3dfx's and others') are this library under another name,
+  offering less.
+
+Done when: a test program draws a lit, textured, blended scene with lists
+and vertex arrays, in software and on the GPU.
+
+### 7. The rest of Glide
+
+- `glide.dll` with `sst1init.dll`, as the first Voodoo games used it: a
+  front end over the same board as Glide 2's.
+- The three functions that do nothing, and the extensions the scan of
+  phase 1 finds in use.
+- The Glide stand-in offered to any hosted game, not only through Need for
+  Speed's host.
+
+Done when: a test draws through `glide.dll`, and Glide has no stubs but
+the splash screen.
+
+### 8. DirectMusic, A3D and films
+
+- DirectMusic's COM objects (DirectX 6.1 and 7) over the player there is
+  ([directmusic.md](common/audio/directmusic.md)): loader, performance,
+  segments, ports, and plain MIDI files.
+- A3D 1, an extension of DirectSound, and A3D 2's objects; then Doppler,
+  cones, occlusion and reflections heard.
+- DirectShow's filter graph for playing a file: its films and sound
+  through Reluva's own decoders.
+
+Done when: a test plays a segment through DirectMusic, and a source heard
+through A3D 1 and 2 as through 3.
+
+### 9. WinG, DCI and the card makers' libraries
+
+- WinG and DCI first: small, documented by Microsoft, and on the GDI and
+  DirectDraw there is.
+- Then each card maker's library, one at a time, only when a game that
+  Reluva is to run needs it, has no other renderer as good, and an
+  allowed source describes it. The likely order: S3D, PowerSGL, ATI's 3D
+  CIF, Rendition's two, MeTaL, Matrox's MSI. Creative's CGL and the NV1's
+  come last.
+
+Done when: WinG and DCI are tested, and each other library is either in or
+has its reason here.
+
+### Order
+
+```text
+1 ─┬─ 2 ─┬─ 3
+   │     └─ 6
+   ├─ 4 ─── 8
+   ├─ 5 ─── 8
+   ├─ 7
+   └─ 9
+```
+
+Phases 2 and 4 come first after the groundwork: DirectX 6 is the only
+DirectX version missing, and DirectSound is what most games play through.
+MIDI is next, as games with it have no music at all now.
+
+### Risks
+
+- **Few games to check against.** Most of this has no game in Reluva yet,
+  so its confidence stays *published* until one runs. Phase 1's scan is to
+  find games for it.
+- **Newer programs need more than libraries.** The emulator has no SSE or
+  3DNow!, and doesn't dispatch exceptions
+  ([README.md](common/x86/README.md#what-reluva-supports)). A game may
+  stop there first.
+- **The card makers' documents** may not be public, or not on terms
+  Reluva can use. A library with none waits.
+- **The test suite's time.** `tests/common/windows.cpp` is large already:
+  new systems get suites of their own.
+
+### Sources
+
+| For | From |
+|---|---|
+| DirectX, WINMM, ACM, WinG, DCI | Microsoft's SDK documentation and headers |
+| OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
+| Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); an SDK of the `glide.dll` years is still to be found |
+| EAX, A3D | Creative's and Aureal's SDK documentation; which copies may be used is to be settled before phases 4 and 8 |
+| Card makers' libraries | Not found yet, one by one in phase 9 |
+
+No code or notes come from Wine, dgVoodoo, nGlide, Mesa or any other
+implementation, nor from 3dfx's released Glide source.
+
+DirectX's dates are Microsoft's:
+[6.0, August 1998](https://news.microsoft.com/1998/08/07/microsoft-ships-final-release-of-directx-6-0/),
+[7.0, September 1999](https://news.microsoft.com/1999/09/22/microsoft-ships-final-release-of-directx-7-0/).
+A3D 1 as an extension of DirectSound, and 2 as an engine of its own, is
+[Aureal's account of June 1999](https://combatsim.com/memb123/htm/june99/sound-api.htm).
+EAX 1 (1998) and 2 (1999) are dated by
+[Wikipedia](https://en.wikipedia.org/wiki/Environmental_Audio_Extensions).
+The card makers' libraries, and `glide.dll` as the first games' Glide, are
+from search summaries of [VOGONS](https://www.vogons.org/viewtopic.php?p=1086213)
+threads that couldn't be opened, and are to be checked.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | Stop at DirectX 7 | DirectX 8 came out in 2000, replaces DirectDraw and adds shaders: a project of its own |
+| December 2026 | MIDI plays on a set of instruments Reluva makes itself, or on the player's own DLS file | Windows' `gm.dls` isn't ours to ship or copy from, but its layout and General MIDI's list are published, so a set of our own can fill the same place. It won't sound the same, so the player's file stays a choice. If our own set proves too poor, the player's file is the way |
+| December 2026 | Card makers' libraries only as games need them, for now | Most games that used one also had Direct3D or Glide *(to be checked by phase 1's scan)*, and their documents are scarce |
+| December 2026 | Proposed: OpenGL drawn by the DirectX rasterizer's pixel code, not passed to the computer's own OpenGL | The same picture on every machine, testable without a GPU, and macOS's OpenGL is deprecated |

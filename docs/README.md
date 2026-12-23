@@ -7,6 +7,7 @@ requirements, building, running and contributing. The rest is here.
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Notes for working on Reluva: build options, tests, the render check, shaders, IDEs, troubleshooting |
 | [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
+| [graphics-audio-plan.md](graphics-audio-plan.md) | Plan for the graphics and sound systems of Windows 95 and 98 games: what there is, what's missing, and in what order |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
