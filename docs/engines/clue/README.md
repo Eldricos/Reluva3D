@@ -129,9 +129,11 @@ keeping its own dialogs, and in a copy of the CD patched for Clue (whose
 `dialogInfo.res`, the patch's, is beside `Clue.exe`) Cluedo still reads
 its own, from `Data/UK` ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
 Import Game copies an install or the CD whole, with the patch if it's
-added. From the CD it imports Clue: the launcher's choice of language is
-between one game's languages, and Clue and Cluedo are two games to it;
-Cluedo is found in the copy as well.
+added. From the CD it offers English (US) for Clue and English (UK) for
+Cluedo (the two plans share a `languageGroup`), and both are found in
+the copy. A copy imported as Cluedo with the patch has no patch
+dialogs, so Clue, found there as 2.2 too, reads the US 2.0 ones: they
+differ from the patch's only in "Entering the mansion ...".
 
 ## Where it stands
 

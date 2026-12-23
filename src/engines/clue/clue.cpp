@@ -231,6 +231,7 @@ public:
             plan.addPatchLabel = "Add Patch...";
             plan.addPatchTooltip = "The 2.2 patch, unzipped: its Patch.exe, or any file beside it";
             plan.addFolderLabel.clear();
+            plan.languageGroup = "clue"; // the CD's Clue and Cluedo: one game, chosen by its language
             plans.push_back(std::move(plan));
         }
         // The US game first: the CD's default.

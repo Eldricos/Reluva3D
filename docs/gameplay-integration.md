@@ -2292,8 +2292,9 @@ files not yet recorded.
 - **Tested** by nfs.unit.detection's "voodoo3 patch" (made-up DLLs of
   each size: recognised, applied to a game's folder from the CD, and to
   an import from a file in the patch's folder) and clue.unit.detection's
-  "import" (the CD's plans; what isn't the patch refused; Cluedo's own
-  dialogs read in a copy of the CD patched for Clue).
+  "import" (the CD's plans, offered as one game's two languages; what
+  isn't the patch refused; Cluedo's own dialogs read in a copy of the CD
+  patched for Clue).
   Clue's patch can't be made up (it's known by its `Clue.exe`'s hash):
   `reluva-tool import` of a made-up 2.0 install with the real patch
   (`-patch <its Patch.exe>`, and its folder) gave Clue 2.2 with the eight

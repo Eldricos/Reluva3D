@@ -204,7 +204,10 @@ the CD, not broken, and how to get it.
   into a folder of their own. For several install languages, one plan
   each, the default first: the same engine, game ID and platform, a
   language code of its own, and every file needed to play in it, the shared
-  ones too. The launcher offers a choice when there are two or more. While
+  ones too. The launcher offers a choice when there are two or more. A
+  game sold under another name in another country has a game ID of its
+  own: its plans share an `ImportPlan::languageGroup`, and are offered as
+  languages of one game (Clue's CD, with Clue and Cluedo). While
   something the game can't play without is missing,
   `ImportPlan::incomplete` says what, as a sentence for the player, and
   Import Game waits for it; empty, the import can go ahead.

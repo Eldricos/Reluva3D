@@ -1417,6 +1417,8 @@ void Launcher::drawImport() {
                     _importLanguages[_importLanguage] = std::move(*_importPlan);
                     _importPlan = _importLanguages[index];
                     _importLanguage = index;
+                    // A group's games have IDs of their own, and the folder is named after it.
+                    _importDest = freeGameFolder(_importDest.parent_path(), _importPlan->game.gameId);
                 }
                 if (selected)
                     ImGui::SetItemDefaultFocus();

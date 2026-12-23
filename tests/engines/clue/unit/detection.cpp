@@ -118,6 +118,7 @@ void testImport(const std::filesystem::path &tmp) {
         return;
     CHECK(plans[0].game.gameId == "clue" && plans[0].files.size() == 3 && plans[0].addPatchLabel == "Add Patch...");
     CHECK(plans[1].game.gameId == "clue-uk" && plans[1].addPatchLabel == "Add Patch...");
+    CHECK(importLanguageChoices(plans) == std::vector<size_t>({0, 1}));
     std::string message;
     CHECK(!clue->addToImport(plans[0], cd, message) && message.find("2.2") != std::string::npos);
     const auto unpatched = tmp / "unknown";
