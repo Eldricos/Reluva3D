@@ -511,7 +511,9 @@ public:
         GameOption network;
         network.key = "network";
         network.label = "Network Play";
-        network.tooltip = "Disable network access to allow local manual and focus-loss suspension.";
+        network.tooltip = "On: multiplayer over the network, and the game never pauses, even when its window loses "
+                          "focus, as a game on the network can't wait. Off: no multiplayer, and Pause/Break or "
+                          "leaving the window pauses it.";
         network.choices = {{"on", "On"}, {"off", "Off (Local Pause Available)"}};
         return {joystick, drawing, size, smoothing, rate, widescreen, levels, network};
     }
@@ -525,8 +527,11 @@ public:
             caps.nativeControls = NativeControls::kSynced;
         }
         caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
-        caps.fpsRestriction =
-            "Frame rate is controlled by the Sith Frame rate option; a second limiter can interfere with guest timing.";
+        // Offered, but only offline (Player::pause): the reason says so.
+        caps.pauseRestriction = "Pausing, with Pause/Break or by leaving the window, works only with the Network "
+                                "Play setting Off.";
+        caps.fpsRestriction = "The game's own Frame Rate setting paces it; a second limit on top would upset the "
+                              "game's timing.";
         return caps;
     }
 

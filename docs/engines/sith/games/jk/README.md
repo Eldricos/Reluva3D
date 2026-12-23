@@ -115,7 +115,11 @@ finds the games hosted by other copies of Reluva on the local network
 and on the same machine; for a host further away, set `joinaddress` in
 the game's section of `reluva.ini` to its address (`host` or
 `host:port`). A host's router has to pass UDP port 47624 on to it for
-players from outside.
+players from outside. The launcher's *Network Play* setting (on by
+default) set to Off leaves the network out: no multiplayer, but the game
+then pauses, with Pause/Break or when its window loses focus. With it on
+the game never pauses, since a game on the network can't wait; the
+game's details say so under Reluva Capabilities.
 
 A game controller is the game's joystick, and a second (a pad, or else
 a racing wheel) its second. As

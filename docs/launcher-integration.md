@@ -309,6 +309,9 @@ load. Never write to a save to resume it. See
 - Set `manualPause` (Pause/Break) only after checking audio, held
   controls, timers, animation, physics, and quitting while paused. See
   [Pause and timing](gameplay-integration.md#pause-and-timing).
+- Where it's offered only in some modes, `pauseRestriction` says which:
+  the details panel shows it beside *Available in eligible modes* (Jedi
+  Knight and Mysteries of the Sith: only with *Network Play* Off).
 
 ### Frame rate
 
