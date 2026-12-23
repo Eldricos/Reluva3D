@@ -71,6 +71,16 @@ are filled in (`movielines=keep` keeps them). Exit Game goes back to the launche
 pad's rumble (`forcefeedback=off` leaves it out); `wheelpedals=2,3` names a wheel's
 accelerator and brake axes if they aren't found.
 
+The window title can show the version, `27, 2.0`: the file version in
+`nfs3.exe`'s version resource. Verify Game Files checks the release's files and
+the install's `.viv` archives; in an import, or the CD, it reads every music file
+and movie too. The cars and tracks once offered as downloads for the game aren't
+offered as an expansion: they were single cars and tracks, not a release Reluva
+can recognise, and *Add Expansion...* says a car's folder isn't one it knows. The
+game reads every car folder in `GameData/CarModel` itself
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), Added cars), but a car added
+there hasn't been tried in Reluva.
+
 ### H-pattern shifters and clutch
 
 Reluva's controller profile can expose an H-pattern shifter to the hosted game

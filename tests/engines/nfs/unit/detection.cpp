@@ -63,6 +63,30 @@ void makeRenderer(const stdfs::path &file, bool glide3) {
     touch(file, bytes);
 }
 
+// A car downloaded for NFS III, a folder for GameData/CarModel, isn't an
+// expansion: Add Expansion says so, and addons offers none.
+void testDownloadedCar(const stdfs::path &tmp) {
+    const MetaEngine *engine = findEngine("nfs");
+    if (!engine)
+        return test::fail("nfs isn't registered");
+    const stdfs::path install = tmp / "install";
+    makeInstall(install);
+    CHECK(engine->addons("nfs3", install).expansion == AddonStatus::kUnsupported);
+    const stdfs::path car = tmp / "download/Ncar";
+    touch(car / "car.viv", "BIGF");
+    touch(car / "readme.txt", "A car for GameData/CarModel.");
+    const auto found = engine->detect(install);
+    CHECK(!found.empty());
+    ImportPlan plan;
+    plan.game = found.empty() ? DetectedGame{} : found.front();
+    std::string message;
+    for (const stdfs::path &picked : {car, car / "car.viv", tmp / "download"}) {
+        message.clear();
+        CHECK(!engine->addToImport(plan, picked, message) && message.find("not ") == 0);
+    }
+    CHECK(plan.files.empty());
+}
+
 // NFS III's Voodoo3 patch: recognised in the install, applied from the CD
 // to a game's folder, and to an import from its own folder.
 void testVoodoo3Patch(const stdfs::path &tmp) {
@@ -436,6 +460,7 @@ static const reluva::test::Suite
                                      {"detection", [](const stdfs::path &tmp) { testDetection(tmp); }},
                                      {"import", [](const stdfs::path &tmp) { testImport(tmp); }},
                                      {"voodoo3 patch", [](const stdfs::path &tmp) { testVoodoo3Patch(tmp); }},
+                                     {"downloaded car", [](const stdfs::path &tmp) { testDownloadedCar(tmp); }},
                                      {"folders", [](const stdfs::path &tmp) { testFolders(tmp); }},
                                      {"listings", [](const stdfs::path &tmp) { testListings(tmp); }},
                                      {"game files", [](const stdfs::path &tmp) { testGameFiles(tmp); }},
