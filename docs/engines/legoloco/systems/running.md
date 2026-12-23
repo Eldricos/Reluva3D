@@ -405,9 +405,37 @@ calls named were seen made, from the addresses given:
   `[CLIENT]` `NextId`, `[MOUSE]` `Setting1`, `[USER]` `Name`. The installer writes the folder it
   installed to into them (`C:\Program Files\LEGO Media\Constructive\LEGO
   LOCO\...`); the CD's copy names `d:\loco\...`.
+- The language, `[Locale]`'s `Language` (`0x4463c0`): `DANISH`, `DUTCH`,
+  `ENGLISH`, `FRENCH`, `GERMAN`, `ITALIAN`, `NORWEGIAN`, `SPANISH` or
+  `SWEDISH`, matched with case. Without one (it reads `NONE` then, as from
+  the CD's copy) or with another word, it goes by Windows' own language
+  (`GetSystemDefaultLCID`), and English where that's none of the nine
+  *(from the code)*.
+
+### The setup
+
+The CD's InstallShield setup asks for one of its nine languages
+(`setup.lid`, English the default) *(seen, not traced)*. Its script,
+`setup.ins`, names what it writes; its order there, and that it's run so,
+is *(inferred)*:
+
+- the game's files, by the list in `data1.cab`: `Exe`, `art-res` and
+  `Video`, all but the layout `art-res\SAVEGAME\BUSYTOWN.SAV`, which the
+  list leaves out, and the licences and `LEGO.ICO` from the CD's top;
+- into `Exe\LEGO.INI`: the folders it installed to (`[DIRECTORIES]`
+  `Res` and `ResFile`, `[Video]` `Dir`) and `[Locale]` `Language`, one of
+  the nine words above;
+- the registry's `Path`, a shortcut, the screen saver, Winsock 2
+  (`ws2setup.exe`), DCOM and DirectX Media.
+
+No patch or expansion for the game was found.
 
 ## In Reluva
 
+- `src/engines/legoloco/legoloco.cpp`: Import Game copies what the
+  setup does, and writes its `[Locale]` into `Exe\LEGO.INI` for the
+  language chosen; its folders are left the CD's, as Reluva names its own
+  at each start (below).
 - `src/engines/legoloco/host/game_process.cpp`: `GameProcess` sets up the
   process:
   - the game's folder is drive C:, the program `C:\Exe\Loco.exe`, and what

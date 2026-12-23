@@ -9,6 +9,7 @@
 #include "engines/legoloco/host/player.h"
 
 #include "audio/mixer.h"
+#include "common/detection.h"
 #include "common/fs.h"
 #include "common/meeting.h"
 #include "common/portmap.h"
@@ -20,6 +21,7 @@
 #include <cctype>
 #include <cstdio>
 #include <fstream>
+#include <iterator>
 #include <memory>
 #include <string>
 #include <vector>
@@ -76,45 +78,109 @@ const std::vector<GameVariant> kFallback = {
      {{"Exe/Loco.exe", "", -1}, {"art-res/resource.RFH", "", -1}}},
 };
 
+// The CD setup's languages, its default first (setup.lid), each with the
+// word it writes into Exe/LEGO.INI's `[Locale] Language=` (setup.ins) and
+// loco.exe reads (0x4463c0).
+struct SetupLanguage {
+    const char *code;
+    const char *word;
+};
+constexpr SetupLanguage kSetupLanguages[] = {{"en", "ENGLISH"},   {"da", "DANISH"},  {"nl", "DUTCH"},
+                                             {"fr", "FRENCH"},    {"de", "GERMAN"},  {"it", "ITALIAN"},
+                                             {"no", "NORWEGIAN"}, {"es", "SPANISH"}, {"sv", "SWEDISH"}};
+
+std::string trimmed(std::string s) {
+    const auto space = [](unsigned char c) { return std::isspace(c) != 0; };
+    s.erase(std::find_if_not(s.rbegin(), s.rend(), space).base(), s.end());
+    s.erase(s.begin(), std::find_if_not(s.begin(), s.end(), space));
+    return s;
+}
+
 // The language the installer chose, from Exe/LEGO.INI's `[Locale]
-// Language=` (ENGLISH, GERMAN...: the nine words loco.exe holds), as a
-// language code; "" where it says none, as on the CD.
+// Language=`, as a language code; "" where it says none, as on the CD.
 std::string installedLanguage(const std::filesystem::path &dir) {
     const auto ini = fs::findFile(dir, "Exe/LEGO.INI");
     if (!ini)
         return {};
     std::ifstream in(*ini);
-    const auto lower = [](std::string s) {
-        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
-        return s;
-    };
-    const auto trim = [](std::string s) {
-        const auto space = [](unsigned char c) { return std::isspace(c) != 0; };
-        s.erase(std::find_if_not(s.rbegin(), s.rend(), space).base(), s.end());
-        s.erase(s.begin(), std::find_if_not(s.begin(), s.end(), space));
-        return s;
-    };
-    static const std::vector<std::pair<std::string, std::string>> kCodes = {
-        {"danish", "da"},  {"dutch", "nl"},     {"english", "en"}, {"french", "fr"}, {"german", "de"},
-        {"italian", "it"}, {"norwegian", "no"}, {"spanish", "es"}, {"swedish", "sv"}};
     bool locale = false;
     std::string line;
     while (std::getline(in, line)) {
-        line = trim(line);
+        line = trimmed(line);
         if (!line.empty() && line.front() == '[') {
-            locale = lower(line) == "[locale]";
+            locale = fs::toLower(line) == "[locale]";
             continue;
         }
         const size_t eq = line.find('=');
-        if (!locale || eq == std::string::npos || lower(trim(line.substr(0, eq))) != "language")
+        if (!locale || eq == std::string::npos || fs::toLower(trimmed(line.substr(0, eq))) != "language")
             continue;
-        const std::string word = lower(trim(line.substr(eq + 1)));
-        for (const auto &[name, code] : kCodes)
-            if (word == name)
-                return code;
+        const std::string word = fs::toLower(trimmed(line.substr(eq + 1)));
+        for (const SetupLanguage &language : kSetupLanguages)
+            if (word == fs::toLower(language.word))
+                return language.code;
         return {};
     }
     return {};
+}
+
+// The game's own files, by name: on the CD and in an install alike.
+bool hasGame(const std::filesystem::path &dir) {
+    return fs::findFile(dir, "Exe/Loco.exe") && fs::findFile(dir, "art-res/resource.RFH");
+}
+
+// The CD: its setup beside the game's files.
+bool isCd(const std::filesystem::path &dir) {
+    return fs::findFile(dir, "SETUP.EXE") && fs::findFile(dir, "data1.cab");
+}
+
+// What the CD's setup copies, by the file list in its data1.cab: Exe,
+// art-res and Video whole, but for the layout BUSYTOWN.SAV, which the list
+// leaves out; the licences and LEGO.ICO from the top. Not the setup,
+// DirectX or Winsock 2's installer.
+bool setupCopies(const std::string &relative) {
+    const std::string name = fs::toLower(relative);
+    const size_t slash = name.find('/');
+    if (slash == std::string::npos)
+        return name == "directx media license.txt" || name == "eula.doc" || name == "license.doc" ||
+               name == "license.txt" || name == "lego.ico";
+    const std::string top = name.substr(0, slash);
+    return top == "exe" || top == "video" || (top == "art-res" && name != "art-res/savegame/busytown.sav");
+}
+
+// The CD's Exe/LEGO.INI with the language chosen, as its setup leaves it
+// (setup.ins). The folders it names stay the CD's: the engine names its
+// own as the game runs (GameProcess::writeIni).
+std::string withLanguage(const std::filesystem::path &cd, const char *word) {
+    std::string ini;
+    if (const auto file = fs::findFile(cd, "Exe/LEGO.INI")) {
+        std::ifstream in(*file, std::ios::binary);
+        ini.assign(std::istreambuf_iterator<char>(in), {});
+    }
+    std::string out;
+    bool locale = false;
+    for (size_t at = 0; at < ini.size();) {
+        size_t end = ini.find('\n', at);
+        end = end == std::string::npos ? ini.size() : end + 1;
+        const std::string line = ini.substr(at, end - at);
+        at = end;
+        const std::string bare = trimmed(line);
+        if (!bare.empty() && bare.front() == '[')
+            locale = fs::toLower(bare) == "[locale]";
+        if (!locale)
+            out += line;
+    }
+    if (!out.empty() && out.back() != '\n')
+        out += "\r\n";
+    return out + "[Locale]\r\nLanguage=" + word + "\r\n";
+}
+
+// What Import Game offers beside the plan: no patch (none is known), and
+// the game's other half, the CD or an install.
+void importLabels(ImportPlan &plan) {
+    plan.addPatchLabel.clear();
+    plan.addFolderLabel = "Add CD or Installed Game...";
+    plan.addFolderTooltip = "Copy the game's CD too, or a folder its setup installed it to: the files the plan "
+                            "lacks are taken from it";
 }
 
 /**
@@ -322,6 +388,60 @@ public:
             if (!language.empty())
                 game.language = language;
         return found;
+    }
+
+    // From the CD, a plan for each of its setup's languages, English first:
+    // the files its setup copies, and its LEGO.INI saying the language.
+    // From an install, the folder whole, the player's own layouts and
+    // postcards with it.
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        if (!hasGame(source))
+            return {};
+        DetectedGame game{id(), id(), "LEGO Loco", "en", "windows"};
+        if (const std::vector<DetectedGame> found = detect(source); !found.empty())
+            game = found[0];
+        else if (const std::string language = installedLanguage(source); !language.empty())
+            game.language = language; // another release's files: their language all the same
+        if (!isCd(source)) {
+            ImportPlan plan;
+            plan.game = game;
+            addFolderToImport(plan, source);
+            plan.notes.push_back("The game as its setup installed it, with the layouts and postcards kept there.");
+            importLabels(plan);
+            return {plan};
+        }
+        std::vector<ImportPlan> plans;
+        for (const SetupLanguage &language : kSetupLanguages) {
+            ImportPlan plan;
+            plan.game = game;
+            plan.game.language = language.code;
+            ImportPlan::File setting({}, "Exe/LEGO.INI", 0);
+            setting.text = withLanguage(source, language.word);
+            setting.size = setting.text->size();
+            plan.files.push_back(setting);
+            addFolderToImport(plan, source, {}, {}, setupCopies);
+            plan.notes.push_back("The CD's game files, as its setup copies them; not the setup or DirectX.");
+            importLabels(plan);
+            plans.push_back(std::move(plan));
+        }
+        return plans;
+    }
+
+    // The game's other half: the files the plan lacks, from its CD (those
+    // its setup copies) or from an install (everything).
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        if (!hasGame(file)) {
+            message = "not LEGO Loco's CD, nor a folder its setup installed it to";
+            return false;
+        }
+        const size_t added =
+            isCd(file) ? addFolderToImport(plan, file, {}, {}, setupCopies) : addFolderToImport(plan, file);
+        if (added == 0) {
+            message = "its files are being copied already";
+            return false;
+        }
+        plan.notes.push_back(std::to_string(added) + " more files from " + file.filename().string() + ".");
+        return true;
     }
 
     // The program's own icon (the LEGO logo), then the LEGO.ICO the CD and

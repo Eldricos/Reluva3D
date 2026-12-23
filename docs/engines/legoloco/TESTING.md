@@ -15,6 +15,7 @@ files):
 | `legoloco.unit.detection` | Recognising the game: an empty folder, and the right names with other contents, aren't it |
 | `legoloco.unit.easter_eggs` | `EE.INI`'s two sections, read key by key until one is missing; the area arrangements and their index |
 | `legoloco.unit.game_files` | A copy's files: the resources' names from an executable's string table, finding a resource by number, and the frames' width; the save folder's `LEGO.INI` made from the copy's, then kept with what was written into it |
+| `legoloco.unit.import` | Import Game on a made-up CD and install: a plan for each of the setup's languages, English first, with the files the setup copies and not its own, and `LEGO.INI` written with the language; an install copied whole in its own language; the CD and an install together; a folder that isn't the game |
 | `legoloco.unit.postcards` | Postcards: a card read back with its names, message, stamp, background and stickers; refusing a damaged one; the clip art's names in each category |
 | `legoloco.unit.resources` | The resource file: reading its index and entries by name, unpacking a compressed entry, and refusing damaged ones |
 
@@ -167,6 +168,14 @@ one), each with a name of its own (`LEGO.INI`'s `[USER]` `Name`):
 - One copy leaving (closing its window, then the arrow): it goes back to
   the front screen, and the other plays on. With the host leaving, the
   other plays on as the host, and the one that left can join again.
+
+Import Game, from the CD (or a copy of it):
+
+- The language choice lists the setup's nine, English first. Imported
+  in one, the game's details show that language, and it starts.
+- From an install, the game comes with its own language, layouts and
+  postcards. *Add CD or Installed Game...* on the CD's plan, with the
+  install, takes the player's own files too.
 
 In the data viewer (`reluva-viewer <folder>`):
 

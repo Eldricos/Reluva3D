@@ -68,6 +68,16 @@ In the launcher ([the checklist](../../launcher-integration.md#checklist)):
 - **Discs Needed and Missing content** don't apply: an install has the
   CD's `Exe`, `art-res` and `Video` whole, and the game reads its files
   from there, through `Exe/LEGO.INI` *(inferred)*.
+- **Import Game:** from the CD, in any of its setup's nine languages,
+  English first: the files its setup copies (`Exe`, `art-res` and
+  `Video`, but for the layout `BUSYTOWN.SAV`, which its list leaves out,
+  and the licences and `LEGO.ICO` from the top; not the setup, DirectX
+  or Winsock 2's installer), and its `Exe/LEGO.INI` with `[Locale]
+  Language=` the language chosen, as the setup writes it. From an
+  install, the folder whole, its layouts and postcards with it. *Add CD
+  or Installed Game...* takes the files a plan lacks from the other
+  ([systems/running.md](systems/running.md#the-setup)).
+- **Patches and expansions:** none is offered: none was found.
 - **Manual and Documents** offers nothing: an install holds no readme or
   manual, only Microsoft's licences for what the setup installs
   (`LICENSE.TXT`, Winsock 2's; `EULA.doc`, DCOM's; `license.doc` and

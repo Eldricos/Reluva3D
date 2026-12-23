@@ -51,11 +51,12 @@ reluva_add_engine_tests(legoloco
         ${tests}/unit/detection.cpp
         ${tests}/unit/easter_eggs.cpp
         ${tests}/unit/game_files.cpp
+        ${tests}/unit/import.cpp
         ${tests}/unit/postcards.cpp
         ${tests}/unit/resources.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.boards unit.definitions unit.detection unit.easter_eggs unit.game_files unit.postcards unit.resources engine)
+        unit.boards unit.definitions unit.detection unit.easter_eggs unit.game_files unit.import unit.postcards unit.resources engine)
 
 # Its engine test with the game's own files (tests/engines/legoloco/gamedata.cmake):
 # RELUVA_LEGOLOCO=<the game's install> ctest -L gamedata. See
