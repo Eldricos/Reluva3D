@@ -140,6 +140,16 @@ public:
      */
     virtual void setRelativeMouse(bool on) { (void)on; }
     /**
+     * Puts the system's mouse pointer at a place in the picture, as when a
+     * controller moves a game's pointer, so the two stay together. Ignored
+     * while the mouse is relative or the window isn't focused.
+     * @param x,y in the picture's pixels, as MouseMove events give them.
+     */
+    virtual void warpMouse(int x, int y) {
+        (void)x;
+        (void)y;
+    }
+    /**
      * The first game controller connected, if any: false when there's none.
      * A racing wheel counts too, when no pad is connected (see GamepadState).
      */

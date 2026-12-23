@@ -149,6 +149,7 @@ public:
     void toggleFullscreen() override;
     bool desktopMode(int &width, int &height, int &bits) override;
     void setRelativeMouse(bool on) override;
+    void warpMouse(int x, int y) override;
     void setMouseConfinementAllowed(bool allowed) override {
         _confinementAllowed = allowed;
         refreshMouseConfinement();

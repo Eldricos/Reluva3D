@@ -1279,6 +1279,16 @@ void SdlSystem::setRelativeMouse(bool on) {
     refreshMouseConfinement();
 }
 
+void SdlSystem::warpMouse(int x, int y) {
+    if (!_window || !_renderer || _relativeMouse || !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS))
+        return;
+    // The picture is scaled into the window; the pointer goes where it shows.
+    float wx = 0;
+    float wy = 0;
+    if (SDL_RenderCoordinatesToWindow(_renderer, float(x) + 0.5f, float(y) + 0.5f, &wx, &wy))
+        SDL_WarpMouseInWindow(_window, wx, wy);
+}
+
 // A message box of the window's: the mouse is let go while it shows.
 void SdlSystem::showError(const std::string &title, const std::string &text) {
     if (_window)
