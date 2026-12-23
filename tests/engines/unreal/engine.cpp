@@ -19,6 +19,7 @@
 #include "tests/engines/unreal/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <fstream>
 
@@ -92,9 +93,29 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/unreal/engine.cpp");
 }
 
+// Verify Game Files checks the release's files, then that each package
+// opens. A game Reluva doesn't know is checked for the engine's own
+// packages.
+void verifyTest(const std::filesystem::path &tmp) {
+    const auto makeInstall = [](const std::filesystem::path &dir, const char *ini) {
+        const std::vector<uint8_t> empty = test_data::PackageWriter().build();
+        write(dir / "System" / "Core.u", empty);
+        write(dir / "System" / "Engine.u", empty);
+        writeText(dir / "System" / ini, "[Core.System]\r\nPaths=*.u\r\nPaths=../Textures/*.utx\r\n");
+        write(dir / "Textures" / "Walls.utx", test_data::texturePackage());
+        write(dir / "Textures" / "Floors.utx", test_data::texturePackage());
+    };
+    makeInstall(tmp / "fallen", "DS9.ini");
+    test::checkVerifyGameFiles("unreal", "ds9fallen", tmp / "fallen", "System/Core.u", "Textures/Walls.utx",
+                               "Floors.utx");
+    makeInstall(tmp / "other", "Default.ini");
+    test::checkVerifyGameFiles("unreal", "ue1", tmp / "other", "System/Engine.u", "Textures/Walls.utx", "Floors.utx");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("unreal.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

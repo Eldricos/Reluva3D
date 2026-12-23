@@ -46,7 +46,16 @@ full playthrough's recording has been
 
 ## Inferred
 
-None yet.
+- **Which joystick button is Joy1.** Reluva takes the game's JoyN for the
+  joystick's button N−1 (`joybutton:0` is Joy1), as the names count from
+  one; not yet checked with a joystick against the original
+  ([playing.md](systems/playing.md#the-players-input)).
+- **The keypad's names and codes.** NumPadPeriod, GreyPlus and GreyMinus
+  are DefUser.ini's own; NumPad0-9, GreyStar and GreySlash are taken to
+  be spelt the same way, and each takes part in sync only if the game's
+  Console enum has it. Playing, the keypad reaches the console as
+  Windows' virtual keys (0x60-0x6F), as the enum's other keys do; not
+  yet seen running.
 
 ## Guessed
 

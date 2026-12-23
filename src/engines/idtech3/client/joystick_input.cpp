@@ -29,6 +29,9 @@ void JoystickInput::registerCvars(CvarStore &cvars) {
 }
 
 void JoystickInput::event(const Event &ev) {
+    // The legacy joystick belongs to player one; shared actions can use both.
+    if (ev.type != EventType::kFocusLost && ev.type != EventType::kFocusGained && ev.joyPlayer != 0)
+        return;
     switch (ev.type) {
     case EventType::kJoyButtonDown:
     case EventType::kJoyButtonUp:
@@ -44,33 +47,63 @@ void JoystickInput::event(const Event &ev) {
     case EventType::kJoyHat:
         _hat = ev.joyHat;
         break;
+    case EventType::kFocusLost:
+    case EventType::kFocusGained:
     case EventType::kJoyRemoved:
         _buttons = 0;
         _axes = {};
         _hat = 0;
+        rearm();
         break;
     default:
         break;
     }
 }
 
-JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars) {
+void JoystickInput::rollbackKey(int32_t key, bool down) {
+    if (down)
+        _lastKeys.erase(key);
+    else
+        _lastKeys.insert(key);
+}
+
+JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars, const std::vector<std::string> &reserved,
+                                          const input::BindingAliases &aliases) {
     Frame out;
-    const bool on = cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
+    // Invalid configuration must not prevent neutral rearming or turn rest into movement.
+    const float configured = cvars.value("joy_threshold");
+    const float threshold = std::isfinite(configured) ? std::clamp(configured, 0.0f, 1.0f) : 0.15f;
+    if (!_armed) {
+        bool neutral = !_buttons && !_hat;
+        for (const auto axis : _axes) {
+            const float range = axis < 0 ? 32768.0f : 32767.0f;
+            neutral &= std::abs(float(axis) / range) <= threshold;
+        }
+        _armed = neutral;
+    }
+    const bool on = _armed && cvars.find("in_joystick") && cvars.integer("in_joystick") != 0;
     // The buttons that changed.
-    const uint32_t buttons = on ? _buttons : 0;
+    auto claimed = [&](const std::string &token) { return input::reservesNativeBinding(reserved, token, aliases); };
+    uint32_t buttons = on ? _buttons : 0;
+    if (!reserved.empty())
+        for (int i = 0; i < 32; ++i)
+            if ((buttons & (1u << i)) && claimed("joybutton:" + std::to_string(i)))
+                buttons &= ~(1u << i);
+    std::set<int32_t> keys;
     for (int i = 0; i < 32; ++i)
-        if ((buttons ^ _lastButtons) & (1u << i))
-            out.keys.emplace_back(kJoy1 + i, (buttons >> i) & 1);
-    _lastButtons = buttons;
+        if (buttons & (1u << i))
+            keys.insert(kJoy1 + i);
     // The axes, each -1 to 1: x and y analog unless joy_xbutton or
     // joy_ybutton says to take them as keys, which the third and fourth
     // always are; inside the threshold, nothing.
     uint32_t ways = 0;
     if (on) {
-        const float threshold = cvars.value("joy_threshold");
         for (size_t i = 0; i < _axes.size(); ++i) {
-            const float v = std::clamp(float(_axes[i]) / 32768.0f, -1.0f, 1.0f);
+            // Signed joystick samples have one extra negative value.
+            const float range = _axes[i] < 0 ? 32768.0f : 32767.0f;
+            float v = std::clamp(float(_axes[i]) / range, -1.0f, 1.0f);
+            if (v != 0 && claimed("joyaxis:" + std::to_string(i) + (v < 0 ? "-" : "+")))
+                v = 0;
             const bool analog =
                 (i == 0 && cvars.integer("joy_xbutton") == 0) || (i == 1 && cvars.integer("joy_ybutton") == 0);
             if (analog) {
@@ -86,25 +119,37 @@ JoystickInput::Frame JoystickInput::frame(const CvarStore &cvars) {
         // diagonals).
         switch (_hat) {
         case joyhat::kUp:
-            ways |= 0x1000;
+            if (!claimed("hat:up"))
+                ways |= 0x1000;
             break;
         case joyhat::kDown:
-            ways |= 0x2000;
+            if (!claimed("hat:down"))
+                ways |= 0x2000;
             break;
         case joyhat::kRight:
-            ways |= 0x4000;
+            if (!claimed("hat:right"))
+                ways |= 0x4000;
             break;
         case joyhat::kLeft:
-            ways |= 0x8000;
+            if (!claimed("hat:left"))
+                ways |= 0x8000;
             break;
         default:
             break;
         }
     }
+    // Multiple physical controls may generate the same native key number.
+    // Emit one press on first ownership and one release on last ownership.
     for (size_t i = 0; i < kWayKeys.size(); ++i)
-        if ((ways ^ _lastWays) & (1u << i))
-            out.keys.emplace_back(kWayKeys[i], (ways >> i) & 1);
-    _lastWays = ways;
+        if (ways & (1u << i))
+            keys.insert(kWayKeys[i]);
+    for (int32_t key : _lastKeys)
+        if (!keys.count(key))
+            out.keys.emplace_back(key, false);
+    for (int32_t key : keys)
+        if (!_lastKeys.count(key))
+            out.keys.emplace_back(key, true);
+    _lastKeys = std::move(keys);
     return out;
 }
 

@@ -1155,8 +1155,11 @@ void NetSession::handlePlayer(const net::Address &from, const std::vector<uint8_
             const crypto::Key hostKey = readKey(r);
             std::array<uint8_t, 16> hostProof{};
             const uint8_t proofSize = r.u8();
-            for (size_t i = 0; i < proofSize && i < hostProof.size(); ++i)
-                hostProof[i] = r.u8();
+            if (proofSize != 0 && proofSize != hostProof.size())
+                return;
+            if (proofSize == hostProof.size())
+                for (auto &byte : hostProof)
+                    byte = r.u8();
             if (!r.ok)
                 return;
             // Asked to prove the password, the host must prove it too: a

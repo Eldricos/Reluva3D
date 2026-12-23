@@ -28,6 +28,7 @@
 #include "tests/support/installshield_writer.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -396,7 +397,7 @@ void importTest(const std::filesystem::path &tmp) {
         return;
     ImportPlan &plan = plans[0];
     CHECK(plan.game.engineId == "awe" && plan.game.gameId == "attwn");
-    CHECK(plan.files.empty() && plan.notes.size() == 1 && plan.addFolderLabel == "Add other disc...");
+    CHECK(plan.files.empty() && plan.notes.size() == 1 && plan.addFolderLabel == "Add Other Disc...");
     const MetaEngine *engine = findEngine("awe");
     std::string message;
     CHECK(engine && !engine->addToImport(plan, tmp / "install", message) && !message.empty());
@@ -418,10 +419,17 @@ void importTest(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "attwn");
 }
 
+// Verify Game Files checks what detection does.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("awe", "motoe", tmp, "motoe.exe");
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("awe.engine", {
                              {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                              {"import from CD", [](const std::filesystem::path &tmp) { importTest(tmp); }},
+                             {"verify game files", verifyTest},
                          });

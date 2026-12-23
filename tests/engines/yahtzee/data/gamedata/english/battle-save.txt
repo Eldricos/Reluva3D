@@ -1,0 +1,1 @@
+play: 193a0484da2bfe0c | Battle: restored a saved score and the next turn after relaunch, then completed a roll

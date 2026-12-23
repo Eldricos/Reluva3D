@@ -21,6 +21,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <fstream>
 #include <cmath>
 #include <cstdlib>
 #include <filesystem>
@@ -891,6 +892,25 @@ static void testBeamTiming(const std::filesystem::path &tmp) {
     CHECK((beamPixels()) == (0)); // wiped
 }
 
+static void testResumeDiscovery(const std::filesystem::path &tmp) {
+    CHECK(Game::localSaves(tmp).empty());
+    const auto folder = tmp / "savegame";
+    std::filesystem::create_directory(folder);
+    std::string bytes(18, '\0');
+    bytes[0] = 1;
+    bytes.append("ds9\0Fixture\0", 12);
+    bytes.resize(315000, '\0');
+    {
+        std::ofstream out(folder / "test.ds9", std::ios::binary);
+        out.write(bytes.data(), std::streamsize(bytes.size()));
+    }
+    std::ofstream(folder / "bad.ds9") << "broken";
+    const auto saves = Game::localSaves(tmp);
+    CHECK(saves.size() == 1);
+    if (saves.size() == 1)
+        CHECK(saves[0].id == "test.ds9" && saves[0].label == "Fixture");
+}
+
 static const reluva::test::Suite
     kSuite("stharbinger.unit.game",
            {
@@ -899,6 +919,7 @@ static const reluva::test::Suite
                {"videos and cursors", [](const std::filesystem::path &tmp) { testVideosAndCursors(tmp); }},
                {"arcade sequences", [](const std::filesystem::path &tmp) { testArcadeSequences(tmp); }},
                {"menu save and load", [](const std::filesystem::path &tmp) { testMenuSaveAndLoad(tmp); }},
+               {"resume discovery", testResumeDiscovery},
                {"credits and deck map", [](const std::filesystem::path &tmp) { testCreditsAndDeckMap(tmp); }},
                {"original mode", [](const std::filesystem::path &tmp) { testOriginalMode(tmp); }},
                {"special functions", [](const std::filesystem::path &tmp) { testSpecialFunctions(tmp); }},

@@ -23,6 +23,7 @@
 #include "engines/stgenerations/tools/scripted_system.h"
 #include "tests/engines/stgenerations/support.h"
 #include "tests/support/record.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
@@ -388,9 +389,17 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/stgenerations/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and the installed data files.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    test::checkVerifyGameFiles("stgenerations", "stgenerations", tmp / "install", "DATA/COMMON.DAT", "DATA/ENTERP.DAT",
+                               "AMARGOS1.DAT");
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("stgenerations.engine", {
                                        {"import and play", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                       {"verify game files", verifyTest},
                                    });

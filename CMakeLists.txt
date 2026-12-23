@@ -164,7 +164,10 @@ reluva_add_tests(common
     SOURCES ${PROJECT_SOURCE_DIR}/tests/common/unit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/jit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/windows_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/indeo.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/mdec.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/fourxm.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/x86_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mmx.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/drives.cpp
@@ -177,6 +180,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/glide_gpu.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sockets.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sdl_controller.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/input_actions.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/tracker.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_resources.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/directmusic.cpp
@@ -185,14 +189,22 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.windows unit.indeo unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
-        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller
+        unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
+        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp
     TOPICS unit.test_runs)
+reluva_add_tests(gui
+    SOURCES ${PROJECT_SOURCE_DIR}/tests/gui/binding_capture.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/labels.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/library_maintenance.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/library_move.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/library_scan.cpp
+        ${PROJECT_SOURCE_DIR}/tests/gui/library_view.cpp
+    TOPICS unit.binding_capture unit.labels unit.library_maintenance unit.library_move unit.library_scan unit.library_view)
 reluva_finish_tests()
 if(RELUVA_BUILD_TESTS)
-    target_link_libraries(reluva-tests PRIVATE reluva_test_runs)
+    target_link_libraries(reluva-tests PRIVATE reluva_test_runs reluva_gui)
 endif()

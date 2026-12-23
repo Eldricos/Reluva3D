@@ -56,6 +56,11 @@ and the Expansion Pack's CD are optional.
   Expansion...* for a game already added, copies it from its CD. Each game
   has a *Use the Expansion Pack* setting, so the same folder can be added
   twice to play with and without it.
+- **The help.** An install made by the game's setup has its help as web
+  pages, starting at `Extras/Help/Help/Default.htm` *(confirmed, the
+  maintainer's install)*; the game's details in the launcher open it in
+  the web browser. *Import Game...* doesn't copy it, as the game doesn't
+  need it.
 - **Mods** (folders beside `baseEF` with their own paks) are chosen with a
   game's *Mod* setting, or from the game's own Mods screens.
 - **From a terminal:** `reluva-tool detect <folder>` and `reluva-tool import

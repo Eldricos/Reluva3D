@@ -1,0 +1,8 @@
+new_game: acccc6c2bf80837b | the game exited after 137.76 s of the program's
+new_game.fred.sav: d178cbe541133b7a
+new_game.fred.sav.dump: 5e912712ee64c0ea
+viewer_load: e403897e5e440295
+viewer_load.png: 1ab57b9b424d7dd3
+viewer_new: e403897e5e440295
+viewer_new.png: dc6b9d5cb4f60260
+velma.sav.dump: 9f865f36cf3a1a39

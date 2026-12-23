@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/developer.h"
+#include "engines/engine.h"
 #include "engines/idtech3/client/page.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
@@ -41,9 +42,17 @@ public:
      */
     explicit SpPlayPage(PageContext &ctx);
     ~SpPlayPage() override;
-    const char *name() const override { return "Single player"; }
+    const char *name() const override { return "Single Player"; }
     size_t count() const override { return _names.size(); }
     void activate() override;
+    /** Enumerate saves compatible with the selected installed single-player code. */
+    static std::vector<SavedGameInfo> localSaves(const GameTarget &target);
+    /** Enumerate compatible native saves in a known original or expansion folder. */
+    static std::vector<SavedGameInfo> localSavesIn(const std::filesystem::path &folder, bool expansion);
+    /** Select an exact local save before activation. */
+    void setResumeSave(std::string id) { _resumeSave = std::move(id); }
+    /** Result of a requested startup resume. */
+    Error resumeError() const { return _resumeError; }
     void deactivate() override;
     void handleEvent(const Event &ev) override;
     void update(uint64_t nowMs) override;
@@ -58,7 +67,7 @@ private:
     // Saved games (saves/<name>.sav), as the original's save, load and
     // wipe commands; an autosave ("auto") as each new level starts.
     void saveGame(const std::string &name, bool autosave);
-    void loadGame(std::string name);
+    void loadGame(std::string name, bool localOnly = false);
     bool readSave(const std::string &name, std::vector<uint8_t> &file) const;
     // Whether the game code running can read a saved game: 1.x's and the
     // Expansion Pack's can't read each other's (eliteforce::saveKind);
@@ -138,12 +147,14 @@ private:
     std::unique_ptr<SoundSystem> _soundSystem; // with audio output
     Surface _overlay;
     std::string _error;
+    std::string _resumeSave;
+    Error _resumeError = Error::success();
     std::string _menuError;
     std::string _lastCommand;
     uint64_t _lastCommandMs = 0;
     uint64_t _startMs = 0;
     uint64_t _nowMs = 0;
-    bool _showInfo = kDeveloperKeys; // without the keys, nothing could hide it
+    bool _showInfo = developerMode(); // without the keys, nothing could hide it
     uint64_t _lastMs = 0;
     int32_t _clientTime = 0;
     PlayerInput _input;

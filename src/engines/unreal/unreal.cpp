@@ -9,12 +9,18 @@
 // with every level and the game's files, is in pages/viewer.cpp.
 
 #include "audio/mixer.h"
+#include "common/config.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/unreal/formats/package.h"
 #include "engines/unreal/formats/package_set.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/ui/movie.h"
+#include "engines/unreal/vm/vm_level.h"
 
 #include <fstream>
 #include <memory>
@@ -55,7 +61,7 @@ public:
         if (Error err = _packages.open(_target.path, _game.iniName, &warnings))
             return err;
         const std::string map = startMap(_packages);
-        if (map.empty())
+        if (map.empty() && _target.resumeSave.empty())
             return Error::fail("The game's .ini names no level to start in ([URL] LocalMap)");
 
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
@@ -79,7 +85,7 @@ public:
 
         // The intro first, while there's one; Esc, Space or Enter skip it.
         MoviePlayer movies(ctx);
-        if (movies.count() > 0) {
+        if (_target.resumeSave.empty() && movies.count() > 0) {
             movies.activate();
             if (movies.play("intro.avi"))
                 while (movies.playing()) {
@@ -98,10 +104,31 @@ public:
                 return err;
         }
 
+        auto settings = _target.settings;
+        if (synchronizing())
+            synchronize(true, ctx.configFolder, settings);
+        struct SyncOnExit { // after the level, however play ends
+            UnrealEngine &engine;
+            const std::filesystem::path &folder;
+            ~SyncOnExit() {
+                if (engine.synchronizing()) {
+                    BindingSettings unused;
+                    engine.synchronize(false, folder, unused);
+                }
+            }
+        } syncOnExit{*this, ctx.configFolder};
         LevelView level(ctx);
         level.setGame(true);
+        if (_target.gameId == "ds9fallen")
+            level.configureInput(settings);
+        if (level.count() == 0)
+            return Error::fail("No maps are available");
         level.activate();
-        level.travel(map);
+        if (_target.resumeSave.empty()) {
+            level.travel(map);
+        } else if (Error err = level.resumeLocalSave(_target.resumeSave)) {
+            return err;
+        }
         while (true) {
             Event ev;
             while (_sys.pollEvent(ev)) {
@@ -117,8 +144,41 @@ public:
     }
 
 private:
+    using BindingSettings = input::BindingSettings;
+
+    // Two-way synchronization with The Fallen's own controls, opted into
+    // per target, with a folder of its own settings to write.
+    bool synchronizing() const {
+        return !_synchronizationBlocked && _target.gameId == "ds9fallen" && _target.bindingConfig &&
+               !_target.savePath.empty() && _target.bindingConfig->get(_target.target, "native_binding_sync") == "1";
+    }
+
+    // One synchronization as play starts (`entering`) or ends. A fresh VM
+    // reads the settings each time, as the level's own wrote them. Starting,
+    // `settings` loses the bindings the game's own now holds.
+    void synchronize(bool entering, const std::filesystem::path &configFolder, BindingSettings &settings) {
+        Vm vm(_packages);
+        vm.setConfigFolder(configFolder);
+        const VmClass *console = vm.findClass("Console");
+        FallenBindingAdapter native(
+            vm, [&](int code) { return console ? consoleInputKeyName(vm, console, code) : std::string(); },
+            LevelView::nativeExpressions());
+        const auto actions = LevelView::inputActions();
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering,
+                                              _synchronizationBlocked) ||
+            !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
     System &_sys;
     GameTarget _target;
+    bool _synchronizationBlocked = false;
     const GameInfo &_game;
     PackageSet _packages;
     Surface _screen;
@@ -129,8 +189,61 @@ public:
     const char *id() const override { return "unreal"; }
     const char *name() const override { return "Unreal Engine 1"; }
 
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "ds9fallen" ? std::vector<std::string>{"System/DS9.exe"} : std::vector<std::string>{};
+    }
+    bool runsSeveralGames() const override { return true; }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         return unreal::detect(id(), dir);
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        const unreal::GameInfo *game = unreal::findGame(gameId);
+        return {game ? game->name : "", "", "", ""};
+    }
+
+    // The release's files, then each package in the folders the game's
+    // [Core.System] Paths name by default, opened as far as its tables.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        const auto package = opensTest<unreal::Package>();
+        std::vector<FileCheck> checks = unreal::releaseFiles(gameId, dir);
+        for (const auto &[folder, extensions] :
+             std::vector<std::pair<const char *, std::vector<std::string>>>{{"System", {".u"}},
+                                                                            {"Maps", {".unr", ".dsm"}},
+                                                                            {"Textures", {".utx"}},
+                                                                            {"Sounds", {".uax"}},
+                                                                            {"Music", {".umx"}}})
+            for (auto &check : filesIn(dir, folder, extensions, package))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "ds9fallen";
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kSynced;
+        caps.resume = caps.actionBindings;
+        caps.manualPause = caps.actionBindings;
+        caps.minimumSafeFps = 60;
+        caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> out;
+        if (!gameplayCapabilities(target.gameId).resume || target.savePath.empty())
+            return out;
+        for (const auto &save : ScriptLevel::localResumeSaves(target.savePath / "Saves"))
+            out.push_back({save.file.filename().string(), save.description, save.time});
+        return out;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? LevelView::inputActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

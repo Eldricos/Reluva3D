@@ -41,6 +41,9 @@ The plan is in [PLAN.md](PLAN.md).
   them in the folder `Stbof.ini`'s `CDPATH` names, and beside the install,
   so copying the CD's `music.snd` and `ENGLISH` folder into the game's
   folder does too ([systems/game-files.md](systems/game-files.md)).
+  *Import Game...* does that copy: the install, then the CD (*Add CD or
+  Installed Game...*), from which it takes `music.snd` and the movies
+  and end-of-game narration in the install's language folder.
 - **The game** opens at the main menu: New Single Player Game for the
   game setup screen, where a click changes a setting (Shift and a click
   sets every empire's civilization level), then Accept for the empire

@@ -7,8 +7,17 @@
 // saving, the Hall of Fame, multiplayer setup) and the start of a new game: the game setup screen, then the empire selection screen
 // (docs/engines/botf/systems/screens.md).
 
+#include "common/detection.h"
+#include "common/fs.h"
 #include "common/log.h"
+#include "common/save_replace.h"
+#include "common/verify.h"
 #include "common/zip.h"
+#include "common/input_actions.h"
+#include "engines/botf/interface_input.h"
+#include <algorithm>
+#include <cmath>
+#include <deque>
 #include "engines/botf/formats/lexicon.h"
 #include "engines/botf/game_files.h"
 #include "engines/botf/menu_audio.h"
@@ -192,8 +201,11 @@ void writeStbofIni(const GameFiles &files, const std::map<std::string, std::stri
         text.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     }
     const std::string updated = updateStbofIni(text, values);
-    if (updated != text)
-        std::ofstream(*files.iniPath(), std::ios::binary).write(updated.data(), std::streamsize(updated.size()));
+    if (updated != text) {
+        const auto bytes = std::span(reinterpret_cast<const uint8_t *>(updated.data()), updated.size());
+        if (!replaceSaveFile(*files.iniPath(), bytes))
+            log::warning("Could not update STBOF.INI");
+    }
 }
 
 // The settings the game setup screen and the options screen share: the
@@ -289,6 +301,15 @@ public:
         enum class Showing { kMenu, kOptions, kLoad, kFame, kMultiplayer, kSetup, kEmpires, kGalaxy, kSystem };
         Showing showing = Showing::kMenu;
         Showing shown = showing; // before the event
+        struct PausePolicy {
+            System &sys;
+            ~PausePolicy() {
+                sys.setFocusPauseAllowed(true);
+                sys.setFrameLimitAllowed(true);
+            }
+        } pausePolicy{_sys};
+        _sys.setFocusPauseAllowed(true);
+        _sys.setFrameLimitAllowed(true);
         bool redraw = true;
         bool cursorShown = true;
         // A game is in progress once one is opened on the galaxy screen: the
@@ -322,9 +343,74 @@ public:
             }
         };
         uint64_t galaxyFrame = 0; // the galaxy's strip's frame last drawn
+        InterfaceInput input(_target.settings);
+        Surface presentation;
+        bool focused = true;
+        bool nativeDown = false;
+        bool virtualCursor = false;
+        auto cancelPointer = [&] {
+            menu.cancelPointerInput();
+            options.cancelPointerInput();
+            loading.cancelPointerInput();
+            fame.cancelPointerInput();
+            multiplayer.cancelPointerInput();
+            setup.cancelPointerInput();
+            empires.cancelPointerInput();
+            nativeDown = false;
+            redraw = true;
+        };
         while (true) {
             Event ev;
-            while (_sys.pollEvent(ev)) {
+            std::deque<Event> mapped;
+            bool sampled = false;
+            while (true) {
+                if (mapped.empty() && _sys.pollEvent(ev)) {
+                    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+                        focused = ev.type == EventType::kFocusGained;
+                        cancelPointer();
+                        input.reset();
+                        mapped.clear();
+                        continue;
+                    }
+                    if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher) {
+                        if (!focused)
+                            continue;
+                        // Preserve typing on multiplayer and save/load screens.
+                        const bool textEntry = showing == Showing::kMultiplayer || showing == Showing::kLoad;
+                        if (input.reserves(ev, textEntry)) {
+                            input.event(ev, textEntry);
+                            input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                               nativeDown);
+                            continue;
+                        }
+                        if (ev.type == EventType::kMouseDown && ev.button == MouseButton::kLeft) {
+                            if (input.heldSelect()) {
+                                cancelPointer();
+                                input.reset(true);
+                            }
+                            nativeDown = true;
+                        }
+                        if (ev.type == EventType::kMouseUp && ev.button == MouseButton::kLeft) {
+                            if (!nativeDown)
+                                continue;
+                            nativeDown = false;
+                        }
+                        input.event(ev, textEntry);
+                        input.eventOutputs(ev, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                           nativeDown);
+                    }
+                } else {
+                    if (mapped.empty() && !sampled) {
+                        sampled = true;
+                        if (focused)
+                            input.sample(_sys, mapped, showing != Showing::kMenu, showing == Showing::kMultiplayer,
+                                         nativeDown);
+                    }
+                    if (mapped.empty())
+                        break;
+                    ev = mapped.front();
+                    mapped.pop_front();
+                }
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
                 if (showing == Showing::kMenu) {
@@ -508,6 +594,14 @@ public:
                     menu.forgetPointer();
                     audio.play(MenuAudio::Move::kToMenu);
                 }
+                if (showing != shown) {
+                    const bool local = showing != Showing::kMultiplayer;
+                    _sys.setFocusPauseAllowed(local);
+                    _sys.setFrameLimitAllowed(local);
+                    cancelPointer();
+                    input.reset(true);
+                    mapped.clear();
+                }
                 shown = showing;
                 redraw = redraw || ev.type != EventType::kKeyUp;
             }
@@ -570,7 +664,17 @@ public:
                     empires.draw(screen);
                 redraw = false;
             }
-            _sys.updateScreen(screen);
+            if (virtualCursor != input.virtualPointer()) {
+                virtualCursor = input.virtualPointer();
+                _sys.setMouseCursorVisible(!virtualCursor);
+            }
+            if (virtualCursor) {
+                presentation = screen;
+                input.drawPointer(presentation);
+                _sys.updateScreen(presentation);
+            } else {
+                _sys.updateScreen(screen);
+            }
             _sys.delayMillis(10);
         }
     }
@@ -587,16 +691,194 @@ private:
  * The engine as the launcher sees it: its name, the releases it
  * recognises, and making a BotfEngine to run one.
  */
+// The CD's files a minimum install leaves on it: music.snd at its top, and
+// in its language folder the movies and the end-of-game narration
+// (docs/engines/botf/systems/game-files.md). The rest of the CD is the
+// install's own files again, and its installer.
+bool isBotfCd(const std::filesystem::path &dir) {
+    return fs::findFile(dir, "music.snd") && !fs::findFile(dir, "trek.exe");
+}
+
+bool cdOnlyInLanguage(const std::string &relative) {
+    const std::string lower = fs::toLower(relative);
+    return relative.find('/') == std::string::npos &&
+           (lower.ends_with(".avi") || (lower.ends_with(".wav") && lower.find("eog") != std::string::npos));
+}
+
+struct BotfParts {
+    std::filesystem::path install;
+    std::filesystem::path cd;
+};
+
+void addBotfParts(ImportPlan &plan, const BotfParts &parts, const std::string &language) {
+    if (!parts.install.empty())
+        addFolderToImport(plan, parts.install);
+    if (parts.cd.empty())
+        return;
+    addFolderToImport(plan, parts.cd, {}, {}, [](const std::string &rel) { return fs::toLower(rel) == "music.snd"; });
+    if (const auto folder = fs::findDirectory(parts.cd, language))
+        addFolderToImport(plan, *folder, language, {}, cdOnlyInLanguage);
+}
+
+void noteBotfImport(ImportPlan &plan) {
+    const auto has = [&](const auto &test) { return std::any_of(plan.files.begin(), plan.files.end(), test); };
+    plan.notes.clear();
+    plan.incomplete.clear();
+    if (!has([](const ImportPlan::File &f) { return fs::toLower(f.to) == "stbof.res"; })) {
+        plan.notes.push_back("The installed game isn't here: install it with its own setup, then add its folder "
+                             "(the one with trek.exe). Reluva doesn't install it from the CD.");
+        plan.incomplete = "Add the installed game's folder (the one with trek.exe) to import it.";
+    }
+    if (!has([](const ImportPlan::File &f) { return fs::toLower(f.to) == "music.snd"; }))
+        plan.notes.push_back("Add the CD too (Add CD or Installed Game...) for the music and movies: a minimum "
+                             "install leaves them on it, and the game plays silent without them.");
+    if (plan.notes.empty())
+        plan.notes.push_back("The installed game, and the CD's music and movies: everything the game has.");
+}
+
 class BotfMetaEngine : public MetaEngine {
 public:
     const char *id() const override { return "botf"; }
     const char *name() const override { return "Star Trek: Birth of the Federation"; }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "botf" ? std::vector<std::string>{"trek.exe"} : std::vector<std::string>{};
+    }
+
+    // An install and the CD, in `dir` or the folders directly in it.
+    BotfParts findParts(const std::filesystem::path &dir) const {
+        BotfParts parts;
+        std::vector<std::filesystem::path> folders = {dir};
+        std::vector<std::filesystem::path> children;
+        std::error_code ec;
+        for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
+            if (entry.is_directory(ec))
+                children.push_back(entry.path());
+        std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+            return fs::windowsNameLess(a.filename().string(), b.filename().string());
+        });
+        folders.insert(folders.end(), children.begin(), children.end());
+        for (const auto &folder : folders) {
+            if (parts.install.empty() && !detect(folder).empty())
+                parts.install = folder;
+            else if (parts.cd.empty() && isBotfCd(folder))
+                parts.cd = folder;
+        }
+        return parts;
+    }
+
+    // The CD's folder the install plays in (Stbof.ini's LANGUAGE).
+    static std::string language(const BotfParts &parts) {
+        return parts.install.empty() ? std::string("ENGLISH") : GameFiles(parts.install).language();
+    }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
         auto found = detectFromTable(id(), kVariants, dir);
         if (found.empty())
             found = detectFromTable(id(), kFallback, dir);
         return found;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        return {gameId == "botf" ? name() : "", "", "", ""};
+    }
+
+    // What the installer copies besides the game
+    // (docs/engines/botf/systems/game-files.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "botf")
+            return {};
+        return {{"tutor1.pdf", "Tutorial (PDF)", ""}, {"readme.doc", "Readme", ""}};
+    }
+
+    // The installer leaves music.snd and the movies on the CD, found where
+    // Stbof.ini's CDPATH points or copied beside the game
+    // (docs/engines/botf/systems/game-files.md); without them it's silent.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "botf")
+            return {};
+        const GameFiles files(dir);
+        const bool music = files.find("music.snd").has_value();
+        const bool movies = files.find("open.avi").has_value();
+        if (music && movies)
+            return {};
+        const std::string what = !music && !movies ? "Its music and movies are"
+                                 : !music          ? "Its music is"
+                                                   : "Its movies are";
+        return what +
+               " on the game's CD, and Reluva doesn't find them here or where Stbof.ini's CDPATH says. Copy "
+               "music.snd and the CD's " +
+               files.language() + " folder into the game's folder to have them.";
+    }
+
+    // A minimum install, with the CD's music and movies where the game
+    // looks in its own folder; a full install has them already.
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        const BotfParts parts = findParts(source);
+        if (parts.install.empty() && parts.cd.empty())
+            return {};
+        ImportPlan plan;
+        plan.game = DetectedGame{id(), "botf", "Star Trek: Birth of the Federation", "en", "windows"};
+        if (!parts.install.empty())
+            if (const auto found = detect(parts.install); !found.empty())
+                plan.game = found.front();
+        addBotfParts(plan, parts, language(parts));
+        noteBotfImport(plan);
+        plan.addPatchLabel.clear(); // whether 1.0.2 is a patch isn't known
+        plan.addFolderLabel = "Add CD or Installed Game...";
+        plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the folder it was installed to";
+        return {plan};
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &file, std::string &message) const override {
+        BotfParts parts = findParts(file);
+        if (parts.install.empty() && parts.cd.empty()) {
+            message = "not Birth of the Federation's CD, nor the folder it was installed to";
+            return false;
+        }
+        // The language the install already in the plan says, for a CD added to it.
+        std::string language = "ENGLISH";
+        for (const ImportPlan::File &f : plan.files)
+            if (fs::toLower(f.to) == "stbof.ini")
+                language = GameFiles(f.from.parent_path()).language();
+        if (!parts.install.empty())
+            language = this->language(parts);
+        const size_t before = plan.files.size();
+        if (!parts.install.empty())
+            if (const auto found = detect(parts.install); !found.empty())
+                plan.game = found.front();
+        addBotfParts(plan, parts, language);
+        if (plan.files.size() == before) {
+            message = "its files are being copied already";
+            return false;
+        }
+        noteBotfImport(plan);
+        return true;
+    }
+
+    // The release's files, and stbof.res, the zip the game's screens come from.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        checks.push_back({"stbof.res", archiveTest<ZipArchive>()});
+        return verifyFiles(dir, checks);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        caps.actionBindings = gameId == "botf";
+        // Its Options screen and Stbof.ini hold no keys; strategy play's hotkeys aren't reviewed.
+        if (caps.actionBindings)
+            caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.manualPause = caps.actionBindings;             // currently implemented local menus only
+        caps.maximumSafeFps = caps.actionBindings ? 60 : 0; // local menus, not strategy gameplay
+        caps.resumeRestriction = "Only the menus and the start of a new game are implemented so far.";
+        if (caps.actionBindings)
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+        return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameplayCapabilities(gameId).actionBindings ? interfaceActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

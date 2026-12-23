@@ -66,7 +66,7 @@ Each step can be seen working before the next.
    the original's Save window and Load Game screen have: the original's
    needn't load. The original's `Prefs.ini` is read the first time
    ([systems/preferences.md](systems/preferences.md)).
-8. **Network play** (done, to be tried between real machines). Games
+8. **Network Play** (done, to be tried between real machines). Games
    on the local network and over the internet by address, in the
    original's network screens. Reluva's own protocol, not DirectPlay's:
    Reluva and the original can't play each other

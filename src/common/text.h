@@ -20,6 +20,8 @@ std::string utf16leToUtf8(const uint16_t *units, size_t count);
  */
 std::string windows1252ToUtf8(std::string_view s);
 
+/** Encodes a Unicode code point as a Windows-1252 byte, using '?' for characters outside that code page. */
+uint8_t toWindows1252(uint32_t codePoint);
 /** UTF-8 text as Windows-1252; a character it hasn't becomes '?'. */
 std::string utf8ToWindows1252(std::string_view s);
 
@@ -28,6 +30,12 @@ std::string utf8ToWindows1252(std::string_view s);
  * bad sequence). i must be less than s.size().
  */
 uint32_t nextUtf8(std::string_view s, size_t &i);
+
+/** Byte length of the first `characters` UTF-8 code points, or the whole string if shorter. */
+size_t utf8PrefixBytes(std::string_view s, size_t characters);
+
+/** Lowercases ASCII and Western European letters in a UTF-8 string. */
+std::string toLowerWesternUtf8(std::string_view s);
 
 /**
  * A code point as Latin-1 (U+0000-U+00FF) for drawing in fonts limited to

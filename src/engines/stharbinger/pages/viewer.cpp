@@ -43,7 +43,7 @@ std::string SceneViewer::listName(ListKind kind, int index) const {
 }
 
 int SceneViewer::run(int startScene) {
-    _system->setWindowTitle("Reluva - Harbinger scene viewer");
+    _system->setWindowTitle("Reluva - Harbinger Scene Viewer");
     _system->initGraphics(kScreenWidth, kScreenHeight);
     draw::create(_screen, kScreenWidth, kScreenHeight);
     // A grey ramp until the first palette is loaded.

@@ -8,11 +8,11 @@
 // - DirectDraw: the display, and surfaces in emulated memory that the
 //   renderer DLL locks and draws into; a flip of the primary surface shows
 //   a frame (onFrame).
-// - DirectInput: the keyboard, the mouse and a joystick, with force
-//   feedback effects (force_effects.h) when the controller can give them.
+// - DirectInput: the keyboard, the mouse and up to two joysticks, the first
+//   with force feedback effects (force_effects.h) when it can give them.
 // - DirectSound: buffers the sound DLL fills, played in time (their
 //   positions move as they would) and mixed for the speakers (mixSound),
-//   with DirectSound 3D's buffers and listener (sound3d.h) for the
+//   with DirectSound 3D's buffers and listener (emulation/x86/directx/sound3d.h) for the
 //   game's D3D/EAX sound setting.
 
 #include "engines/nfs/host/game_host.h"
@@ -89,6 +89,7 @@ void writeDesc(Cpu &c, uint32_t p, int w, int h, int bits, int pitch, uint32_t m
 constexpr uint32_t kJoystickInstance = 0x52e1a000;
 constexpr uint32_t kJoystickProduct = 0x52e1a001;
 constexpr uint32_t kJoystickFFDriver = 0x52e1a002;
+constexpr uint32_t kJoystick2Instance = 0x52e1a003; // the second (Options::joystick2)
 constexpr int kJoystickAxes = 5;
 constexpr int kJoystickButtons = 12;
 constexpr uint32_t kPovOffset = 32;
@@ -184,6 +185,19 @@ void GameHost::present(const DdSurface &s) {
     }
     if (onFrame)
         onFrame(_frame);
+}
+
+void GameHost::presentPendingFront() {
+    // 4 ms of the game's clock with no more writing: NFS II SE writes a
+    // race's strips well within that, and draws at most 40 frames a second.
+    // Or 25 ms since the first writing, for drawing that doesn't stop.
+    const uint64_t now = _process->now();
+    if (!_pendingFront || (now < _pendingFrontMs + 4 && now < _pendingFrontSince + 25))
+        return;
+    const auto it = _surfaces.find(_pendingFront);
+    _pendingFront = 0;
+    if (it != _surfaces.end())
+        present(it->second);
 }
 
 void GameHost::addDirectX() {
@@ -346,6 +360,7 @@ void GameHost::addDirectX() {
             if (front->back)
                 if (DdSurface *back = surface(c, front->back))
                     std::swap(front->memory, back->memory);
+            _pendingFront = 0;
             present(*front);
             return kOk;
         });
@@ -424,11 +439,22 @@ void GameHost::addDirectX() {
                 s->palette = c.arg(1);
             return kOk;
         });
-        // Unlock: drawing straight onto the primary surface shows at once.
+        // Unlock: drawing straight onto the primary surface shows. Without
+        // a back buffer at once; with one (NFS II SE draws its movies and
+        // races into the front surface of its flipping pair, a race's
+        // picture in 9 strips) once the writing stops (presentPendingFront).
         add("Unlock", 2, [this, surface](Cpu &c) {
-            if (DdSurface *s = surface(c, c.arg(0)))
-                if (s->primary && !s->back)
-                    present(*s);
+            DdSurface *s = surface(c, c.arg(0));
+            if (!s || !s->primary)
+                return kOk;
+            if (s->back) {
+                if (!_pendingFront)
+                    _pendingFrontSince = _process->now();
+                _pendingFront = c.arg(0);
+                _pendingFrontMs = _process->now();
+            } else {
+                present(*s);
+            }
             return kOk;
         });
         add("UpdateOverlay", 6, ok);
@@ -610,18 +636,20 @@ void GameHost::addDirectX() {
         // DIDEVCAPS: attached, a gamepad, its axes, buttons and hats.
         // With force feedback (DIDC_FORCEFEEDBACK), its timings in
         // microseconds: samples every millisecond.
-        add("GetCapabilities", 2, [this, kind](Cpu &c) {
+        const bool stick = kind == "joystick" || kind == "joystick2";
+        const bool second = kind == "joystick2";
+        add("GetCapabilities", 2, [this, kind, stick, second](Cpu &c) {
             const uint32_t p = c.arg(1);
             const uint32_t size = c.read32(p);
             for (uint32_t o = 4; o + 4 <= size && o < 44; o += 4)
                 c.write32(p + o, 0);
             c.write32(p + 4, 1); // DIDC_ATTACHED
-            if (kind == "joystick") {
-                c.write32(p + 8, joystickType());
+            if (stick) {
+                c.write32(p + 8, joystickType(second));
                 c.write32(p + 12, kJoystickAxes);
                 c.write32(p + 16, kJoystickButtons);
                 c.write32(p + 20, 1);
-                if (_options.forceFeedback) {
+                if (_options.forceFeedback && !second) {
                     c.write32(p + 4, 1 | 0x100);
                     if (size >= 32) {
                         c.write32(p + 24, 1000);
@@ -646,21 +674,21 @@ void GameHost::addDirectX() {
                     out.push_back(a);
             return out;
         };
-        add("GetProperty", 3, [this, kind, axes](Cpu &c) {
-            if (kind != "joystick" || c.arg(1) != 4)
+        add("GetProperty", 3, [this, stick, second, axes](Cpu &c) {
+            if (!stick || c.arg(1) != 4)
                 return 0x80004001u; // E_NOTIMPL
             for (size_t a : axes(c)) {
-                c.write32(c.arg(2) + 16, uint32_t(_axisRange[a].first));
-                c.write32(c.arg(2) + 20, uint32_t(_axisRange[a].second));
+                c.write32(c.arg(2) + 16, uint32_t(_axisRange[second][a].first));
+                c.write32(c.arg(2) + 20, uint32_t(_axisRange[second][a].second));
             }
             return kOk;
         });
         // ... and the force feedback gain (DIPROP_FFGAIN, 7) and
         // auto-centring (DIPROP_AUTOCENTER, 9), DIPROPDWORDs.
-        add("SetProperty", 3, [this, kind, axes](Cpu &c) {
-            if (kind == "joystick" && c.arg(1) == 4)
+        add("SetProperty", 3, [this, kind, stick, second, axes](Cpu &c) {
+            if (stick && c.arg(1) == 4)
                 for (size_t a : axes(c))
-                    _axisRange[a] = {int32_t(c.read32(c.arg(2) + 16)), int32_t(c.read32(c.arg(2) + 20))};
+                    _axisRange[second][a] = {int32_t(c.read32(c.arg(2) + 16)), int32_t(c.read32(c.arg(2) + 20))};
             if (kind == "joystick" && (c.arg(1) == 7 || c.arg(1) == 9)) {
                 std::lock_guard<std::mutex> lock(_forceMutex);
                 const uint32_t value = c.read32(c.arg(2) + 16);
@@ -675,9 +703,9 @@ void GameHost::addDirectX() {
         add("Unacquire", 1, ok);
         // GetDeviceState: the keys' states, or the mouse's movement since
         // last asked and its buttons (DIMOUSESTATE).
-        add("GetDeviceState", 3, [this, kind](Cpu &c) {
-            if (kind == "joystick") {
-                joystickState(c, c.arg(2), c.arg(1));
+        add("GetDeviceState", 3, [this, kind, stick, second](Cpu &c) {
+            if (stick) {
+                joystickState(c, c.arg(2), c.arg(1), second);
                 return kOk;
             }
             for (uint32_t i = 0; i < c.arg(1); ++i)
@@ -738,17 +766,17 @@ void GameHost::addDirectX() {
         // joystick's objects by their offset (how 1) in DIJOYSTATE.
         // With force feedback, X is the axis forces act on (DIDFT_FFACTUATOR,
         // DIDOI_FFACTUATOR), as a wheel's is.
-        add("GetObjectInfo", 4, [this, kind](Cpu &c) {
+        add("GetObjectInfo", 4, [this, kind, stick](Cpu &c) {
             uint32_t guid = 0;
             uint32_t type = 0;
             std::string name;
-            if (kind != "joystick" || c.arg(3) != 1 || !joystickObject(c.arg(2), guid, type, name))
+            if (!stick || c.arg(3) != 1 || !joystickObject(c.arg(2), guid, type, name))
                 return 0x80070002u; // DIERR_OBJECTNOTFOUND
             const uint32_t p = c.arg(1);
             const uint32_t size = c.read32(p);
             for (uint32_t o = 4; o + 4 <= size; o += 4)
                 c.write32(p + o, 0);
-            const bool actuator = _options.forceFeedback && c.arg(2) == 0;
+            const bool actuator = _options.forceFeedback && kind == "joystick" && c.arg(2) == 0;
             writeGuid(c, p + 4, guid);
             c.write32(p + 20, c.arg(2));
             c.write32(p + 24, type | (actuator ? 0x01000000u : 0));
@@ -849,13 +877,19 @@ void GameHost::addDirectX() {
     const uint32_t keyboard = makeDevice("keyboard");
     const uint32_t mouse = makeDevice("mouse");
     const uint32_t joystick = makeDevice("joystick");
+    const uint32_t joystick2 = makeDevice("joystick2");
     addForceEffects(unknown);
-    _axisRange.fill({0, 65535});
+    for (auto &ranges : _axisRange)
+        ranges.fill({0, 65535});
     std::vector<Method> di = unknown("IDirectInput");
-    di.push_back({"CreateDevice", 4, [this, keyboard, mouse, joystick](Cpu &c) {
+    di.push_back({"CreateDevice", 4, [this, keyboard, mouse, joystick, joystick2](Cpu &c) {
                       const uint32_t id = c.read32(c.arg(1));
                       if (id == kJoystickInstance && !_options.joystick.empty()) {
                           c.write32(c.arg(2), joystick);
+                          return kOk;
+                      }
+                      if (id == kJoystick2Instance && !_options.joystick.empty() && !_options.joystick2.empty()) {
+                          c.write32(c.arg(2), joystick2);
                           return kOk;
                       }
                       if (id != 0x6f1d2b61 && id != 0x6f1d2b60) {
@@ -865,26 +899,34 @@ void GameHost::addDirectX() {
                       c.write32(c.arg(2), id == 0x6f1d2b61 ? keyboard : mouse);
                       return kOk;
                   }});
-    // EnumDevices(this, type, callback, ref, flags): the joystick, if one is
-    // offered, for all devices (0) or joysticks (4), as a DIDEVICEINSTANCEA.
+    // EnumDevices(this, type, callback, ref, flags): the joysticks offered,
+    // for all devices (0) or joysticks (4), as DIDEVICEINSTANCEAs; with
+    // DIEDFL_FORCEFEEDBACK (0x100) only those that give forces, the first.
     di.push_back({"EnumDevices", 5, [this](Cpu &c) {
-                      if (_options.joystick.empty() || (c.arg(1) != 0 && c.arg(1) != 4) ||
-                          (c.arg(4) & 0x100 && !_options.forceFeedback)) // DIEDFL_FORCEFEEDBACK
+                      if (_options.joystick.empty() || (c.arg(1) != 0 && c.arg(1) != 4))
                           return kOk;
+                      const bool forcesOnly = c.arg(4) & 0x100;
                       const uint32_t d = _process->memory().alloc(0x244);
-                      for (uint32_t i = 0; i < 0x244; i += 4)
-                          c.write32(d + i, 0);
-                      c.write32(d, 0x244);
-                      writeGuid(c, d + 4, kJoystickInstance);
-                      writeGuid(c, d + 20, kJoystickProduct);
-                      c.write32(d + 36, joystickType());
-                      c.writeString(d + 40, _options.joystick, 260);
-                      c.writeString(d + 300, _options.joystick, 260);
-                      if (_options.forceFeedback)
-                          writeGuid(c, d + 560, kJoystickFFDriver);
-                      uint32_t more = 0;
-                      if (Error e = c.call(c.arg(2), {d, c.arg(3)}, more))
-                          c.abort(e.message);
+                      for (bool second : {false, true}) {
+                          const std::string &name = second ? _options.joystick2 : _options.joystick;
+                          if (name.empty() || (forcesOnly && (second || !_options.forceFeedback)))
+                              continue;
+                          for (uint32_t i = 0; i < 0x244; i += 4)
+                              c.write32(d + i, 0);
+                          c.write32(d, 0x244);
+                          writeGuid(c, d + 4, second ? kJoystick2Instance : kJoystickInstance);
+                          writeGuid(c, d + 20, kJoystickProduct);
+                          c.write32(d + 36, joystickType(second));
+                          c.writeString(d + 40, name, 260);
+                          c.writeString(d + 300, name, 260);
+                          if (_options.forceFeedback && !second)
+                              writeGuid(c, d + 560, kJoystickFFDriver);
+                          uint32_t more = 0;
+                          if (Error e = c.call(c.arg(2), {d, c.arg(3)}, more))
+                              c.abort(e.message);
+                          if (!more) // DIENUM_STOP
+                              break;
+                      }
                       _process->memory().free(d);
                       return kOk;
                   }});
@@ -898,12 +940,12 @@ void GameHost::addDirectX() {
     });
 }
 
-uint32_t GameHost::joystickType() const {
+uint32_t GameHost::joystickType(bool second) const {
     // DIDEVTYPE_JOYSTICK, and a wheel (DIDEVTYPEJOYSTICK_WHEEL, 6) or a
     // plain joystick (DIDEVTYPEJOYSTICK_TRADITIONAL, 2). Not a gamepad (4),
     // even for one: the game reads a gamepad's axes as on or off
     // (0x43c000), and a pad's sticks and triggers are better analog.
-    return 4 | (_options.joystickWheel ? 6 : 2) << 8;
+    return 4 | ((second ? _options.joystick2Wheel : _options.joystickWheel) ? 6 : 2) << 8;
 }
 
 uint32_t GameHost::effectInfo(Cpu &c, uint32_t at, uint32_t guidData1) {
@@ -1042,12 +1084,12 @@ GamepadForce GameHost::gamepadForce() {
     return f;
 }
 
-void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
+void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size, bool second) {
     for (uint32_t i = 0; i < size; ++i)
         c.write8(to + i, 0);
     if (size < kJoyStateSize)
         return;
-    const GamepadState &j = _joystick;
+    const GamepadState &j = _joystick[second];
     // Axes: -1..1, a dead zone round the middle, over the range the game set.
     // A wheel's pedals are on Y as well, together as a wheel's were then:
     // the accelerator up (forward, as a stick's), the brake down.
@@ -1057,7 +1099,7 @@ void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
         float v = std::clamp(values[a], -1.0f, 1.0f);
         const float dead = 0.1f;
         v = std::fabs(v) < dead ? 0 : (v - std::copysign(dead, v)) / (1 - dead);
-        const auto [low, high] = _axisRange[size_t(a)];
+        const auto [low, high] = _axisRange[second][size_t(a)];
         c.write32(to + 4 * uint32_t(a), uint32_t(int32_t(std::lround(low + (v + 1) / 2 * double(high - low)))));
     }
     // The hat: hundredths of a degree clockwise from up, or centred.
@@ -1076,6 +1118,7 @@ void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size) {
         c.write32(to + kPovOffset + 4 * i, i == 0 ? pov : 0xffffffffu);
     for (int b = 0; b < kJoystickButtons - 1; ++b)
         c.write8(to + kButtonsOffset + uint32_t(b), (j.buttons & 1u << kButtonOrder[b]) ? 0x80 : 0);
+    c.write8(to + kButtonsOffset + 11, (j.virtualButtons & (1u << 11)) ? 0x80 : 0);
 }
 
 uint32_t GameHost::DsBuffer::position(uint64_t nowMs) {
@@ -1145,12 +1188,12 @@ void GameHost::mixSound(int16_t *out, int frames, int rate) {
         double step = double(b.rate) / double(rate);
         double muffle = 1;       // the rear's low-pass coefficient; 1 passes all
         if (b.flags & kCtrl3d) { // placed by DirectSound 3D, not panned
-            const Ds3dResult placed = spatialize(_listener, b.place);
+            const x86::Ds3dResult placed = x86::spatialize(_listener, b.place);
             left = gain * placed.left;
             right = gain * placed.right;
             step *= placed.doppler;
             if (placed.behind > 0)
-                muffle = lowPassCoefficient(rearCutoff(placed.behind), rate);
+                muffle = x86::lowPassCoefficient(x86::rearCutoff(placed.behind), rate);
         }
         auto sample = [&](uint32_t frame, int channel) {
             const uint8_t *p = memory + b.memory + frame * uint32_t(b.blockAlign) + uint32_t(channel * bytes);
@@ -1280,7 +1323,7 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
         return b == _soundBuffers.end() ? nullptr : &b->second;
     };
     // Changes a 3D buffer's parameters, now or deferred.
-    auto set = [placed](Cpu &c, uint32_t apply, const std::function<void(Ds3dSource &)> &change) {
+    auto set = [placed](Cpu &c, uint32_t apply, const std::function<void(x86::Ds3dSource &)> &change) {
         DsBuffer *b = placed(c);
         if (!b)
             return kInvalidParams;
@@ -1290,7 +1333,7 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
         return kOk;
     };
     // Reads a 3D buffer's parameters into the game's memory.
-    auto get = [placed](Cpu &c, const std::function<void(const Ds3dSource &)> &read) {
+    auto get = [placed](Cpu &c, const std::function<void(const x86::Ds3dSource &)> &read) {
         DsBuffer *b = placed(c);
         if (!b || !c.arg(1))
             return kInvalidParams;
@@ -1325,7 +1368,7 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
         // (+48), the least and most distances (+52), the mode (+60).
         {"GetAllParameters", 2,
          [get](Cpu &c) {
-             return get(c, [&](const Ds3dSource &s) {
+             return get(c, [&](const x86::Ds3dSource &s) {
                  const uint32_t p = c.arg(1);
                  writeVector(c, p + 4, s.position);
                  writeVector(c, p + 16, s.velocity);
@@ -1350,25 +1393,32 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
              return kOk;
          }},
         {"GetConeOrientation", 2,
-         [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { writeVector(c, c.arg(1), s.coneOrientation); }); }},
+         [get](Cpu &c) {
+             return get(c, [&](const x86::Ds3dSource &s) { writeVector(c, c.arg(1), s.coneOrientation); });
+         }},
         {"GetConeOutsideVolume", 2,
          [get](Cpu &c) {
-             return get(c, [&](const Ds3dSource &s) { c.write32(c.arg(1), uint32_t(s.coneOutsideVolume)); });
+             return get(c, [&](const x86::Ds3dSource &s) { c.write32(c.arg(1), uint32_t(s.coneOutsideVolume)); });
          }},
         {"GetMaxDistance", 2,
-         [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { c.write32(c.arg(1), floatBits(s.maxDistance)); }); }},
+         [get](Cpu &c) {
+             return get(c, [&](const x86::Ds3dSource &s) { c.write32(c.arg(1), floatBits(s.maxDistance)); });
+         }},
         {"GetMinDistance", 2,
-         [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { c.write32(c.arg(1), floatBits(s.minDistance)); }); }},
-        {"GetMode", 2, [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { c.write32(c.arg(1), s.mode); }); }},
+         [get](Cpu &c) {
+             return get(c, [&](const x86::Ds3dSource &s) { c.write32(c.arg(1), floatBits(s.minDistance)); });
+         }},
+        {"GetMode", 2,
+         [get](Cpu &c) { return get(c, [&](const x86::Ds3dSource &s) { c.write32(c.arg(1), s.mode); }); }},
         {"GetPosition", 2,
-         [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { writeVector(c, c.arg(1), s.position); }); }},
+         [get](Cpu &c) { return get(c, [&](const x86::Ds3dSource &s) { writeVector(c, c.arg(1), s.position); }); }},
         {"GetVelocity", 2,
-         [get](Cpu &c) { return get(c, [&](const Ds3dSource &s) { writeVector(c, c.arg(1), s.velocity); }); }},
+         [get](Cpu &c) { return get(c, [&](const x86::Ds3dSource &s) { writeVector(c, c.arg(1), s.velocity); }); }},
         {"SetAllParameters", 3,
          [set](Cpu &c) {
              if (!c.arg(1))
                  return kInvalidParams;
-             return set(c, c.arg(2), [&](Ds3dSource &s) {
+             return set(c, c.arg(2), [&](x86::Ds3dSource &s) {
                  const uint32_t p = c.arg(1);
                  readVector(c, p + 4, s.position);
                  readVector(c, p + 16, s.velocity);
@@ -1383,36 +1433,38 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
          }},
         {"SetConeAngles", 4,
          [set](Cpu &c) {
-             return set(c, c.arg(3), [&](Ds3dSource &s) {
+             return set(c, c.arg(3), [&](x86::Ds3dSource &s) {
                  s.insideCone = c.arg(1);
                  s.outsideCone = c.arg(2);
              });
          }},
         {"SetConeOrientation", 5,
-         [set](Cpu &c) { return set(c, c.arg(4), [&](Ds3dSource &s) { argVector(c, 1, s.coneOrientation); }); }},
+         [set](Cpu &c) { return set(c, c.arg(4), [&](x86::Ds3dSource &s) { argVector(c, 1, s.coneOrientation); }); }},
         {"SetConeOutsideVolume", 3,
-         [set](Cpu &c) { return set(c, c.arg(2), [&](Ds3dSource &s) { s.coneOutsideVolume = int32_t(c.arg(1)); }); }},
+         [set](Cpu &c) {
+             return set(c, c.arg(2), [&](x86::Ds3dSource &s) { s.coneOutsideVolume = int32_t(c.arg(1)); });
+         }},
         {"SetMaxDistance", 3,
-         [set](Cpu &c) { return set(c, c.arg(2), [&](Ds3dSource &s) { s.maxDistance = asFloat(c.arg(1)); }); }},
+         [set](Cpu &c) { return set(c, c.arg(2), [&](x86::Ds3dSource &s) { s.maxDistance = asFloat(c.arg(1)); }); }},
         {"SetMinDistance", 3,
-         [set](Cpu &c) { return set(c, c.arg(2), [&](Ds3dSource &s) { s.minDistance = asFloat(c.arg(1)); }); }},
-        {"SetMode", 3, [set](Cpu &c) { return set(c, c.arg(2), [&](Ds3dSource &s) { s.mode = c.arg(1); }); }},
+         [set](Cpu &c) { return set(c, c.arg(2), [&](x86::Ds3dSource &s) { s.minDistance = asFloat(c.arg(1)); }); }},
+        {"SetMode", 3, [set](Cpu &c) { return set(c, c.arg(2), [&](x86::Ds3dSource &s) { s.mode = c.arg(1); }); }},
         {"SetPosition", 5,
-         [set](Cpu &c) { return set(c, c.arg(4), [&](Ds3dSource &s) { argVector(c, 1, s.position); }); }},
+         [set](Cpu &c) { return set(c, c.arg(4), [&](x86::Ds3dSource &s) { argVector(c, 1, s.position); }); }},
         {"SetVelocity", 5,
-         [set](Cpu &c) { return set(c, c.arg(4), [&](Ds3dSource &s) { argVector(c, 1, s.velocity); }); }},
+         [set](Cpu &c) { return set(c, c.arg(4), [&](x86::Ds3dSource &s) { argVector(c, 1, s.velocity); }); }},
     };
     locked(b);
     _sound3dBufferVtable = makeVtable("IDirectSound3DBuffer", b);
 
     // The listener: one, the primary buffer's.
-    auto setListener = [this](uint32_t apply, const std::function<void(Ds3dListener &)> &change) {
+    auto setListener = [this](uint32_t apply, const std::function<void(x86::Ds3dListener &)> &change) {
         change(_deferredListener);
         if (!(apply & 1))
             _listener = _deferredListener;
         return kOk;
     };
-    auto getListener = [this](Cpu &c, const std::function<void(const Ds3dListener &)> &read) {
+    auto getListener = [this](Cpu &c, const std::function<void(const x86::Ds3dListener &)> &read) {
         if (!c.arg(1))
             return kInvalidParams;
         read(_deferredListener);
@@ -1435,7 +1487,7 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
         // top (+40), the distance, rolloff and Doppler factors (+52).
         {"GetAllParameters", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) {
+             return getListener(c, [&](const x86::Ds3dListener &s) {
                  const uint32_t p = c.arg(1);
                  writeVector(c, p + 4, s.position);
                  writeVector(c, p + 16, s.velocity);
@@ -1448,15 +1500,17 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
          }},
         {"GetDistanceFactor", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.distanceFactor)); });
+             return getListener(c,
+                                [&](const x86::Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.distanceFactor)); });
          }},
         {"GetDopplerFactor", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.dopplerFactor)); });
+             return getListener(c,
+                                [&](const x86::Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.dopplerFactor)); });
          }},
         {"GetOrientation", 3,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) {
+             return getListener(c, [&](const x86::Ds3dListener &s) {
                  writeVector(c, c.arg(1), s.front);
                  if (c.arg(2))
                      writeVector(c, c.arg(2), s.top);
@@ -1464,21 +1518,22 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
          }},
         {"GetPosition", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) { writeVector(c, c.arg(1), s.position); });
+             return getListener(c, [&](const x86::Ds3dListener &s) { writeVector(c, c.arg(1), s.position); });
          }},
         {"GetRolloffFactor", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.rolloffFactor)); });
+             return getListener(c,
+                                [&](const x86::Ds3dListener &s) { c.write32(c.arg(1), floatBits(s.rolloffFactor)); });
          }},
         {"GetVelocity", 2,
          [getListener](Cpu &c) {
-             return getListener(c, [&](const Ds3dListener &s) { writeVector(c, c.arg(1), s.velocity); });
+             return getListener(c, [&](const x86::Ds3dListener &s) { writeVector(c, c.arg(1), s.velocity); });
          }},
         {"SetAllParameters", 3,
          [setListener](Cpu &c) {
              if (!c.arg(1))
                  return kInvalidParams;
-             return setListener(c.arg(2), [&](Ds3dListener &s) {
+             return setListener(c.arg(2), [&](x86::Ds3dListener &s) {
                  const uint32_t p = c.arg(1);
                  readVector(c, p + 4, s.position);
                  readVector(c, p + 16, s.velocity);
@@ -1491,30 +1546,30 @@ void GameHost::addDirectSound3D(const std::function<void(std::vector<Method> &)>
          }},
         {"SetDistanceFactor", 3,
          [setListener](Cpu &c) {
-             return setListener(c.arg(2), [&](Ds3dListener &s) { s.distanceFactor = asFloat(c.arg(1)); });
+             return setListener(c.arg(2), [&](x86::Ds3dListener &s) { s.distanceFactor = asFloat(c.arg(1)); });
          }},
         {"SetDopplerFactor", 3,
          [setListener](Cpu &c) {
-             return setListener(c.arg(2), [&](Ds3dListener &s) { s.dopplerFactor = asFloat(c.arg(1)); });
+             return setListener(c.arg(2), [&](x86::Ds3dListener &s) { s.dopplerFactor = asFloat(c.arg(1)); });
          }},
         {"SetOrientation", 8,
          [setListener](Cpu &c) {
-             return setListener(c.arg(7), [&](Ds3dListener &s) {
+             return setListener(c.arg(7), [&](x86::Ds3dListener &s) {
                  argVector(c, 1, s.front);
                  argVector(c, 4, s.top);
              });
          }},
         {"SetPosition", 5,
          [setListener](Cpu &c) {
-             return setListener(c.arg(4), [&](Ds3dListener &s) { argVector(c, 1, s.position); });
+             return setListener(c.arg(4), [&](x86::Ds3dListener &s) { argVector(c, 1, s.position); });
          }},
         {"SetRolloffFactor", 3,
          [setListener](Cpu &c) {
-             return setListener(c.arg(2), [&](Ds3dListener &s) { s.rolloffFactor = asFloat(c.arg(1)); });
+             return setListener(c.arg(2), [&](x86::Ds3dListener &s) { s.rolloffFactor = asFloat(c.arg(1)); });
          }},
         {"SetVelocity", 5,
          [setListener](Cpu &c) {
-             return setListener(c.arg(4), [&](Ds3dListener &s) { argVector(c, 1, s.velocity); });
+             return setListener(c.arg(4), [&](x86::Ds3dListener &s) { argVector(c, 1, s.velocity); });
          }},
         // CommitDeferredSettings: the listener's and every buffer's.
         {"CommitDeferredSettings", 1,

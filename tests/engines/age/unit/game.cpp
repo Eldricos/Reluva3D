@@ -7,11 +7,20 @@
 // Every file is built in the test.
 
 #include "common/headless_system.h"
+#include "common/config.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/formats/lang.h"
 #include "engines/age/ui/game_menus.h"
+#include "engines/age/ui/screen.h"
 #include "tests/engines/age/support.h"
+#include "tests/support/native_binding_contract.h"
 #include "tests/support/zip_writer.h"
+
+#include <limits>
+#include <memory>
+#include <fstream>
+#include <iterator>
+#include <set>
 
 using namespace reluva;
 using namespace reluva::age;
@@ -290,6 +299,286 @@ void testOptions(const std::filesystem::path &tmp) {
     CHECK(o.otherWith('z', Control::kThrottle) == Control::kShiftDown &&
           o.otherWith('z', Control::kShiftDown) == Control::kCount);
 
+    GameOptions translated;
+    std::vector<std::string> tokens;
+    CHECK(readControlBindings(translated, Control::kThrottle, tokens));
+    CHECK(tokens == std::vector<std::string>{"key:UpArrow"});
+    CHECK(replaceControlBindings(translated, Control::kHorn, {"key:G", "key:J"}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens));
+    CHECK((tokens == std::vector<std::string>{"key:G", "key:J"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:W"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:Ctrl+G"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:G", "key:G"}));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {"key:G", "key:J", "key:K"}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens));
+    CHECK((tokens == std::vector<std::string>{"key:G", "key:J"}));
+    CHECK(replaceControlBindings(translated, Control::kHorn, {}));
+    CHECK(readControlBindings(translated, Control::kHorn, tokens) && tokens.empty());
+    CHECK(!readControlBindings(translated, Control::kLookBack, tokens));
+    translated.keys[size_t(Control::kHorn)] = {0, 'g'};
+    CHECK(!readControlBindings(translated, Control::kHorn, tokens));
+    CHECK(!replaceControlBindings(translated, Control::kHorn, {}));
+
+    GameOptions batch;
+    const auto original = batch.keys;
+    CHECK(replaceControlBindingBatch(batch,
+                                     {{Control::kThrottle, {"key:DownArrow"}}, {Control::kBrakes, {"key:UpArrow"}}}));
+    CHECK(batch.controlOf(key::kDown) == Control::kThrottle);
+    CHECK(batch.controlOf(key::kUp) == Control::kBrakes);
+    const auto swapped = batch.keys;
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:G"}}, {Control::kBrakes, {"key:G"}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {"key:Q"}}, {Control::kBrakes, {}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(!replaceControlBindingBatch(batch, {{Control::kThrottle, {}}, {Control::kLookBack, {}}}));
+    CHECK(batch.keys == swapped);
+    CHECK(replaceControlBindingBatch(batch,
+                                     {{Control::kThrottle, {"key:UpArrow"}}, {Control::kBrakes, {"key:DownArrow"}}}));
+    CHECK(batch.keys == original);
+
+    const auto catalogue = RaceScreen::inputActions();
+    const auto mapping = RaceScreen::nativeBindingControls();
+    CHECK(mapping.size() == catalogue.size());
+    std::set<Control> mapped;
+    for (const auto &action : catalogue) {
+        const auto it = mapping.find(input::bindingKey(action));
+        CHECK(it != mapping.end());
+        if (it != mapping.end())
+            CHECK(mapped.insert(it->second).second);
+    }
+    CHECK(mapping.at("binding.driving.accelerator") == Control::kThrottle);
+    CHECK(mapping.at("binding.driving.brake") == Control::kBrakes);
+    CHECK(mapping.at("binding.driving.horn") == Control::kHorn);
+    CHECK(!mapped.count(Control::kFullScreenMap));
+    CHECK(!mapped.count(Control::kCdPlay));
+    CHECK(!mapped.count(Control::kChat));
+
+    GameOptions runtimeOptions;
+    const std::map<std::string, std::string> runtimeSettings{{"binding.driving.accelerator", "key:UpArrow"},
+                                                             {"binding.driving.brake", "axis:4+"},
+                                                             {"binding.driving.horn", "key:G"},
+                                                             {"binding.driving.camera_pan", ""}};
+    const input::BindingSnapshot acknowledged{{"binding.driving.accelerator", {"key:UpArrow"}},
+                                              {"binding.driving.horn", {"key:G"}},
+                                              {"binding.driving.camera_pan", {}}};
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    runtimeOptions.controller = GameOptions::kKeyboardOnly;
+    const auto filtered = RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions);
+    CHECK(filtered.at("binding.driving.accelerator") == "key:UpArrow");
+    CHECK(!filtered.count("binding.driving.camera_pan"));
+    CHECK(filtered.at("binding.driving.brake") == "axis:4+");
+    CHECK(filtered.at("binding.driving.horn") == "key:G");
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, {}, runtimeOptions) == runtimeSettings);
+
+    // Recompute from the complete launcher settings on every mode change.
+    // A filtered runtime copy must never become the persistent source.
+    runtimeOptions.controller = GameOptions::kGamePad;
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    runtimeOptions.controller = GameOptions::kKeyboardOnly;
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == filtered);
+
+    // A native edit invalidates the equivalence of an acknowledged empty slot.
+    CHECK(replaceControlBindings(runtimeOptions, Control::kCameraPan, {"key:G"}));
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, acknowledged, runtimeOptions) == runtimeSettings);
+    CHECK(replaceControlBindings(runtimeOptions, Control::kCameraPan, {}));
+    auto changedBaseline = acknowledged;
+    changedBaseline["binding.driving.camera_pan"] = {"key:G"};
+    CHECK(RaceScreen::nativeRuntimeSettings(runtimeSettings, changedBaseline, runtimeOptions) == runtimeSettings);
+    auto changedSettings = runtimeSettings;
+    changedSettings["binding.driving.camera_pan"] = "key:G";
+    CHECK(RaceScreen::nativeRuntimeSettings(changedSettings, acknowledged, runtimeOptions) == changedSettings);
+    CHECK(runtimeSettings.at("binding.driving.camera_pan").empty());
+
+    const auto adapterFolder = tmp / "binding-adapter";
+    GameOptions persisted;
+    CHECK(!persisted.load(adapterFolder));
+    OptionsBindingAdapter adapter(
+        persisted, adapterFolder,
+        {{"binding.driving.accelerator", Control::kThrottle}, {"binding.driving.brake", Control::kBrakes}});
+    const auto expected = adapter.readBindings();
+    const input::BindingSnapshot changes{{"binding.driving.accelerator", {"key:DownArrow"}},
+                                         {"binding.driving.brake", {"key:UpArrow"}}};
+    CHECK(expected.size() == 2);
+    persisted.music = !persisted.music;
+    CHECK(!adapter.storageUnchanged());
+    CHECK(!adapter.canApplyBindings(expected, changes));
+    CHECK(!adapter.applyBindings(expected, changes));
+    CHECK(!std::filesystem::exists(adapterFolder / GameOptions::kFileName));
+    persisted.music = !persisted.music;
+    OptionsBindingAdapter duplicate(persisted, adapterFolder,
+                                    {{"first", Control::kThrottle}, {"second", Control::kThrottle}});
+    CHECK(!duplicate.storageUnchanged());
+    CHECK(duplicate.readBindings().empty());
+    CHECK(adapter.canApplyBindings(expected, changes));
+    CHECK(adapter.applyBindings(expected, changes));
+    CHECK(adapter.readBindings() == changes);
+    CHECK(!adapter.applyBindings(expected, changes));
+    CHECK(adapter.rollbackBindings(changes, expected));
+    CHECK(!std::filesystem::exists(adapterFolder / GameOptions::kFileName));
+    CHECK(adapter.readBindings() == expected);
+    CHECK(adapter.applyBindings(expected, changes));
+    adapter.finishTransaction();
+    CHECK(adapter.applyBindings(changes, expected));
+    CHECK(adapter.rollbackBindings(expected, changes));
+    CHECK(adapter.readBindings() == changes);
+    GameOptions disk;
+    CHECK(!disk.load(adapterFolder));
+    CHECK(disk.keys == persisted.keys);
+    {
+        std::ofstream out(adapterFolder / GameOptions::kFileName, std::ios::app);
+        out << "future_setting 1\n";
+    }
+    CHECK(!adapter.storageUnchanged());
+    CHECK(!persisted.load(adapterFolder));
+    CHECK(!adapter.storageUnchanged());
+    CHECK(adapter.readBindings().empty());
+    CHECK(!adapter.applyBindings({}, changes));
+
+    // Exercise the real launcher and native stores through the AGE entry point.
+    const auto syncFolder = tmp / "binding-coordinator";
+    Config config;
+    CHECK(!config.load(tmp / "age-binding-sync.ini"));
+    config.set("mm2-test", "engine", "age");
+    const std::vector<input::Action> actions{{"horn", "Horn", "driving", {}, false, true}};
+    const auto horn = input::bindingKey(actions.front());
+    const std::map<std::string, Control> controls{{horn, Control::kHorn}};
+    CHECK(!config.save());
+    GameOptions nativeOptions;
+    CHECK(!nativeOptions.load(syncFolder));
+    auto reconcile = [&](std::optional<input::BindingSyncAuthority> authority = std::nullopt,
+                         const input::BindingConflictResolution *review = nullptr) {
+        return synchronizeOptionsBindings(config, "mm2-test", nativeOptions, syncFolder, actions, controls, authority,
+                                          review)
+            .status;
+    };
+    CHECK(reconcile(input::BindingSyncAuthority::kNative) == input::BindingSyncStatus::kApplied);
+    CHECK(config.get("mm2-test", horn) == "key:Enter");
+    input::ConfigBindingAdapter launcher(config, "mm2-test", actions);
+    std::set<std::string> invalid;
+    CHECK(launcher.readBaseline(invalid) == launcher.readBindings() && invalid.empty());
+
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    CHECK(reconcile() == input::BindingSyncStatus::kApplied);
+    CHECK(nativeOptions.controlOf('g') == Control::kHorn);
+    CHECK(replaceControlBindings(nativeOptions, Control::kHorn, {"key:J"}));
+    CHECK(!nativeOptions.save(syncFolder));
+    CHECK(reconcile() == input::BindingSyncStatus::kApplied);
+    CHECK(config.get("mm2-test", horn) == "key:J");
+
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    CHECK(replaceControlBindings(nativeOptions, Control::kHorn, {}));
+    CHECK(!nativeOptions.save(syncFolder));
+    const auto baseline = launcher.readBaseline(invalid);
+    OptionsBindingAdapter native(nativeOptions, syncFolder, controls);
+    input::BindingConflictResolution review{
+        baseline, launcher.readBindings(), native.readBindings(), {{horn, input::BindingSyncAuthority::kNative}}};
+    review.confirmed = true;
+    CHECK(reconcile() == input::BindingSyncStatus::kConflict);
+    CHECK(launcher.readBaseline(invalid) == baseline);
+    CHECK(config.get("mm2-test", horn) == "key:G");
+    auto staleReview = review;
+    staleReview.native[horn] = {"key:J"};
+    CHECK(reconcile(std::nullopt, &staleReview) == input::BindingSyncStatus::kRejected);
+    CHECK(launcher.readBaseline(invalid) == baseline);
+    CHECK(reconcile(std::nullopt, &review) == input::BindingSyncStatus::kApplied);
+    CHECK(config.has("mm2-test", horn) && config.get("mm2-test", horn).empty());
+    CHECK(launcher.readBaseline(invalid) == native.readBindings());
+    GameOptions reopenedOptions;
+    CHECK(!reopenedOptions.load(syncFolder));
+    CHECK(readControlBindings(reopenedOptions, Control::kHorn, tokens) && tokens.empty());
+
+    // Fail baseline persistence after the actual native adapter writes.
+    class RejectBaseline final : public input::ConfigBindingAdapter {
+    public:
+        using input::ConfigBindingAdapter::ConfigBindingAdapter;
+        bool saveBaseline(const input::BindingSnapshot &) override {
+            attempted = true;
+            return false;
+        }
+        bool attempted = false;
+    };
+    for (bool existing : {false, true}) {
+        const auto folder = tmp / (existing ? "rollback-existing" : "rollback-absent");
+        GameOptions options;
+        CHECK(!options.load(folder));
+        if (existing) {
+            options.music = false;
+            CHECK(!options.save(folder));
+        }
+        const auto originalText = options.text();
+        const auto originalKeys = options.keys;
+        config.set("mm2-test", horn, "key:G");
+        CHECK(!config.save());
+        RejectBaseline failing(config, "mm2-test", actions);
+        OptionsBindingAdapter nativeStore(options, folder, controls);
+        const auto originalNative = nativeStore.readBindings();
+        const auto originalLauncher = failing.readBindings();
+        const auto originalBaseline = failing.readBaseline(invalid);
+        input::BindingSyncCoordinator coordinator;
+        const auto result = coordinator.synchronize(actions, originalNative, failing, nativeStore, {}, true);
+        CHECK(failing.attempted);
+        CHECK(result.status == input::BindingSyncStatus::kFailed);
+        CHECK(options.keys == originalKeys && options.text() == originalText);
+        CHECK(nativeStore.storageUnchanged());
+        CHECK(nativeStore.readBindings() == originalNative);
+        CHECK(failing.readBindings() == originalLauncher);
+        CHECK(failing.readBaseline(invalid) == originalBaseline);
+        CHECK(std::filesystem::exists(folder / GameOptions::kFileName) == existing);
+        if (existing) {
+            std::ifstream in(folder / GameOptions::kFileName, std::ios::binary);
+            const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            CHECK(bytes == originalText);
+        }
+        // A restored adapter must permit a fresh transaction.
+        input::ConfigBindingAdapter retry(config, "mm2-test", actions);
+        CHECK(coordinator.synchronize(actions, originalNative, retry, nativeStore, {}, true).status ==
+              input::BindingSyncStatus::kApplied);
+        CHECK(options.controlOf('g') == Control::kHorn);
+    }
+
+    // An external writer during baseline persistence must not be overwritten
+    // by rollback, even when the native transaction originally created the file.
+    class ExternalBaselineFailure final : public input::ConfigBindingAdapter {
+    public:
+        using input::ConfigBindingAdapter::ConfigBindingAdapter;
+        std::filesystem::path path;
+        bool injected = false;
+        bool saveBaseline(const input::BindingSnapshot &) override {
+            std::ofstream out(path, std::ios::binary | std::ios::app);
+            out << "external_setting 1\n";
+            out.close();
+            injected = bool(out);
+            return false;
+        }
+    };
+    const auto recoveryFolder = tmp / "rollback-external";
+    GameOptions recoveryOptions;
+    CHECK(!recoveryOptions.load(recoveryFolder));
+    config.set("mm2-test", horn, "key:G");
+    CHECK(!config.save());
+    ExternalBaselineFailure external(config, "mm2-test", actions);
+    external.path = recoveryFolder / GameOptions::kFileName;
+    OptionsBindingAdapter recoveryNative(recoveryOptions, recoveryFolder, controls);
+    const auto recoveryBaseline = external.readBaseline(invalid);
+    const auto recoveryLauncher = external.readBindings();
+    const auto recoveryOriginal = recoveryNative.readBindings();
+    input::BindingSyncCoordinator recoveryCoordinator;
+    CHECK(recoveryCoordinator.synchronize(actions, recoveryOriginal, external, recoveryNative, {}, true).status ==
+          input::BindingSyncStatus::kRecoveryRequired);
+    CHECK(external.injected);
+    CHECK(!recoveryNative.storageUnchanged());
+    CHECK(external.readBaseline(invalid) == recoveryBaseline);
+    CHECK(external.readBindings() == recoveryLauncher);
+    CHECK(std::filesystem::exists(external.path));
+    std::ifstream recoveryFile(external.path, std::ios::binary);
+    const std::string recoveryBytes((std::istreambuf_iterator<char>(recoveryFile)), std::istreambuf_iterator<char>());
+    CHECK(recoveryBytes == recoveryOptions.text() + "external_setting 1\n");
+    recoveryFile.close();
+    CHECK(recoveryCoordinator.synchronize(actions, recoveryOriginal, external, recoveryNative, {}, true).status ==
+          input::BindingSyncStatus::kRejected);
+
     // Changed, saved and read back.
     o.music = false;
     o.effectsVolume = 0.25f;
@@ -310,6 +599,23 @@ void testOptions(const std::filesystem::path &tmp) {
           back.textureQuality == 2 && back.cloudShadows == 1 && back.startInCar &&
           back.controlOf('j') == Control::kHorn && back.controlOf(key::kReturn) == Control::kCount &&
           back.controller == GameOptions::kSteeringWheel && std::fabs(back.deadZone - 0.6f) < 1e-6f);
+    // A stale edit must not overwrite a newer saved copy.
+    auto stale = back;
+    back.music = true;
+    CHECK(!back.save(tmp));
+    CHECK(stale.save(tmp));
+    CHECK(!stale.fileUnchanged(tmp));
+    const auto path = tmp / GameOptions::kFileName;
+    std::filesystem::remove(path);
+    CHECK(back.save(tmp));
+    std::filesystem::create_directory(path);
+    GameOptions unreadable;
+    CHECK(unreadable.load(tmp));
+    CHECK(unreadable.save(tmp));
+    std::filesystem::remove(path);
+    CHECK(!unreadable.load(tmp));
+    CHECK(!unreadable.save(tmp));
+    back.music = false;
     back.resetControls();
     CHECK(back.controlOf(key::kReturn) == Control::kHorn && !back.startInCar && !back.music); // the audio stays
     GameOptions none;
@@ -372,6 +678,10 @@ void testReplays(const std::filesystem::path &tmp) {
 
     r.frames[7].padSteer = -90; // a game controller's stick and trigger
     r.frames[7].padThrottle = 200;
+    r.frames[8].flags = kReplayManual | kReplayDirectGear;
+    r.frames[8].requestedGear = -1;
+    r.frames[8].clutch = .812345f;
+    r.frames[8].clutchThreshold = .75f;
     // Written and read back as it was.
     Replay back;
     CHECK(!decodeReplay(encodeReplay(r), back));
@@ -383,6 +693,9 @@ void testReplays(const std::filesystem::path &tmp) {
           back.frames[7].padThrottle == 200 && back.frames[7].padBrake == 0);
     CHECK(back.changed && back.laps == 7 && back.opponents == 2 && back.timeOfDay == 3 && back.weather == 2 &&
           back.cops == 4 && std::fabs(back.traffic - 0.6f) < 1e-6f && std::fabs(back.peds - 0.2f) < 1e-6f);
+    CHECK(back.frames[8].flags == (kReplayManual | kReplayDirectGear) && back.frames[8].requestedGear == -1 &&
+          back.frames[8].clutch == .812345f && back.frames[8].clutchThreshold == .75f);
+    // A third-version replay has no direct gear or clutch data.
     // A first-version replay (no conditions) still reads, unchanged.
     std::vector<uint8_t> v1 = encodeReplay(r);
     v1[7] = 1;
@@ -391,6 +704,17 @@ void testReplays(const std::filesystem::path &tmp) {
     // 14 bytes, which version 1 hadn't.
     const std::ptrdiff_t start =
         8 + std::ptrdiff_t(1 + r.name.size() + 1 + r.city.size() + 1 + 2 + 1 + 1 + r.car.size() + 1 + 1 + 4 + 4);
+    auto v3 = encodeReplay(r);
+    v3[7] = 3;
+    for (size_t i = 0; i < r.frames.size(); ++i) {
+        const auto at = start + 14 + 4 + std::ptrdiff_t(i * 11) + 11;
+        v3.erase(v3.begin() + at, v3.begin() + at + 9);
+    }
+    Replay old3;
+    CHECK(!decodeReplay(v3, old3) && old3.frames[8].clutch == 0 && !(old3.frames[8].flags & kReplayDirectGear) &&
+          old3.frames[7].padThrottle == 200);
+    v1 = v3;
+    v1[7] = 1;
     v1.erase(v1.begin() + start, v1.begin() + start + 14);
     // Nor each frame's game controller bytes (version 3): 8 bytes a frame
     // after the count.
@@ -401,9 +725,58 @@ void testReplays(const std::filesystem::path &tmp) {
     Replay old;
     CHECK(!decodeReplay(v1, old) && !old.changed && old.pedestrians == 0 && old.frames.size() == 130 &&
           old.frames[6].keys == 6 && old.marks.size() == 2);
+    r.frames[8].requestedGear = 9;
+    CHECK(decodeReplay(encodeReplay(r), back));
+    r.frames[8].requestedGear = -1;
+    r.frames[8].clutch = 2;
+    CHECK(decodeReplay(encodeReplay(r), back));
+    r.frames[8].clutch = .812345f;
+    const float nan = std::numeric_limits<float>::quiet_NaN();
+    const float infinity = std::numeric_limits<float>::infinity();
+    for (float dt : {-0.01f, 0.101f, nan, infinity}) {
+        Replay invalid = r;
+        invalid.frames.front().dt = dt;
+        CHECK(decodeReplay(encodeReplay(invalid), back));
+        CHECK(back.frames.size() == r.frames.size() && back.frames.front().dt == r.frames.front().dt);
+    }
+    for (float dt : {0.0f, 0.1f}) {
+        Replay valid = r;
+        valid.frames.front().dt = dt;
+        CHECK(!decodeReplay(encodeReplay(valid), back));
+        CHECK(back.frames.front().dt == dt);
+    }
+    Replay invalid = r;
+    invalid.marks.front()[0] = infinity;
+    CHECK(decodeReplay(encodeReplay(invalid), back));
+    invalid = r;
+    invalid.steerRate = nan;
+    CHECK(decodeReplay(encodeReplay(invalid), back));
     std::vector<uint8_t> cut = encodeReplay(r);
     cut.resize(cut.size() / 2);
     CHECK(decodeReplay(cut, back) && decodeReplay({1, 2, 3}, back));
+
+    // Every incomplete prefix must fail without replacing the active replay.
+    const auto complete = encodeReplay(r);
+    CHECK(!decodeReplay(complete, back));
+    for (size_t size = 0; size < complete.size(); ++size) {
+        const std::vector<uint8_t> prefix(complete.begin(), complete.begin() + size);
+        CHECK(decodeReplay(prefix, back));
+        CHECK(back.name == r.name && back.frames.size() == r.frames.size() && back.marks.size() == r.marks.size());
+    }
+    for (float value : {nan, infinity, -infinity}) {
+        Replay malformed = r;
+        malformed.traffic = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.peds = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.frames.back().clutch = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+        malformed = r;
+        malformed.frames.back().clutchThreshold = value;
+        CHECK(decodeReplay(encodeReplay(malformed), back));
+    }
 
     // Saved under its name, listed, renamed, deleted.
     std::filesystem::remove_all(tmp);
@@ -414,6 +787,8 @@ void testReplays(const std::filesystem::path &tmp) {
     auto list = listReplays(tmp);
     CHECK(list.size() == 2 && list[0].name == "Another" && list[1].name == "Mini: a race / of mine" &&
           list[1].race == 3 && std::fabs(list[1].duration - 6.5f) < 1e-3f);
+    CHECK(renameReplay(tmp, list[1], "Another"));
+    CHECK(listReplays(tmp).size() == 2);
     CHECK(!renameReplay(tmp, list[1], "Best lap"));
     list = listReplays(tmp);
     CHECK(list.size() == 2 && list[1].name == "Best lap" &&
@@ -620,6 +995,44 @@ void testControlWarning(const std::filesystem::path &tmp) {
     setCurrentOptions(before);
 }
 
+// The adapter holds the options it reads by reference; this one owns them.
+struct OwnedOptions {
+    std::unique_ptr<GameOptions> options = std::make_unique<GameOptions>();
+};
+class OwnedOptionsAdapter : private OwnedOptions, public OptionsBindingAdapter {
+public:
+    explicit OwnedOptionsAdapter(const std::filesystem::path &folder)
+        : OptionsBindingAdapter(*options, folder, RaceScreen::nativeBindingControls()) {
+        CHECK(!options->load(folder));
+    }
+};
+
+static void testControlsContract(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "controls-contract";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    test::NativeBindingFixture f;
+    f.name = "age";
+    f.actions = RaceScreen::inputActions();
+    f.open = [folder] { return std::make_unique<OwnedOptionsAdapter>(folder); };
+    f.stored = [folder] {
+        std::ifstream in(folder / GameOptions::kFileName, std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    f.action = "binding.driving.horn";
+    f.setBehind = [folder](const std::vector<std::string> &keys) {
+        GameOptions menu;
+        CHECK(!menu.load(folder));
+        CHECK(replaceControlBindings(menu, Control::kHorn, keys));
+        CHECK(!menu.save(folder));
+    };
+    f.freeKeys = {"key:K"};
+    f.otherFreeKeys = {"key:J", "key:G"};
+    f.takenKeys = {"key:Q"}; // Full Screen Map's, which the launcher doesn't list
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -633,4 +1046,5 @@ static const reluva::test::Suite
                                 {"drivers", [](const std::filesystem::path &tmp) { testDrivers(tmp); }},
                                 {"cruise", [](const std::filesystem::path &tmp) { testCruise(tmp); }},
                                 {"control warning", [](const std::filesystem::path &tmp) { testControlWarning(tmp); }},
+                                {"control sync contract", testControlsContract},
                             });

@@ -27,6 +27,8 @@
 #include "engines/unreal/pages/viewers.h"
 #include "engines/unreal/tools/soft_renderer.h"
 #include "engines/unreal/game/collision.h"
+#include "engines/unreal/game/level_play.h"
+#include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/game/zones.h"
 #include "engines/unreal/formats/model.h"
 #include "engines/unreal/formats/package_set.h"
@@ -47,6 +49,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -1406,6 +1409,160 @@ int cmdUePoints(int argc, char **argv) {
     return 0;
 }
 
+// The game's own default bindings (DefUser.ini) for each gameplay action,
+// beside the defaults Reluva's launcher lists. Keys are named as
+// synchronization names them (InputKeyCodec): by the game's Console.KeyEvent
+// enum, indexed by Windows virtual-key code, and for the keypad, mouse and
+// joystick by DefUser.ini's names, found in that enum.
+int cmdUeBindings(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool unreal bindings <game folder>\n");
+        return 2;
+    }
+    using namespace reluva::unreal;
+    PackageSet set;
+    if (reluva::Error err = set.open(argv[2], "DS9.ini")) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    Vm vm(set);
+    std::map<std::string, std::string> input;
+    std::map<std::string, std::string> aliases;
+    const auto defUser = set.iniFile().parent_path() / "DefUser.ini";
+    if (!std::filesystem::exists(defUser)) {
+        std::fprintf(stderr, "No %s\n", defUser.string().c_str());
+        return 1;
+    }
+    if (!vm.defaultInputSettings(input)) {
+        // The strict reader gives no reason: find what it refuses.
+        std::ifstream in(defUser, std::ios::binary);
+        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        std::fprintf(stderr, "%s's [Engine.Input] can't be read:\n", defUser.string().c_str());
+        if (text.find('\0') != std::string::npos)
+            std::fprintf(stderr, "  the file holds NUL bytes\n");
+        int sections = 0;
+        bool inInput = false;
+        std::set<std::string> keys;
+        std::istringstream lines(text);
+        for (std::string line; std::getline(lines, line);) {
+            while (!line.empty() && (line.back() == '\r' || line.back() == ' '))
+                line.pop_back();
+            if (line.size() >= 2 && line.front() == '[' && line.back() == ']') {
+                inInput = reluva::fs::toLower(line) == "[engine.input]";
+                sections += inInput;
+                continue;
+            }
+            if (!inInput || line.empty() || line.front() == ';')
+                continue;
+            const auto eq = line.find('=');
+            if (eq == std::string::npos || eq == 0)
+                std::fprintf(stderr, "  not key=value: %s\n", line.c_str());
+            else if (!keys.insert(reluva::fs::toLower(line.substr(0, eq))).second)
+                std::fprintf(stderr, "  set twice: %s\n", line.c_str());
+        }
+        if (sections > 1)
+            std::fprintf(stderr, "  [Engine.Input] appears %d times\n", sections);
+        return 1;
+    }
+    if (!parseInputAliases(input, aliases)) {
+        // Name each definition the strict alias parser refuses, then go on
+        // without aliases: Jump and Fire may then match where the game
+        // would expand an alias instead.
+        std::printf("aliases refused; classified without them:\n");
+        std::map<std::string, std::string> names;
+        for (const auto &[key, value] : input) {
+            if (!key.starts_with("aliases["))
+                continue;
+            std::map<std::string, std::string> one;
+            if (!parseInputAliases({{key, value}}, one))
+                std::printf("  %s=%s\n", key.c_str(), value.c_str());
+            else if (!one.empty() && !names.emplace(one.begin()->first, key).second)
+                std::printf("  %s=%s (alias %s also defined by %s)\n", key.c_str(), value.c_str(),
+                            one.begin()->first.c_str(), names[one.begin()->first].c_str());
+        }
+        aliases.clear();
+    }
+    const VmClass *console = vm.findClass("Console");
+    // Launcher tokens named as synchronization names them.
+    InputKeyCodec codec;
+    if (!codec.configure([&](int code) { return consoleInputKeyName(vm, console, code); }))
+        std::printf("the game's key names don't cover the launcher's keys\n");
+    std::map<std::string, std::set<std::string>> game;
+    for (const auto &[key, value] : input) {
+        if (key.starts_with("aliases[") || value.empty())
+            continue;
+        auto action = movementInputAction(value, aliases);
+        if (action.empty())
+            action = buttonInputAction(value, aliases);
+        if (!action.empty())
+            game[action].insert(key);
+    }
+    std::printf("DefUser.ini [Engine.Input]: %zu settings, %zu aliases\n", input.size(), aliases.size());
+    int agree = 0;
+    const auto actions = LevelView::inputActions();
+    for (const auto &action : actions) {
+        // A command action's keys are those bound to its alias alone.
+        if (const auto command = reluva::fs::toLower(LevelView::actionCommand(action.id)); !command.empty())
+            for (const auto &[key, value] : input)
+                if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == command)
+                    game[action.id].insert(key);
+        std::set<std::string> reluva;
+        std::string tokens;
+        for (const auto &token : action.defaultBindings) {
+            tokens += " " + token;
+            const auto name = codec.name(token);
+            reluva.insert(name.empty() ? "?" + token : name);
+        }
+        // Keys the launcher has no token for keep their native bindings.
+        std::string native;
+        std::string nativeOnly;
+        std::set<std::string> keys;
+        for (const auto &key : game[action.id])
+            if (codec.tokens(key).empty())
+                nativeOnly += " " + key;
+            else {
+                native += " " + key;
+                keys.insert(key);
+            }
+        const bool same = reluva == keys;
+        agree += same;
+        std::printf("%s: %s | game%s | reluva%s%s%s\n", action.id.c_str(), same ? "same" : "DIFFERS",
+                    native.empty() ? " (none)" : native.c_str(), tokens.c_str(),
+                    nativeOnly.empty() ? "" : " | native only", nativeOnly.c_str());
+        // What the game binds Reluva's default keys to, where that differs.
+        if (!same)
+            for (const auto &name : reluva) {
+                const auto found = input.find(name);
+                if (!keys.count(name))
+                    std::printf("  %s = %s\n", name.c_str(),
+                                found == input.end()    ? "(not set)"
+                                : found->second.empty() ? "(empty)"
+                                                        : found->second.c_str());
+            }
+    }
+    std::printf("defaults: %d of %zu actions as the game binds them\n", agree, actions.size());
+    // Every other non-empty binding no action covers: compounds, axes,
+    // the menu key and the like.
+    std::set<std::string> covered;
+    for (const auto &action : actions)
+        covered.insert(reluva::fs::toLower(LevelView::actionCommand(action.id)));
+    for (const auto &[key, value] : input) {
+        const auto lower = reluva::fs::toLower(value);
+        if (!key.starts_with("aliases[") && !value.empty() && !aliases.count(lower) && !covered.count(lower))
+            std::printf("binding %s = %s\n", key.c_str(), value.c_str());
+    }
+    // Each alias the game defines, and the keys bound to it alone.
+    for (const auto &[alias, command] : aliases) {
+        std::string keys;
+        for (const auto &[key, value] : input)
+            if (!key.starts_with("aliases[") && reluva::fs::toLower(value) == alias)
+                keys += " " + key;
+        std::printf("alias %s = %s | keys%s\n", alias.c_str(), command.c_str(),
+                    keys.empty() ? " (none)" : keys.c_str());
+    }
+    return 0;
+}
+
 int cmdUeExtract(int argc, char **argv) {
     if (argc != 5 && argc != 6) {
         std::fprintf(
@@ -1840,6 +1997,7 @@ const reluva::tool::Commands kCommands(
          "writes an export as a file: a texture as .tga (a procedural one after some steps), a sound as .wav",
          cmdUeExtract},
         {"points", "<game folder>", "every mesh's attachment points checked against its bones", cmdUePoints},
+        {"bindings", "<game folder>", "the game's default key bindings beside the launcher's defaults", cmdUeBindings},
         {"probe", "<package | game folder> <export> [-all | -at <offset> <bytes>]",
          "an export's data read as each layout it might have", cmdUeProbe},
         {"script", "<game folder> <class | Class.Function | -all <dir>>",

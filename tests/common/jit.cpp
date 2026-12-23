@@ -15,6 +15,7 @@
 #include "tests/support/test.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -419,6 +420,28 @@ static void testX86CacheAgreement() {
     }
 }
 
+static void testTransferTrace(bool cached) {
+    x86::Cpu cpu(16u << 20);
+    cpu.cacheOn = cached;
+    cpu.setStack(0x100000);
+    const uint32_t native = cpu.addNative("test!trace", [](x86::Cpu &thread) {
+        thread.reg[x86::Cpu::EAX] = 7;
+        return 0u;
+    });
+    std::vector<std::array<uint32_t, 2>> edges;
+    cpu.transferTrace = [&](const x86::Cpu &thread, uint32_t from) {
+        if (from != 0x2006)
+            edges.push_back({from, thread.eip});
+    };
+    // A direct call and an indirect call share the same trace in either execution mode.
+    CHECK(runX86(cpu, {0xe8, 1, 0, 0, 0, 0xc3, 0xb8, uint8_t(native), uint8_t(native >> 8), uint8_t(native >> 16),
+                       uint8_t(native >> 24), 0xff, 0xd0, 0xc3}) == 7);
+    const std::vector<std::array<uint32_t, 2>> expected{
+        {0, 0x2000}, {0x2000, 0x2006}, {0x200b, native}, {native, 0x200d}, {0x200d, 0x2005}, {0x2005, cpu.nativeBase()},
+    };
+    CHECK(edges == expected);
+}
+
 static void testX86Dll(bool cached) {
     x86::Cpu cpu(64u << 20);
     cpu.cacheOn = cached;
@@ -464,12 +487,58 @@ static void testX86Dll(bool cached) {
 // time, getting its turn when the main thread sleeps and it's due; one
 // returns, which ends it.
 
-static const test::Suite
-    kSuite("common.unit.jit",
-           {
-               {"instructions, cached and native", [](const std::filesystem::path &) { testX86Instructions(true); }},
-               {"instructions, interpreted", [](const std::filesystem::path &) { testX86Instructions(false); }},
-               {"test dll, cached and native", [](const std::filesystem::path &) { testX86Dll(true); }},
-               {"test dll, interpreted", [](const std::filesystem::path &) { testX86Dll(false); }},
-               {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
-           });
+// The code epoch taken back to 1 (codeEpochRenewal, here made to happen
+// every 40 runs, where the cache runs): a function run, and called from
+// another, rewritten by the host (which the cache sees only by the epoch),
+// then left while a third runs k times, then reached both ways again. One k brings the epoch round to the stamp
+// it was checked at; renewed, no stamp from before is current, and the new
+// code runs.
+static void testCodeEpochRenewal(bool jit) {
+    auto at = [](x86::Cpu &cpu, uint32_t address, uint32_t v) {
+        const uint8_t code[] = {0xb8, uint8_t(v), uint8_t(v >> 8), 0, 0, 0xc3}; // mov eax, v; ret
+        std::copy(std::begin(code), std::end(code), cpu.memory().begin() + address);
+        uint32_t result = 0;
+        return cpu.call(address, {}, result) ? 0xffffffffu : result;
+    };
+    bool right = true;
+    uint32_t most = 0;
+    for (int k = 0; k < 90; ++k) {
+        x86::Cpu cpu(16u << 20);
+        cpu.jitOn = jit;
+        cpu.setStack(0x100000);
+        cpu.codeEpochRenewal = 40;
+        at(cpu, 0x2000, 1);
+        // call 0x2000; ret: the way to it from code made, by the Jit's links.
+        const uint8_t caller[] = {0xe8, 0xfb, 0xdf, 0xff, 0xff, 0xc3};
+        std::copy(std::begin(caller), std::end(caller), cpu.memory().begin() + 0x4000);
+        uint32_t result = 0;
+        for (int i = 0; i < 2; ++i) // their code made, on the second run
+            cpu.call(0x4000, {}, result);
+        const uint8_t now[] = {0xb8, 2, 0, 0, 0, 0xc3};
+        std::copy(std::begin(now), std::end(now), cpu.memory().begin() + 0x2000);
+        for (int i = 0; i < k; ++i)
+            at(cpu, 0x3000, 7);
+        right = right && !cpu.call(0x4000, {}, result) && result == 2;
+        right = right && !cpu.call(0x2000, {}, result) && result == 2;
+        most = std::max(most, cpu.codeEpoch());
+    }
+    CHECK(right);
+    CHECK(most <= 41); // renewed each time it got there
+}
+
+static const test::Suite kSuite(
+    "common.unit.jit",
+    {
+        {"instructions, cached and native", [](const std::filesystem::path &) { testX86Instructions(true); }},
+        {"instructions, interpreted", [](const std::filesystem::path &) { testX86Instructions(false); }},
+        {"test dll, cached and native", [](const std::filesystem::path &) { testX86Dll(true); }},
+        {"test dll, interpreted", [](const std::filesystem::path &) { testX86Dll(false); }},
+        {"transfer trace",
+         [](const std::filesystem::path &) {
+             testTransferTrace(true);
+             testTransferTrace(false);
+         }},
+        {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
+        {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
+        {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
+    });

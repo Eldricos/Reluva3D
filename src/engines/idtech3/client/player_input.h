@@ -4,6 +4,8 @@
 #pragma once
 
 #include "engines/idtech3/cvars.h"
+#include "common/input_actions.h"
+#include "common/system.h"
 #include "engines/idtech3/games.h"
 
 #include <array>
@@ -33,7 +35,32 @@ public:
     /** Whether any key holds the engine's button ("forward", "attack"...). */
     bool held(const char *button) const;
     /** Lets go of every button, whatever keys hold them. */
-    void releaseAll() { _buttons.clear(); }
+    void releaseAll();
+    /** Release gameplay output but retain physical state across menus/text. */
+    void suspend();
+    /** Native commands remain authoritative unless explicitly overridden in Reluva. */
+    static std::vector<input::Action> inputActions();
+    /** Configure only explicit launcher overrides, including empty/unbound values. */
+    void configureActions(const std::map<std::string, std::string> &settings);
+    /** Explicit gameplay bindings that reserve native joystick inputs. */
+    const std::vector<std::string> &reservedJoystickBindings() const { return _reservedJoystickBindings; }
+    /** Observe physical input across contexts; only dispatch in gameplay. */
+    void actionEvent(const Event &ev, bool playing);
+    /** Native gameplay sources claimed by explicit shared mappings. */
+    bool reservesKey(uint32_t key) const { return input::reservesNativeKey(_reservedJoystickBindings, key); }
+    bool reservesToken(const std::string &token) const {
+        return input::reservesNativeBinding(_reservedJoystickBindings, token, {});
+    }
+    void addGameplayMouse(float dx, float dy) {
+        addMouse(input::unreservedMouseMotion(_reservedJoystickBindings, 'x', dx),
+                 input::unreservedMouseMotion(_reservedJoystickBindings, 'y', dy));
+    }
+    /** Retire mapped short presses only after a user command is built. */
+    void consumeActionPulses() { _actionPulses.clear(); }
+    /** Resolve held actions and calibrated devices before building the user command. */
+    void updateActions(System &sys, bool playing);
+    /** Reconcile current physical state after controller sampling. */
+    void reconcileActions();
     /** The buttons held, each with the keys holding it. */
     const std::map<std::string, std::set<int32_t>> &buttons() const { return _buttons; }
 
@@ -84,6 +111,14 @@ public:
     static bool isButton(const std::string &name);
 
 private:
+    input::Resolver _actions;
+    std::set<std::string> _overridden;
+    std::set<std::string> _actionPulses;
+    std::set<std::string> _observedActions;
+    std::vector<std::string> _reservedJoystickBindings;
+    bool _actionsFocused = true;
+    bool _actionsArmed = false;
+    void releaseActions(bool preserveHeld = false);
     std::map<std::string, std::set<int32_t>> _buttons; // and the keys holding each
     // moved since the last turn
     float _mouseX = 0;

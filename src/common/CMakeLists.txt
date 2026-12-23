@@ -6,14 +6,20 @@
 # interface the backends implement). No SDL here. Includes are from src/
 # ("common/fs.h"), for everything that links it.
 add_library(reluva_common STATIC
+    input_actions.cpp
+    native_binding_sync.cpp
+    native_key_translation.cpp
     archive.cpp
     config.cpp
     cue.cpp
+    iso9660.cpp
     dcl.cpp
     detection.cpp
+    verify.cpp
     fs.cpp
     inflate.cpp
     installshield.cpp
+    installshield_z.cpp
     log.cpp
     md4.cpp
     crypto.cpp
