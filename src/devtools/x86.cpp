@@ -18,6 +18,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -280,6 +281,25 @@ int cmdNeInfo(int argc, char **argv) {
         std::printf("  %3zu %s file 0x%06x+0x%05x, 0x%05x in memory, flags 0x%04x\n", i + 1,
                     (s.flags & 1) ? "data" : "code", s.offset, s.size, s.memorySize, s.flags);
     }
+    // What it uses, to see what running it would take.
+    std::set<std::string> imports;
+    for (size_t i = 1; i <= ne.segments.size(); ++i) {
+        std::vector<reluva::NeRelocation> relocations;
+        if (reluva::Error err = reluva::readNeRelocations(d, ne, uint16_t(i), relocations)) {
+            std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+            return 1;
+        }
+        for (const reluva::NeRelocation &r : relocations)
+            if (!r.module.empty())
+                imports.insert(r.module + "." + (r.name.empty() ? std::to_string(r.ordinal) : r.name));
+    }
+    std::printf("\nimports (by ordinal or name):\n");
+    for (const std::string &import : imports)
+        std::printf("  %s\n", import.c_str());
+    std::printf("\nexports:\n");
+    for (const auto &[name, ordinal] : ne.exportedAs)
+        if (const reluva::NeImage::Entry *e = ne.entry(ordinal))
+            std::printf("  %5u %u:%04x %s\n", ordinal, e->segment, e->offset, name.c_str());
     std::printf("\nresources (type, name):\n");
     for (const auto &r : ne.resources)
         std::printf("  %-12s %-16s file 0x%06x+0x%05x\n", describe(r.type).c_str(), describe(r.id).c_str(), r.offset,
@@ -325,7 +345,7 @@ const Commands kCommands(
         {"pe-info", "<file.dll|file.exe>",
          "what a Windows executable or DLL holds and needs: its sections, exports, imports and relocations", cmdPeInfo},
         {"ne-info", "<file>",
-         "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports and resources",
+         "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports, exports and resources",
          cmdNeInfo},
         {"ne-disasm", "<file> <segment> <offset> [count]",
          "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
