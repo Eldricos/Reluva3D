@@ -13,6 +13,7 @@ documentation. It's all in `src/emulation/x86/`.
 | Page | What it covers |
 |---|---|
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
+| [cpu16.md](cpu16.md) | A 16-bit processor with segments, for Windows 3.1's own programs |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |

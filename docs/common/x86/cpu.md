@@ -5,7 +5,8 @@
 `src/emulation/x86/cpu.{h,cpp}`, `fpu.cpp` and `cpu_cache.cpp`: the
 emulated processor, its x87 unit, the native functions programs call into,
 and the cache of decoded instructions that runs them quickly. Native code
-for the cache's blocks is [jit.md](jit.md).
+for the cache's blocks is [jit.md](jit.md). 16-bit code runs on
+[another processor](cpu16.md).
 
 ## What Reluva supports
 

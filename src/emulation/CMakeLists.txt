@@ -10,7 +10,9 @@ add_library(reluva_emulation STATIC
     x86/cdaudio.cpp
     x86/joystick.cpp
     x86/com.cpp
+    x86/coprocessor.cpp
     x86/cpu.cpp
+    x86/cpu16.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp

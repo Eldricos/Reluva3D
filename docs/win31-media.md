@@ -70,11 +70,10 @@ device is there only for an engine that makes one.
 ### Running 16-bit programs
 
 Reluva can host a Windows 3.1 game only if it's a Win32s program. The
-emulated processor is 32-bit and flat: 16-bit addressing faults, and a
-segment register holds a selector that changes nothing
-([cpu.md](common/x86/cpu.md)). There is no NE loader and no 16-bit
-`KERNEL`, `USER`, `GDI` or `MMSYSTEM`. Most games of the era are 16-bit,
-so either their engines are reimplemented, using phases 1 to 3, or
+processor those run on is 32-bit and flat ([cpu.md](common/x86/cpu.md)).
+There is [one for 16-bit code](common/x86/cpu16.md), but no NE loader and no
+16-bit `KERNEL`, `USER`, `GDI` or `MMSYSTEM`. Most games of the era are
+16-bit, so either their engines are reimplemented, using phases 1 to 3, or
 they're hosted, which also needs phase 7.
 
 ## Design
@@ -169,7 +168,7 @@ Its steps, each ending in something tested:
 1. **The processor:** 16-bit addressing and stacks, selectors with bases
    and limits, far calls and returns, `ENTER`, and the 386's 32-bit
    operands, which later 16-bit programs use. The disassembler reads 16-bit
-   code too.
+   code too. Done ([page](common/x86/cpu16.md)).
 2. **The loader:** NE segments, imports by ordinal and name, exports, entry
    thunks (`MakeProcInstance`), and the fixups that turn x87 emulator
    interrupts into real instructions.
