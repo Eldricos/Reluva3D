@@ -1,57 +1,58 @@
 # The TerraGlyph engine
 
-<!-- One or two sentences: what the engine runs, and whether it's meant for
-one game or a family of games (then see docs/DOCUMENTATION_STANDARD.md,
-for its games/ folders). -->
-Engine id `terraglyph`, in `src/engines/terraglyph/`.
+The engine is for TerraGlyph Interactive Studios' Scooby-Doo mystery,
+Scooby-Doo! Phantom of the Knight, for Windows. Its id is `terraglyph`,
+in `src/engines/terraglyph/`. It's for one game until another of
+TerraGlyph's is found to share the program's engine
+([DOCUMENTATION_STANDARD.md](../../DOCUMENTATION_STANDARD.md#engines-for-a-family-of-games-and-for-one)).
 
 ## Games
 
-<!-- A row per game. Releases are recognised by the files in `kVariants`
-(src/engines/terraglyph/terraglyph.cpp), made with `reluva --hash <files...>`. -->
-
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| | | | | | Not yet recognised |
+| Scooby-Doo! Phantom of the Knight | `phantom` | The Learning Company, 2000 | Windows | English (by `Scooby.exe` and `object.ini`); others by file names, as "unknown release" | Recognised and imported; not yet run |
+
+The game is the first of the series that Jinx at the Sphinx belongs to,
+but not on the same engine. Jinx's program is built on ImageBuilder
+Software's framework, MMFW
+([scoobydoo](../scoobydoo/README.md)). This one's names TerraGlyph as its
+maker, in its version block ("Scooby PC Mysteries: Phantom of the
+Knight", version Gold v1.16, © 2000), and its files are of another kind:
+its sounds are in three `.dat` archives, its pictures in one art file, its
+rooms' objects in `object.ini`, and its films are Bink's
+([systems/game-files.md](systems/game-files.md)).
 
 ## Where it stands
 
-<!-- What works now, in a few lines, kept up to date. Plans, phases and
-dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
-Started from the template: it recognises nothing yet, and shows an empty
-screen.
+The game is recognised and imported from its CD, an image of the CD, or
+an install with the CD added. It doesn't run yet: the engine shows an
+empty screen. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-<!-- What a player needs: which folder to add (or import from a CD), any
-settings, the keys. On an engine for a family of games, where each game's
-README says this, a line pointing to them. -->
+*Import Game...* on the game's CD, a copy of the CD, or its image,
+optionally with the folder the installer made. The import holds the
+whole game, and the CD isn't needed afterwards
+([systems/game-files.md](systems/game-files.md#in-reluva)).
 
 ## This folder
 
 | Page | What's in it |
 |---|---|
-| This page | The games, where the engine stands, how to use it |
-| `formats/` | A page per file format, as it's worked out |
-| `systems/` | A page per part of how the game behaves (scripts, dialogue, saves, AI...) |
-| `research/` | Working notes: address maps, raw findings, notes on recordings |
+| This page | The game, where the engine stands, how to use it |
+| [PLAN.md](PLAN.md) | The plan, its phases and decisions |
+| `systems/` | [game-files.md](systems/game-files.md): where the game's files are, and how a release is told |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
 
-<!-- Link each folder once it has pages, and list its pages. The layout is
-described in docs/DOCUMENTATION_STANDARD.md; page templates are in
-docs/templates/. -->
-
 ## Code
-
-<!-- Where things are in src/engines/terraglyph/. Keep files by topic in
-subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
-| `terraglyph.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `terraglyph.cpp` | The `MetaEngine` (name, detection, import, making an `Engine`) and the `Engine` |
+| `detection.cpp` | Recognising the game, and planning its import |
 | `tools/` | `reluva-tool terraglyph` commands (`reluva-tool help terraglyph` lists them) |
 
 ## Tests
@@ -64,9 +65,8 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 ## Terms
 
-<!-- Words of the engine's own (its formats, its parts, the original's
-names for them) that its pages use without explaining: a line each, in a
-few words, with a link to the page that says more. Delete this section if
-there are none. -->
-
-- **<term>:** <what it is, in a few words>.
+- **Art file:** `TGIFILE.ART`, the game's pictures, in one file
+  ([systems/game-files.md](systems/game-files.md#the-cd)).
+- **CD path:** the folder the program reads its data from: the CD's
+  `Scooby` folder, on the first CD drive with `Phantom.CD` at its root
+  ([systems/game-files.md](systems/game-files.md#finding-the-cd)).

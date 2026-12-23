@@ -15,11 +15,15 @@ None yet.
 
 ## Inferred
 
-None yet.
+- The program writes `Scooby.ini` in its own folder, the one it reads
+  `object.ini` from first; to settle, by the running game
+  ([systems/game-files.md](systems/game-files.md#finding-the-cd)).
 
 ## Guessed
 
-None yet.
+- The second number in each `.dat` file is a count of its entries; to
+  settle, by reading the files
+  ([systems/game-files.md](systems/game-files.md#the-cd)).
 
 ## Settled
 

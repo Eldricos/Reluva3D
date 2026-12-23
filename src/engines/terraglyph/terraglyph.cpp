@@ -1,24 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// TerraGlyph: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
-// screen.
+// TerraGlyph: the engine's MetaEngine (its name, the games it recognises
+// and imports, making an Engine to run one) and its Engine, which so far
+// shows an empty screen.
 
 #include "engines/engine.h"
+#include "engines/terraglyph/detection.h"
 
 namespace reluva::terraglyph {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -60,8 +52,14 @@ public:
     const char *id() const override { return "terraglyph"; }
     const char *name() const override { return "TerraGlyph"; }
 
-    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+    std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return terraglyph::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return terraglyph::addToImport(plan, source, message);
     }
 
     // Before adding a game to kVariants, follow the launcher integration

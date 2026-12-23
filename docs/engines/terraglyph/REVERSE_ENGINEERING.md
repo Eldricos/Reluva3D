@@ -13,13 +13,19 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## Sources
 
-<!-- Which were used, and for what: the game's files (which release), the
-executables (which, and with what tools), the original running
-(recordings, a virtual machine), published write-ups. -->
+- **The game's files:** the English GSP CD, and an install with The
+  Learning Company's launcher, both from the player's own copy.
+- **`Scooby.exe`**, from that CD: its imports, version block and strings,
+  and its code, disassembled.
 
 ## Methods
 
-<!-- How each source was read, and how the results were checked. -->
+- **The program:** a linear disassembly of its code sections, with each
+  import and string it names marked, made with the Capstone
+  disassembler; the code that uses a file's name was followed from the
+  name to the calls that open it.
+- **The files:** their sizes and first bytes, compared across the CD and
+  the install.
 
 ## The tools
 
@@ -31,5 +37,5 @@ Reluva go in tools/terraglyph-re/, with a README. -->
 
 ## Working files not included
 
-<!-- What the notes mention but the repository leaves out (disassembly
-dumps, extracted assets), and how to make each again from your own copy. -->
+- **The disassembly of `Scooby.exe`**: from your own copy, with any
+  disassembler that names imports, at its image base of 0x400000.

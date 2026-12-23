@@ -9,15 +9,16 @@ Jinx at the Sphinx. Its id is `scoobydoo`, in `src/engines/scoobydoo/`.
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | [Scooby-Doo! Jinx at the Sphinx](games/jinx/README.md) | `jinx` | The Learning Company, 2001 | Windows | English (by `Scooby.exe` and `Mummy.mms`); others by file names, as "unknown release" | Recognised and imported; playable to the end at each of its three levels |
-| Scooby-Doo! Phantom of the Knight | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
+| Scooby-Doo! Phantom of the Knight | | The Learning Company | Windows | | On another engine, [terraglyph](../terraglyph/README.md): its program is TerraGlyph's, not MMFW |
 | Scooby-Doo! Showdown in Ghost Town | | The Learning Company | Windows | | Not yet recognised; whether it shares the engine isn't known |
 
 The three were sold together as *Scooby-Doo! Mystery Adventures*. Jinx at
 the Sphinx's program (`Scooby.exe`) is built on ImageBuilder Software's
-own framework, MMFW (see [Terms](#terms)). The other two games join this
-engine if their files show the same framework. Otherwise each one goes to
-an engine of its own. Until one joins, the engine says it runs one game,
-so the launcher's Settings offers no *All Scooby-Doo Games*.
+own framework, MMFW (see [Terms](#terms)). Phantom of the Knight's
+program is TerraGlyph's own, on an engine of its own. Showdown in Ghost
+Town joins this engine if its files show the same framework, or goes to
+one of its own. Until one joins, the engine says it runs one game, so the
+launcher's Settings offers no *All Scooby-Doo Games*.
 
 ## Where it stands
 

@@ -10,7 +10,8 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `terraglyph.unit.detection` | Recognising the game's releases |
+| `terraglyph.unit.detection` | The game found by its files' names as an unknown release, and `Scooby.exe` without `object.ini` (Jinx at the Sphinx's, say) not taken for it |
+| `terraglyph.unit.import` | Importing from a copy of the CD, its image, and an install with the CD added: what goes where, what stays behind, and a CD copy without `phantom.cd` taken only as an install |
 
 ### The basic engine test
 
@@ -26,14 +27,14 @@ Not yet.
 
 ### What the automated checks don't cover
 
-<!-- What only a person playing can check. -->
+The game doesn't run yet, so nothing of its play is checked.
 
 ## A playthrough by hand
 
-<!-- A checklist of what to try, in the order a player meets it. -->
+Not yet: the game doesn't run.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| December 2026 | English, GSP CD | Linux | `reluva-tool import` on the CD's image, and `reluva-tool detect` on the result: the English release found |
