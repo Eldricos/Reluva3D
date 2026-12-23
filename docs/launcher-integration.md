@@ -160,6 +160,7 @@ game itself looks as it starts.
 |---|---|
 | Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
 | Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
+| Star Trek: Deep Space Nine - The Fallen | Discs Needed: its compact install leaves its levels, textures and sounds on the CD, but Add Game takes it and it fails when a level starts; importing from the CD needs InstallShield 6's cabinets read |
 
 ### Discs Needed
 
@@ -254,8 +255,8 @@ viewer, or says where the game shows the document itself. Tested by
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
   Mysteries of the Sith, Need for Speed III, New Worlds, Star Trek:
-  Generations, Harbinger and Ultimate Yahtzee. What other games ship and
-  why it isn't offered is in
+  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
+  games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves
@@ -353,6 +354,7 @@ Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`).
 |---|---|
 | Need for Speed III | Its *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
 
 ### The game's own controls
