@@ -746,7 +746,29 @@ From the same run's frames and draws:
   Federation's base. An order to attack works at every level. Yellow or green
   drops what it was firing at (0x425ad4); a green ship standing still
   and hit goes to its player's nearest shipyard (0x428ba0), next to it,
-  its ring's half and 50 short of its middle *(guessed)*. Stations
+  its ring's half and 50 short of its middle *(guessed)*. A computer's
+  ship standing on red, of a class that `canAttack` (1 unless set; 0 in
+  `freight.odf` and `const.odf`, so for freighters and construction
+  ships), hunts (order 7, as `AI_Attack` with no target) once its alert
+  has taken an enemy, whether or not the script holds it; with none
+  taken, hit in the last second by a unit still there, it hunts towards
+  that unit's place (0x428ba0, 0x428c80, 0x428cd5) *(from the code)*.
+  A ship whose cloak (the unit's +0x1ac, its first `CloakingDevice`
+  weapon, 0x46a7d3) is in any state but 0 does neither *(from the
+  code)*. In A Line in the Sand the program's second wave, still held,
+  came out of the wormhole's far mouth by the player's turrets; its
+  first cruiser out, stopped at its curve's end, is hunting by 407
+  seconds (order 7, its last 2) *(confirmed)*. In Vendetta Toral, held
+  and standing after the opening's talk, is hunting by 48.1 seconds
+  with no target and his 1000 energy kept, and on the script's attack
+  by 52.4 *(confirmed)*. Reluva makes neither. Made, its Toral,
+  hunting from 47.7, fired his Ion Cannon at Worf at once, which the
+  program's doesn't: his side's special weapon wait long run out
+  in both, no ship of it having fired, and Worf within the hunt's
+  reach (its weapons' 300 less 50, 0x428073), so what stops the
+  program's bid isn't known. Worf came out far weaker than in the
+  program, and A Line in the Sand no nearer it, so Reluva leaves the
+  hunt out until that is found. Stations
   have the level too. A station lets go of a target past all its
   weapons' reach, as it can't go after it, and takes the nearest in it
   again *(inferred)*: Assimilation's Borg starbase, keeping a cruiser

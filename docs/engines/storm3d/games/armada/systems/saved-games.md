@@ -972,6 +972,18 @@ fields, and there was no saved game of the program's to check one on.
   the player keeps the program's three mining stations, three
   freighters and two `fdestroy`, and ten turrets against the program's
   12 *(confirmed)*. What sends the Borg at them sooner is open.
+  The second wave's way in differs from the wormhole on: the
+  program's ships are in it from about 396 to 407 to 410, Reluva's,
+  crossing at top speed ([wormholes](wormholes.md)), out by 401 to
+  403. Still held by the script, the program's stop at their curves'
+  ends and hunt the turrets by the far mouth
+  ([combat](combat.md)); Reluva's stand, paired only with far explore
+  goals, until they are let go at 411.6 *(confirmed)*. Its first
+  cruiser out dies by 416.9, where the program's, its shields gone by
+  410, still has 118 crew at 421.0: one ship's criticals, not a rule
+  *(inferred)*. Made to hunt as the program's, Reluva's wave fights
+  where it stood, its saves part only from 750, and the player ends
+  with three units fewer *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
