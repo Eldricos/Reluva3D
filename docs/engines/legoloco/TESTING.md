@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `legoloco.unit.boards` | Boards: the header, squares, pieces with their minifigures, and trains; a board holding fewer pieces than it counts; refusing a short one |
+| `legoloco.unit.controls` | The controls Game Controls lists, each with the game's own input and a controller's; the mouse and keys passed on as they are; actions bound elsewhere pressing the game's buttons and keys where the pointer is, the inputs bound kept from the game; a stick moving the pointer as far as the screen's edge, and the system's pointer with it; a stick held at the start moving nothing; keys held let go as the window loses focus |
 | `legoloco.unit.definitions` | Object definitions: their parts, occupancy grids and frame-set table, the game's corrections, and refusing damaged ones |
 | `legoloco.unit.detection` | Recognising the game: an empty folder, and the right names with other contents, aren't it |
 | `legoloco.unit.easter_eggs` | `EE.INI`'s two sections, read key by key until one is missing; the area arrangements and their index |
@@ -143,6 +144,13 @@ The game, from the launcher:
 - The W key, and the Toybox's windowed-mode button, put Reluva's window
   between the whole screen and a window, and back; the game fills it
   either way, with no frame of its own.
+- With a controller (an Xbox pad's names): the left stick or the
+  d-pad moves the hand, and Windows' arrow with it; A clicks and drags,
+  B right-clicks; Start opens the Toybox; Back opens the leave box, and
+  in it Back closes it and Start goes to the front screen; Y switches
+  the windowed mode. In Game Controls, an action bound to a key instead
+  (Left Mouse Button to Space, say) works by it, and the key no longer
+  types.
 - The front screen's arrow leaves the game; closing Reluva's window asks
   first.
 

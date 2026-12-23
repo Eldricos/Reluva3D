@@ -6,6 +6,7 @@
 // program (docs/engines/legoloco/systems/running.md).
 
 #include "engines/engine.h"
+#include "engines/legoloco/host/controls.h"
 #include "engines/legoloco/host/player.h"
 
 #include "audio/mixer.h"
@@ -249,6 +250,9 @@ private:
         // The game's windowed mode is Reluva's own window, not a frame
         // drawn inside it.
         player.switchWindow = [this] { _sys.toggleFullscreen(); };
+        // Any input the player binds moves the pointer, clicks, or presses
+        // the game's keys (host/controls.cpp).
+        input::PointerInput<Player> controls(controlLayout(), _target.settings);
         player.start();
         Cursor pointer;
         bool pointerShown = false;
@@ -256,6 +260,7 @@ private:
             _sys.initGraphics(width, height, PixelFormat::kRGBA32);
             _screen.create(width, height, PixelFormat::kRGBA32);
             _sys.setMouseCursorVisible(pointerShown);
+            controls.setBounds(width, height);
         };
         screen();
         _sys.updateScreen(_screen); // black while it starts
@@ -268,8 +273,12 @@ private:
                     continue;
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                     return Error::success();
-                player.input(ev);
+                controls.event(player, ev);
+                // Controls lets go of what's held; the game still hears it's back.
+                if (ev.type == EventType::kFocusGained)
+                    player.input(ev);
             }
+            controls.update(_sys, player, _sys.getMillis());
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -486,12 +495,19 @@ public:
             return caps;
         // LEGO.INI has a mouse setting, no keys; there's no controls menu.
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
+        // The controls take SDL's joystick events as they come, and poll the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.resumeRestriction = "The game loads its layouts from its own menu; Reluva can't start it in one.";
         caps.pauseRestriction = "The game has no pause of its own, and a network game's other players can't be "
                                 "stopped.";
         caps.fpsRestriction = "The game keeps its own pace, a step every 28 milliseconds; a frame cap wouldn't "
                               "change how fast it plays.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == id() ? controlActions() : std::vector<InputAction>{};
     }
 
     std::vector<GameOption> engineOptions() const override {

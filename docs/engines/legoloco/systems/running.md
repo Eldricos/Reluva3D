@@ -144,6 +144,28 @@ Seen running in Reluva (`reluva-tool legoloco run`):
   Windows hiding it moves the focus; until the stand-ins did too, the
   next Escape went to the hidden box and only every other one showed it
   *(seen, not traced)*.
+- **Keys** (the main window's procedure, `0x4618c0`): `WM_KEYDOWN`
+  gives a key outside space to Z (`0x20` to `0x5a`) to the object taking
+  typing (`0x4fd3e0`, its slot `+0x40`) first, then acts on Escape,
+  posting `WM_CLOSE` to its own window, which opens the leave box
+  (`0x461f86`), and on Enter, which while playing (state 3) sends the
+  board's command `0x2400` and goes to state 4 (`0x461fb6`)
+  *(from the code)*: the Toybox opens, as from its LEGO case, its tip
+  first *(seen, not traced)*.
+  `WM_CHAR` gives a typed character (`0x20` to `0x7e`, a letter made a
+  capital, `0x467710`) to the same object first, then takes Q as Escape
+  (`0x461f1d`) and W as the windowed switch (`0x461f22`, below). In the
+  leave box (`0x4143e0` passes its `WM_KEYDOWN` to `0x437180`), Enter
+  and Y press one of its two buttons and Escape and N the other, by a
+  table at `0x437458` *(from the code)*: Enter leaves the layout for the
+  front screen, and Escape closes the box, play going on *(seen, not
+  traced)*. It also takes `0x79` and `0x6e`, which
+  `WM_KEYDOWN` gives for F10 and the keypad's point *(from the code)*:
+  they're lower-case `y` and `n` as characters, so likely meant for
+  those *(inferred)*. Nowhere does the program look for
+  `WM_MOUSEWHEEL`; it takes the middle button and does nothing with it
+  (`0x461bdf`), and it reads no joystick: none of winmm's `joy` calls or
+  DirectInput is among its imports *(from the code)*.
 - **The Toybox** (the LEGO case, top left), its buttons as their
   pictures show them: track, buildings, scenery, the eraser, the bomb,
   undo; loading and saving, backdrops, the bulldozer; the windowed mode,
@@ -472,6 +494,19 @@ No patch or expansion for the game was found.
     on the screen is added, for the windowed mode), with its buttons, the
     wheel and the keys, when the program looks for a message and finds
     none or when it presents a frame;
+  - the player's controls (`host/controls.cpp`), as the launcher's Game
+    Controls lists them, come through the shared pointer input
+    (`src/common/pointer_input.h`, which LEGO Alpha Team's also uses):
+    the pointer, moved where the game reads it by any input bound to it
+    (a controller's left stick and pad by default) at 480 pixels a second
+    no further than the screen's edge, the system's pointer put with it;
+    the left and right buttons; Escape (the leave box, and staying in
+    it), Enter (the Toybox, and leaving from the box) and W (the windowed
+    mode), each by its key or a controller's button. The mouse and keyboard still work as
+    themselves, but an input the player binds to an action is that
+    action's only, typing too: a letter bound to a click no longer types.
+    Q, Y and N aren't listed, as Escape and Enter do what they do and
+    the letters are also typed into names and postcards;
   - the system's pointer is hidden while the game draws its own, and
     shows Windows' when the game shows that (`Win32Process::pointer`:
     the busy pointer, or an arrow of Reluva's own), taken at the same

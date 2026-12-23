@@ -227,6 +227,14 @@ before rearming. Pointer movement uses elapsed time with a capped step.
 The mappings are active in menus and missions because the hosted game
 draws its own pointer in both. They are device-interface mappings, not
 mission-specific commands; native menu synchronization is not provided.
+Its adapter is the shared `input::PointerInput` (`src/common/pointer_input.h`),
+laid out by each game: the actions, the keys they press, and whether the
+game reads the pointer by how far it moved (Alpha Team) or where it is
+(LEGO Loco, whose bounds are its screen and whose system pointer is put
+where a controller moves it, `System::warpMouse`). LEGO Loco's nine
+actions are the pointer's four directions, its left and right buttons,
+and Escape, Enter and W, each defaulting to the game's own input and a
+controller's (engines/legoloco/systems/running.md).
 BOTF exposes eight interface actions for the currently implemented main
 menu and setup screens: four proportional pointer directions, selection
 (including dragging and holding timer arrows), dialog accept/cancel and
@@ -1334,6 +1342,7 @@ The titles, and why each is where it is:
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
+| LEGO Loco (hosted) | Launcher only | `LEGO.INI` holds a mouse setting, no keys, and it has no controls menu; Game Controls has its pointer, buttons and three keys |
 | Harbinger | Launcher only | mouse-driven; M is its one key |
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
