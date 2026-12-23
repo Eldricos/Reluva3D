@@ -201,6 +201,7 @@ void testFiles() {
     m.text(0x40, "hello, world");
     const uint16_t f = m.call16("_lcreat", {s, 0, 0});
     CHECK(f != 0xffff && m.call16("_lwrite", {f, s, 0x40, 12}) == 12);
+    CHECK(stdfs::file_size(m.folder / "NEW.DAT") == 12); // before it's closed
     CHECK(m.call("_llseek", {f, 0, 7, 0}) == 7 && m.call16("_lread", {f, s, 0x80, 100}) == 5);
     CHECK(m.string(0x80) == "world" && !m.call16("_lclose", {f}) && m.call16("_lclose", {f}) == 0xffff);
     CHECK(stdfs::file_size(m.folder / "NEW.DAT") == 12);

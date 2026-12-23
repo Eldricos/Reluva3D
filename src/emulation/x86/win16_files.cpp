@@ -151,7 +151,11 @@ int32_t Win16Process::writeFile(int handle, FarPointer from, uint16_t size) {
 #endif
     }
     const uint8_t *at = _cpu.at(from, size);
-    return at ? int32_t(std::fwrite(at, 1, size, file)) : -kAccessDenied;
+    if (!at)
+        return -kAccessDenied;
+    const size_t written = std::fwrite(at, 1, size, file);
+    // As DOS does: for other handles to the file, and in case it's never closed.
+    return std::fflush(file) ? -kAccessDenied : int32_t(written);
 }
 
 int64_t Win16Process::seekFile(int handle, int32_t offset, int from) {
