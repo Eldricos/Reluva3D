@@ -13,12 +13,12 @@ namespace reluva::audio {
 
 /**
  * A software synthesizer playing DLS instruments: notes on channels (as
- * MIDI's, but 64 of them), each channel an instrument, volume, expression
+ * MIDI's, but 256 of them), each channel an instrument, volume, expression
  * and pan; voices follow the instruments' articulations (volume envelope,
  * pitch envelope, LFO). Renders stereo, as floats where 1 is a 16-bit
  * sample's full scale. See docs/common/audio/dls.md.
  *
- * A channel outside 0-63 is ignored.
+ * A channel outside 0-255 is ignored.
  */
 class DlsSynth {
 public:
@@ -131,7 +131,7 @@ private:
     static float envelopeLevel(const Envelope &e, float time, float releasedAt, float releaseLevel, bool decibels);
 
     int _rate;
-    std::array<Channel, 64> _channels{};
+    std::array<Channel, 256> _channels{};
     std::vector<Voice> _voices; // oldest first
     size_t _voiceLimit = 0;
 };
