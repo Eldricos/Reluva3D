@@ -26,7 +26,7 @@ Bits are read from the highest of each byte down.
   nor 0x40 in it isn't a frame.
 - For codes other than 0x20 the frame is **scrambled**: of the 32-bit
   words after the first, each of the first four is swapped by halves and
-  XORed with word 7 less its number *(from the code, 0x668372f0)*.
+  XORed with word 7 less its number (0x668372f0) *(from the code)*.
 - 8 bits of frame number, then the **type** in 2 bits: 0 intra, 1 inter,
   2 inter that nothing is built on.
 - An intra frame goes on: a checksum of 16 bits if the code is 0x50 or
@@ -63,7 +63,7 @@ size rounded up to them.
 - **Motion vectors** are in half pixels. Each part is coded as its
   difference from the median of three blocks' vectors (left, above, above
   right; just the left one in the first row), and wraps to -32 to 31
-  *(from the code, 0x66837fa0)*. Outside the plane its edge goes on. Half
+  (0x66837fa0) *(from the code)*. Outside the plane its edge goes on. Half
   pixels are averaged, rounding up:
   of two pixels, or of four, with 2 added before dividing.
 

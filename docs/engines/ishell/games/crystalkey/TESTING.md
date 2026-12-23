@@ -1,0 +1,41 @@
+# The Crystal Key: testing
+
+## Automated checks
+
+### Unit tests
+
+`tests/engines/ishell/unit/`, a file per topic, each a suite
+`ishell.unit.<topic>`, on data built in the tests (never the game's
+files):
+
+| Suite | What it checks |
+|---|---|
+| `ishell.unit.detection` | Recognising the game's releases |
+| `ishell.unit.import` | Importing from two CDs, from images, and from an install; what is asked for |
+
+QuickTime's files are tested with the shared code, in
+`common.unit.quicktime` and `common.unit.audio`.
+
+### The basic engine test
+
+`ishell.engine` (`tests/engines/ishell/engine.cpp`), without the
+game's files: against its record (`data/engine-record.txt`).
+
+### The game-files test
+
+Not yet: it comes with the game's playing.
+
+### What the automated checks don't cover
+
+Anything on the real CDs. The checks made on them by hand are recorded
+on the pages of what they checked.
+
+## A playthrough by hand
+
+To come with the game's playing.
+
+## Last checked
+
+| Date | Release | Platform | What was checked |
+|---|---|---|---|
+| 23 December 2026 | English 1.1 | Linux | Imported from both CDs' images; every movie decoded |

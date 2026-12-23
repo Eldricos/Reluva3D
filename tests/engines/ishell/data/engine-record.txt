@@ -1,0 +1,3 @@
+# The record of ishell.engine (tests/engines/ishell/engine.cpp).
+# Written by `reluva-tests ishell.engine --update`; review its diff before committing.
+detect.games: 0

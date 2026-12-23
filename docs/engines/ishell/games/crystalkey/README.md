@@ -1,0 +1,47 @@
+# The Crystal Key
+
+An adventure by Earthlight Productions, published by DreamCatcher
+Interactive in 1999 on two CDs. Game id `crystalkey`, run by
+[the iShell engine](../../README.md).
+
+## Releases
+
+| Release | Program | Documents | State |
+|---|---|---|---|
+| English 1.1, Windows, two CDs (USA) | `The Crystal Key v11.exe`, 172,032 bytes, dated 22 November 1999 | `Content/MEDIADB.DBB`, 2,086,270 bytes | Recognised |
+
+A folder with other versions of these two files is taken for an unknown
+release.
+
+## Where it stands
+
+Recognised, and imported from its CDs. It isn't played yet: started, it
+shows an empty screen. What comes next is in [PLAN.md](PLAN.md).
+
+## Using it
+
+Use *Import Game...* and choose one of these, or a folder holding them:
+
+- both CDs: the discs, copies of them, or their images (`.cue` with its
+  `.bin`, or `.iso`);
+- an installed copy and both CDs.
+
+With one CD, the launcher asks for the other. The two CDs are enough: the
+files that only an install has are unpacked from CD 1's `Setup.exe`. An
+install alone can't be played, as it left most of the game on the CDs.
+Neither QuickTime nor a CD in the drive is needed afterwards.
+
+The import takes about 1 GB. A CD copied to a folder has to keep its long
+file names (`102_Jung`, not `102_JUNG~1`).
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The game's releases, where it stands, how to add it |
+| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md) |
+| [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |

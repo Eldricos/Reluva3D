@@ -39,38 +39,33 @@ moves to its own page, with its source, in phase 1.
   JPEG, Cinepak, Sorenson, RLE or raw QuickTime data inside.
 - **Saves are one text table,** `Content/gmsv.tab`: 10 slots of 75 named
   columns.
-- **The files are split three ways.** The media is on the CDs, some of it
-  copied to the install. The program, its cursors (`Scripts/`) and plugins
-  are only in the install and inside `SETUP.EXE` (Setup Factory 5).
-- **The CDs' names matter.** The documents use long names, which are in
-  the CDs' Joliet volume; the ISO 9660 names are cut to 8.3. By the long
-  names, 799 of the 826 files the documents and tables name are found. The
-  other 27 look like the authors' leftovers *(inferred)*.
+- **The files are split** between the CDs and the install:
+  [files.md](formats/files.md).
 
 ## Phases
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template
+1. **The engine's start** (done): the template
    (`cmake/NewEngine.cmake`, engine `ishell`, "iShell"), in the family
    layout with this game as `crystalkey`; the standard pages; the rows in
    the READMEs' tables; the facts above on their own pages.
-2. **Shared readers,** each in `src/` with a page in `docs/common/` and
+2. **Shared readers** (done), each in `src/` with a page in `docs/common/` and
    unit tests on data made in code: Joliet names in the ISO 9660 reader;
    QuickTime files (plain and compressed headers, edit lists, chunk
    tables); `smc`, `rpza` and QuickTime RLE pictures; IMA 4:1 and AIFF
    sound; PICT pictures. The Cinepak, JPEG and inflate code is there
    already. These go first, as separate `common/` branches if wanted.
-3. **Sorenson Video 1, with a gate:** a decoder of our own. Its code
+3. **Sorenson Video 1, with a gate** (done; all 126 of its tracks decode): a decoder of our own. Its code
    tables are the hard part (see Risks). Gate: every one of the 125 files
    decodes and looks right. Until it's met, such a movie is skipped to its
    end, so the later phases don't wait for it.
-4. **Detection and import:** `kVariants` for version 1.1. *Import Game...*
+4. **Detection and import** (done): `kVariants` for version 1.1. *Import Game...*
    takes the installed folder and both CDs, as discs, folders or images,
    into one folder under their long names. `missingParts` asks for the CDs
    when only the install is added. Then `SETUP.EXE` unpacked, so that the
    CDs alone are enough.
-5. **Documents and the data viewer:** the `MEDIADB` reader, the document
+5. **Documents and the data viewer** (next): the `MEDIADB` reader, the document
    parser, and `reluva-tool ishell` commands that list and extract
    documents, print a parsed one, check that every document parses and
    every command is known, and check every scene, movie and picture.
@@ -97,11 +92,6 @@ Each phase ends with something that runs, is tested and is committed.
 
 ### Risks
 
-- **Sorenson Video 1's code tables.** No published source for them has
-  been chosen yet. The choices, in order: a written description of the
-  format; reading them from QuickTime 4's own codec, on the player's CD 1,
-  which means unpacking its installer; or running that codec in the x86
-  emulator. FFmpeg's and ScummVM's code isn't read.
 - **iShell has no reference manual we could find.** What each command does
   comes from its name and use, the runtime's plugins where that isn't
   enough, and the original running. Order of events, token delivery and
@@ -120,3 +110,4 @@ Each phase ends with something that runs, is tested and is committed.
 | December 2026 | Interpret the game's own documents, with no puzzle written in C++ | The documents hold all the rules, so playing them gives the original's behaviour, and another iShell title could use the same code |
 | December 2026 | QuickTime, its codecs, PICT, AIFF and Joliet go in the shared folders | Any QuickTime game of the time needs them |
 | December 2026 | FFmpeg is used only as a program, to check output; its code, ScummVM's and any other reimplementation's isn't read | [CONTRIBUTING.md](../../../../../CONTRIBUTING.md); Apple's published QuickTime File Format documents are the sources for the container and QuickTime VR |
+| December 2026 | Sorenson Video 1's tables are read from QuickTime 4.0.3's own resources, on CD 1 | The written description leaves them out ([svq1.md](../../../../common/video/svq1.md)) |
