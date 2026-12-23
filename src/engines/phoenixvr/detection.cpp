@@ -213,7 +213,8 @@ bool addToImport(const std::string &engineId, ImportPlan &plan, const stdfs::pat
         message = "its files are being copied already";
         return false;
     }
-    plan.notes.push_back("The CD's files the install left on it, " + std::to_string(added) + " files");
+    plan.notes.push_back("The CD's files the install left on it, " + std::to_string(added) +
+                         (added == 1 ? " file" : " files"));
     plan.incomplete.clear();
     plan.addFolderLabel.clear();
     return true;
