@@ -81,4 +81,35 @@ private:
     input::BindingSnapshot _preferred;
 };
 
+/**
+ * Game Controls' keyboard actions bound to a mouse button or a controller:
+ * while one of those inputs is held, the game's key for the action is
+ * pressed. The actions' keys go through input::NativeKeyTranslation.
+ */
+class KeyActions {
+public:
+    /**
+     * From the game's settings (binding.keyboard.<id>).
+     * @return the mouse and controller inputs bound, which the game's mouse
+     *         and joysticks shouldn't also get
+     */
+    std::vector<std::string> configure(const std::map<std::string, std::string> &settings);
+    bool empty() const { return _held.empty(); }
+    /** The inputs' state: give it events and controller samples. */
+    input::Resolver &input() { return _input; }
+    /**
+     * The game's keys to press (true) or let go (false), as scan codes, for
+     * the inputs now; then the next frame begins.
+     * @param native the game's key for each action, from its config.dat
+     * @param focused false lets go of every key held
+     */
+    std::vector<std::pair<uint8_t, bool>> update(const std::map<std::string, int> &native, bool focused);
+    /** Every key held, let go: the scan codes to release. */
+    std::vector<uint8_t> releaseAll();
+
+private:
+    input::Resolver _input;
+    std::map<std::string, int> _held; // by action: the scan code held, or -1
+};
+
 } // namespace reluva::nfs::nfs3
