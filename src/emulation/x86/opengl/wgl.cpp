@@ -343,6 +343,7 @@ OpenGl::OpenGl(Win32Process &process, DirectX &directX) : _s(std::make_unique<St
     _s->provideState();
     _s->provideExtensions();
     _s->provideWindows();
+    _s->provideUtilities();
 }
 
 OpenGl::~OpenGl() = default;

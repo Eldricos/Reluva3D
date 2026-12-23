@@ -11,7 +11,7 @@ class DirectX;
 class Win32Process;
 
 /**
- * OpenGL 1.1 (opengl32.dll), with the extensions cards of 1997 to 1999
+ * OpenGL 1.1 (opengl32.dll) and GLU 1.2 (glu32.dll), with the extensions cards of 1997 to 1999
  * had, and the parts of GDI that give a window a pixel format: written from
  * its specification and Microsoft's documentation
  * (docs/common/x86/opengl.md). What's drawn goes through Direct3D's pixel

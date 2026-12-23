@@ -25,9 +25,9 @@ public:
     uint32_t u(int at) const { return _cpu.arg(at); }
     int i(int at) const { return int32_t(_cpu.arg(at)); }
     float f(int at) const { return std::bit_cast<float>(_cpu.arg(at)); }
-    float d(int at) const {
-        return float(std::bit_cast<double>(uint64_t(_cpu.arg(at)) | uint64_t(_cpu.arg(at + 1)) << 32));
-    }
+    float d(int at) const { return float(g(at)); }
+    /** A double as it is, for GLU, which works in them. */
+    double g(int at) const { return std::bit_cast<double>(uint64_t(_cpu.arg(at)) | uint64_t(_cpu.arg(at + 1)) << 32); }
     Cpu &cpu() const { return _cpu; }
 
 private:
@@ -58,6 +58,7 @@ struct OpenGl::State {
     std::map<uint32_t, uint32_t> strings;                        // glGetString's, in the program's memory
     static constexpr uint32_t kFirstContext = 0x20001;           // an HGLRC, unlike a window or a device context
     static constexpr uint32_t kWindowExtensions = 0;             // wglGetExtensionsStringEXT's, in `strings`
+    static constexpr uint32_t kErrorStrings = 0x80000000u;       // added to an error, gluErrorString's
     uint32_t nextContext = 0;
     uint32_t swapInterval = 1;
 
@@ -69,6 +70,9 @@ struct OpenGl::State {
      * a context. An extension's is only found by wglGetProcAddress.
      */
     void add(const std::string &name, int words, Function function, bool extension = false);
+    using UtilityFunction = std::function<uint32_t(const gl::Arguments &)>;
+    /** Gives the program a function of GLU's, called with or without a context. */
+    void addUtility(const std::string &name, int words, UtilityFunction function);
     /** The names of the same function under a core one's and an extension's. */
     void alias(const std::string &extension, const std::string &core);
     /** A window's buffers, made or resized as its client area is now; null for no window. */
@@ -78,10 +82,13 @@ struct OpenGl::State {
     /** A string that stays in the program's memory. */
     uint32_t text(uint32_t name, const std::string &value);
 
-    void provideDrawing();    // gl_functions.cpp
-    void provideState();      // gl_state_functions.cpp
-    void provideExtensions(); // gl_extensions.cpp
-    void provideWindows();    // wgl.cpp
+    void provideDrawing();     // gl_functions.cpp
+    void provideState();       // gl_state_functions.cpp
+    void provideExtensions();  // gl_extensions.cpp
+    void provideWindows();     // wgl.cpp
+    void provideUtilities();   // glu.cpp, which calls the next two
+    void provideQuadrics();    // glu_quadrics.cpp
+    void provideTessellator(); // glu_tessellator.cpp
 };
 
 namespace gl {

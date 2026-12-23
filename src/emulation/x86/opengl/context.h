@@ -150,6 +150,17 @@ struct PixelLayout {
 };
 /** The layout of `width` pixels of a format and a type; a bitmap's is by bits. */
 PixelLayout pixelLayout(uint32_t format, uint32_t type, int width);
+/**
+ * A rectangle's components one after another, from how many bytes it has
+ * and those, as a command holds them; and written again as another type.
+ * Indices are as they are, the others fractions.
+ */
+///@{
+std::vector<double> readComponents(std::span<const uint32_t> pixels, int width, int height, uint32_t format,
+                                   uint32_t type);
+std::vector<uint8_t> writeComponents(const std::vector<double> &components, int width, int height, uint32_t format,
+                                     uint32_t type);
+///@}
 
 /** A rendering context. */
 class Context {

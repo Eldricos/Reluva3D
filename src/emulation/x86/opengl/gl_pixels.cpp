@@ -215,6 +215,68 @@ PixelLayout pixelLayout(uint32_t format, uint32_t type, int width) {
     return l;
 }
 
+std::vector<double> readComponents(std::span<const uint32_t> pixels, int width, int height, uint32_t format,
+                                   uint32_t type) {
+    const PixelLayout l = pixelLayout(format, type, width);
+    const auto each = size_t(l.components);
+    std::vector<double> out(size_t(width) * size_t(height) * each);
+    if (size_t(l.rowBytes) * size_t(height) > pixels[0])
+        return out;
+    const uint8_t *p = bytesOf(pixels);
+    const PackedType *packed = packedType(type);
+    const bool index = format == kColorIndex || format == kStencilIndex;
+    for (size_t i = 0; i < out.size(); ++i) {
+        const size_t pixel = i / each;
+        const size_t part = i % each;
+        if (type == kBitmap) {
+            const size_t x = pixel % size_t(width);
+            out[i] = p[pixel / size_t(width) * l.rowBytes + x / 8] >> (7 - x % 8) & 1;
+            continue;
+        }
+        const uint8_t *group = p + pixel * l.groupBytes;
+        if (packed) {
+            uint32_t whole = 0;
+            std::memcpy(&whole, group, packed->bytes);
+            const uint32_t most = (1u << packed->bits[part]) - 1;
+            out[i] = double(whole >> shiftOf(*packed, int(part)) & most) / most;
+            continue;
+        }
+        const double v = numberAt(type, group + part * typeSize(type));
+        out[i] = index ? v : fractionOf(type, v);
+    }
+    return out;
+}
+
+std::vector<uint8_t> writeComponents(const std::vector<double> &components, int width, int height, uint32_t format,
+                                     uint32_t type) {
+    const PixelLayout l = pixelLayout(format, type, width);
+    const auto each = size_t(l.components);
+    std::vector<uint8_t> out(size_t(l.rowBytes) * size_t(height));
+    const PackedType *packed = packedType(type);
+    const bool index = format == kColorIndex || format == kStencilIndex;
+    for (size_t pixel = 0; pixel < size_t(width) * size_t(height); ++pixel) {
+        const double *from = &components[pixel * each];
+        if (type == kBitmap) {
+            const size_t x = pixel % size_t(width);
+            if (*from >= 0.5)
+                out[pixel / size_t(width) * l.rowBytes + x / 8] |= uint8_t(0x80 >> x % 8);
+            continue;
+        }
+        uint8_t *group = out.data() + pixel * l.groupBytes;
+        uint32_t whole = 0;
+        for (size_t i = 0; i < each; ++i) {
+            if (packed)
+                whole |= uint32_t(std::clamp(from[i], 0.0, 1.0) * ((1 << packed->bits[i]) - 1) + 0.5)
+                         << shiftOf(*packed, int(i));
+            else
+                putNumber(type, index ? from[i] : wholeOf(type, from[i]), group + i * typeSize(type));
+        }
+        if (packed)
+            std::memcpy(group, &whole, packed->bytes);
+    }
+    return out;
+}
+
 std::vector<double> Context::unpackSingles(std::span<const uint32_t> pixels, int width, int height,
                                            uint32_t type) const {
     std::vector<double> out(size_t(width) * size_t(height));

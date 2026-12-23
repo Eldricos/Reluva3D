@@ -88,6 +88,10 @@ add_library(reluva_emulation STATIC
     x86/opengl/gl_state_functions.cpp
     x86/opengl/gl_textures.cpp
     x86/opengl/gl_vertices.cpp
+    x86/opengl/glu.cpp
+    x86/opengl/glu_quadrics.cpp
+    x86/opengl/glu_tessellator.cpp
+    x86/opengl/polygon_regions.cpp
     x86/opengl/wgl.cpp
     x86/glide/glide2_x86.cpp
     x86/glide/glide3_x86.cpp
