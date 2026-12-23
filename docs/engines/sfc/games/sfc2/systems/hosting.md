@@ -1461,6 +1461,28 @@ lines (each script carries every empire's) give the orders:
     and Powell left. Bombarding the base alone from there at 6 or 12,
     with the clicks, took it only to 0.92 or 0.95 before both were
     lost, by 93,270. Not won.
+- With three F-BBs, in a new Federation vs ISC campaign *(confirmed)*:
+  - The start hex's SHIPYARD is open. At 40,000 prestige its list, left
+    open, changed every 2,100 to 2,700 frames; three F-BBs (7,387 each)
+    were bought from one list, the frigate traded in between, then the
+    save's prestige set to 500 and `Uni_9C1Welcome` named. The first
+    move, to (375, 245), offered it. F-SB starbases (BPV 608 to 767)
+    were on the list too, left alone: a base in the fleet brings on
+    Starbase Construction first.
+  - The battle had BB-3 Eternal Peace by the base, DN-2 COMMISSIONER and
+    BB-1 Galactic Peace at about (76, 1480), and DN-4 Chief at (683,
+    351).
+  - The pilot attacking the four at speed 8 or 12 from the start: all
+    four destroyed by about 40,000, with all three battleships left at
+    45,000, but the pilot's, USS Napoleon, at 0.17. Holding the fleet
+    at its start first, to 29,000 or 36,000, was worse: the warships
+    came straight to it, and a battleship was lost before 36,000.
+  - With the Starbase targeted, the communications panel (183, 114)
+    offers HAIL (85, 189) and LOWER SHIELDS (85, 212). From 45,000,
+    bombarding it from 6 at speed 8 with LOWER SHIELDS every 1,000 or
+    300 frames, or the DefSats attacked first, all three ships were lost
+    by 56,550 to 59,520, the Starbase at 0.99. "The ISC base still
+    stands", 75 prestige lost. Not won.
 - **Insurrection** (`Uni_X1M1FInsurrection`), Smuggler's Blues' other
   branch: Smuggler's end reads the outcome and names `Uni_X1M2Trial` for
   0 or 1, `Uni_X1M1FInsurrection` for anything else (0x10002f30 in
