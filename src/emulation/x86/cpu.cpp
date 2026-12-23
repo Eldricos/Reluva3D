@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/cpu.h"
+
+#include "common/log.h"
 #include "emulation/x86/jit.h"
 
 #include <algorithm>
@@ -72,11 +74,12 @@ void freePages(void *p, size_t bytes) {
 
 // The memory comes zeroed from the system: only the pages the program
 // uses are ever really there.
-Cpu::Cpu(uint32_t memorySize) : _memory(memorySize), _codePages((size_t(memorySize) >> 12) + 1, 0) {
+Cpu::Cpu(uint32_t memorySize, uint32_t maxNatives)
+    : _memory(memorySize), _maxNatives(maxNatives), _codePages((size_t(memorySize) >> 12) + 1, 0) {
     _span = memorySize > kPageSize ? memorySize - kPageSize : 0;
-    _nativeBase = memorySize - kMaxNatives * kNativeStride;
+    _nativeBase = memorySize - _maxNatives * kNativeStride;
     std::memset(&_memory[_nativeBase - kNativeStride * kReturnSlots], 0xf4,
-                kMaxNatives * kNativeStride + kNativeStride);
+                size_t(_maxNatives) * kNativeStride + kNativeStride);
     if (std::getenv("RELUVA_NO_JIT")) // the interpreter's loop alone, to compare
         jitOn = false;
 }
@@ -141,8 +144,10 @@ void Cpu::noteWrite(uint32_t address, uint32_t size) {
 }
 
 uint32_t Cpu::addNative(std::string name, Native fn) {
-    if (_natives.size() >= kMaxNatives)
+    if (_natives.size() >= _maxNatives) {
+        log::warning("x86: no room for the native function %s", name.c_str());
         return 0;
+    }
     _natives.push_back({std::move(name), std::move(fn)});
     return _nativeBase + uint32_t(_natives.size() - 1) * kNativeStride;
 }

@@ -164,8 +164,6 @@ const KnownId kIds[] = {
     {"IBasicVideo", "{56a868b5-0ad4-11ce-b03a-0020af0ba770}"},
     {"IGraphBuilder", "{56a868a9-0ad4-11ce-b03a-0020af0ba770}"},
     {"IMediaSeeking", "{36b73880-c2c8-11cf-8b46-00805f6cef60}"},
-    {"IMediaPosition", "{56a868b2-0ad4-11ce-b03a-0020af0ba770}"},
-    {"IBasicVideo", "{56a868b5-0ad4-11ce-b03a-0020af0ba770}"},
     {"IAMMultiMediaStream", "{bebe595c-9a6f-11d0-8fde-00c04fd9189d}"},
 };
 
@@ -208,7 +206,7 @@ bool named(std::string_view data, const std::string &dll) {
 } // namespace
 
 struct MediaScanner::State {
-    Cpu cpu{16u << 20};
+    Cpu cpu{16u << 20, 2 * Cpu::kUsualNatives}; // more than any one PC would have
     Win32Process process{cpu};
     audio::Mixer mixer{22050};
     MediaLibraries media{process, [this] {

@@ -42,6 +42,11 @@ whether it's provided, an interface by what `ComHost::define` has recorded
 (`Win32Process::comInterfaces`), a class by making one. Only the names of
 what's worth reporting are a list of its own.
 
+All of them together are more functions than a processor has room for
+unless it's asked for more (`Cpu`'s `maxNatives`), as the scanner does. No
+one PC had them all; a host that gives its game more than fit is warned
+of each that doesn't.
+
 What a host provides after making its `MediaLibraries` stands in place of
 theirs, as the last stand-in for a function is the one that's called.
 

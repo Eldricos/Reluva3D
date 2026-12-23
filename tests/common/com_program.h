@@ -19,7 +19,7 @@
 namespace reluva::test {
 
 struct ComProgram {
-    x86::Cpu cpu{48u << 20};
+    x86::Cpu cpu{48u << 20, 2 * x86::Cpu::kUsualNatives};
     x86::Win32Process process{cpu};
 
     uint32_t memory(uint32_t size) {
