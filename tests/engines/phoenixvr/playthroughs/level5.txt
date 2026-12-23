@@ -1,0 +1,241 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# Level 5 of The Mystery of the Mummy played from its start to the game's
+# end, after levels 1 to 4:
+#   reluva-tool phoenixvr play <game folder> level1 level1.txt level2.txt level3.txt level4.txt level5.txt
+# A click is on a hot spot of the warp, by its number; "drag" presses at a
+# point of the screen, moves to another and lets go; "hold" takes an item
+# in the hand through the inventory; "put" puts one to another there. See
+# docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+# The library: the bullet; the power on; the boiler's fire put out with
+# the shovel and its steam let out, stopping the spark; the ladder taken,
+# put up and slid along; the funnel and two letters.
+click 3  # I_BULLET
+click 0  # warpAj.vr -> warpAg.vr
+click 1  # warpAg.vr -> warpAm.vr
+click 0  # warpAm.vr -> warpAh.vr
+click 1  # warpAh.vr -> warpAi.vr
+click 3  # the power on: LIB 1
+click 1  # warpAi.vr -> warpAl.vr
+click 1  # I_SHOVEL
+hold I_SHOVEL
+click 2  # the fire put out
+click 4  # the steam let out: no spark
+click 0  # warpAl.vr -> warpAi.vr
+click 0  # warpAi.vr -> warpAh.vr
+click 0  # warpAh.vr -> warpAm.vr
+click 1  # warpAm.vr -> warpAg.vr
+click 2  # warpAg.vr -> warpAf.vr
+click 2  # I_STAIR
+click 1  # warpAf.vr -> warpAe.vr
+click 0  # warpAe.vr -> warpAd.vr
+hold I_STAIR
+click 0  # the ladder up: LIB 3
+click 0  # warpAd.vr -> warpAk.vr
+click 4  # the ladder along: LIB 4
+click 1  # I_FUNNEL
+click 3  # warpAk.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpAk.vr
+click 2  # warpAk.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpAk.vr
+click 0  # warpAk.vr -> warpAd.vr
+click 2  # warpAd.vr -> warpAc.vr
+click 1  # warpAc.vr -> warpAa.vr
+
+# Through the locked door: the candle.
+click 2  # warpAa.vr -> warpF4.vr
+click 2  # I_CANDLE
+click 0  # warpF4.vr -> warpF3.vr
+click 1  # warpF3.vr -> warpF1.vr
+
+# The rooms beyond: the carpets, the vase's balance, the dagger, the
+# chests forced, the squares, the lamps, the axe, the cup and the bowls;
+# the two lamps put together.
+click 2  # warpF1.vr -> warpE1.vr
+click 1  # warpE1.vr -> warpE2.vr
+click 3  # I_CARPET1, not shown
+click 4  # the vase broken
+click 5  # I_BALANCE
+click 0  # warpE2.vr -> warpE5.vr
+click 3  # I_DAGGER
+hold I_DAGGER
+click 4  # the chest forced
+click 5  # I_SQUARES4
+click 1  # warpE5.vr -> warpE3.vr
+click 4  # I_CARPET2, not shown
+click 5  # the mechanism: MECH 1
+click 0  # warpE3.vr -> warpE4.vr
+click 2  # warpE4.vr -> warpB4.vr
+click 0  # warpB4.vr -> warpB3.vr
+hold I_DAGGER
+click 2  # the chest forced
+click 3  # I_SQUARES1 I_SQUARES34
+click 1  # warpB3.vr -> warpB1.vr
+click 3  # I_LAMP1
+click 1  # warpB1.vr -> warpB2.vr
+click 4  # I_AXE
+click 0  # warpB2.vr -> warpB5.vr
+click 2  # warpB5.vr -> warpC1.vr
+click 0  # warpC1.vr -> warpC2.vr
+hold I_DAGGER
+click 2  # the chest forced
+click 2  # I_SQUARES12
+click 2  # I_CUP
+click 0  # warpC2.vr -> warpC3.vr
+hold I_DAGGER
+click 3  # the chest forced
+click 3  # I_BOWL1 I_BOWL2
+click 0  # warpC3.vr -> warpC4.vr
+click 2  # I_LAMP
+put I_LAMP I_LAMP1  # I_LAMP2
+
+# Back to the grid's room.
+click 1  # warpC4.vr -> warpC3.vr
+click 1  # warpC3.vr -> warpC2.vr
+click 1  # warpC2.vr -> warpC1.vr
+click 1  # warpC1.vr -> warpB5.vr
+click 1  # warpB5.vr -> warpB2.vr
+click 2  # warpB2.vr -> warpB1.vr
+click 0  # warpB1.vr -> warpB3.vr
+click 0  # warpB3.vr -> warpB4.vr
+click 1  # warpB4.vr -> warpE4.vr
+click 1  # warpE4.vr -> warpE3.vr
+click 3  # warpE3.vr -> warpE1.vr
+click 2  # warpE1.vr -> warpF1.vr
+
+# The griddlers: every row marked empty, then each run filled.
+click 3  # warpF1.vr -> warpF_puzzle.vr
+click 4  # the chalk: marked empty
+drag 195 98 475 98
+drag 195 108 475 108
+drag 195 118 475 118
+drag 195 128 475 128
+drag 195 138 475 138
+drag 195 148 475 148
+drag 195 158 475 158
+drag 195 168 475 168
+drag 195 178 475 178
+drag 195 188 475 188
+drag 195 198 475 198
+drag 195 208 475 208
+drag 195 218 475 218
+drag 195 228 475 228
+drag 195 238 475 238
+drag 195 248 475 248
+drag 195 258 475 258
+drag 195 268 475 268
+drag 195 278 475 278
+drag 195 288 475 288
+drag 195 298 475 298
+drag 195 308 475 308
+drag 195 318 475 318
+drag 195 328 475 328
+drag 195 338 475 338
+drag 195 348 475 348
+drag 195 358 475 358
+drag 195 368 475 368
+drag 195 378 475 378
+drag 195 388 475 388
+drag 195 398 475 398
+click 3  # the pencil: filled
+drag 325 108 325 98  # row 0 from row 1, its top out of the hot spot
+drag 335 108 335 98
+drag 345 108 345 98
+drag 355 108 355 98
+drag 365 108 365 98
+drag 295 108 385 108
+drag 285 118 395 118
+drag 285 128 405 128
+drag 275 138 435 138
+drag 275 148 455 148
+drag 275 158 445 158
+drag 275 168 435 168
+drag 275 178 415 178
+drag 265 188 375 188
+drag 405 188 415 188
+drag 265 198 415 198
+drag 265 208 425 208
+drag 265 218 435 218
+drag 265 228 435 228
+drag 265 238 425 238
+drag 295 248 415 248
+drag 295 258 435 258
+drag 255 268 415 268
+drag 435 268 435 268
+drag 245 278 415 278
+drag 435 278 435 278
+drag 235 288 405 288
+drag 435 288 445 288
+drag 225 298 395 298
+drag 435 298 445 298
+drag 215 308 405 308
+drag 435 308 445 308
+drag 465 308 475 308
+drag 205 318 415 318
+drag 445 318 475 318
+drag 195 328 415 328
+drag 445 328 475 328
+drag 195 338 425 338
+drag 455 338 465 338
+drag 195 348 435 348
+drag 195 358 435 358
+drag 195 368 435 368
+drag 195 378 445 378
+drag 195 388 445 388
+drag 195 398 445 398  # solved: back to warpF1.vr
+
+# The lever to the mechanism: the passage opens. The lamp lit at the
+# book.
+click 3  # I_LEVER
+click 2  # warpF1.vr -> warpE1.vr
+click 0  # warpE1.vr -> warpE3.vr
+hold I_LEVER
+click 5  # the lever in: MECH 2
+click 5  # the passage open: MECH 3
+hold I_LAMP2
+click 6  # I_LAMP3
+
+# Down the passage: the rope, put to the axe; the wooden box.
+click 0  # warpE3.vr -> warpE4.vr
+click 2  # warpE4.vr -> warpB4.vr
+click 0  # warpB4.vr -> warpB3.vr
+click 1  # warpB3.vr -> warpB1.vr
+click 1  # warpB1.vr -> warpB2.vr
+click 0  # warpB2.vr -> warpB5.vr
+click 2  # warpB5.vr -> warpC1.vr
+click 0  # warpC1.vr -> warpC2.vr
+click 0  # warpC2.vr -> warpC3.vr
+click 4  # warpC3.vr -> warpD1.vr
+click 0  # warpD1.vr -> warpD3.vr
+click 0  # warpD3.vr -> warpD4.vr
+click 1  # I_ROPE
+put I_ROPE I_AXE  # I_AXE1
+click 0  # warpD4.vr -> warpD3.vr
+click 3  # warpD3.vr -> warpG6.vr
+click 0  # warpG6.vr -> warpG5.vr
+click 1  # warpG5.vr -> warpG4.vr
+click 2  # I_WOODBOX
+click 0  # warpG4.vr -> warpG3.vr
+click 0  # warpG3.vr -> warpG2.vr
+
+# The machine, each part in turn, the lit lamp last; away from the bomb,
+# and the game ends.
+click 0  # warpG2.vr -> warpG1.vr
+hold I_WOODBOX
+click 1  # the machine: I_WOODBOX
+hold I_BALANCE
+click 2  # the machine: I_BALANCE
+hold I_FUNNEL
+click 3  # the machine: I_FUNNEL
+hold I_CANDLE
+click 4  # the machine: I_CANDLE
+hold I_AXE1
+click 5  # the machine: I_AXE1
+hold I_CUP
+click 6  # the machine: I_CUP
+hold I_LAMP3
+click 8  # the bomb lit: 15 seconds
+click 0  # warpG1.vr -> warpG2.vr
+click 1  # warpG2.vr -> warpG3.vr, the end

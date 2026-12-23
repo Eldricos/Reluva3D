@@ -87,6 +87,13 @@ constexpr int kBorder = 1;
 // objects, device contexts.
 constexpr uint32_t kResourceHandles = 0x20000;
 constexpr uint32_t kStockObjects = 0x28000;
+constexpr uint32_t kNullBrush = 5;
+// GetSysColor's: the classic Windows colour scheme, in COLORREF byte order.
+constexpr uint32_t kSysColors[] = {
+    0xc0c0c0, 0x808000, 0x800000, 0x808080, 0xc0c0c0, 0xffffff, 0x000000, 0x000000, 0x000000,
+    0xffffff, 0xc0c0c0, 0xc0c0c0, 0x808080, 0x800000, 0xffffff, 0xc0c0c0, 0x808080, 0x808080,
+    0x000000, 0xc0c0c0, 0xffffff, 0x000000, 0xdfdfdf, 0x000000, 0xe1ffff,
+};
 constexpr uint32_t kDesktopWindow = 0x10004;
 constexpr uint32_t kButtonTypeMask = 0x0f;
 constexpr uint32_t kAutoCheckBox = 3;
@@ -385,6 +392,8 @@ bool windowsKey(uint32_t k, uint32_t &vk, uint32_t &scan) {
 }
 
 namespace {
+constexpr uint32_t kWmSetCursor = 0x20;
+constexpr uint32_t kHtClient = 1;
 constexpr uint32_t kWmMouseMove = 0x200;
 constexpr uint32_t kWmLButtonDown = 0x201;
 constexpr uint32_t kWmLButtonUp = 0x202;
@@ -403,6 +412,10 @@ uint32_t point(int x, int y) {
     return uint32_t(uint16_t(int16_t(x))) | uint32_t(uint16_t(int16_t(y))) << 16;
 }
 } // namespace
+
+uint32_t Win32Process::cursorResource(uint32_t cursor) {
+    return cursor >= kResourceHandles && cursor < kStockObjects ? cursor - kResourceHandles : 0;
+}
 
 uint32_t Win32Process::pointerWindow() const {
     if (!paintOnShow)
@@ -447,8 +460,12 @@ void Win32Process::movePointerTo(int x, int y, bool physical) {
     if (physical && (dx || dy))
         notify({RawInput::Kind::kMotion, dx, dy});
     if (const uint32_t w = pointerWindow())
-        if (auto area = clientArea(w))
+        if (auto area = clientArea(w)) {
+            // Windows doesn't ask a window that holds the capture.
+            if (setCursorMessages && w != _captureWindow)
+                postMessage(w, kWmSetCursor, w, kHtClient | kWmMouseMove << 16);
             postMessage(w, kWmMouseMove, _buttons, point(cursorX - (*area)[0], cursorY - (*area)[1]));
+        }
 }
 
 void Win32Process::mouseButton(int button, bool down) {
@@ -519,13 +536,69 @@ uint32_t Win32Process::mainWindow() const {
 }
 
 void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
-    _messages.push_back({window, message, wParam, lParam});
+    const Window *win = this->window(window);
+    _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
+}
+
+bool Win32Process::messageQueued(uint32_t thread) const {
+    return std::any_of(_messages.begin(), _messages.end(), [thread](const Message &m) { return m.thread == thread; });
+}
+
+bool Win32Process::newMessageQueued(uint32_t thread, uint32_t wakeMask) const {
+    // QS_KEY, QS_MOUSEMOVE, QS_MOUSEBUTTON, QS_POSTMESSAGE, QS_TIMER, QS_PAINT,
+    // QS_ALLPOSTMESSAGE; QS_SENDMESSAGE for one sent from another thread.
+    if ((wakeMask & 0x40) && sentMessageWaiting(thread))
+        return true;
+    const auto kind = [](uint32_t message) -> uint32_t {
+        if (message == kWmTimer)
+            return 0x10;
+        if (message == kWmPaint)
+            return 0x20;
+        if (message >= 0x100 && message <= 0x109)
+            return 0x01;
+        if (message == 0x200)
+            return 0x02;
+        if (message >= 0x201 && message <= 0x20e)
+            return 0x04;
+        return 0x08 | 0x100;
+    };
+    return std::any_of(_messages.begin(), _messages.end(), [&](const Message &m) {
+        return m.thread == thread && !m.seen && (kind(m.message) & wakeMask) != 0;
+    });
 }
 
 bool Win32Process::windowPaintPending() const {
     return _paintingWindow || std::any_of(_messages.begin(), _messages.end(), [this](const Message &message) {
                return message.message == kWmPaint && window(message.window);
            });
+}
+
+bool Win32Process::isBrush(uint32_t handle) const {
+    return (handle >= kStockObjects && handle <= kStockObjects + kNullBrush) || object<SolidBrush>(handle);
+}
+
+std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColors) const {
+    // WHITE_BRUSH, LTGRAY_BRUSH, GRAY_BRUSH, DKGRAY_BRUSH, BLACK_BRUSH
+    static constexpr uint32_t kStockBrushes[] = {0xffffff, 0xc0c0c0, 0x808080, 0x404040, 0x000000};
+    if (brush == 0)
+        return kStockBrushes[0];
+    if (systemColors && brush >= 1 && brush <= std::size(kSysColors))
+        return kSysColors[brush - 1];
+    if (brush >= kStockObjects && brush < kStockObjects + std::size(kStockBrushes))
+        return kStockBrushes[brush - kStockObjects];
+    if (const auto solid = object<SolidBrush>(brush))
+        return solid->color;
+    return std::nullopt;
+}
+
+bool Win32Process::registerWindowClass(const std::string &name, uint32_t proc, uint32_t classStyle) {
+    const std::string key = lower(name);
+    if (key.empty() || _classes.count(key))
+        return false;
+    auto &fields = _classes[key].fields;
+    fields[0] = classStyle;
+    fields[1] = proc;
+    return true;
 }
 
 uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
@@ -547,6 +620,52 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     return result;
 }
 
+uint32_t Win32Process::sendAcrossThreads(uint32_t window, uint32_t message, uint32_t wParam, uint32_t lParam) {
+    const auto it = _windows.find(window);
+    const uint32_t self = runningThreadId();
+    const auto alive = [this](uint32_t id) {
+        return std::any_of(_threads.begin(), _threads.end(),
+                           [id](const auto &t) { return t->id == id && !t->finished; });
+    };
+    if (!_hostThreads || !_running || it == _windows.end() || it->second.thread == self || !alive(it->second.thread))
+        return sendMessage(window, message, wParam, lParam);
+    const uint32_t target = it->second.thread;
+    const auto sent = std::make_shared<SentMessage>(SentMessage{window, message, wParam, lParam, target});
+    _sent.push_back(sent);
+    while (!sent->done) {
+        // While it waits, the sender still answers what's sent to it, as on
+        // Windows: two threads sending to each other don't lock up.
+        takeSentMessages();
+        if (sent->done)
+            break;
+        const bool ready =
+            wait([&] { return sent->done || sentMessageWaiting(self) || !alive(target); }, 0xffffffffu); // INFINITE
+        if (!ready || (!sent->done && !alive(target)))
+            break;
+    }
+    _sent.erase(std::remove(_sent.begin(), _sent.end(), sent), _sent.end());
+    return sent->result;
+}
+
+bool Win32Process::sentMessageWaiting(uint32_t thread) const {
+    return std::any_of(_sent.begin(), _sent.end(), [thread](const auto &s) { return s->thread == thread && !s->done; });
+}
+
+void Win32Process::takeSentMessages() {
+    const uint32_t self = runningThreadId();
+    while (true) {
+        const auto it =
+            std::find_if(_sent.begin(), _sent.end(), [self](const auto &s) { return s->thread == self && !s->done; });
+        if (it == _sent.end())
+            return;
+        // Out of the list first: the procedure may send in turn.
+        const std::shared_ptr<SentMessage> sent = *it;
+        _sent.erase(it);
+        sent->result = sendMessage(sent->window, sent->message, sent->wParam, sent->lParam);
+        sent->done = true;
+    }
+}
+
 void Win32Process::addUserStandIns() {
     // Standard controls are registered when USER32 is installed.
     stdcall("COMCTL32.dll", "InitCommonControls", 0, [](Cpu &) { return 0u; });
@@ -555,6 +674,12 @@ void Win32Process::addUserStandIns() {
     const char *g = "GDI32.dll";
     provideCdecl(u, "wsprintfA", [](Cpu &c) {
         const std::string text = formatPrintf(c, c.arg(1), c.reg[Cpu::ESP] + 12);
+        const uint32_t length = uint32_t(std::min<size_t>(1023, text.size()));
+        return c.arg(0) && c.writeString(c.arg(0), text, length + 1) ? length : 0xffffffffu;
+    });
+    // wvsprintfA(buffer, format, arguments): as wsprintfA, the arguments a list.
+    stdcall(u, "wvsprintfA", 3, [](Cpu &c) {
+        const std::string text = formatPrintf(c, c.arg(1), c.arg(2));
         const uint32_t length = uint32_t(std::min<size_t>(1023, text.size()));
         return c.arg(0) && c.writeString(c.arg(0), text, length + 1) ? length : 0xffffffffu;
     });
@@ -673,7 +798,7 @@ void Win32Process::addUserStandIns() {
         win.instance = instance;
         win.controlId = style & kWsChild ? menu : 0;
         win.x = x, win.y = y, win.width = w, win.height = h;
-        win.parent = parent;
+        win.thread = threadId();
 
         const uint32_t create = memory().alloc(56); // CREATESTRUCTA followed by CBT_CREATEWNDA
         if (!create) {
@@ -1061,8 +1186,31 @@ void Win32Process::addUserStandIns() {
             return 0u;
         if (c.arg(1) && c.valid(c.arg(1), 4))
             c.write32(c.arg(1), 0x100); // GetCurrentProcessId's value
-        return 0x104u;                  // The main thread owns the windows.
+        return window(c.arg(0))->thread;
     });
+    // EnumThreadWindows(thread, callback, data): the top-level windows the
+    // thread made, in the order they were made, until the callback says 0.
+    stdcall(u, "EnumThreadWindows", 3, [this](Cpu &c) {
+        std::vector<uint32_t> found;
+        for (const auto &[handle, win] : _windows)
+            if (!(win.style & kWsChild) && win.thread == c.arg(0))
+                found.push_back(handle);
+        for (const uint32_t handle : found) {
+            if (!window(handle))
+                continue;
+            uint32_t more = 0;
+            if (Error error = c.call(c.arg(1), {handle, c.arg(2)}, more)) {
+                c.abort(error.message);
+                return 0u;
+            }
+            if (!more)
+                return 0u;
+        }
+        return 1u;
+    });
+    // The input of every thread is the engine's, given to whichever
+    // window it's for, so there's no state to share.
+    stdcall(u, "AttachThreadInput", 3, [](Cpu &) { return 1u; });
     const auto activate = [this, activeWindow, focus](uint32_t handle) {
         if (*activeWindow == handle)
             return;
@@ -1134,6 +1282,22 @@ void Win32Process::addUserStandIns() {
             win = window(win->parent);
         }
         return 0u;
+    });
+    // CloseWindow minimizes a window, OpenIcon restores it; nothing is
+    // shown either way.
+    stdcall(u, "CloseWindow", 1, [this](Cpu &c) {
+        auto it = _windows.find(c.arg(0));
+        if (it == _windows.end())
+            return 0u;
+        it->second.style |= kWsMinimize;
+        return 1u;
+    });
+    stdcall(u, "OpenIcon", 1, [this](Cpu &c) {
+        auto it = _windows.find(c.arg(0));
+        if (it == _windows.end())
+            return 0u;
+        it->second.style &= ~kWsMinimize;
+        return 1u;
     });
     stdcall(u, "IsIconic", 1, [this](Cpu &c) {
         const Window *win = window(c.arg(0));
@@ -1461,6 +1625,33 @@ void Win32Process::addUserStandIns() {
         return 1u;
     };
     stdcall(u, "ClientToScreen", 2, [mapPoint](Cpu &c) { return mapPoint(c, 1); });
+    // MapWindowPoints(from, to, points, count): from one window's client
+    // coordinates to another's (0: the screen's); the move, x in the low
+    // word and y in the high.
+    stdcall(u, "MapWindowPoints", 4, [this](Cpu &c) {
+        auto origin = [this](uint32_t handle) -> std::optional<std::pair<int, int>> {
+            if (!handle || handle == kDesktopWindow)
+                return std::pair{0, 0};
+            const auto area = clientArea(handle);
+            if (!area)
+                return std::nullopt;
+            return std::pair{(*area)[0], (*area)[1]};
+        };
+        const auto from = origin(c.arg(0));
+        const auto to = origin(c.arg(1));
+        if (!from || !to)
+            return 0u;
+        const int dx = from->first - to->first;
+        const int dy = from->second - to->second;
+        const uint32_t points = c.arg(2);
+        if (!c.valid(points, c.arg(3) * 8))
+            return 0u;
+        for (uint32_t i = 0; i < c.arg(3); ++i) {
+            c.write32(points + 8 * i, c.read32(points + 8 * i) + uint32_t(dx));
+            c.write32(points + 8 * i + 4, c.read32(points + 8 * i + 4) + uint32_t(dy));
+        }
+        return (uint32_t(dx) & 0xffff) | uint32_t(dy) << 16;
+    });
     stdcall(u, "ScreenToClient", 2, [mapPoint](Cpu &c) { return mapPoint(c, uint32_t(-1)); });
     // AdjustWindowRect(rect, style, menu): the window's rectangle for a
     // client rectangle.
@@ -1480,9 +1671,37 @@ void Win32Process::addUserStandIns() {
     // The menu bar (there's none), the window's painting and its being at
     // the front: nothing to do.
     stdcall(u, "GetMenu", 1, [](Cpu &) { return 0u; });
+    stdcall(u, "SetMenu", 2, [this](Cpu &c) { return window(c.arg(0)) ? 1u : 0u; });
     stdcall(u, "DrawMenuBar", 1, [](Cpu &) { return 1u; });
     stdcall(u, "RedrawWindow", 4, [](Cpu &) { return 1u; });
     stdcall(u, "SetForegroundWindow", 1, [this](Cpu &c) { return _windows.count(c.arg(0)) ? 1u : 0u; });
+    // ChangeDisplaySettingsA(DEVMODEA*, flags): the desktop takes the
+    // size and depth asked for (dmFields says which are given), unless only
+    // tested (CDS_TEST); none asked for is the registry's mode, as it is.
+    stdcall(u, "ChangeDisplaySettingsA", 2, [this](Cpu &c) {
+        constexpr uint32_t kTest = 2;
+        constexpr uint32_t kBitsField = 0x40000;
+        constexpr uint32_t kWidthField = 0x80000;
+        constexpr uint32_t kHeightField = 0x100000;
+        const uint32_t mode = c.arg(0);
+        if (!mode)
+            return 0u; // DISP_CHANGE_SUCCESSFUL
+        if (!c.valid(mode, 116))
+            return uint32_t(-5); // DISP_CHANGE_BADPARAM
+        const uint32_t fields = c.read32(mode + 40);
+        const uint32_t bits = fields & kBitsField ? c.read32(mode + 104) : uint32_t(screenBits);
+        const uint32_t width = fields & kWidthField ? c.read32(mode + 108) : uint32_t(screenWidth);
+        const uint32_t height = fields & kHeightField ? c.read32(mode + 112) : uint32_t(screenHeight);
+        if ((bits != 8 && bits != 16 && bits != 24 && bits != 32) || width < 320 || height < 200 || width > 4096 ||
+            height > 4096)
+            return uint32_t(-2); // DISP_CHANGE_BADMODE
+        if (!(c.arg(1) & kTest)) {
+            screenBits = int(bits);
+            screenWidth = int(width);
+            screenHeight = int(height);
+        }
+        return 0u;
+    });
     stdcall(u, "GetSystemMetrics", 1, [this](Cpu &c) {
         switch (c.arg(0)) {
         case 0:
@@ -1518,7 +1737,57 @@ void Win32Process::addUserStandIns() {
         postMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3));
         return 1u;
     });
-    stdcall(u, "SendMessageA", 4, [this](Cpu &c) { return sendMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
+    stdcall(u, "SendMessageA", 4, [this](Cpu &c) { return sendAcrossThreads(c.arg(0), c.arg(1), c.arg(2), c.arg(3)); });
+    // SendNotifyMessageA: sent at once to a window of the calling thread,
+    // else posted, without waiting for it to be handled.
+    stdcall(u, "SendNotifyMessageA", 4, [this, threadId](Cpu &c) {
+        const Window *win = window(c.arg(0));
+        if (c.arg(0) == 0xffff) { // HWND_BROADCAST: the top-level windows
+            for (const auto &[handle, top] : _windows)
+                if (!(top.style & kWsChild))
+                    postMessage(handle, c.arg(1), c.arg(2), c.arg(3));
+            return 1u;
+        }
+        if (!win)
+            return 0u;
+        if (win->thread == threadId())
+            sendMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3));
+        else
+            postMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3));
+        return 1u;
+    });
+    // Messages are sent within a thread, so none waits on a reply.
+    stdcall(u, "ReplyMessage", 1, [](Cpu &) { return 0u; });
+    // PostThreadMessageA(thread, message, wParam, lParam): queued with no
+    // window, for that thread's own message loop.
+    stdcall(u, "PostThreadMessageA", 4, [this](Cpu &c) {
+        postThreadMessage(c.arg(0), c.arg(1), c.arg(2), c.arg(3));
+        return 1u;
+    });
+    // Window properties, by atom or by name (ignoring case, as an atom's
+    // name is matched); removed with the window's own list by RemovePropA.
+    const auto props = std::make_shared<std::map<std::pair<uint32_t, std::string>, uint32_t>>();
+    const auto propKey = [](Cpu &c, uint32_t window, uint32_t name) {
+        return std::pair{window, name < 0x10000 ? "#" + std::to_string(name) : lower(c.string(name))};
+    };
+    stdcall(u, "SetPropA", 3, [this, props, propKey](Cpu &c) {
+        if (!window(c.arg(0)))
+            return 0u;
+        (*props)[propKey(c, c.arg(0), c.arg(1))] = c.arg(2);
+        return 1u;
+    });
+    stdcall(u, "GetPropA", 2, [props, propKey](Cpu &c) {
+        const auto it = props->find(propKey(c, c.arg(0), c.arg(1)));
+        return it == props->end() ? 0u : it->second;
+    });
+    stdcall(u, "RemovePropA", 2, [props, propKey](Cpu &c) {
+        const auto it = props->find(propKey(c, c.arg(0), c.arg(1)));
+        if (it == props->end())
+            return 0u;
+        const uint32_t data = it->second;
+        props->erase(it);
+        return data;
+    });
     // The host queue already grows to hold the messages the program posts.
     stdcall(u, "SetMessageQueue", 1, [](Cpu &) { return 1u; });
     stdcall(u, "PostQuitMessage", 1, [this](Cpu &c) {
@@ -1555,7 +1824,10 @@ void Win32Process::addUserStandIns() {
             return block ? 0xffffffffu : 0u;
         if (hwnd && hwnd != 0xffffffffu && hwnd != kDesktopWindow && !window(hwnd))
             return block ? 0xffffffffu : 0u;
+        const uint32_t self = runningThreadId();
         auto matches = [&](const Message &m) {
+            if (m.thread != self)
+                return false;
             if (m.message == kWmQuit)
                 return true;
             const bool sameWindow = !hwnd || m.window == (hwnd == 0xffffffffu ? 0 : hwnd);
@@ -1571,7 +1843,9 @@ void Win32Process::addUserStandIns() {
             const uint32_t now = milliseconds();
             for (auto &[key, timer] : *timers) {
                 const auto [handle, id] = key;
-                if (int32_t(now - timer.deadline) < 0 || !matches({handle, kWmTimer, id, timer.callback}))
+                const Window *owner = window(handle);
+                if (int32_t(now - timer.deadline) < 0 ||
+                    !matches({handle, kWmTimer, id, timer.callback, owner ? owner->thread : self}))
                     continue;
                 timer.deadline = now + timer.interval;
                 postMessage(handle, kWmTimer, id, timer.callback);
@@ -1580,6 +1854,7 @@ void Win32Process::addUserStandIns() {
             return false;
         };
         runThreads();
+        takeSentMessages();
         if (findMessage() == _messages.end() && idle)
             idle();
         if (block) {
@@ -1589,12 +1864,17 @@ void Win32Process::addUserStandIns() {
                     return 0u;
                 if (!_running)
                     return 0xffffffffu;
-                if (!wait(ready, kUserTimerMinimum) && idle && !ending())
+                if (!wait([&] { return sentMessageWaiting(self) || ready(); }, kUserTimerMinimum) && idle && !ending())
                     idle();
+                takeSentMessages();
             }
         } else {
             ready();
         }
+        // Seen messages no longer wake MsgWaitForMultipleObjects, as on Windows.
+        for (Message &m : _messages)
+            if (m.thread == self)
+                m.seen = true;
         const auto it = findMessage();
         if (it == _messages.end())
             return 0u;
@@ -1612,6 +1892,20 @@ void Win32Process::addUserStandIns() {
     };
     stdcall(u, "PeekMessageA", 5, [receiveMessage](Cpu &c) { return receiveMessage(c, false); });
     stdcall(u, "GetMessageA", 4, [receiveMessage](Cpu &c) { return receiveMessage(c, true); });
+    // WaitMessage: until a message is queued, or the timers' shortest
+    // period passes (the caller looks again either way, a timer's message
+    // being made as it looks).
+    stdcall(u, "WaitMessage", 0, [this](Cpu &) {
+        runThreads();
+        takeSentMessages();
+        if (!messageQueued() && idle)
+            idle();
+        const uint32_t self = runningThreadId();
+        if (!messageQueued() && _running)
+            wait([this, self] { return messageQueued(self) || sentMessageWaiting(self); }, kUserTimerMinimum);
+        takeSentMessages();
+        return 1u;
+    });
     stdcall(u, "DispatchMessageA", 1, [this](Cpu &c) {
         const uint32_t m = c.arg(0);
         if (!c.valid(m, 16))
@@ -1709,6 +2003,19 @@ void Win32Process::addUserStandIns() {
         }
         if (message == kWmNcCreate)
             return 1u;
+        // WM_SETCURSOR: a child's parent is asked first, and a TRUE from it
+        // ends it; else, over the client area, the class's cursor is set.
+        if (message == kWmSetCursor) {
+            const Window *win = window(handle);
+            if (!win)
+                return 0u;
+            if ((win->style & kWsChild) && win->parent && sendMessage(win->parent, kWmSetCursor, wParam, c.arg(3)))
+                return 1u;
+            if ((c.arg(3) & 0xffff) == kHtClient)
+                if (auto cls = _classes.find(lower(win->className)); cls != _classes.end() && cls->second.fields[6])
+                    _cursor = cls->second.fields[6];
+            return 0u;
+        }
         if (message == kWmSysCommand && (wParam & 0xfff0) == kScClose)
             return sendMessage(handle, kWmClose, 0, 0);
         if (message == kWmPaint) {
@@ -2143,7 +2450,11 @@ void Win32Process::addUserStandIns() {
     // Icons, cursors and the mouse pointer.
     stdcall(u, "LoadIconA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
     stdcall(u, "LoadCursorA", 2, [](Cpu &c) { return kResourceHandles + (c.arg(1) & 0xffff); });
-    stdcall(u, "SetCursor", 1, [](Cpu &) { return 0u; });
+    stdcall(u, "SetCursor", 1, [this](Cpu &c) {
+        const uint32_t was = _cursor;
+        _cursor = c.arg(0);
+        return was;
+    });
     stdcall(u, "GetCursorPos", 1, [this](Cpu &c) {
         if (!c.valid(c.arg(0), 8))
             return 0u;
@@ -2177,6 +2488,14 @@ void Win32Process::addUserStandIns() {
     };
     stdcall(u, "GetKeyState", 1, keyState);
     stdcall(u, "GetAsyncKeyState", 1, keyState);
+    // GetKeyboardState(keys): 256 bytes, the top bit of each key that's down.
+    stdcall(u, "GetKeyboardState", 1, [this](Cpu &c) {
+        if (!c.valid(c.arg(0), 256))
+            return 0u;
+        for (uint32_t i = 0; i < 256; ++i)
+            c.write8(c.arg(0) + i, _keysDown[i] ? 0x80 : 0);
+        return 1u;
+    });
 
     // Device contexts.
     stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });
@@ -2224,33 +2543,15 @@ void Win32Process::addUserStandIns() {
         }
         return n;
     });
-    struct SolidBrush : KernelObject {
-        explicit SolidBrush(uint32_t rgb) : color(rgb) {}
-        uint32_t color;
-    };
     stdcall(g, "CreateSolidBrush", 1,
             [this](Cpu &c) { return addHandle(std::make_shared<SolidBrush>(c.arg(0) & 0x00ffffffu)); });
-    struct Pen : KernelObject {
-        Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
-        uint32_t style;
-        uint32_t width;
-        uint32_t color;
-    };
     stdcall(g, "CreatePen", 3,
             [this](Cpu &c) { return addHandle(std::make_shared<Pen>(c.arg(0), c.arg(1), c.arg(2) & 0x00ffffffu)); });
     stdcall(g, "DeleteObject", 1, [this](Cpu &c) {
         const uint32_t handle = c.arg(0);
         return (object<SolidBrush>(handle) || object<Pen>(handle)) && closeHandle(handle);
     });
-    stdcall(u, "GetSysColor", 1, [](Cpu &c) {
-        // The classic Windows colour scheme, in COLORREF byte order.
-        static constexpr uint32_t kColors[] = {
-            0xc0c0c0, 0x808000, 0x800000, 0x808080, 0xc0c0c0, 0xffffff, 0x000000, 0x000000, 0x000000,
-            0xffffff, 0xc0c0c0, 0xc0c0c0, 0x808080, 0x800000, 0xffffff, 0xc0c0c0, 0x808080, 0x808080,
-            0x000000, 0xc0c0c0, 0xffffff, 0x000000, 0xdfdfdf, 0x000000, 0xe1ffff,
-        };
-        return c.arg(0) < std::size(kColors) ? kColors[c.arg(0)] : 0u;
-    });
+    stdcall(u, "GetSysColor", 1, [](Cpu &c) { return c.arg(0) < std::size(kSysColors) ? kSysColors[c.arg(0)] : 0u; });
     stdcall(g, "GetStockObject", 1, [](Cpu &c) { return kStockObjects + c.arg(0); });
 }
 
