@@ -35,8 +35,11 @@ that way *(inferred)*.
   out one colour, and 256 uses the picture's alpha.
 - **Movies**: the picture for their clock's time.
 - **Boxes** (`cBox`): nothing, or one colour with `DrawOpaque`.
-  `DrawFilter` runs a QuickTime effect over what is behind: the game's
-  only one makes it 1.3 or 1.51 times as light, for the ship's buttons.
+  `DrawFilter` runs a QuickTime effect over what is behind. The game's
+  only one is `hslb`, 1.3 or 1.51 times as bright, for its buttons.
+  Despite the effect's name for it, "Lightness", what is multiplied is the
+  colour's largest part. That stops at 255, and the other two keep their
+  share of it, so hue and saturation don't change.
 - **Fields** (`cField`): text, wrapped to their width, in Helvetica 12
   or 14.
 
@@ -48,14 +51,14 @@ time. Nothing else happens meanwhile.
 ## In Reluva
 
 The whole screen is drawn again when something changed. Text is in
-Reluva's own letters, about as large as the original's. The filter
-multiplies red, green and blue; the original's multiplies lightness, which
-differs a little where a colour is near white.
+Reluva's own letters, about as large as the original's.
 
 ## Sources and checks
 
 - **Where the facts come from:** the classes `cImage`, `cBox`, `cField`
   and `cShellElement`; the numbers of the filter are in the documents.
+  What it does with them is from `QuickTimeEffects.qtx` of QuickTime 4.0.3
+  (0x66f82a90, for 32-bit pictures).
 - **How it was checked:** by eye, on the logos, the main menu, the intro,
   the credits, every close-up and the round locks.
 

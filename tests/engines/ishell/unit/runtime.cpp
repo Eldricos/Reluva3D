@@ -211,6 +211,29 @@ void testClipping(const std::filesystem::path &tmp) {
     CHECK(title.red(100, 0) == 255 && title.red(149, 49) == 255);
 }
 
+void testFilter(const std::filesystem::path &tmp) {
+    // Two boxes, each 1.5 times as bright: the second's red would pass white's.
+    const auto pair = [](const std::string &name, const char *x, const char *colour) {
+        return "object oColour" + name + " is cBox\nwith\nX is " + x +
+               "; Width is 10; Height is 10; Kind is DrawOpaque; " + colour + "\nend;\nobject oFilter" + name +
+               " is cBox\nwith\nX is " + x +
+               "; Width is 10; Height is 10;\nEvents is [cOnscreenEvent with Commands is [cSetBoxCommand with Target is "
+               "oTargetSelf; Kind is DrawFilter; Description is "
+               "\"vmul\\$00\\$00\\$00\\$01\\$00\\$00\\$00\\$00\\$00\\$00\\$00\\$00\\$00\\$00\\$00\\$96\"; end]; end];\nend;\n";
+    };
+    Title title(tmp, {{"MAIN.K", "module oRoot1 is cBox\nwith\nWidth is 640; Height is 480; Elements is [oColourA, "
+                                 "oFilterA, oColourB, oFilterB];\nend;\n" +
+                                     pair("A", "0", "Red is 100; Green is 60; Blue is 20;") +
+                                     pair("B", "20", "Red is 204; Green is 102; Blue is 51;")}});
+    title.run(20);
+    const auto colour = [&](int x) {
+        const uint8_t *at = title.runtime.screen().row(5) + size_t(x) * 4;
+        return std::vector<int>(at, at + 3);
+    };
+    CHECK((colour(5) == std::vector<int>{150, 90, 30}));
+    CHECK((colour(25) == std::vector<int>{255, 128, 64}));
+}
+
 void testClock(const std::filesystem::path &tmp) {
     const std::string run = "cOnscreenEvent with Commands is [cRunCommand with end]; end, ";
     const std::string finished = "cFinishedEvent with Commands is [" + assign("done", "yes") + "]; end, ";
@@ -360,6 +383,7 @@ static const reluva::test::Suite kSuite("ishell.unit.runtime",
                                             {"lists", testCollections},
                                             {"the mouse", testMouse},
                                             {"clipping", testClipping},
+                                            {"filters", testFilter},
                                             {"clocks", testClock},
                                             {"documents in documents", testDocuments},
                                             {"links", testLinks},

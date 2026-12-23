@@ -15,7 +15,7 @@ files):
 | `ishell.unit.documents` | Reading the archive and the documents, whole and damaged |
 | `ishell.unit.import` | Importing from two CDs, from images, and from an install; what is asked for |
 | `ishell.unit.panorama` | Reading a made-up scene, looking around in it, its limits, hot spots and pointers, and how fast it turns |
-| `ishell.unit.runtime` | Cookies, regions, tables; conditions, loops and lists; the mouse, clocks and documents inside documents, on made-up titles |
+| `ishell.unit.runtime` | Cookies, regions, tables; conditions, loops and lists; the mouse, clocks, filters and documents inside documents, on made-up titles |
 | `ishell.unit.saves` | Listing the saved games, whole and damaged, and when each was made |
 
 QuickTime's files are tested with the shared code, in

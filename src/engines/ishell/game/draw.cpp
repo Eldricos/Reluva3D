@@ -38,6 +38,17 @@ void put(uint8_t *to, const uint8_t *from) {
     to[2] = from[2];
 }
 
+// QuickTime's "hslb" effect with its hue and saturation left alone, which is all the games ask for: the largest part
+// goes no higher than white's, and the others keep their share of it (QuickTimeEffects.qtx 0x66f82a90).
+void brighten(uint8_t *colour, double times) {
+    const int largest = std::max({colour[0], colour[1], colour[2]});
+    if (largest == 0)
+        return;
+    const double share = std::min(times, 255.0 / largest);
+    for (int n = 0; n < 3; n++)
+        colour[n] = uint8_t(colour[n] * share + 0.5);
+}
+
 // A colour's part, 0 to 65535 in a document as QuickDraw has them; those of fields are to 255.
 uint8_t part(const Object &object, const char *name, int otherwise) {
     const int value = object.number(name, otherwise);
@@ -148,8 +159,8 @@ void drawText(const Element &e, Surface &out, const Place &place, bool typing, b
 } // namespace
 
 double Runtime::filterBrightness(const Value &description) {
-    // A QuickTime effect's description: the lightness is multiplied by the number in its atom "vmul", in hundredths
-    // of its own, 16 bytes past the name.
+    // A QuickTime effect's description: the brightness is multiplied by the number in its atom "vmul", in hundredths,
+    // 16 bytes past the name.
     const std::string &bytes = description.text;
     const size_t at = bytes.find("vmul");
     if (at == std::string::npos || at + 20 > bytes.size())
@@ -227,10 +238,7 @@ void Runtime::drawElement(Element &element, Surface &out, int originX, int origi
                                         part(*element.object, "Blue", 0)};
                 eachPixel(out, place, [&](uint8_t *to, int, int) { put(to, fill); });
             } else if (element.boxKind == "DrawFilter") {
-                eachPixel(out, place, [&](uint8_t *to, int, int) {
-                    for (int n = 0; n < 3; n++)
-                        to[n] = uint8_t(std::min(to[n] * element.brightness, 255.0));
-                });
+                eachPixel(out, place, [&](uint8_t *to, int, int) { brighten(to, element.brightness); });
             }
             break;
         case ElementKind::kImage:
