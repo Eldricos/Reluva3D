@@ -10,6 +10,16 @@ Game id `jk`, on the [Sith engine](../../README.md); its code is in
 | US retail, two CDs (English, Windows), unpatched; `JK.EXE` linked 11 September 1997 | `JK.EXE`, `Resource/Res2.gob` and `Episode/JK1.GOB` (`detectionTable`, `src/engines/sith/games.cpp`) | Recognised and imported from its CDs, its CDs found; played, with its sound and music, changing CDs by itself |
 | Other releases (other languages, patched) | The same three files present (`fallbackTable`): "unknown release" | Not checked |
 
+No patch or expansion is offered in the launcher (`MetaEngine::addons`
+reports neither): Reluva hasn't seen an updated program. Where the host
+reaches into the program, it checks the US release's instructions first
+(`ProgramCode`, `src/engines/sith/host/game_process.cpp`), so an updated
+`JK.EXE` would run without those steps: not changing CDs by itself, not
+keeping *Setup*'s settings, and without the frame rate and widescreen
+changes, by the checks, untried *(inferred)*. Mysteries of the Sith is
+a game of its own in the library, not an expansion installed into this
+one.
+
 Detection signatures (MD5 of the first 5000 bytes, size):
 
 | File | MD5 (first 5000 bytes) | Size |

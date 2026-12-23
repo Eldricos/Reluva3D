@@ -11,6 +11,10 @@ expansion; its code is in `src/engines/sith/`, with
 | US retail, one CD (English, Windows); `JKM.EXE` linked 16 January 1998 | `JKM.EXE`, `Resource/JKMRES.GOO` and `Episode/JKM.GOO` (`detectionTable`, `src/engines/sith/games.cpp`) | Recognised, imported from its CD or its image with Jedi Knight's CD 2; plays from the import ([Where it stands](#where-it-stands)) |
 | Other releases | The same three files present (`fallbackTable`): "unknown release" | Not checked |
 
+No patch is offered in the launcher, for the same reason as Jedi Knight's
+([../jk/README.md](../jk/README.md#releases)): an updated `JKM.EXE` would
+run without the host's steps into it.
+
 Signatures, for detection (MD5 of the first 5000 bytes, size):
 
 | File | MD5 (first 5000 bytes) | Size |
