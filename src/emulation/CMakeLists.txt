@@ -19,6 +19,7 @@ add_library(reluva_emulation STATIC
     x86/jit.cpp
     x86/mciwnd.cpp
     x86/media_libraries.cpp
+    x86/media_needs.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
     x86/msvcrt.cpp

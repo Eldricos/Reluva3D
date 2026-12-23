@@ -381,8 +381,7 @@ uint32_t Win32Process::moduleHandle(const std::string &name) const {
     auto known = std::find(_standInDlls.begin(), _standInDlls.end(), key);
     if (known != _standInDlls.end())
         return kKernel32Handle + 0x1000 * uint32_t(1 + (known - _standInDlls.begin()));
-    auto it = _provided.lower_bound(key + "!");
-    if (it == _provided.end() || it->first.compare(0, key.size() + 1, key + "!") != 0)
+    if (!providesAny(key))
         return 0;
     _standInDlls.push_back(key);
     return kKernel32Handle + 0x1000 * uint32_t(_standInDlls.size());
@@ -465,6 +464,12 @@ void Win32Process::provideData(const std::string &dll, const std::string &name, 
 
 bool Win32Process::provides(const std::string &dll, const std::string &name) const {
     return _provided.count(dllKey(dll) + "!" + name) != 0;
+}
+
+bool Win32Process::providesAny(const std::string &dll) const {
+    const std::string key = dllKey(dll) + "!";
+    auto it = _provided.lower_bound(key);
+    return it != _provided.end() && it->first.compare(0, key.size(), key) == 0;
 }
 
 uint32_t Win32Process::provided(const std::string &dll, const std::string &name) const {

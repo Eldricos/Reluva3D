@@ -26,6 +26,7 @@ Laid out as `src/common/` is, a page per component:
   Windows game code: [the processor](common/x86/cpu.md),
   [native code for it](common/x86/jit.md), the stand-ins for
   [Windows](common/x86/windows.md),
+  [the graphics and sound libraries together](common/x86/media-libraries.md),
   [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
   [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and

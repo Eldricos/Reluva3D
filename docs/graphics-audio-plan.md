@@ -74,25 +74,21 @@ Each phase is a pull request or more of its own, one topic each
 - the games already hosted drawing and sounding as before: their
   records unchanged, or each change explained.
 
-### 1. Groundwork (next)
+### 1. Groundwork (done)
 
-- **What games need.** `reluva-tool pe-info` already lists a program's
-  imports. A new command goes through a game's folder and names the
-  graphics and sound libraries each program imports or loads by name, the
-  COM interfaces whose IDs it holds, and which of those Reluva has. Run on
-  the games to hand, its list decides the order of phases 7 and 9.
-- **No surprises.** A test calls each method of each DirectX interface,
-  and lists those that end the run. The list only gets shorter.
-- **One way to add them all.** A shared set-up gives a process every
-  library here, so each game's host doesn't choose and wire its own.
-- **A small fault.** `DirectDraw::invoke` in
-  `src/emulation/x86/directx/ddraw.cpp` waits for the draws on every call,
-  just before the test meant to spare the GPU that wait.
+- **What games need.** `reluva-tool media-needs` goes through a game's
+  folder and names the libraries each program imports or loads by name,
+  the COM interfaces whose IDs it holds, and which of those are missing.
+  Run on the games to hand, its list decides the order of phases 7 and 9.
+- **No surprises.** `common.unit.media_libraries` calls each method of each
+  interface, and lists those that end the run. The list only gets shorter.
+- **One way to add them all.** `x86::MediaLibraries` gives a process every
+  library here, and the hosted games start through it (`nfs` keeps a
+  DirectX of its own).
 
-Done when: the command and the test run, and the hosted games start through
-the shared set-up.
+[media-libraries.md](common/x86/media-libraries.md) has the details.
 
-### 2. DirectX 6, and the rasterizer's gaps
+### 2. DirectX 6, and the rasterizer's gaps (next)
 
 The one DirectX version missing, and what it brought.
 

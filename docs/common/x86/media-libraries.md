@@ -1,0 +1,59 @@
+# The graphics, sound and input libraries
+
+## What it is
+
+`src/emulation/x86/media_libraries.{h,cpp}` gives a hosted program every
+graphics, sound and input library there is a stand-in for, at once, as a
+PC of the time would have had them. `src/emulation/x86/media_needs.{h,cpp}`
+reads which of them a program needs before it's run.
+
+## What Reluva supports
+
+- **`x86::MediaLibraries`**: DirectDraw and Direct3D, Retained Mode,
+  DirectSound, DirectInput, DirectPlay, WINMM's joysticks, CD audio and
+  `waveOut`, and MCIWnd. Aureal A3D is there only on a machine said to
+  have it, DirectSound unless it's said not to: a program, or a sound
+  library it came with, chooses between them by which it finds. Glide has a
+  board to choose, so its host makes it ([glide.md](../graphics/glide.md)).
+- **`x86::MediaScanner`**, and `reluva-tool media-needs <folder>` with it:
+  for each program and DLL in a folder,
+  - the libraries it imports, and those it only names in its data, in 8-bit
+    or 16-bit characters, as one loaded with `LoadLibrary` is;
+  - each function imported that nothing stands in for, or that does nothing;
+  - the COM interfaces and classes whose IDs it holds, and which of those
+    are missing.
+
+  It looks at 32-bit Windows programs. A packed or encrypted one shows only
+  what its unpacker needs. An ID may be there because a library was linked
+  in whole, so one that's missing isn't always one that's used.
+
+## How it works
+
+The scanner makes a process of its own with every library and asks it, so
+its answers follow what's there with no list to keep: a function by
+whether it's provided, an interface by what `ComHost::define` has recorded
+(`Win32Process::comInterfaces`), a class by making one. Only the names of
+what's worth reporting are a list of its own.
+
+What a host provides after making its `MediaLibraries` stands in place of
+theirs, as the last stand-in for a function is the one that's called.
+
+## Sources and checks
+
+- The interfaces' and classes' IDs are those of Microsoft's headers in the
+  Windows SDK (`ddraw.h`, `d3d.h`, `dsound.h`, `dinput.h`, `dmusicc.h`,
+  `strmif.h`, `amstream.h`), checked against its version 10.0.22621.
+- `common.unit.media_libraries` calls every method of every interface, and
+  has the list of those that would end a program's run, which only gets
+  shorter; and reads a made-up program's needs.
+- **Confidence:** published for the IDs. The file names of the card
+  makers' libraries are from memory of the games that shipped them, and
+  unconfirmed until one is seen.
+
+## Used by
+
+- **`sith`**, **`legoisland`**, **`scoobydoo`**, **`netimmerse`** (with A3D
+  and no DirectSound) and **`yahtzee`** (no DirectSound, which its Miles
+  library might choose over `waveOut`).
+- `nfs` has a DirectX of its own
+  ([its README](../../engines/nfs/games/nfs3/README.md)).

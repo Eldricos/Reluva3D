@@ -201,6 +201,8 @@ public:
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
+    /** Whether anything is supplied for `dll`: LoadLibrary finds it then. */
+    bool providesAny(const std::string &dll) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
     uint32_t provided(const std::string &dll, const std::string &name) const;
     /** The same, for a stand-in's address (for calling it from tests). */
@@ -767,6 +769,9 @@ public:
     // "{xxxxxxxx-...}"), writing its address to `out`; returns the HRESULT.
     // Without it, no class is registered.
     std::function<uint32_t(const std::string &clsid, const std::string &iid, uint32_t out)> createComObject;
+    // The COM interfaces stood in for: each one's name and IID (empty for
+    // one never asked for by it), as ComHost::define adds them.
+    std::vector<std::pair<std::string, std::string>> comInterfaces;
 
 private:
     Cpu &_cpu;

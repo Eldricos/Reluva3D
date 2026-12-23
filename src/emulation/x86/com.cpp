@@ -14,6 +14,7 @@ void ComHost::define(ComInterface &iface) {
     if (iface.vtable)
         return;
     Cpu &c = _process.cpu();
+    _process.comInterfaces.emplace_back(iface.name, iface.iid);
     iface.vtable = _process.memory().alloc(uint32_t(iface.methods.size() * 4));
     for (size_t i = 0; i < iface.methods.size(); ++i) {
         const int index = int(i);
