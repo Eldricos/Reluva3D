@@ -125,3 +125,11 @@ before pushing, with `origin/main..HEAD`. It checks:
 
 Merge commits are only checked for game files. What it can't check, the
 template's checklist asks the author and the reviewer.
+
+A branch whose commits were made before it ran the check can have them
+let off, as the project's owner decides: the newest of them is listed in
+the script's `MESSAGES_UNCHECKED`, and it and every commit before it are
+checked for game files only. History isn't rewritten for it. One branch
+is listed: `common/content-mod-system`, whose 2 to 10 December 2026
+commits (386 of them short of the standard, mostly with no sign-off)
+came before it took the check in with its merge of main.

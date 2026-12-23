@@ -18,6 +18,9 @@ origin/main..HEAD.
 - A Signed-off-by: trailer on every commit but merges.
 - The branch: <kind>/<scope>-<topic>, or claude/..., dependabot/... or main.
 - No game files added or changed, in any commit, merges included.
+
+The commits MESSAGES_UNCHECKED names, and those before them, have only
+their files checked.
 """
 
 import os
@@ -43,6 +46,16 @@ GAME_EXTENSIONS = {
 SIZE_MAX = 1024 * 1024
 # Files over SIZE_MAX that are the project's own, by path prefix.
 SIZE_ALLOWED = ("tests/render/",)
+
+# Commits whose messages were written before their branch ran this check,
+# each the newest such commit of its branch: it and every commit before it
+# have their files checked, not their messages. Added only as the
+# project's owner decides (docs/COMMIT_STANDARD.md, Checks).
+MESSAGES_UNCHECKED = {
+    # common/content-mod-system's commits of 2 to 10 December 2026: the
+    # branch took the check in with its merge of main on 22 December.
+    "3b17acbf57b09e544133219620c83bfffd889034",
+}
 
 problems = []
 
@@ -120,6 +133,17 @@ def check_files(sha, parents):
             problem(where, f"{path}: {size} bytes, over {SIZE_MAX} (a game's file? if not, list it in SIZE_ALLOWED)")
 
 
+def messages_unchecked():
+    """The commits MESSAGES_UNCHECKED lets off: each listed one and those before it, if this clone has them."""
+    out = set()
+    for sha in MESSAGES_UNCHECKED:
+        try:
+            out.update(git("rev-list", sha).split())
+        except subprocess.CalledProcessError:
+            pass
+    return out
+
+
 def check_branch(name):
     """Checks the branch's name; a detached HEAD and BRANCH_FREE's branches pass."""
     if not name or name == "HEAD" or name.startswith(BRANCH_FREE):
@@ -145,16 +169,20 @@ def main(argv):
         print(f"git can't list {rng}: {e.stderr.strip()} (in CI, check out with fetch-depth: 0)")
         return 2
     commits = [l.split() for l in log.split("\n") if l]
+    let_off = messages_unchecked()
+    skipped = 0
     for sha, *parents in commits:
-        message = git("log", "-1", "--format=%B", sha)
-        if len(parents) < 2:
-            check_message(sha, message, known)
+        if sha in let_off:
+            skipped += 1
+        elif len(parents) < 2:
+            check_message(sha, git("log", "-1", "--format=%B", sha), known)
         check_files(sha, parents)
     check_branch(branch)
     for p in problems:
         print(p)
     print(f"{len(commits)} commit{'' if len(commits) == 1 else 's'} checked, "
-          f"{len(problems)} problem{'' if len(problems) == 1 else 's'}")
+          f"{len(problems)} problem{'' if len(problems) == 1 else 's'}"
+          + (f" ({skipped} older ones' messages not checked: MESSAGES_UNCHECKED)" if skipped else ""))
     return 1 if problems else 0
 
 
