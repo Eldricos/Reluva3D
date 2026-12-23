@@ -611,6 +611,19 @@ fields, and there was no saved game of the program's to check one on.
   and 277 to 278 in A Line in the Sand, where the player now keeps its
   mining stations (below). Assimilation keeps its Raptor's flight and
   Locutus's crew, 1,457 at 1069.8 *(confirmed)*.
+  With freighters turning by their own files and ships kept out of
+  moons ([movement](movement.md)), Reluva's runs of the 20 missions
+  from the start to 1327, set beside the same runs without it, part in
+  each mission with freighters, and in five in what's lost: here, A Good
+  Day to Die (a Klingon scout and destroyer more, by 928), Unholy
+  Alliances, Assimilation and A Line in the Sand (below). The
+  freighters bring fewer loads: 104 to 95 in Gray Eminence, 63 to 54 in
+  The Gauntlet, 81 to 72 in Unholy Alliances. Here the raids take
+  what the program's take: the cruisers by 569 and 1016, the turrets by
+  578 and 625, the freighter by 599, the four scouts by 615 (three by
+  906 in the program) and the mining station by 801 (1015 to 1070 in
+  the program), where without it the scouts and a cruiser live
+  *(confirmed)*.
 - **The Gauntlet (`rom3`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 1050.8,
   where its run's time ran out, and each 30 in Reluva to 1300.0. The
@@ -813,6 +826,11 @@ fields, and there was no saved game of the program's to check one on.
   919.1 and 1,451 at 1069.8, the program's 1,469 at 940.7 and 1,456 at
   1104.5. The program loses a Borg cruiser in that fight, Reluva none
   *(confirmed)*.
+  With freighters turning by their own files and ships kept out of
+  moons ([movement](movement.md)), Locutus lives to 1327, where without
+  it he's destroyed at 1302.7; the program's lives to its save at
+  1104.5, and played on from it falls to the fifth wave by 1760.9
+  *(confirmed)*.
 - **Extermination (`borg4`), in both games:** played from the start
   with no orders, saved each 55 seconds in the program to 836.3 and
   each 30 in Reluva to 1300.0. Species 8472's attacks wait on the
@@ -947,6 +965,13 @@ fields, and there was no saved game of the program's to check one on.
   ([computer player](computer-player.md)), the player keeps its three
   mining stations and `fyard2` to 1120.6, which the program's lose by
   805 *(confirmed)*.
+  With freighters turning by their own files and ships kept out of
+  moons ([movement](movement.md)), the player has at 1120.6 two mining
+  stations, two freighters, one `fdestroy` and eight turrets: its
+  first turrets go by 440.9 and a mining station by 672.8. Without it
+  the player keeps the program's three mining stations, three
+  freighters and two `fdestroy`, and ten turrets against the program's
+  12 *(confirmed)*. What sends the Borg at them sooner is open.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
