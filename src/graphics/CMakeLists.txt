@@ -5,6 +5,7 @@
 # renderer interface (gfx3d.h) with the software one (soft3d/), GPU compute
 # (gpu_compute.h), and the Glide stand-in's pipeline (glide/).
 add_library(reluva_graphics STATIC
+    area.cpp
     cursor.cpp
     draw.cpp
     font.cpp
