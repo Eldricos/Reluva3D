@@ -27,16 +27,32 @@ public:
      * @return Its first selector; 0 if there's no room.
      */
     uint16_t allocate(uint32_t size, bool code = false);
+    /**
+     * Makes a block larger or smaller, which may move it: its selectors
+     * then stand for where it is now. New bytes are zeros.
+     * @return Its first selector, which changes only if it needs more of
+     *     them than it has; 0, changing nothing, if there's no room.
+     */
+    uint16_t resize(uint16_t selector, uint32_t size);
     /** Gives a block back; false if `selector` isn't a block's first. */
     bool free(uint16_t selector);
     /** A block's size, which is rounded up; 0 if `selector` isn't a block's first. */
     uint32_t size(uint16_t selector) const;
+    /** The bytes free: in all, and in the largest gap. */
+    ///@{
+    uint32_t freeBytes() const;
+    uint32_t largestFree() const;
+    ///@}
 
 private:
     struct Block {
         uint32_t size = 0;
         uint16_t selector = 0;
     };
+
+    static constexpr uint32_t kNoRoom = ~0u;
+    uint32_t findGap(uint32_t size) const;
+    void describe(uint32_t base, const Block &block, bool code);
 
     Cpu16 &_cpu;
     std::map<uint32_t, Block> _blocks; // by where they are

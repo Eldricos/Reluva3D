@@ -11,13 +11,13 @@
 #include "emulation/x86/cpu16.h"
 #include "emulation/x86/ne_loader.h"
 #include "emulation/x86/segment_memory.h"
+#include "tests/support/ne_writer.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <string>
-#include <string_view>
 #include <vector>
 
 namespace {
@@ -27,117 +27,12 @@ using x86::Cpu16;
 using x86::farPointer;
 using x86::NeLoader;
 using x86::SegmentMemory;
-using Bytes = std::vector<uint8_t>;
+using test::Bytes;
+using test::Fixup;
+using test::TestModule;
+using test::TestSegment;
 using Source = NeRelocation::Source;
 using Target = NeRelocation::Target;
-
-void add16(Bytes &b, uint32_t v) {
-    b.push_back(uint8_t(v));
-    b.push_back(uint8_t(v >> 8));
-}
-void set16(Bytes &b, size_t at, size_t v) {
-    b[at] = uint8_t(v);
-    b[at + 1] = uint8_t(v >> 8);
-}
-void addName(Bytes &b, std::string_view s) {
-    b.push_back(uint8_t(s.size()));
-    b.insert(b.end(), s.begin(), s.end());
-}
-
-struct Fixup {
-    int source = 0;
-    int target = 0; // with 4 for additive
-    uint16_t offset = 0;
-    uint16_t first = 0;
-    uint16_t second = 0;
-};
-struct TestSegment {
-    Bytes data;
-    uint16_t flags = 0; // 1: data, 8: iterated
-    std::vector<Fixup> fixups;
-    uint16_t memorySize = 0; // 0: the data's
-};
-struct TestModule {
-    std::string name;
-    uint16_t flags = 0;
-    std::vector<TestSegment> segments;
-    std::vector<std::string> imports; // modules
-    std::string importedName;         // at 1 in the names
-    Bytes entries;                    // the entry table
-    std::vector<std::pair<std::string, uint16_t>> exports;
-    uint16_t autoData = 0;
-    uint16_t heap = 0;
-    uint16_t stack = 0;
-    uint16_t start = 0; // in segment 1
-};
-
-Bytes build(const TestModule &m) {
-    constexpr size_t kNe = 0x40;
-    constexpr size_t kUnit = 16;
-    Bytes f(kNe + 0x40);
-    f[0] = 'M';
-    f[1] = 'Z';
-    f[0x3c] = kNe;
-    f[kNe] = 'N';
-    f[kNe + 1] = 'E';
-    f[kNe + 0x36] = 2;
-    const auto here = [&](size_t field) { set16(f, kNe + field, f.size() - kNe); };
-    set16(f, kNe + 0x0c, m.flags);
-    set16(f, kNe + 0x0e, m.autoData);
-    set16(f, kNe + 0x10, m.heap);
-    set16(f, kNe + 0x12, m.stack);
-    set16(f, kNe + 0x14, m.start);
-    set16(f, kNe + 0x16, 1);
-    set16(f, kNe + 0x1a, m.flags & 0x8000 ? 0 : m.autoData);
-    set16(f, kNe + 0x1c, m.segments.size());
-    set16(f, kNe + 0x1e, m.imports.size());
-    set16(f, kNe + 0x32, 4);
-    here(0x22);
-    const size_t table = f.size();
-    f.resize(table + m.segments.size() * 8);
-    here(0x24);
-    here(0x26);
-    addName(f, m.name);
-    add16(f, 0);
-    for (const auto &[name, ordinal] : m.exports) {
-        addName(f, name);
-        add16(f, ordinal);
-    }
-    f.push_back(0);
-    Bytes names = {0};
-    if (!m.importedName.empty())
-        addName(names, m.importedName);
-    here(0x28);
-    for (const std::string &module : m.imports) {
-        add16(f, uint32_t(names.size()));
-        addName(names, module);
-    }
-    here(0x2a);
-    f.insert(f.end(), names.begin(), names.end());
-    here(0x04);
-    set16(f, kNe + 0x06, m.entries.size());
-    f.insert(f.end(), m.entries.begin(), m.entries.end());
-    for (size_t i = 0; i < m.segments.size(); ++i) {
-        const TestSegment &s = m.segments[i];
-        f.resize((f.size() + kUnit - 1) / kUnit * kUnit);
-        set16(f, table + i * 8, f.size() / kUnit);
-        set16(f, table + i * 8 + 2, s.data.size());
-        set16(f, table + i * 8 + 4, s.flags | (s.fixups.empty() ? 0u : 0x100u));
-        set16(f, table + i * 8 + 6, s.memorySize ? s.memorySize : s.data.size());
-        f.insert(f.end(), s.data.begin(), s.data.end());
-        if (s.fixups.empty())
-            continue;
-        add16(f, uint32_t(s.fixups.size()));
-        for (const Fixup &x : s.fixups) {
-            f.push_back(uint8_t(x.source));
-            f.push_back(uint8_t(x.target));
-            add16(f, x.offset);
-            add16(f, x.first);
-            add16(f, x.second);
-        }
-    }
-    return f;
-}
 
 constexpr uint16_t kLibraryFlags = 0x8001;
 constexpr uint16_t kProgramFlags = 0x0002;
@@ -216,7 +111,7 @@ void testFormat() {
     m.segments[0].fixups.push_back({.source = 2, .target = 4, .offset = 1, .first = 0xff, .second = 1});
     // Three of 1, 2 and then two of 9.
     m.segments.push_back({.data = {3, 0, 2, 0, 1, 2, 2, 0, 1, 0, 9}, .flags = 9, .fixups = {}});
-    const Bytes file = build(m);
+    const Bytes file = test::buildNe(m);
     NeImage ne;
     CHECK(!parseNe(file, ne));
     CHECK(ne.autoData == 2 && ne.heapSize == 0x200 && ne.stackSize == 0x401 && ne.codeSegment == 1);
@@ -234,7 +129,8 @@ void testFormat() {
     CHECK(readNeSegment(file, ne, 4, data) && readNeSegment(file, ne, 0, data) && readNeRelocations(file, ne, 4, r));
 
     NeImage lib;
-    CHECK(!parseNe(build(library()), lib) && lib.entries.size() == 1 && lib.entry(3) && lib.entry(3)->segment == 1);
+    CHECK(!parseNe(test::buildNe(library()), lib) && lib.entries.size() == 1 && lib.entry(3) &&
+          lib.entry(3)->segment == 1);
 
     // Cut anywhere, it reads nothing past its end and fails or gives less.
     for (size_t size = 0; size < file.size(); ++size) {
@@ -250,7 +146,7 @@ void testFormat() {
     for (const Fixup &x : {Fixup{.source = 1}, Fixup{.source = 5, .first = 7}, Fixup{.source = 5, .first = 0xff},
                            Fixup{.source = 3, .target = 1, .first = 3}, Fixup{.source = 3, .target = 2, .first = 1}}) {
         TestModule bad = program(x);
-        const Bytes b = build(bad);
+        const Bytes b = test::buildNe(bad);
         CHECK(!parseNe(b, ne) && readNeRelocations(b, ne, 1, r));
     }
 }
@@ -268,6 +164,16 @@ void testMemory() {
     CHECK(cpu.descriptor(huge).limit == 0x2001f && cpu.descriptor(uint16_t(huge + 16)).limit == 0x1f);
     CHECK(cpu.descriptor(c).code && !cpu.descriptor(c).writable);
     CHECK(!memory.allocate(0x40000) && !memory.allocate(0xffffffff));
+    CHECK(memory.freeBytes() == 0x50000 - 128 - 0x20020 - 32 && memory.largestFree() == memory.freeBytes());
+    // Longer than its place, it moves with its bytes; with more tiles, its selectors change too.
+    cpu.write32(farPointer(a, 0), 0x12345678);
+    CHECK(memory.resize(a, 200) == a && memory.size(a) == 224 && cpu.descriptor(a).base != 0);
+    CHECK(cpu.read32(farPointer(a, 0)) == 0x12345678 && cpu.read32(farPointer(a, 196)) == 0);
+    CHECK(memory.resize(a, 100) == a && memory.size(a) == 128 && !memory.resize(a, 0x50000) && memory.size(a) == 128);
+    const uint16_t moved = memory.resize(a, 0x18000);
+    CHECK(moved && moved != a && !memory.size(a) && cpu.read32(farPointer(moved, 0)) == 0x12345678);
+    CHECK(memory.resize(moved, 10) == moved && !cpu.descriptor(uint16_t(moved + 8)).present && memory.free(moved));
+    CHECK(memory.allocate(100) && !memory.resize(huge + 8, 5));
     // A block takes the place of one freed, as zeros.
     cpu.write32(farPointer(huge, 0), 0xffffffff);
     CHECK(memory.free(huge) && !memory.free(huge));
@@ -279,11 +185,11 @@ void testRun() {
     for (const Fixup &import : {kByOrdinal, kByName}) {
         Machine m;
         m.loader.readLibrary = [](const std::string &name, Bytes &file) {
-            file = build(library());
+            file = test::buildNe(library());
             return name == "COUNTER";
         };
         NeLoader::Module *main = nullptr;
-        const Error loaded = m.loader.load(build(program(import)), main);
+        const Error loaded = m.loader.load(test::buildNe(program(import)), main);
         CHECK(!loaded && main && m.loader.missing().empty());
         if (!main)
             return;
@@ -340,7 +246,7 @@ void testNative() {
                             {.source = 5, .target = 5, .offset = 10, .first = 1, .second = 114},
                             {.source = 0, .target = 4, .offset = 4, .first = 2, .second = 0x1203}};
     NeLoader::Module *main = nullptr;
-    CHECK(!m.loader.load(build(p), main) && main);
+    CHECK(!m.loader.load(test::buildNe(p), main) && main);
     if (!main)
         return;
     CHECK(m.cpu.read16(farPointer(main->instance, 6)) == 8 && m.cpu.read16(farPointer(main->instance, 10)) == 9);
@@ -353,11 +259,11 @@ void testFailures() {
     Machine m;
     // Nothing gives its import: it loads, and fails at the call.
     NeLoader::Module *main = nullptr;
-    CHECK(!m.loader.load(build(program(kByOrdinal)), main) && main);
+    CHECK(!m.loader.load(test::buildNe(program(kByOrdinal)), main) && main);
     CHECK(m.loader.missing() == std::vector<std::string>{"COUNTER.3"});
     CHECK(!m.loader.enter(*main, 0) && has(m.cpu.run().message, "COUNTER.3 isn't supported"));
     NeLoader::Module *other = nullptr;
-    CHECK(has(m.loader.load(build(program(kByOrdinal)), other).message, "loaded already") && !other);
+    CHECK(has(m.loader.load(test::buildNe(program(kByOrdinal)), other).message, "loaded already") && !other);
 
     const auto failure = [](const Bytes &file, const Bytes &dll = {}) {
         Machine n;
@@ -377,27 +283,27 @@ void testFailures() {
     };
     TestModule p = program(kByOrdinal);
     p.stack = 0xfffc;
-    CHECK(has(failure(build(p)), "more than a segment"));
+    CHECK(has(failure(test::buildNe(p)), "more than a segment"));
     p = program(kByOrdinal);
     p.segments[0].data[3] = 3;
-    failure(build(p)); // a place that leads to itself, which has to end
+    failure(test::buildNe(p)); // a place that leads to itself, which has to end
     p.segments[0].data[3] = 0xf0;
-    CHECK(has(failure(build(p)), "past its end"));
+    CHECK(has(failure(test::buildNe(p)), "past its end"));
     p = program(kByOrdinal);
     p.flags |= 0x800;
-    CHECK(has(failure(build(p)), "loads itself"));
+    CHECK(has(failure(test::buildNe(p)), "loads itself"));
     p.flags = kProgramFlags | 0x2000;
-    CHECK(has(failure(build(p)), "linked with errors"));
-    CHECK(has(failure(build(library())), "is a library"));
-    CHECK(has(failure(build(program(kByOrdinal)), {1, 2, 3}), "COUNTER: Not an executable"));
+    CHECK(has(failure(test::buildNe(p)), "linked with errors"));
+    CHECK(has(failure(test::buildNe(library())), "is a library"));
+    CHECK(has(failure(test::buildNe(program(kByOrdinal)), {1, 2, 3}), "COUNTER: Not an executable"));
     // A DLL that says it can't start.
     TestModule dll = library();
     dll.segments[0].data[5] = 0;
-    CHECK(has(failure(build(program(kByOrdinal)), build(dll)), "COUNTER couldn't start"));
+    CHECK(has(failure(test::buildNe(program(kByOrdinal)), test::buildNe(dll)), "COUNTER couldn't start"));
     // DLLs that import from each other.
     dll = library();
     dll.imports = {"MAIN"};
-    CHECK(failure(build(program(kByOrdinal)), build(dll)).empty());
+    CHECK(failure(test::buildNe(program(kByOrdinal)), test::buildNe(dll)).empty());
 }
 
 } // namespace
