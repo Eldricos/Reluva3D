@@ -44,30 +44,6 @@ Vector blended(const std::vector<Vector> &values, const KeyWeights &w) {
 
 } // namespace
 
-template<class Value>
-void Animation::Keys<Value>::add(float time, const Value &value) {
-    const auto at = std::lower_bound(times.begin(), times.end(), time) - times.begin();
-    if (size_t(at) < times.size() && times[size_t(at)] == time) {
-        values[size_t(at)] = value;
-        return;
-    }
-    times.insert(times.begin() + at, time);
-    values.insert(values.begin() + at, value);
-}
-
-template<class Value>
-bool Animation::Keys<Value>::remove(float time) {
-    const auto at = std::find(times.begin(), times.end(), time) - times.begin();
-    if (size_t(at) == times.size())
-        return false;
-    times.erase(times.begin() + at);
-    values.erase(values.begin() + at);
-    return true;
-}
-
-template struct Animation::Keys<Vector>;
-template struct Animation::Keys<Quaternion>;
-
 const ComInterface *Animation::query(const std::string &iid) {
     return iid == s->interfaces.animation.iid || iid == kIidObject ? &s->interfaces.animation : nullptr;
 }

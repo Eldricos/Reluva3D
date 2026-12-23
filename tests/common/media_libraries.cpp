@@ -39,11 +39,6 @@ const std::set<std::string> kMissing = {
     "IA3dMaterial::Serialize",
     "IA3dMaterial::UnSerialize",
     "IA3dSource::LoadWaveFile",
-    "IDirect3DRM2::CreateProgressiveMesh",
-    "IDirect3DRM2::CreateShadow",
-    "IDirect3DRM2::CreateUserVisual",
-    "IDirect3DRM::CreateShadow",
-    "IDirect3DRM::CreateUserVisual",
     "IDirectInput2A::FindDevice",
     "IDirectInput7A::FindDevice",
     "IDirectInputDevice2A::CreateEffect",
@@ -174,9 +169,16 @@ struct Objects : test::ComProgram {
         const uint32_t rm = pointers.at("IDirect3DRM2");
         const uint32_t scene = make(rm, "CreateFrame", {0}, 1);
         make(rm, "CreateFrame", {scene}, 1);
-        make(rm, "CreateLight", {0, 0xffffff}, 2);
+        const uint32_t light = make(rm, "CreateLight", {0, 0xffffff}, 2);
         make(rm, "CreateMaterial", {0}, 1);
-        make(rm, "CreateMesh", {}, 0);
+        const uint32_t mesh = make(rm, "CreateMesh", {}, 0);
+        make(rm, "CreateShadow", {mesh, light, 0, 0, 0, 0, 0, 0}, 8);
+        make(rm, "CreateUserVisual", {0, 0}, 2);
+        make(rm, "CreateProgressiveMesh", {}, 0);
+        const uint32_t interpolator = make(
+            rm, "CreateObject",
+            {guid("{0de9eaa2-3b84-11d0-9b6d-0000c0781bc3}"), 0, guid("{242f6bc1-3849-11d0-9b6d-0000c0781bc3}")}, 3);
+        make(interpolator, "GetAttachedObjects", {}, 0);
         make(rm, "CreateTextureFromSurface", {pixels}, 1);
         const uint32_t device = make(rm, "CreateDeviceFromD3D", {d3d2, device2}, 2);
         const uint32_t viewport = make(rm, "CreateViewport", {device, scene, 0, 0, 64, 48}, 6);

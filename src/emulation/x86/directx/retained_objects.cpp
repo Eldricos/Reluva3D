@@ -76,6 +76,8 @@ std::optional<uint32_t> RmArray::invoke(const ComInterface &iface, int index, Cp
             return kRmErrBadValue;
         const std::shared_ptr<ComObject> &o = items[c.arg(1)];
         const ComInterface *f = element ? element : o->query(kIidVisual);
+        if (!f)
+            f = o->query(kIidObject);
         c.write32(c.arg(2), f ? s->com.pointer(o, *f) : 0);
         if (f)
             o->refs++;

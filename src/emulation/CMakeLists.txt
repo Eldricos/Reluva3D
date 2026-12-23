@@ -56,6 +56,7 @@ add_library(reluva_emulation STATIC
     x86/directx/retained_files.cpp
     x86/directx/retained_functions.cpp
     x86/directx/retained_interfaces.cpp
+    x86/directx/retained_interpolator.cpp
     x86/directx/retained_load.cpp
     x86/directx/retained_math.cpp
     x86/directx/retained_mesh.cpp
@@ -64,6 +65,7 @@ add_library(reluva_emulation STATIC
     x86/directx/retained_save.cpp
     x86/directx/retained_texture.cpp
     x86/directx/retained_view.cpp
+    x86/directx/retained_visuals.cpp
     x86/directx/retained_wrap.cpp
     x86/directx/surface.cpp
     x86/glide/glide2_x86.cpp

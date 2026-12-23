@@ -13,6 +13,7 @@
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/retained_math.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <memory>
@@ -38,6 +39,9 @@ constexpr uint32_t kRmErrFileNotFound = 0x88760313u;
 constexpr uint32_t kRmErrBadFile = 0x88760314u;
 constexpr uint32_t kRmErrBadDevice = 0x88760315u;
 constexpr uint32_t kRmErrBadValue = 0x88760316u;
+constexpr uint32_t kRmErrPending = 0x8876031cu;
+constexpr uint32_t kRmErrNotEnoughData = 0x8876031du;
+constexpr uint32_t kRmErrBadPmData = 0x88760325u;
 constexpr uint32_t kRmErrBoxNotSet = 0x88760324u;
 ///@}
 
@@ -73,6 +77,10 @@ struct Interfaces {
     ComInterface wrap;
     ComInterface animation;
     ComInterface animationSet;
+    ComInterface shadow;
+    ComInterface userVisual;
+    ComInterface progressiveMesh;
+    ComInterface interpolator;
     // The arrays, handed out only: never asked for by an IID.
     ComInterface pickedArray;
     ComInterface picked2Array;
@@ -82,6 +90,7 @@ struct Interfaces {
     ComInterface faceArray;
     ComInterface lightArray;
     ComInterface visualArray;
+    ComInterface objectArray;
     Interfaces();
     /** Every interface above, each given its vtable as the object's made. */
     std::vector<ComInterface *> all();
@@ -125,7 +134,8 @@ uint32_t giveText(Cpu &c, uint32_t size, uint32_t buffer, const std::string &tex
 /**
  * An array of objects (IDirect3DRMFrameArray, LightArray, VisualArray):
  * a frame's children, lights or visuals, or a pick's frames. Each element
- * is handed out as `element`, or, with none, as a visual.
+ * is handed out as `element`, or, with none, as a visual, or an object if
+ * it's not one.
  */
 class RmArray : public ComObject {
 public:
@@ -546,19 +556,35 @@ private:
     uint32_t apply(RmObject *object, const Matrix &toReference) const;
 };
 
+/** Keys, in time's order. */
+template<class Value>
+struct Keys {
+    std::vector<float> times;
+    std::vector<Value> values;
+    /** Adds one, in place of any there at its time. */
+    void add(float time, const Value &value) {
+        const auto at = std::lower_bound(times.begin(), times.end(), time) - times.begin();
+        if (size_t(at) < times.size() && times[size_t(at)] == time) {
+            values[size_t(at)] = value;
+            return;
+        }
+        times.insert(times.begin() + at, time);
+        values.insert(values.begin() + at, value);
+    }
+    /** Takes out the one at a time; false if there's none. */
+    bool remove(float time) {
+        const auto at = std::find(times.begin(), times.end(), time) - times.begin();
+        if (size_t(at) == times.size())
+            return false;
+        times.erase(times.begin() + at);
+        values.erase(values.begin() + at);
+        return true;
+    }
+};
+
 /** An animation: a frame's scale, rotation and position at certain times, set to those between as time goes. */
 class Animation : public RmObject {
 public:
-    /** Keys of one kind, in time's order: `Value` a Vector or a Quaternion. */
-    template<class Value>
-    struct Keys {
-        std::vector<float> times;
-        std::vector<Value> values;
-        /** Adds one, in place of any there at its time. */
-        void add(float time, const Value &value);
-        /** Takes out the one at a time; false if there's none. */
-        bool remove(float time);
-    };
     uint32_t options = 0x1 | 0x4; // D3DRMANIMATION_OPEN, LINEARPOSITION
     std::shared_ptr<Frame> frame;
     Keys<Vector> positions;
@@ -586,6 +612,101 @@ public:
 
 protected:
     std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** A shadow: a visual's, cast by a light on a plane of the scene. */
+class Shadow : public RmObject {
+public:
+    std::shared_ptr<RmObject> visual;
+    std::shared_ptr<Light> light;
+    Vector point{};
+    Vector normal{0, 1, 0};
+
+    const char *className() const override { return "Shadow"; }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Shadow>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+    /** Init's arguments, read from the call, as CreateShadow's first ones are too. */
+    uint32_t init(Cpu &c);
+    /**
+     * Adds a mesh's shadow to a group of faces, in the scene's terms.
+     * @param world The mesh's place in the scene.
+     * @param from Where the light is; or with `directional`, which way it shines.
+     */
+    void cast(const Mesh &mesh, const Matrix &world, const Vector &from, bool directional, Mesh::Group &onto) const;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** A user visual: drawn by a function of the program's (D3DRMUSERVISUALCALLBACK). */
+class UserVisual : public RmObject {
+public:
+    uint32_t function = 0;
+    uint32_t argument = 0;
+
+    const char *className() const override { return "UserVisual"; }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<UserVisual>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** A progressive mesh: always as one whose data hasn't come, since what its files hold isn't documented. */
+class ProgressiveMesh : public RmObject {
+public:
+    uint32_t quality = kQualityGouraud;
+    uint32_t result = kRmOk;      // Load's
+    std::vector<uint32_t> events; // RegisterEvents's
+
+    const char *className() const override { return "ProgressiveMesh"; }
+    const ComInterface *query(const std::string &iid) override;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/**
+ * An interpolator: has the interfaces of a kind of object besides its own,
+ * and keeps the calls made to them as keys, for Interpolate to make on real
+ * ones with values between.
+ */
+class Interpolator : public RmObject {
+public:
+    /** The calls of one method that differ only in what's blended. */
+    struct Chain {
+        const ComInterface *iface = nullptr;
+        size_t method = 0;
+        const char *arguments = ""; // what each is (retained_interpolator.cpp)
+        std::vector<uint32_t> same; // those that aren't blended
+        Keys<std::vector<float>> keys;
+    };
+    const char *kind; // "Frame", "Viewport", "Mesh", "Light", "Material", "Texture"
+    float index = 0;
+    std::vector<Chain> chains;
+    std::vector<std::shared_ptr<RmObject>> attached;
+
+    explicit Interpolator(const char *of) : kind(of), _name(std::string(of) + "Interpolator") {}
+    const char *className() const override { return _name.c_str(); }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Interpolator>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+
+private:
+    std::string _name;
+    bool _busy = false;
+    // The interfaces of the kind of object it's for.
+    std::vector<const ComInterface *> kinds() const;
+    // Whether an object can be attached: one of its kind, or an interpolator.
+    bool takes(RmObject &o) const;
+    // A call to one of `kinds`, kept.
+    uint32_t keep(std::string_view m, const ComInterface &iface, Cpu &c);
+    void setIndex(float to);
+    // On `object`, or with none on those attached.
+    void apply(float at, const std::shared_ptr<RmObject> &object, uint32_t options);
+    void call(const Chain &chain, const KeyWeights &w, const std::shared_ptr<RmObject> &to, bool vertexColors) const;
 };
 
 /** What the Load methods share of their arguments. */

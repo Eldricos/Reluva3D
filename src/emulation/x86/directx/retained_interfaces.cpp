@@ -379,6 +379,36 @@ std::vector<ComInterface::Method> animationSetMethods() {
     return withObject({{"AddAnimation", 1}, {"Load", 6}, {"DeleteAnimation", 1}, {"SetTime", 1}});
 }
 
+std::vector<ComInterface::Method> progressiveMeshMethods() {
+    return withObject({{"Load", 5},
+                       {"GetLoadStatus", 1},
+                       {"SetMinRenderDetail", 1},
+                       {"Abort", 1},
+                       {"GetFaceDetail", 1},
+                       {"GetVertexDetail", 1},
+                       {"SetFaceDetail", 1},
+                       {"SetVertexDetail", 1},
+                       {"GetFaceDetailRange", 2},
+                       {"GetVertexDetailRange", 2},
+                       {"GetDetail", 1},
+                       {"SetDetail", 1},
+                       {"RegisterEvents", 3},
+                       {"CreateMesh", 1},
+                       {"Duplicate", 1},
+                       {"GetBox", 1},
+                       {"SetQuality", 1},
+                       {"GetQuality", 1}});
+}
+
+std::vector<ComInterface::Method> interpolatorMethods() {
+    return withObject({{"AttachObject", 1},
+                       {"GetAttachedObjects", 1},
+                       {"DetachObject", 1},
+                       {"SetIndex", 1},
+                       {"GetIndex", 0},
+                       {"Interpolate", 3}});
+}
+
 // IDirect3DRMPickedArray and Picked2Array: no IDirect3DRMObject methods.
 std::vector<ComInterface::Method> pickedArrayMethods() {
     return with({{"GetSize", 0}, {"GetPick", 4}});
@@ -411,6 +441,11 @@ Interfaces::Interfaces()
       wrap{"IDirect3DRMWrap", "{eb16cb0a-d271-11ce-ac48-0000c03825a1}", wrapMethods(), 0},
       animation{"IDirect3DRMAnimation", "{eb16cb0d-d271-11ce-ac48-0000c03825a1}", animationMethods(), 0},
       animationSet{"IDirect3DRMAnimationSet", "{eb16cb0e-d271-11ce-ac48-0000c03825a1}", animationSetMethods(), 0},
+      shadow{"IDirect3DRMShadow", "{af359780-6ba3-11cf-ac4a-0000c03825a1}", withObject({{"Init", 8}}), 0},
+      userVisual{"IDirect3DRMUserVisual", "{59163de0-6d43-11cf-ac4a-0000c03825a1}", withObject({{"Init", 2}}), 0},
+      progressiveMesh{"IDirect3DRMProgressiveMesh", "{4516ec79-8f20-11d0-9b6d-0000c0781bc3}", progressiveMeshMethods(),
+                      0},
+      interpolator{"IDirect3DRMInterpolator", "{242f6bc1-3849-11d0-9b6d-0000c0781bc3}", interpolatorMethods(), 0},
       pickedArray{"IDirect3DRMPickedArray", "{eb16cb16-d271-11ce-ac48-0000c03825a1}", pickedArrayMethods(), 0},
       picked2Array{"IDirect3DRMPicked2Array", "{4516ec7b-8f20-11d0-9b6d-0000c0781bc3}", pickedArrayMethods(), 0},
       deviceArray{"IDirect3DRMDeviceArray", "{eb16cb10-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
@@ -418,14 +453,17 @@ Interfaces::Interfaces()
       frameArray{"IDirect3DRMFrameArray", "{eb16cb12-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       faceArray{"IDirect3DRMFaceArray", "{eb16cb17-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
       lightArray{"IDirect3DRMLightArray", "{eb16cb14-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
-      visualArray{"IDirect3DRMVisualArray", "{eb16cb13-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0} {
+      visualArray{"IDirect3DRMVisualArray", "{eb16cb13-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
+      objectArray{"IDirect3DRMObjectArray", "{242f6bc2-3849-11d0-9b6d-0000c0781bc3}", arrayMethods(), 0} {
 }
 
 std::vector<ComInterface *> Interfaces::all() {
-    return {&rm,          &rm2,           &frame,      &frame2,       &device,     &device2,     &viewport,
-            &light,       &material,      &texture,    &texture2,     &mesh,       &meshBuilder, &meshBuilder2,
-            &face,        &wrap,          &animation,  &animationSet, &faceArray,  &pickedArray, &picked2Array,
-            &deviceArray, &viewportArray, &frameArray, &lightArray,   &visualArray};
+    return {&rm,          &rm2,          &frame,        &frame2,      &device,          &device2,
+            &viewport,    &light,        &material,     &texture,     &texture2,        &mesh,
+            &meshBuilder, &meshBuilder2, &face,         &wrap,        &animation,       &animationSet,
+            &faceArray,   &pickedArray,  &picked2Array, &deviceArray, &viewportArray,   &frameArray,
+            &lightArray,  &visualArray,  &shadow,       &userVisual,  &progressiveMesh, &interpolator,
+            &objectArray};
 }
 
 } // namespace reluva::x86::rm

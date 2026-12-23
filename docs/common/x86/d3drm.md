@@ -79,10 +79,18 @@ it draws to.
   ([Animations](#animations)).
 - **Every `Load` and `Save`** ([Model files](#model-files)), from a file,
   a resource or memory; not from a stream or a URL.
+- **`IDirect3DRMShadow`, `IDirect3DRMUserVisual`,
+  `IDirect3DRMInterpolator`:** every method
+  ([Shadows and user visuals](#shadows-and-user-visuals),
+  [Interpolators](#interpolators)).
+- **`IDirect3DRMProgressiveMesh`:** made, but never with anything in it.
+  The documentation doesn't give the layout of its data in a `.x` file, so
+  `Load` answers `D3DRMERR_BADPMDATA`, `GetLoadStatus` says the same, the
+  methods on its detail answer `D3DRMERR_PENDING` and those that need
+  its mesh `D3DRMERR_NOTENOUGHDATA`, as documented for data not there.
 - **Not yet:** in drawing, Retained Mode's own lighting (colour ramps,
   shades), and textures without perspective correction, which are all
-  corrected; and shadows, user visuals, interpolators and progressive
-  meshes.
+  corrected; and progressive meshes' data.
   Calling a method nothing stands in for ends the run naming it.
 
 ## How it works
@@ -283,6 +291,42 @@ A kind with no keys leaves its part of the transform alone, or with
   which passes near the keys and not through them *(inferred: the
   documentation says which spline for interpolators only)*.
 
+### Shadows and user visuals
+
+A shadow is a visual that draws another's shape where a light casts it on
+a plane: along the light's direction for a directional light, and away
+from its place for the others. The plane is in the scene's terms
+*(inferred: the documentation gives a point and a normal without saying
+whose)*. It's drawn black, without lighting *(inferred)*, and brought
+nearer the camera by a five-hundredth of its distance, so the surface it
+lies on doesn't show through. A light in no frame drawn casts none, nor
+does a face that isn't wholly between the light and the plane.
+
+A user visual calls the program: first whether it can be seen, and, if it
+says so, to draw it. Direct3D's transforms are set for its frame then
+*(inferred)*, and the states the program leaves are put back after.
+
+### Interpolators
+
+An interpolator, made by `CreateObject`, has the interfaces of a frame,
+viewport, mesh, light, material or texture, and keeps the calls made to
+them as keys at its index. `Interpolate` makes the calls on a real one,
+or those attached, with the values between.
+
+- **Chains:** keys of one method that differ in its reference, group,
+  index, count or `withRotation` are apart, as the documentation lists
+  them; a method it doesn't list answers `D3DRMERR_BADOBJECT`.
+- **The span** is from the least to the greatest of the keys' indexes and
+  the interpolator's own. Open, the first and last keys hold beyond it;
+  closed, it goes round, a key at its end left out.
+- **Between keys:** the nearest, in proportion, or a uniform cubic
+  B-spline over the nearest four. Colours are blended by their parts, and
+  quaternions the shorter way round. A mesh's vertex colours are blended
+  only with `VERTEXCOLOR`, and stay the key's before without it
+  *(inferred)*. `SLERPNORMALS` does nothing, as documented.
+- **An interpolator attached to another** takes its index with it, and
+  `Interpolate` runs on what's attached to it *(inferred)*.
+
 ### Model files
 
 `Load` reads DirectX's [`.x` files](../x-files.md). By default it takes
@@ -379,7 +423,9 @@ it in `EAX`.
   a Direct3D device, textures of each kind, seen on a
   square, mesh builders' faces, normals and colours, wraps, animations
   open, closed and splined, and a model file made for it, loaded from a
-  file, a resource and memory, drawn, saved both ways and loaded again:
+  file, a resource and memory, drawn, saved both ways and loaded again;
+  a square's shadow on a wall by a directional and a point light, a user
+  visual's calls, and interpolated frames, lights and vertices; and
   frames placed and turned relative to each other and the world, points taken to the world and back, names,
   a device, a viewport's field and view edges and its clear to the
   scene's background, a light and a material, their floats on the x87

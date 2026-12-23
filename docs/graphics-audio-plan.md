@@ -40,7 +40,7 @@ the COM host does when a method isn't stood in for
 | Direct3D 3 (DirectX 6) | `IDirect3D3`, its device, viewports, materials and vertex buffers | Background depth surfaces aren't copied in |
 | Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers, clip planes | `GetInfo` has no figures, as outside DirectX's debugging version |
 | The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
-| Direct3D Retained Mode | Frames and their motion, devices, viewports, lights, meshes, mesh builders, textures, wraps, picking, animations, `.x` files | Shadows, user visuals, interpolators, progressive meshes |
+| Direct3D Retained Mode | Frames and their motion, devices, viewports, lights, meshes, mesh builders, textures, wraps, picking, animations, `.x` files, shadows, user visuals, interpolators | Progressive meshes (their files aren't documented) |
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
 | **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |
@@ -114,9 +114,9 @@ on the GPU.
   without on a card with none, so they're refused for now.
 - The Ramp device for 8-bit games.
 - 8-bit display modes offered where a game wants them.
-- Done: Retained Mode's mesh builders, animations and `.x` files.
-- Retained Mode's shadows, user visuals, interpolators and progressive
-  meshes.
+- Done: every Retained Mode method
+  ([d3drm.md](common/x86/d3drm.md)), though a progressive mesh stays
+  empty: what its files hold isn't documented.
 
 Done when: phase 1's list is empty for DirectDraw and Direct3D.
 

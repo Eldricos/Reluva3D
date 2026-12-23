@@ -965,6 +965,145 @@ void testSave(const std::filesystem::path &folder) {
     }
 }
 
+// A square's shadow on a wall behind it, by a light that shines one way and by one near it.
+void testShadows() {
+    Scene s;
+    const uint32_t wall = s.square(0xff00ff00);
+    CHECK(s.call(wall, "Scale", {bits(20), bits(20), bits(1)}) == 0);
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 10), "AddVisual", {wall}) == 0);
+    const uint32_t caster = s.frameAt(s.scene, -2, 0, 8);
+    const uint32_t square = s.square(0xffff0000);
+    CHECK(s.call(caster, "AddVisual", {square}) == 0);
+    const uint32_t lamp = s.frameAt(s.scene, -4, 0, 6);
+    CHECK(s.call(lamp, "SetOrientation", {s.scene, bits(1), 0, bits(1), 0, bits(1), 0}) == 0);
+    const uint32_t light = s.make(s.rm, "CreateLight", {3, 0xffffffff});
+    CHECK(s.call(lamp, "AddLight", {light}) == 0);
+    s.draw();
+    CHECK(s.pixel(32, 24) == kGreen);
+    const uint32_t shadow = s.make(s.rm, "CreateShadow", {square, light, 0, 0, bits(10), 0, 0, bits(-1)});
+    CHECK(s.interfaceOf(shadow) == "IDirect3DRMShadow" && s.call(caster, "AddVisual", {shadow}) == 0);
+    s.draw();
+    CHECK(s.pixel(32, 24) == 0 && s.pixel(37, 24) == 0 && s.pixel(41, 24) == kGreen); // 1 either way of the middle
+    CHECK(s.pixel(20, 24) == kRed);
+    CHECK(s.call(light, "SetType", {1}) == 0);
+    s.draw();
+    CHECK(s.pixel(32, 24) == 0 && s.pixel(41, 24) == 0 && s.pixel(47, 24) == kGreen); // twice as big
+    CHECK(s.call(lamp, "SetPosition", {s.scene, bits(-2), 0, bits(9)}) == 0);         // the square isn't in its way
+    s.draw();
+    CHECK(s.pixel(32, 24) == kGreen);
+}
+
+// The program's own visual: asked if it's seen, then told to draw, its
+// frame's place in Direct3D's world transform.
+void testUserVisual() {
+    Scene s;
+    std::string told;
+    bool seen = false;
+    uint32_t visual = 0;
+    const uint32_t function = s.callback([&](x86::Cpu &c) {
+        CHECK(c.arg(0) == visual && c.arg(1) == 8 && c.arg(4) == s.viewport &&
+              s.interfaceOf(c.arg(3)) == "IDirect3DRMDevice");
+        told += c.arg(2) ? 'r' : 'c';
+        return seen ? 1u : 0u;
+    });
+    visual = s.make(s.rm, "CreateUserVisual", {function, 8});
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 5), "AddVisual", {visual}) == 0);
+    s.draw();
+    CHECK(told == "c");
+    seen = true;
+    s.draw();
+    CHECK(told == "ccr");
+}
+
+// Interpolators: a frame's position, colour and turn between keys, chains
+// apart, those attached, and what they won't keep.
+void testInterpolators() {
+    Scene s;
+    auto interpolator = [&](const char *digit, const char *iid) {
+        const uint32_t p = s.make(s.rm, "CreateObject",
+                                  {s.guid(std::string("{0de9eaa") + digit + "-3b84-11d0-9b6d-0000c0781bc3}"), 0,
+                                   s.guid("{242f6bc1-3849-11d0-9b6d-0000c0781bc3}")});
+        CHECK(s.call(p, "QueryInterface", {s.guid(iid), s.out}) == 0);
+        return std::pair{p, s.cpu.read32(s.out)};
+    };
+    const auto [frames, keys] = interpolator("2", "{c3dfbd60-3988-11d0-9ec2-0000c0291ac3}");
+    CHECK(s.interfaceOf(keys) == "IDirect3DRMFrame2");
+    auto at = [&](float index) { CHECK(s.call(frames, "SetIndex", {bits(index)}) == 0); };
+    auto position = [&](float x) { CHECK(s.call(keys, "SetPosition", {s.scene, bits(x), 0, bits(5)}) == 0); };
+    const float half = std::sqrt(0.5f);
+    at(0);
+    position(0);
+    CHECK(s.call(keys, "SetColor", {0xff000000}) == 0);
+    CHECK(s.call(keys, "SetQuaternion", {s.scene, s.floats({1, 0, 0, 0})}) == 0);
+    at(10);
+    position(10);
+    CHECK(s.call(keys, "SetQuaternion", {s.scene, s.floats({half, 0, half, 0})}) == 0);
+    at(20);
+    position(0);
+    CHECK(s.call(keys, "SetColor", {0xffffffff}) == 0);
+    CHECK(s.call(keys, "AddVisual", {0}) == 0x8876030du && s.call(keys, "SetZbufferMode", {0}) == 0x8876030du);
+
+    const uint32_t frame = s.frameAt(s.scene, 1, 2, 3);
+    auto play = [&](float index, uint32_t object, uint32_t options) {
+        CHECK(s.call(frames, "Interpolate", {bits(index), object, options}) == 0);
+        return s.position(frame, s.scene)[0];
+    };
+    CHECK(near(play(5, frame, 5), 5) && near(s.facing(frame)[0], std::sin(0.7853982f)));
+    CHECK(s.call(frame, "GetColor", {}) == 0xff404040);
+    CHECK(near(play(4, frame, 0x101), 0) && near(play(6, frame, 0x101), 10)); // the nearest key's
+    CHECK(near(play(25, frame, 5), 0) && near(play(25, frame, 6), 5));        // open, then round again
+    CHECK(near(play(10, frame, 9), 20.0f / 3));                               // a B-spline
+
+    // Attached: the frame, and another interpolator, whose index follows.
+    CHECK(s.call(frames, "AttachObject", {frame}) == 0 && near(play(5, 0, 5), 5));
+    const auto [lights, lightKeys] = interpolator("6", "{eb16cb08-d271-11ce-ac48-0000c03825a1}");
+    const uint32_t light = s.make(s.rm, "CreateLight", {0, 0xffffffff});
+    CHECK(s.call(frames, "AttachObject", {light}) == 0x8876030du);
+    CHECK(s.call(lights, "AttachObject", {light}) == 0 && s.call(frames, "AttachObject", {lights}) == 0);
+    CHECK(s.call(lights, "AttachObject", {frames}) == 0); // a round of them, which ends all the same
+    at(0);
+    CHECK(s.call(lightKeys, "SetRange", {bits(100)}) == 0);
+    at(10);
+    CHECK(s.call(lightKeys, "SetRange", {bits(200)}) == 0);
+    play(5, 0, 5);
+    s.cpu.fpu.top = 0;
+    s.call(light, "GetRange", {});
+    CHECK(near(float(s.cpu.fpuPop()), 150));
+    const uint32_t attached = s.make(frames, "GetAttachedObjects", {});
+    CHECK(s.call(attached, "GetSize", {}) == 2);
+    CHECK(s.interfaceOf(s.make(attached, "GetElement", {1})) == "IDirect3DRMInterpolator");
+    CHECK(s.call(frames, "DetachObject", {frame}) == 0 && s.call(frames, "DetachObject", {frame}) != 0);
+
+    // A mesh's vertices, their colours as told.
+    const auto [meshes, meshKeys] = interpolator("3", "{a3a80d01-6e12-11cf-ac4a-0000c03825a1}");
+    const uint32_t mesh = s.square(0xff00ff00);
+    const uint32_t vertex = s.memory(36);
+    for (const uint32_t index : {0u, 1u}) {
+        CHECK(s.call(meshes, "SetIndex", {bits(float(index))}) == 0);
+        s.cpu.write32(vertex, bits(float(index) * 4));
+        s.cpu.write32(vertex + 32, index ? 0xffffffff : 0xff000000);
+        CHECK(s.call(meshKeys, "SetVertices", {0, 2, 1, vertex}) == 0);
+    }
+    for (const uint32_t options : {0x5u, 0x45u}) {
+        CHECK(s.call(meshes, "Interpolate", {bits(0.5f), mesh, options}) == 0);
+        CHECK(s.call(mesh, "GetVertices", {0, 2, 1, vertex}) == 0 && near(s.value(vertex), 2));
+        CHECK(s.value32(vertex + 32) == (options & 0x40 ? 0xff808080 : 0xff000000));
+    }
+}
+
+// A progressive mesh, whose data can't be read, says so and draws nothing.
+void testProgressiveMesh() {
+    Scene s;
+    const uint32_t mesh = s.make(s.rm, "CreateProgressiveMesh", {});
+    CHECK(s.call(s.frameAt(s.scene, 0, 0, 5), "AddVisual", {mesh}) == 0);
+    s.draw();
+    CHECK(s.call(mesh, "GetFaceDetail", {s.out}) == 0x8876031cu && s.call(mesh, "CreateMesh", {s.out}) == 0x8876031du);
+    CHECK(s.call(mesh, "Load", {s.text("a.x"), 0, 0x80, 0, 0}) == 0x88760325u);
+    const uint32_t status = s.memory(32);
+    CHECK(s.call(mesh, "GetLoadStatus", {status}) == 0 && s.value32(status + 24) == 0x88760325u);
+    CHECK(s.call(mesh, "GetQuality", {s.out}) == 0 && s.value32(s.out) == 0x89);
+}
+
 test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
@@ -988,6 +1127,10 @@ const test::Suite kSuite("common.unit.retained_mode", {plain("motion", testMotio
                                                        plain("animation", testAnimation),
                                                        {"load", testLoad},
                                                        {"load objects", testLoadObjects},
-                                                       {"save", testSave}});
+                                                       {"save", testSave},
+                                                       plain("shadows", testShadows),
+                                                       plain("user visual", testUserVisual),
+                                                       plain("interpolators", testInterpolators),
+                                                       plain("progressive mesh", testProgressiveMesh)});
 
 } // namespace

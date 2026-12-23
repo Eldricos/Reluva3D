@@ -6,7 +6,9 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/retained.h"
 
+#include <cstdlib>
 #include <string_view>
+#include <utility>
 
 namespace reluva::x86 {
 
@@ -161,6 +163,19 @@ std::optional<uint32_t> Rm::meshMethod(std::string_view m, Cpu &c) const {
         return s->giveNew(c.arg(1), s->make<Mesh>(), f.mesh);
     if (m == "CreateFace")
         return s->giveNew(c.arg(1), s->make<Face>(), f.face);
+    if (m == "CreateShadow") { // (Init's, out)
+        const auto shadow = s->make<Shadow>();
+        const uint32_t r = shadow->init(c);
+        return r == kRmOk ? s->giveNew(c.arg(9), shadow, f.shadow) : r;
+    }
+    if (m == "CreateUserVisual") { // (function, argument, out)
+        const auto visual = s->make<UserVisual>();
+        visual->function = c.arg(1);
+        visual->argument = c.arg(2);
+        return s->giveNew(c.arg(3), visual, f.userVisual);
+    }
+    if (m == "CreateProgressiveMesh")
+        return s->giveNew(c.arg(1), s->make<ProgressiveMesh>(), f.progressiveMesh);
     if (m == "CreateWrap") { // (Init's, out)
         const auto wrap = s->make<Wrap>();
         const uint32_t r = wrap->init(c);
@@ -195,32 +210,48 @@ std::optional<uint32_t> Rm::objectsMethod(std::string_view m, Cpu &c) const {
 }
 
 std::shared_ptr<RmObject> Rm::makeByClass(const std::string &id) const {
-    // CLSID_CDirect3DRMDevice to CLSID_CDirect3DRMTexture are 4fa3568e to 4fa35695.
-    const std::string tail = "-623f-11cf-ac4a-0000c03825a1}";
-    if (id == "{4fa3568e" + tail)
-        return s->make<Device>();
-    if (id == "{4fa3568f" + tail)
-        return s->make<Viewport>();
-    if (id == "{4fa35690" + tail)
-        return s->make<Frame>();
-    if (id == "{4fa35691" + tail)
-        return s->make<Mesh>();
-    if (id == "{4fa35692" + tail)
-        return s->make<MeshBuilder>();
-    if (id == "{4fa35693" + tail)
-        return s->make<Face>();
-    if (id == "{4fa35696" + tail)
-        return s->make<Wrap>();
-    if (id == "{4fa35694" + tail)
-        return s->make<Light>();
-    if (id == "{4fa35695" + tail)
-        return s->make<Texture>();
-    if (id == "{4fa35697" + tail)
-        return s->make<Material>();
-    if (id == "{4fa35698" + tail)
-        return s->make<Animation>();
-    if (id == "{4fa35699" + tail)
-        return s->make<AnimationSet>();
+    // CLSID_CDirect3DRMDevice to CLSID_CDirect3DRMShadow are 4fa3568e to 4fa3569b.
+    if (id.size() == 38 && id.compare(9, 29, "-623f-11cf-ac4a-0000c03825a1}") == 0)
+        switch (std::strtoul(id.c_str() + 1, nullptr, 16)) {
+        case 0x4fa3568e:
+            return s->make<Device>();
+        case 0x4fa3568f:
+            return s->make<Viewport>();
+        case 0x4fa35690:
+            return s->make<Frame>();
+        case 0x4fa35691:
+            return s->make<Mesh>();
+        case 0x4fa35692:
+            return s->make<MeshBuilder>();
+        case 0x4fa35693:
+            return s->make<Face>();
+        case 0x4fa35694:
+            return s->make<Light>();
+        case 0x4fa35695:
+            return s->make<Texture>();
+        case 0x4fa35696:
+            return s->make<Wrap>();
+        case 0x4fa35697:
+            return s->make<Material>();
+        case 0x4fa35698:
+            return s->make<Animation>();
+        case 0x4fa35699:
+            return s->make<AnimationSet>();
+        case 0x4fa3569a:
+            return s->make<UserVisual>();
+        case 0x4fa3569b:
+            return s->make<Shadow>();
+        default:
+            return nullptr;
+        }
+    if (id == "{4516ec40-8f20-11d0-9b6d-0000c0781bc3}")
+        return s->make<ProgressiveMesh>();
+    // CLSID_CDirect3DRMViewportInterpolator and the others.
+    const std::pair<const char *, const char *> interpolators[] = {
+        {"1", "Viewport"}, {"2", "Frame"}, {"3", "Mesh"}, {"6", "Light"}, {"7", "Material"}, {"8", "Texture"}};
+    for (const auto &[digit, kind] : interpolators)
+        if (id == std::string("{0de9eaa") + digit + "-3b84-11d0-9b6d-0000c0781bc3}")
+            return s->adopt(std::make_unique<Interpolator>(kind));
     return nullptr;
 }
 

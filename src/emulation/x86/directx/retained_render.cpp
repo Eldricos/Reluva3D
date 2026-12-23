@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <map>
 
 namespace reluva::x86::rm {
 
@@ -195,6 +196,7 @@ void Viewport::render(Frame &root) {
         Vector at;
     };
     std::vector<ParallelPoint> parallelPoints;
+    std::map<const Light *, std::pair<Vector, Vector>> lit; // where each light is, and which way it faces
     for (const Placed &p : placed)
         for (const auto &o : p.frame->lights) {
             const auto *l = dynamic_cast<Light *>(o.get());
@@ -215,6 +217,7 @@ void Viewport::render(Frame &root) {
             const Vector dir = normalized(transformDirection(p.frame->axes()[0], p.world)); // where its frame faces
             std::copy(at.begin(), at.end(), dl.position);
             std::copy(dir.begin(), dir.end(), dl.direction);
+            lit[l] = {at, dir};
             dl.range = l->type == kLightSpot ? l->range : 0;
             dl.attenuationAtMostOne = true;
             if (l->type == kLightParallelPoint)
@@ -403,8 +406,74 @@ void Viewport::render(Frame &root) {
         device->trianglesDrawn += uint32_t(triangles);
     };
     const bool flat = (device->quality & kShadeMask) == 0;
+    // A shadow, black and unlit (inferred), its faces seen from either side.
+    auto drawShadow = [&](const Shadow &shadow, const Matrix &world, const Vector &at, const Vector &facing) {
+        const bool directional = shadow.light->type == kLightDirectional;
+        Mesh::Group g;
+        g.color = 0xff000000;
+        g.quality = kFillSolid;
+        auto cast = [&](RmObject &visual, const Matrix &place) {
+            if (const Mesh *mesh = visual.mesh(flat))
+                shadow.cast(*mesh, place, directional ? facing : at, directional, g);
+        };
+        if (auto *frame = dynamic_cast<Frame *>(shadow.visual.get())) {
+            for (const Placed &p : place(*frame, frame->world()))
+                for (const auto &v : p.frame->visuals)
+                    if (auto *o = dynamic_cast<RmObject *>(v.get()); o && o->mesh(flat))
+                        cast(*o, p.world);
+        } else {
+            cast(*shadow.visual, world);
+        }
+        if (g.faces.empty())
+            return;
+        // Brought a little nearer the camera, along the line to it, so that
+        // the surface it lies on doesn't show through.
+        const Vector eye = transformPoint({0, 0, 0}, camera->world());
+        for (Mesh::Vertex &v : g.vertices)
+            for (size_t k = 0; k < 3; ++k)
+                v.position[k] += (eye[k] - v.position[k]) * 0.002f;
+        Frame plain;
+        d.transforms[1] = identity();
+        d.renderStates[kRsCullMode] = 1; // D3DCULL_NONE
+        drawGroup({&plain, identity(), {}}, g, false);
+        d.renderStates[kRsCullMode] = 3;
+    };
+    // A user visual: the program asked whether it can be seen, and then to
+    // draw it, its frame's transform set; the states it leaves put back.
+    auto drawUser = [&](const std::shared_ptr<UserVisual> &user) {
+        auto tell = [&](uint32_t reason) {
+            return s->callWith(user->function, user, s->interfaces.userVisual,
+                               {user->argument, reason, s->com.pointer(device, s->interfaces.device),
+                                s->com.pointer(shared_from_this(), s->interfaces.viewport)});
+        };
+        const auto states = d.renderStates;
+        const auto stages = d.stageStates;
+        const auto texture = d.textures[0];
+        const auto transforms = d.transforms;
+        const auto lights = d.lights;
+        const dx::Viewport viewport = d.viewport;
+        if (user->function && tell(0)) // D3DRMUSERVISUAL_CANSEE
+            tell(1);                   // D3DRMUSERVISUAL_RENDER
+        d.renderStates = states;
+        d.stageStates = stages;
+        d.textures[0] = texture;
+        d.transforms = transforms;
+        d.lights = lights;
+        d.viewport = viewport;
+    };
     for (const Placed &p : placed)
         for (const auto &v : p.frame->visuals) {
+            if (const auto *shadow = dynamic_cast<Shadow *>(v.get()); shadow && shadow->light && shadow->visual) {
+                const auto light = lit.find(shadow->light.get());
+                if (light != lit.end())
+                    drawShadow(*shadow, p.world, light->second.first, light->second.second);
+                continue;
+            }
+            if (const auto user = std::dynamic_pointer_cast<UserVisual>(v)) {
+                d.transforms[1] = p.world;
+                drawUser(user);
+                continue;
+            }
             Mesh *mesh = meshOf(v, flat);
             if (!mesh || !mesh->bounds() || outside(*mesh->bounds(), multiply(p.world, viewProjection)))
                 continue;
