@@ -145,6 +145,34 @@ save folder help.
    buttons, and binding them in Controls.
 2. Mouse settings: sensitivity, invert, smoothing, free look.
 
+### The launcher
+
+The checklist in [launcher-integration.md](../../../../launcher-integration.md#checking-by-hand),
+with the game's own files:
+
+1. Remove a pak from `baseEF`, and damage one: Verify Game Files names
+   each; put them back and it passes. Locate Game after moving the folder.
+2. The icon, from `stvoy.exe`, on an install added as it is and on one
+   imported from the CD (the import copies `stvoy.exe` from beside the
+   game's folder); without it, the generated icon.
+3. The details panel: the version (1.0, 1.1, 1.2) and the Expansion Pack
+   in the title options; a folder gone shows the name alone.
+4. Apply Patch... with `eliteforcepatch1_2.exe`, and Add Expansion... with
+   the Expansion Pack's CD: each offered while missing and shown as
+   installed after.
+5. Focus loss and return in single player: the level's clock, sound and
+   music stop and go on. In Holomatch, and in its menus, the game goes on
+   behind.
+6. Pause/Break in single player, and the frame limit (60 to 120) there;
+   neither in Holomatch.
+7. Each action in Game Controls with the keyboard, the mouse and a
+   controller, and the controller monitor's Live Action Preview; with
+   sync on, a key changed in the game's Controls menu is in Game Controls
+   after, and one changed in Game Controls is in the menu.
+8. Continue Game: the newest save loads at start-up, and a damaged one is
+   reported.
+9. Play statistics after a session.
+
 ### Other systems
 
 1. **Linux:** import from the CD (or a disc image), then play single player

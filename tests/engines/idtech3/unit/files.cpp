@@ -130,9 +130,10 @@ static void testFilesystemAndDetection(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "stvef" && findGame(found[0].gameId));
     CHECK(found.size() == 1 && found[0].description.find("unknown release") != std::string::npos &&
           found[0].description.find("(1.0, no single player)") != std::string::npos);
-    // Imported from a CD's layout (SETUP/BaseEF, the DLLs beside it in
-    // capitals): its paks, key file and saves, the DLLs named as Reluva
-    // looks for them; the folder made is found as the game.
+    // Imported from a CD's layout (SETUP/BaseEF, the DLLs and the program
+    // beside it in capitals): its paks, key file and saves, the DLLs named
+    // as Reluva looks for them, the program for the icon; the folder made
+    // is found as the game.
     {
         const auto cd = tmp / "cd";
         test::writeFile(cd / "SETUP" / "BaseEF" / "pak0.pk3", toBytes("pak"));
@@ -141,18 +142,20 @@ static void testFilesystemAndDetection(const std::filesystem::path &tmp) {
         test::writeFile(cd / "SETUP" / "BaseEF" / "saves" / "s1.sav", toBytes("sav"));
         test::writeFile(cd / "SETUP" / "EFGAMEX86.DLL", toBytes("MZ"));
         test::writeFile(cd / "SETUP" / "efuix86.dll", toBytes("MZ"));
+        test::writeFile(cd / "SETUP" / "STVOY.EXE", toBytes("MZ"));
         const auto plans = meta ? meta->planImport(cd) : std::vector<ImportPlan>{};
-        CHECK(plans.size() == 1 && plans[0].files.size() == 5 && plans[0].totalBytes() == 13);
+        CHECK(plans.size() == 1 && plans[0].files.size() == 6 && plans[0].totalBytes() == 15);
         std::set<std::string> to;
         for (const ImportPlan::File &f : plans.empty() ? std::vector<ImportPlan::File>{} : plans[0].files)
             to.insert(f.to);
         const std::set<std::string> expected{"baseEF/pak0.pk3", "baseEF/efq3.key", "baseEF/saves/s1.sav",
-                                             "efgamex86.dll", "efuix86.dll"};
+                                             "efgamex86.dll",   "efuix86.dll",     "stvoy.exe"};
         CHECK(to == expected);
         const auto dest = tmp / "imported";
         CHECK(!plans.empty() && !runImport(plans[0], dest, nullptr));
         found = meta ? meta->detect(dest) : std::vector<DetectedGame>{};
         CHECK(found.size() == 1 && found[0].description.find("(1.0)") != std::string::npos);
+        CHECK(meta && std::filesystem::exists(dest / meta->iconCandidates("stvef").front()));
         CHECK(meta && meta->planImport(tmp / "nothing").empty());
     }
     // Jedi Outcast from its CD's layout (GAMEDATA/GameData/base, the game

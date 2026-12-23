@@ -227,6 +227,18 @@ working on the engine: they're only in builds with
 the info line isn't shown, and the pages' hints offer only Esc and
 Ctrl+Esc.
 
+### The launcher
+
+- **Pause and the frame limit, in single player only.** Pause/Break,
+  pausing when the window loses focus and the launcher's frame limit work
+  on the start screen and in single player. Holomatch, which may be
+  hosting or joining a match, and its menus, which look for servers, go
+  on as the original's did.
+- **No Discs Needed or Missing Content.** The game's folder holds the
+  whole game in its paks, and Reluva takes nothing from the CD as it
+  runs, so a folder it recognises is complete *(inferred: from what
+  Reluva itself reads, not from the original's setup)*.
+
 ### Single player
 
 - **The Single Player page's own keys:**

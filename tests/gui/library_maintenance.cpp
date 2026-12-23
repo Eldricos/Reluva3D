@@ -524,8 +524,7 @@ void testListTitles(const fs::path &tmp) {
             const GameTitleInfo title = meta->titleInfo(known.game, tmp / "empty");
             CHECK(title.name == known.name);
             CHECK(title.expansion.empty());
-            if (std::string(known.engine) != "idtech3")
-                CHECK(title.version.empty());
+            CHECK(title.version.empty());
         }
     }
 }

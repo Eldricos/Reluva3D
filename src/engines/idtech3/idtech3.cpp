@@ -77,7 +77,8 @@ public:
     // each file in it read back against its CRC.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
-        for (auto &check : filesIn(dir, "baseEF", {".pk3"}, archiveTest<ZipArchive>()))
+        const GameInfo *game = findGame(gameId);
+        for (auto &check : filesIn(dir, game ? game->baseDir : "baseEF", {".pk3"}, archiveTest<ZipArchive>()))
             checks.push_back(std::move(check));
         return verifyFiles(dir, checks);
     }
@@ -124,6 +125,9 @@ public:
         const auto *game = findGame(gameId);
         if (!game || gameId != "stvef")
             return {};
+        // Without the game's folder there's no release to tell.
+        if (!fs::findDirectory(dir, game->baseDir))
+            return {game->name, "", "", ""};
         const auto release = describeRelease(dir, *game);
         return {game->name, release.expansion ? "Expansion Pack" : "", release.patch, ""};
     }
@@ -193,6 +197,10 @@ public:
                         if (!dll.empty())
                             if (const auto path = fs::findFile(root, dll))
                                 add(*path, (isExpansionDll(*path) ? "expansion/" : "") + fs::toLower(dll));
+                    // The program, for the game's icon (Reluva doesn't run it).
+                    for (const std::string &icon : iconCandidates(game.gameId))
+                        if (const auto path = fs::findFile(root, icon))
+                            add(*path, icon);
                     plan.notes.push_back("Patch level " + release.patch +
                                          (release.patchNote.empty() ? "" : " (" + release.patchNote + ")"));
                     if (!release.singlePlayer && release.expansionSinglePlayer)
@@ -339,8 +347,16 @@ public:
         caps.manualPause = caps.actionBindings;
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = caps.actionBindings ? 120 : 0;
-        if (caps.actionBindings)
+        if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
+            // Session::run allows both on the start screen and single
+            // player's page only: a Holomatch match, or its menus' server
+            // lists, can't stop for the player.
+            caps.pauseRestriction = "Pausing, with Pause/Break or by leaving the window, works only in single "
+                                    "player: Holomatch goes on.";
+            caps.fpsRestriction = "The frame limit applies in single player only: Holomatch, joining or hosting "
+                                  "a match, isn't held back.";
+        }
         return caps;
     }
 
