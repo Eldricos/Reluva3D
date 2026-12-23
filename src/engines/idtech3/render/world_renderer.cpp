@@ -628,7 +628,7 @@ std::vector<WorldRenderer::Portal> WorldRenderer::visiblePortals(const std::arra
         }
         found.emplace_back(d2, p);
     }
-    std::sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::stable_sort(found.begin(), found.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     std::vector<Portal> out;
     for (const auto &[d2, p] : found)
         out.push_back(p);

@@ -87,8 +87,9 @@ Error collectAssets(const std::filesystem::path &game, Assets &assets) {
             files.push_back(it->path());
     if (error)
         return Error::fail("Couldn't list the game's files: " + error.message());
-    std::sort(files.begin(), files.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.generic_string(), b.generic_string()); });
+    std::stable_sort(files.begin(), files.end(), [](const auto &a, const auto &b) {
+        return fs::windowsNameLess(a.generic_string(), b.generic_string());
+    });
     for (const auto &file : files) {
         const std::string ext = fs::toLower(file.extension().string());
         Category category;

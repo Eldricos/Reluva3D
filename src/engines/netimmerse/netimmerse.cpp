@@ -233,7 +233,7 @@ AlphaTeamParts findAlphaTeamParts(const std::filesystem::path &dir) {
     for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
         if (entry.is_directory(ec))
             children.push_back(entry.path());
-    std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     folders.insert(folders.end(), children.begin(), children.end());

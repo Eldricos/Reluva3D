@@ -629,7 +629,7 @@ LightmapAtlas buildLightmaps(const Model &model, const LevelLights &lights, int 
     std::vector<size_t> order(grids.size());
     for (size_t i = 0; i < order.size(); ++i)
         order[i] = i;
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return grids[a].h > grids[b].h; });
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return grids[a].h > grids[b].h; });
     std::vector<std::array<int, 3>> placed(grids.size()); // page, x, y of sample (0, 0)
     int page = -1;
     int cx = 0;

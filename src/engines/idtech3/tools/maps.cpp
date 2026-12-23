@@ -253,7 +253,7 @@ int cmdEntitySurvey(int argc, char **argv) {
     std::vector<const std::pair<const std::string, ClassStats> *> order;
     for (const auto &c : classes)
         order.push_back(&c);
-    std::sort(order.begin(), order.end(), [](auto *a, auto *b) {
+    std::stable_sort(order.begin(), order.end(), [](auto *a, auto *b) {
         return a->second.maps.size() != b->second.maps.size() ? a->second.maps.size() > b->second.maps.size()
                                                               : a->first < b->first;
     });
@@ -275,7 +275,7 @@ int cmdEntitySurvey(int argc, char **argv) {
         std::vector<const std::pair<const std::string, KeyStats> *> keys;
         for (const auto &k : c.keys)
             keys.push_back(&k);
-        std::sort(keys.begin(), keys.end(), [](auto *a, auto *b) {
+        std::stable_sort(keys.begin(), keys.end(), [](auto *a, auto *b) {
             return a->second.uses != b->second.uses ? a->second.uses > b->second.uses : a->first < b->first;
         });
         for (const auto *ke : keys) {

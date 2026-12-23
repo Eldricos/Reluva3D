@@ -557,8 +557,9 @@ int cmdNfsSurvey(int argc, char **argv) {
         for (const auto &entry : stdfs::recursive_directory_iterator(root, ec))
             if (entry.is_regular_file(ec))
                 paths.push_back(entry.path());
-        std::sort(paths.begin(), paths.end(),
-                  [](const stdfs::path &a, const stdfs::path &b) { return a.generic_string() < b.generic_string(); });
+        std::stable_sort(paths.begin(), paths.end(), [](const stdfs::path &a, const stdfs::path &b) {
+            return a.generic_string() < b.generic_string();
+        });
         for (const stdfs::path &path : paths) {
             const std::string ext = lower(path.extension().string());
             if (ext == ".viv") {

@@ -44,8 +44,8 @@ std::vector<std::string> listTree(const std::filesystem::path &dir) {
         if (it->is_regular_file(ec))
             out.push_back(std::filesystem::relative(it->path(), dir, ec).generic_string());
     }
-    std::sort(out.begin(), out.end(),
-              [](const std::string &a, const std::string &b) { return fs::windowsNameLess(a, b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const std::string &a, const std::string &b) { return fs::windowsNameLess(a, b); });
     return out;
 }
 
@@ -140,7 +140,7 @@ std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
     for (const auto &entry : std::filesystem::directory_iterator(dir, ec))
         if (entry.is_directory(ec))
             children.push_back(entry.path());
-    std::sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(children.begin(), children.end(), [](const auto &a, const auto &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     for (const auto &child : children)

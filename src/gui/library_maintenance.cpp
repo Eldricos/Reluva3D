@@ -52,7 +52,7 @@ std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves) {
                std::any_of(save.id.begin(), save.id.end(), [](unsigned char c) { return c < 32 || c == 127; }) ||
                counts[save.id] != 1;
     });
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;

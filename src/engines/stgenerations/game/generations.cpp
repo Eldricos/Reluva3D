@@ -1593,7 +1593,7 @@ std::vector<SavedGameInfo> Generations::localSaves(const std::filesystem::path &
                  std::chrono::system_clock::now().time_since_epoch())
                  .count()});
     }
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;

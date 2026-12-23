@@ -190,7 +190,7 @@ void MissionViewer::loadSide() {
     for (const auto &[stem, path] : _mediaFiles)
         if (fs::toLower(path.extension().string()) == ".mp3" && isMissionClip(stem, level.shortName, side))
             _clips.push_back(stem);
-    std::sort(_clips.begin(), _clips.end(), clipBefore);
+    std::stable_sort(_clips.begin(), _clips.end(), clipBefore);
     _script = briefingScript(level.shortName, side, _table, _clips);
     loadStarSystem();
     startColony();

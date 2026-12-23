@@ -769,8 +769,8 @@ void Win32Process::addDriveStandIns() {
                 find->entries.push_back({name, e.path()});
             }
         }
-        std::sort(find->entries.begin(), find->entries.end(),
-                  [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
+        std::stable_sort(find->entries.begin(), find->entries.end(),
+                         [](const auto &a, const auto &b) { return lower(a.name) < lower(b.name); });
         if (find->entries.empty()) {
             _lastError = kFileNotFound;
             return kInvalidHandle;

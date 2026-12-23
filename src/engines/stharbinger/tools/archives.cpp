@@ -460,7 +460,7 @@ int guessWidth(const std::vector<uint8_t> &d, std::vector<std::pair<double, int>
             width = s.second;
     if (top) {
         std::vector<std::pair<double, int>> sorted = scores;
-        std::sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a > b; });
+        std::stable_sort(sorted.begin(), sorted.end(), [](const auto &a, const auto &b) { return a > b; });
         sorted.resize(std::min<size_t>(5, sorted.size()));
         *top = sorted;
     }
@@ -862,7 +862,7 @@ private:
         std::vector<std::pair<size_t, uint8_t>> common;
         for (const auto &[v, n] : counts)
             common.push_back({n, v});
-        std::sort(common.begin(), common.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        std::stable_sort(common.begin(), common.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
         for (size_t i = 0; i < common.size() && i < 12; i++)
             m.values += text::format("%s%02X:%zu", i ? ", " : "", common[i].second, common[i].first);
         if (m.width) {
@@ -905,7 +905,7 @@ private:
         std::vector<std::pair<int, size_t>> bySize;
         for (const auto &[s, n] : sizes)
             bySize.push_back({n, s});
-        std::sort(bySize.begin(), bySize.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        std::stable_sort(bySize.begin(), bySize.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
         std::string sizeList;
         for (size_t i = 0; i < bySize.size() && i < 8; i++)
             sizeList += text::format("%s%zu x%d", i ? ", " : "", bySize[i].second, bySize[i].first);
@@ -931,7 +931,8 @@ private:
         std::vector<std::pair<int, std::string>> byMagic;
         for (const auto &[m, n] : magics)
             byMagic.push_back({n, m});
-        std::sort(byMagic.begin(), byMagic.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+        std::stable_sort(byMagic.begin(), byMagic.end(),
+                         [](const auto &a, const auto &b) { return a.first > b.first; });
         std::string magicList;
         for (size_t i = 0; i < byMagic.size() && i < 5; i++)
             magicList += text::format("%s%s x%d", i ? "; " : "", byMagic[i].second.c_str(), byMagic[i].first);

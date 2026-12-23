@@ -353,9 +353,10 @@ Error readDmSegment(const std::vector<uint8_t> &data, DmSegment &out) {
             }
         }
     }
-    std::sort(out.commands.begin(), out.commands.end(),
-              [](const DmCommand &a, const DmCommand &b) { return a.time < b.time; });
-    std::sort(out.bands.begin(), out.bands.end(), [](const DmBand &a, const DmBand &b) { return a.time < b.time; });
+    std::stable_sort(out.commands.begin(), out.commands.end(),
+                     [](const DmCommand &a, const DmCommand &b) { return a.time < b.time; });
+    std::stable_sort(out.bands.begin(), out.bands.end(),
+                     [](const DmBand &a, const DmBand &b) { return a.time < b.time; });
     return Error::success();
 }
 

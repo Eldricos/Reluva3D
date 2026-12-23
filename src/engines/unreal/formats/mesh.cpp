@@ -500,7 +500,7 @@ struct BoneReader {
         std::vector<size_t> order(out.size());
         for (size_t i = 0; i < order.size(); ++i)
             order[i] = i;
-        std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return out[a].start < out[b].start; });
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return out[a].start < out[b].start; });
         std::vector<int> newIndex(out.size());
         for (size_t i = 0; i < order.size(); ++i)
             newIndex[order[i]] = int(i);

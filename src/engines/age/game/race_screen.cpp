@@ -1499,7 +1499,8 @@ void RaceScreen::drawOpponentMarkers() {
         markers.push_back({tip[2], px(tip[0], kFrameW), tipY, topY, (tipY - topY) / (kTop - kTip), int(i + 1)});
     }
     // The farthest first, so the nearer go over them.
-    std::sort(markers.begin(), markers.end(), [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
+    std::stable_sort(markers.begin(), markers.end(),
+                     [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
     for (const Marker &m : markers) {
         if (m.x < -200 || m.x > kFrameW + 200 || m.pixelsPerMetre <= 0)
             continue;

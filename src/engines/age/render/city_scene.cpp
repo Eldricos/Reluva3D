@@ -496,8 +496,8 @@ void CityScene::drawDynamicLights(std::vector<gfx::DynamicLight> lights, const g
         const float dz = l.origin[2] - eye[2];
         return dx * dx + dy * dy + dz * dz;
     };
-    std::sort(lights.begin(), lights.end(),
-              [&](const gfx::DynamicLight &a, const gfx::DynamicLight &b) { return distance(a) < distance(b); });
+    std::stable_sort(lights.begin(), lights.end(),
+                     [&](const gfx::DynamicLight &a, const gfx::DynamicLight &b) { return distance(a) < distance(b); });
     if (lights.size() > size_t(gfx::kMaxDynamicLights))
         lights.resize(size_t(gfx::kMaxDynamicLights));
     _renderer.setDynamicLights(lights);

@@ -2502,7 +2502,7 @@ void LevelView::drawVolumes(const gfx::Vec3 &eye) {
         const float dz = l->position[2] - e[2];
         near.push_back({std::sqrt(dx * dx + dy * dy + dz * dz) - l->volumeRadius, l});
     }
-    std::sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::stable_sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     std::vector<gfx::DynamicLight> lights;
     for (size_t i = 0; i < near.size() && i < size_t(gfx::kMaxDynamicLights); ++i) {
         const LightSource &l = *near[i].second;
@@ -2577,8 +2577,8 @@ void LevelView::gatherDynamicLights(const gfx::Vec3 &eye) {
         return dx * dx + dy * dy + dz * dz;
     };
     if (_dynamic.size() > size_t(gfx::kMaxDynamicLights)) {
-        std::partial_sort(_dynamic.begin(), _dynamic.begin() + gfx::kMaxDynamicLights, _dynamic.end(),
-                          [&](const LightSource &a, const LightSource &b) { return dist2(a) < dist2(b); });
+        std::stable_sort(_dynamic.begin(), _dynamic.end(),
+                         [&](const LightSource &a, const LightSource &b) { return dist2(a) < dist2(b); });
         _dynamic.resize(size_t(gfx::kMaxDynamicLights));
     }
     std::vector<gfx::DynamicLight> lights;

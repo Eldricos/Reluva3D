@@ -109,8 +109,9 @@ void addPart(ImportPlan &plan, const GamePart &part) {
         plan.files.push_back(
             {it->path(), to + "/" + std::string(fs::withoutIsoVersion(rel)), size, std::nullopt, std::nullopt});
     }
-    std::sort(plan.files.begin() + std::ptrdiff_t(first), plan.files.end(),
-              [](const ImportPlan::File &a, const ImportPlan::File &b) { return fs::windowsNameLess(a.to, b.to); });
+    std::stable_sort(
+        plan.files.begin() + std::ptrdiff_t(first), plan.files.end(),
+        [](const ImportPlan::File &a, const ImportPlan::File &b) { return fs::windowsNameLess(a.to, b.to); });
 }
 
 std::string describeParts(const std::vector<GamePart> &parts) {

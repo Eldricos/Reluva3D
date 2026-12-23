@@ -227,8 +227,8 @@ std::vector<const IsoFile *> IsoImage::filesIn(std::string_view folder) const {
             lower.find('/', prefix.size()) == std::string::npos)
             out.push_back(&f);
     }
-    std::sort(out.begin(), out.end(),
-              [](const IsoFile *a, const IsoFile *b) { return fs::windowsNameLess(a->path, b->path); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const IsoFile *a, const IsoFile *b) { return fs::windowsNameLess(a->path, b->path); });
     return out;
 }
 
@@ -250,7 +250,7 @@ std::vector<stdfs::path> discImagesIn(const stdfs::path &folder) {
         if (e.is_regular_file(ec) && (ext == ".cue" || ext == ".iso"))
             out.push_back(e.path());
     }
-    std::sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
+    std::stable_sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     return out;

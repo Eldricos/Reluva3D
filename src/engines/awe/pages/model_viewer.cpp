@@ -23,8 +23,8 @@ ModelPage::ModelPage(ViewerContext &ctx) : Page(ctx) {
     for (const std::string &n : listFiles(ctx.files, {"models/", "people/"}, {".gr2"}))
         folders[fs::toLower(folderOf(n))].push_back(n);
     for (auto &[folder, files] : folders) {
-        std::sort(files.begin(), files.end(),
-                  [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+        std::stable_sort(files.begin(), files.end(),
+                         [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
         std::vector<std::string> models;
         std::vector<std::string> animations;
         for (const std::string &f : files)

@@ -2,8 +2,9 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-"""Checks that the code takes its maths functions from common/maths.h, and
-makes what it needs of random numbers with common/random.h.
+"""Checks that the code takes its maths functions from common/maths.h,
+makes what it needs of random numbers with common/random.h, and sorts so
+that equals keep their order.
 
     python3 tools/check-maths.py [--github]
 
@@ -17,6 +18,10 @@ So are std::uniform_int_distribution and its like, std::shuffle, std::rand
 and such: each library makes other numbers of the same seed
 (docs/common/random.md). The generators (std::mt19937...) are the same
 everywhere, except std::default_random_engine.
+
+Nor does the standard say what order std::sort leaves equals in: with a
+comparison (other than std::greater, of whole values) it has to be
+std::stable_sort. std::partial_sort and std::nth_element have no such form.
 
 --github also marks them on the pull request's lines.
 
@@ -47,6 +52,8 @@ RANDOM = re.compile(
     r"(\bstd::(?:ranges::)?(?:\w+_distribution|shuffle|sample|random_shuffle|generate_canonical|default_random_engine|s?rand)"
     r"|(?<![\w:>])::s?rand)\b")
 
+SORT = re.compile(r"\bstd::(?:ranges::)?(sort|partial_sort|partial_sort_copy|nth_element)\s*\(")
+
 # Comments and literals, raw strings (the shaders' text) first.
 SKIP = re.compile(
     r'R"([^\s()\\]{0,16})\(.*?\)\1"|//[^\n]*|/\*.*?\*/|"(?:\\.|[^"\\\n])*"|(?<![0-9a-fA-F])\'(?:\\.|[^\'\\\n])+\'', re.S)
@@ -73,6 +80,24 @@ def allowed_lines(lines):
     return out
 
 
+def arguments(code, start):
+    """The arguments of the call whose bracket is at `start`."""
+    depth = 0
+    out = []
+    begin = start + 1
+    for i in range(start, len(code)):
+        if code[i] in "([{":
+            depth += 1
+        elif code[i] in ")]}":
+            depth -= 1
+        if depth == 0 or (depth == 1 and code[i] == ","):
+            out.append(code[begin:i].strip())
+            begin = i + 1
+        if depth == 0:
+            break
+    return out
+
+
 def findings(text):
     """(line from 1, the function as written) of each use in a file's text."""
     code = blanked(text)
@@ -86,6 +111,13 @@ def findings(text):
             line = code.count("\n", 0, m.start())
             if line not in allowed:
                 found.append((line + 1, re.sub(r"[\s(]", "", m[0])))
+    for m in SORT.finditer(code):
+        given = arguments(code, m.end() - 1)
+        if m[1] == "sort" and (len(given) < 3 or given[2].startswith("std::greater<")):
+            continue
+        line = code.count("\n", 0, m.start())
+        if line not in allowed:
+            found.append((line + 1, re.sub(r"[\s(]", "", m[0])))
     return sorted(found)
 
 
@@ -100,6 +132,8 @@ CASES = [
     ("x = std::sin(a); // NOLINT(reluva-maths): a test", 0),
     ("std::uniform_int_distribution<int>(0, 5)(g); std::shuffle(a, b, g); std::srand(1); x = ::rand();", 4),
     ("std::mt19937 g(1); std::random_device d; x = random::unit(g); y = rand(); z = Actor::rand();", 0),
+    ("std::sort(a, b, [](int x, int y) { return x < y; }); std::nth_element(a, b, c);", 2),
+    ("std::sort(a, f(b, c)); std::sort(a, b, std::greater<int>()); std::stable_sort(a, b, less);", 0),
     ("Real sin(Real a) {\n    return a;\n}\nReal b = sin(c);", 0),
 ]
 
@@ -120,12 +154,15 @@ def main(argv):
             text = f.read()
         for line, name in findings(text):
             count += 1
-            header = "random" if RANDOM.match(name) else "maths"
-            message = f"{name}: use common/{header}.h's, the same on every system"
+            if SORT.match(name + "("):
+                message = f"{name}: use std::stable_sort, which keeps equals in the same order on every system"
+            else:
+                header = "random" if RANDOM.match(name) else "maths"
+                message = f"{name}: use common/{header}.h's, the same on every system"
             print(f"{path}:{line}: {message}")
             if "--github" in argv:
                 print(f"::error file={path},line={line}::{message}")
-    print(f"{count} use{'' if count == 1 else 's'} of the system's maths functions and random numbers")
+    print(f"{count} use{'' if count == 1 else 's'} of the system's maths functions, random numbers and sorting")
     return 1 if count else 0
 
 

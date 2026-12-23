@@ -662,7 +662,7 @@ std::vector<BriefingStep> briefingScript(std::string_view shortName, char side, 
         return out;
     }
     std::vector<std::string> sorted = clips;
-    std::sort(sorted.begin(), sorted.end(), clipBefore);
+    std::stable_sort(sorted.begin(), sorted.end(), clipBefore);
     std::vector<uint32_t> pages;
     for (const StringTable::String &s : table.strings())
         if (briefingPage(s.text))

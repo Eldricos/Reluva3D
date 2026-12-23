@@ -148,7 +148,8 @@ program (another lays code out differently):
   functions (`std::sin`, `std::pow`...), whose last bit differs between
   systems: use `common/maths.h`'s ([maths.md](common/maths.md)). Also of the
   standard library's distributions, `std::shuffle` and `std::rand`: use
-  `common/random.h` ([random.md](common/random.md)).
+  `common/random.h` ([random.md](common/random.md)). And of `std::sort` with
+  a comparison, which leaves equals in any order: use `std::stable_sort`.
 
 - **`python3 tools/comments.py`** flags comments that break the guide's
   Comments rules in ways a script can be sure of: commented-out code,

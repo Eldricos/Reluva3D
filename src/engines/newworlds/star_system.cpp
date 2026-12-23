@@ -181,7 +181,7 @@ std::vector<std::string> starSystemTextures(const StarSystemLayout &layout, std:
     for (const StarSystemLayout::Body &b : layout.bodies)
         if (!b.star && size_t(b.slot) < out.size())
             planets.push_back(&b);
-    std::sort(planets.begin(), planets.end(), [](const auto *a, const auto *b) { return a->slot < b->slot; });
+    std::stable_sort(planets.begin(), planets.end(), [](const auto *a, const auto *b) { return a->slot < b->slot; });
     static constexpr std::pair<const char *, const char *> kRinged[] = {
         {"red", "red_r"}, {"alien3", "alien3_r"}, {"alien7", "alien7_r"}};
     // Durac's recording shows red and magenta planets beside its own.

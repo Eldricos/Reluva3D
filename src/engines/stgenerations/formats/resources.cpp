@@ -225,7 +225,7 @@ void ResourceManager::scan() {
         if (files.open(dir, 1))
             continue;
         std::vector<std::string> names = files.list();
-        std::sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
+        std::stable_sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
             return normalizeArchiveName(a) < normalizeArchiveName(b);
         });
         for (const std::string &name : names)

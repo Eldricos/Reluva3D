@@ -3731,7 +3731,7 @@ void TrackPage::prepareParticles(const gfx::Vec3 &eye, const gfx::Vec3 &forward,
     // slot 0xF at full volume, ahead (azimuth 0; one view).
     for (int i = _splats.takeSounds(); i > 0; --i)
         playEffect(_hitSounds, SplatScreen::kSoundSlot, SplatScreen::kSoundVolume, soundPan(0));
-    std::sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) { return a.depth > b.depth; });
+    std::stable_sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) { return a.depth > b.depth; });
     std::vector<gfx::Vertex> vertices(kQuads * 4);
     // The pictures' corners at the texels' centres, half a texel in from
     // each edge of the picture: 0x4d3f50 keeps 1 / (2 x its width) and

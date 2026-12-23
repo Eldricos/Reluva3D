@@ -36,7 +36,20 @@ and the same everywhere.
 - **Random numbers drawn twice in one expression:** the order is the
   compiler's. The numbers themselves are the same everywhere
   ([random.md](random.md)).
-- **Sorting:** the order `std::sort` leaves equal entries in.
+- **The host's clock, time zone and files' dates.** Where a run has to
+  repeat, the emulated Windows has a date of its own
+  (`Win32Process::fixedDate`): in UTC, moved on by the program's clock, and
+  every file's.
+
+These would, but for how the code is written:
+
+- **Sorting:** `std::sort` leaves equals in an order of its library's.
+  With a comparison, use `std::stable_sort`; `tools/check-maths.py` fails on
+  the other. In a `std::priority_queue`, compare what came first last.
+- **Sets and maps ordered by address:** going through one takes another
+  order each run. Order Unreal's objects by `MadeFirst`.
+- **Paths:** `path.string()` has `\` on Windows. Print
+  `path.generic_string()`, which has `/` everywhere.
 - **Which NaN an invalid operation gives:** negative on x86, positive on
   ARM.
 - **The time and time zone, and files' dates.**

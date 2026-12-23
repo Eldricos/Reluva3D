@@ -136,7 +136,8 @@ void RaceScreen::startNetGame() {
     _unloadable.clear();
     _progress.clear();
     std::vector<NetPlayer> players = session->players();
-    std::sort(players.begin(), players.end(), [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
+    std::stable_sort(players.begin(), players.end(),
+                     [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
     std::map<uint8_t, int> bySide; // how many already at each base
     auto startOf = [&](const NetPlayer &p, size_t slot, float &yaw) {
         if (racing && !_race.waypoints.empty()) {

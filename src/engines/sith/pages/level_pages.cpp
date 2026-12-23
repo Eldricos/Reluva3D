@@ -208,7 +208,8 @@ public:
                 ++drawn;
             }
         }
-        std::sort(later.begin(), later.end(), [](const Later &a, const Later &b) { return a.distance > b.distance; });
+        std::stable_sort(later.begin(), later.end(),
+                         [](const Later &a, const Later &b) { return a.distance > b.distance; });
         for (const Later &l : later) {
             draw.polygon(l.corners, l.paint);
             ++drawn;
