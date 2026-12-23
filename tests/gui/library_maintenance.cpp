@@ -463,6 +463,9 @@ void testDocuments(const fs::path &tmp) {
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"stgenerations", "stgenerations"},
+                                                            {"stharbinger", "ds9harbinger"},
+                                                            {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -473,15 +476,14 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *age = builtEngine("age")) {
         const auto help = age->documents("mm2");
-        CHECK(help.size() == 1 && !help[0].reader.empty());
+        // Only the help file is shown by the game itself.
+        CHECK(help.size() == 4 &&
+              std::count_if(help.begin(), help.end(), [](const GameDocument &d) { return !d.reader.empty(); }) == 1);
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);
         CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
     }
-    // A game whose documents aren't recorded names none.
-    if (const auto *generations = builtEngine("stgenerations"))
-        CHECK(generations->documents("stgenerations").empty());
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));

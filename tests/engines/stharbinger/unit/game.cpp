@@ -463,6 +463,27 @@ static void testArcadeSequences(const std::filesystem::path &tmp) {
     CHECK((r) == (0xFFFD));
 }
 
+namespace {
+
+// A headless System whose player goes back to the launcher at once: a
+// Game::run returns after what it does before its first event.
+class LeavingSystem : public NullSystem {
+public:
+    bool pollEvent(Event &ev) override {
+        if (_left)
+            return false;
+        _left = true;
+        ev = Event{};
+        ev.type = EventType::kReturnToLauncher;
+        return true;
+    }
+
+private:
+    bool _left = false;
+};
+
+} // namespace
+
 static void testMenuSaveAndLoad(const std::filesystem::path &tmp) {
     namespace fs = std::filesystem;
     fs::path dir = tmp / "save";
@@ -530,6 +551,40 @@ static void testMenuSaveAndLoad(const std::filesystem::path &tmp) {
     CHECK(size > 18 + 4 + 6 + 307200 + 768);
     game.pressMenuButton(4); // resume
     CHECK(!game.isMenuActive());
+
+    // Continue Game: the launcher names a save, and the game starts in it,
+    // with no menu; a save that isn't there is said to be unavailable.
+    {
+        LeavingSystem leaving;
+        Platform continuing(leaving, nullptr, saves);
+        Options options = optionsFor(dir);
+        options.resumeSave = "00000000.ds9";
+        Harbinger resumed(&continuing, options);
+        resumed.initResources();
+        Game continued(&resumed);
+        std::string error;
+        try {
+            continued.run(-1);
+        } catch (const FatalError &e) {
+            error = e.what();
+        }
+        CHECK(error.empty()); // a save made on disc 1 (CDCHANGE 0) is one
+        CHECK(continued.getSceneName() == "S0");
+        CHECK((continued.getVariable("count")) == (2));
+        CHECK(!continued.isMenuActive());
+
+        options.resumeSave = "00000099.ds9";
+        Harbinger missing(&continuing, options);
+        missing.initResources();
+        Game failed(&missing);
+        error.clear();
+        try {
+            failed.run(-1);
+        } catch (const FatalError &e) {
+            error = e.what();
+        }
+        CHECK(error == "Requested Harbinger save is unavailable or incompatible");
+    }
 
     // The cursor leaves no trail over the menu.
     game.rightClick(300, 300);
