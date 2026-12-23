@@ -4052,7 +4052,7 @@ owner's hardware.
 | P9.3 | Main's features under a profile: Continue Game lists and starts the selected profile's saves for each engine that has it, Elite Force's too when its Expansion Pack is a layer or a native mod runs; key bindings and gameplay settings kept in the profile's folder, never the install; Back Up, Restore, Move and Remove with profiles, driven headless as P8.2's windows | done, below |
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | done, below |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | done, below |
-| P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | to do |
+| P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | done, below |
 | P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
 
 P9.1, the audit, from `src/gui/launcher.cpp`,
@@ -4487,6 +4487,45 @@ Two ways in:
 
 The first is one round and keeps patches to the release's bytes, as
 everywhere else; the second is tied to one build of the library.
+
+#### P9.6: ready for main
+
+**The commits before the check.** `tools/check-commits.py` came to this
+branch with its merge of main on 2026-12-22. Run over the branch
+(`origin/main..HEAD`, 655 commits then), it found 656 problems in 386
+commits, all of 2 to 10 December:
+
+| Problem | Count |
+|---|---|
+| no `Signed-off-by:` trailer | 385 |
+| a body line over 72 characters | 226 |
+| a scope the standard doesn't know | 45 |
+
+On 2026-12-23 the owner chose an exception over rewriting history,
+squashing or changing the rules. The check's `MESSAGES_UNCHECKED` names
+the newest of them, `3b17acbf5`, and it and every commit before it have
+their files checked (no game files, none too large), not their messages.
+Each of the 182 commits after it passed as it was. The standard says
+when a branch may be listed
+([COMMIT_STANDARD.md](../COMMIT_STANDARD.md#checks)). The branch now
+checks with 0 problems, the older 473 commits' messages let off (the
+branch's and main's before them).
+
+**The full CI by hand.** A push runs CI's standard set, which leaves
+out Windows' build and tests. The workflow run by hand
+(`workflow_dispatch`, mode `comprehensive`) runs what a pull request
+does. On `bc4b80c37` (run 51260432122): 23 jobs passed, among them
+*Windows (build and tests)* (334 tests, 35 minutes) and *Windows
+generator test parity*. Two were skipped: macOS (Metal), which is
+opt-in, and Commits, which runs only on a pull request. The commit
+check was run here in its place, as above.
+
+**The player's guide.** [mods-guide.md](../mods-guide.md) walks through
+the Mods window in its own words: profiles, releases, adding and
+ordering mods, the start, and what its warnings mean. The README's Mods
+section and the docs' map point to it.
+
+No pull request was made: the owner hasn't asked for one.
 
 ### Later phases
 
