@@ -440,6 +440,10 @@ std::optional<uint32_t> MeshBuilder::method(std::string_view m, const ComInterfa
         return r;
     if (auto r = verticesMethod(m, c))
         return r;
+    if (m == "Load") // (source, what of it, options, textures' function, argument)
+        return loadMesh({c.arg(1), c.arg(2), c.arg(3), c.arg(4), c.arg(5), nullptr}, *this, *s);
+    if (m == "Save") // (name, format, what)
+        return saveMesh(*this, c.arg(1) ? c.string(c.arg(1)) : "", c.arg(2), c.arg(3));
     if (m == "SetColorSource" || m == "SetPerspective" || m == "SetQuality") {
         if (m == "SetPerspective")
             perspective = c.arg(1) != 0;

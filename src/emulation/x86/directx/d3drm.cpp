@@ -79,6 +79,13 @@ std::optional<uint32_t> Rm::invoke(const ComInterface &iface, int index, Cpu &c)
     }
     if (m == "CreateMeshBuilder")
         return s->giveNew(c.arg(1), s->make<MeshBuilder>(), two ? f.meshBuilder2 : f.meshBuilder);
+    if (m == "CreateAnimation")
+        return s->giveNew(c.arg(1), s->make<Animation>(), f.animation);
+    if (m == "CreateAnimationSet")
+        return s->giveNew(c.arg(1), s->make<AnimationSet>(), f.animationSet);
+    if (m == "Load") // (source, what of it, IIDs, how many, options, function, argument, textures', argument, parent)
+        return loadObjects({c.arg(1), c.arg(2), c.arg(5), c.arg(8), c.arg(9), s->com.shared<Frame>(c.arg(10))},
+                           c.arg(3), c.arg(4), c.arg(6), c.arg(7), *s);
     if (auto r = meshMethod(m, c))
         return r;
     if (m == "SetDefaultTextureColors" || m == "SetDefaultTextureShades") {
@@ -210,6 +217,10 @@ std::shared_ptr<RmObject> Rm::makeByClass(const std::string &id) const {
         return s->make<Texture>();
     if (id == "{4fa35697" + tail)
         return s->make<Material>();
+    if (id == "{4fa35698" + tail)
+        return s->make<Animation>();
+    if (id == "{4fa35699" + tail)
+        return s->make<AnimationSet>();
     return nullptr;
 }
 

@@ -264,6 +264,34 @@ Quaternion slerp(const Quaternion &a, Quaternion b, float alpha) {
     return q;
 }
 
+KeyWeights weighKeys(const std::vector<float> &times, float at, KeyBlend how, float period) {
+    const auto count = int(times.size());
+    if (period > 0) {
+        at = times[0] + std::fmod(at - times[0], period);
+        if (at < times[0])
+            at += period;
+    } else {
+        at = std::clamp(at, times.front(), times.back());
+    }
+    // Between key i and the one after it, `t` of the way.
+    const int i = std::max(0, int(std::upper_bound(times.begin(), times.end(), at) - times.begin()) - 1);
+    const float next = i + 1 < count ? times[size_t(i) + 1] : times[0] + period;
+    const float gap = next - times[size_t(i)];
+    const float t = gap > 0 ? (at - times[size_t(i)]) / gap : 0;
+    auto key = [&](int k) { return size_t(period > 0 ? (k + count) % count : std::clamp(k, 0, count - 1)); };
+    KeyWeights w;
+    w.key = {key(i - 1), key(i), key(i + 1), key(i + 2)};
+    if (how == KeyBlend::kSpline) { // a uniform cubic B-spline's
+        const float u = 1 - t;
+        w.weight = {u * u * u / 6, (3 * t * t * t - 6 * t * t + 4) / 6, (3 * u * u * u - 6 * u * u + 4) / 6,
+                    t * t * t / 6};
+    } else {
+        const float later = how == KeyBlend::kLinear ? t : t < 0.5f ? 0.0f : 1.0f;
+        w.weight = {0, 1 - later, later, 0};
+    }
+    return w;
+}
+
 Quaternion readQuaternion(Cpu &c, uint32_t p) {
     return {asFloat(c.read32(p)), readVector(c, p + 4)};
 }

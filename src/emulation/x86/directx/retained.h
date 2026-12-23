@@ -71,6 +71,8 @@ struct Interfaces {
     ComInterface meshBuilder2;
     ComInterface face;
     ComInterface wrap;
+    ComInterface animation;
+    ComInterface animationSet;
     // The arrays, handed out only: never asked for by an IID.
     ComInterface pickedArray;
     ComInterface picked2Array;
@@ -543,6 +545,81 @@ private:
     // Sets the coordinates of a face's, mesh's or builder's vertices, each taken by `toReference` first.
     uint32_t apply(RmObject *object, const Matrix &toReference) const;
 };
+
+/** An animation: a frame's scale, rotation and position at certain times, set to those between as time goes. */
+class Animation : public RmObject {
+public:
+    /** Keys of one kind, in time's order: `Value` a Vector or a Quaternion. */
+    template<class Value>
+    struct Keys {
+        std::vector<float> times;
+        std::vector<Value> values;
+        /** Adds one, in place of any there at its time. */
+        void add(float time, const Value &value);
+        /** Takes out the one at a time; false if there's none. */
+        bool remove(float time);
+    };
+    uint32_t options = 0x1 | 0x4; // D3DRMANIMATION_OPEN, LINEARPOSITION
+    std::shared_ptr<Frame> frame;
+    Keys<Vector> positions;
+    Keys<Vector> scales;
+    Keys<Quaternion> rotations;
+
+    const char *className() const override { return "Animation"; }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<Animation>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+    /** Puts its frame where it is at a time. */
+    void setTime(float time) const;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** An animation set: animations that share their time. */
+class AnimationSet : public RmObject {
+public:
+    std::vector<std::shared_ptr<Animation>> animations;
+
+    const char *className() const override { return "AnimationSet"; }
+    std::unique_ptr<RmObject> copy() const override { return std::make_unique<AnimationSet>(*this); }
+    const ComInterface *query(const std::string &iid) override;
+
+protected:
+    std::optional<uint32_t> method(std::string_view m, const ComInterface &iface, Cpu &c) override;
+};
+
+/** What the Load methods share of their arguments. */
+struct LoadFrom {
+    uint32_t source = 0;          // a name, a D3DRMLOADRESOURCE or a D3DRMLOADMEMORY, by the options
+    uint32_t which = 0;           // a name or a DWORD's place, by the options
+    uint32_t options = 0;         // D3DRMLOAD_
+    uint32_t textureFunction = 0; // D3DRMLOADTEXTURECALLBACK
+    uint32_t textureArgument = 0;
+    std::shared_ptr<Frame> parent; // an animation set's frames'
+};
+/**
+ * The Load methods: makes objects from a .x file (docs/common/x-files.md):
+ * a mesh into a builder, a frame, with the frames and meshes in it, as a
+ * child of one, or an animation set into one.
+ * @return D3DRM_OK or a D3DRMERR_.
+ */
+///@{
+uint32_t loadMesh(const LoadFrom &from, MeshBuilder &into, Direct3DRM::State &s);
+uint32_t loadFrame(const LoadFrom &from, const std::shared_ptr<Frame> &into, Direct3DRM::State &s);
+uint32_t loadAnimations(const LoadFrom &from, AnimationSet &into, Direct3DRM::State &s);
+/** Those of the `count` kinds whose IIDs' addresses are at `kinds`, each handed to `function` with `argument`. */
+uint32_t loadObjects(const LoadFrom &from, uint32_t kinds, uint32_t count, uint32_t function, uint32_t argument,
+                     Direct3DRM::State &s);
+///@}
+/**
+ * The Save methods: writes a builder, or a frame and what's in it, as a .x file.
+ * @param format D3DRMXOFFORMAT: 0 binary, 2 text.
+ * @param contents D3DRMSAVEOPTIONS: what's written besides the vertices and faces.
+ */
+///@{
+uint32_t saveMesh(MeshBuilder &mesh, const std::string &path, uint32_t format, uint32_t contents);
+uint32_t saveFrame(Frame &frame, const std::string &path, uint32_t format, uint32_t contents);
+///@}
 
 /** A frame where it's drawn: its world transform, and the frames from the root down to it. */
 struct Placed {

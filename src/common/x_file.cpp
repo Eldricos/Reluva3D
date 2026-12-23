@@ -3,7 +3,9 @@
 
 #include "common/x_file.h"
 
+#include <algorithm>
 #include <cctype>
+#include <cstdio>
 #include <cstdlib>
 #include <cstring>
 #include <map>
@@ -319,6 +321,146 @@ Error read(const uint8_t *data, size_t size, std::vector<std::shared_ptr<Object>
         return Reader(tokens).all(objects);
     }
     return Error::fail("a .x file of a kind that isn't read: " + format);
+}
+
+Writer::Writer(bool binary) : _binary(binary), _out(binary ? "xof 0302bin 0032" : "xof 0302txt 0032\n") {
+}
+
+void Writer::token(uint16_t t) {
+    _out += char(t & 255);
+    _out += char(t >> 8);
+}
+
+void Writer::put32(uint32_t v) {
+    for (int i = 0; i < 4; ++i)
+        _out += char(v >> (8 * i) & 255);
+}
+
+void Writer::put(uint16_t t, const std::string &s) {
+    token(t);
+    put32(uint32_t(s.size()));
+    _out += s;
+}
+
+void Writer::list(uint16_t t, std::vector<uint32_t> &values) {
+    if (values.empty())
+        return;
+    token(t);
+    put32(uint32_t(values.size()));
+    for (const uint32_t v : values)
+        put32(v);
+    values.clear();
+}
+
+void Writer::lists() {
+    list(6, _wholes);
+    list(7, _reals);
+}
+
+void Writer::templates(const std::string &text) {
+    if (!_binary) {
+        _out += text;
+        return;
+    }
+    const std::map<std::string, uint16_t> words = {{"template", 31}, {"WORD", 40},   {"DWORD", 41}, {"FLOAT", 42},
+                                                   {"DOUBLE", 43},   {"STRING", 49}, {"array", 52}};
+    const std::map<char, uint16_t> marks = {{'{', 10}, {'}', 11}, {'[', 14}, {']', 15},
+                                            {'.', 18}, {',', 19}, {';', 20}};
+    for (size_t at = 0; at < text.size();) {
+        const char c = text[at];
+        if (c == '<') { // a UUID: its fields' digits, each field least significant byte first but the last 8 bytes
+            std::string digits = text.substr(at + 1, 36);
+            digits.erase(std::remove(digits.begin(), digits.end(), '-'), digits.end());
+            token(5);
+            for (const int i : {3, 2, 1, 0, 5, 4, 7, 6, 8, 9, 10, 11, 12, 13, 14, 15})
+                _out += char(std::strtoul(digits.substr(size_t(i) * 2, 2).c_str(), nullptr, 16));
+            at += 38;
+        } else if (const auto mark = marks.find(c); mark != marks.end()) {
+            token(mark->second);
+            ++at;
+        } else if (std::isdigit(uint8_t(c))) {
+            token(3);
+            size_t after = 0;
+            put32(uint32_t(std::stoul(text.substr(at, 9), &after)));
+            at += after;
+        } else if (std::isalpha(uint8_t(c))) {
+            const size_t from = at;
+            while (at < text.size() && (std::isalnum(uint8_t(text[at])) || text[at] == '_'))
+                ++at;
+            const std::string word = text.substr(from, at - from);
+            const auto known = words.find(word);
+            if (known != words.end())
+                token(known->second);
+            else
+                put(1, word);
+        } else {
+            ++at;
+        }
+    }
+}
+
+void Writer::begin(const std::string &type, const std::string &name) {
+    std::string clean = name;
+    for (char &c : clean)
+        if (!std::isalnum(uint8_t(c)) && c != '_')
+            c = '_';
+    if (!clean.empty() && std::isdigit(uint8_t(clean[0])))
+        clean.insert(clean.begin(), '_');
+    if (!_binary) {
+        _out += type + (clean.empty() ? "" : " " + clean) + " {\n";
+        return;
+    }
+    lists();
+    put(1, type);
+    if (!clean.empty())
+        put(1, clean);
+    token(10);
+}
+
+void Writer::end() {
+    if (!_binary) {
+        _out += "}\n";
+        return;
+    }
+    lists();
+    token(11);
+}
+
+void Writer::whole(uint32_t v, const char *after) {
+    if (!_binary) {
+        _out += std::to_string(v) + after + "\n";
+        return;
+    }
+    list(7, _reals);
+    _wholes.push_back(v);
+}
+
+void Writer::real(float v, const char *after) {
+    if (!_binary) {
+        char text[64];
+        std::snprintf(text, sizeof text, "%.6f%s\n", double(v), after);
+        _out += text;
+        return;
+    }
+    list(6, _wholes);
+    uint32_t bits;
+    std::memcpy(&bits, &v, 4);
+    _reals.push_back(bits);
+}
+
+void Writer::string(const std::string &v) {
+    if (!_binary) {
+        _out += '"' + v + "\";\n";
+        return;
+    }
+    lists();
+    put(2, v);
+    token(20);
+}
+
+std::vector<uint8_t> Writer::finish() {
+    lists();
+    return {_out.begin(), _out.end()};
 }
 
 } // namespace reluva::xfile

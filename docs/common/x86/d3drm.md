@@ -72,13 +72,17 @@ it draws to.
   group's colour, mapping, quality, material and texture, read back
   (`GetGroup`, `GetVertices`), scaled, moved, and its box.
 - **`IDirect3DRMMeshBuilder`, `IDirect3DRMMeshBuilder2`,
-  `IDirect3DRMFace`:** every method but `Load` and `Save`
-  ([Mesh builders](#mesh-builders)).
+  `IDirect3DRMFace`:** every method ([Mesh builders](#mesh-builders)).
 - **`IDirect3DRMWrap`:** flat, cylindrical, spherical and chrome wraps
   ([Wraps](#wraps)).
+- **`IDirect3DRMAnimation`, `IDirect3DRMAnimationSet`:** every method
+  ([Animations](#animations)).
+- **Every `Load` and `Save`** ([Model files](#model-files)), from a file,
+  a resource or memory; not from a stream or a URL.
 - **Not yet:** in drawing, Retained Mode's own lighting (colour ramps,
   shades), and textures without perspective correction, which are all
-  corrected; animations, loading files, and the other kinds of object.
+  corrected; and shadows, user visuals, interpolators and progressive
+  meshes.
   Calling a method nothing stands in for ends the run naming it.
 
 ## How it works
@@ -261,6 +265,61 @@ The sphere's v is as the documentation prints it, though it reaches only
 a quarter at the poles. `ApplyRelative` takes each vertex to the wrap's
 reference frame first; `Apply` as it is.
 
+### Animations
+
+An animation keeps keys for its frame's position, scale and rotation,
+each at a time; a key at the time of another of its kind takes its place
+*(inferred)*. `SetTime` sets the frame's transform from the keys either
+side: positions and scales in proportion, rotations by the shorter way
+round. The transform is the scale, then the rotation, then the position.
+A kind with no keys leaves its part of the transform alone, or with
+`D3DRMANIMATION_POSITION` or `SCALEANDROTATION` clears it *(inferred)*.
+
+- **Open,** the first and last keys hold before and after their times.
+- **Closed,** it goes round from its last key to its first. The last is
+  meant to repeat the first and only marks how long a round is, so a key
+  at the end isn't used itself.
+- **`SPLINEPOSITION`** blends four positions as a uniform cubic B-spline,
+  which passes near the keys and not through them *(inferred: the
+  documentation says which spline for interpolators only)*.
+
+### Model files
+
+`Load` reads DirectX's [`.x` files](../x-files.md). By default it takes
+the first object of its kind that isn't in another; `BYNAME` takes any
+of the name, `BYPOSITION` the nth of those not in another. `BYGUID`
+finds nothing, as a file's objects have no GUIDs.
+
+- **`IDirect3DRMMeshBuilder::Load`** puts a mesh in the builder, in place
+  of what it held *(inferred)*: vertices, faces, normals (made as
+  `GenerateNormals` does if the file has none), texture coordinates,
+  wraps, vertex colours, which are then the ones drawn *(inferred)*, and
+  materials with their textures. Faces beyond the material list's end
+  have its last *(inferred)*.
+- **`IDirect3DRMFrame::Load`** adds a frame with its transform, meshes and
+  frames as a child. A mesh referred to twice is one builder shown twice.
+- **`IDirect3DRMAnimationSet::Load`** adds the set's animations. A frame
+  they name is brought in with the whole hierarchy it's in, whose root
+  becomes a child of the parent given.
+- **`IDirect3DRM::Load`** makes every object of the kinds asked for,
+  those in others too *(inferred)*, and calls the program's function with
+  each, the highest in the file's hierarchy first. The loader lets go of
+  each after the call, so a program keeps one with `AddRef`.
+- **Textures** come from the program's function, if it gave one, or from
+  the file of the name, right-side up *(inferred)*. A face whose texture
+  can't be found is drawn plain *(inferred)*.
+- **`INSTANCEBYREFERENCE`** and **`INSTANCEBYCOPYING`** use an object the
+  program already has of the same name, or a copy of it. A frame isn't
+  copied: it's made from the file.
+- **Animation keys** of a kind the documentation doesn't list are left
+  out. Lights, cameras and progressive meshes in a file have no
+  documented layout, and are too.
+
+`Save` writes a builder, or a frame with its meshes and frames, as text or
+binary, with the normals, coordinates, materials, texture names, wraps
+and templates its flags ask for. Compressed files aren't written:
+the documentation has them as unsupported.
+
 ### Textures
 
 A texture made from a `D3DRMIMAGE` (8 bits with a palette, or 8 to 32 of
@@ -318,8 +377,10 @@ it in `EAX`.
   on a DirectX 5 Direct3D device, and `common.unit.retained_mode`, for
   what's moved, boxed, turned by its axes, met by a ray and made without
   a Direct3D device, textures of each kind, seen on a
-  square, and mesh builders' faces, normals and colours, and wraps: frames placed and turned relative to
-  each other and the world, points taken to the world and back, names,
+  square, mesh builders' faces, normals and colours, wraps, animations
+  open, closed and splined, and a model file made for it, loaded from a
+  file, a resource and memory, drawn, saved both ways and loaded again:
+  frames placed and turned relative to each other and the world, points taken to the world and back, names,
   a device, a viewport's field and view edges and its clear to the
   scene's background, a light and a material, their floats on the x87
   stack, a texture on a surface, a mesh's group, vertices, box and face

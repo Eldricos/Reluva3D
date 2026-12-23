@@ -278,6 +278,11 @@ std::optional<uint32_t> Frame::method(std::string_view m, const ComInterface &if
         return m == "GetLights" ? s->giveArray(c.arg(1), f.lightArray, &f.light, lights)
                                 : s->giveArray(c.arg(1), f.visualArray, nullptr, visuals);
     }
+    if (m == "Load") // (source, what of it, options, textures' function, argument)
+        return loadFrame({c.arg(1), c.arg(2), c.arg(3), c.arg(4), c.arg(5), nullptr},
+                         std::static_pointer_cast<Frame>(shared_from_this()), *s);
+    if (m == "Save") // (name, format, what)
+        return saveFrame(*this, c.arg(1) ? c.string(c.arg(1)) : "", c.arg(2), c.arg(3));
     if (m == "AddChild") {
         auto child = s->com.shared<Frame>(c.arg(1));
         if (!child)

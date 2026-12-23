@@ -43,4 +43,36 @@ struct Object {
  */
 Error read(const uint8_t *data, size_t size, std::vector<std::shared_ptr<Object>> &objects);
 
+/** Writes a file, object by object. Text needs every member's separators given; binary leaves them out. */
+class Writer {
+public:
+    explicit Writer(bool binary);
+    /** Templates' definitions, as text has them, before the objects of them. */
+    void templates(const std::string &text);
+    /** Starts an object, in the one begun last if that hasn't ended. A name's characters no name can have become _. */
+    void begin(const std::string &type, const std::string &name = "");
+    /** Ends the object begun last. */
+    void end();
+    /** A member, and in text what comes after it: "," or ";", and as many as there are. */
+    ///@{
+    void whole(uint32_t v, const char *after);
+    void real(float v, const char *after);
+    void string(const std::string &v);
+    ///@}
+    /** What's been written. */
+    std::vector<uint8_t> finish();
+
+private:
+    bool _binary;
+    std::string _out;
+    // Binary lists of the numbers since the last thing that wasn't one.
+    std::vector<uint32_t> _wholes;
+    std::vector<uint32_t> _reals;
+    void token(uint16_t t);
+    void put32(uint32_t v);
+    void put(uint16_t t, const std::string &s);
+    void list(uint16_t t, std::vector<uint32_t> &values);
+    void lists();
+};
+
 } // namespace reluva::xfile

@@ -5,6 +5,7 @@
 
 #include <array>
 #include <cstdint>
+#include <vector>
 
 namespace reluva::x86 {
 class Cpu;
@@ -72,6 +73,22 @@ Matrix matrixOf(const Quaternion &q);
 Quaternion multiply(const Quaternion &a, const Quaternion &b);
 /** From `a` (0) to `b` (1) the shorter way round, at an even rate. */
 Quaternion slerp(const Quaternion &a, Quaternion b, float alpha);
+
+/** How values are found between keys. */
+enum class KeyBlend { kNearest, kLinear, kSpline };
+/** The keys a time falls among, four at most, and how much of each there is of it. */
+struct KeyWeights {
+    std::array<size_t, 4> key{};
+    std::array<float, 4> weight{};
+};
+/**
+ * The keys to blend at `at`.
+ * @param times The keys' times, at least one, in order.
+ * @param period With 0, the first and last keys hold beyond their times.
+ *        Else the keys come round again each `period`, which has to reach
+ *        past the last from the first.
+ */
+KeyWeights weighKeys(const std::vector<float> &times, float at, KeyBlend how, float period);
 
 /** A D3DVECTOR in the process's memory. */
 ///@{

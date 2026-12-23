@@ -364,6 +364,21 @@ std::vector<ComInterface::Method> wrapMethods() {
     return withObject({{"Init", 15}, {"Apply", 1}, {"ApplyRelative", 2}});
 }
 
+std::vector<ComInterface::Method> animationMethods() {
+    return withObject({{"SetOptions", 1},
+                       {"AddRotateKey", 2},
+                       {"AddPositionKey", 4},
+                       {"AddScaleKey", 4},
+                       {"DeleteKey", 1},
+                       {"SetFrame", 1},
+                       {"SetTime", 1},
+                       {"GetOptions", 0}});
+}
+
+std::vector<ComInterface::Method> animationSetMethods() {
+    return withObject({{"AddAnimation", 1}, {"Load", 6}, {"DeleteAnimation", 1}, {"SetTime", 1}});
+}
+
 // IDirect3DRMPickedArray and Picked2Array: no IDirect3DRMObject methods.
 std::vector<ComInterface::Method> pickedArrayMethods() {
     return with({{"GetSize", 0}, {"GetPick", 4}});
@@ -394,6 +409,8 @@ Interfaces::Interfaces()
       meshBuilder2{"IDirect3DRMMeshBuilder2", "{4516ec77-8f20-11d0-9b6d-0000c0781bc3}", meshBuilderMethods(true), 0},
       face{"IDirect3DRMFace", "{eb16cb07-d271-11ce-ac48-0000c03825a1}", faceMethods(), 0},
       wrap{"IDirect3DRMWrap", "{eb16cb0a-d271-11ce-ac48-0000c03825a1}", wrapMethods(), 0},
+      animation{"IDirect3DRMAnimation", "{eb16cb0d-d271-11ce-ac48-0000c03825a1}", animationMethods(), 0},
+      animationSet{"IDirect3DRMAnimationSet", "{eb16cb0e-d271-11ce-ac48-0000c03825a1}", animationSetMethods(), 0},
       pickedArray{"IDirect3DRMPickedArray", "{eb16cb16-d271-11ce-ac48-0000c03825a1}", pickedArrayMethods(), 0},
       picked2Array{"IDirect3DRMPicked2Array", "{4516ec7b-8f20-11d0-9b6d-0000c0781bc3}", pickedArrayMethods(), 0},
       deviceArray{"IDirect3DRMDeviceArray", "{eb16cb10-d271-11ce-ac48-0000c03825a1}", arrayMethods(), 0},
@@ -405,10 +422,10 @@ Interfaces::Interfaces()
 }
 
 std::vector<ComInterface *> Interfaces::all() {
-    return {&rm,           &rm2,          &frame,         &frame2,     &device,     &device2,
-            &viewport,     &light,        &material,      &texture,    &texture2,   &mesh,
-            &meshBuilder,  &meshBuilder2, &face,          &wrap,       &faceArray,  &pickedArray,
-            &picked2Array, &deviceArray,  &viewportArray, &frameArray, &lightArray, &visualArray};
+    return {&rm,          &rm2,           &frame,      &frame2,       &device,     &device2,     &viewport,
+            &light,       &material,      &texture,    &texture2,     &mesh,       &meshBuilder, &meshBuilder2,
+            &face,        &wrap,          &animation,  &animationSet, &faceArray,  &pickedArray, &picked2Array,
+            &deviceArray, &viewportArray, &frameArray, &lightArray,   &visualArray};
 }
 
 } // namespace reluva::x86::rm

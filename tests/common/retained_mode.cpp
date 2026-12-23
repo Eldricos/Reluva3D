@@ -771,6 +771,200 @@ void testWraps() {
     CHECK(s.pixel(32, 24) == kRed && s.pixel(24, 24) == kRed && s.pixel(40, 24) == kRed);
 }
 
+// A frame moved, turned and sized between an animation's keys, open and closed.
+void testAnimation() {
+    Scene s;
+    const uint32_t frame = s.frameAt(s.scene, 0, 7, 0);
+    const uint32_t animation = s.make(s.rm, "CreateAnimation", {});
+    CHECK(s.call(animation, "GetOptions", {}) == 5);
+    CHECK(s.call(animation, "SetFrame", {frame}) == 0);
+    auto position = [&](float time) {
+        CHECK(s.call(animation, "SetTime", {bits(time)}) == 0);
+        return s.position(frame, s.scene);
+    };
+    CHECK(near(position(3), {0, 7, 0})); // no keys: left where it is
+    auto key = [&](const char *kind, float time, float x) {
+        CHECK(s.call(animation, kind, {bits(time), bits(x), bits(1), bits(1)}) == 0);
+    };
+    key("AddPositionKey", 20, 4);
+    key("AddPositionKey", 0, 0); // out of order
+    key("AddPositionKey", 10, 9);
+    key("AddPositionKey", 10, 2); // in place of the last
+    CHECK(near(position(5), {1, 1, 1}) && near(position(15), {3, 1, 1}));
+    CHECK(near(position(-5), {0, 1, 1}) && near(position(50), {4, 1, 1}));
+
+    // Closed: its last key is its first again, 20 on.
+    CHECK(s.call(animation, "SetOptions", {2 | 4}) == 0);
+    key("AddPositionKey", 20, 0);
+    CHECK(near(position(15), {1, 1, 1}) && near(position(25), {1, 1, 1}) && near(position(-15), {1, 1, 1}));
+    CHECK(s.call(animation, "SetOptions", {1 | 8}) == 0);
+    CHECK(near(position(10), {4.0f / 3, 1, 1})); // a B-spline passes by its keys, not through
+
+    CHECK(s.call(animation, "DeleteKey", {bits(10)}) == 0 && s.call(animation, "DeleteKey", {bits(10)}) != 0);
+    const float half = std::sqrt(0.5f);
+    CHECK(s.call(animation, "AddRotateKey", {0, s.floats({1, 0, 0, 0})}) == 0);
+    CHECK(s.call(animation, "AddRotateKey", {bits(20), s.floats({half, 0, half, 0})}) == 0); // a quarter about y
+    key("AddScaleKey", 0, 3);
+    const uint32_t set = s.make(s.rm, "CreateAnimationSet", {});
+    CHECK(s.call(set, "AddAnimation", {animation}) == 0 && s.call(set, "SetTime", {bits(10)}) == 0);
+    CHECK(near(s.facing(frame), {half, 0, half}));
+    const uint32_t matrix = s.memory(64);
+    CHECK(s.call(frame, "GetTransform", {matrix}) == 0);
+    CHECK(near(s.vector(matrix), {3 * half, 0, -3 * half})); // x, sized then turned
+    CHECK(s.call(set, "DeleteAnimation", {animation}) == 0 && s.call(set, "DeleteAnimation", {animation}) != 0);
+}
+
+const char *const kModel = R"(xof 0302txt 0032
+Header { 1;0;1; }
+Material Green { 0;1;0;1;; 0; 0;0;0;; 0;0;0;; }
+Mesh Square {
+ 4; -1;-1;0;, 1;-1;0;, 1;1;0;, -1;1;0;;
+ 2; 3;0,2,1;, 3;0,3,2;;
+ MeshMaterialList { 2; 2; 0,1;;
+  { Green }
+  Material { 1;1;1;1;; 0; 0;0;0;; 0;0;0;; TextureFilename { "blue.bmp"; } }
+ }
+ MeshTextureCoords { 4; 0;0;, 1;0;, 1;1;, 0;1;; }
+ MeshFaceWraps { 2; 0;1;, 1;0;; }
+}
+Frame Outer {
+ FrameTransformMatrix { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,5,1;; }
+ Frame Inner { FrameTransformMatrix { 1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1;; } { Square } }
+}
+AnimationSet Moves {
+ Animation { { Inner }
+  AnimationKey { 2; 3; 0; 3; 0,0,0;;, 50; 3; 8,0,0;;, 100; 3; 0,0,0;;; }
+  AnimationKey { 0; 1; 0; 4; 1,0,0,0;;; }
+  AnimationOptions { 0; 0; }
+ }
+}
+)";
+
+std::vector<uint8_t> bytesOf(const std::string &text) {
+    return {text.begin(), text.end()};
+}
+
+// Meshes, frames and animations from a file, a resource and memory.
+void testLoad(const std::filesystem::path &folder) {
+    Scene s;
+    s.file(folder, "model.x", bytesOf(kModel));
+    const uint32_t name = s.text("model.x");
+    std::string asked;
+    const uint32_t textures = s.callback([&](x86::Cpu &c) {
+        asked += c.string(c.arg(0));
+        CHECK(c.arg(1) == 5);
+        const uint32_t image = s.words({1, 1, 1, 1, 32, 1, 4, s.words({0xff}), 0, 0xff0000, 0xff00, 0xff, 0, 0, 0});
+        const uint32_t to = c.arg(2);
+        uint32_t r = 0;
+        const uint32_t rm = s.rm;
+        CHECK(!c.call(c.read32(c.read32(rm) + 4 * 10), {rm, image, to}, r) && r == 0); // CreateTexture
+        return 0u;
+    });
+
+    const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+    CHECK(s.call(builder, "Load", {name, 0, 0, textures, 5}) == 0 && asked == "blue.bmp");
+    CHECK(s.call(builder, "GetFaceCount", {}) == 2 && s.call(builder, "GetVertexCount", {}) == 4);
+    const uint32_t face = s.make(builder, "GetFace", {0});
+    CHECK(s.call(face, "GetColor", {}) == 0xff00ff00);
+    CHECK(s.call(face, "GetNormal", {s.out}) == 0 && near(s.vector(s.out), {0, 0, -1}));
+    CHECK(s.call(face, "GetTextureTopology", {s.out, s.out + 4}) == 0);
+    CHECK(s.value32(s.out) == 0 && s.value32(s.out + 4) == 1);
+    const uint32_t second = s.make(builder, "GetFace", {1});
+    CHECK(s.make(second, "GetTexture", {}) != 0);
+
+    CHECK(s.call(s.scene, "Load", {name, 0, 0, textures, 5}) == 0);
+    CHECK(s.call(s.device, "SetQuality", {0x81}) == 0);
+    s.draw();
+    CHECK(s.pixel(35, 26) == kGreen && s.pixel(29, 22) == 0x1f);
+
+    // An animation set on its own brings its frames, in the parent it's given.
+    const uint32_t parent = s.frameAt(s.scene, 0, 0, 0);
+    const uint32_t set = s.make(s.rm, "CreateAnimationSet", {});
+    CHECK(s.call(set, "Load", {name, s.text("Moves"), 0x10, textures, 5, parent}) == 0);
+    CHECK(s.call(set, "SetTime", {bits(125)}) == 0); // closed: 25
+    CHECK(s.make(s.rm, "GetNamedObject", {s.text("Moves")}) != 0);
+    const uint32_t children = s.make(parent, "GetChildren", {});
+    CHECK(s.call(children, "GetSize", {}) == 1);
+    const uint32_t outer = s.make(children, "GetElement", {0});
+    const uint32_t inner = s.make(s.make(outer, "GetChildren", {}), "GetElement", {0});
+    CHECK(near(s.position(inner, s.scene), {4, 0, 5})); // half way between two keys
+
+    // By place and name; what isn't there, or isn't whole.
+    CHECK(s.call(builder, "Load", {name, s.words({2}), 0x20, 0, 0}) == 0);
+    CHECK(s.call(builder, "GetFaceCount", {}) == 2);
+    CHECK(s.call(builder, "Load", {name, s.words({3}), 0x20, 0, 0}) == 0x88760311u);
+    CHECK(s.call(builder, "Load", {name, s.text("Outer"), 0x10, 0, 0}) == 0x88760311u);
+    CHECK(s.call(builder, "Load", {s.text("none.x"), 0, 0, 0, 0}) == 0x88760313u);
+    const std::vector<uint8_t> damaged = bytesOf("xof 0302txt 0032 Mesh { 1; 0;0;0;; 1; 3;0,1,2;; }");
+    const uint32_t memory = s.memory(256);
+    std::copy(damaged.begin(), damaged.end(), s.cpu.memory().data() + memory);
+    const uint32_t where = s.words({memory, uint32_t(damaged.size())});
+    CHECK(s.call(builder, "Load", {where, 0, 2, 0, 0}) == 0x88760314u);
+    const uint32_t module = s.loadDll("models.dll", dllOf(300, 7, bytesOf(kModel)));
+    CHECK(s.call(builder, "Load", {s.words({module, 7, 300}), 0, 1, 0, 0}) == 0);
+    CHECK(s.call(builder, "GetFaceCount", {}) == 2);
+}
+
+// IDirect3DRM::Load: every object of the kinds asked for, the highest first.
+void testLoadObjects(const std::filesystem::path &folder) {
+    Scene s;
+    s.file(folder, "model.x", bytesOf(kModel));
+    const uint32_t name = s.text("model.x");
+    const uint32_t mesh = s.guid("{a3a80d02-6e12-11cf-ac4a-0000c03825a1}");
+    const uint32_t frame = s.guid("{eb16cb03-d271-11ce-ac48-0000c03825a1}");
+    std::string order;
+    uint32_t kept = 0;
+    const uint32_t loaded = s.callback([&](x86::Cpu &c) {
+        CHECK(c.arg(2) == 6);
+        const std::string kind = s.interfaceOf(c.arg(0));
+        order += kind == "IDirect3DRMFrame" ? 'f' : kind == "IDirect3DRMMeshBuilder" ? 'm' : '?';
+        CHECK(c.read32(c.arg(1)) == (order.back() == 'f' ? 0xeb16cb03 : 0xa3a80d02));
+        uint32_t r = 0;
+        if (order.back() == 'm') {
+            kept = c.arg(0);
+            CHECK(!c.call(c.read32(c.read32(kept) + 4), {kept}, r) && r >= 2); // AddRef
+        }
+        return 0u;
+    });
+    const uint32_t kinds = s.words({mesh, frame});
+    CHECK(s.call(s.rm, "Load", {name, 0, kinds, 2, 0, loaded, 6, 0, 0, 0}) == 0);
+    const uint32_t first = kept;
+    CHECK(order == "mff" && s.call(kept, "GetFaceCount", {}) == 2);
+    CHECK(s.call(s.rm, "Load", {name, s.text("Inner"), kinds, 2, 0x10, loaded, 6, 0, 0, 0}) == 0 && order == "mfffm");
+    // The first mesh the program kept, again, for one of its name.
+    CHECK(s.call(s.rm, "Load", {name, 0, kinds, 1, 0x100, loaded, 6, 0, 0, 0}) == 0);
+    CHECK(order == "mfffmm" && kept == first && s.call(first, "GetFaceCount", {}) == 2);
+}
+
+// What's saved, as text and as binary, loaded again.
+void testSave(const std::filesystem::path &folder) {
+    Scene s;
+    s.file(folder, "model.x", bytesOf(kModel));
+    s.file(folder, "blue.bmp", bmpOf());
+    const uint32_t frame = s.make(s.rm, "CreateFrame", {0});
+    CHECK(s.call(frame, "Load", {s.text("model.x"), 0, 0, 0, 0}) == 0);
+    for (const uint32_t format : {0u, 2u}) {
+        const uint32_t name = s.text(format ? "text.x" : "binary.x");
+        CHECK(s.call(frame, "Save", {name, format, 15 | 16 | 32}) == 0);
+        const uint32_t scene = s.make(s.rm, "CreateFrame", {0});
+        CHECK(s.call(scene, "Load", {name, 0, 0, 0, 0}) == 0);
+        const uint32_t builder = s.make(s.rm, "CreateMeshBuilder", {});
+        CHECK(s.call(builder, "Load", {name, s.text("Square"), 0x10, 0, 0}) == 0);
+        CHECK(s.call(builder, "GetVertexCount", {}) == 4 && s.call(builder, "GetFaceCount", {}) == 2);
+        const uint32_t face = s.make(builder, "GetFace", {1});
+        const uint32_t texture = s.make(face, "GetTexture", {});
+        CHECK(texture && s.call(texture, "GetName", {s.words({16}), s.out}) == 0);
+        CHECK(s.cpu.string(s.out) == "blue.bmp");
+        CHECK(s.call(face, "GetTextureTopology", {s.out, s.out + 4}) == 0 && s.value32(s.out) == 1);
+        CHECK(s.call(builder, "GetTextureCoordinates", {2, s.out, s.out + 4}) == 0 && near(s.value(s.out), 1));
+        const uint32_t box = s.memory(24);
+        CHECK(s.call(scene, "GetHierarchyBox", {box}) == 0 && near(s.vector(box), {-1, -1, 5}));
+        CHECK(s.call(builder, "Save", {name, 1, 15}) != 0); // compressed
+        CHECK(s.call(builder, "Save", {name, format, 0}) == 0 && s.call(builder, "Load", {name, 0, 0, 0, 0}) == 0);
+        CHECK(s.call(s.make(builder, "GetFace", {0}), "GetColor", {}) == 0xffffffff);
+    }
+}
+
 test::Case plain(const char *name, void (*fn)()) {
     return {name, [fn](const std::filesystem::path &) { fn(); }};
 }
@@ -790,6 +984,10 @@ const test::Suite kSuite("common.unit.retained_mode", {plain("motion", testMotio
                                                        plain("mesh builder", testMeshBuilder),
                                                        plain("normals", testNormals),
                                                        plain("builder drawn", testBuilderDrawn),
-                                                       plain("wraps", testWraps)});
+                                                       plain("wraps", testWraps),
+                                                       plain("animation", testAnimation),
+                                                       {"load", testLoad},
+                                                       {"load objects", testLoadObjects},
+                                                       {"save", testSave}});
 
 } // namespace
