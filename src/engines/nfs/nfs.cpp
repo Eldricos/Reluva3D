@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -347,6 +348,18 @@ public:
         return {isVoodoo3Dll(*dll) ? AddonStatus::kInstalled : AddonStatus::kAvailable, AddonStatus::kUnsupported};
     }
 
+    // NFS II SE's install leaves its tracks on the CD (install.win), and the
+    // game won't start a race without them; found as the game finds the CD.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        const GameInfo *game = nfs::findGame(gameId);
+        if (!game || game->game != nfs::Game::kNfs2Se ||
+            !nfs::nfs2se::tracks(nfs::findFolders(dir, settings, game->executable)).empty())
+            return {};
+        return "Need for Speed II SE reads its tracks from its CD as it runs, and no copy of the CD's files was found "
+               "in this folder or beside it.";
+    }
+
     // NFS III's one known release is the Classics re-release: that is its version.
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId == "nfs2se")
@@ -369,11 +382,30 @@ public:
         return verifyFiles(dir, checks);
     }
 
-    // The settings the game reads (ui/play_page.cpp, makePlayPage), for
-    // every NFS game and each: the first choice of each is what the
-    // engine does when it's set nowhere. The others (cdpath, serial, modem, broadcast,
-    // wheelpedals, glidedll, glideboard) name things of the machine's, and
-    // are set in reluva.ini.
+    // NFS III's alone: the picture's size is THRASH's (NFS II SE draws in
+    // software or on Glide), and only its network dialog has the choice
+    // positionalupdates sets (GameHost::choosePositionalUpdates).
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != "nfs3")
+            return {};
+        GameOption scale;
+        scale.key = "renderscale";
+        scale.label = "Picture Size";
+        scale.tooltip = "The game's 640x480 drawn at this many times its size on the GPU.";
+        scale.choices = {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}};
+        GameOption positional;
+        positional.key = "positionalupdates";
+        positional.label = "Positional Updates";
+        positional.tooltip =
+            "Network races with the game's positional updates (for slow links); every player needs the same.";
+        positional.choices = {{"off", "Off"}, {"on", "On"}};
+        return {scale, positional};
+    }
+
+    // The settings both games read (ui/play_page.cpp, makePlayPage): the
+    // first choice of each is what the engine does when it's set nowhere.
+    // The others (cdpath, serial, modem, broadcast, wheelpedals, glidedll,
+    // glideboard) name things of the machine's, and are set in reluva.ini.
     std::vector<GameOption> engineOptions() const override {
         auto choice = [](const char *key, const char *label, const char *tooltip,
                          std::vector<std::pair<std::string, std::string>> choices) {
@@ -390,9 +422,9 @@ public:
                    "Direct3D renderer; or its own Voodoo renderer runs on the Glide stand-in. Need for Speed "
                    "II SE: its 3dfx program on Glide, else its software program.",
                    {{"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Voodoo on Glide"}}),
-            choice("renderscale", "Picture Size", "The game's 640x480 drawn at this many times its size on the GPU.",
-                   {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}}),
-            choice("texturefilter", "Textures", "Filtered as the game's renderers ask, or point-sampled.",
+            choice("texturefilter", "Textures",
+                   "Filtered as the game's renderers ask, or point-sampled: NFS III's in play, and the data viewer's "
+                   "pages.",
                    {{"bilinear", "Filtered"}, {"point", "Point-Sampled"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
@@ -408,10 +440,6 @@ public:
             choice("network", "Network Play",
                    "The game's network play over the machine's network. Turn off for local pause.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("positionalupdates", "Positional Updates",
-                   "Network races with the game's positional updates (for slow links); every player needs the "
-                   "same.",
-                   {{"off", "Off"}, {"on", "On"}}),
             choice("movielines", "Movies' Black Lines", "The lines the game leaves black between a movie's.",
                    {{"fill", "Filled In"}, {"keep", "Kept"}}),
         };
