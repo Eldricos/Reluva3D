@@ -15,7 +15,9 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "common/text.h"
 #include "engines/registry.h"
+#include "engines/stgenerations/formats/resources.h"
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/game/random.h"
 #include "engines/stgenerations/pages/resource_viewer.h"
@@ -23,6 +25,7 @@
 #include "engines/stgenerations/tools/scripted_system.h"
 #include "tests/engines/stgenerations/support.h"
 #include "tests/support/record.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
@@ -388,9 +391,42 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/stgenerations/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and the installed data files.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    test::checkVerifyGameFiles("stgenerations", "stgenerations", tmp / "install", "DATA/COMMON.DAT", "DATA/ENTERP.DAT",
+                               "AMARGOS1.DAT");
+}
+
+// In an import it checks the CDs' files too, each where the game reads it.
+void verifyImportTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    const std::filesystem::path import = tmp / "import";
+    using std::filesystem::copy_options;
+    std::filesystem::copy(tmp / "install", import, copy_options::recursive);
+    for (const char *disc : {"1", "2"}) {
+        std::filesystem::create_directories(import / ("disc" + std::string(disc)) / "GENS");
+        std::filesystem::copy(tmp / ("cd" + std::string(disc)) / "GENS", import / ("disc" + std::string(disc)) / "GENS",
+                              copy_options::recursive);
+    }
+    // The made-up CDs hold one movie; the rest are only to be there.
+    for (const DataFileLocation *f = dataFiles(); f->name; f++)
+        if (!f->installed && text::hasSuffixIgnoreCase(f->name, ".avi")) {
+            const std::filesystem::path file = import / (f->onDisc1 ? "disc1/GENS" : "disc2/GENS") / f->name;
+            if (!std::filesystem::exists(file)) {
+                std::filesystem::create_directories(file.parent_path());
+                writeFile(file, makeMovie(1));
+            }
+        }
+    test::checkVerifyGameFiles("stgenerations", "stgenerations", import, "disc2/GENS/MOVIE/MOV_06.AVI",
+                               "disc2/GENS/MUSIC.2", "disc1/GENS/MUSIC.1");
+}
+
 } // namespace
 
 static const reluva::test::Suite
     kSuite("stgenerations.engine", {
                                        {"import and play", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                       {"verify game files", verifyTest},
+                                       {"verify an import's CDs", verifyImportTest},
                                    });

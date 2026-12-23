@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string>
@@ -49,6 +50,23 @@ void addPartToImport(ImportPlan &plan, const GamePart &part);
 
 /** Sets `plan`'s notes: what it holds, and what the game still lacks. */
 void noteImport(ImportPlan &plan);
+
+/** Whether `dir` holds a release `kVariants` knows by its files' hashes. */
+bool knownRelease(const std::filesystem::path &dir);
+
+/**
+ * The files the game in `dir` needs to run: its release's, ISLE.EXE, the
+ * world database, which must read, and the CD's SI archives an import
+ * copies to lego/Scripts, which must read whole: for a release whose CD
+ * Reluva knows, each of them; for another, those there.
+ */
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
+
+/**
+ * Whether `dir` has the CD's scripts the game streams as it runs: any of
+ * its LEGO/SCRIPTS archives, as on the CD or where an import puts them.
+ */
+bool hasCdScripts(const std::filesystem::path &dir);
 
 /** The SI archives on the English 1.0 CD, from its LEGO/SCRIPTS folder. */
 const std::vector<std::string> &cdScripts();

@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string_view>
@@ -29,5 +30,17 @@ const GameInfo *findGame(std::string_view gameId);
  * unidentified Unreal Engine 1 game, so its data can still be looked at.
  */
 std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::path &dir);
+
+/** Whether `dir` holds a release of `gameId` that detection knows by its signatures. */
+bool knownRelease(const std::string &gameId, const std::filesystem::path &dir);
+
+/**
+ * The files `gameId` is known by in `dir`, each named when it's missing or,
+ * where the release lists a signature, doesn't match: a known release's as
+ * detection lists them, else the engine's own packages, which every game
+ * has. The Fallen's adds the files every install of it has besides its
+ * packages.
+ */
+std::vector<FileCheck> releaseFiles(const std::string &gameId, const std::filesystem::path &dir);
 
 } // namespace reluva::unreal

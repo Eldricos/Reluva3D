@@ -53,7 +53,7 @@ void VideoViewer::load() {
         else
             _sound = s;
     }
-    _sys.setWindowTitle(std::string(gameName(_data.language())) + " videos: " + path.filename().string());
+    _sys.setWindowTitle(std::string(gameName(_data.language())) + " Videos: " + path.filename().string());
 }
 
 void VideoViewer::start() {

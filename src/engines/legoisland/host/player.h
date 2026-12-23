@@ -6,6 +6,7 @@
 #include "common/events.h"
 #include "emulation/x86/joystick.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
 #include <deque>
@@ -92,6 +93,12 @@ public:
     bool finished(bool &ended, std::string &error);
     /** What the program has written (its debug messages) since last asked, up to 1 MB. */
     std::string takeOutput();
+    /**
+     * Stops the program, its clock with it, at its next safe point
+     * (`suspend`), or lets it go on: System::setPauseHandshake's.
+     * @return Whether it stopped, or went on; a program not running counts as gone on, never as stopped.
+     */
+    bool pause(bool suspend);
 
 private:
     void work();
@@ -101,7 +108,9 @@ private:
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
     bool _joystick = false;
-    x86::Joysticks::State _pad; // the joystick as its events have left it
+    x86::Joysticks::State _pad;                           // the joystick as its events have left it
+    std::vector<std::pair<uint32_t, uint32_t>> _heldKeys; // the game thread's: virtual key, scan code
+    std::array<bool, 3> _heldButtons{};                   // the game thread's: left, right, middle
     bool _gpu = false;
     bool _turningByTime = true;
     std::vector<std::pair<std::string, std::string>> _settings;

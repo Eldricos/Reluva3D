@@ -11,8 +11,7 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 
 - **The card:** one, mixing in software: 8 and 16 bits, mono and
   stereo, 100 to 100,000 Hz (`GetCaps`), no hardware buffers.
-  `DirectSoundCreate` makes it, by name or as DSOUND's ordinal 1;
-  `DirectSoundEnumerateA` lists it.
+  `DirectSoundCreate` makes it (also bound by its ordinal, 1); `DirectSoundEnumerateA` lists it.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
   it writes between `Lock` and `Unlock` (in two pieces when it wraps round
   the end, from the write cursor or the whole buffer). `Play` once or

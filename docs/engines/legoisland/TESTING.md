@@ -17,7 +17,7 @@ files):
 | `legoisland.unit.turning` | Turning by time, on the code it patches built in the test and run by the interpreter: unpatched, the same turn whatever the frame's time; patched, as unpatched at 20 frames a second, a third of it at 60, a quarter second's for a longer frame; code not as expected left alone |
 | `legoisland.unit.wdb` | `WORLD.WDB`, from one built in the test: a world, the shared textures (one with a second picture) and part, a part's LODs and meshes (corners given again, texture coordinates beside them), a model's animation and ROIs (one with an empty LOD, one taking a part's), and files cut short or with wrong offsets |
 | `legoisland.unit.dta` | A world's `*INF.DTA`, from one built in the test: its animations and their models; files cut short, too long, or of another version |
-| `legoisland.unit.import` | Importing: from the CD, from an install with the CD added after, what each note says is missing, and a folder with neither |
+| `legoisland.unit.import` | Importing: from the CD (its readme beside the program, not Mindscape's Windows 95 guide), from an install with the CD added after, what each note says is missing, and a folder with neither |
 
 ### The basic engine test
 
@@ -36,7 +36,11 @@ program, against its record (`data/engine-record.txt`):
 - the process's registry as the installer and the setup leave it, then
   with settings, and the joystick reported;
 - the program loaded, played on its thread and run by the engine as the
-  launcher runs it, each stopping with the error it should.
+  launcher runs it, each stopping with the error it should;
+- Verify Game Files, on the install with a world database and SI
+  archives each the least its reader takes: whole, it passes; a missing
+  file, a damaged archive or world database, and an archive cut short
+  are each named, and the files left whole aren't.
 
 The game-files test (below) runs the program itself.
 
@@ -61,7 +65,7 @@ other records. Without it those two steps are skipped.
 
 | Step | What it runs |
 |---|---|
-| `release` | What the game is (`detect`) |
+| `release` | What the game is (`detect`), and Verify Game Files on it (`verify`): every file the release needs, the archives read whole |
 | `scripts` | Every SI file's header and events (`si-info`, `si-events`) |
 | `world` | `WORLD.WDB` read (`wdb-info`) |
 | `animations` | Every world's animation list, each animation found (`dta-check`) |
@@ -105,8 +109,36 @@ review the records' diff.
   - the sound, by ear: the music, the voices, the bricks' 3D chirps
     (falling off with distance) and the race's sounds;
   - a joystick moving the player, when the settings use one;
-  - the *3D device* setting's list of devices, now that the hardware
+  - the *3D Device* setting's list of devices, now that the hardware
     device describes a software side too.
+
+#### The launcher, by hand
+
+<!-- What the launcher does for the game that only a person can check
+(launcher-integration.md, "Checking by hand"). -->
+With your own copy, in the launcher; *to try* until a row in *Last
+checked* says otherwise:
+
+- **Adding it:** an install alone added, Scanned and Located: *Discs
+  Needed*, and *Add Disc...* with the CD (or a copy) leading to Import
+  Game, Import waiting until both parts are in; the CD itself, or an
+  import, added as it is.
+- **Files:** one deleted, then restored: the details panel says so, and
+  Verify Game Files names it; an SI archive damaged, and named; the
+  folder moved and Located.
+- **The library:** the icon (`ISLE.EXE`'s), and the generated one with it
+  gone; the details panel (its facts, Unsupported, *None: its controls
+  are fixed*); the window title's options; *Manual and Documents* listing
+  the readme.
+- **Losing focus:** in the Information Center, out on the island and in
+  a race, the window losing focus and coming back: the picture dimmed and
+  still, no sound, the race's clock stopped meanwhile, nothing held down
+  after (an arrow held as it went).
+- **Saves:** Backup and Restore taking `History.gsi`, `Players.gsi` and
+  the `G*.GS` saves with the game.
+- **Display and sound:** fullscreen and back, the window resized, the
+  pointer, F12's screenshots (none of a paused frame), the master volume.
+- **Play statistics** after a session.
 
 ## A playthrough by hand
 
@@ -169,13 +201,14 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English 1.0 | Linux | The CD imported: its readme copied beside the program; `reluva-tool legoisland verify` on the import, all 30 files whole, then an archive cut short and another's header overwritten, each named, and an install alone missing the CD's 25. The program paused and let go on five times through `Player::pause`, as the focus pause does: each acknowledged at once, no frame shown in 1.5 s paused, play going on after. Every game-files step passing again |
 | December 2026 | English 1.0 | Linux | The island, the race car's build room and Acts 2 and 3 with every stand-in call logged: no fog, decals, material or sort modes or texture colour keys asked for, so nothing of Retained Mode left unchecked there. The sky against the recording: the game's own default (`backgroundcolor` "set 56 54 68") gives exactly the colour drawn; the recording's sky, bluer, is a changed setting |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine: Act 2's bricks' chirps again, after the 3D sound's rolloff was fixed: much better, the near and far ones told apart |
 | December 2026 | English 1.0 | Linux | Against a recording of the original (a walkthrough on video), by eye and by pixel: the race track's pit lane, the race car's build room, the beach by the lifeguard's hut, the Information Center. The 3D was 3/4 the size it should be (a viewport's field taken on the shorter side) and twice as bright where lights add up past white (Direct3D's lighting rule, not Retained Mode's): both fixed, the pit lane now 99 to the recording's 101, the build room's floor 66 to 65 and its yellow 186 to 192, the beach 148 to 159 |
 | December 2026 | English 1.0 | Linux | `reluva-tool legoisland run`, by eye and by its calls: each of the five characters dragged to each place on the map, each reaching its place on the island but the Information Center, where the map stays; the race track's garage opening the race car's build room; from the Act 2 and 3 saves, Escape bringing up the Information Center's green and red bricks, the green one quitting the game with its save written; each setting with `-set`: the island's quality and texture, the software device and the game's cursor changing the frames, 3D sound off making no 3D sound buffers, music off four fewer buffers, the joystick polled, the 3D drawn on the GPU (software Vulkan) |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine, each found right: the intro; the Information Center, its portraits, radio, elevator and the observation deck's controls; registering, a second player and the history book; the island on foot; every vehicle and the pizza deliveries; all four builds, painted and ridden |
 | November 2026 | English 1.0 | A tester's machine | Played in the engine through Acts 2 and 3: the escape, the bricks, the helicopter built, the chase and its end. The bricks' chirps sounded nearly as loud far off as close by, so two were hard to tell apart: the 3D sound's rolloff, fixed since |
-| November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D drawn by* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
+| November 2026 | English 1.0 | A tester's machine, with a GPU | Played in the engine with *3D Drawn By* the GPU: nothing drawn wrong seen. Its speed against the processor's not yet compared |
 | November 2026 | English 1.0 | Linux | Importing the CD; the data viewer on every SI file: the jukebox's stills, the intro's Smacker movie, the history book's letters, by eye |
 | November 2026 | English 1.0 | Linux (virtual display) | Played in the engine: the intro (its logos and movie), skipped with a click; the Information Center, animating |
 | November 2026 | English 1.0 | Linux | `reluva-tool legoisland run` with `-click` and `-shots`, by eye: the Infomaniac drawn and walking; a portrait's film; a name registered; the door's question, its bricks, the green one picked and the credits; the elevator and the island through its window; the score cube |

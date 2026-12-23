@@ -56,7 +56,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     x87 stack, `_ftol` and `_controlfp`;
   - `printf` and `scanf` formatting, and `FILE` files over the process's
     file handles;
-  - `_stat` with Visual C++ 6's structure, and time;
+  - `_stat` with Visual C++ 6's structure, `remove`, and time;
+  - a `FILE`'s `_flag` word (offset 12) kept as Visual C++ 6's is: read,
+    write and `+` as `fopen` opens it, end of file and error after each
+    read and seek, for a program that reads the word itself rather than
+    calling `feof`;
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
@@ -66,7 +70,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
-  readable and writable and stays in memory.
+  readable and writable and stays in memory. `GlobalSize` gives a
+  block's size.
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
@@ -79,11 +84,24 @@ C++ library have pages of their own ([directx.md](directx.md),
   on a fixed clock sees the same dates each time. No console can be
   made; what's written to one goes to `output`. The environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
-  sections do nothing, `Sleep` returns at once and a wait on an event finds
+  sections do nothing, `InterlockedExchange` is a plain exchange, `Sleep` returns at once and a wait on an event finds
   it signalled. No other program can be run: `WinExec` and `LoadModule`
   fail with `ERROR_FILE_NOT_FOUND`, as for a program that isn't there,
   saying so to `output`. `DebugBreak` ends the run, naming it, there being
-  no debugger.
+  no debugger. Besides:
+  - code page 1252 has no lead bytes (`IsDBCSLeadByte`);
+  - the global atom table (`GlobalAddAtomA`, `GlobalFindAtomA`,
+    `GlobalDeleteAtom`): names from 0xc000, matched ignoring case and
+    counted, and `#123` the integer atom 123;
+  - `FormatMessageA` gives a few system errors' text, as English Windows
+    words them (codes 0, 2, 3, 5 and 8), or a caller's format string, its
+    inserts left as they are, into a buffer or a block of its own. A
+    module's message table isn't read;
+  - `FileTimeToDosDateTime`, for 1980 to 2107;
+  - `GetPrivateProfileStringA` reads an INI file of the program's through
+    `mapPath`, a name without a folder being in `C:\WINDOWS`: a key, a
+    section's keys, or the sections. A key that isn't there reads as its
+    default.
 - **`win32_user.cpp`: USER32 and GDI32.** Window classes and windows, kept
   as records (procedure, place, size, visibility) that the engine can show
   as it likes. Making one sends `WM_NCCREATE` and `WM_CREATE`. Showing a
@@ -96,18 +114,55 @@ C++ library have pages of their own ([directx.md](directx.md),
     the procedure, style, identifier and user data);
   - `GetWindow` and `GetTopWindow` among windows in the order they were
     made, and `GetClassInfoA` for a class's style and procedure;
-  - one message queue, which the engine posts its input to and
-    `PeekMessageA` reads, calling `idle` when it's empty; `GetMessageA`
-    waits for a message (calling `idle`, and letting other threads run),
-    and gives up when the process is ending;
+  - a message queue for each thread. A message posted to a window goes to
+    the thread that made the window, the engine's input included. One
+    posted with no window goes to the thread that posts it, or to the
+    thread named (`PostThreadMessageA`). `PeekMessageA` reads the running
+    thread's, calling `idle` when it's empty; `GetMessageA` waits for a
+    message (calling `idle`, and letting other threads run), and gives up
+    when the process is ending; `WaitMessage` waits for one, or for the
+    shortest timer's period; `MsgWaitForMultipleObjects` waits for its
+    objects or a message of a kind the mask asks for that no
+    `GetMessageA` or `PeekMessageA` has seen yet (`QS_SENDMESSAGE`: one
+    sent from another thread), as Windows does. Waking for a message
+    already seen would leave a loop of `MsgWaitForMultipleObjects` and
+    `PeekMessageA` with `PM_NOREMOVE` never seeing its objects signalled;
+  - `SendMessageA` to a window of the running thread calls its procedure
+    at once. To one of another running thread, the sender waits, while
+    still answering messages sent to it. The window's own thread runs
+    the procedure in its next `GetMessageA`, `PeekMessageA` or
+    `WaitMessage`. Run on the sender instead, it would race the window's
+    own thread: Jinx at the Sphinx tears its stage down that way when
+    quitting;
+  - `SendNotifyMessageA` sends at once to a window of the running thread,
+    and posts to another's; `ReplyMessage` doesn't answer a send early
+    (the sender has its answer when the procedure returns);
+    `AttachThreadInput` needs nothing, the input being the engine's;
+  - `EnumThreadWindows` lists a thread's top-level windows, in the order
+    they were made, and `GetWindowThreadProcessId` gives a window's
+    thread;
+  - window properties (`SetPropA`, `GetPropA`, `RemovePropA`) by name,
+    ignoring case, or by atom;
+  - `CloseWindow` and `OpenIcon` minimize and restore a window, showing
+    nothing; `MapWindowPoints` moves points between windows' client
+    areas and the screen;
+  - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
+    it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
+    32 bits;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
   - window timers (`SetTimer`, `KillTimer`);
-  - no menu bar (`GetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
+  - no menu bar (`GetMenu`, `SetMenu`, `DrawMenuBar`); painting (`RedrawWindow`)
     and the window's being at the front (`SetForegroundWindow`) need
     nothing;
-  - `DefWindowProcA` destroys a window it's asked to close;
+  - `DefWindowProcA` destroys a window it's asked to close, and answers
+    `WM_SETCURSOR` as Windows documents it: a child's parent is asked
+    first, and over the client area the class's cursor is set;
+  - `SetCursor` keeps the cursor it's given (`cursor()`, and
+    `cursorResource()` for the number `LoadCursorA` was given), starting
+    from the arrow; nothing draws it, so an engine shows or hides the
+    host's pointer by it;
   - frames and captions are Windows 98's sizes;
   - the mouse pointer, and the desktop's size and colour depth, which the
     engine sets;
@@ -118,7 +173,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - COMCTL32's `InitCommonControls`, by its ordinal, does nothing;
   - `LoadStringA` reads the module's string table resources, from its
     image in memory, as Latin-1 ('?' beyond);
-  - `wsprintfA` formats as MSVCRT's `sprintf` does (a superset of its
+  - `GetKeyboardState` says which keys the engine holds down;
+  - `wsprintfA` and `wvsprintfA` format as MSVCRT's `sprintf` does (a superset of its
     conversions: it would print no floating point), at most 1024 bytes;
   - a window's text: `SetWindowTextA`, `GetWindowTextA`,
     `GetWindowTextLengthA`; `GetParent`; `DestroyWindow` destroys a
@@ -155,7 +211,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   window's size changes; after each blit into it (`BitBlt`, `StretchBlt`,
   `StretchDIBits`) the engine is given the client area's pixels
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
-  desktop's (`GetDC(0)`) draws nowhere and reads as black. Fonts
+  desktop's (`GetDC(0)`) draws nowhere; it reads as the engine's
+  `desktopPixels` gives the screen, else as black. Fonts
   (`CreateFontA`) keep their height and face; `TextOutA` draws in the
   TrueType font of that face the program added (below), else in Reluva's
   built-in bitmap font scaled to the height, in the text colour, over the
@@ -178,7 +235,22 @@ C++ library have pages of their own ([directx.md](directx.md),
     colour tables, scale by the nearest pixel whatever
     `SetStretchBltMode` keeps, and mirror where the signs of the widths or
     heights differ. Raster operations are the ternary table, but those
-    that use a brush's pattern fail, there being no brushes;
+    that use a brush's pattern fail: a blit doesn't take the context's
+    brush;
+  - brushes: solid ones and the stock ones, selected into a context
+    (`SelectObject`). `FillRect` fills with a brush or a system colour's
+    index + 1; `PatBlt` fills with the context's brush (`PATCOPY`), or
+    inverts (`DSTINVERT`, and `PATINVERT` with white), or makes black or
+    white. Its other operations fail;
+  - regions are `win32_region.cpp`'s (below). The region `SelectClipRgn`
+    gives a context, by its bounds, bounds `FillRect` and `PatBlt`, and the window origin
+    (`SetWindowOrgEx`) moves them; blits and text don't take either yet.
+    `SetTextAlign` is kept and given back, but text is drawn from its top
+    left whatever it says;
+  - `GetObjectA` describes a bitmap (a DIB section's `DIBSECTION`, if
+    there's room, with its pixels' address), a palette, a font, a brush
+    or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
+    at once;
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
@@ -188,12 +260,30 @@ C++ library have pages of their own ([directx.md](directx.md),
     desktop of 8 bits and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
+- **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
+  uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
+  the bitmap's. A compressed one fails, there being no codecs here. The
+  palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
+  its own table's.
+- **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
+  class whose procedure is a native function, as
+  [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a
+  window's client area as a blit there would.
 - **Other pieces:** `OpenFileMappingA` finds no mapping by name (they
   have none), and `MapViewOfFileEx` maps a view as `MapViewOfFile` does
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+  WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
+  file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
+  chunks (a form type of 0 matching any RIFF or LIST, which Wheel of
+  Fortune 2003 needs), and the direct buffer access of `mmioGetInfo`,
+  `mmioSetInfo` and `mmioAdvance`, for reading only. SHELL32's special folders
+  (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
+  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
+  engine is to make where C:'s writes go; `GetShortPathNameA` gives the
+  path back as it is.
 - **`win32_profile.cpp`: INI files.** `GetPrivateProfileStringA`,
   `GetPrivateProfileIntA` and `WritePrivateProfileStringA`, found through
   the drives (a name without a folder in the Windows folder), sections
@@ -205,7 +295,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   `PtInRegion`, `RectInRegion`, `EqualRgn`, `GetRegionData` and
   `ExtCreateRegion` (its transform not applied). A region is kept as
   Windows gives it back: rectangles that don't overlap, in bands from the
-  top. `SelectClipRgn` is taken, but drawing isn't clipped by it.
+  top. `SelectClipRgn` clips a context to the region's bounds (above).
 - **TrueType fonts a program adds** (`win32_fonts.cpp`):
   `CreateFontIndirectA` as `CreateFontA`. `AddFontResourceA` reads the
   file through the drives and adds its face (its name table's family
@@ -223,12 +313,6 @@ C++ library have pages of their own ([directx.md](directx.md),
   `RemoveFontResourceA` succeeds and keeps the face; `EnumFontFamiliesA`
   lists none, so a program keeps the `LOGFONT` it would have taken from
   one; a face no file added is in the built-in font.
-- **`win32_mmio.cpp`: WINMM's multimedia files**, for reading:
-  `mmioOpenA`, `mmioRead`, `mmioSeek`, `mmioClose`, and RIFF chunks found
-  and left with `mmioDescend` and `mmioAscend`. A form type of 0 matches
-  any RIFF or LIST, which Wheel of Fortune 2003 needs. A program's own
-  I/O procedure, a memory file and writing aren't stood in for: opening
-  one fails.
 - **`win32_vfw.cpp`: Video for Windows' codecs.** `ICLocate`,
   `ICSendMessage` and `ICClose`, with Indeo Video 5 (`IV50`) as the only
   codec, on Reluva's decoder ([indeo5.md](../video/indeo5.md)):
@@ -275,6 +359,10 @@ C++ library have pages of their own ([directx.md](directx.md),
     `WM_KEYDOWN`/`WM_KEYUP` with the scan code in lParam).
   - They also update the pointer (within `ClipCursor`'s rectangle) and
     what `GetKeyState` and `GetAsyncKeyState` report.
+  - With `setCursorMessages`, a move first posts `WM_SETCURSOR` to the
+    window under the pointer, unless it holds the capture, as Windows
+    sends it before `WM_MOUSEMOVE`. It's off unless asked for, as the
+    programs hosted before didn't need it.
   - `rawInput` listeners (DirectInput) hear the same movements, buttons
     and keys.
 - Threads (`_beginthread`) take turns with the main thread, so no two
@@ -311,7 +399,13 @@ a host folder:
 - a CD drive is read-only, with its label and serial;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
-  drives, volume labels, free space and read-only file mappings;
+  drives, volume labels, free space and file mappings, a view mapped
+  for writing put back into its file when flushed or let go;
+- the shell's folders (`SHGetFolderPathA`, in `SHELL32.dll` and in
+  `SHFOLDER.DLL` for programs that load it by name) are as on Windows 98
+  with one user: My Documents is `C:\My Documents`, made among the
+  writes when the call asks (`CSIDL_FLAG_CREATE`), and `S_FALSE` when
+  it's missing and not made; a folder it doesn't know is `E_INVALIDARG`;
 - handles are kernel objects (`addHandle`, `object<T>`), from 0x10000000;
 - `COM1` to `COM9` are devices the engine provides (`openSerialPort`, a
   `DeviceObject`), read plainly or overlapped: an overlapped read with
@@ -351,7 +445,11 @@ executable's entry point on the main thread until it ends the process.
 - a DLL loaded before the EXE (one it imports) that asks for the EXE's
   place is put elsewhere, as Windows loads the program first: Jedi
   Knight's `SMACKW32.DLL` asks for 0x400000, as `JK.EXE` does, which has
-  no relocations;
+  no relocations. The EXE's place is what the engine gives from its
+  header (`setProgramArea`), or else 0x400000 and the 12 MB after it, a
+  guess wide enough for any program: LEGO Alpha Team gives its own, as
+  its `NiDirect3d.dll` asks for 0x6f0000, past `LEGOATeam.exe`'s 60 KB,
+  and Windows leaves it there;
 - its name, folder and command line are set by the engine (`setProgram`,
   `setCommandLine`);
 - zero-filled sections are left as zeros whatever raw size the file
@@ -390,6 +488,8 @@ executable's entry point on the main thread until it ends the process.
   taken and released and a named mutex found again; a file read, moved
   through and written with the 16-bit functions; `VirtualQuery` in a
   block and beyond memory.
+- `testCursors` checks `SetCursor`, the `WM_SETCURSOR` a move posts,
+  and `DefWindowProcA`'s answer to it, from a window and from a child.
 - `testInput` checks the messages input becomes, double clicks, key
   states and `ClipCursor`. It also checks DirectInput's mouse (its state,
   its movement since the last read, its buffer) and keyboard.
@@ -422,8 +522,16 @@ executable's entry point on the main thread until it ends the process.
   `common.unit.indeo` decompresses an Indeo 5 frame through the codec
   stand-ins, whole and an area of it scaled.
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, and a serial port read plainly and
-  overlapped.
+  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
+  serial port read plainly and overlapped.
+- `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
+  - atoms, `FormatMessageA`, a DOS date and an INI file read;
+  - a message posted to another thread kept from this one's, a
+    notification sent at once, the thread's windows listed, properties,
+    `MapWindowPoints` and the display's mode;
+  - `FillRect` and `PatBlt` within a clipping rectangle and by a window
+    origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
+  - [MCIWnd](mciwnd.md) playing a movie.
 
 ## Used by
 
@@ -443,3 +551,6 @@ executable's entry point on the main thread until it ends the process.
 - **`artech`**: Wheel of Fortune 2003's whole program, on drives, with
   host threads, in a trial of how far it gets
   ([hosting.md](../../engines/artech/games/wof2003/systems/hosting.md)).
+- **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
+  host threads, each with its own windows and messages
+  ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).

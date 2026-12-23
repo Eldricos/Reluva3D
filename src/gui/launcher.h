@@ -3,18 +3,31 @@
 
 #pragma once
 
+#include "gui/binding_capture.h"
+#include "gui/library_view.h"
+#include "gui/system_info.h"
+
 #include "common/config.h"
+#include "common/settings.h"
+#include "backends/platform/sdl3/sdl_system.h"
+#include <SDL3/SDL.h>
 #include "common/detection.h"
 #include "engines/engine.h"
 
 #include <atomic>
+#include <chrono>
 #include <filesystem>
+#include <functional>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <optional>
 #include <string>
+#include <string_view>
 #include <thread>
 #include <vector>
+
+struct ImVec2;
 
 namespace reluva {
 
@@ -65,23 +78,245 @@ public:
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
     /** Where imported games go by default (a folder each). */
-    void setLibraryDir(std::filesystem::path dir) { _libraryDir = std::move(dir); }
+    void setLibraryDir(std::filesystem::path dir);
     /** Adds `extension`'s buttons and windows; it must outlive the launcher's use of it. */
     void setExtension(LauncherExtension *extension) { _extension = extension; }
 
 private:
     void drawUi(std::optional<GameTarget> &launch, bool &quit);
+    void refreshResumeSaves(const GameTarget &target, bool force);
+    void finishResumeScan();
+    void stopResumeScan();
+    void drawResumePicker(std::optional<GameTarget> &launch, bool busy);
+    bool launchResume(const GameTarget &target, const std::string &id, std::optional<GameTarget> &launch);
+    std::optional<GameTarget> _resumeContext;
+    std::optional<GameTarget> _resumeScanContext;
+    std::thread _resumeThread;
+    std::atomic<bool> _resumeDone{false};
+    std::vector<SavedGameInfo> _resumeScanResult;
+    std::string _resumeScanError;
+    bool _resumePendingRefresh = false;
+    std::vector<SavedGameInfo> _resumeSaves;
+    std::chrono::steady_clock::time_point _resumeNextScan{};
+    std::string _resumeError;
+    std::string _resumePickerTarget;
+    std::string _resumeChoice;
+    bool _resumePickerOpen = false;
     void handlePickedFolder();
+    // A copy, import, move, migration or folder pick is under way, so the
+    // library must stay as it is: no launching, adding or maintenance.
+    bool libraryBusy() const;
+    // `target`'s folder moved or changed: what was found in it (options,
+    // size, whether it's there) is looked for again.
+    void forgetFolderFacts(const std::string &target);
+    // Saves the settings; if that fails, puts `before` back and gives the
+    // reason in `message`. True when saved.
+    bool saveOrRestore(const Config &before, std::string &message);
+    // The library's column widths into the settings; saving them too, and
+    // saying so if that fails.
+    void storeColumnWidths();
+    void saveColumnWidths();
+    // Where each game's own files (settings, saves, screenshots) go, a
+    // folder per target.
+    std::filesystem::path savesRoot() const { return _libraryDir.parent_path() / "games"; }
     void addGame(const DetectedGame &game, const std::string &path);
-    GameTarget targetFromConfig(const std::string &name) const;
+    // Adds a game found by Add Game or a scan, unless it can't be played
+    // from its folder as it is: then asks for its discs (Discs Needed).
+    void addFoundGame(const DetectedGame &game, const std::string &path);
+    void drawDiscsNeeded();
+    void addDiscForImport(const std::string &disc);
+    void relocateToImport(const std::string &target);
+    // Locate Game's pick: `target` pointed at `path`, or Discs Needed opened
+    // when the game can't be played from there (unless !requireParts).
+    void locateTo(const std::string &target, const std::string &path, bool requireParts);
     // The target as stored, its description first brought up to date with
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
     void drawImport();
+    void drawMaintenance();
+    void handleMaintenancePick(const std::string &path);
+    enum class Pick;
+    void pickMaintenance(Pick purpose);
+    void startLibraryScan(const std::filesystem::path &root);
+    void updateMaintenance();
+    void startVerification();
+    bool _maintenanceIsScan = false;
+    bool _maintenanceResultOpen = false;
+    void openGameFolder(bool saves);
+    bool _moreOpen = false;
+    std::string _moreTarget;
+    std::string _duplicateTarget;
+    std::string _maintenanceMessage;
+    std::filesystem::path _maintenanceFolder; // Offered by the result's Open Folder; empty for none.
+    std::string _restoreSource;
+    std::string _restoreTarget;
+    bool _columnsOpen = false;
+    std::thread _maintenanceThread;
+    std::atomic<bool> _maintenanceRunning{false};
+    std::atomic<bool> _maintenanceDone{false};
+    std::atomic<bool> _maintenanceCancel{false};
+    std::vector<std::pair<DetectedGame, std::string>> _scanResults;
+    std::vector<bool> _scanSelected;
+    // Why each one found can't be added as it is (MetaEngine::missingParts), or "".
+    std::vector<std::string> _scanMissing;
+    bool _scanOpen = false;
+    std::string _maintenanceResult;
+    std::map<std::string, uint64_t> _installSizes;
+    std::map<std::string, bool> _columnVisible;
+    void startSizeScan();
+    void finishSizeScan();
+    void drawColumnSettings();
+    void drawLibraryToolbar(const std::vector<std::string> &targets);
+    void drawGameContext(const std::string &target);
+    void drawCollectionsWindow();
+    void saveCollections();
+    void saveLibraryFilters();
+    void drawLibraryFolders();
+    void drawMoveGame();
+    void startMoveGame();
+    void finishMoveGame();
+    // Saves the library folders; puts them back as `previous` and
+    // `previousDefault` say, settings too, if saving fails.
+    void saveLibraryFolders(const std::vector<std::string> &previous, const std::string &previousDefault);
+    void startUpdateCheck(bool manual);
+    void finishUpdateCheck();
+    void drawDesktopSettings();
+    void drawAppearanceSettings();
+    void applyAppearance();
+    void restoreLauncherWindow();
+    void rememberLauncherWindow();
+    void saveLauncherSession();
+    bool hideToTray();
+    void destroyTray();
+    void drawRemoveConfirmation();
+    void drawResetConfirmation();
+    std::string _resetTarget; // The game whose settings Reset is asking about; empty for none.
+    void drawScreenshotGallery();
+    void drawLogViewer();
+    void drawSystemInformation();
+    // Sets a player's choice and saves it; if the save fails, puts the old
+    // value back (none, if it had none) and says why.
+    // With no `value`, the key is unset.
+    bool saveSetting(const std::string &section, const std::string &key, const std::optional<std::string> &value);
+    // Saves a diagnostic report, about `target`'s game too unless it's empty, and says where.
+    void saveDiagnosticReport(const std::string &target);
+    bool _systemInfoOpen = false;
+    std::vector<sysinfo::Section> _systemInfo; // Gathered on opening and on Refresh.
+    bool _logsOpen = false;
+    std::string _logsTarget;
+    std::filesystem::path _logChosen;
+    std::filesystem::path _logLoaded;
+    std::vector<std::string> _logLines;
+    bool _logCut = false; // Whether the loaded log's start was left out, being large.
+    char _logFilter[128]{};
+    std::string _logFilterApplied;   // The filter _logVisible was made for.
+    std::vector<size_t> _logVisible; // Indexes of _logLines that match the filter.
+    bool _screenshotsOpen = false;
+    std::string _screenshotsTarget;
+    std::filesystem::path _screenshotSelected;
+    std::filesystem::path _screenshotLoaded;
+    SDL_Texture *_screenshotPreview = nullptr;
+    bool _screenshotDelete = false;
+    std::string _removeTarget;
+    bool _removeShortcuts = true; // Remove's choice to delete the game's recorded shortcuts too.
+    std::string _lastSelected;
+    int _windowX = 0;
+    int _windowY = 0;
+    int _windowW = 0;
+    int _windowH = 0;
+    bool _windowPositionValid = false;
+    bool _windowMaximized = false;
+    bool _trayHidden = false;
+    bool _trayRestore = false;
+    bool _trayQuit = false;
+    SDL_Tray *_tray = nullptr;
+    std::string _theme = "dark";
+    float _customAccent[3] = {0.26f, 0.52f, 0.85f};
+    float _customBackground[3] = {0.08f, 0.09f, 0.11f};
+    float _customText[3] = {0.94f, 0.94f, 0.94f};
+    std::string _detailsScrollTarget;
+    float _sidebarWidth = 240.0f;
+    float _interfaceScale = 1.0f;
+    float _customPanel[3] = {0.12f, 0.13f, 0.16f};
+    float _customSelection[3] = {0.19f, 0.36f, 0.62f};
+    float _customButton[3] = {0.20f, 0.30f, 0.45f};
+    float _dpiScale = 1.0f;
+    bool _appearanceDirty = false;
+    bool _minimizeToTray = false;
+    void drawPortableMigration(bool &quit);
+    bool _portableChoiceOpen = false;
+    bool _portableMigrationRunning = false;
+    bool _portableRestartRequired = false;
+    std::thread _portableThread;
+    std::atomic<bool> _portableDone{false};
+    std::atomic<bool> _portableCancel{false};
+    std::string _portableError;
+    std::vector<std::string> _libraryFolders;
+    std::string _defaultLibrary;
+    bool _libraryFoldersOpen = false;
+    bool _moveOpen = false;
+    std::string _moveTarget;
+    std::string _moveLibrary;
+    std::filesystem::path _moveSource;
+    std::filesystem::path _moveDestination;
+    std::thread _moveThread;
+    std::atomic<bool> _moveRunning{false};
+    std::atomic<bool> _moveDone{false};
+    std::atomic<bool> _moveCancel{false};
+    std::string _moveError;
+    // Whether the move may delete the old copy: Reluva made it (checked again
+    // once copied), and how it was when copying began.
+    bool _moveOwned = false;
+    std::optional<std::string> _moveSourceState;
+    bool _moveMarked = false; // the copy holds its owner marker
+    std::thread _updateThread;
+    std::atomic<bool> _updateDone{false};
+    std::atomic<bool> _updateCancel{false};
+    bool _updateAvailable = false;
+    bool _updateManual = false;
+    bool _updateRunning = false;
+    bool _updateSuccess = false;
+    std::chrono::steady_clock::time_point _nextUpdatePoll{};
+    bool _updateNotice = false;
+    std::string _updateResult;
+    std::string _updateMessage;
+    bool _portableAtStartup = false;
+    bool _rememberFilters = true;
+    std::map<std::string, float> _columnWidths;
+    int _tableRevision = 0;
+    bool _widthsDirty = false;
+    char _renameCollection[128]{};
+    std::string _renameFrom;
+    // What the toolbar narrows the list to now.
+    library::FilterState libraryFilter() const;
+    // Draws with the draw list only, at pos, so the cursor stays where the caller's items left it.
+    void drawLibraryIcon(const std::string &target, const std::string &label, const ImVec2 &pos, float size,
+                         bool available);
+    std::string _libraryView = "details";
+    bool _favouritesFirst = false;
+    bool _favouritesOnly = false;
+    char _librarySearch[256]{};
+    std::map<std::string, std::string> _libraryFilters;
+    std::vector<std::string> _collections;
+    std::string _activeCollection;
+    bool _collectionsOpen = false;
+    char _collectionName[128]{};
+    std::string _collectionError;
+    std::string _collectionEdit;
+    std::thread _sizeThread;
+    std::atomic<bool> _sizeCancel{false};
+    std::atomic<bool> _sizeDone{false};
+    std::map<std::string, uint64_t> _sizeResults;
+    std::chrono::steady_clock::time_point _nextSizeScan{};
+    std::map<std::string, GameTitleInfo> _columnTitles;
+    std::map<std::string, std::string> _columnLanguages;
     void startImport();
     void finishImport();
 
+    // Asks the system for a folder, for `purpose`; handlePickedFolder takes
+    // the answer on a later frame.
+    void openFolderDialog(Pick purpose);
     static void pickFolderCallback(void *userdata, const char *const *files, int filter);
 
     SdlSystem &_sys;
@@ -91,15 +326,31 @@ private:
     std::string _selected;
     std::string _status;
 
-    // The folder dialog answers on another thread.
-    std::mutex _pickMutex;
-    std::optional<std::string> _pickedFolder;
-    std::optional<std::string> _pickError;
-    std::atomic<bool> _pickInProgress{false};
+    // SDL may answer after the launcher has been destroyed. The callback owns
+    // a separate reference to this state, never a pointer to the launcher.
+    struct PickState {
+        std::mutex mutex;
+        std::optional<std::string> folder;
+        std::optional<std::string> error;
+        std::atomic<bool> pending{false};
+    };
+    std::shared_ptr<PickState> _pickState = std::make_shared<PickState>();
 
     // Folder with several matches, waiting for the user to choose one.
     std::string _pendingPath;
     std::vector<DetectedGame> _pendingChoices;
+
+    // A game Add Game or Locate Game found that needs its discs to be
+    // played: the engine's reason, what went wrong with a disc picked for
+    // it, and for Locate Game the entry the import is to be pointed at.
+    struct DiscsNeeded {
+        DetectedGame game;
+        std::string path;
+        std::string reason;
+        std::string problem;
+        std::string locateTarget;
+    };
+    std::optional<DiscsNeeded> _discsNeeded;
 
     // What the next folder picked is for.
     enum class Pick {
@@ -107,8 +358,18 @@ private:
         kImportSource,
         kImportDestination,
         kPatchForImport,
-        kPatchForGame
+        kPatchForGame,
+        kExpansionForGame,
+        kLocateGame,
+        kScanGames,
+        kBackupGame,
+        kRestoreGame,
+        kExportLibrary,
+        kImportLibrary,
+        kAddLibraryFolder,
+        kDiscForAdd
     } _pickFor = Pick::kAddGame;
+    std::string _pickedGameTarget; // the game the folder or file being picked is for
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
 
@@ -117,6 +378,9 @@ private:
     std::filesystem::path _libraryDir;
     std::optional<ImportPlan> _importPlan;
     std::vector<ImportPlan> _importLanguages;
+    // The library entry an import is for, from Locate Game's Discs Needed:
+    // pointed at the imported folder instead of a new entry added.
+    std::string _importLocateTarget;
     size_t _importLanguage = 0;
     std::string _importSource;
     std::filesystem::path _importDest;
@@ -128,31 +392,137 @@ private:
     std::atomic<uint64_t> _importTotal{0};
     std::mutex _importMutex;
     std::string _importError;
-    // Applying a patch to a game already added (into its own folder),
-    // rather than importing a new one.
+    // Applying a patch or an expansion to a game already added (into its
+    // own folder), rather than importing a new one.
     std::string _patchTarget;
 
     // The selected game's options (MetaEngine::options), found again when
     // the selection or its folder's contents may have changed.
     std::string _optionsFor;
     std::vector<GameOption> _options;
-    void drawOptions();
+    /** The selected game's own options, read again when Game Settings shows another game. */
+    void loadOptions();
+    void drawOptionList();
+    void drawGameSettingsWindow();
+    void drawControllerProfiles();
+    void drawAssignedInputMonitor();
+    void drawInputBindings();
+    /** How one of the launcher's own windows is sized. */
+    enum class WindowSize {
+        kLarge, ///< most of the launcher (layout::largeWindowWidth)
+        kFit,   ///< its content's height, at a given width
+    };
+    /**
+     * Begins one of the launcher's own windows: centred, its size set by
+     * `size`, over a dimmed launcher. Only the newest one open takes input;
+     * Escape closes it. Always followed by ImGui::End.
+     * @param width for kFit, unscaled
+     */
+    bool beginWindow(const char *name, bool *open, WindowSize size, float width = 0);
+    /** Drops the windows not drawn this frame and keeps the dimming under the newest. */
+    void finishWindows();
+    /**
+     * Add Binding's popup: listens for one input for the action
+     * _bindingCapture names, on the devices of the player _bindingPlayer,
+     * and binds it with `assign`. Escape or Cancel stops it with `cancel`.
+     */
+    void drawBindingCapture(const std::vector<InputAction> &actions, const GameplayCapabilities &capabilities,
+                            int players, const std::function<void(const std::string &)> &assign,
+                            const std::function<void()> &cancel);
+    bool _controllerProfilesOpen = false;
+    std::string _editingProfile;
+    std::string _monitorDevice;
+    std::string _identifySection;
+    std::string _identifyKey;
+    SdlSystem::ControllerPreview _profilePreview;
+    SdlSystem::ControllerPreview _assignedPreview[2];
+    settings::AnalogueFilter _assignedFilter[2];
+    std::map<std::string, std::string> _assignedFilterSettings[2];
+    int _assignedFilterFrame[2] = {-1, -1};
+    SdlSystem::ForceCapabilities _forceCapabilities;
+    std::string _forceCapabilityDevice;
+    std::string _forceTestMessage;
+    std::string _forceTestMessageDevice;
+    std::string _assignedMonitorTarget;
+    bool _assignedMonitorOpen = false;
+    bool _identifyArmed = false;
+    bool _gearCaptureArmed = false;
+    int _gearCaptureSelector = -1;
+    std::string _gearCaptureDevice;
+    std::string _gearCaptureSection;
+    std::string _gearCaptureMessage;
+    int _calibrationStep = -1;
+    int _calibrationSteeringAxis = -1;
+    std::string _calibrationDevice;
+    std::string _calibrationProfile;
+    std::vector<float> _calibrationRest;
+    std::map<std::string, std::string> _calibrationValues;
+    std::string _calibrationError;
+    settings::StableAxes _calibrationSamples;
+    int _calibrationSampleFrame = -1;
+    int _calibrationSampleStep = -1;
+    settings::StablePosition _shifterCapture[2];
+    std::string _shifterCaptureIdentity[2];
+    int _shifterCaptureFrame[2] = {-1, -1};
+    char _newProfileName[80]{};
+    bool _inputBindingsOpen = false;
+    std::vector<std::string> _windows;      // the launcher's own windows open, oldest first
+    std::vector<std::string> _windowsDrawn; // those begun this frame
+    std::string _windowsFront;              // the one the dimming was last put under
+    std::string _bindingsTarget;
+    std::string _bindingCapture;  // the binding key Add Binding is listening for, "" when it isn't
+    int _bindingPlayer = 0;       // whose controllers Add Binding listens to
+    bool _bindingResting = false; // the devices' rest samples below are taken
+    // Each device's sample when listening began, by device key; what's held
+    // in it is ignored until it's let go and used again.
+    std::map<std::string, GamepadState> _bindingRest;
+    std::map<std::string, capture::Device> _bindingDeviceRest;
+    std::map<std::string, SdlSystem::ControllerPreview> _bindingPreview;
+    int _bindingModifierCandidate = 0;
+    std::string _bindingError;
+    std::string _bindingErrorFor; // the binding key the error is about, shown beside it
+    std::map<std::string, std::string> _pendingBindings;
+    /** Controller assignments, profiles and actions for a level of the settings. */
+    void drawControllerSettings(const std::string &section, const std::string &engineId,
+                                const GameplayCapabilities *capabilities);
+    void drawGameplaySettings(const std::string &section, const std::string &engineId,
+                              const GameplayCapabilities *capabilities);
+    bool _gameSettingsOpen = false;
+    std::string _gameSettingsTarget;
     // Every game's options, for the list (found once per game).
     std::map<std::string, std::vector<GameOption>> _listOptions;
     std::string listLabel(const std::string &name);
+    SDL_Texture *gameIcon(const std::string &name);
+    void cacheGameIcon(const std::string &name, const std::filesystem::path &source);
+    std::filesystem::path iconCachePath(const std::string &name) const;
+    std::map<std::string, SDL_Texture *> _gameIcons;
+    bool gameAvailable(const std::string &name) const;
+    void refreshAvailability();
+    std::map<std::string, bool> _available;
+    std::map<std::string, GameAddons> _addons;
+    std::map<std::string, std::string> _missingContent; // MetaEngine::missingContent, for games found
+    std::chrono::steady_clock::time_point _nextAvailabilityCheck{};
+    int _sortColumn = 0;
+    bool _sortAscending = true;
 
     // Settings at three levels (common/settings.h): for every game, for an
     // engine's games, and with each game. The Settings window edits the
-    // first two; the selected game's own are shown with its options.
+    // first two; the Game Settings window edits the selected target.
     bool _settingsOpen = false;
     std::string _settingsEngine; // the engine whose games' settings the window shows; "" for every game
     void drawSettingsWindow();
     // One setting kept in `section`: its value there, or the one above it
     // (`engineId`'s, then every game's, then the default) when unset.
-    void drawSetting(const std::string &section, const std::string &engineId, const GameOption &option);
-    // `from`: where it comes from ("default", "every game's", "engine's").
+    // `button`, if given, goes beside the dropdown; returns whether it was pressed.
+    bool drawSetting(const std::string &section, const std::string &engineId, const GameOption &option,
+                     const char *button = nullptr);
+    // `option` with choices (asChoices); `from`: where its value comes from
+    // ("default", "every game's", "engine's").
     std::string inheritedValue(const std::string &section, const std::string &engineId, const GameOption &option,
-                               std::string *from = nullptr) const;
+                               std::string &from) const;
 };
+
+/** A configured game as the engines take it, its settings merged (Config::settingsFor); no save folder yet. */
+GameTarget targetFromConfig(const Config &config, const std::string &name);
 
 } // namespace reluva

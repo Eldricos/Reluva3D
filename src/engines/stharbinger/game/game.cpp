@@ -50,12 +50,25 @@ int Game::run(int startScene) {
         std::printf("%s", kHelp);
     // The game starts with its menu unless a scene was asked for. The original
     // skips the menu on its very first run and goes straight to the intro; so
-    // does "Play exactly as the original".
+    // does "Play Exactly as the Original".
     std::string base = _system->getSavePath();
     std::error_code ec;
     bool firstRun = !base.empty() && !std::filesystem::exists(std::filesystem::path(base) / "dlas.ds9", ec);
     loadSettings();
-    if (startScene < 0 && firstRun && _vm->getOptions().original) {
+    const auto &resume = _vm->getOptions().resumeSave;
+    if (!resume.empty()) {
+        const auto saves = localSaves(base);
+        if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == resume; }))
+            fatal("Requested Harbinger save is unavailable or incompatible");
+        draw::create(_screen, kScreenWidth, kScreenHeight);
+        draw::create(_cleanScreen, kScreenWidth, kScreenHeight);
+        draw::create(_background, kScreenWidth, kScreenHeight);
+        if (!_cursorsLoaded)
+            loadCursors();
+        applyPalette();
+        if (!loadGame(resume, true))
+            fatal("Cannot restore requested Harbinger save");
+    } else if (startScene < 0 && firstRun && _vm->getOptions().original) {
         int opening = _vm->findScene("OPENING");
         start(opening < 0 ? 0 : opening);
         saveSettings();
@@ -75,6 +88,8 @@ int Game::run(int startScene) {
         while (_system->pollEvent(event))
             handleEvent(event);
 
+        if (_quit || _vm->shouldQuit())
+            break;
         uint32_t now = _system->getMillis();
         int steps = 0;
         while (int32_t(now - _nextStepTime) >= 0 && steps < 10) {
@@ -270,6 +285,10 @@ int Game::findHotspotAt(int x, int y) const {
 }
 
 void Game::handleEvent(const InputEvent &event) {
+    if (event.type == InputEvent::kFocusLost || event.type == InputEvent::kFocusGained) {
+        _arcadeLeft = _arcadeRight = false;
+        return;
+    }
     if (_credits.active) {
         // Esc ends the scroll.
         if (event.type == InputEvent::kQuit)

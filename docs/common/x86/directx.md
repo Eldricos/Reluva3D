@@ -189,7 +189,7 @@ does ([glide.md](../graphics/glide.md#the-gpu-backend)), through
 `gfx::Compute` on a GPU device of its own. Where there's none, the first
 draw finds out, says so in the process's output (as it names the GPU when
 there is one), and `drawThreads` becomes `kAuto`. LEGO Island uses it unless
-its *3D drawn by* setting is *The processor*; `reluva-tool legoisland run -gpu`
+its *3D Drawn By* setting is *The Processor*; `reluva-tool legoisland run -gpu`
 does too.
 
 - **Set-up on the CPU, as the software one does it** (`Draw::rasterize`'s

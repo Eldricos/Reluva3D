@@ -21,6 +21,7 @@
 #include "tests/engines/botf/unit/helpers.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <cstdint>
@@ -442,9 +443,16 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/botf/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and stbof.res.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("botf", "botf", tmp, "sfx.snd", "stbof.res");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("botf.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

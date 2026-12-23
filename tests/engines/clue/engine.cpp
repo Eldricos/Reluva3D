@@ -24,6 +24,7 @@
 #include "tests/engines/clue/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
@@ -280,9 +281,9 @@ void makeInstall(const std::filesystem::path &dir) {
     test::writeFile(classic / "Video" / "deal.avi", movie(6));
 }
 
-Event key(uint32_t k) {
+Event key(uint32_t k, EventType type = EventType::kKeyDown) {
     Event e;
-    e.type = EventType::kKeyDown;
+    e.type = type;
     e.key = k;
     return e;
 }
@@ -372,6 +373,7 @@ void engineTest(const std::filesystem::path &tmp) {
     click(17, 29); // Start
     t += 3000;     // loading, the deal
     sys.inputs.push_back({t, key(key::kEscape)});
+    sys.inputs.push_back({t, key(key::kEscape, EventType::kKeyUp)}); // let go, as a keyboard does
     t += 1000;
     click(35, 0, kOverX, kOverY); // Save
     click(36, 2, kOverX, kOverY); // the first slot
@@ -379,6 +381,7 @@ void engineTest(const std::filesystem::path &tmp) {
     t += 500;
     click(36, 1, kOverX, kOverY); // Save
     sys.inputs.push_back({t, key(key::kEscape)});
+    sys.inputs.push_back({t, key(key::kEscape, EventType::kKeyUp)});
     t += 1000;
     click(35, 3, kOverX, kOverY); // Exit
     click(44, kOk, kOverX, kOverY);
@@ -434,9 +437,18 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/clue/engine.cpp");
 }
 
+// Verify Game Files: the whole install passes; Clue.exe gone and a drive
+// overwritten are each named, and the other drives aren't.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp);
+    test::checkVerifyGameFiles("clue", "clue", tmp, "Clue.exe", "Data/Classic/Resource/test.res",
+                               "Data/Classic/Resource/floors.a");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("clue.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

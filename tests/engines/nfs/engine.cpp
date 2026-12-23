@@ -34,6 +34,7 @@
 #include "tests/engines/nfs/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <algorithm>
 #include <filesystem>
@@ -295,6 +296,22 @@ void engineTest(const stdfs::path &tmp) {
 
     readFormats(install, folders.cd, rec);
 
+    // Without its CD the game won't start: the install alone isn't added,
+    // the install with the CD beside it (or merged in, as an import has it) is.
+    if (!engine->missingParts("nfs3", install, {}).empty())
+        test::fail("the install with its CD beside it is said to need it");
+    const stdfs::path alone = tmp / "alone" / "Need For Speed III";
+    stdfs::create_directories(alone);
+    stdfs::copy(install, alone, stdfs::copy_options::recursive);
+    if (engine->missingParts("nfs3", alone, {}).empty())
+        test::fail("the install without its CD isn't said to need it");
+    if (!engine->missingParts("nfs3", alone, {{"cdpath", (tmp / "NFS3-CD").string()}}).empty())
+        test::fail("the install with cdpath naming its CD is said to need it");
+    if (!engine->missingParts("nfs3", tmp / "NFS3-CD", {}).empty())
+        test::fail("the CD alone is said to need the CD");
+    if (!engine->missingParts("nfs2se", alone, {}).empty())
+        test::fail("NFS III's reason is given for NFS II SE");
+
     // Played in the viewer: each page in turn (Tab), with the keys its page
     // takes, then back to the launcher.
     // Played from the test's folder with the install named relative to it,
@@ -305,9 +322,14 @@ void engineTest(const stdfs::path &tmp) {
         explicit InFolder(const stdfs::path &dir) { stdfs::current_path(dir); }
         ~InFolder() { stdfs::current_path(was); }
     } inTmp(tmp);
-    GameTarget target{
-        "nfs3",        "nfs", found.empty() ? "nfs3" : found[0].gameId, "Need for Speed III", "Need For Speed III",
-        tmp / "saves", {}};
+    GameTarget target{"nfs3",
+                      "nfs",
+                      found.empty() ? "nfs3" : found[0].gameId,
+                      "Need for Speed III",
+                      "Need For Speed III",
+                      tmp / "saves",
+                      {},
+                      {}};
     PlayingSystem sys;
     uint64_t at = 200;
     for (int page = 0; page < 12; ++page) {
@@ -336,12 +358,21 @@ void engineTest(const stdfs::path &tmp) {
     // The game, as reluva runs it: the Play page alone, Tab going to the
     // game rather than to a viewer's page. The stand-in executable can't
     // start, which ends the run with why.
+    // A copy of a race's music the game left (GameData/temp.mus) goes as
+    // the page does; what else it wrote stays.
+    const stdfs::path written = tmp / "saves" / "game";
+    touch(written / "GameData" / "temp.mus");
+    touch(written / "FeData" / "config" / "config.dat");
     PlayingSystem player;
     player.inputs.push_back({200, keyDown(key::kTab)});
     player.inputs.push_back({400, Event{EventType::kReturnToLauncher}});
     const Error gameErr = engine->create(player, target)->run();
     if (!gameErr || gameErr.message.find("Couldn't start the game") == std::string::npos)
         test::fail("the game's run: " + (gameErr ? gameErr.message : std::string("ok")));
+    if (stdfs::exists(written / "GameData" / "temp.mus"))
+        test::fail("the game's copy of a race's music is left in its save folder");
+    if (!stdfs::exists(written / "FeData" / "config" / "config.dat"))
+        test::fail("the game's settings went from its save folder");
     if (player.titles != std::vector<std::string>{"Reluva - Need for Speed III: Hot Pursuit"}) {
         std::string titles;
         for (const std::string &t : player.titles)
@@ -418,7 +449,7 @@ void nfs2seTest(const stdfs::path &tmp) {
         explicit InFolder(const stdfs::path &dir) { stdfs::current_path(dir); }
         ~InFolder() { stdfs::current_path(was); }
     } inTmp(tmp);
-    GameTarget target{"nfs2se", "nfs", "nfs2se", "Need for Speed II SE", "Need For Speed II SE", tmp / "saves", {}};
+    GameTarget target{"nfs2se", "nfs", "nfs2se", "Need for Speed II SE", "Need For Speed II SE", tmp / "saves", {}, {}};
 
     // The viewer: each page in turn, then back to the launcher.
     PlayingSystem sys;
@@ -458,10 +489,17 @@ void nfs2seTest(const stdfs::path &tmp) {
               "tests/engines/nfs/engine.cpp");
 }
 
+// Verify Game Files checks the release's files and every viv under GameData.
+void verifyTest(const std::filesystem::path &tmp) {
+    makeGame(tmp);
+    test::checkVerifyGameFiles("nfs", "nfs3", tmp / "Need For Speed III", "nfs3.exe", "GameData/CarModel/Diab/car.viv");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("nfs.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                                             {"nfs2se", [](const std::filesystem::path &tmp) { nfs2seTest(tmp); }},
+                                            {"verify game files", verifyTest},
                                         });

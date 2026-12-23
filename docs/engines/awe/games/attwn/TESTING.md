@@ -5,7 +5,8 @@
 ### Unit tests
 
 `awe.unit.attwn` (`tests/engines/awe/unit/attwn.cpp`), on files made in
-the test: recognising the game, its file names, unscrambling `.act`
+the test: recognising the game, Verify Game Files (its scenes and `.act`
+files read, a damaged one named), its file names, unscrambling `.act`
 ([formats/files.md](formats/files.md)), reading a scene
 ([formats/ac1.md](formats/ac1.md)), its own script words
 ([systems/script.md](systems/script.md)), its dialogue tables,
@@ -121,6 +122,13 @@ show is in [Last checked](#last-checked).
 - [ ] Each option changes at once and is kept after quitting: music and
       effects volumes, brightness, captions, shadows, animated water,
       fog, rain and lightning, anti-aliasing.
+
+### Game Controls
+
+- [ ] In the launcher's Game Controls, move Toggle Inventory, Quick Save
+      and Quick Load to other keys and to a controller's buttons: each
+      does its job from the new input, and I, F2 and F3 do nothing.
+      Escape still opens the menu, and P, S and L do nothing either way.
 
 ### Saving and loading
 

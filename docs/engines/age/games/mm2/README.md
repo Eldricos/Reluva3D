@@ -9,17 +9,61 @@ its code is in `src/engines/age/`.
 
 | Release | Recognised by | State |
 |---|---|---|
-| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Playable; the game-files test's records are made from it |
+| English, Windows (`Midtown2.exe` 1.00.3200) | `mm2core.ar` (MD5 `8ba3c06f784f6f7abff1d4b902ef3440`, 21,430,272 bytes) with `Midtown2.exe` | Partial: everything runs as a first version, with no playthrough by hand recorded ([TESTING.md](TESTING.md)); the game-files test's records are made from it |
 | Any other (other languages, the demo) | `mm2core.ar` and `Midtown2.exe` by name | Shown as "unknown release"; not checked |
 
 The install folder and the CD's `GAME` folder (the same files with
 upper-case names) are both found.
+
+### The install and the CD
+
+From listings of a retail CD and an install made from it (English), with
+the files' sizes and hashes; the Readme (`README.TXT`, `README.RTF`) and
+the booklet (`BOOKLET.PDF`) read for what they say.
+
+| File | Install | CD | What it is |
+|---|---|---|---|
+| `mm2core.ar`, `mm2tex.ar`, `mm2aud.ar`, `mmlang.dll`, `Midtown2.exe` | yes | `GAME/` | The game: Verify Game Files needs each, and for the English release the archives' and `mmlang.dll`'s sizes and hashes |
+| `mm2audex.ar` | typical install | `GAME/` | The other announcers (`aud11/as2`-`as5`, `al2`-`al6`) and 11 kHz copies of `mm2aud.ar`'s sounds; see below |
+| `logos.avi` | yes | `GAME/` | The opening movie |
+| `MM2HELP.HLP` | yes | `GAME/` | The help file, which the menus' Help shows |
+| `TROUBLE.RTF` | yes | `GAME/` | Troubleshooting |
+| `Booklet.pdf`, `Readme.rtf` | yes | top (`BOOKLET.PDF`, `README.RTF`) | The jewel case booklet (controls, the cities' maps, credits) and the Readme; the same bytes in both |
+| `README.TXT` | no | top | The Readme as plain text |
+| `EULA.RTF`, `UNINSTAL.EXE`, `SETUPENU.DLL`, `EBUEULA.DLL`, `EBUSetup.sem`, `00000409.016`, `00000409.256` | yes | some | The setup's |
+| `clcd16.dll`, `clcd32.dll`, `clokspl.exe`, `drvmgt.dll`, `MIDTOWN2.ICD`, `dplayerx.dll`, `blade.dll`, `badvideo.txt` | yes | `GAME/`, top | The copy protection's, the program's and DirectPlay's |
+| `Midtown2 Safe Mode.lnk`, `No Movie.lnk`, `No Sound.lnk`, `Redetect Video.lnk` | yes | no | Shortcuts starting the program its other ways |
+
+- **Minimum and typical installs.** The Readme asks for "250 MB for
+  minimum install option and 400 MB for typical install option". The
+  typical install above holds all four archives, 399 MB; without
+  `mm2audex.ar` (144 MB) they come to 255 MB, so the minimum install
+  most likely leaves that archive on the CD, where the game would read
+  it as it runs. Nothing else the game reads is near its size. This is
+  inferred from the sizes ([UNCONFIRMED.md](UNCONFIRMED.md#inferred)):
+  no minimum install has been listed.
+- **Without `mm2audex.ar`** Reluva plays as usual, with one announcer
+  for each city (`as1`, `al1`, which `mm2aud.ar` holds) and the 22 kHz
+  sounds: the launcher shows it as Missing Content, and Import Game from
+  the CD copies it.
+- **The program's shortcuts.** *No Movie* is the launcher's *Play
+  Opening Movie* turned off. *No Sound* is the master volume at 0.
+  *Midtown2 Safe Mode* and *Redetect Video* pick the original's
+  renderer, which Reluva doesn't use, so neither has a setting.
+- **Patches.** Microsoft's one update is the Windows XP compatibility
+  update of January 2002 (about 2 MB), which, as its notes are quoted,
+  fixed starting on Windows XP and some graphics chips: the program's
+  problems, and Reluva doesn't run the program. Its files aren't
+  recorded, so the launcher offers no patch (`addons` says unsupported).
+  The game had no expansion.
 
 ## Where it stands
 
 | Part | State |
 |---|---|
 | Detection | Midtown Madness 2: the English Windows release by `mm2core.ar`'s hash (install folder or the CD's `GAME` folder); other releases by file names, shown as "unknown release" |
+| Import | done: *Import Game...* copies the CD's `GAME` folder, or the install, whole, the CD's setup left out, with the booklet and Readme from the CD's top ([Import for more games](../../../../gameplay-integration.md#import-for-more-games)); not tried with a real CD |
+| Launcher | Verify Game Files (every file above the game needs), Missing Content (`mm2audex.ar`), Manual and Documents (the booklet, help file, Readme and troubleshooting), the window title's version for the English release, *Play Opening Movie*, Game Controls synced with the game's own, driving devices, manual pause in local races, the frame cap at 60-120 ([TESTING.md](TESTING.md#the-launcher-by-hand)) |
 | Archives | done: `.ar` ([ar.md](formats/ar.md)); all 13,288 retail files read. Every `.ar` in the game folder is mounted, loose files over them (`filesystem.cpp`); `reluva-tool age ar-list` and `ar-extract` |
 | Textures | done: `.tex` in its four formats ([tex.md](formats/tex.md)); all 3,665 retail textures decode; the flags' meanings still to work out; `reluva-tool age tex-info` |
 | Models | done: `.pkg` meshes, shaders with their paint jobs, placed models, and `.mtx` part placements ([pkg.md](formats/pkg.md)); 1,034 of 1,040 retail models load (the 6 that don't are unused); `reluva-tool age pkg-info` |
@@ -39,7 +83,9 @@ The opening movie, `logos.avi` (Indeo 5), is played by Reluva's own Indeo
 ## Using it
 
 - Add the game's install folder (the one holding `Midtown2.exe` and
-  `mm2core.ar`) in the launcher, or import it from the CD.
+  `mm2core.ar`) in the launcher, or import it (*Import Game...*): from
+  the CD, its `GAME` folder is copied whole, or from the install, the
+  folder.
 - The game needs Reluva's 3D renderer: without a GPU the race screen
   says so.
 - The keys are the game's, changeable in its Options (Control): the

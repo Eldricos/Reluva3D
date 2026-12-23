@@ -1322,12 +1322,149 @@ void Play::openLoser() {
 
 // Clicks
 
+namespace {
+
+// The moves, as the original's arrows (Shift+ too: it moves faster, below);
+// on a controller the right stick and the pad, as the left moves the pointer.
+std::vector<input::Action> cameraMoves() {
+    return {{"camera_left",
+             "Camera Left",
+             "board",
+             {"key:LeftArrow", "key:Shift+LeftArrow", "axis:2-", "pad:GamepadDpadLeft"},
+             false},
+            {"camera_right",
+             "Camera Right",
+             "board",
+             {"key:RightArrow", "key:Shift+RightArrow", "axis:2+", "pad:GamepadDpadRight"},
+             false},
+            {"camera_up",
+             "Camera Up",
+             "board",
+             {"key:UpArrow", "key:Shift+UpArrow", "axis:3-", "pad:GamepadDpadUp"},
+             false},
+            {"camera_down",
+             "Camera Down",
+             "board",
+             {"key:DownArrow", "key:Shift+DownArrow", "axis:3+", "pad:GamepadDpadDown"},
+             false}};
+}
+
+// Held with a move, four times the step, as Shift is in the original.
+input::Action cameraFaster() {
+    return {"camera_fast", "Camera Faster", "board", {"key:LeftShift", "key:RightShift", "pad:GamepadR1"}, false};
+}
+
+} // namespace
+
+std::vector<input::Action> Play::inputActions() {
+    auto actions = cameraMoves();
+    actions.push_back(cameraFaster());
+    return actions;
+}
+
+void Play::configureInput(const std::map<std::string, std::string> &settings) {
+    // The moves in resolvers cleared for each event, faster in one of its
+    // own that keeps what's held.
+    auto actions = cameraMoves();
+    for (auto &action : actions)
+        action.exclusive = true;
+    _cameraFast.configure({cameraFaster()}, settings);
+    _cameraFast.setContext("board");
+    _cameraInput.configure(actions, settings);
+    _cameraEvents.configure(actions, settings);
+    _cameraHeldEvents.configure(actions, settings);
+    _cameraHeldEvents.setContext("board");
+    _cameraEventGate.clear();
+    _cameraPadGate.clear();
+    _cameraConfigured = true;
+    clearInput();
+}
+
+void Play::clearInput() {
+    _cameraInput.clear();
+    _cameraEvents.clear();
+    _cameraFast.clear();
+    _cameraNextPad = 0;
+    _cameraPadGate.disarm();
+    _cameraEventGate.disarm();
+}
+
+void Play::setInputActive(bool active) {
+    if (_cameraActive != active) {
+        _cameraActive = active;
+        clearInput();
+    }
+}
+
+void Play::moveCamera(const input::Resolver &resolver, int step) {
+    _camX += step * (int(resolver.value("camera_right")) - int(resolver.value("camera_left")));
+    _camY += step * (int(resolver.value("camera_down")) - int(resolver.value("camera_up")));
+}
+
 void Play::handleEvent(const Event &ev) {
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _mouseX = ev.mouseX;
         _mouseY = ev.mouseY;
     }
-    if (ev.type == EventType::kKeyDown) {
+    if (ev.type == EventType::kFocusLost) {
+        _cameraFocused = false;
+        _cameraHeldEvents.clear();
+        _cameraEventGate.clear();
+        clearInput();
+    } else if (ev.type == EventType::kFocusGained) {
+        _cameraFocused = true;
+        _cameraHeldEvents.clear();
+        _cameraEventGate.clear();
+        clearInput();
+    }
+    const bool joystickEvent = ev.type == EventType::kJoyAxis || ev.type == EventType::kJoyHat ||
+                               ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyButtonUp ||
+                               ev.type == EventType::kJoyRemoved;
+    if (_cameraConfigured && _cameraFocused && joystickEvent) {
+        _cameraHeldEvents.event(ev);
+        if (ev.type == EventType::kJoyRemoved) {
+            _cameraEventGate.disarm();
+            _cameraPadGate.disarm();
+            _cameraNextPad = 0;
+            _cameraInput.clear();
+        }
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+    }
+    if (_cameraConfigured && _cameraFocused)
+        _cameraFast.event(ev);
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
+    if (!cameraActive) {
+        _cameraEventGate.disarm();
+        _cameraPadGate.disarm();
+    }
+    if (cameraActive) {
+        _cameraEvents.setContext("board");
+        // Evaluate a single input event independently of polled controllers.
+        // Preserve keyboard repeat and avoid repeating a held mouse button on
+        // unrelated events.
+        _cameraEvents.clear();
+        _cameraEvents.event(ev);
+        if (_sys.normalizedJoystickEvents() &&
+            (ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat || ev.type == EventType::kJoyAxis)) {
+            _cameraInput.setContext("board");
+            input::BindingAliases aliases;
+            for (int player = 0; player < 2; ++player) {
+                GamepadState pad;
+                _cameraInput.controller(player, _sys.joystickEventSample(player, pad) ? &pad : nullptr);
+                input::addNormalizedEventAliases(aliases, player);
+            }
+            _cameraEvents.suppressPolledEvents(_cameraInput, aliases);
+        }
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
+            ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
+            ev.type == EventType::kJoyAxis) {
+            const int step = cameraFast() ? 128 : 32;
+            if (!joystickEvent || (_cameraEventGate.armed() && _cameraPadGate.armed()))
+                moveCamera(_cameraEvents, step);
+        }
+        _cameraEvents.clear();
+    } else if (!_cameraConfigured && ev.type == EventType::kKeyDown && _editing < 0) {
         const int step = (ev.mods & keymod::kShift) ? 128 : 32;
         if (ev.key == key::kLeft)
             _camX -= step;
@@ -1795,6 +1932,7 @@ void Play::clickPanel(int x, int y) {
 }
 
 void Play::editNote(int card) {
+    clearInput();
     _editing = card;
     _sys.setTextInput(card >= 0);
 }
@@ -1804,6 +1942,31 @@ void Play::editNote(int card) {
 void Play::update(uint64_t nowMs) {
     const uint64_t dt = _now == 0 ? 0 : std::min<uint64_t>(nowMs - _now, 100);
     _now = nowMs;
+    const bool cameraActive =
+        _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
+    if (cameraActive && (nowMs >= _cameraNextPad || !_cameraEventGate.armed() || !_cameraPadGate.armed())) {
+        _cameraInput.clear();
+        _cameraInput.setContext("board");
+        for (int player = 0; player < 2; ++player) {
+            GamepadState pad;
+            const bool connected = _sys.readGamepad(player, pad);
+            _cameraInput.controller(player, connected ? &pad : nullptr);
+            _cameraFast.controller(player, connected ? &pad : nullptr);
+        }
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+        _cameraPadGate.observe(_cameraInput, cameraMoves());
+        const bool armed = _cameraEventGate.armed() && _cameraPadGate.armed();
+        if (armed && nowMs >= _cameraNextPad) {
+            moveCamera(_cameraInput, cameraFast() ? 128 : 32);
+            _cameraNextPad = nowMs + 100;
+        }
+        _cameraEventGate.rearmTogether(_cameraPadGate);
+        _cameraInput.clear();
+    } else if (!cameraActive) {
+        _cameraEventGate.disarm();
+        _cameraPadGate.disarm();
+        _cameraNextPad = 0;
+    }
     updateAmbience();
     // The walks.
     for (int s = 0; s < kSuspectCount; ++s) {

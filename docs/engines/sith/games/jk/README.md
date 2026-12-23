@@ -10,6 +10,16 @@ Game id `jk`, on the [Sith engine](../../README.md); its code is in
 | US retail, two CDs (English, Windows), unpatched; `JK.EXE` linked 11 September 1997 | `JK.EXE`, `Resource/Res2.gob` and `Episode/JK1.GOB` (`detectionTable`, `src/engines/sith/games.cpp`) | Recognised and imported from its CDs, its CDs found; played, with its sound and music, changing CDs by itself |
 | Other releases (other languages, patched) | The same three files present (`fallbackTable`): "unknown release" | Not checked |
 
+No patch or expansion is offered in the launcher (`MetaEngine::addons`
+reports neither): Reluva hasn't seen an updated program. Where the host
+reaches into the program, it checks the US release's instructions first
+(`ProgramCode`, `src/engines/sith/host/game_process.cpp`), so an updated
+`JK.EXE` would run without those steps: not changing CDs by itself, not
+keeping *Setup*'s settings, and without the frame rate and widescreen
+changes, by the checks, untried *(inferred)*. Mysteries of the Sith is
+a game of its own in the library, not an expansion installed into this
+one.
+
 Detection signatures (MD5 of the first 5000 bytes, size):
 
 | File | MD5 (first 5000 bytes) | Size |
@@ -37,12 +47,20 @@ are the same bytes in both places (whole-file MD5s compared).
 program of 309,760 bytes): it starts `JK.EXE`, the installer, DirectX's
 installer and the readme.
 
+A retail install's own folder also holds, by its listing (December 2026):
+the readme (`README.TXT`, 31,319 bytes) and the troubleshooting guide
+(`Jedi.doc`, 214,528), which the launcher's *Manual and Documents*
+offers; `Jedi.txt` (1,736); `Register.exe`, `Website.exe` and `Zone.exe`
+(links to the publisher's registration, web site and game service);
+the uninstaller's `DeIsL1.isu`; and shortcuts.
+
 ## Where it stands
 
 - **Detection:** the US release is recognised from its install; other
   releases by their files' names.
 - **The CDs:** found for an install, and told apart; *Import Game...*
-  makes an install from them. Nothing reads them yet.
+  makes an install from them. The game reads its cut scenes from them,
+  and plays their audio tracks for its music (below).
 - **The archives:** the install's `.gob` archives are read
   ([formats/gob.md](formats/gob.md)), and in them every colormap,
   picture, material, font, string table, sound, sound class, episode,
@@ -70,7 +88,7 @@ Add the game's install in the launcher (*Add Game...*), or make one from
 the CDs with *Import Game...* on CD 1, a copy of it, or a folder holding
 its image (a cue sheet and its `.bin` files, or an `.iso`): it copies
 what the game's installer does, and CD 1's cut scenes into `cd1`; *Add
-other disc...* adds CD 2's, from the CD, a copy or an image, into `cd2`. `reluva-tool import <CD 1> <folder>
+Other Disc...* adds CD 2's, from the CD, a copy or an image, into `cd2`. `reluva-tool import <CD 1> <folder>
 -patch <CD 2>` does the same. Reluva looks for each CD's files (for the
 cut scenes), the first of:
 
@@ -81,7 +99,12 @@ cut scenes), the first of:
 
 A folder is taken for a CD by its `GAMEDATA/RESOURCE/JK_.CD`, so a copy
 of the whole CD, or of just its `GAMEDATA/RESOURCE` folder, will do.
-`reluva-tool sith folders <install>` shows what's found.
+`reluva-tool sith folders <install>` shows what's found. The game asks for
+its CDs as it plays, CD 1 for levels 1 to 8 and CD 2 for 9 to 21
+([formats/jk-cd.md](formats/jk-cd.md#behaviour)), so an install without a
+copy of each isn't added as it is: the launcher's *Discs Needed* asks for
+them and imports the game with them, and *Import Game...* waits for CD 2
+before it starts (`MetaEngine::missingParts`, `ImportPlan::incomplete`).
 
 The game's music is on the CDs' audio tracks, which a copy of a CD's
 files doesn't hold. Put each CD's tracks in its folder beside its files:
@@ -93,14 +116,20 @@ folder>` makes `.wav` ones). *Import Game...* copies them with each CD's files
 when they're in the CD's folder: a copy of the CD's files with its cue
 sheet and images (or ripped tracks) beside them. `reluva-tool sith
 folders` says how much music each CD has. Without them the game plays
-without music. Imported from a CD's image, the music comes with it.
+without music, and the game's details say so under Installation, as
+*Missing Content*, naming the CD (`MetaEngine::missingContent`). Imported
+from a CD's image, the music comes with it.
 
 For multiplayer, choose TCP/IP as the network provider. *Join Game*
 finds the games hosted by other copies of Reluva on the local network
 and on the same machine; for a host further away, set `joinaddress` in
 the game's section of `reluva.ini` to its address (`host` or
 `host:port`). A host's router has to pass UDP port 47624 on to it for
-players from outside.
+players from outside. The launcher's *Network Play* setting (on by
+default) set to Off leaves the network out: no multiplayer, but the game
+then pauses, with Pause/Break or when its window loses focus. With it on
+the game never pauses, since a game on the network can't wait; the
+game's details say so under Reluva Capabilities.
 
 A game controller is the game's joystick, and a second (a pad, or else
 a racing wheel) its second. As
@@ -108,7 +137,7 @@ on Windows, a new player has them disabled: in *Setup*, *Controls*,
 *Joystick*, untick *Disable joystick*; the first's left stick then
 turns and moves, and A and B fire. The second's controls are bound
 there too (*Edit*), as the game binds none by default. The launcher's
-*Game controller* setting leaves them out. A wheel's pedals are found as
+*Game Controller* setting leaves them out. A wheel's pedals are found as
 they rest; where they aren't, `wheelpedals=2,3` (the first controller's)
 or `wheel2pedals=2,3` (the second's) in the game's section of
 `reluva.ini` names its accelerator and brake axes.
@@ -120,18 +149,18 @@ Ctrl+F5 goes back to the launcher, after asking, since what isn't saved
 is lost. What the game writes (its players, saves and settings) goes to
 Reluva's folder for the game, never into the install.
 
-The launcher's *3D drawing* setting draws the game's 3D on the graphics
+The launcher's *3D Drawing* setting draws the game's 3D on the graphics
 card rather than in software, the gauges and menus over it as before.
 It turns on the game's own 3D acceleration (*Setup*, *Display*, *Enable
 3D Acceleration*) where it's off, at 640x480; a display mode chosen
 there with it on is kept. Software is the default, and what's
 used when there's no graphics card Reluva can draw with. On the graphics
-card, *Picture size* draws the 3D at 1 to 4 times the game's 640x480
+card, *Picture Size* draws the 3D at 1 to 4 times the game's 640x480
 (2 times by default): the same picture, finer; the menus and gauges are
 enlarged as they are. *Anti-aliasing* (4 samples a pixel by default, 2,
 or off) smooths the edges of its polygons.
 
-*Frame rate* is as the game had it by default: 60 frames a second, its
+*Frame Rate* is as the game had it by default: 60 frames a second, its
 world moved only every other one, as it was made to. 60, 75, 85 or 100
 move its world at every frame instead, smoother at the same speed; a
 display slower than the rate shows no more than its own.
@@ -156,7 +185,7 @@ Sith's is the same.
 `JK.EXE` on its command line, as a Windows shortcut would give it:
 `commandline=-windowGUI` plays it windowed, drawn through Windows' GDI
 rather than DirectDraw, which looks the same in Reluva's window.
-*Level select* (off by default) gives the game `-devMode` on its
+*Level Select* (off by default) gives the game `-devMode` on its
 command line, which shows its debug menus: "(Debug)" on *Single
 Player*, any level of any episode to start from, and *Advanced* in
 *Setup*'s display settings ([systems/hosting.md](systems/hosting.md),
@@ -190,10 +219,10 @@ pages, Esc leaves it, and on each page Left/Right step through the files
 - **Strings:** every string table; Up/Down and PageUp/PageDown scroll.
 - **Sounds:** every `.wav` and its waveform. Space plays or stops it, A
   plays each as it's picked.
-- **Sound classes:** every `.snd`, its events, sounds and numbers.
+- **Sound Classes:** every `.snd`, its events, sounds and numbers.
   Up/Down pick an event, Space plays its sound.
 - **Episodes:** each episode's steps; Up/Down scroll.
-- **Cut scenes:** the cut scenes on the CDs found, each with the episode
+- **Cut Scenes:** the cut scenes on the CDs found, each with the episode
   steps that play it. Space plays or pauses one with its sound, `.` steps
   a frame while paused.
 
@@ -206,7 +235,7 @@ after the keys given, without a window.
 |---|---|
 | This page | The releases, where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files, a page each: [gob.md](formats/gob.md) (archives), [cmp.md](formats/cmp.md) (colormaps), [bm.md](formats/bm.md) (pictures), [mat.md](formats/mat.md) (materials), [sft.md](formats/sft.md) (fonts), [uni.md](formats/uni.md) (string tables), [wav.md](formats/wav.md) (sounds), [snd.md](formats/snd.md) (sound classes), [episode-jk.md](formats/episode-jk.md) (episodes), [smk.md](formats/smk.md) (cut scenes), [3do.md](formats/3do.md) (models), [key.md](formats/key.md) (animations), [pup.md](formats/pup.md) (puppets), [spr.md](formats/spr.md) (sprites), [par.md](formats/par.md) (particle clouds), [jkl.md](formats/jkl.md) (levels), [jks.md](formats/jks.md) (saved games), [jk-cd.md](formats/jk-cd.md) (the CD marker) |
+| [formats/](formats/) | The game's own files, a page each: [gob.md](formats/gob.md) (archives), [cmp.md](formats/cmp.md) (colormaps), [bm.md](formats/bm.md) (pictures), [mat.md](formats/mat.md) (materials), [sft.md](formats/sft.md) (fonts), [uni.md](formats/uni.md) (string tables), [wav.md](formats/wav.md) (sounds), [snd.md](formats/snd.md) (sound classes), [episode-jk.md](formats/episode-jk.md) (episodes), [smk.md](formats/smk.md) (cut scenes), [3do.md](formats/3do.md) (models), [key.md](formats/key.md) (animations), [pup.md](formats/pup.md) (puppets), [spr.md](formats/spr.md) (sprites), [par.md](formats/par.md) (particle clouds), [jkl.md](formats/jkl.md) (levels), [jks.md](formats/jks.md) (saved games), [plr.md](formats/plr.md) (player settings and controls), [jk-cd.md](formats/jk-cd.md) (the CD marker) |
 | [systems/](systems/) | How the game behaves, a page per part: [hosting.md](systems/hosting.md) (the retail program run in the emulator) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

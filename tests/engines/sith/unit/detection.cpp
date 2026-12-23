@@ -86,6 +86,56 @@ void testNotTheGame(const stdfs::path &tmp) {
     CHECK(sith::detectGames(cd).empty());
 }
 
+// Verify Game Files: the release's files, and every archive reads back.
+void testVerify(const stdfs::path &tmp) {
+    const stdfs::path install = tmp / "verify";
+    const MetaEngine *engine = findEngine("sith");
+    CHECK(engine);
+    if (!engine)
+        return;
+    touch(install / "JK.EXE");
+    const auto gob = makeGob({{"misc/a.txt", {'a'}}, {"misc/b.txt", {'b', 'c'}}});
+    writeBytes(install / "Resource/Res2.gob", gob);
+    writeBytes(install / "Episode/JK1.GOB", gob);
+    CHECK(!engine->verifyGameFiles("jk", install));
+
+    // A damaged archive is named, and so is a missing one of the release's.
+    auto cut = gob;
+    cut.resize(cut.size() - 1);
+    writeBytes(install / "Resource/Res1hi.gob", cut);
+    stdfs::remove(install / "Episode/JK1.GOB");
+    const Error err = engine->verifyGameFiles("jk", install);
+    CHECK(err);
+    CHECK(err.message.find("Episode/JK1.GOB is missing") != std::string::npos);
+    CHECK(err.message.find("Resource/Res1hi.gob: ") != std::string::npos);
+    CHECK(err.message.find("Res2.gob") == std::string::npos);
+}
+
+// Mysteries of the Sith's the same, its archives .goo.
+void testVerifyMots(const stdfs::path &tmp) {
+    const stdfs::path install = tmp / "verify mots";
+    const MetaEngine *engine = findEngine("sith");
+    CHECK(engine);
+    if (!engine)
+        return;
+    touch(install / "JKM.EXE");
+    const auto goo = makeGob({{"misc/a.txt", {'a'}}});
+    writeBytes(install / "Resource/JKMRES.GOO", goo);
+    writeBytes(install / "Resource/JKMsndLO.goo", goo);
+    writeBytes(install / "Episode/JKM.GOO", goo);
+    CHECK(!engine->verifyGameFiles("mots", install));
+
+    auto cut = goo;
+    cut.resize(cut.size() - 1);
+    writeBytes(install / "Resource/JKMsndLO.goo", cut);
+    stdfs::remove(install / "Episode/JKM.GOO");
+    const Error err = engine->verifyGameFiles("mots", install);
+    CHECK(err);
+    CHECK(err.message.find("Episode/JKM.GOO is missing") != std::string::npos);
+    CHECK(err.message.find("Resource/JKMsndLO.goo: ") != std::string::npos);
+    CHECK(err.message.find("JKMRES.GOO") == std::string::npos);
+}
+
 // The level select: -devMode after the command line given, once.
 void testCommandLine() {
     using Settings = std::map<std::string, std::string>;
@@ -111,4 +161,6 @@ static const reluva::test::Suite
                {"Mysteries of the Sith", [](const std::filesystem::path &tmp) { testMots(tmp); }},
                {"not the game", [](const std::filesystem::path &tmp) { testNotTheGame(tmp); }},
                {"command line", [](const std::filesystem::path &) { testCommandLine(); }},
+               {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp); }},
+               {"verify Mysteries of the Sith", [](const std::filesystem::path &tmp) { testVerifyMots(tmp); }},
            });

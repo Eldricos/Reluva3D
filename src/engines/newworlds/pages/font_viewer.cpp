@@ -119,7 +119,7 @@ void FontViewer::updateTitle() {
     size_t drawn = 0;
     for (const auto &g : f.glyphs)
         drawn += g.height > 0;
-    _sys.setWindowTitle("New Worlds fonts " + std::to_string(_current + 1) + "/" + std::to_string(_fonts.size()) +
+    _sys.setWindowTitle("New Worlds Fonts " + std::to_string(_current + 1) + "/" + std::to_string(_fonts.size()) +
                         ": " + f.name + " in " + f.archive + " (" + std::to_string(drawn) + " characters, " +
                         std::to_string(f.lineHeight) + " pixels high, image " + std::to_string(f.imageWidth) + "x" +
                         std::to_string(f.imageHeight) + ")");

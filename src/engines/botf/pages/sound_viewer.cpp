@@ -208,7 +208,7 @@ void SoundViewer::redraw() {
                              std::string(_autoPlay ? "on" : "off") + "  R: ADPCM rate " + std::to_string(_rate) +
                              " Hz" + (_mixer ? "" : "  (no audio device)") + "  Tab: next page";
     font::drawText(_screen, 8, _screen.h - 16, help, dim);
-    _sys.setWindowTitle("Reluva - Birth of the Federation - sounds " + std::to_string(_current + 1) + "/" +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Sounds " + std::to_string(_current + 1) + "/" +
                         std::to_string(_items.size()));
 }
 

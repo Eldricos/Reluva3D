@@ -12,7 +12,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   CD's files (in the install, beside it, or at `cdpath=`); no disc is
   needed ([README.md](README.md#using-it)).
 - **Ctrl+F5** goes back to the launcher.
-- **Network play** uses the machine's network: IPX carried over UDP, its
+- **Network Play** uses the machine's network: IPX carried over UDP, its
   searches on the local network or to the machines `broadcast=` names, and the
   serial link and the modem each as one TCP connection between two
   machines (`serial=`, `modem=`;
@@ -42,6 +42,10 @@ None yet.
 
 ## Additions outside the game
 
+- **Added without its CD:** Add Game takes an install whose CD's files
+  Reluva can't find, and says nothing. The tracks are among them, so the
+  game then won't start, and says where to put them. Import Game asks for
+  the CD first.
 - **The data viewer's pages**, in `reluva-viewer`: besides Tracks and
   Cars, the Status page (what was found of the game), and its pictures
   (Textures), strings, fonts, sounds, music and movies.

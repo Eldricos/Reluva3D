@@ -246,9 +246,21 @@ void Win32Process::addRegionStandIns() {
         }
         return made(std::move(boxes));
     });
+    // SelectClipRgn(dc, region): the context clipped to a copy of the
+    // region's bounds (none for 0), which FillRect and PatBlt keep within;
+    // blits and text aren't clipped yet.
     stdcall(g, "SelectClipRgn", 2, [this](Cpu &c) {
+        DeviceContext &dc = deviceContext(c.arg(0));
+        if (!c.arg(1)) {
+            dc.clip.reset();
+            return kSimpleRegion;
+        }
         const auto region = _regions.find(c.arg(1));
-        return region == _regions.end() ? kSimpleRegion : kind(region->second);
+        if (region == _regions.end())
+            return 0u;
+        const Box box = bounds(region->second);
+        dc.clip = std::array<int, 4>{box[0], box[1], box[2], box[3]};
+        return kind(region->second);
     });
 }
 

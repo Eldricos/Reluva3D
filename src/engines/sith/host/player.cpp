@@ -25,6 +25,8 @@ Player::~Player() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _closing = true;
+        if (_game)
+            _game->process().closeSuspension();
     }
     const auto giveUp = std::chrono::steady_clock::now() + std::chrono::seconds(3);
     while (std::chrono::steady_clock::now() < giveUp) {
@@ -48,6 +50,31 @@ Player::~Player() {
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+bool Player::pause(bool suspend) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard lock(_mutex);
+        if (_game && !_finished && !_stopping)
+            gate = _game->process().suspensionHandle();
+        if (suspend) {
+            if (_network.open)
+                return false;
+            for (auto &pad : _pads) {
+                GamepadState neutral;
+                neutral.name = pad.state.name;
+                neutral.wheel = pad.state.wheel;
+                pad.state = std::move(neutral);
+            }
+        }
+    }
+    if (!gate)
+        return !suspend;
+    if (suspend)
+        return gate->suspend(std::chrono::milliseconds(500));
+    gate->resume();
+    return true;
 }
 
 void Player::start() {
@@ -134,11 +161,12 @@ void Player::work() {
         // the next ones hurry.
         {
             using namespace std::chrono;
-            const auto kFrame = duration_cast<steady_clock::duration>(duration<double>(1.0 / _framesPerSecond));
-            const auto now = steady_clock::now();
-            if (_nextFlip > now)
-                std::this_thread::sleep_until(_nextFlip);
-            _nextFlip = std::max(_nextFlip, now) + kFrame;
+            const auto ticks = [] {
+                return uint64_t(duration_cast<nanoseconds>(steady_clock::now().time_since_epoch()).count());
+            };
+            if (const auto wait = _flipPacer.wait(ticks(), _framesPerSecond))
+                std::this_thread::sleep_for(nanoseconds(wait));
+            _flipPacer.submitted(ticks());
         }
         {
             std::lock_guard<std::mutex> lock(_mutex);
@@ -154,6 +182,7 @@ void Player::work() {
         drain();
     };
     // While every thread waits, the network is still answered.
+    process.beforeSuspension = [this] { drain(); };
     process.idle = [this, &game] {
         drain();
         game.directPlay().update();
@@ -245,12 +274,21 @@ void Player::drain() {
         p.postMessage(p.mainWindow(), 0x10, 0, 0); // WM_CLOSE
     }
     offerPads(*_game);
-    if (events.empty())
-        return;
     x86::Win32Process &p = _game->process();
     const bool pointer = _game->pointerShown();
     for (const Event &ev : events) {
         switch (ev.type) {
+        case EventType::kFocusLost:
+        case EventType::kFocusGained:
+            for (const auto &[vk, scan] : _heldGuestKeys)
+                p.key(vk, scan, false);
+            _heldGuestKeys.clear();
+            for (size_t i = 0; i < _heldGuestButtons.size(); ++i)
+                if (_heldGuestButtons[i])
+                    p.mouseButton(int(i), false);
+            _heldGuestButtons.fill(false);
+            _pendingX = _pendingY = 0;
+            break;
         case EventType::kMouseMove:
             if (pointer) {
                 p.mouseMoveTo(_frameX + ev.mouseX, _frameY + ev.mouseY);
@@ -275,8 +313,10 @@ void Player::drain() {
                                                                    : -1;
             if (pointer) // where it was pressed, as the pointer is there
                 p.mouseMoveTo(_frameX + ev.mouseX, _frameY + ev.mouseY);
-            if (button >= 0)
-                p.mouseButton(button, ev.type == EventType::kMouseDown);
+            if (button >= 0) {
+                _heldGuestButtons[size_t(button)] = ev.type == EventType::kMouseDown;
+                p.mouseButton(button, _heldGuestButtons[size_t(button)]);
+            }
             break;
         }
         case EventType::kMouseWheel:
@@ -286,8 +326,13 @@ void Player::drain() {
         case EventType::kKeyUp: {
             uint32_t vk = 0;
             uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan))
+            if (x86::windowsKey(ev.key, vk, scan)) {
+                if (ev.type == EventType::kKeyDown)
+                    _heldGuestKeys[vk] = scan;
+                else
+                    _heldGuestKeys.erase(vk);
                 p.key(vk, scan, ev.type == EventType::kKeyDown);
+            }
             break;
         }
         default:

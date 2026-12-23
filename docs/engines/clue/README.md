@@ -49,7 +49,12 @@ The CD also has `UK` data: the same sounds and text in British English
 "knife"). The patch replaces `Clue.exe`,
 `!EagleM.dll`, `clue.lvl`, `dialogInfo.res` and `small`/`ticker` in `UI`.
 
-The readme describes options for translucency, dynamic lighting,
+The readme (`readme.txt`: at the top of the CD, 11,136 bytes, MD5
+`de31c159da09065dd599ba8467aa8acd`; and beside `Clue.exe` in an install,
+both the 2.0 one and one patched to 2.2; the
+patch has a short one of its own, which Reluva doesn't copy) gives the
+system requirements, how to install, "You must have the CLUE CD-ROM in
+the CD-ROM drive to play", and describes options for translucency, dynamic lighting,
 walk cycles and walls, clickable animated objects in the rooms, hot-seat
 play for several people at one computer, and a "no die roll" variant
 played with credits: no die, but nine moves to spend each turn, a square
@@ -80,6 +85,56 @@ exit Cluedo?" in its `dialogInfo.res`, "Cluedo" on its menus) and
 `Clue.exe` names itself "Clue / Cluedo". Reluva names it as it was sold,
 Cluedo: Murder at Blackwell Grange, in the launcher and the window's title.
 
+### The 2.2 patch
+
+Source: the patch as a zip of its files, read December 2026 (the names,
+sizes and hashes; `Patch.exe`'s strings). Its readme: "Patch version 2.2
+fixes several bugs and improves multiplayer performance. This patch is
+now required for play at the MSN Gaming Zone."
+
+| File | Size | MD5 of first 5000 bytes |
+|---|---|---|
+| `Clue.exe` | 391,168 | `cb43d1d845b786193353ac221e5f0ac1` |
+| `!EagleM.dll` | 242,688 | `a36d7d82e6ad515aca6307cc5968fc4c` |
+| `dialogInfo.res` | 87,428 | `c8076c1015e8494044eaf99bd1166a95` |
+| `clue.lvl` | 49,585 | `c525b145f5f00e400aa26370d008332f` |
+| `small.a`, `small.res` | 930, 3,736 | `877938ec6ce493dacdc778f3d6e00a04`, `8f9626ba79a16de0173e5da04d6b71a0` |
+| `ticker.a`, `ticker.res` | 976, 3,799 | `768e4513f31de5d12e91adccedfe8eb2`, `433d0788c03f85b9f87a64d731caf641` |
+| `Patch.exe` | 169,984 | `f3ed77eb9d9daeff5838bd3b3bac123a` |
+| `readme.txt` | 219 | `105fe76eca17e47dfd475b4cd7a35452` |
+
+`Patch.exe` ("Clue Patch Version 2.2", an MFC program) updates "Clue/Cluedo
+from version 2.00": it reads the install's folders from the registry
+(`Software\Hasbro Interactive\Clue\`: `Path`, `Base_Path`, `levels_path`,
+`ui_path`), backs `Clue.exe` up as `Clue.exe.bak`, and copies the other
+seven files *(from its strings; where each goes inferred from the value
+names)*. It says it's for both games ("Clue/Cluedo has been successfully
+updated"), and all but one of its files are the same for both: the CD has
+one `Clue.exe` and one `clue.lvl`, and the same `small` and `ticker` UI
+files in `Data/US` and `Data/UK`. The one that isn't is `dialogInfo.res`,
+the menus' and dialogs' text, which is the US game's: the US 2.0 file with
+"Entering the mansion ..." made "Entering the mansion...", where the UK's
+has "Are you sure you want to exit Cluedo?", Miss Scarlett, Rev. Green,
+Lead Piping and "Loading ..." for the US's "exit Clue?", Miss Scarlet,
+Mr. Green and "Entering the mansion ..." (the CD's files compared,
+December 2026).
+
+**In Reluva:** *Apply Patch...* (for a 2.0 install or CD copy) and Import
+Game's *Add Patch...* take the patch unzipped: `Patch.exe` or any file
+beside it, or its folder. Its eight game files go beside `Clue.exe`,
+where Reluva looks first (`GameData`), not into the Levels and UI
+folders the copier uses, so an install and a CD copy are patched alike.
+Both games are offered it; Cluedo takes all of it but `dialogInfo.res`,
+keeping its own dialogs, and in a copy of the CD patched for Clue (whose
+`dialogInfo.res`, the patch's, is beside `Clue.exe`) Cluedo still reads
+its own, from `Data/UK` ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
+Import Game copies an install or the CD whole, with the patch if it's
+added. From the CD it offers English (US) for Clue and English (UK) for
+Cluedo (the two plans share a `languageGroup`), and both are found in
+the copy. A copy imported as Cluedo with the patch has no patch
+dialogs, so Clue, found there as 2.2 too, reads the US 2.0 ones: they
+differ from the patch's only in "Entering the mansion ...".
+
 ## Where it stands
 
 Every phase of the [plan](PLAN.md) is done: detection and a data viewer,
@@ -92,6 +147,46 @@ original's games, and network play to be tried between real machines.
 ## Using it
 
 The game itself, its menus and its keys: [systems/playing.md](systems/playing.md).
+
+In the launcher:
+
+- **Continue Game** lists the game's own saved games (the eight slots of
+  [saves.md](systems/saves.md), read only) and starts the one chosen;
+  one that can't be loaded is reported, not replaced by a new game.
+  Network games aren't saved, so they aren't offered.
+- **Pause** (Pause/Break, and when the window loses focus) stops a game
+  played at one computer. While a network session is open, the lobby
+  included, neither pauses it, as the other players can't wait.
+- **Frame rate:** a cap from 30 to 60 frames a second may be chosen, and
+  isn't applied while a network session is open. The game is timed by
+  the clock, not by frames; the range hasn't been checked with the real
+  game yet ([TESTING.md](TESTING.md#the-launcher)).
+- **Game Controls** binds every control to any key, mouse or controller
+  input. The game has no key settings of its own, so the launcher's are
+  its controls ([playing.md](systems/playing.md#overview)):
+
+  | Control | Keyboard | Controller |
+  |---|---|---|
+  | Camera Left, Right, Up, Down | the arrows | the right stick, the D-pad |
+  | Camera Faster (held with a move) | Shift | R1 |
+  | Pointer Left, Right, Up, Down | the mouse | the left stick |
+  | Left Mouse Button | the mouse's | A |
+  | Escape | Esc | Back |
+  | Enter | Enter | Start |
+
+  The pointer, its button, Esc and Enter reach the game as the mouse's and
+  the keyboard's own, so a controller plays the menus and the board
+  alike; while a name, a message or a note is typed, the keys are text.
+  The mouse's own pointer stays confined to the window as the player
+  sets it: the menus and the board are both played with it there.
+- **Documents:** the game's `readme.txt`, in an install or a copy of the
+  CD.
+- **Missing Content** says when the CD's music hasn't been ripped
+  ([music.md](systems/music.md)).
+- **No Game Settings** of the launcher's own: the game's choices are in
+  its Preferences, in its menus and its Esc menu
+  ([preferences.md](systems/preferences.md)). Nor does the game ask for
+  its CD ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice)).
 
 A viewer of the game's data opens in `reluva-viewer`, not in the game:
 from its list, or as `reluva-viewer <name>` (a game added in the launcher)
