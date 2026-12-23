@@ -49,6 +49,25 @@ struct Postcard {
 Error parsePostcard(const std::vector<uint8_t> &data, Postcard &out);
 
 /**
+ * One of the CD's reply lists, `<n>.crd` or `<n>.rsp` beside the `Easter`
+ * cards: what the game picks from at random when a card is posted to the
+ * nth name of `easter.usr` (docs/engines/legoloco/formats/crd.md, Replies).
+ */
+struct ReplyList {
+    int count = 0;                  // its first two digits: the game picks from this many lines
+    std::vector<std::string> lines; // card numbers (`.crd`) or messages (`.rsp`), in order
+};
+
+/** Reads a reply list: a count in two digits, then a line each, ending in CR LF. */
+Error parseReplyList(const std::vector<uint8_t> &data, ReplyList &out);
+
+/**
+ * Reads `easter.usr`: the names a card can be posted to for a reply, one a
+ * line, as the game does (at most 16, of 12 letters).
+ */
+std::vector<std::string> parseReplyNames(const std::vector<uint8_t> &data);
+
+/**
  * The clip art file a sticker's set and number name (`d1004.bmp`), in
  * art-res's `Clipart` folder or the resource file's `CLIPART`, as the game
  * spells it (the files' own case varies).

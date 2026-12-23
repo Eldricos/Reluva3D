@@ -2,7 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // LEGO Loco's postcards: a card built here read back, damaged ones
-// refused, and the clip art names a card's pictures stand for.
+// refused, the clip art names a card's pictures stand for, and the
+// replies' lists and names.
 
 #include "engines/legoloco/formats/postcard.h"
 
@@ -64,6 +65,31 @@ void testRead() {
     CHECK(bool(parsePostcard(d, c)));
 }
 
+std::vector<uint8_t> bytes(const std::string &s) {
+    return std::vector<uint8_t>(s.begin(), s.end());
+}
+
+// A reply list made up here: the count is the file's own, not its lines'.
+void testReplyLists() {
+    ReplyList l;
+    CHECK(!parseReplyList(bytes("03\r\n0000001\r\n0000002\r\n"), l));
+    CHECK(l.count == 3 && l.lines.size() == 2 && l.lines[0] == "0000001" && l.lines[1] == "0000002");
+    CHECK(!parseReplyList(bytes("02\r\nHi /?, one\r\nTwo"), l));
+    CHECK(l.count == 2 && l.lines.size() == 2 && l.lines[1] == "Two");
+    CHECK(bool(parseReplyList(bytes("x1\r\n"), l)));
+    CHECK(bool(parseReplyList(bytes("1"), l)));
+}
+
+// Names cut at 12 letters, the rest of their line passed over.
+void testReplyNames() {
+    const std::vector<std::string> n = parseReplyNames(bytes("A NAME\r\nTWELVE LETTERS LONG\r\n\r\nLAST"));
+    CHECK(n.size() == 3 && n[0] == "A NAME" && n[1] == "TWELVE LETTE" && n[2] == "LAST");
+    std::string many;
+    for (int i = 0; i < 20; ++i)
+        many += "N\r\n";
+    CHECK(parseReplyNames(bytes(many)).size() == 16);
+}
+
 // The game's names, by category: a hex digit, two runs of letters, the
 // backgrounds' R and the stamps' S0.
 void testClipArtNames() {
@@ -82,4 +108,6 @@ static const reluva::test::Suite
     kSuite("legoloco.unit.postcards", {
                                           {"read", [](const std::filesystem::path &) { testRead(); }},
                                           {"clip art names", [](const std::filesystem::path &) { testClipArtNames(); }},
+                                          {"reply lists", [](const std::filesystem::path &) { testReplyLists(); }},
+                                          {"reply names", [](const std::filesystem::path &) { testReplyNames(); }},
                                       });

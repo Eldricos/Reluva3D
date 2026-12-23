@@ -1,6 +1,6 @@
 # LEGO Loco: postcards (`.crd`)
 
-> **Status:** decoded · **Code:** `src/engines/legoloco/formats/postcard.cpp` · **Checked on:** the CD's three English `Easter` cards and cards made and sent in the game, version 1.0.18.2 (November 2026) · **Confidence:** from the code unless marked
+> **Status:** decoded · **Code:** `src/engines/legoloco/formats/postcard.cpp` · **Checked on:** the CD's 549 `Easter` cards and 99 reply lists in its nine languages, and cards made and sent in the game, version 1.0.18.2 (December 2026) · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -15,7 +15,7 @@ Where cards are kept, under `art-res\PostBag`:
 
 | Folder | Cards |
 |---|---|
-| `Easter\<language>` | the CD's, by language (`Eng`, `Dan`...), named from `0910000.crd` |
+| `Easter\<language>` | the CD's, by language (`Eng`, `Dan`...), named from `0910000.crd`, and the [replies](#replies) to cards posted to its characters |
 | `Sort\Out` | posted, waiting for a mail train to collect them |
 | `Sort\In` | received, numbered from 10000 *(seen, not traced)* |
 | `Album` | filed in the album, with an index in `AlbIndex` |
@@ -87,6 +87,58 @@ receiver asks the sender (message `0x3ed`) for any clip art picture the
 card names that it doesn't have (`0x438faa`), which comes in pieces
 (message `0x3fc`, `0x439df0`).
 
+### Replies
+
+A card can be posted to one of the game's characters, and one of the
+CD's cards comes back from them. Each language's `Easter` folder has
+the three files for it, all on the CD; the game only reads them
+(`easter.usr` is opened to read, `0x443342`) *(from the code)*:
+
+| File | Holds |
+|---|---|
+| `easter.usr` | the characters' names, one a line in capitals: `TRAIN DRIVER`, `NESSY`, `THE SKELETON`... in English, eleven in each language. The game keeps 16, each cut at 12 letters (`0x443260`) |
+| `<n>.crd` | the cards the nth name answers with, by number: a count in two digits, then a number a line (`06`, `0910010`...) |
+| `<n>.rsp` | the messages put on them: a count in two digits, then a message a line |
+
+Lines end in CR LF, and the count's own line is the first four bytes
+*(from the code)*.
+
+When a card is posted, the game looks for its addressee in
+`easter.usr`, exactly, case and all; at the nth name it reads `<n>.crd`
+and `<n>.rsp` (named by `0x445620`, `.crd` or `.rsp` after the number),
+picks a line of each at random (`rand() / (32767 / count)`), and loads
+the card numbered on it from the same folder (`0x43e900`). The card's
+sender becomes the name the card was posted to, its attachment is
+cleared and its message is the picked one, with these marks in it
+(`0x43ecdf`) *(from the code)*:
+
+| Mark | Becomes |
+|---|---|
+| `/?` | the player's name, and a space |
+| `/n` | a line break |
+| `//` | a `/` |
+
+A message that comes to 80 letters or more doesn't fit: the game picks
+again, card and message, up to 20 times, and keeps the last, cut at 79
+*(from the code)*. Up to three replies are handed to a piece the game
+makes for them, one of three picked at random (`0x43e747`) *(from the
+code)*; that this happens as the mail train takes the cards away from
+the board is *(inferred)* from where it's called (`0x43e588`).
+
+The count, not the number of lines, is what the game picks from. They
+differ in three of the CD's files: English `2.rsp` (10, with 9 lines),
+Swedish `7.rsp` (9, with 8) and Norwegian `4.rsp` (15, with 16). Where
+the count is larger, the extra pick finds no line and the message is
+empty *(inferred)*. A name posted to that isn't in `easter.usr` gets no
+reply: the files it would name don't exist *(inferred)*.
+
+Every number in the lists names a card in its folder. The lists and the
+cards are the same in every language, the cards' own messages in
+English, which the reply's replaces; the messages and names are each
+language's own *(seen, not traced)*. The English folder also has `2 (2).rsp`,
+`2 (3).rsp` and `2 (4).rsp`, copies the game never opens, by the names
+it builds *(from the code)*.
+
 ### How a card is drawn
 
 The game fills the card with its colour (a solid brush of `+0x3c`'s
@@ -103,25 +155,33 @@ not traced)*.
 
 - `src/engines/legoloco/formats/postcard.cpp`: `parsePostcard` reads a
   card into `Postcard`, its colour and its stickers the slots used; `clipArtName` names
-  a picture by its set and number.
+  a picture by its set and number; `parseReplyList` and
+  `parseReplyNames` read the replies' lists and `easter.usr`.
 - `reluva-tool legoloco crd <file | game folder>` prints a card, or
   every card in a copy, with its pictures' files, marking any the
-  resource file doesn't have.
+  resource file doesn't have; and each reply list with the name it
+  answers, its messages, and any card it names that isn't there.
 
 ## Sources and checks
 
 - **Where the facts come from:** `loco.exe`'s card class: its saving and
   loading, making a new card, adding, finding and removing a sticker,
-  the copy from the compact form, the clip art names, and the network
-  code that looks for a received card's pictures. The folders and
+  the copy from the compact form, the clip art names, the network
+  code that looks for a received card's pictures, and the replies'
+  reading of `easter.usr` and the lists. The folders and
   numbers in Sort\In were seen in a network game played in Reluva.
 - **How it was checked:** `reluva-tool legoloco crd` reads the CD's
-  three English cards and a card made, posted and received in a network
-  game played in Reluva: every sticker, stamp and background names a
-  picture in the resource file. The unit tests
-  (`legoloco.unit.postcards`) read a card built in the test, refuse a
-  damaged one, and check the names of each category.
+  549 cards in nine languages and a card made, posted and received in
+  a network game played in Reluva: every sticker, stamp and background
+  names a picture in the resource file. It reads the 99 reply lists, and
+  every card they name is there. The install's `Easter` folders hold the
+  same files as the CD's, by name. The unit tests (`legoloco.unit.postcards`) read
+  a card built in the test, refuse a damaged one, check the names of
+  each category, and read reply lists and names made up in the test.
 
 ## Open questions
 
-- The other languages' cards.
+- Which pieces carry the replies (resources `0x1804`, `0x1806` and
+  `0x1808`), and whether a reply arrives in the game as the code
+  suggests: not yet tried, by posting a card to a character, in the
+  original or in Reluva.

@@ -3,6 +3,7 @@
 
 #include "engines/legoloco/formats/postcard.h"
 
+#include <cctype>
 #include <cstdio>
 
 namespace reluva::legoloco {
@@ -62,6 +63,49 @@ Error parsePostcard(const std::vector<uint8_t> &data, Postcard &out) {
         out.stickers.push_back(s);
     }
     return Error::success();
+}
+
+// The count's two digits stand alone (a 0 put after them, 0x43ea75), and
+// the lines start after their CR LF; a line ends at its CR (0x43eac6).
+Error parseReplyList(const std::vector<uint8_t> &data, ReplyList &out) {
+    out = ReplyList();
+    if (data.size() < 4 || !std::isdigit(data[0]) || !std::isdigit(data[1]))
+        return Error::fail("doesn't start with a count in two digits");
+    out.count = (data[0] - '0') * 10 + (data[1] - '0');
+    size_t i = 4;
+    while (i < data.size()) {
+        std::string line;
+        for (; i < data.size() && data[i] != '\r' && data[i] != '\n'; ++i)
+            line += char(data[i]);
+        while (i < data.size() && data[i] != '\n')
+            ++i;
+        ++i;
+        out.lines.push_back(line);
+    }
+    // A last line ended by CR LF leaves no line after it.
+    if (!out.lines.empty() && out.lines.back().empty() && data.back() == '\n')
+        out.lines.pop_back();
+    return Error::success();
+}
+
+// A name ends at a CR, or after 12 letters; the rest of its line and the
+// line breaks after it are passed over (0x443380).
+std::vector<std::string> parseReplyNames(const std::vector<uint8_t> &data) {
+    constexpr size_t kNames = 16;
+    constexpr size_t kLetters = 12;
+    std::vector<std::string> names;
+    size_t i = 0;
+    while (names.size() < kNames && i < data.size()) {
+        std::string name;
+        for (; i < data.size() && data[i] != '\r' && name.size() < kLetters; ++i)
+            name += char(data[i]);
+        while (i < data.size() && data[i] != '\r' && data[i] != '\n')
+            ++i;
+        while (i < data.size() && (data[i] == '\r' || data[i] == '\n'))
+            ++i;
+        names.push_back(name);
+    }
+    return names;
 }
 
 uint8_t clipArtSet(int category, int digit) {
