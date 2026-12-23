@@ -1,0 +1,16 @@
+new_game: ae160312b2479a27 | the game exited after 137.76 s of the program's
+new_game.100.tga: 0cb59e64d0c324ba
+new_game.115.tga: 25aa961549164050
+new_game.125.tga: c094209a4e87cd88
+new_game.132.tga: 2d7555c384e9a94b
+new_game.30.tga: 123de3ce19520b58
+new_game.70.tga: a6358098f15b119a
+new_game.80.tga: 35f9f00d64f8fb71
+new_game.fred.sav: d178cbe541133b7a
+new_game.fred.sav.dump: 5e912712ee64c0ea
+load: 98ef4a86c6e5dedd | stopped after 100 s of the program's
+load.70.tga: 30a7371e2bc6de6a
+load.85.tga: 3457b9e74c1512e9
+load.95.tga: b77850d25aeeecb5
+load.fred.sav: d178cbe541133b7a
+load.fred.sav.dump: 5e912712ee64c0ea

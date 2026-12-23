@@ -1,0 +1,288 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# Level 4 of The Mystery of the Mummy played from its start to its end, after
+# levels 1 to 3:
+#   reluva-tool phoenixvr play <game folder> level1 level1.txt level2.txt level3.txt level4.txt
+# A click is on a hot spot of the warp, by its number; "screen" clicks a
+# point of the screen; "hold" takes an item in the hand through the
+# inventory, putting back what the hand held; "wait" lets seconds pass. See
+# docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+# The cellar on fire: the buckets thrown, the bag and the wood found.
+click 1  # I_BUCKET1
+click 2  # I_BUCKET2
+hold I_BUCKET1
+click 3
+click 0  # warpccd.vr -> warpcca.vr
+click 2  # I_BAG
+click 3  # warpcca.vr -> warpccb.vr
+hold I_BUCKET2
+click 1
+click 0  # I_WOOD
+click 2  # warpccb.vr -> warpcca.vr
+
+# The desk wedged with the wood, the chain and the clock's gear; the chain to
+# the well's winch.
+click 1  # warpcca.vr -> warpDBA.vr
+hold I_WOOD
+click 3
+click 1  # warpDBA.vr -> warpDBD.vr
+click 1  # I_CHAIN
+click 2  # I_CLOCK_GEAR
+click 0  # warpDBD.vr -> warpDBA.vr
+click 2  # warpDBA.vr -> warpDBB.vr
+hold I_CHAIN
+click 1
+click 2  # warpDBB.vr -> warpWB.vr
+
+# The cork, and the powder out of the bag; the lantern, the brush and the
+# broken bottle by the wells.
+click 0  # warpWB.vr -> warpWC.vr
+click 3
+hold I_BAG  # I_NOTE_BAG
+hold I_BAG
+click 4  # I_POWDER
+click 2  # warpWC.vr -> warpWA.vr
+click 3  # I_LANTERN
+click 4  # I_BRUSH
+click 0  # warpWA.vr -> warpWD.vr
+click 1  # I_BROKEN_BOTTLE
+click 0  # warpWD.vr -> warpWA.vr
+
+# The stone door brushed clean, and its stones pressed in order.
+click 2  # warpWA.vr -> warp_W_door.vr
+hold I_BRUSH
+click 10  # brushed
+click 10  # brushed
+click 10  # brushed
+click 20  # the stones, last to first
+click 17
+click 14
+click 11
+click 8
+click 5
+click 2  # warp_W_door.vr -> warpWA.vr
+wait 1
+
+# The hall: the hairpin, the burnt letter, the note under the door, the
+# lantern lit, and the levers in the letter's order.
+click 2  # warpWA.vr -> warpCAA.vr
+click 1  # warpCAA.vr -> warpCAB.vr
+click 1  # warpCAB.vr -> warpCAC.vr
+click 2  # warpCAC.vr -> warpCAG.vr
+click 2  # I_HAIRPIN
+click 3
+click 0  # warpCAG.vr -> warpCAC.vr
+click 3  # warpCAC.vr -> warpCAF.vr
+click 3  # warpCAF.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpCAF.vr
+click 1  # warpCAF.vr -> warpCAE.vr
+hold I_HAIRPIN
+click 2  # I_NOTE
+click 0  # warpCAE.vr -> warpCAF.vr
+click 2  # warpCAF.vr -> warpCAC.vr
+click 0  # warpCAC.vr -> warpCAB.vr
+hold I_LANTERN
+click 2  # I_LANTERN_ON
+hold I_NOTE
+click 2  # warpCAB.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpCAB.vr
+click 1  # warpCAB.vr -> warpCAC.vr
+click 2  # warpCAC.vr -> warpCAG.vr
+click 4  # warpCAG.vr -> warphall_eni.vr
+click 1
+click 2
+click 3
+click 5
+click 5
+click 4
+click 6  # warphall_eni.vr -> warphall_post_eni.vr
+click 0  # warphall_post_eni.vr -> warpCAG.vr
+click 1  # warpCAG.vr -> warpCAH.vr
+click 1  # warpCAH.vr -> warpCAI.vr
+click 1  # warpCAI.vr -> warpCAJ.vr
+click 1
+
+# The corridor's three clock hooks and the cloth.
+click 1  # warpCAJ.vr -> warpdfd.vr
+click 1
+click 1  # I_CLOCK_HOOK2; warpdfd.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpdfd.vr
+click 2
+click 2  # I_CLOCK_HOOK3; warpdfd.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpdfd.vr
+click 4  # I_CORR_CLOTH
+click 0  # warpdfd.vr -> warpdfc.vr
+click 1  # warpdfc.vr -> warpdfa.vr
+click 1
+click 1  # I_CLOCK_HOOK1; warpdfa.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpdfa.vr
+
+# The salon, against its gauge: the spear, the curtains pulled down, then
+# back in for the shield and the letters' board.
+click 2  # warpdfa.vr -> warpCDA.vr
+click 1  # warpCDA.vr -> warpCDB.vr
+click 1  # warpCDB.vr -> warpCDC.vr
+click 2  # I_SPEAR
+click 1  # warpCDC.vr -> warpCDD.vr
+click 1  # warpCDD.vr -> warpCDE.vr
+hold I_SPEAR
+click 2  # I_CURTAINS
+click 1  # warpCDE.vr -> warpCDA.vr
+click 0  # warpCDA.vr -> warpdfa.vr
+click 2  # warpdfa.vr -> warpCDA.vr
+click 2  # warpCDA.vr -> warpCDE.vr
+click 0  # warpCDE.vr -> warpCDD.vr
+click 2
+
+# The letters' board: each letter clicked, then put in its box, to make
+# "YOU WILL FIND / IF YOU CUT / UNDER / THE RELIGION / THE PLACE SHINES".
+click 2  # warpCDD.vr -> enigma4CDD.vr
+click 24  # Y
+screen 65 148 click
+click 14  # O
+screen 100 148 click
+click 20  # U
+screen 133 148 click
+click 22  # W
+screen 203 148 click
+click 8  # I
+screen 236 148 click
+click 11  # L
+screen 271 148 click
+click 11  # L
+screen 304 148 click
+click 5  # F
+screen 372 148 click
+click 8  # I
+screen 407 148 click
+click 13  # N
+screen 440 148 click
+click 3  # D
+screen 474 148 click
+click 8  # I
+screen 65 190 click
+click 5  # F
+screen 100 190 click
+click 24  # Y
+screen 168 190 click
+click 14  # O
+screen 203 190 click
+click 20  # U
+screen 236 190 click
+click 2  # C
+screen 304 190 click
+click 20  # U
+screen 339 190 click
+click 19  # T
+screen 372 190 click
+click 20  # U
+screen 65 293 click
+click 13  # N
+screen 100 293 click
+click 3  # D
+screen 133 293 click
+click 4  # E
+screen 168 293 click
+click 17  # R
+screen 203 293 click
+click 19  # T
+screen 65 335 click
+click 7  # H
+screen 100 335 click
+click 4  # E
+screen 133 335 click
+click 17  # R
+screen 203 335 click
+click 4  # E
+screen 236 335 click
+click 11  # L
+screen 271 335 click
+click 8  # I
+screen 304 335 click
+click 6  # G
+screen 339 335 click
+click 8  # I
+screen 372 335 click
+click 14  # O
+screen 407 335 click
+click 13  # N
+screen 440 335 click
+click 19  # T
+screen 65 377 click
+click 7  # H
+screen 100 377 click
+click 4  # E
+screen 133 377 click
+click 15  # P
+screen 203 377 click
+click 11  # L
+screen 236 377 click
+click 0  # A
+screen 271 377 click
+click 2  # C
+screen 304 377 click
+click 4  # E
+screen 339 377 click
+click 18  # S
+screen 407 377 click
+click 7  # H
+screen 440 377 click
+click 8  # I
+screen 474 377 click
+click 13  # N
+screen 509 377 click
+click 4  # E
+screen 543 377 click
+click 18  # S
+screen 576 377 click
+
+# The mirror, and the hole cut with the broken bottle: the clock's iron,
+# copper, lead and key, and a letter.
+click 27  # enigma4CDD.vr -> warpCDD.vr
+click 2
+click 2  # warpCDD.vr -> warp_D_mirror.vr
+click 0  # warp_D_mirror.vr -> warpCDD.vr
+click 0  # warpCDD.vr -> warpCDC.vr
+click 0  # warpCDC.vr -> warpCDB.vr
+hold I_BROKEN_BOTTLE
+click 2
+click 2  # I_CLOCK_IRON
+click 2  # I_CLOCK_CUPRUM
+click 2  # I_CLOCK_PLUMBUM
+click 2  # I_CLOCK_KEY
+click 2  # warpCDB.vr -> letter_inventory.vr
+click 0  # letter_inventory.vr -> warpCDB.vr
+
+# The clock: its gear and hooks, the cups filled copper, lead, iron, each
+# let settle; its key. The powder and the lantern end the level.
+click 0  # warpCDB.vr -> warpCDA.vr
+click 0  # warpCDA.vr -> warpdfa.vr
+click 0  # warpdfa.vr -> warpdfc.vr
+click 2  # warpdfc.vr -> warpCLA.vr
+click 2  # warpCLA.vr -> warpCLA_clock.vr
+hold I_CLOCK_GEAR
+click 2
+hold I_CLOCK_HOOK1
+click 3
+hold I_CLOCK_HOOK2
+click 4
+hold I_CLOCK_HOOK3
+click 5
+hold I_CLOCK_CUPRUM
+click 3
+wait 3
+hold I_CLOCK_PLUMBUM
+click 4
+wait 3
+hold I_CLOCK_IRON
+click 5
+wait 3
+hold I_CLOCK_KEY
+click 0  # warpCLA_clock.vr -> warpCLA.vr
+click 0  # warpCLA.vr -> warpCLB.vr
+hold I_POWDER
+click 3
+hold I_LANTERN_ON
+click 3  # warpCLB.vr -> LoadBack.vr

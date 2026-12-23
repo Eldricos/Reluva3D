@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 
 #include <algorithm>
+#include <memory>
 
 namespace reluva::legoisland {
 
@@ -19,11 +20,28 @@ Player::~Player() {
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _stopping = true;
-        if (_game)
+        if (_game) {
             _game->cpu().requestStop();
+            _game->process().closeSuspension(); // a paused program would never stop
+        }
     }
     if (_thread.joinable())
         _thread.join();
+}
+
+bool Player::pause(bool suspend) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        if (_game && !_finished && !_stopping)
+            gate = _game->process().suspensionHandle();
+    }
+    if (!gate)
+        return !suspend;
+    if (suspend)
+        return gate->suspend(std::chrono::milliseconds(500));
+    gate->resume();
+    return true;
 }
 
 void Player::start() {
@@ -156,6 +174,20 @@ void Player::drain() {
     };
     for (const Event &ev : events) {
         switch (ev.type) {
+        // Whatever was held as the window lost or got back focus was let
+        // go of where the game couldn't see it, so the game is told now.
+        case EventType::kFocusLost:
+        case EventType::kFocusGained:
+            for (const auto &[vk, scan] : _heldKeys)
+                p.key(vk, scan, false);
+            _heldKeys.clear();
+            for (size_t i = 0; i < _heldButtons.size(); ++i)
+                if (_heldButtons[i])
+                    p.mouseButton(int(i), false);
+            _heldButtons.fill(false);
+            _pad = x86::Joysticks::State();
+            _game->joysticks().set(0, _pad);
+            break;
         case EventType::kMouseMove:
             moveTo(ev);
             break;
@@ -166,8 +198,10 @@ void Player::drain() {
                                : ev.button == MouseButton::kMiddle ? 2
                                                                    : -1;
             moveTo(ev);
-            if (button >= 0)
+            if (button >= 0) {
+                _heldButtons[size_t(button)] = ev.type == EventType::kMouseDown;
                 p.mouseButton(button, ev.type == EventType::kMouseDown);
+            }
             break;
         }
         case EventType::kJoyAxis:
@@ -212,8 +246,13 @@ void Player::drain() {
         case EventType::kKeyUp: {
             uint32_t vk = 0;
             uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan))
+            if (x86::windowsKey(ev.key, vk, scan)) {
+                const std::pair<uint32_t, uint32_t> key{vk, scan};
+                std::erase(_heldKeys, key);
+                if (ev.type == EventType::kKeyDown)
+                    _heldKeys.push_back(key);
                 p.key(vk, scan, ev.type == EventType::kKeyDown);
+            }
             break;
         }
         default:

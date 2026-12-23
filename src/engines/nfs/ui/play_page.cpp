@@ -3,6 +3,7 @@
 
 #include "engines/nfs/ui/play_page.h"
 
+#include "common/fs.h"
 #include "common/net.h"
 #include "graphics/glide/pipeline.h"
 #include "image/image.h"
@@ -28,6 +29,62 @@ namespace {
 constexpr size_t kMaxQueuedVertices = 150000;
 // A frame with this many vertices is taken to draw the whole screen.
 constexpr size_t kWholeFrameVertices = 1000;
+
+// The virtual buttons 1 to 11, as the pad's buttons the host gives for them.
+constexpr GamepadButton kButtonOrder[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                          kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                          kPadLeftStick,    kPadRightStick,    kPadGuide};
+
+// Player 2's inputs: pad2:, axis2:, clutch:2 and the like.
+bool secondPlayerToken(const std::string &token) {
+    const auto colon = token.find(':');
+    return colon != std::string::npos && colon > 0 &&
+           (token[colon - 1] == '2' || (token.compare(0, colon, "clutch") == 0 && token.substr(colon + 1) == "2"));
+}
+
+// The controller's outputs given by actions bound in Reluva (`overrides`),
+// over what the controller itself gives: the axes, buttons and hat.
+void applyOverrides(GamepadState &state, const input::Resolver &resolver, const std::set<std::string> &overrides) {
+    auto axis = [&](const char *id, int index, float low) {
+        if (overrides.count(id))
+            state.axes[index] = std::clamp(resolver.value(id), low, 1.0f);
+    };
+    axis("steering", 0, -1.0f);
+    if (overrides.count("steer_left") || overrides.count("steer_right")) {
+        const float left =
+            overrides.count("steer_left") ? std::abs(resolver.value("steer_left")) : std::max(0.0f, -state.axes[0]);
+        const float right =
+            overrides.count("steer_right") ? std::abs(resolver.value("steer_right")) : std::max(0.0f, state.axes[0]);
+        state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
+    }
+    axis("stick_y", 1, -1.0f);
+    axis("rotation_x", 2, -1.0f);
+    axis("rotation_y", 3, -1.0f);
+    axis("brake", 4, 0.0f);
+    axis("accelerator", 5, 0.0f);
+    for (int b = 0; b < 11; ++b) {
+        const auto id = "button" + std::to_string(b);
+        if (overrides.count(id)) {
+            state.buttons &= ~(1u << kButtonOrder[b]);
+            if (resolver.value(id) != 0)
+                state.buttons |= 1u << kButtonOrder[b];
+        }
+    }
+    for (int d = 0; d < 4; ++d) {
+        const auto id = "hat" + std::to_string(d);
+        if (overrides.count(id)) {
+            state.buttons &= ~(1u << (kPadUp + d));
+            if (resolver.value(id) != 0)
+                state.buttons |= 1u << (kPadUp + d);
+        }
+    }
+}
+
+// Where the game's writes go: the save folder's "game", or, without one,
+// beside the install.
+std::filesystem::path writtenFolder(const GameFolders &folders, const std::filesystem::path &saveFolder) {
+    return saveFolder.empty() ? folders.install / "reluva-save" : saveFolder / "game";
+}
 
 // Reluva's keys as GameHost names them; empty for those the game isn't
 // given.
@@ -144,6 +201,14 @@ PlayPage::~PlayPage() {
     }
     if (_thread.joinable())
         _thread.join();
+    // NFS III's copy of a race's music off the CD, made again as each race
+    // loads (formats/mus.md, Which stream): up to 15 MB in every backup.
+    if (_program == "nfs3.exe") {
+        const auto overlay = writtenFolder(_folders, _saveFolder);
+        std::error_code ec;
+        if (const auto music = fs::findFile(overlay, "GameData/temp.mus"))
+            std::filesystem::remove(*music, ec);
+    }
 }
 
 void PlayPage::say(const std::string &line) {
@@ -196,19 +261,38 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
     auto declarations = inputActions();
     _drivingOverrides.clear();
     _reservedNativeBindings.clear();
+    _second.overrides.clear();
+    _second.reserved.clear();
     std::map<std::string, std::string> overrides;
-    for (auto &a : declarations) {
+    std::map<std::string, std::string> secondOverrides;
+    auto secondDeclarations = declarations;
+    for (size_t i = 0; i < declarations.size(); ++i) {
+        auto &a = declarations[i];
         const auto key = "binding." + a.context + "." + a.id;
-        if (const auto it = settings.find(key);
-            it != settings.end() && !settings::transmissionReservesButton(_transmission, a.id)) {
-            _drivingOverrides.insert(a.id);
-            const auto tokens = input::bindings(it->second);
-            _reservedNativeBindings.insert(_reservedNativeBindings.end(), tokens.begin(), tokens.end());
-            overrides["binding.controller." + a.id] = it->second;
-            a.exclusive = true;
+        if (const auto it = settings.find(key); it != settings.end()) {
+            // Each player's inputs drive that player's joystick.
+            std::vector<std::string> first;
+            std::vector<std::string> second;
+            for (const auto &token : input::bindings(it->second))
+                (secondPlayerToken(token) ? second : first).push_back(token);
+            if (!settings::transmissionReservesButton(_transmission, a.id) && (!first.empty() || second.empty())) {
+                _drivingOverrides.insert(a.id);
+                _reservedNativeBindings.insert(_reservedNativeBindings.end(), first.begin(), first.end());
+                overrides["binding.controller." + a.id] = input::encodeBindings(first);
+                a.exclusive = true;
+            }
+            if (!second.empty()) {
+                _second.overrides.insert(a.id);
+                _second.reserved.insert(_second.reserved.end(), second.begin(), second.end());
+                secondOverrides["binding.controller." + a.id] = input::encodeBindings(second);
+                secondDeclarations[i].exclusive = true;
+            }
         }
         a.context = "controller";
+        secondDeclarations[i].context = "controller";
     }
+    _second.input.configure(secondDeclarations, secondOverrides);
+    _second.input.setContext("controller");
     declarations.erase(
         std::remove_if(declarations.begin(), declarations.end(),
                        [&](const auto &a) { return settings::transmissionReservesButton(_transmission, a.id); }),
@@ -226,7 +310,7 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
 void PlayPage::readNativeKeys() {
     if (!_keyTranslation.active())
         return;
-    const auto overlay = _saveFolder.empty() ? _folders.install / "reluva-save" : _saveFolder / "game";
+    const auto overlay = writtenFolder(_folders, _saveFolder);
     std::ifstream in(nfs3::configFile(_folders.install, overlay, false), std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::map<std::string, int> keys;
@@ -244,6 +328,8 @@ void PlayPage::releaseInput() {
     _acceptedGear = {};
     _drivingInput.clear();
     _inputArmed = false;
+    _second.input.clear();
+    _second.armed = false;
     if (_host && _running) {
         for (const auto &name : _heldKeys)
             _host->queueKey(name, false);
@@ -271,8 +357,7 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     }
     _drivingInput.setBindingAliases(eventAliases);
     _drivingInput.controller(0, connected ? &primary : nullptr);
-    GamepadState secondary;
-    _drivingInput.controller(1, _sys && _sys->readGamepad(1, secondary) ? &secondary : nullptr);
+    _drivingInput.controller(1, nullptr); // player 2's are _second's
     if (!_inputFocused || !connected || !primary.inputReady) {
         state = {};
         state.wheel = _primaryWheel;
@@ -296,42 +381,7 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
     }
     // Mask native outputs only; the resolver and transmission retain the original sample.
     input::maskReservedController(state, _reservedNativeBindings, eventAliases);
-    auto axis = [&](const char *id, int index, float low) {
-        if (_drivingOverrides.count(id))
-            state.axes[index] = std::clamp(_drivingInput.value(id), low, 1.0f);
-    };
-    axis("steering", 0, -1.0f);
-    if (_drivingOverrides.count("steer_left") || _drivingOverrides.count("steer_right")) {
-        const float left = _drivingOverrides.count("steer_left") ? std::abs(_drivingInput.value("steer_left"))
-                                                                 : std::max(0.0f, -state.axes[0]);
-        const float right = _drivingOverrides.count("steer_right") ? std::abs(_drivingInput.value("steer_right"))
-                                                                   : std::max(0.0f, state.axes[0]);
-        state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
-    }
-    axis("stick_y", 1, -1.0f);
-    axis("rotation_x", 2, -1.0f);
-    axis("rotation_y", 3, -1.0f);
-    axis("brake", 4, 0.0f);
-    axis("accelerator", 5, 0.0f);
-    static constexpr GamepadButton kOrder[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
-                                               kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
-                                               kPadLeftStick,    kPadRightStick,    kPadGuide};
-    for (int b = 0; b < 11; ++b) {
-        const auto id = "button" + std::to_string(b);
-        if (_drivingOverrides.count(id)) {
-            state.buttons &= ~(1u << kOrder[b]);
-            if (_drivingInput.value(id) != 0)
-                state.buttons |= 1u << kOrder[b];
-        }
-    }
-    for (int d = 0; d < 4; ++d) {
-        const auto id = "hat" + std::to_string(d);
-        if (_drivingOverrides.count(id)) {
-            state.buttons &= ~(1u << (kPadUp + d));
-            if (_drivingInput.value(id) != 0)
-                state.buttons |= 1u << (kPadUp + d);
-        }
-    }
+    applyOverrides(state, _drivingInput, _drivingOverrides);
     // H-pattern mode explicitly reserves guest buttons 1–9 and 12.
     // Other buttons and POV keep their native/remapped values. The guest
     // must bind direct gears; the advertised device layout stays unchanged.
@@ -348,12 +398,37 @@ GamepadState PlayPage::mappedController(const GamepadState &primary, bool connec
         }
         const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
         for (int b = 0; b < 9; ++b) {
-            state.buttons &= ~(1u << kOrder[b]);
+            state.buttons &= ~(1u << kButtonOrder[b]);
             if (buttons & (1u << b))
-                state.buttons |= 1u << kOrder[b];
+                state.buttons |= 1u << kButtonOrder[b];
         }
         state.virtualButtons = buttons & (1u << 11);
     }
+    return state;
+}
+
+GamepadState PlayPage::mappedSecond(const GamepadState &sample, bool connected) {
+    _second.input.controller(0, nullptr);
+    _second.input.controller(1, connected ? &sample : nullptr);
+    GamepadState state = sample;
+    state.forceFeedback = false;
+    if (!_inputFocused || !connected || !sample.inputReady) {
+        _second.armed = false;
+        _second.input.clear();
+        return {};
+    }
+    // As player 1's: nothing until the controller has been seen at rest.
+    bool neutral = state.buttons == 0;
+    for (float v : state.axes)
+        neutral &= std::abs(v) < .15f;
+    for (const auto &id : _second.overrides)
+        neutral &= std::abs(_second.input.value(id)) < .15f;
+    _second.armed = _second.armed || neutral;
+    if (!_second.armed)
+        return {};
+    input::maskReservedController(state, _second.reserved, {}, 0x3f, ~0u, 1);
+    applyOverrides(state, _second.input, _second.overrides);
+    state.virtualButtons = _second.overrides.count("button11") && _second.input.value("button11") != 0 ? 1u << 11 : 0;
     return state;
 }
 
@@ -377,10 +452,14 @@ void PlayPage::activate(System &sys) {
     if (starting)
         start();
     sys.setFocusPauseAllowed(false);
-    if (!_network && _host && _running) {
+    if (_host && _running) {
+        // Not while racing others over a link: they'd wait on this copy, and
+        // drop it (the game's readme, Multiplayer Drop-Out).
         sys.setPauseHandshake([this](bool suspend) {
             if (!_host)
                 return !suspend;
+            if (suspend && _network && _host->linkedPlay())
+                return false;
             if (suspend) {
                 releaseInput();
                 return _running && _host->process().suspendExecution(std::chrono::milliseconds(500));
@@ -462,7 +541,7 @@ void PlayPage::start() {
     options.commandLine = _program;
     if (_program.starts_with("nfs2se"))
         options.driveLabel = "NFS2SE";
-    options.saveFolder = _saveFolder.empty() ? _folders.install / "reluva-save" : _saveFolder / "game";
+    options.saveFolder = writtenFolder(_folders, _saveFolder);
     options.nativeThrash = true;
     options.pointSampled = !_smoothTextures;
     options.positionalUpdates = _positionalUpdates;
@@ -544,6 +623,16 @@ void PlayPage::start() {
             _primaryWheel = _pad.wheel;
             _primaryForceFeedback = _pad.forceFeedback;
             _primaryInstance = _pad.deviceInstance;
+            // NFS III: player 2's, if the launcher gives one, as the second
+            // (the game numbers its joysticks as they're enumerated, 0x436980).
+            GamepadState second;
+            if (_program == "nfs3.exe" && _sys->readGamepad(1, second) &&
+                second.deviceInstance != _pad.deviceInstance) {
+                options.joystick2 = second.name.empty() ? (second.wheel ? "Wheel 2" : "Gamepad 2") : second.name;
+                options.joystick2Wheel = second.wheel;
+                _second.pad.wheel = second.wheel;
+                _second.offered = true;
+            }
         }
     }
     _host = std::make_unique<GameHost>(_folders, options);
@@ -722,13 +811,27 @@ void PlayPage::pollGamepad() {
         _acceptedGear = {};
         stopForces();
     }
-    GamepadState state = mappedController(primary, connected);
+    const GamepadState state = mappedController(primary, connected);
     _drivingInput.beginFrame();
-    if (state.buttons == _pad.buttons && state.virtualButtons == _pad.virtualButtons && state.wheel == _pad.wheel &&
-        std::equal(state.axes, state.axes + 6, _pad.axes))
+    auto same = [](const GamepadState &a, const GamepadState &b) {
+        return a.buttons == b.buttons && a.virtualButtons == b.virtualButtons && a.wheel == b.wheel &&
+               std::equal(a.axes, a.axes + 6, b.axes);
+    };
+    if (!same(state, _pad)) {
+        _pad = state;
+        _host->setJoystick(state);
+    }
+    if (!_second.offered)
         return;
-    _pad = state;
-    _host->setJoystick(state);
+    GamepadState sample;
+    const bool secondConnected = _sys->readGamepad(1, sample);
+    GamepadState second = mappedSecond(sample, secondConnected);
+    second.wheel = _second.pad.wheel;
+    _second.input.beginFrame();
+    if (!same(second, _second.pad)) {
+        _second.pad = second;
+        _host->setJoystick(second, 0, true);
+    }
 }
 
 bool PlayPage::tick(uint64_t nowMs) {

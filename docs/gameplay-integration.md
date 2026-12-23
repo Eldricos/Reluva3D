@@ -2008,18 +2008,25 @@ applied to them, and were brought in line in December 2026:
 - **Capabilities:** none offered, each with its reason: both run the
   game's own program in the x86 interpreter, which keeps its own saves,
   and pausing it or capping its frames hasn't been tested. LEGO Island
-  has its own frame rate setting. Neither has launcher action bindings.
+  has its own frame rate setting, and its losing focus stops its program
+  and clock through the pause handshake (as Jedi Knight's and LEGO Alpha
+  Team's), releasing what was held; Pause/Break waits for a check by
+  hand. Neither has launcher action bindings.
   Both are *Launcher only*, as neither has key settings of its own
   (Stage 4 native controls), and the details panel says their controls
   are fixed.
 - **Documents:** Ultimate Yahtzee's readme and rules for each edition;
-  the rules are read from the game's Help menu. LEGO Island has none
-  recorded.
+  the rules are read from the game's Help menu. LEGO Island's readme,
+  `README.HLP`, added since
+  ([Manuals the games ship](#manuals-the-games-ship)).
 - **Verify Game Files:** LEGO Island checks its release's files and
-  `ISLE.EXE`, and for 1.0 the CD's SI archives an import copies to
-  `lego/Scripts/`; Ultimate Yahtzee checks the edition's files by size
-  and hash. The tests use made-up files, so the 1.0 scripts check and a
-  whole Yahtzee install are left to the game-files tests.
+  `ISLE.EXE`, reads `WORLD.WDB`, and reads the CD's SI archives an import
+  copies to `lego/Scripts/`, each as long as its header says: for 1.0
+  all 26, for another release those there. Its engine test damages an
+  archive and the world database; its game-files test verifies a real
+  copy. Ultimate Yahtzee checks the edition's files by size and hash; its
+  tests use made-up files, so a whole install is left to the game-files
+  test.
 
 ## The game's name in the library
 
@@ -2176,7 +2183,17 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
+    and copied beside the program by the installer and by Reluva's
+    import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **Star Trek: Generations:** `readme.txt`, the European release's
+    readme, which the setup copies beside `sgens.exe` from disc 1's
+    `README.TXT` (the same file, by its hash) and opens in Notepad; the
+    import copies it too
+    ([README.md](engines/stgenerations/README.md#releases)).
 - **Not added, and why:**
+  - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
+    Windows 95 troubleshooting guide for its games, not the game's.
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
   - **Need for Speed II SE:** the setup copies a readme and licence per
@@ -2386,7 +2403,9 @@ drive.
   (`GameplayCapabilities::localPlayers`, default 1). A game that takes
   turns on one set, as Clue does, has 1: its hot seat of up to six
   players passes one keyboard and mouse round, so there's no second set
-  to offer. No game has 2 yet; the testbed does, to check two
+  to offer. Need for Speed III has 2: in its split screen, player 2's
+  bindings name a joystick of their own, Player 2's controller
+  (nfs3 PLAN.md, Player 2's joystick). The testbed has 2 as well, to check two
   controllers.
 - A game says whether it uses pedals, a shifter and a transmission
   (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and

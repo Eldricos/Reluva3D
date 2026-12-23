@@ -27,6 +27,8 @@ Everything else the game reads stays on the CD.
 | `lego\Scripts\NOCD.SI` | install; CD | The SI shown when the CD isn't found *(inferred)* |
 | `LEGO\SCRIPTS\**\*.SI` | CD only | 27 SI archives (570 MB): the worlds' scripts and the media they play (WAV, FLC, Smacker 2, BMP) |
 | `REDIST\DIRECTX\` | CD only | DirectX 5's installer, not the game's |
+| `README.HLP` | install; CD's top | The readme, a Windows Help file: installing the game and DirectX, setting it up to run well, and the CD's AT&T WorldNet offer. The installer copies it beside the program; nothing in the game opens it (no `WinHelp` call in `ISLE.EXE`, `LEGO1.DLL` or `CONFIG.EXE`) |
+| `W95TECHS.HLP` | CD's top only | Mindscape's Windows 95 troubleshooting guide, for its games in general |
 
 ### Where the game looks
 
@@ -65,6 +67,7 @@ the installer's files and the CD's, so the game needs no CD to run:
 |---|---|
 | An install, or the CD's `DATA\DISK\` | Where the installer puts each file; the folders under `lego` spelt as the installer spells them (`lego/data/`, `lego/Scripts/`), whatever the copy's case |
 | The CD's `LEGO\SCRIPTS\` | `lego/Scripts/`, beside the installer's `NOCD.SI`, its folders (`ISLE/`, `RACE/`...) as they are |
+| The CD's `README.HLP` | Beside the program, as the installer copies it |
 
 A source may be the CD (or a copy of it), an install, or a folder with an
 install and a copy of the CD side by side; *Add CD or Installed Game...*

@@ -90,6 +90,10 @@ These need a person, or real hardware the tests don't have:
 - **Other releases:** the original 1998 retail, the UK and German
   releases and patched copies, each with its own hashes
   ([UNCONFIRMED.md](UNCONFIRMED.md#guessed), [README.md](README.md)).
+- **Split screen with two real controllers:** player 2's joystick was
+  checked in `reluva-tool nfs host` alone, with split screen poked
+  (PLAN.md, Player 2's joystick), not played from the game's own menus
+  with two pads, nor with player 2's bindings changed in Game Controls.
 - **The network under strain:** positional updates over a slow or lossy
   link, and a joystick's analogue controls over the network, which no
   run has used ([systems/net.md](systems/net.md#open-questions)).
@@ -108,10 +112,15 @@ These need a person, or real hardware the tests don't have:
 5. Two copies on two machines (or two addresses on one): a network race
    over TCP.
 6. `renderer=glide` and `renderer=direct3d`: the same race, its look.
+7. Two controllers, Player 2's set in Game Settings: a split-screen race,
+   each pad driving its own car.
+8. With *Manual Pause* on, Pause/Break in a single race pauses it; in a
+   network race it doesn't.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |
 | 13 November 2026 | Classics (`27, 2.0`) | Linux, after the merge into main | The automated checks; `reluva-tool nfs host` into a Hometown race natively and with `-glide`; a two-copy TCP race; the Tracks page |
