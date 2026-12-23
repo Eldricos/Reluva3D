@@ -1225,6 +1225,21 @@ static void testX86Dll() {
     const x86::Win32Process::Module *moved = nullptr;
     CHECK(!withProgram.load("early.dll", atProgram, moved));
     CHECK(moved && (moved->base + moved->size <= 0x400000 || moved->base >= 0x1000000));
+
+    // Told the program's real place (LEGO Alpha Team's: 60 KB at 0x400000),
+    // a DLL that asks for somewhere past it keeps its place, as NiDirect3d.dll
+    // does at 0x6f0000 on Windows; one asking for the program's is moved.
+    std::vector<uint8_t> pastProgram = file;
+    writeLE32(&pastProgram[peHeader + 0x34], 0x6f0000);
+    x86::Cpu cpu3(64u << 20);
+    x86::Win32Process small(cpu3, "game.exe", true);
+    small.setProgramArea(0x400000, 0xf000);
+    const x86::Win32Process::Module *kept = nullptr;
+    CHECK(!small.load("past.dll", pastProgram, kept));
+    CHECK(kept && kept->base == 0x6f0000);
+    const x86::Win32Process::Module *movedAgain = nullptr;
+    CHECK(!small.load("early.dll", atProgram, movedAgain));
+    CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
 }
 
 static void testStreams(const std::filesystem::path &tmp) {

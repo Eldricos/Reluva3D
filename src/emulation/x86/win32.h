@@ -266,6 +266,13 @@ public:
      */
     void setProgram(const std::string &exeName, const std::string &folder);
     /**
+     * Where the program will be loaded, from its header, when its DLLs are
+     * loaded before it: a DLL that asks for part of that place is moved, as
+     * Windows, loading the program first, would. Without it, the place kept
+     * is 0x400000 and the 12 MB after it.
+     */
+    void setProgramArea(uint32_t base, uint32_t size);
+    /**
      * Has RDTSC read a 1 GHz processor's count by the process's clock
      * (milliseconds), not the instructions run (Cpu::timeStamp's default).
      */
@@ -759,6 +766,8 @@ private:
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
     std::string _exeName;
     bool _loadsExe = false;
+    uint32_t _programArea = 0x400000;
+    uint32_t _programAreaSize = 0xc00000;
     std::string _programFolder = "C:\\STVEF\\";
     uint32_t _commandLine = 0;
     uint32_t _environment = 0;
