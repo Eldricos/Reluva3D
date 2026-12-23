@@ -6,7 +6,6 @@
 #include "common/content_names.h"
 #include "gui/desktop_integration.h"
 
-#include <SDL3/SDL.h>
 #include <fstream>
 #include <optional>
 #include <chrono>
@@ -419,14 +418,15 @@ bool sameFolder(const fs::path &a, const fs::path &b) {
 
 namespace {
 
-// Opens a file:// URL for `path`, which is there.
-Error openUrlFor(const fs::path &path) {
+// The file:// URL for `path`, which is there, its bytes past ASCII's
+// letters and marks escaped.
+Error urlFor(const fs::path &path, std::string &url) {
     std::error_code ec;
     const auto absolute = fs::absolute(path, ec);
     if (ec)
         return failure("Cannot resolve path", path, ec);
     const auto utf8 = absolute.generic_u8string();
-    std::string url = "file://";
+    url = "file://";
     if (!utf8.empty() && utf8.front() != '/')
         url += '/';
     constexpr char kHex[] = "0123456789ABCDEF";
@@ -440,23 +440,23 @@ Error openUrlFor(const fs::path &path) {
             url += kHex[c & 15];
         }
     }
-    return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());
+    return Error::success();
 }
 
 } // namespace
 
-Error openFolder(const fs::path &path) {
+Error folderUrl(const fs::path &path, std::string &url) {
     std::error_code ec;
     if (!fs::is_directory(path, ec))
         return failure("Folder not found", path, ec);
-    return openUrlFor(path);
+    return urlFor(path, url);
 }
 
-Error openFile(const fs::path &path) {
+Error fileUrl(const fs::path &path, std::string &url) {
     std::error_code ec;
     if (!fs::is_regular_file(path, ec))
         return failure("File not found", path, ec);
-    return openUrlFor(path);
+    return urlFor(path, url);
 }
 
 namespace {

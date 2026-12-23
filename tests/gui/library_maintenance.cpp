@@ -474,9 +474,17 @@ void testDocuments(const fs::path &tmp) {
     // A game whose documents aren't recorded names none.
     if (const auto *generations = builtEngine("stgenerations"))
         CHECK(generations->documents("stgenerations").empty());
-    CHECK(maintenance::openFile(tmp / "missing.pdf"));
+    std::string url;
+    CHECK(maintenance::fileUrl(tmp / "missing.pdf", url));
     fs::create_directories(tmp / "folder.pdf");
-    CHECK(maintenance::openFile(tmp / "folder.pdf"));
+    CHECK(maintenance::fileUrl(tmp / "folder.pdf", url));
+    CHECK(maintenance::folderUrl(tmp / "missing", url));
+    // Escaped past ASCII's letters and marks, as a URL is.
+    fs::create_directories(tmp / "a b");
+    std::ofstream(tmp / "a b" / fs::path(u8"é#%.pdf")).put('x');
+    CHECK(!maintenance::fileUrl(tmp / "a b" / fs::path(u8"é#%.pdf"), url));
+    CHECK(url.starts_with("file://") && url.ends_with("/a%20b/%C3%A9%23%25.pdf"));
+    CHECK(!maintenance::folderUrl(tmp / "a b", url) && url.ends_with("/a%20b"));
 }
 
 // Verify Game Files finds nothing of any game in an empty folder.

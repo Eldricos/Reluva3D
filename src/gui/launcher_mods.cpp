@@ -881,9 +881,8 @@ void Launcher::drawModDetails(const RegisteredModObservation &mod) {
 
     ImGui::BeginDisabled(mod.folderState != LocalModFolderState::kAvailable);
     if (ImGui::SmallButton("Open Folder")) {
-        const std::string url = "file://" + mod.record.folder.generic_string();
-        if (!SDL_OpenURL(url.c_str()))
-            _status = std::string("Can't open the folder: ") + SDL_GetError();
+        if (Error err = openFolder(mod.record.folder))
+            _status = "Can't open the folder: " + err.message;
     }
     ImGui::EndDisabled();
     ImGui::SameLine();
@@ -1331,7 +1330,8 @@ void Launcher::drawImportSource(size_t i) {
         ImGui::TextDisabled("The sharer's browser says it came from %s", source.link.c_str());
         ImGui::SameLine();
         if (ImGui::SmallButton("Open"))
-            SDL_OpenURL(source.link.c_str());
+            if (Error err = openUrl(source.link))
+                _status = err.message;
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("Open the page in your browser. It isn't checked: it's what the sharer's\n"
                               "browser recorded, and the page may have changed or gone since.");

@@ -898,7 +898,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
     drawGameDetails(_config, _selected, gameAvailable(_selected),
                     detailsAddons == _addons.end() ? GameAddons{} : detailsAddons->second,
                     detailsTitle == _columnTitles.end() ? GameTitleInfo{} : detailsTitle->second,
-                    detailsMissing == _missingContent.end() ? std::string() : detailsMissing->second);
+                    detailsMissing == _missingContent.end() ? std::string() : detailsMissing->second,
+                    [this](const std::string &url) { return openUrl(url); });
     ImGui::EndChild();
     ImGui::EndChild();
 
@@ -934,7 +935,8 @@ void Launcher::drawUi(std::optional<GameTarget> &launch, bool &quit) {
         if (ImGui::BeginPopupModal("Reluva Updates", nullptr, ImGuiWindowFlags_AlwaysAutoResize)) {
             ImGui::TextWrapped("%s", _updateMessage.c_str());
             if (ImGui::Button("View Releases"))
-                SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
+                if (Error err = openUrl("https://github.com/Eldricos/Reluva3D/releases"))
+                    _status = err.message;
             ImGui::SameLine();
             if (ImGui::Button("Close")) {
                 _updateNotice = false;
@@ -1041,6 +1043,26 @@ void Launcher::finishWindows() {
         }
         _windowsFront = _windows.back();
     }
+}
+
+Error Launcher::openUrl(const std::string &url) {
+    if (_opener)
+        return _opener(url) ? Error::success() : Error::fail("Can't open " + url);
+    return SDL_OpenURL(url.c_str()) ? Error::success() : Error::fail(SDL_GetError());
+}
+
+Error Launcher::openFolder(const std::filesystem::path &path) {
+    std::string url;
+    if (Error err = maintenance::folderUrl(path, url))
+        return err;
+    return openUrl(url);
+}
+
+Error Launcher::openFile(const std::filesystem::path &path) {
+    std::string url;
+    if (Error err = maintenance::fileUrl(path, url))
+        return err;
+    return openUrl(url);
 }
 
 void Launcher::openFolderDialog(Pick purpose) {

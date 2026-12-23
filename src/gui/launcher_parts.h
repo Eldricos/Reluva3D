@@ -13,6 +13,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <map>
 #include <string>
 #include <vector>
@@ -75,9 +76,11 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
  * The selected game's details panel.
  * @param missing what the game plays without (MetaEngine::missingContent),
  *        shown under Installation; empty for nothing.
+ * @param open What opens a URL (its manuals', or a page on the project's site).
  */
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
-                     const GameTitleInfo &release, const std::string &missing);
+                     const GameTitleInfo &release, const std::string &missing,
+                     const std::function<Error(const std::string &url)> &open);
 /** A language's name in English for its code ("de"), or the code when unknown. */
 std::string languageName(const std::string &code);
 /** A size in bytes, in the largest binary unit that keeps it at 1 or more. */

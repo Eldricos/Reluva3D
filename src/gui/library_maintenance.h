@@ -92,10 +92,10 @@ bool overlaps(const std::filesystem::path &a, const std::filesystem::path &b);
  */
 Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesystem::path &destination,
                           const std::atomic<bool> &cancel, bool skipActiveLogs = false);
-/** Open a directory in the platform's file manager. */
-Error openFolder(const std::filesystem::path &path);
-/** Open a file with the program the platform gives its type (a PDF viewer, say). */
-Error openFile(const std::filesystem::path &path);
+/** The file:// URL that opens the folder `path` in the platform's file manager; fails if it isn't one. */
+Error folderUrl(const std::filesystem::path &path, std::string &url);
+/** The file:// URL that opens the file `path` with the program for its type (a PDF viewer, say). */
+Error fileUrl(const std::filesystem::path &path, std::string &url);
 /**
  * `contentId`, a removed game's content ID, if it is one and no game in
  * the library has it since; else empty, and the game it was for starts

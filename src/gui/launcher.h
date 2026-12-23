@@ -71,6 +71,13 @@ enum class LauncherDialog { kOpenFolder, kOpenFile, kSaveFile };
  */
 using LauncherChooser = std::function<std::optional<std::string>(LauncherDialog)>;
 
+/**
+ * Opens a URL in the system's place (a file:// one in its file manager, a
+ * web page in its browser): whether it was. For tests, which mustn't start
+ * the system's programs.
+ */
+using LauncherOpener = std::function<bool(const std::string &url)>;
+
 /** The game list UI, drawn with Dear ImGui on the SDL renderer. */
 class Launcher {
 public:
@@ -101,6 +108,8 @@ public:
 
     /** Answers the launcher's file dialogs with `chooser`'s paths instead of the system's dialogs. */
     void setChooser(LauncherChooser chooser) { _chooser = std::move(chooser); }
+    /** Have `opener` open what the launcher would hand the system's programs. */
+    void setOpener(LauncherOpener opener) { _opener = std::move(opener); }
 
     /** Shown in the status bar next time the launcher appears. */
     void setStatus(std::string message) { _status = std::move(message); }
@@ -361,6 +370,12 @@ private:
     // answered through pickFolderCallback.
     void choose(Pick purpose, LauncherDialog kind, const SDL_DialogFileFilter *filters = nullptr, int count = 0);
     LauncherChooser _chooser;
+    LauncherOpener _opener;
+    // `url` opened by the system's program for it (or the opener).
+    Error openUrl(const std::string &url);
+    // The folder or file `path` opened so.
+    Error openFolder(const std::filesystem::path &path);
+    Error openFile(const std::filesystem::path &path);
 
     SdlSystem &_sys;
     Config &_config;

@@ -77,6 +77,32 @@ bool chooseCopies(Screen &screen, const std::vector<std::string> &labels) {
     return chosen;
 }
 
+// A shared profile's link to where its sharer got a mod: Open hands it to
+// the browser. One that isn't a web page's refuses the file.
+void testOpenLink(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    const auto file = tmp / "out" / "main.ini";
+    std::filesystem::create_directories(file.parent_path());
+    CHECK(exportTo(*screen, file));
+    const auto linkTo = [&](const std::string &link) {
+        Config shared;
+        CHECK(!shared.load(file));
+        shared.set("mod:0", "source.link", link);
+        CHECK(!shared.save());
+    };
+    linkTo("https://mods.example/alpha/");
+    CHECK(importFrom(*screen, file));
+    CHECK(screen->click("Open"));
+    CHECK(screen->opened == std::vector<std::string>{"https://mods.example/alpha/"});
+    CHECK(screen->click("Cancel"));
+
+    linkTo("file:///etc/passwd");
+    CHECK(importFrom(*screen, file));
+    CHECK(!screen->find("Open") && !screen->find("Import profile"));
+    CHECK(screen->opened.size() == 1);
+}
+
 // Export..., then Import... of it: the same mods, in a profile of its own.
 void testRoundTrip(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
@@ -225,6 +251,7 @@ void testNotProfile(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("gui.unit.sharing", {
                                                                 {"round trip", testRoundTrip},
+                                                                {"open link", testOpenLink},
                                                                 {"locate", testLocate},
                                                                 {"add package", testAddPackage},
                                                                 {"without", testWithout},

@@ -21,7 +21,8 @@ namespace {
 // The documents the game's install holds: each opened by the platform, or
 // named with where Reluva shows it. Looked for once per target and folder,
 // not every frame.
-void drawGameDocuments(const Config &config, const std::string &target) {
+void drawGameDocuments(const Config &config, const std::string &target,
+                       const std::function<Error(const std::string &url)> &open) {
     struct Found {
         std::filesystem::path file;
         GameDocument document;
@@ -49,9 +50,14 @@ void drawGameDocuments(const Config &config, const std::string &target) {
             continue;
         }
         ImGui::PushID(found.document.file.c_str());
-        if (ImGui::SmallButton(found.document.label.c_str()))
-            if (Error err = maintenance::openFile(found.file))
+        if (ImGui::SmallButton(found.document.label.c_str())) {
+            std::string url;
+            Error err = maintenance::fileUrl(found.file, url);
+            if (!err)
+                err = open(url);
+            if (err)
                 SDL_Log("Opening %s: %s", found.file.string().c_str(), err.message.c_str());
+        }
         ImGui::PopID();
         ImGui::SameLine();
     }
@@ -99,7 +105,8 @@ std::map<std::string, std::string> gameDetails(const std::string &engine, const 
 }
 
 void drawGameDetails(const Config &config, const std::string &target, bool available, const GameAddons &addons,
-                     const GameTitleInfo &release, const std::string &missing) {
+                     const GameTitleInfo &release, const std::string &missing,
+                     const std::function<Error(const std::string &url)> &open) {
     ImGui::SeparatorText("Game Details");
     if (target.empty() || !config.hasSection(target) || target == Config::kGlobalSection ||
         Config::isEngineSection(target)) {
@@ -143,7 +150,8 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
     // Docs aren't installed with Reluva, so the page is the project site's.
     if (const auto page = value("known_issues"); !page.empty()) {
         if (ImGui::SmallButton("Known Issues"))
-            SDL_OpenURL(("https://github.com/Eldricos/Reluva3D/blob/main/" + page).c_str());
+            if (Error err = open("https://github.com/Eldricos/Reluva3D/blob/main/" + page))
+                SDL_Log("Opening %s: %s", page.c_str(), err.message.c_str());
         if (ImGui::IsItemHovered())
             ImGui::SetTooltip("How Reluva differs from the original game, on the project's site");
     }
@@ -239,7 +247,7 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             ImGui::PopStyleColor();
         }
         field("Installed Language", config.get(target, "language"));
-        drawGameDocuments(config, target);
+        drawGameDocuments(config, target, open);
     }
     if (ImGui::CollapsingHeader("Play Statistics", ImGuiTreeNodeFlags_DefaultOpen)) {
         field("Total Play Time", playDuration(statValue(config, target, "play_seconds")));

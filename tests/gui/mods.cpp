@@ -7,6 +7,7 @@
 
 #include "engines/registry.h"
 #include "engines/registry.h"
+#include "gui/library_maintenance.h"
 #include "tests/gui/screen.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/test.h"
@@ -202,6 +203,24 @@ void testRemove(const std::filesystem::path &tmp) {
     CHECK(modIn(fixture.manager, fixture.alpha));
 }
 
+// A mod's details: Open Folder hands its folder to the file manager, as a
+// URL with the test folder's spaces escaped; gone, it can't.
+void testOpenFolder(const std::filesystem::path &tmp) {
+    ContentFixture fixture(tmp);
+    auto screen = openMods(fixture);
+    CHECK(screen->click("Unused"));
+    CHECK(screen->click("Open Folder"));
+    std::string url;
+    CHECK(test::succeeded(maintenance::folderUrl(fixture.mods / "unused", url)));
+    CHECK(screen->opened == std::vector<std::string>{url});
+    CHECK(url.starts_with("file://") && url.find(' ') == std::string::npos && url.ends_with("/mods/unused"));
+    std::filesystem::rename(fixture.mods / "unused", fixture.mods / "moved");
+    CHECK(screen->click("Refresh"));
+    const ui::Item *open = screen->find("Open Folder");
+    CHECK(open && open->disabled);
+    CHECK(!screen->click("Open Folder") && screen->opened.size() == 1);
+}
+
 // A mod's folder moved: Refresh finds it gone, and Find... where it went.
 void testFind(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
@@ -265,6 +284,7 @@ static const reluva::test::Suite kSuite("gui.unit.mods", {
                                                              {"order", testOrder},
                                                              {"conflicts", testConflicts},
                                                              {"remove", testRemove},
+                                                             {"open folder", testOpenFolder},
                                                              {"find", testFind},
                                                              {"missing", testMissing},
                                                              {"add-ons", testAddOns},

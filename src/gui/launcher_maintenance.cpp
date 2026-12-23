@@ -51,7 +51,7 @@ void Launcher::openGameFolder(bool saves) {
             return;
         }
     }
-    if (Error err = maintenance::openFolder(path)) {
+    if (Error err = openFolder(path)) {
         _maintenanceMessage = err.message;
         _maintenanceResultOpen = true;
     }
@@ -478,7 +478,7 @@ void Launcher::drawMaintenance() {
             if (!_maintenanceFolder.empty()) {
                 ImGui::SameLine();
                 if (ImGui::Button("Open Folder"))
-                    if (Error err = maintenance::openFolder(_maintenanceFolder))
+                    if (Error err = openFolder(_maintenanceFolder))
                         _status = err.message;
             }
             ImGui::EndPopup();
@@ -836,7 +836,7 @@ void Launcher::drawLogViewer() {
         }
         ImGui::SameLine();
         if (ImGui::Button("Open Folder"))
-            if (Error err = maintenance::openFolder(folder))
+            if (Error err = openFolder(folder))
                 _status = err.message;
         ImGui::SameLine();
         if (_logCut)
@@ -883,7 +883,7 @@ void Launcher::drawScreenshotGallery() {
             _screenshotDelete = false;
         }
         if (ImGui::Button("Open Folder")) {
-            if (Error err = maintenance::openFolder(folder))
+            if (Error err = openFolder(folder))
                 _status = err.message;
         }
         ImGui::SameLine();

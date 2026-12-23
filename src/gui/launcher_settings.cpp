@@ -1185,7 +1185,8 @@ void Launcher::drawDesktopSettings() {
     ImGui::EndDisabled();
     ImGui::SameLine();
     if (ImGui::Button("View Releases"))
-        SDL_OpenURL("https://github.com/Eldricos/Reluva3D/releases");
+        if (Error err = openUrl("https://github.com/Eldricos/Reluva3D/releases"))
+            _status = err.message;
     if (_updateRunning)
         ImGui::TextDisabled("Checking...");
     else if (!desktop::updateCheckAvailable())

@@ -40,6 +40,8 @@ struct Screen {
     std::vector<LauncherDialog> asked;
     /** What the next dialog answers; none cancels it. */
     std::optional<std::string> answer;
+    /** Each URL the launcher would have the system's programs open; none is. */
+    std::vector<std::string> opened;
     std::optional<GameTarget> started;
     bool quit = false;
 
@@ -53,6 +55,10 @@ struct Screen {
         launcher->setChooser([this](LauncherDialog kind) {
             asked.push_back(kind);
             return std::exchange(answer, std::nullopt);
+        });
+        launcher->setOpener([this](const std::string &url) {
+            opened.push_back(url);
+            return true;
         });
         ui::recordItems(true);
         frame();
