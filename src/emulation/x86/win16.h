@@ -96,6 +96,10 @@ public:
     // machine; nothing for what isn't there. For one to be written, it may
     // be a file that isn't there yet, or a copy made for it.
     std::function<std::optional<std::filesystem::path>(const std::string &path, bool forWriting)> mapPath;
+    // The folders on this machine that make up one of the program's, when
+    // its files are listed: what it has written may be kept apart. Without
+    // it, the one mapPath gives.
+    std::function<std::vector<std::filesystem::path>(const std::string &path)> listedFolders;
     /** A path of the program's made whole, from the current folder, in capitals. */
     std::string fullPath(std::string_view path) const;
     /** Makes a folder the current one, or its drive's if that's another drive; false if it isn't there. */

@@ -652,6 +652,31 @@ void testFileLists() {
         });
         CHECK(d.userCall("DialogBox", int(d.instance()), Long{3}, 0, Long{lists}) == 1);
         CHECK((names == std::vector<std::string>{"A.ANT", "B.ANT", "[..]", "[SUB]", "[-c-]"}) && shown == "c:\\game");
+
+        // A folder in two places is listed as one.
+        const stdfs::path written = folder / "written";
+        stdfs::create_directories(written, ec);
+        for (const char *name : {"a.ant", "aa.ant"})
+            std::ofstream(written / name) << "x";
+        d.process.listedFolders = [&](const std::string &path) {
+            CHECK(path.starts_with("C:\\GAME"));
+            return std::vector<stdfs::path>{folder, written};
+        };
+        names.clear();
+        const FarPointer both = d.procedure([&](uint16_t h, uint16_t m, uint16_t, uint32_t) -> uint32_t {
+            if (m != kInitDialog)
+                return 0;
+            d.userCall("DlgDirList", h, Long{d.text("c:\\game\\*.ant")}, 11, 10, 0);
+            const auto count = int(d.call("USER", "SendDlgItemMessage", h, 11, kUser + 12, 0, Long{0}));
+            for (int i = 0; i < count; ++i) {
+                d.call("USER", "SendDlgItemMessage", h, 11, kUser + 10, i, Long{s});
+                names.push_back(d.cpu.string(s));
+            }
+            d.userCall("EndDialog", h, 1);
+            return 1;
+        });
+        CHECK(d.userCall("DialogBox", int(d.instance()), Long{3}, 0, Long{both}) == 1);
+        CHECK(names == std::vector<std::string>({"A.ANT", "AA.ANT", "B.ANT"}));
     }
     stdfs::remove_all(folder, ec);
 }

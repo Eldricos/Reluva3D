@@ -460,8 +460,13 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
     std::vector<std::string> files;
     std::vector<std::string> others;
     std::error_code ec;
-    if (const auto path = _process.mapPath ? _process.mapPath(folder, false) : std::nullopt)
-        for (const auto &entry : std::filesystem::directory_iterator(*path, ec)) {
+    std::vector<std::filesystem::path> paths;
+    if (_process.listedFolders)
+        paths = _process.listedFolders(folder);
+    else if (const auto path = _process.mapPath ? _process.mapPath(folder, false) : std::nullopt)
+        paths = {*path};
+    for (const std::filesystem::path &path : paths)
+        for (const auto &entry : std::filesystem::directory_iterator(path, ec)) {
             const std::string name = text::toUpper(entry.path().filename().string());
             const size_t dot = name.find('.');
             const bool dosName = !name.empty() && name[0] != '.' && std::min(dot, name.size()) <= 8 &&
@@ -479,8 +484,10 @@ uint16_t Win16User::listFiles(uint16_t window, const std::string &spec, uint16_t
         others.clear();
     else if (folder.size() > 3)
         others.emplace_back("[..]");
-    std::ranges::sort(files);
-    std::ranges::sort(others);
+    for (std::vector<std::string> *names : {&files, &others}) {
+        std::ranges::sort(*names);
+        names->erase(std::unique(names->begin(), names->end()), names->end());
+    }
     files.insert(files.end(), others.begin(), others.end());
     if (attributes & kDrives)
         files.push_back("[-" + text::toLower(folder.substr(0, 1)) + "-]");
