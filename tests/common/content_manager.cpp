@@ -444,6 +444,42 @@ void testImportDrafts(const std::filesystem::path &tmp) {
     CHECK(draftFiles(fixture.data) == 0);
 }
 
+// A game folder reached through a symbolic link: refused, as another
+// folder could take its place, by a message that names it and where it leads.
+void testGameThroughLink(const std::filesystem::path &tmp) {
+    Fixture fixture(tmp);
+    const std::filesystem::path linked = tmp / "linked";
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(fixture.game, linked, ec);
+    if (ec) {
+        // Windows lets only some accounts make one.
+        std::printf("  no symbolic link made (%s): not checked\n", ec.message().c_str());
+        return;
+    }
+    Config config;
+    CHECK(!config.load(fixture.main));
+    config.set("Elite Force", "path", linked.string());
+    CHECK(!config.save());
+    ContentManager manager;
+    CHECK(ok(manager.open(fixture.roots, fixture.main, "Elite Force", "stvef", linked)));
+    // The first thing kept for the game, its first profile, is refused.
+    std::string profile;
+    const Error refused = manager.createProfile("Main", profile);
+    std::printf("  refused: %s\n", refused.message.c_str());
+    CHECK(refused && profile.empty());
+    const std::u8string from = linked.u8string();
+    const std::u8string to = fixture.game.u8string();
+    CHECK(refused.message.find(std::string(from.begin(), from.end()) + " is a symbolic link to " +
+                               std::string(to.begin(), to.end())) != std::string::npos);
+    // By the folder it leads to, the game is played under profiles.
+    Config again;
+    CHECK(!again.load(fixture.main));
+    again.set("Elite Force", "path", fixture.game.string());
+    CHECK(!again.save());
+    ContentManager real;
+    CHECK(ok(fixture.open(real)) && ok(real.createProfile("Main", profile)));
+}
+
 void testLaunchSession(const std::filesystem::path &tmp) {
     Fixture fixture(tmp);
     ContentManager manager;
@@ -551,4 +587,5 @@ static const reluva::test::Suite kSuite("common.unit.content_manager",
                                             {"launcher profile transfer", testProfileTransfer},
                                             {"launcher import drafts", testImportDrafts},
                                             {"launcher launch session", testLaunchSession},
+                                            {"game through a link", testGameThroughLink},
                                         });

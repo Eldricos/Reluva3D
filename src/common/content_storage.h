@@ -188,7 +188,7 @@ inline Error observeDirectory(const std::filesystem::path &path, std::vector<std
         if (ec == std::errc::no_such_file_or_directory || (!ec && !std::filesystem::exists(status)))
             break;
         if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
-            return Error::fail("Unsafe or inaccessible storage boundary ancestor");
+            return Error::fail(unplainFolderReason(current, status, ec));
         existing.push_back(current);
     }
     return Error::success();
@@ -392,7 +392,7 @@ inline Error prepareContentWritablePaths(const ContentWritablePaths &paths, bool
                 status = std::filesystem::symlink_status(native, ec);
             }
             if (ec || !std::filesystem::is_directory(status) || !plainContentEntry(current, status))
-                return Error::fail("Unsafe content writable directory");
+                return Error::fail(unplainFolderReason(current, status, ec));
         }
         if (Error e = validateContentWritablePaths(paths, temporaryVanilla, sources))
             return e;

@@ -4,6 +4,8 @@
 #pragma once
 
 #include <filesystem>
+#include <string>
+#include <system_error>
 
 #if defined(_WIN32)
 #ifndef NOMINMAX
@@ -52,6 +54,32 @@ inline bool plainContentEntry(const std::filesystem::path &path, std::filesystem
     (void)path;
 #endif
     return true;
+}
+
+/**
+ * Why the folder `path`, as `status` (or `ec`, reading it) found it, isn't
+ * one content is kept or read through, naming it and, for a link, where it
+ * leads: a sentence for the player.
+ */
+inline std::string unplainFolderReason(const std::filesystem::path &path, std::filesystem::file_status status,
+                                       const std::error_code &ec) {
+    const auto text = [](const std::filesystem::path &p) {
+        const std::u8string u8 = p.u8string();
+        return std::string(u8.begin(), u8.end());
+    };
+    if (ec)
+        return text(path) + " can't be read: " + ec.message() + ".";
+    if (std::filesystem::is_symlink(status)) {
+        std::error_code readError;
+        const std::filesystem::path to = std::filesystem::read_symlink(path, readError);
+        return text(path) + " is a symbolic link" + (readError ? std::string() : " to " + text(to)) +
+               ", which mod profiles never go through, so another folder can't take its place unseen. Use the "
+               "folder it leads to instead.";
+    }
+    if (!std::filesystem::is_directory(status))
+        return text(path) + " isn't a folder.";
+    return text(path) + " is a junction or another reparse point, which mod profiles never go through, so another "
+                        "folder can't take its place unseen. Use the folder it leads to instead.";
 }
 
 /** A regular source file with no other observed hard-link names. */
