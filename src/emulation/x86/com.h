@@ -122,6 +122,7 @@ private:
 constexpr uint32_t kSOk = 0;
 constexpr uint32_t kSFalse = 1;
 constexpr uint32_t kENoInterface = 0x80004002u;
+constexpr uint32_t kEPointer = 0x80004003u;
 constexpr uint32_t kEInvalidArg = 0x80070057u;
 constexpr uint32_t kEOutOfMemory = 0x8007000eu;
 constexpr uint32_t kENotImpl = 0x80004001u;

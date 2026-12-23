@@ -12,6 +12,7 @@ add_library(reluva_emulation STATIC
     x86/cdaudio.cpp
     x86/joystick.cpp
     x86/com.cpp
+    x86/com_values.cpp
     x86/cpu.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
@@ -51,6 +52,11 @@ add_library(reluva_emulation STATIC
     x86/directx/dd_kept.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
+    x86/directx/dmusic.cpp
+    x86/directx/dmusic_files.cpp
+    x86/directx/dmusic_performance.cpp
+    x86/directx/dmusic_port.cpp
+    x86/directx/dmusic_segment.cpp
     x86/directx/dsound.cpp
     x86/directx/eax.cpp
     x86/directx/interfaces.cpp

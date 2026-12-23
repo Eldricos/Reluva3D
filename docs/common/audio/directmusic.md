@@ -189,4 +189,6 @@ paths, scripts, lyrics, and system exclusive messages.
 
 ## Used by
 
+- [DirectMusic's objects](../x86/directmusic.md), for hosted programs.
+- [DirectMusic's objects](../x86/directmusic.md), for hosted programs.
 - **`age`**: Midtown Madness 2's `aud/dmusic` (62 segments, 17 styles, a band, 14 DLS collections), for its music ([music.md](../../engines/age/games/mm2/systems/music.md)).

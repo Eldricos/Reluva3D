@@ -3,6 +3,7 @@
 
 #include "emulation/x86/media_needs.h"
 
+#include "audio/mixer.h"
 #include "common/text.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/glide/voodoo.h"
@@ -64,7 +65,7 @@ struct KnownId {
     const char *id;
 };
 // As the Windows SDK's headers have them (ddraw.h, d3d.h, dsound.h,
-// dinput.h, dmusicc.h, strmif.h, amstream.h), and the DirectX 5 SDK's
+// dinput.h, dmusicc.h, dmusici.h, strmif.h, amstream.h), and the DirectX 5 SDK's
 // dplay.h.
 const KnownId kIds[] = {
     {"IDirectDraw", "{6c14db80-a733-11ce-a521-0020af0be560}"},
@@ -134,6 +135,15 @@ const KnownId kIds[] = {
     {"CLSID_DirectMusic", "{636b9f10-0c7d-11d1-95b2-0020afdc7421}"},
     {"CLSID_DirectMusicCollection", "{480ff4b0-28b2-11d1-bef7-00c04fbf8fef}"},
     {"CLSID_DirectMusicSynth", "{58c2b4d0-46e7-11d1-89ac-00a0c9054129}"},
+    {"CLSID_DirectMusicPerformance", "{d2ac2881-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicSegment", "{d2ac2882-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicSegmentState", "{d2ac2883-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicGraph", "{d2ac2884-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicStyle", "{d2ac288a-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicChordMap", "{d2ac288f-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicComposer", "{d2ac2890-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicLoader", "{d2ac2892-b39b-11d1-8704-00600893b1bd}"},
+    {"CLSID_DirectMusicBand", "{79ba9e00-b6ee-11d1-86be-00c04fbf8fef}"},
     {"IDirectMusic", "{6536115a-7b2d-11d2-ba18-0000f875ac12}"},
     {"IDirectMusicBuffer", "{d2ac2878-b39b-11d1-8704-00600893b1bd}"},
     {"IDirectMusicPort", "{08f2d8c9-37c2-11d2-b9f9-0000f875ac12}"},
@@ -200,11 +210,13 @@ bool named(std::string_view data, const std::string &dll) {
 struct MediaScanner::State {
     Cpu cpu{16u << 20};
     Win32Process process{cpu};
-    MediaLibraries media{process, [] {
+    audio::Mixer mixer{22050};
+    MediaLibraries media{process, [this] {
                              MediaLibraries::Machine every;
                              every.a3d = true;
                              every.voodooOpenGl = true;
                              every.voodoo = glide::voodoo2Board();
+                             every.directMusicMixer = &mixer;
                              return every;
                          }()};
     std::set<std::string> stubs; // Glide's, "glide2x.dll!_grSplash@20"

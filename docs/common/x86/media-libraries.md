@@ -15,7 +15,8 @@ reads which of them a program needs before it's run.
   `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md), the
   [mixer functions](mixer-device.md) and MCIWnd, the
   [Audio Compression Manager](acm.md);
-  [MIDI output](midi-out.md) where the host gives it a mixer. Aureal A3D is
+  [MIDI output](midi-out.md) and [DirectMusic](directmusic.md) where the
+  host gives them a mixer. Aureal A3D is
   there only on a machine said to have it, as are 3dfx's
   [OpenGL drivers](opengl.md), DirectSound unless it's said not to: a program, or a sound
   library it came with, chooses between them by which it finds. So does
@@ -48,7 +49,8 @@ theirs, as the last stand-in for a function is the one that's called.
 
 - The interfaces' and classes' IDs are those of Microsoft's headers in the
   Windows SDK (`ddraw.h`, `d3d.h`, `dsound.h`, `dinput.h`, `dmusicc.h`,
-  `strmif.h`, `amstream.h`), checked against its version 10.0.22621.
+  `strmif.h`, `amstream.h`), checked against its version 10.0.22621, and
+  the DirectX 8.0 SDK's `dmusici.h`.
 - `common.unit.media_libraries` calls every method of every interface, and
   has the list of those that would end a program's run, which only gets
   shorter; and reads a made-up program's needs.

@@ -49,7 +49,7 @@ the COM host does when a method isn't stood in for
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
 | DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |
 | **EAX** | EAX 2; EAX 1's environments | EAX 1's property sets |
-| **DirectMusic** | A player of its files for `age`, and a DLS synthesizer | The COM objects a hosted program asks for |
+| **DirectMusic** | A player of its files, a DLS synthesizer, and [its objects](common/x86/directmusic.md) up to DirectX 7 | A program's own tools and tracks, chordmaps' chords |
 | A3D | The version 4 object (A3D 3) | A3D 1 and 2's objects and `a3d.dll`; reflections, occlusion, Doppler and cones are accepted and not heard |
 | WINMM wave out | All of it for 8 and 16-bit PCM | Wave in, which has no device |
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
@@ -192,8 +192,9 @@ the splash screen and the functions no document explains.
 ### 8. DirectMusic, A3D and films (next)
 
 - DirectMusic's COM objects (DirectX 6.1 and 7) over the player there is
-  ([directmusic.md](common/audio/directmusic.md)): loader, performance,
-  segments, ports, and plain MIDI files.
+  ([directmusic.md](common/x86/directmusic.md)): loader, performance,
+  segments, ports, and plain MIDI files (done; no game has been tried on
+  them yet).
 - A3D 1, an extension of DirectSound, and A3D 2's objects; then Doppler,
   cones, occlusion and reflections heard.
 - DirectShow's filter graph for playing a file: its films and sound

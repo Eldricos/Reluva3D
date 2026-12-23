@@ -7,6 +7,7 @@
 //
 //   reluva-tests common.unit.media_libraries
 
+#include "audio/mixer.h"
 #include "common/pe.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
@@ -37,10 +38,12 @@ const std::set<std::string> kMissing = {};
 
 // A program with every library, and one of each object they make.
 struct Objects : test::ComProgram {
-    x86::MediaLibraries media{process, [] {
+    audio::Mixer mixer{22050};
+    x86::MediaLibraries media{process, [this] {
                                   x86::MediaLibraries::Machine every;
                                   every.a3d = true;
                                   every.voodooOpenGl = true;
+                                  every.directMusicMixer = &mixer;
                                   return every;
                               }()};
     std::map<std::string, uint32_t> pointers; // an interface's name -> a pointer to one
@@ -117,6 +120,7 @@ struct Objects : test::ComProgram {
         makeRetained(d3d2, device2, drawnTo);
         makeSound();
         makeInput();
+        makeMusic();
 
         const uint32_t play = memory(16);
         x86::ComHost::writeGuid(cpu, play, "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}");
@@ -184,6 +188,36 @@ struct Objects : test::ComProgram {
         function("ole32.dll", "CoCreateInstance",
                  {guid("{b0210780-89cd-11d0-af08-00a0c925cd16}"), 0, 1, guid("{b0210781-89cd-11d0-af08-00a0c925cd16}"),
                   out});
+    }
+
+    void makeMusic() {
+        const auto create = [&](const std::string &clsid, const char *iid) {
+            return function("ole32.dll", "CoCreateInstance", {guid(clsid), 0, 1, guid(iid), out});
+        };
+        const auto numbered = [](const char *digits) {
+            return "{d2ac28" + std::string(digits) + "-b39b-11d1-8704-00600893b1bd}";
+        };
+        const char *const kUnknown = "{00000000-0000-0000-c000-000000000046}";
+        const uint32_t music = create("{636b9f10-0c7d-11d1-95b2-0020afdc7421}", kUnknown);
+        const uint32_t desc = memory(28);
+        cpu.write32(desc + 24, 256);
+        make(music, "CreateMusicBuffer", {desc, 0}, 1);
+        const uint32_t port = make(music, "CreatePort", {0, 0, 0}, 2);
+        make(music, "GetMasterClock", {0}, 1);
+        const uint32_t loader = create(numbered("92"), kUnknown);
+        const uint32_t collection = memory(848);
+        cpu.write32(collection, 848);
+        cpu.write32(collection + 4, 0x3); // the object, and its class
+        x86::ComHost::writeGuid(cpu, collection + 8, "{f17e8673-c3b4-11d1-870b-00600893b1bd}");
+        x86::ComHost::writeGuid(cpu, collection + 24, "{480ff4b0-28b2-11d1-bef7-00c04fbf8fef}");
+        const uint32_t general = make(loader, "GetObject", {collection, guid(kUnknown)}, 2);
+        const uint32_t instrument = make(general, "GetInstrument", {5}, 1);
+        make(port, "DownloadInstrument", {instrument, 0, 0}, 1);
+        const uint32_t segment = create(numbered("82"), kUnknown);
+        make(segment, "InitPlay", {pointers.at("IDirectMusicSegment"), 0}, 0);
+        for (const char *each : {"81", "8a", "8f", "90", "86"}) // performance, style, chordmap, composer, a track
+            create(numbered(each), kUnknown);
+        create("{79ba9e00-b6ee-11d1-86be-00c04fbf8fef}", kUnknown); // a band
     }
 
     void makeInput() {
