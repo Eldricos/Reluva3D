@@ -126,10 +126,12 @@ for every interface.
 
 ### 4. DirectSound in full, and EAX (next)
 
-- EAX 1 and 2, as property sets: choosing one of the environments, which
-  are done ([environments.md](common/audio/environments.md)), and EAX 2's
-  occlusion and obstruction. This waits for Creative's own documentation of
-  their identifiers.
+- EAX 1 and 2, as property sets. All that their properties do is done, but
+  EAX 1's reverb mix ([environments.md](common/audio/environments.md)):
+  the environments and their size, occlusion and obstruction. What's left
+  is the sets themselves, by which a game sets them. Creative's
+  documentation leaves the identifiers to the SDK's `eax.h`; this waits for
+  a copy that may be used.
 - Need for Speed III has a DirectSound of its own. Moving it to this one
   is a change apart, once this one does all it does.
 
@@ -242,7 +244,8 @@ MIDI is next, as games with it have no music at all now.
 | DirectX, WINMM, ACM, WinG, DCI | Microsoft's SDK documentation and headers |
 | OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
 | Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); an SDK of the `glide.dll` years is still to be found |
-| EAX, A3D | Creative's and Aureal's SDK documentation; which copies may be used is to be settled before phases 4 and 8 |
+| EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)); their `eax.h` is still to be found |
+| A3D | Aureal's SDK documentation; which copy may be used is to be settled before phase 8 |
 | Card makers' libraries | Not found yet, one by one in phase 9 |
 
 No code or notes come from Wine, dgVoodoo, nGlide, Mesa or any other

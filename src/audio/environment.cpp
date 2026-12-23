@@ -27,44 +27,105 @@ constexpr double kTapAt[2][4] = {{0, 0.21, 0.43, 0.68}, {0, 0.13, 0.52, 0.83}};
 constexpr double kTapLevel[4] = {0.7, 0.5, 0.4, 0.32}; // their squares come to 1
 
 // As Creative's EFX-Util.h gives EAX's own: room, room high, decay time and
-// ratio, reflections and delay, reverb and delay, diffusion, air, limit.
+// ratio, reflections and delay, reverb and delay, diffusion, air, limit,
+// room rolloff, size.
 const Environment kNamed[kEnvironments] = {
-    {-1000, -100, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 1, -5, true, 0},      // generic
-    {-1000, -6000, 0.17f, 0.1f, -1204, 0.001f, 207, 0.002f, 1, -5, true, 0},      // padded cell
-    {-1000, -454, 0.4f, 0.83f, -1646, 0.002f, 53, 0.003f, 1, -5, true, 0},        // room
-    {-1000, -1200, 1.49f, 0.54f, -370, 0.007f, 1030, 0.011f, 1, -5, true, 0},     // bathroom
-    {-1000, -6000, 0.5f, 0.1f, -1376, 0.003f, -1104, 0.004f, 1, -5, true, 0},     // living room
-    {-1000, -300, 2.31f, 0.64f, -711, 0.012f, 83, 0.017f, 1, -5, true, 0},        // stone room
-    {-1000, -476, 4.32f, 0.59f, -789, 0.02f, -289, 0.03f, 1, -5, true, 0},        // auditorium
-    {-1000, -500, 3.92f, 0.7f, -1230, 0.02f, -2, 0.029f, 1, -5, true, 0},         // concert hall
-    {-1000, 0, 2.91f, 1.3f, -602, 0.015f, -302, 0.022f, 1, -5, false, 0},         // cave
-    {-1000, -698, 7.24f, 0.33f, -1166, 0.02f, 16, 0.03f, 1, -5, true, 0},         // arena
-    {-1000, -1000, 10.05f, 0.23f, -602, 0.02f, 198, 0.03f, 1, -5, true, 0},       // hangar
-    {-1000, -4000, 0.3f, 0.1f, -1831, 0.002f, -1630, 0.03f, 1, -5, true, 0},      // carpeted hallway
-    {-1000, -300, 1.49f, 0.59f, -1219, 0.007f, 441, 0.011f, 1, -5, true, 0},      // hallway
-    {-1000, -237, 2.7f, 0.79f, -1214, 0.013f, 395, 0.02f, 1, -5, true, 0},        // stone corridor
-    {-1000, -270, 1.49f, 0.86f, -1204, 0.007f, -4, 0.011f, 0.3f, -5, true, 0},    // alley
-    {-1000, -3300, 1.49f, 0.54f, -2560, 0.162f, -229, 0.088f, 0.3f, -5, true, 0}, // forest
-    {-1000, -800, 1.49f, 0.67f, -2273, 0.007f, -1691, 0.011f, 0.5f, -5, true, 0}, // city
-    {-1000, -2500, 1.49f, 0.21f, -2780, 0.3f, -1434, 0.1f, 0.27f, -5, false, 0},  // mountains
-    {-1000, -1000, 1.49f, 0.83f, -10000, 0.061f, 500, 0.025f, 1, -5, true, 0},    // quarry
-    {-1000, -2000, 1.49f, 0.5f, -2466, 0.179f, -1926, 0.1f, 0.21f, -5, true, 0},  // plain
-    {-1000, 0, 1.65f, 1.5f, -1363, 0.008f, -1153, 0.012f, 1, -5, false, 0},       // parking lot
-    {-1000, -1000, 2.81f, 0.14f, 429, 0.014f, 1023, 0.021f, 0.8f, -5, true, 0},   // sewer pipe
-    {-1000, -4000, 1.49f, 0.1f, -449, 0.007f, 1700, 0.011f, 1, -5, true, 0},      // underwater
-    {-1000, 0, 8.39f, 1.39f, -115, 0.002f, 985, 0.03f, 0.5f, -5, false, 0},       // drugged
-    {-1000, -400, 17.23f, 0.56f, -1713, 0.02f, -613, 0.03f, 0.6f, -5, false, 0},  // dizzy
-    {-1000, -151, 7.56f, 0.91f, -626, 0.02f, 774, 0.03f, 0.5f, -5, false, 0},     // psychotic
+    {-1000, -100, 1.49f, 0.83f, -2602, 0.007f, 200, 0.011f, 1, -5, true, 0, 7.5f},      // generic
+    {-1000, -6000, 0.17f, 0.1f, -1204, 0.001f, 207, 0.002f, 1, -5, true, 0, 1.4f},      // padded cell
+    {-1000, -454, 0.4f, 0.83f, -1646, 0.002f, 53, 0.003f, 1, -5, true, 0, 1.9f},        // room
+    {-1000, -1200, 1.49f, 0.54f, -370, 0.007f, 1030, 0.011f, 1, -5, true, 0, 1.4f},     // bathroom
+    {-1000, -6000, 0.5f, 0.1f, -1376, 0.003f, -1104, 0.004f, 1, -5, true, 0, 2.5f},     // living room
+    {-1000, -300, 2.31f, 0.64f, -711, 0.012f, 83, 0.017f, 1, -5, true, 0, 11.6f},       // stone room
+    {-1000, -476, 4.32f, 0.59f, -789, 0.02f, -289, 0.03f, 1, -5, true, 0, 21.6f},       // auditorium
+    {-1000, -500, 3.92f, 0.7f, -1230, 0.02f, -2, 0.029f, 1, -5, true, 0, 19.6f},        // concert hall
+    {-1000, 0, 2.91f, 1.3f, -602, 0.015f, -302, 0.022f, 1, -5, false, 0, 14.6f},        // cave
+    {-1000, -698, 7.24f, 0.33f, -1166, 0.02f, 16, 0.03f, 1, -5, true, 0, 36.2f},        // arena
+    {-1000, -1000, 10.05f, 0.23f, -602, 0.02f, 198, 0.03f, 1, -5, true, 0, 50.3f},      // hangar
+    {-1000, -4000, 0.3f, 0.1f, -1831, 0.002f, -1630, 0.03f, 1, -5, true, 0, 1.9f},      // carpeted hallway
+    {-1000, -300, 1.49f, 0.59f, -1219, 0.007f, 441, 0.011f, 1, -5, true, 0, 1.8f},      // hallway
+    {-1000, -237, 2.7f, 0.79f, -1214, 0.013f, 395, 0.02f, 1, -5, true, 0, 13.5f},       // stone corridor
+    {-1000, -270, 1.49f, 0.86f, -1204, 0.007f, -4, 0.011f, 0.3f, -5, true, 0, 7.5f},    // alley
+    {-1000, -3300, 1.49f, 0.54f, -2560, 0.162f, -229, 0.088f, 0.3f, -5, true, 0, 38},   // forest
+    {-1000, -800, 1.49f, 0.67f, -2273, 0.007f, -1691, 0.011f, 0.5f, -5, true, 0, 7.5f}, // city
+    {-1000, -2500, 1.49f, 0.21f, -2780, 0.3f, -1434, 0.1f, 0.27f, -5, false, 0, 100},   // mountains
+    {-1000, -1000, 1.49f, 0.83f, -10000, 0.061f, 500, 0.025f, 1, -5, true, 0, 17.5f},   // quarry
+    {-1000, -2000, 1.49f, 0.5f, -2466, 0.179f, -1926, 0.1f, 0.21f, -5, true, 0, 42.5f}, // plain
+    {-1000, 0, 1.65f, 1.5f, -1363, 0.008f, -1153, 0.012f, 1, -5, false, 0, 8.3f},       // parking lot
+    {-1000, -1000, 2.81f, 0.14f, 429, 0.014f, 1023, 0.021f, 0.8f, -5, true, 0, 1.7f},   // sewer pipe
+    {-1000, -4000, 1.49f, 0.1f, -449, 0.007f, 1700, 0.011f, 1, -5, true, 0, 1.8f},      // underwater
+    {-1000, 0, 8.39f, 1.39f, -115, 0.002f, 985, 0.03f, 0.5f, -5, false, 0, 1.9f},       // drugged
+    {-1000, -400, 17.23f, 0.56f, -1713, 0.02f, -613, 0.03f, 0.6f, -5, false, 0, 1.8f},  // dizzy
+    {-1000, -151, 7.56f, 0.91f, -626, 0.02f, 774, 0.03f, 0.5f, -5, false, 0, 1},        // psychotic
+};
+
+// The same, as EAX 1.0's documentation lists its presets: volume, decay
+// time, damping.
+const SimpleEnvironment kSimple[kEnvironments] = {
+    {0, 0.5f, 1.493f, 0.5f},       // generic
+    {1, 0.25f, 0.1f, 0},           // padded cell
+    {2, 0.417f, 0.4f, 0.666f},     // room
+    {3, 0.653f, 1.499f, 0.166f},   // bathroom
+    {4, 0.208f, 0.478f, 0},        // living room
+    {5, 0.5f, 2.309f, 0.888f},     // stone room
+    {6, 0.403f, 4.279f, 0.5f},     // auditorium
+    {7, 0.5f, 3.961f, 0.5f},       // concert hall
+    {8, 0.5f, 2.886f, 1.304f},     // cave
+    {9, 0.361f, 7.284f, 0.332f},   // arena
+    {10, 0.5f, 10, 0.3f},          // hangar
+    {11, 0.153f, 0.259f, 2},       // carpeted hallway
+    {12, 0.361f, 1.493f, 0},       // hallway
+    {13, 0.444f, 2.697f, 0.638f},  // stone corridor
+    {14, 0.25f, 1.752f, 0.776f},   // alley
+    {15, 0.111f, 3.145f, 0.472f},  // forest
+    {16, 0.111f, 2.767f, 0.224f},  // city
+    {17, 0.194f, 7.841f, 0.472f},  // mountains
+    {18, 1, 1.499f, 0.5f},         // quarry
+    {19, 0.097f, 2.767f, 0.224f},  // plain
+    {20, 0.208f, 1.652f, 1.5f},    // parking lot
+    {21, 0.652f, 2.886f, 0.25f},   // sewer pipe
+    {22, 1, 1.499f, 0},            // underwater
+    {23, 0.875f, 8.392f, 1.388f},  // drugged
+    {24, 0.139f, 17.234f, 0.666f}, // dizzy
+    {25, 0.486f, 7.563f, 0.806f},  // psychotic
 };
 
 double fromLevel(double hundredths) {
     return hundredths <= -10000 ? 0.0 : std::pow(10.0, hundredths / 2000);
 }
 
-// The pole of a one-pole low-pass that passes `ratio` as much at kHigh as
-// at 0 Hz: |1 - p| = ratio * |1 - p e^-jw|, solved for p. Above 1 it lifts
-// what's high instead, p negative.
-double poleFor(double ratio, int rate) {
+double toLevel(double gain) {
+    return gain <= 1e-5 ? -10000.0 : 2000 * std::log10(gain);
+}
+
+// How far past its minimum distance a source is, as its rolloff has it.
+double pastMinimum(const SourcePlace &place, double rolloff) {
+    return std::max(place.distance - place.minDistance, 0.0) * std::max(rolloff, 0.0);
+}
+
+// How much of its power a directed source still gives, all round, as a
+// gain: what a room makes of a source whose cone has `outside` behind it.
+double givenAllRound(const SourcePlace &place, double outside) {
+    const double inner = std::min(place.insideCone, place.outsideCone);
+    if (place.outsideCone >= 360 || outside >= 0)
+        return 1;
+    constexpr int kSteps = 36;
+    double power = 0;
+    for (int i = 0; i < kSteps; ++i) {
+        const double off = (i + 0.5) * kPi / kSteps; // from where it points
+        const double angle = off * 360 / kPi;        // as the cone's angles are
+        const double part = angle <= inner               ? 0
+                            : angle >= place.outsideCone ? 1
+                                                         : (angle - inner) / (place.outsideCone - inner);
+        const double gain = fromLevel(outside * part);
+        power += gain * gain * std::sin(off) * kPi / kSteps / 2;
+    }
+    return std::sqrt(power);
+}
+
+} // namespace
+
+// |1 - p| = ratio * |1 - p e^-jw|, solved for p.
+double highPole(double ratio, int rate) {
     const double g = std::max(ratio, 1e-5) * std::max(ratio, 1e-5);
     if (std::fabs(g - 1) < 1e-9)
         return 0;
@@ -76,21 +137,80 @@ double poleFor(double ratio, int rate) {
     return g < 1 ? half - root : half + root;
 }
 
-} // namespace
-
 const Environment &namedEnvironment(int number) {
     return kNamed[std::clamp(number, 0, kEnvironments - 1)];
 }
 
-double reflectedGain(const Environment &environment, double distance, double minDistance) {
-    const double past = std::max(distance - minDistance, 0.0);
-    // The reverberation can't arrive before the sound itself would, and has
-    // been dying away since it was made: 60 dB each decay time.
-    double gain = std::pow(10.0, -3 * past / kSpeedOfSound / std::max<double>(environment.decayTime, 0.1));
-    const double rolloff = environment.roomRolloff;
-    if (rolloff > 0 && past > 0 && minDistance > 0)
-        gain *= minDistance / (minDistance + rolloff * past);
-    return gain;
+Environment resized(const Environment &environment, float metres, const SizeScales &scales) {
+    Environment e = environment;
+    e.size = std::clamp(metres, 1.0f, 100.0f);
+    const float times = e.size / std::max(environment.size, 1.0f);
+    const double level = toLevel(times);
+    if (scales.decayTime)
+        e.decayTime = std::clamp(e.decayTime * times, 0.1f, 20.0f);
+    // The walls are farther off, so what comes from them has spread more.
+    if (scales.reflections && scales.reflectionsDelay)
+        e.reflections = int32_t(std::clamp(e.reflections - level, -10000.0, 1000.0));
+    if (scales.reflectionsDelay)
+        e.reflectionsDelay = std::clamp(e.reflectionsDelay * times, 0.0f, 0.3f);
+    // Its energy goes as the decay time over the room's volume.
+    if (scales.reverb)
+        e.reverb = int32_t(std::clamp(e.reverb - level * (scales.decayTime ? 2 : 3), -10000.0, 2000.0));
+    if (scales.reverbDelay)
+        e.reverbDelay = std::clamp(e.reverbDelay * times, 0.0f, 0.1f);
+    return e;
+}
+
+const SimpleEnvironment &simpleEnvironment(int number) {
+    return kSimple[std::clamp(number, 0, kEnvironments - 1)];
+}
+
+Environment environmentOf(const SimpleEnvironment &simple) {
+    Environment e = namedEnvironment(simple.number);
+    // Its own volume is the named environment's level.
+    const double level = toLevel(std::clamp(simple.volume, 0.0f, 1.0f) / simpleEnvironment(simple.number).volume);
+    e.room = level <= -10000 ? -10000 : int32_t(std::clamp(e.room + level, -10000.0, 0.0));
+    e.decayTime = std::clamp(simple.decayTime, 0.1f, 20.0f);
+    e.decayHighRatio = std::clamp(simple.damping, 0.1f, 2.0f);
+    return e;
+}
+
+EnvironmentSends sendsOf(const Environment &environment, const EnvironmentSource &source, const SourcePlace *place) {
+    double direct = source.direct;
+    double directHigh = source.directHigh;
+    double room = source.room;
+    double roomHigh = source.roomHigh;
+    double attenuation = 0;
+    if (place) {
+        attenuation = toLevel(place->attenuation);
+        direct += source.obstruction * source.obstructionLowRatio + source.occlusion * source.occlusionLowRatio;
+        const double occludedHigh = source.occlusion * (1 - source.occlusionLowRatio);
+        directHigh += source.obstruction * (1 - source.obstructionLowRatio) + occludedHigh;
+        room += source.occlusion * (source.occlusionLowRatio + source.occlusionRoomRatio);
+        roomHigh += occludedHigh;
+
+        const double air = environment.airAbsorptionHigh * source.airAbsorption * pastMinimum(*place, 1);
+        directHigh += air;
+        roomHigh += air;
+        if (source.directHighAuto)
+            directHigh += source.outsideHigh * place->outside;
+        const double given = givenAllRound(*place, place->outsideVolume);
+        if (source.roomHighAuto)
+            roomHigh += toLevel(givenAllRound(*place, place->outsideVolume + source.outsideHigh) / given);
+        if (source.roomAuto) {
+            // The reverberation can't arrive before the sound itself would,
+            // and has been dying away since it was made: 60 dB each decay
+            // time.
+            const double late = pastMinimum(*place, place->rolloff) / kSpeedOfSound;
+            room += toLevel(given) - 6000 * late / std::max<double>(environment.decayTime, 0.1);
+        }
+        const double rolled = pastMinimum(*place, environment.roomRolloff + source.roomRolloff);
+        if (rolled > 0 && place->minDistance > 0)
+            room += toLevel(place->minDistance / (place->minDistance + rolled));
+    }
+    // Neither is ever louder than the source itself.
+    return {fromLevel(std::min(direct, -attenuation)), fromLevel(std::min(directHigh, 0.0)),
+            fromLevel(std::min(room, double(-environment.room))), fromLevel(std::min(roomHigh, 0.0))};
 }
 
 void EnvironmentReverb::resize() {
@@ -117,7 +237,7 @@ void EnvironmentReverb::set(const Environment &e, int rate) {
             _taps[side][i] = size_t((reflectionsAt + reverbAfter * kTapAt[side][i]) * rate);
     _reverbFrom = size_t((reflectionsAt + reverbAfter) * rate);
     _roomDamping.gain = fromLevel(e.room);
-    _roomDamping.pole = poleFor(fromLevel(e.roomHigh), rate);
+    _roomDamping.pole = highPole(fromLevel(e.roomHigh), rate);
     _reflectionsGain = fromLevel(e.reflections);
     _diffusion = 0.7 * std::clamp<double>(e.diffusion, 0, 1);
 
@@ -133,7 +253,7 @@ void EnvironmentReverb::set(const Environment &e, int rate) {
         line.damping.gain = gain;
         // However much longer the high lasts, nothing may grow as it goes round.
         const double most = 0.9999;
-        line.damping.pole = std::max(poleFor(high / gain, rate), (gain - most) / (gain + most));
+        line.damping.pole = std::max(highPole(high / gain, rate), (gain - most) / (gain + most));
         kept += gain * gain / double(kLines);
     }
     // The level is of all its energy: what each time round keeps, summed,

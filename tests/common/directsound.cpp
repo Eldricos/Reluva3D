@@ -295,6 +295,12 @@ void testEnvironment() {
     int quiet = 0;
     for (int i = 0; i < 600; ++i)
         quiet = p.heard();
+    // Far off it's lost; with its 3D turned off, where it is doesn't matter.
+    const uint32_t where = p.query(placed, "{279afa86-4981-11ce-a521-0020af0be560}");
+    CHECK(p.call(where, "SetPosition", {0, 0, bits(5000), 0}) == 0);
+    const int far = echo();
+    CHECK(p.call(where, "SetMode", {2, 0}) == 0);
+    CHECK(far < loud / 4 && echo() > loud / 2);
     CHECK(quiet > 0 && quiet < loud / 2);
     p.sound.setEnvironment(nullptr);
     CHECK(p.heard() == 0);

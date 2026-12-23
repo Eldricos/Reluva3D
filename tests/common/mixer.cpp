@@ -290,23 +290,130 @@ void testEnvironments() {
         const std::vector<double> out = reflectedOf(namedEnvironment(i), 4);
         CHECK(energyOf(out, 0, 1) > 0 && energyOf(out, 3, 4) < energyOf(out, 0, 1) / 2);
     }
+}
+
+// What each of a source's properties takes from its direct sound and from
+// what's reflected of it.
+void testEnvironmentSources() {
+    using namespace reluva::audio;
+    const auto near = [](double gain, double decibels) {
+        return std::fabs(20 * std::log10(std::max(gain, 1e-6)) - decibels) < 0.05;
+    };
+    Environment room = namedEnvironment(0);
+    room.decayTime = 1;
+    room.airAbsorptionHigh = 0;
+    SourcePlace place;
+    place.minDistance = 2;
     // Farther off, less is reflected: 60 dB in the time sound takes over it.
-    Environment near = namedEnvironment(0);
-    near.decayTime = 1;
-    CHECK(reflectedGain(near, 1, 2) == 1);
-    CHECK(std::fabs(reflectedGain(near, 345, 2) - 0.001) < 1e-6);
-    near.roomRolloff = 1;
-    CHECK(std::fabs(reflectedGain(near, 4, 2) / 0.5 - 1) < 0.05);
+    EnvironmentSends s = sendsOf(room, {}, &place);
+    CHECK(s.direct == 1 && s.directHigh == 1 && s.room == 1 && s.roomHigh == 1);
+    place.distance = 345;
+    CHECK(near(sendsOf(room, {}, &place).room, -60));
+    place.rolloff = 0;
+    CHECK(near(sendsOf(room, {}, &place).room, 0));
+    place.rolloff = 1;
+    EnvironmentSource source;
+    source.roomAuto = false;
+    CHECK(near(sendsOf(room, source, &place).room, 0));
+    source.roomRolloff = 1;
+    place.distance = 4;
+    CHECK(near(sendsOf(room, source, &place).room, -6.02));
+
+    // The air: 0.05 dB a metre past the minimum distance, times its factor.
+    source = {};
+    source.airAbsorption = 2;
+    room.airAbsorptionHigh = -5;
+    place.distance = 102;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.directHigh, -10) && near(s.roomHigh, -10));
+
+    // Obstruction muffles the direct sound; occlusion what's reflected too,
+    // and more so.
+    source = {};
+    place.distance = 0;
+    source.obstruction = -2000;
+    source.obstructionLowRatio = 0.25f;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, -5) && near(s.directHigh, -15) && s.room == 1 && s.roomHigh == 1);
+    source.occlusion = -1000;
+    source.occlusionLowRatio = 0.5f;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, -10) && near(s.directHigh, -20) && near(s.room, -10) && near(s.roomHigh, -5));
+    s = sendsOf(room, source, nullptr); // nothing's in the way of what isn't in 3D
+    CHECK(s.direct == 1 && s.directHigh == 1 && s.room == 1 && s.roomHigh == 1);
+
+    // Corrections, never past the source's own level.
+    source = {};
+    source.direct = 1000;
+    source.room = 1000;
+    place.attenuation = 0.5;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, 6.02) && near(s.room, 10));
+    room.room = 0;
+    CHECK(sendsOf(room, source, &place).room == 1);
+
+    // A directed source: behind it, less that's high; half the power goes
+    // to the room when nothing goes back.
+    source = {};
+    source.outsideHigh = -1000;
+    place.insideCone = place.outsideCone = 180;
+    place.outsideVolume = -10000;
+    place.outside = 0.5;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.directHigh, -5) && near(s.room, -3.01) && near(s.roomHigh, 0));
+    place.outsideVolume = 0;
+    CHECK(near(sendsOf(room, source, &place).roomHigh, -2.6));
+    source.directHighAuto = source.roomHighAuto = false;
+    s = sendsOf(room, source, &place);
+    CHECK(s.directHigh == 1 && s.roomHigh == 1);
+
+    // The filter: as much of 5000 Hz as asked for, whatever the rate.
+    for (const int rate : {22050, 44100}) {
+        const double p = highPole(0.1, rate);
+        const double w = 2 * 3.14159265358979 * 5000 / rate;
+        CHECK(near((1 - p) / std::hypot(1 - p * std::cos(w), p * std::sin(w)), -20));
+    }
+}
+
+// An environment's size, and EAX 1.0's way of describing one.
+void testEnvironmentSizes() {
+    using namespace reluva::audio;
+    const Environment hall = namedEnvironment(6);
+    Environment e = resized(hall, hall.size * 2);
+    CHECK(e.decayTime == hall.decayTime * 2 && e.reflectionsDelay == hall.reflectionsDelay * 2);
+    CHECK(e.reverbDelay == hall.reverbDelay * 2);
+    CHECK(std::abs(hall.reflections - e.reflections - 602) <= 1 && std::abs(hall.reverb - e.reverb - 1204) <= 1);
+    SizeScales scales;
+    scales.reflectionsDelay = false; // and with it the reflections
+    scales.decayTime = false;
+    e = resized(hall, hall.size / 2, scales);
+    CHECK(e.decayTime == hall.decayTime && e.reflections == hall.reflections);
+    CHECK(e.reflectionsDelay == hall.reflectionsDelay && std::abs(e.reverb - hall.reverb - 1806) <= 1);
+    e = resized(hall, 1000);
+    CHECK(e.size == 100 && e.decayTime <= 20 && e.reverbDelay <= 0.1f);
+
+    SimpleEnvironment simple = simpleEnvironment(8);
+    CHECK(simple.number == 8 && simple.damping == 1.304f);
+    CHECK(environmentOf(simple).room == namedEnvironment(8).room);
+    simple.volume /= 2;
+    simple.decayTime = 4;
+    CHECK(std::abs(environmentOf(simple).room - namedEnvironment(8).room + 602) <= 1);
+    CHECK(environmentOf(simple).decayTime == 4 && environmentOf(simple).decayHighRatio == 1.304f);
+    simple.volume = 0;
+    CHECK(environmentOf(simple).room == -10000);
 }
 
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("common.unit.mixer", {
-                                    {"sound queue", [](const std::filesystem::path &) { testSoundQueue(); }},
-                                    {"loop and rate", [](const std::filesystem::path &) { testLoopAndRate(); }},
-                                    {"output stream", [](const std::filesystem::path &) { testOutputStream(); }},
-                                    {"filters", [](const std::filesystem::path &) { testFilters(); }},
-                                    {"balance", [](const std::filesystem::path &) { testBalance(); }},
-                                    {"environments", [](const std::filesystem::path &) { testEnvironments(); }},
-                                });
+    kSuite("common.unit.mixer",
+           {
+               {"sound queue", [](const std::filesystem::path &) { testSoundQueue(); }},
+               {"loop and rate", [](const std::filesystem::path &) { testLoopAndRate(); }},
+               {"output stream", [](const std::filesystem::path &) { testOutputStream(); }},
+               {"filters", [](const std::filesystem::path &) { testFilters(); }},
+               {"balance", [](const std::filesystem::path &) { testBalance(); }},
+               {"environments", [](const std::filesystem::path &) { testEnvironments(); }},
+               {"environment sources", [](const std::filesystem::path &) { testEnvironmentSources(); }},
+               {"environment sizes", [](const std::filesystem::path &) { testEnvironmentSizes(); }},
+           });

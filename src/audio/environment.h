@@ -45,6 +45,8 @@ struct Environment {
     bool limitHighDecay = true;
     /** As a source's rolloff factor, for what's reflected; 0 leaves it to the place. */
     float roomRolloff = 0;
+    /** How big it is, in metres; `resized` changes it and what follows from it. */
+    float size = 7.5f;
 };
 
 /** How many environments EAX names, numbered from 0, the generic one. */
@@ -52,11 +54,102 @@ constexpr int kEnvironments = 26;
 /** One of them, by its number (0 to kEnvironments - 1). */
 const Environment &namedEnvironment(int number);
 
+/** Which of an environment's properties change with its size. */
+struct SizeScales {
+    bool decayTime = true;
+    bool reflections = true; // only while their delay does too
+    bool reflectionsDelay = true;
+    bool reverb = true;
+    bool reverbDelay = true;
+};
+/** The environment made `metres` big (1 to 100), its walls as they were. */
+Environment resized(const Environment &environment, float metres, const SizeScales &scales = {});
+
+/** An environment as EAX 1.0 describes one. */
+struct SimpleEnvironment {
+    int number = 0;           // which of the named ones it starts from
+    float volume = 0.5f;      // 0 to 1, a linear level
+    float decayTime = 1.493f; // seconds
+    float damping = 0.5f;     // the high decay time, as a ratio of it
+};
+/** One of the named environments, as EAX 1.0 has it. */
+const SimpleEnvironment &simpleEnvironment(int number);
+/** What it comes to in EAX 2.0's terms. */
+Environment environmentOf(const SimpleEnvironment &simple);
+
 /**
- * How loud a source `distance` metres off is in what its surroundings
- * reflect, 1 being as it is at `minDistance` or nearer.
+ * What a source's own way to the listener does to it, in EAX 2.0's terms.
+ * Levels are in hundredths of a decibel, 0 taking nothing away; "high" ones
+ * are what high frequencies lose besides.
  */
-double reflectedGain(const Environment &environment, double distance, double minDistance);
+struct EnvironmentSource {
+    /** Corrections to the direct sound and to what's reflected of it. */
+    ///@{
+    int32_t direct = 0;
+    int32_t directHigh = 0;
+    int32_t room = 0;
+    int32_t roomHigh = 0;
+    ///@}
+    /** Something in the way, in the same place: it muffles the direct sound. */
+    ///@{
+    int32_t obstruction = 0;
+    float obstructionLowRatio = 0; // how much of it low frequencies lose
+    ///@}
+    /** A wall between two places: it muffles what's reflected too. */
+    ///@{
+    int32_t occlusion = 0;
+    float occlusionLowRatio = 0.25f;
+    float occlusionRoomRatio = 0.5f; // how much of it the reflected loses again
+    ///@}
+    /** Added to the environment's. */
+    float roomRolloff = 0;
+    /** Times the environment's. */
+    float airAbsorption = 1;
+    /** What high frequencies lose behind a directed source. */
+    int32_t outsideHigh = 0;
+    /** Whether its direction and distance are followed: see EAX's flags. */
+    ///@{
+    bool directHighAuto = true;
+    bool roomAuto = true;
+    bool roomHighAuto = true;
+    ///@}
+};
+
+/** Where a source is, and what 3D sound has made of its direct level. */
+struct SourcePlace {
+    double distance = 0; // metres, as is the next
+    double minDistance = 1;
+    double rolloff = 1;     // the direct sound's own rolloff factor
+    double attenuation = 1; // the direct sound's gain, by distance and cone
+    double outside = 0;     // of the cone: 0 inside, 1 behind the source
+    /** The cone: whole angles in degrees, and the level behind. */
+    ///@{
+    double insideCone = 360;
+    double outsideCone = 360;
+    int32_t outsideVolume = 0;
+    ///@}
+};
+
+/**
+ * What a source sends, as gains: straight to the listener (on top of the
+ * place's attenuation) and to the EnvironmentReverb, each with its ratio
+ * of high to low frequencies (0 to 1).
+ */
+struct EnvironmentSends {
+    double direct = 1;
+    double directHigh = 1;
+    double room = 1;
+    double roomHigh = 1;
+};
+/** A source's sends; without a `place`, for one that isn't in 3D. */
+EnvironmentSends sendsOf(const Environment &environment, const EnvironmentSource &source, const SourcePlace *place);
+
+/**
+ * The pole p of a low-pass, y += (1 - p) * (x - y), that passes `ratio` as
+ * much at 5000 Hz as at 0 Hz, at `rate` frames a second. Over 1 it lifts
+ * what's high instead, p negative.
+ */
+double highPole(double ratio, int rate);
 
 /**
  * Makes an Environment's reflections and reverberation of the sounds in

@@ -291,6 +291,8 @@ public:
     double outCursor = 0;
     bool outSynced = false;
     double rearLow[2]{};
+    double directLow[2]{};
+    double roomLow = 0;
 
     explicit Buffer(DirectSound::State *state) : s(state) {}
     // Heard from here on: once its memory and format are set.
@@ -978,6 +980,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
         double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);
         double step = double(b->frequency) / double(rate);
+        audio::EnvironmentSends sends;
         double toRoom = 0; // how much of it the surroundings reflect
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
         if ((b->flags & kCtrl3d) && !b->primary) {
@@ -986,12 +989,27 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             left = muted ? 0 : gain * placed.left;
             right = muted ? 0 : gain * placed.right;
             step *= placed.doppler;
-            if (environment && !muted && b->place.mode != 2) // DS3DMODE_DISABLE
-                toRoom = gain * audio::reflectedGain(*environment, placed.distance * listenerNow.distanceFactor,
-                                                     b->place.minDistance * listenerNow.distanceFactor);
+            if (environment && !muted) {
+                const double metres = listenerNow.distanceFactor;
+                const audio::SourcePlace at3d{placed.distance * metres,
+                                              b->place.minDistance * metres,
+                                              listenerNow.rolloffFactor,
+                                              placed.attenuation,
+                                              placed.outside,
+                                              double(b->place.insideCone),
+                                              double(b->place.outsideCone),
+                                              b->place.coneOutsideVolume};
+                const bool disabled = b->place.mode == 2; // DS3DMODE_DISABLE
+                sends = audio::sendsOf(*environment, {}, disabled ? nullptr : &at3d);
+                left *= sends.direct;
+                right *= sends.direct;
+                toRoom = gain * sends.room;
+            }
             if (placed.behind > 0)
                 muffle = lowPassCoefficient(rearCutoff(placed.behind), rate);
         }
+        const double directPole = audio::highPole(sends.directHigh, rate);
+        const double roomPole = audio::highPole(sends.roomHigh, rate);
         const uint8_t *data = bytes + b->memory->address;
         const bool eight = b->format.bits == 8;
         const int channels = b->format.channels;
@@ -1009,7 +1027,11 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             double l = sample(f, 0);
             double r = channels > 1 ? sample(f, 1) : l;
             if (toRoom > 0)
-                reflecting[size_t(i)] += toRoom * (l + r) / 2;
+                reflecting[size_t(i)] += toRoom * (b->roomLow += (1 - roomPole) * ((l + r) / 2 - b->roomLow));
+            if (directPole > 0) {
+                l = b->directLow[0] += (1 - directPole) * (l - b->directLow[0]);
+                r = b->directLow[1] += (1 - directPole) * (r - b->directLow[1]);
+            }
             if (muffle < 1) {
                 l = b->rearLow[0] += muffle * (l - b->rearLow[0]);
                 r = b->rearLow[1] += muffle * (r - b->rearLow[1]);

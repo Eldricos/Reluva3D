@@ -45,10 +45,11 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   its own yet, so each is answered `E_NOTIMPL`, as the documentation has it
   for one that isn't supported.
 - **Environments:** 3D buffers reverberate in the one an engine gives
-  (`setEnvironment`, [environments.md](../audio/environments.md)); a buffer
-  with its 3D turned off doesn't. EAX, by which programs choose one
-  themselves, isn't stood in for: its property sets' identifiers aren't
-  known from a source that may be used.
+  (`setEnvironment`, [environments.md](../audio/environments.md)), by their
+  distance and cone; one with its 3D turned off does as if it were at the
+  minimum distance. EAX, by which programs choose one themselves, isn't
+  stood in for: its property sets' identifiers aren't known from a source
+  that may be used.
 - **Capture:** none, as on a machine with nothing to record from.
   `DirectSoundCaptureEnumerateA` and `W` list no device;
   `DirectSoundCaptureCreate`, and `Initialize` on an object made by
