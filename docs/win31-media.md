@@ -43,7 +43,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 
 | System | Now | Missing for the era |
 |---|---|---|
-| AVI (`src/video/avi.cpp`) | Cinepak and Microsoft Video 1 pictures, PCM sound | Uncompressed frames, Microsoft RLE, Indeo 2 and 3, ADPCM sound, palette changes; Cinepak named only in `strf` |
+| AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
 | QuickTime for Windows | Nothing | The MOV container, then its Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs; Cinepak is there |
 | FLIC, Smacker | Both decode | Nothing known |
 | Video for Windows' calls | `MCIWnd` in part; `DrawDib` for uncompressed pictures | MCI's `avivideo` device, `ICOpen` and the `ICDecompress` calls, `AVIFile`; `DrawDib` with a codec |

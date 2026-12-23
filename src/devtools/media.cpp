@@ -59,9 +59,9 @@ int cmdAviFrames(int argc, char **argv) {
     const double fps = 1e6 / movie.frameMicros();
     std::printf("video: %s %dx%d, %d frames at %.3f a second (%.2f s)%s\n", codec.c_str(), movie.width(),
                 movie.height(), movie.frameCount(), fps, movie.frameCount() / fps,
-                movie.canDecode() ? "" : ", not decoded (only Cinepak and Microsoft Video 1 are)");
+                movie.canDecode() ? "" : ", in a codec not decoded here");
     if (!movie.hasAudio())
-        std::printf("no sound (or not PCM)\n");
+        std::printf("no sound (or in a format not read)\n");
     else
         std::printf("sound: %d Hz, %d channel(s), %d-bit, %.2f s\n", movie.audioRate(), movie.audioChannels(),
                     movie.audioBits(),

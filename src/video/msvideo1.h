@@ -4,8 +4,8 @@
 #pragma once
 
 #include "common/types.h"
+#include "video/frame_decoder.h"
 
-#include <array>
 #include <cstdint>
 
 namespace reluva::msvideo1 {
@@ -17,7 +17,7 @@ namespace reluva::msvideo1 {
  * pixel by pixel, two for each quarter, or skipped (kept from the frame
  * before), in RGB555 or as indices into a palette.
  */
-class Decoder {
+class Decoder : public video::FrameDecoder {
 public:
     /**
      * A decoder for pictures of this size, the first one black.
@@ -25,27 +25,24 @@ public:
      */
     Decoder(int width, int height, int bits);
 
-    /** The palette of an 8-bit stream: 0x00rrggbb each. */
-    void setPalette(const std::array<uint32_t, 256> &colors) { _palette = colors; }
+    /** The palette of an 8-bit stream. */
+    void setPalette(const video::MoviePalette &colors) override { _picture.setPalette(colors); }
 
     /**
      * Decodes a frame onto the picture. An empty frame (a dropped one)
      * leaves it as it was. False if it's cut short, keeping what was drawn.
      */
-    bool decode(const uint8_t *data, uint32_t size);
+    bool decode(const uint8_t *data, uint32_t size) override;
 
     /** The picture: RGBA32, opaque. */
-    const Surface &surface() const { return _picture; }
+    const Surface &surface() const override { return _picture.surface(); }
 
 private:
-    void put(int x, int y, uint32_t rgb);
-    uint32_t color(uint32_t value) const;
+    // A colour as stored, as the picture takes it.
+    uint32_t color(uint32_t value) const { return _bits == 8 ? value : video::rgb555(value); }
 
-    int _width;
-    int _height;
     int _bits;
-    std::array<uint32_t, 256> _palette{};
-    Surface _picture;
+    video::Picture _picture;
 };
 
 } // namespace reluva::msvideo1

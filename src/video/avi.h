@@ -5,10 +5,8 @@
 
 #include "common/stream.h"
 #include "common/types.h"
-#include "video/cinepak.h"
-#include "video/msvideo1.h"
+#include "video/frame_decoder.h"
 
-#include <array>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -23,9 +21,8 @@ constexpr uint32_t fourcc(const char (&s)[5]) {
 
 /**
  * Video for Windows files (.avi, docs/common/video/avi.md): the first video
- * stream, with its frames decoded when it's Cinepak or Microsoft Video 1,
- * and the first audio
- * stream when it's PCM, read whole.
+ * stream, its frames decoded when there's a decoder for its codec
+ * (frame_decoder.h), and the first audio stream, read whole.
  */
 class Decoder {
 public:
@@ -46,8 +43,8 @@ public:
     ///@}
     /** The video stream's codec (its strh handler), e.g. fourcc("cvid"). */
     uint32_t videoCodec() const { return _videoCodec; }
-    /** Whether its frames decode here (Cinepak or Microsoft Video 1). */
-    bool canDecode() const { return _cinepak || _msvideo1; }
+    /** Whether its frames decode here. */
+    bool canDecode() const { return _decoder != nullptr; }
     /** How many frames there are, and the last decoded (-1 before the first). */
     ///@{
     int frameCount() const { return int(_frames.size()); }
@@ -70,9 +67,10 @@ public:
     const Surface &surface() const;
 
     /**
-     * The soundtrack, as stored (PCM: little-endian when 16-bit, unsigned
-     * when 8-bit, interleaved when stereo), and its rate, channels and bits
-     * a sample; empty when there's none, or when it isn't PCM.
+     * The soundtrack as PCM (little-endian when 16-bit, unsigned when
+     * 8-bit, interleaved when stereo), and its rate, channels and bits a
+     * sample; empty when there's none, or in a format that isn't read
+     * (audio/wav.h). What was compressed is 16-bit.
      */
     ///@{
     bool hasAudio() const { return !_audio.empty(); }
@@ -87,21 +85,33 @@ private:
         uint32_t offset;
         uint32_t size;
     };
+    // The colours from one entry on, from a frame on.
+    struct PaletteChange {
+        int frame;
+        int first;
+        std::vector<uint32_t> colors;
+    };
     bool readList(uint32_t end, int depth);
+    void readVideoFormat(uint32_t start, uint32_t size);
+    void readPaletteChange(uint32_t size);
+    void decodeAudio();
 
     std::unique_ptr<SeekableReadStream> _stream;
-    std::unique_ptr<cinepak::Decoder> _cinepak;
-    std::unique_ptr<msvideo1::Decoder> _msvideo1;
+    std::unique_ptr<video::FrameDecoder> _decoder;
     int _width = 0;
     int _height = 0;
     uint32_t _frameMicros = 41666;
     uint32_t _videoCodec = 0;
     uint32_t _compression = 0; // strf's biCompression
     int _bits = 0;             // strf's biBitCount
-    std::array<uint32_t, 256> _palette{};
+    bool _topDown = false;
+    video::MoviePalette _palette{};
+    std::vector<PaletteChange> _paletteChanges; // in order
+    size_t _nextChange = 0;
     int _streams = 0;
     int _videoStream = -1;
     int _audioStream = -1;
+    std::vector<uint8_t> _audioFormat; // its strf
     int _audioRate = 0;
     int _audioChannels = 0;
     int _audioBits = 0;

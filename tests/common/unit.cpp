@@ -68,6 +68,8 @@
 #include <memory>
 #include <fstream>
 #include <string>
+#include <string_view>
+#include <utility>
 
 using namespace reluva;
 
@@ -2212,9 +2214,9 @@ static void testAvi() {
     CHECK(!other.load(std::make_unique<reluva::MemoryReadStream>(Bytes{'R', 'I', 'F', 'F', 0, 0, 0, 0})));
     Bytes indeo = file;
     const auto at = std::search(indeo.begin(), indeo.end(), std::begin("cvid"), std::begin("cvid") + 4);
-    std::copy_n("IV32", 4, at);
+    std::copy_n("XVID", 4, at);
     CHECK(other.load(std::make_unique<reluva::MemoryReadStream>(indeo)) && !other.canDecode() &&
-          other.videoCodec() == reluva::avi::fourcc("IV32") && !other.decodeNextFrame() && other.surface().w == 0);
+          other.videoCodec() == reluva::avi::fourcc("XVID") && !other.decodeNextFrame() && other.surface().w == 0);
 }
 
 // Microsoft Video 1 frames of 8 x 4 pixels (two blocks), in RGB555: the
@@ -2304,6 +2306,131 @@ static void testMsVideo1Avi() {
     CHECK(deep.load(std::make_unique<reluva::MemoryReadStream>(
               testAviFile("CRAM", format16, firstFrame16(), secondFrame16()))) &&
           !deep.canDecode());
+}
+
+// An AVI of 8 x 4 pixels, each chunk of its movi list given; `format` is
+// strf's after its size, width and height, `sound` a sound stream's.
+static cinepak_test::Bytes chunkedAvi(int height, const cinepak_test::Bytes &format,
+                                      const std::vector<std::pair<const char *, cinepak_test::Bytes>> &chunks,
+                                      const cinepak_test::Bytes &sound = {}) {
+    using namespace cinepak_test;
+    const auto riff = [](Bytes &b, std::string_view id, const Bytes &body) {
+        b.insert(b.end(), id.begin(), id.begin() + 4);
+        le(b, uint32_t(body.size() + id.size() - 4), 4);
+        b.insert(b.end(), id.begin() + 4, id.end()); // a list's type
+        b.insert(b.end(), body.begin(), body.end());
+        if (body.size() & 1)
+            b.push_back(0);
+    };
+    Bytes header = {'v', 'i', 'd', 's'};
+    header.resize(56);
+    Bytes video;
+    le(video, 40, 4);
+    le(video, 8, 4);
+    le(video, uint32_t(height), 4);
+    video.insert(video.end(), format.begin(), format.end());
+    video.resize(std::max<size_t>(video.size(), 40));
+    Bytes stream;
+    riff(stream, "strh", header);
+    riff(stream, "strf", video);
+    Bytes streams;
+    riff(streams, "LISTstrl", stream);
+    if (!sound.empty()) {
+        std::copy_n("auds", 4, header.begin());
+        stream.clear();
+        riff(stream, "strh", header);
+        riff(stream, "strf", sound);
+        riff(streams, "LISTstrl", stream);
+    }
+    Bytes movi;
+    for (const auto &[id, body] : chunks)
+        riff(movi, id, body);
+    Bytes avi;
+    riff(avi, "LISThdrl", streams);
+    riff(avi, "LISTmovi", movi);
+    Bytes file;
+    riff(file, "RIFFAVI ", avi);
+    return file;
+}
+
+// strf's planes, bits and compression, and a palette of i * 0x010203 (red
+// the high byte) up to `colors`.
+static cinepak_test::Bytes videoFormat(int bits, std::string_view compression, uint32_t colors) {
+    using namespace cinepak_test;
+    Bytes f;
+    le(f, 1, 2);
+    le(f, uint32_t(bits), 2);
+    f.insert(f.end(), compression.begin(), compression.end());
+    f.resize(28);
+    for (uint32_t i = 0; i < colors; ++i)
+        le(f, i * 0x010203, 4);
+    return f;
+}
+
+static void testDibVideo() {
+    using cinepak_test::Bytes;
+    using cinepak_test::is;
+    using namespace std::string_view_literals;
+    const auto open = [](const Bytes &file) {
+        reluva::avi::Decoder movie;
+        CHECK(movie.load(std::make_unique<reluva::MemoryReadStream>(file)) && movie.canDecode());
+        return movie;
+    };
+    // RLE8: a run and four pixels, then the next row up; the second frame
+    // moves over what it keeps.
+    const Bytes first = {4, 7, 0, 4, 1, 2, 3, 4, 0, 0, 8, 5, 0, 1};
+    const Bytes second = {0, 2, 6, 1, 2, 9, 0, 1};
+    const Bytes change = {7, 2, 0, 0, 255, 0, 0, 0, 0, 255, 0, 0}; // colours 7 and 8: red and green
+    reluva::avi::Decoder movie =
+        open(chunkedAvi(4, videoFormat(8, "\1\0\0\0"sv, 256),
+                        {{"00dc", first}, {"00pc", change}, {"00dc", second}, {"00dc", {1, 1, 0, 3, 1}}}));
+    const reluva::Surface &p = movie.surface();
+    CHECK(movie.decodeNextFrame() && is(p, 0, 3, 7, 14, 21) && is(p, 5, 3, 2, 4, 6) && is(p, 7, 2, 5, 10, 15));
+    CHECK(movie.decodeNextFrame() && is(p, 6, 2, 9, 18, 27) && is(p, 5, 2, 5, 10, 15) && is(p, 0, 3, 255, 0, 0));
+    CHECK(movie.decodeNextFrame() && is(p, 0, 3, 1, 2, 3)); // cut short, keeping what it drew
+    // An uncompressed frame among them, by its size.
+    Bytes whole(32, 3);
+    whole[0] = 1;
+    movie = open(chunkedAvi(4, videoFormat(8, "MRLE", 256), {{"00db", whole}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 0, 3, 1, 2, 3) && is(movie.surface(), 7, 0, 3, 6, 9));
+    // RLE4: two colours in turn, and three pixels in two bytes.
+    movie = open(chunkedAvi(4, videoFormat(4, "\2\0\0\0"sv, 16), {{"00dc", {5, 0x12, 0, 3, 0x34, 0x50, 0, 1}}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 1, 3, 2, 4, 6) && is(movie.surface(), 4, 3, 1, 2, 3) &&
+          is(movie.surface(), 7, 3, 5, 10, 15));
+
+    // Uncompressed, bottom row first; and with a negative height, top first.
+    Bytes rows(8 * 3 * 4, 0);
+    rows[0] = 10;
+    rows[1] = 20;
+    rows[2] = 30;
+    movie = open(chunkedAvi(4, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 0, 3, 30, 20, 10));
+    movie = open(chunkedAvi(-4, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}));
+    CHECK(movie.height() == 4 && movie.decodeNextFrame() && is(movie.surface(), 0, 0, 30, 20, 10));
+    movie = open(chunkedAvi(4, videoFormat(1, "DIB ", 2), {{"00db", {0x40, 0, 0, 0}}}));
+    CHECK(movie.decodeNextFrame() && is(movie.surface(), 1, 3, 1, 2, 3) && is(movie.surface(), 0, 3, 0, 0, 0));
+    // Cinepak named only as the frames' compression.
+    movie = open(chunkedAvi(4, videoFormat(24, "cvid", 0), {{"00dc", cinepak_test::firstFrame()}}));
+    CHECK(movie.decodeNextFrame() && cinepak_test::grey(movie.surface(), 0, 0, 10));
+    // A picture too large to be one, or of no size.
+    for (const int height : {0, 1 << 20}) {
+        reluva::avi::Decoder bad;
+        CHECK(!bad.load(std::make_unique<reluva::MemoryReadStream>(
+                  chunkedAvi(height, videoFormat(24, "\0\0\0\0"sv, 0), {{"00db", rows}}))) ||
+              !bad.canDecode());
+    }
+
+    // Sound in mu-law comes out as 16-bit PCM; in an unknown format, not at all.
+    Bytes sound;
+    for (const auto &[value, bytes] : {std::pair(7u, 2), {1u, 2}, {8000u, 4}, {8000u, 4}, {1u, 2}, {8u, 2}, {0u, 2}})
+        cinepak_test::le(sound, value, bytes);
+    const Bytes format = videoFormat(24, "\0\0\0\0"sv, 0);
+    movie = open(chunkedAvi(4, format, {{"00db", rows}, {"01wb", {0xff, 0x80}}}, sound));
+    CHECK(movie.hasAudio() && movie.audioBits() == 16 && movie.audioRate() == 8000 && movie.audio().size() == 4);
+    CHECK(movie.audio().size() == 4 && reluva::readLE16(&movie.audio()[2]) == 32124);
+    sound[0] = 0x55;
+    movie = open(chunkedAvi(4, format, {{"00db", rows}, {"01wb", {0xff, 0x80}}}, sound));
+    CHECK(!movie.hasAudio());
 }
 
 // A Cinepak movie played: on a screen larger than it, in its middle on
@@ -2535,6 +2662,7 @@ static const reluva::test::Suite
                     {"avi", [](const std::filesystem::path &) { testAvi(); }},
                     {"msvideo1", [](const std::filesystem::path &) { testMsVideo1(); }},
                     {"msvideo1 avi", [](const std::filesystem::path &) { testMsVideo1Avi(); }},
+                    {"dib video", [](const std::filesystem::path &) { testDibVideo(); }},
                     {"bink file", [](const std::filesystem::path &) { testBinkFile(); }},
                     {"bink audio", [](const std::filesystem::path &) { testBinkAudio(); }},
                 });

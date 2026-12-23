@@ -12,8 +12,8 @@ by the stream's handler or its `strf` compression.
 
 - **16-bit pictures** (RGB555) and **8-bit** ones (indices into the
   palette after `strf`'s header). Output: RGBA32, each 5-bit colour
-  widened to 8 by repeating its top bits.
-- **Not handled:** palette changes within a movie.
+  widened to 8 by repeating its top bits. Palette changes within a movie
+  recolour what's already drawn too.
 
 ## The format
 

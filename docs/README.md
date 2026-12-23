@@ -51,7 +51,7 @@ Laid out as `src/common/` is, a page per component:
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
   [Cinepak](common/video/cinepak.md),
-  [Microsoft Video 1](common/video/msvideo1.md),
+  [Microsoft Video 1](common/video/msvideo1.md), [uncompressed and Microsoft RLE](common/video/dib-video.md),
   [AVI files](common/video/avi.md),
   [Intel Indeo 5](common/video/indeo5.md),
   [MDEC frames](common/video/mdec.md),
