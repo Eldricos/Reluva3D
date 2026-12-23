@@ -2224,6 +2224,11 @@ be recorded where an install has it, not guessed.
     import's `disc1/`, by a listing of both CDs
     ([stharbinger](engines/stharbinger/README.md#in-the-launcher)).
     Where an install keeps one isn't recorded.
+  - **Midtown Madness 2:** its booklet (`Booklet.pdf`), Readme
+    (`Readme.rtf`) and troubleshooting (`TROUBLE.RTF`) beside its help
+    file, by listings of a retail install and CD
+    ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
+    CD has the first two at its top, which its import copies too.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
