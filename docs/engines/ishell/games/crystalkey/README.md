@@ -39,7 +39,7 @@ file names (`102_Jung`, not `102_JUNG~1`).
 | Page | What's in it |
 |---|---|
 | This page | The game's releases, where it stands, how to add it |
-| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md) |
+| [formats/](formats/) | The game's own files, a page each: [what is where on the CDs and in an install](formats/files.md), [the archive of documents](formats/mediadb.md), [the documents](formats/documents.md) |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

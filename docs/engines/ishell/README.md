@@ -40,6 +40,7 @@ moves up to this folder once another game is found to share it.
 |---|---|
 | `ishell.cpp` | The `MetaEngine` (name, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The releases it recognises, and importing them |
+| `formats/` | Reading the documents and their archive |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool ishell` commands (`reluva-tool help ishell` lists them) |
 

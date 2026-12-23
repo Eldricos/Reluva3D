@@ -7,11 +7,14 @@ reluva_add_engine(ishell
     ACCESSOR ishellMetaEngine
     SOURCES
         detection.cpp
+        formats/document.cpp
+        formats/media_db.cpp
         ishell.cpp)
 
 # Its reluva-tool commands (reluva-tool help ishell lists them).
 reluva_add_engine_tools(ishell
     SOURCES
+        tools/documents.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/ishell/), in reluva-tests: the unit tests by
@@ -21,10 +24,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/ishell)
 reluva_add_engine_tests(ishell
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/documents.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.documents unit.import engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

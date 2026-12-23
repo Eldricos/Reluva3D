@@ -18,6 +18,8 @@ extended. The facts themselves are on their pages, each with its source.
 - **QuickTime 4.0.3,** on CD 1, disassembled for what the published
   descriptions of its formats leave out. `QuickTime.qts` is loaded at
   0x66800000; addresses in the docs are there.
+- **The runtime's libraries,** `Nutshell.dll` and `Plugins/`, for what
+  each element, event and command does.
 - **Published write-ups** of QuickTime's formats, named on their pages.
 - **FFmpeg,** run as a program to compare its output. Its source, and
   ScummVM's, weren't read.
@@ -31,6 +33,13 @@ The original hasn't been seen running.
 - **QuickTime's installer** is an Installer VISE archive: raw deflate
   streams, each pair of bytes swapped. Its files were told by what they
   hold.
+- **The runtime's libraries** are written in the language of the
+  documents, compiled for a small stack machine; each holds its classes,
+  with their names, as a resource of type `KEY3`. A script of our own
+  listed the methods as steps, from which the rules in
+  `systems/` were taken. The parts in machine code (drawing,
+  QuickTime) are called by number through a table in each library, and
+  were disassembled where needed.
 - **The CDs' `Setup.exe`** was taken apart by comparing its list with an
   installed folder ([setup-factory.md](../../../../common/setup-factory.md)).
 
@@ -42,6 +51,9 @@ The original hasn't been seen running.
 | Command | What it does |
 |---|---|
 | `reluva-tool ishell files <folder>` | lists every file, with its size |
+| `reluva-tool ishell documents <folder> [folder]` | lists the archive's documents, and extracts them |
+| `reluva-tool ishell document <folder> <name>` | prints a document as it's parsed |
+| `reluva-tool ishell types <folder>` | parses every document, and counts the classes they use |
 | `reluva-tool mov-frames <file> [folder]` | a movie's tracks; writes its frames and sounds |
 | `reluva-tool picture <file> [out.tga]` | reads a picture; writes it as a TGA |
 

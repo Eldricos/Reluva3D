@@ -11,6 +11,7 @@ files):
 | Suite | What it checks |
 |---|---|
 | `ishell.unit.detection` | Recognising the game's releases |
+| `ishell.unit.documents` | Reading the archive and the documents, whole and damaged |
 | `ishell.unit.import` | Importing from two CDs, from images, and from an install; what is asked for |
 
 QuickTime's files are tested with the shared code, in
