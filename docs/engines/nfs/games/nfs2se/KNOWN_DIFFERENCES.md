@@ -42,6 +42,10 @@ None yet.
 
 ## Additions outside the game
 
+- **Added without its CD:** Add Game takes an install whose CD's files
+  Reluva can't find, and says nothing. The tracks are among them, so the
+  game then won't start, and says where to put them. Import Game asks for
+  the CD first.
 - **The data viewer's pages**, in `reluva-viewer`: besides Tracks and
   Cars, the Status page (what was found of the game), and its pictures
   (Textures), strings, fonts, sounds, music and movies.

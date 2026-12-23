@@ -15,31 +15,74 @@ an engine.
 
 ## Checklist
 
-Every game goes through every row: implement it, or leave the default and
-say why in the game's docs where the launcher doesn't say it already.
+This is the one checklist for adding a game, to a new engine or one that
+has others. Go through every item for each game: do it, or leave what
+happens without it and say why in the game's docs, where the launcher
+doesn't say it already.
 
-| Feature | Hook or file | Default | Needed |
-|---|---|---|---|
-| [Game details](#game-details) | `metadata/<game-id>.ini` | None: the details panel is blank | Always |
-| [Icon](#icon) | `iconCandidates` | A generated icon | Always, where the game has one |
-| [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
-| [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
-| [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that read from their CDs |
-| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that play without some of their CD's content |
-| [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
-| [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
-| [Documents](#documents) | `documents` | None | Where a manual or readme is known |
-| [Verify Game Files](#verify-game-files) | `verifyGameFiles` | Detection's check | Always tested; overridden where more can be checked |
-| [Saves and backups](#saves-and-backups) | `GameTarget::savePath` | | Always |
-| [Continue Game](#continue-game) | `savedGames`, `resume` | Not offered, no reason | A reason at least |
-| [Pause](#pause-and-focus) | `manualPause`, `System` calls | Focus pause only | A reason at least for manual pause |
-| [Frame rate](#frame-rate) | `maximumSafeFps`, `minimumSafeFps` | No override, no reason | A reason at least |
-| [Controls](#controls) | `inputActions`, `actionBindings` | No Game Controls | Games with controls to bind |
-| [Players and driving devices](#players-and-driving-devices) | `localPlayers`, `drivingControls` | One player, no wheel devices | Two-player and driving games |
-| [Joystick events](#joystick-events) | `joystickEventMode` | Raw events | Games reading joystick events |
-| [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every game with action bindings |
-| [Display, mouse, sound and screenshots](#display-mouse-sound-and-screenshots) | `System` | Shared | Checked, not implemented |
-| [Tests that list every game](#tests-that-list-every-game) | `tests/gui/library_maintenance.cpp` | | Always |
+**Always:** every game needs these.
+
+- [ ] [Game details](#game-details): `metadata/<game-id>.ini`, every fact
+  with its source. Without it, facts show as *Unknown* and compatibility
+  as *Not assessed*.
+- [ ] [Icon](#icon): `iconCandidates`. Without it, a generated icon.
+- [ ] [Name and window title](#name-and-window-title): `titleInfo`.
+  Without it, the detection description.
+- [ ] [Verify Game Files](#verify-game-files): `verifyGameFiles`, tested on
+  the made-up install. Without an override, detection's check only.
+- [ ] [Saves and backups](#saves-and-backups): everything the game writes
+  under `GameTarget::savePath`.
+- [ ] [Remapping controls](#remapping-controls): `inputActions` and
+  `actionBindings`, for every control, to any input. Without them, no Game
+  Controls.
+- [ ] [The game's own controls](#the-games-own-controls): `nativeControls`.
+  Without it, *Not reviewed*.
+- [ ] [Tests that list every game](#tests-that-list-every-game): the game
+  added to `tests/gui/library_maintenance.cpp`.
+- [ ] [Checking by hand](#checking-by-hand): done with the game's own
+  files, and what isn't supported written in the game's docs.
+
+**If it applies:** only some games need these.
+
+- [ ] [Several games](#several-games): `runsSeveralGames`, for an engine
+  made to run more than one. Without it, it runs one.
+- [ ] [Discs Needed](#discs-needed): `missingParts`, for a game that can't
+  be played, or finished, without files on its CDs. Without it, any folder
+  the game is found in is added.
+- [ ] [Missing content](#missing-content): `missingContent`, for a game that
+  can be played, with less, without files on its CDs. Without it, nothing
+  is said to be missing.
+- [ ] [Import, patches and expansions](#import-patches-and-expansions):
+  `planImport`, `addToImport` and `addons`, for a game with an installer,
+  a CD to copy, a patch or an expansion. Without them, none is offered.
+- [ ] [Options](#options): `options` and `engineOptions`, where the game or
+  its engine has choices to offer.
+- [ ] [Documents](#documents): `documents`, where a manual or readme is
+  known.
+- [ ] [Players and driving devices](#players-and-driving-devices):
+  `localPlayers` and `drivingControls`, for two players at one computer,
+  and driving games. Without them, one player and no wheel devices.
+- [ ] [Joystick events](#joystick-events): `joystickEventMode`, for a game
+  that reads them. Without it, raw events, and the launcher warns of
+  possible overlaps.
+
+**Offer or explain:** support these, or give the reason the player is
+shown. There's no reason by default, and a test fails without one.
+
+- [ ] [Continue Game](#continue-game): `savedGames` and `resume`, or
+  `resumeRestriction`.
+- [ ] [Manual pause](#pause-and-focus): `manualPause`, or
+  `pauseRestriction`. Pausing when the window loses focus works without
+  it.
+- [ ] [Frame rate](#frame-rate): `maximumSafeFps` and `minimumSafeFps`, or
+  `fpsRestriction`.
+
+**Check only:** Reluva does these already; check they work with the game.
+
+- [ ] [Pause on losing focus](#pause-and-focus): the game stops and goes on
+  cleanly, and never pauses where it can't.
+- [ ] [Display, mouse, sound and
+  screenshots](#display-mouse-sound-and-screenshots).
 
 ## The library
 
@@ -81,66 +124,105 @@ the installed expansion, and the version and language where known.
   and the player chooses which the window title shows.
 - Return the name from `gameId` even when `dir` has none of the game's
   files: the list still shows a game whose folder has gone.
+- Elite Force (`src/engines/idtech3/idtech3.cpp`) is an example, with its
+  expansion's status from `addons`.
 - Tested by *list titles* in `gui.unit.library_maintenance`.
 
 ### Several games
 
 `runsSeveralGames()` returns true for an engine made to run more than one
-game, whether Reluva has the others yet or not (id Tech 3, Unreal Engine 1).
-Only then does Settings offer *All <engine> Games*; an engine named for its
-one game leaves it false. *engines with several games* fails an engine with
-two games' metadata that says it runs one.
+game, whether Reluva has the others yet or not (id Tech 3, Unreal Engine
+1). Only then does Settings' *Settings For* list offer *All <engine>
+Games*; an engine named for its one game leaves it false. *engines with
+several games* fails an engine with two games' metadata that says it runs
+one.
+
+### Files left on the CD
+
+Many games leave files on the CD and read them as they run, so an
+installed folder can be recognised and still be incomplete. Ask: **can the
+player play the game without those files?**
+
+| | [Discs Needed](#discs-needed) | [Missing content](#missing-content) |
+|---|---|---|
+| Can it be played without them? | No, or not to the end | Yes, with less |
+| What Reluva does | Doesn't add the folder; asks for the discs and imports the game with them | Adds the game and says what's missing |
+| Hook | `missingParts` | `missingContent` |
+| Example | Star Trek: Generations: its story and space combat are on the CDs | Clue: its music is on the CD |
+
+Either way, the engine returns a sentence or two for the player, or
+nothing when the files are all there. Look for the files wherever the
+game itself looks as it starts.
+
+**Known gaps**, still to be brought up to this:
+
+| Game | What's missing |
+|---|---|
+| Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
+| Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
+| Jedi Knight | Missing content: without its CDs' audio tracks it plays without music, and the launcher doesn't say so |
 
 ### Discs Needed
 
-`missingParts(gameId, dir, settings)`: why the game in `dir` can't be played
-from there (the files it reads from its CDs as it runs aren't there), as a
-sentence for the player; empty when it can. Search as the game does when it
-starts, and where the library entry's settings say it looks.
+`missingParts(gameId, dir, settings)` stops the player adding a game that
+would fail later, and leads them to a copy that works.
 
-- Add Game, Scan for Games and Locate Game won't take such a folder: the
-  launcher asks for the discs and imports the game with them, through
-  `planImport` and `addToImport`.
-- Developer Mode can still add the folder as it is.
-- Star Trek: Generations is the example; LEGO Island and Harbinger have
-  it too. The rules are in
+- **What the player sees:** Add Game, Scan for Games and Locate Game don't
+  take the folder. *Discs Needed* gives the engine's reason and offers
+  *Add Disc...*, which opens Import Game.
+- **What the engine does:** says why the game can't be played from `dir`,
+  looking also where the library entry's `settings` say. `planImport` and
+  `addToImport` have to be able to import the game with its discs, or *Add
+  Disc...* leads nowhere, so write the import first.
+  `ImportPlan::incomplete` holds the reason until every disc needed has
+  been added.
+- **Not for every game with a CD:** only one whose missing files stop it
+  being played, or finished: Harbinger starts from disc 1, but reads its
+  later scenes from disc 2.
+- **Developer Mode** can still add the folder as it is.
+- **Used by** Star Trek: Generations, LEGO Island and Harbinger. The rules
+  are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
 ### Missing content
 
-`missingContent(gameId, dir)`: what the game in `dir` plays without,
-though it can be played (music or movies left on the CD, modes only the
-CD has), and how to add it, as a sentence or two for the player; empty
-when nothing is missing.
+`missingContent(gameId, dir)` tells the player that what's absent is on
+the CD, not broken, and how to get it.
 
-- The game is still added. The details panel shows it under
-  Installation, as *Missing Content*, and Add Game's status line says to
-  look there.
-- Use it, not Discs Needed, for a game that can be played without what's
-  missing, or that has no import to add it with.
-- Birth of the Federation, Clue and Ultimate Yahtzee have it. The rules
-  are in
+- **What the player sees:** the game is added as usual. *Missing Content*
+  is shown under Installation in its details, and goes once the files are
+  there; Add Game's status line says to look there.
+- **What the engine does:** says what's missing (music, movies, modes only
+  the CD has) and how to add it.
+- **Used by** Birth of the Federation (music and movies), Clue (music) and
+  Ultimate Yahtzee (movies, and every mode but Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
 
 - `planImport(source)`: the games in an installer or CD that can be copied
-  into a folder of their own. One plan for each install language, the
-  default first; the launcher offers a choice when there are two or more.
-  Set `ImportPlan::incomplete` while something the game can't play without
-  is missing.
-- `addToImport(plan, file, message)`: adds a patch or a disc to a plan,
-  or says why the file isn't one the engine knows.
+  into a folder of their own. For several install languages, one plan
+  each, the default first: the same engine, game ID and platform, a
+  language code of its own, and every file needed to play in it, the shared
+  ones too. The launcher offers a choice when there are two or more. While
+  something the game can't play without is missing,
+  `ImportPlan::incomplete` says what, as a sentence for the player, and
+  Import Game waits for it; empty, the import can go ahead.
+- `addToImport(plan, file, message)`: adds a patch, an expansion or a disc
+  to a plan, or says why the file isn't one the engine knows. Import Game
+  uses it, and so do *Apply Patch...* and *Add Expansion...* on a game
+  already in the library.
 - `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
   adds a folder's files, keeping the spelling of folders the plan has
   already, for an install and its CD merged into one folder. The games
   using it are in
   [Import for more games](gameplay-integration.md#import-for-more-games).
-- `addons(gameId, dir)`: whether the latest official patch and the
-  expansion are `kUnsupported`, `kAvailable` or `kInstalled`, from the
-  files' signatures, never from settings or descriptions, and checked
-  again after an import, patch or expansion. Discs that complete the base
-  game are not expansions.
+- `addons(gameId, dir)` only reports; `addToImport` does the applying. It
+  says whether the latest official patch and the expansion are
+  `kUnsupported` (Reluva can't add it), `kAvailable` (it can, and it isn't
+  there) or `kInstalled`, from the files' signatures, never from settings
+  or descriptions, and checked again after an import, patch or expansion.
+  Discs that complete the base game are not expansions.
 - An import or patch that fails or is stopped puts the game back as it
   was; that is the launcher's, not the engine's.
 
@@ -151,9 +233,9 @@ when nothing is missing.
 - `engineOptions()`: settings for all the engine's games that each can
   also set for itself (sound volumes, developer options). They make the
   engine's tab in Settings, and join the game's in Game Settings.
-- A `GameOption` is a checkbox (`defaultOn`) or a list (`choices`, the
-  first the default). Labels in Title Case; `tools/check-labels.py`
-  checks them.
+- A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
+  first the default) or a line typed in (`text`, empty by default).
+  Labels in Title Case; `tools/check-labels.py` checks them.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 
@@ -168,10 +250,10 @@ viewer, or says where the game shows the document itself. Tested by
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
-- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of
-  the Federation, Elite Force, Jedi Knight, Mysteries of the Sith, New
-  Worlds and Ultimate Yahtzee. What other games ship and why it isn't
-  offered is in
+- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
+  Federation, Elite Force, Jedi Knight, LEGO Alpha Team, Mysteries of the
+  Sith, Need for Speed III, New Worlds and Ultimate Yahtzee. What other
+  games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves
@@ -184,10 +266,12 @@ size and hash where detection knows the release whole, and archives that
 open and read back. Name each file at fault. Keep it read-only and safe on
 a worker thread; it also checks a copy when a game is moved.
 
-Every engine tests it on its made-up install with
-`test::checkVerifyGameFiles`
-([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)), and
-*verify an empty folder* checks it finds nothing in an empty one.
+Test it on the engine's made-up install with `test::checkVerifyGameFiles`
+([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)): a whole
+install passes, and a missing file and a damaged archive are each named.
+*verify an empty folder* checks it finds nothing in an empty one. Three
+engines have tests of their own instead: `sith`'s checks the same, but
+`yahtzee`'s and `newworlds`' don't yet check that a whole install passes.
 
 ### Saves and backups
 
@@ -229,16 +313,84 @@ load. Never write to a save to resume it. See
 
 `maximumSafeFps` and `minimumSafeFps`: the range the shared frame cap may
 use, only where the game's simulation and input stay right at every rate
-in it. Zero offers no cap. A cap doesn't fix physics tied to the frame
-rate; test both VSync settings, low rates and the maximum.
+in it. A `maximumSafeFps` of zero, the default, offers no cap;
+`minimumSafeFps` is 30 unless set. A cap doesn't fix physics tied to the
+frame rate; test both VSync settings, low rates and the maximum.
 
 ## Controls
 
-### Input actions
+### Remapping controls
 
-`inputActions(gameId)` declares what the player can bind, and
-`actionBindings` turns on Game Controls. Each `input::Action`
-(`src/common/input_actions.h`):
+The player can remap any of a game's controls to any key, mouse or
+controller input Reluva knows, even one the game never supported: a
+controller in a game made for the keyboard, say. They do it in the
+launcher's *Game Controls* window.
+
+The engine:
+
+1. Lists every control the game has in `inputActions(gameId)`
+   ([Declaring actions](#declaring-actions)).
+2. Sets `actionBindings`, which turns on Game Controls.
+3. Makes each action work from whatever input it's bound to
+   ([Reading actions](#reading-actions)). Game Controls accepts any input
+   for any action, so one the engine ignores leaves the player with a
+   control that does nothing.
+
+A hosted game (its own program, run in the emulator) reads its keys
+itself, so the engine sends it the key it expects when the player uses the
+input they chose. `input::NativeKeyTranslation` does this for keys only:
+mouse and controller inputs need the engine to send the key as well.
+
+**Known gaps**, still to be brought up to this:
+
+| Game | What's missing |
+|---|---|
+| Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
+| Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
+| LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+
+### The game's own controls
+
+A game with a controls menu of its own has a second list of keys beside
+Reluva's. The player chooses how the two relate:
+
+| | Sync off (the default) | Sync on |
+|---|---|---|
+| Controls are changed in | Reluva | Reluva or the game |
+| Inputs allowed | Any Reluva knows | Only those the game's menu takes |
+| The game's own keys | Overridden for each action set in Reluva; the rest still work | The same as Reluva's |
+| The game's menu | May still show the keys it had | Matches Reluva's list |
+
+With sync on:
+
+- The player starts it with *Import Native Controls...* (take the game's)
+  or *Export Launcher Controls...* (take Reluva's).
+- The lists are matched as the game starts and after it ends without an
+  error, not as each key is changed.
+- If both lists changed the same action, the player is asked which to keep.
+- An input the game can't take, such as a controller button in a keyboard
+  menu, refuses the whole sync, and the launcher names the action.
+- An action the game's menu doesn't have isn't synced, and stays Reluva's.
+
+`nativeControls` says which kind of game it is, not whether sync is on:
+
+| Value | The game | Sync | What the engine adds |
+|---|---|---|---|
+| `kSynced` | Has a controls menu whose keys Reluva can read and write without loss | Offered | A `NativeBindingAdapter` (`src/common/input_actions.h`), and a sentence on what's synced in `src/gui/launcher_input.cpp` |
+| `kLimited` | Has a controls menu Reluva can't keep in step | Not offered | `nativeControlsNotice`: what that menu still changes |
+| `kLauncherOnly` | Has no controls menu | Not needed | Nothing |
+| `kUnreviewed` | Hasn't been looked at, or can't be played yet | Not offered | |
+
+How sync keeps both lists safe is in
+[Stage 4 native binding synchronization](gameplay-integration.md#stage-4-native-binding-synchronization),
+and why each game has its value in
+[Stage 4 native controls](gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions).
+*native controls groups* pins each game's.
+
+### Declaring actions
+
+`inputActions(gameId)` returns an `input::Action`
+(`src/common/input_actions.h`) for each control:
 
 - **`context` and `id`:** ASCII, no dots or INI delimiters, the ID unique
   in its context and stable across releases: it names the saved setting
@@ -267,6 +419,8 @@ for player 2 (`pad2:`, `axis2:`); the full list is in
 Add Binding produces only polled tokens; the joystick event tokens
 (`joyaxis:`, `joybutton:`, `hat:`) come from Developer Mode's Choose Input.
 
+### Reading actions
+
 The engine reads them through `input::Resolver`, not a parser of its own:
 configure it from the declarations and `GameTarget::settings`, set the
 active context, call `beginFrame` each tick, feed it events and
@@ -286,38 +440,23 @@ F11/F12, Ctrl+F5 and Alt+Enter are the launcher's.
   (`axis:4`, `axis:5`) and the clutch as `GamepadState::clutch`; forces go
   to `System::setGamepadForce`.
 - The transmission settings (`settings::transmissionProfile` in
-  `src/common/settings.h`) are read by NFS only so far; a second driving
-  game reads them itself, and the launcher's notes about them, written
-  for NFS in `src/gui/launcher_settings.cpp`, need extending.
+  `src/common/settings.h`) are read by the engine: `nfs` and `age`
+  (Midtown Madness 2) do, for player 1. Another driving engine reads them
+  itself, and is added to the engines `src/gui/launcher_settings.cpp`
+  names; until then the launcher says it doesn't use them.
 - See [Controller assignments](gameplay-integration.md#controller-assignments-players-and-driving-devices).
 
 ### Joystick events
 
-`joystickEventMode`: `kRaw` for a game reading SDL's joystick events as
-they come; `kNormalized` once it calls `System::setRawJoystickEvents(false)`
-and takes calibrated events instead (with `joystickEventPlayers` and
+`joystickEventMode` tells the launcher which joystick events the game
+takes, so Game Controls can tell when two bindings are the same input.
+Left at `kUnspecified`, it can only warn of a *possible* overlap. Set
+`kRaw` for a game reading SDL's joystick events as they come;
+`kNormalized` once it calls `System::setRawJoystickEvents(false)` and
+takes calibrated events instead (with `joystickEventPlayers` and
 `System::setJoystickEventPlayers(2)` for two). Don't calibrate them again.
-See [Action bindings and controller profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
-
-### The game's own controls
-
-`nativeControls` says what the game's own key configuration is to the
-launcher's bindings, and Game Controls tells the player:
-
-- **`kLauncherOnly`:** it has none; the launcher's are its controls.
-- **`kSynced`:** it has one that translates without loss, kept in step
-  both ways when the player turns it on, through a
-  `NativeBindingAdapter` (`src/common/input_actions.h`). See
-  [Stage 4 native binding synchronization](gameplay-integration.md#stage-4-native-binding-synchronization).
-  The launcher's description of what each engine syncs is written per
-  engine in `src/gui/launcher_input.cpp`; a new synced engine adds its
-  sentence there.
-- **`kLimited`:** it has one that can't be kept in step;
-  `nativeControlsNotice` says what it still changes.
-
-The groups and the reasons for each title are in
-[Stage 4 native controls](gameplay-integration.md#stage-4-native-controls-groups-rules-and-decisions);
-*native controls groups* pins each title's.
+See [Action bindings and controller
+profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
 
 ## Display, mouse, sound and screenshots
 

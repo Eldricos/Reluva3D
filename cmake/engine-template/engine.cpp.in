@@ -65,7 +65,7 @@ public:
     }
 
     // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/ADDING_AN_ENGINE.md: metadata/<game-id>.ini,
+    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
     // iconCandidates, addons/addToImport and titleInfo as applicable.
     // Use the shared System clock and focus-pause policy in gameplay.
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
