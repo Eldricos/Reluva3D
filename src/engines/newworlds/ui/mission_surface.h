@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <cstdlib>
 
-// Drawing on an RGBA32 surface (the missions page's and play's): points,
+// Drawing on an RGBA32 surface (a mission's and the missions page's): points,
 // lines and rectangles, clipped to the surface, its alpha left as it is
 // (but fillScreen's, opaque).
 

@@ -11,8 +11,8 @@
 #include <memory>
 #include <string>
 
-// What the missions page's files (mission_*.cpp, MissionViewer's parts)
-// share: the page's colours, the panels' layout, the side's bees.
+// What a mission's files (mission*.cpp, Mission's parts, and the missions
+// page's) share: the notes' colours, the panels' layout, the side's bees.
 
 namespace reluva::newworlds {
 

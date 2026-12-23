@@ -5,7 +5,7 @@
 
 #include "engines/newworlds/formats/campaign.h"
 #include "engines/newworlds/formats/paths.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -54,7 +54,7 @@ std::vector<Level> readLevels(const std::filesystem::path &dir) {
     return levels;
 }
 
-void useGameIni(const std::filesystem::path &dir, MissionViewer &missions) {
+void useGameIni(const std::filesystem::path &dir, Mission &missions) {
     std::error_code ec;
     std::filesystem::path ini = dir / "game.ini";
     for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))

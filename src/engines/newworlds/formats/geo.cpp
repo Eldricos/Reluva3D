@@ -528,7 +528,7 @@ bool siteCell(const GeoModel &g, uint32_t fi, size_t cell, std::array<float, 3> 
     return true;
 }
 
-// The pose a construction bee ends a section in (MapViewer's bees at
+// The pose a construction bee ends a section in (WorldView's bees at
 // work): the section's last face's last cell, the bee's grab tip on its
 // middle and its body out along the face's outward normal.
 bool sectionEndCell(const GeoModel &site, size_t section, std::array<float, 3> &at, std::array<float, 3> &normal) {

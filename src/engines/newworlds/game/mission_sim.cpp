@@ -975,7 +975,7 @@ void MissionSim::useModels(const Archives &archives) {
                   point("VEHICLE_DOCK_LOCK", d.lock) && point("VEHICLE_DOCK_RELEASE", d.release) &&
                   point("VEHICLE_DOCK_DEPARTURE", d.departure);
         // (Turned as the building stands: a half turn from the model's axes,
-        // MapViewer::setBuildings.)
+        // WorldView::setBuildings.)
         for (auto *p : {&d.arrival, &d.capture, &d.lock, &d.release, &d.departure})
             (*p)[0] = -(*p)[0], (*p)[1] = -(*p)[1];
         // Vertical: CAPTURE to LOCK within 10 degrees of straight up or down.
@@ -1003,7 +1003,7 @@ void MissionSim::useModels(const Archives &archives) {
     // (fch_bd, rcy_bd from rcy_a).
     auto sections = std::make_shared<std::map<std::string, std::array<int, 4>>>();
     // And where its construction bee ends each section, as the map draws
-    // it at work (MapViewer's bees at work): the section's last cell
+    // it at work (WorldView's bees at work): the section's last cell
     // (sectionEndCell), the bee's grab tip on its middle, its body 369.4
     // out along the face's outward normal, the site drawn as its finished
     // building stands (a half turn from the model's axes, at its type's

@@ -3315,7 +3315,7 @@ const CargoRig &cargoRig(char side) {
     return side == 'K' ? kKln : side == 'R' ? kRom : kFed;
 }
 // A model's point a - b, the model facing so, in the world (models face
-// along -y, their x to the left: MapViewer's units).
+// along -y, their x to the left: WorldView's units).
 std::array<float, 3> turned(const std::array<float, 3> &a, const std::array<float, 3> &b, float heading) {
     const float x = a[0] - b[0];
     const float y = a[1] - b[1];

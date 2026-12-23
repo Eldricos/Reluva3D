@@ -3,7 +3,7 @@
 
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/ui/mission_surface.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -30,7 +30,7 @@ constexpr int kContinueFoot = 12;
 
 } // namespace
 
-void MissionViewer::startFlow() {
+void Mission::startFlow() {
     stopBriefing();
     stopPlay();
     _flow = Flow::kLoading;
@@ -38,7 +38,7 @@ void MissionViewer::startFlow() {
     _dirty = true;
 }
 
-void MissionViewer::endFlow() {
+void Mission::endFlow() {
     const Flow was = _flow;
     _flow = Flow::kNone;
     if (was == Flow::kReport && _flowWon && isCampaignFinale(_missions[size_t(_current)].shortName))
@@ -51,7 +51,7 @@ void MissionViewer::endFlow() {
     updateTitle();
 }
 
-void MissionViewer::setProgressFile(const std::filesystem::path &gameIni) {
+void Mission::setProgressFile(const std::filesystem::path &gameIni) {
     _progressFile = gameIni;
     _progress = CampaignProgress{};
     std::ifstream in(gameIni, std::ios::binary);
@@ -65,7 +65,7 @@ void MissionViewer::setProgressFile(const std::filesystem::path &gameIni) {
 // STNW.exe does this as a won mission goes on (0x4ded6c): the next level's
 // number (its flow table's, for the side played) is written to game.ini if
 // it is further than the side has been.
-void MissionViewer::recordWin() {
+void Mission::recordWin() {
     if (_progressFile.empty() || _missions.empty())
         return;
     const char race = side();
@@ -87,7 +87,7 @@ void MissionViewer::recordWin() {
     }
 }
 
-void MissionViewer::continueFlow() {
+void Mission::continueFlow() {
     const std::string here = _missions[size_t(_current)].shortName;
     const char race = side();
     const std::string next = _flowWon ? nextLevel(here, race) : here;
@@ -115,7 +115,7 @@ void MissionViewer::continueFlow() {
     startFlow();
 }
 
-bool MissionViewer::startRun(std::string_view shortName, char race, bool cadet) {
+bool Mission::startRun(std::string_view shortName, char race, bool cadet) {
     const auto it = std::find_if(_missions.begin(), _missions.end(), [&](const Level &l) {
         return l.shortName.size() == shortName.size() &&
                std::equal(l.shortName.begin(), l.shortName.end(), shortName.begin(), [](char x, char y) {
@@ -125,7 +125,6 @@ bool MissionViewer::startRun(std::string_view shortName, char race, bool cadet) 
     if (it == _missions.end())
         return false;
     endFlow();
-    _shown = true;
     show(int(it - _missions.begin()));
     const std::vector<char> sides = missionSides(it->shortName);
     const auto at = std::find(sides.begin(), sides.end(), race);
@@ -140,7 +139,7 @@ bool MissionViewer::startRun(std::string_view shortName, char race, bool cadet) 
 
 // A button as CONTINUE is drawn: its label in a framed box, its right
 // edge at right.
-MissionViewer::Rect MissionViewer::drawButton(const std::string &label, int right, int top) {
+Mission::Rect Mission::drawButton(const std::string &label, int right, int top) {
     const int bw = _ui.smallWidth(label) + 2 * kContinuePadX;
     const int bh = _ui.smallHeight() + 2 * kContinuePadY;
     const Rect r{right - bw, top, bw, bh};
@@ -156,7 +155,7 @@ MissionViewer::Rect MissionViewer::drawButton(const std::string &label, int righ
 // 1024 x 768 show them (NEXT at 761, 741 and MISSION at 874, 741, each
 // about 60 x 13): placed from the 640 x 480 layout (476 and 546, 463),
 // drawn at their own size, as the briefing's boxes are.
-void MissionViewer::drawBriefingButtons() {
+void Mission::drawBriefingButtons() {
     constexpr int kPillW = 60;
     constexpr int kPillH = 13;
     if (_uiSide != side()) {
@@ -181,7 +180,7 @@ void MissionViewer::drawBriefingButtons() {
 // The loading boxes' heading: the mission as the game labels it
 // ("FEDERATION LEVEL 01", "JOINT LEVEL 03", the tutorials, the bonus
 // missions).
-std::string MissionViewer::levelLabel() const {
+std::string Mission::levelLabel() const {
     const std::string &m = _missions[size_t(_current)].shortName;
     const int n = std::atoi(m.c_str() + 1);
     auto two = [](int v) { return (v < 10 ? "0" : "") + std::to_string(v); };
@@ -207,7 +206,7 @@ std::string MissionViewer::levelLabel() const {
 // mission's label, what's being readied and how far it has got), and the
 // debriefing: the race's emblem, then the side's won or lost screen with
 // the MISSION REPORT (each objective complete or not) and CONTINUE.
-void MissionViewer::drawFlow() {
+void Mission::drawFlow() {
     const Level &level = _missions[size_t(_current)];
     const char side = this->side();
     if (_uiSide != side) {

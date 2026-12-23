@@ -644,7 +644,7 @@ public:
         _sectionCache.clear();
     }
     // Where a construction bee ends each of a building type's four
-    // sections (MapViewer's bees at work: its deconstructed model's
+    // sections (WorldView's bees at work: its deconstructed model's
     // section's last cell, the grab tip on its middle and the body out
     // along the face's outward normal): the body from the building's
     // middle on the ground (world units, the building as it stands), the

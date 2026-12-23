@@ -2060,7 +2060,7 @@ void World::faceWay(Unit &u, float vx, float vy) {
     // aimed at sqrt(256 x the angle) that way, changed by at most 128 a
     // tick (0x4ed380), and the facing turned by the spin cut to a whole,
     // less 64 once it's 64 or more, past the way if it's that much. (Its
-    // pitch, eased from the same way, is the screen's: MapViewer.)
+    // pitch, eased from the same way, is the screen's: WorldView.)
     if (std::hypot(vx, vy) <= 1e-4f)
         return;
     constexpr float kTurn = 6.28318531f;

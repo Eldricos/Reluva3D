@@ -3,7 +3,7 @@
 
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/ui/mission_surface.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 #include "engines/newworlds/formats/geo.h"
 #include "engines/newworlds/game/start_data.h"
 
@@ -68,7 +68,7 @@ bool beeShown(const Economy::Bee &b) {
 // What combat did since the last step, to draw: sparks where shots
 // struck, blasts where something was destroyed, the colony's lost
 // buildings flattened.
-void MissionViewer::combatStep() {
+void Mission::combatStep() {
     if (!_sim)
         return;
     const auto events = _sim->takeEvents();
@@ -99,7 +99,7 @@ void MissionViewer::combatStep() {
             const float r = std::max(200.0f, _world->radiusOf(e.what));
             Blast b{e.x0, e.y0, e.what.building ? 5000.0f : 2500.0f, _nowMs};
             b.r = r, b.building = e.what.building;
-            b.z = _map.groundAtWorld(e.x0, e.y0) + (e.what.building ? r * 0.5f : _world->liftOf(e.what));
+            b.z = _view.groundAtWorld(e.x0, e.y0) + (e.what.building ? r * 0.5f : _world->liftOf(e.what));
             b.seed = uint32_t(e.what.id) * 2654435761u + uint32_t(_nowMs);
             _play.blasts.push_back(b);
         }
@@ -143,7 +143,7 @@ void MissionViewer::combatStep() {
 // Shots as beams (phasers orange, disruptors green) or a shell flying,
 // blasts where something was destroyed, and a hit point bar over what's
 // damaged or selected: only what the player sees (the fog hides the rest).
-const Texture &MissionViewer::fxTexture(const std::string &name) {
+const Texture &Mission::fxTexture(const std::string &name) {
     auto [it, fresh] = _fxTextures.try_emplace(name);
     if (fresh)
         for (const auto &a : _archives)
@@ -156,7 +156,7 @@ const Texture &MissionViewer::fxTexture(const std::string &name) {
     return it->second;
 }
 
-const GeoModel &MissionViewer::fxModel(const std::string &name) {
+const GeoModel &Mission::fxModel(const std::string &name) {
     auto [it, fresh] = _fxModels.try_emplace(name);
     if (fresh)
         for (const auto &a : _archives)
@@ -169,11 +169,11 @@ const GeoModel &MissionViewer::fxModel(const std::string &name) {
     return it->second;
 }
 
-void MissionViewer::drawCombat() {
+void Mission::drawCombat() {
     if (!_world || _play.tricorderFull)
         return;
     auto toScreen = [&](float x, float y, float up, int &sx, int &sy) {
-        return _map.worldToScreen(x, y, _map.groundAtWorld(x, y) + up, sx, sy);
+        return _view.worldToScreen(x, y, _view.groundAtWorld(x, y) + up, sx, sy);
     };
     auto seen = [&](float x, float y) { return !_fog || _fog->seenAt(x, y, _playerSlot); };
     // The script's effects: meteors, storm flashes, beams (a column of
@@ -298,11 +298,11 @@ void MissionViewer::drawCombat() {
         int ay = 0;
         int bx = 0;
         int by = 0;
-        if (!_map.worldToScreen(x, y, z, ax, ay) || !_map.worldToScreen(x + length, y, z, bx, by))
+        if (!_view.worldToScreen(x, y, z, ax, ay) || !_view.worldToScreen(x + length, y, z, bx, by))
             return 0;
         int cx = 0;
         int cy = 0;
-        if (!_map.worldToScreen(x, y + length, z, cx, cy))
+        if (!_view.worldToScreen(x, y + length, z, cx, cy))
             return int(std::hypot(float(bx - ax), float(by - ay)));
         return int(std::max(std::hypot(float(bx - ax), float(by - ay)), std::hypot(float(cx - ax), float(cy - ay))));
     };
@@ -343,7 +343,7 @@ void MissionViewer::drawCombat() {
         int fx = 0;
         int fy = 0;
         const int thousand = pixels(x, y, z, 1000);
-        if (thousand <= 0 || !_map.worldToScreen(x, y, z, fx, fy))
+        if (thousand <= 0 || !_view.worldToScreen(x, y, z, fx, fy))
             return;
         const float depth = 0.8f * float(_screen.w) * 1000.0f / float(thousand);
         sprite(tex, 1, 1, 0, fx, fy, std::max(1, int(10000.0f * size / std::sqrt(std::max(1.0f, depth)))), intensity);
@@ -410,7 +410,7 @@ void MissionViewer::drawCombat() {
         const float r = _world->radiusOf(hit);
         const float ox = hit.x;
         const float oy = hit.y;
-        const float oz = _map.groundAtWorld(hit.x, hit.y) + _world->liftOf(hit);
+        const float oz = _view.groundAtWorld(hit.x, hit.y) + _world->liftOf(hit);
         const float al = std::max(1e-3f, std::sqrt(ax * ax + ay * ay + az * az));
         const float dx = ax / al;
         const float dy = ay / al;
@@ -443,8 +443,8 @@ void MissionViewer::drawCombat() {
             float sx = 0;
             float sy = 0;
             float iz = 0;
-            seen[i] = _map.worldToScreen(ox + e1x * cx + e2x * cy + dx * cz, oy + e1y * cx + e2y * cy + dy * cz,
-                                         oz + e1z * cx + e2z * cy + dz * cz, sx, sy, iz);
+            seen[i] = _view.worldToScreen(ox + e1x * cx + e2x * cy + dx * cz, oy + e1y * cx + e2y * cy + dy * cz,
+                                          oz + e1z * cx + e2z * cy + dz * cz, sx, sy, iz);
             screen[i] = {sx, sy, iz};
         }
         const int fw = tex.width / 4;
@@ -481,7 +481,7 @@ void MissionViewer::drawCombat() {
                         // actors' pass draws it: nearer ground and
                         // objects hide it.)
                         const float iz = b0 * p0[2] + b1 * p1[2] + b2 * p2[2];
-                        if (iz * 1.002f < _map.sceneDepth(x, y))
+                        if (iz * 1.002f < _view.sceneDepth(x, y))
                             continue;
                         const float u = b0 * c[0]->u + b1 * c[1]->u + b2 * c[2]->u;
                         const float v = b0 * c[0]->v + b1 * c[1]->v + b2 * c[2]->v;
@@ -518,7 +518,7 @@ void MissionViewer::drawCombat() {
         int say = 0;
         int sbx = 0;
         int sby = 0;
-        if (!_map.worldToScreen(ax, ay, az, sax, say) || !_map.worldToScreen(bx, by, bz, sbx, sby))
+        if (!_view.worldToScreen(ax, ay, az, sax, say) || !_view.worldToScreen(bx, by, bz, sbx, sby))
             return;
         const float ha = std::max(1.0f, float(pixels(ax, ay, az, w / 2)));
         const float hb = std::max(1.0f, float(pixels(bx, by, bz, w / 2)));
@@ -593,7 +593,7 @@ void MissionViewer::drawCombat() {
         }
         float ox = p.x - p.dx * p.speed * float(p.age);
         float oy = p.y - p.dy * p.speed * float(p.age);
-        float oz = _map.groundAtWorld(ox, oy) + 600;
+        float oz = _view.groundAtWorld(ox, oy) + 600;
         float run = std::max(float(p.age) - 1 + share, 0.0f) * p.speed;
         if (p.kind != WeaponKind::kSingle) {
             ox = p.ox, oy = p.oy;
@@ -606,13 +606,13 @@ void MissionViewer::drawCombat() {
                 if (_world->muzzleAt(*shooter, -1, mx, my, mz))
                     ox = mx, oy = my, oz = mz;
                 else
-                    oz = _map.groundAtWorld(ox, oy) + _world->liftOf(*shooter);
+                    oz = _view.groundAtWorld(ox, oy) + _world->liftOf(*shooter);
             }
             run = std::min(run, p.range);
         }
         const float hx = ox + p.dx * run;
         const float hy = oy + p.dy * run;
-        const float hz = p.z != 0 ? p.pz + (p.z - p.pz) * share : _map.groundAtWorld(hx, hy) + 600;
+        const float hz = p.z != 0 ? p.pz + (p.z - p.pz) * share : _view.groundAtWorld(hx, hy) + 600;
         if (p.kind == WeaponKind::kSingle) {
             // The bolt: 3270 long behind its head (not back past its muzzle).
             const float back = std::min(3270.0f, run);
@@ -694,7 +694,7 @@ void MissionViewer::drawCombat() {
         const int frame = int(puff.start / 50 % 8) + 3 + 3 * int((_nowMs - puff.start) / 50);
         int cx = 0;
         int cy = 0;
-        if (frame >= 32 || !seen(puff.x, puff.y) || !_map.worldToScreen(puff.x, puff.y, puff.z, cx, cy))
+        if (frame >= 32 || !seen(puff.x, puff.y) || !_view.worldToScreen(puff.x, puff.y, puff.z, cx, cy))
             continue;
         // (In a random one of the cell's 8 turns and mirrorings, as the
         // emitter picks: 0x5da670, its definitions' UV quads.)
@@ -713,7 +713,7 @@ void MissionViewer::drawCombat() {
             continue;
         float mx = u->x;
         float my = u->y;
-        float mz = _map.groundAtWorld(u->x, u->y) + _world->liftOf(*u);
+        float mz = _view.groundAtWorld(u->x, u->y) + _world->liftOf(*u);
         _world->muzzleAt(*u, -1, mx, my, mz);
         const char *name = m.side == 'K' || m.side == 'H'   ? "lbp/txr/flare_a.lbp"
                            : m.side == 'R'                  ? "lbp/txr/rom/rflare.lbp"
@@ -762,7 +762,7 @@ void MissionViewer::drawCombat() {
                     const auto &v = g.parts[f.part].vertices[k.vertex];
                     int sx = 0;
                     int sy = 0;
-                    if (!_map.worldToScreen(mx + c * v.x - sn * v.y, my + sn * v.x + c * v.y, mz + v.z, sx, sy))
+                    if (!_view.worldToScreen(mx + c * v.x - sn * v.y, my + sn * v.x + c * v.y, mz + v.z, sx, sy))
                         break;
                     pts.push_back({float(sx), float(sy), k.u, k.v});
                 }
@@ -823,16 +823,16 @@ void MissionViewer::drawCombat() {
             // above, its last leg taken as 45 degrees.)
             const float dx = f.x0 - f.x1;
             const float dy = f.y0 - f.y1;
-            const float ox = _map.groundAtWorld(hit->x, hit->y) + _world->liftOf(*hit);
+            const float ox = _view.groundAtWorld(hit->x, hit->y) + _world->liftOf(*hit);
             const float fromZ = f.weapon == WeaponKind::kArtillery
                                     ? ox + std::hypot(dx, dy)
-                                    : _map.groundAtWorld(f.x0, f.y0) + _world->liftOf(*hit);
+                                    : _view.groundAtWorld(f.x0, f.y0) + _world->liftOf(*hit);
             if (std::hypot(dx, dy) > 1)
                 dish(*hit, tick, dx, dy, f.weapon == WeaponKind::kArtillery ? std::hypot(dx, dy) : fromZ - ox);
             else
                 dish(*hit, tick, -300, -400, 500);
         } else if (!_meteorSprites[3].rgba.empty()) {
-            flare(_meteorSprites[3], f.x1, f.y1, _map.groundAtWorld(f.x1, f.y1) + 20, 0.85f, kFlareFade[tick], 1);
+            flare(_meteorSprites[3], f.x1, f.y1, _view.groundAtWorld(f.x1, f.y1) + 20, 0.85f, kFlareFade[tick], 1);
         }
     }
     // Destroyed (a vehicle 0x5fde00 -> 0x5db1b0, a building 0x5fdf10 ->
@@ -849,7 +849,7 @@ void MissionViewer::drawCombat() {
         if (!seen(b.x, b.y))
             continue;
         const int tick = int((_nowMs - b.start) / 50);
-        const float ground = _map.groundAtWorld(b.x, b.y);
+        const float ground = _view.groundAtWorld(b.x, b.y);
         // The ring.
         if (tick < 16 && !_shockRing.rgba.empty()) {
             const float scale = 2 * b.r + 0.75f * b.r * float(tick);
@@ -861,9 +861,9 @@ void MissionViewer::drawCombat() {
             int e1y = 0;
             int e2x = 0;
             int e2y = 0;
-            if (_map.worldToScreen(b.x, b.y, ground + 10, ox, oy) &&
-                _map.worldToScreen(b.x + outer, b.y, ground + 10, e1x, e1y) &&
-                _map.worldToScreen(b.x, b.y + outer, ground + 10, e2x, e2y)) {
+            if (_view.worldToScreen(b.x, b.y, ground + 10, ox, oy) &&
+                _view.worldToScreen(b.x + outer, b.y, ground + 10, e1x, e1y) &&
+                _view.worldToScreen(b.x, b.y + outer, ground + 10, e2x, e2y)) {
                 const float s1x = float(e1x - ox);
                 const float s1y = float(e1y - oy);
                 const float s2x = float(e2x - ox);
@@ -1043,7 +1043,7 @@ void MissionViewer::drawCombat() {
                 for (const Smoke &p : smoke) {
                     int cx = 0;
                     int cy = 0;
-                    if (p.frame < 32 && _map.worldToScreen(p.x, p.y, p.z, cx, cy))
+                    if (p.frame < 32 && _view.worldToScreen(p.x, p.y, p.z, cx, cy))
                         sprite(fxTexture("lbp/txr/smoke.lbp"), 4, 8, p.frame, cx, cy,
                                std::max(1, pixels(p.x, p.y, p.z, 150)), 0.6f, false);
                 }
@@ -1060,7 +1060,7 @@ void MissionViewer::drawCombat() {
                     continue;
                 int cx = 0;
                 int cy = 0;
-                if (!_map.worldToScreen(ball.x, ball.y, ball.z, cx, cy))
+                if (!_view.worldToScreen(ball.x, ball.y, ball.z, cx, cy))
                     continue;
                 const int half = std::max(1, pixels(ball.x, ball.y, ball.z, 100 * ball.s));
                 sprite(_meteorSprites[2], 4, 8, age, cx, cy, half, 1);
@@ -1097,10 +1097,10 @@ void MissionViewer::drawCombat() {
                 // Its head hidden where the player doesn't see now; its
                 // trail and impact drawn whatever the fog.
                 const bool inView = seen(sp.x, sp.y);
-                const float ground = _map.groundAtWorld(sp.x, sp.y);
+                const float ground = _view.groundAtWorld(sp.x, sp.y);
                 auto at = [&](double ticksLeft, int &sx, int &sy) {
                     const float k = float(ticksLeft) * sp.speed;
-                    return _map.worldToScreen(sp.x - 300 * k, sp.y - 400 * k, ground + 500 * k, sx, sy);
+                    return _view.worldToScreen(sp.x - 300 * k, sp.y - 400 * k, ground + 500 * k, sx, sy);
                 };
                 const double left = (sp.flight - sp.age) * 20;
                 auto worldAtTicks = [&](double ticksLeft) {
@@ -1186,9 +1186,9 @@ void MissionViewer::drawCombat() {
                             const float v = std::sqrt(vx * vx + vy * vy + vz * vz);
                             const float slow = 1 / (1 + 0.001f * v);
                             vx *= slow, vy *= slow, vz *= slow;
-                            px += vx, py += vy, pz = std::max(_map.groundAtWorld(px, py), pz + vz);
+                            px += vx, py += vy, pz = std::max(_view.groundAtWorld(px, py), pz + vz);
                         }
-                        if (_map.worldToScreen(px, py, pz, gx, gy))
+                        if (_view.worldToScreen(px, py, pz, gx, gy))
                             sprite(_meteorSprites[2], 4, 8, age, gx, gy, std::max(2, pixels(px, py, pz, 400)), 1);
                     }
                 } else if (!hit && t < 0.6f && _meteorSprites[2].rgba.empty() && toScreen(sp.x, sp.y, 0, gx, gy) &&
@@ -1241,17 +1241,17 @@ void MissionViewer::drawCombat() {
             }
     }
     // (No health bars over units: the game draws none in the world, only
-    // the selected ones' emblems (MapViewer) and the panel's gauges,
+    // the selected ones' emblems (WorldView) and the panel's gauges,
     // 0x552094, 0x5527eb. Reluva had drawn a small bar over a damaged unit.)
 }
 
 // Whether the player sees a thing: its own always, another side's on a
 // block its fog marks as seen (the game draws nothing else).
-bool MissionViewer::visible(const Unit &u) const {
+bool Mission::visible(const Unit &u) const {
     return u.slot == _playerSlot || ((!_fog || _fog->seenAt(u.x, u.y, _playerSlot)) && !u.cloaked);
 }
 
-bool MissionViewer::drawnFromWorld(const Unit &u) const {
+bool Mission::drawnFromWorld(const Unit &u) const {
     if (!u.building || u.kind.model.empty() || !visible(u))
         return false;
     if (u.slot != _playerSlot)
@@ -1262,7 +1262,7 @@ bool MissionViewer::drawnFromWorld(const Unit &u) const {
 
 // Turning the short way round; one that appeared or jumped this tick
 // (further than it drives in one) is where it is.
-MissionViewer::Pose MissionViewer::drawnAt(const Unit &u) const {
+Mission::Pose Mission::drawnAt(const Unit &u) const {
     const float share = _sim ? float(_sim->tickShare()) : 1;
     const float dx = u.x - u.lastX;
     const float dy = u.y - u.lastY;
@@ -1278,7 +1278,7 @@ MissionViewer::Pose MissionViewer::drawnAt(const Unit &u) const {
 // As each tick begins: the bees as the tick before left them become where
 // they're drawn from (with several ticks in a frame, so from where the
 // last began, as the units' last poses are).
-void MissionViewer::noteBees() {
+void Mission::noteBees() {
     _play.beesBefore.clear();
     if (_economy)
         for (const Economy::Bee &b : _economy->bees())
@@ -1292,10 +1292,10 @@ void MissionViewer::noteBees() {
                     _play.beesBefore[(slot + 1) << 20 | b.id] = {b.x, b.y, b.heading, beeHeight(b), b.pitch};
 }
 
-void MissionViewer::showUnits() {
-    _map.setKnockedDown(_world ? _world->knockedDown() : std::vector<std::pair<int, int>>{});
-    _map.setEnvironmentTick(sunTick(_world, _world ? _world->tick() : 0), kSunAtZero);
-    std::vector<MapViewer::UnitDraw> draw;
+void Mission::showUnits() {
+    _view.setKnockedDown(_world ? _world->knockedDown() : std::vector<std::pair<int, int>>{});
+    _view.setEnvironmentTick(sunTick(_world, _world ? _world->tick() : 0), kSunAtZero);
+    std::vector<UnitDraw> draw;
     if (_world)
         for (const Unit &u : _world->units())
             if (!u.building && !u.kind.model.empty() && visible(u)) {
@@ -1315,8 +1315,7 @@ void MissionViewer::showUnits() {
                     opacity = 1 - towards * (1 - cloakedOpacity);
                 }
                 const Pose at = drawnAt(u);
-                MapViewer::UnitDraw d{u.kind.model, at.x,         at.y,       at.heading,
-                                      u.selected,   at.turretYaw, u.gunPitch, shimmer};
+                UnitDraw d{u.kind.model, at.x, at.y, at.heading, u.selected, at.turretYaw, u.gunPitch, shimmer};
                 d.layer = u.flies ? -1 : u.layer;
                 // (Fliers and the unarmed transports: non-ground movers by
                 // their class, 0x5f879f.)
@@ -1374,7 +1373,7 @@ void MissionViewer::showUnits() {
             if (!b.worker)
                 lift = std::max(0.0f, lift - (_world ? _world->groundAt(x, y) : 0));
             const char *model = b.worker ? models.worker : b.cargo ? models.cargo : models.construction;
-            MapViewer::UnitDraw d{model, x, y, heading};
+            UnitDraw d{model, x, y, heading};
             d.lift = lift;
             d.pitch = pitch; // (leaving a site: its working pose, eased level)
             draw.push_back(d);
@@ -1387,7 +1386,7 @@ void MissionViewer::showUnits() {
                     if (p.id == b.pods[k])
                         bay = p.bay;
                 const auto hang = b.cargo ? Economy::podHang(race, bay, heading) : std::array<float, 3>{0, 0, -400};
-                MapViewer::UnitDraw c{models.pod, x + hang[0], y + hang[1], heading};
+                UnitDraw c{models.pod, x + hang[0], y + hang[1], heading};
                 c.lift = std::max(0.0f, lift + hang[2]);
                 draw.push_back(c);
             }
@@ -1401,15 +1400,15 @@ void MissionViewer::showUnits() {
     // where the fog has seen them.
     if (_sim)
         for (const StartPod &p : startPods(_sim->mission())) {
-            const float x = float(p.b) / 8 * MapViewer::kBlockUnits;
-            const float y = float(p.a) / 8 * MapViewer::kBlockUnits;
+            const float x = float(p.b) / 8 * kBlockUnits;
+            const float y = float(p.a) / 8 * kBlockUnits;
             if (!_fog || _fog->seenAt(x, y, _playerSlot))
                 draw.push_back({beeModels(p.side).pod, x, y, 0});
         }
-    _map.setUnits(std::move(draw));
+    _view.setUnits(std::move(draw));
 }
 
-std::vector<const BuildingType *> MissionViewer::buildMenu() const {
+std::vector<const BuildingType *> Mission::buildMenu() const {
     std::vector<const BuildingType *> out;
     if (!_economy)
         return out;
@@ -1428,7 +1427,7 @@ std::vector<const BuildingType *> MissionViewer::buildMenu() const {
 
 // The upgrades and add-ons the side may order now (each building's class
 // list, 0x5fd080, shown by 0x5b8e60: its prerequisites counted).
-std::vector<const BuildingType *> MissionViewer::upgradesOffered() const {
+std::vector<const BuildingType *> Mission::upgradesOffered() const {
     std::vector<const BuildingType *> out;
     if (!_economy)
         return out;
@@ -1440,7 +1439,7 @@ std::vector<const BuildingType *> MissionViewer::upgradesOffered() const {
     return out;
 }
 
-std::vector<const VehicleType *> MissionViewer::vehicleMenu() const {
+std::vector<const VehicleType *> Mission::vehicleMenu() const {
     std::vector<const VehicleType *> out = _economy ? _economy->vehicleMenu() : std::vector<const VehicleType *>{};
     std::stable_sort(out.begin(), out.end(), [](const VehicleType *a, const VehicleType *b) {
         const CombatType *ta = combatType(a->type);
@@ -1450,7 +1449,7 @@ std::vector<const VehicleType *> MissionViewer::vehicleMenu() const {
     return out;
 }
 
-void MissionViewer::choose(const BuildingType &t) {
+void Mission::choose(const BuildingType &t) {
     if (!_economy || !_economy->available(t))
         return;
     if (!t.upgradeOf.empty()) {
@@ -1490,7 +1489,7 @@ void MissionViewer::choose(const BuildingType &t) {
 // The hologram follows the pointer, on the tile grid, green where the
 // building can go; gone while the pointer is over a panel (or the
 // full-screen Tricorder is up), the map under it not to be built on.
-void MissionViewer::updateGhost() {
+void Mission::updateGhost() {
     if (_play.placing.empty() || !_colony)
         return;
     float x = 0;
@@ -1499,9 +1498,9 @@ void MissionViewer::updateGhost() {
     int b = -1;
     bool ok = false;
     if ((!_playing || (!_play.tricorderFull && panelAt(_mouseX, _mouseY) < 0)) &&
-        _map.screenToGround(_mouseX, _mouseY, x, y)) {
-        const int pa = int(y / MapViewer::kBlockUnits * 8);
-        const int pb = int(x / MapViewer::kBlockUnits * 8);
+        _view.screenToGround(_mouseX, _mouseY, x, y)) {
+        const int pa = int(y / kBlockUnits * 8);
+        const int pb = int(x / kBlockUnits * 8);
         // In play, the game's own test (exe.md#building-placement).
         if (_sim ? !_sim->placementSpot(_play.placing, x, y, a, b, ok)
                  : !_colony->spotAt(_play.placing, pa, pb, a, b, ok))
@@ -1510,10 +1509,10 @@ void MissionViewer::updateGhost() {
     if (a == _play.ghostA && b == _play.ghostB && ok == _play.ghostOk)
         return;
     _play.ghostA = a, _play.ghostB = b, _play.ghostOk = ok;
-    _map.setGhost(a < 0 ? std::string() : buildingModel(_play.placing, side()), a, b, ok);
+    _view.setGhost(a < 0 ? std::string() : buildingModel(_play.placing, side()), a, b, ok);
 }
 
-void MissionViewer::placeBuilding() {
+void Mission::placeBuilding() {
     if (_play.placing.empty() || !_colony || !_economy || !_play.ghostOk || _play.ghostA < 0)
         return;
     if (!_sim ||
@@ -1521,7 +1520,7 @@ void MissionViewer::placeBuilding() {
         return;
     _colony->put(_play.placing, _play.ghostA, _play.ghostB);
     _play.placing.clear();
-    _map.setGhost({}, 0, 0, false);
+    _view.setGhost({}, 0, 0, false);
     showColony();
 }
 
@@ -1545,7 +1544,7 @@ void MissionViewer::placeBuilding() {
 // object's when it was made (0x5d87fc copies its +0x2c; nothing moves it
 // after), so a transport's door sounds from where it was made: here,
 // where its door was first seen.
-void MissionViewer::doorSound(int unit, int frame) {
+void Mission::doorSound(int unit, int frame) {
     PlayUi::DoorShown &d = _play.doors[unit];
     const int was = d.frame;
     d.frame = frame;
@@ -1577,7 +1576,7 @@ void MissionViewer::doorSound(int unit, int frame) {
            d.x, d.y, 0.4f);
 }
 
-void MissionViewer::showProgress() {
+void Mission::showProgress() {
     // The other sides' sites; one finished loses its bee.
     const size_t own = _buildingsShown - _play.otherBuildings.size();
     bool finished = false;
@@ -1591,7 +1590,7 @@ void MissionViewer::showProgress() {
     if (_sim)
         for (size_t i = 0; i < _play.otherBuildings.size(); ++i) {
             const int frame = _sim->ai().doorOf(_play.otherBuildings[i].first);
-            _map.setBuildingFrame(own + i, frame);
+            _view.setBuildingFrame(own + i, frame);
             doorSound(_play.otherBuildings[i].first, frame);
         }
     for (size_t i = 0; _world && i < _play.otherBuildings.size(); ++i) {
@@ -1605,12 +1604,12 @@ void MissionViewer::showProgress() {
         const ColonyStructure *c = economy ? economy->structure(structure) : nullptr;
         if (c && c->progress < 1) {
             const std::array<float, 4> shares = economy->sectionShares(*c);
-            _map.setBuildingProgress(own + i, c->progress, economy->beesAt(c->id), &shares);
+            _view.setBuildingProgress(own + i, c->progress, economy->beesAt(c->id), &shares);
             _play.otherBuildings[i].second = u->built;
         } else if (u->built != _play.otherBuildings[i].second) {
             finished = finished || u->built >= 1;
             _play.otherBuildings[i].second = u->built;
-            _map.setBuildingProgress(own + i, u->built);
+            _view.setBuildingProgress(own + i, u->built);
         }
     }
     if (finished) {
@@ -1624,8 +1623,8 @@ void MissionViewer::showProgress() {
         for (const ColonyStructure &c : all)
             if (c.id == structureIds()[i]) {
                 const std::array<float, 4> shares = _economy->sectionShares(c);
-                _map.setBuildingProgress(i, c.progress, _economy->beesAt(c.id), &shares);
-                _map.setBuildingFrame(i, c.door);
+                _view.setBuildingProgress(i, c.progress, _economy->beesAt(c.id), &shares);
+                _view.setBuildingFrame(i, c.door);
                 if (i < colonyObjects().size())
                     doorSound(colonyObjects()[i], c.door);
                 if (Unit *u = _world && i < colonyObjects().size() && colonyObjects()[i] > 0

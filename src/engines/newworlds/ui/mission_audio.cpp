@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/ui/mission_ui.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include "audio/decode.h"
 #include "engines/newworlds/formats/paths.h"
@@ -18,13 +18,13 @@ namespace {} // namespace
 
 // The game's music slider (Game Options; 80 of 127 at start, under the
 // speech): the map's music and the danger sting at twice it.
-void MissionViewer::setMusicVolume(int level) {
+void Mission::setMusicVolume(int level) {
     _musicVolume = std::clamp(level, 0, 127) * 2;
     if (_mixer)
         _mixer->setVolume(_musicHandle, _musicVolume), _mixer->setVolume(_stingHandle, _musicVolume);
 }
 
-std::shared_ptr<const audio::Sound> MissionViewer::loadSound(const std::string &stem) {
+std::shared_ptr<const audio::Sound> Mission::loadSound(const std::string &stem) {
     // The game folder's (Media/), else the archives' (the actors' voices:
     // stnwsfx/fapc003a.wav).
     std::vector<uint8_t> data;
@@ -58,7 +58,7 @@ std::shared_ptr<const audio::Sound> MissionViewer::loadSound(const std::string &
 // its 30 s gap is the sim's. Anything else is a finished building's clip
 // (B_fcycom, a hub's FED004b), on the buildings' channel, dropped if one
 // is still playing there.
-void MissionViewer::speak(const std::string &what) {
+void Mission::speak(const std::string &what) {
     static const std::map<std::string, std::array<char, 3>> kLetters = {
         {"001", {'c', 'a', 'b'}}, {"002", {'c', 'a', 'a'}}, {"003", {'b', 'a', 'a'}}, {"004", {'b', 'b', 'a'}},
         {"005", {'b', 'a', 'a'}}, {"006", {'c', 'd', 'd'}}, {"007", {'a', 'b', 'a'}}, {"008", {'a', 'b', 'b'}}};
@@ -101,7 +101,7 @@ void MissionViewer::speak(const std::string &what) {
 // One of the player's vehicles speaking (exe.md#sounds): group 0
 // selected, 1 ordered, 2 refusing; in its own voice (one of its type's
 // two, picked at random the first time), over no other clip.
-void MissionViewer::unitSpeaks(int unit, int group) {
+void Mission::unitSpeaks(int unit, int group) {
     const Unit *u = _world ? _world->unit(unit) : nullptr;
     if (!_mixer || !u || u->slot != _playerSlot || u->building || clipPlaying())
         return;
@@ -119,13 +119,12 @@ void MissionViewer::unitSpeaks(int unit, int group) {
 // game's positional sounds (exe.md#sounds): its volume (65536 - distance /
 // gain) x 127 / 65536 of 127, heard from the camera's spot on the ground,
 // panned by how far to the side it lies; none if it would start below 1.
-audio::SoundHandle MissionViewer::playAt(const std::string &archive, const std::string &stem, float x, float y,
-                                         float gain) {
+audio::SoundHandle Mission::playAt(const std::string &archive, const std::string &stem, float x, float y, float gain) {
     if (!_mixer)
         return audio::kNoSound;
     float cx = 0;
     float cy = 0;
-    _map.cameraTarget(cx, cy);
+    _view.cameraTarget(cx, cy);
     const float dx = x - cx;
     const float dy = y - cy;
     const float d = std::hypot(dx, dy);
@@ -144,7 +143,7 @@ audio::SoundHandle MissionViewer::playAt(const std::string &archive, const std::
             return audio::kNoSound;
         cache = std::move(sound);
     }
-    const float side = d > 0 ? (dx * std::cos(_map.yaw()) + dy * std::sin(_map.yaw())) / d : 0;
+    const float side = d > 0 ? (dx * std::cos(_view.yaw()) + dy * std::sin(_view.yaw())) / d : 0;
     return _mixer->play(cache, audio::SoundType::kEffects, volume * 2, int(std::lround(side * audio::kMaxPan)));
 }
 
@@ -154,8 +153,8 @@ audio::SoundHandle MissionViewer::playAt(const std::string &archive, const std::
 // the planet has a sound there and it isn't still playing, it plays once,
 // at full volume, from a random point up to 16000 across and along from
 // the camera's target.
-void MissionViewer::ambientTick() {
-    const PlanetInfo *planet = _map.planet();
+void Mission::ambientTick() {
+    const PlanetInfo *planet = _view.planet();
     if (!_mixer || !planet || !*planet->soundArchive)
         return;
     std::uniform_real_distribution<float> random(0, 1);
@@ -167,7 +166,7 @@ void MissionViewer::ambientTick() {
         return;
     float cx = 0;
     float cy = 0;
-    _map.cameraTarget(cx, cy);
+    _view.cameraTarget(cx, cy);
     const float x = cx + (random(_ambientRng) - 0.5f) * 32000;
     const float y = cy + (random(_ambientRng) - 0.5f) * 32000;
     _ambientHandles[slot] = playAt(planet->soundArchive, stem, x, y, 1);
@@ -175,7 +174,7 @@ void MissionViewer::ambientTick() {
 
 // An order given to the selection: its first vehicle takes it, or, if it
 // can't get there, refuses.
-void MissionViewer::orderSpoken(bool moving) {
+void Mission::orderSpoken(bool moving) {
     const std::vector<int> &chosen = _world->selection();
     if (chosen.empty())
         return;
@@ -183,11 +182,11 @@ void MissionViewer::orderSpoken(bool moving) {
     unitSpeaks(chosen[0], moving && u && !u->moving() ? 2 : 1);
 }
 
-bool MissionViewer::clipPlaying() const {
+bool Mission::clipPlaying() const {
     return _mixer && _mixer->isPlaying(_clipHandle);
 }
 
-void MissionViewer::playClip(int index) {
+void Mission::playClip(int index) {
     stopClip();
     _clip = index;
     _soundStatus.clear();
@@ -201,14 +200,14 @@ void MissionViewer::playClip(int index) {
         _clipHandle = _mixer->play(std::move(sound), audio::SoundType::kSpeech);
 }
 
-void MissionViewer::stopClip() {
+void Mission::stopClip() {
     if (_mixer)
         _mixer->stop(_clipHandle);
     _clipHandle = audio::kNoSound;
 }
 
-void MissionViewer::startMusic() {
-    const std::string theme = _hasMap ? planetTheme(_map.mapArchive()) : std::string();
+void Mission::startMusic() {
+    const std::string theme = _hasMap ? planetTheme(_view.mapArchive()) : std::string();
     if (_mixer && _musicHandle != audio::kNoSound && _mixer->isPlaying(_musicHandle) && theme == _musicName)
         return; // already playing it
     stopMusic();
@@ -227,7 +226,7 @@ void MissionViewer::startMusic() {
     }
 }
 
-void MissionViewer::stopMusic() {
+void Mission::stopMusic() {
     if (_mixer)
         _mixer->stop(_musicHandle);
     _musicHandle = audio::kNoSound;

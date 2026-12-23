@@ -9,6 +9,8 @@
 #include "audio/wav.h"
 #include "common/system.h"
 #include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/ai_sides.h"
+#include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/briefing_data.h"
 #include "engines/newworlds/formats/bytes.h"
 #include "engines/newworlds/formats/cat_archive.h"
@@ -25,6 +27,7 @@
 #include "engines/newworlds/formats/mdl.h"
 #include "engines/newworlds/game/mission_script.h"
 #include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/render/model_render.h"
 #include "engines/newworlds/render/model_textures.h"
@@ -33,7 +36,6 @@
 #include "engines/newworlds/game/start_data.h"
 #include "engines/newworlds/formats/string_table.h"
 #include "engines/newworlds/formats/texture.h"
-#include "engines/newworlds/pages/viewers.h"
 #include "engines/newworlds/formats/x86_calls.h"
 #include "graphics/font.h"
 
@@ -219,30 +221,23 @@ int cmdBriefingShots(int argc, char **argv) {
     } sys;
     reluva::Surface screen;
     screen.create(width, height, reluva::PixelFormat::kRGBA32);
-    nw::MissionViewer v(sys, screen, archives, levels, nullptr, game);
+    nw::Mission v(sys, screen, archives, levels, nullptr, game);
     v.seed(1);
-    v.activate();
-    auto key = [&](int k) {
-        reluva::Event e;
-        e.type = reluva::EventType::kKeyDown;
-        e.key = k;
-        v.handleEvent(e);
-    };
     bool found = false;
     for (size_t n = 0; n < v.count() && !found; ++n)
-        if (v.mission(n).shortName == mission) {
-            while (v.shown() != int(n))
-                key(reluva::key::kRight);
-            found = true;
-        }
+        found = v.mission(n).shortName == mission;
     if (!found) {
         std::fprintf(stderr, "no mission %s\n", mission.c_str());
         return 1;
     }
-    for (int k = 0; side && v.side() != side && k < 3; ++k)
-        key('j');
-    if (side && v.side() != side) {
+    const std::vector<char> sides = nw::missionSides(mission);
+    if (side && std::find(sides.begin(), sides.end(), side) == sides.end()) {
         std::fprintf(stderr, "%s has no side %c\n", mission.c_str(), side);
+        return 1;
+    }
+    // The mission's run, as the front end's Play starts it.
+    if (!v.startRun(mission, side ? side : sides.empty() ? 'F' : sides[0], nw::cadetMode())) {
+        std::fprintf(stderr, "no mission %s\n", mission.c_str());
         return 1;
     }
     std::filesystem::create_directories(out);
@@ -262,7 +257,6 @@ int cmdBriefingShots(int argc, char **argv) {
         sys.now += kTick;
         v.update(sys.now);
     };
-    key('g');
     // (Its loading screen first.)
     for (int k = 0; k < 2400 && !v.inBriefing() && !v.runOver(); ++k)
         tick();

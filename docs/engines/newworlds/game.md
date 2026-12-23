@@ -129,4 +129,4 @@ goes up by itself once placed).
 The code: `src/engines/newworlds/world.h` (units, passability, paths,
 groups), `economy.h` (stock, construction, power, mining, crew),
 `colony.h` (`ColonyLayout::spotAt`, where a building fits), the map view's game camera and picking (`pages/viewers.h`,
-`MapViewer::gameKey`), and the missions page's play mode.
+`WorldView::gameKey`), and the missions page's play mode.

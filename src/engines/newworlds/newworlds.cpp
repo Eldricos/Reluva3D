@@ -19,7 +19,7 @@
 #include "engines/newworlds/ui/front_end.h"
 #include "engines/newworlds/ui/game_folder.h"
 #include "engines/newworlds/render/movie_player.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include <algorithm>
 #include <memory>
@@ -29,7 +29,7 @@ namespace reluva {
 namespace {
 
 using newworlds::CatArchive;
-using newworlds::MissionViewer;
+using newworlds::Mission;
 
 // Detection table. Built with `reluva --hash`: each entry needs the size and
 // the MD5 of the first kDetectionHashBytes bytes.
@@ -77,7 +77,7 @@ public:
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
-        MissionViewer missions(_sys, _screen, _archives, levels, output, _target.path);
+        Mission missions(_sys, _screen, _archives, levels, output, _target.path);
         newworlds::useGameIni(_target.path, missions);
         // What is up: the front end, or a mission run it started.
         enum class Mode { kFront, kRun };

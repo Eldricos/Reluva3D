@@ -33,7 +33,6 @@
 #include "engines/newworlds/game/start_data.h"
 #include "engines/newworlds/formats/string_table.h"
 #include "engines/newworlds/formats/texture.h"
-#include "engines/newworlds/pages/viewers.h"
 #include "engines/newworlds/formats/x86_calls.h"
 #include "graphics/font.h"
 

@@ -3,7 +3,7 @@
 
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/game/placement.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include <algorithm>
 #include <cctype>
@@ -11,7 +11,7 @@
 
 namespace reluva::newworlds {
 
-void MissionViewer::selectUnits(const std::vector<int> &ids) {
+void Mission::selectUnits(const std::vector<int> &ids) {
     _world->select(ids);
     _play.selectedBuilding = _play.razeAsked = _play.cancelAsked = _play.cancelFrom = 0;
     _play.colonyDetails = false;
@@ -20,7 +20,7 @@ void MissionViewer::selectUnits(const std::vector<int> &ids) {
 // The selection's order on another side's unit or building: the field
 // work chosen (S, M, E, C), else a scout or science vehicle scans it (the
 // game's default for them: a science scan) and the rest attack it.
-void MissionViewer::orderOn(int target) {
+void Mission::orderOn(int target) {
     std::vector<int> attackers;
     for (int id : _world->selection()) {
         const Unit *u = _world->unit(id);
@@ -55,7 +55,7 @@ void MissionViewer::orderOn(int target) {
 // selected units may attack (or the assault order), protect for the
 // protect order, scan for a scan order, move on the ground with units
 // selected; the pointer otherwise, and over the panels.
-CursorKind MissionViewer::cursorKind() const {
+CursorKind Mission::cursorKind() const {
     if (!_playing || !_world || !_mouseSeen || panelAt(_mouseX, _mouseY) >= 0)
         return CursorKind::kPoint;
     if (!_play.placing.empty())
@@ -74,8 +74,8 @@ CursorKind MissionViewer::cursorKind() const {
         int sx = 0;
         int sy = 0;
         if (u.slot == _playerSlot || !visible(u) ||
-            !_map.worldToScreen(
-                u.x, u.y, const_cast<MapViewer &>(_map).groundAtWorld(u.x, u.y) + (u.building ? 1500 : 300), sx, sy))
+            !_view.worldToScreen(
+                u.x, u.y, const_cast<WorldView &>(_view).groundAtWorld(u.x, u.y) + (u.building ? 1500 : 300), sx, sy))
             continue;
         const int d = (sx - _mouseX) * (sx - _mouseX) + (sy - _mouseY) * (sy - _mouseY);
         if (d < (u.building ? 2 : 1) * bestD)
@@ -103,21 +103,21 @@ CursorKind MissionViewer::cursorKind() const {
     return CursorKind::kMove;
 }
 
-bool MissionViewer::playEvent(const Event &ev) {
+bool Mission::playEvent(const Event &ev) {
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp)
-        _mouseX = ev.mouseX, _mouseY = ev.mouseY, _mouseSeen = true, _map.setPointer(ev.mouseX, ev.mouseY);
+        _mouseX = ev.mouseX, _mouseY = ev.mouseY, _mouseSeen = true, _view.setPointer(ev.mouseX, ev.mouseY);
     // The camera's held keys let go (and all of them as the window loses
     // the focus, or the pointer leaves it).
     if (ev.type == EventType::kKeyUp)
-        _map.gameKeyUp(ev.key);
+        _view.gameKeyUp(ev.key);
     if (ev.type == EventType::kFocusLost)
         for (uint32_t k : {key::kUp, key::kDown, key::kLeft, key::kRight, key::kPageUp, key::kPageDown})
-            _map.gameKeyUp(k);
+            _view.gameKeyUp(k);
     if (ev.type == EventType::kFocusLost)
         for (uint32_t d = 0; d <= 9; ++d)
-            _map.gameKeyUp(key::kKp0 + d);
+            _view.gameKeyUp(key::kKp0 + d);
     if (ev.type == EventType::kFocusLost)
-        _map.setPointer(-1, -1);
+        _view.setPointer(-1, -1);
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
     const bool alt = (ev.mods & keymod::kAlt) != 0;
@@ -203,7 +203,7 @@ bool MissionViewer::playEvent(const Event &ev) {
         if (ev.key == key::kEscape && (_play.buildMenu || !_play.placing.empty())) {
             _play.buildMenu = false;
             _play.placing.clear();
-            _map.setGhost({}, 0, 0, false);
+            _view.setGhost({}, 0, 0, false);
             break;
         }
         if (ev.key == key::kEscape) {
@@ -268,7 +268,7 @@ bool MissionViewer::playEvent(const Event &ev) {
             _play.buildMenu = !_play.buildMenu;
             _play.menuPage = 0;
             _play.placing.clear();
-            _map.setGhost({}, 0, 0, false);
+            _view.setGhost({}, 0, 0, false);
             break;
         }
         if (_play.buildMenu && ev.key >= '0' && ev.key <= '9') {
@@ -304,7 +304,7 @@ bool MissionViewer::playEvent(const Event &ev) {
             float x = 0;
             float y = 0;
             if (hubPosition(x, y))
-                _map.centreOn(x, y);
+                _view.centreOn(x, y);
             break;
         }
         // Battle groups 1-5, as the game's (exe.md#keys).
@@ -372,7 +372,7 @@ bool MissionViewer::playEvent(const Event &ev) {
             _walkNote = std::to_string(moved) + (shift ? " officers put down" : " officers aboard");
             break;
         }
-        if (_map.gameKey(ev.key, _mouseX, _mouseY))
+        if (_view.gameKey(ev.key, _mouseX, _mouseY))
             break;
         return true; // the data viewer's keys don't apply in play
     case EventType::kMouseDown: {
@@ -384,7 +384,7 @@ bool MissionViewer::playEvent(const Event &ev) {
         // held, as numpad 8 and 2).
         if (ctrl && _play.placing.empty() && panel < 0 && !_play.tricorderFull &&
             (ev.button == MouseButton::kLeft || ev.button == MouseButton::kRight)) {
-            _map.setMouseZoom(ev.button == MouseButton::kLeft ? 1 : -1);
+            _view.setMouseZoom(ev.button == MouseButton::kLeft ? 1 : -1);
             break;
         }
         if (!_play.placing.empty() && !ctrl &&
@@ -396,7 +396,7 @@ bool MissionViewer::playEvent(const Event &ev) {
                 updateGhost(), placeBuilding();
             else {
                 _play.placing.clear();
-                _map.setGhost({}, 0, 0, false);
+                _view.setGhost({}, 0, 0, false);
             }
             break;
         }
@@ -417,17 +417,17 @@ bool MissionViewer::playEvent(const Event &ev) {
         // click: the darkened panels and the hidden map under it aren't
         // there to click.
         {
-            const MapViewer::Relief relief = tricorderRelief();
+            const Relief relief = tricorderRelief();
             float wx = 0;
             float wy = 0;
             const bool onMap = (_play.tricorderFull || panel >= 0) && relief.w > 0 &&
                                Rect{relief.x, relief.y, relief.w, relief.h}.contains(ev.mouseX, ev.mouseY) &&
-                               _map.reliefToWorld(relief, ev.mouseX, ev.mouseY, wx, wy);
+                               _view.reliefToWorld(relief, ev.mouseX, ev.mouseY, wx, wy);
             if (onMap && !ctrl &&
                 (ev.button == MouseButton::kLeft || (ev.button == MouseButton::kRight && ev.clicks >= 2))) {
-                _map.stopFollowing();
+                _view.stopFollowing();
                 _play.followed = 0;
-                _map.centreOn(wx, wy);
+                _view.centreOn(wx, wy);
                 break;
             }
             if (_play.tricorderFull)
@@ -441,23 +441,23 @@ bool MissionViewer::playEvent(const Event &ev) {
             break;
         }
         if (ev.button == MouseButton::kLeft && ctrl) {
-            _map.zoomAt(ev.mouseX, ev.mouseY, true);
+            _view.zoomAt(ev.mouseX, ev.mouseY, true);
         } else if (ev.button == MouseButton::kRight && ctrl) {
-            _map.zoomAt(ev.mouseX, ev.mouseY, false);
+            _view.zoomAt(ev.mouseX, ev.mouseY, false);
         } else if (ev.button == MouseButton::kRight && ev.clicks >= 2) {
             // A double right click takes the camera to the ground there, on
             // the map or the Tricorder (above; exe.md#cameras).
             float wx = 0;
             float wy = 0;
-            if (_map.screenToGround(ev.mouseX, ev.mouseY, wx, wy)) {
-                _map.stopFollowing();
+            if (_view.screenToGround(ev.mouseX, ev.mouseY, wx, wy)) {
+                _view.stopFollowing();
                 _play.followed = 0;
-                _map.centreOn(wx, wy);
+                _view.centreOn(wx, wy);
             }
         } else if (ev.button == MouseButton::kRight) {
             // Right-click drops the selection, or the camera's lock.
-            if (_map.locked())
-                _map.unlock();
+            if (_view.locked())
+                _view.unlock();
             else
                 selectUnits({});
             showUnits();
@@ -481,7 +481,7 @@ bool MissionViewer::playEvent(const Event &ev) {
         break;
     case EventType::kMouseUp: {
         if (ev.button == MouseButton::kLeft || ev.button == MouseButton::kRight)
-            _map.setMouseZoom(0);
+            _view.setMouseZoom(0);
         if (ev.button != MouseButton::kLeft || !_play.boxing)
             return true;
         _play.boxing = false;
@@ -496,7 +496,7 @@ bool MissionViewer::playEvent(const Event &ev) {
                 int sx = 0;
                 int sy = 0;
                 if (u.slot == _playerSlot && !u.building &&
-                    _map.worldToScreen(u.x, u.y, _map.groundAtWorld(u.x, u.y) + u.alt, sx, sy) && sx >= x0 &&
+                    _view.worldToScreen(u.x, u.y, _view.groundAtWorld(u.x, u.y) + u.alt, sx, sy) && sx >= x0 &&
                     sx <= x1 && sy >= y0 && sy <= y1)
                     picked.push_back(u.id);
             }
@@ -516,8 +516,8 @@ bool MissionViewer::playEvent(const Event &ev) {
                 int sy = 0;
                 // (A transport aloft where it's drawn, its height over the
                 // ground added: the game picks what's drawn, 0x501470.)
-                if (!_map.worldToScreen(u.x, u.y, _map.groundAtWorld(u.x, u.y) + (u.building ? 1500 : 300) + u.alt, sx,
-                                        sy))
+                if (!_view.worldToScreen(u.x, u.y, _view.groundAtWorld(u.x, u.y) + (u.building ? 1500 : 300) + u.alt,
+                                         sx, sy))
                     continue;
                 const int d = (sx - ev.mouseX) * (sx - ev.mouseX) + (sy - ev.mouseY) * (sy - ev.mouseY);
                 if (u.slot == _playerSlot && !u.building && d < bestD)
@@ -537,7 +537,7 @@ bool MissionViewer::playEvent(const Event &ev) {
                     int sx = 0;
                     int sy = 0;
                     if (u.slot != _playerSlot || !u.building ||
-                        !_map.worldToScreen(u.x, u.y, _map.groundAtWorld(u.x, u.y) + 1500, sx, sy))
+                        !_view.worldToScreen(u.x, u.y, _view.groundAtWorld(u.x, u.y) + 1500, sx, sy))
                         continue;
                     const int d = (sx - ev.mouseX) * (sx - ev.mouseX) + (sy - ev.mouseY) * (sy - ev.mouseY);
                     if (d < ownD)
@@ -552,7 +552,7 @@ bool MissionViewer::playEvent(const Event &ev) {
                     int sx = 0;
                     int sy = 0;
                     if (!u.building || u.kind.model.empty() || (u.slot != _playerSlot && !visible(u)) ||
-                        !_map.worldToScreen(u.x, u.y, _map.groundAtWorld(u.x, u.y) + 1500, sx, sy))
+                        !_view.worldToScreen(u.x, u.y, _view.groundAtWorld(u.x, u.y) + 1500, sx, sy))
                         continue;
                     const int d = (sx - ev.mouseX) * (sx - ev.mouseX) + (sy - ev.mouseY) * (sy - ev.mouseY);
                     if (d < buildingD)
@@ -578,7 +578,7 @@ bool MissionViewer::playEvent(const Event &ev) {
             if (ev.clicks >= 2 && !_world->selection().empty() && best < 0) {
                 float px = 0;
                 float py = 0;
-                _map.screenToGround(ev.mouseX, ev.mouseY, px, py);
+                _view.screenToGround(ev.mouseX, ev.mouseY, px, py);
                 const int target = other >= 0                                                     ? other
                                    : building >= 0 && _world->unit(building)->slot == _playerSlot ? building
                                                                                                   : 0;
@@ -616,7 +616,7 @@ bool MissionViewer::playEvent(const Event &ev) {
                 orderSpoken(false);
             } else if (best >= 0)
                 selectUnits({best});
-            else if (_map.screenToGround(ev.mouseX, ev.mouseY, gx, gy)) {
+            else if (_view.screenToGround(ev.mouseX, ev.mouseY, gx, gy)) {
                 if (!_world->selection().empty()) {
                     for (int id : _world->selection())
                         if (_fieldWork)
@@ -633,14 +633,14 @@ bool MissionViewer::playEvent(const Event &ev) {
                     _play.pendingOrder = 0;
                     orderSpoken(true);
                 } else if (ev.clicks >= 2)
-                    _map.lockOn(gx, gy);
+                    _view.lockOn(gx, gy);
             }
         }
         showUnits();
         break;
     }
     case EventType::kMouseWheel:
-        _map.handleEvent(ev);
+        _view.wheelZoom(ev.wheelY);
         return true;
     default:
         return true;
@@ -655,7 +655,7 @@ bool MissionViewer::playEvent(const Event &ev) {
 // or the scans when the selection is all scouts and science vehicles; for
 // one of the colony's buildings with mobile shield generators selected,
 // protect area; otherwise, on the ground, the move orders.
-void MissionViewer::openPlaybook(int target, float gx, float gy) {
+void Mission::openPlaybook(int target, float gx, float gy) {
     _play.playbook.clear();
     const std::vector<int> sel = _world->selection();
     if (sel.empty())
@@ -701,7 +701,7 @@ void MissionViewer::openPlaybook(int target, float gx, float gy) {
     _play.playbookX = gx, _play.playbookY = gy;
 }
 
-void MissionViewer::playbookOrder(char order) {
+void Mission::playbookOrder(char order) {
     const int target = _play.playbookTarget;
     _play.playbook.clear();
     if (!_world || _world->selection().empty())
@@ -744,7 +744,7 @@ void MissionViewer::playbookOrder(char order) {
 }
 
 // The selected armed vehicles back to the rally point.
-void MissionViewer::rallySelected() {
+void Mission::rallySelected() {
     float hx = 0;
     float hy = 0;
     if (!hubPosition(hx, hy))
@@ -757,7 +757,7 @@ void MissionViewer::rallySelected() {
         }
 }
 
-int MissionViewer::panelAt(int x, int y) const {
+int Mission::panelAt(int x, int y) const {
     if (!_interface)
         return -1;
     for (size_t i = _play.panels.size(); i-- > 0;)
@@ -769,7 +769,7 @@ int MissionViewer::panelAt(int x, int y) const {
 // A click on a panel's button: true if one was hit. The buttons drawn last
 // are on top: those of the topmost panel under the click, or of panels
 // drawn after it; a panel's own covers those under it.
-bool MissionViewer::pressButton(int x, int y, bool right, int clicks) {
+bool Mission::pressButton(int x, int y, bool right, int clicks) {
     const int panel = panelAt(x, y);
     const size_t first = panel < 0 ? 0 : _play.panels[size_t(panel)].firstButton;
     for (size_t i = _play.buttons.size(); i-- > first;) {
@@ -955,7 +955,7 @@ bool MissionViewer::pressButton(int x, int y, bool right, int clicks) {
     return false;
 }
 
-void MissionViewer::noteSelection() {
+void Mission::noteSelection() {
     if (!_world)
         return;
     if (std::vector<int> sel = _world->selection(); !sel.empty())
@@ -966,18 +966,18 @@ void MissionViewer::noteSelection() {
         _play.lastPushed = _play.startSet;
 }
 
-void MissionViewer::recallGroup(int n) {
+void Mission::recallGroup(int n) {
     if (!_world->selectGroup(n))
         return;
     selectUnits(_world->selection());
     if (const Unit *first = _world->unit(_world->selection().front()))
-        _map.centreOn(first->x, first->y);
+        _view.centreOn(first->x, first->y);
 }
 
 // JUMP TO, a left slot: the camera to the next of the colony's objects of
 // its class (round again after the last), those being razed or destroyed
 // skipped; a right slot: battle group n selected, and the camera on it.
-void MissionViewer::jumpTo(int slot) {
+void Mission::jumpTo(int slot) {
     if (!_world)
         return;
     if (slot >= 5) {
@@ -1008,11 +1008,11 @@ void MissionViewer::jumpTo(int slot) {
         if (all[i]->id == _play.jumpedTo[size_t(slot)])
             next = (i + 1) % all.size();
     _play.jumpedTo[size_t(slot)] = all[next]->id;
-    _map.jumpTo(all[next]->x, all[next]->y); // (the camera only; nothing selected)
+    _view.jumpTo(all[next]->x, all[next]->y); // (the camera only; nothing selected)
 }
 
 // A, G, S, T, P (exe.md#keys): the colony's vehicles of a kind selected.
-void MissionViewer::selectAllOfKind(char k) {
+void Mission::selectAllOfKind(char k) {
     if (!_world)
         return;
     std::vector<int> ids;
@@ -1035,7 +1035,7 @@ void MissionViewer::selectAllOfKind(char k) {
 
 // Shift or Ctrl + B / V: the camera on to the next of the colony's
 // buildings, or of its fighting, science and scouting vehicles.
-void MissionViewer::cycleCamera(bool buildings) {
+void Mission::cycleCamera(bool buildings) {
     if (!_world)
         return;
     std::vector<const Unit *> all;
@@ -1063,7 +1063,7 @@ void MissionViewer::cycleCamera(bool buildings) {
 // stands: full by the camera's spot, fading out 8 blocks off, panned to
 // its side; only one at a time. In F1 the camera then follows it; in F2
 // and F3 it stays put.
-void MissionViewer::doubleClicked(int unit) {
+void Mission::doubleClicked(int unit) {
     const Unit *u = _world ? _world->unit(unit) : nullptr;
     if (!u || u->slot != _playerSlot)
         return;
@@ -1076,24 +1076,24 @@ void MissionViewer::doubleClicked(int unit) {
 }
 
 // F1's camera on to one of the player's objects, following it.
-void MissionViewer::followInF1(int unit) {
+void Mission::followInF1(int unit) {
     const Unit *u = _world ? _world->unit(unit) : nullptr;
-    if (!u || u->slot != _playerSlot || _map.view() != MapViewer::View::kFirstPerson)
+    if (!u || u->slot != _playerSlot || _view.view() != WorldView::View::kFirstPerson)
         return;
     _play.followed = unit;
-    _map.startFollowing();
+    _view.startFollowing();
     const Pose at = drawnAt(*u);
-    _map.follow(at.x, at.y, at.heading, u->kind.model);
+    _view.follow(at.x, at.y, at.heading, u->kind.model);
 }
 
 // The camera to one of the player's objects (JUMP TO, Space): in F1 it
 // follows it, as after a double click (but without the sound); else it
 // centres on it.
-void MissionViewer::cameraTo(const Unit &u) {
-    if (_map.view() == MapViewer::View::kFirstPerson && u.slot == _playerSlot)
+void Mission::cameraTo(const Unit &u) {
+    if (_view.view() == WorldView::View::kFirstPerson && u.slot == _playerSlot)
         followInF1(u.id);
     else
-        _map.centreOn(u.x, u.y);
+        _view.centreOn(u.x, u.y);
 }
 
 } // namespace reluva::newworlds

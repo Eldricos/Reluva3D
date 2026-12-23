@@ -5,7 +5,7 @@
 #include "engines/newworlds/game/fog.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/ui/mission_surface.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 
 #include "engines/newworlds/formats/paths.h"
 
@@ -357,7 +357,7 @@ const char *portraitOf(int type) {
     return "";
 }
 
-const char *MissionViewer::pendingOrderName() const {
+const char *Mission::pendingOrderName() const {
     switch (_play.pendingOrder) {
     case 's':
         return "> SCIENCE SCAN";
@@ -383,7 +383,7 @@ const char *MissionViewer::pendingOrderName() const {
 // The ground the player's side has surveyed as the mission starts (its
 // starting objects' fog marks, in a world of their own): a briefing's
 // Tricorders show the deposits' classes there only.
-void MissionViewer::ensureBriefingSurvey() {
+void Mission::ensureBriefingSurvey() {
     // The ground covered now (STNW.exe: the channels cleared and marked
     // afresh by every object's sensors, a phase a tick, 0x4f96b0,
     // 0x5c466b; not kept): the side's starting objects, its computer's
@@ -393,15 +393,15 @@ void MissionViewer::ensureBriefingSurvey() {
         _running && _step >= 0 && size_t(_step) < _script.size() && _script[size_t(_step)].scene >= 0
             ? briefingScene(_script[size_t(_step)].scene)
             : nullptr;
-    const std::string key = _missions[size_t(_current)].shortName + side() +
-                            (sc ? ":" + std::to_string(int(_sceneX / MapViewer::kBlockUnits)) + "," +
-                                      std::to_string(int(_sceneY / MapViewer::kBlockUnits))
-                                : std::string());
+    const std::string key =
+        _missions[size_t(_current)].shortName + side() +
+        (sc ? ":" + std::to_string(int(_sceneX / kBlockUnits)) + "," + std::to_string(int(_sceneY / kBlockUnits))
+            : std::string());
     if (_briefingSurveyOf != key) {
         _briefingSurveyOf = key;
         _briefingSurvey.clear();
-        const int bw = _map.blocksWide();
-        const int bh = _map.blocksHigh();
+        const int bw = _view.blocksWide();
+        const int bh = _view.blocksHigh();
         Terrain t;
         t.width = 2 * bw, t.height = 2 * bh;
         t.moveClass.assign(size_t(t.width) * size_t(t.height), 1);
@@ -412,8 +412,7 @@ void MissionViewer::ensureBriefingSurvey() {
         for (const SidePlacement *p : sidePlacements(_missions[size_t(_current)].shortName, slot))
             if (const CombatType *ct = combatType(p->type);
                 ct && !(sc && p->type == sc->type)) // (a scene's unit where it is now, below)
-                spawnObject(w, slot, race, *ct, float(p->b) / 8 * MapViewer::kBlockUnits,
-                            float(p->a) / 8 * MapViewer::kBlockUnits, {});
+                spawnObject(w, slot, race, *ct, float(p->b) / 8 * kBlockUnits, float(p->a) / 8 * kBlockUnits, {});
         if (sc) {
             if (const CombatType *ct = combatType(sc->type))
                 spawnObject(w, slot, race, *ct, _sceneX, _sceneY, {});
@@ -426,8 +425,7 @@ void MissionViewer::ensureBriefingSurvey() {
             if (other == sc || !ct || ct->race != race || ct->building || other->height > 0 ||
                 !std::any_of(_script.begin(), _script.end(), [&](const BriefingStep &st) { return st.scene == i; }))
                 continue;
-            spawnObject(w, slot, race, *ct, float(other->b) / 8 * MapViewer::kBlockUnits,
-                        float(other->a) / 8 * MapViewer::kBlockUnits, {});
+            spawnObject(w, slot, race, *ct, float(other->b) / 8 * kBlockUnits, float(other->a) / 8 * kBlockUnits, {});
         }
         Fog fog(bw, bh);
         fog.refresh(w);
@@ -439,7 +437,7 @@ void MissionViewer::ensureBriefingSurvey() {
     }
 }
 
-bool MissionViewer::briefingSurveyed(int bx, int by) const {
+bool Mission::briefingSurveyed(int bx, int by) const {
     // (The running briefing world's own survey: covered now by the side's
     // objects, the followed scout's as it goes.)
     if (_briefingWorld)
@@ -448,9 +446,8 @@ bool MissionViewer::briefingSurveyed(int bx, int by) const {
     return bx >= 0 && by >= 0 && bx < _briefingSurveyW && i < _briefingSurvey.size() && _briefingSurvey[i];
 }
 
-std::vector<MapViewer::TricorderStamp> MissionViewer::tricorderStamps(const World &world,
-                                                                      const std::function<bool(const Unit &)> &shown,
-                                                                      float crossX, float crossY) const {
+std::vector<TricorderStamp> Mission::tricorderStamps(const World &world, const std::function<bool(const Unit &)> &shown,
+                                                     float crossX, float crossY) const {
     // Each object's colour its side's (0x66311c), red while it's flashing
     // after a hit or a report of its own: any object a shot strikes, of
     // any side, or one reporting (a hub, a mine), for 41 of its
@@ -460,7 +457,7 @@ std::vector<MapViewer::TricorderStamp> MissionViewer::tricorderStamps(const Worl
     // selected (the selection mark, 0x5d1b00) or flashing.
     constexpr int kFlashTicks = 410;
     const bool blink = (_nowMs / 500) % 2 == 1;
-    std::vector<MapViewer::TricorderStamp> stamps;
+    std::vector<TricorderStamp> stamps;
     // Which objects, by their class bits (0x5321e0 -> 0x532050, the masks
     // 0x6637f8): buildings, mines, turrets and the containment device
     // (0x20001e) on every sheet; armed vehicles, starships, armed APCs,
@@ -476,22 +473,22 @@ std::vector<MapViewer::TricorderStamp> MissionViewer::tricorderStamps(const Worl
         if (u.hp <= 0 || !(every || top) || !shown(u))
             continue;
         const bool flashing = world.tick() - std::max(u.attackedTick, u.reportedTick) < kFlashTicks;
-        MapViewer::TricorderStamp st;
+        TricorderStamp st;
         const bool core = mask ? (mask & 0x4540f40) != 0 : !u.building;
-        st.kind = core ? MapViewer::TricorderStamp::kUnit : MapViewer::TricorderStamp::kBuilding;
+        st.kind = core ? TricorderStamp::kUnit : TricorderStamp::kBuilding;
         st.everySheet = every;
         st.x = u.x, st.y = u.y;
         st.colour = flashing ? Color{255, 0, 0} : blipColour(u, false);
         st.second = blink && (u.selected || flashing) ? Color{255, 255, 255} : Color{0, 0, 0};
         stamps.push_back(st);
     }
-    MapViewer::TricorderStamp cross;
-    cross.kind = MapViewer::TricorderStamp::kCross, cross.x = crossX, cross.y = crossY;
+    TricorderStamp cross;
+    cross.kind = TricorderStamp::kCross, cross.x = crossX, cross.y = crossY;
     stamps.push_back(cross);
     return stamps;
 }
 
-void MissionViewer::drawTricorderMap(const MapViewer::Relief &relief) {
+void Mission::drawTricorderMap(const Relief &relief) {
     // The side's objects and the cross stamped into the sheets, as the
     // game's (the small and full-screen Tricorders alike, 0x5321e0): what
     // the player sees; the cross at the main camera's eye, the sheet's
@@ -503,36 +500,35 @@ void MissionViewer::drawTricorderMap(const MapViewer::Relief &relief) {
     if (briefing)
         ensureBriefingSurvey();
     if (_world && !briefing)
-        _map.setTricorderStamps(
+        _view.setTricorderStamps(
             tricorderStamps(*_world, [&](const Unit &u) { return visible(u); }, relief.sx, relief.sy));
     else if (briefing && _briefingWorld) {
         const int me = _briefingWorld->playerSlot();
-        _map.setTricorderStamps(tricorderStamps(
+        _view.setTricorderStamps(tricorderStamps(
             _briefingWorld->world(),
             [&](const Unit &u) {
-                return u.slot == me ||
-                       briefingSurveyed(int(u.x / MapViewer::kBlockUnits), int(u.y / MapViewer::kBlockUnits));
+                return u.slot == me || briefingSurveyed(int(u.x / kBlockUnits), int(u.y / kBlockUnits));
             },
             relief.sx, relief.sy));
     } else {
-        MapViewer::TricorderStamp cross;
-        cross.kind = MapViewer::TricorderStamp::kCross, cross.x = relief.sx, cross.y = relief.sy;
-        _map.setTricorderStamps({cross});
+        TricorderStamp cross;
+        cross.kind = TricorderStamp::kCross, cross.x = relief.sx, cross.y = relief.sy;
+        _view.setTricorderStamps({cross});
     }
-    _map.drawTricorderRelief(
+    _view.drawTricorderRelief(
         _screen, relief, side(),
         [&](int bx, int by) {
             if (briefing ? !briefingSurveyed(bx, by) : _fog && !_fog->has(bx, by, Fog::kSurveyed, _playerSlot))
                 return 1;
-            const int kind = _map.depositAt(bx, by);
-            return kind >= 1 && kind <= 6 && _map.depositAmount(bx, by) > 0 ? 1 + kind : 0;
+            const int kind = _view.depositAt(bx, by);
+            return kind >= 1 && kind <= 6 && _view.depositAmount(bx, by) > 0 ? 1 + kind : 0;
         },
         [&](int bx, int by) { return !_fog || _fog->has(bx, by, Fog::kSeen, _playerSlot); });
 }
 
 // The playbook: its icons in a column left of the Tricorder; the one
 // under the pointer named in a bar beside it.
-void MissionViewer::drawPlaybook() {
+void Mission::drawPlaybook() {
     if (_play.playbook.empty())
         return;
     const int n = int(_play.playbook.size());
@@ -557,14 +553,14 @@ void MissionViewer::drawPlaybook() {
 }
 
 // Where drawPlaybook() put its icons, and where a click gives their orders.
-MissionViewer::Rect MissionViewer::playbookIcon(int i) const {
+Mission::Rect Mission::playbookIcon(int i) const {
     const int step = kPlaybookIcon + kPlaybookGap;
     return {_play.playbookAt[0], _play.playbookAt[1] + i * step, kPlaybookIcon, kPlaybookIcon};
 }
 
 // The STAFF panel: a card for each of the side's officers: rank and name,
 // section and skill, where they are.
-std::vector<std::string> MissionViewer::staffCards() const {
+std::vector<std::string> Mission::staffCards() const {
     std::vector<std::string> out;
     if (!_fieldWork)
         return out;
@@ -583,7 +579,7 @@ std::vector<std::string> MissionViewer::staffCards() const {
     return out;
 }
 
-const ColonyStructure *MissionViewer::structureOf(int unit) const {
+const ColonyStructure *Mission::structureOf(int unit) const {
     for (size_t i = 0; _economy && i < colonyObjects().size() && i < structureIds().size(); ++i)
         if (colonyObjects()[i] == unit)
             for (const ColonyStructure &s : _economy->structures())
@@ -595,7 +591,7 @@ const ColonyStructure *MissionViewer::structureOf(int unit) const {
 // The TRAINING list: a line for each officer's course, as the game's
 // buttons read: who, and train in / training in / trained in their
 // speciality (with how far it has got).
-std::vector<std::string> MissionViewer::trainingLines() const {
+std::vector<std::string> Mission::trainingLines() const {
     std::vector<std::string> out;
     if (!_fieldWork)
         return out;
@@ -615,7 +611,7 @@ std::vector<std::string> MissionViewer::trainingLines() const {
 // state (OPERATIONAL or INCOMPLETE, CAPTURED, EVACUATING, DESTROYED; a
 // vehicle READY or EN ROUTE); its shield cover (HIGH inside a shield field
 // of its side, else BASIC). Its name is the page's title.
-std::array<std::string, 3> MissionViewer::objectHeader(const Unit &u) const {
+std::array<std::string, 3> Mission::objectHeader(const Unit &u) const {
     std::array<std::string, 3> out;
     const int owner = u.heldBy >= 0 ? u.heldBy : u.slot;
     const char race = owner == _playerSlot ? side() : _ai ? _ai->raceOf(owner) : u.side;
@@ -627,8 +623,7 @@ std::array<std::string, 3> MissionViewer::objectHeader(const Unit &u) const {
              : u.building             ? (u.built >= 1 ? "OPERATIONAL" : "INCOMPLETE")
              : u.moving()             ? "EN ROUTE"
                                       : "READY";
-    const bool high =
-        _fog && _fog->has(int(u.x / MapViewer::kBlockUnits), int(u.y / MapViewer::kBlockUnits), Fog::kShielded, u.slot);
+    const bool high = _fog && _fog->has(int(u.x / kBlockUnits), int(u.y / kBlockUnits), Fog::kShielded, u.slot);
     out[2] = u.hp < 1 ? "NONE" : high ? "HIGH" : "BASIC";
     return out;
 }
@@ -641,7 +636,7 @@ std::array<std::string, 3> MissionViewer::objectHeader(const Unit &u) const {
 // power, people, life support, raw and refined materials; 0x551760), then
 // a page for each site going up ("BUILDING: i OF n", then "ENGINEERING: i
 // OF n"). Anything else: the header alone.
-std::vector<MissionViewer::ObjectPage> MissionViewer::objectPages(const Unit &u) const {
+std::vector<Mission::ObjectPage> Mission::objectPages(const Unit &u) const {
     auto pct = [](double v) { return std::to_string(int(std::lround(std::clamp(v, 0.0, 9.99) * 100))) + "%"; };
     const BuildingType *bt = u.building ? buildingType(u.name) : nullptr;
     const ColonyStructure *c = u.slot == _playerSlot ? structureOf(u.id) : nullptr;
@@ -841,7 +836,7 @@ std::vector<MissionViewer::ObjectPage> MissionViewer::objectPages(const Unit &u)
 
 // The buildings and upgrades going up, in the colony details' order
 // (buildings, then upgrades).
-std::vector<int> MissionViewer::pendingBuilds() const {
+std::vector<int> Mission::pendingBuilds() const {
     std::vector<int> builds;
     std::vector<int> upgrades;
     if (_economy)
@@ -858,9 +853,9 @@ std::vector<int> MissionViewer::pendingBuilds() const {
 // camera's heading (about 13 each way), "+" every 5, a three-digit label
 // every 10 ("350", "010"), the quarters bracketed ("[ N ]"), dashes
 // between.
-std::string MissionViewer::compassStrip() const {
+std::string Mission::compassStrip() const {
     constexpr int kHalf = 14;
-    const int heading = int(std::lround(_map.heading()));
+    const int heading = int(std::lround(_view.heading()));
     std::string strip(2 * kHalf + 1, '-');
     auto put = [&](int at, const std::string &label) {
         for (size_t i = 0; i < label.size(); ++i)
@@ -887,7 +882,7 @@ std::string MissionViewer::compassStrip() const {
 // Where the full-screen Tricorder (Tab) draws its relief, and its zoom:
 // the main view's place, left of the right-hand panels (the small
 // Tricorder's panel showing the main view meanwhile).
-MissionViewer::Rect MissionViewer::fullTricorderRect(int &tiles) const {
+Mission::Rect Mission::fullTricorderRect(int &tiles) const {
     // (Twice as many tiles across as the small one.)
     tiles = kTricorderTiles << (_tricorderZoom + 1);
     // The whole screen, the panels over it (a recording of the game: the
@@ -895,19 +890,19 @@ MissionViewer::Rect MissionViewer::fullTricorderRect(int &tiles) const {
     return {0, 0, _screen.w, _screen.h};
 }
 
-MapViewer::Relief MissionViewer::tricorderRelief(const Rect &map, int tiles) const {
+Relief Mission::tricorderRelief(const Rect &map, int tiles) const {
     // Relief orbit turns 256/65536 of a turn a drawn frame from a quarter
     // turn (STNW.exe's scanner camera, 0x5d4b89): here at 20 frames a
     // second, a turn in 12.8 s.
     const float orbit = 1.5707963f + float((_nowMs / 50) % 256) * 6.2831853f / 256;
     const bool large = _play.tricorderFull && tiles == (kTricorderTiles << (_tricorderZoom + 1));
-    MapViewer::Relief r = _map.tricorderRelief(map.x, map.y, map.w, map.h, tiles, _tricorderView, orbit, large);
+    Relief r = _view.tricorderRelief(map.x, map.y, map.w, map.h, tiles, _tricorderView, orbit, large);
     if (large)
         r.grid = std::max(2, _screen.h * 20 / 480);
     return r;
 }
 
-MapViewer::Relief MissionViewer::tricorderRelief() const {
+Relief Mission::tricorderRelief() const {
     int tiles = 0;
     if (_play.tricorderFull && _hasMap)
         return tricorderRelief(fullTricorderRect(tiles), tiles);
@@ -920,7 +915,7 @@ MapViewer::Relief MissionViewer::tricorderRelief() const {
 // to the player: the Federation blue, the Klingons orange, the Romulans
 // green, the Taubat and Metar yellow, the Hubrin magenta, the Orions red;
 // an alerted object red.
-Color MissionViewer::blipColour(const Unit &u, bool alerted) const {
+Color Mission::blipColour(const Unit &u, bool alerted) const {
     static constexpr Color kSideColours[] = {{0, 0, 255},   {255, 128, 0}, {0, 255, 0}, {255, 255, 0},
                                              {255, 0, 255}, {255, 255, 0}, {255, 0, 0}};
     if (alerted)
@@ -933,7 +928,7 @@ Color MissionViewer::blipColour(const Unit &u, bool alerted) const {
 // view and zoom, its sheet round the step's target, on the black,
 // grid-lined screen, its view and zoom named along the top ("STARSHIP
 // X2"); the step's text and scene boxes over it.
-void MissionViewer::drawBriefingTricorder() {
+void Mission::drawBriefingTricorder() {
     if (!_hasMap || !_running || _playing || _step < 0 || size_t(_step) >= _script.size() ||
         _script[size_t(_step)].view != BriefingView::kRelief)
         return;
@@ -941,7 +936,7 @@ void MissionViewer::drawBriefingTricorder() {
     // (Its orbit from a quarter turn as the step starts: the step sets the
     // view afresh, setView 0x531780.)
     const float orbit = 1.5707963f + float(((_nowMs - _stepStartMs) / 50) % 256) * 6.2831853f / 256;
-    MapViewer::Relief r = _map.tricorderRelief(0, 0, _screen.w, _screen.h, tiles, _tricorderView, orbit, true);
+    Relief r = _view.tricorderRelief(0, 0, _screen.w, _screen.h, tiles, _tricorderView, orbit, true);
     // Behind it the side's wallpaper, as the model views' (the recordings:
     // the Federation's blue grid, the Romulans' green crosses), the grid
     // drawn without one.
@@ -956,7 +951,7 @@ void MissionViewer::drawBriefingTricorder() {
     // (A step following a scene's unit has a camera of its own, its eye
     // the sheets' centre, F1012's at the geology scout.)
     if (!_orbiting && _script[size_t(_step)].scene < 0) {
-        _map.cameraTarget(tx, ty);
+        _view.cameraTarget(tx, ty);
         const float dx = tx - r.sx;
         const float dy = ty - r.sy;
         r.sx += dx, r.sy += dy, r.cx += dx, r.cy += dy;
@@ -975,26 +970,26 @@ void MissionViewer::drawBriefingTricorder() {
     {
         auto surveyed = [&](float x, float y) {
             // (Others' objects where the side sees them now, 0x532050.)
-            const int bx = int(x / MapViewer::kBlockUnits);
-            const int by = int(y / MapViewer::kBlockUnits);
+            const int bx = int(x / kBlockUnits);
+            const int by = int(y / kBlockUnits);
             if (_briefingWorld)
                 return _briefingWorld->fog().has(bx, by, Fog::kSeen, _briefingWorld->playerSlot());
             const size_t i = size_t(by) * size_t(_briefingSurveyW) + size_t(bx);
             return bx >= 0 && by >= 0 && bx < _briefingSurveyW && i < _briefingSurvey.size() && _briefingSurvey[i];
         };
-        std::vector<MapViewer::TricorderStamp> stamps;
+        std::vector<TricorderStamp> stamps;
         if (_briefingWorld) {
             const int me = _briefingWorld->playerSlot();
             stamps = tricorderStamps(
                 _briefingWorld->world(), [&](const Unit &u) { return u.slot == me || surveyed(u.x, u.y); }, tx, ty);
         } else {
-            MapViewer::TricorderStamp cross;
-            cross.kind = MapViewer::TricorderStamp::kCross, cross.x = tx, cross.y = ty;
+            TricorderStamp cross;
+            cross.kind = TricorderStamp::kCross, cross.x = tx, cross.y = ty;
             stamps.push_back(cross);
         }
-        _map.setTricorderStamps(std::move(stamps));
+        _view.setTricorderStamps(std::move(stamps));
     }
-    _map.drawTricorderRelief(
+    _view.drawTricorderRelief(
         _screen, r, side(),
         [&](int bx, int by) {
             const size_t i = size_t(by) * size_t(_briefingSurveyW) + size_t(bx);
@@ -1005,8 +1000,8 @@ void MissionViewer::drawBriefingTricorder() {
                     ? !briefingSurveyed(bx, by)
                     : bx < 0 || by < 0 || bx >= _briefingSurveyW || i >= _briefingSurvey.size() || !_briefingSurvey[i])
                 return 1;
-            const int kind = _map.depositAt(bx, by);
-            return kind >= 1 && kind <= 6 && _map.depositAmount(bx, by) > 0 ? 1 + kind : 0;
+            const int kind = _view.depositAt(bx, by);
+            return kind >= 1 && kind <= 6 && _view.depositAmount(bx, by) > 0 ? 1 + kind : 0;
         },
         [](int, int) { return true; });
     const char side = this->side();
@@ -1024,7 +1019,7 @@ void MissionViewer::drawBriefingTricorder() {
             std::string(kViews[std::clamp(_tricorderView, 0, 3)]) + kZooms[std::clamp(_tricorderZoom, 0, 2)];
         float wx = 0;
         float wy = 0;
-        if (_map.reliefToWorld(r, _mouseX, _mouseY, wx, wy))
+        if (_view.reliefToWorld(r, _mouseX, _mouseY, wx, wy))
             label = tricorderReadoutAt(wx, wy, 1500.0f);
         _ui.drawSmall(_screen, (_screen.w - _ui.smallWidth(label)) / 2, kStripTop, label, Color{220, 220, 225});
     }
@@ -1034,11 +1029,11 @@ void MissionViewer::drawBriefingTricorder() {
 // units on it, and the box a left drag draws.
 // What play draws under the interface: the full-screen Tricorder's sheet
 // (its panels stay on top, as the recordings show) and the drag box.
-void MissionViewer::drawUnderHud() {
+void Mission::drawUnderHud() {
     if (_play.tricorderFull && _hasMap) {
         int tiles = 0;
         const Rect map = fullTricorderRect(tiles);
-        const MapViewer::Relief relief = tricorderRelief(map, tiles);
+        const Relief relief = tricorderRelief(map, tiles);
         dimRect(_screen, 0, 0, _screen.w, _screen.h);
         drawTricorderMap(relief);
         // (Its objects stamped into the sheets: drawTricorderMap.)
@@ -1058,7 +1053,7 @@ void MissionViewer::drawUnderHud() {
     }
 }
 
-void MissionViewer::drawPlay() {
+void Mission::drawPlay() {
     if (_play.tricorderFull && _hasMap) {
         // Its readout along the top, in the compass's place (0x530020):
         // what's under the pointer on the sheet (the recording's
@@ -1067,18 +1062,18 @@ void MissionViewer::drawPlay() {
         // camera's target.
         int tiles = 0;
         const Rect map = fullTricorderRect(tiles);
-        const MapViewer::Relief relief = tricorderRelief(map, tiles);
+        const Relief relief = tricorderRelief(map, tiles);
         float cx = 0;
         float cy = 0;
         std::string line;
         if (Rect{relief.x, relief.y, relief.w, relief.h}.contains(_mouseX, _mouseY) &&
-            _map.reliefToWorld(relief, _mouseX, _mouseY, cx, cy)) {
+            _view.reliefToWorld(relief, _mouseX, _mouseY, cx, cy)) {
             float x1 = cx;
             float y1 = cy;
-            _map.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
+            _view.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
             line = tricorderReadoutAt(cx, cy, std::max(std::hypot(x1 - cx, y1 - cy), 1500.0f));
         } else {
-            _map.cameraTarget(cx, cy);
+            _view.cameraTarget(cx, cy);
             line = tricorderReadoutAt(cx, cy, 1500.0f);
         }
         _ui.drawSmall(_screen, (_screen.w - _ui.smallWidth(line)) / 2, kStripTop, line, Color{220, 220, 225});
@@ -1145,7 +1140,7 @@ static const char *raceEmblem(char race) {
     }
 }
 
-void MissionViewer::drawPageArrows(int panelX, int rowY, int page, int pages) {
+void Mission::drawPageArrows(int panelX, int rowY, int page, int pages) {
     // (Lit while there's a page that way, dark else: recordings.)
     _ui.drawVcr(_screen, panelX + 6, rowY, 4, page > 0 ? 1 : 0);
     _ui.drawVcr(_screen, panelX + 6 + GameUi::kVcrW, rowY, 5, page < pages - 1 ? 1 : 0);
@@ -1155,11 +1150,11 @@ void MissionViewer::drawPageArrows(int panelX, int rowY, int page, int pages) {
         _play.buttons.push_back({{panelX + 6 + GameUi::kVcrW, rowY, GameUi::kVcrW, GameUi::kButtonH}, "page-next"});
 }
 
-void MissionViewer::addOpacityButton(const std::string &panel, int x, int y, int w, int opacityY) {
+void Mission::addOpacityButton(const std::string &panel, int x, int y, int w, int opacityY) {
     _play.buttons.push_back({{x + w - 19, y + (opacityY < 0 ? _ui.opacityY() : opacityY), 12, 12}, "opacity:" + panel});
 }
 
-void MissionViewer::drawInterface() {
+void Mission::drawInterface() {
     const Level &level = _missions[size_t(_current)];
     const char side = this->side();
     _play.buttons.clear();
@@ -1693,7 +1688,7 @@ void MissionViewer::drawInterface() {
         const int tiles = kTricorderTiles << _tricorderZoom;
         if (_hasMap) {
             _tricorder = {mx, my, mw, mh};
-            const MapViewer::Relief relief = tricorderRelief(_tricorder, tiles);
+            const Relief relief = tricorderRelief(_tricorder, tiles);
             // (With the full-screen one up, the main camera's view, made
             // small, in its place: play-fed-lp.md.)
             if (!_play.tricorderFull)
@@ -1806,7 +1801,7 @@ void MissionViewer::drawInterface() {
             _play.commsSlid = true, _play.commsSlideMs = _nowMs;
         // (In the first-person camera, the game's mode 0, at the screen's
         // top instead, 0x529a10.)
-        const bool eye = _map.view() == MapViewer::View::kFirstPerson;
+        const bool eye = _view.view() == WorldView::View::kFirstPerson;
         const int w = kCommsW;
         const int h = kCommsH;
         const int x = (_screen.w - w) / 2;
@@ -1918,7 +1913,7 @@ void MissionViewer::drawInterface() {
         redraw(); // (the next frame moves them on)
 }
 
-int MissionViewer::menuLines(int lh) const {
+int Mission::menuLines(int lh) const {
     (void)lh;
     return 1; // (the menus fill NEW WORLDS' own 315)
 }
@@ -1937,8 +1932,8 @@ int MissionViewer::menuLines(int lh) const {
 // nothing) and the close box (138), at y 297 (the Klingons' 296, the
 // Federation's 295). Reluva shows its vehicle orders in the text box while
 // no entry is under the pointer (the game's panel has no place for them).
-void MissionViewer::drawMenu(int x, int ty, int w, const std::vector<const VehicleType *> &vehicles,
-                             const std::vector<const BuildingType *> &buildings, size_t jobs) {
+void Mission::drawMenu(int x, int ty, int w, const std::vector<const VehicleType *> &vehicles,
+                       const std::vector<const BuildingType *> &buildings, size_t jobs) {
     (void)w;
     const int lh = _ui.smallHeight();
     const Color text = _ui.textColor();
@@ -2064,7 +2059,7 @@ void MissionViewer::drawMenu(int x, int ty, int w, const std::vector<const Vehic
     _play.buttons.push_back({{x + 138, fy, 12, 12}, "menu-close"});
 }
 
-const char *MissionViewer::buildMenuTitle() const {
+const char *Mission::buildMenuTitle() const {
     return _play.vehicleMenu && !_play.buildMenu ? "VEHICLES" : "BUILD";
 }
 
@@ -2074,7 +2069,7 @@ const char *MissionViewer::buildMenuTitle() const {
 // STRUCTURE or UNIT), ground no unit can cross (IMPASSABLE), a surveyed
 // deposit (its ore AT <a:b>) or the ground (TERRAIN AT <a:b>); else the
 // view and its zoom (RELIEF X2).
-std::string MissionViewer::tricorderReadout(const MapViewer::Relief &relief) const {
+std::string Mission::tricorderReadout(const Relief &relief) const {
     // The game's line (0x530020): a space, the view's name padded to 13,
     // the zoom.
     static const char *const kView[] = {" STARSHIP     ", " RELIEF       ", " RELIEF ORBIT ", " RELIEF FIXED "};
@@ -2082,22 +2077,22 @@ std::string MissionViewer::tricorderReadout(const MapViewer::Relief &relief) con
     float wx = 0;
     float wy = 0;
     if (!Rect{relief.x, relief.y, relief.w, relief.h}.contains(_mouseX, _mouseY) ||
-        !_map.reliefToWorld(relief, _mouseX, _mouseY, wx, wy))
+        !_view.reliefToWorld(relief, _mouseX, _mouseY, wx, wy))
         return std::string(kView[std::clamp(_tricorderView, 0, 3)]) + kZoom[_tricorderZoom];
     // An object within two pixels' worth of the pointer.
     float x1 = wx;
     float y1 = wy;
-    _map.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
+    _view.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
     return tricorderReadoutAt(wx, wy, std::max(std::hypot(x1 - wx, y1 - wy), 1500.0f));
 }
 
 // The main camera's view made small in a panel's place (the scene as last
 // drawn, under the overlay): its middle, as wide as the place allows.
-void MissionViewer::drawSceneInset(const Rect &at) {
-    drawSceneInset(at, _map.lastScene());
+void Mission::drawSceneInset(const Rect &at) {
+    drawSceneInset(at, _view.lastScene());
 }
 
-void MissionViewer::drawSceneInset(const Rect &at, const std::vector<uint8_t> &scene) {
+void Mission::drawSceneInset(const Rect &at, const std::vector<uint8_t> &scene) {
     if (at.w <= 0 || at.h <= 0 || scene.size() != size_t(_screen.w) * size_t(_screen.h) * 4)
         return;
     // The scene's part with the place's shape, centred.
@@ -2119,7 +2114,7 @@ void MissionViewer::drawSceneInset(const Rect &at, const std::vector<uint8_t> &s
 }
 
 // What the Tricorder's line says of a world point (objects within reach).
-std::string MissionViewer::tricorderReadoutAt(float wx, float wy, float reach) const {
+std::string Mission::tricorderReadoutAt(float wx, float wy, float reach) const {
     if (_world)
         for (const Unit &u : _world->units())
             if (visible(u) && std::hypot(u.x - wx, u.y - wy) < reach) {
@@ -2128,8 +2123,8 @@ std::string MissionViewer::tricorderReadoutAt(float wx, float wy, float reach) c
                 const char *kind = t && (t->mask & 0x10) ? " DEFENSES" : u.building ? " STRUCTURE" : " UNIT";
                 return std::string(st == 1 ? "FRIENDLY" : st == 2 ? "NEUTRAL" : "HOSTILE") + kind;
             }
-    const int a = int(wy / MapViewer::kBlockUnits * 8);
-    const int b = int(wx / MapViewer::kBlockUnits * 8);
+    const int a = int(wy / kBlockUnits * 8);
+    const int b = int(wx / kBlockUnits * 8);
     auto pad = [](int v) {
         std::string s = std::to_string(v);
         return std::string(s.size() < 3 ? 3 - s.size() : 0, '0') + s;
@@ -2137,14 +2132,14 @@ std::string MissionViewer::tricorderReadoutAt(float wx, float wy, float reach) c
     if (_world && !_world->passableAt(wx, wy))
         return "IMPASSABLE";
     std::string what = "TERRAIN";
-    if (_fog && _fog->has(b / 8, a / 8, Fog::kSurveyed, _playerSlot) && _map.depositAmount(b / 8, a / 8) > 0)
-        if (const int kind = _map.depositAt(b / 8, a / 8))
+    if (_fog && _fog->has(b / 8, a / 8, Fog::kSurveyed, _playerSlot) && _view.depositAmount(b / 8, a / 8) > 0)
+        if (const int kind = _view.depositAt(b / 8, a / 8))
             what = upperCase(kind == 5 ? "MAGNESITE ORE" : oreName(kind));
     return what + " AT <" + pad(a) + ":" + pad(b) + ">";
 }
 
 // The other races in the mission, one slot each (not the player's).
-std::vector<int> MissionViewer::allyRaces() const {
+std::vector<int> Mission::allyRaces() const {
     std::vector<int> out;
     std::set<char> seen;
     if (!_world || !_ai)

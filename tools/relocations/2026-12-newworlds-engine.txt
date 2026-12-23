@@ -113,8 +113,8 @@ src/engines/newworlds/mission_ui.h              src/engines/newworlds/ui/mission
 src/engines/newworlds/game_folder.cpp           src/engines/newworlds/ui/game_folder.cpp
 src/engines/newworlds/game_folder.h             src/engines/newworlds/ui/game_folder.h
 
-# pages/: the data viewer's pages (the map and mission viewers are still
-# built into the engine's library, as before)
+# pages/: the data viewer's pages (the map and mission pages' play code
+# later split out of them: render/world_view.cpp, ui/mission.cpp)
 src/engines/newworlds/map_viewer.cpp            src/engines/newworlds/pages/map_viewer.cpp
 src/engines/newworlds/mission_viewer.cpp        src/engines/newworlds/pages/mission_viewer.cpp
 src/engines/newworlds/viewers.h                 src/engines/newworlds/pages/viewers.h

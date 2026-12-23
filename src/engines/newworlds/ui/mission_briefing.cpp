@@ -9,7 +9,7 @@
 #include "engines/newworlds/render/star_system.h"
 #include "engines/newworlds/game/start_data.h"
 #include "engines/newworlds/render/view3d.h"
-#include "engines/newworlds/pages/viewers.h"
+#include "engines/newworlds/ui/mission.h"
 #include "engines/newworlds/game/ai_sides.h"
 #include "engines/newworlds/game/selection_sets.h"
 
@@ -21,18 +21,18 @@
 
 namespace reluva::newworlds {
 
-void MissionViewer::startBriefing() {
+void Mission::startBriefing() {
     if (_script.empty())
         return;
-    _savedColouring = _map.colouring();
+    _savedColouring = _view.colouring();
     // The level's world as it starts, for the map views to show (its
     // sides' buildings and vehicles, where play will start them).
     if (_hasMap && !_playing) {
-        ColonyMap ground{[this](int bx, int by) { return _map.depositAt(bx, by); },
-                         [this](int bx, int by) { return _map.depositAmount(bx, by); }};
+        ColonyMap ground{[this](int bx, int by) { return _view.depositAt(bx, by); },
+                         [this](int bx, int by) { return _view.depositAmount(bx, by); }};
         _briefingWorld = std::make_unique<MissionSim>(
-            _missions[size_t(_current)].shortName, side(), _map.terrain(), ground, _map.blocksWide(), _map.blocksHigh(),
-            _colony ? _colony->buildings() : std::vector<ColonyBuilding>{}, _carried);
+            _missions[size_t(_current)].shortName, side(), _view.terrain(), ground, _view.blocksWide(),
+            _view.blocksHigh(), _colony ? _colony->buildings() : std::vector<ColonyBuilding>{}, _carried);
         showColony();
         // The briefing's ground units the steps follow, in its world from
         // the start on their rounds (F1's geology scout, the level's
@@ -46,9 +46,8 @@ void MissionViewer::startBriefing() {
                 sc->type == 94 || sc->type == 38 ||
                 !std::any_of(_script.begin(), _script.end(), [&](const BriefingStep &st) { return st.scene == i; }))
                 continue;
-            const int id =
-                spawnObject(_briefingWorld->world(), me, side(), *ct, float(sc->b) / 8 * MapViewer::kBlockUnits,
-                            float(sc->a) / 8 * MapViewer::kBlockUnits, "");
+            const int id = spawnObject(_briefingWorld->world(), me, side(), *ct, float(sc->b) / 8 * kBlockUnits,
+                                       float(sc->a) / 8 * kBlockUnits, "");
             if (id > 0)
                 _sceneUnits[i] = {id, 0};
         }
@@ -64,15 +63,15 @@ void MissionViewer::startBriefing() {
 
 // The starting world's vehicles, each side's where play starts them (the
 // cloaked ones of other sides unseen).
-std::vector<MapViewer::UnitDraw> MissionViewer::briefingVehicles() const {
-    std::vector<MapViewer::UnitDraw> out;
+std::vector<UnitDraw> Mission::briefingVehicles() const {
+    std::vector<UnitDraw> out;
     if (!_briefingWorld)
         return out;
     const int me = _briefingWorld->playerSlot();
     for (const Unit &u : _briefingWorld->world().units()) {
         if (u.building || u.kind.model.empty() || u.flies || (u.cloaked && u.slot != me))
             continue;
-        MapViewer::UnitDraw d{u.kind.model, u.x, u.y, u.heading};
+        UnitDraw d{u.kind.model, u.x, u.y, u.heading};
         d.layer = u.layer;
         if (const CombatType *ct = combatType(u.type); ct && ct->scale > 0)
             d.scale = ct->scale;
@@ -97,9 +96,8 @@ std::vector<MapViewer::UnitDraw> MissionViewer::briefingVehicles() const {
 // 800 ahead along its view (0x625850); only if it was lifted, the view
 // turned back if its object (A) is now more than half the field (3640 of
 // 65536) off it, and then by just the excess.
-void MissionViewer::liftEye(float ax, float ay, float az, float &ex, float &ey, float &ez, float &vx, float &vy,
-                            float &vz) {
-    const float floor = std::max(_map.heightAt(ex, ey), _map.heightAt(ex + vx * 800, ey + vy * 800) - vz * 800);
+void Mission::liftEye(float ax, float ay, float az, float &ex, float &ey, float &ez, float &vx, float &vy, float &vz) {
+    const float floor = std::max(_view.heightAt(ex, ey), _view.heightAt(ex + vx * 800, ey + vy * 800) - vz * 800);
     // (Turned back only when it was lifted, 0x5d56f0's +0x196.)
     if (ez >= floor + 800)
         return;
@@ -191,7 +189,7 @@ void easeTurn(float &vx, float &vy, float &vz, float tx, float ty, float tz, flo
 // made square to it (0x4ece10: less its part along the view) and both
 // normalized. The up thus tilts with a sideways swing of the view and eases
 // back level after it: a little roll.
-void MissionViewer::turnView(float tx, float ty, float tz) {
+void Mission::turnView(float tx, float ty, float tz) {
     float wx = tx - _lagX;
     float wy = ty - _lagY;
     float wz = tz - _lagZ;
@@ -222,7 +220,7 @@ void MissionViewer::turnView(float tx, float ty, float tz) {
 
 // The roll of a lag-1 camera's up about its view, from the level up (as
 // the map's camera takes it: OrbitCamera's), towards its right.
-float MissionViewer::lagRoll() const {
+float Mission::lagRoll() const {
     const float fx = _lagDirX;
     const float fy = _lagDirY;
     const float fz = _lagDirZ;
@@ -242,7 +240,7 @@ float MissionViewer::lagRoll() const {
     return std::atan2(ux * rx + uy * ry, ux * upx + uy * upy + uz * upz);
 }
 
-void MissionViewer::placeEye(float tx, float ty, float tz, float ex, float ey, float ez, uint64_t nowMs) {
+void Mission::placeEye(float tx, float ty, float tz, float ex, float ey, float ez, uint64_t nowMs) {
     if (!_lagged) {
         // (Its view straight at its look-at point, then lifted.)
         const float dx = tx - ex;
@@ -253,8 +251,8 @@ void MissionViewer::placeEye(float tx, float ty, float tz, float ex, float ey, f
         float vy = l > 1 ? dy / l : 0;
         float vz = l > 1 ? dz / l : 0;
         liftEye(_orbitX, _orbitY, _orbitZ, ex, ey, ez, vx, vy, vz);
-        _map.lookFrom(ex + vx * std::max(l, 1.0f), ey + vy * std::max(l, 1.0f), ez + vz * std::max(l, 1.0f), ex, ey,
-                      ez);
+        _view.lookFrom(ex + vx * std::max(l, 1.0f), ey + vy * std::max(l, 1.0f), ez + vz * std::max(l, 1.0f), ex, ey,
+                       ez);
         return;
     }
     // (The object's speed a tick, from where it was when the eye last
@@ -286,11 +284,11 @@ void MissionViewer::placeEye(float tx, float ty, float tz, float ex, float ey, f
         turnView(tx, ty, tz);
     const float dist = std::max(
         1.0f, std::sqrt((tx - _lagX) * (tx - _lagX) + (ty - _lagY) * (ty - _lagY) + (tz - _lagZ) * (tz - _lagZ)));
-    _map.lookFrom(_lagX + _lagDirX * dist, _lagY + _lagDirY * dist, _lagZ + _lagDirZ * dist, _lagX, _lagY, _lagZ,
-                  lagRoll());
+    _view.lookFrom(_lagX + _lagDirX * dist, _lagY + _lagDirY * dist, _lagZ + _lagDirZ * dist, _lagX, _lagY, _lagZ,
+                   lagRoll());
 }
 
-void MissionViewer::orbitCamera(uint64_t nowMs) {
+void Mission::orbitCamera(uint64_t nowMs) {
     if (_shoulder) {
         placeEye(_lookX, _lookY, _lookZ, _wantX, _wantY, _wantZ, nowMs);
         return;
@@ -341,13 +339,13 @@ void MissionViewer::orbitCamera(uint64_t nowMs) {
 
 // The player's objects of these types get a camera as the world loads
 // (0x5a6602-0x5a67ee: the hubs and their kin; mode 3, d 1000).
-bool MissionViewer::hasLoadCamera(const Unit &u) const {
+bool Mission::hasLoadCamera(const Unit &u) const {
     static constexpr int kHubCamTypes[] = {23, 28, 43, 102, 109, 110, 265, 268, 271};
     return _briefingWorld && u.slot == _briefingWorld->playerSlot() &&
            std::find(std::begin(kHubCamTypes), std::end(kHubCamTypes), u.type) != std::end(kHubCamTypes);
 }
 
-void MissionViewer::BriefingCamera::made(int m) {
+void Mission::BriefingCamera::made(int m) {
     // (0x5d1e50-0x5d1ee8, then by its mode 0x5d1f06: 11's countdown and
     // factors, 11's and 12's height; 8 and the rest none.)
     mode = m, turns = 0, spin = 0, countdown = 0;
@@ -358,7 +356,7 @@ void MissionViewer::BriefingCamera::made(int m) {
         height = 4000;
 }
 
-void MissionViewer::BriefingCamera::run(float ticks) {
+void Mission::BriefingCamera::run(float ticks) {
     if (ticks <= 0)
         return;
     if (mode == 1)
@@ -379,13 +377,13 @@ void MissionViewer::BriefingCamera::run(float ticks) {
     turns -= std::floor(turns), spin -= std::floor(spin);
 }
 
-void MissionViewer::BriefingCamera::advance(uint64_t nowMs) {
+void Mission::BriefingCamera::advance(uint64_t nowMs) {
     if (nowMs > setMs)
         run(float(nowMs - setMs) / 50.0f);
     setMs = std::max(setMs, nowMs);
 }
 
-MissionViewer::BriefingCamera &MissionViewer::takeCamera(const std::string &key, bool loadTime, const BriefingStep &s) {
+Mission::BriefingCamera &Mission::takeCamera(const std::string &key, bool loadTime, const BriefingStep &s) {
     auto [it, fresh] = _cameraDistances.try_emplace(key);
     BriefingCamera &cam = it->second;
     if (fresh) {
@@ -410,14 +408,14 @@ MissionViewer::BriefingCamera &MissionViewer::takeCamera(const std::string &key,
     return cam;
 }
 
-const MissionViewer::BriefingCamera *MissionViewer::stepCamera() const {
+const Mission::BriefingCamera *Mission::stepCamera() const {
     if (_stepCamera.empty())
         return nullptr;
     const auto it = _cameraDistances.find(_stepCamera);
     return it == _cameraDistances.end() ? nullptr : &it->second;
 }
 
-void MissionViewer::circlingEye(const BriefingCamera &cam, float r, float &x, float &y, float &z) {
+void Mission::circlingEye(const BriefingCamera &cam, float r, float &x, float &y, float &z) {
     // (0x5d4b92: R the object's camera radius, 0x5d6080; the offset
     // turned by +0x17c about world z, 0x5167d0, and scaled by d x
     // 0.00125, 0x516380, the cosine the same angle's.)
@@ -428,7 +426,7 @@ void MissionViewer::circlingEye(const BriefingCamera &cam, float r, float &x, fl
     z = k * (cam.up * r + cam.height) * (std::cos(t) + 3.0f) / 4.0f;
 }
 
-void MissionViewer::stopBriefing() {
+void Mission::stopBriefing() {
     if (!_running)
         return;
     _running = false;
@@ -439,19 +437,19 @@ void MissionViewer::stopBriefing() {
     }
     stopClip();
     if (!_playing)
-        _map.setUnits({}); // (a scene's unit gone with it)
+        _view.setUnits({}); // (a scene's unit gone with it)
     _orbiting = _circling = false;
     _stepCamera.clear();
     _lagged = _shoulder = _mode2 = false;
     if (!_playing)
-        _map.setDistanceFog(false);
+        _view.setDistanceFog(false);
     if (_briefingWorld) {
         _briefingWorld.reset();
         showColony();
     }
     _scene = -1;
-    _map.setColouring(_savedColouring);
-    _map.resetCamera();
+    _view.setColouring(_savedColouring);
+    _view.resetCamera();
     redraw();
     updateTitle();
 }
@@ -461,19 +459,17 @@ void MissionViewer::stopBriefing() {
 // (the shuttles' flight speed). Its model by type: the races' shuttles
 // (the Federation's 6, the Romulans' 93, the Klingons' 94 and 38: matched
 // by race and speed), else the type's own.
-void MissionViewer::flyScene(int index, uint64_t nowMs) {
+void Mission::flyScene(int index, uint64_t nowMs) {
     const BriefingScene *sc = briefingScene(index);
     if (!sc)
         return;
-    auto at = [](int a, int b) {
-        return std::pair{float(b) / 8 * MapViewer::kBlockUnits, float(a) / 8 * MapViewer::kBlockUnits};
-    };
+    auto at = [](int a, int b) { return std::pair{float(b) / 8 * kBlockUnits, float(a) / 8 * kBlockUnits}; };
     const bool craft = sc->type == 6 || sc->type == 93 || sc->type == 94 || sc->type == 38;
     if (_scene != index) {
         _scene = index, _sceneLeg = 0, _sceneMs = nowMs, _sceneStartMs = nowMs;
         _orbitStartMs = nowMs, _orbitPhase = 0; // (a new object: the orbit starts afresh)
         std::tie(_sceneX, _sceneY) = at(sc->a, sc->b);
-        _sceneZ = std::max(_map.heightAt(_sceneX, _sceneY), sc->height + 1000);
+        _sceneZ = std::max(_view.heightAt(_sceneX, _sceneY), sc->height + 1000);
     }
     if (craft) {
         // STNW.exe's move node (0x5b6bb0, 0x5b6e80): a move order to
@@ -494,13 +490,13 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
         std::vector<P> pts{{_sceneX, _sceneY, _sceneZ}};
         {
             const auto [x0, y0] = at(sc->a, sc->b);
-            pts[0] = {x0, y0, std::max(double(_map.heightAt(x0, y0)), double(sc->height) + 1000)};
+            pts[0] = {x0, y0, std::max(double(_view.heightAt(x0, y0)), double(sc->height) + 1000)};
         }
         for (int i = 0; i < sc->ways; ++i) {
             const auto [wx, wy] = at(sc->way[i][0], sc->way[i][1]);
-            pts.push_back({wx, wy, _map.heightAt(wx, wy) + sc->height});
+            pts.push_back({wx, wy, _view.heightAt(wx, wy) + sc->height});
         }
-        pts.push_back({pts.back().x, pts.back().y, double(_map.heightAt(float(pts.back().x), float(pts.back().y)))});
+        pts.push_back({pts.back().x, pts.back().y, double(_view.heightAt(float(pts.back().x), float(pts.back().y)))});
         const size_t legs = pts.size() - 1;
         std::vector<double> T(legs);
         for (size_t i = 0; i < legs; ++i)
@@ -580,12 +576,12 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
     if (model.empty())
         if (const CombatType *t = combatType(sc->type))
             model = t->model;
-    MapViewer::UnitDraw d{model, _sceneX, _sceneY, _sceneHeading};
-    d.lift = craft ? std::max(0.0f, _sceneZ - _map.heightAt(_sceneX, _sceneY)) : sc->height;
-    std::vector<MapViewer::UnitDraw> units = briefingVehicles();
+    UnitDraw d{model, _sceneX, _sceneY, _sceneHeading};
+    d.lift = craft ? std::max(0.0f, _sceneZ - _view.heightAt(_sceneX, _sceneY)) : sc->height;
+    std::vector<UnitDraw> units = briefingVehicles();
     if (!wu)
         units.push_back(d); // (else drawn as the world's)
-    _map.setUnits(std::move(units));
+    _view.setUnits(std::move(units));
     // The step's camera (STNW.exe's step start, 0x4d7930: its object the
     // scene's unit): a shuttle's steps the orbit, mode 1 (orbitCamera),
     // round the shuttle as it flies, its direction its flight's, no lag
@@ -595,9 +591,9 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
     // from the unit, raised by twice its height, along the line from its
     // goal, looking at the goal.
     // (R the model's radius x its scale, no floor: 0x5d6080.)
-    const float modelR = _map.modelRadius(model);
+    const float modelR = _view.modelRadius(model);
     const float r = modelR > 0 ? modelR : 200.0f;
-    const float ground = _map.heightAt(_sceneX, _sceneY);
+    const float ground = _view.heightAt(_sceneX, _sceneY);
     const BriefingStep *st = _step >= 0 && size_t(_step) < _script.size() ? &_script[size_t(_step)] : nullptr;
     // Mode 13 from the scene's unit (F1012's geology scout towards the
     // Taubat mine, J4R010's and R2007's shuttles): towards the step's
@@ -632,8 +628,8 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
         // (0x5d27ec: A the unit raised by twice its model's top, the eye
         // 3 R beyond it along the line from the other's base, looking at
         // the other's origin, 0x5d28ce; then lifted, 0x5d56f0.)
-        const float az = ground + d.lift + 2 * _map.modelTop(model);
-        const float gz = _map.heightAt(gx, gy);
+        const float az = ground + d.lift + 2 * _view.modelTop(model);
+        const float gz = _view.heightAt(gx, gy);
         const float dx = _sceneX - gx;
         const float dy = _sceneY - gy;
         const float dz = az - gz;
@@ -648,12 +644,12 @@ void MissionViewer::flyScene(int index, uint64_t nowMs) {
         float vy = (gy - ey) / vl;
         float vz = (lz - ez) / vl;
         liftEye(_sceneX, _sceneY, ground + d.lift, ex, ey, ez, vx, vy, vz);
-        _map.lookFrom(ex + vx * vl, ey + vy * vl, ez + vz * vl, ex, ey, ez);
+        _view.lookFrom(ex + vx * vl, ey + vy * vl, ez + vz * vl, ex, ey, ez);
     }
     _dirty = true;
 }
 
-void MissionViewer::startStep(int step) {
+void Mission::startStep(int step) {
     if (step >= int(_script.size())) {
         if (_flow == Flow::kBriefing)
             return; // the last scene stays up until MISSION
@@ -672,24 +668,24 @@ void MissionViewer::startStep(int step) {
     _stepCamera.clear(), _circling = false;
     _mode2 = s.cameraMode == 2, _mode2Fresh = true;
     if (s.scene < 0 && !_playing)
-        _map.setUnits(briefingVehicles());
+        _view.setUnits(briefingVehicles());
     // The relief and the Tricorder drawn as the step's scene says, the
     // ground's classes from the map's deposits (nobody's view yet).
-    _map.setTricorder(side(),
-                      [this](int bx, int by) {
-                          const int kind = _map.depositAt(bx, by);
-                          return kind >= 1 && kind <= 6 && _map.depositAmount(bx, by) > 0 ? 1 + kind : 0;
-                      },
-                      {});
+    _view.setTricorder(side(),
+                       [this](int bx, int by) {
+                           const int kind = _view.depositAt(bx, by);
+                           return kind >= 1 && kind <= 6 && _view.depositAmount(bx, by) > 0 ? 1 + kind : 0;
+                       },
+                       {});
     // (Each step sets the scheme, zoom and view of both Tricorders.)
-    _map.setTricorderScheme(s.scheme);
+    _view.setTricorderScheme(s.scheme);
     _tricorderZoom = std::clamp(s.zoom, 0, 2);
     _tricorderView = std::clamp(s.tricorderView, 0, 3);
     _stepOnMap = _hasMap && (s.view == BriefingView::kGround || s.view == BriefingView::kRelief);
     _briefingGround.clear();
     if (_stepOnMap) {
-        _map.setColouring(0); // (a relief step's Tricorder is drawn over it: drawBriefingTricorder)
-        _map.lookAt(s.siteA, s.siteB, s.view == BriefingView::kGround);
+        _view.setColouring(0); // (a relief step's Tricorder is drawn over it: drawBriefingTricorder)
+        _view.lookAt(s.siteA, s.siteB, s.view == BriefingView::kGround);
         _lastTurnMs = _nowMs;
         // A ground step circles the object at its site (the game names an
         // object, a building or unit; Reluva's steps keep its place): the
@@ -700,7 +696,7 @@ void MissionViewer::startStep(int step) {
         // scene box the camera's view: J6F008 circles the Romulan hub.)
         _orbiting = s.siteA >= 0 && s.scene < 0;
         _lagged = _shoulder = false;
-        _map.setDistanceFog(true);
+        _view.setDistanceFog(true);
         if (_orbiting) {
             // The starting world's object nearest a point (within a block),
             // its origin (raised by its model's depth, as the game stands
@@ -715,7 +711,7 @@ void MissionViewer::startStep(int step) {
                 Obj o;
                 o.x = px, o.y = py;
                 const Unit *best = nullptr;
-                float bestD = MapViewer::kBlockUnits;
+                float bestD = kBlockUnits;
                 if (_briefingWorld)
                     for (const Unit &u : _briefingWorld->world().units())
                         if (!u.kind.model.empty())
@@ -725,15 +721,15 @@ void MissionViewer::startStep(int step) {
                 if (best) {
                     const CombatType *ct = combatType(best->type);
                     const float scale = ct && ct->scale > 0 ? ct->scale : 1.0f;
-                    const float r = _map.modelRadius(best->kind.model) * scale;
-                    lift = _map.modelDepth(best->kind.model) * scale;
+                    const float r = _view.modelRadius(best->kind.model) * scale;
+                    lift = _view.modelDepth(best->kind.model) * scale;
                     o.found = true, o.id = best->id, o.x = best->x, o.y = best->y, o.heading = best->heading;
                     o.hubCam = hasLoadCamera(*best);
-                    o.top = _map.modelTop(best->kind.model) * scale;
+                    o.top = _view.modelTop(best->kind.model) * scale;
                     if (r > 0)
                         o.r = r;
                 }
-                o.z = _map.heightAt(o.x, o.y) + lift;
+                o.z = _view.heightAt(o.x, o.y) + lift;
                 return o;
             };
             // The object the game names (0x582ccc: its set's first member,
@@ -753,8 +749,7 @@ void MissionViewer::startStep(int step) {
             };
             Obj first;
             if (!namedObject(s.objectSet, first))
-                first =
-                    objectAt(float(s.siteB) / 8 * MapViewer::kBlockUnits, float(s.siteA) / 8 * MapViewer::kBlockUnits);
+                first = objectAt(float(s.siteB) / 8 * kBlockUnits, float(s.siteA) / 8 * kBlockUnits);
             _orbitX = first.x, _orbitY = first.y, _orbitZ = first.z, _orbitR = first.r;
             _cameraUnit = first.id;
             _orbitDirX = std::cos(first.heading), _orbitDirY = std::sin(first.heading);
@@ -791,7 +786,7 @@ void MissionViewer::startStep(int step) {
             bool towardFound = s.cameraMode == 13 && namedObject(s.towardSet, q);
             if (s.cameraMode == 13 && !towardFound && s.shoulderA >= 0) {
                 auto at = [](int pa, int pb) {
-                    return std::pair{float(pb) / 8 * MapViewer::kBlockUnits, float(pa) / 8 * MapViewer::kBlockUnits};
+                    return std::pair{float(pb) / 8 * kBlockUnits, float(pa) / 8 * kBlockUnits};
                 };
                 const auto [ax0, ay0] = at(s.shoulderA, s.shoulderB);
                 const auto [qx0, qy0] = at(s.towardA, s.towardB);
@@ -800,7 +795,7 @@ void MissionViewer::startStep(int step) {
             _shoulder = towardFound;
             if (_shoulder) {
                 const float az = a.z + 2 * a.top;
-                const float bz = _map.heightAt(q.x, q.y);
+                const float bz = _view.heightAt(q.x, q.y);
                 const float dx = a.x - q.x;
                 const float dy = a.y - q.y;
                 const float dz = az - bz;
@@ -862,7 +857,7 @@ void MissionViewer::startStep(int step) {
         // camera's view, live; drawn once, as the step begins, without
         // one.
         if (s.view == BriefingView::kRelief && s.sceneSlot && !_orbiting)
-            _briefingGround = _map.sceneWith(0);
+            _briefingGround = _view.sceneWith(0);
     }
     // The galaxy, star system and model views are drawn through the
     // step's camera on its object as well (0x4d84d2 builds the view from
@@ -932,7 +927,7 @@ bool loadTexture(const Archives &archives, const std::string &name, Texture &out
 
 } // namespace
 
-bool MissionViewer::loadScreen(const std::string &prefix, Texture &screen) const {
+bool Mission::loadScreen(const std::string &prefix, Texture &screen) const {
     screen = Texture{};
     screen.width = 640;
     screen.height = 480;
@@ -951,7 +946,7 @@ bool MissionViewer::loadScreen(const std::string &prefix, Texture &screen) const
     return true;
 }
 
-void MissionViewer::loadBriefingArt() {
+void Mission::loadBriefingArt() {
     // The emblem screens are six tiles, three across and two down:
     // 256 + 256 + 128 by 256 + 224, the 640 x 480 screen.
     // The lost screens are cut the same way (f_lose01-06, ...).
@@ -993,14 +988,14 @@ void MissionViewer::loadBriefingArt() {
 }
 
 // The star system the mission's table names, with its pictures.
-void MissionViewer::loadStarSystem() {
+void Mission::loadStarSystem() {
     _system = GeoModel{};
     _systemLayout = {};
     _systemTextures.clear();
     // The mission planet's own system (its record's model description, 0x5a6393:
     // mdl/solsys/<the system's first six letters>.mdl, its geometry the
     // .geo's); else the system the briefing's text names most.
-    const PlanetInfo *planet = _hasMap ? _map.planet() : nullptr;
+    const PlanetInfo *planet = _hasMap ? _view.planet() : nullptr;
     std::string mdlPath = planet && planet->systemModel ? planet->systemModel : "";
     if (!mdlPath.empty()) {
         const std::string stem = mdlPath.substr(mdlPath.rfind('/') + 1, mdlPath.size() - mdlPath.rfind('/') - 5);
@@ -1045,7 +1040,7 @@ void MissionViewer::loadStarSystem() {
                 for (const MdlMaterial &m : materials) {
                     Texture tex;
                     if (!m.isColour())
-                        _map.textureSetLevel(m.textureSet, tex);
+                        _view.textureSetLevel(m.textureSet, tex);
                     _systemTextures.push_back(std::move(tex));
                 }
                 break;
@@ -1059,7 +1054,7 @@ void MissionViewer::loadStarSystem() {
         _systemTextures.clear();
     }
     for (const std::string &stem :
-         starSystemTextures(_systemLayout, _hasMap ? planetPicture(_map.mapArchive()) : "", _systemName)) {
+         starSystemTextures(_systemLayout, _hasMap ? planetPicture(_view.mapArchive()) : "", _systemName)) {
         Texture tex;
         if (!stem.empty())
             loadTexture(_archives, "lbp/txr/solsys/" + stem + ".mp0", tex);
@@ -1079,8 +1074,8 @@ constexpr float kViewFourLight = 0.3f;
 constexpr float kGalaxyLight = 0.21f;
 } // namespace
 
-bool MissionViewer::briefingSun(std::array<float, 3> &sun) const {
-    if (!_map.planet())
+bool Mission::briefingSun(std::array<float, 3> &sun) const {
+    if (!_view.planet())
         return false;
     // 45 degrees up, on the game's sun clock as the briefing map's
     // (sunTick: due south at 0, turning 4 of 65536 a tick, one turn in
@@ -1090,20 +1085,20 @@ bool MissionViewer::briefingSun(std::array<float, 3> &sun) const {
     return true;
 }
 
-std::array<float, 3> MissionViewer::briefingLit(float nx, float ny, float nz, float fallback) const {
+std::array<float, 3> Mission::briefingLit(float nx, float ny, float nz, float fallback) const {
     std::array<float, 3> sun{};
     if (!briefingSun(sun))
         return {fallback, fallback, fallback};
     const float len = std::sqrt(nx * nx + ny * ny + nz * nz);
     const float facing = len > 0 ? std::max(0.0f, -(nx * sun[0] + ny * sun[1] + nz * sun[2]) / len) : 0.0f;
-    const PlanetInfo &p = *_map.planet();
+    const PlanetInfo &p = *_view.planet();
     std::array<float, 3> out{};
     for (size_t k = 0; k < 3; ++k)
         out[k] = std::min(1.0f, p.ambient[k] + p.diffuse[k] * facing);
     return out;
 }
 
-bool MissionViewer::drawStarSystem() {
+bool Mission::drawStarSystem() {
     if (_system.faces.empty())
         return false;
     fillScreen(_screen, Color{});
@@ -1141,7 +1136,7 @@ bool MissionViewer::drawStarSystem() {
     std::array<float, 3> diffuse{};
     if (haveSun)
         for (size_t k = 0; k < 3; ++k)
-            ambient[k] = _map.planet()->ambient[k], diffuse[k] = _map.planet()->diffuse[k];
+            ambient[k] = _view.planet()->ambient[k], diffuse[k] = _view.planet()->diffuse[k];
     for (int pass = 0; pass < 2; ++pass) // the starfield first
         for (size_t f = 0; f < _system.faces.size(); ++f) {
             const GeoModel::Face &face = _system.faces[f];
@@ -1224,7 +1219,7 @@ bool MissionViewer::drawStarSystem() {
     return true;
 }
 
-bool MissionViewer::drawEmblem(char side) {
+bool Mission::drawEmblem(char side) {
     const auto it = _emblems.find(side);
     if (it == _emblems.end())
         return false;
@@ -1240,7 +1235,7 @@ bool MissionViewer::drawEmblem(char side) {
     return true;
 }
 
-bool MissionViewer::drawGalaxy() {
+bool Mission::drawGalaxy() {
     if (_galaxy.faces.empty())
         return false;
     fillScreen(_screen, Color{});
@@ -1332,7 +1327,7 @@ bool MissionViewer::drawGalaxy() {
     return true;
 }
 
-const Texture &MissionViewer::wallpaper(char side) {
+const Texture &Mission::wallpaper(char side) {
     auto [wp, fresh] = _wallpapers.try_emplace(side);
     if (fresh) {
         const std::string file = std::string("lbp/gui/") +
@@ -1351,7 +1346,7 @@ const Texture &MissionViewer::wallpaper(char side) {
     return wp->second;
 }
 
-bool MissionViewer::drawModel(const std::string &name, char race, bool solid) {
+bool Mission::drawModel(const std::string &name, char race, bool solid) {
     if (name.empty())
         return false;
     auto [it, added] = _models.try_emplace(name);
@@ -1392,13 +1387,14 @@ bool MissionViewer::drawModel(const std::string &name, char race, bool solid) {
         // light Reluva had fitted. Its blue tips glow: their slot's unlit
         // layer, MdlMaterial::glowSet.)
         style.opacity = 1, style.cull = -1, style.texturedOnly = true, style.ambient = 0.1f, style.diffuse = 0.3f;
-        if (_map.planet() && briefingSun(style.sun)) {
+        if (_view.planet() && briefingSun(style.sun)) {
             // (In the model's own axes: it stands a half turn from them,
             // drawModelOrbit.)
             style.sun[0] = -style.sun[0], style.sun[1] = -style.sun[1];
             style.planetLight = true;
             for (size_t k = 0; k < 3; ++k)
-                style.planetAmbient[k] = _map.planet()->ambient[k], style.planetDiffuse[k] = _map.planet()->diffuse[k];
+                style.planetAmbient[k] = _view.planet()->ambient[k],
+                style.planetDiffuse[k] = _view.planet()->diffuse[k];
         }
     } else
         style.light = briefingModelLight(race);
@@ -1431,7 +1427,7 @@ bool MissionViewer::drawModel(const std::string &name, char race, bool solid) {
 // The briefing's views without a map: the game's galaxy, star system,
 // models and emblem where the archives have them; else Reluva's own
 // stand-ins.
-void MissionViewer::drawBackdrop(BriefingView view) {
+void Mission::drawBackdrop(BriefingView view) {
     const char side = this->side();
     if ((view == BriefingView::kGalaxy && drawGalaxy()) || (view == BriefingView::kEmblem && drawEmblem(side)) ||
         (view == BriefingView::kStarSystem && drawStarSystem()) ||

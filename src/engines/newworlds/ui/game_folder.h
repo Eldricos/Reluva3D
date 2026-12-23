@@ -18,7 +18,7 @@
 
 namespace reluva::newworlds {
 
-class MissionViewer;
+class Mission;
 
 // Every .cat archive in `dir`, sorted by name. One that won't open
 // (unreadable, or not the game's) is left out, the rest kept; an error
@@ -32,7 +32,7 @@ std::vector<Level> readLevels(const std::filesystem::path &dir);
 
 // The campaign's progress is the game's own, in its game.ini; missions are
 // played at the game's own screen size there (GAMEXRES, GAMEYRES).
-void useGameIni(const std::filesystem::path &dir, MissionViewer &missions);
+void useGameIni(const std::filesystem::path &dir, Mission &missions);
 
 // Puts a mouse event's pointer inside `screen`, the frame shown; true if it
 // was outside (over the bars round the frame, where the pointer is the

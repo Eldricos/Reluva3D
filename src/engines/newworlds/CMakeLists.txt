@@ -17,8 +17,9 @@ reluva_add_engine(newworlds
         render/ground_textures.cpp
         formats/mdl.cpp
         formats/arf.cpp
-        pages/map_viewer.cpp
-        pages/mission_viewer.cpp
+        render/world_view.cpp
+        render/world_camera.cpp
+        ui/mission.cpp
         ui/mission_play.cpp
         ui/mission_input.cpp
         ui/mission_hud.cpp
@@ -73,6 +74,8 @@ reluva_add_engine_viewers(newworlds
     ACCESSOR newWorldsMetaViewer
     SOURCES
         pages/viewer.cpp
+        pages/mission_viewer.cpp
+        pages/map_viewer.cpp
         pages/model_viewer.cpp
         pages/texture_viewer.cpp
         pages/sound_viewer.cpp

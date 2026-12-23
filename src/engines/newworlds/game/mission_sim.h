@@ -33,8 +33,8 @@ namespace reluva::newworlds {
 // upgrade or add-on by its base building's): empty for none.
 std::string finishedClip(const std::string &building, char side);
 
-// A mission being played: the one simulation both the missions page's
-// play mode and the headless runs use. Its map's terrain; the player's
+// A mission being played: the one simulation both the game's missions
+// (ui/mission.h) and the headless runs use. Its map's terrain; the player's
 // starting colony and units as the mission places them; the other sides
 // with their AI and economies; the fog, repairs, field work, research,
 // the script's effects and the mission script itself; and the rules that
