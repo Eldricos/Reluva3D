@@ -17,6 +17,7 @@
 #include "emulation/x86/mciwnd.h"
 #include "emulation/x86/midi_out.h"
 #include "emulation/x86/mixer_device.h"
+#include "emulation/x86/opengl/opengl.h"
 #include "emulation/x86/play_sound.h"
 #include "emulation/x86/sound_lines.h"
 #include "emulation/x86/wave_out.h"
@@ -26,9 +27,9 @@ namespace reluva::x86 {
 MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
     : _lines(std::make_shared<SoundLines>()), _directX(std::make_unique<DirectX>(process)),
       _retainedMode(std::make_unique<Direct3DRM>(process, *_directX)),
-      _directInput(std::make_unique<DirectInput>(process)), _directPlay(std::make_unique<DirectPlay>(process)),
-      _joysticks(std::make_unique<Joysticks>(process)), _cdAudio(std::make_unique<CdAudio>(process, _lines)),
-      _movies(std::make_unique<MciWnd>(process, _lines)),
+      _openGl(std::make_unique<OpenGl>(process, *_directX)), _directInput(std::make_unique<DirectInput>(process)),
+      _directPlay(std::make_unique<DirectPlay>(process)), _joysticks(std::make_unique<Joysticks>(process)),
+      _cdAudio(std::make_unique<CdAudio>(process, _lines)), _movies(std::make_unique<MciWnd>(process, _lines)),
       _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process, _lines);

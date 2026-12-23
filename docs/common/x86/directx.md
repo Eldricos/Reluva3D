@@ -133,7 +133,10 @@ are the SDK headers' (`directx/interfaces.cpp`).
     anisotropic);
   - colour keys, the alpha test, vertex and table fog, all the blend
     factors, the depth test into any Z format, and the stencil test and
-    its eight operations.
+    its eight operations;
+  - for [OpenGL's stand-in](opengl.md), which draws through the same pixel
+    code: a colour mask, logic operations, a polygon stipple, and stage
+    operations of three arguments.
 - **Texture formats:** 565, 1555, 4444, 555, 8888 and X888; palettized
   (8 bits, with alpha in a palette made with `DDPCAPS_ALPHA`); luminance
   (L8, A4L4, A8L8); bump maps (V8U8, L6V5U5, X8L8V8U8); and compressed

@@ -78,6 +78,17 @@ add_library(reluva_emulation STATIC
     x86/directx/retained_visuals.cpp
     x86/directx/retained_wrap.cpp
     x86/directx/surface.cpp
+    x86/opengl/context.cpp
+    x86/opengl/gl_draw.cpp
+    x86/opengl/gl_evaluators.cpp
+    x86/opengl/gl_extensions.cpp
+    x86/opengl/gl_functions.cpp
+    x86/opengl/gl_pixels.cpp
+    x86/opengl/gl_state.cpp
+    x86/opengl/gl_state_functions.cpp
+    x86/opengl/gl_textures.cpp
+    x86/opengl/gl_vertices.cpp
+    x86/opengl/wgl.cpp
     x86/glide/glide2_x86.cpp
     x86/glide/glide3_x86.cpp
     x86/glide/glide_x86.cpp)

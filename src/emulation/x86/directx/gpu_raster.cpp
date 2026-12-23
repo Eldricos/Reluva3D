@@ -51,8 +51,9 @@ enum StateWord : uint32_t {
     kSStencilRef = 38,
     kSStencilRead = 39,
     kSStencilWrite = 40,
-    kSStage = 41,
-    kStageWords = 15,
+    kSKeep = 41,
+    kSStage = 42,
+    kStageWords = 23,
     kStateWords = kSStage + 8 * kStageWords,
 };
 // A triangle's words.
@@ -126,7 +127,8 @@ std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
 
 bool GpuRaster::canDraw(const Draw &d) {
     using Target = Draw::PixelConfig::Target;
-    if (!d.target || (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
+    if (!d.target || d.cfg.logicOp >= 0 || d.cfg.stipple ||
+        (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
         return false;
     return (!d.cfg.zTest && !d.cfg.stencil) || d.cfg.zBytes == 2 || d.cfg.zBytes == 4;
 }
@@ -470,6 +472,7 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
     w[kSStencilRef] = c.stencilRef;
     w[kSStencilRead] = c.stencilRead;
     w[kSStencilWrite] = c.stencilWrite;
+    w[kSKeep] = c.keep;
     for (int st = 0; st < d.stages; ++st) {
         if (d.bound[st])
             w[kSBound] |= 1u << st;
@@ -488,7 +491,15 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
                                              bitsOf(sc.bump[2]),
                                              bitsOf(sc.bump[3]),
                                              bitsOf(sc.luminanceScale),
-                                             bitsOf(sc.luminanceOffset)};
+                                             bitsOf(sc.luminanceOffset),
+                                             sc.colorArg0,
+                                             sc.alphaArg0,
+                                             bitsOf(sc.constant.r),
+                                             bitsOf(sc.constant.g),
+                                             bitsOf(sc.constant.b),
+                                             bitsOf(sc.constant.a),
+                                             bitsOf(sc.colorScale),
+                                             bitsOf(sc.alphaScale)};
         std::copy(std::begin(words), std::end(words), w.begin() + kSStage + st * kStageWords);
     }
     if (!_states.empty() && w == _lastState)

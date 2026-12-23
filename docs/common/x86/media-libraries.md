@@ -10,6 +10,7 @@ reads which of them a program needs before it's run.
 ## What Reluva supports
 
 - **`x86::MediaLibraries`**: DirectDraw and Direct3D, Retained Mode,
+  [OpenGL](opengl.md),
   DirectSound, DirectInput, DirectPlay, WINMM's joysticks, CD audio and
   `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md), the
   [mixer functions](mixer-device.md) and MCIWnd, the

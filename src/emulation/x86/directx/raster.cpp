@@ -110,6 +110,11 @@ enum : uint32_t {
 // Texture operations (D3DTOP) that make the next stage's coordinates.
 constexpr uint32_t kOpBump = 22;
 constexpr uint32_t kOpBumpLuminance = 23;
+// Those of three arguments, and the argument that's a stage's own constant:
+// Direct3D 8's numbers for them, which 7 leaves free.
+constexpr uint32_t kOpMultiplyAdd = 25;
+constexpr uint32_t kOpBlend = 26;
+constexpr uint32_t kArgConstant = 6;
 constexpr int kAttributes = 8 + 2 * 8; // diffuse, specular, a u and v per stage
 
 float asFloat(uint32_t v) {
@@ -224,6 +229,12 @@ uint32_t stencilOp(uint32_t op, uint32_t v, uint32_t ref, uint32_t max) {
     default:
         return v;
     }
+}
+
+// OpenGL's logic operations, from GL_CLEAR's 0 to GL_SET's 15: a bit is set
+// if the operation's bit for the two bits together is.
+uint32_t logicOp(int op, uint32_t s, uint32_t d) {
+    return (op & 1 ? s & d : 0) | (op & 2 ? s & ~d : 0) | (op & 4 ? ~s & d : 0) | (op & 8 ? ~s & ~d : 0);
 }
 
 float blendFactor(uint32_t f, const Color &src, const Color &dst, int channel) {
@@ -1069,16 +1080,22 @@ void Device::drawBatch() {
             return;
         }
     }
+    submit(current(), std::move(_batch));
+    _batch.clear();
+}
+
+void Device::submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles) {
+    if (triangles.empty())
+        return;
     double area = 0; // roughly, by bounding boxes
-    for (const auto &t : _batch) {
+    for (const auto &t : triangles) {
         const auto [x0, x1] = std::minmax({t[0].x, t[1].x, t[2].x});
         const auto [y0, y1] = std::minmax({t[0].y, t[1].y, t[2].y});
         area += double(x1 - x0) * double(y1 - y0);
     }
     const DirectX::DrawThreads mode = drawMode();
     std::vector<DrawQueue::Job> job;
-    job.push_back({current(), std::move(_batch), area});
-    _batch.clear();
+    job.push_back({std::move(draw), std::move(triangles), area});
     // Drawn here or on the GPU: after what's still queued for the threads
     // (from before drawThreads changed), as it would be drawn there.
     if (mode == DirectX::DrawThreads::kOne || mode == DirectX::DrawThreads::kGpu)
@@ -1472,7 +1489,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
 bool Draw::span4Fits() const {
 #ifdef RELUVA_SPAN4
     const PixelConfig &cf = cfg;
-    return cf.simpleStages && !cf.colorKey && !cf.stencil &&
+    return cf.simpleStages && !cf.colorKey && !cf.stencil && !cf.keep && cf.logicOp < 0 && !cf.stipple &&
            (cf.target == PixelConfig::Target::kRgb565 || cf.target == PixelConfig::Target::kRgb888) &&
            (!cf.blend || (cf.srcBlend == 5 && cf.destBlend == 6)) &&
            (!cf.fog || cf.fogTableMode == 0 || cf.fogTableMode == 3);
@@ -1962,19 +1979,7 @@ void Device::configure() {
     c.zTest = renderStates[kZEnable] && depth;
     c.zWrite = c.zTest && renderStates[kZWriteEnable];
     c.zFunc = renderStates[kZFunc];
-    uint8_t *mem = s->cpu.memory().data();
-    c.targetAt = mem + target->d.memory;
-    c.targetWidth = target->d.width, c.targetHeight = target->d.height, c.targetPitch = target->d.pitch;
-    c.targetBytes = target->d.format.bytes();
-    if (depth) {
-        c.depthAt = mem + depth->d.memory;
-        c.depthWidth = depth->d.width, c.depthHeight = depth->d.height, c.depthPitch = depth->d.pitch;
-        c.zMask = depth->d.format.g ? depth->d.format.g : 0xffff;
-        c.zMax = double(c.zMask);
-        c.zBytes = depth->d.format.bytes();
-        c.stencilMask = depth->d.format.stencilMask();
-        c.stencilShift = c.stencilMask ? uint32_t(std::countr_zero(c.stencilMask)) : 0;
-    }
+    c.setSurfaces(s->cpu.memory().data(), *target, depth.get());
     c.stencil = renderStates[kStencilEnable] && depth && c.stencilMask;
     c.stencilFail = renderStates[kStencilFail];
     c.stencilZFail = renderStates[kStencilZFail];
@@ -2022,31 +2027,55 @@ void Device::configure() {
                       asFloat(st[kBumpLuminanceScale]),
                       asFloat(st[kBumpLuminanceOffset]),
                       {},
-                      false};
+                      false,
+                      1,
+                      1,
+                      {},
+                      1,
+                      1};
     }
-    // The quick path's stages.
-    c.simpleStages = true;
-    for (int i = 0; i < _stages; ++i) {
-        StageConfig &sc = c.stage[i];
+    c.findQuickStages(_stages);
+}
+
+void Draw::PixelConfig::setSurfaces(uint8_t *memory, const Surface &color, const Surface *z) {
+    targetAt = memory + color.d.memory;
+    targetWidth = color.d.width, targetHeight = color.d.height, targetPitch = color.d.pitch;
+    targetBytes = color.d.format.bytes();
+    const PixelFormat &f = color.d.format;
+    target = f.flags & (kPfPaletteIndexed8 | kPfAlphaPixels)                   ? Target::kGeneric
+             : f.bits == 16 && f.r == 0xf800 && f.g == 0x07e0 && f.b == 0x001f ? Target::kRgb565
+             : f.bits == 32 && f.r == 0xff0000 && f.g == 0xff00 && f.b == 0xff ? Target::kRgb888
+                                                                               : Target::kGeneric;
+    if (!z)
+        return;
+    depthAt = memory + z->d.memory;
+    depthWidth = z->d.width, depthHeight = z->d.height, depthPitch = z->d.pitch;
+    zMask = z->d.format.g ? z->d.format.g : 0xffff;
+    zMax = double(zMask);
+    zBytes = z->d.format.bytes();
+    stencilMask = z->d.format.stencilMask();
+    stencilShift = stencilMask ? uint32_t(std::countr_zero(stencilMask)) : 0;
+}
+
+void Draw::PixelConfig::findQuickStages(int stages) {
+    simpleStages = true;
+    for (int i = 0; i < stages; ++i) {
+        StageConfig &sc = stage[i];
         const uint32_t args[4] = {sc.colorArg1, sc.colorArg2, sc.alphaArg1, sc.alphaArg2};
         sc.usesTexture = false;
         for (int k = 0; k < 4; ++k) {
             const uint32_t a = args[k] & 0xf;
             sc.source[k] = uint8_t(a == 0 || a == 2 || a == 3 || a == 4 ? a : 1);
-            if (args[k] & 0x30)
-                c.simpleStages = false;
+            if ((args[k] & 0x30) || a == kArgConstant)
+                simpleStages = false;
         }
         const bool alphaUsed = sc.alphaOp != 1;
         sc.usesTexture =
             sc.source[0] == 2 || sc.source[1] == 2 || (alphaUsed && (sc.source[2] == 2 || sc.source[3] == 2));
-        if (sc.colorOp < 2 || sc.colorOp > 4 || sc.alphaOp < 1 || sc.alphaOp > 4)
-            c.simpleStages = false;
+        if (sc.colorOp < 2 || sc.colorOp > 4 || sc.alphaOp < 1 || sc.alphaOp > 4 || sc.colorScale != 1 ||
+            sc.alphaScale != 1)
+            simpleStages = false;
     }
-    const PixelFormat &f = target->d.format;
-    c.target = f.flags & (kPfPaletteIndexed8 | kPfAlphaPixels)                   ? PixelConfig::Target::kGeneric
-               : f.bits == 16 && f.r == 0xf800 && f.g == 0x07e0 && f.b == 0x001f ? PixelConfig::Target::kRgb565
-               : f.bits == 32 && f.r == 0xff0000 && f.g == 0xff00 && f.b == 0xff ? PixelConfig::Target::kRgb888
-                                                                                 : PixelConfig::Target::kGeneric;
 }
 
 void Draw::pixel(Raster &r, int x, int y, float z, float eyeW, const float *attr) const {
@@ -2060,6 +2089,8 @@ void Draw::pixel(Raster &r, int x, int y, float z, float eyeW, const float *attr
 RELUVA_PIXEL_STEP bool Draw::depthTest(int x, int y, float z, Depth &out) const {
     const PixelConfig &cf = cfg;
     if (x < 0 || y < 0 || x >= cf.targetWidth || y >= cf.targetHeight)
+        return false;
+    if (cf.stipple && !((*cf.stipple)[size_t(y & 31)] >> (31 - (x & 31)) & 1))
         return false;
     if ((!cf.zTest && !cf.stencil) || x >= cf.depthWidth || y >= cf.depthHeight)
         return true;
@@ -2179,6 +2210,9 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
             case 4:
                 c = &specular;
                 break;
+            case kArgConstant:
+                c = &sc.constant;
+                break;
             default:
                 c = &current;
                 break;
@@ -2191,15 +2225,19 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
                 v[0] = v[1] = v[2] = v[3];
         };
         // One operation on three channels (colour) or one (alpha).
-        auto apply = [&](uint32_t op, uint32_t arg1, uint32_t arg2, float *out, int from, int to) {
+        auto apply = [&](uint32_t op, uint32_t arg0, uint32_t arg1, uint32_t arg2, float times, float *out, int from,
+                         int to) {
             float x1[4];
             float x2[4];
             arg(arg1, x1);
             arg(arg2, x2);
             auto each = [&](auto f) {
                 for (int i = from; i < to; ++i)
-                    out[i] = std::clamp(f(i), 0.0f, 1.0f);
+                    out[i] = std::clamp(f(i) * times, 0.0f, 1.0f);
             };
+            float x0[4];
+            if (op == kOpMultiplyAdd || op == kOpBlend)
+                arg(arg0, x0);
             switch (op) {
             case 2:
                 each([&](int i) { return x1[i]; });
@@ -2262,6 +2300,12 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
                 each([&](int) { return dot; });
                 break;
             }
+            case kOpMultiplyAdd:
+                each([&](int i) { return x0[i] + x1[i] * x2[i]; });
+                break;
+            case kOpBlend:
+                each([&](int i) { return x0[i] * x1[i] + (1 - x0[i]) * x2[i]; });
+                break;
             default:
                 each([&](int i) { return x1[i] * x2[i]; });
                 break; // MODULATE and the rest
@@ -2269,9 +2313,10 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
         };
         float result[4] = {current.r, current.g, current.b, current.a};
         if (!bump) // which leaves the colour as it was
-            apply(sc.colorOp, sc.colorArg1, sc.colorArg2, result, 0, sc.colorOp == 24 ? 4 : 3);
+            apply(sc.colorOp, sc.colorArg0, sc.colorArg1, sc.colorArg2, sc.colorScale, result, 0,
+                  sc.colorOp == 24 ? 4 : 3);
         if (sc.alphaOp != 1)
-            apply(sc.alphaOp, sc.alphaArg1, sc.alphaArg2, result, 3, 4);
+            apply(sc.alphaOp, sc.alphaArg0, sc.alphaArg1, sc.alphaArg2, sc.alphaScale, result, 3, 4);
         current = {result[0], result[1], result[2], result[3]};
     }
     if (cf.colorKey && keyed)
@@ -2349,16 +2394,26 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
                          dv[i] * blendFactor(cf.destBlend, current, dst, i);
         }
     }
+    // The logic operation, and the bits the mask keeps.
+    auto kept = [&](uint32_t v) {
+        if (!cf.keep && cf.logicOp < 0)
+            return v;
+        uint32_t old = 0;
+        std::memcpy(&old, at, bytes);
+        if (cf.logicOp >= 0)
+            v = logicOp(cf.logicOp, v, old);
+        return (old & cf.keep) | (v & ~cf.keep);
+    };
     auto channel = [](float v, float max) { return uint32_t(std::clamp(v, 0.0f, 1.0f) * max + 0.5f); };
     if (cf.target == PixelConfig::Target::kRgb565) {
-        const uint16_t v = uint16_t(channel(out[0], 31) << 11 | channel(out[1], 63) << 5 | channel(out[2], 31));
+        const uint16_t v = uint16_t(kept(channel(out[0], 31) << 11 | channel(out[1], 63) << 5 | channel(out[2], 31)));
         std::memcpy(at, &v, 2);
     } else if (cf.target == PixelConfig::Target::kRgb888) {
-        const uint32_t v = channel(out[0], 255) << 16 | channel(out[1], 255) << 8 | channel(out[2], 255);
+        const uint32_t v = kept(channel(out[0], 255) << 16 | channel(out[1], 255) << 8 | channel(out[2], 255));
         std::memcpy(at, &v, 4);
     } else {
         const uint32_t argb = pack(out[0], out[1], out[2], out[3]);
-        const uint32_t v = nearest ? (*nearest)(argb) : target->d.format.fromArgb(argb);
+        const uint32_t v = kept(nearest ? (*nearest)(argb) : target->d.format.fromArgb(argb));
         std::memcpy(at, &v, bytes);
     }
     writeDepth();

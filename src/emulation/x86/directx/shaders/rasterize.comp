@@ -41,10 +41,12 @@ const int sSpecular = 22, sFlat = 23, sFactor = 24, sStages = 28, sTarget = 29, 
 // shift; the operations, the function, the reference and the masks.
 const int sStencil = 31, sStencilMask = 32, sStencilShift = 33, sStencilFail = 34, sStencilZFail = 35;
 const int sStencilPass = 36, sStencilFunc = 37, sStencilRef = 38, sStencilRead = 39, sStencilWrite = 40;
-const int sStage = 41, sStageWords = 15;
+const int sKeep = 41; // the target's bits left as they are
+const int sStage = 42, sStageWords = 23;
 // Within a stage's words.
 const int cColorOp = 0, cColorArg1 = 1, cColorArg2 = 2, cAlphaOp = 3, cAlphaArg1 = 4, cAlphaArg2 = 5;
 const int cAddressU = 6, cAddressV = 7, cBorder = 8, cBump = 9, cLuminanceScale = 13, cLuminanceOffset = 14;
+const int cColorArg0 = 15, cAlphaArg0 = 16, cConstant = 17, cColorScale = 21, cAlphaScale = 22;
 // A triangle's words (gpu_raster.cpp, PrimWord).
 const int pState = 0, pY0 = 1, pRows = 2, pSpans = 3, pSampler = 4, pSamplerWords = 5, pFlat = 44, pPlanes = 52;
 // A clear or a blit instead of a triangle: what it does (1 fills the target,
@@ -183,13 +185,15 @@ uint sampleStage(int st, float u, float v, out bool keyed) {
 
 // A texture stage's argument (D3DTA): its source, complemented or its alpha
 // replicated by its modifiers.
-vec4 argument(uint a, vec4 diffuse, vec4 tex, vec4 factor, vec4 specular, vec4 current) {
+vec4 argument(int st, uint a, vec4 diffuse, vec4 tex, vec4 factor, vec4 specular, vec4 current) {
     vec4 v;
     switch (a & 0xfu) {
     case 0u: v = diffuse; break;
     case 2u: v = tex; break;
     case 3u: v = factor; break;
     case 4u: v = specular; break;
+    case 6u: v = uintBitsToFloat(uvec4(stage(st, cConstant), stage(st, cConstant + 1), stage(st, cConstant + 2),
+                                       stage(st, cConstant + 3))); break;
     default: v = current; break;
     }
     if ((a & 0x10u) != 0u)
@@ -199,8 +203,8 @@ vec4 argument(uint a, vec4 diffuse, vec4 tex, vec4 factor, vec4 specular, vec4 c
     return v;
 }
 
-// One operation (D3DTOP), per channel, clamped.
-vec4 operation(uint op, vec4 x1, vec4 x2, float diffuseA, float texA, float factorA, float currentA) {
+// One operation (D3DTOP), per channel, scaled and clamped.
+vec4 operation(uint op, float times, vec4 x0, vec4 x1, vec4 x2, float diffuseA, float texA, float factorA, float currentA) {
     vec4 r;
     switch (op) {
     case 2u: r = x1; break;
@@ -222,9 +226,11 @@ vec4 operation(uint op, vec4 x1, vec4 x2, float diffuseA, float texA, float fact
     case 20u: r = x1 + (1.0 - x1.a) * x2; break;
     case 21u: r = (1.0 - x1) * x2 + x1.a; break;
     case 24u: r = vec4(4.0 * dot(x1.rgb - 0.5, x2.rgb - 0.5)); break;
+    case 25u: r = x0 + x1 * x2; break;
+    case 26u: r = x0 * x1 + (1.0 - x0) * x2; break;
     default: r = x1 * x2; break;
     }
-    return clamp(r, 0.0, 1.0);
+    return clamp(r * times, 0.0, 1.0);
 }
 
 vec4 readTarget(uint raw, uint kind) {
@@ -354,16 +360,18 @@ void main() {
             if ((S(sBound) >> st & 1u) != 0u && k)
                 keyed = true;
             vec4 result = current;
-            vec4 c1 = argument(stage(st, cColorArg1), diffuse, tex, factor, specular, current);
-            vec4 c2 = argument(stage(st, cColorArg2), diffuse, tex, factor, specular, current);
+            vec4 c0 = argument(st, stage(st, cColorArg0), diffuse, tex, factor, specular, current);
+            vec4 c1 = argument(st, stage(st, cColorArg1), diffuse, tex, factor, specular, current);
+            vec4 c2 = argument(st, stage(st, cColorArg2), diffuse, tex, factor, specular, current);
             if (!bump) {
-                vec4 made = operation(colorOp, c1, c2, diffuse.a, tex.a, factor.a, current.a);
+                vec4 made = operation(colorOp, uintBitsToFloat(stage(st, cColorScale)), c0, c1, c2, diffuse.a, tex.a, factor.a, current.a);
                 result = colorOp == 24u ? made : vec4(made.rgb, result.a);
             }
             if (stage(st, cAlphaOp) != 1u) {
-                vec4 a1 = argument(stage(st, cAlphaArg1), diffuse, tex, factor, specular, current);
-                vec4 a2 = argument(stage(st, cAlphaArg2), diffuse, tex, factor, specular, current);
-                result.a = operation(stage(st, cAlphaOp), a1, a2, diffuse.a, tex.a, factor.a, current.a).a;
+                vec4 a0 = argument(st, stage(st, cAlphaArg0), diffuse, tex, factor, specular, current);
+                vec4 a1 = argument(st, stage(st, cAlphaArg1), diffuse, tex, factor, specular, current);
+                vec4 a2 = argument(st, stage(st, cAlphaArg2), diffuse, tex, factor, specular, current);
+                result.a = operation(stage(st, cAlphaOp), uintBitsToFloat(stage(st, cAlphaScale)), a0, a1, a2, diffuse.a, tex.a, factor.a, current.a).a;
             }
             current = result;
         }
@@ -408,10 +416,12 @@ void main() {
                     outColor[c] = current[c] * blendFactor(sb, current, dst, c) + dst[c] * blendFactor(db, current, dst, c);
             }
         }
+        uint before = color;
         if (kind == kTarget565)
             color = channel(outColor.r, 31.0) << 11 | channel(outColor.g, 63.0) << 5 | channel(outColor.b, 31.0);
         else
             color = channel(outColor.r, 255.0) << 16 | channel(outColor.g, 255.0) << 8 | channel(outColor.b, 255.0);
+        color = (before & S(sKeep)) | (color & ~S(sKeep));
         if (depthNew != depth) {
             depth = depthNew;
             depthWritten = true;

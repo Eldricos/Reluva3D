@@ -176,6 +176,14 @@ struct Draw {
         // and whether the texture is one.
         uint8_t source[4];
         bool usesTexture;
+        // OpenGL's (OpenGL's environments blend three arguments): the third
+        // argument, a constant of the stage's own (argument 6), and what the
+        // results are multiplied by.
+        uint32_t colorArg0 = 1;
+        uint32_t alphaArg0 = 1;
+        Color constant;
+        float colorScale = 1;
+        float alphaScale = 1;
     };
     /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
@@ -220,6 +228,12 @@ struct Draw {
         uint32_t stencilRef = 0;
         uint32_t stencilRead = 0;
         uint32_t stencilWrite = 0;
+        // OpenGL's: the target's bits left as they are (its colour mask), its
+        // logic operation (GL_CLEAR's 0 to GL_SET's 15; -1 for none), and its
+        // polygon stipple, 32 rows from the top of the target.
+        uint32_t keep = 0;
+        int logicOp = -1;
+        std::shared_ptr<const std::array<uint32_t, 32>> stipple;
         // Where the target and the depth buffer are, for this draw.
         uint8_t *targetAt = nullptr;
         uint8_t *depthAt = nullptr;
@@ -230,6 +244,10 @@ struct Draw {
         int depthHeight = 0;
         int depthPitch = 0;
         uint32_t targetBytes = 0;
+        /** Sets where `color` and `z` (or null) are, and their formats, within `memory`. */
+        void setSurfaces(uint8_t *memory, const Surface &color, const Surface *z);
+        /** Finds whether the first `stages` stages can go the quick way. */
+        void findQuickStages(int stages);
     };
     /**
      * A stage's texture as it's sampled for the triangle being drawn (its
@@ -269,6 +287,8 @@ struct Draw {
     std::shared_ptr<Surface> depth;
     std::shared_ptr<Palette> palette; // an 8-bit target's
     std::shared_ptr<const NearestColors> nearest;
+    // What `bound` points to, where it isn't the device's own: kept while the draw waits.
+    std::vector<std::shared_ptr<const DecodedTexture>> held;
 
     /**
      * Fills a projected triangle, within the viewport and the target: the
@@ -489,6 +509,12 @@ public:
      * @param area The pixels it comes to, roughly.
      */
     void queueRows(std::function<void(int band, int bands)> rows, double area);
+    /**
+     * Draws a draw of the caller's own, its triangles projected and culled,
+     * in turn with the device's: for a library with a pipeline of its own
+     * (OpenGL's). What it holds isn't changed until finishQueue().
+     */
+    void submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles);
     /** EndScene: with DirectX::SceneCapture::kAlso, the scene kept gets the picture drawn. */
     void endScene();
     /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */

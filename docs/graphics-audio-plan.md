@@ -44,7 +44,7 @@ the COM host does when a method isn't stood in for
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
 | **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |
-| **OpenGL** | Nothing | `opengl32.dll`, GDI's pixel formats, the MiniGLs |
+| **OpenGL** | OpenGL 1.1 and its era's extensions, `wgl`, GDI's pixel formats | `glu32.dll`, the MiniGLs |
 | **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
 | DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |

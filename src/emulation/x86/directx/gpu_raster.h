@@ -42,7 +42,8 @@ public:
 
     /**
      * Whether it can draw `d`'s pixels: a 16-bit 565 or 32-bit X888 target,
-     * a depth buffer of 2 or 4 bytes a pixel, if any.
+     * a depth buffer of 2 or 4 bytes a pixel, if any; no logic operation or
+     * polygon stipple.
      */
     static bool canDraw(const Draw &d);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */

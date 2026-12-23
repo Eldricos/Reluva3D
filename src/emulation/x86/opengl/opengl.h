@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <memory>
+
+namespace reluva::x86 {
+
+class DirectX;
+class Win32Process;
+
+/**
+ * OpenGL 1.1 (opengl32.dll), with the extensions cards of 1997 to 1999
+ * had, and the parts of GDI that give a window a pixel format: written from
+ * its specification and Microsoft's documentation
+ * (docs/common/x86/opengl.md). What's drawn goes through Direct3D's pixel
+ * code, so in software or on the GPU as DirectX::drawThreads says, and is
+ * shown as a window's pictures are (Win32Process::windowDrawn,
+ * DirectX::presented).
+ */
+class OpenGl {
+public:
+    /**
+     * Adds the functions to `process`. They point into this object, so it
+     * has to outlive the program's use of them, and `directX` it.
+     */
+    OpenGl(Win32Process &process, DirectX &directX);
+    ~OpenGl();
+
+    struct State;
+
+private:
+    std::unique_ptr<State> _s;
+};
+
+} // namespace reluva::x86

@@ -1,0 +1,848 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// OpenGL as a program calls it (docs/common/x86/opengl.md): what the
+// specification's equations give for each picture's pixels, and the same
+// pictures drawn in software and on the GPU.
+//
+//   reluva-tests common.unit.opengl
+
+#include "backends/graphics/sdl3/sdl_compute.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/media_libraries.h"
+#include "emulation/x86/opengl/gl_constants.h"
+#include "tests/common/com_program.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <array>
+#include <bit>
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+namespace gl = x86::gl;
+
+namespace {
+
+using Threads = x86::DirectX::DrawThreads;
+constexpr int kWidth = 64;
+constexpr int kHeight = 48;
+
+// A window with a context, and OpenGL's functions called by name: floats,
+// doubles and whole numbers each as the stack has them.
+struct Program : test::ComProgram {
+    x86::MediaLibraries media{process, x86::MediaLibraries::Machine{}};
+    uint32_t window = 0;
+    uint32_t dc = 0;
+    uint32_t context = 0;
+    std::vector<uint32_t> shown;
+
+    static void push(std::vector<uint32_t> &w, float v) { w.push_back(std::bit_cast<uint32_t>(v)); }
+    static void push(std::vector<uint32_t> &w, double v) {
+        const auto b = std::bit_cast<uint64_t>(v);
+        w.push_back(uint32_t(b));
+        w.push_back(uint32_t(b >> 32));
+    }
+    static void push(std::vector<uint32_t> &w, int v) { w.push_back(uint32_t(v)); }
+    static void push(std::vector<uint32_t> &w, uint32_t v) { w.push_back(v); }
+
+    uint32_t function(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args) {
+        const uint32_t at = process.provided(dll, name);
+        if (!at)
+            test::fail(dll + " has no " + name);
+        uint32_t r = 0xffffffffu;
+        CHECK(!cpu.call(at, args, r));
+        return r;
+    }
+    template<typename... Args>
+    uint32_t operator()(const std::string &name, Args... args) {
+        std::vector<uint32_t> w;
+        (push(w, args), ...);
+        uint32_t at = process.provided("opengl32.dll", name);
+        if (!at)
+            at = function("opengl32.dll", "wglGetProcAddress", {text(name)});
+        if (!at)
+            test::fail("no " + name);
+        uint32_t r = 0xffffffffu;
+        CHECK(!cpu.call(at, w, r));
+        return r;
+    }
+    uint32_t text(const std::string &s) {
+        const uint32_t a = memory(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    }
+    uint32_t floats(const std::vector<float> &v) {
+        const uint32_t a = memory(uint32_t(v.size() * 4));
+        std::memcpy(cpu.memory().data() + a, v.data(), v.size() * 4);
+        return a;
+    }
+    uint32_t bytes(const std::vector<uint8_t> &v) {
+        const uint32_t a = memory(uint32_t(v.size()));
+        std::memcpy(cpu.memory().data() + a, v.data(), v.size());
+        return a;
+    }
+    uint32_t words(const std::vector<uint32_t> &v) {
+        const uint32_t a = memory(uint32_t(v.size() * 4));
+        std::memcpy(cpu.memory().data() + a, v.data(), v.size() * 4);
+        return a;
+    }
+
+    explicit Program(Threads threads = Threads::kOne) {
+        media.directX().drawThreads = threads;
+        media.directX().presented = [this](const x86::DirectX::Frame &f) { shown = f.pixels; };
+        const uint32_t name = text("Scene");
+        const uint32_t classes = memory(40);
+        cpu.write32(classes + 4, process.provided("USER32.dll", "DefWindowProcA"));
+        cpu.write32(classes + 36, name);
+        CHECK(function("USER32.dll", "RegisterClassA", {classes}) != 0);
+        window = function("USER32.dll", "CreateWindowExA",
+                          {0, name, name, 0x90000000, 0, 0, uint32_t(kWidth), uint32_t(kHeight), 0, 0, 0, 0});
+        dc = function("USER32.dll", "GetDC", {window});
+        const uint32_t wanted = memory(40);
+        cpu.write16(wanted, 40);
+        cpu.write16(wanted + 2, 1);
+        cpu.write32(wanted + 4, 0x25);
+        const uint32_t format = function("GDI32.dll", "ChoosePixelFormat", {dc, wanted});
+        CHECK(format != 0);
+        CHECK(function("GDI32.dll", "SetPixelFormat", {dc, format, wanted}) == 1);
+        context = (*this)("wglCreateContext", dc);
+        CHECK(context != 0);
+        CHECK((*this)("wglMakeCurrent", dc, context) == 1);
+    }
+
+    // Whole pixels, from the bottom left, z towards the viewer.
+    void flat() {
+        Program &p = *this;
+        p("glMatrixMode", gl::kProjection);
+        p("glLoadIdentity");
+        p("glOrtho", 0.0, double(kWidth), 0.0, double(kHeight), -1.0, 1.0);
+        p("glMatrixMode", gl::kModelview);
+        p("glLoadIdentity");
+    }
+    void clear(float r = 0, float g = 0, float b = 0) {
+        (*this)("glClearColor", r, g, b, 0.0f);
+        (*this)("glClear", gl::kColorBufferBit | gl::kDepthBufferBit | gl::kStencilBufferBit);
+    }
+    // A rectangle, its texture coordinates 0 to 1 across it.
+    void quad(float x0, float y0, float x1, float y1, float z = 0) {
+        Program &p = *this;
+        p("glBegin", gl::kQuads);
+        p("glTexCoord2f", 0.0f, 0.0f), p("glVertex3f", x0, y0, z);
+        p("glTexCoord2f", 1.0f, 0.0f), p("glVertex3f", x1, y0, z);
+        p("glTexCoord2f", 1.0f, 1.0f), p("glVertex3f", x1, y1, z);
+        p("glTexCoord2f", 0.0f, 1.0f), p("glVertex3f", x0, y1, z);
+        p("glEnd");
+    }
+    // A pixel of the back buffer, 0xRRGGBB, from the bottom left.
+    uint32_t pixel(int x, int y) {
+        const uint32_t to = memory(4);
+        (*this)("glReadPixels", x, y, 1, 1, gl::kRgba, gl::kUnsignedByte, to);
+        const uint32_t v = cpu.read32(to);
+        return (v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff);
+    }
+    // The whole of it, its first row the bottom one.
+    std::vector<uint32_t> picture() {
+        const uint32_t to = memory(uint32_t(kWidth * kHeight * 4));
+        (*this)("glReadPixels", 0, 0, kWidth, kHeight, gl::kBgra, gl::kUnsignedByte, to);
+        std::vector<uint32_t> all(size_t(kWidth * kHeight));
+        std::memcpy(all.data(), cpu.memory().data() + to, all.size() * 4);
+        return all;
+    }
+    int integer(uint32_t name) {
+        const uint32_t to = memory(64);
+        (*this)("glGetIntegerv", name, to);
+        return int(cpu.read32(to));
+    }
+    std::vector<float> numbers(uint32_t name, size_t count) {
+        const uint32_t to = memory(uint32_t(4 * count));
+        (*this)("glGetFloatv", name, to);
+        std::vector<float> v(count);
+        std::memcpy(v.data(), cpu.memory().data() + to, 4 * count);
+        return v;
+    }
+    bool fine() { return (*this)("glGetError") == 0; }
+};
+
+// Within a step or two of each of red, green and blue.
+bool near(uint32_t a, uint32_t b, int by = 2) {
+    for (int shift = 0; shift < 24; shift += 8)
+        if (std::abs(int(a >> shift & 0xff) - int(b >> shift & 0xff)) > by)
+            return false;
+    return true;
+}
+bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-4f;
+}
+
+void testWindows() {
+    Program p;
+    const uint32_t d = p.memory(40);
+    CHECK(p.function("GDI32.dll", "DescribePixelFormat", {p.dc, 1, 40, d}) == 2);
+    CHECK(p.cpu.read16(d) == 40 && p.cpu.read8(d + 9) == 32 && p.cpu.read8(d + 23) == 24 && p.cpu.read8(d + 24) == 8);
+    CHECK((p.cpu.read32(d + 4) & 0x25) == 0x25);
+    CHECK(p.function("GDI32.dll", "GetPixelFormat", {p.dc}) == 1);
+    CHECK(p.function("GDI32.dll", "SetPixelFormat", {p.dc, 2, d}) == 0);
+    CHECK(p("wglGetCurrentContext") == p.context && p("wglGetCurrentDC") == p.dc);
+    CHECK(p.cpu.string(p("glGetString", gl::kVersion)).rfind("1.1", 0) == 0);
+    CHECK(p.cpu.string(p("glGetString", gl::kExtensions)).find("GL_ARB_multitexture ") != std::string::npos);
+    CHECK(p("wglGetProcAddress", p.text("glNoSuchThingARB")) == 0);
+    const uint32_t box = p.memory(16);
+    p("glGetIntegerv", gl::kViewport, box);
+    CHECK(p.cpu.read32(box + 8) == uint32_t(kWidth) && p.cpu.read32(box + 12) == uint32_t(kHeight));
+
+    // Each buffer's swapped to the window.
+    p.clear(1, 0.5f, 0);
+    CHECK(p.shown.empty());
+    CHECK(p.function("GDI32.dll", "SwapBuffers", {p.dc}) == 1);
+    CHECK(p.shown.size() == size_t(kWidth * kHeight) && p.shown[0] == 0xffff8000u);
+    // The front buffer, drawn in, is shown at a flush.
+    p("glDrawBuffer", gl::kFront);
+    p.clear(0, 0, 1);
+    p("glFlush");
+    CHECK(p.shown[0] == 0xff0000ffu);
+    p("glDrawBuffer", gl::kBack);
+
+    // Errors: the first is kept till it's asked for.
+    CHECK(p.fine());
+    p("glEnable", 0x1234);
+    p("glLineWidth", 0.0f);
+    CHECK(p("glGetError") == gl::kInvalidEnum && p.fine());
+    p("glPopMatrix");
+    CHECK(p("glGetError") == gl::kStackUnderflow);
+    p("glBegin", gl::kTriangles);
+    p("glClear", gl::kColorBufferBit);
+    p("glEnd");
+    CHECK(p("glGetError") == gl::kInvalidOperation);
+
+    // A second context, sharing the first's textures.
+    const uint32_t names = p.memory(4);
+    p("glGenTextures", 1, names);
+    CHECK(p("glIsTexture", p.cpu.read32(names)) == 0);
+    p("glBindTexture", gl::kTexture2d, p.cpu.read32(names));
+    CHECK(p("glIsTexture", p.cpu.read32(names)) == 1);
+    const uint32_t other = p("wglCreateContext", p.dc);
+    CHECK(p("wglShareLists", p.context, other) == 1);
+    CHECK(p("wglMakeCurrent", p.dc, other) == 1);
+    CHECK(p("glIsTexture", p.cpu.read32(names)) == 1);
+    CHECK(p.integer(gl::kTextureBinding2d) == 0);
+    CHECK(p("wglMakeCurrent", 0, 0) == 1 && p("wglGetCurrentContext") == 0);
+    CHECK(p("wglDeleteContext", other) == 1 && p("wglDeleteContext", other) == 0);
+    CHECK(p("wglMakeCurrent", p.dc, p.context) == 1);
+
+    // The gamma ramp is the display's.
+    const uint32_t ramp = p.memory(1536);
+    CHECK(p.function("GDI32.dll", "GetDeviceGammaRamp", {p.dc, ramp}) == 1 && p.cpu.read16(ramp + 2 * 255) == 0xffff);
+    for (uint32_t i = 0; i < 768; ++i)
+        p.cpu.write16(ramp + 2 * i, uint16_t(0xffff - 257 * (i % 256)));
+    CHECK(p.function("GDI32.dll", "SetDeviceGammaRamp", {p.dc, ramp}) == 1);
+    p.clear(1, 0, 0);
+    p.function("GDI32.dll", "SwapBuffers", {p.dc});
+    CHECK(p.shown[0] == 0xff00ffffu);
+}
+
+void testMatrices() {
+    Program p;
+    p("glLoadIdentity");
+    p("glTranslatef", 1.0f, 2.0f, 3.0f);
+    p("glRotated", 90.0, 0.0, 0.0, 2.0);
+    p("glScalef", 2.0f, 3.0f, 4.0f);
+    // x goes to y, twice as far; y to -x, three times.
+    const std::vector<float> expected = {0, 2, 0, 0, -3, 0, 0, 0, 0, 0, 4, 0, 1, 2, 3, 1};
+    std::vector<float> m = p.numbers(gl::kModelviewMatrix, 16);
+    for (size_t i = 0; i < 16; ++i)
+        CHECK(near(m[i], expected[i]));
+    p("glPushMatrix");
+    p("glLoadIdentity");
+    CHECK(p.integer(gl::kModelviewStackDepth) == 2);
+    p("glPopMatrix");
+    CHECK(near(p.numbers(gl::kModelviewMatrix, 16)[13], 2));
+    p("glMatrixMode", gl::kProjection);
+    p("glLoadIdentity");
+    p("glFrustum", -1.0, 1.0, -0.5, 0.5, 1.0, 3.0);
+    m = p.numbers(gl::kProjectionMatrix, 16);
+    CHECK(near(m[0], 1) && near(m[5], 2) && near(m[10], -2) && near(m[11], -1) && near(m[14], -3) && near(m[15], 0));
+
+    // Attributes pushed, and only those asked for put back.
+    p("glPushAttrib", gl::kEnableBit | gl::kColorBufferBit);
+    p("glEnable", gl::kBlend);
+    p("glEnable", gl::kFog);
+    p("glBlendFunc", gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+    p("glDepthFunc", gl::kGreater);
+    p("glPopAttrib");
+    CHECK(p("glIsEnabled", gl::kBlend) == 0 && p("glIsEnabled", gl::kFog) == 0);
+    CHECK(p.integer(gl::kBlendSrc) == int(gl::kOne) && p.integer(gl::kDepthFunc) == int(gl::kGreater));
+    // Colours as whole numbers fill their range.
+    p("glColor3f", 1.0f, 0.0f, 0.5f);
+    CHECK(p.integer(gl::kCurrentColor) == 0x7fffffff);
+    p("glColor3ub", 255, 0, 51);
+    CHECK(near(p.numbers(gl::kCurrentColor, 4)[2], 0.2f));
+    CHECK(p.fine());
+}
+
+void testPlaces(Threads threads) {
+    Program p(threads);
+    p.flat();
+    p.clear();
+    p("glColor3f", 1.0f, 0.0f, 0.0f);
+    p.quad(10, 20, 14, 22);
+    // Exactly the pixels whose centres are in it.
+    const std::vector<uint32_t> all = p.picture();
+    for (int y = 0; y < kHeight; ++y)
+        for (int x = 0; x < kWidth; ++x)
+            CHECK((all[size_t(y * kWidth + x)] & 0xffffff) ==
+                  (x >= 10 && x < 14 && y >= 20 && y < 22 ? 0xff0000u : 0u));
+
+    // The scissor and the colour mask hold back a clear too.
+    p("glEnable", gl::kScissorTest);
+    p("glScissor", 0, 0, 8, 8);
+    p("glColorMask", 0, 1, 1, 1);
+    p.clear(1, 1, 1);
+    p("glColorMask", 1, 1, 1, 1);
+    p("glDisable", gl::kScissorTest);
+    CHECK(p.pixel(7, 7) == 0x00ffff && p.pixel(8, 7) == 0 && p.pixel(7, 8) == 0);
+
+    // Depth, nearest first or last, and stencil.
+    p.clear();
+    p("glEnable", gl::kDepthTest);
+    p("glColor3f", 0.0f, 1.0f, 0.0f);
+    p.quad(0, 0, 20, 20, 0.5f);
+    p("glColor3f", 0.0f, 0.0f, 1.0f);
+    p.quad(10, 0, 30, 20, 0);
+    CHECK(p.pixel(15, 5) == 0x00ff00 && p.pixel(25, 5) == 0x0000ff);
+    p("glDisable", gl::kDepthTest);
+    p("glEnable", gl::kStencilTest);
+    p("glStencilFunc", gl::kAlways, 1, 0xff);
+    p("glStencilOp", gl::kKeep, gl::kKeep, gl::kReplace);
+    p.quad(0, 0, 10, 48);
+    p("glStencilFunc", gl::kEqual, 1, 0xff);
+    p("glColor3f", 1.0f, 1.0f, 0.0f);
+    p.quad(0, 0, 64, 48);
+    CHECK(p.pixel(9, 40) == 0xffff00 && p.pixel(10, 40) == 0);
+    p("glDisable", gl::kStencilTest);
+
+    // Culled by which way round it is, and shown by its mode.
+    p.clear();
+    p("glEnable", gl::kCullFace);
+    p("glColor3f", 1.0f, 1.0f, 1.0f);
+    p.quad(0, 0, 10, 10);
+    p.quad(30, 0, 20, 10); // from right to left: the back
+    CHECK(p.pixel(5, 5) == 0xffffff && p.pixel(25, 5) == 0);
+    p("glCullFace", gl::kFront);
+    p.quad(0, 20, 10, 30);
+    p.quad(30, 20, 20, 30);
+    CHECK(p.pixel(5, 25) == 0 && p.pixel(25, 25) == 0xffffff);
+    p("glDisable", gl::kCullFace);
+    p.clear();
+    p("glPolygonMode", gl::kFrontAndBack, gl::kLine);
+    p.quad(10.5f, 10.5f, 20.5f, 20.5f);
+    CHECK(p.pixel(15, 15) == 0 && p.pixel(10, 15) == 0xffffff && p.pixel(20, 15) == 0xffffff);
+    CHECK(p.pixel(15, 10) == 0xffffff && p.pixel(15, 20) == 0xffffff && p.pixel(9, 15) == 0);
+    p("glPolygonMode", gl::kFrontAndBack, gl::kFill);
+
+    // Points and lines: as wide as asked, and stippled.
+    p.clear();
+    p("glPointSize", 3.0f);
+    p("glBegin", gl::kPoints);
+    p("glVertex2f", 5.5f, 5.5f);
+    p("glEnd");
+    CHECK(p.pixel(4, 4) == 0xffffff && p.pixel(6, 6) == 0xffffff && p.pixel(3, 5) == 0 && p.pixel(7, 5) == 0);
+    p("glEnable", gl::kLineStipple);
+    p("glLineStipple", 2, 0x5555);
+    p("glBegin", gl::kLines);
+    p("glVertex2f", 10.5f, 30.5f), p("glVertex2f", 26.5f, 30.5f);
+    p("glEnd");
+    for (int x = 0; x < 16; ++x)
+        CHECK(p.pixel(10 + x, 30) == (x / 2 % 2 ? 0u : 0xffffffu));
+    p("glDisable", gl::kLineStipple);
+
+    // A polygon stipple: every other row.
+    std::vector<uint8_t> pattern(128);
+    for (size_t i = 0; i < 128; ++i)
+        pattern[i] = i / 4 % 2 ? 0xff : 0xf0;
+    p("glPolygonStipple", p.bytes(pattern));
+    p("glEnable", gl::kPolygonStipple);
+    p.clear();
+    p.quad(0, 0, 64, 48);
+    CHECK(p.pixel(3, 0) == 0xffffff && p.pixel(4, 0) == 0 && p.pixel(4, 1) == 0xffffff && p.pixel(35, 32) == 0xffffff);
+    p("glDisable", gl::kPolygonStipple);
+
+    // Clip planes, in the eye's space as they're given.
+    p.clear();
+    const uint32_t plane = p.memory(32);
+    p.cpu.write32(plane + 4, 0x3ff00000); // x + 0y + 0z - 32
+    p.cpu.write32(plane + 28, 0xc0400000);
+    p("glClipPlane", gl::kClipPlane0, plane);
+    p("glEnable", gl::kClipPlane0);
+    p.quad(0, 0, 64, 48);
+    p("glDisable", gl::kClipPlane0);
+    CHECK(p.pixel(31, 10) == 0 && p.pixel(32, 10) == 0xffffff);
+
+    // Logic operations.
+    p("glEnable", gl::kColorLogicOp);
+    p("glLogicOp", gl::kXor);
+    p("glColor3ub", 0xff, 0x0f, 0);
+    p.quad(0, 0, 64, 48);
+    p("glDisable", gl::kColorLogicOp);
+    CHECK(p.pixel(10, 10) == 0xff0f00 && p.pixel(40, 10) == 0x00f0ff);
+    CHECK(p.fine());
+}
+
+void testLighting(Threads threads) {
+    Program p(threads);
+    p.flat();
+    p.clear();
+    // One light straight on, one at an angle: the specification's equation.
+    p("glEnable", gl::kLighting);
+    p("glEnable", gl::kLight0);
+    p("glLightfv", gl::kLight0, gl::kPosition, p.floats({0, 0.6f, 0.8f, 0}));
+    p("glLightfv", gl::kLight0, gl::kDiffuse, p.floats({1, 0.5f, 0.25f, 1}));
+    p("glLightfv", gl::kLight0, gl::kAmbient, p.floats({0.1f, 0.1f, 0.1f, 1}));
+    p("glLightfv", gl::kLight0, gl::kSpecular, p.floats({0, 0, 0, 1}));
+    p("glMaterialfv", gl::kFront, gl::kAmbientAndDiffuse, p.floats({0.5f, 0.5f, 0.5f, 1}));
+    p("glNormal3f", 0.0f, 0.0f, 1.0f);
+    p.quad(0, 0, 20, 20);
+    // ambient .5 x (.2 + .1), diffuse .5 x .8 x the light's
+    const auto byte = [](double v) { return uint32_t(std::lround(v * 255)); };
+    CHECK(near(p.pixel(10, 10), byte(0.55) << 16 | byte(0.35) << 8 | byte(0.25)));
+    // The colour as the material's.
+    p("glEnable", gl::kColorMaterial);
+    p("glColor3f", 1.0f, 0.0f, 0.0f);
+    p.quad(20, 0, 40, 20);
+    CHECK(near(p.pixel(30, 10), 0xff0000));
+    p("glDisable", gl::kColorMaterial);
+    // The back, lit from behind, by its own material.
+    p("glLightModeli", gl::kLightModelTwoSide, 1);
+    p("glMaterialfv", gl::kBack, gl::kAmbientAndDiffuse, p.floats({0, 0, 1, 1}));
+    p("glNormal3f", 0.0f, 0.0f, -1.0f);
+    p.quad(60, 0, 40, 20);
+    CHECK(near(p.pixel(50, 10), byte(0.2 + 0.1 + 0.8 * 0.25)));
+    p("glLightModeli", gl::kLightModelTwoSide, 0);
+    // A spot that doesn't reach.
+    p("glLightfv", gl::kLight0, gl::kPosition, p.floats({10, 10, 1, 1}));
+    p("glLightf", gl::kLight0, gl::kSpotCutoff, 10.0f);
+    p("glNormal3f", 0.0f, 0.0f, 1.0f);
+    p("glMaterialfv", gl::kFront, gl::kAmbientAndDiffuse, p.floats({1, 1, 1, 1}));
+    p.quad(40, 30, 60, 48);
+    CHECK(near(p.pixel(50, 40), 0x333333));
+    // Normals that have been scaled are put right if asked.
+    p("glDisable", gl::kLight0);
+    p("glEnable", gl::kLight1);
+    p("glLightfv", gl::kLight1, gl::kDiffuse, p.floats({1, 1, 1, 1}));
+    p("glScalef", 2.0f, 2.0f, 2.0f);
+    p("glEnable", gl::kNormalize);
+    p.quad(0, 11, 10, 20);
+    CHECK(near(p.pixel(10, 30), 0xffffff));
+    p("glDisable", gl::kNormalize);
+    p("glMaterialfv", gl::kFront, gl::kAmbient, p.floats({0, 0, 0, 1}));
+    p.quad(0, 11, 10, 20);
+    CHECK(near(p.pixel(10, 30), 0x808080));
+    CHECK(p.fine());
+}
+
+// 2 x 2: red, green over blue, white, as the texture has them from the bottom.
+constexpr uint32_t kFour[4] = {0xffff0000u, 0xff00ff00u, 0x800000ffu, 0x40ffffffu};
+
+void testTextures(Threads threads) {
+    Program p(threads);
+    p.flat();
+    p.clear();
+    p("glEnable", gl::kTexture2d);
+    const uint32_t four = p.words({kFour, kFour + 4});
+    p("glTexImage2D", gl::kTexture2d, 0, 4, 2, 2, 0, gl::kBgra, gl::kUnsignedByte, four);
+    // Not complete without its smaller levels, so as if there's no texture.
+    p("glColor3f", 1.0f, 1.0f, 0.0f);
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(2, 2) == 0xffff00);
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kNearest);
+    p("glTexParameterf", gl::kTexture2d, gl::kTextureMagFilter, float(gl::kNearest));
+    p("glColor3f", 1.0f, 1.0f, 1.0f);
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 1) == 0xff0000 && p.pixel(6, 1) == 0x00ff00 && p.pixel(1, 6) == 0x0000ff &&
+          p.pixel(6, 6) == 0xffffff);
+    // Every environment, on the blue, whose alpha is a half (0x80).
+    p("glTexEnvfv", gl::kTextureEnv, gl::kTextureEnvColor, p.floats({0, 1, 0, 1}));
+    p("glColor4f", 0.5f, 0.0f, 0.5f, 1.0f);
+    const std::pair<uint32_t, uint32_t> environments[] = {{gl::kModulate, 0x000080},
+                                                          {gl::kReplace, 0x0000ff},
+                                                          {gl::kDecal, 0x4000c0},
+                                                          // half of it, and the constant by the blue
+                                                          {gl::kBlend, 0x800000},
+                                                          {gl::kAdd, 0x8000ff}};
+    for (const auto &[mode, color] : environments) {
+        p("glTexEnvi", gl::kTextureEnv, gl::kTextureEnvMode, mode);
+        p.quad(0, 0, 8, 8);
+        CHECK(near(p.pixel(1, 6), color));
+    }
+    // GL_ARB_texture_env_combine: the constant and the vertex's colour, by the texture's alpha.
+    p("glTexEnvi", gl::kTextureEnv, gl::kTextureEnvMode, gl::kCombine);
+    p("glTexEnvi", gl::kTextureEnv, gl::kCombineRgb, gl::kInterpolate);
+    p("glTexEnvi", gl::kTextureEnv, gl::kSource0Rgb, gl::kConstant);
+    p("glTexEnvi", gl::kTextureEnv, gl::kSource1Rgb, gl::kPrimaryColor);
+    p("glTexEnvi", gl::kTextureEnv, gl::kSource2Rgb, gl::kTexture);
+    p("glTexEnvi", gl::kTextureEnv, gl::kOperand2Rgb, gl::kSrcAlpha);
+    p.quad(0, 0, 8, 8);
+    CHECK(near(p.pixel(1, 6), 0x408040));
+    p("glTexEnvi", gl::kTextureEnv, gl::kTextureEnvMode, gl::kReplace);
+
+    // Its alpha blended, and tested.
+    p.clear(0, 1, 0);
+    p("glEnable", gl::kBlend);
+    p("glBlendFunc", gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+    p.quad(0, 0, 8, 8);
+    CHECK(near(p.pixel(1, 6), 0x007f80));
+    p("glDisable", gl::kBlend);
+    p("glEnable", gl::kAlphaTest);
+    p("glAlphaFunc", gl::kGreater, 0.3f);
+    p.clear();
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 6) == 0x0000ff && p.pixel(6, 6) == 0);
+    p("glDisable", gl::kAlphaTest);
+
+    // A part replaced, and each base format's colours.
+    p("glTexSubImage2D", gl::kTexture2d, 0, 1, 0, 1, 1, gl::kRgb, gl::kUnsignedByte, p.bytes({1, 2, 3}));
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(6, 1) == 0x010203 && p.pixel(1, 1) == 0xff0000);
+    const uint32_t grey = p.bytes({0x40, 0x80, 0xc0, 0xff});
+    p("glPixelStorei", gl::kUnpackAlignment, 1);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kLuminance, 2, 2, 0, gl::kLuminance, gl::kUnsignedByte, grey);
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 1) == 0x404040 && p.pixel(6, 1) == 0x808080);
+    p("glColor3f", 1.0f, 0.0f, 0.0f);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kAlpha, 2, 2, 0, gl::kAlpha, gl::kUnsignedByte, grey);
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 1) == 0xff0000);
+    // 565, a row padded to four bytes.
+    p("glPixelStorei", gl::kUnpackAlignment, 4);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kRgb, 1, 2, 0, gl::kRgb, gl::kUnsignedShort565,
+      p.words({0xaaaaf800u, 0xaaaa001fu}));
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 1) == 0xff0000 && p.pixel(1, 6) == 0x0000ff);
+
+    // A palette, its own.
+    p("glColorTableEXT", gl::kTexture2d, gl::kRgb, 4, gl::kRgb, gl::kUnsignedByte,
+      p.bytes({9, 9, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0}));
+    p("glPixelStorei", gl::kUnpackAlignment, 1);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kColorIndex8, 2, 1, 0, gl::kColorIndex, gl::kUnsignedByte,
+      p.bytes({1, 3}));
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(1, 1) == 0x080706 && p.pixel(6, 1) == 0x020100);
+    // S3TC: a block of its first colour alone.
+    p("glCompressedTexImage2DARB", gl::kTexture2d, 0, gl::kCompressedRgbS3tcDxt1, 4, 4, 0, 8,
+      p.words({0x0000f800u, 0}));
+    p.quad(0, 0, 8, 8);
+    CHECK(p.pixel(3, 3) == 0xff0000);
+    CHECK(p.fine());
+
+    // The level for its size: each of its own colour.
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kNearestMipmapNearest);
+    const uint32_t colors[4] = {0xffff0000u, 0xff00ff00u, 0xff0000ffu, 0xffffffffu};
+    for (int level = 0; level < 4; ++level)
+        p("glTexImage2D", gl::kTexture2d, level, gl::kRgb, 8 >> level, 8 >> level, 0, gl::kBgra, gl::kUnsignedByte,
+          p.words(std::vector<uint32_t>(64, colors[level])));
+    for (int level = 0; level < 4; ++level) {
+        p.quad(0, 0, float(8 >> level), float(8 >> level));
+        CHECK(p.pixel(0, 0) == (colors[level] & 0xffffff));
+    }
+    // Two units, one texture times the other.
+    p.clear();
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kNearest);
+    p("glActiveTextureARB", gl::kTexture1);
+    p("glEnable", gl::kTexture2d);
+    const uint32_t name = p.words({7});
+    p("glBindTexture", gl::kTexture2d, p.cpu.read32(name));
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kNearest);
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMagFilter, gl::kNearest);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kRgb, 1, 1, 0, gl::kBgra, gl::kUnsignedByte, p.words({0xff80ff00u}));
+    p("glActiveTextureARB", gl::kTexture0);
+    p("glTexEnvi", gl::kTextureEnv, gl::kTextureEnvMode, gl::kReplace);
+    p("glMultiTexCoord2fARB", gl::kTexture1, 0.5f, 0.5f);
+    p.quad(0, 0, 8, 8);
+    CHECK(near(p.pixel(3, 3), 0x800000));
+    CHECK(p.fine());
+}
+
+// Lit, textured and blended: a floor in perspective with fog, and in front
+// of it a glass square.
+void scene(Program &p, int way) {
+    const std::vector<float> floor = {-2, -1, -1, 2, -1, -1, 2, -1, -6, -2, -1, -6};
+    const std::vector<float> coordinates = {0, 0, 2, 0, 2, 4, 0, 4};
+    const std::vector<float> glass = {-0.8f, -0.8f, -2, 0.8f, -0.8f, -2, 0.8f, 0.7f, -3, -0.8f, 0.7f, -3};
+    p("glMatrixMode", gl::kProjection);
+    p("glLoadIdentity");
+    p("glFrustum", -0.5, 0.5, -0.375, 0.375, 0.5, 20.0);
+    p("glMatrixMode", gl::kModelview);
+    p("glLoadIdentity");
+    p.clear(0.1f, 0.2f, 0.3f);
+    p("glEnable", gl::kDepthTest);
+    p("glEnable", gl::kLighting);
+    p("glEnable", gl::kLight0);
+    p("glLightfv", gl::kLight0, gl::kPosition, p.floats({0, 1, -2, 1}));
+    p("glEnable", gl::kFog);
+    p("glFogi", gl::kFogMode, gl::kLinear);
+    p("glFogf", gl::kFogStart, 2.0f);
+    p("glFogf", gl::kFogEnd, 8.0f);
+    p("glFogfv", gl::kFogColor, p.floats({0.1f, 0.2f, 0.3f, 1}));
+    p("glEnable", gl::kTexture2d);
+    p("glTexParameteri", gl::kTexture2d, gl::kTextureMinFilter, gl::kLinear);
+    p("glTexImage2D", gl::kTexture2d, 0, gl::kRgba, 2, 2, 0, gl::kBgra, gl::kUnsignedByte, p.words({kFour, kFour + 4}));
+    p("glBlendFunc", gl::kSrcAlpha, gl::kOneMinusSrcAlpha);
+    const auto shape = [&](const std::vector<float> &v, const std::vector<float> &normal) {
+        p("glNormal3fv", p.floats(normal));
+        if (way == 2) { // arrays, by numbers
+            p("glEnableClientState", gl::kVertexArray);
+            p("glEnableClientState", gl::kTextureCoordArray);
+            p("glVertexPointer", 3, gl::kFloat, 0, p.floats(v));
+            p("glTexCoordPointer", 2, gl::kFloat, 0, p.floats(coordinates));
+            p("glDrawElements", gl::kTriangles, 6, gl::kUnsignedShort,
+              p.words({0x00010000u, 0x00000002u, 0x00030002u}));
+            return;
+        }
+        p("glBegin", way == 3 ? gl::kPolygon : gl::kTriangles);
+        for (const size_t i : way == 3 ? std::vector<size_t>{0, 1, 2, 3} : std::vector<size_t>{0, 1, 2, 0, 2, 3}) {
+            p("glTexCoord2f", coordinates[2 * i], coordinates[2 * i + 1]);
+            p("glVertex3f", v[3 * i], v[3 * i + 1], v[3 * i + 2]);
+        }
+        p("glEnd");
+    };
+    if (way == 1) // kept in a list, then drawn from it
+        p("glNewList", 5, gl::kCompile);
+    p("glDisable", gl::kBlend);
+    shape(floor, {0, 1, 0});
+    p("glEnable", gl::kBlend);
+    shape(glass, {0, 0, 1});
+    if (way == 1) {
+        p("glEndList");
+        CHECK(p("glIsList", 5) == 1);
+        p("glCallList", 5);
+    }
+    CHECK(p.fine());
+}
+
+void testScene() {
+    std::vector<uint32_t> first;
+    for (int way = 0; way < 4; ++way) {
+        Program p;
+        scene(p, way);
+        const std::vector<uint32_t> all = p.picture();
+        if (first.empty())
+            first = all;
+        CHECK(all == first);
+    }
+    // Something of each: the sky, the floor, the glass over both.
+    const uint32_t sky = first[size_t(kWidth * 47)] & 0xffffff;
+    CHECK(near(sky, 0x1a334d, 1));
+    CHECK((first[size_t(kWidth * 2 + 5)] & 0xffffff) != sky);
+    CHECK((first[size_t(kWidth * 28 + 32)] & 0xffffff) != sky);
+}
+
+void testPixels(Threads threads) {
+    Program p(threads);
+    p.flat();
+    p.clear();
+    p("glRasterPos2i", 10, 10);
+    p("glDrawPixels", 2, 2, gl::kBgra, gl::kUnsignedByte, p.words({kFour, kFour + 4}));
+    CHECK(p.pixel(10, 10) == 0xff0000 && p.pixel(11, 10) == 0x00ff00 && p.pixel(10, 11) == 0x0000ff &&
+          p.pixel(11, 11) == 0xffffff && p.pixel(12, 10) == 0 && p.pixel(9, 10) == 0);
+    // Zoomed, upside down, as pictures stored from the top are drawn.
+    p("glPixelZoom", 2.0f, -2.0f);
+    p("glRasterPos2i", 20, 20);
+    p("glDrawPixels", 2, 2, gl::kBgra, gl::kUnsignedByte, p.words({kFour, kFour + 4}));
+    CHECK(p.pixel(20, 19) == 0xff0000 && p.pixel(23, 18) == 0x00ff00 && p.pixel(20, 16) == 0x0000ff &&
+          p.pixel(20, 20) == 0);
+    p("glPixelZoom", 1.0f, 1.0f);
+    p("glRasterPos2i", 40, 10);
+    p("glCopyPixels", 10, 10, 2, 2, gl::kColor);
+    CHECK(p.pixel(40, 10) == 0xff0000 && p.pixel(41, 11) == 0xffffff);
+    // Through a scale and a bias, and an index through maps.
+    p("glPixelTransferf", gl::kRedScale, 0.5f);
+    p("glPixelTransferf", gl::kBlueBias, 1.0f);
+    p("glDrawPixels", 1, 1, gl::kBgra, gl::kUnsignedByte, p.words({kFour[0]}));
+    p("glPixelTransferf", gl::kRedScale, 1.0f); // which reading goes through too
+    p("glPixelTransferf", gl::kBlueBias, 0.0f);
+    CHECK(near(p.pixel(40, 10), 0x8000ff));
+    p("glPixelMapfv", gl::kPixelMapIToR, 2, p.floats({0, 1}));
+    p("glPixelMapfv", gl::kPixelMapIToG, 2, p.floats({1, 0}));
+    p("glDrawPixels", 2, 1, gl::kColorIndex, gl::kUnsignedByte, p.bytes({0, 1}));
+    CHECK(p.pixel(40, 10) == 0x00ff00 && p.pixel(41, 10) == 0xff0000);
+
+    // A bitmap, in the colour the raster position was set with; and its move.
+    p.clear();
+    p("glColor3f", 1.0f, 1.0f, 0.0f);
+    p("glRasterPos2i", 5, 5);
+    p("glColor3f", 0.0f, 0.0f, 0.0f);
+    p("glPixelStorei", gl::kUnpackAlignment, 1);
+    p("glBitmap", 3, 2, 1.0f, 0.0f, 8.0f, 0.0f, p.bytes({0xa0, 0x40}));
+    CHECK(p.pixel(4, 5) == 0xffff00 && p.pixel(5, 5) == 0 && p.pixel(6, 5) == 0xffff00 && p.pixel(5, 6) == 0xffff00);
+    CHECK(near(p.numbers(gl::kCurrentRasterPosition, 4)[0], 13));
+
+    // Depth, read and drawn, as fractions.
+    p("glEnable", gl::kDepthTest);
+    p.quad(0, 0, 10, 10, 0);
+    const uint32_t depth = p.memory(4);
+    p("glReadPixels", 5, 5, 1, 1, gl::kDepthComponent, gl::kFloat, depth);
+    CHECK(near(std::bit_cast<float>(p.cpu.read32(depth)), 0.5f));
+    p("glDepthFunc", gl::kAlways);
+    p("glRasterPos2i", 30, 30);
+    p("glDrawPixels", 1, 1, gl::kDepthComponent, gl::kFloat, p.floats({0.25f}));
+    p("glReadPixels", 30, 30, 1, 1, gl::kDepthComponent, gl::kFloat, depth);
+    CHECK(near(std::bit_cast<float>(p.cpu.read32(depth)), 0.25f));
+    p("glDrawPixels", 1, 1, gl::kStencilIndex, gl::kUnsignedByte, p.bytes({77}));
+    p("glReadPixels", 30, 30, 1, 1, gl::kStencilIndex, gl::kUnsignedByte, depth);
+    CHECK(p.cpu.read8(depth) == 77);
+    p("glDisable", gl::kDepthTest);
+
+    // Accumulated: half of one picture and half of another.
+    p.clear(1, 0, 0);
+    p("glAccum", gl::kLoad, 0.5f);
+    p.clear(0, 0, 1);
+    p("glAccum", gl::kAccum, 0.5f);
+    p("glAccum", gl::kReturn, 1.0f);
+    CHECK(near(p.pixel(30, 20), 0x800080));
+
+    // Read into a wider picture, from the second row, the bytes of each short the other way.
+    p.clear(1, 0, 0);
+    p("glPixelStorei", gl::kPackRowLength, 4);
+    p("glPixelStorei", gl::kPackSkipRows, 1);
+    p("glPixelStorei", gl::kPackSwapBytes, 1);
+    const uint32_t to = p.memory(64);
+    p("glReadPixels", 0, 0, 1, 1, gl::kRgb, gl::kUnsignedShort565, to);
+    CHECK(p.cpu.read32(to) == 0 && p.cpu.read16(to + 8) == 0x00f8);
+
+    p("glPixelStorei", gl::kPackRowLength, 0);
+    p("glPixelStorei", gl::kPackSkipRows, 0);
+    p("glPixelStorei", gl::kPackSwapBytes, 0);
+
+    // A font's characters as lists of bitmaps.
+    p.clear();
+    CHECK(p("wglUseFontBitmapsA", p.dc, 65, 2, 1000) == 1);
+    p("glColor3f", 1.0f, 1.0f, 1.0f);
+    p("glRasterPos2i", 20, 20);
+    p("glListBase", 1000 - 65);
+    p("glCallLists", 2, gl::kUnsignedByte, p.text("AB"));
+    const std::vector<uint32_t> all = p.picture();
+    CHECK(std::count_if(all.begin(), all.end(), [](uint32_t v) { return (v & 0xffffff) != 0; }) > 20);
+    CHECK(p.numbers(gl::kCurrentRasterPosition, 4)[0] > 30);
+    CHECK(p.fine());
+}
+
+void testMore() {
+    Program p;
+    p.flat();
+    p.clear();
+    // A curve's middle: a quarter, a half and a quarter of its points.
+    p("glEnable", gl::kMap1Vertex3);
+    p("glMap1f", gl::kMap1Vertex3, 0.0f, 1.0f, 3, 3, p.floats({10, 10, 0, 20.5f, 50.5f, 0, 31, 10, 0}));
+    p("glColor3f", 1.0f, 1.0f, 1.0f);
+    p("glBegin", gl::kPoints);
+    p("glEvalCoord1f", 0.5f);
+    p("glEnd");
+    CHECK(p.pixel(20, 30) == 0xffffff && p.pixel(20, 31) == 0);
+    // A flat patch filled, its normal made for it.
+    p("glEnable", gl::kMap2Vertex3);
+    p("glEnable", gl::kAutoNormal);
+    p("glMap2f", gl::kMap2Vertex3, 0.0f, 1.0f, 3, 2, 0.0f, 1.0f, 6, 2,
+      p.floats({40, 0, 0, 60, 0, 0, 40, 20, 0, 60, 20, 0}));
+    p("glMapGrid2f", 4, 0.0f, 1.0f, 4, 0.0f, 1.0f);
+    p("glEnable", gl::kLighting);
+    p("glEnable", gl::kLight0);
+    p("glEvalMesh2", gl::kFill, 0, 4, 0, 4);
+    CHECK(near(p.pixel(50, 10), 0xd6d6d6)); // .2 of .2, and .8
+    p("glDisable", gl::kLighting);
+
+    // Selection: what's drawn within, by the names it's drawn under.
+    const uint32_t hits = p.memory(64);
+    p("glSelectBuffer", 16, hits);
+    CHECK(p("glRenderMode", gl::kSelect) == 0);
+    p("glInitNames");
+    p("glPushName", 1);
+    p.quad(0, 0, 10, 10, 0);
+    p("glLoadName", 2);
+    p.quad(100, 0, 110, 10, 0); // outside
+    p("glLoadName", 3);
+    p("glPushName", 4);
+    p.quad(0, 0, 10, 10, 1);
+    CHECK(p("glRenderMode", gl::kRender) == 2);
+    CHECK(p.cpu.read32(hits) == 1 && p.cpu.read32(hits + 12) == 1);
+    CHECK(near(float(p.cpu.read32(hits + 4)) / 4294967295.0f, 0.5f));
+    CHECK(p.cpu.read32(hits + 16) == 2 && p.cpu.read32(hits + 20) == 0 && p.cpu.read32(hits + 28) == 3 &&
+          p.cpu.read32(hits + 32) == 4);
+    // Feedback: a point's token, place and colour.
+    p("glFeedbackBuffer", 16, gl::k3dColor, hits);
+    p("glRenderMode", gl::kFeedback);
+    p("glPassThrough", 9.0f);
+    p("glBegin", gl::kPoints);
+    p("glVertex2f", 3.0f, 4.0f);
+    p("glEnd");
+    CHECK(p("glRenderMode", gl::kRender) == 10);
+    std::array<float, 10> told{};
+    std::memcpy(told.data(), p.cpu.memory().data() + hits, 40);
+    CHECK(told[0] == float(gl::kPassThroughToken) && told[1] == 9 && told[2] == float(gl::kPointToken));
+    CHECK(near(told[3], 3) && near(told[4], 4) && near(told[5], 0.5f) && near(told[6], 1));
+
+    // Coordinates made up: the texture's s from where a vertex is.
+    p.clear();
+    p("glEnable", gl::kTexture1d);
+    p("glTexParameteri", gl::kTexture1d, gl::kTextureMinFilter, gl::kNearest);
+    p("glTexParameteri", gl::kTexture1d, gl::kTextureMagFilter, gl::kNearest);
+    p("glTexImage1D", gl::kTexture1d, 0, gl::kRgb, 2, 0, gl::kBgra, gl::kUnsignedByte,
+      p.words({0xff0000ffu, 0xff00ff00u}));
+    p("glEnable", gl::kTextureGenS);
+    p("glTexGeni", gl::kS, gl::kTextureGenMode, gl::kObjectLinear);
+    p("glTexGenfv", gl::kS, gl::kObjectPlane, p.floats({1 / 64.0f, 0, 0, 0}));
+    p.quad(0, 0, 64, 48);
+    CHECK(p.pixel(31, 9) == 0x0000ff && p.pixel(32, 9) == 0x00ff00);
+    CHECK(p.fine());
+}
+
+std::vector<uint32_t> drawn(Threads threads) {
+    Program p(threads);
+    scene(p, 0);
+    return p.picture();
+}
+
+// Every picture again on the GPU, or where there's none in software.
+void testGpu() {
+    const std::vector<uint32_t> software = drawn(Threads::kOne);
+    CHECK(drawn(Threads::kAuto) == software);
+    gfx::setComputeFactory(makeSdlCompute);
+    std::string error;
+    const bool present = makeSdlCompute(error) != nullptr;
+    testPlaces(Threads::kGpu);
+    testLighting(Threads::kGpu);
+    testTextures(Threads::kGpu);
+    testPixels(Threads::kGpu);
+    const std::vector<uint32_t> gpu = drawn(Threads::kGpu);
+    gfx::setComputeFactory(nullptr);
+    int differ = 0;
+    int far = 0;
+    for (size_t i = 0; i < software.size(); ++i) {
+        differ += software[i] != gpu[i];
+        far += !near(software[i], gpu[i], 1);
+    }
+    std::printf("opengl gpu%s: %d of %zu pixels differ, %d by more than a step\n", present ? "" : " (none here)",
+                differ, software.size(), far);
+    CHECK(far == 0);
+}
+
+} // namespace
+
+static const test::Suite
+    kSuite("common.unit.opengl",
+           {
+               {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
+               {"places", [](const std::filesystem::path &) { testPlaces(Threads::kOne); }},
+               {"lighting", [](const std::filesystem::path &) { testLighting(Threads::kOne); }},
+               {"textures", [](const std::filesystem::path &) { testTextures(Threads::kOne); }},
+               {"scene", [](const std::filesystem::path &) { testScene(); }},
+               {"pixels", [](const std::filesystem::path &) { testPixels(Threads::kOne); }},
+               {"evaluators, selection, feedback", [](const std::filesystem::path &) { testMore(); }},
+               {"gpu", [](const std::filesystem::path &) { testGpu(); }},
+           });

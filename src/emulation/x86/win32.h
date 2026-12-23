@@ -622,6 +622,18 @@ public:
      * False if the window has no client area.
      */
     bool drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels);
+    /** The window a device context of GetDC's or BeginPaint's draws in; 0 for any other. */
+    static uint32_t windowOf(uint32_t dc) {
+        return dc > kWindowDeviceContexts && dc <= kWindowDeviceContexts + 0xffff ? 0x10000 | (dc & 0xffff) : 0;
+    }
+    /** A character as TextOutA draws it in a device context's font: its cell, rows from the top. */
+    struct Glyph {
+        int width = 0;
+        int height = 0;
+        int descent = 0; // rows below the baseline
+        std::vector<bool> set;
+    };
+    Glyph glyph(uint32_t dc, uint32_t character);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.

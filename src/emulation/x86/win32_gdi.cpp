@@ -354,6 +354,23 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     return true;
 }
 
+Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {
+    const auto it = _fonts.find(deviceContext(dc).font);
+    const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
+    Glyph g;
+    g.width = font::kAdvance * scale;
+    g.height = font::kLineHeight * scale;
+    g.descent = (font::kLineHeight - font::kCapHeight) * scale;
+    Surface cell;
+    cell.create(g.width, g.height, PixelFormat::kRGBA32);
+    const char text = char(character);
+    font::drawText(cell, 0, 0, {&text, 1}, {255, 255, 255}, scale);
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x)
+            g.set.push_back(cell.pixels[size_t(y * g.width + x) * 4 + 3] != 0);
+    return g;
+}
+
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
     const uint32_t dc = _nextGdiObject++;
     _deviceContexts[dc].target = std::move(bitmap);
