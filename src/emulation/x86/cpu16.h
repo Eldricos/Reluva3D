@@ -158,7 +158,7 @@ public:
     Error call(FarPointer address, const std::vector<uint16_t> &arguments, uint32_t &result);
     /** Runs from where the registers say until the program ends the run (abort()) or faults. */
     Error run();
-    /** From native code: ends the run, or the outermost call, with an error once it returns. */
+    /** From native code or an interrupt's: ends the run, or the outermost call, with an error once it returns. */
     void abort(std::string message);
     /** Asks a run on another thread to end with an error. Safe from any thread. */
     void requestStop() { _stop.store(true, std::memory_order_relaxed); }
@@ -241,6 +241,7 @@ private:
     void execute();
     void one();
     void callNative();
+    void endIfAborted();
     Error failure(const Fault &f);
 
     std::vector<uint8_t> _memory;

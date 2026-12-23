@@ -150,6 +150,14 @@ void testInstructions() {
         cpu.set16(Cpu16::AX, uint16_t(cpu.get16(Cpu16::AX) + n));
         return n == 0x21;
     };
+    // Programs end by one.
+    c.interrupt = [&, answer = c.interrupt](Cpu16 &cpu, uint8_t n) {
+        if (cpu.reg[Cpu16::AX] >> 8 != 0x4c)
+            return answer(cpu, n);
+        cpu.abort("the program ended");
+        return true;
+    };
+    CHECK(has(m.failure({0xb8, 0, 0x4c, 0xcd, 0x21, 0xcb}), "the program ended"));
     c.portIn = [](Cpu16 &, uint16_t port, int size) { return uint32_t(port * size); };
     CHECK((m.run({0xb8, 0, 0x30, 0xcd, 0x21, 0xcb}) & 0xffff) == 0x3021);
     CHECK((m.run({0xba, 0xda, 3, 0xed, 0xcb}) & 0xffff) == 0x3da * 2);

@@ -631,6 +631,7 @@ void Cpu16::farReturn(uint32_t extra) {
 void Cpu16::interruptBy(uint8_t number) {
     if (!interrupt || !interrupt(*this, number))
         fault("interrupt " + hex(number, 2) + ", which nobody answers");
+    endIfAborted();
 }
 
 // INC, DEC, and CALL, CALL FAR, JMP, JMP FAR, PUSH.
@@ -1358,10 +1359,14 @@ void Cpu16::callNative() {
     // By value: the function may add others.
     const Native function = _natives[ip].function;
     const uint16_t arguments = function(*this);
-    if (!_abort.empty())
-        fault(std::exchange(_abort, {}));
+    endIfAborted();
     _operandSize = 2;
     farReturn(arguments);
+}
+
+void Cpu16::endIfAborted() {
+    if (!_abort.empty())
+        fault(std::exchange(_abort, {}));
 }
 
 void Cpu16::abort(std::string message) {
