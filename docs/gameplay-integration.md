@@ -2118,9 +2118,10 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 ## Missing content: what a game plays without
 
 Some games can be played without part of what's on their CD, but play
-silent or with less: Discs Needed would lock them out, and two of them
-have no import to add the part with. The launcher says what's missing
-instead, and adds the game.
+silent or with less: Discs Needed would lock them out. The launcher says
+what's missing instead, and adds the game. How to choose between the two,
+and the games that still need one, are in
+[Files left on the CD](launcher-integration.md#files-left-on-the-cd).
 
 - **The rule** is the engine's (`MetaEngine::missingContent`):
   - **Birth of the Federation:** a minimum install leaves `music.snd` and

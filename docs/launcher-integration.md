@@ -24,8 +24,8 @@ say why in the game's docs where the launcher doesn't say it already.
 | [Icon](#icon) | `iconCandidates` | A generated icon | Always, where the game has one |
 | [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
 | [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
-| [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that read from their CDs |
-| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that play without some of their CD's content |
+| [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that can't be played, or finished, without files on their CDs |
+| [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that can be played, with less, without files on their CDs |
 | [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
 | [Options](#options) | `options`, `engineOptions` | None | Where the game or engine has choices |
 | [Documents](#documents) | `documents` | None | Where a manual or readme is known |
@@ -91,35 +91,65 @@ Only then does Settings offer *All <engine> Games*; an engine named for its
 one game leaves it false. *engines with several games* fails an engine with
 two games' metadata that says it runs one.
 
+### Files left on the CD
+
+Many games leave files on the CD and read them as they run, so an
+installed folder can be recognised and still be incomplete. Ask: **can the
+player play the game without those files?**
+
+| | [Discs Needed](#discs-needed) | [Missing content](#missing-content) |
+|---|---|---|
+| Can it be played without them? | No, or not to the end | Yes, with less |
+| What Reluva does | Doesn't add the folder; asks for the discs and imports the game with them | Adds the game and says what's missing |
+| Hook | `missingParts` | `missingContent` |
+| Example | Star Trek: Generations: its story and space combat are on the CDs | Clue: its music is on the CD |
+
+Either way, the engine returns a sentence or two for the player, or
+nothing when the files are all there. Look for the files wherever the
+game itself looks as it starts.
+
+**Known gaps**, still to be brought up to this:
+
+| Game | What's missing |
+|---|---|
+| Need for Speed II SE | Discs Needed: its tracks are on the CD, and it won't start without them, but Add Game takes an install alone and says nothing |
+| Need for Speed III | One or the other: its music and movies are on the CD, and Add Game doesn't say so. Import Game insists on the CD, as the game can't race without it, but that isn't recorded as checked |
+| Jedi Knight | Missing content: without its CDs' audio tracks it plays without music, and the launcher doesn't say so |
+
 ### Discs Needed
 
-`missingParts(gameId, dir, settings)`: why the game in `dir` can't be played
-from there (the files it reads from its CDs as it runs aren't there), as a
-sentence for the player; empty when it can. Search as the game does when it
-starts, and where the library entry's settings say it looks.
+`missingParts(gameId, dir, settings)` stops the player adding a game that
+would fail later, and leads them to a copy that works.
 
-- Add Game, Scan for Games and Locate Game won't take such a folder: the
-  launcher asks for the discs and imports the game with them, through
-  `planImport` and `addToImport`.
-- Developer Mode can still add the folder as it is.
-- Star Trek: Generations is the example; LEGO Island and Harbinger have
-  it too. The rules are in
+- **What the player sees:** Add Game, Scan for Games and Locate Game don't
+  take the folder. *Discs Needed* gives the engine's reason and offers
+  *Add Disc...*, which opens Import Game.
+- **What the engine does:** says why the game can't be played from `dir`,
+  looking also where the library entry's `settings` say. `planImport` and
+  `addToImport` have to be able to import the game with its discs, or *Add
+  Disc...* leads nowhere, so write the import first.
+  `ImportPlan::incomplete` holds the reason until every disc needed has
+  been added.
+- **Not for every game with a CD:** only one whose missing files stop it
+  being played, or finished: Harbinger starts from disc 1, but reads its
+  later scenes from disc 2.
+- **Developer Mode** can still add the folder as it is.
+- **Used by** Star Trek: Generations, LEGO Island and Harbinger. The rules
+  are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
 ### Missing content
 
-`missingContent(gameId, dir)`: what the game in `dir` plays without,
-though it can be played (music or movies left on the CD, modes only the
-CD has), and how to add it, as a sentence or two for the player; empty
-when nothing is missing.
+`missingContent(gameId, dir)` tells the player that what's absent is on
+the CD, not broken, and how to get it.
 
-- The game is still added. The details panel shows it under
-  Installation, as *Missing Content*, and Add Game's status line says to
-  look there.
-- Use it, not Discs Needed, for a game that can be played without what's
-  missing, or that has no import to add it with.
-- Birth of the Federation, Clue and Ultimate Yahtzee have it. The rules
-  are in
+- **What the player sees:** the game is added as usual. *Missing Content*
+  is shown under Installation in its details, and goes once the files are
+  there; Add Game's status line says to look there.
+- **What the engine does:** says what's missing (music, movies, modes only
+  the CD has) and how to add it.
+- **Used by** Birth of the Federation (music and movies), Clue (music) and
+  Ultimate Yahtzee (movies, and every mode but Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions

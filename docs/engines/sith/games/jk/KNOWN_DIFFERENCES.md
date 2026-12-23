@@ -18,7 +18,8 @@ None yet.
 
 - **Music:** from each CD's audio tracks beside its files (a cue sheet
   and its image, or ripped tracks); without them, none, as with the CD
-  missing ([README.md](README.md#using-it)).
+  missing ([README.md](README.md#using-it)). The launcher doesn't say
+  they're missing.
 - **Joysticks:** the players' game controllers, laid out as Reluva
   chooses ([joystick.md](../../../../common/x86/joystick.md)), a racing
   wheel as either. Two, as the game itself reads no more. *Calibrate
