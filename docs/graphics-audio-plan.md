@@ -45,8 +45,8 @@ the COM host does when a method isn't stood in for
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
 | Glide before `glide2x.dll` (`glide.dll`) | Glide 2.1 | `grSstVRetraceTicks`, and `sst1init.dll`, which no document describes |
 | OpenGL | OpenGL 1.1 and its era's extensions, `wgl`, GLU, GDI's pixel formats, the MiniGLs by name | NURBS, colour-index windows |
-| **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
-| **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
+| WinG, DCI | [WinG](common/x86/wing.md) for 32-bit programs; [DCI](common/x86/dciman.md)'s primary surface | DCI's offscreen and overlay surfaces |
+| **Card makers' libraries** | Glide only | [Waiting for a game](#9-wing-dci-and-the-card-makers-libraries-done): S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
 | DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |
 | **EAX** | EAX 2; EAX 1's environments | EAX 1's property sets |
 | **DirectMusic** | A player of its files, a DLS synthesizer, and [its objects](common/x86/directmusic.md) up to DirectX 7 | A program's own tools and tracks, chordmaps' chords |
@@ -205,15 +205,27 @@ the splash screen and the functions no document explains.
 Done when: a test plays a segment through DirectMusic, and a source heard
 through A3D 1 and 2 as through 3.
 
-### 9. WinG, DCI and the card makers' libraries (next)
+### 9. WinG, DCI and the card makers' libraries (done)
 
-- WinG and DCI first: small, documented by Microsoft, and on the GDI and
-  DirectDraw there is.
-- Then each card maker's library, one at a time, only when a game that
+- WinG ([wing.md](common/x86/wing.md)), on the GDI there is, and DCI
+  ([dciman.md](common/x86/dciman.md)), on DirectDraw (done; no game has
+  been tried on them yet).
+- Each card maker's library comes one at a time, only when a game that
   Reluva is to run needs it, has no other renderer as good, and an
-  allowed source describes it. The likely order: S3D, PowerSGL, ATI's 3D
-  CIF, Rendition's two, MeTaL, Matrox's MSI. Creative's CGL and the NV1's
-  come last.
+  allowed source describes it. No game in Reluva, or planned for it, is
+  known to need one, so none is in. What was found to work from, by a
+  search in December 2026:
+
+  | Library | A source to work from |
+  |---|---|
+  | S3's S3D | Its Toolkit's SDK 2.6 is said to be in public copies, unopened: whose they are, and on what terms, is to be checked first |
+  | PowerVR's PowerSGL | None found |
+  | ATI's 3D CIF | An SDK is said to be public, unopened |
+  | Rendition's RRedline | Rendition's own [programming guide](https://www2.vgamuseum.info/images/doc/rendition/pguide.pdf) |
+  | Rendition's Speedy3D | None found but a mention of its SDK |
+  | S3's MeTaL | None found |
+  | Matrox's MSI | None found |
+  | Creative's CGL, NVIDIA's for the NV1 | None found for CGL; the NV1's wasn't searched for |
 
 Done when: WinG and DCI are tested, and each other library is either in or
 has its reason here.
@@ -256,7 +268,7 @@ MIDI is next, as games with it have no music at all now.
 | Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); for `glide.dll`, 3dfx's pages at gamers.org. The licence of the 2.1.1 SDK forbids using it here |
 | EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)) and 2.0's `eax.h`; 1.0's is still to be found |
 | A3D | Aureal's [A3D 3.0 API Reference Guide](https://www.worknd.ru/a3d30ref.pdf), and the facts in the headers and guides of [its SDKs](https://github.com/sigmaco/a3d-sdk) |
-| Card makers' libraries | Not found yet, one by one in phase 9 |
+| Card makers' libraries | Listed in [phase 9](#9-wing-dci-and-the-card-makers-libraries-done) |
 
 No code or notes come from Wine, dgVoodoo, nGlide, Mesa or any other
 implementation, nor from 3dfx's released Glide source.

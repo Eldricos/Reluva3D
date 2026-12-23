@@ -777,6 +777,11 @@ public:
     void deleteDeviceContext(uint32_t dc);
     ///@}
     /**
+     * The PALETTEENTRYs last realized on a desktop of 8 bits, as animated
+     * since; empty before.
+     */
+    const std::vector<uint32_t> &systemPalette() const { return _systemPalette; }
+    /**
      * A program's drawing reaching a window through GDI: a blit (BitBlt,
      * StretchBlt, StretchDIBits) into a device context GetDC or BeginPaint
      * gave for it. The window's client area's pixels follow, 0x00rrggbb, a
@@ -936,7 +941,7 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
-    std::vector<uint32_t> _systemPalette; // PALETTEENTRYs last realized, at 8 bits a pixel
+    std::vector<uint32_t> _systemPalette; // systemPalette()'s
     uint32_t _realizedPalette = 0;        // the palette it's from
     // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,

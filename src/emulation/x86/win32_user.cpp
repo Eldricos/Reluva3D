@@ -2525,6 +2525,7 @@ void Win32Process::addUserStandIns() {
     // Device contexts.
     stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });
     stdcall(u, "ReleaseDC", 2, [](Cpu &) { return 1u; });
+    stdcall(u, "WindowFromDC", 1, [](Cpu &c) { return windowOf(c.arg(0)); });
     // GetDeviceCaps(dc, index): the desktop's.
     stdcall(g, "GetDeviceCaps", 2, [this](Cpu &c) {
         switch (c.arg(1)) {

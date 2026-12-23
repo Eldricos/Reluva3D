@@ -18,6 +18,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |
 | [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |
+| [dciman.md](dciman.md) | DCI: the screen's memory, on DirectDraw's primary surface |
 | [opengl.md](opengl.md) | OpenGL 1.1, its extensions and GLU, drawn by Direct3D's pixel code |
 | [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |

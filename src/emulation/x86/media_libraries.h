@@ -22,6 +22,7 @@ namespace reluva::x86 {
 class A3d;
 class AudioCompression;
 class CdAudio;
+class DciMan;
 class Direct3DRM;
 class DirectInput;
 class DirectMusic;
@@ -109,6 +110,7 @@ private:
     std::unique_ptr<Direct3DRM> _retainedMode; // holds _directX
     std::unique_ptr<OpenGl> _openGl;           // and this
     std::unique_ptr<WinG> _winG;
+    std::unique_ptr<DciMan> _dciMan;
     std::unique_ptr<DirectSound> _directSound;
     std::unique_ptr<DirectInput> _directInput;
     std::unique_ptr<DirectPlay> _directPlay;
