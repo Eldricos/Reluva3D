@@ -414,6 +414,15 @@ struct DirectX::State {
     // com too: a device going takes itself out.)
     bool latePending = false;
     std::map<dx::Device *, uint64_t> lateDraws;
+    /**
+     * With DirectX::DrawThreads::kGpu, the GPU drawing the devices'
+     * triangles: made when first wanted; null if there's no GPU, when
+     * DirectX::drawThreads becomes kAuto. (Before com too: a device going
+     * waits for its draws there.)
+     */
+    dx::GpuRaster *gpuRaster();
+    std::shared_ptr<dx::GpuRaster> gpu; // (shared: its type is gpu_raster.h's)
+    bool gpuTried = false;
     ComHost com;
     dx::Interfaces interfaces;
     DirectX::Frame frame;
@@ -442,14 +451,6 @@ struct DirectX::State {
     uint32_t videoUsed = 0;
     std::weak_ptr<dx::Surface> primary;
     std::shared_ptr<dx::DirectDraw> directDraw;
-    /**
-     * With DirectX::DrawThreads::kGpu, the GPU drawing the devices'
-     * triangles: made when first wanted; null if there's no GPU, when
-     * DirectX::drawThreads becomes kAuto.
-     */
-    dx::GpuRaster *gpuRaster();
-    std::shared_ptr<dx::GpuRaster> gpu; // (shared: its type is gpu_raster.h's)
-    bool gpuTried = false;
     // Direct3D 1 and 2's handles, which the program passes in render states
     // and execute buffers: textures (D3DTEXTUREHANDLE) and materials
     // (D3DMATERIALHANDLE), from 1.
