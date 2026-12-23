@@ -60,4 +60,4 @@ numbered from `(n - 1) x 16`.
 
 ## Used by
 
-- `reluva-tool ne-info`.
+- The launcher, for a 16-bit program's [icon](graphics/icons.md).

@@ -2,13 +2,17 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/game_icon.h"
+
 #include "common/fs.h"
+#include "common/ne.h"
+#include "image/icon.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <fstream>
 #include <map>
 #include <optional>
+#include <span>
 
 namespace reluva {
 namespace {
@@ -36,75 +40,28 @@ Bytes read(const std::filesystem::path &path) {
         return {};
     return b;
 }
-bool iconBitmap(const Bytes &b, image::Image &out) {
-    // PNG-compressed icon resources are common in newer executables.
-    if (fits(b, 0, 24) && b[0] == 0x89 && b[1] == 'P') {
-        auto be = [&](size_t p) {
-            return (uint32_t(b[p]) << 24) | (uint32_t(b[p + 1]) << 16) | (uint32_t(b[p + 2]) << 8) | b[p + 3];
-        };
-        return be(16) <= 256 && be(20) <= 256 && !image::decode(b, out);
-    }
-    const size_t header = u32(b, 0);
-    const unsigned w = u32(b, 4);
-    const unsigned doubled = u32(b, 8);
-    const unsigned depth = u16(b, 14);
-    if (header < 40 || !fits(b, 0, header) || !w || w > 256 || !doubled || doubled > 512 || doubled % 2 ||
-        u16(b, 12) != 1 || u32(b, 16) != 0 || (depth != 1 && depth != 4 && depth != 8 && depth != 24 && depth != 32))
-        return false;
-    const unsigned h = doubled / 2;
-    const unsigned colors = depth <= 8 ? (u32(b, 32) ? u32(b, 32) : 1u << depth) : 0;
-    if (colors > 256)
-        return false;
-    const size_t pixels = header + colors * 4;
-    const size_t stride = ((w * depth + 31) / 32) * 4;
-    const size_t maskStride = ((w + 31) / 32) * 4;
-    if (!fits(b, pixels, stride * h))
-        return false;
-    const size_t mask = pixels + stride * h;
-    const bool hasMask = fits(b, mask, maskStride * h);
-    if (!hasMask && depth != 32)
-        return false;
-    bool alpha = false;
-    if (depth == 32)
-        for (unsigned y = 0; y < h; ++y)
-            for (unsigned x = 0; x < w; ++x)
-                alpha |= b[pixels + y * stride + x * 4 + 3] != 0;
-    image::Image img;
-    img.w = int(w);
-    img.h = int(h);
-    img.rgba.resize(size_t(w) * h * 4);
-    for (unsigned y = 0; y < h; ++y)
-        for (unsigned x = 0; x < w; ++x) {
-            const size_t row = pixels + (h - 1 - y) * stride;
-            size_t p = row + x * (depth / 8);
-            if (depth <= 8) {
-                unsigned index = depth == 8   ? b[row + x]
-                                 : depth == 4 ? (b[row + x / 2] >> (x % 2 ? 0 : 4)) & 15
-                                              : (b[row + x / 8] >> (7 - x % 8)) & 1;
-                if (index >= colors)
-                    return false;
-                p = header + index * 4;
-            }
-            auto *dst = img.pixel(int(x), int(y));
-            dst[0] = b[p + 2];
-            dst[1] = b[p + 1];
-            dst[2] = b[p];
-            dst[3] = alpha ? b[p + 3] : 255;
-            if (hasMask && (b[mask + (h - 1 - y) * maskStride + x / 8] & (0x80 >> (x % 8))))
-                dst[3] = 0;
-        }
-    out = std::move(img);
-    return true;
-}
 void consider(const Bytes &b, size_t p, size_t n, image::Image &best) {
     if (!n || n > 1024 * 1024 || !fits(b, p, n))
         return;
-    image::Image img;
-    if (iconBitmap(Bytes(b.begin() + static_cast<Bytes::difference_type>(p),
-                         b.begin() + static_cast<Bytes::difference_type>(p + n)),
-                   img) &&
-        img.w * img.h > best.w * best.h)
-        best = std::move(img);
+    image::Icon icon;
+    if (!image::decodeIcon(std::span(b).subspan(p, n), icon) && icon.picture.w * icon.picture.h > best.w * best.h)
+        best = std::move(icon.picture);
+}
+// The first usable icon group's largest picture, as peIcon has it.
+bool neIcon(const Bytes &b, image::Image &out) {
+    NeImage ne;
+    if (parseNe(b, ne))
+        return false;
+    for (const NeImage::Resource &group : ne.resources) {
+        if (!group.type.is(kResourceGroupIcon))
+            continue;
+        for (const uint16_t id : image::readIconGroup(neResourceData(b, group)))
+            if (const NeImage::Resource *icon = ne.find(kResourceIcon, id))
+                consider(b, icon->offset, icon->size, out);
+        if (out.w)
+            return true;
+    }
+    return false;
 }
 bool peIcon(const Bytes &b, image::Image &out) {
     if (!fits(b, 0, 64) || u16(b, 0) != 0x5a4d)
@@ -207,7 +164,7 @@ bool decodeGameIcon(const std::filesystem::path &file, image::Image &out) {
     if (b.empty())
         return false;
     if (u16(b, 0) == 0x5a4d)
-        return peIcon(b, out);
+        return peIcon(b, out) || neIcon(b, out);
     if (fits(b, 0, 6) && u16(b, 0) == 0 && u16(b, 2) == 1) {
         const unsigned count = u16(b, 4);
         if (!fits(b, 6, size_t(count) * 16))
@@ -221,7 +178,8 @@ bool decodeGameIcon(const std::filesystem::path &file, image::Image &out) {
     if (b.size() > 1024 * 1024)
         return false;
     // Only bounded PNG and icon bitmap payloads are accepted here.
-    return iconBitmap(b, out);
+    consider(b, 0, b.size(), out);
+    return out.w != 0;
 }
 bool discoverGameIcon(const std::filesystem::path &folder, const std::vector<std::string> &candidates,
                       image::Image &out) {

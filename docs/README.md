@@ -33,7 +33,8 @@ Laid out as `src/common/` is, a page per component:
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; and Windows' picture formats:
-  [bitmaps](common/graphics/bitmaps.md).
+  [bitmaps](common/graphics/bitmaps.md),
+  [icons and cursors](common/graphics/icons.md).
 - **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)

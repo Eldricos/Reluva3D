@@ -1,16 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The file formats of Windows 3.1: 16-bit executables (NE) and their resources.
+// The file formats of Windows 3.1: 16-bit executables (NE) and their
+// resources, and icons and cursors.
 //
 //   reluva-tests common.unit.windows_formats
 
 #include "common/ne.h"
+#include "gui/game_icon.h"
+#include "image/icon.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -143,9 +148,66 @@ void testNe() {
     CHECK(parseNe({'M', 'Z'}, ne) && ne.resources.empty());
 }
 
+// A 2 x 2 icon of 16 colours: red, white / black, black, its mask see-through
+// on the right, so that the white pixel inverts the screen.
+std::vector<uint8_t> smallIcon() {
+    Builder b;
+    b.u32(40).u32(2).u32(4).u16(1).u16(4);
+    b.u32(0).u32(0).u32(0).u32(0).u32(0).u32(0);
+    for (int i = 0; i < 16; ++i)
+        b.u32(i == 1 ? 0xff0000 : i == 15 ? 0xffffff : 0);
+    b.u32(0x00).u32(0x1f); // bottom row first
+    b.u32(0x40).u32(0x40);
+    return b.bytes;
+}
+
+void testIcons(const std::filesystem::path &tmp) {
+    const auto data = smallIcon();
+    image::Icon icon;
+    CHECK(!image::decodeIcon(data, icon) && icon.picture.w == 2 && icon.picture.h == 2 && icon.bits == 4);
+    CHECK(icon.picture.pixel(0, 0)[0] == 255 && icon.picture.pixel(0, 0)[1] == 0 && icon.picture.pixel(0, 0)[3] == 255);
+    CHECK(icon.picture.pixel(1, 0)[3] == 0 && icon.picture.pixel(1, 1)[3] == 0);
+    CHECK(icon.inverts == std::vector<uint8_t>({0, 1, 0, 0}));
+    const Cursor cursor = icon.cursor();
+    CHECK(cursor.w == 2 && cursor.rgba[4] == 0 && cursor.rgba[7] == 255 && cursor.rgba[15] == 0);
+    for (size_t size = 0; size < data.size(); ++size)
+        CHECK(image::decodeIcon(std::span(data).first(size), icon));
+
+    // A cursor resource starts with its hotspot.
+    Builder resource;
+    resource.u16(1).u16(2).add(data);
+    CHECK(!image::decodeCursorResource(resource.bytes, icon) && icon.hotX == 1 && icon.hotY == 2);
+
+    // A CUR file, its second entry past the end.
+    Builder file;
+    file.u16(0).u16(2).u16(2);
+    file.u8(2).u8(2).u16(0).u16(1).u16(0).u32(uint32_t(data.size())).u32(38);
+    file.u8(2).u8(2).u16(0).u16(1).u16(0).u32(uint32_t(data.size())).u32(0xfffffff0);
+    file.add(data);
+    std::vector<image::Icon> icons;
+    CHECK(!image::readIconFile(file.bytes, icons) && icons.size() == 1 && icons[0].hotX == 1);
+    CHECK(image::readIconFile(std::span(file.bytes).first(40), icons) && icons.empty());
+
+    // The launcher finds a 16-bit program's icon through its group.
+    Builder group;
+    group.u16(0).u16(1).u16(1);
+    group.u8(2).u8(2).u8(16).u8(0).u16(1).u16(4).u32(uint32_t(data.size())).u16(7);
+    CHECK(image::readIconGroup(group.bytes) == std::vector<uint16_t>{7});
+    CHECK(image::readIconGroup(std::span(group.bytes).first(19)).empty());
+    const auto program = neFile({{kResourceIcon, 7, data}, {kResourceGroupIcon, 1, group.bytes}});
+    const auto path = tmp / "game.bin";
+    {
+        std::ofstream out(path, std::ios::binary);
+        out.write(reinterpret_cast<const char *>(program.data()), std::streamsize(program.size()));
+    }
+    image::Image found;
+    CHECK(decodeGameIcon(path, found) && found.w == 2 && found.pixel(0, 0)[0] == 255);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.windows_formats",
                                         {
                                             {"16-bit executables", [](const std::filesystem::path &) { testNe(); }},
+                                            {"icons and cursors", testIcons},
                                         });
