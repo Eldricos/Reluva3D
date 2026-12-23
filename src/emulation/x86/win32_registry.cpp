@@ -7,11 +7,18 @@
 // COM objects come from the engine (createComObject); without it, no class
 // is registered.
 
+#include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
+#include "common/text.h"
+
+#include <algorithm>
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace reluva::x86 {
 
@@ -56,6 +63,11 @@ std::string guid(Cpu &c, uint32_t p) {
                   c.read16(p + 6), c.read8(p + 8), c.read8(p + 9), c.read8(p + 10), c.read8(p + 11), c.read8(p + 12),
                   c.read8(p + 13), c.read8(p + 14), c.read8(p + 15));
     return buf;
+}
+
+// Whether a value of a type is text: REG_SZ, REG_EXPAND_SZ, REG_MULTI_SZ.
+bool isText(uint32_t type) {
+    return type == kRegSz || type == 2 || type == 7;
 }
 
 } // namespace
@@ -290,6 +302,199 @@ void Win32Process::addRegistryStandIns() {
         if (!createComObject)
             return kClassNotRegistered;
         return createComObject(guid(c, c.arg(0)), guid(c, c.arg(3)), out);
+    });
+}
+
+// provideXpCalls' part: the UTF-16 forms, and what else is asked of keys.
+// A value's text is kept as Windows-1252, as the narrow calls write it.
+void Win32Process::addXpRegistryCalls() {
+    const char *a = "ADVAPI32.dll";
+    addWide(a, "RegOpenKey", "-s-");
+    addWide(a, "RegOpenKeyEx", "-s---");
+    addMissing(a, "RegCreateKeyA", 3, [this, a](Cpu &c) {
+        return callStandIn(a, "RegCreateKeyExA", {c.arg(0), c.arg(1), 0, 0, 0, 0, 0, c.arg(2), 0});
+    });
+    addWide(a, "RegCreateKey", "-s-");
+    addWide(a, "RegCreateKeyEx", "-s-s-----");
+    addWide(a, "RegDeleteKey", "-s");
+    addMissing(a, "RegFlushKey", 1, [](Cpu &) { return 0u; });
+
+    const auto pathOf = [this](uint32_t key) -> std::string {
+        if (const char *root = rootName(key))
+            return root;
+        const auto it = _openKeys.find(key);
+        const auto found = it == _openKeys.end() ? _registry.end() : _registry.find(it->second);
+        return found == _registry.end() ? std::string() : found->second.path;
+    };
+    addMissing(a, "RegDeleteValueA", 2, [this, pathOf](Cpu &c) {
+        const std::string path = pathOf(c.arg(0));
+        if (path.empty())
+            return kErrorInvalidHandle;
+        const std::string name = c.arg(1) ? lower(c.string(c.arg(1))) : std::string();
+        const auto key = _registry.find(lower(path));
+        if (key == _registry.end() ||
+            !std::erase_if(key->second.values, [&](const auto &value) { return lower(value.first) == name; }))
+            return kErrorFileNotFound;
+        return 0u;
+    });
+    addWide(a, "RegDeleteValue", "-s");
+
+    // The names of the keys straight under a key.
+    const auto keysUnder = [this](const std::string &path) {
+        std::vector<std::string> names;
+        const std::string prefix = lower(path) + "\\";
+        for (auto it = _registry.lower_bound(prefix); it != _registry.end() && it->first.starts_with(prefix); ++it)
+            if (it->first.find('\\', prefix.size()) == std::string::npos)
+                names.push_back(it->second.path.substr(prefix.size()));
+        return names;
+    };
+    // A key's name by its number, into `room` characters.
+    const auto enumKey = [pathOf, keysUnder](Cpu &c, uint32_t out, uint32_t room, bool wide, uint32_t &length) {
+        const std::string path = pathOf(c.arg(0));
+        if (path.empty())
+            return kErrorInvalidHandle;
+        const std::vector<std::string> names = keysUnder(path);
+        if (c.arg(1) >= names.size())
+            return kErrorNoMoreItems;
+        const std::string &name = names[c.arg(1)];
+        length = uint32_t(name.size());
+        if (room <= length || !(wide ? writeWide(c, out, name, room) : c.writeString(out, name, room)))
+            return kErrorMoreData;
+        return 0u;
+    };
+    for (const bool wide : {false, true}) {
+        const std::string suffix = wide ? "W" : "A";
+        // RegEnumKey(key, index, name out, room)
+        addMissing(a, "RegEnumKey" + suffix, 4, [enumKey, wide](Cpu &c) {
+            uint32_t length = 0;
+            return enumKey(c, c.arg(2), c.arg(3), wide, length);
+        });
+        // RegEnumKeyEx(key, index, name out, room (the length out),
+        // reserved, class out, its room, last written): keys have no class
+        // and no time here.
+        addMissing(a, "RegEnumKeyEx" + suffix, 8, [enumKey, wide](Cpu &c) {
+            uint32_t length = 0;
+            const uint32_t result = enumKey(c, c.arg(2), c.read32(c.arg(3)), wide, length);
+            if (result)
+                return result;
+            c.write32(c.arg(3), length);
+            if (c.arg(6)) {
+                if (c.arg(5) && c.read32(c.arg(6)))
+                    wide ? c.write16(c.arg(5), 0) : c.write8(c.arg(5), 0);
+                c.write32(c.arg(6), 0);
+            }
+            if (c.arg(7)) {
+                c.write32(c.arg(7), 0);
+                c.write32(c.arg(7) + 4, 0);
+            }
+            return 0u;
+        });
+        // RegQueryInfoKey(key, class, class room, reserved, keys, longest
+        // key's name, longest class, values, longest value's name, longest
+        // value, security descriptor, last written)
+        addMissing(a, "RegQueryInfoKey" + suffix, 12, [this, pathOf, keysUnder, wide](Cpu &c) {
+            const std::string path = pathOf(c.arg(0));
+            if (path.empty())
+                return kErrorInvalidHandle;
+            uint32_t longestKey = 0;
+            const std::vector<std::string> names = keysUnder(path);
+            for (const std::string &name : names)
+                longestKey = std::max(longestKey, uint32_t(name.size()));
+            uint32_t count = 0;
+            uint32_t longestName = 0;
+            uint32_t longestData = 0;
+            if (const auto key = _registry.find(lower(path)); key != _registry.end())
+                for (const auto &[name, value] : key->second.values) {
+                    ++count;
+                    longestName = std::max(longestName, uint32_t(name.size()));
+                    longestData =
+                        std::max(longestData, uint32_t(value.second.size()) * (wide && isText(value.first) ? 2 : 1));
+                }
+            const std::pair<int, uint32_t> answers[] = {{2, 0},           {4, uint32_t(names.size())},
+                                                        {5, longestKey},  {6, 0},
+                                                        {7, count},       {8, longestName},
+                                                        {9, longestData}, {10, 0}};
+            if (c.arg(1) && c.arg(2) && c.read32(c.arg(2)))
+                wide ? c.write16(c.arg(1), 0) : c.write8(c.arg(1), 0);
+            for (const auto &[argument, answer] : answers)
+                if (c.arg(argument))
+                    c.write32(c.arg(argument), answer);
+            if (c.arg(11)) {
+                c.write32(c.arg(11), 0);
+                c.write32(c.arg(11) + 4, 0);
+            }
+            return 0u;
+        });
+    }
+
+    // Values, their data narrowed and widened where it's text. A string may
+    // hold NULs (REG_MULTI_SZ), so it goes by its size.
+    addMissing(a, "RegSetValueExW", 6, [this, a](Cpu &c) {
+        Scratch scratch(*this);
+        const uint32_t name = c.arg(1) ? scratch.text(wideString(c, c.arg(1))) : 0;
+        uint32_t data = c.arg(4);
+        uint32_t size = c.arg(5);
+        if (isText(c.arg(3)) && c.valid(data, size)) {
+            size /= 2;
+            const uint32_t narrow = scratch.block(size);
+            for (uint32_t i = 0; i < size; ++i)
+                c.write8(narrow + i, text::toWindows1252(c.read16(data + 2 * i)));
+            data = narrow;
+        }
+        return callStandIn(a, "RegSetValueExA", {c.arg(0), name, c.arg(2), c.arg(3), data, size});
+    });
+    const auto giveData = [](Cpu &c, uint32_t type, uint32_t narrow, uint32_t size, uint32_t out, uint32_t sizeAt) {
+        const uint32_t unit = isText(type) ? 2 : 1;
+        const uint32_t room = sizeAt ? c.read32(sizeAt) : 0;
+        if (sizeAt)
+            c.write32(sizeAt, size * unit);
+        if (!out)
+            return 0u;
+        if (room < size * unit || !c.valid(out, size * unit))
+            return kErrorMoreData;
+        for (uint32_t i = 0; i < size; ++i)
+            unit == 2 ? c.write16(out + 2 * i, text::fromWindows1252(c.read8(narrow + i)))
+                      : c.write8(out + i, c.read8(narrow + i));
+        return 0u;
+    };
+    addMissing(a, "RegQueryValueExW", 6, [this, a, giveData](Cpu &c) {
+        Scratch scratch(*this);
+        const uint32_t name = c.arg(1) ? scratch.text(wideString(c, c.arg(1))) : 0;
+        const uint32_t type = scratch.block(4);
+        const uint32_t size = scratch.block(4);
+        if (const uint32_t error = callStandIn(a, "RegQueryValueExA", {c.arg(0), name, 0, type, 0, size}))
+            return error;
+        const uint32_t data = scratch.block(c.read32(size));
+        if (const uint32_t error = callStandIn(a, "RegQueryValueExA", {c.arg(0), name, 0, type, data, size}))
+            return error;
+        if (c.arg(3))
+            c.write32(c.arg(3), c.read32(type));
+        return giveData(c, c.read32(type), data, c.read32(size), c.arg(4), c.arg(5));
+    });
+    // RegEnumValueW(key, index, name out, room, reserved, type, data, size)
+    addMissing(a, "RegEnumValueW", 8, [this, a, giveData](Cpu &c) {
+        constexpr uint32_t kNameRoom = 0x4000;
+        Scratch scratch(*this);
+        const uint32_t name = scratch.block(kNameRoom);
+        const uint32_t length = scratch.block(4);
+        const uint32_t type = scratch.block(4);
+        const uint32_t size = scratch.block(4);
+        c.write32(length, kNameRoom);
+        if (const uint32_t error =
+                callStandIn(a, "RegEnumValueA", {c.arg(0), c.arg(1), name, length, 0, type, 0, size}))
+            return error;
+        const uint32_t data = scratch.block(c.read32(size));
+        c.write32(length, kNameRoom);
+        if (const uint32_t error =
+                callStandIn(a, "RegEnumValueA", {c.arg(0), c.arg(1), name, length, 0, type, data, size}))
+            return error;
+        const uint32_t room = c.read32(c.arg(3));
+        if (room <= c.read32(length) || !writeWide(c, c.arg(2), c.string(name, kNameRoom), room))
+            return kErrorMoreData;
+        c.write32(c.arg(3), c.read32(length));
+        if (c.arg(5))
+            c.write32(c.arg(5), c.read32(type));
+        return c.arg(7) || c.arg(6) ? giveData(c, c.read32(type), data, c.read32(size), c.arg(6), c.arg(7)) : 0u;
     });
 }
 

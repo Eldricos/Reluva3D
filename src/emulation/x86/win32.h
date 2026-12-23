@@ -199,6 +199,15 @@ public:
      * variable's, in the process's memory) instead of a function's.
      */
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
+    /**
+     * Stands in for more calls, which programs of Windows XP's early years
+     * make: the UTF-16 forms of those there, 64-bit sizes, monitors, the
+     * keyboard's layout and the like (docs/common/x86/windows.md). What's
+     * supplied already is kept, and the forms go by it, so it's for after
+     * addDrive(), useHostThreads() and the engine's own, and before the
+     * program is loaded.
+     */
+    void provideXpCalls();
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
@@ -815,6 +824,27 @@ private:
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
+    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp).
+    void addXpProcessCalls();
+    void addXpTextCalls();
+    void addXpFileCalls();
+    void addXpUserCalls();
+    void addXpKeyboardCalls();
+    void addXpDisplayCalls();
+    void addXpRegistryCalls();
+    void addXpLibraryCalls();
+    // A stand-in, unless one is there already.
+    void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
+    // `name` as another name for the stand-in `as`, where that's there and `name` isn't.
+    void addSame(const std::string &dll, const std::string &name, const std::string &as);
+    // The UTF-16 twin (base + "W") of a call with narrow text (base + "A"),
+    // where that's there. `shape` has a letter for each argument: 's' text
+    // in, 'o' text out ('l' a list of strings), 'n' the room for it in
+    // characters, '-' anything else.
+    void addWide(const std::string &dll, const std::string &base, const std::string &shape);
+    // Calls the program's function, or a stand-in by name; a failure ends the run.
+    uint32_t callGuest(uint32_t address, const std::vector<uint32_t> &args);
+    uint32_t callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args);
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();

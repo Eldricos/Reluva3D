@@ -2,7 +2,7 @@
 
 ## What it is
 
-`src/emulation/x86/win32*.cpp`, `msvcrt.cpp` and `com.cpp`: a Windows
+`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp` and `com.cpp`: a Windows
 process for programs run in the [x86 emulator](README.md), with stand-ins
 for the parts of Windows and the C runtime they call. DirectX, A3D and the
 C++ library have pages of their own ([directx.md](directx.md),
@@ -405,10 +405,77 @@ executable's entry point on the main thread until it ends the process.
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
 
+### Windows XP's calls (`provideXpCalls`)
+
+Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
+call more than the above. `Win32Process::provideXpCalls` adds what they
+commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
+`win32_registry.cpp`). An engine asks for it, after `addDrive`,
+`useHostThreads` and stand-ins of its own, and before it loads the
+program. Unasked, an import still says it's missing, and the addresses
+the engine tests' records hold stay as they are. No engine asks for it yet.
+
+- **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
+  text in code page 1252 ('?' for what that lacks), so both do the same.
+  A form whose twin isn't there isn't added: without drives there's no
+  `GetFullPathNameW`.
+- **The C runtime's start-up:** `GetStartupInfoW`, `GetCommandLineW`,
+  `HeapSetInformation`, `InitializeCriticalSectionAndSpinCount`,
+  `InterlockedCompareExchange` and the singly linked lists,
+  `EncodePointer` (which changes nothing), `IsProcessorFeaturePresent` (as
+  `CPUID` says: no SSE), `GetSystemTimeAsFileTime`. `FlsAlloc` isn't
+  there, as Windows XP hasn't got it (it came with Vista); a runtime asks
+  for it by name and uses `TlsAlloc` instead, which needs host threads.
+- **The system:** `GetVersionExW` and `VerifyVersionInfo` (Windows XP
+  with no service pack), `GlobalMemoryStatusEx`, affinity masks for the
+  one processor, a priority class that's only kept, English (United
+  States) as every default language, and the user's name, `User`.
+- **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
+  `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
+  `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
+  `WritePrivateProfileString`, which writes the INI file at once.
+  `SetFileTime` and `LockFile` are accepted and do nothing.
+- **Windows:** classes unregistered and their fields read and set,
+  `SetWindowPlacement`, `EnumWindows`, `SendMessageTimeout` (which never
+  times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
+  `WM_SETTEXT` and `WM_GETTEXT` is turned from and to UTF-16 by
+  `SendMessageW`; a window procedure of the program's sees it, and the
+  names in `WM_CREATE`'s structure, as code page 1252. No other message's
+  text is turned (a list box's strings, say).
+- **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
+  never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
+  `LoadCursorA` do; for bitmaps and files it fails, saying so to
+  `output`.
+- **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
+  windows. `EnumDisplaySettings` lists 640x480, 800x600, 1024x768,
+  1280x1024 and 1600x1200, at 8, 16 and 32 bits and 60 Hz: Reluva's own
+  choice, as is the display's description, `Reluva`.
+- **The keyboard:** the US layout, whatever the host's: `MapVirtualKey`,
+  `GetKeyNameText`, `ToAscii`, `ToUnicode`, `VkKeyScan`. Of the keys
+  typed with Ctrl, only letters give a character. A keypad's scan code
+  gives `MapVirtualKey` the key it is without Num Lock *(inferred)*.
+- **The registry:** keys enumerated and described (`RegEnumKeyEx`,
+  `RegQueryInfoKey`), in the order of their names, and values deleted.
+  Text is kept as code page 1252 whichever form wrote it. The engine
+  isn't told of a deletion.
+- **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
+  memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
+  there's no input method.
+
+Not there yet: raw input, the clipboard, waitable timers and timer
+queues, completion ports, the lists of processes, files' version
+information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
+running a file by the shell (`ShellExecute`), and XInput.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's published API documentation,
-  each function as it's documented.
+  each function as it's documented. For Windows XP's calls, the numbers
+  of arguments were checked against the Windows SDK's x86 import
+  libraries (`_Name@bytes`), and the structures' layouts and constants
+  are from its headers. The keys' names are facts read from the US layout
+  in Microsoft's published driver samples (`kbdus.c`, of about 2000);
+  Windows XP's own haven't been compared.
 
 - **How it's checked:** the tests (`common.unit.windows`) call the
   stand-ins as a program would.
@@ -469,6 +536,12 @@ executable's entry point on the main thread until it ends the process.
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
   - [MCIWnd](mciwnd.md) playing a movie.
+- `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
+  `provideXpCalls`: that it replaces nothing and adds nothing unasked;
+  the version and its comparison; text; files, INI files and times, with
+  and without drives; the registry's two forms; windows, the display's
+  modes and monitor; the keyboard; and paths. No program has run on it
+  yet.
 
 ## Used by
 
