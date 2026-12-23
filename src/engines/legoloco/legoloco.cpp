@@ -13,8 +13,13 @@
 #include "common/meeting.h"
 #include "common/portmap.h"
 #include "common/settings.h"
+#include "common/verify.h"
+#include "engines/legoloco/formats/resource_file.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cstdio>
+#include <fstream>
 #include <memory>
 #include <string>
 #include <vector>
@@ -59,6 +64,58 @@ const std::vector<GameVariant> kVariants = {
      {{"Exe/Loco.exe", "695dd274531337b1b600fd55f8f51482", 1117696},
       {"art-res/resource.RFH", "e7f73852368fbd30ca42b6d527b25242", 85647}}},
 };
+
+// The same files by name alone, for Verify Game Files on a copy whose
+// hashes aren't kVariants' (another release, or files damaged): then
+// only being there is checked.
+const std::vector<GameVariant> kFallback = {
+    {"legoloco",
+     "LEGO Loco (unknown release)",
+     "",
+     "windows",
+     {{"Exe/Loco.exe", "", -1}, {"art-res/resource.RFH", "", -1}}},
+};
+
+// The language the installer chose, from Exe/LEGO.INI's `[Locale]
+// Language=` (ENGLISH, GERMAN...: the nine words loco.exe holds), as a
+// language code; "" where it says none, as on the CD.
+std::string installedLanguage(const std::filesystem::path &dir) {
+    const auto ini = fs::findFile(dir, "Exe/LEGO.INI");
+    if (!ini)
+        return {};
+    std::ifstream in(*ini);
+    const auto lower = [](std::string s) {
+        std::transform(s.begin(), s.end(), s.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+        return s;
+    };
+    const auto trim = [](std::string s) {
+        const auto space = [](unsigned char c) { return std::isspace(c) != 0; };
+        s.erase(std::find_if_not(s.rbegin(), s.rend(), space).base(), s.end());
+        s.erase(s.begin(), std::find_if_not(s.begin(), s.end(), space));
+        return s;
+    };
+    static const std::vector<std::pair<std::string, std::string>> kCodes = {
+        {"danish", "da"},  {"dutch", "nl"},     {"english", "en"}, {"french", "fr"}, {"german", "de"},
+        {"italian", "it"}, {"norwegian", "no"}, {"spanish", "es"}, {"swedish", "sv"}};
+    bool locale = false;
+    std::string line;
+    while (std::getline(in, line)) {
+        line = trim(line);
+        if (!line.empty() && line.front() == '[') {
+            locale = lower(line) == "[locale]";
+            continue;
+        }
+        const size_t eq = line.find('=');
+        if (!locale || eq == std::string::npos || lower(trim(line.substr(0, eq))) != "language")
+            continue;
+        const std::string word = lower(trim(line.substr(eq + 1)));
+        for (const auto &[name, code] : kCodes)
+            if (word == name)
+                return code;
+        return {};
+    }
+    return {};
+}
 
 /**
  * The game running: its own program, loco.exe (Player), its frames shown
@@ -135,7 +192,6 @@ private:
             _sys.setMouseCursorVisible(pointerShown);
         };
         screen();
-        _sys.setWindowTitle("Reluva - " + _target.description);
         _sys.updateScreen(_screen); // black while it starts
         std::vector<uint32_t> pixels;
         while (true) {
@@ -260,24 +316,79 @@ public:
     const char *name() const override { return "LEGO Loco"; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+        auto found = detectFromTable(id(), kVariants, dir);
+        const std::string language = installedLanguage(dir);
+        for (auto &game : found)
+            if (!language.empty())
+                game.language = language;
+        return found;
+    }
+
+    // The program's own icon (the LEGO logo), then the LEGO.ICO the CD and
+    // an install keep in art-res/cursors and at their root.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId != id())
+            return {};
+        return {"Exe/Loco.exe", "art-res/cursors/LEGO.ICO", "LEGO.ICO"};
+    }
+
+    // The language comes with detection, from Exe/LEGO.INI; the version
+    // only where the files are there to say it.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != id())
+            return {};
+        return {"LEGO Loco", "", detect(dir).empty() ? "" : "1.0.18.2", ""};
+    }
+
+    // What loco.exe can't start or play without: the program and resource
+    // file detection knows by hash, the resource file read back whole, the
+    // date-based surprises, and the movies and music it plays. Not the layouts, the
+    // screen saver's boards or the post bag, which a player's own games
+    // change.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        auto files = releaseChecks(kVariants, kFallback, gameId, dir);
+        const FileTest resources = archiveTest([](const std::filesystem::path &rfd, std::unique_ptr<Archive> &out) {
+            auto file = std::make_unique<ResourceFile>();
+            Error err = file->open(rfd.parent_path());
+            out = std::move(file);
+            return err;
+        });
+        files.push_back({"art-res/resource.RFD", resources});
+        for (const char *name : {"art-res/EE.INI", "Video/LocoIntr.avi", "art-res/video/IgSpin.avi",
+                                 "art-res/video/legospin.avi", "art-res/video/music.wav"})
+            files.push_back({name, {}});
+        return verifyFiles(dir, files);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != id())
+            return caps;
+        // LEGO.INI has a mouse setting, no keys; there's no controls menu.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "The game loads its layouts from its own menu; Reluva can't start it in one.";
+        caps.pauseRestriction = "The game has no pause of its own, and a network game's other players can't be "
+                                "stopped.";
+        caps.fpsRestriction = "The game keeps its own pace, a step every 28 milliseconds; a frame cap wouldn't "
+                              "change how fast it plays.";
+        return caps;
     }
 
     std::vector<GameOption> engineOptions() const override {
         return {{kDesktop,
-                 "Screen size",
+                 "Screen Size",
                  "The size of the game's screen. It was made for 1024 by 768, where its boards fit; at 800 by\n"
                  "600 they scroll; at 1280 by 1024 the board is bigger, the layouts in its middle.",
                  true,
-                 {{"1024x768", "1024 by 768"}, {"800x600", "800 by 600"}, {"1280x1024", "1280 by 1024"}}},
+                 {{"1024x768", "1024 × 768"}, {"800x600", "800 × 600"}, {"1280x1024", "1280 × 1024"}}},
                 {kFont,
-                 "Text font",
+                 "Text Font",
                  "The font the game's text is drawn in. It asks for Arial: your own, where it's installed, is\n"
                  "as the original; Liberation Sans, built in, is as wide.",
                  true,
-                 {{"arial", "Arial if installed"}, {"liberation", "Liberation Sans"}}},
+                 {{"arial", "Arial If Installed"}, {"liberation", "Liberation Sans"}}},
                 {kColours,
-                 "Windows colours",
+                 "Windows Colours",
                  "Windows' own colours, where the game shows them (the name box's selection, the window's\n"
                  "frame): Windows 98's, of the game's time, or Windows XP's.",
                  true,
@@ -287,20 +398,20 @@ public:
                  "The game dresses for the time of year: Easter in April, the desert in June, Halloween,\n"
                  "winter and Christmas in December. Choose one to have it whatever the date.",
                  true,
-                 {{"", "As the date says"},
+                 {{"", "As the Date Says"},
                   {"Easter", "Easter"},
                   {"Desert", "Desert"},
                   {"Halloween", "Halloween"},
                   {"Winter", "Winter"},
                   {"XMas", "Christmas"}}},
                 {kFindOriginal,
-                 "Find games of the original on Windows",
+                 "Find Games of the Original on Windows",
                  "Also find network games hosted by the original LEGO Loco, on Windows, and let it join\n"
-                 "yours, by DirectPlay's own protocol. Not yet tried against Windows itself.",
+                 "yours, by DirectPlay's own protocol. Not yet seen working against Windows itself.",
                  false,
                  {}},
                 {kMapPort,
-                 "Open the port on the router when hosting",
+                 "Open the Port on the Router When Hosting",
                  "When hosting a network game, ask the router (UPnP or NAT-PMP) to pass the game's port on to\n"
                  "this computer, so players across the Internet can reach it directly.",
                  true,

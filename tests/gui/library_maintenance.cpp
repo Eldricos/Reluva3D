@@ -270,6 +270,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
                                                             {"legoisland", "legoisland"},
+                                                            {"legoloco", "legoloco"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
@@ -351,6 +352,7 @@ const std::vector<KnownGame> &everyGame() {
         {"nfs", "nfs3", "Need for Speed III: Hot Pursuit"},
         {"newworlds", "newworlds", "Star Trek: New Worlds"},
         {"legoisland", "legoisland", "LEGO Island"},
+        {"legoloco", "legoloco", "LEGO Loco"},
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
@@ -397,6 +399,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"nfs", "nfs3", Group::kSynced},
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
+        // A mouse setting in LEGO.INI, and no controls menu.
+        {"legoloco", "legoloco", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},

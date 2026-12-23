@@ -19,6 +19,7 @@
 #include "tests/engines/legoloco/install.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <string>
 #include <vector>
@@ -107,9 +108,20 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/legoloco/engine.cpp");
 }
 
+// Verify Game Files on the made-up install, with the files it checks that
+// the fixture leaves out: the surprises, the movies and the music.
+void verifyTest(const std::filesystem::path &tmp) {
+    legoloco::fixture::makeInstall(tmp);
+    for (const char *name : {"art-res/EE.INI", "Video/LocoIntr.avi", "art-res/video/IgSpin.avi",
+                             "art-res/video/legospin.avi", "art-res/video/music.wav"})
+        legoloco::fixture::writeFile(tmp / name, legoloco::fixture::text("made up"));
+    test::checkVerifyGameFiles("legoloco", "legoloco", tmp, "art-res/EE.INI", "art-res/resource.RFD", "Exe/Loco.exe");
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("legoloco.engine",
-                                        {
-                                            {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("legoloco.engine", {
+                                  {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                  {"verify game files", [](const std::filesystem::path &tmp) { verifyTest(tmp); }},
+                              });
