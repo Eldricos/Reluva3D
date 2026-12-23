@@ -1,0 +1,3 @@
+# The record of terraglyph.engine (tests/engines/terraglyph/engine.cpp).
+# Written by `reluva-tests terraglyph.engine --update`; review its diff before committing.
+detect.games: 0
