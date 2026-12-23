@@ -209,7 +209,7 @@ starts the mission with the team chosen, and EXIT, asked first, goes
 back to the main menu. A mission completed keeps its team bar's
 officers, top first, as the campaign's `team` (saved with it); the next
 mission without a team selection or an override starts with them. In a build with developer keys, the engine's
-"Developer: first mission" setting starts a new game at a later
+"Developer: First Mission" setting starts a new game at a later
 mission. The items are read by `loadItems` and `loadItemTypes`
 (`game/team.cpp`), the officers' inventories and the mission's items as
 had by `resolveInventories` and `heldAs`. The figures' time is the

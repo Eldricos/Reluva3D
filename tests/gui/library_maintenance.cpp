@@ -278,6 +278,7 @@ void testMetadata(const fs::path &) {
                                                             {"scoobydoo", "jinx"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
+                                                            {"stawayteam", "stawayteam"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
@@ -354,6 +355,7 @@ const std::vector<KnownGame> &everyGame() {
         {"yahtzee", "yahtzee", "Ultimate Yahtzee"},
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"stawayteam", "stawayteam", "Star Trek: Away Team"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -401,6 +403,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
+        // Its keyboard screen isn't matched to Game Controls yet.
+        {"stawayteam", "stawayteam", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
         CHECK(std::any_of(std::begin(titles), std::end(titles), [&](const auto &title) {

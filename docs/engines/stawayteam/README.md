@@ -9,7 +9,7 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Away Team | `stawayteam` | Activision, 2001 | Windows | US English retail (`Star Trek.exe`, `DATA.dat`); any other by its files' names, as an unknown release | Recognised; the opening movies and the main menu: the difficulty window, the credits and Quit |
+| Star Trek: Away Team | `stawayteam` | Activision, 2001 | Windows | US English retail (`Star Trek.exe`, `DATA.dat`); any other by its files' names, as an unknown release | Playable: all 18 missions, saving and loading, and the two-player network game; not yet finished by a person ([TESTING.md](TESTING.md)) |
 
 ## Where it stands
 
@@ -38,8 +38,8 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
   ([systems/menus.md](systems/menus.md)).
 - **Network games:** Choose Netgame and the Net Lobby, between copies of
   Reluva on a local network: making and finding a game, joining it, the
-  chat, the mission and its countdown; the missions themselves aren't
-  played over the network yet ([systems/network.md](systems/network.md)).
+  chat, the mission and its countdown, and the mission played together,
+  the host running it ([systems/network.md](systems/network.md)).
 - **The briefing:** a new game's first mission's movie, and its lines
   typed out beside the speaker's portrait
   ([systems/briefing.md](systems/briefing.md)).
@@ -63,9 +63,14 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
   by key, weapons, grenades (thrown in an arc), mines, the hypospray, the
   tricorders, the cloaking band and the gadgets used
   ([systems/items.md](systems/items.md)).
-- **Everything else** is still to come. The plan is in [PLAN.md](PLAN.md),
-  and a first survey of the game's files is in
-  [research/file-survey.md](research/file-survey.md).
+- **The missions:** all 18 play through on the game's files, each
+  compared with a recording of the original and the differences fixed
+  ([research/walkthrough-recording.md](research/walkthrough-recording.md));
+  saving and loading, Reluva's saves and the original's
+  ([systems/menus.md](systems/menus.md#in-reluva)).
+- **What's left:** what isn't yet as the original is in
+  [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md), what's inferred in
+  [UNCONFIRMED.md](UNCONFIRMED.md), and the plan in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -78,15 +83,15 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
   can be imported the same way.
 - **The game** plays its opening movies (a key or a click skips each),
   then shows the main menu. Its buttons work by the mouse or their
-  underlined letter's key. Start New Game asks the difficulty (START GAME
-  only closes it, for now); Settings shows the game's settings, kept
+  underlined letter's key. Start New Game asks the difficulty, then
+  shows the first mission's briefing; Load Save Game the saves; Settings shows the game's settings, kept
   between runs in `options.ini` in the game's folder for Reluva's files;
   Credits rolls the credits (RESUME or Esc closes them); Quit asks, Yes
   (or Y) going back to the launcher. Esc asks the same. Play Network Game
   opens the network's screens. The movies are the install's
   `DATA/Movies/` files.
 - **Settings** (with the game, or under Settings... for every game):
-  **Opening movies** leaves out the logos and the introduction, which
+  **Opening Movies** leaves out the logos and the introduction, which
   take over two minutes.
 - **The data viewer:** `reluva-viewer` with the game. Tab moves between
   its pages, Esc leaves. On every page, Left/Right step through its files,

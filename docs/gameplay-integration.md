@@ -1340,6 +1340,9 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+Star Trek: Away Team has none yet: its keyboard screen
+(docs/engines/stawayteam/systems/menus.md) is still to be matched to
+Game Controls.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1764,6 +1767,7 @@ remains open.
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | New Worlds | No | No | No |
+| Away Team | No | No | No |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |

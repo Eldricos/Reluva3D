@@ -16,7 +16,7 @@ systems (a CD check, a mode the hardware no longer has). -->
   [research/file-survey.md](research/file-survey.md#the-install)); Reluva
   plays from the install alone.
 - **A developer setting for the first mission.** In a build with
-  developer keys, "Developer: first mission" starts a new game at a later
+  developer keys, "Developer: First Mission" starts a new game at a later
   mission, to reach its team selection
   ([systems/team-selection.md](systems/team-selection.md#in-reluva)).
 - **The camera's and zoom's steps at 30 a second.** The original takes
@@ -24,7 +24,7 @@ systems (a CD check, a mode the hardware no longer has). -->
   a second, the original's longest step, whatever its frame rate
   ([systems/maps.md](systems/maps.md#in-reluva)).
 - **Opening movies as a setting.** The original always plays them;
-  Reluva's "Opening movies" setting can leave them out
+  Reluva's "Opening Movies" setting can leave them out
   ([systems/startup.md](systems/startup.md)).
 
 ## Bugs fixed

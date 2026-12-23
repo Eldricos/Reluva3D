@@ -161,7 +161,7 @@ in the lobby and starting.
    the menu shows through, fading in at the bottom and out at the top,
    headings underlined red, roles green, starting again after the last,
    RESUME closing it; Quit (or Esc, or Q) asks, No closes the dialog, Yes
-   goes back to the launcher. With "Developer: first mission" at 2 (a
+   goes back to the launcher. With "Developer: First Mission" at 2 (a
    build with developer keys), START GAME shows the briefing: the movie
    in its frame, the text typed out beside the portrait, Space showing it
    whole, END BRIEFING going on to the team selection, its BRIEFING back:
@@ -242,7 +242,7 @@ in the lobby and starting.
    their alarms when hurt (Mission 08); a grenade chosen on the bar or
    by G and thrown, the blast stunning those near, a hypospray chosen by
    H and used on a hurt officer; Mission 01 won and
-   CONTINUE going to Mission 02's briefing. With "Opening movies" off, the main menu's screen at once.
+   CONTINUE going to Mission 02's briefing. With "Opening Movies" off, the main menu's screen at once.
    With `DATA.dat` missing or damaged, it says so instead.
 3. `reluva-viewer` with the game: the pictures, their colours and
    blended edges right on each background; sequences playing; a

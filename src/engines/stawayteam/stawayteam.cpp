@@ -214,13 +214,44 @@ public:
         return {plan};
     }
 
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != "stawayteam")
+            return {};
+        // The release's version isn't known: the executable's resources
+        // haven't been read for one.
+        return {"Star Trek: Away Team", "", "", ""};
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        if (gameId != "stawayteam")
+            return {};
+        // The import copies the executable too, so an imported game has it.
+        return {"Star Trek.exe"};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != "stawayteam")
+            return caps;
+        // Game Controls and the game's own keyboard screen (Control
+        // Configuration) aren't matched yet, so nativeControls stays
+        // unreviewed.
+        caps.resumeRestriction = "Load saved games from the game's own Load Save Game screen; Continue Game "
+                                 "doesn't list them yet.";
+        caps.pauseRestriction = "The game stops time itself with Pause Time on a map; Pause/Break hasn't been "
+                                "checked with it yet.";
+        caps.fpsRestriction = "The game steps its camera and zoom 30 times a second; a shared frame cap hasn't "
+                              "been checked with it yet.";
+        return caps;
+    }
+
     std::vector<GameOption> engineOptions() const override {
         std::vector<GameOption> options = {
-            {kOpeningMovies, "Opening movies", "The logos and the introduction, as the game starts", true, {}}};
+            {kOpeningMovies, "Opening Movies", "The logos and the introduction, as the game starts", true, {}}};
         if (!kDeveloperKeys)
             return options;
         GameOption first{
-            kFirstMission, "Developer: first mission", "The mission a new game starts at", true, {{"1", "Mission 1"}}};
+            kFirstMission, "Developer: First Mission", "The mission a new game starts at", true, {{"1", "Mission 1"}}};
         for (int m = 2; m <= kMissions; ++m)
             first.choices.push_back({std::to_string(m), "Mission " + std::to_string(m)});
         options.push_back(std::move(first));
