@@ -448,13 +448,27 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
     const Matrix all = multiply(multiply(worldView, proj), clipVolume);
     const bool lighting = renderStates[kLighting] && !layout.rhw;
     const bool colorVertex = renderStates[kColorVertex] != 0;
-    const bool specularOn = renderStates[kSpecularEnable] != 0;
+    const bool specularOn = ramp ? rampSpecular() : renderStates[kSpecularEnable] != 0;
     const Color ambientLight = unpack(renderStates[kAmbient]);
     const uint32_t fogMode = renderStates[kFogEnable] ? renderStates[kFogVertexMode] : 0;
     const float fogStart = asFloat(renderStates[kFogStart]);
     const float fogEnd = asFloat(renderStates[kFogEnd]);
     const float fogDensity = asFloat(renderStates[kFogDensity]);
 
+    // The Ramp device's shades: white lit by grey lights, the material's
+    // colours coming after, from its ramp.
+    const bool shiny = ramp && rampSpecular();
+    const bool plainTexture = ramp && copiesTexture();
+    std::map<uint32_t, Light> greyLights;
+    if (ramp && lighting)
+        for (const auto &[i, l] : lights) {
+            Light &grey = greyLights[i] = l;
+            const float level = greyOf(l.diffuse);
+            grey.diffuse = grey.specular = {level, level, level, 1};
+            grey.ambient = {0, 0, 0, 0};
+        }
+    const Color white{1, 1, 1, 1};
+    const Color black{0, 0, 0, 0};
     // The enabled lights in camera space.
     struct EyeLight {
         const Light *l;
@@ -463,7 +477,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
     };
     std::vector<EyeLight> eyeLights;
     if (lighting)
-        for (const auto &[i, l] : lights)
+        for (const auto &[i, l] : ramp ? greyLights : lights)
             if (l.enabled) {
                 EyeLight e{&l, {}, {}};
                 const float p[4] = {l.position[0], l.position[1], l.position[2], 1};
@@ -516,10 +530,10 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                         return vSpecular;
                     return fromMaterial;
                 };
-                const Color mDiffuse = source(kDiffuseSource, material.diffuse);
-                const Color mAmbient = source(kAmbientSource, material.ambient);
-                const Color mSpecular = source(kSpecularSource, material.specular);
-                const Color mEmissive = source(kEmissiveSource, material.emissive);
+                const Color mDiffuse = ramp ? white : source(kDiffuseSource, material.diffuse);
+                const Color mAmbient = ramp ? black : source(kAmbientSource, material.ambient);
+                const Color mSpecular = ramp ? white : source(kSpecularSource, material.specular);
+                const Color mEmissive = ramp ? black : source(kEmissiveSource, material.emissive);
                 Color d = add(mEmissive, mul(ambientLight, mAmbient));
                 Color fallen = ambientLight; // with lightsAtMostWhite: the light alone
                 Color sp{};
@@ -595,6 +609,20 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     f = std::exp(-(fogDensity * dist) * (fogDensity * dist));
                 o.specular.a = std::clamp(f, 0.0f, 1.0f);
             }
+        }
+        if (ramp) {
+            // "The blue component of a vertex color is used to define the
+            // brightness of a lit vertex."
+            float shade = o.diffuse.b;
+            if (lighting && shiny)
+                shade = 0.75f * shade * (1 - o.specular.r) + o.specular.r;
+            const float alpha = lighting ? material.diffuse.a : vDiffuse.a;
+            const float fog = o.specular.a;
+            std::tie(o.diffuse, o.specular) = rampAt(shade);
+            if (plainTexture)
+                o.specular = black;
+            o.diffuse.a = alpha;
+            o.specular.a = fog;
         }
         // Each stage's coordinates: a set of the vertex's, or generated.
         for (int st = 0; st < _stages; ++st) {
@@ -741,6 +769,7 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
         ++_stages;
     for (int st = 0; st < _stages; ++st)
         _bound[st] = texture(st);
+    takePalette();
     configure();
     setClipPlanes();
     std::vector<ClipVertex> v;
@@ -1021,6 +1050,8 @@ Draw Device::current() const {
     d.viewport = viewport;
     d.target = target;
     d.depth = depth;
+    d.palette = _palette;
+    d.nearest = _nearest;
     return d;
 }
 
@@ -1102,6 +1133,7 @@ void Device::drawTriangles(uint32_t primitive, std::vector<ClipVertex> vertices,
 
 DirectX::Scene *Device::capturing() {
     if (s->owner.sceneCapture == DirectX::SceneCapture::kNone || !target ||
+        (target->d.format.flags & kPfPaletteIndexed8) || // its colours are the palette's
         !(target->d.caps[0] & (kCapsPrimarySurface | kCapsBackBuffer | kCapsFrontBuffer)))
         return nullptr;
     std::shared_ptr<DirectX::Scene> &scene = s->scenes[target->d.memory];
@@ -1968,7 +2000,7 @@ void Device::configure() {
     c.fogColor = unpack(renderStates[kFogColor]);
     c.fogByZ = _projected || transforms[3][15] != 0; // W-fog with a perspective projection
     c.colorKey = renderStates[kColorKeyEnable] != 0;
-    c.specular = renderStates[kSpecularEnable] != 0;
+    c.specular = ramp || renderStates[kSpecularEnable] != 0;
     c.flat = renderStates[kShadeMode] == 1;
     c.factor = unpack(renderStates[kTextureFactor]);
     for (int i = 0; i < _stages; ++i) {
@@ -2299,7 +2331,7 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
             return {f.of31[raw >> 11 & 31], f.of63[raw >> 5 & 63], f.of31[raw & 31], 1};
         if (cf.target == PixelConfig::Target::kRgb888)
             return {f.of255[raw >> 16 & 0xff], f.of255[raw >> 8 & 0xff], f.of255[raw & 0xff], 1};
-        return unpack(target->d.format.toArgb(raw, target->paletteArgb()));
+        return unpack(target->d.format.toArgb(raw, palette ? palette->argb.data() : nullptr));
     };
     float out[4] = {current.r, current.g, current.b, current.a};
     if (cf.blend) {
@@ -2325,7 +2357,8 @@ RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const flo
         const uint32_t v = channel(out[0], 255) << 16 | channel(out[1], 255) << 8 | channel(out[2], 255);
         std::memcpy(at, &v, 4);
     } else {
-        const uint32_t v = target->d.format.fromArgb(pack(out[0], out[1], out[2], out[3]));
+        const uint32_t argb = pack(out[0], out[1], out[2], out[3]);
+        const uint32_t v = nearest ? (*nearest)(argb) : target->d.format.fromArgb(argb);
         std::memcpy(at, &v, bytes);
     }
     writeDepth();
@@ -2376,8 +2409,10 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
     std::vector<Fill> fills;
     uint8_t *mem = c.memory().data();
     if ((flags & 1) && target) {
+        if (const auto palette = targetPalette())
+            palette->want({color & 0xffffff}, [&] { return std::vector<uint32_t>{color}; });
         fills.push_back({mem + target->d.memory, target->d.width, target->d.height, target->d.pitch,
-                         target->d.format.bytes(), target->d.format.fromArgb(color), 0xffffffffu});
+                         target->d.format.bytes(), targetValue(color), 0xffffffffu});
         target->touched();
     }
     // The Z buffer alone, its stencil alone, or both: with no stencil, all

@@ -1018,11 +1018,14 @@ std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cp
         if (start + count > 256 || !c.valid(p, count * 4))
             return kDDErrInvalidParams;
         for (uint32_t i = 0; i < count; ++i) {
-            if (m == "SetEntries")
+            if (m == "SetEntries") {
                 argb[start + i] = fromEntry(c.read32(p + 4 * i));
-            else
+                flags[start + i] = c.read8(p + 4 * i + 3);
+            } else
                 c.write32(p + 4 * i, toEntry(argb[start + i]));
         }
+        if (m == "SetEntries")
+            entriesSet(start, count);
         if (m == "SetEntries")
             if (auto primary = s->primary.lock(); primary && primary->palette.get() == this) {
                 primary->touched();

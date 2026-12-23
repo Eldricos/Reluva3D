@@ -323,6 +323,172 @@ void testPicking() {
     CHECK(d.at(target, 15, 15) == 0);
 }
 
+// An 8-bit screen, its palette's first and last ten entries read only, the
+// rest free; and a Direct3D 2 device on it.
+struct Palettized : Display {
+    static constexpr const char *kRamp = "{f2086b20-259f-11cf-a31a-00aa00b93356}";
+    static constexpr const char *kRgb = "{a4665c60-2673-11cf-a31a-00aa00b93356}";
+    uint32_t palette = 0;
+    uint32_t target = 0;
+    uint32_t d3d = 0;
+    uint32_t device = 0;
+
+    explicit Palettized(const char *kind) {
+        media.directX().offerPalettized();
+        media.directX().modes.push_back({64, 48, 8});
+        CHECK(call(dd, "SetDisplayMode", {64, 48, 8, 0, 0}) == 0);
+        const uint32_t entries = memory(1024);
+        for (uint32_t i = 0; i < 256; ++i)
+            cpu.write32(entries + 4 * i, i < 10 || i >= 246 ? 0x40000000 | (i < 10 ? 0 : 0xffffff) : 0);
+        CHECK(call(dd, "CreatePalette", {4, entries, out, 0}) == 0);
+        palette = cpu.read32(out);
+        const uint32_t desc = description(0, 0x2840, 64, 48);
+        target = made(desc);
+        CHECK(call(target, "SetPalette", {palette}) == 0);
+        CHECK(call(dd, "QueryInterface", {guid("{6aae1ec1-662a-11d0-889d-00aa00bbb76a}"), out}) == 0);
+        d3d = cpu.read32(out);
+        CHECK(call(target, "QueryInterface", {guid("{6c14db81-a733-11ce-a521-0020af0be560}"), out}) == 0);
+        const uint32_t surface = cpu.read32(out);
+        CHECK(call(d3d, "CreateDevice", {guid(kind), surface, out}) == 0);
+        device = cpu.read32(out);
+        CHECK(call(d3d, "CreateViewport", {out, 0}) == 0);
+        const uint32_t viewport = cpu.read32(out);
+        CHECK(call(device, "AddViewport", {viewport}) == 0);
+        const uint32_t area = memory(44);
+        const uint32_t values[11] = {44, 0, 0, 64, 48, bits(-1), bits(1), bits(2), bits(2), 0, bits(1)};
+        for (uint32_t i = 0; i < 11; ++i)
+            cpu.write32(area + 4 * i, values[i]);
+        CHECK(call(viewport, "SetViewport2", {area}) == 0 && call(device, "SetCurrentViewport", {viewport}) == 0);
+    }
+    // A material of three colours, a power and so many shades, in use.
+    void material(uint32_t diffuse, uint32_t ambient, uint32_t specular, uint32_t shades) {
+        CHECK(call(d3d, "CreateMaterial", {out, 0}) == 0);
+        const uint32_t made = cpu.read32(out);
+        const uint32_t p = memory(80);
+        cpu.write32(p, 80);
+        const uint32_t colors[3] = {diffuse, ambient, specular};
+        for (uint32_t i = 0; i < 3; ++i)
+            for (uint32_t k = 0; k < 3; ++k)
+                cpu.write32(p + 4 + 16 * i + 4 * k, bits(float(colors[i] >> (16 - 8 * k) & 255) / 255));
+        cpu.write32(p + 68, specular ? bits(10) : 0);
+        cpu.write32(p + 76, shades);
+        CHECK(call(made, "SetMaterial", {p}) == 0);
+        cpu.write32(p + 76, 0);
+        CHECK(call(made, "GetMaterial", {p}) == 0 && cpu.read32(p + 76) == shades);
+        CHECK(call(made, "GetHandle", {device, out}) == 0);
+        CHECK(call(device, "SetLightState", {1, cpu.read32(out)}) == 0);
+    }
+    // The colour in the middle after a square of `color` is drawn over it all, and its entry.
+    uint32_t drawn(uint32_t color) {
+        const uint32_t p = memory(128);
+        for (uint32_t i = 0; i < 4; ++i) {
+            const float v[4] = {i & 1 ? 64.0f : 0.0f, i & 2 ? 48.0f : 0.0f, 0.5f, 1};
+            for (uint32_t k = 0; k < 4; ++k)
+                cpu.write32(p + 32 * i + 4 * k, bits(v[k]));
+            cpu.write32(p + 32 * i + 16, color);
+        }
+        CHECK(call(device, "SetRenderState", {22, 1}) == 0);
+        CHECK(call(device, "DrawPrimitive", {5, 3, p, 4, 0}) == 0);
+        return entry(middle());
+    }
+    uint32_t middle() {
+        const uint32_t desc = description(0, 0, 0, 0);
+        CHECK(call(target, "Lock", {0, desc, 1, 0}) == 0);
+        const uint32_t v = cpu.read8(cpu.read32(desc + 36) + 24 * cpu.read32(desc + 16) + 32);
+        CHECK(call(target, "Unlock", {0}) == 0);
+        return v;
+    }
+    uint32_t entry(uint32_t i) {
+        CHECK(call(palette, "GetEntries", {0, i, 1, out}) == 0);
+        const uint32_t v = cpu.read32(out);
+        return (v & 0xff) << 16 | (v & 0xff00) | (v >> 16 & 0xff);
+    }
+    bool close(uint32_t a, uint32_t b) {
+        for (const int shift : {0, 8, 16})
+            if (std::abs(int(a >> shift & 255) - int(b >> shift & 255)) > 10)
+                return false;
+        return true;
+    }
+    // A device's texture of 8 bits, all `color`, with a palette of its own; its handle.
+    uint32_t texture(uint32_t color) {
+        const uint32_t desc = description(0x1000, 0x1000, 8, 8);
+        const uint32_t format[4] = {32, 0x60, 0, 8};
+        for (uint32_t i = 0; i < 4; ++i)
+            cpu.write32(desc + 72 + 4 * i, format[i]);
+        const uint32_t surface = made(desc);
+        const uint32_t entries = memory(1024);
+        cpu.write32(entries, (color & 0xff) << 16 | (color & 0xff00) | color >> 16);
+        CHECK(call(dd, "CreatePalette", {4, entries, out, 0}) == 0);
+        CHECK(call(surface, "SetPalette", {cpu.read32(out)}) == 0);
+        CHECK(call(surface, "QueryInterface", {guid("{93281502-8cf8-11d0-89ab-00a0c9054129}"), out}) == 0);
+        CHECK(call(cpu.read32(out), "GetHandle", {device, out}) == 0);
+        return cpu.read32(out);
+    }
+};
+
+// The Ramp device: a vertex's blue its shade, its material's ramp the
+// colours, set in the palette's free entries.
+void testRamp() {
+    Palettized d(Palettized::kRamp);
+    CHECK(d.close(d.drawn(0xffff0080), 0x808080)); // white's, with no material
+    d.material(0xff0000, 0, 0, 16);
+    CHECK(d.close(d.drawn(0xff0000ff), 0xff0000) && d.close(d.drawn(0xffffff80), 0x800000));
+    CHECK(d.drawn(0xff000000) == 0 && d.middle() < 10); // black's there already, and isn't the program's to lose
+    d.material(0xff0000, 0, 0x00ffff, 32);              // its last quarter to the highlight's
+    CHECK(d.close(d.drawn(0xff0000bf), 0xff0000) && d.close(d.drawn(0xff0000ff), 0x00ffff));
+
+    // A texture's colour, by its shade; and as it is.
+    const uint32_t handle = d.texture(0x4080c0);
+    d.material(0xffffff, 0, 0, 16);
+    CHECK(d.call(d.device, "SetRenderState", {1, handle}) == 0);
+    CHECK(d.drawn(0xff0000ff) == 0x4080c0 && d.close(d.drawn(0xff000080), 0x204060));
+    CHECK(d.call(d.device, "SetRenderState", {21, 7}) == 0);
+    CHECK(d.drawn(0xff000000) == 0x4080c0);
+    CHECK(d.entry(0) == 0 && d.entry(255) == 0xffffff);
+}
+
+// The other devices draw in colour, by a cube of colours.
+void testPalettized() {
+    Palettized d(Palettized::kRgb);
+    CHECK(d.drawn(0xffff0000) == 0xff0000 && d.drawn(0xff3366cc) == 0x3366cc);
+    // An entry the program sets again is its own, not drawn with.
+    const uint32_t red = 0xff0000;
+    d.drawn(0xffff0000);
+    const uint32_t was = d.middle();
+    CHECK(d.call(d.palette, "GetEntries", {0, was, 1, d.out}) == 0);
+    d.cpu.write32(d.out, 0x80000000 | red >> 16);
+    CHECK(d.call(d.palette, "SetEntries", {0, was, 1, d.out}) == 0);
+    CHECK(d.drawn(0xffff0000) == red && d.middle() != was);
+}
+
+// Which devices there are, by their names; and the one with the colour
+// model asked for.
+void testDevices() {
+    Palettized d(Palettized::kRamp);
+    const uint32_t desc = d.memory(420);
+    const uint32_t search = d.memory(96);
+    d.cpu.write32(search, 96);
+    d.cpu.write32(search + 4, 1); // D3DFDS_COLORMODEL
+    d.cpu.write32(search + 12, 1);
+    auto found = [&] {
+        CHECK(d.call(d.d3d, "FindDevice", {search, desc}) == 0);
+        return d.cpu.read32(desc + 4);
+    };
+    CHECK(found() == 0xf2086b20u && d.cpu.read32(desc + 20 + 204 + 8) == 1);
+    CHECK((d.cpu.read32(desc + 20 + 204 + 156) & 0x800) != 0);
+    d.cpu.write32(search + 12, 2);
+    CHECK(found() == 0xa4665c60u);
+    int listed = 0;
+    const uint32_t count = d.cpu.addNative("the program's", [&](x86::Cpu &c) {
+        ++listed;
+        c.reg[x86::Cpu::EAX] = 1;
+        return 24u; // its six arguments
+    });
+    CHECK(d.call(d.d3d, "EnumDevices", {count, 0}) == 0 && listed == 3);
+    d.media.directX().rampDevice = false;
+    CHECK(d.call(d.d3d, "EnumDevices", {count, 0}) == 0 && listed == 5);
+}
+
 } // namespace
 
 static const test::Suite
@@ -335,4 +501,7 @@ static const test::Suite
                {"overlays and modes", [](const std::filesystem::path &) { testOverlaysAndModes(); }},
                {"clip planes", [](const std::filesystem::path &) { testClipPlanes(); }},
                {"picking", [](const std::filesystem::path &) { testPicking(); }},
+               {"ramp", [](const std::filesystem::path &) { testRamp(); }},
+               {"palettized", [](const std::filesystem::path &) { testPalettized(); }},
+               {"devices", [](const std::filesystem::path &) { testDevices(); }},
            });

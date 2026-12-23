@@ -31,11 +31,14 @@ struct DeviceKind5 {
     const char *name;
     const char *iid;
     bool hardware;
+    DescKind software; // what its software description says
 };
 // Software emulation, then the hardware device, as Direct3D 7's list.
 const DeviceKind5 kLegacyDevices[] = {
-    {"Microsoft Direct3D RGB Software Emulation", "RGB Emulation", kIidRgbDevice, false},
-    {"Microsoft Direct3D Hardware acceleration through Direct3D HAL", "Direct3D HAL", kIidHalDevice, true},
+    {"Microsoft Direct3D Mono (Ramp) Software Emulation", "Ramp Emulation", kIidRampDevice, false, DescKind::kRamp},
+    {"Microsoft Direct3D RGB Software Emulation", "RGB Emulation", kIidRgbDevice, false, DescKind::kSoftware},
+    {"Microsoft Direct3D Hardware acceleration through Direct3D HAL", "Direct3D HAL", kIidHalDevice, true,
+     DescKind::kSoftware},
 };
 
 float asFloat1(uint32_t v) {
@@ -255,8 +258,12 @@ void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b, const Picking *picking) {
                 const uint32_t which = c.read32(items + i * size);
                 const uint32_t value = c.read32(items + i * size + 4);
                 if (which == 1) {
-                    if (auto m = materialOf(*s, value))
+                    const auto m = materialOf(*s, value);
+                    if (m) {
                         d.material = m->material;
+                        d.rampShades = m->shades;
+                    }
+                    d.rampMaterial = m != nullptr;
                 } else if (which == 2) {
                     d.renderStates[139] = value; // AMBIENT
                 }
@@ -326,7 +333,11 @@ std::optional<uint32_t> LegacyDevice::invoke(const ComInterface &iface, int inde
         return kDDOk;
     if (m == "GetCaps") { // (hardware D3DDEVICEDESC, software D3DDEVICEDESC)
         const bool hardware = kind == kIidHalDevice;
-        writeLegacyCaps(c, kDeviceDescSize5, hardware, s->owner.formats);
+        writeLegacyCaps(c, kDeviceDescSize5,
+                        hardware       ? DescKind::kHardware
+                        : device->ramp ? DescKind::kRamp
+                                       : DescKind::kSoftware,
+                        s->owner);
         return kDDOk;
     }
     if (m == "GetStats") {
@@ -448,8 +459,10 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
     if (iid != kIidHalDevice && iid != kIidRgbDevice && iid != kIidMmxDevice && iid != kIidRampDevice &&
         iid != kIidRefDevice)
         return nullptr;
-    // Drawn into: a surface made for 3D, in an RGB format of 16 or 32 bits.
-    if (!(d.format.flags & kPfRgb) || (d.format.bits != 16 && d.format.bits != 32))
+    // Drawn into: a surface made for 3D, in an RGB format of 16 or 32 bits,
+    // or, in software, of 8.
+    const bool palettized = (d.format.flags & kPfPaletteIndexed8) && iid != kIidHalDevice;
+    if (!palettized && (!(d.format.flags & kPfRgb) || (d.format.bits != 16 && d.format.bits != 32)))
         return nullptr;
     if (!legacyDevice) {
         auto l = std::make_shared<LegacyDevice>();
@@ -457,6 +470,7 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
         l->kind = iid;
         l->device = std::make_shared<Device>(s, std::static_pointer_cast<Surface>(shared_from_this()));
         l->device->renderStates[22] = 1; // CULLMODE: none, Direct3D 1's default
+        l->device->ramp = iid == kIidRampDevice;
         l->pool = s->process.memory().alloc(kPoolVertices * kVertexSize);
         if (!l->pool)
             return nullptr;
@@ -511,11 +525,12 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
         const uint32_t description = hel + descSize;
         const uint32_t name = description + 128;
         for (const DeviceKind5 &k : kLegacyDevices) {
-            if (k.hardware && emulationOnly)
+            const bool rampKind = k.software == DescKind::kRamp;
+            if ((k.hardware && emulationOnly) || (rampKind && (third || !s->owner.rampDevice)))
                 continue;
             ComHost::writeGuid(c, guid, k.iid);
-            writeLegacyDesc(c, hal, descSize, k.hardware, true, s->owner.formats);
-            writeLegacyDesc(c, hel, descSize, true, false, s->owner.formats);
+            writeLegacyDesc(c, hal, descSize, k.hardware, DescKind::kHardware, s->owner);
+            writeLegacyDesc(c, hel, descSize, true, k.software, s->owner);
             c.writeString(description, k.description, 128);
             c.writeString(name, k.name, 128);
             uint32_t keepGoing = 0;
@@ -538,14 +553,19 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
         const uint32_t flags = c.read32(search + 4);
         const bool hardware = c.read32(search + 8) != 0;
         const std::string guid = ComHost::guid(c, search + 16);
+        // The colour model (D3DFDS_COLORMODEL, 1): D3DCOLOR_MONO 1 is the Ramp
+        // device's alone, which isn't found unless it's asked for.
+        const bool mono = (flags & 1) && c.read32(search + 12) == 1;
         for (const DeviceKind5 &k : kLegacyDevices) {
+            if (k.software == DescKind::kRamp && (third || !(mono || (flags & 2))))
+                continue;
             if ((k.hardware && emulationOnly) || ((flags & 0x2) && guid != k.iid) ||
                 ((flags & 0x4) && hardware != k.hardware))
                 continue;
             c.write32(result, findResultSize(descSize));
             ComHost::writeGuid(c, result + 4, k.iid);
-            writeLegacyDesc(c, result + 20, descSize, k.hardware, true, s->owner.formats);
-            writeLegacyDesc(c, result + 20 + descSize, descSize, true, false, s->owner.formats);
+            writeLegacyDesc(c, result + 20, descSize, k.hardware, DescKind::kHardware, s->owner);
+            writeLegacyDesc(c, result + 20 + descSize, descSize, true, k.software, s->owner);
             return kDDOk;
         }
         return kDDErrNotFound;
@@ -559,9 +579,12 @@ std::optional<uint32_t> DirectDraw::invoke3d5(const ComInterface &iface, int ind
         const uint32_t out = c.arg(3);
         if (!target || !c.valid(out, 4))
             return kDDErrInvalidParams;
-        if (kind != kIidHalDevice && kind != kIidRgbDevice && kind != kIidMmxDevice && kind != kIidRefDevice)
+        // The Ramp device isn't Direct3D 3's.
+        if (kind != kIidHalDevice && kind != kIidRgbDevice && kind != kIidMmxDevice && kind != kIidRefDevice &&
+            (kind != kIidRampDevice || third))
             return kDDErrInvalidParams;
         auto device = std::make_shared<Device>(s, target);
+        device->ramp = kind == kIidRampDevice;
         if (!third)
             device->setLegacyState(1, 0); // no texture handle: the vertices' colours, their alpha too
         c.write32(out, s->com.pointer(device, third ? s->interfaces.device3 : s->interfaces.device2));

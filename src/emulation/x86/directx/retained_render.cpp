@@ -571,7 +571,7 @@ void Viewport::drawDecal(dx::Device &d, Texture &texture, const Matrix &world, c
                     continue;
                 zbuffer->setPixel(px, py, z);
             }
-            target.setPixel(px, py, target.d.format.fromArgb(argb));
+            target.setPixel(px, py, d.targetValue(argb));
         }
     target.touched();
     if (zbuffer)

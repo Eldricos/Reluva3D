@@ -24,14 +24,17 @@ constexpr uint32_t kDeviceDescSize5 = 204;
 constexpr uint32_t kDeviceDescSize6 = 252;
 ///@}
 
+/** Whose capabilities a D3DDEVICEDESC has: the hardware's, or a software device's, of either lighting model. */
+enum class DescKind { kHardware, kSoftware, kRamp };
+
 /**
  * Writes a D3DDEVICEDESC of `size` bytes at `p`: filled in, or (a software
  * device's hardware description) only its size, as a colour model of 0 is
  * how programs tell the two apart.
  */
-void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, bool hardware, DirectX::Formats formats);
+void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, DescKind kind, const DirectX &owner);
 /** GetCaps's two D3DDEVICEDESCs, each of the size it says it has, or `size` if that's none of the three. */
-void writeLegacyCaps(Cpu &c, uint32_t size, bool hardware, DirectX::Formats formats);
+void writeLegacyCaps(Cpu &c, uint32_t size, DescKind kind, const DirectX &owner);
 /** GetStats: a D3DSTATS of zeros. */
 void writeNoStats(Cpu &c, uint32_t p);
 
@@ -40,7 +43,9 @@ class LegacyMaterial : public ComObject {
 public:
     DirectX::State *s = nullptr;
     Material material;
-    uint32_t handle = 0; // its D3DMATERIALHANDLE, once asked for
+    uint32_t texture = 0; // hTexture, kept for the program
+    uint32_t shades = 0;  // dwRampSize
+    uint32_t handle = 0;  // its D3DMATERIALHANDLE, once asked for
     const ComInterface *query(const std::string &iid) override;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
 };

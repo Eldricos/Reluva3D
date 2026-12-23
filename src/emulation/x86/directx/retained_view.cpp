@@ -29,7 +29,8 @@ uint32_t Device::initFromSurface(Cpu &c, uint32_t guid, const std::shared_ptr<dx
         return kRmErrBadValue;
     if (guid) {
         const std::string kind = ComHost::guid(c, guid);
-        const char *const kinds[] = {dx::kIidHalDevice, dx::kIidRgbDevice, dx::kIidMmxDevice, dx::kIidRefDevice};
+        const char *const kinds[] = {dx::kIidHalDevice, dx::kIidRgbDevice, dx::kIidMmxDevice, dx::kIidRefDevice,
+                                     dx::kIidRampDevice};
         if (std::none_of(std::begin(kinds), std::end(kinds), [&](const char *k) { return kind == k; }))
             return kRmErrBadDevice;
     }

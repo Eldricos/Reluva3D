@@ -13,7 +13,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
 
 - **DirectDraw:**
   - one adapter with 3D;
-  - the modes `DirectX::modes` lists;
+  - the modes `DirectX::modes` lists, those of 8 bits among them once an
+    engine asks for them (`DirectX::offerPalettized`);
   - surfaces in the program's memory, as programs lock them and write to
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
@@ -107,6 +108,13 @@ are the SDK headers' (`directx/interfaces.cpp`).
 - **Vertex buffers** (`IDirect3DVertexBuffer` and `7`), their
   `ProcessVertices` transforming and lighting into another. A vertex
   behind the viewer isn't clipped when that one is drawn.
+- **8-bit surfaces and the Ramp device** (`directx/palettes.cpp`): the
+  software devices draw into palettized surfaces
+  ([how](#into-8-bits)). Direct3D 1 and 2 have the Ramp device, the
+  monochromatic lighting model's: made for any program that asks for it by
+  its GUID, found by its colour model, and listed once an engine calls
+  `DirectX::offerPalettized`. Not for every game, as one that chooses
+  among what's listed may take it. Its textures are of 8 bits only.
 - **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
   blocks. The drawing is a software rasterizer (`directx/raster.cpp`),
   which Retained Mode's stand-in draws through too, its vertices the
@@ -329,6 +337,31 @@ use.
 - **Attenuation before Direct3D 7:** with d the share of the range left (1
   at the light, 0 at the range), att0 + att1·d + att2·d², at most 1.
 
+### Into 8 bits
+
+Direct3D draws into a palettized surface with the entries the program
+leaves it. Each `PALETTEENTRY`'s flags say so: `D3DPAL_READONLY` may be
+drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
+
+- **Free entries** are set as the draws need colours, and
+  `GetEntries` gives them back. They run out: a colour then gets the
+  nearest entry, as does one an entry is already near *(inferred)*. An
+  entry the program sets again is its own until Direct3D needs it.
+- **The RGB devices** set a cube of colours, 6 a side if there's room
+  *(inferred)*. Nothing is dithered.
+- **The Ramp device** gives each vertex a shade from 0 to 1: the blue of
+  its colour, or, lit, what the lights come to, each taken as a grey
+  *(inferred)*. The material has a colour for each shade, from
+  its ambient to its diffuse colour; if it has a specular one, that takes
+  the last quarter, and a lit shade is
+  `0.75 × diffuse × (1 − specular) + specular` *(inferred)*. A texture is
+  multiplied by the first and has the highlight added. `dwRampSize` is how
+  many shades of each colour are asked of the palette; the shading itself
+  isn't in steps.
+- **Copy mode** (`D3DTBLEND_COPY`) draws a texture's colours unlit, by
+  colour and not by index, which is the same when the palettes are, as
+  they have to be.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
@@ -372,7 +405,10 @@ use.
 
 - `common.unit.directdraw` (`tests/common/directdraw.cpp`) checks surfaces
   listed, duplicated, clipped, in the program's memory and with its data,
-  the answers about overlays and mode tests, clip planes, and picking.
+  the answers about overlays and mode tests, clip planes, and picking;
+  and 8-bit surfaces: the Ramp device's shades, highlight and textures,
+  the RGB one's colours, the entries left alone, and which devices are
+  listed.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.

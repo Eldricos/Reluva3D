@@ -11,6 +11,8 @@
 
 #include <algorithm>
 #include <array>
+#include <atomic>
+#include <functional>
 #include <map>
 #include <cstdint>
 #include <memory>
@@ -370,9 +372,45 @@ private:
  */
 void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress);
 
+/**
+ * Which of a palette's entries is nearest to a colour, of those that may
+ * be used: an entry of the colour itself, or the nearest to it at 5 bits a
+ * channel. Any thread may ask.
+ */
+class NearestColors {
+public:
+    NearestColors(const std::array<uint32_t, 256> &argb, const std::array<bool, 256> &usable);
+    /** The entry for 0xRRGGBB, whatever is above it. */
+    uint8_t operator()(uint32_t argb) const;
+
+private:
+    static constexpr uint16_t kNone = 0xffff;
+    static constexpr size_t kSlots = 1024;
+    std::array<uint32_t, 256> _argb;
+    std::vector<uint8_t> _entries;
+    // The entries by their colours, hashed.
+    std::vector<uint16_t> _exact = std::vector<uint16_t>(kSlots, kNone);
+    // The nearest found so far, by 5 bits of each channel.
+    mutable std::vector<std::atomic<uint16_t>> _near = std::vector<std::atomic<uint16_t>>(1 << 15);
+    static size_t slotOf(uint32_t rgb) { return (rgb * 0x9e3779b1u) >> 22; }
+    uint8_t search(uint32_t rgb) const;
+};
+
 /** An IDirectDrawPalette. */
 class Palette : public ComObject {
 public:
+    std::array<uint8_t, 256> flags{}; // each PALETTEENTRY's peFlags: which Direct3D may use (D3DPAL_)
+    std::array<bool, 256> taken{};    // those Direct3D has set for colours of its own
+    /**
+     * Has the program's free entries set to colours to be drawn with, in
+     * their order, as far as the free ones last, but for those an entry is
+     * near already. Once for each `key`, which says what they come of.
+     */
+    void want(const std::vector<uint64_t> &key, const std::function<std::vector<uint32_t>()> &colors);
+    /** The entry nearest to a colour, of those Direct3D may use. */
+    const std::shared_ptr<const NearestColors> &nearest();
+    /** The program has set entries, which are its own again. */
+    void entriesSet(uint32_t start, uint32_t count);
     std::array<uint32_t, 256> argb{}; // from PALETTEENTRY's r, g, b, and its flags with DDPCAPS_ALPHA
     uint32_t caps = 0;
     DirectX::State *s = nullptr;
@@ -383,6 +421,10 @@ public:
     uint32_t fromEntry(uint32_t entry) const;
     uint32_t toEntry(uint32_t color) const;
     ///@}
+
+private:
+    std::set<std::vector<uint64_t>> _wanted;
+    std::shared_ptr<const NearestColors> _nearest;
 };
 
 /** An IDirectDrawClipper: only the window it clips to. */

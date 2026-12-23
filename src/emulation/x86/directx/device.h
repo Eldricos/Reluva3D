@@ -267,6 +267,8 @@ struct Draw {
     Viewport viewport;
     std::shared_ptr<Surface> target;
     std::shared_ptr<Surface> depth;
+    std::shared_ptr<Palette> palette; // an 8-bit target's
+    std::shared_ptr<const NearestColors> nearest;
 
     /**
      * Fills a projected triangle, within the viewport and the target: the
@@ -315,6 +317,15 @@ private:
 
 struct DrawQueue;
 
+/** A colour's brightness, as the Ramp device takes a light's. */
+float greyOf(const Color &c);
+
+/** Render states' numbers that more than one file here uses. */
+///@{
+constexpr uint32_t kRsTextureMapBlend = 21;
+constexpr uint32_t kRsAmbient = 139;
+///@}
+
 /** An IDirect3DVertexBuffer or IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
 class VertexBuffer : public ComObject {
 public:
@@ -354,6 +365,18 @@ public:
      * them; so lights adding up past white don't wash a colour out.
      */
     bool lightsAtMostWhite = false;
+    /**
+     * The Ramp device's (the monochromatic lighting model): lights are grey,
+     * a vertex has a shade, 0 to 1, and its material's ramp a colour for
+     * each. The material's own is used if `rampMaterial`; else white's.
+     */
+    ///@{
+    bool ramp = false;
+    bool rampMaterial = false;
+    uint32_t rampShades = 0; // the material's dwRampSize
+    ///@}
+    /** A colour (0xAARRGGBB) as the target has it: with a palette, its nearest entry. */
+    uint32_t targetValue(uint32_t color) const;
     /**
      * Direct3D 1 to 3's viewports: those added, the one drawn through
      * (Direct3D 2 and 3), and the part of the volume it shows, applied after
@@ -529,6 +552,19 @@ private:
     using PixelConfig = Draw::PixelConfig;
     using StageConfig = Draw::StageConfig;
     PixelConfig _cfg;
+    // An 8-bit target's palette, and which entry each colour gets: taken
+    // for a draw, once the palette has the colours it needs.
+    std::shared_ptr<Palette> _palette;
+    std::shared_ptr<const NearestColors> _nearest;
+    void takePalette();
+    std::shared_ptr<Palette> targetPalette() const;
+    // Whether the texture's colours are drawn as they are, by its blend.
+    bool copiesTexture() const;
+    // A shade's colour in the ramp: what a texture is lit by, and what's
+    // added for its highlight.
+    std::pair<Color, Color> rampAt(float shade) const;
+    // Whether the ramp's last quarter is the highlight's.
+    bool rampSpecular() const;
     void configure();
 };
 

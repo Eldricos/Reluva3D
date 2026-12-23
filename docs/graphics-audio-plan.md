@@ -35,8 +35,8 @@ the COM host does when a method isn't stood in for
 
 | System | There now | Missing |
 |---|---|---|
-| DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma, clip lists, private data | 8-bit modes aren't offered by default (an engine can add them); overlays (refused, as by a card without them) and YUV formats |
-| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, lights, textures, picking | No Ramp device listed |
+| DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma, clip lists, private data | Overlays (refused, as by a card without them) and YUV formats |
+| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices (the Ramp one too, and 8-bit modes, for the games that want them), viewports, materials, lights, textures, picking | Dithering into 8 bits |
 | Direct3D 3 (DirectX 6) | `IDirect3D3`, its device, viewports, materials and vertex buffers | Background depth surfaces aren't copied in |
 | Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers, clip planes | `GetInfo` has no figures, as outside DirectX's debugging version |
 | The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
@@ -112,8 +112,8 @@ on the GPU.
   ([directx.md](common/x86/directx.md)).
 - Overlays with YUY2 and UYVY, once a game needs them: a program has to do
   without on a card with none, so they're refused for now.
-- The Ramp device for 8-bit games.
-- 8-bit display modes offered where a game wants them.
+- Done: the Ramp device, drawing into 8-bit surfaces, and 8-bit display
+  modes for the engines that ask for them.
 - Done: every Retained Mode method
   ([d3drm.md](common/x86/d3drm.md)), though a progressive mesh stays
   empty: what its files hold isn't documented.

@@ -320,8 +320,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         palette->caps = c.arg(1);
         const uint32_t entries = c.arg(2);
         if (entries && c.valid(entries, 256 * 4))
-            for (uint32_t i = 0; i < 256; ++i)
+            for (uint32_t i = 0; i < 256; ++i) {
                 palette->argb[i] = palette->fromEntry(c.read32(entries + 4 * i));
+                palette->flags[i] = c.read8(entries + 4 * i + 3);
+            }
         c.write32(c.arg(3), s->com.pointer(palette, s->interfaces.palette));
         return kDDOk;
     }

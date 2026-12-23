@@ -24,7 +24,6 @@ enum : uint32_t {
     kRsTextureAddress = 3,
     kRsTextureMag = 17,
     kRsTextureMin = 18,
-    kRsTextureMapBlend = 21,
     kRsBorderColor = 43,
     kRsTextureAddressU = 44,
     kRsTextureAddressV = 45,
@@ -171,7 +170,14 @@ void Device::enumLegacyFormats(uint32_t callback, uint32_t context) const {
     const uint32_t desc = s->process.memory().alloc(108);
     if (!desc)
         return;
-    for (const PixelFormat &f : textureFormats(DirectX::Formats::kPlain)) {
+    // "If you use the monochromatic (or ramp) color model, however, you can
+    // use only 8-bit textures"; an 8-bit target's come before the others.
+    std::vector<PixelFormat> formats;
+    if (!ramp)
+        formats = textureFormats(DirectX::Formats::kPlain);
+    if (ramp || targetPalette())
+        formats.insert(formats.begin(), rgbFormat(8));
+    for (const PixelFormat &f : formats) {
         std::memset(c.memory().data() + desc, 0, 108);
         c.write32(desc, 108);
         c.write32(desc + 4, 0x1000); // DDSD_PIXELFORMAT
@@ -197,6 +203,8 @@ void Device::prepareLegacyDraw(uint32_t fvf, uint32_t flags) {
     const auto lit = materialOf(*s, _lightStates[kLightStateMaterial]);
     if (lit)
         material = lit->material;
+    rampMaterial = lit != nullptr;
+    rampShades = lit ? lit->shades : 0;
     renderStates[kRsLighting] = VertexLayout(fvf).normal && lit && !(flags & kDoNotLight) ? 1 : 0;
 }
 
@@ -429,7 +437,8 @@ std::optional<uint32_t> Device::invokeLegacy(const ComInterface &iface, std::str
     const bool third = &iface == &s->interfaces.device3;
     const ComInterface &viewportInterface = third ? s->interfaces.viewport3 : s->interfaces.viewport2;
     if (m == "GetCaps") {
-        writeLegacyCaps(c, third ? kDeviceDescSize6 : kDeviceDescSize5, true, s->owner.formats);
+        writeLegacyCaps(c, third ? kDeviceDescSize6 : kDeviceDescSize5, ramp ? DescKind::kRamp : DescKind::kHardware,
+                        s->owner);
         return kDDOk;
     }
     if (m == "GetStats") {

@@ -149,6 +149,17 @@ public:
     // The display modes offered; the desktop's comes from the process.
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
+    /**
+     * Whether Direct3D 1 and 2 list the Ramp device, lit in one colour's
+     * shades (it's made when asked for either way).
+     */
+    bool rampDevice = false;
+    /**
+     * Offers what a game of 8-bit colour looks for: the display modes of 8
+     * bits, before the others, and the Ramp device. Not to every game, as one
+     * with a choice may take them.
+     */
+    void offerPalettized();
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;

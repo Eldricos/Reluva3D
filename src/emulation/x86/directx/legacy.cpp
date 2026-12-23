@@ -37,26 +37,30 @@ constexpr uint32_t kLightNoSpecular = 0x2;
 
 } // namespace
 
-void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, bool hardware, DirectX::Formats formats) {
+void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, DescKind kind, const DirectX &owner) {
+    const DirectX::Formats formats = owner.formats;
+    const bool hardware = kind == DescKind::kHardware;
+    const uint32_t model = kind == DescKind::kRamp ? 1 : 2;
     std::memset(c.memory().data() + p, 0, size);
     c.write32(p, size);
     if (!filled)
         return;
     c.write32(p + 4, 0x7ff); // every field below is valid
-    c.write32(p + 8, 2);     // D3DCOLOR_RGB
+    c.write32(p + 8, model); // D3DCOLOR_MONO or RGB
     // FLOATTLVERTEX, execute buffers, TL vertices and textures in system and
     // video memory, DrawPrimitive with TL vertices, rendering after a flip
     c.write32(p + 12, 0x1 | 0x10 | 0x20 | 0x40 | 0x80 | 0x100 | 0x200 | 0x400 | 0x800 | (hardware ? 0x80000 : 0));
     c.write32(p + 16, 8); // D3DTRANSFORMCAPS: size, CLIP
     c.write32(p + 20, 1);
-    c.write32(p + 24, 1);                      // clipping
-    c.write32(p + 28, 16);                     // D3DLIGHTINGCAPS: size
-    c.write32(p + 32, 0x1 | 0x2 | 0x4);        // point, spot, directional
-    c.write32(p + 36, 1);                      // D3DLIGHTINGMODEL_RGB
-    c.write32(p + 40, 8);                      // lights
-    writePrimCaps(c, p + 44);                  // lines
-    writePrimCaps(c, p + 100);                 // triangles
-    c.write32(p + 156, 0x400 | 0x100);         // render target depths: 16, 32
+    c.write32(p + 24, 1);               // clipping
+    c.write32(p + 28, 16);              // D3DLIGHTINGCAPS: size
+    c.write32(p + 32, 0x1 | 0x2 | 0x4); // point, spot, directional
+    c.write32(p + 36, 3 - model);       // D3DLIGHTINGMODEL_MONO 2 or RGB 1
+    c.write32(p + 40, 8);               // lights
+    writePrimCaps(c, p + 44);           // lines
+    writePrimCaps(c, p + 100);          // triangles
+    // Render target depths: 16, 32, and 8 in software, where it's offered.
+    c.write32(p + 156, 0x400 | 0x100 | (!hardware && owner.rampDevice ? 0x800 : 0));
     c.write32(p + 160, 0x400 | 0x200 | 0x100); // Z buffer depths: 16, 24, 32
     c.write32(p + 168, 0xffff);                // vertices in an execute buffer
     if (size < kDeviceDescSize5)
@@ -77,7 +81,7 @@ void writeLegacyDesc(Cpu &c, uint32_t p, uint32_t size, bool filled, bool hardwa
     c.write16(p + 250, 8); // simultaneous textures
 }
 
-void writeLegacyCaps(Cpu &c, uint32_t size, bool hardware, DirectX::Formats formats) {
+void writeLegacyCaps(Cpu &c, uint32_t size, DescKind kind, const DirectX &owner) {
     for (int i = 1; i <= 2; ++i) {
         const uint32_t p = c.arg(i);
         if (!c.valid(p, 4))
@@ -86,7 +90,11 @@ void writeLegacyCaps(Cpu &c, uint32_t size, bool hardware, DirectX::Formats form
         const bool known = given == kDeviceDescSize3 || given == kDeviceDescSize5 || given == kDeviceDescSize6;
         const uint32_t bytes = known ? given : size;
         if (c.valid(p, bytes)) // the hardware's, then software's
-            writeLegacyDesc(c, p, bytes, i == 2 || hardware, i == 1, formats);
+            writeLegacyDesc(c, p, bytes, i == 2 || kind == DescKind::kHardware,
+                            i == 1                    ? DescKind::kHardware
+                            : kind == DescKind::kRamp ? kind
+                                                      : DescKind::kSoftware,
+                            owner);
     }
 }
 
@@ -119,12 +127,15 @@ std::optional<uint32_t> LegacyMaterial::invoke(const ComInterface &iface, int in
         const uint32_t p = c.arg(1);
         if (!c.valid(p, 72))
             return kDDErrInvalidParams;
+        const bool whole = c.read32(p) >= 80 && c.valid(p, 80); // with its texture and ramp
         if (m == "SetMaterial") {
             material.diffuse = readColor(c, p + 4);
             material.ambient = readColor(c, p + 20);
             material.specular = readColor(c, p + 36);
             material.emissive = readColor(c, p + 52);
             material.power = asFloat(c.read32(p + 68));
+            texture = whole ? c.read32(p + 72) : 0;
+            shades = whole ? c.read32(p + 76) : 0;
         } else {
             const Color *colors[4] = {&material.diffuse, &material.ambient, &material.specular, &material.emissive};
             for (uint32_t i = 0; i < 4; ++i) {
@@ -134,6 +145,10 @@ std::optional<uint32_t> LegacyMaterial::invoke(const ComInterface &iface, int in
                 c.write32(p + 16 + 16 * i, asBits(colors[i]->a));
             }
             c.write32(p + 68, asBits(material.power));
+            if (whole) {
+                c.write32(p + 72, texture);
+                c.write32(p + 76, shades);
+            }
         }
         return kDDOk;
     }
