@@ -4053,7 +4053,7 @@ owner's hardware.
 | P9.4 | Mods seen in play: Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until a mod's replaced file changes what's shown, in each game's content check; Elite Force's settings read in its start step, not `Session::run` | done, below |
 | P9.5 | Carried forward: a game folder reached through a symbolic link named in its message; Open Folder and a shared profile's Open link tested through a hook in place of the system's program; Orient Express's Patch 1 imported by Reluva (as an official layer, as P9.2's); what it would take for a patch to reach Alpha Team's `Bhvr.pac` DLLs and Ultimate Yahtzee's RenderWare DLLs, researched and written up | done, below |
 | P9.6 | Ready for main: the branch's commits before the merge, which predate `tools/check-commits.py`, handled as the owner decides (history rewritten, an exception, or the check changed); the full CI a pull request runs (Windows' build and tests) run on the branch by hand; a player's guide to the Mods window. No pull request unless the owner asks | done, below |
-| P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | to do |
+| P9.7 | Acceptance: each round held to the obligations, with the real games; every content, capture and launcher check run again | done, below; for the owner to accept |
 
 P9.1, the audit, from `src/gui/launcher.cpp`,
 `src/gui/launcher_maintenance.cpp`, `src/gui/library_maintenance.cpp`,
@@ -4526,6 +4526,62 @@ ordering mods, the start, and what its warnings mean. The README's Mods
 section and the docs' map point to it.
 
 No pull request was made: the owner hasn't asked for one.
+
+#### P9.7: acceptance
+
+Each round held to the [Adapter obligations](#adapter-obligations),
+with the build that ends Phase 9 (`37eed3ba4`).
+
+| Round | What the obligations ask of it | How they hold | Checks |
+|---|---|---|---|
+| P9.1 | The audit names what main's features do with the content system's files, and what doesn't work under a profile | Each gap it found is a round below; none is left to the audit | the rounds' own |
+| P9.2 | An add-on changes the game's release only through the content system: the install never written, its files checked against the release's, the release chosen by a profile | *Apply Patch...* and *Add Expansion...* store the add-on as official layers; the folder's listing is the same after; a folder patched before kept apart with *Keep Them as Releases* | `gui.unit.addon_layers`; `gui.gamedata.launcher` (*kept apart*, three add-ons) |
+| P9.3 | What a game writes under a profile goes to that profile's folder; library upkeep keeps a game's profiles | Continue Game, bindings and settings read and written in the profile's folder; Remove, Move, Back Up and Restore keep the content ID and carry the profiles | `gui.unit.launcher`, `gui.unit.library_maintenance`, `sith.unit.controls`, `idtech3.unit.content`; `gui.gamedata.launcher` (*clue moved*) |
+| P9.4 | A content check shows the mod's file in play, and the start gives the game what its check was shown | Generations, Harbinger, The Fallen and Ultimate Yahtzee played on until the mod's file changes the screen; Elite Force's settings read in its start step | each game's `content` step; `idtech3.unit.content` |
+| P9.5 | A refusal names its cause; the system's programs reached only through one hook; a patch kept to the release's bytes | The link and where it leads named; Open Folder and Open tested through the hook; Orient Express's Patch 1 read from its installer, never run, checked against its files before and after | `common.unit.content_manager`, `gui.unit.mods`, `gui.unit.sharing`, `common.unit.archives`, `awe.unit.content`; `awe.gamedata.patch` |
+| P9.6 | The branch passes what a pull request would check | The commit check with 0 problems (the owner's exception for the commits before it); the full CI by hand, Windows' build and tests included | `tools/check-commits.py`; CI run 51260432122 |
+
+With the real games, run again with that build on 2026-12-23:
+
+- **The content checks:** each game's game-files `content` step
+  against its record, as P8.7 ran them: all eighteen passed, every
+  record the same. Midtown Madness 2, NFS III, NFS II SE, Elite Force's
+  1.0, 1.2 and 1.2 + Expansion Pack, Jedi Knight, Mysteries of the
+  Sith, Generations, Harbinger, The Fallen, Ultimate Yahtzee's disc,
+  LEGO Island's import, Alpha Team's install, Clue's install, CD and
+  install with the 2.2 patch, and Orient Express's install. Orient
+  Express's `patch` and `import` steps passed too.
+- **The capture checks** of release against release: Elite Force's 1.2
+  against 1.0, its Expansion Pack against 1.2, Midtown Madness 2's and
+  NFS III's installs against their CDs. Each found what P8.7 did (the
+  same files kept, none of the system's), and left both folders
+  unchanged. P8.6's of Orient Express (3 files kept) and Clue (2) gave
+  0 problems as well.
+- **The launcher** (`gui.gamedata.launcher`), in P8.7's three runs:
+  NFS III, Midtown Madness 2, Clue's install, CD and install with the
+  2.2 patch, and Elite Force with each of 1.0, 1.2 and the Expansion
+  Pack. The first run also had the add-ons, so P9.2's three *kept
+  apart* cases and P9.3's *clue moved* ran with nothing skipped. All
+  passed.
+- **All tests:** 338 of 338.
+- **Two copies** (P8.5) weren't run again. Of the rounds since, only
+  P9.4's Elite Force settings touch a start that network play uses, and
+  Elite Force's three content checks run that start.
+
+Found by this round: nothing. What the rounds found they fixed in
+their own rounds: Open Folder's test comparing paths by spelling on
+Windows (P9.5), and the test mods that changed nothing shown (P9.4).
+
+Not done, carried forward:
+
+- And Then There Were None under a profile, and Birth of the
+  Federation's and New Worlds' audits: they wait for their files.
+- Two machines, and macOS: they wait for the owner's hardware.
+- A patch to Alpha Team's `Bhvr.pac` DLLs, and to Ultimate Yahtzee's
+  RenderWare DLLs: researched in P9.5, not built.
+- What Phase 6's acceptance carried forward, but the launcher's windows:
+  shared identical files on a disk that clones, with the real stores;
+  a real mod's installer or signed package.
 
 ### Later phases
 
