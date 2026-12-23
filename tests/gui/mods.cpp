@@ -7,7 +7,6 @@
 
 #include "engines/registry.h"
 #include "engines/registry.h"
-#include "gui/library_maintenance.h"
 #include "tests/gui/screen.h"
 #include "tests/support/content_fixture.h"
 #include "tests/support/test.h"
@@ -203,17 +202,38 @@ void testRemove(const std::filesystem::path &tmp) {
     CHECK(modIn(fixture.manager, fixture.alpha));
 }
 
+// The path a file: URL names, its escapes undone.
+std::filesystem::path pathOfUrl(const std::string &url) {
+    std::string path = url.substr(std::string("file://").size());
+    // Windows' "file:///C:/...".
+    if (path.size() > 2 && path[0] == '/' && path[2] == ':')
+        path.erase(0, 1);
+    std::string bytes;
+    for (size_t i = 0; i < path.size(); ++i)
+        if (path[i] == '%' && i + 2 < path.size()) {
+            bytes += char(std::stoi(path.substr(i + 1, 2), nullptr, 16));
+            i += 2;
+        } else {
+            bytes += path[i];
+        }
+    return std::filesystem::path(std::u8string(bytes.begin(), bytes.end()));
+}
+
 // A mod's details: Open Folder hands its folder to the file manager, as a
-// URL with the test folder's spaces escaped; gone, it can't.
+// file: URL; gone, it can't. The folder is the mod's as stored, which
+// Windows may spell another way, so it's compared as a folder.
 void testOpenFolder(const std::filesystem::path &tmp) {
     ContentFixture fixture(tmp);
     auto screen = openMods(fixture);
     CHECK(screen->click("Unused"));
     CHECK(screen->click("Open Folder"));
-    std::string url;
-    CHECK(test::succeeded(maintenance::folderUrl(fixture.mods / "unused", url)));
-    CHECK(screen->opened == std::vector<std::string>{url});
-    CHECK(url.starts_with("file://") && url.find(' ') == std::string::npos && url.ends_with("/mods/unused"));
+    CHECK(screen->opened.size() == 1);
+    if (screen->opened.size() != 1)
+        return;
+    const std::string &url = screen->opened[0];
+    std::error_code ec;
+    CHECK(url.starts_with("file://") && url.find(' ') == std::string::npos);
+    CHECK(std::filesystem::equivalent(pathOfUrl(url), fixture.mods / "unused", ec) && !ec);
     std::filesystem::rename(fixture.mods / "unused", fixture.mods / "moved");
     CHECK(screen->click("Refresh"));
     const ui::Item *open = screen->find("Open Folder");
