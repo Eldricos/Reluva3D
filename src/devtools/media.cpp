@@ -2,10 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, AVI movies and FLIC animations (common/cue.h, video/avi.h,
-// video/flic.h).
+// tracks, AVI movies, FLIC animations and MIDI files (common/cue.h,
+// video/avi.h, video/flic.h, audio/midi_player.h).
 
 #include "audio/decode.h"
+#include "audio/fm_synth.h"
+#include "audio/midi_file.h"
+#include "audio/midi_player.h"
 #include "audio/prologic.h"
 #include "audio/wav.h"
 #include "common/cue.h"
@@ -365,6 +368,40 @@ int cmdProLogic(int argc, char **argv) {
     return 0;
 }
 
+int cmdMidiRender(int argc, char **argv) {
+    if (argc < 4) {
+        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav>\n");
+        return 2;
+    }
+    using namespace reluva::audio;
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    auto file = std::make_shared<MidiFile>();
+    if (reluva::Error err = readMidi(data, *file)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    std::printf("%.2f s, %zu messages, %zu tempos%s\n", file->seconds, file->events.size(), file->tempos.size(),
+                hasTwoParts(*file) ? ", two parts: the extended one is played" : "");
+    if (hasTwoParts(*file))
+        keepPart(*file, MidiPart::kExtended);
+    MidiPlayer player(file, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    Sound sound;
+    sound.rate = 44100;
+    sound.channels = 2;
+    sound.samples.resize((size_t(file->seconds * sound.rate) + size_t(sound.rate)) * 2); // and a second to die away
+    player.read(sound.samples.data(), int(sound.frames()), sound.rate);
+    const std::vector<uint8_t> bytes = encodePcmWav(sound);
+    std::ofstream f(argv[3], std::ios::binary);
+    f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    if (!f) {
+        std::fprintf(stderr, "can't write %s\n", argv[3]);
+        return 1;
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
@@ -374,6 +411,7 @@ const Commands kCommands(
          "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
         {"cue-rip", "<file.cue> [output dir]",
          "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
+        {"midi-render", "<file.mid> <out.wav>", "play a MIDI file into a WAV, on the FM synthesizer", cmdMidiRender},
         {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
          "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
          cmdProLogic},

@@ -2,14 +2,21 @@
 # Copyright (C) 2026 The Reluva contributors
 
 # reluva_audio: the mixer, streams and decoders (WAV, MP3, ADPCM, ...),
-# tracker music (MOD, S3M, XM, IT), and DirectMusic's player with its DLS
-# synthesizer.
+# tracker music (MOD, S3M, XM, IT), DirectMusic's player with its DLS
+# synthesizer, and MIDI on FM.
+add_library(nuked_opl3 STATIC ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3/opl3.c)
+target_include_directories(nuked_opl3 SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3)
 add_library(reluva_audio STATIC
     compressed.cpp
     decode.cpp
     directmusic.cpp
     dls.cpp
     ea_audio.cpp
+    fm_instruments.cpp
+    fm_synth.cpp
+    midi_file.cpp
+    midi_player.cpp
+    midi_synth.cpp
     mixer.cpp
     mp3.cpp
     prologic.cpp
@@ -18,7 +25,7 @@ add_library(reluva_audio STATIC
     tracker.cpp
     voc.cpp
     wav.cpp)
-target_link_libraries(reluva_audio PUBLIC reluva_common PRIVATE reluva_warnings)
+target_link_libraries(reluva_audio PUBLIC reluva_common PRIVATE nuked_opl3 reluva_warnings)
 # minimp3, stb_vorbis and dr_flac (third_party/, see their READMEs) as
 # system includes, so our warnings don't apply to them.
 target_include_directories(reluva_audio SYSTEM PRIVATE ${PROJECT_SOURCE_DIR}/third_party/minimp3
