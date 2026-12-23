@@ -5,6 +5,7 @@
 
 #include "audio/mixer.h"
 #include "common/bytes.h"
+#include "emulation/x86/driver_callback.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -32,18 +33,13 @@ constexpr uint32_t kInQueue = 16;
 constexpr uint32_t kOpenMessage = 0x3bb;
 constexpr uint32_t kCloseMessage = 0x3bc;
 constexpr uint32_t kDoneMessage = 0x3bd;
-constexpr uint32_t kCallbackWindow = 0x10000;
-constexpr uint32_t kCallbackFunction = 0x30000;
-constexpr uint32_t kCallbackEvent = 0x50000;
 
 struct WaveDevice : KernelObject {
     std::shared_ptr<audio::SoundQueue> queue;
     std::deque<uint32_t> pending;
     audio::SoundHandle output = audio::kNoSound;
     uint32_t handle = 0;
-    uint32_t callbackType = 0;
-    uint32_t callback = 0;
-    uint32_t instance = 0;
+    DriverCallback callback;
     uint32_t volume = 0xffffffff;
     int rate = 0;
     int channels = 0;
@@ -81,18 +77,6 @@ struct WaveOut::State {
         return found != devices.end() ? found->second : nullptr;
     }
 
-    void notify(Cpu &cpu, const WaveDevice &dev, uint32_t message, uint32_t header = 0) {
-        if (dev.callbackType == kCallbackFunction) {
-            uint32_t ignored = 0;
-            if (Error error = cpu.call(dev.callback, {dev.handle, message, dev.instance, header, 0}, ignored))
-                cpu.abort(error.message);
-        } else if (dev.callbackType == kCallbackWindow) {
-            process.postMessage(dev.callback, message, dev.handle, header);
-        } else if (dev.callbackType == kCallbackEvent) {
-            process.setEvent(dev.callback);
-        }
-    }
-
     void setVolume(const WaveDevice &dev) const {
         const int left = int(dev.volume & 0xffff);
         const int right = int(dev.volume >> 16);
@@ -128,7 +112,7 @@ struct WaveOut::State {
         while (!notifications.empty()) {
             auto item = std::move(notifications.front());
             notifications.pop_front();
-            notify(cpu, *item.device, item.message, item.header);
+            item.device->callback.call(process, cpu, item.device->handle, item.message, item.header);
         }
     }
 
@@ -155,7 +139,6 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
     add("waveOutOpen", 6, [this](Cpu &cpu) {
         constexpr uint32_t kMapper = 0xffffffff;
         constexpr uint32_t kFormatQuery = 1;
-        constexpr uint32_t kCallbackMask = 0x70000;
         if (!_state->mixer)
             return kNoDriver;
         if (cpu.arg(1) && cpu.arg(1) != kMapper)
@@ -175,18 +158,14 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer) : _state(std::make_
         if (!_state->process.hostThreads() || !_state->process.currentThread())
             return kNoDriver;
         const uint32_t out = cpu.arg(0);
-        const uint32_t callbackType = flags & kCallbackMask;
-        if (!out || !cpu.valid(out, 4) || (callbackType && !cpu.arg(3)) ||
-            (callbackType && callbackType != kCallbackFunction && callbackType != kCallbackWindow &&
-             callbackType != kCallbackEvent))
+        const DriverCallback callback{flags & DriverCallback::kMask, cpu.arg(3), cpu.arg(4)};
+        if (!out || !cpu.valid(out, 4) || !callback.valid())
             return kInvalidParameter;
         auto dev = std::make_shared<WaveDevice>();
         dev->rate = int(rate);
         dev->channels = channels;
         dev->bits = bits;
-        dev->callbackType = callbackType;
-        dev->callback = cpu.arg(3);
-        dev->instance = cpu.arg(4);
+        dev->callback = callback;
         _state->start(*dev);
         dev->handle = _state->process.addHandle(dev);
         _state->devices.emplace(dev->handle, dev);

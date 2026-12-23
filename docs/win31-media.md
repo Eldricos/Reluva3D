@@ -56,15 +56,15 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | Creative VOC | A reader ([page](common/audio/voc.md)) | Creative's own ADPCM |
 | MIDI files | A reader for `.mid` (formats 0 and 1) and `.rmi`, and a sequencer ([page](common/audio/midi.md)) | Nothing known |
 | MIDI synthesis | [FM](common/audio/fm.md), and samples from a DLS file or a [SoundFont](common/audio/soundfont.md) | The setting for a player's own file, which waits for a game that plays MIDI |
-| WINMM's MIDI (`src/emulation/x86/win32_midi.cpp`) | Answers that there's no device | `midiOut` and `midiStream` that play; the MIDI Mapper |
+| WINMM's MIDI (`src/emulation/x86/midi_out.cpp`) | `midiOut`, `midiStream` and the Mapper, where an engine asks; else no device ([page](common/x86/midi-out.md)) | `midiConnect` |
 | WINMM's wave output (`src/emulation/x86/wave_out.cpp`) | Opening, writing, reset, volume, callbacks; needs host threads | Pause, restart, position, looped buffers |
 | Simple sounds | Nothing | `sndPlaySound` and `PlaySound`, from files, memory and resources |
 | MCI (`src/emulation/x86/cdaudio.cpp`) | `cdaudio` through `mciSendCommandA` | `mciSendString`, `mciGetErrorString`, `MCI_NOTIFY`; the `waveaudio`, `sequencer` and `avivideo` devices |
 | CD audio, mixing, joystick, timer | All there | Nothing known |
 
 LEGO Island also asks for MIDI streams, and is told there's no device
-([running.md](engines/legoisland/systems/running.md)), so phase 5
-changes what it sees.
+([running.md](engines/legoisland/systems/running.md)). It still is: a
+device is there only for an engine that makes one.
 
 ### Running 16-bit programs
 
@@ -134,7 +134,7 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - MCI's core taken out of the CD audio stand-in: devices, aliases,
      the string parser, errors, notification;
    - `waveaudio`, `sequencer` and `avivideo` on phases 2 and 3;
-   - `midiOut`, `midiStream` and the Mapper on phase 2's synthesizers;
+   - `midiOut`, `midiStream` and the Mapper on phase 2's synthesizers (done);
    - `sndPlaySound`, `PlaySound`, and the rest of `waveOut`;
    - `ICOpen` and the `ICDecompress` calls, and `DrawDib` with a codec.
      `AVIFile` waits for a game that needs it.
