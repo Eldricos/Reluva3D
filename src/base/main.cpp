@@ -243,8 +243,9 @@ int main(int argc, char **argv) {
             title.name = description;
         // Friendly names for common detection language codes; preserve others.
         const std::map<std::string, std::string> languages = {
-            {"en", "English"},  {"de", "German"},  {"fr", "French"},     {"es", "Spanish"}, {"it", "Italian"},
-            {"ja", "Japanese"}, {"ru", "Russian"}, {"pt", "Portuguese"}, {"nl", "Dutch"},   {"pl", "Polish"}};
+            {"en", "English"},  {"de", "German"},    {"fr", "French"},     {"es", "Spanish"}, {"it", "Italian"},
+            {"ja", "Japanese"}, {"ru", "Russian"},   {"pt", "Portuguese"}, {"nl", "Dutch"},   {"pl", "Polish"},
+            {"da", "Danish"},   {"no", "Norwegian"}, {"sv", "Swedish"}};
         if (const auto it = languages.find(title.language); it != languages.end())
             title.language = it->second;
         system.setGameWindowTitle(title.name, title.expansion, title.language, title.version);

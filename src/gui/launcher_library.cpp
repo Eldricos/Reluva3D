@@ -25,7 +25,8 @@ std::string languageName(const std::string &code) {
         {"en", "English"}, {"en-gb", "English (UK)"}, {"en-us", "English (US)"}, {"de", "German"},
         {"fr", "French"},  {"es", "Spanish"},         {"it", "Italian"},         {"ja", "Japanese"},
         {"ru", "Russian"}, {"pt", "Portuguese"},      {"nl", "Dutch"},           {"pl", "Polish"},
-        {"ko", "Korean"},  {"zh", "Chinese"}};
+        {"ko", "Korean"},  {"zh", "Chinese"},         {"da", "Danish"},          {"no", "Norwegian"},
+        {"sv", "Swedish"}};
     const auto it = kNames.find(code);
     return it == kNames.end() ? code : it->second;
 }

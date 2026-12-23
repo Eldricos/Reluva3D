@@ -1256,7 +1256,8 @@ namespace {
 
 const char *languageLabel(const std::string &language) {
     static const std::map<std::string, const char *> kNames = {
-        {"de", "German"}, {"en", "English"}, {"es", "Spanish"}, {"fr", "French"}, {"it", "Italian"},
+        {"da", "Danish"},  {"de", "German"}, {"en", "English"},   {"es", "Spanish"}, {"fr", "French"},
+        {"it", "Italian"}, {"nl", "Dutch"},  {"no", "Norwegian"}, {"sv", "Swedish"},
     };
     const auto found = kNames.find(language);
     return found == kNames.end() ? language.c_str() : found->second;
