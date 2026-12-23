@@ -348,8 +348,9 @@ int cmdNfsHost(int argc, char **argv) {
     if (nfs2se && options.saveFolder == stdfs::temp_directory_path() / "reluva_nfs3_save")
         options.saveFolder = stdfs::temp_directory_path() / "reluva_nfs2se_save";
     const auto folders = reluva::nfs::findFolders(argv[2], {}, options.program.c_str());
-    std::printf("install %s, CD %s, writes to %s\n", folders.install.string().c_str(),
-                folders.cd.empty() ? "(none)" : folders.cd.string().c_str(), options.saveFolder.string().c_str());
+    std::printf("install %s, CD %s, writes to %s\n", folders.install.generic_string().c_str(),
+                folders.cd.empty() ? "(none)" : folders.cd.generic_string().c_str(),
+                options.saveFolder.generic_string().c_str());
     reluva::nfs::GameHost host(folders, options);
     host.log = [](const std::string &line) { std::printf("%s\n", line.c_str()); };
     // Frames shown: every so many written as pictures.

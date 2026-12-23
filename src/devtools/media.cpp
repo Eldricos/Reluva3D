@@ -204,7 +204,7 @@ int cmdCueRip(int argc, char **argv) {
         }
         ++written;
     }
-    std::printf("%d audio track(s) written to %s\n", written, dir.string().c_str());
+    std::printf("%d audio track(s) written to %s\n", written, dir.generic_string().c_str());
     return 0;
 }
 

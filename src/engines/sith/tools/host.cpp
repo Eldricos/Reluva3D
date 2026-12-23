@@ -192,7 +192,7 @@ int cmdHost(int argc, char **argv) {
             wideWidth = std::atoi(argv[++i]);
     }
     if (!sith::gameInstalled(install)) {
-        std::fprintf(stderr, "no JK.EXE or JKM.EXE in %s\n", install.string().c_str());
+        std::fprintf(stderr, "no JK.EXE or JKM.EXE in %s\n", install.generic_string().c_str());
         return 1;
     }
     const sith::GameFolders folders = sith::findFolders(install, {});

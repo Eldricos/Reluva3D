@@ -1025,7 +1025,8 @@ private:
                                 x.stats.nearMid, x.stats.nearEdge, x.stats.oddNearZero) +
                    x.stats.first16 + "\n";
         saveText(_out / "raw.csv", raw);
-        std::printf("\n%s\nFull report: %s\n", r.substr(0, 4000).c_str(), (_out / "report.txt").string().c_str());
+        std::printf("\n%s\nFull report: %s\n", r.substr(0, 4000).c_str(),
+                    (_out / "report.txt").generic_string().c_str());
     }
 
     stdfs::path _out;
@@ -1119,7 +1120,7 @@ int cmdProbeRaw(int argc, char **argv) {
                 continue;
             const stdfs::path p = stdfs::path(argv[2]) / text::format("%s_%s_%d.wav", stem.c_str(), fmt, rate);
             saveWav(p, d, rate, fmt);
-            std::printf("  wrote %s\n", p.string().c_str());
+            std::printf("  wrote %s\n", p.generic_string().c_str());
         }
     return 0;
 }
@@ -1185,7 +1186,7 @@ int cmdMapPalettes(int argc, char **argv) {
         const stdfs::path png = stdfs::path(argv[2]) / (name + "_palettes.png");
         save(png, image::encodePng(sheet));
         saveText(stdfs::path(argv[2]) / (name + "_palettes.txt"), index);
-        std::printf("%s: %dx%d, %zu palettes -> %s\n", name.c_str(), w, h, pals.size(), png.string().c_str());
+        std::printf("%s: %dx%d, %zu palettes -> %s\n", name.c_str(), w, h, pals.size(), png.generic_string().c_str());
     }
     return 0;
 }

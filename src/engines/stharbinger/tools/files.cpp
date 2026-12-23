@@ -75,7 +75,7 @@ int cmdFiles(int argc, char **argv) {
         return 1;
     }
     for (const GamePart &p : parts)
-        std::printf("part: %s (%s%s%s%s)\n", p.folder.string().c_str(),
+        std::printf("part: %s (%s%s%s%s)\n", p.folder.generic_string().c_str(),
                     p.disc >= 0 ? ("disc " + std::to_string(p.disc + 1)).c_str() : "no CD",
                     p.scripts ? ", scripts" : "", p.data ? ", data" : "", p.exe ? ", DEEP.EXE" : "");
     // As the engine searches them, without needing the scene scripts.

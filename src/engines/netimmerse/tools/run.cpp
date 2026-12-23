@@ -612,7 +612,7 @@ int cmdAtRun(int argc, char **argv) {
         game.process().mapPath = [map = game.process().mapPath](const std::string &path, bool writing) {
             const auto host = map(path, writing);
             std::printf("file %s %s -> %s\n", writing ? "write" : "read", path.c_str(),
-                        host ? host->string().c_str() : "(none)");
+                        host ? host->generic_string().c_str() : "(none)");
             return host;
         };
     if (files)

@@ -102,7 +102,7 @@ int cmdImport(int argc, char **argv) {
                 where = " (packed at " + std::to_string(f.archiveFile->offset) + ")";
             else if (f.cabinetFile)
                 where = " (file " + std::to_string(*f.cabinetFile) + ")";
-            std::printf("  %-28s <- %s%s\n", f.to.c_str(), f.from.string().c_str(), where.c_str());
+            std::printf("  %-28s <- %s%s\n", f.to.c_str(), f.from.generic_string().c_str(), where.c_str());
         }
     }
     if (positional.empty())

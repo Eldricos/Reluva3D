@@ -92,7 +92,7 @@ int cmdVivExtract(int argc, char **argv) {
         if (Error err = viv.read(e.name, data))
             return fail(err);
         if (!writeFile(stdfs::path(argv[3]) / rel, data)) {
-            std::fprintf(stderr, "can't write %s\n", (stdfs::path(argv[3]) / rel).string().c_str());
+            std::fprintf(stderr, "can't write %s\n", (stdfs::path(argv[3]) / rel).generic_string().c_str());
             return 1;
         }
     }
@@ -153,12 +153,12 @@ int cmdFshDump(int argc, char **argv) {
         for (char c : s.name)
             name += std::isalnum(static_cast<unsigned char>(c)) ? c : '_';
         if (!writeFile(outDir / (name + ".tga"), reluva::image::encodeTga(img))) {
-            std::fprintf(stderr, "can't write into %s\n", outDir.string().c_str());
+            std::fprintf(stderr, "can't write into %s\n", outDir.generic_string().c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("%d pictures written to %s\n", written, outDir.string().c_str());
+    std::printf("%d pictures written to %s\n", written, outDir.generic_string().c_str());
     return 0;
 }
 
@@ -565,14 +565,14 @@ int cmdNfsSurvey(int argc, char **argv) {
             if (ext == ".viv") {
                 VivArchive viv;
                 const Error err = viv.open(path);
-                report(vivs, path.string(), err);
+                report(vivs, path.generic_string(), err);
                 if (err)
                     continue;
                 std::vector<uint8_t> data;
                 for (const auto &e : viv.entries())
                     if (!viv.read(e.name, data)) {
                         vivs.add(data);
-                        check(e.name, std::move(data), path.string() + ":" + e.name);
+                        check(e.name, std::move(data), path.generic_string() + ":" + e.name);
                     }
             } else if (ext == ".fsh" || ext == ".qfs" || ext == ".ffn" || ext == ".fce" || ext == ".frd" ||
                        ext == ".col" || ext == ".hrz" || ext == ".bnk" || ext == ".mus" || ext == ".map" ||
@@ -581,10 +581,10 @@ int cmdNfsSurvey(int argc, char **argv) {
                        lower(path.stem().string()) == "textsim") {
                 std::vector<uint8_t> data;
                 if (!readFile(path, data)) {
-                    report(banks, path.string(), Error::fail("can't read it"));
+                    report(banks, path.generic_string(), Error::fail("can't read it"));
                     continue;
                 }
-                check(path.filename().string(), std::move(data), path.string());
+                check(path.filename().string(), std::move(data), path.generic_string());
             }
         }
     }
@@ -1028,12 +1028,12 @@ int cmdBnkWav(int argc, char **argv) {
         char name[32];
         std::snprintf(name, sizeof name, "%03zu.wav", i);
         if (!writeFile(outDir / name, wavFile(sound))) {
-            std::fprintf(stderr, "can't write into %s\n", outDir.string().c_str());
+            std::fprintf(stderr, "can't write into %s\n", outDir.generic_string().c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("%d sounds written to %s\n", written, outDir.string().c_str());
+    std::printf("%d sounds written to %s\n", written, outDir.generic_string().c_str());
     return failed ? 1 : 0;
 }
 
