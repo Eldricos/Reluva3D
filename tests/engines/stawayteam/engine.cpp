@@ -17,6 +17,7 @@
 #include "tests/engines/stawayteam/support.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 #include "tests/support/zip_writer.h"
 
 #include <filesystem>
@@ -339,6 +340,20 @@ void engineTest(const std::filesystem::path &tmp) {
     } else {
         test::fail("stawayteam has no viewer");
     }
+
+    // Verify Game Files on a copy: whole, it passes; a movie that isn't
+    // Bink is named; then without the program and with DATA.dat damaged,
+    // both are named.
+    const std::filesystem::path verify = tmp / "verify";
+    std::filesystem::create_directories(verify / "DATA" / "Movies");
+    for (const char *name : {"Star Trek.exe", "DATA.dat"})
+        std::filesystem::copy_file(dir / name, verify / name);
+    CHECK(!engine->verifyGameFiles("stawayteam", verify));
+    test::writeFile(verify / "DATA" / "Movies" / "Intro.bik", test::toBytes("not a movie"));
+    const Error movie = engine->verifyGameFiles("stawayteam", verify);
+    CHECK(movie && movie.message.find("DATA/Movies/Intro.bik") != std::string::npos);
+    std::filesystem::remove(verify / "DATA" / "Movies" / "Intro.bik");
+    test::checkVerifyGameFiles("stawayteam", "stawayteam", verify, "Star Trek.exe", "DATA.dat");
 
     // Rules that aren't an object, then none: it says what's wrong.
     writeData(dir / "DATA.dat", {{"Rules.txt", test::toBytes("CStarTrekRules\r\n{\r\n"), {}}});

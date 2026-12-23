@@ -21,6 +21,14 @@ None now.
 
 ## Inferred
 
+- **An install without its movies:** Missing Content says so when
+  `DATA/Movies/Intro.bik` isn't there, but whether any of the
+  installer's choices leaves the movies on the CD hasn't been seen; an
+  installer's run would settle it (`stawayteam.cpp`, `missingContent`).
+- **The CD's readme and manual:** an import copies `readme.rtf` and
+  `Extras/Help/Manuals/manual.pdf` where it finds them; the install has
+  them ([research/file-survey.md](research/file-survey.md)), but the CD's
+  `Setup` folder's weren't listed.
 - **The original's saves:** the first officer chosen the one shown
   ([systems/menus.md](systems/menus.md#the-originals-saves)).
 - **The original's saves as Reluva writes them:** not yet loaded by the

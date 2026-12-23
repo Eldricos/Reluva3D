@@ -56,8 +56,9 @@ bool hasFile(const ImportPlan &plan, const std::string &to) {
 // The CD holds the install loose in Setup/, with files Reluva doesn't use.
 void testImportFromCd(const std::filesystem::path &tmp) {
     const auto setup = tmp / "cd" / "Setup";
-    for (const char *name : {"Star Trek.exe", "DATA.dat", "texture.dat", "binkw32.dll", "DATA/Movies/Intro.bik",
-                             "DATA/Movies/Mission 01/Mission 01 Final.bik"})
+    for (const char *name :
+         {"Star Trek.exe", "DATA.dat", "texture.dat", "binkw32.dll", "DATA/Movies/Intro.bik",
+          "DATA/Movies/Mission 01/Mission 01 Final.bik", "readme.rtf", "Extras/Help/Manuals/manual.pdf"})
         putFile(setup / name);
     putFile(tmp / "cd" / "AUTORUN.EXE");
     const MetaEngine *engine = findEngine("stawayteam");
@@ -69,16 +70,20 @@ void testImportFromCd(const std::filesystem::path &tmp) {
         return;
     const ImportPlan &plan = plans[0];
     CHECK(plan.game.gameId == "stawayteam" && plan.notes.empty());
-    CHECK(plan.files.size() == 5);
+    CHECK(plan.files.size() == 7);
     CHECK(hasFile(plan, "Star Trek.exe") && hasFile(plan, "DATA.dat") && hasFile(plan, "texture.dat"));
     CHECK(hasFile(plan, "DATA/Movies/Intro.bik") && hasFile(plan, "DATA/Movies/Mission 01/Mission 01 Final.bik"));
+    // The readme and the manual, for the launcher's Documents.
+    CHECK(hasFile(plan, "readme.rtf") && hasFile(plan, "Extras/Help/Manuals/manual.pdf"));
     CHECK(plan.addPatchLabel.empty() && plan.addFolderLabel.empty());
     // Copied, the folder is the game.
     CHECK(!runImport(plan, tmp / "library", [](uint64_t, uint64_t) { return true; }));
     CHECK(engine->detect(tmp / "library").size() == 1);
+    CHECK(engine->missingContent("stawayteam", tmp / "library").empty());
 }
 
-// An install without its movies is imported, with a note saying so.
+// An install without its movies is imported, with a note saying so, and
+// added, it has its movies named as missing.
 void testImportWithoutMovies(const std::filesystem::path &tmp) {
     for (const char *name : {"Star Trek.exe", "DATA.dat"})
         putFile(tmp / "install" / name);
@@ -86,6 +91,8 @@ void testImportWithoutMovies(const std::filesystem::path &tmp) {
     const auto plans = engine ? engine->planImport(tmp / "install") : std::vector<ImportPlan>{};
     CHECK(plans.size() == 1 && plans[0].files.size() == 2 && plans[0].notes.size() == 1);
     CHECK(engine && engine->planImport(tmp / "nothing").empty());
+    // Added as it is, the launcher says the movies are missing.
+    CHECK(engine && engine->missingContent("stawayteam", tmp / "install").find("DATA/Movies") != std::string::npos);
 }
 
 } // namespace

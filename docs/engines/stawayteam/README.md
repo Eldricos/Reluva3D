@@ -79,8 +79,14 @@ Engine id `stawayteam`, in `src/engines/stawayteam/`.
   in `DATA/Movies/`.
 - **Or import it from the CD** (*Import Game...*): Reluva copies what it
   uses from the CD's `Setup` folder, where the install is loose: the
-  program, `DATA.dat`, `texture.dat` and the movies. An installed copy
-  can be imported the same way.
+  program, `DATA.dat`, `texture.dat`, the movies, the readme and the
+  manual. An installed copy can be imported the same way.
+- **Without its movies** (an install with no `DATA/Movies/`), the game
+  plays on without them, and the game's details say so under Missing
+  Content.
+- **Verify Game Files** checks the program and `DATA.dat` against the
+  release, every file in `DATA.dat` read back, and each movie there
+  opening; **Documents** opens the manual (`manual.pdf`) and the readme.
 - **The game** plays its opening movies (a key or a click skips each),
   then shows the main menu. Its buttons work by the mouse or their
   underlined letter's key. Start New Game asks the difficulty, then

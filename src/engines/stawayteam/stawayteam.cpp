@@ -12,14 +12,18 @@
 #include "common/developer.h"
 #include "common/fs.h"
 #include "common/settings.h"
+#include "common/verify.h"
 #include "common/zip.h"
 #include "engines/stawayteam/formats/text_object.h"
 #include "engines/stawayteam/game/options.h"
 #include "engines/stawayteam/ui/movies.h"
 #include "engines/stawayteam/ui/main_menu.h"
+#include "video/bink.h"
 
 #include <algorithm>
 #include <cstdlib>
+#include <fstream>
+#include <iterator>
 #include <system_error>
 
 namespace reluva::stawayteam {
@@ -54,6 +58,9 @@ const std::vector<GameVariant> kFallback = {
 const char *const kGameFiles[] = {"Star Trek.exe", "DATA.dat", "texture.dat"};
 // The movies' folder: loose files, beside DATA.dat.
 constexpr const char *kMoviesFolder = "DATA/Movies";
+// The readme and the manual, as the install has them (research/file-survey.md).
+constexpr const char *kReadme = "readme.rtf";
+constexpr const char *kManual = "Extras/Help/Manuals/manual.pdf";
 
 // The folder in `source` holding the game: the source itself (an install,
 // or a copy of the CD's Setup folder), or its Setup folder (the CD, which
@@ -195,6 +202,9 @@ public:
         for (const char *name : kGameFiles)
             if (const auto file = fs::findFile(*dir, name))
                 add(*file, name);
+        for (const char *name : {kReadme, kManual})
+            if (const auto file = fs::findFile(*dir, name))
+                add(*file, name);
         // The movies keep their own names and folders ("Mission 01/...").
         if (const auto movies = fs::findDirectory(*dir, kMoviesFolder)) {
             for (const auto &entry : std::filesystem::recursive_directory_iterator(*movies, ec)) {
@@ -212,6 +222,48 @@ public:
         plan.addPatchLabel.clear();
         plan.addFolderLabel.clear();
         return {plan};
+    }
+
+    // The program and DATA.dat as the release has them, every file in the
+    // archive read back, and each movie there opening as Bink. A movie
+    // that isn't there is missing content (missingContent), not damage.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "stawayteam")
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        const FileTest archive = archiveTest<ZipArchive>();
+        for (FileCheck &check : checks)
+            if (check.name == "DATA.dat")
+                check.test = [release = check.test, archive](const std::filesystem::path &file) {
+                    std::string wrong = release ? release(file) : std::string();
+                    return wrong.empty() ? archive(file) : wrong;
+                };
+        const FileTest movie = [](const std::filesystem::path &file) -> std::string {
+            std::ifstream in(file, std::ios::binary);
+            std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+            bink::Movie bik;
+            const Error err = bik.open(std::move(bytes));
+            return err ? (err.message.empty() ? "isn't a Bink movie" : err.message) : std::string();
+        };
+        for (FileCheck &check : filesIn(dir, kMoviesFolder, {".bik"}, movie, true))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
+    }
+
+    // The game plays on without them, passing over a movie that isn't there
+    // as the program does; an install without DATA/Movies has
+    // none of its opening, briefings' or ending's.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "stawayteam" || movieFile(dir, "Intro"))
+            return {};
+        return "Its movies (DATA/Movies) aren't here, so it plays without its opening, briefing and ending movies. "
+               "Import the game from its CD (Import Game...) to have them.";
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "stawayteam")
+            return {};
+        return {{kManual, "Manual (PDF)", ""}, {kReadme, "Readme", ""}};
     }
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
