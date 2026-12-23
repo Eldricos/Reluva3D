@@ -57,6 +57,7 @@ element is taken out by one of its own commands, the rest aren't run.
 | `cMouseEnterEvent`, `cMouseLeaveEvent` | the pointer comes to it, and leaves it |
 | `cMouseDownEvent` | the button is pressed on it |
 | `cMouseMovedEvent` | the pointer moves with the button held |
+| `cMouseIdleEvent` | the button is held and the pointer rests, each turn of the loop |
 | `cMouseUpEvent` | the button is let go, wherever the pointer is; `Flag` picks over it or away from it |
 | `cKeyboardEvent` | a key: `Value`'s first letter, or Escape or Return (`Test`) |
 | `cTimeEvent` | its clock passes `Time` |
@@ -74,7 +75,9 @@ behind, but not its children's. Only an element that is `Clipping` keeps
 the mouse from children outside it.
 
 From the button's press to its release, the element pressed gets
-everything. The pointer is the element's `Cursor`, or the runtime's own
+everything. How often `cMouseIdleEvent` comes was up to the computer's
+speed (`cShellRuntime.MouseIdle`, `Nutshell.dll`); Reluva has it every
+30 ms *(guessed)*. Only the joystick of World 4's solar mirrors uses it. The pointer is the element's `Cursor`, or the runtime's own
 for "over something", "over nothing" and "loading".
 
 ### Keys

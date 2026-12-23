@@ -162,6 +162,8 @@ void testMouse(const std::filesystem::path &tmp) {
         "end, cMouseCookieCommand with CookieName is \"x\"; end]; end, cMouseUpEvent with Flag is false; Commands is "
         "[" +
         assign("up", "outside") + "]; end, cMouseUpEvent with Commands is [" + assign("up", "inside") +
+        "]; end, cMouseIdleEvent with Commands is [cDoCookieCommand with CookieName is \"held\"; Mode is ExecuteAdd; "
+        "Value is \"1\"; end" +
         "]; end, cMouseEnterEvent with Commands is [" + assign("over", "in") +
         "]; end, cMouseLeaveEvent with Commands is [" + assign("over", "out") +
         "]; end];\nend;\n"
@@ -173,7 +175,12 @@ void testMouse(const std::filesystem::path &tmp) {
     title.runtime.mouseOver(105, 55);
     CHECK(title.get("over") == "in" && title.runtime.cursor() == "oFingerCursor");
     title.runtime.mouseDown(105, 55);
+    CHECK(title.get("held").empty());
+    title.run(100);
+    CHECK(title.get("held") == "3");
     title.runtime.mouseUp(105, 55);
+    title.run(100);
+    CHECK(title.get("held") == "3");
     CHECK(title.get("told") == "yes" && title.get("x") == "105" && title.get("up") == "inside");
     title.runtime.mouseDown(105, 55);
     title.runtime.mouseDragged(300, 300);

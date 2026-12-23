@@ -165,6 +165,7 @@ private:
     bool hitSelf(const Element &element, int x, int y) const;
     void origin(const Element &element, int &x, int &y) const;
     void updateCursor();
+    void holdMouse();
     void giveKeys(const ElementPtr &element);
     // To the next field that can be typed into, or the first; the root when there is none.
     void giveNextKeys(const Element *after);
@@ -273,6 +274,7 @@ private:
     bool _mouseEnabled = false;
     int _mouseX = 0;
     int _mouseY = 0;
+    double _heldAt = 0;                    // when the mouse last did something, the button held
     std::weak_ptr<Element> _mouseElement;  // being pressed
     std::weak_ptr<Element> _cursorElement; // under the pointer
     std::weak_ptr<Element> _keyElement;    // given the keys

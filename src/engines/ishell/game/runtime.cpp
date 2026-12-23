@@ -454,6 +454,7 @@ void Runtime::idle() {
             if ((*it)->alive)
                 stepClock(*it);
     }
+    holdMouse();
     if (_ambientRunning && _mixer && !_mixer->isPlaying(_ambientHandle)) {
         _ambientRunning = false;
         _ambientAt = 0;
@@ -660,6 +661,7 @@ void Runtime::mouseOver(int x, int y) {
 }
 
 void Runtime::mouseDown(int x, int y) {
+    _heldAt = now();
     _mouseX = x;
     _mouseY = y;
     if (_mouseEnabled && _root) {
@@ -681,6 +683,7 @@ void Runtime::mouseDown(int x, int y) {
 }
 
 void Runtime::mouseDragged(int x, int y) {
+    _heldAt = now();
     _mouseX = x;
     _mouseY = y;
     const ElementPtr pressed = _mouseElement.lock();
@@ -703,6 +706,16 @@ void Runtime::mouseDragged(int x, int y) {
             execute(*pressed, "cMouseMovedEvent", {x, y, {}});
     }
     refresh();
+}
+
+void Runtime::holdMouse() {
+    // The original's is each turn of its loop, as fast as the computer.
+    constexpr double kTurnMs = 30;
+    const ElementPtr pressed = _mouseElement.lock();
+    if (!pressed || !pressed->enabled || now() - _heldAt < kTurnMs)
+        return;
+    _heldAt = now();
+    execute(*pressed, "cMouseIdleEvent", {_mouseX, _mouseY, pressed->mouseInside});
 }
 
 void Runtime::mouseUp(int x, int y) {
