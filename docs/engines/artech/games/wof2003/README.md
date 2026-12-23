@@ -60,7 +60,7 @@ What the launcher offers for it, item by item from the
 | Name and window title | "Wheel of Fortune 2003": one release is known, so no version, and it has no expansion |
 | Verify Game Files | The program, puzzles, archives and movies ([game-files.md](systems/game-files.md#in-reluva)) |
 | Saves and backups | `wheel.ini` and all else the program writes go to the save folder; it keeps nothing elsewhere ([game-files.md](systems/game-files.md#in-reluva)) |
-| Remapping controls | Not yet: Game Controls isn't offered |
+| Remapping controls | Game Controls: the pointer, Click, Skip or Pause, Enter and Roll Credits Faster; letters, digits, Space and Backspace are typing, and aren't listed ([hosting.md](systems/hosting.md#in-reluva)) |
 | The game's own controls | Launcher only: its Options have the turn's time and the sound, no keys |
 | Several games | Yes: the engine is meant for Artech's family of games |
 | Discs Needed, missing content | Not yet decided: an install has no movies, and how the game goes without them hasn't been tried |
@@ -68,7 +68,7 @@ What the launcher offers for it, item by item from the
 | Options | None: the game's own Options screen has its choices |
 | Documents | `ReadMe.txt` and `License.txt` |
 | Players and driving devices | One set of controls: up to three people take turns with the mouse and keyboard |
-| Joystick events | Not read: the game takes no controller |
+| Joystick events | Raw: Game Controls takes SDL's joystick events as they come, and polls the pads |
 | Continue Game | Not offered: the game has no saved games, and a game left before its end is lost |
 | Manual pause | Not offered yet; Escape opens the game's own PAUSED screen during a turn. Losing focus holds the program ([hosting.md](systems/hosting.md#in-reluva)) |
 | Frame rate | Not offered: the program paces itself, on a timer every 16 ms (`timeSetEvent` at 0x4379a9) |

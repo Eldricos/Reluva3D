@@ -138,6 +138,21 @@ converts 1,651 blocks of 320 samples.
   the game draws its own pointer from it. Buttons and keys go as they
   are. DirectSound's output plays on the mixer. Frames aren't paced:
   the game keeps its own time. Leaving while it runs asks first.
+- **Game Controls** (`host/controls.cpp`): the launcher lists the
+  pointer's four directions (a stick or the pad's arrows by default),
+  Click (the left button), Skip or Pause (Escape, which skips the intro
+  movies, opens the PAUSED screen and ends the credits), Enter (a typed
+  name or solve done) and Roll Credits Faster (Up), and each works from
+  whatever it's bound to. The game keeps its own pointer from the
+  mouse's movement, so a stick moves it as the mouse would, 600 pixels a
+  second at full tilt. The keys the game reads in Windows' table at
+  0x46b0d8 are more: letters, digits, Space and Backspace are typing (a
+  name, a solve, a letter called), and go to the game as they are,
+  unless an action is bound to one; so do the right and middle buttons,
+  which its input thread passes on (0x44f985) *(from the code)*, though no screen is known to
+  act on. Seen with `reluva` on a virtual display: Escape
+  during the intro movies went to the main menu within 3 seconds; with
+  Skip or Pause bound to Q, Escape did nothing and Q did the same.
 - **Losing focus:** when the launcher pauses, as the window loses focus,
   the engine holds the program too (`Player::suspend`, by the launcher's
   pause handshake). Its threads stop at their next change-over, and the

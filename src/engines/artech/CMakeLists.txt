@@ -11,6 +11,7 @@ reluva_add_engine(artech
         formats/dat.cpp
         formats/puzzles.cpp
         formats/uap.cpp
+        host/controls.cpp
         host/game_process.cpp
         host/player.cpp)
 
@@ -33,11 +34,12 @@ reluva_add_engine_viewers(artech
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/artech)
 reluva_add_engine_tests(artech
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats engine)
+        unit.controls unit.detection unit.formats engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and the game's TESTING.md).

@@ -10,11 +10,14 @@
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/artech/detection.h"
+#include "engines/artech/host/controls.h"
 #include "engines/artech/host/player.h"
 #include "engines/engine.h"
 
+#include <array>
 #include <chrono>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -52,13 +55,16 @@ private:
     // and draws its own pointer.
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         // The launcher's pause holds the program too: its threads would
         // otherwise go on, the turn's clock and the game's timer with them.
         // Cleared before the player goes.
-        _sys.setPauseHandshake([&player](bool suspend) {
-            if (suspend)
+        _sys.setPauseHandshake([&player, &controls](bool suspend) {
+            if (suspend) {
+                controls.release();
                 return player.suspend(std::chrono::milliseconds(500));
+            }
             player.resume();
             return true;
         });
@@ -85,8 +91,13 @@ private:
                 if (leaving && confirmQuit(ev.type == EventType::kReturnToLauncher))
                     return Error::success();
                 if (!leaving)
-                    player.input(ev);
+                    controls.event(ev);
             }
+            std::array<std::optional<GamepadState>, 2> pads;
+            for (int i = 0; i < 2; ++i)
+                if (GamepadState pad; _sys.readGamepad(i, pad))
+                    pads[size_t(i)] = pad;
+            controls.update(_sys.getMillis(), pads);
             int w = 0;
             int h = 0;
             if (player.frame(pixels, w, h)) {
@@ -168,6 +179,9 @@ public:
         GameplayCapabilities caps;
         if (gameId != kWof2003)
             return caps;
+        caps.actionBindings = true;
+        // Controls takes SDL's joystick events as they come, and polls the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         // Its Options are the turn's time and the sound: no controls menu.
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "The game has no saved games: wheel.ini keeps only its players' records, and a game "
@@ -177,6 +191,10 @@ public:
         caps.fpsRestriction = "The game's own program paces itself, on a timer every 16 ms; a shared frame cap "
                               "hasn't been tested with it.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kWof2003 ? controlActions() : std::vector<InputAction>{};
     }
 
     // The setup's Help Files, at the top of an install and an import

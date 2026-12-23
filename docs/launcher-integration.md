@@ -360,6 +360,7 @@ for Speed III (`nfs3::KeyActions`).
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+| Wheel of Fortune 2003 | Letters, digits, Space and Backspace aren't listed: they're typing (names, solves, letters called), and go to the game as they are |
 | LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 
 ### The game's own controls
