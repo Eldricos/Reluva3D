@@ -13,6 +13,7 @@ add_library(reluva_graphics STATIC
     help_viewer.cpp
     palette.cpp
     shapes.cpp
+    system_palette.cpp
     truetype.cpp
     truetype_hinting.cpp
     windows_font.cpp

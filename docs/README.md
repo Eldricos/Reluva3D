@@ -37,7 +37,8 @@ Laid out as `src/common/` is, a page per component:
   [icons and cursors](common/graphics/icons.md),
   [bitmap and vector fonts](common/graphics/windows-fonts.md) and
   [metafiles](common/graphics/metafile.md), on
-  [GDI's shapes](common/graphics/shapes.md).
+  [GDI's shapes](common/graphics/shapes.md),
+  [Windows' system palette](common/graphics/system-palette.md).
 - **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
   [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a

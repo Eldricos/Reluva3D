@@ -2,14 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The file formats of Windows 3.1: 16-bit executables (NE) and their
-// resources, icons and cursors, bitmap and vector fonts, metafiles, and the
-// shapes metafiles draw.
+// resources, icons and cursors, bitmap and vector fonts, metafiles, the
+// shapes metafiles draw, and the palette programs share.
 //
 //   reluva-tests common.unit.windows_formats
 
 #include "common/ne.h"
 #include "common/winhelp.h"
 #include "graphics/shapes.h"
+#include "graphics/system_palette.h"
 #include "graphics/windows_font.h"
 #include "gui/game_icon.h"
 #include "image/icon.h"
@@ -490,13 +491,52 @@ void testMetafile() {
     CHECK(help.rgba.size() == 64 && help.rgba[20] == 0 && help.rgba[23] == 255);
 }
 
+void testSystemPalette() {
+    SystemPalette palette;
+    CHECK(palette.colors()[0] == 0 && palette.colors()[1] == 0x000080 && palette.colors()[9] == 0xf0caa6);
+    CHECK(palette.colors()[10] == 0 && palette.colors()[246] == 0xf0fbff && palette.colors()[255] == 0xffffff);
+    CHECK(palette.nearest(0x0000fe) == 249);
+
+    // One already there, one that must have its own, a new one twice, one
+    // to be animated, and a slot by its number.
+    const auto flag = [](uint8_t f) { return uint32_t(f) << 24; };
+    const std::vector<uint32_t> front = {0x0000ff, 0x0000ff | flag(kPaletteNoCollapse), 0x123456,
+                                         0x123456, 0x654321 | flag(kPaletteReserved),   77 | flag(kPaletteExplicit)};
+    SystemPalette::Realized r = palette.realize(front, true);
+    CHECK(r.slots == std::vector<uint8_t>({249, 10, 11, 11, 12, 77}) && r.changed == 3);
+    CHECK(palette.realize(front, true).changed == 0);
+    // Only the reserved one can be animated; nothing else is matched to it.
+    CHECK(palette.animate(12, 0x99010203) && palette.colors()[12] == 0x010203 && !palette.animate(11, 0));
+    CHECK(palette.nearest(0x010203) == 0);
+
+    // One behind shares what's there, and takes slots after it.
+    const std::vector<uint32_t> behind = {0x123456, 0x112233};
+    r = palette.realize(behind, false);
+    CHECK(r.slots == std::vector<uint8_t>({11, 13}) && r.changed == 1);
+    // One of 256 in front has 236 slots, then the nearest colours; what's behind finds none free.
+    std::vector<uint32_t> many;
+    for (uint32_t i = 0; i < 256; ++i)
+        many.push_back(0x400000 | i << 8);
+    r = palette.realize(many, true);
+    CHECK(r.slots[0] == 10 && r.slots[235] == 245 && r.slots[236] == 245 && palette.colors()[245] == 0x40eb00);
+    CHECK(palette.realize(behind, false).changed == 0);
+    // With all slots, only black and white stay; and back again.
+    palette.setAllSlots(true);
+    r = palette.realize(many, true);
+    CHECK(palette.allSlots() && r.slots[0] == 1 && r.slots[253] == 254 && palette.colors()[255] == 0xffffff);
+    palette.setAllSlots(false);
+    CHECK(palette.colors()[1] == 0x000080 && palette.colors()[254] == 0xffff00);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("common.unit.windows_formats",
-                                        {
-                                            {"16-bit executables", [](const std::filesystem::path &) { testNe(); }},
-                                            {"icons and cursors", testIcons},
-                                            {"fonts", [](const std::filesystem::path &) { testFonts(); }},
-                                            {"shapes", [](const std::filesystem::path &) { testShapes(); }},
-                                            {"metafiles", [](const std::filesystem::path &) { testMetafile(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("common.unit.windows_formats",
+           {
+               {"16-bit executables", [](const std::filesystem::path &) { testNe(); }},
+               {"icons and cursors", testIcons},
+               {"fonts", [](const std::filesystem::path &) { testFonts(); }},
+               {"shapes", [](const std::filesystem::path &) { testShapes(); }},
+               {"metafiles", [](const std::filesystem::path &) { testMetafile(); }},
+               {"system palette", [](const std::filesystem::path &) { testSystemPalette(); }},
+           });
