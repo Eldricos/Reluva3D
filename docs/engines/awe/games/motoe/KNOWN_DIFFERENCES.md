@@ -113,6 +113,14 @@ them (the handlers are read; each one's addresses are on its page):
   `web`; logged and over at once
   ([systems/script.md](systems/script.md#verbs-nothing-uses)).
 
+### Exits' labels
+
+The original reads `Text\navigation.txt` (`0x416ae3`): each exit's tag,
+its label (*To Salon Car*), the label's Translation in its place, and
+an additional text. Reluva doesn't read the table, so it shows no
+exits' labels, and a translation's labels for them are filled but not
+seen. Where the original draws them isn't traced yet.
+
 ### Only one release checked
 
 Everything was worked out and checked on the English 1.0 install, the

@@ -8,6 +8,7 @@
 #include "engines/awe/attwn/attwn.h"
 #include "engines/awe/games.h"
 #include "engines/awe/motoe/motoe.h"
+#include "engines/awe/translation.h"
 
 #include <algorithm>
 #include <system_error>
@@ -141,6 +142,9 @@ Error openTargetFiles(const GameInfo *game, const GameTarget &target, std::uniqu
     std::unique_ptr<Archive> files;
     if (Error e = openContentFiles(game, target.path, *target.content, scripts, files, &unmet))
         return e;
+    std::vector<std::string> translated;
+    if (Error e = applyTranslation(*target.content, files, &translated))
+        return e;
     if (!target.gameSavePath.empty() && !target.savePath.empty()) {
         // copy_file won't overwrite the profile's own, nor the file itself.
         std::error_code ec;
@@ -152,6 +156,7 @@ Error openTargetFiles(const GameInfo *game, const GameTarget &target, std::uniqu
             log->push_back("Mod script, " + line);
         for (const std::string &line : unmet)
             log->push_back("Mod profile: " + line);
+        log->insert(log->end(), translated.begin(), translated.end());
     }
     out = std::move(files);
     return Error::success();

@@ -26,14 +26,49 @@ mods are, and never committed here.
 
 ## What Reluva supports
 
-The pack and a profile's choice of it (T2), shared by every engine. No
-engine shows one yet: that is T3 for Orient Express. Until then a game's
-engine says it can't show translations, and a profile that chooses one
-doesn't start. What Reluva already does, for Orient Express, is show a
-table's Translation cell in place of the English, as
-[Sources and checks](#sources-and-checks) says, so a mod that replaces a
-table with its Translation cells filled translates that table today,
-undoing any other mod's change to it.
+The pack and a profile's choice of it (T2), shared by every engine, and
+Orient Express's text in it (T3). Every other game, And Then There Were
+None included, says it can't show a translation, and a profile that
+chooses one doesn't start.
+
+### Orient Express
+
+A pack is applied as the game reads its files (`awe/translation.h`):
+over the files as the profile's mods leave them, each table the pack
+has lines for is read with those lines in its Translation cells, quoted
+where a cell needs it, every other byte as it was. So the game's own
+reading shows them, and a mod's change to any other column of the same
+table stands. What the start shows, and what it can't, goes in the
+game's log: how many of the game's lines are shown, how many are out
+of date, how many name text the game hasn't got.
+
+The lines a pack can translate are each cell of a column followed by a
+Translation column, in every table under `Text\`, but for `0` and empty
+cells. Their keys:
+
+| Table | Key | Columns |
+|---|---|---|
+| `Dialogue\`, `Movies\` | Name, Conver., Thread and Nest, joined by ` / ` | Line |
+| any other | its first cell | each column of text, by its heading |
+
+The second row with the same key adds ` #2`, the third ` #3`, in the
+table's order: a thread's lines share their four cells. With the
+English 1.0 install that is 4,621 lines, no key twice: 3,191 of
+dialogue, 214 of the movies' subtitles, 720 of the journal, 380 of the
+items, 59 exits' labels and 57 of the interface. Each was filled with a
+marked translation and read back from its own cell
+(`awe.unit.translation`, and once with the real install on
+2026-12-23).
+
+Each line's font is the use `Text\fonts.txt` gives it: *dialogue* for
+the dialogue and movies, *inventory item descriptions*, *journal text*
+and *location descriptions* for the exits; none for the interface,
+whose strings are drawn in several.
+
+Reluva draws no English of its own in the game's screens: its messages
+come from `interface.txt` (the placard's *Save Game* is `ingamemenu2`).
+The names of the game's controls and Reluva's error messages are
+Reluva's interface, not the game's, and stay as they are.
 
 ### A translation pack
 
@@ -122,7 +157,7 @@ real game:
    pack is read and checked: every key known, the English it was made
    from still the game's (else *out of date*), and its letters drawn by
    the fonts the text uses.
-3. **T3, Orient Express's text** (next): the tables' Translation cells filled
+3. **T3, Orient Express's text** (done: [Orient Express](#orient-express)): the tables' Translation cells filled
    from the pack as the game reads them, above any mod that changes the
    same tables. Each table's rows keyed by what names them (*Name* for a
    line, *Item Name*, *Tag*, a journal's heading and row). Exits'
@@ -131,7 +166,7 @@ real game:
    its code.
    Reluva's own English, any drawn that isn't from the tables, found
    and listed.
-4. **T4, the translator's tools**: two new commands of the awe tool.
+4. **T4, the translator's tools** (next): two new commands of the awe tool.
    `translation-export` writes a pack's tables with every line in English and nothing
    translated; `translation-check` reports what is untranslated, out of
    date, too wide for its box in the font it's drawn in, or in letters
@@ -162,6 +197,9 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | A pack's tables are tab-separated UTF-8 with the English beside each line | A spreadsheet or text editor opens them; the English shows the translator what to translate and the check what changed |
 | 2026-12-23 | An out-of-date line isn't shown | Its English changed, so what it says may be wrong; the game's English is the safer thing to show until the translator looks |
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
+| 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
+| 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
+| 2026-12-23 | Exits' labels left for a later round | The original reads them (`0x416ae3`), Reluva draws none yet: a gap in the game, not in the translation |
 | 2026-12-23 | The language is the profile's own choice, not one of its mods | One language at a time, never mounted as files, and above whatever the mods change |
 
 ## Sources and checks
@@ -182,9 +220,15 @@ under `Text/`, and each column of text has a *Translation* column beside
 it, `0` throughout the English release. The columns not to translate are
 headed *Do Not Translate*. Where a Translation cell isn't `0`, Reluva
 shows it in place of the English (`translated` in
-`game/scene_interface.cpp`, `DialogueTables::translation`). The
-original program does so for its window's title (`0x4017c0`); that it
-does for the rest is likely, not yet confirmed.
+`game/scene_interface.cpp`, `DialogueTables::translation`). So does the
+original program: each table's reader compares the cell with `L"0"`
+(at `0x48b0a0`) before taking it, in those of `interface.txt`
+(`0x4018be`, `0x402234`, `0x402298`, `0x416a46`), `navigation.txt`
+(`0x416b9a`), the journal (`0x41edea` for `challenge.txt`), `itemlist.txt`
+(`0x420b7d`, `0x420c07`, `0x420c6e`) and the act dialogue (`0x422615`).
+Seven more such checks (`0x439635` to `0x439802`) aren't matched to a
+table yet, likely the other journal tables. `navigation.txt`'s reader
+takes a Translation only longer than one letter.
 Filling those columns is enough for a translation, without replacing
 whole tables, whose other columns are the game's scripts.
 
@@ -194,7 +238,7 @@ whole tables, whose other columns are the game's scripts.
 | `Text/itemlist.txt` | 150 items: a description, an examined one and a flipped one | yes |
 | `Text/Scrapbook/` (9 tables) | the journal: suspects, clippings, timetable, instructions | yes |
 | `Text/interface.txt` | 57 strings of the menus and boxes, the window's title | yes |
-| `Text/navigation.txt` | 60 exits' labels (*To Salon Car*) | no: Reluva doesn't read the table at all, to be looked into |
+| `Text/navigation.txt` | 60 exits' labels (*To Salon Car*) | filled, but not shown: Reluva doesn't draw exits' labels yet ([motoe's known differences](../engines/awe/games/motoe/KNOWN_DIFFERENCES.md#exits-labels)) |
 | `Text/Dialogue/Events/` (561 files) | script events, no text | — |
 
 **The letters.** The English lines already hold `àäçèéíñü‘…`. The text

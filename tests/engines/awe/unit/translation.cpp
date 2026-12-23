@@ -1,0 +1,203 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// A translation pack over Orient Express's text (T3, awe/translation.h):
+// the lines its tables hold, their Translation cells filled as the game
+// reads them, above the profile's mods.
+//
+//   reluva-tests awe.unit.translation
+
+#include "engines/awe/content.h"
+#include "engines/awe/formats/tables.h"
+#include "engines/awe/games.h"
+#include "engines/awe/translation.h"
+#include "engines/registry.h"
+#include "common/text.h"
+
+#include "tests/support/content_fixture.h"
+
+#include <algorithm>
+
+using namespace reluva;
+using namespace reluva::test;
+using namespace reluva::awe;
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+// A table as the game's are saved: UTF-16 with its mark, CRLF.
+std::string utf16(const std::string &utf8) {
+    std::string out = "\xff\xfe";
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t c = text::nextUtf8(utf8, i);
+        out += char(c & 0xff);
+        out += char(c >> 8);
+    }
+    return out;
+}
+
+std::string table(const std::vector<std::string> &rows) {
+    std::string text;
+    for (const auto &row : rows)
+        text += row + "\r\n";
+    return utf16(text);
+}
+
+const std::vector<std::string> kItems = {
+    "Item Name\tIn-game Item Description\tTranslation\tExamine Description\tTranslation",
+    "knife\tA knife.\t0\t\"Sharp, and clean.\"\t0",
+    "rope\tA rope.\t0\t0\t0",
+    "\t\t\t\t",
+    "key\tA key.",
+};
+
+const std::vector<std::string> kDialogue = {
+    "Name\tAct\tConver.\tThread\tNest\tSpeaker\tTarget\tLine\tLine Translation\tCondition",
+    "dia_mary\t01a\ta\t1\t0\tmary\tpoirot\tGood evening.\t0\t0",
+    "dia_mary\t01a\ta\t1\t0\tpoirot\tmary\tGood evening, mademoiselle.\t0\t0",
+    "dia_mary\t01a\ta\t2\t0\tmary\tpoirot\tGoodbye.\t0\t0",
+};
+
+void writeGame(const stdfs::path &game) {
+    writeFile(game / "Text" / "itemlist.txt", table(kItems));
+    writeFile(game / "Text" / "Dialogue" / "Act01a.txt", table(kDialogue));
+    writeFile(game / "Text" / "acts.txt", table({"Act\tEvent", "01a\tscene start"}));
+    writeFile(game / "Sound" / "list.txt", table({"Tag\tText\tTranslation", "a\tNot text\t0"}));
+}
+
+TranslatableText find(const std::vector<TranslatableText> &lines, const std::string &key, const std::string &column) {
+    for (const auto &line : lines)
+        if (line.key.key == key && line.key.column == column)
+            return line;
+    return {};
+}
+
+// Every column of text, each row keyed by what names it.
+void testText(const stdfs::path &tmp) {
+    writeGame(tmp / "game");
+    DirectoryArchive files;
+    CHECK(!files.open(tmp / "game"));
+    const auto lines = translatableText(files);
+    CHECK(lines.size() == 7);
+    CHECK(find(lines, "knife", "In-game Item Description").english == "A knife.");
+    CHECK(find(lines, "knife", "Examine Description").english == "Sharp, and clean.");
+    CHECK(find(lines, "knife", "In-game Item Description").key.file == "text/itemlist.txt");
+    CHECK(find(lines, "knife", "In-game Item Description").font == "inventory item descriptions");
+    // "0" is no text; a row that stops short of its Translation is still one.
+    CHECK(find(lines, "rope", "Examine Description").key.key.empty());
+    CHECK(find(lines, "key", "In-game Item Description").english == "A key.");
+    // Lines of one thread by their place in it.
+    CHECK(find(lines, "dia_mary / a / 1 / 0", "Line").english == "Good evening.");
+    CHECK(find(lines, "dia_mary / a / 1 / 0 #2", "Line").english == "Good evening, mademoiselle.");
+    CHECK(find(lines, "dia_mary / a / 2 / 0", "Line").font == "dialogue");
+}
+
+std::map<TranslationKey, std::string> applied() {
+    return {
+        {{"text/itemlist.txt", "knife", "In-game Item Description"}, "Un couteau."},
+        {{"text/itemlist.txt", "knife", "Examine Description"}, "Tranchant, et \"propre\".\nVraiment."},
+        {{"text/itemlist.txt", "key", "In-game Item Description"}, "Une clé."},
+        {{"text/dialogue/act01a.txt", "dia_mary / a / 1 / 0 #2", "Line"}, "Bonsoir, mademoiselle."},
+    };
+}
+
+// The cells filled as the game reads them, the rest as they were.
+void testFill(const stdfs::path &) {
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    const std::string items = table(kItems);
+    CHECK(succeeded(fillTranslations("text/itemlist.txt", {items.begin(), items.end()}, applied(), out, &filled)));
+    CHECK(filled == 3);
+    const Table t = parseTable(decodeText(out));
+    CHECK(t.headings.size() == 5 && t.rows.size() == 3);
+    CHECK(t.cell(0, 1) == "A knife." && t.cell(0, 2) == "Un couteau." && t.cell(0, 3) == "Sharp, and clean.");
+    CHECK(t.cell(0, 4) == "Tranchant, et \"propre\".\nVraiment.");
+    CHECK(t.cell(1, 2) == "0" && t.cell(2, 0) == "key" && t.cell(2, 2) == "Une clé.");
+    // Nothing for the table: byte for byte as it was.
+    const std::string acts = table({"Act\tEvent", "01a\tscene start"});
+    CHECK(succeeded(fillTranslations("text/acts.txt", {acts.begin(), acts.end()}, applied(), out, &filled)));
+    CHECK(filled == 0 && std::string(out.begin(), out.end()) == acts);
+    const std::string dialogue = table(kDialogue);
+    CHECK(succeeded(
+        fillTranslations("text/dialogue/act01a.txt", {dialogue.begin(), dialogue.end()}, applied(), out, &filled)));
+    const Table d = parseTable(decodeText(out));
+    CHECK(filled == 1 && d.cell(0, 8) == "0" && d.cell(1, 8) == "Bonsoir, mademoiselle." && d.cell(1, 9) == "0");
+    // Only those bytes changed.
+    std::string expected;
+    for (const auto &row : kDialogue)
+        expected += row + "\r\n";
+    const std::string was = "mademoiselle.\t0\t0";
+    expected.replace(expected.find(was), was.size(), "mademoiselle.\t\"Bonsoir, mademoiselle.\"\t0");
+    CHECK(std::string(out.begin(), out.end()) == utf16(expected));
+}
+
+// A profile's translation as Orient Express starts: over its mods, its
+// out-of-date lines told; And Then There Were None can't show one yet.
+void testSession(const stdfs::path &tmp) {
+    ContentFixture fixture(tmp, "awe", "motoe", "Orient Express");
+    writeGame(fixture.game);
+    // A mod that changes the rope's description, and the key's.
+    writeFile(fixture.mods / "beta" / "Text" / "itemlist.txt",
+              table({kItems[0], kItems[1], "rope\tA long rope.\t0\t0\t0", "key\tA brass key."}));
+    writeFile(fixture.mods / "french" / "reluva.mod.ini",
+              "[mod]\nschema=1\nname=Français\ntype=translation\n[compatibility]\nengine=awe\ngame=motoe\n"
+              "[translation]\nlanguage=fr\n");
+    writeFile(fixture.mods / "french" / "items.tsv",
+              "file\tkey\tcolumn\tenglish\ttranslation\n"
+              "Text\\itemlist.txt\tknife\tIn-game Item Description\tA knife.\tUn couteau.\n"
+              "Text\\itemlist.txt\tkey\tIn-game Item Description\tA key.\tUne clé.\n"
+              "Text\\itemlist.txt\tlamp\tIn-game Item Description\tA lamp.\tUne lampe.\n");
+    std::string french;
+    CHECK(succeeded(fixture.manager.addModFolder(fixture.mods / "french", french)));
+    CHECK(succeeded(fixture.manager.setTranslation(fixture.profile, french)));
+    const MetaEngine *meta = findEngine("awe");
+    CHECK(meta != nullptr);
+    if (!meta)
+        return;
+    GameTarget target;
+    target.engineId = "awe";
+    target.gameId = "motoe";
+    target.description = target.target = fixture.target;
+    target.path = fixture.game;
+    target.savePath = fixture.game.parent_path() / "saves";
+    CHECK(meta->contentGame(target).support.translations);
+    const auto session = fixture.startGame(meta->contentGame(target));
+    CHECK(session && session->translation());
+    if (!session)
+        return;
+    target.content = session;
+    std::unique_ptr<Archive> files;
+    std::vector<std::string> log;
+    CHECK(succeeded(awe::openTargetFiles(awe::findGame("motoe"), target, files, &log)) && files);
+    if (!files)
+        return;
+    std::vector<uint8_t> data;
+    CHECK(succeeded(files->read("TEXT/ITEMLIST.TXT", data)));
+    const Table t = parseTable(decodeText(data));
+    CHECK(t.cell(0, 2) == "Un couteau." && t.cell(1, 1) == "A long rope." && t.cell(1, 2) == "0");
+    // The mod changed the key's English since: shown as the mod has it.
+    CHECK(t.cell(2, 1) == "A brass key." && t.cell(2, 2).empty());
+    CHECK(std::count_if(log.begin(), log.end(), [](const std::string &line) {
+              return line.find("Français (fr), 1 of the game's 7 lines shown") != std::string::npos;
+          }) == 1);
+    CHECK(std::count_if(log.begin(), log.end(), [](const std::string &line) {
+              return line.find("1 lines out of date") != std::string::npos;
+          }) == 1);
+    CHECK(std::count_if(log.begin(), log.end(), [](const std::string &line) {
+              return line.find("1 lines for text the game doesn't have") != std::string::npos;
+          }) == 1);
+    // A table it doesn't translate is the mods' own.
+    CHECK(succeeded(files->read("text/acts.txt", data)) &&
+          std::string(data.begin(), data.end()) == table({"Act\tEvent", "01a\tscene start"}));
+    target.gameId = "attwn";
+    CHECK(!meta->contentGame(target).support.translations);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("awe.unit.translation", {
+                                                                    {"text", testText},
+                                                                    {"fill", testFill},
+                                                                    {"session", testSession},
+                                                                });

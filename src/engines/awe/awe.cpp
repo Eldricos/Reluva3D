@@ -146,6 +146,10 @@ public:
     ContentGame contentGame(const GameTarget &target) const override {
         ContentGame game = MetaEngine::contentGame(target);
         game.capabilities.emplace_back(kContentScriptCapability);
+        // Its tables' Translation columns are read as the original program
+        // reads them (awe/translation.h); And Then There Were None's
+        // dialogue keeps its translations apart, not yet read.
+        game.support.translations = target.gameId == "motoe";
         return game;
     }
     Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,

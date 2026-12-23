@@ -36,7 +36,14 @@ Worked out from the files themselves (`acts.txt`, `itemlist.txt`,
 | `fonts.txt` | Font Name, Size, Desc, Effect, Uses; then rows of ARGB colours for text kinds. Calisto MT, Arial and Arial Narrow are in `Interface/Fonts`; Times New Roman and Courier New (for the newspaper clippings and the fingerprints) aren't shipped: the game takes them from Windows. Reluva takes sizes as Windows points at 96 DPI (12 points: an em of 16 pixels), and for those two looks for Windows' own files (`times.ttf`, `timesbd.ttf`, `cour.ttf`, `courbd.ttf`) where Windows, macOS or Linux's core fonts packages put them, then Liberation Serif and Mono, which have the same measurements; Arial only if there's none. A bold style takes the bold face, where it's otherwise drawn twice a pixel apart |
 | `Movies/<movie>.txt` | subtitles, in the dialogue tables' columns (Name, Act, Conver., Thread, Nest, Speaker, Target, Line, Line Translation, Condition, Repeat, Prevent, Event, Povent, Duration, Optional, Notes). Duration is "start, length" in seconds from the movie's start |
 
-The "Translation" columns are all `0` in the English release.
+The "Translation" columns are all `0` in the English release. The game
+shows a Translation cell in its text's place unless it's empty or `0`
+(`L"0"` at `0x48b0a0`, compared by each table's reader: `interface.txt`
+at `0x4018be`, `navigation.txt` at `0x416b9a`, the journal at
+`0x41edea`, `itemlist.txt` at `0x420b7d`, the act dialogue at
+`0x422615`) *(from the code)*. `navigation.txt`'s reader (`0x416ae3`)
+takes one only if it's longer than a letter. Reluva's translation packs
+fill these cells ([translation.md](../../../../../common/translation.md#orient-express)).
 
 ### Script commands
 

@@ -229,6 +229,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | English 1.0 | Linux | A translation's lines (T3, [translation.md](../../../../common/translation.md#orient-express)): all 4,621 of the game's lines keyed with no key twice, each filled with a marked translation and read back from its own cell; the `content` step again, unchanged |
 | 23 December 2026 | English 1.0, Patch 1 | Linux | Patch 1 from its setup program: kept as a layer (`patch` step, its six files the patch's) and started from it; imported from the two CDs with it, `motoe.exe`, `acts.txt` and the two scenes the patch's, the folder found as "(Patch 1)" and started |
 | 16 November 2026 | English 1.0 (two CDs) | Linux | The import from the CDs (`import` step): all 7,875 files the same as the installed game's and as `unshield x` gives, in about 10 s; the game's steps again (release, files, scripts, route) passed |
 | 6 November 2026 | English 1.0 | Linux | The game-files test, every step passed and its records made ([above](#the-game-files-test-with-your-own-copy-of-the-game)): the files read, the scripts' 9,797 commands, the route searched twice (the same route both times) and played the four ways |
