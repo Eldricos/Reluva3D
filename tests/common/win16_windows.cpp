@@ -601,9 +601,13 @@ void testMessageBoxes() {
     constexpr int kYesNoCancel = 3;
     constexpr int kSecond = 0x100;
     const auto ask = [&](int type, uint8_t key) {
-        d.steps = {[&d, key] { d.press(key); }};
+        d.steps = {[&d, key] {
+            CHECK(d.user.takesKeys());
+            d.press(key);
+        }};
         return d.userCall("MessageBox", w, "Really?", "Title", type);
     };
+    CHECK(!d.user.takesKeys());
     CHECK(ask(0, kKeyEnter) == 1 && ask(0, kKeyEscape) == 1);
     CHECK(ask(kYesNoCancel, kKeyEnter) == 6 && ask(kYesNoCancel | kSecond, kKeyEnter) == 7);
     CHECK(ask(kYesNoCancel, kKeyEscape) == 2 && ask(kYesNoCancel, 'N') == 7);

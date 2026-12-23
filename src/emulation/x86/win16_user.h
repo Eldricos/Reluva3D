@@ -62,6 +62,11 @@ public:
     ///@}
     /** A key goes down (again, if it's held) or up, by its virtual key and scan code. */
     void key(uint8_t virtualKey, uint8_t scanCode, bool down);
+    /**
+     * Whether keys are Windows' own just now, with a menu or a dialog open
+     * or text being typed, rather than the program's.
+     */
+    bool takesKeys() const;
     /** Asks the program to end, as closing its window does. */
     void close();
 

@@ -282,6 +282,12 @@ void Win16User::key(uint8_t virtualKey, uint8_t scanCode, bool down) {
     _input.push_back({uint16_t(down ? kKeyDown : kKeyUp), virtualKey, scanCode, at, now()});
 }
 
+bool Win16User::takesKeys() const {
+    const Window *focused = find(_focus);
+    return !_openMenus.empty() || (focused && focused->type->name == "EDIT") ||
+           std::ranges::any_of(_windows, [](const auto &w) { return w.second->dialog && w.second->style & kVisible; });
+}
+
 void Win16User::close() {
     for (const uint16_t handle : desktop().children)
         if (const Window *w = find(handle); w->style & kVisible && !w->owner) {
