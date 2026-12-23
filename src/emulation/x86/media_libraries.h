@@ -54,6 +54,9 @@ public:
         // it doesn't want its game to choose.
         bool directSound = true;
         bool a3d = false; // a card with Aureal A3D
+        // A Voodoo's OpenGL drivers, 3dfxgl.dll and 3dfxvgl.dll, which a game
+        // may look for before opengl32.dll. In their place, not on a card.
+        bool voodooOpenGl = false;
     };
     /**
      * Provides the libraries to `process`. They have to outlive the

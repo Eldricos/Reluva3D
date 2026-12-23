@@ -99,6 +99,20 @@ void testWindows() {
     CHECK(p.shown[0] == 0xff00ffffu);
 }
 
+// A card's own driver, loaded by its name: the same functions, GDI's among them.
+void testVoodooDriver() {
+    test::ComProgram p;
+    x86::MediaLibraries::Machine voodoo;
+    voodoo.voodooOpenGl = true;
+    const x86::MediaLibraries media{p.process, voodoo};
+    for (const char *name : {"glBegin", "wglCreateContext", "wglGetProcAddress", "wglSwapBuffers"})
+        for (const char *dll : {"3dfxgl.dll", "3dfxvgl.dll"})
+            CHECK(p.process.provided(dll, name) &&
+                  p.process.provided(dll, name) == p.process.provided("opengl32", name));
+    const Program plain;
+    CHECK(!plain.process.providesAny("3dfxvgl.dll"));
+}
+
 void testMatrices() {
     Program p;
     p("glLoadIdentity");
@@ -689,6 +703,7 @@ static const test::Suite
     kSuite("common.unit.opengl",
            {
                {"windows", [](const std::filesystem::path &) { testWindows(); }},
+               {"a Voodoo's driver", [](const std::filesystem::path &) { testVoodooDriver(); }},
                {"matrices", [](const std::filesystem::path &) { testMatrices(); }},
                {"places", [](const std::filesystem::path &) { testPlaces(Threads::kOne); }},
                {"lighting", [](const std::filesystem::path &) { testLighting(Threads::kOne); }},

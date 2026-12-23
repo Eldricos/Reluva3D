@@ -31,6 +31,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _directPlay(std::make_unique<DirectPlay>(process)), _joysticks(std::make_unique<Joysticks>(process)),
       _cdAudio(std::make_unique<CdAudio>(process, _lines)), _movies(std::make_unique<MciWnd>(process, _lines)),
       _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
+    if (machine.voodooOpenGl)
+        for (const char *name : {"3dfxgl.dll", "3dfxvgl.dll"})
+            process.provideSame("opengl32.dll", name);
     if (machine.directSound)
         _directSound = std::make_unique<DirectSound>(process, _lines);
     std::shared_ptr<const audio::MidiInstruments> instruments = machine.midiInstruments;

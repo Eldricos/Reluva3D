@@ -204,6 +204,7 @@ struct MediaScanner::State {
     MediaLibraries media{process, [] {
                              MediaLibraries::Machine every;
                              every.a3d = true;
+                             every.voodooOpenGl = true;
                              return every;
                          }()};
     glide::Glide2Dll glide2{cpu, process.memory()};

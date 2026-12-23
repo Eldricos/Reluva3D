@@ -29,7 +29,7 @@ and need none of it.
 
 ### What there is
 
-Read from the source in December 2026, phases 2 and 3 included. "Ends the run" is what
+Read from the source in December 2026, the phases that are done included. "Ends the run" is what
 the COM host does when a method isn't stood in for
 (`src/emulation/x86/com.cpp`).
 
@@ -44,7 +44,7 @@ the COM host does when a method isn't stood in for
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
 | **Glide before `glide2x.dll`** | Nothing | `glide.dll` and `sst1init.dll` |
-| **OpenGL** | OpenGL 1.1 and its era's extensions, `wgl`, GLU, GDI's pixel formats | The MiniGLs |
+| OpenGL | OpenGL 1.1 and its era's extensions, `wgl`, GLU, GDI's pixel formats, the MiniGLs by name | NURBS, colour-index windows |
 | **WinG, DCI** | Nothing | `wing32.dll`, `dciman32.dll` |
 | **Card makers' libraries** | Glide only | S3's S3D and MeTaL, Rendition's Speedy3D and RRedline, PowerSGL, ATI's 3D CIF, Matrox's MSI, Creative's CGL, NVIDIA's for the NV1 |
 | DirectSound | Playback, notifications, writing the primary buffer, 3D buffers and listener | PCM only |
@@ -159,21 +159,23 @@ by its EAX environment.
 Done when: a test plays a MIDI stream it made on Reluva's own instruments,
 hears its notes, and gets its callbacks on time.
 
-### 6. OpenGL (next)
+### 6. OpenGL (done)
 
 - `opengl32.dll`: OpenGL 1.1's functions and `wgl`'s, GDI's pixel format
   functions, and `glu32.dll`'s.
 - The extensions games of the time looked for, multitexture first.
-- Drawn by the DirectX rasterizer's pixel code, software and GPU, once
-  phase 2 has given it stencil. Its set-up differs: OpenGL's pixel centres
-  and depth range.
+- Drawn by the DirectX rasterizer's pixel code, software and GPU
+  ([opengl.md](common/x86/opengl.md)).
 - The MiniGLs (3dfx's and others') are this library under another name,
-  offering less.
+  for a machine said to have a Voodoo.
+- Left out: `GL_SGIS_multitexture`, which drivers had by a draft with no
+  published document; NURBS; colour-index windows. No game has been tried
+  on any of it yet.
 
 Done when: a test program draws a lit, textured, blended scene with lists
 and vertex arrays, in software and on the GPU.
 
-### 7. The rest of Glide
+### 7. The rest of Glide (next)
 
 - `glide.dll` with `sst1init.dll`, as the first Voodoo games used it: a
   front end over the same board as Glide 2's.
@@ -272,4 +274,4 @@ threads that couldn't be opened, and are to be checked.
 | December 2026 | Stop at DirectX 7 | DirectX 8 came out in 2000, replaces DirectDraw and adds shaders: a project of its own |
 | December 2026 | MIDI plays on a set of instruments Reluva makes itself, or on the player's own DLS file | Windows' `gm.dls` isn't ours to ship or copy from, but its layout and General MIDI's list are published, so a set of our own can fill the same place. It won't sound the same, so the player's file stays a choice. If our own set proves too poor, the player's file is the way |
 | December 2026 | Card makers' libraries only as games need them, for now | Most games that used one also had Direct3D or Glide *(to be checked by phase 1's scan)*, and their documents are scarce |
-| December 2026 | Proposed: OpenGL drawn by the DirectX rasterizer's pixel code, not passed to the computer's own OpenGL | The same picture on every machine, testable without a GPU, and macOS's OpenGL is deprecated |
+| December 2026 | OpenGL drawn by the DirectX rasterizer's pixel code, not passed to the computer's own OpenGL | The same picture on every machine, testable without a GPU, and macOS's OpenGL is deprecated |

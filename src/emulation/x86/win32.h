@@ -199,6 +199,8 @@ public:
      * variable's, in the process's memory) instead of a function's.
      */
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
+    /** Supplies everything supplied for `dll` so far under another DLL's name too. */
+    void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
     /** Whether anything is supplied for `dll`: LoadLibrary finds it then. */

@@ -30,6 +30,11 @@ OpenGL.
 - **GLU 1.2** (`glu32.dll`): its matrices, `gluScaleImage` and mipmaps,
   spheres, cylinders and disks, and the tessellator, by its new functions
   and version 1.1's.
+- **The MiniGLs**, cut-down drivers that games came with or 3dfx's cards
+  had: `3dfxgl.dll` and `3dfxvgl.dll` are this library under those names,
+  on a machine said to have a Voodoo (`MediaLibraries::Machine::voodooOpenGl`).
+  They have all of OpenGL, more than the real ones did. A game that brings
+  another by its own name runs it, on whatever Glide its host gives it.
 - **Not supported**: NURBS (no renderer for them can be made, and their
   functions do nothing); colour-index windows; smooth (antialiased) points,
   lines and polygons, which are drawn as plain ones; the alpha of the
@@ -110,6 +115,9 @@ internal format is kept with 8 bits a channel, whatever was asked for.
   Windows SDK's `gl.h`, `glu.h` and `wingdi.h`; for GLU, *The OpenGL
   Graphics System Utility Library (Version 1.3)* and Microsoft's
   documentation. No OpenGL or GLU library's code was read.
+- The two MiniGLs' file names are from memory of the games that looked for
+  them, and unconfirmed. That they need GDI's pixel format functions under
+  `wgl` names, and nothing else, is *(inferred)*.
 - `common.unit.opengl` draws pictures whose pixels the specification's
   equations give (places, lighting, each texture environment, pixels,
   evaluators, selection, feedback), and a lit, textured, fogged and blended

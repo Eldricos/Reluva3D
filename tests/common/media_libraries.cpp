@@ -40,6 +40,7 @@ struct Objects : test::ComProgram {
     x86::MediaLibraries media{process, [] {
                                   x86::MediaLibraries::Machine every;
                                   every.a3d = true;
+                                  every.voodooOpenGl = true;
                                   return every;
                               }()};
     std::map<std::string, uint32_t> pointers; // an interface's name -> a pointer to one
