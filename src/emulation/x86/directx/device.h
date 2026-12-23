@@ -130,6 +130,8 @@ struct TriangleSetup {
     bool projected = false; // the vertices came transformed (XYZRHW)
     bool flat = false;      // flat shaded: the first vertex's colours
     uint32_t cull = 1;      // D3DCULL: 1 none, 2 clockwise, 3 counter-clockwise
+    // Planes to clip to besides the view volume's, in clip space.
+    std::vector<std::array<float, 4>> planes;
 
     /** A clip-space vertex on the screen: x, y, z and 1/w. */
     ClipVertex project(const ClipVertex &v) const;
@@ -362,6 +364,11 @@ public:
     std::shared_ptr<LegacyViewport> currentViewport;
     Matrix clipVolume = identity();
     ///@}
+    /** The program's own clip planes, in the world, each used while its bit of CLIPPLANEENABLE is on. */
+    ///@{
+    static constexpr size_t kClipPlanes = 6;
+    std::array<std::array<float, 4>, kClipPlanes> clipPlanes{};
+    ///@}
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
@@ -408,6 +415,12 @@ public:
     void setLegacyState(uint32_t state, uint32_t value);
     /** EnumTextureFormats before Direct3D 3: each format given to the program's `callback` in a DDSURFACEDESC. */
     void enumLegacyFormats(uint32_t callback, uint32_t context) const;
+    /**
+     * The nearest of a triangle's pixels at x, y of the target, its corners
+     * `fvf` vertices: how near (0 to 1), or nothing if it isn't there.
+     */
+    std::optional<float> depthAt(uint32_t fvf, const uint8_t *vertices, uint32_t stride,
+                                 const std::array<uint32_t, 3> &corners, int x, int y);
     /** A point of the program's, in clip space (its colours and coordinates aren't set). */
     ClipVertex transformed(float x, float y, float z) const;
     /** Where a clip-space vertex is on the screen: x, y, z and 1/w. */
@@ -479,6 +492,8 @@ private:
     uint32_t drawStrided(Cpu &c, bool indexed);
     uint32_t sphereVisibility(Cpu &c, bool legacy) const;
     Matrix worldToClip() const;
+    std::vector<std::array<float, 4>> _clipPlanes; // in clip space, for this draw
+    void setClipPlanes();
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();

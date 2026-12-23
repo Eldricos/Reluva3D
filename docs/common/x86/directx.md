@@ -18,7 +18,14 @@ are the SDK headers' (`directx/interfaces.cpp`).
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
     chains;
-  - palettes and clippers;
+  - palettes, and clippers: a window, or a list of rectangles that `Blt`
+    keeps within;
+  - surfaces listed, duplicated (but for the primary, those drawn to in 3D
+    or with others attached, and Z buffers), in the program's own system
+    memory, and with its private data;
+  - no overlays, as many cards of the time had none: making one is refused
+    as having no hardware for it, and no surface is one;
+  - mode tests, which find every mode listed good;
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's
     pixels, a palettized surface's as its palette's nearest entry;
@@ -65,6 +72,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
     and its own alpha if it has one, DECALALPHA, MODULATEALPHA, ADD).
     With no texture the vertex's colour is drawn. Culling starts off, as
     Direct3D 1's did.
+  - **Picking** (`Pick`, `GetPickRecords`): each triangle of a buffer at a
+    point, with its place in the buffer and its depth there.
   - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), and
     **materials** by handle.
   - **Textures:** a texture surface's `IDirect3DTexture` and
@@ -106,7 +115,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
     clamped to 0 to 1 at the vertex), materials and their vertex-colour
     sources, and texture coordinate generation and
     transforms;
-  - clipping to the view volume, and culling by winding; a flat-shaded
+  - clipping to the view volume and to 6 planes of the program's own
+    (`SetClipPlane`), and culling by winding; a flat-shaded
     triangle keeps its first vertex's colour however clipping cuts it;
   - pixel centres at whole coordinates, with a top-left fill rule;
   - perspective-correct interpolation;
@@ -360,6 +370,10 @@ use.
   and a device made on a surface, with its descriptions, texture formats
   and render states.
 
+- `common.unit.directdraw` (`tests/common/directdraw.cpp`) checks surfaces
+  listed, duplicated, clipped, in the program's memory and with its data,
+  the answers about overlays and mode tests, clip planes, and picking.
+
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
 - **Confidence:** published unless marked. Inferred, with no game or
@@ -370,7 +384,9 @@ use.
   - vertices with normals staying unlit when no light material is set;
   - a parallel point light as a directional one, from the light to the
     object's origin;
-  - DXT mixes rounded to the nearest.
+  - DXT mixes rounded to the nearest;
+  - `StartModeTest` and `EvaluateMode` answering that the test is finished;
+  - a pick record's offset counted from the buffer's start.
 
 ## Used by
 

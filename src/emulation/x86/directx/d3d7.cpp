@@ -113,6 +113,7 @@ void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Format
     c.write32(p + 188, 8); // active lights
     c.write32(p + 192, asBits(1e10f));
     ComHost::writeGuid(c, p + 196, iid);
+    c.write16(p + 212, uint16_t(Device::kClipPlanes));
     c.write32(p + 216, 0x1 | 0x2 | 0x8 | 0x10 | 0x20); // vertex processing
 }
 
@@ -506,6 +507,42 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
             recording->lights[c.arg(1)] = l;
         return kDDOk;
     }
+    if (m == "GetLight") { // (index, D3DLIGHT7*)
+        const uint32_t p = c.arg(2);
+        auto it = lights.find(c.arg(1));
+        if (it == lights.end() || !c.valid(p, 104))
+            return kDDErrInvalidParams;
+        const Light &l = it->second;
+        c.write32(p, l.type);
+        writeColor(c, p + 4, l.diffuse);
+        writeColor(c, p + 20, l.specular);
+        writeColor(c, p + 36, l.ambient);
+        for (uint32_t i = 0; i < 3; ++i) {
+            c.write32(p + 52 + 4 * i, asBits(l.position[i]));
+            c.write32(p + 64 + 4 * i, asBits(l.direction[i]));
+        }
+        const float rest[7] = {l.range, l.falloff, l.att0, l.att1, l.att2, l.theta, l.phi};
+        for (uint32_t i = 0; i < 7; ++i)
+            c.write32(p + 76 + 4 * i, asBits(rest[i]));
+        return kDDOk;
+    }
+    // (index, four floats): a, b, c, d of a x + b y + c z + d w >= 0, in
+    // the world.
+    if (m == "SetClipPlane" || m == "GetClipPlane") {
+        const uint32_t p = c.arg(2);
+        if (c.arg(1) >= clipPlanes.size() || !c.valid(p, 16))
+            return kDDErrInvalidParams;
+        std::array<float, 4> &plane = clipPlanes[c.arg(1)];
+        for (uint32_t i = 0; i < 4; ++i) {
+            if (m == "SetClipPlane")
+                plane[i] = asFloat(c.read32(p + 4 * i));
+            else
+                c.write32(p + 4 * i, asBits(plane[i]));
+        }
+        return kDDOk;
+    }
+    if (m == "GetInfo") // figures only DirectX's debugging version gives
+        return 1;       // S_FALSE
     if (m == "LightEnable") {
         lights[c.arg(1)].enabled = c.arg(2) != 0;
         if (recording)

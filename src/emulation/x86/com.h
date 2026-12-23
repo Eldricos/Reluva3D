@@ -81,6 +81,8 @@ public:
     T *as(uint32_t pointer) const {
         return dynamic_cast<T *>(object(pointer));
     }
+    /** Lets go of an object: the last Release of it, or one made to be shown and dropped. */
+    void release(ComObject *object);
     /** The object behind a pointer, shared; nullptr if it isn't a T. */
     template<class T>
     std::shared_ptr<T> shared(uint32_t pointer) const {
@@ -109,7 +111,6 @@ private:
     // without walking every one made.
     std::unordered_map<const ComObject *, std::vector<std::pair<const ComInterface *, uint32_t>>> _byObject;
     uint32_t dispatch(const ComInterface &iface, int index, Cpu &c);
-    void release(ComObject *object);
 };
 
 /** COM's HRESULTs that the stand-ins return. */

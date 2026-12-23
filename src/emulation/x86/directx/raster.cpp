@@ -75,6 +75,7 @@ enum : uint32_t {
     kStencilWriteMask = 59,
     kTextureFactor = 60,
     kClipping = 136,
+    kClipPlaneEnable = 152,
     kLighting = 137,
     kAmbient = 139,
     kFogVertexMode = 140,
@@ -296,6 +297,44 @@ float planeDistance(const ClipVertex &v, int plane) {
     }
 }
 
+float planeDistance(const ClipVertex &v, const std::array<float, 4> &plane) {
+    return v.x * plane[0] + v.y * plane[1] + v.z * plane[2] + v.w * plane[3];
+}
+
+// The inverse of a matrix, by elimination with the largest pivots; nothing
+// if it has none.
+std::optional<Matrix> inverse(const Matrix &m) {
+    std::array<std::array<double, 8>, 4> rows{};
+    for (size_t r = 0; r < 4; ++r) {
+        for (size_t c = 0; c < 4; ++c)
+            rows[r][c] = double(m[4 * r + c]);
+        rows[r][4 + r] = 1;
+    }
+    for (size_t c = 0; c < 4; ++c) {
+        size_t best = c;
+        for (size_t r = c + 1; r < 4; ++r)
+            if (std::fabs(rows[r][c]) > std::fabs(rows[best][c]))
+                best = r;
+        if (rows[best][c] == 0)
+            return std::nullopt;
+        std::swap(rows[c], rows[best]);
+        const double pivot = rows[c][c];
+        for (double &value : rows[c])
+            value /= pivot;
+        for (size_t r = 0; r < 4; ++r) {
+            const double times = rows[r][c];
+            if (r != c)
+                for (size_t k = 0; k < 8; ++k)
+                    rows[r][k] -= times * rows[c][k];
+        }
+    }
+    Matrix out;
+    for (size_t r = 0; r < 4; ++r)
+        for (size_t c = 0; c < 4; ++c)
+            out[4 * r + c] = float(rows[r][4 + c]);
+    return out;
+}
+
 } // namespace
 
 ClipVertex TriangleSetup::project(const ClipVertex &v) const {
@@ -310,9 +349,10 @@ ClipVertex TriangleSetup::project(const ClipVertex &v) const {
 
 void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c,
                         std::vector<std::array<ClipVertex, 3>> &out) const {
-    // Each plane adds at most one corner: 3 + 6 at most.
+    // Each plane adds at most one corner: 3, 6 of the view volume, and the
+    // program's.
     struct Polygon {
-        ClipVertex v[9];
+        ClipVertex v[9 + Device::kClipPlanes];
         size_t n = 0;
         size_t size() const { return n; }
         ClipVertex &operator[](size_t i) { return v[i]; }
@@ -329,14 +369,17 @@ void TriangleSetup::add(const ClipVertex &a, const ClipVertex &b, const ClipVert
             poly->v[i].specular = {a.specular.r, a.specular.g, a.specular.b, poly->v[i].specular.a};
         }
     if (!projected) {
-        for (int plane = 0; plane < 6 && poly->n; ++plane) {
+        for (int plane = 0; plane < 6 + int(planes.size()) && poly->n; ++plane) {
+            auto inside = [&](const ClipVertex &v) {
+                return plane < 6 ? planeDistance(v, plane) : planeDistance(v, planes[size_t(plane - 6)]);
+            };
             Polygon &next = poly == &polys[0] ? polys[1] : polys[0];
             next.n = 0;
             for (size_t i = 0; i < poly->n; ++i) {
                 const ClipVertex &p = (*poly)[i];
                 const ClipVertex &q = (*poly)[(i + 1) % poly->n];
-                const float dp = planeDistance(p, plane);
-                const float dq = planeDistance(q, plane);
+                const float dp = inside(p);
+                const float dq = inside(q);
                 if (dp >= 0)
                     next.v[next.n++] = p;
                 if ((dp >= 0) != (dq >= 0))
@@ -615,7 +658,58 @@ ClipVertex Device::project(const ClipVertex &v) const {
 }
 
 TriangleSetup Device::setup() const {
-    return {viewport, _projected, _cfg.flat, renderStates[kCullMode]};
+    return {viewport, _projected, _cfg.flat, renderStates[kCullMode], _clipPlanes};
+}
+
+// The clip planes in use, taken from the world to clip space: a plane goes
+// by the inverse of the matrix its points go by.
+void Device::setClipPlanes() {
+    _clipPlanes.clear();
+    const uint32_t enabled = renderStates[kClipPlaneEnable];
+    if (!enabled || _projected)
+        return;
+    const auto back = inverse(multiply(multiply(transforms[2], transforms[3]), clipVolume));
+    if (!back)
+        return;
+    for (size_t i = 0; i < kClipPlanes; ++i) {
+        if (!(enabled >> i & 1))
+            continue;
+        std::array<float, 4> plane{};
+        for (size_t r = 0; r < 4; ++r)
+            for (size_t k = 0; k < 4; ++k)
+                plane[r] += (*back)[4 * r + k] * clipPlanes[i][k];
+        _clipPlanes.push_back(plane);
+    }
+}
+
+std::optional<float> Device::depthAt(uint32_t fvf, const uint8_t *vertices, uint32_t stride,
+                                     const std::array<uint32_t, 3> &corners, int x, int y) {
+    const VertexLayout layout(fvf);
+    _projected = layout.rhw;
+    _stages = 0;
+    setClipPlanes();
+    std::vector<ClipVertex> v;
+    for (const uint32_t corner : corners) {
+        std::vector<ClipVertex> one;
+        transformAndLight(layout, vertices + size_t(corner) * stride, stride, 1, one);
+        v.push_back(one[0]);
+    }
+    std::vector<std::array<ClipVertex, 3>> parts;
+    setup().add(v[0], v[1], v[2], parts);
+    std::optional<float> nearest;
+    for (const auto &t : parts) {
+        // Its corners' shares of the point: twice the areas opposite them.
+        auto area = [&](const ClipVertex &a, const ClipVertex &b) {
+            return (b.x - a.x) * (float(y) - a.y) - (b.y - a.y) * (float(x) - a.x);
+        };
+        const float shares[3] = {area(t[1], t[2]), area(t[2], t[0]), area(t[0], t[1])};
+        const float whole = shares[0] + shares[1] + shares[2];
+        if (whole == 0 || shares[0] / whole < 0 || shares[1] / whole < 0 || shares[2] / whole < 0)
+            continue;
+        const float z = (shares[0] * t[0].z + shares[1] * t[1].z + shares[2] * t[2].z) / whole;
+        nearest = nearest ? std::min(*nearest, z) : z;
+    }
+    return nearest;
 }
 
 // Primitives.
@@ -648,6 +742,7 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     for (int st = 0; st < _stages; ++st)
         _bound[st] = texture(st);
     configure();
+    setClipPlanes();
     std::vector<ClipVertex> v;
     transformAndLight(layout, vertices, stride, vertexCount, v);
     if (v.empty())
@@ -1133,6 +1228,16 @@ void Device::line(const ClipVertex &a0, const ClipVertex &b0) {
             else if (db < 0)
                 b = lerp(a, b, da / (da - db));
         }
+        for (const auto &plane : _clipPlanes) {
+            const float da = planeDistance(a, plane);
+            const float db = planeDistance(b, plane);
+            if (da < 0 && db < 0)
+                return;
+            if (da < 0)
+                a = lerp(a, b, da / (da - db));
+            else if (db < 0)
+                b = lerp(a, b, da / (da - db));
+        }
         if (a.w <= 0 || b.w <= 0)
             return;
         a = project(a), b = project(b);
@@ -1157,6 +1262,9 @@ void Device::point(const ClipVertex &a0) {
     ClipVertex a = a0;
     if (!_projected) {
         for (int plane = 0; plane < 6; ++plane)
+            if (planeDistance(a, plane) < 0)
+                return;
+        for (const auto &plane : _clipPlanes)
             if (planeDistance(a, plane) < 0)
                 return;
         a = project(a);

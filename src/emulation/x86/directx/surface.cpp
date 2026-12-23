@@ -82,6 +82,12 @@ int signedChannel(uint32_t value, uint32_t mask) {
     return int8_t(uint8_t(width >= 8 ? v >> (width - 8) : v << (8 - width)));
 }
 
+void writeRect(Cpu &c, uint32_t p, const Rect &r) {
+    const int values[4] = {r.left, r.top, r.right, r.bottom};
+    for (uint32_t i = 0; i < 4; ++i)
+        c.write32(p + 4 * i, uint32_t(values[i]));
+}
+
 } // namespace
 
 uint32_t PixelFormat::rowBytes(int width) const {
@@ -248,16 +254,6 @@ Rect Rect::read(Cpu &c, uint32_t p) {
 
 // Surfaces.
 
-Surface::~Surface() {
-    if (s && dc) // its device context drew into it
-        s->process.deleteDeviceContext(dc);
-    if (s && d.memory) {
-        s->process.memory().free(d.memory);
-        if (d.caps[0] & kCapsVideoMemory)
-            s->videoUsed -= std::min(s->videoUsed, d.size());
-    }
-}
-
 uint32_t Surface::pixel(int x, int y) const {
     if (d.format.compressed()) {
         const uint32_t block = d.memory + d.format.offset(x, y, d.pitch);
@@ -352,7 +348,8 @@ bool isDesc2(Cpu &c, uint32_t p) {
     return c.read32(p) == 124;
 }
 
-// Fills a DDSURFACEDESC or DDSURFACEDESC2 (by its dwSize) for `s`.
+} // namespace
+
 void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
     const uint32_t size = isDesc2(c, p) ? 124 : 108;
     std::memset(c.memory().data() + p + 4, 0, size - 4);
@@ -379,8 +376,6 @@ void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
             c.write32(p + 104 + 4 * i, s.d.caps[i]);
     c.write32(p + 4, flags);
 }
-
-} // namespace
 
 std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cpu &c) {
     if (&iface == &s->interfaces.texture || &iface == &s->interfaces.texture2)
@@ -607,6 +602,32 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
         clipper = com.shared<Clipper>(c.arg(1));
         return kDDOk;
     }
+    if (m == "GetClipper") {
+        if (!clipper)
+            return kDDErrNoClipperAttached;
+        ++clipper->refs;
+        c.write32(c.arg(1), com.pointer(clipper, s->interfaces.clipper));
+        return kDDOk;
+    }
+    if (m == "EnumAttachedSurfaces") { // (context, callback)
+        const auto now = attached;     // which the callback may change
+        for (const auto &a : now)
+            if (!s->tellOfSurface(a, iface, c.arg(2), c.arg(1)))
+                break;
+        return kDDOk;
+    }
+    if (m == "SetSurfaceDesc") { // (desc, flags)
+        const uint32_t desc = c.arg(1);
+        if (!c.valid(desc, 108) || c.arg(2))
+            return kDDErrInvalidParams;
+        return useMemory(c, desc);
+    }
+    if (m == "Initialize")
+        return kDDErrAlreadyInitialized;
+    if (std::optional<uint32_t> r = invokePrivateData(m, c))
+        return r;
+    if (std::optional<uint32_t> r = invokeOverlay(m))
+        return r;
     if (m == "Flip")
         return flip(c, iface);
     if (m == "Blt")
@@ -672,7 +693,8 @@ bool Surface::canCopy(const Surface &src, const Rect &from, const Rect &to) cons
            (from.left | from.top | to.left | to.top) % 4 == 0;
 }
 
-void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t keyLow, uint32_t keyHigh) {
+void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t keyLow, uint32_t keyHigh,
+                   const Rect *within) {
     if (d.format.compressed()) {
         if (!canCopy(src, from, to))
             return;
@@ -698,10 +720,14 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
     // Clipped to both surfaces, keeping the scale.
     const double sx = double(from.width()) / to.width();
     const double sy = double(from.height()) / to.height();
-    const int x0 = std::max(to.left, 0);
-    const int x1 = std::min(to.right, d.width);
-    const int y0 = std::max(to.top, 0);
-    const int y1 = std::min(to.bottom, d.height);
+    int x0 = std::max(to.left, 0);
+    int x1 = std::min(to.right, d.width);
+    int y0 = std::max(to.top, 0);
+    int y1 = std::min(to.bottom, d.height);
+    if (within) {
+        x0 = std::max(x0, within->left), x1 = std::min(x1, within->right);
+        y0 = std::max(y0, within->top), y1 = std::min(y1, within->bottom);
+    }
     if (same && sx == 1 && sy == 1) {
         const int dx = from.left - to.left;
         const int dy = from.top - to.top;
@@ -740,6 +766,37 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
     touched();
 }
 
+uint32_t Surface::bltClipped(Cpu &c, const Rect &to) {
+    const uint32_t flags = c.arg(4);
+    const uint32_t fx = c.arg(5);
+    const bool fills = (flags & (kBltColorFill | kBltDepthFill)) != 0;
+    const Surface *src = fills ? nullptr : s->com.as<Surface>(c.arg(2));
+    if (d.format.compressed())
+        return kDDErrUnsupportedFormat;
+    if ((fills || (flags & kBltKeySrcOverride)) && !c.valid(fx, 100))
+        return kDDErrInvalidParams;
+    if (!fills && !src)
+        return kDDErrInvalidObject;
+    const std::vector<Rect> rects = clipper->list; // a frame shown may change it
+    for (const Rect &r : rects) {
+        const Rect part{std::max(to.left, r.left), std::max(to.top, r.top), std::min(to.right, r.right),
+                        std::min(to.bottom, r.bottom)};
+        if (part.width() <= 0 || part.height() <= 0)
+            continue;
+        if (fills) {
+            fill(part, c.read32(fx + 80));
+            continue;
+        }
+        const Rect from = c.arg(3) ? Rect::read(c, c.arg(3)) : src->bounds();
+        const bool over = (flags & kBltKeySrcOverride) != 0;
+        copy(*src, from, to, over || ((flags & kBltKeySrc) && src->hasSrcKey),
+             over ? c.read32(fx + 92) : src->srcKeyLow, over ? c.read32(fx + 96) : src->srcKeyHigh, &part);
+    }
+    if (d.caps[0] & kCapsPrimarySurface)
+        s->present();
+    return kDDOk;
+}
+
 // Blt(destRect, src, srcRect, flags, DDBLTFX*): a colour (or depth) fill,
 // or a copy, stretched to fit and keyed by the source's colour key if
 // asked.
@@ -750,6 +807,12 @@ uint32_t Surface::blt(Cpu &c) {
     const uint32_t flags = c.arg(4);
     const uint32_t fx = c.arg(5);
     const Rect to = destRect ? Rect::read(c, destRect) : bounds();
+    // Within a clip list the program gave, a rectangle of it at a time; and
+    // here, where the GPU and the draw threads know nothing of one.
+    if (clipper && clipper->listed) {
+        s->finishDraws();
+        return bltClipped(c, to);
+    }
     if (s->owner.presentLate && (d.caps[0] & kCapsPrimarySurface)) {
         if (!(flags & (kBltColorFill | kBltDepthFill)) && bltLate(s->com.as<Surface>(srcPtr), srcRect, to, flags, c))
             return kDDOk;
@@ -967,6 +1030,8 @@ std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cp
             }
         return kDDOk;
     }
+    if (m == "Initialize")
+        return kDDErrAlreadyInitialized;
     return std::nullopt;
 }
 
@@ -974,10 +1039,76 @@ const ComInterface *Clipper::query(const std::string &iid) {
     return iid == s->interfaces.clipper.iid ? &s->interfaces.clipper : nullptr;
 }
 
+// GetClipList(within, RGNDATA*, size): the program's rectangles, or its
+// window's client area, within one of its own; with nowhere to put them,
+// the size they take.
+uint32_t Clipper::getList(Cpu &c) const {
+    std::vector<Rect> rects;
+    if (listed)
+        rects = list;
+    else if (auto area = window ? s->process.clientArea(window) : std::nullopt)
+        rects.push_back({(*area)[0], (*area)[1], (*area)[0] + (*area)[2], (*area)[1] + (*area)[3]});
+    else
+        return kDDErrNoClipList;
+    if (c.arg(1)) {
+        const Rect in = Rect::read(c, c.arg(1));
+        for (Rect &r : rects)
+            r = {std::max(r.left, in.left), std::max(r.top, in.top), std::min(r.right, in.right),
+                 std::min(r.bottom, in.bottom)};
+        std::erase_if(rects, [](const Rect &r) { return r.width() <= 0 || r.height() <= 0; });
+    }
+    const uint32_t size = c.arg(3);
+    const uint32_t bytes = uint32_t(32 + 16 * rects.size());
+    if (!c.valid(size, 4))
+        return kDDErrInvalidParams;
+    const uint32_t room = c.read32(size);
+    c.write32(size, bytes);
+    const uint32_t p = c.arg(2);
+    if (!p)
+        return kDDOk;
+    if (room < bytes)
+        return kDDErrRegionTooSmall;
+    if (!c.valid(p, bytes))
+        return kDDErrInvalidParams;
+    Rect bounds;
+    for (size_t i = 0; i < rects.size(); ++i) {
+        const Rect &r = rects[i];
+        if (i == 0)
+            bounds = r;
+        bounds = {std::min(bounds.left, r.left), std::min(bounds.top, r.top), std::max(bounds.right, r.right),
+                  std::max(bounds.bottom, r.bottom)};
+        writeRect(c, p + uint32_t(32 + 16 * i), r);
+    }
+    c.write32(p, 32);
+    c.write32(p + 4, 1); // RDH_RECTANGLES
+    c.write32(p + 8, uint32_t(rects.size()));
+    c.write32(p + 12, bytes - 32);
+    writeRect(c, p + 16, bounds);
+    return kDDOk;
+}
+
 std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
+    // SetClipList(RGNDATA*, flags): its header (size, type 1, count, bytes,
+    // bounds), then the rectangles; null for none.
+    if (m == "SetClipList") {
+        if (window)
+            return kDDErrClipperUsesWindow;
+        const uint32_t p = c.arg(1);
+        if (p && (!c.valid(p, 32) || !c.valid(p + c.read32(p), 16 * std::min(c.read32(p + 8), 0x100000u))))
+            return kDDErrInvalidParams;
+        list.clear();
+        listed = p != 0;
+        if (p)
+            for (uint32_t i = 0; i < c.read32(p + 8); ++i)
+                list.push_back(Rect::read(c, p + c.read32(p) + 16 * i));
+        return kDDOk;
+    }
+    if (m == "GetClipList")
+        return getList(c);
     if (m == "SetHWnd") {
         window = c.arg(2);
+        listed = false;
         return kDDOk;
     }
     if (m == "GetHWnd") {
@@ -1012,6 +1143,7 @@ std::shared_ptr<dx::Surface> DirectX::State::makeSurface(int w, int h, const dx:
     surface->d.width = w, surface->d.height = h;
     surface->d.format = format;
     surface->d.caps = caps;
+    surfaces.push_back(surface.get());
     if (!allocate(surface->d))
         return nullptr;
     return surface;

@@ -16,6 +16,7 @@
 #include <memory>
 #include <set>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace reluva::x86::dx {
@@ -40,6 +41,16 @@ constexpr uint32_t kDDErrNotFlippable = 0x887601e5u;
 constexpr uint32_t kDDErrNoColorKey = 0x887600d7u;
 constexpr uint32_t kD3DErrInvalidVertexType = 0x887602d4u;
 constexpr uint32_t kDDErrCantCreateDc = 0x8876024bu;
+constexpr uint32_t kDDErrAlreadyInitialized = 0x88760005u;
+constexpr uint32_t kDDErrNoOverlayHw = 0x88760104u;
+constexpr uint32_t kDDErrRegionTooSmall = 0x88760236u;
+constexpr uint32_t kDDErrClipperUsesWindow = 0x88760237u;
+constexpr uint32_t kDDErrNoClipperAttached = 0x88760238u;
+constexpr uint32_t kDDErrNotAnOverlay = 0x88760244u;
+constexpr uint32_t kDDErrCantDuplicate = 0x88760247u;
+constexpr uint32_t kDDErrMoreData = 0x887602b2u;
+constexpr uint32_t kDDErrExpired = 0x887602b3u;
+constexpr uint32_t kDDErrTestFinished = 0x887602b4u;
 constexpr uint32_t kD3DErrInBegin = 0x88760302u;
 constexpr uint32_t kD3DErrNotInBegin = 0x88760303u;
 constexpr uint32_t kD3DErrViewportHasNoDevice = 0x88760306u;
@@ -288,13 +299,32 @@ public:
     /** The palette's 256 colours as 0xAARRGGBB, or nullptr. */
     const uint32_t *paletteArgb() const;
     /** Notes that the pixels may have changed (d.version). */
-    void touched() { ++d.version; }
+    void touched();
+
+    /** Whether its memory is DirectDraw's to free: not a duplicate's, nor the program's own (SetSurfaceDesc). */
+    bool ownsMemory = true;
+    /** DuplicateSurface: the surface whose pixels these are, kept for them; and those of this one's. */
+    ///@{
+    std::shared_ptr<Surface> original;
+    std::vector<std::weak_ptr<Surface>> duplicates;
+    ///@}
+    /** SetPrivateData's: the program's bytes, or a pointer to its object, by their GUIDs. */
+    struct PrivateData {
+        std::vector<uint8_t> bytes;
+        uint32_t flags = 0;   // DDSPD_
+        uint64_t version = 0; // the pixels' when it was set, for DDSPD_VOLATILE
+    };
+    std::map<std::string, PrivateData> privateData;
+    /** Takes the program's memory for its pixels, as a DDSURFACEDESC at `desc` describes it (dd_kept.cpp). */
+    uint32_t useMemory(Cpu &c, uint32_t desc);
 
     /** IDirectDrawSurface's Flip, Blt and BltFast, their arguments read from `c`; a DD_OK or DDERR_ result. */
     ///@{
     uint32_t flip(Cpu &c, const ComInterface &iface);
     uint32_t blt(Cpu &c);
     uint32_t bltFast(Cpu &c);
+    /** Blt onto `to` within the clipper's list. */
+    uint32_t bltClipped(Cpu &c, const Rect &to);
     ///@}
     /**
      * Blt to the primary with DirectX::presentLate: a plain copy from a
@@ -310,10 +340,11 @@ public:
     bool bltOnGpu(const Surface &src, const Rect &from, const Rect &to, bool keyed, uint32_t keyLow, uint32_t keyHigh);
     /**
      * Copies src's `from` onto `to` here, stretching and clipped to both
-     * surfaces; with a source colour key, its colours are left out. Into a
-     * compressed surface only canCopy's copies are done.
+     * surfaces, and to `within` if there's one; with a source colour key,
+     * its colours are left out. Into a compressed surface only canCopy's copies are done.
      */
-    void copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t keyLow, uint32_t keyHigh);
+    void copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t keyLow, uint32_t keyHigh,
+              const Rect *within = nullptr);
     /**
      * Whether copy can do that: any copy but one that would compress, as
      * only whole blocks of the same format go into a compressed surface.
@@ -325,7 +356,19 @@ public:
     void fill(Rect r, uint32_t value);
     /** The whole surface. */
     Rect bounds() const { return {0, 0, d.width, d.height}; }
+
+private:
+    // Those of its methods in dd_kept.cpp; nothing for any other.
+    std::optional<uint32_t> invokePrivateData(std::string_view method, Cpu &c);
+    static std::optional<uint32_t> invokeOverlay(std::string_view method);
+    void dropPrivateData(const PrivateData &data) const;
 };
+
+/**
+ * Fills in the program's DDSURFACEDESC (or DDSURFACEDESC2, by its size) at
+ * `p`; `surfaceAddress` is where a lock's pixels are, 0 for none.
+ */
+void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress);
 
 /** An IDirectDrawPalette. */
 class Palette : public ComObject {
@@ -346,9 +389,17 @@ public:
 class Clipper : public ComObject {
 public:
     uint32_t window = 0;
+    /** SetClipList's rectangles, on the surface it's for; only while `listed`. */
+    ///@{
+    std::vector<Rect> list;
+    bool listed = false;
+    ///@}
     DirectX::State *s = nullptr;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
+
+private:
+    uint32_t getList(Cpu &c) const;
 };
 
 class Device;
@@ -369,7 +420,12 @@ public:
     std::optional<uint32_t> invoke3d5(const ComInterface &iface, int index, Cpu &c);
 
 private:
-    uint32_t createSurface(Cpu &c, const ComInterface &iface);
+    // Makes what a DDSURFACEDESC at `desc` asks for, its pointer to `out`.
+    uint32_t createSurface(Cpu &c, const ComInterface &iface, uint32_t desc, uint32_t out);
+    // Those of its methods in dd_kept.cpp; nothing for any other.
+    std::optional<uint32_t> invokeSurfaces(const ComInterface &iface, std::string_view method, Cpu &c);
+    uint32_t enumSurfaces(Cpu &c, const ComInterface &iface, const ComInterface &surfaceIface);
+    uint32_t duplicateSurface(Cpu &c, const ComInterface &surfaceIface) const;
     uint32_t enumModes(Cpu &c, const ComInterface &iface);
     void writeCaps(Cpu &c, uint32_t p, bool hardware) const;
 };
@@ -467,6 +523,10 @@ struct DirectX::State {
     // surfaces' pixels. (Before com, which holds the devices, so it's there
     // while they go.)
     std::set<dx::Device *> devices;
+    // Every surface, in the order they were made. (Before com too: one going
+    // takes itself out.)
+    std::vector<dx::Surface *> surfaces;
+    bool closing = false; // the program is over: nothing of its own to call
     // With DirectX::presentLate: whether a flip's frame waits to be shown at
     // the next, and the draws each device had queued by that flip. (Before
     // com too: a device going takes itself out.)
@@ -524,6 +584,12 @@ struct DirectX::State {
     State(DirectX &o, Win32Process &p) : owner(o), process(p), cpu(p.cpu()), com(p) {}
     /** Waits for every device's draws to be done. */
     void finishDraws();
+    /**
+     * Calls the program's DDENUMSURFACESCALLBACK with a surface, as `iface`.
+     * @return Whether it wants more.
+     */
+    bool tellOfSurface(const std::shared_ptr<dx::Surface> &surface, const ComInterface &iface, uint32_t callback,
+                       uint32_t context);
     /**
      * The same, but for the GPU's (DirectX::DrawThreads::kGpu) only those
      * into `a` and `b` (either may be null): before their pixels are read

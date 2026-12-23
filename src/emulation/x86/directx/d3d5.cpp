@@ -139,7 +139,20 @@ public:
         return iid == s->interfaces.device1.iid ? &s->interfaces.device1 : nullptr;
     }
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
-    void execute(Cpu &c, ExecuteBuffer &b);
+    // Runs a buffer's instructions; with `picking`, drawing nothing and
+    // noting the triangles there instead.
+    struct Picking {
+        int x;
+        int y;
+    };
+    void execute(Cpu &c, ExecuteBuffer &b, const Picking *picking = nullptr);
+    void pick(Cpu &c, const ExecuteBuffer &b, const Picking &where, uint32_t at, uint32_t count, uint32_t stride);
+    // Pick's finds: where the triangle is in its buffer, and its depth there.
+    struct Picked {
+        uint32_t offset;
+        float z;
+    };
+    std::vector<Picked> picked;
     // Draws `count` primitives of `type` (1 points, 2 lines, 4 triangles)
     // whose vertex indices are `per` WORDs each, `stride` bytes apart.
     void drawIndexed(Cpu &c, uint32_t type, uint32_t at, uint32_t count, uint32_t stride, uint32_t per);
@@ -173,7 +186,19 @@ void LegacyDevice::drawIndexed(Cpu &c, uint32_t type, uint32_t at, uint32_t coun
 
 // The instructions (D3DINSTRUCTION: opcode, size of each item, count of
 // them, the items after it) from the buffer's instruction offset.
-void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b) {
+void LegacyDevice::pick(Cpu &c, const ExecuteBuffer &b, const Picking &where, uint32_t at, uint32_t count,
+                        uint32_t stride) {
+    if (!poolFvf)
+        return;
+    for (uint32_t i = 0; i < count; ++i) {
+        const uint32_t p = at + i * stride;
+        const std::array<uint32_t, 3> corners{c.read16(p), c.read16(p + 2), c.read16(p + 4)};
+        if (const auto z = device->depthAt(poolFvf, c.memory().data() + pool, kVertexSize, corners, where.x, where.y))
+            picked.push_back({p - b.memory, *z});
+    }
+}
+
+void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b, const Picking *picking) {
     Device &d = *device;
     uint32_t at = b.memory + b.instructionOffset;
     const uint32_t end = at + b.instructionLength;
@@ -190,7 +215,7 @@ void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b) {
             break;
         switch (op) {
         case 1: // POINT: D3DPOINT, a count of vertices and the first
-            for (uint32_t i = 0; i < count; ++i) {
+            for (uint32_t i = 0; i < count && !picking; ++i) {
                 const uint32_t first = c.read16(items + i * size + 2);
                 const uint32_t n = c.read16(items + i * size);
                 if (first + n <= kPoolVertices && poolFvf)
@@ -198,10 +223,14 @@ void LegacyDevice::execute(Cpu &c, ExecuteBuffer &b) {
             }
             break;
         case 2: // LINE: D3DLINE, two vertex indices
-            drawIndexed(c, 2, items, count, size, 2);
+            if (!picking)
+                drawIndexed(c, 2, items, count, size, 2);
             break;
         case 3: // TRIANGLE: D3DTRIANGLE, three vertex indices and flags
-            drawIndexed(c, 4, items, count, size, 3);
+            if (picking)
+                pick(c, b, *picking, items, count, size);
+            else
+                drawIndexed(c, 4, items, count, size, 3);
             break;
         case 4: // MATRIXLOAD: D3DMATRIXLOAD, destination and source handles
             for (uint32_t i = 0; i < count; ++i)
@@ -332,6 +361,38 @@ std::optional<uint32_t> LegacyDevice::invoke(const ComInterface &iface, int inde
         if (v)
             v->use(*device);
         execute(c, *b);
+        return kDDOk;
+    }
+    // Pick(buffer, viewport, flags, D3DRECT*): run as Execute would be, for
+    // the triangles at the rectangle's first corner.
+    if (m == "Pick") {
+        auto b = s->com.shared<ExecuteBuffer>(c.arg(1));
+        const uint32_t rect = c.arg(4);
+        if (!b || !c.valid(rect, 16))
+            return kDDErrInvalidParams;
+        if (auto v = s->com.shared<LegacyViewport>(c.arg(2)))
+            v->use(*device);
+        picked.clear();
+        const Picking where{int(c.read32(rect)), int(c.read32(rect + 4))};
+        execute(c, *b, &where);
+        return kDDOk;
+    }
+    // GetPickRecords(count, D3DPICKRECORD*): opcode, offset, z.
+    if (m == "GetPickRecords") {
+        const uint32_t count = c.arg(1);
+        if (!c.valid(count, 4))
+            return kDDErrInvalidParams;
+        const uint32_t room = std::min(c.read32(count), uint32_t(picked.size()));
+        if (const uint32_t p = c.arg(2)) {
+            if (!c.valid(p, 12 * room))
+                return kDDErrInvalidParams;
+            for (uint32_t i = 0; i < room; ++i) {
+                c.write32(p + 12 * i, 3); // D3DOP_TRIANGLE
+                c.write32(p + 12 * i + 4, picked[i].offset);
+                c.write32(p + 12 * i + 8, asBits1(picked[i].z));
+            }
+        }
+        c.write32(count, uint32_t(picked.size()));
         return kDDOk;
     }
     if (std::optional<uint32_t> r = invokeViewports(device, s->interfaces.viewport, m, c))

@@ -29,16 +29,16 @@ and need none of it.
 
 ### What there is
 
-Read from the source in December 2026, phase 2 included. "Ends the run" is what
+Read from the source in December 2026, phase 2 and the first part of 3 included. "Ends the run" is what
 the COM host does when a method isn't stood in for
 (`src/emulation/x86/com.cpp`).
 
 | System | There now | Missing |
 |---|---|---|
-| DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma | 8-bit modes aren't offered by default (an engine can add them); overlays and FourCC formats; clip lists; `BltBatch`, `EnumSurfaces`, `EnumAttachedSurfaces`, `GetSurfaceFromDC`, private data and mode tests end the run; `DirectDrawEnumerateW` |
-| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, lights, textures | `Pick` ends the run; no Ramp device listed |
+| DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma, clip lists, private data | 8-bit modes aren't offered by default (an engine can add them); overlays (refused, as by a card without them) and YUV formats |
+| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, lights, textures, picking | No Ramp device listed |
 | Direct3D 3 (DirectX 6) | `IDirect3D3`, its device, viewports, materials and vertex buffers | Background depth surfaces aren't copied in |
-| Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers | Clip planes, `GetLight` and `GetInfo` end the run |
+| Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers, clip planes | `GetInfo` has no figures, as outside DirectX's debugging version |
 | The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
 | Direct3D Retained Mode | What LEGO Island calls | Mesh builders, animations, `.x` files, textures from files, move callbacks |
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
@@ -108,8 +108,10 @@ on the GPU.
 
 ### 3. The rest of DirectDraw and Direct3D 1 to 7 (next)
 
-- Every method on phase 1's list: overlays with YUY2 and UYVY, clip
-  lists, surface enumeration, private data, clip planes.
+- Done: every DirectDraw and Direct3D method on phase 1's list
+  ([directx.md](common/x86/directx.md)).
+- Overlays with YUY2 and UYVY, once a game needs them: a program has to do
+  without on a card with none, so they're refused for now.
 - The Ramp device for 8-bit games.
 - 8-bit display modes offered where a game wants them.
 - Retained Mode's mesh builders, animations and `.x` files.
