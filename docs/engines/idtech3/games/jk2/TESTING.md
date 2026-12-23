@@ -247,6 +247,30 @@ Screenshots of both games at the same `setviewpos`:
 4. The videos and their sound, and Mon Mothma's screens in
    `kejim_post`.
 
+### The launcher
+
+The checklist in [launcher-integration.md](../../../../launcher-integration.md#checking-by-hand),
+with the game's own files:
+
+1. Remove a pak from `base`, and damage one: Verify Game Files names
+   each; put them back and it passes. Locate Game after moving the folder.
+2. The icon, from `jk2sp.exe`, on an install added as it is and on one
+   imported from the CD (the import copies `jk2sp.exe` and `jk2mp.exe`
+   from beside `base`); without them, the generated icon.
+3. The details panel: the version (1.02a, 1.03, 1.04); a folder gone
+   shows the name alone. The patch shows as unsupported before 1.04 and
+   installed at 1.04, the expansion as unsupported.
+4. Focus loss and return in single player: the level's clock, sound and
+   music stop and go on. In multiplayer, and in its menus, the game goes
+   on behind.
+5. Each action in Game Controls with the keyboard, the mouse and a
+   controller, in single player and in a match, and the controller
+   monitor's Live Action Preview: Raven's controls each press their
+   button (use opens a door, block raises the saber in single player).
+6. F12 with the launcher's screenshot key on F12 (a screenshot), and on
+   another key (single player's quick save).
+7. Play statistics after a session.
+
 ### Other systems
 
 1. **Linux:** import from the CD (or a disc image), then play single

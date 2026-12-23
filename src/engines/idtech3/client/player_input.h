@@ -38,8 +38,13 @@ public:
     void releaseAll();
     /** Release gameplay output but retain physical state across menus/text. */
     void suspend();
-    /** Native commands remain authoritative unless explicitly overridden in Reluva. */
-    static std::vector<input::Action> inputActions();
+    /**
+     * The held commands Reluva's bindings can take over; native commands
+     * remain authoritative unless explicitly overridden in Reluva.
+     * @param jediOutcast With Jedi Outcast's own (GameInfo::namedButtons and
+     *     spNamedButtons), each mode taking those it has.
+     */
+    static std::vector<input::Action> inputActions(bool jediOutcast = false);
     /** Configure only explicit launcher overrides, including empty/unbound values. */
     void configureActions(const std::map<std::string, std::string> &settings);
     /** Explicit gameplay bindings that reserve native joystick inputs. */

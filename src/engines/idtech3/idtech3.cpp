@@ -50,7 +50,12 @@ public:
     const char *name() const override { return "id Tech 3"; }
 
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {
-        return gameId == "stvef" ? std::vector<std::string>{"stvoy.exe"} : std::vector<std::string>{};
+        // Jedi Outcast has a program for each mode: single player's first.
+        if (gameId == "stvef")
+            return {"stvoy.exe"};
+        if (gameId == "jk2")
+            return {"jk2sp.exe", "jk2mp.exe"};
+        return {};
     }
     bool runsSeveralGames() const override { return true; }
 
@@ -123,7 +128,7 @@ public:
 
     GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
         const auto *game = findGame(gameId);
-        if (!game || gameId != "stvef")
+        if (!game)
             return {};
         // Without the game's folder there's no release to tell.
         if (!fs::findDirectory(dir, game->baseDir))
@@ -134,9 +139,17 @@ public:
 
     GameAddons addons(const std::string &gameId, const std::filesystem::path &dir) const override {
         const auto *game = findGame(gameId);
-        if (!game || gameId != "stvef")
+        if (!game)
             return {};
         const Release release = describeRelease(dir, *game);
+        // Jedi Outcast's patches are recognised once installed, but their
+        // installers' container isn't read (games/jk2/README.md), and it
+        // had no expansion.
+        if (gameId == "jk2")
+            return {release.patch == "1.04" ? AddonStatus::kInstalled : AddonStatus::kUnsupported,
+                    AddonStatus::kUnsupported};
+        if (gameId != "stvef")
+            return {};
         return {release.patch == "1.2" ? AddonStatus::kInstalled : AddonStatus::kAvailable,
                 release.expansion ? AddonStatus::kInstalled : AddonStatus::kAvailable};
     }
@@ -340,6 +353,19 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
+        if (gameId == "jk2") {
+            caps.actionBindings = true;
+            caps.nativeControls = NativeControls::kLimited;
+            caps.nativeControlsNotice = "Single player and multiplayer each keep their own keys, set in their own "
+                                        "Controls menus; those for controls not set in Reluva still work.";
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+            caps.resumeRestriction = "Reluva doesn't list Jedi Outcast's saved games yet; load them from the "
+                                     "game's own menu.";
+            caps.pauseRestriction = "Not yet checked with Jedi Outcast; pausing when the window loses focus works "
+                                    "in single player.";
+            caps.fpsRestriction = "Not yet checked at each frame rate with Jedi Outcast.";
+            return caps;
+        }
         caps.actionBindings = gameId == "stvef";
         if (caps.actionBindings)
             caps.nativeControls = NativeControls::kSynced;
@@ -365,7 +391,8 @@ public:
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return gameplayCapabilities(gameId).actionBindings ? PlayerInput::inputActions() : std::vector<InputAction>{};
+        return gameplayCapabilities(gameId).actionBindings ? PlayerInput::inputActions(gameId == "jk2")
+                                                           : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

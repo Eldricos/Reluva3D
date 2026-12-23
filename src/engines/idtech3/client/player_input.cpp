@@ -27,22 +27,36 @@ float setting(const CvarStore &cvars, const char *name, float fallback) {
 
 } // namespace
 
-std::vector<input::Action> PlayerInput::inputActions() {
-    return {{"forward", "Move Forward", "gameplay", {}, false},
-            {"back", "Move Backward", "gameplay", {}, false},
-            {"moveleft", "Strafe Left", "gameplay", {}, false},
-            {"moveright", "Strafe Right", "gameplay", {}, false},
-            {"moveup", "Jump / Move Up", "gameplay", {}, false},
-            {"movedown", "Crouch / Move Down", "gameplay", {}, false},
-            {"attack", "Primary Attack", "gameplay", {}, false},
-            {"altattack", "Alternate Attack", "gameplay", {}, false},
-            {"speed", "Walk / Run Modifier", "gameplay", {}, false},
-            {"left", "Turn Left", "gameplay", {}, false},
-            {"right", "Turn Right", "gameplay", {}, false},
-            {"lookup", "Look Up", "gameplay", {}, false},
-            {"lookdown", "Look Down", "gameplay", {}, false},
-            {"strafe", "Strafe Modifier", "gameplay", {}, false},
-            {"mlook", "Mouse Look Modifier", "gameplay", {}, false}};
+std::vector<input::Action> PlayerInput::inputActions(bool jediOutcast) {
+    std::vector<input::Action> actions{{"forward", "Move Forward", "gameplay", {}, false},
+                                       {"back", "Move Backward", "gameplay", {}, false},
+                                       {"moveleft", "Strafe Left", "gameplay", {}, false},
+                                       {"moveright", "Strafe Right", "gameplay", {}, false},
+                                       {"moveup", "Jump / Move Up", "gameplay", {}, false},
+                                       {"movedown", "Crouch / Move Down", "gameplay", {}, false},
+                                       {"attack", "Primary Attack", "gameplay", {}, false},
+                                       {"altattack", "Alternate Attack", "gameplay", {}, false},
+                                       {"speed", "Walk / Run Modifier", "gameplay", {}, false},
+                                       {"left", "Turn Left", "gameplay", {}, false},
+                                       {"right", "Turn Right", "gameplay", {}, false},
+                                       {"lookup", "Look Up", "gameplay", {}, false},
+                                       {"lookdown", "Look Down", "gameplay", {}, false},
+                                       {"strafe", "Strafe Modifier", "gameplay", {}, false},
+                                       {"mlook", "Mouse Look Modifier", "gameplay", {}, false}};
+    if (jediOutcast) {
+        // Raven's held commands (GameInfo::namedButtons, spNamedButtons);
+        // those only one mode has say which.
+        const std::vector<input::Action> raven{{"use", "Use", "gameplay", {}, false},
+                                               {"useforce", "Use Force Power", "gameplay", {}, false},
+                                               {"force_grip", "Force Grip", "gameplay", {}, false},
+                                               {"force_lightning", "Force Lightning", "gameplay", {}, false},
+                                               {"force_drain", "Force Drain (Multiplayer)", "gameplay", {}, false},
+                                               {"block", "Block (Single Player)", "gameplay", {}, false},
+                                               {"walk", "Walk (Single Player)", "gameplay", {}, false},
+                                               {"taunt", "Taunt (Multiplayer)", "gameplay", {}, false}};
+        actions.insert(actions.end(), raven.begin(), raven.end());
+    }
+    return actions;
 }
 
 void PlayerInput::configureActions(const std::map<std::string, std::string> &settings) {
@@ -50,8 +64,10 @@ void PlayerInput::configureActions(const std::map<std::string, std::string> &set
     _overridden.clear();
     _reservedJoystickBindings.clear();
     std::vector<input::Action> actions;
-    for (const auto &action : inputActions())
-        if (settings.count("binding." + action.context + "." + action.id)) {
+    for (const auto &action : inputActions(!_named.empty()))
+        // An action this mode hasn't (Jedi Outcast's other mode's) does nothing here.
+        if ((isButton(action.id) || _named.count(action.id)) &&
+            settings.count("binding." + action.context + "." + action.id)) {
             _overridden.insert(action.id);
             const auto tokens = input::bindings(settings.at("binding." + action.context + "." + action.id));
             _reservedJoystickBindings.insert(_reservedJoystickBindings.end(), tokens.begin(), tokens.end());

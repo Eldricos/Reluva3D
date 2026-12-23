@@ -359,6 +359,7 @@ for Speed III (`nfs3::KeyActions`).
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+| Elite Force, Jedi Outcast | Only the held controls are listed; the one-shot commands (choosing a weapon, Jedi Outcast's Force powers and saber style) are left to the game's own keys |
 | LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 
 ### The game's own controls

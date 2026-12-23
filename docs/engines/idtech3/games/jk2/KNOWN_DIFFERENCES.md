@@ -41,6 +41,13 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   units; what goes into the reverb is faded the same way
   ([systems/eax.md](systems/eax.md)).
 
+- **Where the player's files go.** The original writes into its install
+  folder: `base/saves/`, `jk2config.cfg` and `jk2mpconfig.cfg`. Reluva
+  writes into its own save folder for the game, so Backup and Restore
+  takes them: saved games in `saves/`, single player's settings in
+  `reluva-sp.cfg`, multiplayer's in `reluva.cfg`, and recordings and
+  screenshots ([systems/sp-interface.md](systems/sp-interface.md)).
+
 ## Bugs fixed
 
 - **Pasting a ^V** (Ctrl+V's character) into the console is dropped;
@@ -71,4 +78,29 @@ Left for after the rest is done and tested (its phase 11):
 
 ## Additions outside the game
 
-None yet.
+### The launcher
+
+- **Game Controls** has the held controls: moving, looking, attacking,
+  and Raven's (use, using the Force, grip, lightning, drain, block, walk
+  and taunt), each mode taking those it has. The one-shot commands
+  (choosing a weapon or a Force power, the saber's style, saving) are
+  left to the game's own keys.
+- **The game's own Controls menus** keep their keys, single player's and
+  multiplayer's apart; Reluva's bindings win for the controls set in it.
+  The two aren't synced.
+- **F12 takes a screenshot** by default, the launcher's key, where single
+  player's `default.cfg` binds it to a quick save (`save quik*`,
+  [systems/sp-saves.md](systems/sp-saves.md)). Choose another
+  screenshot key in Settings, or bind the quick save to another key.
+- **Patches:** 1.03 and 1.04 are recognised once installed, but Reluva
+  can't apply them: their installers keep their files in LucasArts' own
+  container, which it doesn't read ([README.md](README.md)). There's no
+  expansion.
+- **Not offered yet:** Continue Game (load from the game's menu), manual
+  pause and the frame limit, which haven't been checked with this game.
+  Pausing when the window loses focus works in single player, not in
+  multiplayer.
+- **No Discs Needed or Missing Content.** The game's folder holds the
+  whole game in its paks, and Reluva takes nothing from the CD as it
+  runs, so a folder it recognises is complete *(inferred: from what
+  Reluva itself reads, not from the original's setup)*.

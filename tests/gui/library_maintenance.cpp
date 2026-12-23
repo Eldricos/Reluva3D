@@ -269,6 +269,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
+                                                            {"idtech3", "jk2"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
@@ -335,6 +336,7 @@ struct KnownGame {
 const std::vector<KnownGame> &everyGame() {
     static const std::vector<KnownGame> kGames = {
         {"idtech3", "stvef", "Star Trek: Voyager - Elite Force"},
+        {"idtech3", "jk2", "Star Wars Jedi Knight II: Jedi Outcast"},
         {"age", "mm2", "Midtown Madness 2"},
         {"awe", "motoe", "Agatha Christie: Murder on the Orient Express"},
         {"awe", "attwn", "Agatha Christie: And Then There Were None"},
@@ -394,6 +396,8 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
+        // Single player and multiplayer each keep their own keys.
+        {"idtech3", "jk2", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},

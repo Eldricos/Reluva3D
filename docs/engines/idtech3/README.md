@@ -8,7 +8,7 @@ Voyager - Elite Force (`stvef`).
 | Game | Id | Docs |
 |---|---|---|
 | Star Trek: Voyager - Elite Force | `stvef` | [games/stvef/](games/stvef/README.md): using it, its map entities, its game code's interfaces, its network protocol, and its known differences, unconfirmed items, testing and how it was worked out |
-| Star Wars Jedi Knight II: Jedi Outcast | `jk2` | [games/jk2/](games/jk2/README.md): recognised and imported, not playable yet; the [plan](games/jk2/PLAN.md) for the rest |
+| Star Wars Jedi Knight II: Jedi Outcast | `jk2` | [games/jk2/](games/jk2/README.md): recognised and imported; single player and multiplayer play; the [plan](games/jk2/PLAN.md) for the rest |
 
 ## Where it stands
 

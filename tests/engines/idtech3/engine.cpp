@@ -400,10 +400,21 @@ void verifyTest(const std::filesystem::path &tmp) {
     test::checkVerifyGameFiles("idtech3", "stvef", tmp, "baseEF/pak0.pk3", "BaseEF/pak1.pk3");
 }
 
+// Jedi Outcast's: a made-up install in its own folder, base/, found by
+// its first pak's name.
+void jediVerifyTest(const std::filesystem::path &tmp) {
+    using test::toBytes;
+    test::writeFile(tmp / "base" / "assets0.pk3", test::buildZip({{"scripts/a.txt", toBytes("a"), {}}}));
+    test::writeFile(tmp / "base" / "assets1.pk3", test::buildZip({{"scripts/b.txt", toBytes("b"), {}}}));
+    test::writeFile(tmp / "base" / "assets2.pk3", test::buildZip({{"scripts/c.txt", toBytes("c"), {}}}));
+    test::checkVerifyGameFiles("idtech3", "jk2", tmp, "base/assets0.pk3", "base/assets1.pk3", "base/assets2.pk3");
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("idtech3.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
                                             {"verify game files", verifyTest},
+                                            {"jedi outcast verify game files", jediVerifyTest},
                                         });

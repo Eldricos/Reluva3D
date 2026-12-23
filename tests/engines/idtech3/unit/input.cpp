@@ -12,6 +12,7 @@
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
 #include "engines/idtech3/jk2/console_commands.h"
+#include "engines/idtech3/jk2/game_info.h"
 #include "engines/idtech3/jk2/immersion_forces.h"
 #include "engines/idtech3/raven/feel_forces.h"
 #include "common/headless_system.h"
@@ -406,6 +407,39 @@ static void testPlayerInputCommandPulses() {
     CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
     input.reconcileActions();
     CHECK(!(input.command(cvars, game).buttons & game.buttonAttack));
+}
+
+// Jedi Outcast's own held commands taken over from Reluva's bindings:
+// each mode presses its button, and one the mode hasn't does nothing.
+static void testJediOutcastActions() {
+    const GameInfo game = jk2::gameInfo();
+    const auto actions = PlayerInput::inputActions(true);
+    CHECK(actions.size() == PlayerInput::inputActions().size() + 8);
+    for (const std::string id : {"use", "useforce", "force_grip", "force_lightning"})
+        CHECK(std::any_of(actions.begin(), actions.end(), [&](const auto &a) { return a.id == id; }));
+    CvarStore cvars;
+    auto press = [](PlayerInput &input, uint32_t code) {
+        Event ev{};
+        ev.type = EventType::kKeyDown;
+        ev.key = code;
+        input.actionEvent(ev, true);
+    };
+    const std::map<std::string, std::string> settings{{"binding.gameplay.use", "key:U"},
+                                                      {"binding.gameplay.block", "key:K"}};
+    PlayerInput multi;
+    multi.setNamedButtons(game.namedButtons);
+    multi.configureActions(settings);
+    multi.reconcileActions();
+    press(multi, 'u');
+    CHECK(multi.command(cvars, game).buttons == 1 << game.namedButtons.at("use"));
+    press(multi, 'k');
+    CHECK(multi.command(cvars, game).buttons == 1 << game.namedButtons.at("use"));
+    PlayerInput single;
+    single.setNamedButtons(game.spNamedButtons);
+    single.configureActions(settings);
+    single.reconcileActions();
+    press(single, 'k');
+    CHECK(single.command(cvars, game).buttons == 1 << game.spNamedButtons.at("block"));
 }
 
 static void testPlayerInputReservations() {
@@ -1299,6 +1333,7 @@ static const reluva::test::Suite kSuite(
         {"joystick threshold bounds", [](const std::filesystem::path &) { testJoystickThreshold(); }},
         {"player input command pulses", [](const std::filesystem::path &) { testPlayerInputCommandPulses(); }},
         {"player input reservations", [](const std::filesystem::path &) { testPlayerInputReservations(); }},
+        {"jedi outcast actions", [](const std::filesystem::path &) { testJediOutcastActions(); }},
         {"player input mouse filter recovery",
          [](const std::filesystem::path &) { testPlayerInputMouseFilterRecovery(); }},
         {"input release boundaries", [](const std::filesystem::path &) { testInputReleaseBoundaries(); }},
