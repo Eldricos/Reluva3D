@@ -7,10 +7,13 @@
 //
 //   reluva-tests common.unit.mixer
 
+#include "audio/environment.h"
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -200,6 +203,102 @@ void testBalance() {
     CHECK(out[0] == 1000 && out[1] == 1000);
 }
 
+// Decibels, of a sum of squares.
+double decibelsOf(double energy) {
+    return 10 * std::log10(std::max(energy, 1e-30));
+}
+
+// What a place makes of one click, at 44.1 kHz.
+std::vector<double> reflectedOf(const audio::Environment &place, double seconds) {
+    std::vector<double> in(size_t(seconds * 44100), 0);
+    in[0] = 1;
+    std::vector<double> out(2 * in.size(), 0);
+    audio::EnvironmentReverb reverb;
+    reverb.set(place, 44100);
+    reverb.add(in.data(), out.data(), in.size());
+    return out;
+}
+
+// One speaker's energy between two times.
+double energyOf(const std::vector<double> &out, double from, double to, size_t side = 0) {
+    double sum = 0;
+    for (auto i = size_t(from * 44100); i < size_t(to * 44100) && 2 * i + side < out.size(); ++i)
+        sum += out[2 * i + side] * out[2 * i + side];
+    return sum;
+}
+
+// An environment's levels, delays and decay, as they're asked for, measured
+// from what it makes of a click.
+void testEnvironments() {
+    using namespace reluva::audio;
+    Environment hall = namedEnvironment(7);
+    CHECK(hall.reflections == -1230 && !namedEnvironment(8).limitHighDecay);
+    hall.room = 0;
+    hall.roomHigh = 0;
+    hall.decayHighRatio = 1;
+    hall.limitHighDecay = false;
+    const std::vector<double> all = reflectedOf(hall, 5);
+    CHECK(energyOf(all, 0, 0.0199) == 0); // nothing before the first reflection
+    Environment part = hall;
+    part.reverb = -10000;
+    for (size_t side : {0u, 1u}) {
+        CHECK(std::fabs(decibelsOf(energyOf(reflectedOf(part, 1), 0, 1, side)) + 12.3) < 0.2);
+        CHECK(energyOf(reflectedOf(part, 1), 0.049, 1, side) == 0); // the reverberation's time
+    }
+    // The reverberation: its level whatever its decay, and that decay.
+    part = hall;
+    part.reflections = -10000;
+    for (const float decay : {0.4f, 1.5f, 6.0f}) {
+        part.decayTime = decay;
+        const std::vector<double> late = reflectedOf(part, 2.0 * double(decay) + 0.2);
+        for (size_t side : {0u, 1u}) {
+            CHECK(energyOf(late, 0, 0.0489, side) == 0);
+            CHECK(std::fabs(decibelsOf(energyOf(late, 0, 100, side))) < 2);
+        }
+        const double start = 0.15;
+        const double fell = decibelsOf(energyOf(late, start, start + 0.1 * double(decay))) -
+                            decibelsOf(energyOf(late, start + 0.5 * double(decay), start + 0.6 * double(decay)));
+        CHECK(std::fabs(fell - 30) < 3);
+    }
+    // High frequencies dying sooner, by the ratio or by the air.
+    auto fallOf = [](const Environment &place, double about) {
+        std::vector<double> out = reflectedOf(place, 2);
+        // A band about the frequency: wide enough for many of the
+        // reverberation's own, narrow enough to be one's decay.
+        const double w = 2 * 3.14159265 * about / 44100;
+        const double a = std::sin(w) / (about < 1000 ? 3 : 16);
+        double x[2] = {};
+        double y[2] = {};
+        for (size_t i = 0; i < out.size(); i += 2) {
+            const double now = (a * (out[i] - x[1]) + 2 * std::cos(w) * y[0] - (1 - a) * y[1]) / (1 + a);
+            x[1] = x[0];
+            x[0] = out[i];
+            y[1] = y[0];
+            out[i] = y[0] = now;
+        }
+        return decibelsOf(energyOf(out, 0.3, 0.5)) - decibelsOf(energyOf(out, 0.8, 1.0));
+    };
+    part.decayTime = 3;
+    part.decayHighRatio = 0.5f;
+    CHECK(std::fabs(fallOf(part, 200) - 10) < 2 && std::fabs(fallOf(part, 5000) - 20) < 3);
+    part.decayTime = 20;
+    part.decayHighRatio = 1;
+    part.limitHighDecay = true;
+    CHECK(std::fabs(fallOf(part, 200) - 1.5) < 1.5 && std::fabs(fallOf(part, 5000) - 8.6) < 2.5);
+    // Every one of them dies away, those whose high frequencies last longer too.
+    for (int i = 0; i < kEnvironments; ++i) {
+        const std::vector<double> out = reflectedOf(namedEnvironment(i), 4);
+        CHECK(energyOf(out, 0, 1) > 0 && energyOf(out, 3, 4) < energyOf(out, 0, 1) / 2);
+    }
+    // Farther off, less is reflected: 60 dB in the time sound takes over it.
+    Environment near = namedEnvironment(0);
+    near.decayTime = 1;
+    CHECK(reflectedGain(near, 1, 2) == 1);
+    CHECK(std::fabs(reflectedGain(near, 345, 2) - 0.001) < 1e-6);
+    near.roomRolloff = 1;
+    CHECK(std::fabs(reflectedGain(near, 4, 2) / 0.5 - 1) < 0.05);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -209,4 +308,5 @@ static const reluva::test::Suite
                                     {"output stream", [](const std::filesystem::path &) { testOutputStream(); }},
                                     {"filters", [](const std::filesystem::path &) { testFilters(); }},
                                     {"balance", [](const std::filesystem::path &) { testBalance(); }},
+                                    {"environments", [](const std::filesystem::path &) { testEnvironments(); }},
                                 });

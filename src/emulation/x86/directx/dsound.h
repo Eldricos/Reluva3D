@@ -10,8 +10,9 @@
 #include <memory>
 
 namespace reluva::audio {
+struct Environment;
 class OutputStream;
-}
+} // namespace reluva::audio
 
 namespace reluva::x86 {
 
@@ -46,6 +47,15 @@ public:
     std::shared_ptr<audio::OutputStream> output();
     /** How 3D buffers fall off with distance (Rolloff::kInverse unless set). */
     void setRolloff(Rolloff rolloff);
+    /**
+     * A card that mixes and places `buffers` of the program's buffers
+     * itself (none unless set), for programs that use 3D sound only on
+     * one. They are heard as the others are, and give the interfaces of
+     * the card's own property sets.
+     */
+    void offerHardware(uint32_t buffers);
+    /** Where the listener is: what 3D buffers' sounds are reflected by (null, nothing). */
+    void setEnvironment(const audio::Environment *environment);
     /** Buffers made so far (duplicates too), and those playing now. */
     ///@{
     size_t buffersMade() const;

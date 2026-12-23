@@ -64,6 +64,7 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
     double gain = 1;
     const double minD = std::max<double>(source.minDistance, 1e-6);
     const double maxD = std::max<double>(source.maxDistance, minD);
+    r.distance = d;
     r.beyond = d > maxD;
     const double at = std::min(d, maxD);
     const double factor = std::max<double>(listener.rolloffFactor, 0);

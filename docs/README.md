@@ -37,8 +37,9 @@ Laid out as `src/common/` is, a page per component:
 - **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
-  (MOD, S3M, XM, IT); and [the mixer](common/audio/mixer.md)'s filters,
-  reverb and muffling.
+  (MOD, S3M, XM, IT); [the mixer](common/audio/mixer.md)'s filters,
+  reverb and muffling; and [environments](common/audio/environments.md),
+  EAX's reverberating places.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),

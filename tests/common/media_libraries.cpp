@@ -11,6 +11,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/media_needs.h"
 #include "emulation/x86/win32.h"
@@ -162,6 +163,7 @@ struct Objects : test::ComProgram {
     }
 
     void makeSound() {
+        media.directSound()->offerHardware(1);
         const uint32_t sound = function("DSOUND.dll", "DirectSoundCreate", {0, out, 0});
         const uint32_t format = memory(18);
         cpu.write16(format, 1); // PCM, mono, 8000 Hz, 8 bits

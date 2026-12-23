@@ -6,6 +6,7 @@
 //
 //   reluva-tests common.unit.directsound
 
+#include "audio/environment.h"
 #include "audio/mixer.h"
 #include "emulation/x86/directx/dsound.h"
 #include "tests/common/com_program.h"
@@ -231,6 +232,74 @@ void testMaximumDistance() {
     }
 }
 
+// A card that mixes two buffers itself: which get them, what it says is
+// left, and its property sets' interfaces, which only its own 3D buffers
+// have.
+void testHardware() {
+    Sounds p;
+    const char *const kProperties[] = {"{48d09e80-7b0c-11d0-9294-444553540000}",
+                                       "{31efac30-515c-11d0-a9aa-00aa0061be93}"};
+    const uint32_t caps = p.memory(96);
+    p.cpu.write32(caps, 96);
+    auto freeOf = [&](uint32_t offset) {
+        CHECK(p.call(p.device, "GetCaps", {caps}) == 0);
+        CHECK(p.cpu.read32(caps + offset) == p.cpu.read32(caps + offset + 24)); // mixing's and 3D's
+        return p.cpu.read32(caps + offset);
+    };
+    const uint32_t before = p.buffer(kCtrl3d, 400);
+    CHECK(p.call(before, "QueryInterface", {p.guid(kProperties[0]), p.out}) == 0x80004002u);
+    CHECK(freeOf(20) == 0 && freeOf(32) == 0);
+
+    p.sound.offerHardware(2);
+    const uint32_t first = p.buffer(kCtrl3d, 400);
+    CHECK(freeOf(20) == 2 && freeOf(32) == 1);
+    p.buffer(kCtrl3d | 0x8, 400); // DSBCAPS_LOCSOFTWARE
+    CHECK(freeOf(32) == 1);
+    CHECK(p.call(p.device, "DuplicateSoundBuffer", {first, p.out}) == 0);
+    const uint32_t second = p.cpu.read32(p.out);
+    CHECK(freeOf(32) == 0);
+    const uint32_t desc = p.memory(20);
+    p.cpu.write32(desc, 20);
+    p.cpu.write32(desc + 4, 0x4); // DSBCAPS_LOCHARDWARE
+    p.cpu.write32(desc + 8, 400);
+    p.cpu.write32(desc + 16, p.format);
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0x8878000au); // DSERR_ALLOCATED
+    CHECK(p.call(second, "Release", {}) == 0 && freeOf(32) == 1);
+    CHECK(p.call(p.device, "CreateSoundBuffer", {desc, p.out, 0}) == 0 && freeOf(32) == 0);
+
+    CHECK(p.call(first, "GetCaps", {caps}) == 0 && (p.cpu.read32(caps + 4) & 0xc) == 0x4);
+    const uint32_t set = p.guid("{00000000-0000-0000-0000-000000000001}");
+    for (const char *iid : kProperties)
+        CHECK(p.call(p.query(first, iid), "QuerySupport", {set, 0, p.out}) == 0x80004001u); // E_NOTIMPL
+}
+
+// A 3D buffer in a hangar: heard on after it stops, dying away, until the
+// listener is nowhere in particular again.
+void testEnvironment() {
+    Sounds p;
+    const uint32_t placed = p.buffer(kCtrl3d, 400);
+    CHECK(p.fill(placed, 200, 8000) == 0);
+    auto echo = [&] {
+        CHECK(p.call(placed, "SetCurrentPosition", {0}) == 0 && p.call(placed, "Play", {0, 0, 1}) == 0);
+        for (int i = 0; i < 10; ++i) {
+            p.clock += 10;
+            p.heard();
+        }
+        CHECK(p.call(placed, "Stop", {}) == 0);
+        return p.heard();
+    };
+    CHECK(echo() == 0);
+    p.sound.setEnvironment(&audio::namedEnvironment(10));
+    const int loud = echo();
+    CHECK(loud > 100 && loud < 8000);
+    int quiet = 0;
+    for (int i = 0; i < 600; ++i)
+        quiet = p.heard();
+    CHECK(quiet > 0 && quiet < loud / 2);
+    p.sound.setEnvironment(nullptr);
+    CHECK(p.heard() == 0);
+}
+
 // Made by its class; and a machine with nothing to record from, asked each
 // way a program can.
 void testClasses() {
@@ -269,6 +338,7 @@ test::Case plain(const char *name, void (*fn)()) {
 const test::Suite kSuite("common.unit.directsound",
                          {plain("notifications", testNotifications), plain("streaming", testStreaming),
                           plain("write primary", testWritePrimary), plain("maximum distance", testMaximumDistance),
+                          plain("hardware", testHardware), plain("environment", testEnvironment),
                           plain("classes", testClasses)});
 
 } // namespace

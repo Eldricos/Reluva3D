@@ -10,6 +10,7 @@ add_library(reluva_audio STATIC
     directmusic.cpp
     dls.cpp
     ea_audio.cpp
+    environment.cpp
     mixer.cpp
     mp3.cpp
     prologic.cpp

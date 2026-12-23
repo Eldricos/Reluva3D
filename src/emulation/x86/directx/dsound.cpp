@@ -8,6 +8,7 @@
 
 #include "emulation/x86/directx/dsound.h"
 
+#include "audio/environment.h"
 #include "audio/mixer.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/sound3d.h"
@@ -16,6 +17,7 @@
 #include <cmath>
 #include <cstring>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string_view>
 #include <vector>
@@ -28,6 +30,8 @@ const char *const kClsidDirectSound = "{47d4d946-62e8-11cf-93bc-444553540000}";
 const char *const kClsidCapture = "{b0210780-89cd-11d0-af08-00a0c925cd16}";
 const char *const kIidCapture = "{b0210781-89cd-11d0-af08-00a0c925cd16}";
 const char *const kIidNotify = "{b0210783-89cd-11d0-af08-00a0c925cd16}";
+const char *const kIidDsPropertySet = "{48d09e80-7b0c-11d0-9294-444553540000}";
+const char *const kIidKsPropertySet = "{31efac30-515c-11d0-a9aa-00aa0061be93}";
 const char *const kIidDirectSound = "{279afa83-4981-11ce-a521-0020af0be560}";
 const char *const kIidBuffer = "{279afa85-4981-11ce-a521-0020af0be560}";
 const char *const kIidListener = "{279afa84-4981-11ce-a521-0020af0be560}";
@@ -37,6 +41,8 @@ constexpr uint32_t kOk = 0;
 constexpr uint32_t kErrInvalidParam = 0x80070057u;
 constexpr uint32_t kErrInvalidCall = 0x88780032u;
 constexpr uint32_t kErrBadFormat = 0x88780064u;
+constexpr uint32_t kErrAllocated = 0x8878000au;
+constexpr uint32_t kErrUnsupported = 0x80004001u;
 constexpr uint32_t kErrControlUnavailable = 0x8878001eu;
 constexpr uint32_t kErrPriorityNeeded = 0x88780046u;
 constexpr uint32_t kErrNoDriver = 0x88780078u;
@@ -51,8 +57,8 @@ constexpr uint32_t kCtrlPan = 0x40;
 constexpr uint32_t kCtrlVolume = 0x80;
 constexpr uint32_t kCtrlPositionNotify = 0x100;
 constexpr uint32_t kMuteAtMaxDistance = 0x20000;
-// What the stand-in accepts of a buffer's flags, as hardware the card
-// says it hasn't (DSBCAPS_LOCHARDWARE) or software.
+// Where a buffer is to be mixed: by the card (DSBCAPS_LOCHARDWARE, which a
+// card that says it can't is let off), or not.
 constexpr uint32_t kLocHardware = 0x4;
 constexpr uint32_t kLocSoftware = 0x8;
 // The 3D methods' last argument: applied now, or at CommitDeferredSettings.
@@ -99,6 +105,13 @@ const std::vector<ComInterface::Method> kBufferMethods = {
 };
 const std::vector<ComInterface::Method> kNotifyMethods = {
     {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"SetNotificationPositions", 2}};
+// The card's own properties, as DirectX 5 had them and as DirectX 6 did.
+const std::vector<ComInterface::Method> kDsPropertyMethods = {
+    {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"GetProperty", 4}, {"SetProperty", 4}, {"QuerySupport", 3},
+};
+const std::vector<ComInterface::Method> kKsPropertyMethods = {
+    {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"Get", 7}, {"Set", 6}, {"QuerySupport", 3},
+};
 const std::vector<ComInterface::Method> kCaptureMethods = {
     {"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}, {"CreateCaptureBuffer", 3}, {"GetCaps", 1}, {"Initialize", 1},
 };
@@ -189,6 +202,8 @@ struct DirectSound::State {
     ComInterface directSound{"IDirectSound", kIidDirectSound, kDirectSoundMethods};
     ComInterface buffer{"IDirectSoundBuffer", kIidBuffer, kBufferMethods};
     ComInterface notify{"IDirectSoundNotify", kIidNotify, kNotifyMethods};
+    ComInterface dsProperties{"IDirectSoundPropertySet", kIidDsPropertySet, kDsPropertyMethods};
+    ComInterface ksProperties{"IKsPropertySet", kIidKsPropertySet, kKsPropertyMethods};
     ComInterface capture{"IDirectSoundCapture", kIidCapture, kCaptureMethods};
     ComInterface buffer3d{"IDirectSound3DBuffer", kIid3DBuffer, k3DBufferMethods};
     ComInterface listener{"IDirectSound3DListener", kIidListener, kListenerMethods};
@@ -210,6 +225,14 @@ struct DirectSound::State {
     std::vector<uint32_t> dueEvents;
     size_t made = 0;
     std::vector<int32_t> mix;
+    // How many buffers the card mixes itself, and how many of them are used.
+    uint32_t hardwareBuffers = 0;
+    uint32_t hardwareUsed = 0;
+    // The listener's surroundings, and the 3D buffers' sound in them.
+    std::optional<audio::Environment> environment;
+    audio::EnvironmentReverb reverb;
+    std::vector<double> reflecting;
+    std::vector<double> reflected;
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(std::make_unique<ComHost>(p)) {}
     uint64_t now() const { return process.milliseconds ? process.milliseconds() : 0; }
     void read(int16_t *out, int frames, int rate);
@@ -248,6 +271,7 @@ public:
     WaveFormat format;
     uint32_t flags = 0;
     bool primary = false;
+    bool hardware = false; // one of those the card mixes
     // Its playing, by the process's clock: from where, since when, at what
     // frequency (frames a second).
     bool playing = false;
@@ -275,9 +299,20 @@ public:
         s->buffers.insert(this);
         ++s->made;
     }
+    // Takes one of the buffers the card mixes, if it's to have one and there
+    // is one; false if it has to and there's none.
+    bool takeHardware() {
+        std::lock_guard<std::mutex> lock(s->mutex);
+        if (!s->hardwareBuffers || (flags & kLocSoftware))
+            return true;
+        hardware = s->hardwareUsed < s->hardwareBuffers;
+        s->hardwareUsed += hardware;
+        return hardware || !(flags & kLocHardware);
+    }
     ~Buffer() override {
         std::lock_guard<std::mutex> lock(s->mutex);
         s->buffers.erase(this);
+        s->hardwareUsed -= hardware;
     }
 
     uint32_t size() const { return memory ? memory->size : 0; }
@@ -357,6 +392,13 @@ public:
             return &s->listener;
         if (iid == kIidNotify && (flags & kCtrlPositionNotify))
             return &s->notify;
+        // "The call will succeed only if the 3D buffer is hardware-accelerated."
+        if (hardware && (flags & kCtrl3d)) {
+            if (iid == kIidDsPropertySet)
+                return &s->dsProperties;
+            if (iid == kIidKsPropertySet)
+                return &s->ksProperties;
+        }
         return nullptr;
     }
 
@@ -372,6 +414,8 @@ public:
         prepare();
         if (&iface == &s->notify)
             return setNotifications(c);
+        if (&iface == &s->dsProperties || &iface == &s->ksProperties)
+            return kErrUnsupported; // the answer for a property set the card hasn't
         return invokeBuffer(m, c);
     }
 
@@ -405,7 +449,7 @@ public:
             const uint32_t p = c.arg(1);
             if (!c.valid(p, 20))
                 return kErrInvalidParam;
-            c.write32(p + 4, (flags & ~kLocHardware) | kLocSoftware);
+            c.write32(p + 4, (flags & ~(kLocHardware | kLocSoftware)) | (hardware ? kLocHardware : kLocSoftware));
             c.write32(p + 8, size());
             c.write32(p + 12, 0);
             c.write32(p + 16, 0);
@@ -800,7 +844,7 @@ public:
         }
         // GetCaps(DSCAPS*): a card mixing 8 and 16 bits, mono and stereo, at
         // any rate (DSCAPS_PRIMARYMONO to CONTINUOUSRATE, and the secondary
-        // ones), in software: no hardware buffers.
+        // ones), in software but for the buffers it's said to have.
         if (m == "GetCaps") {
             const uint32_t p = c.arg(1);
             if (!c.valid(p, 96))
@@ -810,6 +854,11 @@ public:
             c.write32(p + 8, 100);
             c.write32(p + 12, 100000);
             c.write32(p + 16, 1); // primary buffers
+            // The most it can mix and those free, then the same of 3D ones:
+            // each in all, static and streaming.
+            std::lock_guard<std::mutex> lock(s->mutex);
+            for (uint32_t i = 0; i < 12; ++i)
+                c.write32(p + 20 + 4 * i, s->hardwareBuffers - (i / 3 % 2 ? s->hardwareUsed : 0));
             return kOk;
         }
         // CreateSoundBuffer(DSBUFFERDESC*, out, outer): size, flags, bytes,
@@ -838,6 +887,8 @@ public:
                 std::memset(c.memory().data() + address, b->format.bits == 8 ? 0x80 : 0, bytes);
                 b->memory = std::make_shared<Memory>(s->process, address, bytes);
                 b->frequency = b->format.rate;
+                if (!b->takeHardware())
+                    return kErrAllocated;
             }
             b->attach();
             c.write32(out, s->com->pointer(b, s->buffer));
@@ -859,6 +910,8 @@ public:
                 b->pan = from->pan;
                 b->place = from->place;
             }
+            if (!b->takeHardware())
+                return kErrAllocated;
             b->attach();
             c.write32(c.arg(2), s->com->pointer(b, s->buffer));
             return kOk;
@@ -900,6 +953,8 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
     const uint64_t at = now();
     const uint8_t *bytes = cpu.memory().data();
     const double master = decibels(masterVolume);
+    if (environment)
+        reflecting.assign(size_t(frames), 0);
     for (Buffer *b : buffers) {
         // The primary buffer alone, when the program mixes into it itself.
         if (b->primary != writePrimary || !b->memory)
@@ -923,6 +978,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         double left = gain * (b->pan > 0 ? decibels(-b->pan) : 1.0);
         double right = gain * (b->pan < 0 ? decibels(b->pan) : 1.0);
         double step = double(b->frequency) / double(rate);
+        double toRoom = 0; // how much of it the surroundings reflect
         double muffle = 1; // the rear's low-pass coefficient: 1 passes all
         if ((b->flags & kCtrl3d) && !b->primary) {
             const Ds3dResult placed = spatialize(listenerNow, b->place, rolloff);
@@ -930,6 +986,9 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             left = muted ? 0 : gain * placed.left;
             right = muted ? 0 : gain * placed.right;
             step *= placed.doppler;
+            if (environment && !muted && b->place.mode != 2) // DS3DMODE_DISABLE
+                toRoom = gain * audio::reflectedGain(*environment, placed.distance * listenerNow.distanceFactor,
+                                                     b->place.minDistance * listenerNow.distanceFactor);
             if (placed.behind > 0)
                 muffle = lowPassCoefficient(rearCutoff(placed.behind), rate);
         }
@@ -949,6 +1008,8 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             const uint32_t f = uint32_t(b->outCursor);
             double l = sample(f, 0);
             double r = channels > 1 ? sample(f, 1) : l;
+            if (toRoom > 0)
+                reflecting[size_t(i)] += toRoom * (l + r) / 2;
             if (muffle < 1) {
                 l = b->rearLow[0] += muffle * (l - b->rearLow[0]);
                 r = b->rearLow[1] += muffle * (r - b->rearLow[1]);
@@ -957,6 +1018,13 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
             mix[size_t(i) * 2 + 1] += int32_t(r * right);
             b->outCursor += step;
         }
+    }
+    if (environment) {
+        reflected.assign(mix.size(), 0);
+        reverb.set(*environment, rate);
+        reverb.add(reflecting.data(), reflected.data(), size_t(frames));
+        for (size_t i = 0; i < mix.size(); ++i)
+            mix[i] += int32_t(reflected[i]);
     }
     for (size_t i = 0; i < mix.size(); ++i)
         out[i] = int16_t(std::clamp(mix[i], -32768, 32767));
@@ -980,7 +1048,8 @@ void DirectSound::State::setDueEvents() {
 
 DirectSound::DirectSound(Win32Process &process) : _s(std::make_shared<State>(process)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directSound, &s->buffer, &s->notify, &s->buffer3d, &s->listener, &s->capture})
+    for (ComInterface *f : {&s->directSound, &s->buffer, &s->notify, &s->buffer3d, &s->listener, &s->dsProperties,
+                            &s->ksProperties, &s->capture})
         s->com->define(*f);
     // Called for each sound, many times a frame, writing no memory but
     // through Cpu::write32: the instruction cache needn't check its code
@@ -1074,6 +1143,19 @@ size_t DirectSound::buffersMade() const {
 void DirectSound::setRolloff(Rolloff rolloff) {
     std::lock_guard<std::mutex> lock(_s->mutex);
     _s->rolloff = rolloff;
+}
+
+void DirectSound::offerHardware(uint32_t buffers) {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    _s->hardwareBuffers = buffers;
+}
+
+void DirectSound::setEnvironment(const audio::Environment *environment) {
+    std::lock_guard<std::mutex> lock(_s->mutex);
+    if (environment)
+        _s->environment = *environment;
+    else
+        _s->environment.reset();
 }
 
 size_t DirectSound::buffersPlaying() const {

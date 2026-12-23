@@ -10,7 +10,11 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
 ## What Reluva supports
 
 - **The card:** one, mixing in software: 8 and 16 bits, mono and
-  stereo, 100 to 100,000 Hz (`GetCaps`), no hardware buffers.
+  stereo, 100 to 100,000 Hz (`GetCaps`). It has no hardware buffers unless
+  an engine offers some (`offerHardware`), for programs that use 3D sound
+  only on a card that has them: the first buffers made take them, but those
+  that ask for software, and one that insists on hardware fails
+  (`DSERR_ALLOCATED`) when none is left. They sound the same.
   `DirectSoundCreate` makes it (also bound by its ordinal, 1), and so does
   `CoCreateInstance`; `DirectSoundEnumerateA` and `W` list it.
 - **Buffers** (`IDirectSoundBuffer`): PCM, in the program's memory, which
@@ -36,6 +40,15 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
   otherwise). At that level it is heard in place of the other buffers,
   which are lost until the program takes another level and restores them.
   It is 16384 bytes then, Reluva's choice, as a card makes its own.
+- **Property sets:** a hardware 3D buffer has `IDirectSoundPropertySet`
+  (DirectX 5's) and `IKsPropertySet` (DirectX 6's). The card has no sets of
+  its own yet, so each is answered `E_NOTIMPL`, as the documentation has it
+  for one that isn't supported.
+- **Environments:** 3D buffers reverberate in the one an engine gives
+  (`setEnvironment`, [environments.md](../audio/environments.md)); a buffer
+  with its 3D turned off doesn't. EAX, by which programs choose one
+  themselves, isn't stood in for: its property sets' identifiers aren't
+  known from a source that may be used.
 - **Capture:** none, as on a machine with nothing to record from.
   `DirectSoundCaptureEnumerateA` and `W` list no device;
   `DirectSoundCaptureCreate`, and `Initialize` on an object made by
@@ -91,8 +104,8 @@ output is silent.
   turn, head-relative and disabled modes, Doppler and the rear.
 - `common.unit.directsound` checks notifications as the clock moves, and a
   program streaming by waiting on two of them in turn; the primary buffer
-  written by the program; the maximum distance; and capture and the
-  classes.
+  written by the program; the maximum distance; hardware buffers and what
+  they leave free; an environment; and capture and the classes.
 - **Confidence:** published, but what's marked inferred, and the rear's
   muffling, which is Reluva's own.
 
