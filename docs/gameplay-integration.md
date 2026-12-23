@@ -1858,8 +1858,9 @@ answer for it: it offers the feature, or says why not.
   (the maintainer, December 2026).
 - **Still blank, no source found:** ESRB for nfs2se (only Need for Speed
   II's listing) and stgenerations; maximum players for mm2, botf, stvef,
-  nfs3, nfs2se (two raced, its lobby with eight rows), jk and mots;
-  nfs2se's developer (Wikipedia's text and infobox differ). Other games' manuals wait for the maintainer's list
+  nfs3, nfs2se (two raced, its lobby with eight rows), jk and mots.
+  nfs2se's developer is EA Canada, by Wikipedia's text, the maintainer's
+  choice where its infobox has EA Seattle for the PC. Other games' manuals wait for the maintainer's list
   of what each install holds.
 
 ## Stage 6 desktop integrations: rules and decisions
