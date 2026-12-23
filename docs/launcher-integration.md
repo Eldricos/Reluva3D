@@ -348,7 +348,7 @@ mouse and controller inputs need the engine to send the key as well.
 | Need for Speed III, Jedi Knight, Mysteries of the Sith | Their *Keyboard* actions work from keys only. Bound to a mouse or controller input alone, with sync off, an action does nothing, and its original key is off too. Controllers work through the virtual controller's or joysticks' own actions, given a use in the game's menu |
 | Need for Speed II SE | Its keyboard controls aren't listed, only the virtual controller's |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
-| LEGO Alpha Team | Only Enter, Escape and Space of its keys are listed; any other key it reads goes to it unchanged and can't be remapped, until the keys in its `KBD_EN.TXT` are recorded |
+| LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 
 ### The game's own controls
 

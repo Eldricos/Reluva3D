@@ -90,7 +90,7 @@ What the launcher offers for the game, item by item
 
 - **Details, icon and title:** its details are
   `src/engines/netimmerse/metadata/legoalphateam.ini`, each with its
-  source; the developer is blank until the game's credits are read. The
+  source (the developer and publisher from the game's credits). The
   icon is `LEGOATeam.exe`'s. The window title takes its language from the
   locale archive; no version is known by the files.
 - **Discs Needed:** not used. The game reads nothing from its CD as it
@@ -114,11 +114,12 @@ What the launcher offers for the game, item by item
 - **Frame rate:** no cap is offered: the game's flips are paced to 60 Hz,
   as they waited for the display on Windows.
 - **Game Controls:** the pointer, the three mouse buttons, the wheel,
-  Enter, Escape and Space, each from any key, mouse or controller input;
-  a controller works the pointer by default. The game has no controls
-  menu of its own (*Launcher only*). Other keys it reads go to it
-  unchanged and can't be remapped yet: which keys the game uses is in
-  its `KBD_EN.TXT`, not yet recorded here.
+  Enter, Escape, Space (Go) and Tab (the next camera view), each from any
+  key, mouse or controller input; a controller works the pointer by
+  default. The game has no controls menu of its own (*Launcher only*).
+  Those are the keys it was seen to answer; the others its code reads go
+  to it unchanged, and aren't listed until they're seen to do something
+  ([systems/input.md](systems/input.md#the-keys)).
 - **Players:** one. No driving devices.
 
 While playing:
