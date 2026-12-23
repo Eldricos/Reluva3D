@@ -2122,6 +2122,188 @@ static void testInput8() {
     CHECK(e && e.message.find("SetActionMap") != std::string::npos);
 }
 
+// Game controllers through DirectInput 7 and 8: listed, their objects,
+// axes on the program's scale, a buffer of changes, and one unplugged.
+static void testInputGamepads() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectInput directInput(process);
+    directInput.provideVersion8();
+    process.milliseconds = [] { return 1234u; };
+    uint32_t r = 0;
+    auto guid = [&](const char *g) {
+        const uint32_t a = process.memory().alloc(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    const uint32_t out = process.memory().alloc(4);
+    CHECK(!cpu.call(process.provided("DINPUT8.dll", "DirectInput8Create"),
+                    {0, 0x800, guid("{bf798030-483a-4da2-aa99-5d64ed369700}"), out, 0}, r) &&
+          r == 0);
+    const uint32_t di8 = cpu.read32(out);
+    CHECK(!cpu.call(process.provided("DINPUT.dll", "DirectInputCreateA"), {0, 0x500, out, 0}, r) && r == 0);
+    const uint32_t di5 = cpu.read32(out);
+
+    // Each device's or object's type and name, up to `most` of them.
+    using Listed = std::vector<std::pair<uint32_t, std::string>>;
+    Listed listed;
+    uint32_t typeAt = 0;
+    uint32_t nameAt = 0;
+    size_t most = 99;
+    const uint32_t callback = cpu.addNative("test!Listed", [&](x86::Cpu &c) {
+        listed.emplace_back(c.read32(c.arg(0) + typeAt), c.string(c.arg(0) + nameAt));
+        c.reg[x86::Cpu::EAX] = listed.size() < most ? 1 : 0;
+        return 8u;
+    });
+    auto devices = [&](uint32_t di, uint32_t type, uint32_t flags = 1) {
+        listed.clear();
+        typeAt = 36;
+        nameAt = 40;
+        CHECK(call(di, 4, {type, callback, 0, flags}) == 0);
+        return listed;
+    };
+    const uint32_t first = guid("{52e1a000-c9f3-11cf-bfc7-444553540000}");
+    CHECK(devices(di8, 4).empty() && devices(di5, 4).empty());
+    CHECK(call(di8, 3, {first, out, 0}) == 0x80040154u && call(di8, 5, {first}) == 1); // DI_NOTATTACHED
+
+    GamepadState pad;
+    pad.name = "Test pad";
+    directInput.setGamepad(0, &pad);
+    GamepadState wheel;
+    wheel.name = "Test wheel";
+    wheel.wheel = true;
+    directInput.setGamepad(1, &wheel);
+    CHECK((devices(di8, 4) == Listed{{0x215, "Test pad"}, {0x216, "Test wheel"}}));
+    CHECK((devices(di5, 4) == Listed{{0x204, "Test pad"}, {0x604, "Test wheel"}}));
+    CHECK((devices(di8, 0x16) == Listed{{0x216, "Test wheel"}}));
+    CHECK(devices(di8, 0).size() == 4 && devices(di8, 3).size() == 1);
+    CHECK(devices(di8, 4, 0x101).empty()); // none with force feedback
+    directInput.setGamepad(1, nullptr);
+    CHECK(devices(di8, 4).size() == 1 && call(di8, 5, {first}) == 0);
+
+    CHECK(call(di8, 3, {first, out, 0}) == 0);
+    const uint32_t stick = cpu.read32(out);
+    const uint32_t caps = process.memory().alloc(44);
+    cpu.write32(caps, 44);
+    CHECK(call(stick, 3, {caps}) == 0);
+    CHECK(cpu.read32(caps + 4) == 3 && cpu.read32(caps + 8) == 0x215); // attached, polled
+    CHECK(cpu.read32(caps + 12) == 5 && cpu.read32(caps + 16) == 10 && cpu.read32(caps + 20) == 1);
+
+    // EnumObjects: by kind, stopping when told to.
+    auto objects = [&](uint32_t flags) {
+        listed.clear();
+        typeAt = 24;
+        nameAt = 32;
+        CHECK(call(stick, 4, {callback, 0, flags}) == 0);
+        return listed;
+    };
+    CHECK(objects(0).size() == 16 && objects(3).size() == 5 && objects(0xc).size() == 10);
+    CHECK((objects(0x10) == Listed{{0x10, "Hat Switch"}}));
+    CHECK(objects(3)[4] == std::make_pair(0x402u, std::string("Y Rotation")));
+    CHECK(objects(0x01000003).empty() && objects(0x40).empty()); // axes with forces; collections
+    most = 2;
+    CHECK(objects(0).size() == 2);
+    most = 99;
+
+    // c_dfDIJoystick2's kinds of object: axes by GUID, one the pad lacks
+    // (a slider), an X velocity, two hats, and buttons; all optional.
+    const uint32_t kAny = 0x80ffff00u;
+    const uint32_t x = guid("{a36d02e0-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t z = guid("{a36d02e2-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t slider = guid("{a36d02e4-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t hat = guid("{a36d02f2-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t entries[9][4] = {{x, 0, kAny | 3, 0x100},  {z, 4, kAny | 3, 0x100},   {slider, 8, kAny | 3, 0x100},
+                                    {x, 12, kAny | 3, 0x200}, {hat, 16, kAny | 0x10, 0}, {hat, 20, kAny | 0x10, 0},
+                                    {0, 24, kAny | 0xc, 0},   {0, 25, kAny | 0xc, 0},    {0, 26, 0x80000900u | 0xc, 0}};
+    const uint32_t entry = process.memory().alloc(9 * 16);
+    for (uint32_t i = 0; i < 9; ++i)
+        for (uint32_t j = 0; j < 4; ++j)
+            cpu.write32(entry + 16 * i + 4 * j, entries[i][j]);
+    const uint32_t format = process.memory().alloc(24);
+    const uint32_t header[6] = {24, 16, 1, 28, 9, entry};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, header[i]);
+    CHECK(call(stick, 11, {format}) == 0);
+    cpu.write32(entry + 16 * 2 + 8, 0x00ffff03); // the slider asked for, not optional
+    CHECK(call(stick, 11, {format}) == 0x80070057u);
+
+    // GetObjectInfo: by the format's offset (button 10, whose place in the
+    // device's own data is another), and by type and instance.
+    const uint32_t info = process.memory().alloc(316);
+    cpu.write32(info, 316);
+    CHECK(call(stick, 14, {info, 26, 1}) == 0 && cpu.string(info + 32) == "Button 9" && cpu.read32(info + 20) == 57);
+    CHECK(call(stick, 14, {info, 0x202, 2}) == 0 && cpu.string(info + 32) == "Z Axis");
+    CHECK(call(stick, 14, {info, 8, 1}) == 0x80070002u && call(stick, 14, {info, 0x902, 2}) == 0x80070002u);
+
+    const uint32_t state = process.memory().alloc(28);
+    auto axis = [&](uint32_t offset) { return int32_t(cpu.read32(state + offset)); };
+    CHECK(call(stick, 9, {28, state}) == 0x8007000cu && call(stick, 25, {}) == 0x8007000cu); // not acquired
+    CHECK(call(stick, 7, {}) == 0 && call(stick, 9, {28, state}) == 0);
+    CHECK(axis(0) == 32767 && axis(4) == 32767 && axis(8) == 0 && axis(12) == 0);
+    CHECK(axis(16) == -1 && axis(20) == -1); // both hats centred, the pad's and the one it lacks
+    pad.axes[0] = 1;
+    pad.axes[4] = 1; // the left trigger
+    pad.buttons = 1u << kPadEast | 1u << kPadRightStick | 1u << kPadRight;
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 9, {28, state}) == 0);
+    CHECK(axis(0) == 65535 && axis(4) == 0 && axis(12) == 0 && axis(16) == 9000 && axis(20) == -1);
+    CHECK(cpu.read8(state + 24) == 0 && cpu.read8(state + 25) == 0x80 && cpu.read8(state + 26) == 0x80);
+
+    // The program's scale: -1000 to 1000, a dead zone of 20%, full at 80%.
+    const uint32_t prop = process.memory().alloc(24);
+    auto property = [&](int method, uint32_t which, uint32_t object, uint32_t how, uint32_t a, uint32_t b = 0) {
+        const uint32_t fields[6] = {which == 4 ? 24u : 20u, 16, object, how, a, b};
+        for (uint32_t i = 0; i < 6; ++i)
+            cpu.write32(prop + 4 * i, fields[i]);
+        return call(stick, method, {which, prop});
+    };
+    CHECK(property(6, 4, 0, 0, uint32_t(-1000), 1000) == 0 && property(6, 4, 0, 0, 5, 5) == 0x80070057u);
+    CHECK(property(6, 5, 0, 1, 2000) == 0 && property(6, 6, 0, 1, 8000) == 0); // X alone
+    CHECK(property(6, 5, 0, 1, 10001) == 0x80070057u && property(6, 5, 16, 1, 0) == 0x80070002u);
+    CHECK(property(5, 4, 4, 1, 0) == 0 && cpu.read32(prop + 16) == uint32_t(-1000) && cpu.read32(prop + 20) == 1000);
+    CHECK(property(5, 5, 4, 1, 9) == 0 && cpu.read32(prop + 16) == 0); // Z's, untouched
+    auto xAt = [&](float value) {
+        pad.axes[0] = value;
+        directInput.setGamepad(0, &pad);
+        CHECK(call(stick, 9, {28, state}) == 0);
+        return axis(0);
+    };
+    CHECK(xAt(0.19f) == 0 && xAt(-0.19f) == 0 && xAt(0.81f) == 1000 && xAt(-0.81f) == -1000);
+    CHECK(xAt(0.5f) == 500 && xAt(-0.5f) == -500 && axis(4) == -1000);
+
+    // The buffer has what changed between two polls, an axis on that scale.
+    CHECK(property(6, 1, 0, 0, 8) == 0 && call(stick, 12, {5}) == 2); // DI_POLLEDDEVICE
+    pad.axes[0] = 1;
+    pad.buttons = 1u << kPadEast;
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 25, {}) == 0);
+    const uint32_t data = process.memory().alloc(80);
+    const uint32_t count = process.memory().alloc(4);
+    cpu.write32(count, 4);
+    CHECK(call(stick, 10, {20, data, count, 0}) == 0 && cpu.read32(count) == 3);
+    CHECK(cpu.read32(data) == 0 && cpu.read32(data + 4) == 1000 && cpu.read32(data + 8) == 1234);
+    CHECK(cpu.read32(data + 20) == 26 && cpu.read32(data + 24) == 0);
+    CHECK(cpu.read32(data + 40) == 16 && cpu.read32(data + 44) == 0xffffffffu);
+
+    // Unplugged: the input's lost, and can't be acquired until it's back.
+    directInput.setGamepad(0, nullptr);
+    CHECK(call(stick, 25, {}) == 0x8007001eu && call(stick, 9, {28, state}) == 0x8007000cu);
+    CHECK(call(stick, 7, {}) == 0x80040209u);
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 7, {}) == 0 && call(stick, 9, {28, state}) == 0 && !directInput.mouseHeld());
+
+    // The mouse's objects.
+    CHECK(call(di8, 3, {guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}"), out, 0}) == 0);
+    listed.clear();
+    CHECK(call(cpu.read32(out), 4, {callback, 0, 3}) == 0);
+    CHECK((listed == Listed{{0x1, "X-axis"}, {0x101, "Y-axis"}, {0x201, "Wheel"}}));
+}
+
 // DirectSound 3D's model (directx/sound3d.h): distance, pan, cone and Doppler.
 static void testSound3d() {
     using namespace x86;
@@ -3970,6 +4152,7 @@ static const test::Suite
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
                {"DirectInput 8", [](const std::filesystem::path &) { testInput8(); }},
+               {"DirectInput's Controllers", [](const std::filesystem::path &) { testInputGamepads(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
                {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
                {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},

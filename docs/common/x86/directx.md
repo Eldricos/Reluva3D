@@ -125,10 +125,37 @@ headers' (`directx/interfaces.cpp`).
     keyboards) or type, and none with force feedback.
   - `GetDeviceData`'s 20-byte records have an action (`uAppData`) of 0,
     as no action map is ever set.
-- **Not stood in for,** in either version: joysticks and other game
-  controllers, which aren't listed (WINMM's are:
-  [joystick.md](joystick.md)). `EnumObjects`, `GetObjectInfo`, `FindDevice`,
-  effects, and DirectInput 8's action mapping (`EnumDevicesBySemantics`,
+- **Game controllers**, in both `DINPUT.dll` and `DINPUT8.dll`: up to two,
+  as the engine gives them (`DirectInput::setGamepad`); without that call
+  none is listed.
+  - Each has the axes, buttons and hat WINMM's joysticks have
+    ([joystick.md](joystick.md)): X and Y, Z the triggers, X and Y
+    rotation the right stick, ten buttons, and a hat, -1 when centred.
+  - A pad is a traditional joystick to DirectInput 7, Reluva's choice, as
+    Need for Speed III reads what calls itself a gamepad as on or off, and
+    a standard gamepad (0x0215) to DirectInput 8; a wheel is a wheel, with
+    combined pedals (0x0216) in version 8.
+  - `EnumObjects` and `GetObjectInfo` tell of its objects, and the
+    mouse's. An object's own offset is where `DIJOYSTATE` or
+    `DIMOUSESTATE` has it, Reluva's choice.
+  - Data formats are matched by GUID, kind and instance
+    (`c_dfDIJoystick`, `c_dfDIJoystick2` or the program's own). Velocities,
+    accelerations and forces aren't there and read as 0; a hat the
+    controller lacks reads as centred *(inferred)*.
+  - Each axis has its range (0 to 65535 until set), dead zone and
+    saturation; without them set, none and all of it, Reluva's choice.
+  - They are polled devices (`DIDC_POLLEDDEVICE`): `Poll`,
+    `GetDeviceState` and `GetDeviceData` read the controller, and the
+    buffer gets what changed since the last of them. An event given to
+    `SetEventNotification` is never signalled, which `DI_POLLEDDEVICE`
+    tells the program.
+  - Unplugged, a read answers `DIERR_INPUTLOST` and `Acquire`
+    `DIERR_UNPLUGGED` *(inferred)*, until it's back.
+- **Not stood in for,** in either version: force feedback (no device says
+  it has it), raw calibration mode (taken and ignored), the vendor's and
+  product's IDs (`DIPROP_VIDPID`, `DIERR_UNSUPPORTED`). The keyboard's
+  `EnumObjects` and `GetObjectInfo`, `FindDevice`, effects, and
+  DirectInput 8's action mapping (`EnumDevicesBySemantics`,
   `ConfigureDevices`, `BuildActionMap`, `SetActionMap`, `GetImageInfo`)
   end the run, naming the method.
 
@@ -295,7 +322,8 @@ use.
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`); for
   DirectInput 8, Microsoft's published reference (`DirectInput8Create`,
-  `IDirectInput8`, `DIDEVICEOBJECTDATA`) and the Windows SDK's `dinput.h`
+  `IDirectInput8`, `DIDEVICEOBJECTDATA`; for controllers `SetProperty`,
+  `EnumObjects`, `Poll`, `DIJOYSTATE`) and the Windows SDK's `dinput.h`
   for its method orders, GUIDs, types and structures.
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
@@ -324,7 +352,10 @@ use.
   the last read, its buffer) and keyboard. `testInput8` checks
   DirectInput 8's: both ways to make it, the versions and interfaces
   refused, the devices listed by class and type, the Unicode names, a
-  buffer of 20-byte records and a key. No game has run on it yet.
+  buffer of 20-byte records and a key. `testInputGamepads` checks the
+  controllers: listed in both versions, their objects, a data format with
+  objects they lack, ranges, dead zones and saturation, the buffer, and
+  one unplugged. No game has run on DirectInput 8 or the controllers yet.
 - **Confidence:** published unless marked.
 
 ## Used by
