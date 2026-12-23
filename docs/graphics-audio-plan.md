@@ -29,17 +29,17 @@ and need none of it.
 
 ### What there is
 
-Read from the source at `5e437594`, December 2026. "Ends the run" is what
+Read from the source in December 2026, phase 2 included. "Ends the run" is what
 the COM host does when a method isn't stood in for
 (`src/emulation/x86/com.cpp`).
 
 | System | There now | Missing |
 |---|---|---|
 | DirectDraw 1, 2, 4, 7 | Objects, surfaces, flips, blits, palettes, gamma | 8-bit modes aren't offered by default (an engine can add them); overlays and FourCC formats; clip lists; `BltBatch`, `EnumSurfaces`, `EnumAttachedSurfaces`, `GetSurfaceFromDC`, private data and mode tests end the run; `DirectDrawEnumerateW` |
-| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, textures | `Begin`, `Vertex`, `End`, current viewports, light states, `TransformVertices` and `Pick` end the run; lights are kept, not lit with; no Ramp device listed |
-| **Direct3D 3 (DirectX 6)** | Nothing: only its DirectDraw 4 | The whole version: `IDirect3D3`, its device, viewport, material and vertex buffers |
-| Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending | `ProcessVertices`, strided draws, clip planes, `GetLight`, `GetInfo` and `ComputeSphereVisibility` end the run |
-| The rasterizer, for all of them | Software and GPU, 565 to 8888 textures | **Stencil buffers** (a clear's stencil value is ignored), **compressed textures** (DXT1 to 5), palettized textures aren't listed, bump mapping, anisotropic filtering |
+| Direct3D 1 and 2 (DirectX 3, 5) | Execute buffers, devices, viewports, materials, lights, textures | `Pick` ends the run; no Ramp device listed |
+| Direct3D 3 (DirectX 6) | `IDirect3D3`, its device, viewports, materials and vertex buffers | Background depth surfaces aren't copied in |
+| Direct3D 7 | Transforms, lighting, 8 texture stages, fog, blending, vertex buffers | Clip planes, `GetLight` and `GetInfo` end the run |
+| The rasterizer, for all of them | Software and GPU; RGB, palettized, luminance, compressed and bump textures; stencil | Anisotropic filtering, 4-bit palettized textures |
 | Direct3D Retained Mode | What LEGO Island calls | Mesh builders, animations, `.x` files, textures from files, move callbacks |
 | Glide 2 (`glide2x.dll`) | Drawing, textures, the utility library, five boards | `ConvertAndDownloadRle`, `guTexCreateColorMipMap` and `grSplash` do nothing |
 | Glide 3 (`glide3x.dll`) | The same, with Glide 3's own | `grSplash` does nothing; the later extensions |
@@ -88,9 +88,12 @@ Each phase is a pull request or more of its own, one topic each
 
 [media-libraries.md](common/x86/media-libraries.md) has the details.
 
-### 2. DirectX 6, and the rasterizer's gaps (next)
+### 2. DirectX 6, and the rasterizer's gaps (done)
 
-The one DirectX version missing, and what it brought.
+The one DirectX version missing, and what it brought
+([directx.md](common/x86/directx.md)). The games already hosted are kept
+to the texture formats they were checked with (`DirectX::formats`), until
+each is played with the rest.
 
 - Direct3D 3's interfaces, on the Direct3D 7 device as Direct3D 2's are:
   its device, viewport, material, lights and vertex buffers.
@@ -103,12 +106,11 @@ Done when: a test program draws a stencilled, multitextured, compressed
 scene through Direct3D 3, the same in software and, within a rounding step,
 on the GPU.
 
-### 3. The rest of DirectDraw and Direct3D 1 to 7
+### 3. The rest of DirectDraw and Direct3D 1 to 7 (next)
 
 - Every method on phase 1's list: overlays with YUY2 and UYVY, clip
-  lists, surface enumeration, private data, `Begin` to `End`, light
-  states, `ProcessVertices`, strided draws, clip planes.
-- Direct3D 1 and 2 lights, and the Ramp device for 8-bit games.
+  lists, surface enumeration, private data, clip planes.
+- The Ramp device for 8-bit games.
 - 8-bit display modes offered where a game wants them.
 - Retained Mode's mesh builders, animations and `.x` files.
 

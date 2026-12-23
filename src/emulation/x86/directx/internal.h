@@ -40,6 +40,10 @@ constexpr uint32_t kDDErrNotFlippable = 0x887601e5u;
 constexpr uint32_t kDDErrNoColorKey = 0x887600d7u;
 constexpr uint32_t kD3DErrInvalidVertexType = 0x887602d4u;
 constexpr uint32_t kDDErrCantCreateDc = 0x8876024bu;
+constexpr uint32_t kD3DErrInBegin = 0x88760302u;
+constexpr uint32_t kD3DErrNotInBegin = 0x88760303u;
+constexpr uint32_t kD3DErrViewportHasNoDevice = 0x88760306u;
+constexpr uint32_t kD3DErrNoCurrentViewport = 0x88760307u;
 constexpr uint32_t kDDErrInvalidPixelFormat = 0x88760091u;
 constexpr uint32_t kDDErrUnsupportedFormat = 0x887601feu;
 ///@}
@@ -350,7 +354,7 @@ public:
 class Device;
 
 /**
- * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D2 and
+ * The DirectDraw object: IDirectDraw to IDirectDraw7, and IDirect3D to
  * IDirect3D7 (which programs get from it with QueryInterface).
  */
 class DirectDraw : public ComObject {
@@ -361,8 +365,8 @@ public:
     const ComInterface *query(const std::string &iid) override;
     /** IDirect3D7's methods (d3d7.cpp), as ComObject::invoke runs them. */
     std::optional<uint32_t> invoke3d(const ComInterface &iface, int index, Cpu &c);
-    /** IDirect3D's and IDirect3D2's methods (d3d5.cpp), as ComObject::invoke runs them. */
-    std::optional<uint32_t> invoke3d5(const ComInterface &iface, int index, Cpu &c) const;
+    /** IDirect3D's to IDirect3D3's methods (d3d5.cpp), as ComObject::invoke runs them. */
+    std::optional<uint32_t> invoke3d5(const ComInterface &iface, int index, Cpu &c);
 
 private:
     uint32_t createSurface(Cpu &c, const ComInterface &iface);
@@ -386,18 +390,23 @@ struct Interfaces {
     ComInterface gammaControl;
     ComInterface direct3d;
     ComInterface direct3d2;
+    ComInterface direct3d3;
     ComInterface device1;
     ComInterface executeBuffer;
     ComInterface viewport;
     ComInterface viewport2;
+    ComInterface viewport3;
     ComInterface material;
     ComInterface material2;
+    ComInterface material3;
     ComInterface light;
     ComInterface texture;
     ComInterface texture2;
     ComInterface direct3d7;
     ComInterface device2;
+    ComInterface device3;
     ComInterface device7;
+    ComInterface vertexBuffer;
     ComInterface vertexBuffer7;
     Interfaces();
 };
@@ -418,18 +427,23 @@ extern const char *const kIidClipper;
 extern const char *const kIidGammaControl;
 extern const char *const kIidDirect3D;
 extern const char *const kIidDirect3D2;
+extern const char *const kIidDirect3D3;
 extern const char *const kIidDevice1;
 extern const char *const kIidExecuteBuffer;
 extern const char *const kIidViewport;
 extern const char *const kIidViewport2;
+extern const char *const kIidViewport3;
 extern const char *const kIidMaterial;
 extern const char *const kIidMaterial2;
+extern const char *const kIidMaterial3;
 extern const char *const kIidLight;
 extern const char *const kIidTexture;
 extern const char *const kIidRampDevice;
 extern const char *const kIidDirect3D7;
 extern const char *const kIidDevice2;
+extern const char *const kIidDevice3;
 extern const char *const kIidDevice7;
+extern const char *const kIidVertexBuffer;
 extern const char *const kIidVertexBuffer7;
 extern const char *const kIidHalDevice;
 extern const char *const kIidTnLHalDevice;
@@ -501,6 +515,7 @@ struct DirectX::State {
     std::map<uint32_t, std::weak_ptr<dx::Surface>> textureHandles;
     std::map<uint32_t, std::weak_ptr<ComObject>> materialHandles;
     uint32_t nextHandle = 1;
+    uint64_t viewportChanges = 1; // counts what's been changed of any viewport or its lights
     // With DirectX::sceneCapture: the scene being drawn into each buffer of
     // the flipping chain (by its memory), until it's shown.
     std::map<uint32_t, std::shared_ptr<DirectX::Scene>> scenes;

@@ -5,8 +5,9 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's for its Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
-headers' (`directx/interfaces.cpp`).
+DirectX 7 documentation, and DirectX 5's and 6's for their Direct3D
+(`d3d5.cpp`, `d3d6.cpp`, `legacy.cpp`). Interfaces, method orders and IIDs
+are the SDK headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
 
@@ -64,15 +65,39 @@ headers' (`directx/interfaces.cpp`).
     and its own alpha if it has one, DECALALPHA, MODULATEALPHA, ADD).
     With no texture the vertex's colour is drawn. Culling starts off, as
     Direct3D 1's did.
-  - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), **viewports**
-    (`IDirect3DViewport` and `IDirect3DViewport2`: the area drawn to, and
-    `Clear` to the background material's colour), **materials** by handle,
-    and **lights** (kept, not lit with).
+  - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), and
+    **materials** by handle.
   - **Textures:** a texture surface's `IDirect3DTexture` and
     `IDirect3DTexture2` are its own: `GetHandle`, and `Load` copying
     another's pixels and palette.
-- **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
-  blocks.
+- **Direct3D 2 and 3's devices** (DirectX 5 and 6): `IDirect3D2` and
+  `IDirect3D3` find (`FindDevice`, by GUID and by hardware) and make the
+  Direct3D 7 device, as `IDirect3DDevice2` or `IDirect3DDevice3`. The
+  methods named as Direct3D 7's, with its arguments, are those. Their own:
+  - drawing by vertex type (2) or vertex format (3), from strided data and
+    vertex buffers, and a vertex at a time (`Begin`, `BeginIndexed`,
+    `Vertex`, `Index`, `End`);
+  - the render states Direct3D 1's device has, on the first stage: in 3
+    the texture handle is ignored, as `SetTexture` is there instead;
+  - light states, `GetStats` (all zeros), `SwapTextureHandles`,
+    `ComputeSphereVisibility`, and descriptions of the size asked for (172,
+    204 or 252 bytes).
+- **Viewports, lights and materials as objects** (Direct3D 1 to 3,
+  `directx/legacy.cpp`):
+  - a viewport's area, and the part of the clip volume it shows
+    (`D3DVIEWPORT2`'s, or as `D3DVIEWPORT`'s scales leave it);
+  - `Clear` to the background material's colour, and `Clear2` with a
+    colour, depth and stencil value;
+  - `TransformVertices`, with its clip flags and extent;
+  - lights, which light what's drawn through the viewports they're added
+    to. Vertices are lit if they have normals and aren't transformed,
+    there's a light material, and `D3DDP_DONOTLIGHT` isn't given.
+
+  A background depth surface is kept but not copied in by `Clear`.
+  `LightElements` returns unsupported.
+- **Vertex buffers** (`IDirect3DVertexBuffer` and `7`), their
+  `ProcessVertices` transforming and lighting into another. A vertex
+  behind the viewer isn't clipped when that one is drawn.
 - **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
   blocks. The drawing is a software rasterizer (`directx/raster.cpp`),
   which Retained Mode's stand-in draws through too, its vertices the
@@ -85,16 +110,24 @@ headers' (`directx/interfaces.cpp`).
     triangle keeps its first vertex's colour however clipping cuts it;
   - pixel centres at whole coordinates, with a top-left fill rule;
   - perspective-correct interpolation;
-  - up to 8 texture stages with all the D3D7 operations from DISABLE to
-    BLENDCURRENTALPHA, mip levels and bilinear filtering;
+  - up to 8 texture stages with all the D3D7 operations but PREMODULATE,
+    bump mapping among them, mip levels and bilinear filtering (not
+    anisotropic);
   - colour keys, the alpha test, vertex and table fog, all the blend
-    factors, and the depth test into any Z format.
-- **`IDirect3D2`'s own devices** (`directx/d3d5.cpp`): besides
-  Direct3D 1 and 2's above, `FindDevice` (by GUID and by hardware) and
-  `CreateDevice`. The device is the Direct3D 7 one, as
-  `IDirect3DDevice2`: its methods of the same name and arguments as
-  Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
-  a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
+    factors, the depth test into any Z format, and the stencil test and
+    its eight operations.
+- **Texture formats:** 565, 1555, 4444, 555, 8888 and X888; palettized
+  (8 bits, with alpha in a palette made with `DDPCAPS_ALPHA`); luminance
+  (L8, A4L4, A8L8); bump maps (V8U8, L6V5U5, X8L8V8U8); and compressed
+  (DXT1 to DXT5, `directx/formats.cpp`). **Z buffers** of 16, 24 and 32
+  bits, and 24 with 8 of stencil.
+  - An engine can have only the RGB ones and the Z buffers without
+    stencil offered (`DirectX::formats`, `kPlain`). The games hosted so
+    far do, having been checked with those.
+  - Direct3D 1 and 2 are given the RGB ones alone, whatever the setting.
+  - A compressed surface is copied to another of its format by whole
+    blocks, and read by any blit. One that would compress is refused, and
+    so is any other FourCC.
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
@@ -187,7 +220,7 @@ does too.
   the tile's triangles in order, so depth and blending see what the
   earlier ones wrote.
 - **The pixel pipeline in the kernel**, from `Draw::shade`, `sample` and
-  `finish`: the depth test, every texture stage operation and argument
+  `finish`: the depth and stencil tests, every texture stage operation and argument
   modifier, point and bilinear sampling with the software one's 8-bit
   weights and integer mixing, the address modes and border colour, the
   colour key (the nearest texel's), specular, the alpha test, vertex and
@@ -265,11 +298,45 @@ use.
   too, and at `EndScene` the target as drawn goes into the scene
   (`Scene::software`), for the GPU's picture to be checked against.
 
+### The rules DirectX 6 brought
+
+- **Stencil:** `(reference & mask) function (stored & mask)`, before the
+  depth test. The operation is the failing test's, or the passing one's,
+  written through the write mask. A pixel left out by the colour key or the
+  alpha test changes nothing. Without `STENCILENABLE` a drawn pixel keeps
+  its stencil.
+- **Bump mapping** (`BUMPENVMAP`): the stage's du and dv, -1 to 1, go
+  through its matrix and are added to the next stage's coordinates:
+  u + du·M00 + dv·M10, v + du·M01 + dv·M11. `BUMPENVMAPLUMINANCE` also
+  multiplies that texture's colour by its luminance times a scale plus an
+  offset, clamped to 0 to 1. The stage's own colour passes through.
+- **Compressed blocks** of 4x4 pixels: two 565 colours and two bits a
+  pixel. The mixes are 2:1 and 1:2, or in DXT1 with the first colour no
+  greater than the second, half way and transparent. DXT2 and 3 add four
+  bits of alpha a pixel; DXT4 and 5 two alphas and three bits a pixel. DXT2
+  and 4 are drawn as 3 and 5: their colours come multiplied by alpha, which
+  the program's blending allows for.
+- **Attenuation before Direct3D 7:** with d the share of the range left (1
+  at the light, 0 at the range), att0 + att1·d + att2·d², at most 1.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
-  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`).
+  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For
+  Direct3D 3, stencil, the texture operations and bump mapping, the SDK's
+  `d3d.h`, `d3dtypes.h` and `d3dcaps.h`. For compressed blocks, Microsoft's
+  Direct3D 9 pages "Opaque and 1-Bit Alpha Textures" and "Compressed
+  Texture Formats".
+
+- `common.unit.directx6` (`tests/common/directx6.cpp`) draws through
+  `IDirect3D3`: stencilled rectangles, each new texture operation, the
+  viewport's volume, a square lit by a viewport's light, and vertices by
+  each way of giving them. Decoded blocks are checked against values worked
+  out by hand. A scene of 36 random triangles, stencilled, blended, in two
+  stages, compressed and bump mapped, is the same on one thread and on
+  several, and on the GPU at most a 565 step apart (on Mesa's software
+  Vulkan, the same to the pixel).
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
@@ -295,7 +362,15 @@ use.
 
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
-- **Confidence:** published unless marked.
+- **Confidence:** published unless marked. Inferred, with no game or
+  original run to check them against:
+  - attenuation before Direct3D 7, from Microsoft's note in its
+    `D3DLIGHT7` page that an att1 of 1 alone falls evenly to nothing at
+    the range;
+  - vertices with normals staying unlit when no light material is set;
+  - a parallel point light as a directional one, from the light to the
+    object's origin;
+  - DXT mixes rounded to the nearest.
 
 ## Used by
 

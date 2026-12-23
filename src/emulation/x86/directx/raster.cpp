@@ -402,7 +402,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
     const Matrix view = transforms[2];
     const Matrix proj = transforms[3];
     const Matrix worldView = multiply(world, view);
-    const Matrix all = multiply(worldView, proj);
+    const Matrix all = multiply(multiply(worldView, proj), clipVolume);
     const bool lighting = renderStates[kLighting] && !layout.rhw;
     const bool colorVertex = renderStates[kColorVertex] != 0;
     const bool specularOn = renderStates[kSpecularEnable] != 0;
@@ -428,6 +428,9 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 transformPoint(view, p, q);
                 e.pos[0] = q[0], e.pos[1] = q[1], e.pos[2] = q[2];
                 transformNormal(view, l.direction, e.dir);
+                if (l.type == 4) // parallel, from the light to the object's origin
+                    for (size_t k = 0; k < 3; ++k)
+                        e.dir[k] = worldView[12 + k] - q[k];
                 normalize3(e.dir);
                 eyeLights.push_back(e);
             }
@@ -487,7 +490,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     float toLight[3];
                     float atten = 1;
                     float spot = 1;
-                    if (l.type == 3) { // directional
+                    if (l.type == 3 || l.type == 4) { // directional
                         toLight[0] = -e.dir[0], toLight[1] = -e.dir[1], toLight[2] = -e.dir[2];
                     } else {
                         toLight[0] = e.pos[0] - eye[0], toLight[1] = e.pos[1] - eye[1], toLight[2] = e.pos[2] - eye[2];
@@ -497,9 +500,13 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                         normalize3(toLight);
                         const float a = l.att0 + l.att1 * dist + l.att2 * dist * dist;
                         atten = a > 0 ? 1 / a : 1;
+                        if (l.attenuationByRange) {
+                            const float left = l.range > 0 ? (l.range - dist) / l.range : 1;
+                            atten = std::clamp(l.att0 + l.att1 * left + l.att2 * left * left, 0.0f, 1.0f);
+                        }
                         if (l.attenuationAtMostOne)
                             atten = std::min(atten, 1.0f);
-                        if (l.type == 2) { // spot
+                        if (l.type == 2 || l.type == 5) { // spot
                             const float rho = -dot3(toLight, e.dir);
                             const float cosPhi = std::cos(l.phi / 2);
                             const float cosTheta = std::cos(l.theta / 2);
@@ -584,6 +591,23 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             o.tex[st][0] = coord[0], o.tex[st][1] = coord[1];
         }
     }
+}
+
+Matrix Device::worldToClip() const {
+    auto of = [&](uint32_t which) {
+        auto it = transforms.find(which);
+        return it == transforms.end() ? identity() : it->second;
+    };
+    return multiply(multiply(multiply(of(1), of(2)), of(3)), clipVolume);
+}
+
+ClipVertex Device::transformed(float x, float y, float z) const {
+    const float p[4] = {x, y, z, 1};
+    float q[4];
+    transformPoint(worldToClip(), p, q);
+    ClipVertex v{};
+    v.x = q[0], v.y = q[1], v.z = q[2], v.w = q[3];
+    return v;
 }
 
 ClipVertex Device::project(const ClipVertex &v) const {

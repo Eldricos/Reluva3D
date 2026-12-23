@@ -37,6 +37,7 @@ add_library(reluva_emulation STATIC
     x86/win32_mmio.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
+    x86/directx/d3d6.cpp
     x86/directx/d3d7.cpp
     x86/directx/d3drm.cpp
     x86/directx/ddraw.cpp
@@ -45,6 +46,7 @@ add_library(reluva_emulation STATIC
     x86/directx/interfaces.cpp
     x86/directx/formats.cpp
     x86/directx/gpu_raster.cpp
+    x86/directx/legacy.cpp
     x86/directx/raster.cpp
     x86/directx/sound3d.cpp
     x86/directx/surface.cpp

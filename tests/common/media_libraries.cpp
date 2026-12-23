@@ -14,6 +14,7 @@
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/media_needs.h"
 #include "emulation/x86/win32.h"
+#include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -38,29 +39,11 @@ const std::set<std::string> kMissing = {
     "IA3dMaterial::Serialize",
     "IA3dMaterial::UnSerialize",
     "IA3dSource::LoadWaveFile",
-    "IDirect3DDevice2::AddViewport",
-    "IDirect3DDevice2::Begin",
-    "IDirect3DDevice2::BeginIndexed",
-    "IDirect3DDevice2::DeleteViewport",
-    "IDirect3DDevice2::End",
-    "IDirect3DDevice2::GetCurrentViewport",
-    "IDirect3DDevice2::GetLightState",
-    "IDirect3DDevice2::GetStats",
-    "IDirect3DDevice2::Index",
-    "IDirect3DDevice2::NextViewport",
-    "IDirect3DDevice2::SetCurrentViewport",
-    "IDirect3DDevice2::SetLightState",
-    "IDirect3DDevice2::SwapTextureHandles",
-    "IDirect3DDevice2::Vertex",
-    "IDirect3DDevice7::ComputeSphereVisibility",
-    "IDirect3DDevice7::DrawIndexedPrimitiveStrided",
-    "IDirect3DDevice7::DrawPrimitiveStrided",
     "IDirect3DDevice7::GetClipPlane",
     "IDirect3DDevice7::GetInfo",
     "IDirect3DDevice7::GetLight",
     "IDirect3DDevice7::SetClipPlane",
     "IDirect3DDevice::GetPickRecords",
-    "IDirect3DDevice::NextViewport",
     "IDirect3DDevice::Pick",
     "IDirect3DRM2::CreateAnimation",
     "IDirect3DRM2::CreateAnimationSet",
@@ -161,16 +144,6 @@ const std::set<std::string> kMissing = {
     "IDirect3DRMTexture::InitFromResource",
     "IDirect3DRMViewport::GetDirect3DViewport",
     "IDirect3DRMViewport::Init",
-    "IDirect3DVertexBuffer7::ProcessVertices",
-    "IDirect3DVertexBuffer7::ProcessVerticesStrided",
-    "IDirect3DViewport2::GetBackgroundDepth",
-    "IDirect3DViewport2::LightElements",
-    "IDirect3DViewport2::NextLight",
-    "IDirect3DViewport2::TransformVertices",
-    "IDirect3DViewport::GetBackgroundDepth",
-    "IDirect3DViewport::LightElements",
-    "IDirect3DViewport::NextLight",
-    "IDirect3DViewport::TransformVertices",
     "IDirectDraw2::DuplicateSurface",
     "IDirectDraw2::EnumSurfaces",
     "IDirectDraw2::GetGDISurface",
@@ -286,9 +259,7 @@ const std::set<std::string> kMissing = {
 };
 
 // A program with every library, and one of each object they make.
-struct Objects {
-    x86::Cpu cpu{48u << 20};
-    x86::Win32Process process{cpu};
+struct Objects : test::ComProgram {
     x86::MediaLibraries media{process, [] {
                                   x86::MediaLibraries::Machine every;
                                   every.a3d = true;
@@ -297,38 +268,6 @@ struct Objects {
     std::map<std::string, uint32_t> pointers; // an interface's name -> a pointer to one
     uint32_t out = memory(4);
 
-    uint32_t memory(uint32_t size) {
-        const uint32_t a = process.memory().alloc(size);
-        std::memset(cpu.memory().data() + a, 0, size);
-        return a;
-    }
-    uint32_t guid(const std::string &g) {
-        const uint32_t a = memory(16);
-        x86::ComHost::writeGuid(cpu, a, g);
-        return a;
-    }
-    // A method's name, "Interface::Method"; empty past the vtable's end.
-    std::string method(uint32_t pointer, uint32_t index) const {
-        const std::string *name = cpu.nativeName(cpu.read32(cpu.read32(pointer) + 4 * index));
-        return name ? *name : std::string();
-    }
-    std::string interfaceOf(uint32_t pointer) const {
-        const std::string first = method(pointer, 0);
-        return first.substr(0, first.find("::"));
-    }
-    // Calls a method by its name; its result, or all ones if the call failed.
-    uint32_t call(uint32_t pointer, const std::string &name, std::vector<uint32_t> args) {
-        args.insert(args.begin(), pointer);
-        const std::string in = interfaceOf(pointer);
-        uint32_t r = 0xffffffffu;
-        for (uint32_t i = 0; method(pointer, i).rfind(in + "::", 0) == 0; ++i)
-            if (method(pointer, i) == in + "::" + name) {
-                CHECK(!cpu.call(cpu.read32(cpu.read32(pointer) + 4 * i), args, r));
-                return r;
-            }
-        test::fail(in + " has no " + name);
-        return r;
-    }
     // Keeps a pointer, and one to each other interface its object has.
     uint32_t keep(uint32_t pointer) {
         if (!pointer) {
@@ -394,6 +333,8 @@ struct Objects {
         cpu.write32(vertices + 8, 0x112); // XYZ, normal, a texture's u and v
         cpu.write32(vertices + 12, 4);
         make(pointers.at("IDirect3D7"), "CreateVertexBuffer", {vertices, 0}, 1);
+        const uint32_t d3d3 = pointers.at("IDirect3D3");
+        make(d3d3, "CreateDevice", {guid(kHal), drawnTo, 0}, 2);
 
         makeRetained(d3d2, device2, drawnTo);
         makeSound();

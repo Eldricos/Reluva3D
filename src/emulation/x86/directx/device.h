@@ -16,7 +16,9 @@
 #endif
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -39,7 +41,9 @@ struct Color {
 
 /** A D3DLIGHT7, and whether it's on. */
 struct Light {
-    uint32_t type = 3; // POINT 1, SPOT 2, DIRECTIONAL 3
+    // POINT 1, SPOT 2, DIRECTIONAL 3, and before Direct3D 7 PARALLELPOINT 4
+    // (directional, from the light to the object's origin), GLSPOT 5.
+    uint32_t type = 3;
     Color diffuse;
     Color specular;
     Color ambient;
@@ -53,6 +57,9 @@ struct Light {
     float theta = 0;
     float phi = 0;
     bool enabled = false;
+    // Direct3D 1 to 3's attenuation: with d the distance left to the range,
+    // 1 at the light and 0 at the range, att0 + att1 d + att2 d², at most 1.
+    bool attenuationByRange = false;
     bool attenuationAtMostOne = false; // Retained Mode's lights: never brighter for it
 };
 
@@ -100,6 +107,7 @@ struct DecodedTexture {
 
 class Device;
 class GpuRaster;
+class LegacyViewport;
 struct VertexLayout;
 
 /** A D3DVIEWPORT7: the area drawn to, in pixels, and the depths it maps z to. */
@@ -305,7 +313,7 @@ private:
 
 struct DrawQueue;
 
-/** An IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
+/** An IDirect3DVertexBuffer or IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
 class VertexBuffer : public ComObject {
 public:
     uint32_t fvf = 0;
@@ -344,6 +352,16 @@ public:
      * them; so lights adding up past white don't wash a colour out.
      */
     bool lightsAtMostWhite = false;
+    /**
+     * Direct3D 1 to 3's viewports: those added, the one drawn through
+     * (Direct3D 2 and 3), and the part of the volume it shows, applied after
+     * projection.
+     */
+    ///@{
+    std::vector<std::shared_ptr<LegacyViewport>> viewports;
+    std::shared_ptr<LegacyViewport> currentViewport;
+    Matrix clipVolume = identity();
+    ///@}
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
@@ -380,8 +398,33 @@ public:
     uint64_t drawsQueued();
     void finishDrawsThrough(uint64_t count);
     ///@}
-    /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
-    std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
+    /** IDirect3DDevice2's and 3's own methods (d3d6.cpp); nothing for those they share with IDirect3DDevice7. */
+    std::optional<uint32_t> invokeLegacy(const ComInterface &iface, std::string_view method, Cpu &c);
+    /**
+     * SetRenderState before Direct3D 7: the states texture stages replaced
+     * (the texture by its handle, how it's blended, filtered and wrapped)
+     * go to the first stage.
+     */
+    void setLegacyState(uint32_t state, uint32_t value);
+    /** EnumTextureFormats before Direct3D 3: each format given to the program's `callback` in a DDSURFACEDESC. */
+    void enumLegacyFormats(uint32_t callback, uint32_t context) const;
+    /** A point of the program's, in clip space (its colours and coordinates aren't set). */
+    ClipVertex transformed(float x, float y, float z) const;
+    /** Where a clip-space vertex is on the screen: x, y, z and 1/w. */
+    ClipVertex project(const ClipVertex &v) const;
+    /**
+     * DrawPrimitiveStrided's vertices (a D3DDRAWPRIMITIVESTRIDEDDATA at
+     * `data`) put together in `out` as `fvf` lays them out.
+     * @return False if any is outside memory.
+     */
+    static bool readStrided(Cpu &c, uint32_t fvf, uint32_t data, uint32_t count, std::vector<uint8_t> &out);
+    /**
+     * IDirect3DVertexBuffer's ProcessVertices: vertices transformed, and lit
+     * if `operations` (D3DVOP_) says so, into `to` from its `first`. A
+     * vertex behind the viewer isn't clipped when it's drawn later.
+     */
+    uint32_t processVertices(VertexBuffer &to, uint32_t first, uint32_t count, uint32_t fvf, const uint8_t *vertices,
+                             uint32_t stride, uint32_t operations);
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
@@ -416,6 +459,26 @@ public:
     void depthFilled(uint32_t value);
 
 private:
+    // Begin's to End's vertices (Direct3D 2 and 3).
+    struct Begun {
+        uint32_t primitive = 0;
+        uint32_t fvf = 0;
+        uint32_t flags = 0;
+        bool indexed = false;
+        std::vector<uint8_t> vertices;
+        std::vector<uint32_t> indices;
+    };
+    std::optional<Begun> _begun;
+    std::array<uint32_t, 9> _lightStates{0, 0, 0, 0, 0, 0, 0, 0, 1}; // D3DLIGHTSTATE_; COLORVERTEX on
+    const LegacyViewport *_viewportUsed = nullptr;                   // as last taken by prepareLegacyDraw
+    uint64_t _viewportChanges = 0;
+    void setLegacyBlend(uint32_t value);
+    void prepareLegacyDraw(uint32_t fvf, uint32_t flags);
+    std::optional<uint32_t> invokeLegacyDraw(std::string_view method, bool third, Cpu &c);
+    std::optional<uint32_t> invokeImmediate(std::string_view method, bool third, Cpu &c);
+    uint32_t drawStrided(Cpu &c, bool indexed);
+    uint32_t sphereVisibility(Cpu &c, bool legacy) const;
+    Matrix worldToClip() const;
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();
@@ -430,7 +493,6 @@ private:
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
-    ClipVertex project(const ClipVertex &v) const;
     TriangleSetup setup() const;
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
@@ -478,7 +540,14 @@ struct VertexLayout {
  * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats);
+/** What a device says of its stencil and its texture operations (D3DSTENCILCAPS_, D3DTEXOPCAPS_). */
+///@{
+uint32_t stencilCaps(DirectX::Formats formats);
+uint32_t textureOpCaps(DirectX::Formats formats);
+///@}
+/** SwapTextureHandles: the textures at two pointers take each other's D3DTEXTUREHANDLE. */
+void swapTextureHandles(DirectX::State &s, uint32_t first, uint32_t second);
 /** Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`. */
 void writePrimCaps(Cpu &c, uint32_t p);
 
