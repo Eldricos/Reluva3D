@@ -54,3 +54,14 @@ from, see [PORTING.md](PORTING.md).)
   Reluva's (`games/<entry>/`) instead of the game's install folder.
 - No CD is needed in a drive, and none is swapped: both CDs' files are
   used at once, from an import or the folders given.
+
+### Not offered by the launcher
+
+- **The frame cap:** the game paces itself at 60 frames a second, and its
+  punch moves on at most one picture a frame, so a lower cap would slow
+  it.
+- **Patches and expansions:** none is known
+  ([README.md](README.md#releases)).
+- **Manual and Documents:** the install's readme isn't offered, as its
+  file name isn't recorded.
+- **Two players or driving devices:** the game is for one player.

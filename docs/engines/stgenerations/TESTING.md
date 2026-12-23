@@ -90,6 +90,25 @@ with **Make my baseline**, before making the changes it's to check.
   | QURASH | The helmet overlay |
   | VERID1 | The finale with Soran |
 
+- **In the launcher** ([the checklist](../../launcher-integration.md#checking-by-hand)),
+  with the game's own files:
+  - Add Game on an install without its CDs shows Discs Needed, and *Add
+    Disc...* imports it with them; Locate Game finds a moved folder;
+    Verify Game Files names a removed or damaged archive.
+  - The icon from `sgens.exe`, and the generated one without it; the
+    details panel; the window title's options.
+  - Losing focus in a mission, on the bridge, in space combat and during a
+    movie: the game, its music and speech stop and go on, and no key stays
+    held.
+  - Each control in Game Controls with the keyboard, the mouse and a
+    controller, in a mission and in space combat, and the controller
+    monitor's Live Action Preview; Import Native Controls and Export
+    Launcher Controls against the Controls screen.
+  - Continue Game from each kind of save, Pause/Break in each part, and
+    the play statistics after a session.
+  - Full screen, resizing and returning to the launcher; the mouse kept
+    in the window (Confine Mouse) in the menus as in play; F12 in a
+    movie, and not while paused.
 - **Other systems:** Windows and macOS, a real sound card, a high-density screen (the
   pointer's second picture).
 - **Other releases:** no other language or build has been seen.

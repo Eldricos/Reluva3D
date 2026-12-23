@@ -150,8 +150,9 @@ Under **Settings...** for all of the engine's games, or with the game:
 | Subtitles | The crew's words under the picture |
 
 The game's own Settings in its menu set these too, and once they have,
-theirs win: they're kept in the game's folder (`settings.ini`), as the
-original kept its own. Reluva's master volume and display settings (full
+theirs win: they're kept in the game's save folder of Reluva's
+(`games/<entry>/settings.ini`), as the original kept its own in its
+install folder. Reluva's master volume and display settings (full
 screen, window size, whole-multiple scaling, smoothing) apply as for every
 game.
 
