@@ -195,8 +195,12 @@ the splash screen and the functions no document explains.
   ([directmusic.md](common/x86/directmusic.md)): loader, performance,
   segments, ports, and plain MIDI files (done; no game has been tried on
   them yet).
-- A3D 1, an extension of DirectSound, and A3D 2's objects; then Doppler,
-  cones, occlusion and reflections heard.
+- A3D's pitch, Doppler shift and cones heard
+  ([a3d.md](common/x86/a3d.md); done, and not yet listened to in a game).
+  Then occlusion and reflections; and A3D 1, an extension of DirectSound,
+  and A3D 2's objects. These wait for a copy of Aureal's header that may be
+  used: its guide to A3D 3 doesn't give the constants' values, or the
+  earlier versions' identifiers.
 - DirectShow's filter graph for playing a file: its films and sound
   through Reluva's own decoders ([directshow.md](common/x86/directshow.md);
   done, but for MPEG films; no game has been tried on it yet).
@@ -254,7 +258,7 @@ MIDI is next, as games with it have no music at all now.
 | OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
 | Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); for `glide.dll`, 3dfx's pages at gamers.org. The licence of the 2.1.1 SDK forbids using it here |
 | EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)) and 2.0's `eax.h`; 1.0's is still to be found |
-| A3D | Aureal's SDK documentation; which copy may be used is to be settled before phase 8 |
+| A3D | Aureal's [A3D 3.0 API Reference Guide](https://www.worknd.ru/a3d30ref.pdf); which copy of the SDK's header may be used is to be settled |
 | Card makers' libraries | Not found yet, one by one in phase 9 |
 
 No code or notes come from Wine, dgVoodoo, nGlide, Mesa or any other
