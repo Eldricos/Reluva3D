@@ -9,6 +9,7 @@
 
 #include "audio/mixer.h"
 #include "common/pe.h"
+#include "common/stream.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
@@ -17,6 +18,7 @@
 #include "emulation/x86/media_needs.h"
 #include "emulation/x86/win32.h"
 #include "tests/common/com_program.h"
+#include "tests/common/three_colour_movie.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -44,6 +46,7 @@ struct Objects : test::ComProgram {
                                   every.a3d = true;
                                   every.voodooOpenGl = true;
                                   every.directMusicMixer = &mixer;
+                                  every.directShowMixer = &mixer;
                                   return every;
                               }()};
     std::map<std::string, uint32_t> pointers; // an interface's name -> a pointer to one
@@ -121,6 +124,7 @@ struct Objects : test::ComProgram {
         makeSound();
         makeInput();
         makeMusic();
+        makeFilm();
 
         const uint32_t play = memory(16);
         x86::ComHost::writeGuid(cpu, play, "{d1eb6d20-8923-11d0-9d97-00a0c90a43cb}");
@@ -218,6 +222,24 @@ struct Objects : test::ComProgram {
         for (const char *each : {"81", "8a", "8f", "90", "86"}) // performance, style, chordmap, composer, a track
             create(numbered(each), kUnknown);
         create("{79ba9e00-b6ee-11d1-86be-00c04fbf8fef}", kUnknown); // a band
+    }
+
+    void makeFilm() {
+        const std::filesystem::path file = std::filesystem::temp_directory_path() / "reluva-objects-film.avi";
+        CHECK(writeFile(file, test::threeColourMovie()));
+        process.mapPath = [file](const std::string &, bool) { return std::optional(file); };
+        const uint32_t graph = function("ole32.dll", "CoCreateInstance",
+                                        {guid("{e436ebb3-524f-11ce-9f53-0020af0ba770}"), 0, 1,
+                                         guid("{56a868a9-0ad4-11ce-b03a-0020af0ba770}"), out});
+        const uint32_t name = memory(4);
+        cpu.write16(name, 'f');
+        CHECK(call(graph, "RenderFile", {name, 0}) == 0);
+        const uint32_t filter = make(graph, "AddSourceFilter", {name, 0}, 2);
+        make(graph, "EnumFilters", {}, 0);
+        const uint32_t pins = make(filter, "EnumPins", {}, 0);
+        make(pins, "Next", {1, 0}, 1);
+        process.mapPath = nullptr;
+        std::filesystem::remove(file);
     }
 
     void makeInput() {

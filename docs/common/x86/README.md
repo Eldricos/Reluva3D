@@ -27,6 +27,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |
 | [directmusic.md](directmusic.md) | DirectMusic's COM objects: loader, segments, performance and port |
+| [directshow.md](directshow.md) | DirectShow's filter graph: films and sound files played |
 | [midi-out.md](midi-out.md) | WINMM's MIDI output and streams, on a synthesizer |
 | [acm.md](acm.md) | The Audio Compression Manager: waves converted between PCM and ADPCM |
 | [mixer-device.md](mixer-device.md) | WINMM's mixer functions, and the volumes the sound devices share |

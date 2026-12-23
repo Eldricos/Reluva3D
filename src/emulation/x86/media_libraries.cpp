@@ -11,6 +11,7 @@
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/dmusic.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dshow.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/glide/voodoo.h"
@@ -47,7 +48,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         process, Mci::Machine{_cdAudio.get(), machine.waveMixer, machine.midiMixer, instruments}, _lines);
     _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines);
     // DirectSound's card has its volumes too.
-    const bool wave = machine.waveMixer || machine.directSound || machine.a3d || machine.directMusicMixer;
+    const bool wave =
+        machine.waveMixer || machine.directSound || machine.a3d || machine.directMusicMixer || machine.directShowMixer;
     _mixerDevice = std::make_unique<MixerDevice>(
         process, _lines, MixerDevice::Card{wave || machine.midiMixer, wave, machine.midiMixer != nullptr});
     _audioCompression = std::make_unique<AudioCompression>(process);
@@ -55,6 +57,8 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         _a3d = std::make_unique<A3d>(process, _lines);
     if (machine.directMusicMixer)
         _directMusic = std::make_unique<DirectMusic>(process, *machine.directMusicMixer, instruments, _lines);
+    if (machine.directShowMixer)
+        _directShow = std::make_unique<DirectShow>(process, *machine.directShowMixer, _lines);
     if (machine.voodoo)
         _voodoo = std::make_unique<glide::Voodoo>(process, *_directX, *machine.voodoo);
 }

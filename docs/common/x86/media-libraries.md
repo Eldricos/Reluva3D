@@ -15,8 +15,8 @@ reads which of them a program needs before it's run.
   `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md), the
   [mixer functions](mixer-device.md) and MCIWnd, the
   [Audio Compression Manager](acm.md);
-  [MIDI output](midi-out.md) and [DirectMusic](directmusic.md) where the
-  host gives them a mixer. Aureal A3D is
+  [MIDI output](midi-out.md), [DirectMusic](directmusic.md) and
+  [DirectShow](directshow.md) where the host gives them a mixer. Aureal A3D is
   there only on a machine said to have it, as are 3dfx's
   [OpenGL drivers](opengl.md), DirectSound unless it's said not to: a program, or a sound
   library it came with, chooses between them by which it finds. So does

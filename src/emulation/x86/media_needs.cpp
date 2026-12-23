@@ -215,6 +215,7 @@ struct MediaScanner::State {
                              every.voodooOpenGl = true;
                              every.voodoo = glide::voodoo2Board();
                              every.directMusicMixer = &mixer;
+                             every.directShowMixer = &mixer;
                              return every;
                          }()};
     std::set<std::string> stubs; // Glide's, "glide2x.dll!_grSplash@20"

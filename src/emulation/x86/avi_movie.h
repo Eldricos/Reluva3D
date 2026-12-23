@@ -19,7 +19,7 @@ class Win32Process;
 /** A file of the program's, by the name it gives, read whole; false if it isn't there. */
 bool readProgramFile(const Win32Process &process, const std::string &name, std::vector<uint8_t> &out);
 
-/** An AVI movie shown in the program's windows (MciWnd, Mci): its pictures, by number, and its sound. */
+/** An AVI movie shown in the program's windows (MciWnd, Mci, DirectShow): its pictures, by number, and its sound. */
 class AviMovie {
 public:
     /** Reads the file; false if it isn't a movie in a codec decoded here (video/avi.h). */
@@ -39,6 +39,8 @@ public:
     bool show(int frame);
     /** The frame shown; -1 before the first. */
     int shown() const { return _decoder->currentFrame(); }
+    /** The frame shown, as RGBA. */
+    const Surface &picture() const { return _decoder->surface(); }
     /** Draws the frame shown into a window: as it is, or stretched to left, top, width and height. */
     ///@{
     void draw(Win32Process &process, uint32_t window) const { draw(process, window, {0, 0, width(), height()}); }

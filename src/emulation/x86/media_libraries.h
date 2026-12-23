@@ -26,6 +26,7 @@ class Direct3DRM;
 class DirectInput;
 class DirectMusic;
 class DirectPlay;
+class DirectShow;
 class DirectSound;
 class DirectX;
 class Joysticks;
@@ -60,6 +61,9 @@ public:
         // Where DirectMusic's goes; none, and it isn't installed. On the
         // same instruments, where its files bring none.
         audio::Mixer *directMusicMixer = nullptr;
+        // Where the sound of DirectShow's films and files goes; none, and it
+        // isn't installed.
+        audio::Mixer *directShowMixer = nullptr;
         // Programs, and the sound libraries they come with, choose between
         // these and waveOut by which they find, so a host leaves out what
         // it doesn't want its game to choose.
@@ -117,6 +121,7 @@ private:
     std::unique_ptr<AudioCompression> _audioCompression;
     std::unique_ptr<A3d> _a3d;
     std::unique_ptr<DirectMusic> _directMusic;
+    std::unique_ptr<DirectShow> _directShow;
     std::unique_ptr<glide::Voodoo> _voodoo; // holds _directX
 };
 

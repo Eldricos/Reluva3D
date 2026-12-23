@@ -57,6 +57,9 @@ add_library(reluva_emulation STATIC
     x86/directx/dmusic_performance.cpp
     x86/directx/dmusic_port.cpp
     x86/directx/dmusic_segment.cpp
+    x86/directx/dshow.cpp
+    x86/directx/dshow_graph.cpp
+    x86/directx/dshow_window.cpp
     x86/directx/dsound.cpp
     x86/directx/eax.cpp
     x86/directx/interfaces.cpp

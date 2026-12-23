@@ -55,7 +55,7 @@ the COM host does when a method isn't stood in for
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
 | Audio Compression Manager | PCM, Microsoft and IMA ADPCM, both ways | Other codecs, filters, a program's own drivers |
-| DirectShow (ActiveMovie) | Nothing | A program's films and MP3 music through `quartz.dll` |
+| DirectShow (ActiveMovie) | [Films and sound files played](common/x86/directshow.md) through its filter graph | MPEG films, a program's own filters, `amstream.dll` |
 
 Miles, Smacker, Bink, QMixer and the like need no work of their own: they
 ship with their games and run in the emulator, on the systems above.
@@ -198,7 +198,8 @@ the splash screen and the functions no document explains.
 - A3D 1, an extension of DirectSound, and A3D 2's objects; then Doppler,
   cones, occlusion and reflections heard.
 - DirectShow's filter graph for playing a file: its films and sound
-  through Reluva's own decoders.
+  through Reluva's own decoders ([directshow.md](common/x86/directshow.md);
+  done, but for MPEG films; no game has been tried on it yet).
 
 Done when: a test plays a segment through DirectMusic, and a source heard
 through A3D 1 and 2 as through 3.

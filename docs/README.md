@@ -29,6 +29,7 @@ Laid out as `src/common/` is, a page per component:
   [the graphics and sound libraries together](common/x86/media-libraries.md),
   [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
   [DirectMusic's objects](common/x86/directmusic.md),
+  [DirectShow](common/x86/directshow.md),
   [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and
   [a disassembler](common/x86/disasm.md).
