@@ -136,7 +136,8 @@ What a person has to check, by hand or on real machines:
 6. In *Game Controls*, set Shift Up (*Keyboard*) to W and start a race:
    W shifts up, and A, the game's own, no longer does. In the game's
    *options*, *controls*, *setup*, set Shift Up to Q, leave the game and
-   start it again: W shifts up still, and Q doesn't. *Manual and Documents* opens the
+   start it again: W shifts up still, and Q doesn't. Bound to a
+   controller's button, Shift Up shifts up while it's pressed. *Manual and Documents* opens the
    readme and the licence.
 
 ## Last checked

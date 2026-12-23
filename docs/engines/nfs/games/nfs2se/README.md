@@ -100,7 +100,8 @@ to the game as the key its own *setup* has for that control, read from
 the `config.dat` it saved; one changed in the game's menu counts once
 the game has been left, as it saves its controls only then
 ([systems/host.md](systems/host.md#controls-and-what-it-saves)).
-Reluva doesn't change the game's own keys, so its controls are
+One bound to a mouse button or a controller's input presses the game's
+key while it's held, as NFS III's do. Reluva doesn't change the game's own keys, so its controls are
 *Limited*.
 
 The game saves tournaments and replays in its own *options*,
