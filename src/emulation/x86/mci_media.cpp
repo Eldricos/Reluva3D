@@ -12,6 +12,7 @@
 #include "common/stream.h"
 #include "common/types.h"
 #include "emulation/x86/mci_device.h"
+#include "emulation/x86/win32.h"
 #include "graphics/draw.h"
 #include "video/avi.h"
 
@@ -28,8 +29,8 @@ constexpr uint32_t kDivisionPpqn = 1216; // MCI_SEQ_DIV_PPQN
 
 class MediaDevice : public Device {
 public:
-    MediaDevice(Win32Process &process, audio::Mixer *mixer, std::string file)
-        : _process(process), _mixer(mixer), _file(std::move(file)) {}
+    MediaDevice(Host &host, audio::Mixer *mixer, std::string file)
+        : _host(host), _mixer(mixer), _file(std::move(file)) {}
     MediaDevice(const MediaDevice &) = delete;
     MediaDevice &operator=(const MediaDevice &) = delete;
 
@@ -37,7 +38,7 @@ public:
         position();
         return _playing ? kPlaying : _paused ? kPaused : kStopped;
     }
-    uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) override;
+    uint32_t command(uint32_t message, uint32_t flags, uint32_t parameters) override;
 
 protected:
     // The file's length in milliseconds.
@@ -55,8 +56,8 @@ protected:
     virtual double fromOwn(double value) const = 0;
     // The kind's own items, sets and commands; an error, or 0.
     virtual uint32_t status(uint32_t item, uint32_t &result) = 0;
-    virtual uint32_t set(Cpu &, uint32_t, uint32_t) { return 0; }
-    virtual uint32_t other(Cpu &, uint32_t, uint32_t, uint32_t) { return kErrCommand; }
+    virtual uint32_t set(uint32_t, uint32_t) { return 0; }
+    virtual uint32_t other(uint32_t, uint32_t, uint32_t) { return kErrCommand; }
     virtual const char *product() const = 0;
     // Told to play, or to be at another place.
     virtual void moved(bool playing) { (void)playing; }
@@ -64,7 +65,7 @@ protected:
     double position() {
         if (!_playing)
             return _at;
-        double at = _from + (_process.milliseconds() - _started) * _speed;
+        double at = _from + (_host.milliseconds() - _started) * _speed;
         if (at >= _to && _repeat && _to > 0) {
             start(0, _to, true);
             at = 0;
@@ -81,7 +82,7 @@ protected:
         _at = from;
         _repeat = repeat;
         _paused = false;
-        _started = _process.milliseconds();
+        _started = _host.milliseconds();
         _playing = true;
         if (_mixer && !_quiet)
             begin(_from, _to);
@@ -106,7 +107,7 @@ protected:
     }
     double speed() const { return _speed; }
 
-    Win32Process &_process;
+    Host &_host;
     audio::Mixer *_mixer;
     audio::SoundHandle _sound = audio::kNoSound;
     uint32_t _format = kMilliseconds;
@@ -151,9 +152,9 @@ private:
     uint32_t _started = 0; // the clock at `_from`
 };
 
-uint32_t MediaDevice::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) {
+uint32_t MediaDevice::command(uint32_t message, uint32_t flags, uint32_t parameters) {
     const auto field = [&](uint32_t offset) {
-        return c.valid(parameters + offset, 4) ? c.read32(parameters + offset) : 0u;
+        return _host.valid(parameters + offset, 4) ? _host.read32(parameters + offset) : 0u;
     };
     // To the nearest of its units, as lengths are told.
     const auto within = [&](double ms) { return ms >= 0 && toFormat(ms) <= toFormat(length()); };
@@ -209,9 +210,9 @@ uint32_t MediaDevice::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t
         }
         if (flags & kSetAudioFlag && flags & (kSetOn | kSetOff))
             setQuiet(flags & kSetOff);
-        return set(c, flags, parameters);
+        return set(flags, parameters);
     case kStatus: { // MCI_STATUS_PARMS: callback, result, item, track
-        if (!(flags & kItem) || !c.valid(parameters, 16))
+        if (!(flags & kItem) || !_host.valid(parameters, 16))
             return kErrMissingParameter;
         if (flags & kTrack && field(12) != 1)
             return kErrRange;
@@ -239,11 +240,11 @@ uint32_t MediaDevice::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t
             if (const uint32_t error = status(field(8), result))
                 return error;
         }
-        c.write32(parameters + 4, result);
+        _host.write32(parameters + 4, result);
         return 0;
     }
     case kGetDevCaps: { // MCI_GETDEVCAPS_PARMS: callback, result, item
-        if (!(flags & kItem) || !c.valid(parameters, 12))
+        if (!(flags & kItem) || !_host.valid(parameters, 12))
             return kErrMissingParameter;
         // Recording, sound, picture, its kind, files, being opened with
         // one, ejecting, playing, saving.
@@ -252,7 +253,7 @@ uint32_t MediaDevice::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t
         const uint32_t item = field(8);
         if (item < 1 || item > std::size(answers))
             return kErrUnsupported;
-        c.write32(parameters + 4, answers[item - 1]);
+        _host.write32(parameters + 4, answers[item - 1]);
         return 0;
     }
     case kInfo: { // MCI_INFO_PARMS: callback, where the text goes, its size
@@ -261,10 +262,10 @@ uint32_t MediaDevice::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t
         if (!(flags & (kProduct | kFile)))
             return kErrUnsupported;
         const std::string text = flags & kFile ? _file : std::string(product());
-        return text.size() < field(8) && c.writeString(field(4), text, field(8)) ? 0 : kErrOverflow;
+        return text.size() < field(8) && _host.writeString(field(4), text, field(8)) ? 0 : kErrOverflow;
     }
     default:
-        return other(c, message, flags, parameters);
+        return other(message, flags, parameters);
     }
 }
 
@@ -285,8 +286,8 @@ std::shared_ptr<audio::Sound> partOf(const audio::Sound &sound, double from, dou
 
 class WaveAudio : public MediaDevice {
 public:
-    WaveAudio(Win32Process &process, audio::Mixer *mixer, std::string file, audio::Sound sound)
-        : MediaDevice(process, mixer, std::move(file)), _wave(std::move(sound)) {}
+    WaveAudio(Host &host, audio::Mixer *mixer, std::string file, audio::Sound sound)
+        : MediaDevice(host, mixer, std::move(file)), _wave(std::move(sound)) {}
     ~WaveAudio() override { silence(); }
     uint32_t type() const override { return kWaveAudio; }
 
@@ -336,9 +337,9 @@ private:
 
 class Sequencer : public MediaDevice {
 public:
-    Sequencer(Win32Process &process, const Mci::Options &options, std::string file, audio::MidiFile music)
-        : MediaDevice(process, options.mixer, std::move(file)),
-          _music(std::make_shared<const audio::MidiFile>(std::move(music))), _makeSynth(options.makeSynth) {
+    Sequencer(Host &host, const Sound &sound, std::string file, audio::MidiFile music)
+        : MediaDevice(host, sound.mixer, std::move(file)),
+          _music(std::make_shared<const audio::MidiFile>(std::move(music))), _makeSynth(sound.makeSynth) {
         if (!_makeSynth)
             _makeSynth = [](int rate) { return std::make_unique<audio::FMSynth>(rate); };
         if (_music->ticksPerQuarter)
@@ -377,10 +378,10 @@ protected:
         }
     }
     // Beats a minute from here on, the changes the music makes keeping their proportions.
-    uint32_t set(Cpu &c, uint32_t flags, uint32_t parameters) override {
+    uint32_t set(uint32_t flags, uint32_t parameters) override {
         if (!(flags & kSetTempo))
             return 0;
-        const uint32_t beats = c.valid(parameters, 16) ? c.read32(parameters + 12) : 0;
+        const uint32_t beats = _host.valid(parameters, 16) ? _host.read32(parameters + 12) : 0;
         if (!beats || beats > 1000)
             return kErrRange;
         setSpeed(beats / tempo());
@@ -405,8 +406,8 @@ private:
 
 class AviVideo : public MediaDevice {
 public:
-    AviVideo(Win32Process &process, audio::Mixer *mixer, std::string file, std::vector<uint8_t> bytes)
-        : MediaDevice(process, mixer, std::move(file)),
+    AviVideo(Host &host, Win32Process &process, audio::Mixer *mixer, std::string file, std::vector<uint8_t> bytes)
+        : MediaDevice(host, mixer, std::move(file)), _process(process),
           _bytes(std::make_shared<const std::vector<uint8_t>>(std::move(bytes))) {
         _format = kFrames;
     }
@@ -416,7 +417,7 @@ public:
             callUser("DestroyWindow", {_ownWindow});
     }
     // Reads the movie, and makes its window.
-    uint32_t load(Cpu &c, const OpenRequest &request);
+    uint32_t load(const OpenRequest &request);
 
     uint32_t type() const override { return kDigitalVideo; }
     bool pictureDue() override { return _shown && frame() != _decoder->currentFrame(); }
@@ -437,8 +438,8 @@ protected:
     double toOwn(double ms) const override { return ms / frameMs(); }
     double fromOwn(double value) const override { return value * frameMs(); }
     uint32_t status(uint32_t item, uint32_t &result) override;
-    uint32_t set(Cpu &c, uint32_t flags, uint32_t parameters) override;
-    uint32_t other(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) override;
+    uint32_t set(uint32_t flags, uint32_t parameters) override;
+    uint32_t other(uint32_t message, uint32_t flags, uint32_t parameters) override;
     const char *product() const override { return "Video for Windows"; }
     void moved(bool playing) override {
         if (playing && !std::exchange(_shown, true)) {
@@ -468,6 +469,7 @@ private:
     void show(bool always);
     Rect whole() const { return {0, 0, _decoder->width(), _decoder->height()}; }
 
+    Win32Process &_process;
     std::shared_ptr<const std::vector<uint8_t>> _bytes;
     std::unique_ptr<avi::Decoder> _decoder;
     audio::Sound _soundtrack;
@@ -479,7 +481,7 @@ private:
     std::optional<Rect> _destination;
 };
 
-uint32_t AviVideo::load(Cpu &c, const OpenRequest &request) {
+uint32_t AviVideo::load(const OpenRequest &request) {
     if (!readMovie() || !_decoder->canDecode() || _decoder->frameCount() == 0)
         return kErrInvalidFile;
     if (_decoder->hasAudio() && _decoder->audioRate() > 0 && _decoder->audioChannels() > 0) {
@@ -501,8 +503,8 @@ uint32_t AviVideo::load(Cpu &c, const OpenRequest &request) {
     const uint32_t name = _process.memory().alloc(260);
     if (!name)
         return kErrMemory;
-    c.writeString(name, kClass, 32);
-    c.writeString(name + 32, request.file, 228);
+    _host.writeString(name, kClass, 32);
+    _host.writeString(name + 32, request.file, 228);
     _ownWindow = callUser("CreateWindowExA",
                           {0, name, name + 32, request.style.value_or(kPopup), 0, 0, uint32_t(_decoder->width()),
                            uint32_t(_decoder->height()), request.parent, 0, 0, 0});
@@ -574,19 +576,19 @@ uint32_t AviVideo::status(uint32_t item, uint32_t &result) {
     }
 }
 
-uint32_t AviVideo::set(Cpu &c, uint32_t flags, uint32_t parameters) {
+uint32_t AviVideo::set(uint32_t flags, uint32_t parameters) {
     if (!(flags & kSetSpeed))
         return 0;
-    const uint32_t speed = c.valid(parameters, 16) ? c.read32(parameters + 12) : 0;
+    const uint32_t speed = _host.valid(parameters, 16) ? _host.read32(parameters + 12) : 0;
     if (speed < 100 || speed > 10000)
         return kErrRange;
     setSpeed(speed / 1000.0);
     return 0;
 }
 
-uint32_t AviVideo::other(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) {
+uint32_t AviVideo::other(uint32_t message, uint32_t flags, uint32_t parameters) {
     const auto field = [&](uint32_t offset) {
-        return c.valid(parameters + offset, 4) ? c.read32(parameters + offset) : 0u;
+        return _host.valid(parameters + offset, 4) ? _host.read32(parameters + offset) : 0u;
     };
     switch (message) {
     case kWindow: // MCI_DGV_WINDOW_PARMS: callback, window, how to show it, its title
@@ -610,15 +612,15 @@ uint32_t AviVideo::other(Cpu &c, uint32_t message, uint32_t flags, uint32_t para
     case kWhere: {
         const bool put = message == kPut;
         const Rect given(int(field(4)), int(field(8)), int(field(4) + field(12)), int(field(8) + field(16)));
-        if (!c.valid(parameters, 20))
+        if (!_host.valid(parameters, 20))
             return kErrNullParameters;
         if (put && flags & kRect && given.isEmpty())
             return kErrRange;
         const auto answer = [&](const Rect &r) {
-            c.write32(parameters + 4, uint32_t(r.left));
-            c.write32(parameters + 8, uint32_t(r.top));
-            c.write32(parameters + 12, uint32_t(r.width()));
-            c.write32(parameters + 16, uint32_t(r.height()));
+            _host.write32(parameters + 4, uint32_t(r.left));
+            _host.write32(parameters + 8, uint32_t(r.top));
+            _host.write32(parameters + 12, uint32_t(r.width()));
+            _host.write32(parameters + 16, uint32_t(r.height()));
             return 0u;
         };
         if (flags & kRectWindow) {
@@ -650,7 +652,7 @@ uint32_t AviVideo::other(Cpu &c, uint32_t message, uint32_t flags, uint32_t para
         const int to = frame() + (flags & kStepReverse ? -by : by);
         if (to < 0 || to >= _decoder->frameCount())
             return kErrRange;
-        command(c, kStop, 0, 0);
+        command(kStop, 0, 0);
         halt(to * frameMs());
         _shown = true;
         show(true);
@@ -678,16 +680,25 @@ uint32_t AviVideo::other(Cpu &c, uint32_t message, uint32_t flags, uint32_t para
 
 } // namespace
 
-uint32_t openMedia(Win32Process &process, Cpu &c, const Mci::Options &options, uint32_t type,
-                   const OpenRequest &request, std::shared_ptr<Device> &out) {
+uint32_t openMovie(Host &host, Win32Process &process, audio::Mixer *mixer, const OpenRequest &request,
+                   std::vector<uint8_t> bytes, std::shared_ptr<Device> &out) {
+    auto movie = std::make_shared<AviVideo>(host, process, mixer, request.file, std::move(bytes));
+    if (const uint32_t error = movie->load(request))
+        return error;
+    out = std::move(movie);
+    return 0;
+}
+
+uint32_t openMedia(Host &host, const Sound &sound, uint32_t type, const OpenRequest &request,
+                   std::shared_ptr<Device> &out) {
     std::vector<uint8_t> bytes;
     if (!readFile(request.path, bytes))
         return kErrFileNotFound;
     if (type == kWaveAudio) {
-        audio::Sound sound;
-        if (audio::decodeWav(bytes, sound) || sound.rate <= 0 || sound.channels <= 0)
+        audio::Sound wave;
+        if (audio::decodeWav(bytes, wave) || wave.rate <= 0 || wave.channels <= 0)
             return kErrInvalidFile;
-        out = std::make_shared<WaveAudio>(process, options.mixer, request.file, std::move(sound));
+        out = std::make_shared<WaveAudio>(host, sound.mixer, request.file, std::move(wave));
         return 0;
     }
     if (type == kSequencer) {
@@ -696,14 +707,10 @@ uint32_t openMedia(Win32Process &process, Cpu &c, const Mci::Options &options, u
             return kErrInvalidFile;
         if (audio::hasTwoParts(music))
             audio::keepPart(music, audio::MidiPart::kExtended);
-        out = std::make_shared<Sequencer>(process, options, request.file, std::move(music));
+        out = std::make_shared<Sequencer>(host, sound, request.file, std::move(music));
         return 0;
     }
-    auto movie = std::make_shared<AviVideo>(process, options.mixer, request.file, std::move(bytes));
-    if (const uint32_t error = movie->load(c, request))
-        return error;
-    out = std::move(movie);
-    return 0;
+    return host.openMovie(request, std::move(bytes), out);
 }
 
 } // namespace reluva::x86::mci

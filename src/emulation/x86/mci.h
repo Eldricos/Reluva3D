@@ -12,6 +12,10 @@ namespace reluva::x86 {
 class CdAudio;
 class Win32Process;
 
+namespace mci {
+class State;
+} // namespace mci
+
 /**
  * WINMM's Media Control Interface: devices a program opens and plays by
  * commands, as numbers (mciSendCommandA) or words (mciSendStringA). They
@@ -38,10 +42,10 @@ public:
     /** Brings the movies' windows up to the clock, and tells of what has ended. */
     void update();
 
-    struct State;
-
 private:
-    std::unique_ptr<State> _s;
+    class Host;
+    std::unique_ptr<Host> _host;
+    std::unique_ptr<mci::State> _state;
 };
 
 } // namespace reluva::x86

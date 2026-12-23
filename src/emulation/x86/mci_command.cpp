@@ -14,9 +14,7 @@
 #include <span>
 #include <utility>
 
-namespace reluva::x86 {
-
-using namespace mci;
+namespace reluva::x86::mci {
 
 namespace {
 
@@ -334,38 +332,37 @@ std::string statusText(uint32_t type, uint32_t item, uint32_t value, uint32_t fo
 // The program's memory for a command's parameters and texts, given back after.
 class Scratch {
 public:
-    Scratch(Win32Process &process, Cpu &c) : _process(process), _cpu(c) {}
+    explicit Scratch(Host &host) : _host(host) {}
     ~Scratch() {
         for (const uint32_t block : _blocks)
-            _process.memory().free(block);
+            _host.free(block);
     }
     Scratch(const Scratch &) = delete;
     Scratch &operator=(const Scratch &) = delete;
     uint32_t zeroed(uint32_t size) {
-        const uint32_t at = _process.memory().alloc(size);
+        const uint32_t at = _host.allocate(size);
         if (at) {
             _blocks.push_back(at);
             for (uint32_t i = 0; i < size; ++i)
-                _cpu.write8(at + i, 0);
+                _host.write8(at + i, 0);
         }
         return at;
     }
     uint32_t text(const std::string &s) {
         const uint32_t at = zeroed(uint32_t(s.size()) + 1);
         if (at)
-            _cpu.writeString(at, s, uint32_t(s.size()) + 1);
+            _host.writeString(at, s, uint32_t(s.size()) + 1);
         return at;
     }
 
 private:
-    Win32Process &_process;
-    Cpu &_cpu;
+    Host &_host;
     std::vector<uint32_t> _blocks;
 };
 
 // The rest of a command's words, into its flags and parameters.
-uint32_t readWords(Cpu &c, Scratch &scratch, const std::vector<Token> &tokens, size_t at, std::span<const Word> words,
-                   std::span<const Word> more, uint32_t parameters, uint32_t &flags) {
+uint32_t readWords(Host &host, Scratch &scratch, const std::vector<Token> &tokens, size_t at,
+                   std::span<const Word> words, std::span<const Word> more, uint32_t parameters, uint32_t &flags) {
     while (at < tokens.size()) {
         if (!tokens[at].quoted && (tokens[at].key == "wait" || tokens[at].key == "notify")) {
             flags |= tokens[at].key == "wait" ? kWait : kNotify;
@@ -385,11 +382,11 @@ uint32_t readWords(Cpu &c, Scratch &scratch, const std::vector<Token> &tokens, s
         at += used;
         flags |= word->flags;
         if (word->valueOffset)
-            c.write32(parameters + word->valueOffset, word->value);
+            host.write32(parameters + word->valueOffset, word->value);
         if (word->takes == kText) {
             if (at >= tokens.size())
                 return kErrMissingString;
-            c.write32(parameters + word->offset, scratch.text(tokens[at++].text));
+            host.write32(parameters + word->offset, scratch.text(tokens[at++].text));
             continue;
         }
         const uint32_t numbers = word->takes == kNumber ? 1 : word->takes == kFour ? 4 : 0;
@@ -397,7 +394,7 @@ uint32_t readWords(Cpu &c, Scratch &scratch, const std::vector<Token> &tokens, s
             uint32_t value = 0;
             if (at >= tokens.size() || !readNumber(tokens[at++].text, value))
                 return kErrInteger;
-            c.write32(parameters + word->offset + i * 4, value);
+            host.write32(parameters + word->offset + i * 4, value);
         }
     }
     return 0;
@@ -405,7 +402,7 @@ uint32_t readWords(Cpu &c, Scratch &scratch, const std::vector<Token> &tokens, s
 
 } // namespace
 
-uint32_t Mci::State::string(Cpu &c, const std::string &text, uint32_t out, uint32_t outSize, uint32_t window) {
+uint32_t State::string(const std::string &text, uint32_t out, uint32_t outSize, uint32_t window) {
     std::vector<Token> tokens;
     if (const uint32_t error = split(text, tokens))
         return error;
@@ -420,7 +417,7 @@ uint32_t Mci::State::string(Cpu &c, const std::string &text, uint32_t out, uint3
     const uint32_t message = known->message;
     const Token &name = tokens[1];
 
-    Scratch scratch(process, c);
+    Scratch scratch(_host);
     const uint32_t parameters = scratch.zeroed(kParametersSize);
     const uint32_t opening = scratch.zeroed(kParametersSize);
     if (!parameters || !opening)
@@ -428,40 +425,40 @@ uint32_t Mci::State::string(Cpu &c, const std::string &text, uint32_t out, uint3
     const auto answer = [&](const std::string &s) {
         if (!out || !outSize)
             return 0u;
-        return s.size() < outSize && c.writeString(out, s, outSize) ? 0u : kErrOverflow;
+        return s.size() < outSize && _host.writeString(out, s, outSize) ? 0u : kErrOverflow;
     };
 
     uint32_t flags = 0;
     if (message == kOpen) {
         if (name.key == "new")
             return kErrUnsupported;
-        if (const uint32_t error = readWords(c, scratch, tokens, 2, known->words, {}, parameters, flags))
+        if (const uint32_t error = readWords(_host, scratch, tokens, 2, known->words, {}, parameters, flags))
             return error;
         // The name is a kind of device, unless that's given besides.
         const uint32_t at = scratch.text(name.text);
         flags |= flags & kOpenType ? kOpenElement : kOpenType;
-        c.write32(parameters + (flags & kOpenElement ? 12 : 8), at);
-        c.write32(parameters, window);
-        if (const uint32_t error = command(c, 0, kOpen, flags, parameters))
+        _host.write32(parameters + (flags & kOpenElement ? 12 : 8), at);
+        _host.write32(parameters, window);
+        if (const uint32_t error = command(0, kOpen, flags, parameters))
             return error;
-        return answer(std::to_string(c.read32(parameters + 4)));
+        return answer(std::to_string(_host.read32(parameters + 4)));
     }
 
     uint32_t id = name.key == "all" ? 0xffffffff : find(name.key);
     if (message == kSysInfo) {
-        if (const uint32_t error = readWords(c, scratch, tokens, 2, known->words, {}, parameters, flags))
+        if (const uint32_t error = readWords(_host, scratch, tokens, 2, known->words, {}, parameters, flags))
             return error;
         for (const uint32_t type : {kCdAudio, kWaveAudio, kSequencer, kDigitalVideo})
             if (name.key == typeName(type) || (type == kDigitalVideo && name.key == "avivideo"))
-                c.write32(parameters + 16, type);
-        if (!id && !c.read32(parameters + 16))
+                _host.write32(parameters + 16, type);
+        if (!id && !_host.read32(parameters + 16))
             return kErrDeviceName;
         const uint32_t room = scratch.zeroed(256);
-        c.write32(parameters + 4, room);
-        c.write32(parameters + 8, 256);
-        if (const uint32_t error = systemInfo(c, id, flags, parameters))
+        _host.write32(parameters + 4, room);
+        _host.write32(parameters + 8, 256);
+        if (const uint32_t error = systemInfo(id, flags, parameters))
             return error;
-        return answer(flags & 0x100 ? std::to_string(c.read32(room)) : c.string(room));
+        return answer(flags & 0x100 ? std::to_string(_host.read32(room)) : _host.string(room));
     }
 
     bool opened = false;
@@ -469,57 +466,57 @@ uint32_t Mci::State::string(Cpu &c, const std::string &text, uint32_t out, uint3
         // Playing a file that isn't open opens it, until it has played.
         if (message != kPlay)
             return kErrDeviceName;
-        c.write32(opening + 8, scratch.text(name.text));
-        if (const uint32_t error = open(c, kOpenType, opening))
+        _host.write32(opening + 8, scratch.text(name.text));
+        if (const uint32_t error = open(kOpenType, opening))
             return error;
-        id = c.read32(opening + 4);
+        id = _host.read32(opening + 4);
         opened = true;
     }
     const auto device = [&]() -> std::shared_ptr<Device> {
-        const auto found = entries.find(id);
-        return found == entries.end() ? nullptr : found->second.device;
+        const auto found = _entries.find(id);
+        return found == _entries.end() ? nullptr : found->second.device;
     }();
     const uint32_t type = device ? device->type() : 0;
-    uint32_t error = readWords(c, scratch, tokens, 2, known->words,
+    uint32_t error = readWords(_host, scratch, tokens, 2, known->words,
                                message == kStatus ? statusWords(type) : std::span<const Word>(), parameters, flags);
     if (!error && opened && flags & kNotify)
         error = kErrNotifyAutoOpen;
     const uint32_t room = message == kInfo ? scratch.zeroed(1024) : 0;
     if (room) {
-        c.write32(parameters + 4, room);
-        c.write32(parameters + 8, 1024);
+        _host.write32(parameters + 4, room);
+        _host.write32(parameters + 8, 1024);
     }
     if (flags & kNotify)
-        c.write32(parameters, window);
+        _host.write32(parameters, window);
     if (!error)
-        error = command(c, id, message, flags, parameters);
+        error = command(id, message, flags, parameters);
     if (opened) {
-        const auto found = entries.find(id);
-        if (found != entries.end() && (error || found->second.device->mode() != kPlaying))
+        const auto found = _entries.find(id);
+        if (found != _entries.end() && (error || found->second.device->mode() != kPlaying))
             close(id);
-        else if (found != entries.end())
+        else if (found != _entries.end())
             found->second.closeAtEnd = true;
     }
     if (error || !device)
         return error;
     switch (message) {
     case kStatus: {
-        const uint32_t item = c.read32(parameters + 8);
-        const uint32_t value = c.read32(parameters + 4);
-        c.write32(parameters + 8, kTimeFormat);
-        device->command(c, kStatus, kItem, parameters);
-        return answer(statusText(type, item, value, c.read32(parameters + 4)));
+        const uint32_t item = _host.read32(parameters + 8);
+        const uint32_t value = _host.read32(parameters + 4);
+        _host.write32(parameters + 8, kTimeFormat);
+        device->command(kStatus, kItem, parameters);
+        return answer(statusText(type, item, value, _host.read32(parameters + 4)));
     }
     case kGetDevCaps: {
-        const uint32_t value = c.read32(parameters + 4);
-        return answer(c.read32(parameters + 8) == 4 ? typeName(value) : value ? "true" : "false");
+        const uint32_t value = _host.read32(parameters + 4);
+        return answer(_host.read32(parameters + 8) == 4 ? typeName(value) : value ? "true" : "false");
     }
     case kInfo:
-        return answer(c.string(room));
+        return answer(_host.string(room));
     case kWhere: {
         std::string rect;
         for (uint32_t i = 0; i < 4; ++i)
-            rect += (i ? " " : "") + std::to_string(int32_t(c.read32(parameters + 4 + i * 4)));
+            rect += (i ? " " : "") + std::to_string(int32_t(_host.read32(parameters + 4 + i * 4)));
         return answer(rect);
     }
     default:
@@ -527,4 +524,4 @@ uint32_t Mci::State::string(Cpu &c, const std::string &text, uint32_t out, uint3
     }
 }
 
-} // namespace reluva::x86
+} // namespace reluva::x86::mci
