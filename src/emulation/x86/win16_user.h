@@ -65,6 +65,19 @@ public:
     /** Asks the program to end, as closing its window does. */
     void close();
 
+    // What the rest of Windows uses.
+
+    // Called when the program asks for a message or the time: posts what has
+    // happened, and gives the milliseconds until something may again (-1:
+    // nothing will by itself).
+    std::function<int()> watch;
+    /** Puts a message in the program's queue, for a window or, with 0, for the program itself. */
+    void post(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
+    /** Lets time go by until something is so, or the program is ending, looking every few milliseconds. */
+    void waitUntil(const std::function<bool()> &so);
+    /** GetTickCount's answer; programs wait by asking for it over and over. */
+    uint32_t tickCount();
+
 private:
     using Arguments = Win16Process::Arguments;
 
@@ -252,7 +265,6 @@ private:
     // win16_input.cpp: messages, and who gets the input.
     uint32_t send(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t callProcedure(FarPointer procedure, uint16_t instance, const std::vector<uint16_t> &arguments);
-    void post(uint16_t window, uint16_t message, uint16_t word, uint32_t data);
     uint32_t dispatch(const Message &m);
     bool nextMessage(Message &m, uint16_t window, uint16_t first, uint16_t last, bool remove);
     bool waitMessage(Message &m, uint16_t window, uint16_t first, uint16_t last);

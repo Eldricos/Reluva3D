@@ -105,7 +105,7 @@ itself, with `WM_NCACTIVATE`.
 - **Checked by hand** with SimAnt for Windows (1.34, 1992): its title and
   new game, playing, its menus by mouse and keyboard, moving, scrolling,
   maximizing and minimizing its windows, saving a game and loading it, and
-  quitting. Its sound functions were faked.
+  quitting.
 - **Confidence:** published, unless marked.
 
 ## Used by

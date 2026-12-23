@@ -73,9 +73,10 @@ Reluva can host a Windows 3.1 game only if it's a Win32s program. The
 processor those run on is 32-bit and flat ([cpu.md](common/x86/cpu.md)).
 There is [one for 16-bit code](common/x86/cpu16.md) and
 [a loader](common/x86/ne-loader.md) for its programs, with
-[`KERNEL`](common/x86/win16.md) and
-[`USER` and `GDI`](common/x86/win16-windows.md) for the calls one game
-makes, but no 16-bit `MMSYSTEM`. Most games of the era are 16-bit, so either their engines are
+[`KERNEL`](common/x86/win16.md),
+[`USER` and `GDI`](common/x86/win16-windows.md) and
+[`MMSYSTEM`](common/x86/win16-multimedia.md) for the calls one game makes.
+Most games of the era are 16-bit, so either their engines are
 reimplemented, using phases 1 to 3, or they're hosted, which also needs
 phase 7.
 
@@ -182,6 +183,9 @@ Its steps, each ending in something tested:
    windows and drawing there are, with Pascal calls and far pointers. Done
    for what SimAnt calls ([page](common/x86/win16-windows.md)).
 5. **`MMSYSTEM`, `MSVIDEO`, `WING.DLL`, `DISPDIB.DLL`** over phases 3 to 6.
+   `MMSYSTEM` is done for what SimAnt calls
+   ([page](common/x86/win16-multimedia.md)); the others wait for a game
+   that needs them.
 6. **A real game:** SimAnt for Windows (Maxis, 1.34 of 1992). The calls it imports
    decide which are written first: 51 of `KERNEL`'s, 105 of `USER`'s, 32 of
    `GDI`'s, 5 of `SOUND`'s, and `MMSYSTEM`'s if it finds it. `reluva-tool

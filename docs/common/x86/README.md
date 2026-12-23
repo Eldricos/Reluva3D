@@ -17,6 +17,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [ne-loader.md](ne-loader.md) | Loading Windows 3.1's own programs and DLLs for it |
 | [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |
 | [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
+| [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |

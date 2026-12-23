@@ -159,10 +159,14 @@ private:
     void provideFiles();
     void provideProfiles();
     void provideMath();
+    void provideSpeaker();
 
     void initTask(Cpu16 &cpu);
     uint16_t makeEnvironment(const std::string &path);
     uint16_t loadLibrary(const std::string &path);
+    // Whether a path is that of a DLL of Windows' whose functions are given
+    // in C++: programs look for the file before they load it.
+    bool isGivenLibrary(const std::string &path) const;
     std::string moduleName(uint16_t handle);
 
     uint16_t globalRealloc(uint16_t handle, uint32_t size, uint16_t flags);

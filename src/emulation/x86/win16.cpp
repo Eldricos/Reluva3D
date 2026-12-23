@@ -67,6 +67,7 @@ Win16Process::Win16Process(Cpu16 &cpu) : _cpu(cpu), _memory(cpu), _loader(cpu, _
     provideFiles();
     provideProfiles();
     provideMath();
+    provideSpeaker();
 }
 
 Win16Process::~Win16Process() {
@@ -207,6 +208,12 @@ uint16_t Win16Process::loadLibrary(const std::string &path) {
     return m->instance;
 }
 
+bool Win16Process::isGivenLibrary(const std::string &path) const {
+    const size_t folder = path.rfind('\\') + 1;
+    return path.ends_with(".DLL") && path.substr(0, folder) == std::string(kSystemFolder) + "\\" &&
+           _loader.gives(moduleOfPath(path));
+}
+
 void Win16Process::provideModules() {
     provide("KERNEL", 49, "GetModuleFileName", {2, 4, 2}, [this](const Arguments &a) {
         const std::string name = moduleName(a.word(0));
@@ -259,6 +266,18 @@ void Win16Process::provideMath() {
         cpu.set16(Cpu16::AX, 0);
         return uint16_t(0);
     });
+}
+
+// SOUND plays notes on the PC's speaker, which there isn't.
+void Win16Process::provideSpeaker() {
+    constexpr uint32_t kNoDevice = 0xffff; // S_SERDVNA
+    const auto none = [](const Arguments &) { return kNoDevice; };
+    provide("SOUND", 1, "OpenSound", {}, none);
+    provide("SOUND", 2, "CloseSound", {}, none);
+    provide("SOUND", 3, "SetVoiceQueueSize", {2, 2}, none);
+    provide("SOUND", 4, "SetVoiceNote", {2, 2, 2, 2}, none);
+    provide("SOUND", 9, "StartSound", {}, none);
+    provide("SOUND", 10, "StopSound", {}, none);
 }
 
 } // namespace reluva::x86

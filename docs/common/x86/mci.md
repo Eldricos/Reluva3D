@@ -54,6 +54,11 @@ and "wait" doesn't wait.
 `mciSendCommandA` takes, by a table of each command's words
 (`src/emulation/x86/mci_command.cpp`), and the answer into words.
 
+The core knows a program only through `mci::Host`
+(`src/emulation/x86/mci_device.h`): its memory, clock, windows and files.
+`src/emulation/x86/mci_win32.cpp` is that for 32-bit programs, and
+[MMSYSTEM](win16-multimedia.md) for 16-bit ones.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's multimedia documentation: the
@@ -69,4 +74,5 @@ and "wait" doesn't wait.
 
 ## Used by
 
+- [Sound for 16-bit programs](win16-multimedia.md).
 - No engine yet.

@@ -20,7 +20,9 @@ device and the next. Pitch and speed can't be changed, and say so.
 
 ## How it works
 
-Each write copies the guest buffer to a `SoundQueue` for Reluva's mixer.
+Each write copies the guest buffer to a `SoundQueue` for Reluva's mixer
+(`src/emulation/x86/wave_playback.h`, which [16-bit
+programs](win16-multimedia.md) use too).
 The audio thread consumes the copy. A guest worker observes completed
 buffers, clears `WHDR_INQUEUE`, sets `WHDR_DONE` and delivers `WOM_DONE`.
 Reset empties the device and returns all pending buffers. The buffers of a

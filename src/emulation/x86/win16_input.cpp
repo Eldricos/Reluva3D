@@ -123,8 +123,28 @@ void Win16User::idle(bool wait) {
         }
         return;
     }
-    pump(wait, wait ? untilTimer() : 0);
+    const size_t posted = _posted.size();
+    const int next = watch ? watch() : -1;
+    int milliseconds = wait ? untilTimer() : 0;
+    if (next >= 0)
+        milliseconds = milliseconds < 0 ? next : std::min(milliseconds, next);
+    pump(wait && _posted.size() == posted, milliseconds);
     _ending = _cpu.isStopping();
+}
+
+void Win16User::waitUntil(const std::function<bool()> &so) {
+    constexpr int kEvery = 10;
+    while (pump && !_ending && !so()) {
+        if (watch)
+            watch();
+        pump(true, kEvery);
+        _ending = _cpu.isStopping();
+    }
+}
+
+uint32_t Win16User::tickCount() {
+    idle(false);
+    return now();
 }
 
 // In Windows' order: posted messages, input, the end, painting, timers.

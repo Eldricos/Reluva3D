@@ -281,7 +281,13 @@ bool Win16Process::dosFunction(uint8_t function) {
         return true;
     }
     case 0x43: { // attributes: they can be read, and setting them does nothing
-        const auto host = hostPath(_cpu.string(dsDx), false);
+        const std::string path = fullPath(_cpu.string(dsDx));
+        if (isGivenLibrary(path)) {
+            _cpu.set16(Cpu16::CX, kArchive);
+            give(0);
+            return true;
+        }
+        const auto host = hostPath(path, false);
         if (!host || !stdfs::exists(*host, ec)) {
             give(-kFileNotFound);
             return true;

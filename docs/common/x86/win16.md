@@ -5,8 +5,8 @@
 `src/emulation/x86/win16.h` (`x86::Win16Process`): a Windows 3.1 task for
 one 16-bit program, on [the 16-bit processor](cpu16.md) and with
 [the loader](ne-loader.md), with stand-ins for the functions it calls: here,
-`KERNEL` and DOS. `USER` and `GDI` have
-[a page of their own](win16-windows.md);
+`KERNEL` and DOS. [`USER` and `GDI`](win16-windows.md) and
+[`MMSYSTEM`](win16-multimedia.md) have pages of their own;
 [the plan](../../win31-media.md#hosting-16-bit-programs) says what's to
 come.
 
@@ -60,7 +60,7 @@ some programs read it without `LocalLock`.
   *(inferred)* from how Open Watcom's and Microsoft's C runtimes call it.
 - `common.unit.win16` starts a program built in the test, which ends itself,
   and calls each function by itself.
-- **Checked by hand** with SimAnt for Windows (1.34, 1992), which plays, but for
+- **Checked by hand** with SimAnt for Windows (1.34, 1992), which plays, with
   its sound ([what was tried](win16-windows.md#sources-and-checks)).
 - **Confidence:** published, unless marked.
 

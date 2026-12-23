@@ -391,10 +391,7 @@ void Win16User::provideMessages() {
             [this](const Arguments &a) -> uint32_t { return setTimer(a.word(0), a.word(1), a.word(2), a.dword(3)); });
     provide(12, "KillTimer", {2, 2},
             [this](const Arguments &a) -> uint32_t { return killTimer(a.word(0), a.word(1)); });
-    provide(13, "GetTickCount", {}, [this](const Arguments &) -> uint32_t {
-        idle(false); // programs wait by asking for it over and over
-        return now();
-    });
+    provide(13, "GetTickCount", {}, [this](const Arguments &) -> uint32_t { return tickCount(); });
 }
 
 void Win16User::provideWindows() {
