@@ -4414,8 +4414,43 @@ against loading one mode's saves in the other.
   successful attack by the Orion Pirate Cartels", sectors attacked by
   the Gorn, the Mirak and the Orions, and the empires ranked by
   economic points, the Federation first with 275.
-- Not yet seen: how the war goes over a long campaign, and what the
-  game does when an empire is gone from the map.
+- Played on, with a snapshot on the map before each choice:
+  - Only a hex next to the player's can be moved to; a click two away
+    does nothing. Moving into Klingon space offered two missions at
+    once, a Base Assault and a Patrol, each with FORFEIT. After that the
+    map refused any other move ("You are unable to move. You have
+    missions that must either be played or forfeited") until one was
+    played.
+  - SHIPYARD and SUPPLY are greyed out away from a friendly base. At
+    the base two hexes north-west, the shipyard sold F-DDs from 507
+    prestige up to an F-SB at 9,849. Its stock was different each time
+    it was opened from the same snapshot. With the prestige raised to
+    8,000 in the save, an F-BB, USS Vega, was bought (7,387). The
+    frigate was traded in for 172, which made Vega the flagship.
+  - The frigate alone lost a Patrol to IKV Fencer ("Devastating
+    Defeat", −75). Vega won one against IKV Two Fingers ("Astounding
+    Victory", 300), but lost a Base Assault: three warships (IKV
+    Doomslayer, Darkslayer and Savage) guarded the base, and Vega was
+    destroyed ("Unfortunately, you were unsuccessful in your attempt to
+    destroy the base", no prestige lost).
+  - Each time the flagship was lost, the player was back on the map at
+    the home base with a new ship of another class: after Vega the
+    dreadnought USS Cochrane (an F-DNH, trade-in value 2,041). Cochrane
+    won a Patrol against IKV Dragonslayer (300). It was then destroyed
+    in a Convoy Raid against IKV Dreadslayer and five armed freighters
+    (−75), and the heavy battle cruiser USS Hong Kong replaced it.
+    Whether the class is chosen by rank, by prestige or at random
+    wasn't traced.
+  - Left idle on the map for 400,000 frames, the stardate went from
+    2284.3 to 2360.3, about 9.6 every 50,000 frames. Nothing failed.
+    The NEWS page went on reporting sectors attacked, taken and lost
+    between the empires and the Orions, along with ambassadors killed,
+    plagues and anomalies found. The empires' economic ranks moved
+    only a little: the Federation fell from 275 to 205 and the Gorn
+    rose to first with 205 to 210. Every empire still held 135 or
+    more, so none was close to leaving the map.
+- Not yet seen: what the game does when an empire is gone from the map.
+  At the rate seen, that is far more play than a headless run gives.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
