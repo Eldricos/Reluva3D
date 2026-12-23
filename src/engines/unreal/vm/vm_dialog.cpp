@@ -11,6 +11,7 @@
 // off, then the line it leads to. See docs/engines/unreal/games/ds9fallen/systems/dialogue.md.
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/package.h"
@@ -1108,8 +1109,7 @@ void ScriptLevel::dialogTick(VmObject *input, float dt) {
     const bool noAction = flag(_levelInfo, "bNoActionLevel");
     const auto here = Vm::vectorOf(*prop(player, "Location"));
     const float playerHealth = num(player, "Health");
-    std::uniform_real_distribution<float> unit(0, 1);
-    auto frand = [&] { return unit(_barkRandom); };
+    auto frand = [&] { return random::unit(_barkRandom); };
     const NameId none = _vm.name("None");
 
     const std::vector<VmObject *> pawns = _actors;

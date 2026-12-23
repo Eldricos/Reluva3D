@@ -5,6 +5,8 @@
 
 #include "engines/idtech3/botlib/bot_chat.h"
 
+#include "common/random.h"
+
 #include <algorithm>
 #include <cctype>
 
@@ -498,7 +500,7 @@ void BotChat::initialChat(int handle, const std::string &type, int mcontext, con
                 if (!chosen || m.time < chosen->time)
                     chosen = &m;
         } else {
-            chosen = fresh[std::uniform_int_distribution<size_t>(0, fresh.size() - 1)(_random)];
+            chosen = random::pick(_random, fresh);
             chosen->time = now() + kRecentTime;
         }
         if (chosen)
@@ -566,7 +568,7 @@ bool BotChat::replyChat(int handle, const std::string &message, int mcontext, in
         if (fresh.empty())
             continue;
         best = &r;
-        bestMessage = fresh[std::uniform_int_distribution<size_t>(0, fresh.size() - 1)(_random)];
+        bestMessage = random::pick(_random, fresh);
         bestMatch = match;
     }
     if (!bestMessage)
@@ -686,7 +688,7 @@ void BotChat::replaceWeightedSynonyms(std::string &s, int context) {
     for (const Synonyms &list : _synonyms) {
         if (!(list.context & context))
             continue;
-        const float pick = std::uniform_real_distribution<float>(0, 1)(_random) * list.total;
+        const float pick = random::unit(_random) * list.total;
         if (pick <= 0)
             continue;
         float sum = 0;
@@ -771,7 +773,7 @@ bool BotChat::expand(std::string &out, const std::string &message, int mcontext,
                 ok = false;
                 break;
             }
-            out += (*list)[std::uniform_int_distribution<size_t>(0, list->size() - 1)(_random)];
+            out += random::pick(_random, *list);
             expanded = true;
         }
         if (out.size() >= kMessageSize) {

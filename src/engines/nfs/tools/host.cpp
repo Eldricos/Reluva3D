@@ -1447,7 +1447,8 @@ int cmdNfsMmxCheck(int argc, char **argv) {
             for (int k = 0; k < count; ++k) {
                 const uint32_t step = random() % 4 == 0 ? 0x10000 : 0x4000 + uint32_t(random() % 0x1c000);
                 const bool stereo = random() % 3 == 0;
-                std::vector<int16_t> s = realSamples(random(), random() % 20000, need(step) * (stereo ? 2 : 1));
+                const auto offset = random() % 20000;
+                std::vector<int16_t> s = realSamples(random(), offset, need(step) * (stereo ? 2 : 1));
                 Voice v = pcm(s, stereo ? 2 : 1, false);
                 const int volume = int(random() % 128);
                 const int pan = int(random() % 128);

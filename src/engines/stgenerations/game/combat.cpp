@@ -40,6 +40,24 @@ const uint32_t kAvoidMillis = ticks(0x5AF);
 const uint32_t kEndingMillis = 15000;
 const uint32_t kLifeSupportMillis = 30000;
 const int kStars = 1500;
+
+// The two below draw a statement each, as a call's arguments are worked out
+// in an order each compiler chooses.
+
+// A whole number from -range to range on each axis.
+Vec3 randomPoint(RandomSource &random, int range) {
+    const int z = (int)random.getRandomNumber(2 * range) - range;
+    const int y = (int)random.getRandomNumber(2 * range) - range;
+    const int x = (int)random.getRandomNumber(2 * range) - range;
+    return Vec3(x, y, z);
+}
+
+// `r` below, and as far to either side and ahead or behind.
+Vec3 pointBelow(RandomSource &random, double r) {
+    const double z = random.getRandomNumber(1) ? r : -r;
+    const double x = random.getRandomNumber(1) ? r : -r;
+    return Vec3(x, -r, z);
+}
 const int kStreaks = 7;
 
 // PROCEED's place on each COMBATn.BMP (table 0x548618).
@@ -321,9 +339,7 @@ bool SpaceCombat::load(int mission) {
     }
 
     for (int i = 0; i < kStars; i++) {
-        Vec3 star((int)_random.getRandomNumber(2000) - 1000, (int)_random.getRandomNumber(2000) - 1000,
-                  (int)_random.getRandomNumber(2000) - 1000);
-        _stars.push_back(star.normalized());
+        _stars.push_back(randomPoint(_random, 1000).normalized());
         _starTypes.push_back((int)_random.getRandomNumber(12));
     }
     for (int i = 0; i < kStreaks; i++)
@@ -588,8 +604,7 @@ void SpaceCombat::updateAi(Ship &ship, double dt) {
     // About to collide: swerve to a point beside and below the Enterprise.
     if (isCollisionImminent(ship, enterprise)) {
         if (ship.avoidUntil < _time) {
-            ship.waypoint = enterprise.position + Vec3(_random.getRandomNumber(1) ? 1100 : -1100, -1100,
-                                                       _random.getRandomNumber(1) ? 1100 : -1100);
+            ship.waypoint = enterprise.position + pointBelow(_random, 1100);
             ship.hasWaypoint = true;
             ship.avoidUntil = _time + kAvoidMillis;
         }
@@ -631,8 +646,7 @@ void SpaceCombat::runOff(Ship &ship) {
     const Ship &enterprise = _ships[0];
     double r = 2.0 * enterprise.cls->phaserRange;
     ship.fleeAt = _time + kFleeMillis;
-    ship.waypoint =
-        enterprise.position + Vec3(_random.getRandomNumber(1) ? r : -r, -r, _random.getRandomNumber(1) ? r : -r);
+    ship.waypoint = enterprise.position + pointBelow(_random, r);
     ship.hasWaypoint = true;
 }
 
@@ -749,9 +763,7 @@ void SpaceCombat::firePhasers(int shooter) {
         beam.to = targetIndex;
         beam.end = target.position;
         if (!hit) {
-            Vec3 off((int)_random.getRandomNumber(2000) - 1000, (int)_random.getRandomNumber(2000) - 1000,
-                     (int)_random.getRandomNumber(2000) - 1000);
-            beam.end = target.position + off.normalized() * (distance * 0.3 + target.radius * 2);
+            beam.end = target.position + randomPoint(_random, 1000).normalized() * (distance * 0.3 + target.radius * 2);
         }
         beam.time = 0;
         beam.colour = ship.effects == 'E'   ? 0xFFFF7020u

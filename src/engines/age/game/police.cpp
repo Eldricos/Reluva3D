@@ -7,6 +7,7 @@
 
 #include "audio/decode.h"
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/age/formats/race.h"
 
 #include <algorithm>
@@ -149,7 +150,7 @@ void Police::startPatrol(Cop &cop, float speedLimit) {
         const std::vector<uint32_t> ways = _lanes->waysOn(lane);
         if (ways.empty())
             break;
-        lane = int(ways[std::uniform_int_distribution<size_t>(0, ways.size() - 1)(_rng)]);
+        lane = int(random::pick(_rng, ways));
         from = 0;
     }
     if (path.size() < 2)

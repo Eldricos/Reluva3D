@@ -4,6 +4,7 @@
 #include "audio/directmusic.h"
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "common/riff.h"
 
 #include <algorithm>
@@ -621,9 +622,8 @@ void DmPerformance::choosePattern(int measure) {
     if (command) {
         if (command->groove > 0) {
             const int range = command->grooveRange & ~1;
-            p.groove = std::clamp(command->groove +
-                                      (range ? std::uniform_int_distribution<int>(-range / 2, range / 2)(_random) : 0),
-                                  1, 100);
+            p.groove =
+                std::clamp(command->groove + (range ? random::between(_random, -range / 2, range / 2) : 0), 1, 100);
         }
         switch (command->command) {
         case kCommandFill:
@@ -669,7 +669,7 @@ void DmPerformance::choosePattern(int measure) {
         }
     if (best.empty())
         return;
-    p.pattern = best[std::uniform_int_distribution<size_t>(0, best.size() - 1)(_random)];
+    p.pattern = random::pick(_random, best);
     p.measuresLeft = p.pattern->measures;
 }
 
@@ -716,9 +716,7 @@ void DmPerformance::addPattern(const DmStyle &style, const DmPattern &pattern, i
             } else {
                 const auto last = _variationState.find(key);
                 const int previous = last != _variationState.end() ? last->second : -1;
-                const auto pick = [&] {
-                    return choices[std::uniform_int_distribution<size_t>(0, choices.size() - 1)(_random)];
-                };
+                const auto pick = [&] { return random::pick(_random, choices); };
                 switch (ref.randomVariation) {
                 case 0:   // in order
                 case 2: { // in order from a random start
@@ -756,16 +754,16 @@ void DmPerformance::addPattern(const DmStyle &style, const DmPattern &pattern, i
             double tick = start + double(at - measure * measureTicks + n.offset);
             if (n.timeRange) {
                 const int r = actualRange(n.timeRange) / 2;
-                tick += std::uniform_int_distribution<int>(-r, r)(_random);
+                tick += random::between(_random, -r, r);
             }
             int duration = n.duration;
             if (n.durationRange) {
                 const int r = actualRange(n.durationRange) / 2;
-                duration += std::uniform_int_distribution<int>(-r, r)(_random);
+                duration += random::between(_random, -r, r);
             }
             int velocity = n.velocity;
             if (n.velocityRange)
-                velocity += std::uniform_int_distribution<int>(-n.velocityRange / 2, n.velocityRange / 2)(_random);
+                velocity += random::between(_random, -n.velocityRange / 2, n.velocityRange / 2);
             const int mode = n.playMode == kPartsMode ? playMode : n.playMode;
             const int key =
                 dmMusicToMidi(n.musicValue, mode, chordAt(p.segmentTick + double(at - measure * measureTicks)));

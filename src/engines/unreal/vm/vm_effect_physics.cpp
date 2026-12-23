@@ -9,6 +9,7 @@
 // known. See docs/engines/unreal/games/ds9fallen/systems/effects.md.
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/unreal/vm/vm_level.h"
 #include "engines/unreal/formats/actors.h"
 
@@ -95,7 +96,7 @@ std::mt19937 &random() {
     return r;
 }
 float frand() {
-    return std::uniform_real_distribution<float>(0, 1)(random());
+    return reluva::random::unit(random());
 }
 Vec vrand() {
     for (;;) {
@@ -499,7 +500,9 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
                 continue;
             set(mm, "Angle", f(mm, "Angle") - dt);
             if (!b(mm, "bUse") && f(mm, "Angle") < 0) {
-                trail(mm, frand() * f(mm, "Phase") * 0.25f, frand() * 0.6f, glow);
+                const float b = frand() * 0.6f;
+                const float a = frand() * f(mm, "Phase") * 0.25f;
+                trail(mm, a, b, glow);
                 setv(mm, "Velocity",
                      add(vec(mm, "Velocity"), {frand() * 30 - 15, frand() * 30 - 15, frand() * 30 - 15}));
                 set(mm, "Angle", 0.01f + 0.02f * frand());
@@ -908,7 +911,9 @@ void ScriptLevel::moveMultiMeshes(VmObject *actor, float dt) {
                 continue;
             set(mm, "Angle", f(mm, "Angle") - dt);
             if (!b(mm, "bUse") && f(mm, "Angle") < 0) {
-                trail(mm, 0.7f * frand() * f(mm, cinder ? "Use1" : "Phase"), 0.5f + 0.8f * frand(), 1);
+                const float b = 0.5f + 0.8f * frand();
+                const float a = 0.7f * frand() * f(mm, cinder ? "Use1" : "Phase");
+                trail(mm, a, b, 1);
                 set(mm, "Angle", 0.005f + 0.01f * frand());
             }
         }

@@ -10,6 +10,7 @@
 // actors, timers) is in vm_level.cpp, movement in vm_physics.cpp, The
 // Fallen's splines in vm_splines.cpp. See docs/engines/unreal/games/ds9fallen/systems/level.md.
 
+#include "common/random.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/game/collision.h"
 #include "engines/unreal/formats/dialog_table.h"
@@ -290,7 +291,7 @@ public:
     std::array<float, 3> pv(VmObject *a, const char *name);
     ///@}
     /** Heads or tails, from the barks' own random numbers. */
-    bool coinFlip() { return std::uniform_int_distribution<int>(0, 1)(_barkRandom) == 0; }
+    bool coinFlip() { return random::below(_barkRandom, 2) == 0; }
     /** Nothing in the world between the two places. */
     bool lineOfSight(VmObject *self, const std::array<float, 3> &from, const std::array<float, 3> &to);
     /**

@@ -9,6 +9,7 @@
 
 #include "engines/awe/attwn/puzzles.h"
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/awe/motoe/puzzles.h"
 
 #include "engines/awe/game/scene_page.h"
@@ -30,12 +31,6 @@ using motoe::TornLetter;
 namespace {
 
 constexpr float kDegree = 0.0174532924f;
-
-// The C library's rand() (MSVC's), as the game shuffles with it.
-int msvcRand(unsigned &seed) {
-    seed = seed * 214013u + 2531011u;
-    return int((seed >> 16) & 0x7fff);
-}
 
 bool isPicture(const std::string &file) {
     const std::string f = fs::toLower(file);
@@ -129,11 +124,11 @@ void ScenePage::openPuzzle(const std::string &kind) {
             } else {
                 int r;
                 do
-                    r = msvcRand(seed) % 20;
+                    r = random::msvcRand(seed) % 20;
                 while (places[size_t(r)].used || !t.pieces[size_t(r)]);
                 places[size_t(r)].used = true;
                 p.x = places[size_t(r)].x, p.y = places[size_t(r)].y, p.depth = places[size_t(r)].z;
-                p.roll = float(msvcRand(seed) % 4) * 90 * kDegree;
+                p.roll = float(random::msvcRand(seed) % 4) * 90 * kDegree;
             }
             _overrides[o] = p;
             if (!_state.tags.count("solved_tornletter"))
@@ -520,7 +515,7 @@ void ScenePage::puzzleClick(int x, int y) {
         } else if (!boxMovePossible(piece, arrow)) {
             return;
         } else if (boxMoveCorrect(piece, arrow)) {
-            playSound("slidepuzzle" + std::to_string(msvcRand(_puzzleSeed) % 3 + 1));
+            playSound("slidepuzzle" + std::to_string(random::msvcRand(_puzzleSeed) % 3 + 1));
             if (b.step == 9 && piece == 4 && arrow == 1) {
                 // Open (3.7), and the box's tags removed (0x43407d..0x4340e2),
                 // none written after: entered again, or a save made here
@@ -703,7 +698,7 @@ void ScenePage::puzzleAction(const std::string &word, const std::string &arg) {
             deg += 360;
         p.roll = deg * kDegree;
         saveTornPiece(_torn->selected);
-        playSound(msvcRand(_puzzleSeed) & 1 ? "paperpuzzle1" : "paperpuzzle2");
+        playSound(random::msvcRand(_puzzleSeed) & 1 ? "paperpuzzle1" : "paperpuzzle2");
         checkTornLetter();
         draw();
         return;

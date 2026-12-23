@@ -7,6 +7,7 @@
 // shows them).
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/unreal/vm/vm.h"
 
 #include "common/fs.h"
@@ -29,7 +30,7 @@ std::mt19937 &random() {
     return r;
 }
 float frand() {
-    return std::uniform_real_distribution<float>(0, 1)(random());
+    return reluva::random::unit(random());
 }
 
 Vec vec(const Value &v) {
@@ -350,8 +351,11 @@ void registerCoreNatives(Vm &vm) {
             c.args[k + 1] = V({ax[0][k], ax[1][k], ax[2][k]});
     });
     reg("RotRand", [=](NativeCall &c) {
-        c.result =
-            R(int32_t(random()() & 0xffff), int32_t(random()() & 0xffff), c.b(0) ? int32_t(random()() & 0xffff) : 0);
+        // A statement each, as a call's arguments are worked out in an order each compiler chooses.
+        const int32_t roll = c.b(0) ? int32_t(random()() & 0xffff) : 0;
+        const int32_t yaw = int32_t(random()() & 0xffff);
+        const int32_t pitch = int32_t(random()() & 0xffff);
+        c.result = R(pitch, yaw, roll);
     });
     reg("OrthoRotation", [=](NativeCall &c) {
         const Vec x = vec(c.args[0]);

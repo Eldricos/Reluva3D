@@ -11,6 +11,7 @@
 // isn't known. See docs/engines/unreal/games/ds9fallen/systems/effects.md.
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/actors.h"
@@ -30,7 +31,7 @@ std::mt19937 &random() {
     return r;
 }
 float frand() {
-    return std::uniform_real_distribution<float>(0, 1)(random());
+    return reluva::random::unit(random());
 }
 
 Vec add(const Vec &a, const Vec &b) {
@@ -212,7 +213,9 @@ void ScriptLevel::chainSparkUpdate(VmObject *spark) {
         const auto r3 = rotationAxes({rot[0], rot[1], rot[2]});
         const Vec ax[3] = {
             {r3[0][0], r3[0][1], r3[0][2]}, {r3[1][0], r3[1][1], r3[1][2]}, {r3[2][0], r3[2][1], r3[2][2]}};
-        Vec alter = add(mul(ax[1], frand() * 2 - 1), mul(ax[2], frand() * 2 - 1));
+        const float up = frand() * 2 - 1;
+        const float across = frand() * 2 - 1;
+        Vec alter = add(mul(ax[1], across), mul(ax[2], up));
         if (length(alter) > 0)
             alter = mul(normal(alter), f("Amplitude"));
         const Value *waves = prop(spark, "WaveLengths");
@@ -362,8 +365,9 @@ void ScriptLevel::sparkTick(VmObject *sparks, float seconds) {
         VmObject *mm = newCopy(_vm, sparks);
         if (!mm)
             break;
-        const Vec v = add(add(mul(x, f("Speed")), mul(y, (frand() * 2 - 1) * f("RangeWidth"))),
-                          mul(z, (frand() * 2 - 1) * f("RangeHeight")));
+        const float up = (frand() * 2 - 1) * f("RangeHeight");
+        const float across = (frand() * 2 - 1) * f("RangeWidth");
+        const Vec v = add(add(mul(x, f("Speed")), mul(y, across)), mul(z, up));
         const float life = std::max(0.05f, vary(f("SparkLife"), f("SparkLifeVariance")));
         set(mm, "Location", _vm.vectorValue(from[0], from[1], from[2]));
         set(mm, "Velocity", _vm.vectorValue(v[0], v[1], v[2]));

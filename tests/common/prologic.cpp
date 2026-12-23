@@ -6,6 +6,7 @@
 
 #include "audio/prologic.h"
 #include "common/maths.h"
+#include "common/random.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -145,11 +146,10 @@ void testNoDominance() {
     // Independent noise in Lt and Rt: nothing to steer, passive levels.
     ProLogicDecoder dec(kRate);
     std::mt19937 rng(1);
-    std::normal_distribution<float> n(0, 0.1f);
     std::vector<float> in(2 * kRate);
     std::vector<float> out(4 * kRate);
     for (float &v : in)
-        v = n(rng);
+        v = reluva::random::between(rng, -0.17f, 0.17f);
     dec.process(in.data(), out.data(), kRate);
     CHECK(dec.dominance() < 0.2);
     CHECK(dec.steering() == 0);

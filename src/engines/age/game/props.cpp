@@ -4,6 +4,7 @@
 #include "engines/age/game/props.h"
 
 #include "common/maths.h"
+#include "common/random.h"
 #include "engines/age/formats/bound.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/tune.h"
@@ -172,12 +173,11 @@ std::vector<PropPlacement> placeStreetProps(const AiRoadMap &roads, const std::v
                     const float u = std::clamp((t - at[i]) / span, 0.0f, 1.0f);
                     const Vec3 c = curb[i] + (curb[i + 1] - curb[i]) * u;
                     const Vec3 o = side.outerEdge[i] + (side.outerEdge[i + 1] - side.outerEdge[i]) * u;
-                    const float across = std::uniform_real_distribution<float>(
-                        kind.minLerp, std::max(kind.minLerp, kind.maxLerp))(random);
-                    const size_t model = std::uniform_int_distribution<size_t>(0, kind.models.size() - 1)(random);
+                    const float across = random::between(random, kind.minLerp, std::max(kind.minLerp, kind.maxLerp));
+                    const auto &model = random::pick(random, kind.models);
                     // Turned with its X axis away from the road: a street
                     // light's arm (along its -X) hangs over it.
-                    out.push_back({kind.models[model], c + (o - c) * across, flat(o - c)});
+                    out.push_back({model, c + (o - c) * across, flat(o - c)});
                 }
             }
         }
