@@ -26,6 +26,7 @@
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
+#include "engines/nfs/nfs2se/controls.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs2se/status_page.h"
 #include "engines/nfs/ui/page.h"
@@ -34,6 +35,7 @@
 #include <algorithm>
 #include <fstream>
 #include <iterator>
+#include <map>
 #include <optional>
 #include <set>
 #include <string>
@@ -261,12 +263,21 @@ public:
     // NFS III won't start without its CD: it looks for NFS3.EXE on each CD
     // drive and quits if none has it (0x4b6320). The host's drive D: is the
     // CD's files, where findFolders finds them, as the Play page starts it.
+    // NFS II SE's install leaves its tracks on the CD (install.win), and the
+    // game won't start a race without them; found as the game finds the CD.
     std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
                              const std::map<std::string, std::string> &settings) const override {
-        if (gameId != "nfs3" || !nfs::findFolders(dir, settings, "nfs3.exe").cd.empty())
+        if (gameId == "nfs3")
+            return nfs::findFolders(dir, settings, "nfs3.exe").cd.empty()
+                       ? "Need for Speed III won't start without its CD, and the CD's files aren't in this folder or "
+                         "in one beside it."
+                       : "";
+        const GameInfo *game = nfs::findGame(gameId);
+        if (!game || game->game != nfs::Game::kNfs2Se ||
+            !nfs::nfs2se::tracks(nfs::findFolders(dir, settings, game->executable)).empty())
             return {};
-        return "Need for Speed III won't start without its CD, and the CD's files aren't in this folder or in one "
-               "beside it.";
+        return "Need for Speed II SE reads its tracks from its CD as it runs, and no copy of the CD's files was found "
+               "in this folder or beside it.";
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
@@ -344,8 +355,13 @@ public:
 
     // NFS III's readme is in the install and on the CD (the same file); the
     // CD's Patch/README.txt, on its online updater, is in an import, which
-    // copies the CD whole (nfs3 PLAN.md, systems/net.md).
+    // copies the CD whole (nfs3 PLAN.md, systems/net.md). NFS II SE's set-up
+    // copies its readme (the CD's README.TXT, the same file) and Microsoft's
+    // licence for its software in the game beside the program (nfs2se
+    // research/first-survey.md); an import of the CD alone has the readme.
     std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId == "nfs2se")
+            return {{"readme.txt", "Readme", ""}, {"license.txt", "License", ""}};
         if (gameId != "nfs3")
             return {};
         return {{"readme.txt", "Readme", ""}, {"Patch/README.txt", "Patch Readme", ""}};
@@ -383,11 +399,30 @@ public:
         return verifyFiles(dir, checks);
     }
 
-    // The settings the game reads (ui/play_page.cpp, makePlayPage), for
-    // every NFS game and each: the first choice of each is what the
-    // engine does when it's set nowhere. The others (cdpath, serial, modem, broadcast,
-    // wheelpedals, glidedll, glideboard) name things of the machine's, and
-    // are set in reluva.ini.
+    // NFS III's alone: the picture's size is THRASH's (NFS II SE draws in
+    // software or on Glide), and only its network dialog has the choice
+    // positionalupdates sets (GameHost::choosePositionalUpdates).
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != "nfs3")
+            return {};
+        GameOption scale;
+        scale.key = "renderscale";
+        scale.label = "Picture Size";
+        scale.tooltip = "The game's 640x480 drawn at this many times its size on the GPU.";
+        scale.choices = {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}};
+        GameOption positional;
+        positional.key = "positionalupdates";
+        positional.label = "Positional Updates";
+        positional.tooltip =
+            "Network races with the game's positional updates (for slow links); every player needs the same.";
+        positional.choices = {{"off", "Off"}, {"on", "On"}};
+        return {scale, positional};
+    }
+
+    // The settings both games read (ui/play_page.cpp, makePlayPage): the
+    // first choice of each is what the engine does when it's set nowhere.
+    // The others (cdpath, serial, modem, broadcast, wheelpedals, glidedll,
+    // glideboard) name things of the machine's, and are set in reluva.ini.
     std::vector<GameOption> engineOptions() const override {
         auto choice = [](const char *key, const char *label, const char *tooltip,
                          std::vector<std::pair<std::string, std::string>> choices) {
@@ -404,9 +439,9 @@ public:
                    "Direct3D renderer; or its own Voodoo renderer runs on the Glide stand-in. Need for Speed "
                    "II SE: its 3dfx program on Glide, else its software program.",
                    {{"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Voodoo on Glide"}}),
-            choice("renderscale", "Picture Size", "The game's 640x480 drawn at this many times its size on the GPU.",
-                   {{"2", "2x"}, {"1", "1x"}, {"3", "3x"}, {"4", "4x"}}),
-            choice("texturefilter", "Textures", "Filtered as the game's renderers ask, or point-sampled.",
+            choice("texturefilter", "Textures",
+                   "Filtered as the game's renderers ask, or point-sampled: NFS III's in play, and the data viewer's "
+                   "pages.",
                    {{"bilinear", "Filtered"}, {"point", "Point-Sampled"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
@@ -422,10 +457,6 @@ public:
             choice("network", "Network Play",
                    "The game's network play over the machine's network. A race over a link can't be paused.",
                    {{"on", "On"}, {"off", "Off"}}),
-            choice("positionalupdates", "Positional Updates",
-                   "Network races with the game's positional updates (for slow links); every player needs the "
-                   "same.",
-                   {{"off", "Off"}, {"on", "On"}}),
             choice("movielines", "Movies' Black Lines", "The lines the game leaves black between a movie's.",
                    {{"fill", "Filled In"}, {"keep", "Kept"}}),
         };
@@ -439,7 +470,8 @@ public:
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;
             // NFS III's keys are in config.dat (nfs3/controls.h); NFS II SE's
-            // file isn't recorded well enough to write.
+            // are read from its own, which it writes only as it exits, and
+            // whose other records aren't known well enough to write.
             if (gameId == "nfs3") {
                 caps.nativeControls = NativeControls::kSynced;
                 // Split screen: player 2's bindings name a joystick of
@@ -447,16 +479,22 @@ public:
                 caps.localPlayers = 2;
             } else {
                 caps.nativeControls = NativeControls::kLimited;
-                caps.nativeControlsNotice = "Its Controls menu sets its keyboard keys and gives its actions to the "
-                                            "controller set up here; set those there.";
+                caps.nativeControlsNotice =
+                    "Its Controls menu sets its keyboard keys, and gives its actions to the controller set up "
+                    "here. A key set here is sent as the menu's; one changed in the menu counts here once the "
+                    "game has been left.";
             }
         }
         // NFS III's readme: it saves replays, ghosts, knockouts and
         // tournaments (.kot and .trn, by name: nfs3.exe's strings).
-        caps.resumeRestriction = gameId == "nfs3"
-                                     ? "The game keeps its own saved tournaments and knockouts, and loads them from "
-                                       "its own menus."
-                                     : "The game has no saved games to load.";
+        if (gameId == "nfs3")
+            caps.resumeRestriction = "The game keeps its own saved tournaments and knockouts, and loads them from "
+                                     "its own menus.";
+        else if (gameId == "nfs2se")
+            caps.resumeRestriction = "Its tournaments are saved and loaded in its own Load/Save menu; Reluva can't "
+                                     "start it in one.";
+        else
+            caps.resumeRestriction = "The game has no saved games to load.";
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         return caps;
     }
@@ -465,9 +503,8 @@ public:
         if (!gameplayCapabilities(gameId).actionBindings)
             return {};
         auto actions = nfs::PlayPage::inputActions();
-        if (gameId == "nfs3")
-            for (auto &action : nfs::nfs3::keyboardActions())
-                actions.push_back(std::move(action));
+        for (auto &action : gameId == "nfs3" ? nfs::nfs3::keyboardActions() : nfs::nfs2se::keyboardActions())
+            actions.push_back(std::move(action));
         return actions;
     }
 

@@ -115,7 +115,12 @@ Added later in November 2026, from the CD's `SETUP` folder: InstallShield
   `glide2x.dll`; whether `nfs2sen.exe` too isn't known.
 - **Also copied:** `patchw32.dll` and `patch.exe` (from
   `utility\patch.bin`), `dct.ini` (`[render] software=1`), the readme
-  and licence, and DirectX 5 from `redist\directx` if older.
+  and licence, and DirectX 5 from `redist\directx` if older. In the
+  English install studied (December 2026) they are `readme.txt`, the
+  same file as the CD's `README.TXT` (by its MD5), the manual's
+  addendum; and `license.txt`, Microsoft's licence for its software in
+  the game (DirectX). The CD's `EAHELP.HLP` is EA's support help, a
+  Windows Help file, which nothing here opens.
 
 ## Sources to check against
 

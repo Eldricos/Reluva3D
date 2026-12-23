@@ -463,6 +463,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"idtech3", "stvef"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
+                                                            {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"stgenerations", "stgenerations"},
@@ -484,7 +485,7 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);
-        CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
+        CHECK(nfs->documents("nfs2se").size() == 2);
     }
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
