@@ -3,6 +3,8 @@
 
 // Small self-contained tests for common/.
 
+#include "audio/aiff.h"
+#include "audio/ima4.h"
 #include "audio/decode.h"
 #include "audio/mixer.h"
 #include "audio/compressed.h"
@@ -55,6 +57,7 @@
 #include "common/inflate.h"
 #include "common/installshield.h"
 #include "common/wise.h"
+#include "tests/support/big_endian_writer.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/test.h"
@@ -1854,11 +1857,54 @@ static void testMixerPause() {
     CHECK(out[0] == 1 && !m.allPaused());
 }
 
+static void testAiff() {
+    using Bytes = std::vector<uint8_t>;
+    using Writer = test::BigEndianWriter;
+    const auto file = [](const char *form, const Bytes &format, const Bytes &sound) {
+        const auto chunk = [](const char *name, const Bytes &contents) {
+            return Writer().tag(name).u32(uint32_t(contents.size())).add(contents).data;
+        };
+        return chunk("FORM", Writer()
+                                 .tag(form)
+                                 .add(chunk("COMM", format))
+                                 .add(chunk("SSND", Writer().u32(0).u32(0).add(sound).data))
+                                 .data);
+    };
+    // 22050 as an 80-bit number: 0x5622 at 2 to the 14th.
+    const auto format = [](int channels, uint32_t frames, int bits) {
+        return Writer().u16(channels).u32(frames).u16(bits).u16(0x400d).u32(0xac440000).u32(0).data;
+    };
+    audio::Sound sound;
+    CHECK(!audio::decodeSound(file("AIFF", format(2, 2, 16), Writer().u16(1).u16(-1).u16(300).u16(-300).data), sound));
+    CHECK(sound.rate == 22050 && sound.channels == 2 && sound.samples == std::vector<int16_t>({1, -1, 300, -300}));
+    CHECK(!audio::decodeAiff(file("AIFF", format(1, 2, 8), {1, 0xff}), sound));
+    CHECK(sound.samples == std::vector<int16_t>({256, -256}));
+
+    // A packet starting at 128, step index 0: code 7 adds 11, then nothing is added.
+    Bytes packet(audio::kIma4PacketBytes);
+    packet[1] = 0x80;
+    packet[2] = 0x07;
+    const Bytes compressed = Writer().add(format(1, 1, 16)).tag("ima4").u16(0).data;
+    CHECK(!audio::decodeAiff(file("AIFC", compressed, packet), sound));
+    CHECK(sound.frames() == audio::kIma4PacketSamples && sound.samples[0] == 128 + 11);
+    // The next packet's header rounds where the first left off (139, step index 0) down to 128.
+    Bytes second = packet;
+    second[2] = 0;
+    std::vector<int16_t> samples;
+    packet.insert(packet.end(), second.begin(), second.end());
+    audio::decodeIma4(packet.data(), packet.size(), 1, samples);
+    CHECK(samples.size() == 128 && samples[64] == samples[63]);
+    Bytes other = compressed;
+    other[18] = 'x';
+    CHECK(audio::decodeAiff(file("AIFC", other, packet), sound) && audio::decodeAiff(Bytes(50), sound));
+}
+
 static const reluva::test::Suite
     kAudioSuite("common.unit.audio",
                 {
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
+                    {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
