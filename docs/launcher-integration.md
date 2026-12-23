@@ -20,10 +20,10 @@ say why in the game's docs where the launcher doesn't say it already.
 
 | Feature | Hook or file | Default | Needed |
 |---|---|---|---|
-| [Game details](#game-details) | `metadata/<game-id>.ini` | None: the details panel is blank | Always |
+| [Game details](#game-details) | `metadata/<game-id>.ini` | Facts shown as *Unknown*, compatibility as *Not assessed* | Always |
 | [Icon](#icon) | `iconCandidates` | A generated icon | Always, where the game has one |
 | [Name and window title](#name-and-window-title) | `titleInfo` | The detection description | Always |
-| [Settings For](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
+| [Several games](#several-games) | `runsSeveralGames` | One game | Engines made for several games |
 | [Discs Needed](#discs-needed) | `missingParts` | Playable from anywhere | Games that can't be played, or finished, without files on their CDs |
 | [Missing content](#missing-content) | `missingContent` | Nothing missing | Games that can be played, with less, without files on their CDs |
 | [Import, patches and expansions](#import-patches-and-expansions) | `planImport`, `addToImport`, `addons` | Unsupported | Games with installers or add-ons |
@@ -37,7 +37,7 @@ say why in the game's docs where the launcher doesn't say it already.
 | [Remapping controls](#remapping-controls) | `inputActions`, `actionBindings` | No Game Controls | Always: every control, to any input |
 | [The game's own controls](#the-games-own-controls) | `nativeControls` | Unreviewed | Every playable game |
 | [Players and driving devices](#players-and-driving-devices) | `localPlayers`, `drivingControls` | One player, no wheel devices | Two-player and driving games |
-| [Joystick events](#joystick-events) | `joystickEventMode` | Raw events | Games reading joystick events |
+| [Joystick events](#joystick-events) | `joystickEventMode` | Unspecified: raw events, and the launcher warns of possible overlaps | Games reading joystick events |
 | [Display, mouse, sound and screenshots](#display-mouse-sound-and-screenshots) | `System` | Shared | Checked, not implemented |
 | [Tests that list every game](#tests-that-list-every-game) | `tests/gui/library_maintenance.cpp` | | Always |
 
@@ -86,10 +86,11 @@ the installed expansion, and the version and language where known.
 ### Several games
 
 `runsSeveralGames()` returns true for an engine made to run more than one
-game, whether Reluva has the others yet or not (id Tech 3, Unreal Engine 1).
-Only then does Settings offer *All <engine> Games*; an engine named for its
-one game leaves it false. *engines with several games* fails an engine with
-two games' metadata that says it runs one.
+game, whether Reluva has the others yet or not (id Tech 3, Unreal Engine
+1). Only then does Settings' *Settings For* list offer *All <engine>
+Games*; an engine named for its one game leaves it false. *engines with
+several games* fails an engine with two games' metadata that says it runs
+one.
 
 ### Files left on the CD
 
@@ -157,20 +158,24 @@ the CD, not broken, and how to get it.
 - `planImport(source)`: the games in an installer or CD that can be copied
   into a folder of their own. One plan for each install language, the
   default first; the launcher offers a choice when there are two or more.
-  Set `ImportPlan::incomplete` while something the game can't play without
-  is missing.
-- `addToImport(plan, file, message)`: adds a patch or a disc to a plan,
-  or says why the file isn't one the engine knows.
+  While something the game can't play without is missing,
+  `ImportPlan::incomplete` says what, as a sentence for the player, and
+  Import Game waits for it; empty, the import can go ahead.
+- `addToImport(plan, file, message)`: adds a patch, an expansion or a disc
+  to a plan, or says why the file isn't one the engine knows. Import Game
+  uses it, and so do *Apply Patch...* and *Add Expansion...* on a game
+  already in the library.
 - `addFolderToImport(plan, from, to, skip, take)` (`common/detection.h`)
   adds a folder's files, keeping the spelling of folders the plan has
   already, for an install and its CD merged into one folder. The games
   using it are in
   [Import for more games](gameplay-integration.md#import-for-more-games).
-- `addons(gameId, dir)`: whether the latest official patch and the
-  expansion are `kUnsupported`, `kAvailable` or `kInstalled`, from the
-  files' signatures, never from settings or descriptions, and checked
-  again after an import, patch or expansion. Discs that complete the base
-  game are not expansions.
+- `addons(gameId, dir)` only reports; `addToImport` does the applying. It
+  says whether the latest official patch and the expansion are
+  `kUnsupported` (Reluva can't add it), `kAvailable` (it can, and it isn't
+  there) or `kInstalled`, from the files' signatures, never from settings
+  or descriptions, and checked again after an import, patch or expansion.
+  Discs that complete the base game are not expansions.
 - An import or patch that fails or is stopped puts the game back as it
   was; that is the launcher's, not the engine's.
 
@@ -198,10 +203,10 @@ viewer, or says where the game shows the document itself. Tested by
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
-- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of
-  the Federation, Elite Force, Jedi Knight, Mysteries of the Sith, New
-  Worlds and Ultimate Yahtzee. What other games ship and why it isn't
-  offered is in
+- Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
+  Federation, Elite Force, Jedi Knight, LEGO Alpha Team, Mysteries of the
+  Sith, Need for Speed III, New Worlds and Ultimate Yahtzee. What other
+  games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves
@@ -214,10 +219,12 @@ size and hash where detection knows the release whole, and archives that
 open and read back. Name each file at fault. Keep it read-only and safe on
 a worker thread; it also checks a copy when a game is moved.
 
-Every engine tests it on its made-up install with
-`test::checkVerifyGameFiles`
-([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)), and
-*verify an empty folder* checks it finds nothing in an empty one.
+Test it on the engine's made-up install with `test::checkVerifyGameFiles`
+([DEVELOPMENT.md](DEVELOPMENT.md#adding-them-to-a-new-engine)): a whole
+install passes, and a missing file and a damaged archive are each named.
+*verify an empty folder* checks it finds nothing in an empty one. Three
+engines have tests of their own instead: `sith`'s checks the same, but
+`yahtzee`'s and `newworlds`' don't yet check that a whole install passes.
 
 ### Saves and backups
 
@@ -259,8 +266,9 @@ load. Never write to a save to resume it. See
 
 `maximumSafeFps` and `minimumSafeFps`: the range the shared frame cap may
 use, only where the game's simulation and input stay right at every rate
-in it. Zero offers no cap. A cap doesn't fix physics tied to the frame
-rate; test both VSync settings, low rates and the maximum.
+in it. A `maximumSafeFps` of zero, the default, offers no cap;
+`minimumSafeFps` is 30 unless set. A cap doesn't fix physics tied to the
+frame rate; test both VSync settings, low rates and the maximum.
 
 ## Controls
 
@@ -385,18 +393,23 @@ F11/F12, Ctrl+F5 and Alt+Enter are the launcher's.
   (`axis:4`, `axis:5`) and the clutch as `GamepadState::clutch`; forces go
   to `System::setGamepadForce`.
 - The transmission settings (`settings::transmissionProfile` in
-  `src/common/settings.h`) are read by NFS only so far; a second driving
-  game reads them itself, and the launcher's notes about them, written
-  for NFS in `src/gui/launcher_settings.cpp`, need extending.
+  `src/common/settings.h`) are read by the engine: `nfs` and `age`
+  (Midtown Madness 2) do, for player 1. Another driving engine reads them
+  itself, and is added to the engines `src/gui/launcher_settings.cpp`
+  names; until then the launcher says it doesn't use them.
 - See [Controller assignments](gameplay-integration.md#controller-assignments-players-and-driving-devices).
 
 ### Joystick events
 
-`joystickEventMode`: `kRaw` for a game reading SDL's joystick events as
-they come; `kNormalized` once it calls `System::setRawJoystickEvents(false)`
-and takes calibrated events instead (with `joystickEventPlayers` and
+`joystickEventMode` tells the launcher which joystick events the game
+takes, so Game Controls can tell when two bindings are the same input.
+Left at `kUnspecified`, it can only warn of a *possible* overlap. Set
+`kRaw` for a game reading SDL's joystick events as they come;
+`kNormalized` once it calls `System::setRawJoystickEvents(false)` and
+takes calibrated events instead (with `joystickEventPlayers` and
 `System::setJoystickEventPlayers(2)` for two). Don't calibrate them again.
-See [Action bindings and controller profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
+See [Action bindings and controller
+profiles](gameplay-integration.md#action-bindings-and-controller-profiles).
 
 ## Display, mouse, sound and screenshots
 
