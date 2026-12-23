@@ -165,12 +165,15 @@ void engineTest(const std::filesystem::path &tmp) {
         put32(movie, 4);
         for (const char c : std::string("AVI "))
             movie.push_back(uint8_t(c));
-        test::writeFile(copy / "Video" / "intro01.avi", movie);
+        test::writeFile(copy / "Video" / "artech.avi", movie);
         return copy;
     };
+    // Discs Needed: an install has no movies; one movie isn't all.
+    rec.add("discs.install", engine->missingParts("wof2003", install, {}));
+    rec.add("discs.one-movie", engine->missingParts("wof2003", whole("movies"), {}));
     test::checkVerifyGameFiles("artech", "wof2003", whole("verify1"), "Data/Vanna.dat", "Data/menus.dat",
                                "Regular.bin");
-    test::checkVerifyGameFiles("artech", "wof2003", whole("verify2"), "Bonus.bin", "Video/intro01.avi",
+    test::checkVerifyGameFiles("artech", "wof2003", whole("verify2"), "Bonus.bin", "Video/artech.avi",
                                "Data/wheel.dat");
 
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/artech/data/engine-record.txt", "artech.engine",

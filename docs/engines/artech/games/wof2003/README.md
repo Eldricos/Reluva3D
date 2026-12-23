@@ -40,9 +40,10 @@ same. Not yet compared with recordings of the original
 Choose **Import Game...** in the launcher and the CD, or a copy of it
 (the folder with `data1.hdr`): Reluva takes the program out of the CD's
 setup and copies the puzzles, the `Data` folder and the movies beside
-it, 604 MB, and adds the game to the launcher. **Add Game...** also
-takes the folder the game was installed to, but its setup leaves the
-movies on the CD, so import the CD to have them. Then start it: the
+it, 604 MB, and adds the game to the launcher. **Add Game...** on the
+folder the game was installed to asks for the CD too (*Discs Needed*):
+its setup leaves the movies on the CD, and without them a game can't be
+finished. *Add Disc...* then imports the install with the CD's movies. Then start it: the
 window holds the mouse, as the game reads its movement and draws its
 own pointer; Ctrl+F5 goes back to the launcher. What the game writes
 (its settings and players) goes to the game's save folder.
@@ -63,8 +64,8 @@ What the launcher offers for it, item by item from the
 | Remapping controls | Game Controls: the pointer, Click, Skip or Pause, Enter and Roll Credits Faster; letters, digits, Space and Backspace are typing, and aren't listed ([hosting.md](systems/hosting.md#in-reluva)) |
 | The game's own controls | Launcher only: its Options have the turn's time and the sound, no keys |
 | Several games | Yes: the engine is meant for Artech's family of games |
-| Discs Needed, missing content | Not yet decided: an install has no movies, and how the game goes without them hasn't been tried |
-| Import, patches and expansions | Imported from its CD; no patch, expansion or other language is known |
+| Discs Needed | An install has no movies, and without them a game never gets past its WINNER screen: Add Game asks for the CD, and imports the install with it ([game-files.md](systems/game-files.md#in-reluva)) |
+| Import, patches and expansions | Imported from its CD, or from an install with its CD added; no patch, expansion or other language is known |
 | Options | None: the game's own Options screen has its choices |
 | Documents | `ReadMe.txt` and `License.txt` |
 | Players and driving devices | One set of controls: up to three people take turns with the mouse and keyboard |

@@ -179,8 +179,8 @@ would fail later, and leads them to a copy that works.
   being played, or finished: Harbinger starts from disc 1, but reads its
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
-- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight
-  and Mysteries of the Sith. The rules
+- **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
+  Mysteries of the Sith and Wheel of Fortune 2003. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 

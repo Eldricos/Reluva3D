@@ -14,7 +14,8 @@
 # build's output folder.
 #
 # Each step runs reluva-tool's artech commands on the game:
-#   release   what the game is (detect)
+#   release   what the game is (detect), Verify Game Files and what's
+#             missing (verify)
 #   archives  the three data archives' tables (dat-list)
 #   puzzles   Regular.bin's and Bonus.bin's puzzles (puzzles)
 #   movies    every movie decoded (movies)
@@ -249,6 +250,9 @@ set(solo_play
 
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
+    # Verify Game Files, and nothing said to be missing: every file there
+    # and whole, the movies too.
+    record_run(verify "all there and whole" artech verify "${game_dir}")
 elseif(STEP STREQUAL "archives")
     foreach(archive menus wheel Vanna)
         file(GLOB found "${game_dir}/Data/${archive}.dat")

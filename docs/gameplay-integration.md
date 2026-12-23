@@ -2065,7 +2065,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Five games are:
+library as it is. Six games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2093,6 +2093,12 @@ library as it is. Five games are:
   Asked for while a copy of either CD isn't found where the engine finds
   them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
   folder (an import's `cd1/` and `cd2/`) or beside it.
+- **Wheel of Fortune 2003** plays its 225 movies from its CD, which its
+  setup leaves them on, and without them a game never gets past its
+  WINNER screen, nor is it kept
+  ([game-files.md](engines/artech/games/wof2003/systems/game-files.md#in-reluva)).
+  A folder passes with all of them in its `Video/`: an import, or an
+  install with them copied in.
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2107,7 +2113,8 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
   CDs' files are in it; for LEGO Island, until the game's own files and
   the CD's scripts are; for Harbinger, until both CDs are; for Jedi
   Knight, until CD 2 is, and for Mysteries of the Sith until Jedi Knight's
-  CD 2 is (CD 1 or the game's own CD is what the import starts from). The reason is shown under the plan's notes and on
+  CD 2 is (CD 1 or the game's own CD is what the import starts from); for
+  Wheel of Fortune 2003, until every movie its CD's header lists is. The reason is shown under the plan's notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,

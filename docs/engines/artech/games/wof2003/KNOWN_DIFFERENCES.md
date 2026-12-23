@@ -24,4 +24,9 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **Game Controls:** the pointer, its button, Escape, Enter and Up can be
+  bound to other keys, buttons or a controller, whose stick moves the
+  pointer; the original takes only the mouse and keyboard
+  ([hosting.md](systems/hosting.md#in-reluva)).
+- **Held while away:** the game stops while the window hasn't the focus,
+  its clocks with it ([hosting.md](systems/hosting.md#in-reluva)).

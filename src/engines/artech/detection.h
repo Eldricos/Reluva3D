@@ -30,11 +30,27 @@ std::vector<DetectedGame> detectGames(const std::string &engineId, const std::fi
 std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
 
 /**
+ * Why the game in `dir` can't be finished: the movies, which the CD's
+ * setup leaves on the CD, when Video/ lacks any of the CD's 225. Empty
+ * when they're all there.
+ */
+std::string missingParts(const std::filesystem::path &dir);
+
+/**
  * Wheel of Fortune 2003 from its CD (`source` holding data1.hdr): the files
  * its setup installs, and the movies and data it leaves on the CD, all in
- * one folder the game runs from without the CD. None if `source` isn't
- * the game's CD.
+ * one folder the game runs from without the CD. Or from an install, its
+ * files, the plan incomplete until the CD is added (addToImport). None if
+ * `source` is neither.
  */
 std::vector<ImportPlan> planImport(const std::string &engineId, const std::filesystem::path &source);
+
+/**
+ * Adds the CD in `source` to a plan: the files the plan hasn't yet, the
+ * movies among them. False, with why in `message`, if it isn't the game's
+ * CD or adds nothing.
+ */
+bool addToImport(const std::string &engineId, ImportPlan &plan, const std::filesystem::path &source,
+                 std::string &message);
 
 } // namespace reluva::artech

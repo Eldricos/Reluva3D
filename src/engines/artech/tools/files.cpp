@@ -8,6 +8,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/artech/detection.h"
 #include "engines/artech/formats/dat.h"
 #include "engines/artech/formats/puzzles.h"
 #include "engines/artech/formats/uap.h"
@@ -219,6 +220,24 @@ int cmdMovies(int argc, char **argv) {
     return failed ? 1 : 0;
 }
 
+// Verify Game Files, as the launcher runs it, and what it says is missing.
+int cmdVerify(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool artech verify <game folder>\n");
+        return 2;
+    }
+    const std::filesystem::path dir = argv[2];
+    const std::vector<reluva::FileCheck> checks = reluva::artech::gameFileChecks(dir);
+    const std::string missing = reluva::artech::missingParts(dir);
+    std::printf("discs needed: %s\n", missing.empty() ? "no" : missing.c_str());
+    if (reluva::Error e = reluva::verifyFiles(dir, checks)) {
+        std::printf("%s\n", e.message.c_str());
+        return 1;
+    }
+    std::printf("%zu files checked, all there and whole\n", checks.size());
+    return 0;
+}
+
 const Commands kCommands("artech",
                          {
                              {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
@@ -228,6 +247,10 @@ const Commands kCommands("artech",
                              {"movies", "<Video folder> [output folder]",
                               "decode every frame of every movie in a folder", cmdMovies},
                              {"puzzles", "<puzzle file>", "list Regular.bin's or Bonus.bin's puzzles", cmdPuzzles},
+                             {"verify", "<game folder>",
+                              "Verify Game Files: each file the game needs, and whether it's whole; and whether "
+                              "its CD is needed",
+                              cmdVerify},
                          });
 
 } // namespace

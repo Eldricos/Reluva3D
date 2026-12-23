@@ -10,7 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `artech.unit.detection` | Recognising Wheel of Fortune 2003 by its files' names as an unknown release; importing it from a CD laid out as the English one (an InstallShield 6 header, the program in a cabinet, the rest loose, one movie missing), and recognising the import; refusing a CD without its data and another game's cabinet |
+| `artech.unit.detection` | Recognising Wheel of Fortune 2003 by its files' names as an unknown release; importing it from a CD laid out as the English one (an InstallShield 6 header, the program in a cabinet, the rest loose, one movie missing, which holds the import back), and recognising the import; the import without its movies needing the CD, planned as an install, the CD added to it (another folder refused, the same CD twice adding nothing); the CD with every movie complete; refusing a CD without its data and another game's cabinet |
 | `artech.unit.controls` | Game Controls: the actions declared, each with defaults; the mouse, Escape, Enter, Up, a letter, Space and the right button passed on by default; Click and Enter rebound, their own inputs then not passed on; a stick moving the pointer as the mouse's movement and its button clicking; nothing moved by a stick held at the start; keys held let go when the focus goes |
 | `artech.unit.formats` | Data archives: the header and table, entries unpacked from a file, other names and versions and cut tables refused; UAP sprites of kinds 6 and 5, their colours and alpha, and bad ones refused; puzzles: the board's rows, the solution, the category and the Bonus Question's answers |
 
@@ -25,7 +25,9 @@ played: its screens and sound against its record
 with the Bonus Round's puzzles, Vanna's archive and a movie added
 (`test::checkVerifyGameFiles`): whole, they pass; without `Data/Vanna.dat`
 and with `Data/menus.dat` overwritten, and without `Bonus.bin` and with
-`Video/intro01.avi` overwritten, each file is named and no other.
+`Video/artech.avi` overwritten, each file is named and no other. And
+Discs Needed's reason, for the install (no movies) and for a copy with
+one movie of the 225, in the record.
 
 The launcher's own tests (`gui.unit.library_maintenance`) take it
 through its metadata, icon, name, documents, controls group and
@@ -280,3 +282,4 @@ compared on so far:
 | December 2026 | English CD, imported | Linux | Items 21 to 24 of the list left, read in the code and checked on every file: an entry named by its archive's number (1 to 3, as opened) and its own; the sequences' parts and their lengths, every one of the 1,220 walked to its end, each bitmap's and sound's entry a sprite or a wave; the sprites' palette from offset 16 for every kind, the colours stored times alpha (none of 653,962 above it), so `decodeUap` now divides it out; the puzzle files' 42-byte header and the record length in it, the parser following it, `puzzles` and `archives` passed again; ten of Vanna's category lines matched to their names by a speech recogniser |
 | December 2026 | English CD, imported | Linux, `reluva` on a virtual display (Xvfb) | The window's focus taken away for 20 seconds during the first intro movie, and given back: the program held, its movies taking 12 seconds to the main menu as with the focus left alone ([hosting.md](systems/hosting.md#in-reluva)); the window black while away |
 | December 2026 | English CD, imported | Linux, `reluva` on a virtual display (Xvfb) | Game Controls' defaults and a binding: Escape during the intro movies going to the main menu within 3 seconds; with Skip or Pause bound to Q in the game's settings, Escape doing nothing and Q the same. No controller was at hand: a stick's pointer and button are `artech.unit.controls`' |
+| December 2026 | English CD, imported, and the install from it | Linux | Discs Needed: a copy of the import without `Video/` run on a fixed clock, twice, through `solo-out`'s Solo Game: each movie's "Video Warning" answered, the game played to its end, WINNER from about 250 seconds to 400, a click, Escape and Enter doing nothing, and no game kept in `wheel.ini` ([game-files.md](systems/game-files.md#in-reluva)). `reluva-tool artech verify` on the import (231 files whole, no CD needed) and on the install (its 6 files whole, the CD needed); `reluva-tool import` on the install, its 8 files, waiting for the CD. The `release` step's record has Verify Game Files' answer |

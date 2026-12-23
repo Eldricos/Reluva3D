@@ -62,8 +62,12 @@ program has too.
 - **Recognised:** a folder holding `Wheel3.exe` and `Data/wheel.dat`
   (any case) with those signatures is the English release; with only
   the names, and `Data/menus.dat`, it's "Wheel of Fortune 2003 (unknown
-  release)". An install is recognised too, but has no movies: import the
-  CD for those. In `src/engines/artech/detection.cpp` (`detectGames`).
+  release)". In `src/engines/artech/detection.cpp` (`detectGames`).
+- **Discs Needed** (`missingParts`): an install is recognised, but has no
+  movies, and the launcher won't add it as it is: without them a game
+  never gets past its WINNER screen, nor is it kept (below). It asks for
+  the CD instead, and imports the install with it. A folder with all 225
+  movies in `Video/` passes.
 - **Imported** from the CD, or a copy of it, the folder holding
   `data1.hdr` (`planImport`): the files of the groups Program Executable
   Files, Questions, Videos, Data Files and Help Files, but for
@@ -73,8 +77,27 @@ program has too.
   header lists but the copy doesn't have is left out, and the import says
   which. The release is the English one when the cabinet's program has
   the size and MD5 in [Telling the release apart](#telling-the-release-apart).
-- `reluva-tool import <CD folder> [destination folder]` shows what an
-  import takes, and does it.
+- **Imported from an install** (`planImport`, `addToImport`): its own
+  files, then, once the CD is added, the CD's that the install hasn't,
+  the movies among them; the install's program is kept, so nothing comes
+  out of the cabinet. From the CD alone, or with the install, the import
+  waits (`ImportPlan::incomplete`) while a movie the CD's header lists
+  isn't in the copy: the game can't be finished without them.
+- **Without its movies**, as seen in a copy of the import without
+  `Video/`, run on a fixed clock: the program puts up a "Video Warning"
+  box for each movie it can't open (`LE_SEQNCR_GetAVIFileCharacteristics:
+  Unable to open video file named ""`), which Reluva answers with its
+  default button, Continue, and goes on: the main menu, a Solo Game's
+  set-up, its board and turns. But when the game ended, the turns left
+  alone as in the `solo-out` step, WINNER came up at about 250 seconds
+  and was still there at 400, a click, Escape and Enter there doing
+  nothing, and `wheel.ini` kept no game completed; with the movies,
+  `solo-out` reaches the main menu within its 376 seconds, the game kept
+  (*seen, not traced*). The original never gets this far: without its
+  CD it asks for it at the start ([hosting.md](hosting.md)).
+- `reluva-tool import <CD or install folder> [destination folder]` shows
+  what an import takes, and does it. `reluva-tool artech verify <game
+  folder>` runs Verify Game Files, and says whether the CD is needed.
 - **Verify Game Files** (`gameFileChecks`): the program, both puzzle
   files and the three archives, each by its size and MD5 where the
   folder is the English release, else only there; each archive's table

@@ -1,1 +1,2 @@
 release: Wheel of Fortune 2003 (English) (en, windows)
+verify: 3e7bae5d73b7ff5c | 231 files checked, all there and whole

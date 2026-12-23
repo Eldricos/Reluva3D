@@ -71,6 +71,10 @@ void writeCd(const std::filesystem::path &cd) {
     std::filesystem::remove(cd / "Video" / "Gone.avi");
 }
 
+bool planned(const ImportPlan &plan, const std::string &to) {
+    return std::any_of(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &f) { return f.to == to; });
+}
+
 void testImport(const std::filesystem::path &tmp) {
     const MetaEngine *engine = findEngine("artech");
     if (!engine)
@@ -89,13 +93,37 @@ void testImport(const std::filesystem::path &tmp) {
     CHECK((to == std::vector<std::string>{"Wheel3.exe", "Regular.bin", "Video/GameOpen.avi", "Data/wheel.dat",
                                           "Data/menus.dat", "ReadMe.txt"}));
     CHECK(plan.files[0].cabinetFile && !plan.files[1].cabinetFile);
-    CHECK(std::any_of(plan.notes.begin(), plan.notes.end(),
-                      [](const std::string &n) { return n.find("Video/Gone.avi") != std::string::npos; }));
+    // Without one of its movies a game can't be finished: it waits for a whole copy.
+    CHECK(plan.incomplete.find("Video/Gone.avi") != std::string::npos);
 
     CHECK(!runImport(plan, tmp / "game", {}));
     const auto found = engine->detect(tmp / "game");
     CHECK(found.size() == 1 && found[0].gameId == "wof2003");
     CHECK(!std::filesystem::exists(tmp / "game" / "INF1.exe"));
+
+    // As installed, without the movies: the plan waits for the CD, which
+    // adds them, the install's own files kept.
+    std::filesystem::remove_all(tmp / "game" / "Video");
+    CHECK(!engine->missingParts("wof2003", tmp / "game", {}).empty());
+    auto installed = engine->planImport(tmp / "game");
+    CHECK(installed.size() == 1);
+    if (installed.size() == 1) {
+        ImportPlan &fromInstall = installed[0];
+        CHECK(fromInstall.game.gameId == "wof2003" && !fromInstall.incomplete.empty());
+        CHECK(fromInstall.addFolderLabel == "Add CD..." && fromInstall.files.size() == 5);
+        std::string message;
+        CHECK(!engine->addToImport(fromInstall, tmp / "other", message) && !message.empty());
+        CHECK(engine->addToImport(fromInstall, tmp / "cd", message));
+        CHECK(planned(fromInstall, "Video/GameOpen.avi") && fromInstall.files.size() == 6);
+        CHECK(std::none_of(fromInstall.files.begin(), fromInstall.files.end(),
+                           [](const ImportPlan::File &f) { return f.cabinetFile.has_value(); }));
+        CHECK(fromInstall.incomplete.find("Video/Gone.avi") != std::string::npos);
+        CHECK(!engine->addToImport(fromInstall, tmp / "cd", message));
+    }
+    // With every movie the CD lists, nothing holds the import back.
+    test::writeFile(tmp / "cd" / "Video" / "Gone.avi", test::toBytes("RIFF"));
+    const auto whole = engine->planImport(tmp / "cd");
+    CHECK(whole.size() == 1 && whole[0].incomplete.empty() && whole[0].files.size() == 7);
 
     // Without its data archives the CD isn't one to import from.
     std::filesystem::remove(tmp / "cd" / "Data" / "wheel.dat");

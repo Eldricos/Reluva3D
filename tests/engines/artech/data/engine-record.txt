@@ -9,3 +9,5 @@ run.screens: 9 74281c9b6b593f4b
 run.sound: 14332 frames, peak 8000
 play.result: error: Wheel of Fortune 2003 stopped: Wheel3.exe: Not a PE executable
 play.size: 800x600
+discs.install: Wheel of Fortune 2003 plays its movies from its CD, which its setup leaves them on, and they aren't here: without them a game never gets past its WINNER screen, nor is it kept.
+discs.one-movie: 224 of the 225 movies Wheel of Fortune 2003 plays from its CD aren't here: without them a game never gets past its WINNER screen, nor is it kept.

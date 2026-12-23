@@ -15,6 +15,7 @@
 #include "engines/engine.h"
 
 #include <array>
+#include <map>
 #include <chrono>
 #include <memory>
 #include <optional>
@@ -169,6 +170,13 @@ public:
         return {"Wheel of Fortune 2003", "", "", ""};
     }
 
+    // An install has no movies, and without them a game can't be finished
+    // (game-files.md).
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kWof2003 ? artech::missingParts(dir) : std::string();
+    }
+
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != kWof2003)
             return MetaEngine::verifyGameFiles(gameId, dir);
@@ -207,6 +215,10 @@ public:
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return artech::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return artech::addToImport(id(), plan, source, message);
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
