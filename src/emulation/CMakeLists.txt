@@ -15,6 +15,9 @@ add_library(reluva_emulation STATIC
     x86/cpu16.cpp
     x86/ne_loader.cpp
     x86/segment_memory.cpp
+    x86/win16.cpp
+    x86/win16_files.cpp
+    x86/win16_memory.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp

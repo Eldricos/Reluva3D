@@ -57,6 +57,10 @@ void NeLoader::addValue(std::string_view module, uint16_t ordinal, std::string_v
         _given[{m, text::toUpper(name)}] = farPointer(value, value);
 }
 
+bool NeLoader::gives(std::string_view module) const {
+    return _native.contains(text::toUpper(module));
+}
+
 Error NeLoader::load(std::vector<uint8_t> file, Module *&out) {
     out = nullptr;
     const size_t before = _modules.size();

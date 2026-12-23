@@ -1,0 +1,69 @@
+# Windows for 16-bit programs
+
+## What it is
+
+`src/emulation/x86/win16.h` (`x86::Win16Process`): a Windows 3.1 task for
+one 16-bit program, on [the 16-bit processor](cpu16.md) and with
+[the loader](ne-loader.md), with stand-ins for the functions it calls. So
+far that's `KERNEL` and DOS;
+[the plan](../../win31-media.md#hosting-16-bit-programs) says what's to
+come.
+
+## What Reluva supports
+
+- **Tasks and modules** (`win16.cpp`): the program segment prefix and
+  environment, `InitTask`, `LoadLibrary`, `GetProcAddress`,
+  `MakeProcInstance`, the version (3.10, on DOS 5.0), and `WIN87EM`'s start
+  and end. `FreeLibrary` keeps the library. Only one task runs, so
+  `WaitEvent` never waits.
+- **Memory** (`win16_memory.cpp`): the global and local heaps. A global
+  block's handle is its first selector. A local heap grows its segment up
+  to 64 KB.
+- **Files** (`win16_files.cpp`): `_lopen` and its kind, and interrupt 21h's
+  functions for files, folders, drives, interrupt vectors and ending the
+  program. Paths become this machine's through `mapPath`, which the engine
+  gives. Settings are read from and written to `WIN.INI`.
+- **Anything else** ends the run, named, when it's called:
+  `KERNEL.103 isn't supported`, or `DOS function 73h`.
+
+Differences from Windows:
+
+- Movable blocks stay where they are until they're resized, and discardable
+  ones aren't discarded, so there may be less room than Windows would find
+  in the same memory.
+- A drive always has 512 MB free, and interrupt vectors are kept but never
+  called.
+- Setting a file's attributes does nothing.
+
+## How it works
+
+A function is given with its ordinal, its name and its arguments' sizes
+(`provide()`), from which it takes them as they were declared, whatever
+order the stack has them in.
+
+What's in a local heap is kept outside the segment, so a program that
+writes past a block can't damage the list. A movable block's handle is the
+address of a word in the segment that holds the block's address *(guessed)*:
+some programs read it without `LocalLock`.
+
+## Sources and checks
+
+- **Where the facts come from:** Microsoft's documentation of Windows 3.1's
+  functions; for `InitTask`,
+  [Raymond Chen's article](https://devblogs.microsoft.com/oldnewthing/20071203-00/?p=24323);
+  for interrupt 21h, the lists in
+  [Ralf Brown's](https://www.ctyme.com/intr/int-21.htm). Ordinals are those
+  of Open Watcom 1.9's import library, `windows.lib`.
+- `WIN87EM`'s function isn't documented. That it takes 0 to start, 2 to end
+  and 3 for an error handler, and gives an error in the carry flag, is
+  *(inferred)* from how Open Watcom's and Microsoft's C runtimes call it.
+- `common.unit.win16` starts a program built in the test, which ends itself,
+  and calls each function by itself.
+- **Checked by hand** with SimAnt for Windows (1.34, 1992), with `USER` and `GDI`
+  faked: it starts, reads its configuration and data files, makes its menus,
+  and draws from its decoded pictures.
+- **Confidence:** published, unless marked.
+
+## Used by
+
+- No engine yet.

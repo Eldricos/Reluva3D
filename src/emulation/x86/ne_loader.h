@@ -52,6 +52,8 @@ public:
     void addFunction(std::string_view module, uint16_t ordinal, std::string_view name, Cpu16::Native function);
     /** Gives one that isn't a function, but a number imported as an offset (KERNEL's `__AHINCR`). */
     void addValue(std::string_view module, uint16_t ordinal, std::string_view name, uint16_t value);
+    /** Whether C++ gives anything of a module. */
+    bool gives(std::string_view module) const;
     // Reads a DLL's file, by its module name; false if there's none. A
     // module given in C++ isn't looked for.
     std::function<bool(const std::string &module, std::vector<uint8_t> &file)> readLibrary;

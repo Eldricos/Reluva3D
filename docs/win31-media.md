@@ -72,10 +72,11 @@ device is there only for an engine that makes one.
 Reluva can host a Windows 3.1 game only if it's a Win32s program. The
 processor those run on is 32-bit and flat ([cpu.md](common/x86/cpu.md)).
 There is [one for 16-bit code](common/x86/cpu16.md) and
-[a loader](common/x86/ne-loader.md) for its programs, but no 16-bit
-`KERNEL`, `USER`, `GDI` or `MMSYSTEM`. Most games of the era are
-16-bit, so either their engines are reimplemented, using phases 1 to 3, or
-they're hosted, which also needs phase 7.
+[a loader](common/x86/ne-loader.md) for its programs, with
+[`KERNEL`](common/x86/win16.md), but no 16-bit `USER`, `GDI` or
+`MMSYSTEM`. Most games of the era are 16-bit, so either their engines are
+reimplemented, using phases 1 to 3, or they're hosted, which also needs
+phase 7.
 
 ## Design
 
@@ -175,14 +176,14 @@ Its steps, each ending in something tested:
    ([page](common/x86/ne-loader.md)).
 3. **`KERNEL`:** global and local heaps with movable blocks, tasks, files,
    resources, profile files; the DOS and DPMI interrupts programs call
-   themselves.
+   themselves. Done for what SimAnt calls ([page](common/x86/win16.md)).
 4. **`USER` and `GDI`:** 16-bit handles, messages and structures over the
    windows and drawing there are, with Pascal calls and far pointers.
 5. **`MMSYSTEM`, `MSVIDEO`, `WING.DLL`, `DISPDIB.DLL`** over phases 3 to 6.
-6. **A real game,** chosen before step 3: the calls it imports decide which
-   are written first; `reluva-tool ne-info` lists them. Without one, steps
-   3 to 5 can only be tested on programs of our own, which Open Watcom
-   still makes.
+6. **A real game:** SimAnt for Windows (Maxis, 1.34 of 1992). The calls it imports
+   decide which are written first: 51 of `KERNEL`'s, 105 of `USER`'s, 32 of
+   `GDI`'s, 5 of `SOUND`'s, and `MMSYSTEM`'s if it finds it. `reluva-tool
+   ne-info` lists them.
 
 Not included: Windows' 386 device drivers (VxDs), and programs that write
 to the hardware themselves. DOS games are another matter altogether.

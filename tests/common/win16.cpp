@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Windows 3.1's KERNEL for 16-bit programs: a program built here is started
+// and ends itself; then its functions are called by themselves.
+//
+//   reluva-tests common.unit.win16
+
+#include "emulation/x86/win16.h"
+#include "tests/support/ne_writer.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using x86::Cpu16;
+using x86::FarPointer;
+using x86::farPointer;
+using x86::Win16Process;
+namespace stdfs = std::filesystem;
+
+// Calls InitTask, leaves what it gives in its data, and ends with code 7.
+test::Bytes program() {
+    test::TestModule m;
+    m.name = "TINY";
+    m.flags = 2;
+    m.autoData = 2;
+    m.heap = 0x200;
+    m.stack = 0x400;
+    // call far InitTask; mov [0], cx; mov [2], bx; mov [4], es; mov ax, 4C07h; int 21h
+    test::TestSegment code;
+    code.data = {0x9a, 0xff, 0xff, 0,    0, 0x89, 0x0e, 0, 0,    0x89, 0x1e,
+                 2,    0,    0x8c, 0x06, 4, 0,    0xb8, 7, 0x4c, 0xcd, 0x21};
+    code.fixups = {{.source = 3, .target = 1, .offset = 1, .first = 1, .second = 91}};
+    test::TestSegment data;
+    data.data.resize(0x40);
+    data.flags = 1;
+    m.segments = {code, data};
+    m.imports = {"KERNEL"};
+    return test::buildNe(m);
+}
+
+struct Machine {
+    Cpu16 cpu{0x100000};
+    Win16Process process{cpu};
+    stdfs::path folder;
+    uint16_t scratch = 0; // a segment for strings and buffers
+
+    explicit Machine(const stdfs::path &files) : folder(files) {
+        std::error_code ec;
+        stdfs::remove_all(folder, ec);
+        stdfs::create_directories(folder / "SUB", ec);
+        process.mapPath = [this](const std::string &path, bool forWriting) -> std::optional<stdfs::path> {
+            if (path == "C:\\WINDOWS\\WIN.INI")
+                return folder / "WIN.INI";
+            if (!path.starts_with("C:\\GAME"))
+                return std::nullopt;
+            std::string rest = path.substr(7);
+            std::ranges::replace(rest, '\\', '/');
+            const stdfs::path host = folder.string() + rest;
+            return forWriting || stdfs::exists(host) ? std::optional(host) : std::nullopt;
+        };
+        CHECK(!process.load(program(), "c:\\game\\tiny.exe", "/x one"));
+        scratch = process.memory().allocate(0x1000);
+        // As a program that has started, for calls by themselves.
+        const uint16_t data = process.program()->instance;
+        CHECK(cpu.setSegment(Cpu16::SS, data) && cpu.setSegment(Cpu16::DS, data));
+        cpu.set16(Cpu16::SP, process.program()->stackTop);
+        process.localInit(data, process.program()->stackTop, uint16_t(process.memory().size(data)));
+    }
+    ~Machine() {
+        std::error_code ec;
+        stdfs::remove_all(folder, ec);
+    }
+    // A function's result, its arguments as words in the order they're pushed.
+    uint32_t call(const char *name, const std::vector<uint16_t> &arguments) {
+        uint32_t result = 0;
+        const Error e = cpu.call(process.loader().procedure("KERNEL", name), arguments, result);
+        if (e)
+            std::printf("  %s: %s\n", name, e.message.c_str());
+        CHECK(!e);
+        return result;
+    }
+    uint16_t call16(const char *name, const std::vector<uint16_t> &arguments) {
+        return uint16_t(call(name, arguments));
+    }
+    // A string in the scratch segment.
+    uint16_t text(uint16_t at, const char *s) {
+        std::memcpy(cpu.at(farPointer(scratch, at), uint32_t(std::strlen(s) + 1)), s, std::strlen(s) + 1);
+        return at;
+    }
+    std::string string(uint16_t at) const { return cpu.string(farPointer(scratch, at)); }
+    // A DOS call with DS the scratch segment: AX, or minus the error.
+    int dos(uint16_t ax, uint16_t bx, uint16_t cx, uint16_t dx) {
+        const uint16_t ds = cpu.segment(Cpu16::DS);
+        cpu.set16(Cpu16::AX, ax);
+        cpu.set16(Cpu16::BX, bx);
+        cpu.set16(Cpu16::CX, cx);
+        cpu.set16(Cpu16::DX, dx);
+        cpu.setSegment(Cpu16::DS, scratch);
+        cpu.flags &= ~uint32_t(Cpu16::CF);
+        CHECK(cpu.interrupt(cpu, 0x21));
+        cpu.setSegment(Cpu16::DS, ds);
+        const int result = cpu.get16(Cpu16::AX);
+        return cpu.flags & Cpu16::CF ? -result : result;
+    }
+};
+
+stdfs::path folderFor(const char *test) {
+    return stdfs::temp_directory_path() / (std::string("reluva-win16-") + test);
+}
+
+void testProgram() {
+    Machine m(folderFor("program"));
+    const Error e = m.process.run();
+    CHECK(!e && m.process.exitCode() == 7);
+    const uint16_t data = m.process.program()->instance;
+    // The stack starts after 40h bytes of data; the command line is in the PSP.
+    CHECK(m.cpu.read16(farPointer(data, 0)) == 0x40);
+    const uint16_t psp = m.cpu.read16(farPointer(data, 4));
+    CHECK(m.cpu.string(farPointer(psp, m.cpu.read16(farPointer(data, 2)))) == "/x one");
+    CHECK(m.cpu.read8(farPointer(psp, 0x80)) == 6);
+    // The environment: its strings, a count, and the program's path.
+    const uint16_t environment = m.cpu.read16(farPointer(psp, 0x2c));
+    CHECK(m.cpu.string(farPointer(environment, 0)) == "PATH=C:\\WINDOWS");
+    CHECK(m.cpu.read16(farPointer(environment, 17)) == 1);
+    CHECK(m.cpu.string(farPointer(environment, 19)) == "C:\\GAME\\TINY.EXE");
+    // What it calls that isn't there ends it, named.
+    m.cpu.write16(farPointer(m.process.program()->selectors[0], 18), 0x7300);
+    CHECK(m.process.run().message.find("DOS function 73h") != std::string::npos && !m.process.exitCode());
+}
+
+void testGlobal() {
+    Machine m(folderFor("global"));
+    const uint16_t h = m.call16("GlobalAlloc", {2, 1, 0x1000}); // 11000h bytes
+    CHECK(h && m.call("GlobalSize", {h}) == 0x11000 && m.process.globalSize(h) == 0x11000);
+    CHECK(m.call("GlobalLock", {h}) == farPointer(h, 0) && m.call("GlobalLock", {h}) &&
+          m.call16("GlobalFlags", {h}) == 2);
+    CHECK(m.call16("GlobalUnlock", {h}) == 1 && !m.call16("GlobalReAlloc", {h, 0, 0, 2}));
+    CHECK(!m.call16("GlobalUnlock", {h}) && !m.call16("GlobalUnlock", {h}));
+    m.cpu.write16(farPointer(h, 6), 0xabcd);
+    const uint16_t smaller = m.call16("GlobalReAlloc", {h, 0, 0x20, 2});
+    CHECK(smaller == h && m.cpu.read16(farPointer(h, 6)) == 0xabcd && m.call("GlobalSize", {h}) == 0x20);
+    // Discarded, it has no address or size until it's given some again.
+    CHECK(m.call16("GlobalReAlloc", {h, 0, 0, 0x0f02 | 0x80}) == h);
+    CHECK(m.call16("GlobalReAlloc", {h, 0, 0, 2}) == h && !m.call("GlobalLock", {h}) && !m.call("GlobalSize", {h}));
+    CHECK(m.call16("GlobalFlags", {h}) == 0x4f00);
+    CHECK(m.call16("GlobalReAlloc", {h, 0, 0x40, 2}) == h && m.call("GlobalLock", {h}));
+    CHECK(!m.call16("GlobalFree", {h}) && m.call16("GlobalFree", {h}) == h && !m.call16("GlobalFree", {0}));
+    CHECK(!m.call("GlobalLock", {h}) && !m.call16("GlobalAlloc", {2, 0x7fff, 0}));
+    CHECK(m.call("GlobalCompact", {0, 0}) > 0x80000 && m.call("GetFreeSpace", {0}) >= m.call("GlobalCompact", {0, 0}));
+    CHECK(m.call16("LockSegment", {0xffff}) == m.process.program()->instance);
+}
+
+void testLocal() {
+    Machine m(folderFor("local"));
+    const uint16_t data = m.process.program()->instance;
+    const uint16_t fixed = m.call16("LocalAlloc", {0, 10});
+    CHECK(fixed == m.process.program()->stackTop && m.call16("LocalSize", {fixed}) == 12);
+    CHECK(m.call16("LocalLock", {fixed}) == fixed);
+    // A movable one's handle is where its address is.
+    const uint16_t h = m.call16("LocalAlloc", {2, 0x40});
+    const uint16_t at = m.call16("LocalLock", {h});
+    CHECK(at && at != h && m.cpu.read16(farPointer(data, h)) == at && m.process.localAddress(data, h) == at);
+    m.cpu.write16(farPointer(data, at), 0x55aa);
+    // It can't grow past the next; it moves, and the handle stays.
+    const uint16_t after = m.call16("LocalAlloc", {0, 4});
+    CHECK(after > at && m.call16("LocalReAlloc", {h, 0x80, 2}) == h);
+    const uint16_t now = m.call16("LocalLock", {h});
+    CHECK(now != at && m.cpu.read16(farPointer(data, now)) == 0x55aa && m.call16("LocalSize", {h}) == 0x80);
+    // A fixed one may not, unless it's told it may.
+    CHECK(!m.call16("LocalReAlloc", {fixed, 0x100, 0}) && m.call16("LocalReAlloc", {fixed, 8, 0}) == fixed);
+    const uint16_t moved = m.call16("LocalReAlloc", {fixed, 0x100, 2});
+    CHECK(moved && moved != fixed);
+    CHECK(m.call16("LocalUnlock", {h}) == 1 && !m.call16("LocalUnlock", {h}));
+    // More than the heap has: the segment grows, at most to 64 KB.
+    const uint32_t size = m.process.memory().size(data);
+    const uint16_t large = m.call16("LocalAlloc", {0, 0x4000});
+    CHECK(large && m.process.memory().size(data) > size && m.call16("LocalSize", {large}) == 0x4000);
+    CHECK(!m.call16("LocalAlloc", {2, 0xc000}) && m.call16("LocalAlloc", {2, 0x100}));
+    CHECK(!m.call16("LocalFree", {h}) && m.call16("LocalFree", {h}) == h && !m.process.localAddress(data, h));
+    CHECK(!m.call16("LocalFree", {large}) && m.call16("LocalCompact", {0}) >= 0x4000);
+    // One of a DLL's own, at its segment's end.
+    CHECK(m.call16("LocalInit", {m.scratch, 0, 0x100}) == 1);
+    CHECK(m.process.localAlloc(m.scratch, 16, 0) == 0xf00 && !m.process.localAlloc(0x1007, 16, 0));
+}
+
+void testFiles() {
+    Machine m(folderFor("files"));
+    const uint16_t s = m.scratch;
+    m.text(0, "sub\\..\\new.dat");
+    m.text(0x40, "hello, world");
+    const uint16_t f = m.call16("_lcreat", {s, 0, 0});
+    CHECK(f != 0xffff && m.call16("_lwrite", {f, s, 0x40, 12}) == 12);
+    CHECK(m.call("_llseek", {f, 0, 7, 0}) == 7 && m.call16("_lread", {f, s, 0x80, 100}) == 5);
+    CHECK(m.string(0x80) == "world" && !m.call16("_lclose", {f}) && m.call16("_lclose", {f}) == 0xffff);
+    CHECK(stdfs::file_size(m.folder / "NEW.DAT") == 12);
+    m.text(0, "C:/GAME/none.dat");
+    CHECK(m.call16("_lopen", {s, 0, 0}) == 0xffff);
+
+    // DOS's own, on the same file.
+    m.text(0, "new.dat");
+    const int h = m.dos(0x3d00, 0, 0, 0);
+    CHECK(h > 4 && m.dos(0x4000, uint16_t(h), 1, 0x40) == -5); // only to read
+    CHECK(m.dos(0x4202, uint16_t(h), 0xffff, 0xfffb) == 7 && m.cpu.get16(Cpu16::DX) == 0);
+    CHECK(m.dos(0x3f00, uint16_t(h), 2, 0x90) == 2 && m.string(0x90) == "wo");
+    CHECK(m.dos(0x4400, uint16_t(h), 0, 0) >= 0 && m.cpu.get16(Cpu16::DX) == 2);
+    CHECK(m.dos(0x4400, 1, 0, 0) >= 0 && (m.cpu.get16(Cpu16::DX) & 0x80));
+    CHECK(m.dos(0x3e00, uint16_t(h), 0, 0) >= 0 && m.dos(0x3e00, uint16_t(h), 0, 0) == -6);
+    // Writing nothing cuts it there.
+    const auto w = uint16_t(m.dos(0x3d02, 0, 0, 0));
+    CHECK(m.dos(0x4200, w, 0, 5) == 5 && m.dos(0x4000, w, 0, 0) == 0 && m.dos(0x3e00, w, 0, 0) >= 0);
+    CHECK(stdfs::file_size(m.folder / "NEW.DAT") == 5);
+    CHECK(m.dos(0x4300, 0, 0, 0) >= 0 && m.cpu.get16(Cpu16::CX) == 0x20);
+    // Renamed and deleted.
+    m.text(0x20, "sub\\old.dat");
+    m.cpu.setSegment(Cpu16::ES, s);
+    m.cpu.set16(Cpu16::DI, 0x20);
+    CHECK(m.dos(0x5600, 0, 0, 0) >= 0 && m.dos(0x5600, 0, 0, 0) == -2 && stdfs::exists(m.folder / "SUB/OLD.DAT"));
+    CHECK(m.dos(0x4100, 0, 0, 0x20) >= 0 && m.dos(0x4100, 0, 0, 0x20) == -2);
+
+    // Folders and drives.
+    m.text(0, "sub");
+    m.cpu.set16(Cpu16::SI, 0x90);
+    CHECK(m.dos(0x3b00, 0, 0, 0) >= 0 && m.dos(0x4700, 0, 0, 0) >= 0 && m.string(0x90) == "GAME\\SUB");
+    CHECK(m.dos(0x3b00, 0, 0, 0) == -3 && m.process.fullPath("a.b") == "C:\\GAME\\SUB\\A.B");
+    CHECK(m.process.fullPath("..\\..\\..") == "C:\\" && m.process.fullPath("d:x") == "D:\\X");
+    CHECK((m.dos(0x1900, 0, 0, 0) & 0xff) == 2 && m.dos(0x0e00, 0, 0, 3) >= 0);
+    CHECK((m.dos(0x1900, 0, 0, 0) & 0xff) == 3 && m.process.fullPath("x") == "D:\\X");
+}
+
+void testProfile() {
+    Machine m(folderFor("profile"));
+    const uint16_t s = m.scratch;
+    m.text(0, "Game");
+    m.text(0x10, "Sound");
+    m.text(0x20, "12");
+    m.text(0x30, "other");
+    CHECK(m.call16("GetProfileInt", {s, 0, s, 0x10, 5}) == 5 &&
+          m.call16("WriteProfileString", {s, 0, s, 0x10, s, 0x20}));
+    CHECK(m.call16("GetProfileInt", {s, 0, s, 0x10, 5}) == 12 && m.process.profileString("GAME", "sound") == "12");
+    CHECK(m.call16("WriteProfileString", {s, 0x30, s, 0x10, s, 0}) &&
+          m.call16("WriteProfileString", {s, 0, s, 0x30, s, 0}));
+    std::ifstream in(m.folder / "WIN.INI", std::ios::binary);
+    const std::string all{std::istreambuf_iterator<char>(in), {}};
+    CHECK(all == "[Game]\r\nother=Game\r\nSound=12\r\n[other]\r\nSound=Game\r\n");
+    // No string takes the key out, and no key the section.
+    CHECK(m.call16("WriteProfileString", {s, 0, s, 0x30, 0, 0}) && m.process.profileString("Game", "other").empty());
+    CHECK(m.call16("WriteProfileString", {s, 0, 0, 0, 0, 0}) && m.process.profileString("Game", "Sound").empty());
+    CHECK(m.process.profileString("Other", "Sound") == "Game");
+}
+
+void testModules() {
+    Machine m(folderFor("modules"));
+    const uint16_t s = m.scratch;
+    m.process.provide("EXTRA", 7, "Twice", {4, 2},
+                      [](const Win16Process::Arguments &a) { return a.dword(0) * a.word(1); });
+    m.text(0, "C:\\WINDOWS\\SYSTEM\\extra.dll");
+    m.text(0x30, "twice");
+    const uint16_t extra = m.call16("LoadLibrary", {s, 0});
+    CHECK(extra >= 32 && m.call16("LoadLibrary", {s, 0}) == extra);
+    const FarPointer twice = m.call("GetProcAddress", {extra, s, 0x30});
+    CHECK(twice && twice == m.call("GetProcAddress", {extra, 0, 7}) && !m.call("GetProcAddress", {extra, 0, 8}));
+    uint32_t result = 0;
+    CHECK(!m.cpu.call(twice, {1, 0x8000, 2}, result) && result == 0x30000);
+    m.text(0, "none.dll");
+    CHECK(m.call16("LoadLibrary", {s, 0}) == 2);
+    CHECK(m.call16("GetModuleFileName", {m.process.program()->instance, s, 0x100, 100}) == 16);
+    CHECK(m.string(0x100) == "C:\\GAME\\TINY.EXE" && m.call16("GetModuleFileName", {0, s, 0x100, 8}) == 7);
+    CHECK(m.string(0x100) == "C:\\GAME" && m.call16("GetWindowsDirectory", {s, 0x100, 80}) == 10);
+    CHECK((m.call("GetVersion", {}) & 0xffff) == 0x0a03);
+
+    m.text(0, "one ");
+    CHECK(m.call("lstrcpy", {s, 0x200, s, 0}) == farPointer(s, 0x200) && m.call("lstrcat", {s, 0x200, s, 0x30}));
+    CHECK(m.string(0x200) == "one twice" && m.call16("lstrlen", {s, 0x200}) == 9);
+}
+
+} // namespace
+
+static const reluva::test::Suite kSuite("common.unit.win16",
+                                        {
+                                            {"program", [](const stdfs::path &) { testProgram(); }},
+                                            {"global", [](const stdfs::path &) { testGlobal(); }},
+                                            {"local", [](const stdfs::path &) { testLocal(); }},
+                                            {"files", [](const stdfs::path &) { testFiles(); }},
+                                            {"profile", [](const stdfs::path &) { testProfile(); }},
+                                            {"modules", [](const stdfs::path &) { testModules(); }},
+                                        });

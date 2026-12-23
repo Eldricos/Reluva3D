@@ -6,9 +6,8 @@
 programs and DLLs ([NE files](../ne.md)) in the memory of
 [the 16-bit processor](cpu16.md) and joins them to each other and to what
 C++ gives them. `src/emulation/x86/segment_memory.cpp`
-(`x86::SegmentMemory`) hands out that memory. There's no Windows behind it
-yet: [the plan](../../win31-media.md#hosting-16-bit-programs) says what's
-to come.
+(`x86::SegmentMemory`) hands out that memory. What Windows
+gives them is for [win16.md](win16.md).
 
 ## What Reluva supports
 
@@ -80,4 +79,4 @@ ES:SI, its command line, is null *(guessed)*.
 
 ## Used by
 
-- No engine yet.
+- [Windows for 16-bit programs](win16.md). No engine yet.
