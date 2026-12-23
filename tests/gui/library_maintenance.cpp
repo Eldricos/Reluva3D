@@ -460,6 +460,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"newworlds", "newworlds"},
                                                             {"idtech3", "stvef"},
                                                             {"netimmerse", "legoalphateam"},
+                                                            {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"yahtzee", "yahtzee"}}) {
@@ -476,7 +477,7 @@ void testDocuments(const fs::path &tmp) {
     }
     if (const auto *nfs = builtEngine("nfs")) {
         CHECK(nfs->documents("nfs3").size() == 2);
-        CHECK(nfs->documents("nfs2se").empty()); // its readme's name isn't recorded
+        CHECK(nfs->documents("nfs2se").size() == 2);
     }
     // A game whose documents aren't recorded names none.
     if (const auto *generations = builtEngine("stgenerations"))
