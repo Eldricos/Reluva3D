@@ -8,7 +8,7 @@ Engine id `botf`, in `src/engines/botf/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Birth of the Federation | `botf` | MicroProse / Hasbro Interactive, 1999 | Windows | English retail (`stbof.res`, `english.snd`); German by its `stbof.res` (its `german.snd` isn't hashed yet); any other by its files' names, as an unknown release | The main menu and the start of a new game: game setup and empire selection |
+| Star Trek: Birth of the Federation | `botf` | MicroProse / Hasbro Interactive, 1999 | Windows | English retail (`stbof.res`, `english.snd`); German by its `stbof.res` and `german.snd`; any other by its files' names, as an unknown release | The menus, game setup and empire selection, and a saved game's galaxy and system screens |
 
 ## Where it stands
 

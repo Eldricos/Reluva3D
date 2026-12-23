@@ -2,7 +2,7 @@
 
 ## Goal
 
-The English retail release (and the German, once it's hashed) played from
+The English and German retail releases played from
 its own files: the galaxy, the five empires and the minor races, the
 turn's production, research, growth and morale, diplomacy and
 intelligence, and ship combat, as the original plays them.
@@ -12,8 +12,7 @@ intelligence, and ship combat, as the original plays them.
 Readers and a data viewer first, then the game's screens, then its rules,
 with recordings of the original filling what the data can't show.
 
-1. **Detection** (done): the English release; the German one's
-   `german.snd` is to be hashed when a German install is available.
+1. **Detection** (done): the English and German releases.
 2. **Archives** (done): `stbof.res`, `alt.res` and the `.snd` archives.
 3. **Data viewer** (done): pictures, fonts, sounds, speech, music, text
    tables, data tables and window layouts.

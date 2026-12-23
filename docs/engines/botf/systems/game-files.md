@@ -151,8 +151,8 @@ made.
 ## In Reluva
 
 - **Recognising the game** (`botf.cpp`): the English release by
-  `stbof.res` and `english.snd`, the German one by its `stbof.res` and a
-  `german.snd` of any hash; a folder with `stbof.res` and `sfx.snd` that
+  `stbof.res` and `english.snd`, the German one by its `stbof.res` and
+  `german.snd`, both hashed from the CD's `GERMAN` folder; a folder with `stbof.res` and `sfx.snd` that
   matches neither is offered as an unknown release.
 - **Finding a file** (`GameFiles`, `game_files.cpp`): in the game's
   folder, then its language folder, then the folder `Stbof.ini`'s `CDPATH`
@@ -183,4 +183,4 @@ made.
 
 ## Open questions
 
-- The German release's `german.snd`, to hash it.
+None.

@@ -61,12 +61,13 @@ const std::vector<GameVariant> kVariants = {
      "windows",
      {{"stbof.res", "2e888c1eaefa901da9e2dbd6229798a5", 79901501},
       {"english.snd", "806bf768303d60745c792fae58ec506f", 39509316}}},
-    // stbof.res as on the CD's GERMAN folder; german.snd isn't hashed yet.
+    // stbof.res and german.snd as on the CD's GERMAN folder.
     {"botf",
      "Star Trek: Birth of the Federation",
      "de",
      "windows",
-     {{"stbof.res", "21df64c3479690c70f50bfc0bed3792b", 79385299}, {"german.snd", "", -1}}},
+     {{"stbof.res", "21df64c3479690c70f50bfc0bed3792b", 79385299},
+      {"german.snd", "030d8ae9f04942ffa08cb8c3c08467b7", 40316228}}},
 };
 
 // The same game by its files' names alone, for releases not in kVariants:
