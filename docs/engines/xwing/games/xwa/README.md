@@ -48,6 +48,7 @@ first).
 | `.CBM` | The front end's pictures | [cbm.md](formats/cbm.md) |
 | `.BMP`, `.FLC` | A few of the front end's pictures and animations. `REBLOGO.FLC` is no animation, but Autodesk Animator's settings | [flic.md](../../../../common/video/flic.md) |
 | `.TIE`, `.SKM` | Missions, and saved skirmishes | [missions.md](formats/missions.md) |
+| `.PLT` | A pilot, in the save folder | [pilot.md](formats/pilot.md) |
 | `.LST`, `.TXT` | Lists and text | [text.md](formats/text.md) |
 | `.SNM`, `.SUB` | Movies: LucasArts' 16-bit SMUSH, and their subtitles | [movies.md](formats/movies.md) |
 | `.IMC` | Music, in parts the game moves between | [music.md](formats/music.md) |

@@ -12,6 +12,7 @@ reluva_add_engine(xwing
         formats/model.cpp
         formats/music.cpp
         formats/pictures.cpp
+        formats/pilot.cpp
         formats/rows.cpp
         formats/text.cpp
         game_files.cpp
@@ -41,6 +42,7 @@ reluva_add_engine_tools(xwing WITH_SDL
         tools/formats.cpp
         tools/host.cpp
         tools/pages.cpp
+        tools/pilot.cpp
         tools/play.cpp
         tools/script.cpp)
 
@@ -57,11 +59,12 @@ reluva_add_engine_tests(xwing
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
         ${tests}/unit/models.cpp
+        ${tests}/unit/pilot.cpp
         ${tests}/unit/widescreen.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.detection unit.flight_controls unit.flight_stick unit.formats unit.import unit.missions unit.models
-        unit.widescreen engine)
+        unit.pilot unit.widescreen engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/xwing/gamedata.cmake).

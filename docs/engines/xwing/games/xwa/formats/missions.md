@@ -56,6 +56,7 @@ Craft that come and act together. Offsets in the group:
 | `0x6c` | 1 | How many |
 | `0x70` | 1 | Side |
 | `0x71` | 1 | Team |
+| `0x7d` | 1 | The player who flies it, from 1; 0 for none |
 | `0xca` | 16 × 148 | Orders: four for each region |
 | `0xb0a` | 8 × 80 | Goals |
 | `0xd8a` | 4 × 8 | Where it can start: x, y, z, and 1 where used, 2 bytes each |
@@ -69,6 +70,20 @@ points at `0x14`, as a start's.
 A message is its number (2 bytes) and 160 bytes, the first 64 its words.
 A team starts with its name, and has six messages of 64 characters from
 `0x22` *(inferred)*.
+
+A team has up to three goals: what must be done, what must not happen, and
+what earns a bonus. Offsets in one:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0, 6, 16, 22 | 6 each | Four triggers: what has to be so (0 or 10 for none), of which kind of thing, which one, how much of it |
+| 14 | 1 | 1 where either of the first two is enough |
+| 30 | 1 | The same for the last two |
+| 49 | 1 | The same for the two pairs |
+
+A group's goal starts with which of the three it's part of, and what has
+to be so; the byte at 4 + team is 1 where it counts for that team. A
+mission is won once all of what must be done is (`0x4d0b24`).
 
 ### Briefings
 
