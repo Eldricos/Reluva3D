@@ -217,6 +217,79 @@ inline float volumeGlow(const Vec3 &eye, const Vec3 &at, const DynamicLight &l) 
     return amount * 3 / (4 * l.radius);
 }
 
+/**
+ * How a draw call mixes up to four textures and is lit, instead of all of
+ * DrawCall's texture coordinate, colour, lighting, deform and fog fields:
+ * what games drew with Direct3D 8's vertex and pixel shaders (about 2001 to
+ * 2005). DrawCall::color multiplies the result; its mesh, place, texture
+ * (the first of the four) and state are used as ever, but the alpha test
+ * is `cutOut`.
+ *
+ * Light is ambient, by how far up the normal points; the vertices' own
+ * light; a sun; and point lights: together at most `mostLight`. Distances
+ * are depths along the view.
+ */
+struct Shading {
+    /** What the textures after the first are. */
+    enum class Kind : uint8_t {
+        kPlain,  ///< Not used.
+        kDetail, ///< [0], its colour doubled, multiplies the first; fading out by distance.
+        /**
+         * [0] is a normal map (red along u, green along v, blue out; 128 is
+         * none), for the sun and the shine; its alpha is how much shines.
+         */
+        kBump,
+        kShine, ///< Not used: the first texture's alpha is how much shines.
+        /**
+         * [0] and [1] mix with the first by the vertices' uv2: the first's
+         * share, the second's, and the third's what's left. [2] is a detail
+         * texture, as for kDetail.
+         */
+        kMix,
+        kGlint, ///< [0] and [1], mixed by `glintMix`, are where the shine shows, as on water.
+    };
+    /** What a vertex's colour does. */
+    enum class VertexColors : uint8_t { kNone, kTint, kLight };
+
+    Kind kind = Kind::kPlain;
+    std::array<TextureId, 3> textures{}; ///< After DrawCall::texture; 0: white.
+    /**
+     * For each of the four, two rows giving u and v: row . (u, v, 0, 1), of
+     * the vertex's uv; or with `mapFromWorld`, row . (its place in the world, 1).
+     */
+    std::array<std::array<std::array<float, 4>, 2>, 4> map{{{{{1, 0, 0, 0}, {0, 1, 0, 0}}},
+                                                            {{{1, 0, 0, 0}, {0, 1, 0, 0}}},
+                                                            {{{1, 0, 0, 0}, {0, 1, 0, 0}}},
+                                                            {{{1, 0, 0, 0}, {0, 1, 0, 0}}}}};
+    bool mapFromWorld = false;
+
+    VertexColors vertexColors = VertexColors::kNone;
+    float vertexLightScale = 1; ///< Of kLight's colours.
+    Vec3 ambientTop{1, 1, 1};   ///< On what faces up (y).
+    Vec3 ambientBottom{1, 1, 1};
+    Vec3 sun{};
+    Vec3 toSun{0, 1, 0}; ///< A unit vector, in the world.
+    float mostLight = 1;
+    /** Each fades as 1 - (distance / radius)^2, and by the angle to the normal; `cylinder` isn't used. */
+    std::array<VertexLight, 4> lights{};
+    int lightCount = 0;
+    Vec3 shine{}; ///< The sun's reflection, by the cosine between the normal and halfway to the eye.
+    float shinePower = 32;
+    float glintMix = 0; ///< 0: [0], 1: [1].
+
+    float detailNear = 0; ///< Where a detail texture starts to fade, and
+    float detailFar = 0;  ///< where it's gone; 0: it never fades.
+    Vec3 fogColor{};
+    float fogNear = 0;
+    float fogFar = 0;   ///< 0: no fog.
+    float showFrom = 0; ///< Nothing nearer than this is drawn.
+    float fadeNear = 0; ///< Where its alpha starts to fade, and
+    float fadeFar = 0;  ///< where it's gone; 0: it never fades.
+    /** The alpha is the first texture's times the colours'; else the colours' alone. */
+    bool textureAlpha = true;
+    float cutOut = 0; ///< Pixels whose first texture's alpha is less aren't drawn.
+};
+
 /** One draw: a run of a mesh's triangles, where and how to draw them. */
 struct DrawCall {
     MeshId mesh = 0;
@@ -339,6 +412,9 @@ struct DrawCall {
     // its glow, alpha the sum of each fog x its glow (at most 1), for a
     // pass blended One, OneMinusSrcAlpha over drawn geometry.
     bool volumeLights = false;
+    // Several textures and their light instead (see Shading for which of
+    // the fields above still count); read during draw(), then let go.
+    const Shading *shading = nullptr;
     DrawState state;
 };
 

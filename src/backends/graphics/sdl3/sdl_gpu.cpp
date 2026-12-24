@@ -64,6 +64,28 @@ struct FragmentUniforms {
     float lightColor[gfx::kMaxDynamicLights][4];
     float linearFogColor[4];
 };
+// shading.vert's and shading.frag's.
+struct ShadingVertexUniforms {
+    float viewProj[16];
+    float model[16];
+    float map[8][4];
+    float color[4];
+    float mode[4]; // map from the world, what the colours do, their scale, how many lights
+    float ambientTop[4];
+    float ambientBottom[4];
+    float lightPos[4][4]; // xyz, radius
+    float lightColor[4][4];
+};
+struct ShadingFragmentUniforms {
+    float mode[4];  // kind, the texture's alpha too, cutOut, mostLight
+    float eye[4];   // xyz, shinePower
+    float sun[4];   // rgb, glintMix
+    float toSun[4]; // xyz, showFrom
+    float shine[4];
+    float distance[4]; // detailNear, detailFar, fadeNear, fadeFar
+    float fog[4];      // rgb, 1 with fog
+    float fogRange[4]; // fogNear, fogFar; FragmentUniforms::blend's factors
+};
 
 SDL_GPUBlendFactor blendFactor(gfx::Blend b) {
     switch (b) {
@@ -137,6 +159,10 @@ SdlGpuRenderer::~SdlGpuRenderer() {
         SDL_ReleaseGPUShader(_device, _vertexShader);
     if (_fragmentShader)
         SDL_ReleaseGPUShader(_device, _fragmentShader);
+    if (_shadingVertexShader)
+        SDL_ReleaseGPUShader(_device, _shadingVertexShader);
+    if (_shadingFragmentShader)
+        SDL_ReleaseGPUShader(_device, _shadingFragmentShader);
     if (_overlay)
         SDL_DestroyTexture(_overlay);
     if (_colorView)
@@ -269,7 +295,11 @@ Error SdlGpuRenderer::init(int width, int height) {
                                shaders::kDrawVertexMsl, 0);
     _fragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kDrawFragmentSpirv,
                                  sizeof(shaders::kDrawFragmentSpirv), shaders::kDrawFragmentMsl, 1);
-    if (!_vertexShader || !_fragmentShader)
+    _shadingVertexShader = makeShader(SDL_GPU_SHADERSTAGE_VERTEX, shaders::kShadingVertexSpirv,
+                                      sizeof(shaders::kShadingVertexSpirv), shaders::kShadingVertexMsl, 0);
+    _shadingFragmentShader = makeShader(SDL_GPU_SHADERSTAGE_FRAGMENT, shaders::kShadingFragmentSpirv,
+                                        sizeof(shaders::kShadingFragmentSpirv), shaders::kShadingFragmentMsl, 4);
+    if (!_vertexShader || !_fragmentShader || !_shadingVertexShader || !_shadingFragmentShader)
         return sdlError("Cannot create the 3D shaders");
 
     for (int i = 0; i < 32; ++i) {
@@ -809,9 +839,9 @@ void SdlGpuRenderer::destroyMesh(gfx::MeshId id) {
     _meshes.erase(it);
 }
 
-SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
+SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state, bool shaded) {
     const uint32_t key = packState(state) | uint32_t(_stencilMode) << 15 | uint32_t(_mirrored) << 19 |
-                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21;
+                         uint32_t(_stencilWhole) << 20 | uint32_t(_passSamples) << 21 | uint32_t(shaded) << 24;
     if (auto it = _pipelines.find(key); it != _pipelines.end())
         return it->second;
 
@@ -841,8 +871,8 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     target.blend_state.color_blend_op = target.blend_state.alpha_blend_op = SDL_GPU_BLENDOP_ADD;
 
     SDL_GPUGraphicsPipelineCreateInfo info{};
-    info.vertex_shader = _vertexShader;
-    info.fragment_shader = _fragmentShader;
+    info.vertex_shader = shaded ? _shadingVertexShader : _vertexShader;
+    info.fragment_shader = shaded ? _shadingFragmentShader : _fragmentShader;
     info.vertex_input_state.vertex_buffer_descriptions = buffers;
     info.vertex_input_state.num_vertex_buffers = 2;
     info.vertex_input_state.vertex_attributes = attrs;
@@ -967,7 +997,7 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
             blendDst = float(d);
         }
     }
-    SDL_GPUGraphicsPipeline *p = pipeline(state);
+    SDL_GPUGraphicsPipeline *p = pipeline(state, call.shading != nullptr);
     if (!p)
         return;
     if (p != _boundPipeline) {
@@ -989,6 +1019,10 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
         _boundMesh = call.mesh;
         _boundOffset = call.vertexOffset;
         _boundOldOffset = oldOffset;
+    }
+    if (call.shading) {
+        drawShaded(call, blendSrc, blendDst);
+        return;
     }
     auto tex = _textures.find(call.texture);
     if (tex == _textures.end())
@@ -1103,6 +1137,67 @@ void SdlGpuRenderer::draw(const gfx::DrawCall &call) {
             std::copy(_lights[i].color.begin(), _lights[i].color.end(), fu.lightColor[i]);
         }
     }
+    SDL_PushGPUFragmentUniformData(_cmd, 0, &fu, sizeof(fu));
+
+    SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);
+}
+
+void SdlGpuRenderer::drawShaded(const gfx::DrawCall &call, float blendSrc, float blendDst) {
+    const gfx::Shading &how = *call.shading;
+    SDL_GPUTextureSamplerBinding bindings[4];
+    for (size_t i = 0; i < 4; ++i) {
+        auto tex = _textures.find(i == 0 ? call.texture : how.textures[i - 1]);
+        if (tex == _textures.end())
+            tex = _textures.find(_white);
+        bindings[i] = {tex->second.texture, _samplers[tex->second.sampler]};
+    }
+    SDL_BindGPUFragmentSamplers(_pass, 0, bindings, 4);
+
+    auto put = [](float *out, const auto &in) { std::copy(in.begin(), in.end(), out); };
+    ShadingVertexUniforms vu{};
+    put(vu.viewProj, _viewProj);
+    put(vu.model, call.model);
+    for (size_t i = 0; i < 4; ++i) {
+        put(vu.map[i * 2], how.map[i][0]);
+        put(vu.map[i * 2 + 1], how.map[i][1]);
+    }
+    put(vu.color, call.color);
+    const size_t lights = std::min(size_t(std::max(how.lightCount, 0)), how.lights.size());
+    vu.mode[0] = how.mapFromWorld ? 1.0f : 0.0f;
+    vu.mode[1] = float(how.vertexColors);
+    vu.mode[2] = how.vertexLightScale;
+    vu.mode[3] = float(lights);
+    put(vu.ambientTop, how.ambientTop);
+    put(vu.ambientBottom, how.ambientBottom);
+    for (size_t i = 0; i < lights; ++i) {
+        put(vu.lightPos[i], how.lights[i].position);
+        vu.lightPos[i][3] = how.lights[i].radius;
+        put(vu.lightColor[i], how.lights[i].color);
+    }
+    SDL_PushGPUVertexUniformData(_cmd, 0, &vu, sizeof(vu));
+
+    ShadingFragmentUniforms fu{};
+    fu.mode[0] = float(how.kind);
+    fu.mode[1] = how.textureAlpha ? 1.0f : 0.0f;
+    fu.mode[2] = how.cutOut;
+    fu.mode[3] = how.mostLight;
+    put(fu.eye, _eye);
+    fu.eye[3] = how.shinePower;
+    put(fu.sun, how.sun);
+    fu.sun[3] = how.glintMix;
+    put(fu.toSun, how.toSun);
+    fu.toSun[3] = how.showFrom;
+    put(fu.shine, how.shine);
+    fu.distance[0] = how.detailNear;
+    fu.distance[1] = how.detailFar;
+    fu.distance[2] = how.fadeNear;
+    fu.distance[3] = how.fadeFar;
+    put(fu.fog, how.fogColor);
+    fu.fog[3] = how.fogFar > 0 ? 1.0f : 0.0f;
+    fu.fogRange[0] = how.fogNear;
+    fu.fogRange[1] = how.fogFar;
+    fu.fogRange[2] = blendSrc;
+    fu.fogRange[3] = blendDst;
     SDL_PushGPUFragmentUniformData(_cmd, 0, &fu, sizeof(fu));
 
     SDL_DrawGPUIndexedPrimitives(_pass, call.indexCount, 1, call.firstIndex, 0, 0);

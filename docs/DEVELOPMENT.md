@@ -554,7 +554,7 @@ already. Then:
 
 ## The render check
 
-`reluva-render-check tests/render` draws two test frames through the 3D
+`reluva-render-check tests/render` draws three test frames through the 3D
 renderer and compares them with the reference frames there:
 
 - **The frames.** The first is a grid of cells, each trying one feature:
@@ -562,6 +562,8 @@ renderer and compares them with the reference frames there:
   culling, lighting, mipmaps, texture-coordinate transforms, the stencil,
   vertex deforms, Direct3D's specular colour and vertex fog, and an alpha
   test of a function and reference. The second tries the brightness pass.
+  The third is a grid again, for draws of several textures
+  ([below](#draws-of-several-textures)).
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
@@ -582,9 +584,23 @@ renderer and compares them with the reference frames there:
   `opengl`) forces that fallback.
 - **Shaders.** They are compiled into
   `src/backends/graphics/sdl3/shaders/compiled.h`, which is committed. Only after
-  changing `draw.vert` or `draw.frag`, run
+  changing a `.vert` or `.frag` file there, run
   `src/backends/graphics/sdl3/shaders/build.sh`. It needs `glslang-tools` and
   `spirv-cross`.
+
+### Draws of several textures
+
+A draw call usually has one texture, and says how it's lit and fogged in its
+own fields (`draw.vert`, `draw.frag`). With `DrawCall::shading` set, a
+`gfx::Shading` (`src/graphics/gfx3d.h`) says all of that instead, as games
+for Direct3D 8's shaders need (`shading.vert`, `shading.frag`):
+
+- **Up to four textures:** one, or with a detail texture, a normal map, a
+  mix by the vertices' shares (terrain), or where a shine shows (water).
+- **Light:** ambient by the way a surface faces, the vertices' own, a sun
+  with its reflection, and up to four point lights.
+- **By distance:** fog, fading out, and showing only from some way off, so a
+  coarse scene can take over from a fine one.
 
 ## Cursors
 
