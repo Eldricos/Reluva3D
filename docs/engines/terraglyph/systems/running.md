@@ -114,7 +114,8 @@ In order (the frames with no input):
     from left to right, staying longest on the first, and the save then
     has `SkullMovie=Yes`. The save's `SkullCombo0` to `3` were 3, 1, 1
     and 2 in this game: how many times each skull is to be turned
-    *(guessed)*. The other cameras show Brad's heap of armour, an old
+    *(confirmed)*: turned so, they open the library's way to the
+    wizard's bedroom (step 18). The other cameras show Brad's heap of armour, an old
     woman pouring something over Ewan asleep on a cauldron, and a black
     knight carrying off a lady in a pointed hat. The big mirror leads
     back to the gallery.
@@ -168,6 +169,22 @@ In order (the frames with no input):
     right leads to the wizard's library (`ROOM_P25_Wizards_Library`),
     and the lit doorway left of that door to the princess's bedroom
     (`ROOM_P29_Princess_Bedroom`).
+18. In the princess's bedroom, a click on the chest of drawers gives
+    the spell book (`OBJ_INV_SPELL_BOOK`). Used on the library's
+    bookcase, it turns into a shelf of four skulls
+    (`ROOM_Wizards_Skull`): the first turned three times, the second
+    once, the third once and the fourth twice (the save's
+    `SkullCombo`), and the save has `SkullPuzzle=Yes` and the gang are
+    in the wizard's bedroom (`ROOM_P24_Wizards_Bedroom`). The wizard,
+    clicked, takes Scooby into his game (`ROOM_P30_WFR`, below), joins
+    the suspects (`Suspect4=WIZARD`) and gives a clue, a pizza coupon
+    covered with grease. Back in his bedroom Scooby holds a scroll:
+    clicked, it's the maze map (`OBJ_INV_MAZE_MAP`).
+19. Used in the maze, the map shows the garden, the well, the
+    fountain and the castle; the well's picture leads to the well
+    (`ROOM_P22_Well_In_Maze`), with the yellow ball on the ground. Found,
+    it's taken by the jester at once (`YellowBallTaken=Yes`), and he
+    leaves the fifth clue (`CluesFound4=EWAN_FILM`).
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -202,6 +219,21 @@ In order (the frames with no input):
   the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved. Which
   pieces there are depends on how hard the game is (`EASY`, `MED`,
   `HARD` in the pieces' names, 0x41ea60).
+- **The wizard's game** (from the code, and played): it keeps time
+  to its music, at 1.3795 beats a second (0x41c679), in phrases of 16
+  beats. Each phrase has a row of eight in a chart (0x46c5b0), one
+  bottle for each beat or 6 for none: in the phrase's first eight
+  beats the wizard lights those bottles on their beats, and in its
+  last eight Scooby must click the same bottles on the same beats
+  (0x41cd72). The bottles are numbered red 0, green 1, blue 2, brown 3,
+  pink 4 and yellow 5, as the names spoken for them say; on screen,
+  left to right, they're brown, blue, red, green, pink and yellow. The
+  rows grow from three bottles to six. A phrase played right says
+  "correct" and adds a Scooby Snack; one wrong breaks a glass, and
+  after 5 less the level's mistakes (0x41c838), or when the music
+  ends, the gang are back in the bedroom. Played by a script that
+  read the beat off the stack at 0x41ceae and clicked mid-beat, it
+  ran to the end of the music; the snacks went from 6 to 7.
 - **To the well** (from the code): the well in the maze
   (`ROOM_P22_Well_In_Maze`) is reached by the maze map's
   `OBJ_MAZEMAP_WELL` (0x42a9fb); no exit in the maze's own rooms leads
@@ -392,7 +424,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     below the balcony, the tokens, the shears and the blue ball; the
     bottle, the grease, the armoury and the rope; the shears sharpened,
     the thorns cut, and the balcony, the library and the princess's
-    bedroom;
+    bedroom; the spell book, the skulls, the wizard's game, the map,
+    the well and the yellow ball;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -409,9 +442,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
 - What the jester's poem says: it's only heard, and the shots don't
-  show it; and how the spell book is found in the princess's bedroom:
-  clicking her chest of drawers opens the toolbar, as a spot does that
-  wants something.
+  show it.
+- Why the wizard's game, played to the end, added only one Scooby
+  Snack: whether the clicks were judged late.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
