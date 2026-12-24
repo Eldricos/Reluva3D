@@ -39,7 +39,18 @@ None yet. For phase 3 ([PLAN.md](PLAN.md#phases)), in Reluva's window:
 - [ ] Lose focus in flight, and come back: the game and its sound go on.
 - [ ] Save, quit from the game's menu, start again, load, and go on into
   mission 2.
-- [ ] Play at 1024 by 768; note whether it's smooth.
+
+For phase 5, on a computer with a graphics card:
+
+- [ ] Fly three missions at 1024 by 768, with *3D Drawn By* at *The GPU*;
+  they're smooth, and look as with *The Processor*.
+- [ ] Note the frames a second, which this prints every five seconds, with
+  the graphics card's name. It goes through the menus into mission 1, on a
+  slow machine too, by pressing A and Enter in turn:
+
+```bash
+reluva-tool starfighter host <game folder> -gpu -size 1024x768 -seconds 160 -write <folder> -keys "13:esc,17:esc,22:esc,26:enter,31:enter,36:enter,41:enter,43:a,46:enter,48:a,51:enter,53:a,56:enter,58:a,61:enter,63:a,66:enter,68:a,71:enter,73:a,76:enter,78:a,81:enter,83:a,86:enter,88:a,91:enter,93:a,96:enter,98:a,101:enter,106:enter,111:enter,116:enter,121:enter"
+```
 
 In `reluva-viewer`:
 
@@ -68,3 +79,4 @@ A second run with the same `-write` folder finds the save.
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | `reluva-tool starfighter host`: menus, a save and its reload, mission 1's start and flight, leaving ([running.md](systems/running.md#sources-and-checks)) |
 | December 2026 | English (US) 1.0 | Linux, a made-up display, no loudspeaker | Reluva itself, by scripted keys and mouse ([running.md](systems/running.md#sources-and-checks)) |
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | Every file read, and pages of the data viewer drawn and looked at, by `reluva-tool starfighter read` and `page`; its own window opened on a made-up display, no keys pressed |
+| December 2026 | English (US) 1.0 | Linux, no window, Mesa's software Vulkan | The GPU's drawing at 1024 by 768 by `reluva-tool starfighter host -gpu`, in the menus and missions, looked at and compared with the processor's ([running.md](systems/running.md#sources-and-checks)) |

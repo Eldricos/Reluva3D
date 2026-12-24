@@ -23,6 +23,7 @@ namespace {
 
 // Reluva's settings for the game (MetaEngine::engineOptions).
 constexpr const char *kResolution = "resolution";
+constexpr const char *kDrawing = "drawing";
 constexpr const char *kJoystick = "joystick";
 
 DisplaySize displaySize(const std::map<std::string, std::string> &settings) {
@@ -64,6 +65,8 @@ private:
     Error play(audio::Mixer *mixer) {
         const DisplaySize display = displaySize(_target.settings);
         Player player(_target.path, _target.savePath, display, mixer);
+        const auto drawing = _target.settings.find(kDrawing);
+        player.setGpu(drawing == _target.settings.end() || drawing->second != "processor");
         const auto joystick = _target.settings.find(kJoystick);
         const bool offerPad = joystick == _target.settings.end() || joystick->second != "off";
         const auto passPad = [&] {
@@ -206,15 +209,21 @@ public:
         GameOption resolution;
         resolution.key = kResolution;
         resolution.label = "Resolution";
-        resolution.tooltip = "The size the game draws at. Larger ones need a faster processor, which draws the 3D.";
+        resolution.tooltip = "The size the game draws at. Larger ones need a graphics card, or a fast processor.";
         resolution.choices = {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}};
+        GameOption drawing;
+        drawing.key = kDrawing;
+        drawing.label = "3D Drawn By";
+        drawing.tooltip = "Who draws the game's 3D: the GPU, or the processor, by the same rules (the same pictures "
+                          "but for a little rounding). Without a GPU, the processor draws it.";
+        drawing.choices = {{"gpu", "The GPU"}, {"processor", "The Processor"}};
         GameOption joystick;
         joystick.key = kJoystick;
         joystick.label = "Game Controller";
         joystick.tooltip = "Offer the controller connected as the game starts. With one, the game steers by it, and "
                            "no longer by the keyboard.";
         joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out, to Steer by the Keyboard"}};
-        return {resolution, joystick};
+        return {resolution, drawing, joystick};
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

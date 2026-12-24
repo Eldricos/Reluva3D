@@ -6,6 +6,7 @@
 
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "backends/graphics/sdl3/sdl_compute.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -101,7 +102,7 @@ int cmdHost(int argc, char **argv) {
     const char *const usage =
         "usage: reluva-tool starfighter host <game folder> [-seconds N] [-size <width>x<height>] "
         "[-keys \"<seconds>:<key>[:<seconds held>],...\"] [-shots folder] [-every seconds] [-wav file] "
-        "[-write folder] [-pad] [-files] [-registry]\n"
+        "[-write folder] [-gpu] [-pad] [-files] [-registry]\n"
         "a key is a letter, a digit, esc, enter, space, up, down, left or right; with -pad, a controller connected, "
         "also pada, padb, padstart, or padup, paddown, padleft, padright for its left stick\n";
     if (argc < 3) {
@@ -120,6 +121,7 @@ int cmdHost(int argc, char **argv) {
     bool listFiles = false;
     bool listRegistry = false;
     bool connectPad = false;
+    bool gpu = false;
     for (int i = 3; i < argc; ++i) {
         const std::string option = argv[i];
         const bool more = i + 1 < argc;
@@ -127,6 +129,8 @@ int cmdHost(int argc, char **argv) {
             listFiles = true;
         } else if (option == "-pad") {
             connectPad = true;
+        } else if (option == "-gpu") {
+            gpu = true;
         } else if (option == "-registry") {
             listRegistry = true;
         } else if (option == "-seconds" && more) {
@@ -161,6 +165,10 @@ int cmdHost(int argc, char **argv) {
         std::printf("[message box] %s: %s\n", caption.c_str(), text.c_str());
     };
     process.exceptionRaised = [](const std::string &what) { std::printf("[exception] %s\n", what.c_str()); };
+    if (gpu) {
+        gfx::setComputeFactory(makeSdlCompute);
+        game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
+    }
     if (listFiles)
         process.fileOpened = [](const std::string &path, bool found) {
             std::printf("[file] %s%s\n", path.c_str(), found ? "" : "  (not found)");

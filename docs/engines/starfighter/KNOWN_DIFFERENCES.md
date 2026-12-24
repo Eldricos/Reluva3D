@@ -7,6 +7,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 - **The original's launcher** (`Starfighter.exe`) and controller set-up
   (`Mapper.exe`) aren't run: Reluva's own launcher starts the game.
+- **3D drawn by the GPU** differs from the processor's drawing by rounding
+  ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)). Which is
+  nearer to a graphics card of the time isn't known.
 - **Losing focus pauses the game**, unless Reluva's setting is off.
 
 ## Bugs fixed

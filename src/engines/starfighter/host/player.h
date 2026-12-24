@@ -42,6 +42,8 @@ public:
     /** Stops the game and waits for its thread. */
     ~Player();
 
+    /** Whether the 3D is drawn on the GPU (DirectX::DrawThreads::kGpu), the processor where there's none; before start(). */
+    void setGpu(bool on) { _gpu = on; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Queues an input event, which the game takes at its next frame or when it finds no message. */
@@ -86,6 +88,7 @@ private:
     std::filesystem::path _saveDir;
     DisplaySize _display;
     audio::Mixer *_mixer;
+    bool _gpu = false;
     std::thread _thread;
 
     // The game's threads' alone, a drain at a time (_draining).

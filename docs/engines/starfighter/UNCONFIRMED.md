@@ -11,8 +11,9 @@ Reluva runs the game, but nobody has played it to the end of a mission.
 
 ## Seen running, not traced in the code
 
-- **The frame rate:** 25 to 30 frames a second in the menus, and 38 to 54
-  in mission 1, so the game doesn't hold flight to 30. Whether it plays the
+- **The frame rate:** 38 to 54 frames a second in mission 1, so the game
+  doesn't hold flight to 30, as it does the menus
+  ([running.md](systems/running.md#drawing)). Whether it plays the
   same at each rate isn't known; its use of the clock would settle it.
 
 ## Inferred

@@ -109,6 +109,8 @@ void Player::work() {
         if (_output.size() < (1u << 20))
             _output += text + (text.empty() || text.back() != '\n' ? "\n" : "");
     };
+    if (_gpu)
+        game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
     // A frame is shown once the next is given, its drawing done meanwhile.
     game.directX().presentLate = true;
     game.directX().presented = [this](const x86::DirectX::Frame &f) {

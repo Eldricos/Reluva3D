@@ -58,6 +58,37 @@ renderer it used.
 
 ### Leaving
 
+### Drawing
+
+- The Direct3D renderer draws at the size in the registry to a 32-bit
+  target with a 32-bit depth buffer (`D3DFMT_D32`), and needs nothing the
+  emulator's GPU drawing can't do, in the menus and in the missions seen.
+- It makes one pixel shader, for the menus: the texture times the vertex's
+  colour, plus a constant, which is Flash's change of colour. The GPU draws
+  it as two texture stages
+  ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu)).
+- **The menus go at 28.6 frames a second at best.** Their player moves on in
+  steps of 35 milliseconds (`Europa.exe`, 0x4299b4, 0x4299c3), one picture a step,
+  the same at 640 by 480 and 1024 by 768, on the processor and the GPU.
+- The main loop of a mission (`CTaskManager::Execute`, `LECCore.dll`,
+  0x1002327a) has no such wait: a frame starts as the last one ends.
+
+### Going straight to a mission
+
+`Game/User.con` in the game's folder holds the player's own console
+commands, run as the game starts. With these, L pressed in flight goes to
+mission `n08`; the menus take the key for themselves:
+
+```text
+DefProc GoN8
+   movetostep n08
+EndProc
+BindKey KEY_L, KeyDown, GoN8
+```
+
+The names tried are `r03`, `n08` and `r23`. `movetostep` bound to the key
+itself, without the `DefProc`, ended the program with a script error.
+
 Quitting from the main menu calls the C runtime's `exit(0)`.
 
 ### The start's mouse click
@@ -79,6 +110,9 @@ without the click.
 - What the program keeps in the registry goes to `registry.txt` in the save
   folder, beside `Game/Save Games`. The installer's values are written afresh
   each time, with the size chosen in Reluva's settings.
+- The 3D is drawn on the GPU unless *3D Drawn By* is *The Processor*, or
+  there's no GPU. `reluva-tool starfighter host` draws on the processor
+  unless given `-gpu`.
 - At most 60 frames a second are shown, as the game waited for the display.
 - Losing focus stops the program's threads and its clock.
 - The first controller is offered to the game, unless *Game Controller* is
@@ -109,6 +143,17 @@ without the click.
     ship opposite ways; a controller's A button firing;
   - leaving by the main menu, with exit code 0;
   - sound given out in the logos, menus and flight. Nobody has listened to it.
+- **The GPU's drawing, December 2026**, on a machine without a graphics card,
+  by Mesa's software Vulkan:
+  - the menus at 1024 by 768, at 28.6 frames a second for most, down to 15 to
+    18 on the main menu, and the final mission at 8 to 13; the processor's
+    drawing, at 13 to 17 in flight, is faster there. The part of a frame a
+    graphics card wouldn't take over, readying the triangles and sending
+    them, took 2 to 9 milliseconds;
+  - one draw in 300 of the menus and missions `r01`, `n08` and `r23` drawn
+    both ways and compared
+    ([directx.md](../../../common/x86/directx.md#drawing-on-the-gpu));
+  - on a graphics card: not run yet.
 - **From the launcher's program**, December 2026, on a made-up X display
   with real key presses and mouse movement and no sound device: a game made
   and saved, loaded by a second run, and mission 1 begun; steering and

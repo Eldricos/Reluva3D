@@ -114,12 +114,15 @@ What it needed, most of it shared code of use to other games:
    ([TESTING.md](TESTING.md)), but for the menus' Flash file and the
    PlayStation 2's icon, one of each, which have no reader; the game's
    scripts are shown, not worked out.
-5. **Drawing at speed:** the emulator's GPU drawing
-   ([directx.md](../../common/x86/directx.md)) tried with Direct3D 8, which
-   no engine has used it with. The menus make pixel shaders, which are
-   drawn on the processor today.
-   *Done when* 1024 by 768 keeps to 30 frames a second in the menus and in
-   three missions, and matches the processor's drawing.
+5. **Drawing at speed** (built, December 2026; its speed to be measured on
+   a graphics card): the emulator's GPU drawing
+   ([directx.md](../../common/x86/directx.md#drawing-on-the-gpu)) with
+   Direct3D 8, the menus' pixel shader included.
+   *Done when* 1024 by 768 keeps to 30 frames a second in three missions,
+   and to the game's own 28.6 in the menus
+   ([running.md](systems/running.md#drawing)), and matches the processor's
+   drawing. It matches, but for rounding; what's left is a run on a
+   graphics card ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 6. **The launcher's checklist**
    ([docs/launcher-integration.md](../../launcher-integration.md#checklist)):
    metadata, icon, controls, saves, options, documents, pause, files

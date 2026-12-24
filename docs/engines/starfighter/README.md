@@ -21,9 +21,11 @@ came out on consoles only, so no second game is planned
 The retail program runs in the x86 emulator, in Reluva's window: its
 movies, menus and saves, and the first mission's start, flown with
 keyboard, mouse or controller
-([systems/running.md](systems/running.md)). Not seen yet: a mission won, any
-mission after the first, and whether the sound is right to the ear. [PLAN.md](PLAN.md#phases) has
-the phases from here.
+([systems/running.md](systems/running.md)). Its 3D is drawn on the GPU, or
+on the processor. Three later missions were gone to by a console command,
+and drew. Not seen yet: a mission won, the speed on a graphics card, and
+whether the sound is right to the ear. [PLAN.md](PLAN.md#phases) has the
+phases from here.
 
 ### The install and the CD
 
