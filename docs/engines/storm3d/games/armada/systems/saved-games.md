@@ -992,6 +992,30 @@ fields, and there was no saved game of the program's to check one on.
   three Klingon and two Borg ships more; Sto'Vo'Kor, Assimilation and
   Once and Again part from the run before but end with the same units
   *(confirmed)*.
+
+  The turrets part where the program's `attack_force3` (two
+  battleships and a special ship, sent at defense area 3) stops by the
+  turret at (5715, 3484): the program's stands on its move till 453.2,
+  hunts by 456.7 as a friend near it is hit, kills the turret, and is
+  sent on by the script past Sensor5 at 522, taking the turrets on its
+  way; Reluva's stood ([combat](combat.md)) *(confirmed)*. Played on
+  from the program's 434.6 save, the player keeps 25 turrets to 793
+  without that hunt, and with it 21 at 567, 16 at 700 and 12 at 788,
+  against the program's 19, 16 and 13; at 788 three differ, (1408,
+  4578) and (1629, 4690) the program's, (3589, 4669) Reluva's
+  *(confirmed)*. From the start the runs part sooner: a Borg
+  battleship on its way east, at (1192, 5101) by 464, slows to a stop
+  84 from the turret at (1228, 5177), no leader holding it back, and
+  kills the mining station by (1132, 5387) by 525.8, which the
+  program's keeps. The player then has at 965 two mining stations,
+  no sensor and 5 turrets, against the program's three, one and 13
+  *(confirmed)*; what stops that ship isn't traced, by its steering
+  round others, its speed their way's length *(guessed)*. In the
+  other 19 missions' reruns three part from the run before: Call to
+  Power from 570, the player with one ship more at the end; Unholy
+  Alliances from 90, still lost by 534, with six player units left
+  against three; Once and Again from 30, with the same units at the
+  end *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early

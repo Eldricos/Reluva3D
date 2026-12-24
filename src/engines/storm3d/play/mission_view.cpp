@@ -3552,34 +3552,55 @@ void MissionView::setAlert(size_t unit, int level) {
     }
 }
 
+bool MissionView::friendHitNear(size_t unit, double now) const {
+    // In a square 400 either way about it: a craft of its side or an ally
+    // its player sees, hit by another player's in the last second (0x428a30,
+    // 0x46a250, 0x46a670); the program looks in the cells of its unit grid
+    // that the square covers *(inferred: taken here as the square itself)*.
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const int slot = units[unit].slot;
+    for (const auto &[other, at] : _hitAt) {
+        if (now - at >= 1 || other >= units.size() || _dead[other] ||
+            std::abs(units[other].at[0] - units[unit].at[0]) > 400 ||
+            std::abs(units[other].at[2] - units[unit].at[2]) > 400)
+            continue;
+        if ((units[other].slot == slot || stanceOf(slot, looksLike(other)) == 2) && seenBy(other, slot))
+            return true;
+    }
+    return false;
+}
+
 void MissionView::runAlerts() {
     const std::vector<MapScene::Unit> &units = _scene.units();
     const double now = double(_last) / 1000;
-    // A computer's ship standing on red alert hunts once its alert has
-    // taken an enemy, held by the script or not (0x428ba0, 0x428c80): the
-    // program's second wave in A Line in the Sand, out of the wormhole,
-    // goes at the turrets by the far mouth before it is let go.
+    // A computer's ship standing hunts once its alert on red has taken an
+    // enemy, or, on red or yellow, a friend of its within 400 (itself too)
+    // is hit, held by the script or not (0x428ba0, 0x428c80, 0x428d8f):
+    // the program's second wave in A Line in the Sand, out of the wormhole,
+    // goes at the turrets by the far mouth before it is let go, and its
+    // `attack_force3`, stopped by the turret that guards Sensor5, goes at it
+    // as one when a passing friend is fired on.
     for (size_t i = 0; i < units.size() && i < _ships.size() && i < _canAttack.size(); ++i) {
-        if (_dead[i] || !_moves[i] || !_canAttack[i] || _ships[i].goal || _targets[i] < 0 || !_picked.count(i) ||
-            alertOf(i) != kRedAlert || _scriptOrders.count(i) || _searching.count(i) || _specialOrders.count(i) ||
-            held(i) || inWormholeQueue(i) || std::none_of(_computers.begin(), _computers.end(), [&](const Computer &c) {
-                return c.slot == units[i].slot;
-            }))
+        const int alert = alertOf(i);
+        if (_dead[i] || !_moves[i] || !_canAttack[i] || _ships[i].goal || alert == kGreenAlert ||
+            _scriptOrders.count(i) || _searching.count(i) || _specialOrders.count(i) || held(i) || inWormholeQueue(i) ||
+            std::none_of(_computers.begin(), _computers.end(),
+                         [&](const Computer &c) { return c.slot == units[i].slot; }))
+            continue;
+        if (!(alert == kRedAlert && _targets[i] >= 0 && _picked.count(i)) && !friendHitNear(i, now))
             continue;
         ScriptOrder hunt;
         hunt.kind = ScriptOrder::Kind::kHunt;
         hunt.byComputer = true;
         _scriptOrders[i] = hunt;
     }
-    // A green ship standing still, hit in the last second, goes to the
-    // nearest shipyard of its player's, if there is one (0x428ba0); next
-    // to it *(guessed: its ring's half and 50 short of its middle)*.
+    // A green ship standing still, it or a friend within 400 hit in the
+    // last second, goes to the nearest shipyard of its player's, if there
+    // is one (0x428ba0, 0x428d31); next to it *(guessed: its ring's half
+    // and 50 short of its middle)*.
     for (const auto &[unit, level] : _alerts) {
         if (level != kGreenAlert || unit >= _ships.size() || _dead[unit] || !_moves[unit] || _ships[unit].goal ||
-            _scripted.count(unit))
-            continue;
-        auto hit = _hitAt.find(unit);
-        if (hit == _hitAt.end() || now - hit->second >= 1)
+            _scripted.count(unit) || !friendHitNear(unit, now))
             continue;
         int best = -1;
         float bestDistance = std::numeric_limits<float>::max();

@@ -744,15 +744,26 @@ From the same run's frames and draws:
   without this, Locutus kept the Enterprise the Twilight Hour's escape
   had made a friend, and chased it through the rift into the
   Federation's base. An order to attack works at every level. Yellow or green
-  drops what it was firing at (0x425ad4); a green ship standing still
-  and hit goes to its player's nearest shipyard (0x428ba0), next to it,
-  its ring's half and 50 short of its middle *(guessed)*. A computer's
+  drops what it was firing at (0x425ad4); a green ship standing still,
+  hit or with a friend hit, as below, goes to its player's nearest
+  shipyard (0x428ba0, 0x428d31), next to it, its ring's half and 50
+  short of its middle *(guessed)*. A computer's
   ship standing on red, of a class that `canAttack` (1 unless set; 0 in
   `freight.odf` and `const.odf`, so for freighters and construction
   ships), hunts (order 7, as `AI_Attack` with no target) once its alert
   has taken an enemy, whether or not the script holds it; with none
   taken, hit in the last second by a unit still there, it hunts towards
   that unit's place (0x428ba0, 0x428c80, 0x428cd5) *(from the code)*.
+  Short of both, on red or yellow, it hunts with no target if a craft
+  within 400 of it in x and in z, itself or of its side or an ally
+  (0x46a250) that its side sees, is alive and was hit in the last
+  second (0x428a30, 0x46a670 on the unit's +0x45c; 0x428d8f): the
+  program's `attack_force3` in A Line in the Sand, two battleships and
+  a special ship stopped by the turret west of Sensor5, stands on its
+  move till 453.2 seconds, is hunting by 456.7 with only a timer's
+  script value changed between, and fires at the turret by 460.3
+  *(confirmed)*. The program finds them in its unit grid's cells that
+  the square covers; Reluva takes the square itself *(inferred)*.
   A ship whose cloak (the unit's +0x1ac, its first `CloakingDevice`
   weapon, 0x46a7d3) is in any state but 0 does neither *(from the
   code)*. In A Line in the Sand the program's second wave, still held,
@@ -766,8 +777,8 @@ From the same run's frames and draws:
   hunter with something to fire at bids over an empty survey
   (0x4280fb, its +0x68, set by 0x425ade), so only a weapon needing no
   target can score (0x4286ad) *(from the code)*. Reluva makes the
-  first hunt, and bids so; the hunt towards whoever hit isn't made.
-  With them its Vendetta's Worf has about 412 shields at 54.7 and
+  first hunt and the friend's, and bids so; the hunt towards whoever
+  hit isn't made. With them its Vendetta's Worf has about 412 shields at 54.7 and
   keeps 19 crew, dead by 84.7 without them (the program's: 403 at
   54.8, 16 crew at 79.4); its A Line in the Sand's player has at 1078
   the program's warships, freighters and mining stations

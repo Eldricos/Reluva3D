@@ -794,8 +794,11 @@ private:
     std::map<size_t, int> _alerts;
     int alertOf(size_t unit) const;
     void setAlert(size_t unit, int level);
-    void runAlerts();      // a computer's red one standing hunts; a green one hit goes to its shipyard
+    void runAlerts();      // a computer's one standing hunts; a green one under fire goes to its shipyard
     bool _avoiding = true; // ships steer round each other (ObstacleAvoidence)
+    // It, or a friend of its within 400 that its player sees, hit in the
+    // last second.
+    bool friendHitNear(size_t unit, double now) const;
     // An alert on the minimap (0x483c90): a ring shrinking a pixel each
     // `shrink` seconds from `radius`, again till `life` is spent.
     struct Marker {
