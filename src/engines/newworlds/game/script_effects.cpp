@@ -14,7 +14,7 @@ namespace {
 
 constexpr float kBlock = 16384;
 // The script objects' tick: the game's, 20 a second, with 16 of them a
-// script second (exe-tables.md#the-game-tick; meteors' periods and
+// script second (docs/engines/newworlds/systems/game-tick.md#the-game-tick; meteors' periods and
 // "standing" count in those), and
 // their figures: the top-up every 63 ticks; a meteor's 30 points of damage
 // to the one thing it hits; an area storm's 2 % chance a tick of a flash;
@@ -31,7 +31,7 @@ constexpr int kRecover = 60;
 constexpr int kHealthStep = 10;
 constexpr int kWholeHealth = 256;
 constexpr double kSparkLife = 2.4;
-// A meteor (exe-tables.md#meteors): from 40000 up, along (300, 400, -500)
+// A meteor (docs/engines/newworlds/systems/mission-scripts.md#meteors): from 40000 up, along (300, 400, -500)
 // x its speed (0.5-1.5) a tick; on landing its impact (its debris thrown
 // over 16 ticks, each 32 ticks long) lasts 47 ticks.
 constexpr float kMeteorTop = 40000;
@@ -324,7 +324,7 @@ void ScriptEffects::zones(std::vector<ScriptEvent> &out) {
     _zonesSeen = true;
 }
 
-// The disease, a tick (exe.md#script-effects): the colony's plain crew
+// The disease, a tick (docs/engines/newworlds/systems/mission-scripts.md#script-effects): the colony's plain crew
 // (in its buildings and pools) visited one at a time, in turn. While it
 // spreads, one who's well catches it on a roll under 10 (their health as
 // it was kept), one who has it loses 10 on a roll under 4, and dies at

@@ -14,7 +14,7 @@
 
 namespace reluva::newworlds {
 
-// The game's mouse cursors (exe-tables.md#mouse-cursors): it hides the
+// The game's mouse cursors (docs/engines/newworlds/systems/interface.md#mouse-cursors): it hides the
 // system's and draws its own, one picture at a time, colour-keyed, at the
 // pointer less the picture's hotspot, over everything. The pictures are
 // glblgui.cat's lbp/gui/*.lbp, in the theme's order (the same for every

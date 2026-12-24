@@ -216,7 +216,7 @@ void Mission::startColony() {
         // the ground.)
         std::vector<ColonyBuilding> placed = MissionSim::placedColony(level.shortName, side);
         if (!placed.empty() && placed[0].name == "colony-hub") {
-            _colonySite = {placed[0].a, placed[0].b, "the mission's own placements (exe.md)"};
+            _colonySite = {placed[0].a, placed[0].b, "the mission's own placements (STNW.exe)"};
             _colony = std::make_unique<ColonyLayout>(side, std::move(ground));
             _colony->startWith(placed);
         } else {
@@ -637,7 +637,7 @@ void Mission::update(uint64_t nowMs) {
                 _edgeSpeed = std::min(kEdgeTop, _edgeSpeed + kEdgeRamp);
                 _view.pan(float(ex) * _edgeSpeed, float(ey) * _edgeSpeed);
             } else if ((ex || ey) && _mouseSeen && _play.followed == 0) {
-                // F1's free camera (exe.md#cameras): the side edges turn
+                // F1's free camera (docs/engines/newworlds/systems/camera.md#cameras): the side edges turn
                 // it, the top and bottom raise and lower it.
                 if (ex)
                     _view.gameKey(ex < 0 ? key::kKp0 + 4 : key::kKp0 + 6, _mouseX, _mouseY);
@@ -1019,7 +1019,7 @@ void Mission::stepScript() {
 }
 
 // What the script said: its messages to the log, its sounds, and the
-// outcome in the note. As STNW.exe routes them (exe.md#sounds): a
+// outcome in the note. As STNW.exe routes them (docs/engines/newworlds/systems/sound.md#sounds): a
 // message's own clip on the officers' channel, cutting in (0x52eb2f); the
 // game's announcement on the other: won or lost cutting in there
 // (0x4df2xx), objective met and low power dropped while it's busy

@@ -15,7 +15,7 @@
 
 namespace reluva::newworlds {
 
-// Chunk tags in .cat archives. See docs/formats/newworlds/cat.md.
+// Chunk tags in .cat archives. See docs/engines/newworlds/formats/cat.md.
 namespace cattag {
 constexpr uint16_t kGroup = 0x00; // container, purpose unknown
 constexpr uint16_t kRoot = 0x01;

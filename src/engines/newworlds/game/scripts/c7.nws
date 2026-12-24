@@ -1,8 +1,9 @@
 # --- C7 as F ----------------------------------------
 # C7 "Defense" (Federation, slot 0; map coverd3, colony at 88:415). Rewritten from the
-# game's own graph (S/ghidra/scripts_out/C7.json). All lines come from Command, without
+# game's own graph (STNW.exe's tables for C7). All lines come from Command, without
 # voice clips. vehicle-yard-upgrade is the extended vehicle yard (type 146). Handlers are
-# in the order the recording met them (play-vm-c7.md).
+# in the order the recording met them
+# (docs/engines/newworlds/research/recordings-without-notes.md#c7-in-a-virtual-machine).
 mission C7 F
 site colony 88 415
 objective 53

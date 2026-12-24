@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Generated from a study of STNW.exe (docs/formats/newworlds/exe.md#sides-and-combat): every
+// Generated from a study of STNW.exe (docs/engines/newworlds/systems/combat.md#sides-and-combat): every
 // side's objects and orders in each mission, and the object types' combat figures. Facts
 // only - type ids, figures, positions; order names as the scripts write them.
 

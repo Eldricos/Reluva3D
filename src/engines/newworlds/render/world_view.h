@@ -36,7 +36,7 @@ namespace reluva::newworlds {
 constexpr float kBlockUnits = 16384;
 
 /**
- * The Tricorder's relief as the game draws it (exe.md#the-tricorder):
+ * The Tricorder's relief as the game draws it (docs/engines/newworlds/systems/tricorder.md#the-tricorder):
  * the map's five terrain-code layers as stacked sheets, each drawn
  * where the ground reaches it, seen by the Tricorder's own small
  * camera centred on the main camera's target. Each point's colour:
@@ -108,7 +108,7 @@ struct UnitDraw {
     // raised, in radians, for a model with one.
     float turretYaw = 0;
     float gunPitch = 0;
-    // A cloaking unit's shimmer (exe.md#cloaking): each corner of its
+    // A cloaking unit's shimmer (docs/engines/newworlds/systems/combat.md#cloaking): each corner of its
     // model is thrown up to this far (world units) each frame (a new
     // throw each game tick).
     float shimmer = 0;
@@ -137,7 +137,7 @@ struct UnitDraw {
 /**
  * A planet map (.gmf) drawn in 3-D, as play shows it: its ground tiles (a
  * map is a grid of blocks, a block 2 x 2 tiles, a tile one of the planet's
- * ground models; docs/formats/newworlds/gmf.md), its scenery, the
+ * ground models; docs/engines/newworlds/formats/gmf.md), its scenery, the
  * buildings and units handed to it, its sky, and the Tricorder's relief;
  * with the game's cameras (render/world_camera.cpp). Draws into the
  * screen it's given.
@@ -156,8 +156,8 @@ public:
     // viewer's map pages look from much further out).
     // The game tick, for the fixed environment maps' turn (STNW.exe turns
     // their reflection about z by 4/65536 of a turn a tick, clockwise from
-    // none; exe-tables.md#environment-maps) and the sun's (anticlockwise,
-    // 0x52d4e3; due south at the game's counter 0, exe-tables.md#lighting).
+    // none; docs/engines/newworlds/systems/rendering.md#environment-maps) and the sun's (anticlockwise,
+    // 0x52d4e3; due south at the game's counter 0, docs/engines/newworlds/systems/rendering.md#lighting).
     // The game's counter is never reset (0x844e32, in .bss: 0 as the program
     // starts, +4 a tick through every briefing and mission since), so
     // the tick passed is the run's (Mission::sunTick) and the sun
@@ -242,7 +242,7 @@ public:
     unsigned drawnFaces() const { return _drawnFaces; }
     ///@}
     // Points the camera at a map position as the game gives them (eighths
-    // of a block, row first; see docs/formats/newworlds/gmf.md), close and
+    // of a block, row first; see docs/engines/newworlds/formats/gmf.md), close and
     // low for a ground view or high above for an overview; a < 0 for the
     // whole map. turn() turns it about its target.
     void lookAt(int a, int b, bool ground);
@@ -342,7 +342,7 @@ public:
     void setBuildings(const std::vector<Building> &buildings);
     // A building's construction moved on (by its index in setBuildings').
     // The recordings show an apron first, then the building rising out of
-    // it (play-tutorials.md): here its model flat, then growing upwards.
+    // it (docs/engines/newworlds/research/play-tutorials.md): here its model flat, then growing upwards.
     // builders: how many bees are at work on it now (-1: as they were).
     // sections: each construction section's share done (null: as progress).
     void setBuildingProgress(size_t i, float progress, int builders = -1,
@@ -372,7 +372,7 @@ public:
     int blocksHigh() const { return _map.height; }
     int depositAt(int bx, int by) const;
     // The cell value's low 12 bits at a block (50-300; how much a deposit
-    // holds, presumably; gmf.md).
+    // holds, presumably; docs/engines/newworlds/formats/gmf.md).
     int depositAmount(int bx, int by) const;
     float groundAt(int a, int b);
     // A building model's size across x and y (0 if it isn't there).
@@ -388,7 +388,7 @@ public:
     float groundAtWorld(float x, float y) { return groundHeight(x, y); }
     float worldWidth() const { return float(_map.width) * kBlockUnits; }
     // The ground for units: each tile's movement class (its flags' bits
-    // 16-17) and the ground's height (gmf.md); empty with no map shown.
+    // 16-17) and the ground's height (docs/engines/newworlds/formats/gmf.md); empty with no map shown.
     Terrain terrain();
     float worldHeight() const { return float(_map.height) * kBlockUnits; }
     // The world point under a screen pixel (false if the ray misses the
@@ -400,11 +400,11 @@ public:
     bool worldToScreen(float x, float y, float z, float &sx, float &sy, float &invZ) const;
     float sceneDepth(int x, int y) const { return _raster.depthAt(x, y); }
 
-    // The game's camera (play-tutorials.md): the bird's-eye view, F2's sky
+    // The game's camera (docs/engines/newworlds/research/play-tutorials.md): the bird's-eye view, F2's sky
     // view, F1's first-person view; arrows move, numpad 4/6 turn, 8/2 zoom
     // towards the pointer, 7/1 raise and lower, 9/3 tilt. A key it doesn't
     // use returns false. mouseX/Y: where the pointer is, for the zoom.
-    // The game's cameras (exe.md#cameras): F1 low over the ground, F2
+    // The game's cameras (docs/engines/newworlds/systems/camera.md#cameras): F1 low over the ground, F2
     // isometric, F3 close-up isometric.
     enum class View { kBirdsEye, kClose, kFirstPerson };
     bool gameKey(uint32_t key, int mouseX, int mouseY);
@@ -453,7 +453,7 @@ public:
     void lockOn(float x, float y);
     void unlock() { _locked = false; }
     bool locked() const { return _locked; }
-    // F1's camera following an object (exe.md#cameras): behind it, turning
+    // F1's camera following an object (docs/engines/newworlds/systems/camera.md#cameras): behind it, turning
     // with it, at 1000 (Up and Down: 800 to 2000); numpad 4/6 orbit it, 7/9
     // raise and 1/3 lower the camera. F1, F2, F3 or Q (or panning) end it.
     // follow() puts the camera on the object as it now is.

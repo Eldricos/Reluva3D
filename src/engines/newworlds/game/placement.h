@@ -10,7 +10,7 @@
 
 namespace reluva::newworlds {
 
-// Where a building may go (exe.md#building-placement): the game's one test,
+// Where a building may go (docs/engines/newworlds/systems/construction.md#building-placement): the game's one test,
 // for the player's hologram and the AI's build orders alike. Each type has
 // a footprint: a whole block, one of its four tiles, or a quarter of a
 // tile (turrets, shield and power generators); mines take a block of open

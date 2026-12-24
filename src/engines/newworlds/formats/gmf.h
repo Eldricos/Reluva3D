@@ -12,7 +12,7 @@
 
 namespace reluva::newworlds {
 
-// A .gmf map (chunk tag 0x11). See docs/formats/newworlds/gmf.md; much of the
+// A .gmf map (chunk tag 0x11). See docs/engines/newworlds/formats/gmf.md; much of the
 // format is still unknown and is skipped.
 //
 // A map is a grid of blocks; a block is 2 x 2 tiles; a tile is a ground model
@@ -28,7 +28,7 @@ struct GmfMap {
         // read and unused (0 throughout).
         uint32_t flags = 0;
         int rotation = 0; // quarter turns anticlockwise (bits 14-15 of flags)
-        // What may stand on it (exe.md#building-placement; bytes 15-17):
+        // What may stand on it (docs/engines/newworlds/systems/construction.md#building-placement; bytes 15-17):
         // the colonies' pad ground, natural building ground, open ground
         // (mines, and vehicles' rally places).
         bool padGround = false;
@@ -42,7 +42,7 @@ struct GmfMap {
         // by the fill's band: STNW.exe's bitmap builder 0x531a50), and used
         // nowhere else.
         std::array<uint8_t, kLayers * 64> layers{};
-        // Its movement nodes (exe-tables.md#movement-nodes): an 8 x 8 grid
+        // Its movement nodes (docs/engines/newworlds/systems/movement.md#movement-nodes): an 8 x 8 grid
         // of 1024-unit nodes on each of up to three walkable layers (flags
         // bits 16-17 give how many; two where a cliff divides the tile, three
         // on a bridge). walk[layer][row]: bit 7 - column the node open, rows
@@ -142,7 +142,7 @@ uint32_t decorBillboard(int terrain, int slot);
 // How a map's model numbers count its archive's .geo files (full names, in
 // archive order): returns, per model number, an index into geoNames, or
 // kNoModel for a number with no model. Not archive order (which differs per
-// planet) but STNW.exe's tile tables (exe-tables.md#global-tables), the
+// planet) but STNW.exe's tile tables (docs/engines/newworlds/formats/exe-tables.md#global-tables), the
 // same for all six planets: base_01-16, hole_01, base_21, base_22, base_07,
 // base_07, crack_03-06, base_07, crack_08, brid_01-02, ramp, hole_02,
 // hole_03, concrete, base_17-20, base_23-26 (the alien world's 19, 20 and

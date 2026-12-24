@@ -712,7 +712,7 @@ int cmdGmfDump(int argc, char **argv) {
 // Map (.gmf) layout as far as known: u16 counts of type-21, type-20 and
 // type-19 records, u16 grid width and height; those records (u16 type, u16
 // length, u16 ?, then `length` bytes) in that order; then data of unknown
-// layout. See docs/formats/newworlds/gmf.md.
+// layout. See docs/engines/newworlds/formats/gmf.md.
 int cmdGmfInfo(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool gmf-info <file.gmf> [record number]\n");

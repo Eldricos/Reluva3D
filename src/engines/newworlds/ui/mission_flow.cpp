@@ -230,7 +230,7 @@ void Mission::drawFlow() {
     const int lh = _ui.smallHeight();
     if (_flow == Flow::kReport) {
         // Won: the race's emblem (the game never shows its f_win tiles);
-        // lost: the lose tiles (exe.md#the-selection-panel).
+        // lost: the lose tiles (docs/engines/newworlds/systems/interface.md#the-selection-panel).
         if (auto it = _losses.find(side); !_flowWon && it != _losses.end())
             blit(it->second, 0, 0, _screen.w, _screen.h);
         else if (auto e = _emblems.find(side); e != _emblems.end())

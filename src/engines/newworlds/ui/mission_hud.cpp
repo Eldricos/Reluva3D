@@ -19,7 +19,7 @@ namespace reluva::newworlds {
 
 namespace {
 
-// The vehicle menu's list of the side's orders (exe.md#vehicle-production:
+// The vehicle menu's list of the side's orders (docs/engines/newworlds/systems/economy.md#vehicle-production:
 // one list for all the yards): those in work at a yard first, in the
 // list's order, then the player's waiting, as the yards will take them
 // (the highest priority first, the oldest first within it). A building's
@@ -36,7 +36,7 @@ std::vector<const Economy::VehicleJob *> ordersShown(const Economy &e) {
     return out;
 }
 
-// A building's large portrait, per side (gui.md#pictures).
+// A building's large portrait, per side (docs/engines/newworlds/formats/gui.md#pictures).
 std::string buildingPortrait(std::string_view id, char side) {
     static const struct {
         const char *id;
@@ -120,7 +120,7 @@ constexpr int kMenuTextY = 218;
 constexpr int kMenuTextW = 127;
 constexpr int kMenuTextH = 75;
 
-// The play screen's layout (gui.md#the-in-game-interface), on the 640 x
+// The play screen's layout (docs/engines/newworlds/systems/interface.md#the-in-game-interface), on the 640 x
 // 480 screen; a panel's lines of text add to the heights.
 // The panels as STNW.exe lays them out (its HUD builder 0x5283d0, from
 // descriptors anchored to the screen's edges, 0x548a70): NEW WORLDS
@@ -302,7 +302,7 @@ private:
 
 } // namespace
 
-// A type's small portrait (gui.md#pictures), by the game's type id.
+// A type's small portrait (docs/engines/newworlds/formats/gui.md#pictures), by the game's type id.
 const char *portraitOf(int type) {
     static const std::pair<int, const char *> kPortraits[] = {
         // Hubs, mining stations, defensive weapons and artillery (JUMP TO).
@@ -376,7 +376,7 @@ const char *Mission::pendingOrderName() const {
     }
 }
 
-// The Tricorder's relief (exe.md#the-tricorder): blocks the side hasn't
+// The Tricorder's relief (docs/engines/newworlds/systems/tricorder.md#the-tricorder): blocks the side hasn't
 // surveyed, its surveyed ground, and the deposits it has surveyed by ore,
 // in the map's palette shifted for the race; the main camera's place
 // marked, white outlined in black.
@@ -680,7 +680,7 @@ std::vector<Mission::ObjectPage> Mission::objectPages(const Unit &u) const {
     };
     auto bees = [&] {
         // (The worker bees the side's, wherever they are: the economy's
-        // own, the buildings' too; exe.md#bees.)
+        // own, the buildings' too; docs/engines/newworlds/systems/bees.md#bees.)
         auto housed = [&](const char *kind) {
             auto it = beesHoused().find(kind);
             return it == beesHoused().end() ? 0 : it->second;
@@ -911,7 +911,7 @@ Relief Mission::tricorderRelief() const {
     return tricorderRelief(_tricorder, kTricorderTiles << _tricorderZoom);
 }
 
-// A blip's colour (exe.md#the-tricorder): each side's own, whoever it is
+// A blip's colour (docs/engines/newworlds/systems/tricorder.md#the-tricorder): each side's own, whoever it is
 // to the player: the Federation blue, the Klingons orange, the Romulans
 // green, the Taubat and Metar yellow, the Hubrin magenta, the Orions red;
 // an alerted object red.
@@ -1109,7 +1109,7 @@ void Mission::drawPlay() {
 }
 
 // The in-game interface, laid out as the recordings show it on the 640 x
-// 480 screen; see docs/formats/newworlds/gui.md#the-in-game-interface.
+// 480 screen; see docs/engines/newworlds/systems/interface.md#the-in-game-interface.
 // NEW WORLDS' page arrows (its prev / next pair, 0x6661c0: the vcr sheet's
 // < and > at 6 and 25 along its row of pills). Reluva has no pages for
 // them to turn: drawn, not live.
@@ -1201,7 +1201,8 @@ void Mission::drawInterface() {
 
     // The strip along the top: the compass, or with the full-screen
     // Tricorder up, its readout (the compass moves to the
-    // small Tricorder's line; play-14east.md, play-fed-lp.md).
+    // small Tricorder's line;
+    // docs/engines/newworlds/research/recordings-without-notes.md#the-full-screen-tricorder).
     if (_hasMap) {
         const Color pale{220, 220, 225}; // the game's strip is a pale grey throughout
         if (!_play.tricorderFull) {      // (with it up, drawPlay() puts its readout here)
@@ -1665,7 +1666,7 @@ void Mission::drawInterface() {
         }
     }
 
-    // TRICORDER (exe.md#the-tricorder): the relief round the camera at
+    // TRICORDER (docs/engines/newworlds/systems/tricorder.md#the-tricorder): the relief round the camera at
     // its zoom, the side's units on it (with the full-screen one up, the
     // main view instead: drawPlay()); a line naming what's under the
     // pointer (else the view and zoom); COMMS, ALLY, ZOOM under it.
@@ -1690,7 +1691,8 @@ void Mission::drawInterface() {
             _tricorder = {mx, my, mw, mh};
             const Relief relief = tricorderRelief(_tricorder, tiles);
             // (With the full-screen one up, the main camera's view, made
-            // small, in its place: play-fed-lp.md.)
+            // small, in its place:
+            // docs/engines/newworlds/research/recordings-without-notes.md#the-full-screen-tricorder.)
             if (!_play.tricorderFull)
                 drawTricorderMap(relief);
             else
@@ -2063,7 +2065,7 @@ const char *Mission::buildMenuTitle() const {
     return _play.vehicleMenu && !_play.buildMenu ? "VEHICLES" : "BUILD";
 }
 
-// The Tricorder's line (exe.md#the-tricorder): with the pointer over
+// The Tricorder's line (docs/engines/newworlds/systems/tricorder.md#the-tricorder): with the pointer over
 // it, what's there: one of the side's objects in sight (FRIENDLY,
 // NEUTRAL or HOSTILE, by the player's posture to its side, then DEFENSES,
 // STRUCTURE or UNIT), ground no unit can cross (IMPASSABLE), a surveyed

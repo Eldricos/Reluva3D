@@ -55,7 +55,7 @@ const std::vector<GameVariant> kAnyRelease = {
     {"newworlds", "Star Trek: New Worlds", "en", "windows", {{"glblgame.cat", "", -1}, {"STNW.exe", "", -1}}},
 };
 
-// The install's archives (docs/engines/newworlds/install.md): each side's,
+// The install's archives (docs/engines/newworlds/README.md#what-the-game-is-made-of): each side's,
 // the native races', each planet type's and the shared ones.
 constexpr const char *kArchives[] = {
     "fedactor", "fedbuild", "fedgui",  "fedmisc", "kliactor", "klibuild", "kligui",  "klimisc",
@@ -113,7 +113,7 @@ public:
         // What is up: the front end, or a mission run it started.
         enum class Mode { kFront, kRun };
         Mode mode = Mode::kFront;
-        // The game's movies (install.md#movies): the logos and the intro at
+        // The game's movies (docs/engines/newworlds/formats/media.md#movies): the logos and the intro at
         // launch; a race's movie when its campaign is won.
         newworlds::MoviePlayer movies(_sys, _screen, output, _target.path);
         // The options' volumes, for the session (the music's is the
@@ -314,13 +314,13 @@ public:
         return detectFromTable(id(), kVariants, dir);
     }
 
-    // docs/engines/newworlds/install.md
+    // docs/engines/newworlds/README.md#what-the-game-is-made-of
     std::vector<GameDocument> documents(const std::string & /*gameId*/) const override {
         return {{"Readme.txt", "Readme", ""}};
     }
 
     // The release's files; the 24 .cat archives of the install
-    // (docs/engines/newworlds/install.md), each opening as far as its
+    // (docs/engines/newworlds/README.md#what-the-game-is-made-of), each opening as far as its
     // directory, and any other the folder has; STNW.exe with the front
     // end's art, and level.dat, the missions the front end's Play starts,
     // as the game reads them.
@@ -379,7 +379,7 @@ public:
     }
 
     // The movies are on the CD, in its MOVIES folder, which an install
-    // doesn't copy (docs/engines/newworlds/install.md); the game starts at
+    // doesn't copy (docs/engines/newworlds/README.md#what-the-game-is-made-of); the game starts at
     // its front end without them. These are the ones the game plays.
     std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
         if (gameId != "newworlds")
@@ -403,7 +403,7 @@ public:
         caps.resumeRestriction = "Star Trek: New Worlds has no saved games: a mission is played from its start, and "
                                  "the campaign keeps only how far each race has got.";
         // Its Pause key is the system's: play's time, sound and held keys
-        // stop with it (docs/engines/newworlds/TESTING.md).
+        // stop with it (docs/engines/newworlds/TESTING.md#what-the-automated-checks-dont-cover).
         caps.manualPause = true;
         // Play moves in fixed ticks of 50 ms, the camera too, whatever the
         // frame rate; the game's own frames are at most 62 a second.

@@ -13,7 +13,7 @@
 namespace reluva::newworlds {
 
 // A step of a mission's briefing as the executable's table gives it
-// (exe.md#briefings): it lasts the longer of its minimum and its clip.
+// (docs/engines/newworlds/systems/briefings.md#briefings): it lasts the longer of its minimum and its clip.
 struct BriefingRow {
     const char *mission;
     char side;        // 'F', 'K', 'R'
@@ -30,7 +30,7 @@ struct BriefingRow {
     int scheme;        // the Tricorder's and relief's drawing (0 ring hatch, 1 dot, 2 grid lines)
     int zoom;          // the Tricorder's zoom (0 X4, 1 X2, 2 X1)
     int tricorderView; // the Tricorder's view (0 Starship, 1 Relief, 2 Relief orbit, 3 Relief fixed)
-    // Where its boxes go (exe-tables.md#levels): the text's and the scene
+    // Where its boxes go (docs/engines/newworlds/formats/exe-tables.md#levels): the text's and the scene
     // dialog's, each one of the game's 7 dialog slots (0 none; briefing.h).
     int textSlot;
     int sceneSlot;
@@ -72,7 +72,7 @@ std::vector<const BriefingRow *> briefingRows(std::string_view mission, char sid
 
 // The officer number a section's messages carry in a mission ("science",
 // "intelligence", ...; 0 none known): their face is the large portrait
-// at that number less one in the race's list (exe.md#the-tricorder).
+// at that number less one in the race's list (docs/engines/newworlds/systems/tricorder.md#the-tricorder).
 struct MessageFace {
     const char *mission;
     char side;

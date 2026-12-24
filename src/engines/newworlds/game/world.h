@@ -24,15 +24,15 @@ namespace reluva::newworlds {
 // player's selection and battle groups. Positions are in world units, x
 // east and y north as the map viewer draws the map (a tile is 8192, a
 // block 16384; a map position <a:b> is y = a / 8 blocks, x = b / 8). Only
-// what recordings of play show is modelled (docs/formats/newworlds/play.md
-// and play-tutorials.md); figures not yet measured in the game are named
-// placeholders (vm-checklist.md).
+// what recordings of play show is modelled (docs/engines/newworlds/research/play.md
+// and docs/engines/newworlds/research/play-tutorials.md); figures not yet measured in the game are named
+// placeholders (docs/engines/newworlds/research/vm-checklist.md).
 
 // The ground units drive over: per tile, its movement class (the tile
 // flags' bits 16-17, one value per ground model: 0 for holes, water_01
-// and rock formations, which nothing in the recordings crosses; gmf.md),
+// and rock formations, which nothing in the recordings crosses; docs/engines/newworlds/formats/gmf.md),
 // and the ground's height anywhere.
-// A tile's movement nodes as STNW.exe moves on them (exe-tables.md#movement-
+// A tile's movement nodes as STNW.exe moves on them (docs/engines/newworlds/systems/movement.md#movement-nodes
 // nodes): 8 x 8 nodes of kCell, on each of up to three walkable layers.
 struct TileNodes {
     uint8_t layers = 0;                            // walkable layers, 0-3
@@ -65,7 +65,7 @@ struct Terrain {
     // 0x4f4a60: a layer's own faces; -1 plain ground); empty: heightAt.
     std::function<float(float x, float y, int layer)> layerHeightAt;
     // What may be built on each tile (as moveClass; empty: not known): its
-    // map flags (exe.md#building-placement).
+    // map flags (docs/engines/newworlds/systems/construction.md#building-placement).
     std::vector<uint8_t> ground;
     // Each tile's movement nodes (width x height, as moveClass), from the
     // map: its node rows and links, the solid decor's nodes closed. Empty:
@@ -94,7 +94,7 @@ struct UnitKind {
 };
 
 // A unit's speed, world units a second, for each path step a tick of its
-// pace (exe.md#vehicles-and-turrets): a step is a 1024-unit cell, at the
+// pace (docs/engines/newworlds/systems/combat.md#vehicles-and-turrets): a step is a 1024-unit cell, at the
 // game's 20 ticks a second.
 constexpr float kPaceSpeed = 1024.0f * 20;
 
@@ -102,7 +102,7 @@ constexpr float kPaceSpeed = 1024.0f * 20;
 // with are of one kind (F1, R1; which kind isn't known).
 UnitKind groundScout(char side);
 
-// What a unit was last told to do (exe.md#orders), for how it fights:
+// What a unit was last told to do (docs/engines/newworlds/systems/interface.md#orders), for how it fights:
 // a move fires on the way (but a cloaking unit doesn't); attack en route
 // too, cloaking units included; an assault fires from where the unit
 // stands; protecting holds a spot and goes after whoever attacks the
@@ -130,7 +130,7 @@ struct Unit {
     std::vector<std::pair<float, float>> path; // waypoints still to reach
     bool selected = false;
     bool moving() const { return !path.empty(); }
-    // Combat (exe.md#sides-and-combat): hit points, its weapon, what it's shooting at
+    // Combat (docs/engines/newworlds/systems/combat.md#sides-and-combat): hit points, its weapon, what it's shooting at
     // (by id; 0 none) and whether it was told to (then it gives chase).
     float hp = 1;
     float maxHp = 1;
@@ -152,7 +152,7 @@ struct Unit {
     float gunSpin = 0;
     int tracking = 0; // nothing in range: the nearest enemy in its box, its turret kept on it
     int lastAttacker = 0;
-    // A cloaking device (exe.md#cloaking): it cloaks after 300 ticks seen,
+    // A cloaking device (docs/engines/newworlds/systems/combat.md#cloaking): it cloaks after 300 ticks seen,
     // fading 63 ticks either way. Cloaked, other sides don't see it and
     // nothing picks it as a target; to fire it decloaks.
     bool cloaks = false;
@@ -178,7 +178,7 @@ struct Unit {
     // ticks (not saved; on load, as they are).
     float lastHeading = 0;
     float lastTurretYaw = 0;
-    // Its size to shots (exe.md#sides-and-combat): set on first use.
+    // Its size to shots (docs/engines/newworlds/systems/combat.md#sides-and-combat): set on first use.
     mutable float radius = 0;
     mutable float lift = -1; // liftOf's, worked out once (not saved: it's the model's)
     // Its gun's turret axis and elevation point in its model's axes, once
@@ -194,7 +194,7 @@ struct Unit {
     // carry theirs): kept as it moves from node to node, and where its
     // paths start. -1 not known yet (any layer open where it stands).
     int8_t layer = -1;
-    // Its place in STNW.exe's spatial index (exe-tables.md#shots): the
+    // Its place in STNW.exe's spatial index (docs/engines/newworlds/systems/combat.md#shots): the
     // 65536-unit cell its middle is in, and when it entered it (the
     // cell's list order; a shot hits the first in that order).
     int cellX = 0;
@@ -341,7 +341,7 @@ struct Unit {
 
 // What combat did in a step: a shot (from, to, its ends) or something
 // destroyed (a copy of it as it was).
-// A shot on its way (exe.md#sides-and-combat): a phaser pulse running out
+// A shot on its way (docs/engines/newworlds/systems/combat.md#sides-and-combat): a phaser pulse running out
 // from its muzzle, a disruptor bolt, or a shell on its arc. It hits the
 // first object of another side its path crosses, or nothing.
 struct Projectile {
@@ -388,7 +388,7 @@ struct WorldEvent {
     // Shot: fired (from, to: its target, the line to where it was aimed);
     // Hit: a projectile struck (to: what it hit, at x1, y1); Destroyed;
     // Moved: a unit set off on a new path (from, at x0, y0; the game's
-    // start-up sound, exe.md#sounds); Burst: a shell came down on the
+    // start-up sound, docs/engines/newworlds/systems/sound.md#sounds); Burst: a shell came down on the
     // ground, hitting nothing (from, at x1, y1).
     enum Kind { kShot, kHit, kDestroyed, kMoved, kBurst } kind = kShot;
     int from = 0;
@@ -426,7 +426,7 @@ struct Laager {
 
 class World {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     explicit World(Terrain terrain);
@@ -500,7 +500,7 @@ public:
     // the later legs planned as it reaches them.
     std::vector<std::pair<float, float>> findPath(const Unit &u, float x1, float y1) const;
     // Whether a building closes a node to a side's units (STNW.exe's
-    // planners, exe-tables.md#movement-nodes): another side's intact one
+    // planners, docs/engines/newworlds/systems/movement.md#movement-nodes): another side's intact one
     // its tiles whole (the coarse route, 0x4fc390); one's own, or one
     // breached (Unit::breached), its footprint but the one-node ring along
     // its block's outer edge (the fine legs, 0x4ff1d0).
@@ -545,7 +545,7 @@ public:
     void placeNear(int id, float x, float y);
     // A unit's new path; a Moved event when it has one to follow.
     void setPath(int id, std::vector<std::pair<float, float>> path);
-    // Orders from the playbook (exe.md#orders), for the units named: an
+    // Orders from the playbook (docs/engines/newworlds/systems/interface.md#orders), for the units named: an
     // assault on a target (firing from where they stand); protecting the
     // spot each stands on, or (a mobile shield generator) the buildings
     // named; sent to a spot at the rally point.
@@ -603,11 +603,11 @@ public:
     // What one of u's shots carries (its pulse times its guns, times its
     // security skill + 1 but artillery's), and the hit points one takes
     // out of t. That can be 0 (a shield field and a good security officer):
-    // the game doesn't mind, it fires on (exe.md#sides-and-combat).
+    // the game doesn't mind, it fires on (docs/engines/newworlds/systems/combat.md#sides-and-combat).
     float shotDamage(const Unit &u) const;
     float hitDamage(const Unit &u, const Unit &t) const;
     // Each object's size to shots and lines of fire: its model's bounds
-    // radius, 0.9 of it for a vehicle (exe.md#sides-and-combat). Without
+    // radius, 0.9 of it for a vehicle (docs/engines/newworlds/systems/combat.md#sides-and-combat). Without
     // one, 6000 for buildings and 1000 for vehicles.
     void setRadius(std::function<float(const Unit &)> radius) { _radius = std::move(radius); }
     float radiusOf(const Unit &u) const;
@@ -634,7 +634,7 @@ public:
         _muzzle = std::move(muzzle);
     }
     float liftOf(const Unit &u) const;
-    // An object's live attacker (exe.md#orders): the one it recorded, while
+    // An object's live attacker (docs/engines/newworlds/systems/interface.md#orders): the one it recorded, while
     // that's alive, built, uncloaked and hostile to it; no timer, no
     // distance.
     const Unit *liveAttacker(const Unit &v) const;
@@ -653,7 +653,7 @@ public:
     // Where u's gun's muzzle is now (the turret as it stands), in the
     // world: gun -1 the plain one, k the k-th of several; false if none.
     bool muzzleAt(const Unit &u, int gun, float &x, float &y, float &z) const;
-    // A defensive turret's power for its shots (exe.md#sides-and-combat):
+    // A defensive turret's power for its shots (docs/engines/newworlds/systems/combat.md#sides-and-combat):
     // 300 a fire, taken from its buffer; false if it hasn't that much
     // (then it doesn't fire). Vehicles and the natives' guns need none.
     void setShotPower(std::function<bool(const Unit &turret, float power)> pay) { _shotPower = std::move(pay); }

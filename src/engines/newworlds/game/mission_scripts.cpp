@@ -3,7 +3,7 @@
 
 // Reluva's mission scripts: what each mission reacts to and how. They
 // follow the game's own logic, as studied in its executable
-// (docs/formats/newworlds/exe.md#the-script-engine): the same objectives
+// (docs/engines/newworlds/systems/mission-scripts.md#the-script-engine): the same objectives
 // and fail criteria (the mission's strings, by id), triggers, conditions
 // and delays, written in Reluva's own format and words - the messages
 // paraphrase the game's. Each is a file in scripts/ (listed in

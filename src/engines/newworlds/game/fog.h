@@ -12,7 +12,7 @@
 
 namespace reluva::newworlds {
 
-// The fog of war, as the game's executable keeps it (exe.md#fog-of-war):
+// The fog of war, as the game's executable keeps it (docs/engines/newworlds/systems/fog-of-war.md#fog-of-war):
 // one cell a block, each with six channels of a bit per side (slots 0-5).
 // Every object marks the cells round it for its own side, by its type's
 // fog class (a disc 7 or 5 blocks across, a 3 x 3 square, ...). The marks
@@ -26,7 +26,7 @@ namespace reluva::newworlds {
 // science channels, 5 inside a shield generator's field.
 class Fog {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     static constexpr int kChannels = 6;

@@ -92,6 +92,7 @@ reluva_add_engine_tools(newworlds
         tools/maps.cpp
         tools/media.cpp
         tools/play.cpp
+        tools/game_run.cpp
         tools/exe.cpp)
 
 # Its tests (tests/engines/newworlds/), in reluva-tests: the unit tests by
@@ -111,7 +112,17 @@ reluva_add_engine_tests(newworlds
         ${tests}/unit/transport.cpp
         ${tests}/unit/world.cpp
         ${tests}/unit/ai.cpp
+        ${tests}/unit/robustness.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.archives unit.formats unit.render unit.front_end unit.scripts unit.economy unit.starts unit.transport
-        unit.world unit.ai engine)
+        unit.world unit.ai unit.robustness engine)
+
+# Its engine test with the game's own files (tests/engines/newworlds/gamedata.cmake):
+# RELUVA_NEWWORLDS=<the game's folder> ctest -L gamedata. See
+# docs/DEVELOPMENT.md (Engine tests).
+reluva_add_gamedata_test(newworlds
+    GAME newworlds
+    ENV RELUVA_NEWWORLDS
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files formats exe play_federation play_klingon play_romulan game)

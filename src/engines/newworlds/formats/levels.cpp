@@ -138,7 +138,7 @@ const char *sidePrefix(char side) {
 bool isCampaignFinale(std::string_view shortName) {
     // The game's campaign table ends every race's run at J9, "The Lost
     // Tribes" (after F14, K14 and R14): winning it plays the race's movie
-    // (install.md#movies).
+    // (docs/engines/newworlds/formats/media.md#movies).
     return shortName == "J9";
 }
 
@@ -223,9 +223,9 @@ std::vector<std::string> missionMapNames(std::string_view shortName) {
     if (lower.size() > 2 && lower.compare(lower.size() - 2, 2, "14") == 0)
         names.push_back("map/" + lower.substr(0, lower.size() - 2) + "12.gmf");
     // The training and bonus missions have no map of their own name; the
-    // executable registers each mission with its map (exe.md#missions):
+    // executable registers each mission with its map (docs/engines/newworlds/formats/exe-tables.md#missions):
     // the training missions on coverd3, C9 on demo1, C10 on coverd1, C11
-    // on f1. The recordings' guesses follow as fallbacks (play-c9.md, c10).
+    // on f1. The recordings' guesses follow as fallbacks (docs/engines/newworlds/research/play-c9.md, c10).
     if (lower == "c1" || (lower.size() == 2 && lower[0] == 'c' && lower[1] >= '4' && lower[1] <= '8'))
         names = {"map/coverd3.gmf"};
     else if (lower == "c9")

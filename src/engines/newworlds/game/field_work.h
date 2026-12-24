@@ -20,7 +20,7 @@
 namespace reluva::newworlds {
 
 // The player's field work: scans, captures and officers, as the game's
-// executable does them (docs/formats/newworlds/exe.md#scans-and-captures).
+// executable does them (docs/engines/newworlds/systems/field-work.md#scans-and-captures).
 //
 // A scan: a ground scout or science vehicle drives into sensor range of
 // its target (its type's scan range plus the target's size) and scans it
@@ -41,7 +41,7 @@ namespace reluva::newworlds {
 // a scan no handler wants; entered, captured, capture-lost and vacated
 // <name>, and held <name> <seconds> each second it's held.
 //
-// The other sides' watches run too (exe.md#rival-watches). The computer's
+// The other sides' watches run too (docs/engines/newworlds/systems/field-work.md#rival-watches). The computer's
 // sides never capture or scan actively, so theirs succeed only when the
 // group is destroyed (by anyone) or their own buildings and vehicles mark
 // its block scanned: captured-by <race> <name> (a capture or destroy
@@ -52,7 +52,7 @@ namespace reluva::newworlds {
 // buildings 1, large 3, of the colony's size at the start).
 class FieldWork {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     enum Kind { kScience, kMedical, kEngineering };
@@ -101,7 +101,7 @@ public:
     // false if it can't take them.
     bool moveOfficer(size_t officer, int into);
     // The building or vehicle was destroyed (razed too): the officers
-    // still in it die with it (exe.md#crew-and-efficiency), and can't be
+    // still in it die with it (docs/engines/newworlds/systems/crew.md#crew-and-efficiency), and can't be
     // moved again.
     void destroyed(int unit);
     std::vector<const Officer *> aboard(int vehicle) const;
@@ -111,7 +111,7 @@ public:
     // security (2) at a quarter less, at least a quarter.
     float skill(int unit, int speciality) const;
 
-    // Officer training (exe.md#research): a course for each officer the
+    // Officer training (docs/engines/newworlds/systems/crew.md#research): a course for each officer the
     // mission lets train who isn't yet at the top (1.0), made at the
     // start. The player starts one; the side's 1000 training points a tick
     // (its own, not research's) are shared out in whole points between the

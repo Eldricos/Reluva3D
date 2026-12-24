@@ -97,7 +97,7 @@ public:
     // on losing the focus, which the player may turn off.
     void setFocusFreeze(bool on) { _focusFreeze = on; }
     // The game's cursor for the pointer where it is: what a click there
-    // would do (exe-tables.md#mouse-cursors).
+    // would do (docs/engines/newworlds/systems/interface.md#mouse-cursors).
     CursorKind cursorKind() const;
     // A run of the level as the side ('F', 'K', 'R'), from the front end's
     // Play: its briefing, play and report, the next levels chained, until
@@ -107,7 +107,7 @@ public:
     void setMusicVolume(int level);
     // The side the mission is shown as ('F', 'K', 'R'; 0 with no missions).
     char side() const;
-    // Savestates (docs/savestates.md): a mission being played can be
+    // Savestates (docs/engines/newworlds/systems/saves.md#savestates): a mission being played can be
     // saved (`why` says why not); loading one starts its mission and puts
     // the play back as it was.
     bool canSave(std::string &why) const;
@@ -639,7 +639,7 @@ protected:
     std::unique_ptr<MissionSim> _briefingWorld;
     std::vector<UnitDraw> briefingVehicles() const;
     // The colony's capacity carried from mission to mission in this
-    // session, as the game's (exe.md#the-economy): the next mission played
+    // session, as the game's (docs/engines/newworlds/systems/economy.md#the-economy): the next mission played
     // starts from it (U, between missions, puts it back to 50); and the
     // one the mission being played started from (saved with it).
     CarriedCapacity _carried;
@@ -658,7 +658,7 @@ protected:
     const std::vector<int> &structureIds() const;
     const std::map<std::string, int> &beesHoused() const;
     int housed() const { return _sim ? _sim->housed() : 0; }
-    // The playbook (exe.md#orders): the orders a double click offers for
+    // The playbook (docs/engines/newworlds/systems/interface.md#orders): the orders a double click offers for
     // the selection and what was clicked, as a column of icons beside the
     // Tricorder. Each entry: its icon, its name, and the order (f follow
     // and attack, b assault, c capture, s/m/e scans, r attack en route,
@@ -834,7 +834,7 @@ protected:
     bool _mouseSeen = false; // the pointer has moved (it starts at 0, 0)
     int _tricorderZoom = 1;  // 0 X4 (16 tiles across), 1 X2 (the start), 2 X1
     // The Tricorder's view: 0 Starship, 1 Relief (play's), 2 Relief orbit,
-    // 3 Relief fixed (exe.md#the-tricorder). Only a briefing step sets
+    // 3 Relief fixed (docs/engines/newworlds/systems/tricorder.md#the-tricorder). Only a briefing step sets
     // another in the game (with the zoom and scheme); play starts afresh in
     // Relief.
     int _tricorderView = 1;
@@ -881,7 +881,7 @@ protected:
     float _sceneHeading = 0;
     uint64_t _sceneMs = 0;
     uint64_t _sceneStartMs = 0;
-    // The speech channels (exe.md#sounds): clipHandle_ the officers' (1),
+    // The speech channels (docs/engines/newworlds/systems/sound.md#sounds): clipHandle_ the officers' (1),
     // which the briefings, the script's messages and announcements and the
     // vehicles' voices use too; buildingClipHandle_ the finished
     // buildings' (0).

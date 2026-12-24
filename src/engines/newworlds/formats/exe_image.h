@@ -14,7 +14,7 @@ namespace reluva::newworlds {
 
 // The game's executable (STNW.exe, a 32-bit Windows PE) mapped as it is
 // in memory, so its tables can be read at the addresses its code uses.
-// See docs/formats/newworlds/exe-tables.md.
+// See docs/engines/newworlds/formats/exe-tables.md.
 class ExeImage {
 public:
     struct Section {

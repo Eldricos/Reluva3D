@@ -11,7 +11,7 @@
 namespace reluva::newworlds {
 
 // Reading the game's tables out of the code that builds them
-// (docs/formats/newworlds/exe-tables.md). STNW.exe fills its mission data
+// (docs/engines/newworlds/formats/exe-tables.md). STNW.exe fills its mission data
 // with static initializers: each record is a constructor call, its
 // arguments pushed as constants (`push imm`), `this` loaded into ecx, and
 // any argument that is itself an object built in place on the stack first

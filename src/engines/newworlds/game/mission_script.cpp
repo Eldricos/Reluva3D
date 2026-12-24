@@ -897,7 +897,7 @@ std::string announcementFor(const ScriptEvent &event, const std::vector<MissionR
     return {};
 }
 
-// The game's table (exe.md#sounds), by type id (in order): each a clip
+// The game's table (docs/engines/newworlds/systems/sound.md#sounds), by type id (in order): each a clip
 // in Media/Misc. Upgrades and advanced versions have their base's; the
 // Romulans' power, shield, security, defence and farm buildings the
 // Federation's; ids 15, 17, 25 and 76 have no name in the game's tables.

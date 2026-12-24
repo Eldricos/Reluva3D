@@ -125,7 +125,7 @@ bool Mission::playEvent(const Event &ev) {
     const bool shift = (ev.mods & keymod::kShift) != 0;
     const bool alt = (ev.mods & keymod::kAlt) != 0;
     // The window losing the focus freezes the mission: no time passes and
-    // nothing on the map can be touched; nothing says so (exe.md#keys).
+    // nothing on the map can be touched; nothing says so (docs/engines/newworlds/systems/interface.md#keys).
     // Without the focus freeze, the system's pause does it (and the game's
     // Pause key is the system's).
     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
@@ -242,7 +242,7 @@ bool Mission::playEvent(const Event &ev) {
             break;
         }
         // Shift or Ctrl + B / V: the camera to the next of the colony's
-        // buildings / fighting vehicles (exe.md#keys).
+        // buildings / fighting vehicles (docs/engines/newworlds/systems/interface.md#keys).
         if ((ev.key == 'b' || ev.key == 'v') && (shift || ctrl)) {
             cycleCamera(ev.key == 'b');
             break;
@@ -311,7 +311,7 @@ bool Mission::playEvent(const Event &ev) {
                 _view.centreOn(x, y);
             break;
         }
-        // Battle groups 1-5, as the game's (exe.md#keys).
+        // Battle groups 1-5, as the game's (docs/engines/newworlds/systems/interface.md#keys).
         if (ev.key >= '1' && ev.key <= '5') {
             // Ctrl+N: the last pushed selection stored as group N (at the
             // start, the level's starting set); N: the group selected;
@@ -450,7 +450,7 @@ bool Mission::playEvent(const Event &ev) {
             _view.zoomAt(ev.mouseX, ev.mouseY, false);
         } else if (ev.button == MouseButton::kRight && ev.clicks >= 2) {
             // A double right click takes the camera to the ground there, on
-            // the map or the Tricorder (above; exe.md#cameras).
+            // the map or the Tricorder (above; docs/engines/newworlds/systems/camera.md#cameras).
             float wx = 0;
             float wy = 0;
             if (_view.screenToGround(ev.mouseX, ev.mouseY, wx, wy)) {
@@ -654,7 +654,7 @@ bool Mission::playEvent(const Event &ev) {
     return true;
 }
 
-// The playbook a double click opens (exe.md#orders): for another side's
+// The playbook a double click opens (docs/engines/newworlds/systems/interface.md#orders): for another side's
 // object, the attack orders (and capture, for armed APCs on a building),
 // or the scans when the selection is all scouts and science vehicles; for
 // one of the colony's buildings with mobile shield generators selected,
@@ -674,7 +674,7 @@ void Mission::openPlaybook(int target, float gx, float gy) {
             shields = shields || u->name == "mobile-shield-generator";
         }
     const Unit *t = target ? _world->unit(target) : nullptr;
-    // By the player's stance towards it (exe.md#scans-and-captures): on a
+    // By the player's stance towards it (docs/engines/newworlds/systems/field-work.md#scans-and-captures): on a
     // hostile one, scans (scouts and science vehicles) or attacks, and a
     // building's capture (armed APCs); on a neutral one only the scans; on
     // a friendly one nothing (as the ground). Props offer nothing.
@@ -944,7 +944,7 @@ bool Mission::pressButton(int x, int y, bool right, int clicks) {
                         }
         } else if (b.action.rfind("officer", 0) == 0) {
             // A click picks the officer; a second on the same card brings
-            // the camera to whatever they're in (exe.md#crew-and-efficiency).
+            // the camera to whatever they're in (docs/engines/newworlds/systems/crew.md#crew-and-efficiency).
             const int officer = std::atoi(b.action.c_str() + 7);
             if (officer == _play.pickedOfficer && _nowMs - _play.officerClickMs < 400 && _fieldWork &&
                 size_t(officer) < _fieldWork->officers().size())
@@ -1015,7 +1015,7 @@ void Mission::jumpTo(int slot) {
     _view.jumpTo(all[next]->x, all[next]->y); // (the camera only; nothing selected)
 }
 
-// A, G, S, T, P (exe.md#keys): the colony's vehicles of a kind selected.
+// A, G, S, T, P (docs/engines/newworlds/systems/interface.md#keys): the colony's vehicles of a kind selected.
 void Mission::selectAllOfKind(char k) {
     if (!_world)
         return;
@@ -1062,8 +1062,8 @@ void Mission::cycleCamera(bool buildings) {
     cameraTo(*all[next]);
 }
 
-// A double click on one of the player's objects (exe.md#cameras): a
-// finished building plays its own sound (exe.md#sounds), from where it
+// A double click on one of the player's objects (docs/engines/newworlds/systems/camera.md#cameras): a
+// finished building plays its own sound (docs/engines/newworlds/systems/sound.md#sounds), from where it
 // stands: full by the camera's spot, fading out 8 blocks off, panned to
 // its side; only one at a time. In F1 the camera then follows it; in F2
 // and F3 it stays put.

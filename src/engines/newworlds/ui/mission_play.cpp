@@ -178,7 +178,7 @@ void Mission::drawCombat() {
     auto seen = [&](float x, float y) { return !_fog || _fog->seenAt(x, y, _playerSlot); };
     // The script's effects: meteors, storm flashes, beams (a column of
     // light).
-    // A meteor (exe-tables.md#meteors): a white ball down its path, from
+    // A meteor (docs/engines/newworlds/systems/mission-scripts.md#meteors): a white ball down its path, from
     // 40000 up along (300, 400, -500) x its speed a tick, with a trail of
     // fading dots every two ticks behind it; landed, its explosion over
     // 1.6 s, and on any unit it hit that unit's race impact cap (a 4x4
@@ -216,7 +216,7 @@ void Mission::drawCombat() {
                     blend(cx + dx, cy + dy, cr, cg, cb, a);
     };
     const int dot = std::max(1, _screen.h / 240);
-    // The release's sprites for it (exe-tables.md#meteors): meteor.lbp the
+    // The release's sprites for it (docs/engines/newworlds/systems/mission-scripts.md#meteors): meteor.lbp the
     // head, metrail.lbp the trail's puffs fading over their 32 frames,
     // explode.lbp the impact's 32 (a flash, a fireball, debris, smoke);
     // each its colour weighted by its alpha, added to what's there.
@@ -567,7 +567,7 @@ void Mission::drawCombat() {
                     out[i] = uint8_t(std::min(255.0f, float(out[i]) + float(tex.rgba[k * 4 + size_t(i)]) * a));
             }
     };
-    // The shots in flight (exe-tables.md#weapon-effects), each as far
+    // The shots in flight (docs/engines/newworlds/systems/combat.md#weapon-effects), each as far
     // between its last two ticks as the units are (drawnAt):
     // - a beam (the Federation's phaser.lbp, the Romulans' r_beam, the
     //   Taubats' t_beam, the Metar's m_beam): its ribbon of pieces 1053.5
@@ -810,7 +810,7 @@ void Mission::drawCombat() {
     // The flare's strength a tick (0x66f7b0), 16 ticks.
     static constexpr float kFlareFade[16] = {0.85f,  0.833f, 0.817f, 0.799f, 0.783f, 0.765f, 0.750f, 0.731f,
                                              0.717f, 0.680f, 0.650f, 0.578f, 0.517f, 0.383f, 0.250f, 0.128f};
-    // Strikes (exe-tables.md#weapon-effects): on a unit its race's impact
+    // Strikes (docs/engines/newworlds/systems/combat.md#weapon-effects): on a unit its race's impact
     // dish, facing back up the shot; a shell on the ground a flash.
     for (const Flash &f : _play.flashes) {
         const int tick = int((_nowMs - f.start) / 50);
@@ -923,7 +923,7 @@ void Mission::drawCombat() {
                             {b.x + d * std::cos(ang), b.y + d * std::sin(ang), ground + up, b.r * 0.002f * 100, t});
                     }
             } else {
-                // A vehicle's (exe-tables.md#weapon-effects; the emitter's
+                // A vehicle's (docs/engines/newworlds/systems/combat.md#weapon-effects; the emitter's
                 // tick 0x5d9ff0, its mover 0x5dadb0), run from the start a
                 // game tick at a time: each node's mover rises by
                 // V - 7.5 a tick (V 7.5 + G/3 for a node of generation G,
@@ -1087,7 +1087,7 @@ void Mission::drawCombat() {
             if (sp.kind == 0) {
                 // Its rumble as it sets off, its impact (kliactor's shield7, a
                 // little quieter: -20 dB to the rumble's -18) as it lands;
-                // both heard through the fog (exe-tables.md#meteors).
+                // both heard through the fog (docs/engines/newworlds/systems/mission-scripts.md#meteors).
                 if (sp.serial > _meteorsHeard) {
                     _meteorsHeard = sp.serial;
                     playAt("fedactor.cat", "meteor4", sp.x, sp.y, 1);
@@ -1302,7 +1302,7 @@ void Mission::showUnits() {
                 // A cloaking unit shimmers over its 63-tick fades, then is
                 // drawn as it is (the side's own; others' are gone): its
                 // own side's most at the middle of a fade, another side's
-                // most as it nears cloaked (exe.md#cloaking).
+                // most as it nears cloaked (docs/engines/newworlds/systems/combat.md#cloaking).
                 float shimmer = 0;
                 // (Cloaked, the player's own half see-through, as a
                 // recording of R8 shows; another side's gone. A fade eases
@@ -1456,7 +1456,7 @@ void Mission::choose(const BuildingType &t) {
         // An upgrade or add-on goes on its building at once, its model
         // (where it has one) on the building: the building selected if it
         // can take it, else the first of its kind still without it (each
-        // building has its own, exe.md#upgrades-and-add-ons). One the
+        // building has its own, docs/engines/newworlds/systems/construction.md#upgrades-and-add-ons). One the
         // stock can't pay is refused, with Engineering's report.
         const ColonyStructure *picked = structureOf(_play.selectedBuilding);
         if (const ColonyStructure *s = _economy->structure(_economy->hostFor(t, picked ? picked->id : 0))) {
@@ -1501,7 +1501,7 @@ void Mission::updateGhost() {
         _view.screenToGround(_mouseX, _mouseY, x, y)) {
         const int pa = int(y / kBlockUnits * 8);
         const int pb = int(x / kBlockUnits * 8);
-        // In play, the game's own test (exe.md#building-placement).
+        // In play, the game's own test (docs/engines/newworlds/systems/construction.md#building-placement).
         if (_sim ? !_sim->placementSpot(_play.placing, x, y, a, b, ok)
                  : !_colony->spotAt(_play.placing, pa, pb, a, b, ok))
             a = b = -1;

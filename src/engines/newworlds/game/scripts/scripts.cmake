@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# Reluva's mission scripts (docs/formats/newworlds/mission-scripts.md), built
+# Reluva's mission scripts (docs/engines/newworlds/systems/mission-scripts.md), built
 # into the program by cmake/EmbedFiles.cmake: the rules every mission shares,
 # then a file for each mission (with its side, for the joint missions, which
 # have one for each), in the order missionScripts() lists them. A new

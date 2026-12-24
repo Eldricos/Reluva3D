@@ -97,7 +97,7 @@ public:
             else
                 fonts.activate();
         };
-        // The game's movies (install.md#movies): F5 (the intro) and F6 (the
+        // The game's movies (docs/engines/newworlds/formats/media.md#movies): F5 (the intro) and F6 (the
         // side's movie) on the missions page; a race's movie when its
         // campaign is won there.
         newworlds::MoviePlayer movies(_sys, _screen, output, _target.path);

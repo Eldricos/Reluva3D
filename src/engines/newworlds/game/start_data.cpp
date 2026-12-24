@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Generated from a study of STNW.exe (docs/formats/newworlds/exe.md#starting-colonies):
+// Generated from a study of STNW.exe (docs/engines/newworlds/systems/starts.md#starting-colonies):
 // what each mission places for each player side when it starts, and the
 // sides' starting stock. Facts only - type ids, positions, amounts.
 
@@ -13,7 +13,7 @@ namespace reluva::newworlds {
 
 namespace {
 
-// Object types the game registers, by id (exe.md#object-types): a
+// Object types the game registers, by id (docs/engines/newworlds/formats/exe-tables.md#object-types): a
 // building (its Reluva building id) or a vehicle (its panel name), its
 // model (empty where none is known), and a vehicle's pace (the game's
 // path steps a tick: scouts and bees 0.125, most vehicles 0.0833).
@@ -658,7 +658,7 @@ std::vector<StartPlacement> startPlacements(std::string_view mission, char side)
     return out;
 }
 
-// J4's pods (exe.md#start-pods), from the mission's position records:
+// J4's pods (docs/engines/newworlds/systems/starts.md#start-pods), from the mission's position records:
 // a = 4y + sy/2, b = 512 - 4x - sx/2.
 constexpr StartPod kPods[] = {
     {"J4", 'F', 264, 108}, {"J4", 'F', 268, 108}, {"J4", 'F', 273, 120}, {"J4", 'F', 276, 120},

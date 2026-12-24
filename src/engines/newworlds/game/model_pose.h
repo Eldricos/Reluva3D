@@ -18,7 +18,7 @@ namespace reluva::newworlds {
 // animations, and the turrets and guns of tanks, artillery and defences.
 // A geometry part belongs to one of the .mdl's nodes (GeoModel::Part::node,
 // named by the .mdl's parts list: turret=1, gun=2); see
-// docs/formats/newworlds/mdl.md#moving-parts.
+// docs/engines/newworlds/formats/mdl.md#moving-parts.
 
 // Where a part is moved to: v' = to + m × (v − from); normals turn by m.
 struct PartPose {
@@ -56,7 +56,7 @@ public:
     // mdl/kln/k_bop.mdl), or without the underscores (geo/map/ice/ice_07.geo:
     // mdl/ice/ice07.mdl), or without a suffix (k_bop_l: k_bop).
     bool find(const std::string &modelName, MdlModel &out) const;
-    // The .arf sets that fit it (arf.md#the-sets-in-every-actor-archive),
+    // The .arf sets that fit it (docs/engines/newworlds/formats/arf.md#the-sets-in-every-actor-archive),
     // those named like the model first, then those in its folder.
     std::vector<Animation> animations(const std::string &modelName, const MdlModel &mdl) const;
     // Its first state's materials (mdl.h mdlMaterials), for a geometry with
@@ -69,7 +69,7 @@ private:
 };
 
 // An animation frame's pose: each part moved by the animated part of its
-// node's name, from the .mdl's reference pose (arf.md#posing-a-model).
+// node's name, from the .mdl's reference pose (docs/engines/newworlds/formats/arf.md#behaviour).
 Pose framePose(const GeoModel &geo, const MdlModel &mdl, const std::vector<PartTransform> &frame);
 
 // Whether the model has a turret (turret or turret_1 ... in its parts).

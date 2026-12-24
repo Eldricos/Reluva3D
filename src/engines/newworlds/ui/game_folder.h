@@ -31,7 +31,7 @@ Error openArchives(const std::filesystem::path &dir, Archives &out);
 // isn't a mission only that line.
 std::vector<Level> readLevels(const std::filesystem::path &dir);
 
-// The game's game.ini (level.md: the campaign's progress and the screen
+// The game's game.ini (docs/engines/newworlds/formats/level.md: the campaign's progress and the screen
 // size), which the game writes as it goes. Reluva writes it in the
 // player's saves folder, never the install: the copy there once there is
 // one, else the install's own as the game came.

@@ -34,6 +34,7 @@
 #include "engines/newworlds/formats/string_table.h"
 #include "engines/newworlds/formats/texture.h"
 #include "engines/newworlds/formats/x86_calls.h"
+#include "engines/registry.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -74,7 +75,7 @@ std::string formatTime(uint32_t t) {
     return buf;
 }
 
-// Current understanding (see docs/formats/newworlds/cat.md): the file is a
+// Current understanding (see docs/engines/newworlds/formats/cat.md): the file is a
 // tree of chunks, each a u16 tag + u32 size + payload.
 //   0x00 tag 1, size = rest of file
 //   0x06 tag 5, size = table of contents: u32 count, then one entry per item
@@ -430,6 +431,26 @@ int cmdStbDump(int argc, char **argv) {
     return 0;
 }
 
+// What the launcher's Verify Game Files finds (the engine's own checks):
+// every file the game needs there and whole, or each one at fault.
+int cmdVerify(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool newworlds verify <game folder>\n");
+        return 2;
+    }
+    const reluva::MetaEngine *engine = reluva::findEngine("newworlds");
+    if (!engine) {
+        std::fprintf(stderr, "the newworlds engine isn't built\n");
+        return 1;
+    }
+    if (reluva::Error err = engine->verifyGameFiles("newworlds", reluva::newworlds::fs::fromUtf8(argv[2]))) {
+        std::printf("%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("all there and whole\n");
+    return 0;
+}
+
 const Commands
     kCommands("newworlds",
               {
@@ -439,6 +460,8 @@ const Commands
                   {"cat-extract", "<file.cat> <output dir> [name filter]", "extract files whose name contains filter",
                    cmdCatExtract},
                   {"stb-dump", "<file.stb | file.cat>", "print a string table, or list an archive's", cmdStbDump},
+                  {"verify", "<game folder>",
+                   "Verify Game Files: each file the game needs, and whether it's there and whole", cmdVerify},
               });
 
 } // namespace

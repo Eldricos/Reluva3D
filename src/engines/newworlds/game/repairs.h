@@ -16,7 +16,7 @@ namespace reluva::newworlds {
 
 struct CombatType;
 
-// Repairs, as the game's executable has them (exe.md#repairs), every tick
+// Repairs, as the game's executable has them (docs/engines/newworlds/systems/construction.md#repairs), every tick
 // and in battle too; a building still going up isn't repaired.
 //
 // A vehicle (and a native's building) mends itself a point at a time:
@@ -29,7 +29,7 @@ struct CombatType;
 // holds nothing mends at the vehicles' rate.
 class Repairs {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     explicit Repairs(World &world);
@@ -60,7 +60,7 @@ private:
     std::vector<int> _alive;
 };
 
-// The hit points a hit takes from its target (exe.md#shields): a building,
+// The hit points a hit takes from its target (docs/engines/newworlds/systems/combat.md#shields): a building,
 // armed vehicle, armed APC, science vehicle or scout inside a shield field
 // of its own side takes half (rounded down), and its best security
 // officer divides what's left by 4 x skill + 1. Other kinds take it all.

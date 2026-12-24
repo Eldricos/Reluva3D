@@ -4,7 +4,7 @@
 # Babarakka lie on the map (Klingon slot 1): the Federation ambassador's (124:291), taken
 # by the Hubrin (fortress 292:419, slot 4), and the Klingon ambassador's (320:47), held at
 # the Taubat temple (440:231, slot 3, with Orion help). Narok's deadline is an hour.
-# Handlers are in the order the recording met them (play-c11.md).
+# Handlers are in the order the recording met them (docs/engines/newworlds/research/play-c11.md).
 mission C11 R
 site colony 184 183
 site fed-pod 124 291

@@ -17,7 +17,7 @@ namespace reluva::newworlds {
 // The in-game interface's look, from a side's GUI archive (fedgui, kligui,
 // romgui): its frame pieces, fonts, icons and portraits, and panels drawn
 // with them where recordings of play show the game's (see
-// docs/formats/newworlds/gui.md#the-in-game-interface). Not playable: the
+// docs/engines/newworlds/systems/interface.md#the-in-game-interface). Not playable: the
 // panels show what they're given.
 class GameUi {
 public:
@@ -86,14 +86,14 @@ public:
     // otherwise.
     const Texture *portraitFor(std::string_view sender, std::string_view natives) const;
     // An officer's face (its small portrait), by the index the mission
-    // gives it in the race's list of 40 (exe.md#crew-and-efficiency).
+    // gives it in the race's list of 40 (docs/engines/newworlds/systems/crew.md#crew-and-efficiency).
     const Texture *officerFace(int index) const;
     // A message's face: the large portrait for its officer number (the
-    // list's entry number - 1; exe.md#the-tricorder), or null.
+    // list's entry number - 1; docs/engines/newworlds/systems/tricorder.md#the-tricorder), or null.
     const Texture *messageFace(int number) const;
     const Texture *icon(std::string_view name) const; // "logo32", "shldicon", "pbattack", "science", ...
     // A building's or vehicle's small portrait by its picture's name
-    // ("fhub", "fcy", "fpv"; gui.md#pictures), or none.
+    // ("fhub", "fcy", "fpv"; docs/engines/newworlds/formats/gui.md#pictures), or none.
     const Texture *objectPortrait(std::string_view name) const;
 
     // Colours: the panel titles, ordinary text, highlighted text.

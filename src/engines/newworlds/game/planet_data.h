@@ -9,7 +9,7 @@
 namespace reluva::newworlds {
 
 // A mission's planet as STNW.exe's planet records give it (0x8294a0, built
-// by 0x4ddfc0; exe-tables.md#global-tables): its terrain (1 ice, 2 desert,
+// by 0x4ddfc0; docs/engines/newworlds/formats/exe-tables.md#global-tables): its terrain (1 ice, 2 desert,
 // 3 volcanic, 4 alpine, 5 red, 6 alien), its sky (1-12: misc.cat's
 // mdl/sky/skym and skyb 00-11), its decor sets, its star system's
 // model description, the ambient sounds that loop on it (stems in soundArchive's

@@ -25,7 +25,7 @@ uint32_t le32(const std::vector<uint8_t> &d, size_t o) {
     return uint32_t(le16(d, o)) | uint32_t(le16(d, o + 2)) << 16;
 }
 
-// --- STNW.exe's front end (exe-tables.md#the-front-end) -----------------------
+// --- STNW.exe's front end (docs/engines/newworlds/systems/front-end.md#the-front-end) -----------------------
 
 // The dialogs' resource ids.
 constexpr uint16_t kMainDialog = 0x69;

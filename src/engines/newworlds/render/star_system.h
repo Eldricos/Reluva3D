@@ -14,7 +14,7 @@ namespace reluva::newworlds {
 
 // The briefings' star systems: glblgame.cat's geo/solsys/ models, one per
 // system (karazin, taal, ...), and the planet pictures in lbp/txr/solsys/.
-// See docs/formats/newworlds/geo.md#star-systems.
+// See docs/engines/newworlds/formats/geo.md#star-systems.
 
 // The system a mission's string table names most often, among the models'
 // names (compared as letters only, ignoring case: "F'Thorc" is fthorc);
@@ -52,7 +52,7 @@ StarSystemLayout readStarSystem(const GeoModel &model);
 // "desert", ...) for its first planet, the ring pictures (alien3_r,
 // alien7_r, red_r) with their planets, and others from a fixed list. Which
 // the game gives each system is in STNW.exe; this is Reluva's choice, from
-// the colours recordings show (geo.md#star-systems).
+// the colours recordings show (docs/engines/newworlds/formats/geo.md#star-systems).
 // system: the model's name, for the stars the recordings show red
 // (bezouk, sakuntul: sun3, the reddest).
 std::vector<std::string> starSystemTextures(const StarSystemLayout &layout, std::string_view planetWorld,

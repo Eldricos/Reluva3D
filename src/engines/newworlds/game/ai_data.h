@@ -11,13 +11,13 @@
 
 namespace reluva::newworlds {
 
-// The game's script second (exe.md#the-simulation-clock): 16 of its 50 ms
+// The game's script second (docs/engines/newworlds/systems/game-tick.md#the-simulation-clock): 16 of its 50 ms
 // ticks, so 0.8 s. Script timers, fail delays and AI orders' delays count
 // in these.
 constexpr double kScriptSecond = 0.8;
 
 // What the game's executable says about every side in a mission, not
-// only the player's (docs/formats/newworlds/exe.md#sides-and-combat): the
+// only the player's (docs/engines/newworlds/systems/combat.md#sides-and-combat): the
 // seven side slots (0 Federation, 1 Klingon, 2 Romulan, 3-5 the planet's
 // natives and rivals), their stances towards each other, what each places
 // and the orders its AI carries out, and the object types' combat figures.
@@ -62,13 +62,13 @@ struct CombatType {
     Weapon weapon;
     float scan; // scan range (0: none)
     int fog;    // fog class: the mask it reveals round itself (0: none)
-    // How it's repaired (exe.md#repairs): 0 a point at a time, with no
+    // How it's repaired (docs/engines/newworlds/systems/construction.md#repairs): 0 a point at a time, with no
     // power; 1-3 from its side's repair pool, in that priority class; 4 a
     // construction yard, which fills the pool instead.
     int repair;
     bool shielded; // a shield field and security officers lessen its damage
     bool cloaks;   // has a cloaking device
-    // Its class (exe.md#group-counts): 0x2 a small building, 0x4 a large
+    // Its class (docs/engines/newworlds/systems/ai.md#group-counts): 0x2 a small building, 0x4 a large
     // one, 0x8 a mine, 0x10 a turret, 0x100 an armed vehicle, 0x40000 an
     // armed APC, 0x400000 a science vehicle, 0x4000000 a scout, ...
     int mask;
@@ -93,7 +93,7 @@ struct GunArc {
     float dip;
 };
 const std::vector<GunArc> &gunArcs(int type);
-// Its flight and dock speed (exe.md#docking), world units a tick, as the
+// Its flight and dock speed (docs/engines/newworlds/systems/bees.md#docking), world units a tick, as the
 // game sets it at start-up: the legs through a building's dock (a
 // vehicle a yard or factory rolls out, a bee docking) take their length
 // over it. Bees 400-1000, most vehicles 100, the quick ones 150-200.
@@ -112,7 +112,7 @@ struct SideInfo {
     // Towards each slot, how many shots from it the side takes while
     // neutral to it before it turns hostile to it (STNW.exe's stance
     // records, 0x582912: 1 mostly, 5 for the Taubat, 0 or 1 meaning the
-    // first shot; exe-tables.md#levels).
+    // first shot; docs/engines/newworlds/formats/exe-tables.md#levels).
     std::array<int8_t, 7> tolerance;
 };
 const SideInfo *sideInfo(std::string_view mission, int slot);
@@ -131,7 +131,7 @@ struct SidePlacement {
 };
 std::vector<const SidePlacement *> sidePlacements(std::string_view mission, int slot);
 
-// An order a side's AI carries out (exe.md#ai-colonies). Task: 1, 2 patrol
+// An order a side's AI carries out (docs/engines/newworlds/systems/ai.md#ai-colonies). Task: 1, 2 patrol
 // (round the waypoints), 4 guard (the first waypoint), 5-8 assault (along
 // the waypoints, fighting what it meets), 3 build (a building of the type
 // at the first waypoint, once), 9 build and keep built. Named orders wait
@@ -146,7 +146,7 @@ struct NpcOrder {
     int count;
     int delay;  // script seconds (kScriptSecond) before it may run (from the start, not its message)
     bool human; // also run when the side is the player's
-    int mode;   // how a named group order starts (exe.md#ai-colonies)
+    int mode;   // how a named group order starts (docs/engines/newworlds/systems/ai.md#ai-colonies)
     int ways;
     int way[4][2]; // map positions (eighths of a block, row first)
     // Where the game beams its units in (an attack group spawner); -1 if

@@ -21,7 +21,7 @@
 
 namespace reluva::newworlds {
 
-// The game's front end (docs/formats/newworlds/exe-tables.md#the-front-end):
+// The game's front end (docs/engines/newworlds/systems/front-end.md#the-front-end):
 // the main menu, Single Player Campaign, Game Options and Multiplayer Setup,
 // laid out from STNW.exe's own dialog templates and drawn with its own
 // bitmaps. The lists and text boxes are written in the game's fe8pt font.

@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // The world view's cameras (world_view.h): the map pages' free one, and
-// the game's (exe.md#cameras).
+// the game's (docs/engines/newworlds/systems/camera.md#cameras).
 
 #include "common/events.h"
 #include "engines/newworlds/render/view3d.h"
@@ -26,12 +26,12 @@ struct ViewShape {
     float distance;
     float pitch;
 };
-// The game's isometric cameras (exe.md#cameras): F2 28000 units up and
+// The game's isometric cameras (docs/engines/newworlds/systems/camera.md#cameras): F2 28000 units up and
 // F3 15000, both looking 45 degrees down (so that far from their target
 // times the square root of two).
 constexpr ViewShape kBirdsEye{28000.0f * 1.41421356f, 45.0f * kPi / 180.0f};
 constexpr ViewShape kClose{15000.0f * 1.41421356f, 45.0f * kPi / 180.0f};
-// F1 (exe.md#cameras): 2000 units up, looking level; it tilts only a
+// F1 (docs/engines/newworlds/systems/camera.md#cameras): 2000 units up, looking level; it tilts only a
 // little (the game's 512 of 65536 a turn each way).
 constexpr ViewShape kFirstPerson{2000.0f, 0.0f};
 constexpr float kEyeHeight = 2000;
@@ -90,7 +90,7 @@ void WorldView::setView(View v) {
 
 void WorldView::centreOn(float x, float y) {
     // The game holds its camera within 440000 of the map's middle each way
-    // (exe.md#cameras), whatever the player has seen.
+    // (docs/engines/newworlds/systems/camera.md#cameras), whatever the player has seen.
     constexpr float kReach = 440000;
     const float cx = worldWidth() / 2;
     const float cy = worldHeight() / 2;

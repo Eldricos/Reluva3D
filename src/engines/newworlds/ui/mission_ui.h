@@ -33,7 +33,7 @@ constexpr int kTricorderTiles = 16; // tiles across the small Tricorder at its c
 // millisecond); the Tricorder's Relief orbit view alike.
 constexpr float kBriefingTurn = 0.05f / 1000;
 
-// JUMP TO's left column (exe.md#the-colony-overview): per race, the type
+// JUMP TO's left column (docs/engines/newworlds/systems/interface.md#the-colony-overview): per race, the type
 // whose portrait each slot shows: the hub, the mining stations, the
 // defensive weapons, the defensive artillery, the fighting vehicles.
 constexpr int kJumpIcons[3][5] = {{23, 45, 80, 83, 56}, {28, 52, 54, 82, 40}, {43, 65, 81, 84, 64}};
@@ -73,7 +73,7 @@ inline const BeeModels &beeModels(char side) {
     return side == 'K' ? kKln : side == 'R' ? kRom : kFed;
 }
 
-// One of the game's two speech channels (exe.md#sounds; its stream
+// One of the game's two speech channels (docs/engines/newworlds/systems/sound.md#sounds; its stream
 // player's channels 0 and 1, 0x84f0c4): 0 the announcements (buildings
 // finished, objective met, low power, won or lost), 1 the officers'
 // reports and the messages' own clips. A channel plays one clip at a

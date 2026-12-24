@@ -20,7 +20,7 @@
 namespace reluva::newworlds {
 
 // The game's movies (Bink): played over the whole screen with their sound,
-// one after another, until they end or are skipped (install.md#movies).
+// one after another, until they end or are skipped (docs/engines/newworlds/formats/media.md#movies).
 class MoviePlayer {
 public:
     MoviePlayer(System &sys, Surface &screen, audio::Mixer *mixer, std::filesystem::path gameDir);
@@ -34,7 +34,7 @@ public:
     // many were found.
     int play(std::initializer_list<std::string_view> names);
     bool playing() const { return _active; }
-    // The keys the release's Bink player takes (exe-tables.md#movies):
+    // The keys the release's Bink player takes (docs/engines/newworlds/formats/media.md#movies):
     // Escape or '.' ends the movie playing (the next queued one plays, as
     // each was its own run of the player), Space pauses or resumes, Return
     // resumes. A click does nothing. Losing the focus pauses it too.

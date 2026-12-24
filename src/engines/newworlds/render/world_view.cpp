@@ -119,10 +119,11 @@ constexpr float kPi = 3.14159265f;
 // (A unit is drawn at its type's scale, UnitDraw::scale; a bee at 1.)
 constexpr float kBeeScale = 1;
 
-constexpr uint64_t kFrameMs = 100; // animation frames: 10 a second (arf.md#open-questions)
+// Animation frames: 10 a second (docs/engines/newworlds/formats/arf.md#open-questions).
+constexpr uint64_t kFrameMs = 100;
 // The game's own frames are its 50 ms ticks: a cloaking unit's shimmer is
 // thrown anew each, the selection's marks blink every 10
-// (exe.md#cloaking, exe.md#the-tricorder).
+// (docs/engines/newworlds/systems/combat.md#cloaking, docs/engines/newworlds/systems/tricorder.md#the-tricorder).
 constexpr uint64_t kShimmerMs = 50;
 constexpr uint64_t kBlinkMs = 500;
 constexpr uint64_t kHeldMs = 250; // a held scene's changes drawn at most this often
@@ -256,7 +257,7 @@ std::array<uint8_t, 3> shiftHsv(const uint8_t *rgb, float hue, float sat, float 
 
 } // namespace
 
-// The Tricorder's edge windows (exe.md#the-tricorder): for a block's
+// The Tricorder's edge windows (docs/engines/newworlds/systems/tricorder.md#the-tricorder): for a block's
 // quarter q (0 top left, 1 top right, 2 bottom right, 3 bottom left) and
 // which of the four blocks round its outer corner share its class (bit 1
 // up left, 2 up right, 4 down right, 8 down left), the window of its
@@ -281,7 +282,7 @@ namespace {
 
 // The race's shifts for each class's band (hue, saturation, value):
 // ground, unsurveyed, the six ores, the border, the grey band, the grid
-// scheme's fill (exe.md#the-tricorder); and its background.
+// scheme's fill (docs/engines/newworlds/systems/tricorder.md#the-tricorder); and its background.
 struct Shift {
     float hue;
     float sat;
@@ -430,7 +431,7 @@ void WorldView::prepareTricorder() {
 }
 
 // The Tricorder's camera, as STNW.exe's scanner scene has it
-// (exe-tables.md#the-tricorder): its relief is five flat sheets
+// (docs/engines/newworlds/systems/tricorder.md#the-tricorder): its relief is five flat sheets
 // (glblgame geo/map/scanner.geo, scanner2.geo full screen) W across,
 // 2.48756 apart, looked at by a camera of its own (0x5d4a05-0x5d4b92):
 // - Starship: straight down from h x s;
@@ -759,7 +760,7 @@ std::string WorldView::mapArchive() const {
 
 // A tile's ground model, decoded once per map, with its textures. Which
 // textures the game gives ground tiles isn't known (see
-// docs/formats/newworlds/gmf.md); chooseGroundTextures picks them by role.
+// docs/engines/newworlds/formats/gmf.md); chooseGroundTextures picks them by role.
 const WorldView::TileModel &WorldView::tileModel(uint32_t index) {
     auto found = _tileModels.find(index);
     if (found != _tileModels.end())
@@ -883,7 +884,7 @@ void WorldView::setPlanet(const PlanetInfo *planet) {
 // ice_env pair; STNW.exe swaps in the planet's own pair by its terrain
 // (the switch at 0x4e4d40: ice, des, vlc, alp, red, aln for terrains 1-6).
 // .eb0 is the upper half of the world seen in a reflection, .eb1 the lower
-// (exe-tables.md#environment-maps).
+// (docs/engines/newworlds/systems/rendering.md#environment-maps).
 void WorldView::loadEnvironmentMap() {
     _envMap[0] = _envMap[1] = Texture{};
     static constexpr const char *kNames[] = {"ice", "des", "vlc", "alp", "red", "aln"};
@@ -1766,7 +1767,7 @@ void WorldView::render() {
     const std::array<float, 3> *ownLight = nullptr; // a flat light of its own, every face alike (the placing hologram)
     // Draw a model turned by an angle with cosine c and sine s (anticlockwise)
     // about origin, or, given the ground's normal, laid on the slope as the
-    // game lays decor (exe-tables.md#decor-sprites-and-sizes: its x along
+    // game lays decor (docs/engines/newworlds/systems/rendering.md#decor-sprites-and-sizes: its x along
     // -s, y along -f, z along the normal, for s = (0, 1, 0) x n and
     // f = n x s); ground is the tile it is, for terrain codes, or null.
     // The units' shadows (STNW.exe 0x5d7520 -> 0x504510, 0x5004d0,
@@ -2010,7 +2011,8 @@ void WorldView::render() {
                 poly.back().s = slot < m.flatLitSlots.size() && m.flatLitSlots[slot] && _planet
                                     ? 0.5f
                                     : lightLevel(tn.x, tn.y, tn.z);
-                if (env) { // the view reflected in the surface (exe-tables.md#environment-maps)
+                // The view reflected in the surface (docs/engines/newworlds/systems/rendering.md#environment-maps).
+                if (env) {
                     const Vec nw = normalize(tn);
                     const Vec e = Vec{origin.x + x, origin.y + y, origin.z + z} - cam.eye;
                     if (fixedEnv) {
@@ -2287,7 +2289,7 @@ void WorldView::render() {
                 outlines.push_back(projected);
             // A site's face being built: its cells done so far textured over
             // its dark (a recording of the game: row by row, 800 by 1200 in
-            // its plane; exe-tables.md#construction), a hair nearer.
+            // its plane; docs/engines/newworlds/systems/construction.md#construction), a hair nearer.
             if (dark && cellsDone && fi < cellsDone->size() && (*cellsDone)[fi] > 0 && _textured &&
                 textureIndex < m.textures.size() && !m.textures[textureIndex].rgba.empty()) {
                 const FaceGrid grid = faceGrid(m.geo, uint32_t(fi));
@@ -2427,7 +2429,7 @@ void WorldView::render() {
                 _raster.drawTriangle(projected[0], projected[i], projected[i + 1], blend);
         }
     };
-    // In play, the game camera's fog and far plane (exe-tables.md#fog): from
+    // In play, the game camera's fog and far plane (docs/engines/newworlds/systems/rendering.md#fog): from
     // 40960 units out to all the planet's fog colour, and nothing drawn, at
     // 90112.
     const bool fogged = _distanceFog && planet;
@@ -2558,7 +2560,7 @@ void WorldView::render() {
     // Under construction, as a recording of the game shows it: its
     // deconstructed model, each section's faces appearing in build order,
     // dark as the bees begin one, its cells textured one by one
-    // (exe-tables.md#construction), its cells textured one by one as they
+    // (docs/engines/newworlds/systems/construction.md#construction), its cells textured one by one as they
     // are done. Nothing before the bees begin. Without that
     // model: the building pressed flat, then rising.
     constexpr float kApron = 0.15f;

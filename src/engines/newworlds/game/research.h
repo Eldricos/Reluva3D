@@ -14,7 +14,7 @@
 namespace reluva::newworlds {
 
 // A side's research, as the game's executable runs it
-// (docs/formats/newworlds/exe.md#research): the mission's topics, each
+// (docs/engines/newworlds/systems/crew.md#research): the mission's topics, each
 // locked until the script has sent its name a set number of times (0, 1
 // or 2); the player starts an open one (the Operations panel's Research
 // tab), and every tick the side's 1000 research points are shared out
@@ -22,7 +22,7 @@ namespace reluva::newworlds {
 // it. A finished topic sends researched <topic> to the scripts.
 class Research {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     static constexpr int kPointsPerTick = 1000;

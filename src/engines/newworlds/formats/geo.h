@@ -12,7 +12,7 @@
 
 namespace reluva::newworlds {
 
-// A .geo model (chunk tag 0x17). See docs/formats/newworlds/geo.md; parts of
+// A .geo model (chunk tag 0x17). See docs/engines/newworlds/formats/geo.md; parts of
 // the format are still unknown and are skipped.
 struct GeoModel {
     struct Vec3 {
@@ -53,7 +53,7 @@ struct GeoModel {
     };
 
     // A named point (a turret's axis, a gun's muzzle, a docking point); the
-    // .mdl names them in order (see docs/formats/newworlds/mdl.md).
+    // .mdl names them in order (see docs/engines/newworlds/formats/mdl.md).
     struct Attachment {
         float frame[10]; // its orientation (9 floats, row by row) and a scale (1), as in .arf frames
         Vec3 position;
@@ -71,7 +71,7 @@ struct GeoModel {
     std::vector<Part> parts;
     // A building's deconstructed model's (<stem>_d.geo) construction
     // sections: four lists of face indices, each in the order the
-    // construction bee sets those faces in place (exe-tables.md#construction).
+    // construction bee sets those faces in place (docs/engines/newworlds/systems/construction.md#construction).
     // Empty for other models.
     std::vector<std::vector<uint32_t>> sections;
 };
@@ -91,7 +91,7 @@ constexpr float kGroundTileSize = 8192; // ground models span -4096..4096 in x a
 TileSides tileSides(const GeoModel &geo, int rotation);
 
 // A deconstructed model's construction cycles per section, as STNW.exe's
-// construction bee works them (exe-tables.md#construction): each face is
+// construction bee works them (docs/engines/newworlds/systems/construction.md#construction): each face is
 // carried a grid cell at a time, the cells 800 by 1200 in its own plane
 // (0x504d90; across along normal x down, then up it), each face costing
 // one more besides (recordings of the game: a face takes about as long as

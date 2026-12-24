@@ -14,7 +14,7 @@ namespace reluva::newworlds {
 namespace {
 
 constexpr float kBlock = 16384;
-// From the executable (exe.md#scans-and-captures): how near an officer's
+// From the executable (docs/engines/newworlds/systems/field-work.md#scans-and-captures): how near an officer's
 // building a vehicle must be to take the officer aboard (from the building's
 // entry; here, its walls), how many a vehicle carries, the strength a
 // strong scan needs, and how long an away team takes to go in.
@@ -23,7 +23,7 @@ constexpr size_t kOfficerSeats = 16;
 constexpr float kStrongSkill = 0.5f;
 constexpr int kTeamTicks = 336;
 // The raids' and watches' delays are the game's raw 50 ms ticks
-// (exe.md#the-simulation-clock), as the simulation's.
+// (docs/engines/newworlds/systems/game-tick.md#the-simulation-clock), as the simulation's.
 constexpr double kScriptTicks = 20;
 constexpr double kTick = 0.05;
 // An APC stops to go in within 1000 of the building's dock DEPARTURE
@@ -36,7 +36,7 @@ constexpr float kEntry = 7000;
 // Placeholders: how near a site counts as the target's, and a
 // watch for a scan no raid covers (the game has none; the scripts' own
 // targets need one): its reply 2 ticks after the scanner comes in range,
-// as the game's routine reply (exe.md#scans-and-captures), 8 s to finish.
+// as the game's routine reply (docs/engines/newworlds/systems/field-work.md#scans-and-captures), 8 s to finish.
 constexpr float kSiteNear = 2 * kBlock;
 constexpr int kOwnStart = 2;
 constexpr int kOwnHold = 160;
@@ -112,7 +112,7 @@ void FieldWork::placeOfficers() {
     // game keeps that from one to the next: J4's Gage follows Kellerman
     // into the hub, the doctor and scientist after a yard's engineer sit
     // in the yard); the first with none goes to the hub
-    // (exe.md, "Where officers start").
+    // (docs/engines/newworlds/formats/exe-tables.md, "Where officers start").
     int last = 0;
     for (OfficerAt &o : _officers) {
         for (const Unit &u : _world.units())

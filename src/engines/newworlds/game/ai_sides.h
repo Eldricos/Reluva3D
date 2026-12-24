@@ -23,7 +23,7 @@ namespace reluva::newworlds {
 // A unit or building of a type put on the map for a side: its hit points,
 // weapon and speed from the type (the local player's own vehicles and
 // buildings are tougher: the game gives the Federation 1.2 times the hit
-// points, the Romulans 1.3; exe.md#sides-and-combat). Returns its id.
+// points, the Romulans 1.3; docs/engines/newworlds/systems/combat.md#sides-and-combat). Returns its id.
 int spawnObject(World &world, int slot, char race, const CombatType &type, float x, float y, const std::string &label,
                 const std::string &model = {}, bool player = false);
 // The type of that name for a side of that race: the race's own if it
@@ -32,7 +32,7 @@ int spawnObject(World &world, int slot, char race, const CombatType &type, float
 // Klingons); only buildings if asked. nullptr: none.
 const CombatType *typeNamed(std::string_view name, char race, bool buildingsOnly = false);
 
-// The setup's Cadet box (exe.md#vehicles-and-turrets): the player's objects
+// The setup's Cadet box (docs/engines/newworlds/systems/combat.md#vehicles-and-turrets): the player's objects
 // get twice their hit points instead of the race's bonus. A setting for the
 // game, as the game keeps it; read as each object is made.
 void setCadetMode(bool on);
@@ -78,7 +78,7 @@ private:
 // mission's orders for the player's side, not on the yard's panel: J8's
 // anomaly devices (224-226) and R9's alien device (227), with their costs
 // and build values as the executable registers them
-// (exe.md#costs-and-prerequisites); nullptr for any other type.
+// (docs/engines/newworlds/systems/economy.md#costs-and-prerequisites); nullptr for any other type.
 const VehicleType *orderOnlyVehicle(int type);
 
 // The names the scripts know an object by, for the player playing slot
@@ -89,7 +89,7 @@ std::vector<std::string> scriptNames(const Unit &u, int playerSlot);
 
 // The sides a mission's AI plays (every slot but the player's): what they
 // place, their stances, the orders the game gives them and those the script
-// sends (exe.md#sides-and-combat, exe.md#ai-colonies).
+// sends (docs/engines/newworlds/systems/combat.md#sides-and-combat, docs/engines/newworlds/systems/ai.md#ai-colonies).
 //
 // An order waits for its time (mission seconds from the start). Its units
 // are beamed in where the game's attack group puts them, or are the side's
@@ -108,7 +108,7 @@ std::vector<std::string> scriptNames(const Unit &u, int playerSlot);
 // (a device only such an order makes, of the player's yards).
 class AiSides {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     AiSides(std::string_view mission, int playerSlot, World &world);
@@ -135,7 +135,7 @@ public:
     void setPlayerBuild(std::function<int(const std::string &name, float x, float y)> order) {
         _playerBuild = std::move(order);
     }
-    // The buildings' docks (exe.md#docking), by model, read with the
+    // The buildings' docks (docs/engines/newworlds/systems/bees.md#docking), by model, read with the
     // models (MissionSim::useModels): the natives' factories' and the
     // other colonies' (their economies' yards and bees use them). A unit
     // a factory or yard makes rolls out through the dock to its DEPARTURE
@@ -283,7 +283,7 @@ private:
     int outstanding(int slot, int type) const;
     void factories(double seconds);
     // A native side's factory (a Taubat hangar, a Metar portal) at work:
-    // one unit at a time, free (exe.md#ai-colonies).
+    // one unit at a time, free (docs/engines/newworlds/systems/ai.md#ai-colonies).
     // A door stepped over a leg (0x601b80): after delay ticks, a frame open
     // a tick while more than 8 of its leg's ticks are left, then shut.
     struct DoorPulse {

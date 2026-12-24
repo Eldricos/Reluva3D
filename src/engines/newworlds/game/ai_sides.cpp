@@ -23,7 +23,7 @@ bool isFactory(int type) {
     return type == 115 || type == 143 || type == 151 || type == 201;
 }
 
-// How long a native factory is busy with one unit (exe.md#ai-colonies):
+// How long a native factory is busy with one unit (docs/engines/newworlds/systems/ai.md#ai-colonies):
 // its build value in ticks at full speed, a tick to finish, then the roll
 // out through its dock as a yard's (Economy::rollOutTicks, at the unit's
 // dock speed), before it takes the next request. A Metar portal gives one
@@ -247,7 +247,7 @@ void AiSides::start() {
         if (slot == _player)
             continue;
         auto colony = _colonies.find(slot);
-        // Where the side's fighting vehicles line up (exe.md#starting-
+        // Where the side's fighting vehicles line up (docs/engines/newworlds/systems/starts.md#starting-colonies
         // colonies): its hub's block, once the hub is placed; before that
         // (or with none) the map's middle.
         const float midX = float(_world.terrain().width) * kTile / 2;
@@ -275,7 +275,8 @@ void AiSides::start() {
                 (!*t->model && !*p->model && !*p->label && std::string_view(t->name) != "shield-generator"))
                 continue;
             auto [x, y] = worldAt(p->a, p->b);
-            if (t->building) // on its footprint's middle (exe.md#building-placement)
+            // On its footprint's middle (docs/engines/newworlds/systems/construction.md#building-placement).
+            if (t->building)
                 std::tie(x, y) = snapped(footprintOf(t->id), x, y);
             LaagerPlace parked;
             const auto claimed = t->building ? std::nullopt : claims.take(t->id);
@@ -332,7 +333,7 @@ void AiSides::start() {
                 colony->second.economy->setOfficer(structure, skill);
         }
     }
-    // Every order starts armed (exe.md#ai-colonies): the unnamed ones, the
+    // Every order starts armed (docs/engines/newworlds/systems/ai.md#ai-colonies): the unnamed ones, the
     // named builds, patrols and sweeps (on their delay), and named orders
     // in mode 3, which form at once (a mode 3 assault then holds at its
     // first waypoint until its message: steer); a named guard or assault
@@ -479,7 +480,7 @@ void AiSides::queue(const NpcOrder &o) {
         fire(_running.back());
 }
 
-// Whether an order may start now (exe.md#ai-colonies): its delay passed
+// Whether an order may start now (docs/engines/newworlds/systems/ai.md#ai-colonies): its delay passed
 // (patrols, sweeps and builds; guards and assaults have none); a sweep
 // (task 2, but for modes 3, 5 and 6) only with an enemy within 50000 of
 // its last waypoint; an assault only while its target side has anything
@@ -666,7 +667,7 @@ void AiSides::build(Running &r) {
     if (r.site && _world.unit(r.site))
         return;
     // Its spot: the middle of its waypoint's tile, tested as the player's
-    // hologram is (exe.md#building-placement); not clear, it waits for its
+    // hologram is (docs/engines/newworlds/systems/construction.md#building-placement); not clear, it waits for its
     // next turn (no other spot is tried).
     const auto [wx, wy] = wayPoint(o, 0);
     const float tx = (std::floor(wx / kTile) + 0.5f) * kTile;
@@ -1023,7 +1024,7 @@ void AiSides::stance(const std::string &side, const std::string &verb) {
         _world.setStance(slot, _player, p);
 }
 
-// An order's units each second (exe.md#ai-colonies): each to its leg's
+// An order's units each second (docs/engines/newworlds/systems/ai.md#ai-colonies): each to its leg's
 // waypoint, unless it's fighting; when they're all there, the next leg. At
 // the end a looping patrol (task 1) goes round again, a sweep (2) lets its
 // units go and waits to sweep again, a patrol or sweep in mode 5 or 6
@@ -1374,7 +1375,7 @@ std::vector<ScriptEvent> AiSides::observe(const std::vector<WorldEvent> &events)
             if (!(u.slot == _player && u.building) && u.built >= 1) // (sites aren't counted)
                 for (const std::string &n : scriptNames(u, _player))
                     ++counts[n];
-        // Each side's groups, by class (exe.md#group-counts): its small and
+        // Each side's groups, by class (docs/engines/newworlds/systems/ai.md#group-counts): its small and
         // large buildings and its armed vehicles, standing and not held by
         // another side; and its colony's size, small + 3 x large, as a share
         // of what it was at the start.

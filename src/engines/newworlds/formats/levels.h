@@ -12,7 +12,7 @@
 namespace reluva::newworlds {
 
 // A mission listed in level.dat, the main menu's list. See
-// docs/formats/newworlds/level.md.
+// docs/engines/newworlds/formats/level.md.
 struct Level {
     std::string shortName; // "F1": also the map's name (map/f1.gmf)
     int maxPlayers = 0;
@@ -30,8 +30,8 @@ Error parseLevelList(std::string_view text, std::vector<Level> &out, std::vector
 // ignoring case; listed levels before commented-out ones; nullptr if none.
 const Level *levelForMap(const std::vector<Level> &levels, std::string_view mapName);
 
-// What a mission's short name ties together (see docs/formats/newworlds/level.md
-// and media.md). A side is 'F', 'K' or 'R'.
+// What a mission's short name ties together (see docs/engines/newworlds/formats/level.md
+// and docs/engines/newworlds/formats/media.md). A side is 'F', 'K' or 'R'.
 
 // The sides a mission is played from: all three for a joint mission (J1),
 // else the campaign's ('F' for F1; the Federation for the others).
@@ -39,7 +39,7 @@ std::vector<char> missionSides(std::string_view shortName);
 // Whether winning the mission wins its race's campaign (its movie plays).
 bool isCampaignFinale(std::string_view shortName);
 // The mission that follows a win, played as the same side ('F', 'K', 'R'),
-// from the game's level flow table (exe-tables.md#global-tables): F1 then
+// from the game's level flow table (docs/engines/newworlds/formats/exe-tables.md#global-tables): F1 then
 // F2, J3 then K7 for the Klingons, C4 to C8 in turn; empty when none does
 // (J9, the tutorial, the bonus missions). A lost mission is played again.
 std::string nextLevel(std::string_view shortName, char side);

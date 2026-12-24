@@ -13,7 +13,7 @@
 namespace reluva::newworlds {
 
 // What a briefing step shows behind its page (see
-// docs/formats/newworlds/play.md).
+// docs/engines/newworlds/research/play.md).
 enum class BriefingView {
     kGalaxy,     // the Tabula Rasa galaxy
     kStarSystem, // the mission's star system
@@ -61,7 +61,7 @@ struct BriefingStep {
     // The briefing scene's unit the camera follows (briefingScene; -1 none).
     int scene = -1;
     // How the Tricorder and the relief view draw the ground meanwhile (0
-    // the ring hatch, 1 the dot, 2 grid lines; exe.md#the-tricorder).
+    // the ring hatch, 1 the dot, 2 grid lines; docs/engines/newworlds/systems/tricorder.md#the-tricorder).
     int scheme = 0;
     // The Tricorder's zoom (0 X4, 1 X2, 2 X1) and view (0 Starship, 1
     // Relief, 2 Relief orbit, 3 Relief fixed) the step sets.
@@ -71,12 +71,12 @@ struct BriefingStep {
     // "<Fed|Kli|Rom>_scene_NN_clear") and waits for the script to show a
     // scene. Every release script that listens starts the briefing's
     // shuttle on its path and shows the next scene at once, so the step
-    // after it plays with the shuttle setting off (exe-tables.md#levels).
+    // after it plays with the shuttle setting off (docs/engines/newworlds/formats/exe-tables.md#levels).
     bool hold = false;
     bool solid = false; // a model view drawn solid (BriefingRow::solid)
     // Its boxes' dialog slots (0 none): the page's and the scene dialog's.
     // The game has 7, each 184 x 144 on a 640 x 480 screen
-    // (exe-tables.md#global-tables); briefingSlot() gives one.
+    // (docs/engines/newworlds/formats/exe-tables.md#global-tables); briefingSlot() gives one.
     int textSlot = 1;
     int sceneSlot = 0;
 };

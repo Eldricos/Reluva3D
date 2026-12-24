@@ -23,7 +23,7 @@ constexpr size_t kPaletteSize = 1024;
 using bytes::hex;
 using bytes::Reader;
 
-// A tile's link record (type 21; exe-tables.md#movement-nodes): for each of
+// A tile's link record (type 21; docs/engines/newworlds/systems/movement.md#movement-nodes): for each of
 // three layers, six slots, each empty (02 and five ff), a link to an edge
 // (00, the edge, the segment, a u32 cost) or to another of the tile's
 // layers (01, the layer, a u32 cost); then for each edge two segments of
@@ -300,7 +300,7 @@ std::vector<size_t> tileModelOrder(const std::vector<std::string> &geoNames) {
     }
     // Each tile slot's model, as STNW.exe's per-terrain tile tables give
     // them (0x65c054: a model description id per slot, the same .mdl names as the
-    // archives' .geo files; exe-tables.md#global-tables). Each place lists
+    // archives' .geo files; docs/engines/newworlds/formats/exe-tables.md#global-tables). Each place lists
     // the names that can fill it ("" for none). Three slots, 19, 20 and 25,
     // all show base 07 (alien 29, 27 and 28 on the alien world).
     const bool alien = base == "alien";

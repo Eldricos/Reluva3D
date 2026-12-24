@@ -23,7 +23,7 @@ namespace reluva::newworlds {
 namespace {
 
 constexpr float kBlock = 16384;
-// The game's tick (exe.md#the-simulation-clock): everything moves on in
+// The game's tick (docs/engines/newworlds/systems/game-tick.md#the-simulation-clock): everything moves on in
 // these, whatever time the caller passes.
 constexpr double kTick = 0.05;
 // How long before something counts as stuck: a unit with a path that
@@ -245,8 +245,8 @@ std::vector<ColonyBuilding> MissionSim::placedColony(std::string_view mission, c
     };
     for (const StartPlacement &p : startPlacements(mission, side))
         if (const ObjectType *t = objectType(p.type); t && t->building && *t->model && !computerOnly.take(p)) {
-            // On its footprint's middle, as the game puts it (exe.md#building-placement),
-            // from its record's point.
+            // On its footprint's middle, as the game puts it
+            // (docs/engines/newworlds/systems/construction.md#building-placement), from its record's point.
             const auto [ra, rb] = record(p);
             const auto [x, y] = snapped(footprintOf(p.type), worldAt(ra, rb).first, worldAt(ra, rb).second);
             const ColonyBuilding c{t->name, t->model, int(std::lround(y / kBlock * 8)),
@@ -321,7 +321,7 @@ MissionSim::MissionSim(std::string_view mission, char side, Terrain terrain, con
     // placed after does (World::knockDown).
     _world->setKnockDown(true);
     _world->preparePaths();
-    // The game's default stock (exe.md#the-stock), or the mission's own;
+    // The game's default stock (docs/engines/newworlds/systems/economy.md#the-stock), or the mission's own;
     // the Romulan recordings start a construction yard's cost short.
     Stock stock = _side == 'R' ? Stock{500, 988, 2211, 497, 3500, 5000} : Stock{500, 1000, 2300, 500, 4000, 5000};
     startStock(_mission, _side, stock);
@@ -378,7 +378,7 @@ MissionSim::MissionSim(std::string_view mission, char side, Terrain terrain, con
     _research = std::make_unique<Research>(_mission, _player);
     _effects = std::make_unique<ScriptEffects>(_player, *_world, _ai.get(), _economy.get(), _script);
 
-    // The mission's own vehicles (exe.md#starting-colonies): bees inside
+    // The mission's own vehicles (docs/engines/newworlds/systems/starts.md#starting-colonies): bees inside
     // the hub (the construction and cargo bees flying out to work); those
     // that fight, scout or scan in the colony's parking groups (joinLaager:
     // 16 to a block, the first round the hub), put straight in their
@@ -782,7 +782,7 @@ void MissionSim::step() {
     if (second)
         sightings(happened);
     // The economy: what COLONY SIZE counts beside its buildings
-    // (exe.md#the-economy): the side's vehicles but its
+    // (docs/engines/newworlds/systems/economy.md#the-economy): the side's vehicles but its
     // transports, its bees, and objects the economy doesn't hold (escape
     // pods, the containment device, R8's inert buildings); then construction, power, mining;
     // the buildings' progress and efficiency back on their objects.
@@ -940,7 +940,7 @@ void MissionSim::rollOut() {
 void MissionSim::useModels(const Archives &archives) {
     // Read now, all of it: the sim keeps no hold on the archives, which
     // may go before it does (the callbacks below own what they use).
-    // Each building's dock (exe.md#docking): its model's dock points, by
+    // Each building's dock (docs/engines/newworlds/systems/bees.md#docking): its model's dock points, by
     // the .mdl's names for the .geo's attachments.
     auto dockAt = [&archives](const std::string &geoName) {
         Economy::DockPoints d;
@@ -959,7 +959,7 @@ void MissionSim::useModels(const Archives &archives) {
                 haveMdl = !parseMdl(data, mdl);
         }
         if (haveGeo)
-            d.radius = geo.radius; // (its bees lost within 1.5 times it, exe.md#bees)
+            d.radius = geo.radius; // (its bees lost within 1.5 times it, docs/engines/newworlds/systems/bees.md#bees)
         if (!haveGeo || !haveMdl)
             return d;
         auto point = [&](const char *name, std::array<float, 3> &out) {
@@ -997,7 +997,7 @@ void MissionSim::useModels(const Archives &archives) {
         return it == docks->end() ? Economy::DockPoints{} : it->second;
     });
     // Each building's construction sections, from its deconstructed model
-    // (exe-tables.md#construction): <stem>_d.geo (<stem>d.geo for a stem
+    // (docs/engines/newworlds/systems/construction.md#construction): <stem>_d.geo (<stem>d.geo for a stem
     // ending _a; prostor's is prost_d, landpad's landpd_d). An upgrade's is
     // its building's at the stage: <stem>_bd improved, <stem>_cd advanced
     // (fch_bd, rcy_bd from rcy_a).
@@ -1286,14 +1286,14 @@ bool MissionSim::roomTaken(const std::array<float, 3> &at, float across, float h
     return false;
 }
 
-// The colony's transports at work (exe.md#transports): each ride waiting
+// The colony's transports at work (docs/engines/newworlds/systems/bees.md#transports): each ride waiting
 // takes one from the hub, which drives to where its people are, stops to
 // take them on, drives them to where they're going, stops to set them
 // down and drives home into the hub. One lost on the way loses its
 // passengers; a hub lost loses those inside it, and those out stand idle
 // once they're done.
 void MissionSim::runTransports(double dt) {
-    // A stop (STNW.exe's 0x5e7e70, exe-tables.md#colony-size): at a
+    // A stop (STNW.exe's 0x5e7e70, docs/engines/newworlds/systems/economy.md#colony-size): at a
     // vertical dock, flown in to its LOCK (and out to its RELEASE after),
     // its people moved across inside at once; at a level dock, or without
     // dock points, it docks nowhere: those it takes walk out to it from the
@@ -1376,7 +1376,7 @@ void MissionSim::runTransports(double dt) {
     // vertical dock (the mines', the Federation sickbay's; 0x5bcf60) its
     // ARRIVAL, to dock; at a level one its DEPARTURE (0x601ff0). Without
     // dock points, twice the building's radius out on the side it comes
-    // from (exe.md#transports; 1.2 tiles south without its model).
+    // from (docs/engines/newworlds/systems/bees.md#transports; 1.2 tiles south without its model).
     auto door = [&](float x, float y, float fromX, float fromY) {
         for (const ColonyStructure &c : _economy->structures())
             if (std::abs(c.x - x) < 1 && std::abs(c.y - y) < 1)
@@ -2159,7 +2159,7 @@ std::vector<std::string> MissionSim::problems() const {
         if (o.task == 3 || o.task == 9) {
             if (!s.site && s.legSeconds >= kBuilding) {
                 // A building on its spot: the game's order waits there for
-                // good too (no search for another spot; exe.md#ai-build-orders).
+                // good too (no search for another spot; docs/engines/newworlds/systems/ai.md#ai-build-orders).
                 // So does one whose spot's ground won't take it: the game's
                 // task (0x5e1260) tests the same spot every tick, for good.
                 const Unit *b = s.blocker ? _world->unit(s.blocker) : nullptr;

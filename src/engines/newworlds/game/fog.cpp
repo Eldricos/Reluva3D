@@ -14,7 +14,7 @@ namespace {
 
 constexpr float kBlock = 16384;
 
-// The masks' shapes (exe.md#fog-of-war), centred on the object's block:
+// The masks' shapes (docs/engines/newworlds/systems/fog-of-war.md#fog-of-war), centred on the object's block:
 // whether an offset is inside.
 enum Shape { kNone, kDisc7, kDisc5, kSquare3, kPlus, kCentre };
 
@@ -52,7 +52,7 @@ int fogClass(const Unit &u) {
     if (!t || t->fog < 0 || t->fog > 8)
         return 0;
     // A shield generator's field follows its efficiency: 3 x 3 above 0.6,
-    // a plus above 0.2, else its own block (exe.md#shields).
+    // a plus above 0.2, else its own block (docs/engines/newworlds/systems/combat.md#shields).
     if (t->building && std::string_view(t->name) == "shield-generator")
         return u.efficiency > 0.6f ? 2 : u.efficiency > 0.2f ? 6 : 7;
     return t->fog;

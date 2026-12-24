@@ -11,7 +11,7 @@
 namespace reluva::newworlds {
 
 // What the game's executable says each mission starts with
-// (docs/formats/newworlds/exe.md#starting-colonies), for the three player
+// (docs/engines/newworlds/systems/starts.md#starting-colonies), for the three player
 // sides: the buildings and vehicles it places, and the starting stock.
 
 // An object type, by the game's id: a building (by Reluva's building id,

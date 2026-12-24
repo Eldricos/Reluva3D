@@ -98,7 +98,7 @@ private:
 
 // Shows every model with its textures. A model's textures are the ones named
 // after it (k_bop: k_bop_a, k_bop_b, k_bop_g), in name order; each face picks
-// one with the last value of its last corner. See docs/formats/newworlds/geo.md.
+// one with the last value of its last corner. See docs/engines/newworlds/formats/geo.md.
 //   T: textures on/off   G: alpha layers (as glow, ignored, as transparency)
 //   Left/Right: previous/next   PageUp/PageDown: jump 10   Home/End: first/last
 //   Mouse drag or W/A/S/D: rotate   wheel or +/-: zoom   R: reset the view
@@ -338,7 +338,7 @@ private:
 // game runs it: its map (with the map page's keys), its briefing pages from
 // the side's string table, its voice clips (Media/FedVO, KlingVO, RomVO) and
 // its planet's music. The maps hold no units, buildings or colonies (see
-// docs/formats/newworlds/gmf.md); where the missions put them isn't known.
+// docs/engines/newworlds/formats/gmf.md); where the missions put them isn't known.
 //   Left/Right: previous/next mission   Up/Down: briefing page
 //   B: briefing on/off   J: side (joint missions)
 //   Space: play/stop the voice clip   N/P: next/previous clip (and play it)

@@ -17,9 +17,9 @@
 namespace reluva::newworlds {
 
 // Reluva's own mission scripts: what a mission reacts to and how, written
-// from recordings of play (docs/formats/newworlds/play*.md), since the
-// game keeps its scripts in STNW.exe. The format (docs/formats/newworlds/
-// mission-scripts.md):
+// from the game's script nodes in STNW.exe and recordings of play
+// (docs/engines/newworlds/research/play.md). The format
+// (docs/engines/newworlds/systems/mission-scripts.md):
 //
 //   mission F1 F                     a mission and the side it's played as
 //   site temple 332 152              a named place (a map position)
@@ -152,7 +152,7 @@ const MissionScript *findMissionScript(std::string_view shortName, char side);
 // A mission being played: feed it events, get back what happens.
 class MissionRun {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     struct Output {
@@ -263,13 +263,13 @@ private:
 // The game's spoken announcement (a stem in Media/Misc) for what a step
 // did, for the side ('F', 'K', 'R'): the mission won or lost, an objective
 // met, power low; the first of these that applies, or empty. Matched in
-// recordings (docs/formats/newworlds/media.md). A building finished isn't
+// recordings (docs/engines/newworlds/formats/media.md). A building finished isn't
 // one: its clip plays whether or not a script hears it
 // (buildingFinishedClip, MissionSim::takeVoices).
 std::string announcementFor(const ScriptEvent &event, const std::vector<MissionRun::Output> &out, char side);
 
 // What the game plays as one of the player's buildings is finished
-// (exe.md#sounds), by the building's type id: its "<name>com" clip in
+// (docs/engines/newworlds/systems/sound.md#sounds), by the building's type id: its "<name>com" clip in
 // Media/Misc (B_fcycom, A_kvycom, B_rsscom; an upgrade or add-on its base
 // building's, some Romulan buildings the Federation's), a hub and its
 // upgrades their race's officer line 004 (FED004b); empty for a type the

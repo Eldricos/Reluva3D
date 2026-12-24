@@ -14,7 +14,7 @@
 namespace reluva::newworlds {
 
 // A .mdl model description (chunk tag 0x2c): the names of a model's parts and
-// points, and its states. See docs/formats/newworlds/mdl.md. The geometry
+// points, and its states. See docs/engines/newworlds/formats/mdl.md. The geometry
 // that follows (each state's model, as in the .geo files) isn't read here.
 struct MdlModel {
     struct Name {
@@ -38,7 +38,7 @@ Error parseMdl(const std::vector<uint8_t> &data, MdlModel &out);
 // how it's drawn (0x0e plain, 0x0a the sky's, 0x11 and 0x15 the decor's: a
 // texture; 8 and 9 a flat colour; 0x10 an environment map) and either the
 // texture set it shows, by resource id (a TextureSet container: an .mmb and
-// its levels; exe-tables.md#resource-ids), or its colour.
+// its levels; docs/engines/newworlds/formats/cat.md#resource-ids), or its colour.
 struct MdlMaterial {
     uint32_t kind = 0;
     uint32_t textureSet = 0;              // 0 for a colour
@@ -64,7 +64,7 @@ inline constexpr uint32_t kMdlEnvironmentMap = 0x10;
 // The kind of a fixed environment map's record (the alpine water and
 // crack tiles'): 24 bytes, the kind, 0, 0, its own texture set, then
 // 0x8000 and 0x2000. One map, reflected as the camera sees it, not the
-// planet's pair (exe-tables.md#environment-maps).
+// planet's pair (docs/engines/newworlds/systems/rendering.md#environment-maps).
 inline constexpr uint32_t kMdlFixedEnvironmentMap = 0x0f;
 // The kind of an animated sheet's record (a building's lights, say): 40
 // bytes, the kind, 0, 0, the texture set, then the sheet's columns and rows

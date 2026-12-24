@@ -19,7 +19,7 @@
 namespace reluva::newworlds {
 
 // The game's script effects, carried out in play
-// (docs/formats/newworlds/exe.md#script-effects): stock given, taken and
+// (docs/engines/newworlds/systems/mission-scripts.md#script-effects): stock given, taken and
 // topped up; a group damaged, beamed up, driven along a route; units
 // spawned; meteor and electrical storms over a zone; the disease. And the
 // events the game's area, build-and-hold and disease monitors give:
@@ -28,7 +28,7 @@ namespace reluva::newworlds {
 class ScriptEffects {
 public:
     std::array<float, 4> zoneRect(const std::string &zone) const; // world x0, y0, x1, y1
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     ScriptEffects(int playerSlot, World &world, AiSides *ai, Economy *economy, const MissionScript *script);
@@ -108,7 +108,7 @@ private:
     double _infection = 0;
     int _infected = 0;
     int _crewAtStart = 0;
-    // The disease (exe.md#script-effects): each of the crew's health (256
+    // The disease (docs/engines/newworlds/systems/mission-scripts.md#script-effects): each of the crew's health (256
     // whole), the health they had when they caught it, and whether they
     // have it; visited one a tick in turn.
     struct Person {

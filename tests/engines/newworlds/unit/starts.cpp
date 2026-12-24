@@ -82,7 +82,7 @@ void testStartPods() {
     CHECK(at("J4", 'R', 43, 4 * 74 + 2, 512 - 4 * 44 - 2));
 }
 
-// Savestates (docs/savestates.md): a mission saved after two minutes and
+// Savestates (docs/engines/newworlds/systems/saves.md#savestates): a mission saved after two minutes and
 // loaded into a fresh one carries on exactly as the first, for each race's
 // first mission on a flat map (its AI, economies, script and all).
 // A vehicle yard placed with the starting colony fills the store to 160

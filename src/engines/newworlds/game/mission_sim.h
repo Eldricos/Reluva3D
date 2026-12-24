@@ -47,14 +47,14 @@ std::string finishedClip(const std::string &building, char side);
 // never clears and shots that never tell.
 class MissionSim {
 public:
-    // A savestate's part (docs/savestates.md): what play changes, saved or
+    // A savestate's part (docs/engines/newworlds/systems/saves.md#savestates): what play changes, saved or
     // loaded; the rest is made again as the mission starts.
     void syncState(save::Serializer &s);
     // A mission on its map: the terrain, the ground's deposits, the map's
     // size in blocks, and the player's starting colony (its hub first; map
     // positions in eighths of a block, as the scripts and placements
     // write them). The colony's capacity starts from what's carried in
-    // (exe.md#the-economy: the game's carries over from the missions
+    // (docs/engines/newworlds/systems/economy.md#the-economy: the game's carries over from the missions
     // played before in its session; 50 fresh, as play-check and the tests
     // start every mission).
     MissionSim(std::string_view mission, char side, Terrain terrain, const ColonyMap &map, int blocksWide,
@@ -66,7 +66,7 @@ public:
     // empty if it places none.
     static std::vector<ColonyBuilding> placedColony(std::string_view mission, char side);
 
-    // Objects' sizes to shots from their models (exe.md#sides-and-combat):
+    // Objects' sizes to shots from their models (docs/engines/newworlds/systems/combat.md#sides-and-combat):
     // each model's bounds radius, read from the archives; 0.9 of it for a
     // vehicle (half for types 117, 261, 264), times its type's scale for a
     // building. Without this, fixed sizes. All of it is read here (the
@@ -110,7 +110,7 @@ public:
     // The bees in the hub, by kind ("construction-bee"), and all of them.
     const std::map<std::string, int> &beesHoused() const { return _beesHoused; }
     int housed() const { return _housed; }
-    // The colony's transports (exe.md#transports): in the hub, and all
+    // The colony's transports (docs/engines/newworlds/systems/bees.md#transports): in the hub, and all
     // (those out ferrying people too).
     int transportsHoused() const { return _garage; }
     int transports() const { return _garage + int(_shuttles.size()); }
@@ -121,17 +121,17 @@ public:
     int placeBuilding(const std::string &name, const std::string &model, int a, int b);
     // Where a building ordered near a world point would stand (its
     // footprint's middle, as a map position) and whether it can go there
-    // (exe.md#building-placement); false if the side has no such building.
+    // (docs/engines/newworlds/systems/construction.md#building-placement); false if the side has no such building.
     bool placementSpot(const std::string &name, float x, float y, int &a, int &b, bool &fits) const;
     // An upgrade, ordered on its building's spot (x, y), shown at a, b.
     int placeUpgrade(const std::string &name, const std::string &model, int a, int b, float x, float y);
-    // DEMOLISH (exe.md#demolishing): half its cost back, its officers to
+    // DEMOLISH (docs/engines/newworlds/systems/construction.md#demolishing): half its cost back, its officers to
     // the hub, its people out; then it's destroyed.
     bool raze(int unit);
     // A site or upgrade still going up cancelled (its structure id).
     bool cancelBuild(int structure);
     bool razing(int unit) const;
-    // ALLY (exe.md#the-tricorder): the player's posture towards a race
+    // ALLY (docs/engines/newworlds/systems/tricorder.md#the-tricorder): the player's posture towards a race
     // (every slot of it): 1 friendly, 2 neutral, 3 hostile. Set neutral,
     // it turns hostile at that race's first shot at the player.
     void setPosture(int slot, int posture);
@@ -151,13 +151,13 @@ public:
     };
     std::vector<Said> takeSaid();
     std::vector<WorldEvent> takeEvents();
-    // What the colony says (exe.md#sounds): its officers' reports by
+    // What the colony says (docs/engines/newworlds/systems/sound.md#sounds): its officers' reports by
     // number ("002": construction delayed, ...), "attack" (one of its
     // finished buildings hit; at most once in 30 seconds) and, for each
     // of its buildings finished, script or none, that building's clip
     // (finishedClip: "B_fcycom", a hub's "FED004b").
     std::vector<std::string> takeVoices();
-    // The player's objects with an alert (exe.md#cameras: hit, or a
+    // The player's objects with an alert (docs/engines/newworlds/systems/camera.md#cameras: hit, or a
     // report: everyone beamed down, a mine exhausted), for Space; an
     // alert lasts 41 ticks.
     bool alerted(int unit) const;
@@ -326,18 +326,18 @@ private:
     bool _lost = false;
 };
 
-// A vehicle's voice (exe.md#sounds): the recording for its type, one of
+// A vehicle's voice (docs/engines/newworlds/systems/sound.md#sounds): the recording for its type, one of
 // its two voices (0, 1) and one of a group's two lines (0, 1); group 0
 // on being selected, 1 on taking an order, 2 refusing one. Empty if the
 // type has no voices.
 std::string unitLine(int type, int group, int voice, int line);
 
-// A building's own sound (exe.md#sounds), played when it's double-clicked:
+// A building's own sound (docs/engines/newworlds/systems/sound.md#sounds), played when it's double-clicked:
 // its race's build archive ("fedbuild.cat") and the clip's stem in it
 // ("fcomstn"); empty for types without one (every vehicle, the natives).
 std::pair<std::string, std::string> buildingSound(int type);
 
-// A vehicle's start-up sound (exe.md#sounds), played as it sets off on a
+// A vehicle's start-up sound (docs/engines/newworlds/systems/sound.md#sounds), played as it sets off on a
 // path: its archive ("fedactor.cat") and stem ("fpvstart"); empty for
 // types without one (bees, buildings).
 std::pair<std::string, std::string> driveSound(int type);

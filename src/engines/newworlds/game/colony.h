@@ -13,7 +13,7 @@
 namespace reluva::newworlds {
 
 // A mission's colony, laid out on its map from what recordings of play show
-// (docs/formats/newworlds/colony.md). The game keeps its starting colonies
+// (docs/engines/newworlds/research/colony.md). The game keeps its starting colonies
 // in STNW.exe, not the maps, so this is an approximation: the hub where the
 // recordings place the colony, and each building the mission's script
 // builds in the next free block around it.
@@ -29,7 +29,8 @@ ColonySite colonySite(std::string_view shortName, char side);
 
 // A building's model for a side, by the name the mission scripts use
 // ("vehicle-yard"); empty if none is known. matched: whether recordings
-// matched it (play-f1.md, play-k1.md) rather than its name alone.
+// matched it (docs/engines/newworlds/research/play-f1.md, docs/engines/newworlds/research/play-k1.md)
+// rather than its name alone.
 std::string buildingModel(std::string_view building, char side, bool *matched = nullptr);
 
 // What the layout needs to know of the map: its size in blocks, a block's
@@ -82,7 +83,7 @@ public:
     bool put(std::string_view building, int a, int b);
     const std::vector<ColonyBuilding> &buildings() const { return _buildings; }
     // (The concrete a colony starts on is the map's own: its pad-ground
-    // tiles, concrete models; exe-tables.md#map-tiles-and-decor-words.)
+    // tiles, concrete models; docs/engines/newworlds/formats/gmf.md#map-tiles-and-decor-words.)
 
 private:
     struct Rect {

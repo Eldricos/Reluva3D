@@ -19,12 +19,12 @@ constexpr float kScoutSpeed = 0.3f * kPaceSpeed;
 // node of another's), so two nodes apart; Reluva sends each straight to
 // its place in that packing.
 constexpr float kSpread = 2048;
-// Turrets (exe.md#sides-and-combat): they turn speeding up and then
+// Turrets (docs/engines/newworlds/systems/combat.md#sides-and-combat): they turn speeding up and then
 // slowing down onto their target, at 128 of the game's 65536ths of a turn
 // a tick each tick, and fire only when on it. They look for a target
 // every 8-11 ticks.
 constexpr int kRescan = 8;
-// A defensive turret's power a fire (exe.md#sides-and-combat), and which
+// A defensive turret's power a fire (docs/engines/newworlds/systems/combat.md#sides-and-combat), and which
 // types pay it: the empires' defensive weapons and artillery (and their
 // copies for slots 3-5).
 constexpr float kShotPower = 300;
@@ -47,7 +47,7 @@ constexpr float kBoltFlight = 5400;
 constexpr float kShellSpeed = 350;
 constexpr float kGravity = 3;
 constexpr float kBeamLength = 1053.55f;
-// What a shot passes through and what never blocks a line (exe.md#sides-
+// What a shot passes through and what never blocks a line (docs/engines/newworlds/systems/combat.md#sides-and-combat
 // and-combat): bees, unarmed APCs, effects and a few others by class.
 constexpr int kNotHit = 0x1dea0;
 // The classes that count as units or turrets (an enemy's never blocks).
@@ -57,16 +57,16 @@ constexpr int kShellLife = 1000;
 // gives the game's: its model's bounds radius).
 constexpr float kBuildingRadius = 6000;
 constexpr float kVehicleRadius = 1000;
-// Cloaking (exe.md#cloaking): ticks seen before it cloaks, and a fade's.
+// Cloaking (docs/engines/newworlds/systems/combat.md#cloaking): ticks seen before it cloaks, and a fade's.
 constexpr int kCloakAfter = 300;
 constexpr int kCloakFade = 63;
-// Protecting (exe.md#orders): how often it looks for an attack on the
+// Protecting (docs/engines/newworlds/systems/interface.md#orders): how often it looks for an attack on the
 // side (an object counts as attacked while its attacker is live).
 constexpr int kProtectEvery = 8;
 
 // Whether a unit keeps driving while it fires: one moving on the
 // player's move or attack-en-route order (a cloaking unit not on a move).
-// Its class bits (exe.md#group-counts), from its type.
+// Its class bits (docs/engines/newworlds/systems/ai.md#group-counts), from its type.
 int classOf(const Unit &u) {
     const CombatType *t = combatType(u.type);
     return t ? t->mask : 0;
@@ -1562,7 +1562,7 @@ bool World::groupCentre(int n, float &x, float &y) const {
 bool World::advance(double seconds) {
     // Whole ticks only, each a combat tick and then a tick's movement, so
     // shots lead a target by one tick's motion and time cut finer or
-    // coarser plays the same (exe.md#the-simulation-clock).
+    // coarser plays the same (docs/engines/newworlds/systems/game-tick.md#the-simulation-clock).
     bool any = false;
     _tickClock += seconds * 20;
     while (_tickClock >= 1 - 1e-9) {
@@ -2282,7 +2282,7 @@ std::vector<WorldEvent> World::takeEvents() {
     return out;
 }
 
-// A tick of combat (exe.md#sides-and-combat): each armed object keeps or finds a
+// A tick of combat (docs/engines/newworlds/systems/combat.md#sides-and-combat): each armed object keeps or finds a
 // target and fires at it when it's in range and loaded. A burst weapon
 // fires its magazine a few ticks apart, then reloads; others fire one
 // shot and reload. What's out of hit points is destroyed.
@@ -2301,7 +2301,7 @@ void World::combatTick() {
     // (Nor props, class 0x800000: the Explorer's wreck, the Metar SAD.)
     auto pickable = [&](const Unit &v) { return (classOf(v) & (kNotHit | 0x800000)) == 0; };
     auto distance = [](const Unit &a, const Unit &b) { return std::hypot(b.x - a.x, b.y - a.y); };
-    // Within the turret's arc (exe.md#sides-and-combat: some turn only so
+    // Within the turret's arc (docs/engines/newworlds/systems/combat.md#sides-and-combat: some turn only so
     // far each way from straight ahead).
     auto inArc = [&](const Unit &u, const Unit &t) {
         if (!gunArcs(u.type).empty())

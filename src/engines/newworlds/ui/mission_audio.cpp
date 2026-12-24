@@ -49,7 +49,7 @@ std::shared_ptr<const audio::Sound> Mission::loadSound(const std::string &stem) 
     return sound;
 }
 
-// The colony's voices (exe.md#sounds): an officer's report by number,
+// The colony's voices (docs/engines/newworlds/systems/sound.md#sounds): an officer's report by number,
 // in the player's race's recording (FED002c, KLI002a, ...), each at most
 // once in 600 ms, on the officers' channel (1), and none over a clip
 // already playing there. "attack" the colony-in-danger alert (0x4df380):
@@ -98,7 +98,7 @@ void Mission::speak(const std::string &what) {
     playOnChannel(*_mixer, _clipHandle, loadSound(clip));
 }
 
-// One of the player's vehicles speaking (exe.md#sounds): group 0
+// One of the player's vehicles speaking (docs/engines/newworlds/systems/sound.md#sounds): group 0
 // selected, 1 ordered, 2 refusing; in its own voice (one of its type's
 // two, picked at random the first time), over no other clip.
 void Mission::unitSpeaks(int unit, int group) {
@@ -116,7 +116,7 @@ void Mission::unitSpeaks(int unit, int group) {
 }
 
 // A sound from the game's archives played from a spot on the map, as the
-// game's positional sounds (exe.md#sounds): its volume (65536 - distance /
+// game's positional sounds (docs/engines/newworlds/systems/sound.md#sounds): its volume (65536 - distance /
 // gain) x 127 / 65536 of 127, heard from the camera's spot on the ground,
 // panned by how far to the side it lies; none if it would start below 1.
 audio::SoundHandle Mission::playAt(const std::string &archive, const std::string &stem, float x, float y, float gain) {

@@ -137,7 +137,7 @@ public:
     }
 
     // Linear depth fog, as STNW.exe's renderer computes it per vertex
-    // (exe-tables.md#fog): none nearer than `start`, rising to all fog
+    // (docs/engines/newworlds/systems/rendering.md#fog): none nearer than `start`, rising to all fog
     // colour at `end`, where the far plane drops what's beyond. It's applied
     // to what a pixel's shade drew (one left as it was isn't fogged again).
     void setFog(float start, float end, const uint8_t (&rgb)[3]) {

@@ -15,7 +15,7 @@ namespace reluva::newworlds {
 
 namespace {
 
-// What the executable doesn't fix (exe.md#still-open), from the training
+// What the executable doesn't fix (docs/engines/newworlds/systems/economy.md#still-open), from the training
 // missions' timings:
 // - the bees carry about 2 t of ore a second from each mine (one mine fed
 //   the processor some 1.1 t of its own ore and 0.2 t of each other a
@@ -24,13 +24,13 @@ constexpr double kMineTonnesPerSecond = 2;
 // - warnings repeat once a minute while they hold (the game's own 60 s).
 constexpr double kWarnEvery = 60;
 
-// The game's rules (exe.md):
+// The game's rules (docs/engines/newworlds/formats/exe-tables.md):
 // - a mine digs the nearest ore within 3 blocks of its own, a tonne a
 //   take, each take using one unit of the cell's amount;
 constexpr int kMineReach = 3;
 constexpr int64_t kTonne = 1000;
 // - in each 8 takes (counted for the whole colony) 2 of the cell's own ore
-//   and 1 of each kind (exe.md#the-economy);
+//   and 1 of each kind (docs/engines/newworlds/systems/economy.md#the-economy);
 constexpr int kOreCycle = 8;
 constexpr int kOwnOre = 2;
 // - the processor turns to one of its 16 store slots a tick and refines up
@@ -47,14 +47,14 @@ constexpr float kPowerLow = 0.75f;
 //   staffed (the panel's 120 %);
 // - the colony's capacity never passes 90;
 constexpr int kCapacityCap = 90;
-// - at most 10 constructions ordered at once (exe.md#demolishing);
+// - at most 10 constructions ordered at once (docs/engines/newworlds/systems/construction.md#demolishing);
 constexpr int kMostPending = 10;
-// - a block is 16384 units across (exe.md#building-placement);
+// - a block is 16384 units across (docs/engines/newworlds/systems/construction.md#building-placement);
 constexpr float kBlockSize = 16384;
 // - a vehicle yard placed with the starting colony puts 160 T of each
-//   material but thermoconc in the first store (exe.md#stores).
+//   material but thermoconc in the first store (docs/engines/newworlds/systems/economy.md#stores).
 constexpr int64_t kStartingYardUnits = 160000;
-// Bees (exe.md#bees): their flying speeds (units a tick, as the game's
+// Bees (docs/engines/newworlds/systems/bees.md#bees): their flying speeds (units a tick, as the game's
 // start-up rewrite sets them: construction bees 1000, cargo bees 600, every
 // race's: the factories' 11th argument to the mover, 0x58eb1f, 0x58ed28,
 // 0x58ef23, from 0x66b778, 0x66bbf8, 0x66b930, which start-up sets to 600 at
@@ -64,7 +64,7 @@ constexpr int64_t kStartingYardUnits = 160000;
 constexpr float kBeeSpeed = 1000;
 constexpr float kCargoSpeed = 600;
 constexpr int kShortestFlight = 10;
-// A long approach (exe-tables.md#docking): from more than 10000 away, a bee
+// A long approach (docs/engines/newworlds/systems/bees.md#docking): from more than 10000 away, a bee
 // flies first to a point 2500 short of the dock's ARRIVAL (or the pod).
 constexpr float kLongApproach = 10000;
 constexpr float kApproachShort = 2500;
@@ -93,11 +93,11 @@ constexpr float kViaCapture = 1000;
 constexpr float kSpotHeight = 500;
 constexpr int kBeesASite = 4;
 constexpr int kDockTicks = 20;
-// A building's radius without its model (as the shots' size, game.md).
+// A building's radius without its model (as the shots' size, docs/engines/newworlds/research/game.md).
 constexpr float kDefaultRadius = 6000;
 // How often the processor sends its goods to storage (ticks).
 constexpr int kShipEvery = 32;
-// Pods (exe.md#bees): how many a mine lets wait before it stops; a
+// Pods (docs/engines/newworlds/systems/bees.md#bees): how many a mine lets wait before it stops; a
 // pad's places round its building (the game lays out 80), how far out;
 // most coming to one building; how long a worker bee waits to load; a
 // worker bee's speed.
@@ -105,7 +105,7 @@ constexpr int kPodsWaiting = 4;
 constexpr int kPadPlaces = 16;
 constexpr int kMostIncoming = 17;
 constexpr float kWorkerSpeed = 400;
-// The bees' stops (exe.md#bees), in ticks: a worker bee setting a pod down
+// The bees' stops (docs/engines/newworlds/systems/bees.md#bees), in ticks: a worker bee setting a pod down
 // on its yard (a tick and a 30-tick lift).
 constexpr int kWorkerSetDown = 1 + 30;
 // A cargo bee's trip (STNW.exe 0x5ec9c0, Economy::planTrip): with too few
@@ -128,25 +128,25 @@ constexpr float kSetDownHigh = 500;
 constexpr float kRoomFrom = 1024;
 // The worker bee's two places free more than are coming and the more than
 // one pod coming that asks for a cargo bee, the game's 2 for every race
-// (exe.md#bees; 0x5ee30f: the queue's count more than 1).
+// (docs/engines/newworlds/systems/bees.md#bees; 0x5ee30f: the queue's count more than 1).
 constexpr int kWorkerRoom = 2;
 constexpr int kCargoAsk = 2;
 // The worker bees' type ids, the Federation's, Klingons' and Romulans'
-// (exe.md#costs-and-prerequisites).
+// (docs/engines/newworlds/systems/economy.md#costs-and-prerequisites).
 constexpr bool workerBeeType(int type) {
     return type == 12 || type == 11 || type == 92;
 }
-// A dock's legs (exe.md#docking): each at least 10 ticks, the lock and
+// A dock's legs (docs/engines/newworlds/systems/bees.md#docking): each at least 10 ticks, the lock and
 // release legs three times as long, and 5 ticks once locked in.
 constexpr int kShortestLeg = 10;
 constexpr int kSlowLeg = 3;
 constexpr int kLockTicks = 5;
-// Shortage lines repeat at most every 600 ms (exe.md#stores).
+// Shortage lines repeat at most every 600 ms (docs/engines/newworlds/systems/economy.md#stores).
 constexpr double kShortageEvery = 0.6;
-// Vehicle production (exe.md#vehicle-production): a job is its build value
+// Vehicle production (docs/engines/newworlds/systems/economy.md#vehicle-production): a job is its build value
 // x 300 power units; each tick a running yard takes up to 300 from its
 // buffer, times its efficiency; it starts above 0.35 and stops below 0.2.
-// Then the vehicle rolls out through the yard's dock (exe.md#docking,
+// Then the vehicle rolls out through the yard's dock (docs/engines/newworlds/systems/bees.md#docking,
 // Economy::rollOutTicks), by its dock legs at its dock speed: a tank about
 // 9.5 s from the Federation's yard, 4-6 s from the Klingons', 7.3 s from
 // the Romulans'; a scout quicker, a bee in 2-3 s. Without the yard's dock
@@ -159,10 +159,10 @@ double rolloutSeconds(char side, int type, const Economy::DockPoints &dock) {
     if (dock.known)
         return Economy::rollOutTicks(dock, dockSpeed(type)) / kTicksPerSecond;
     const double tank = side == 'K' ? 4 : side == 'R' ? 7.3 : 9.5;
-    // (97, 37, 98: the sides' ground scouts, exe.md#costs-and-prerequisites.)
+    // (97, 37, 98: the sides' ground scouts, docs/engines/newworlds/systems/economy.md#costs-and-prerequisites.)
     return type == 97 || type == 37 || type == 98 ? tank * 6.5 / 9.5 : tank;
 }
-// People (exe.md#crew-and-efficiency): a race's roster, an accommodation
+// People (docs/engines/newworlds/systems/crew.md#crew-and-efficiency): a race's roster, an accommodation
 // block's batches, life support's use a person a tick and its rate of
 // exchange with power, a farm's output. Crew asked for from a hub are in
 // their building at once (requestCrew); a crew party walks 19 units a
@@ -237,12 +237,12 @@ const std::vector<std::string> &BuildingType::needsFor(char side) const {
 
 const std::vector<BuildingType> &buildingTypes() {
     // Costs and prerequisites per side as the executable registers them
-    // (exe.md#costs-and-prerequisites; stock units: dilithium, polycomp,
+    // (docs/engines/newworlds/systems/economy.md#costs-and-prerequisites; stock units: dilithium, polycomp,
     // thermoconc, trans al, nitrium, duranium). Power figures are the
-    // Federation's (the other sides' differ a little; exe.md#buildings).
+    // Federation's (the other sides' differ a little; docs/engines/newworlds/systems/economy.md#buildings).
     // Build times as the training missions timed them, order to finished
-    // (play-vm-tutorials.md#build-times). The game's bees build a model's
-    // tiles, one each a cycle, in four sections at once (exe.md#bees), so
+    // (docs/engines/newworlds/research/recordings-without-notes.md#build-times). The game's bees build a model's
+    // tiles, one each a cycle, in four sections at once (docs/engines/newworlds/systems/bees.md#bees), so
     // the rest follow from their models' tiles, against those timed: the
     // defences and shield generators, and the other races' generators and
     // yards (its largest section's tiles x 0.70 s, + 5.5 s + 1.4 s for each
@@ -267,7 +267,7 @@ const std::vector<BuildingType> &buildingTypes() {
                      {{{}, {}, {"colony-hub"}}}, 45),
                  34000, 550, 85);
         // The Klingons' and Romulans' times as their Let's Plays timed them
-        // (play-kli-lp.md, play-rom-lp.md).
+        // (docs/engines/newworlds/research/recordings-without-notes.md#lets-plays).
         t.back().kliSeconds = 32, t.back().romSeconds = 70;
         consumer(add("vehicle-yard", "VEHICLE YARD",
                      {Stock{0, 10, 90, 5, 0, 0}, Stock{0, 10, 90, 5, 0, 0}, Stock{0, 10, 90, 2, 0, 0}},
@@ -297,7 +297,7 @@ const std::vector<BuildingType> &buildingTypes() {
         mine.onDeposit = true;
         consumer(mine, 24000, 550, 110);
         // The advanced mining station, as the build lists and costs give it
-        // (STNW.exe: types 163, 189 and 173; exe-tables.md#global-tables):
+        // (STNW.exe: types 163, 189 and 173; docs/engines/newworlds/formats/exe-tables.md#global-tables):
         // the Federation's needs the advanced yard and hub and the
         // processor, the Klingons' the advanced yard, the Romulans' the
         // improved yard, the advanced hub and the processor. It mines as the
@@ -318,9 +318,9 @@ const std::vector<BuildingType> &buildingTypes() {
                      {yard, yard, yard}, 75),
                  34000, 550, 440);
         // The storage facility: a store of the colony's materials
-        // (exe.md#stores), with its power buffer, its one crew and its
+        // (docs/engines/newworlds/systems/economy.md#stores), with its power buffer, its one crew and its
         // officer (storage, 8). Free, and first in every race's build list
-        // once its prerequisites stand (exe-tables.md#the-build-menu): the
+        // once its prerequisites stand (docs/engines/newworlds/systems/economy.md#the-build-menu): the
         // processor, and for the Klingons the yard too. Its build time is
         // estimated (see below).
         consumer(add("storage-facility", "STORAGE FACILITY", {},
@@ -362,7 +362,7 @@ const std::vector<BuildingType> &buildingTypes() {
                  34000, 425, 340);
         t.back().kliSeconds = 70;
         // Defences: the shield generator (its field halves the colony's
-        // damage; exe.md#shields) and the two turrets, by their models.
+        // damage; docs/engines/newworlds/systems/combat.md#shields) and the two turrets, by their models.
         consumer(add("shield-generator", "SHIELD GENERATOR",
                      {Stock{20, 2, 40, 0, 0, 800}, Stock{20, 2, 20, 0, 0, 800}, Stock{20, 2, 20, 0, 0, 800}},
                      {{{"construction-yard-upgrade", "shield-buffer-lab", "security-center"},
@@ -436,7 +436,7 @@ const std::vector<BuildingType> &buildingTypes() {
         lab("special-weapons", "SPECIAL WEAPONS", {false, true, false}, fedLab, kliLab, romLab);
         lab("trooper-center", "TROOPER CENTER", {false, true, false}, fedLab, kliLab, romLab);
         lab("infiltration-lab", "INFILTRATION LAB", {false, false, true}, fedLab, kliLab, romLab);
-        // The resource processor's plants (exe.md#upgrades-and-add-ons):
+        // The resource processor's plants (docs/engines/newworlds/systems/construction.md#upgrades-and-add-ons):
         // one a material, each doubling what the processor makes of it;
         // the Federation's are its types 166 and 167 by turns, the others'
         // one type each. Built by bees on the processor (times by their
@@ -558,7 +558,7 @@ const std::vector<BuildingType> &buildingTypes() {
         //   5.5 s (the same recording: 4-8 s from the click to the first
         //   piece).
         // - The rest, estimated from their deconstructed models
-        //   (exe-tables.md#construction): the largest section's bee cycles
+        //   (docs/engines/newworlds/systems/construction.md#construction): the largest section's bee cycles
         //   (constructionCycles, its cells and its faces) C, as 4.3 s +
         //   0.525 s x (C - 2): the line through the recordings' eleven
         //   builds (within 1.5 s of them; a cell or a face about 10.5
@@ -827,7 +827,7 @@ const std::vector<BuildingType> &buildingTypes() {
 }
 
 // Each side's vehicles as the executable registers them: costs (stock
-// units), what they need, build values (exe.md#vehicle-production).
+// units), what they need, build values (docs/engines/newworlds/systems/economy.md#vehicle-production).
 const std::vector<VehicleType> &vehicleTypes() {
     static const std::vector<VehicleType> kVehicles = [] {
         const std::string vy = "vehicle-yard";
@@ -1018,7 +1018,7 @@ int Economy::colonySize() const {
             int(std::count_if(_jobs.begin(), _jobs.end(), [](const VehicleJob &j) { return j.yard != 0; }));
     for (const ColonyStructure &s : _structures)
         if (const BuildingType *t = buildingType(s.type); !t || t->upgradeOf.empty())
-            ++n; // (each counts one, as the game's count: exe-tables.md#colony-size)
+            ++n; // (each counts one, as the game's count: docs/engines/newworlds/systems/economy.md#colony-size)
     return n;
 }
 
@@ -1105,7 +1105,7 @@ int Economy::addBuilt(const std::string &type, float x, float y) {
             s.blockX = int(std::floor(x / kBlockSize)), s.blockY = int(std::floor(y / kBlockSize));
         // Housing standing at the start counts twice: the briefing's scene
         // makes the colony's own a first time and never takes it off
-        // (exe.md#the-economy).
+        // (docs/engines/newworlds/systems/economy.md#the-economy).
         raiseCapacity(2 * t->capacity);
         _startHousing += t->capacity;
         // The hub takes in everyone still in orbit, at once (0x5dea30, no
@@ -1140,7 +1140,7 @@ int Economy::order(const std::string &type, float x, float y, int tx, int ty) {
     if (!_free && pendingBuilds() >= kMostPending)
         return 0;
     // The build buttons work only while COLONY SIZE is below the limit
-    // (exe.md#the-economy; no report is named); upgrades and add-ons don't
+    // (docs/engines/newworlds/systems/economy.md#the-economy; no report is named); upgrades and add-ons don't
     // count in it.
     if (!_free && t->upgradeOf.empty() && colonySize() >= _capacity)
         return 0;
@@ -1555,7 +1555,7 @@ float Economy::efficiency(const ColonyStructure &s) const {
     return 0.4f * (health + fill + officer) * crewShare(s);
 }
 
-// Vehicle production (exe.md#vehicle-production): each yard free takes an
+// Vehicle production (docs/engines/newworlds/systems/economy.md#vehicle-production): each yard free takes an
 // order, then each yard's job goes on.
 void Economy::produce(std::vector<ScriptEvent> &out) {
     // A yard free (finished, not razed, its crew in, no job) takes the
@@ -1674,7 +1674,7 @@ void Economy::produce(std::vector<ScriptEvent> &out) {
             if (const VehicleType *v = vehicleType(j.type))
                 out.push_back({"vehicle-built", {v->panel}});
             // A worker bee, with bees: the economy's own, straight to the
-            // building that asked for it (exe.md#bees); an order's to the
+            // building that asked for it (docs/engines/newworlds/systems/bees.md#bees); an order's to the
             // oldest building waiting for one, else home.
             if (_beesModelled && workerBeeType(j.type)) {
                 Bee b;
@@ -1762,7 +1762,7 @@ const std::array<double, 4> &Economy::sectionWork(const std::string &type) const
     return it->second;
 }
 
-// Construction (exe-tables.md#construction): a building's four sections
+// Construction (docs/engines/newworlds/systems/construction.md#construction): a building's four sections
 // are built a bee to each, at most four at once; a bee keeps its section
 // until it's done, then takes the next with work left. So each bee at
 // work advances one of the first unfinished sections. The longest
@@ -1888,7 +1888,7 @@ void Economy::staffTick(std::vector<ScriptEvent> &out) {
 
 // Power: each built consumer asks to fill its buffer, at most its intake a
 // tick; the supply (with the reserve behind it) is shared out class by
-// class (exe.md#the-economy), each class in proportion, after the hub's
+// class (docs/engines/newworlds/systems/economy.md#the-economy), each class in proportion, after the hub's
 // life support; then each uses its standing demand from its buffer.
 void Economy::powerTick(std::vector<ScriptEvent> &out) {
     std::array<float, 4> asked{};
@@ -1989,7 +1989,7 @@ void Economy::dig(ColonyStructure &mine, std::array<int64_t, kOres> &into, std::
 
 // Mining, for as long as there's a processor to take the ore: the bees
 // bring it at their pace. A mine doesn't work without its crew
-// (exe.md#crew-and-efficiency).
+// (docs/engines/newworlds/systems/crew.md#crew-and-efficiency).
 void Economy::mineTick(std::vector<ScriptEvent> &out) {
     const ColonyStructure *taker = _beesModelled ? nullptr : oreTaker();
     const int processor = taker ? taker->id : 0;
@@ -2013,7 +2013,7 @@ void Economy::mineTick(std::vector<ScriptEvent> &out) {
     }
 }
 
-// Refining (exe.md#the-economy): each processor on its own, from its own
+// Refining (docs/engines/newworlds/systems/economy.md#the-economy): each processor on its own, from its own
 // store, with its own plants. A tick it turns to one of its 16 store slots
 // (ores 1-6 in the first six) and refines up to a quarter tonne of that
 // ore, one for one, into the ore's material, twice that with its finished
@@ -2094,7 +2094,7 @@ void Economy::lowerCapacity(int n) {
 
 void Economy::remove(int id) {
     // Its upgrades and add-ons (the plants, wards, labs) go with it.
-    // (exe.md#upgrades-and-add-ons: each is destroyed with its host; the
+    // (docs/engines/newworlds/systems/construction.md#upgrades-and-add-ons: each is destroyed with its host; the
     // other buildings of its kind keep theirs.)
     {
         std::vector<int> fitted;
@@ -2121,7 +2121,7 @@ void Economy::remove(int id) {
     for (Pod &p : _pods)
         if (p.dest == id)
             p.dest = 0, p.book = -1;
-    // A yard's job (exe.md#vehicle-production): what it had made goes with
+    // A yard's job (docs/engines/newworlds/systems/economy.md#vehicle-production): what it had made goes with
     // it (deleted, so still in COLONY SIZE), nothing is paid back, and the
     // order waits again where it was in the list, the next to be taken, to
     // be paid for again; a vehicle rolling out (handed on already, in its
@@ -2215,7 +2215,7 @@ void Economy::setBees(int construction, int cargo, int worker) {
     }
     // The buildings standing at the start get a worker bee each, free: the
     // mines, processors and storage facilities, and the yards too (the
-    // game makes them the same kind of agent; exe.md#the-economy: the
+    // game makes them the same kind of agent; docs/engines/newworlds/systems/economy.md#the-economy: the
     // recorded starting colony sizes need the mines' and processors' too).
     // It's
     // an ordinary worker bee, theirs only by their record of it, and it
@@ -2536,9 +2536,9 @@ void Economy::podTick() {
                 }
 }
 
-// Worker bees (exe.md#bees): each mine, processor, storage facility and
+// Worker bees (docs/engines/newworlds/systems/bees.md#bees): each mine, processor, storage facility and
 // yard finished without one (not one being razed: the game's searches
-// pass it over, exe.md#demolishing) asks for one, at priority 2, once; an
+// pass it over, docs/engines/newworlds/systems/construction.md#demolishing) asks for one, at priority 2, once; an
 // idle one (on its way home first, then those docked in the hub) goes to
 // the oldest request not yet started at a yard, which is then withdrawn;
 // else a vehicle yard makes one for it (produce), with no thought for
@@ -2630,7 +2630,7 @@ void Economy::freeWorker(Bee &b) {
         bindWorker(b, asker);
 }
 
-// A worker bee's turn, not flying or docking (exe.md#bees): docked in its
+// A worker bee's turn, not flying or docking (docs/engines/newworlds/systems/bees.md#bees): docked in its
 // building, it takes in a pod set down on its yard (out of the dock, to the
 // pod, a tick to take it, back and in: its contents go into the store), or
 // takes one of its own out (with two places free more than are coming): out
@@ -2852,7 +2852,7 @@ const ColonyStructure *Economy::hub() const {
     return hubBut(0);
 }
 
-// The first hub made that takes bees (exe.md#bees: the vehicle pool's
+// The first hub made that takes bees (docs/engines/newworlds/systems/bees.md#bees: the vehicle pool's
 // garages in the order they were made, each taking a bee while its hub is
 // finished, crewed and not dying or razed; no nearness, no room limit).
 const ColonyStructure *Economy::hubBut(int id) const {
@@ -3829,12 +3829,12 @@ bool Economy::raze(int structure) {
             s.crew = 0, s.target = 0, s.pool = 0;
             // A yard's job in work stays with it, waiting for crew that
             // won't come, until it's gone (then its order waits again;
-            // exe.md#vehicle-production, the game's own not traced).
+            // docs/engines/newworlds/systems/economy.md#vehicle-production, the game's own not traced).
             for (int r : unsent)
                 leaving += endRide(r, false);
             // With transports, an unarmed APC comes for them and takes them
             // to the hub's pool; the building waits for it to go
-            // (exe.md#demolishing). Else they walk.
+            // (docs/engines/newworlds/systems/construction.md#demolishing). Else they walk.
             // With no hub to go to they wait in it for good, and die with
             // it (STNW.exe 0x5e83c0; their end not traced). Without the
             // transports Reluva has them walk to the hub.
@@ -3862,7 +3862,7 @@ bool Economy::raze(int structure) {
     return true;
 }
 
-// A building's bees as it's destroyed (exe.md#bees): a hub's docked in it
+// A building's bees as it's destroyed (docs/engines/newworlds/systems/bees.md#bees): a hub's docked in it
 // and coming home to it, a mine's, processor's, storage facility's or
 // yard's own worker and cargo bee. Those docked inside are deleted with it
 // (not killed, so still counted in COLONY SIZE: the game's count drops
@@ -3962,7 +3962,7 @@ bool Economy::evacuated(int structure) const {
             if (!s.evacuating || s.crew > 0 || s.pool > 0 || s.awaiting > 0 || !s.coming.empty() ||
                 s.evacTicks < kEvacTicks) // (those waiting for a transport inside it hold it up)
                 return false;
-            // A yard's vehicle still rolling out (exe.md#demolishing: its
+            // A yard's vehicle still rolling out (docs/engines/newworlds/systems/construction.md#demolishing: its
             // jobs finish first; one not yet rolling out doesn't hold it up).
             if (std::any_of(_jobs.begin(), _jobs.end(),
                             [&](const VehicleJob &j) { return j.yard == s.id && j.rollout >= 0; }))

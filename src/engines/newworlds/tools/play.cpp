@@ -393,7 +393,7 @@ int cmdPlayCheck(int argc, char **argv) {
             nw::MissionSim sim(m, side, ground);
             sim.useModels(archives);
             // -r: halfway, a savestate loaded into a second run, which
-            // must carry on exactly as the first (docs/savestates.md).
+            // must carry on exactly as the first (docs/engines/newworlds/systems/saves.md#savestates).
             std::unique_ptr<nw::MissionSim> copy;
             auto state = [](nw::MissionSim &s) {
                 reluva::newworlds::save::Serializer out = reluva::newworlds::save::Serializer::saver();
@@ -579,7 +579,7 @@ const Commands kCommands(
         {"briefing-shots", "[-s F|K|R] [-w W] [-h H] [-t ms] [-e ms] <mission> <out folder> <game folder>",
          "play a mission's briefing headless and write each step's screen as a PPM", cmdBriefingShots},
         {"play-check", "[-v] [-s F|K|R] <mission|all> <seconds> <file.cat>...",
-         "play missions without a screen and report what gets stuck (game.md#headless-runs)", cmdPlayCheck},
+         "play missions without a screen and report what gets stuck (TESTING.md#the-game-files-test)", cmdPlayCheck},
         {"script-check", "<script file>",
          "read a mission script file, play each mission in it through its walkthrough with the generic rules, and print what it says and how it ends",
          cmdScriptCheck},

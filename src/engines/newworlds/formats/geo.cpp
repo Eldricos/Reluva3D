@@ -318,7 +318,7 @@ std::vector<std::pair<double, double>> clipTo(const std::vector<std::pair<double
 
 namespace {
 
-// A face's construction cells (exe-tables.md#construction): its non-empty
+// A face's construction cells (docs/engines/newworlds/systems/construction.md#construction): its non-empty
 // cells 800 across by 1200 up its own plane; 0 for a face without any
 // (degenerate, or too thin to grid).
 int faceCells(const GeoModel &geo, uint32_t fi) {

@@ -17,7 +17,7 @@ namespace reluva::newworlds {
 
 // The mission tables of the release STNW.exe (build of 17 Aug 2000), read
 // from the static initializers that build them (x86_calls.h). See
-// docs/formats/newworlds/exe-tables.md for the records and their fields.
+// docs/engines/newworlds/formats/exe-tables.md for the records and their fields.
 // The constructor addresses below are that build's; another build would
 // need its own.
 namespace builders {

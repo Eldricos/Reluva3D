@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // What the New Worlds unit tests build their data from, in code: .cat
-// archives following docs/formats/newworlds/cat.md, string tables,
+// archives following docs/engines/newworlds/formats/cat.md, string tables,
 // textures, models and maps, so no game data is needed.
 
 #pragma once
@@ -174,7 +174,7 @@ inline void putF(std::vector<uint8_t> &b, float f) {
     put32(b, v);
 }
 
-// A two-sided triangle laid out as in docs/formats/newworlds/geo.md: face 0
+// A two-sided triangle laid out as in docs/engines/newworlds/formats/geo.md: face 0
 // in the file header, face 1 its back, one edge group (or none, as in
 // terrain tiles).
 // Two triangles back to back. With twoParts the back is part 1, with its
