@@ -4570,6 +4570,37 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
   new heavy cruiser (Ferocious), the rank of Lieutenant, and -75
   prestige; the story goes on from it, to Dilithium Dance, as it did
   for the Hydrans.
+- **Reaching Dance as the Lyrans** *(confirmed)*. `Uni_2Dance` named in
+  the save didn't change the first offer: Desecration again, as the
+  story hadn't begun ([scr.md](../formats/scr.md#how-a-story-mission-is-offered)).
+  FORFEIT took the strongest ship and 100 prestige, gave a light
+  cruiser, and left the story unbegun: Desecration was offered again.
+  Lost instead (the frigate alone), the story began; the first move
+  after offered Convoy Escort and the next Shipyard Defense, then Dance
+  on the third, as the chance in 1,000 allows. An L-NCA (Impaler) was
+  bought at the planet hex before that move, and the frigate traded in
+  from the fleet's second slot: a ship bought goes first in the list.
+- **Dilithium Dance** (`Uni_2Dance`) as the Lyrans: not won. The layout
+  is the Hydrans' (the player at (-100, 700), the allies at x 300, the
+  dilithium in boxes 1030 to 1033), but the Mirak ship, Doom Sight, is
+  an enemy (relation 6) from the start. From the battle's start at
+  53,300 *(confirmed)*:
+  - Each box flown to by the pilot (`-hail-at '#1030' -reach 3
+    -hail-slow 60`), held where its stop would end close (range 8 at
+    speed 24, 6 at 20, 5 at 16) with A pressed thirty times, 6 frames
+    apart: it stopped 0.5 to 0.6 from each. Targeted, the box was named
+    "Dilithium"; N, BEAM IN (150, 435) and ENERGIZE (62, 380) took it
+    aboard. Boxes 1030, 1033 and 1032 were aboard by 58,250, 62,850 and
+    66,050.
+  - Ally Ship #3, held from range 11 at speed 22.6, stopped 3.7 off.
+    N, the BEAM OUT icon (50, 430) and ENERGIZE at 69,450: "they're
+    making repairs and preparing to leave the system".
+  - Doom Sight stayed at (700, -700) till at least 62,600, was moving
+    by 65,900, and reached the Impaler at Ally Ship #3. On the way to
+    #2 it took the Impaler from 0.99 to 0.55 by 72,988, and the speed
+    down to 2.5. Fought by the pilot instead (`-attack "Doom Sight"`),
+    the Impaler fell to 0.25 by 73,103 while Doom Sight went only from
+    0.99 to 0.95.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
