@@ -11,6 +11,7 @@
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/wave_out.h"
 #include "emulation/x86/win32.h"
+#include "emulation/x86/winsock.h"
 
 #include <filesystem>
 #include <memory>
@@ -38,9 +39,10 @@ public:
      *        first; the settings it keeps in the registry are kept there too
      *        (registry.txt).
      * @param mixer Plays waveOut's sound; may be null, and outlives this.
+     * @param network What IPX goes over; nothing else is let through.
      */
     GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
-                const std::filesystem::path &saveFolder, audio::Mixer *mixer);
+                const std::filesystem::path &saveFolder, audio::Mixer *mixer, x86::Winsock::Options network = {});
     ~GameProcess();
 
     /** Loads the program and its libraries from the install, and runs the libraries' start-up. */
@@ -53,6 +55,9 @@ public:
      * message being typed. Never, in a release it doesn't know.
      */
     bool takesCommands() const;
+
+    /** Whether it's on the network, in a game or looking for one. On the program's thread. */
+    bool onNetwork() const { return _winsock.inUse(); }
 
     x86::Cpu &cpu() { return _cpu; }
     x86::Win32Process &process() { return _process; }
@@ -74,6 +79,7 @@ private:
     x86::DirectSound _directSound;
     x86::Joysticks _joysticks;
     x86::WaveOut _waveOut;
+    x86::Winsock _winsock;
     const x86::Win32Process::Module *_exe = nullptr;
 };
 

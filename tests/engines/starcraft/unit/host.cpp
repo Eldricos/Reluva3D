@@ -4,6 +4,7 @@
 // StarCraft's unit tests: importing it with its CD, and the player of its
 // program, on files made in code.
 
+#include "backends/networking/sockets/socket_net.h"
 #include "common/stream.h"
 #include "engines/registry.h"
 #include "engines/starcraft/folders.h"
@@ -16,6 +17,8 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <vector>
 
@@ -125,6 +128,24 @@ void testRegistry(const std::filesystem::path &tmp) {
     CHECK(game.process().registryValue(key, "StarCD") == (std::vector<uint8_t>{'D', ':', '\\', 0}));
 }
 
+// The program isn't let onto the Internet, where battle.snp would look for Battle.net.
+void testNetwork(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    x86::Winsock::Options network;
+    network.sockets = net::systemSockets();
+    GameProcess game(tmp / "install", {}, tmp / "save", nullptr, network);
+    x86::Cpu &cpu = game.cpu();
+    const auto call = [&](const char *function, std::initializer_list<uint32_t> args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(game.process().standIn("WSOCK32.dll", function), args, result));
+        return result;
+    };
+    const uint32_t data = game.process().memory().alloc(512);
+    CHECK(call("#115", {0x101, data}) == 0 && !game.onNetwork());
+    CHECK(call("#23", {2, 1, 0}) == 0xffffffffu && call("#23", {2, 2, 0}) == 0xffffffffu);
+    CHECK(call("#23", {6, 2, 1000}) != 0xffffffffu && game.onNetwork());
+}
+
 void testPlayer(const std::filesystem::path &tmp) {
     makeInstall(tmp / "install");
     Player player(tmp / "install", {}, tmp / "save", nullptr);
@@ -141,6 +162,7 @@ const test::Suite kSuite("starcraft.unit.host", {
                                                     {"import from the CD", testImportFromCd},
                                                     {"the CD's folder", testCdSetting},
                                                     {"registry", testRegistry},
+                                                    {"network", testNetwork},
                                                     {"player", testPlayer},
                                                 });
 

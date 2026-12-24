@@ -23,8 +23,9 @@ int buttonNumber(MouseButton button) {
 } // namespace
 
 Player::Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
-               audio::Mixer *mixer)
-    : _install(std::move(install)), _cd(std::move(cd)), _saveFolder(std::move(saveFolder)), _mixer(mixer) {
+               audio::Mixer *mixer, x86::Winsock::Options network)
+    : _install(std::move(install)), _cd(std::move(cd)), _saveFolder(std::move(saveFolder)), _mixer(mixer),
+      _network(std::move(network)) {
 }
 
 Player::~Player() {
@@ -103,6 +104,11 @@ bool Player::takesCommands() {
     return _takesCommands;
 }
 
+bool Player::onNetwork() {
+    std::lock_guard lock(_mutex);
+    return _onNetwork;
+}
+
 bool Player::finished(std::string &error) {
     std::lock_guard lock(_mutex);
     error = _error;
@@ -110,7 +116,7 @@ bool Player::finished(std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_install, _cd, _saveFolder, _mixer);
+    GameProcess game(_install, _cd, _saveFolder, _mixer, _network);
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard lock(_mutex);
@@ -170,6 +176,7 @@ void Player::drain() {
         const x86::Win32Process &p = _game->process();
         _pointerShown = p.cursorShown() && p.cursor() != 0;
         _takesCommands = _game->takesCommands();
+        _onNetwork = _game->onNetwork();
         close = _closing && !_closeSent;
     }
     for (const Event &event : events)

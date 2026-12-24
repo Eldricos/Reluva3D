@@ -88,7 +88,12 @@ about 21 missions.
 ### What the player's games write
 
 Under the installed folder: a player in `characters\<name>.spc`, and saved
-games in `save\<name>\<game>.sng`.
+games in `save\<name>\<game>.sng`. A player of *Multiplayer* is another, in
+`characters\<name>.mpc`.
+
+1.00 calls some short names reserved: it compares a name with Windows'
+devices (`aux`, `con`, `com1` and others) for the name's own length
+(0x401e27, in 1.00), so `a` is taken for `aux`. 1.05 takes `a`.
 
 ### What it needs of Windows
 
@@ -114,9 +119,10 @@ What only `battle.snp` imports isn't done, Battle.net being
   each picture and whenever the program waits. Its pictures aren't held
   back: the game keeps its own time by Windows' clock.
 - **Pausing** (*Pause/Break*, or leaving the window) holds the program and
-  its clock.
+  its clock, but in a [network game](network.md#in-reluva).
 - **Closing** posts `WM_CLOSE`, which ends the program in a second or two;
   it's stopped if that takes more than three.
+- **The network** is [a page of its own](network.md).
 - `reluva-tool starcraft play` does the same with no window, from a script.
 
 ## Sources and checks
@@ -128,5 +134,4 @@ What only `battle.snp` imports isn't done, Battle.net being
 
 ## Open questions
 
-- A mission played to its end by hand, and a network game: not tried.
-- How `standard.snp` reaches IPX: it imports no network library by name.
+- A mission played to its end by hand: not tried.

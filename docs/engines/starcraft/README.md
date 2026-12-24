@@ -7,7 +7,7 @@ It runs one game, Blizzard Entertainment's StarCraft. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05, and 1.00 as installed from the CD | Partial: one player, not played through |
+| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05, and 1.00 as installed from the CD | Partial: not played through |
 
 A folder with other versions of `StarCraft.exe`, `storm.dll` and
 `StarDat.mpq` is taken for an unknown release.
@@ -18,8 +18,8 @@ The game's own program runs in the x86 emulator, from the launcher, with no
 CD in a drive: movies, menus, campaigns, custom games, saved games, sound
 and music. Every mission of the campaigns and of Enslavers starts, and the
 campaigns go on from one to the next when won with the game's own cheat;
-none has been played to its end by hand, and network games haven't been
-tried.
+none has been played to its end by hand. Players on the same network can
+play each other.
 What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
@@ -38,6 +38,22 @@ What the game writes (players, saved games and settings) is in the target's
 save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
 `INSTALL.EXE` to use in place of the import's `cd`.
 
+### Network games
+
+Each player needs an installed copy of their own, of the same version, and
+the computers have to be on the same network. Everyone picks *Multiplayer*,
+*Local Area Network (IPX)*; one makes a game and the others join it from the
+list. A firewall has to let Reluva take UDP on ports 6111 and 6112.
+
+If a game isn't listed, put the other computers' names or addresses, with
+commas between, in *Other Players' Computers* in the game's settings
+(`networkaddress`). Across the Internet the computers need to share a
+network, such as a VPN. *Network Play* (`network=off`) leaves it all out.
+[network.md](systems/network.md) says how it works. The original game, or
+another program that carries IPX, can't join.
+
+### Controls and documents
+
 *Game Controls* moves the game's keys, and has a controller's
 ([controls.md](systems/controls.md)). *Manual and Documents* opens its readme
 and the map editor's help, which are Windows Help, as web pages.
@@ -48,7 +64,7 @@ and the map editor's help, which are Windows Help, as web pages.
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [formats/](formats/) | The game's files: [what is where](formats/files.md), [pictures of units](formats/grp.md), [other pictures](formats/pcx.md), [terrain](formats/terrain.md), [maps](formats/chk.md), [tables](formats/dat.md), [texts](formats/tbl.md) |
-| [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md), [its controls](systems/controls.md) |
+| [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md), [its controls](systems/controls.md), [network games](systems/network.md) |
 | [PLAN.md](PLAN.md) | The plan and its decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

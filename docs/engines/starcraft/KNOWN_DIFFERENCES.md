@@ -6,6 +6,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 ## By choice
 
 - The CD isn't asked for: its file is read from the import.
+- IPX goes over UDP, so a game on the network is only for copies in Reluva:
+  [network.md](systems/network.md#in-reluva).
+- Battle.net can't be reached: choosing it brings the list of connections
+  back.
 
 ## Bugs fixed
 
@@ -13,7 +17,7 @@ None yet.
 
 ## Not yet as the original
 
-- Games over a network haven't been tried.
+- Playing by modem or by serial cable isn't done.
 - *Campaign Editor* in the main menu says the editor can't be found:
   Reluva doesn't run `StarEdit.exe`.
 - Brood War isn't recognised as such, and Battle.net and the map editor

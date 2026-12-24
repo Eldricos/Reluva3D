@@ -6,6 +6,8 @@
 
 #include "audio/mixer.h"
 #include "audio/wav.h"
+#include "backends/networking/sockets/socket_net.h"
+#include "common/net.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/starcraft/host/controls.h"
@@ -136,6 +138,7 @@ int cmdPlay(int argc, char **argv) {
     std::string wavFile;
     double seconds = 60;
     std::map<std::string, std::string> settings;
+    x86::Winsock::Options network;
     bool log = false;
     bool usage = argc < 3;
     for (int a = 3; a < argc; ++a) {
@@ -152,7 +155,15 @@ int cmdPlay(int argc, char **argv) {
             script = argv[++a];
         else if (option == "-wav")
             wavFile = argv[++a];
-        else if (option == "-set") {
+        else if (option == "-net" || option == "-peer") {
+            net::Address address;
+            usage |= !net::parseAddress(argv[++a], 0, address);
+            network.sockets = net::systemSockets();
+            if (option == "-net")
+                network.address = address.ip;
+            else
+                network.broadcastTo.push_back(address.ip);
+        } else if (option == "-set") {
             const std::string setting = argv[++a];
             const size_t equals = setting.find('=');
             usage |= equals == std::string::npos;
@@ -163,8 +174,10 @@ int cmdPlay(int argc, char **argv) {
             usage = true;
     }
     if (usage || saveFolder.empty()) {
-        std::fprintf(stderr, "usage: reluva-tool starcraft play <game folder> -save <folder> [-cd <folder>] "
-                             "[-for seconds] [-script file] [-set name=value] [-wav file] [-log]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool starcraft play <game folder> -save <folder> [-cd <folder>] "
+            "[-for seconds] [-script file] [-set name=value] [-wav file] [-net this copy's address] [-peer another's] [-log]\n");
         return 2;
     }
     audio::Mixer mixer(kRate);
@@ -184,7 +197,12 @@ int cmdPlay(int argc, char **argv) {
     const auto start = std::chrono::steady_clock::now();
     const auto now = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
     {
-        Player player(argv[2], cd, saveFolder, &mixer);
+        if (log)
+            network.log = [&](const std::string &line) {
+                const std::lock_guard lock(logging);
+                std::printf("%.1f network %s\n", now(), line.c_str());
+            };
+        Player player(argv[2], cd, saveFolder, &mixer, network);
         player.setSetup([&](GameProcess &game) {
             if (!log)
                 return;

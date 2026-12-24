@@ -7,6 +7,7 @@
 
 #include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/net.h"
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
@@ -15,10 +16,13 @@
 #include "engines/starcraft/host/controls.h"
 #include "engines/starcraft/host/player.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <cstdint>
 #include <optional>
+#include <sstream>
+#include <string>
 #include <vector>
 
 namespace reluva::starcraft {
@@ -26,6 +30,8 @@ namespace reluva::starcraft {
 namespace {
 
 const char *const kGameId = "starcraft";
+const char *const kNetwork = "network";
+const char *const kOtherComputers = "networkaddress";
 const char *const kProgram = "StarCraft.exe";
 const char *const kLibrary = "storm.dll";
 const char *const kData = "StarDat.mpq";
@@ -81,11 +87,13 @@ public:
         _screen.create(640, 480, PixelFormat::kRGBA32);
         _sys.updateScreen(_screen); // black while it loads
         _sys.setWindowTitle("Reluva - " + _target.description);
-        Player player(_target.path, cd, _target.savePath, audioOut ? &mixer : nullptr);
+        Player player(_target.path, cd, _target.savePath, audioOut ? &mixer : nullptr, network());
         Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         _sys.setPauseHandshake([&player, &controls](bool suspend) {
             if (suspend) {
+                if (player.onNetwork()) // the others would wait for it
+                    return false;
                 controls.release();
                 return player.suspend(std::chrono::milliseconds(500));
             }
@@ -94,12 +102,40 @@ public:
         });
         struct HandshakeClear {
             System &sys;
-            ~HandshakeClear() { sys.setPauseHandshake({}); }
+            ~HandshakeClear() {
+                sys.setPauseHandshake({});
+                sys.setFocusPauseAllowed(true);
+            }
         } handshakeClear{_sys};
         return play(player, controls);
     }
 
 private:
+    std::string setting(const char *key) const {
+        const auto found = _target.settings.find(key);
+        return found == _target.settings.end() ? std::string() : found->second;
+    }
+
+    /** The machine's network, or none if it's off: every network it's on, and the computers named, asked for games. */
+    x86::Winsock::Options network() {
+        x86::Winsock::Options options;
+        if (setting(kNetwork) == "off")
+            return options;
+        options.sockets = _sys.sockets();
+        options.broadcastTo = _sys.broadcastAddresses();
+        std::string names = setting(kOtherComputers);
+        std::replace(names.begin(), names.end(), ',', ' ');
+        std::istringstream words(names);
+        std::vector<uint32_t> named;
+        for (std::string name; words >> name;)
+            if (uint32_t ip = 0; _sys.resolveHost(name, ip))
+                named.push_back(ip);
+        if (!named.empty() && options.broadcastTo.empty())
+            options.broadcastTo.push_back(net::Address::broadcast(0).ip);
+        options.broadcastTo.insert(options.broadcastTo.end(), named.begin(), named.end());
+        return options;
+    }
+
     Error play(Player &player, Controls &controls) {
         std::vector<uint32_t> pixels;
         bool pointer = true;
@@ -108,6 +144,7 @@ private:
                 pointer = shown;
                 _sys.setMouseCursorVisible(shown);
             }
+            _sys.setFocusPauseAllowed(!player.onNetwork());
             Event ev;
             while (_sys.pollEvent(ev)) {
                 const bool toLauncher = ev.type == EventType::kReturnToLauncher;
@@ -235,11 +272,30 @@ public:
         return verifyFiles(dir, checks);
     }
 
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (gameId != kGameId)
+            return {};
+        GameOption network;
+        network.key = kNetwork;
+        network.label = "Network Play";
+        network.tooltip = "Games with players on the same network, through the game's Multiplayer, Local Area Network "
+                          "(IPX). Each player needs their own copy.";
+        network.choices = {{"on", "On"}, {"off", "Off"}};
+        GameOption others;
+        others.key = kOtherComputers;
+        others.label = "Other Players' Computers";
+        others.tooltip = "Only for players whose games aren't found by themselves: their computers' names or "
+                         "addresses, with commas between.";
+        others.text = true;
+        return {network, others};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
         caps.manualPause = true;
+        caps.pauseRestriction = "Not in a game on the network, nor while looking for one.";
         caps.actionBindings = true;
         // Controls takes SDL's joystick events as they come, and polls the pads.
         caps.joystickEventMode = JoystickEventMode::kRaw;

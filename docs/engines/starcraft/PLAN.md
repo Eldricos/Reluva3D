@@ -54,11 +54,11 @@ Each phase ends with something that runs, is tested and is committed.
    Still to do, by a person: the campaigns played through, each difference
    fixed or put in `KNOWN_DIFFERENCES.md`, and the speed on the slowest
    computer supported.
-7. **Two players on a network:** `standard.snp` offers IPX, a modem and a
-   serial cable. IPX carried over the host's network is the one worth doing.
-   How it reaches IPX is still to be traced, as it imports no network
-   library by name. `battle.snp` stays out of reach, and the Battle.net
-   entry says so rather than waiting for an answer.
+7. **Players on a network** (done, but for a check by hand): IPX carried
+   over the machine's network ([network.md](systems/network.md)), on the
+   Winsock that Need for Speed's games use. The modem and the cable are left
+   out. Battle.net can't be reached, and choosing it doesn't wait for an
+   answer. Still to do by hand: two real computers.
 8. **Brood War** (when its files are supplied): the same program with
    `Broodat.mpq` and the second CD, or a later patch. A new release in the
    detection table and the tests; a new engine isn't expected.
@@ -69,6 +69,7 @@ Each phase ends with something that runs, is tested and is committed.
 |---|---|---|
 | 2026-12-24 | The player's own `StarCraft.exe` runs in the x86 emulator, rather than its rules being written anew | Weighed: a native game, and the hosted program. Most of the rules are compiled code, and saves, custom maps and network games all depend on every detail of them, down to the random draws. The trial run already plays. The readers of phase 3 leave a native version open |
 | 2026-12-24 | The shared emulator's gaps come before the engine's host | They stop the game at its first archive, at its disc check and at its first match, and three of them are faults that other games could meet |
+| 2026-12-24 | The game is let onto the network for IPX alone | `battle.snp` would call on the addresses Battle.net had in 1998, which may be anyone's now, and could tell them of the player's CD key |
 | 2026-12-24 | One engine for one game, with Brood War as a release of it | The same program runs both |
 | 2026-12-24 | No leaked source, and nothing written from it. The game's source disc, found and given back in 2017, was never published by Blizzard | [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
 | 2026-12-24 | OpenBW and BWAPI aren't read | OpenBW rebuilds this program's own functions, and its engine's licence isn't clear. The other engines left such projects alone too |

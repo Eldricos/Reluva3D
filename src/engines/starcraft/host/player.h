@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
+#include "emulation/x86/winsock.h"
 
 #include <array>
 #include <chrono>
@@ -35,9 +36,9 @@ class GameProcess;
  */
 class Player {
 public:
-    /** `mixer` plays the sound; may be null, and outlives the player. The folders are GameProcess's. */
+    /** `mixer` plays the sound; may be null, and outlives the player. The folders and the network are GameProcess's. */
     Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
-           audio::Mixer *mixer);
+           audio::Mixer *mixer, x86::Winsock::Options network = {});
     /** Closes the game's window and waits for it to end; stops it if it hasn't in a few seconds. */
     ~Player();
 
@@ -58,6 +59,8 @@ public:
     bool pointerShown();
     /** Whether the game's keys are commands (GameProcess::takesCommands), as of the last input it took. */
     bool takesCommands();
+    /** Whether it's on the network (GameProcess::onNetwork), as of the last input it took. */
+    bool onNetwork();
     /**
      * Whether the program has stopped.
      * @param error Set to why, if it didn't end as it should: the last message it showed, or what the emulator
@@ -75,6 +78,7 @@ private:
     std::filesystem::path _cd;
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
+    x86::Winsock::Options _network;
     std::function<void(GameProcess &)> _setup;
     std::thread _thread;
     // The game thread's own.
@@ -93,6 +97,7 @@ private:
     bool _fresh = false;
     bool _pointerShown = true;
     bool _takesCommands = false;
+    bool _onNetwork = false;
     bool _closing = false;
     bool _stopping = false;
     bool _finished = false;

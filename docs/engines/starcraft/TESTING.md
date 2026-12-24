@@ -13,7 +13,7 @@ files):
 | `starcraft.unit.controls` | The controls as they are, moved to other keys, buttons and chords, and from a controller; letters typed in menus; and all let go when the window is left |
 | `starcraft.unit.detection` | An unknown release is said to be one, and a folder without the game's files isn't the game |
 | `starcraft.unit.formats` | Each reader, on whole and damaged files; the order the archives are looked in; that the CD key's files are known; and Verify Game Files |
-| `starcraft.unit.host` | The import, with the CD's file from an image, and from the CD first; where the CD is looked for; the settings kept; and a program that can't be loaded, said to be so |
+| `starcraft.unit.host` | The import, with the CD's file from an image, and from the CD first; where the CD is looked for; the settings kept; that the network is for IPX alone; and a program that can't be loaded, said to be so |
 
 The archives themselves are `common.unit.mpq`'s.
 
@@ -47,6 +47,9 @@ play`).
 7. *Game Controls*: move a letter, a group and the menu to other keys and to
    a controller; the moved letter still types in a save's name.
 8. Pause/Break, and another window over the game: it holds, sound too.
+9. On two computers: *Multiplayer*, *Local Area Network (IPX)*, a game made on
+   one and joined on the other; both play on while another window is in front.
+   Then the network cut for ten seconds, and joined again.
 
 ## Last checked
 
@@ -55,5 +58,6 @@ play`).
 | 2026-12-24 | English 1.05 | Linux | Recognised by `reluva-tool detect` |
 | 2026-12-24 | English 1.05, and a US CD | Linux | Imported from the install and the CD's image. With no window: each campaign's first mission started; each, and the tutorial, won with the game's cheat; Terran and Protoss saves loaded; a custom game started; paused and let go three times. In the launcher's program: the movies, the menus, a new player by mouse and keyboard, and the question before quitting |
 | 2026-12-24 | English 1.05 | Linux | With no window: every mission of the three campaigns and the five Enslavers maps started; six of the campaigns' movies; The Hunters with seven computer players for twenty minutes; the seven speeds measured; music, gamma and speed changed in the options; over 35 missions started in one run; no black picture in 12,314 |
+| 2026-12-24 | English 1.05; and 1.00 | Linux | Network games. With no window: two copies of 1.05, and four, stayed in step, and two of 1.00 played; in 1.05, with a tenth of the messages lost, a copy cut off and back, one dropped, and one surrendering. In the launcher's program: two copies, each in a network of its own with a cable between, made, found and played a game |
 | 2026-12-24 | English 1.05; and 1.00's programs with an install's `StarDat.mpq` | Linux | With no window: in both, a new player, the tutorial's briefing and mission, its menu by a moved key and a save's name typed; in 1.05, groups, scrolling and speed. Planned imports from the CD, its image and both installs. The readme as a web page |
 | 2026-12-24 | English 1.05, and a US CD | Linux | Verify Game Files passes; every named file of the three archives and every map read; a unit, the title screen, the jungle and The Hunters looked at |
