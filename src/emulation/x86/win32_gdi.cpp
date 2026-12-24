@@ -11,6 +11,7 @@
 #include "emulation/x86/win32.h"
 #include "emulation/x86/win32_gdi_era.h"
 
+#include "common/bytes.h"
 #include "graphics/font.h"
 
 #include <algorithm>
@@ -22,7 +23,6 @@
 #include <memory>
 #include <optional>
 #include <string>
-#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -104,38 +104,69 @@ uint32_t nearest(const std::vector<uint32_t> &colors, uint32_t ref) {
         if (distance < bestDistance) {
             bestDistance = distance;
             best = uint32_t(i);
+            if (!distance)
+                break;
         }
     }
     return best;
 }
 
+// Pixel `x` of a row of 1, 4, 8, 16, 24 or 32 bits.
+RELUVA_FORCE_INLINE uint32_t loadPixel(const uint8_t *row, int bits, int x) {
+    switch (bits) {
+    case 8:
+        return row[x];
+    case 16:
+        return readLE16(row + size_t(x) * 2);
+    case 24:
+        return readLE16(row + size_t(x) * 3) | uint32_t(row[size_t(x) * 3 + 2]) << 16;
+    case 32:
+        return readLE32(row + size_t(x) * 4);
+    default:
+        return uint32_t(row[x * bits / 8]) >> (8 - bits - x * bits % 8) & ((1u << bits) - 1);
+    }
+}
+
+RELUVA_FORCE_INLINE void storePixel(uint8_t *row, int bits, int x, uint32_t v) {
+    switch (bits) {
+    case 8:
+        row[x] = uint8_t(v);
+        break;
+    case 16:
+        writeLE16(row + size_t(x) * 2, uint16_t(v));
+        break;
+    case 24:
+        writeLE16(row + size_t(x) * 3, uint16_t(v));
+        row[size_t(x) * 3 + 2] = uint8_t(v >> 16);
+        break;
+    case 32:
+        writeLE32(row + size_t(x) * 4, v);
+        break;
+    default: {
+        const int shift = 8 - bits - x * bits % 8;
+        const uint32_t mask = ((1u << bits) - 1) << shift;
+        uint8_t &byte = row[x * bits / 8];
+        byte = uint8_t((byte & ~mask) | (v << shift & mask));
+        break;
+    }
+    }
+}
+
 } // namespace
 
 uint32_t gdi::readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y) {
-    if (b.bits < 8) {
-        const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
-        return uint32_t(c.read8(at)) >> (8 - b.bits - x * b.bits % 8) & ((1u << b.bits) - 1);
-    }
-    const uint32_t bytes = uint32_t(b.bits / 8);
-    const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
-    uint32_t v = 0;
-    for (uint32_t i = 0; i < bytes; ++i)
-        v |= uint32_t(c.read8(at + i)) << (8 * i);
-    return v;
+    if (b.bits < 1)
+        return 0;
+    const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
+    return c.valid(at, uint32_t(b.bits + 7) / 8) ? loadPixel(c.bytes() + at, b.bits, b.bits < 8 ? x % (8 / b.bits) : 0)
+                                                 : 0;
 }
 
 void gdi::writePixel(Cpu &c, const Win32Process::GdiBitmap &b, int x, int y, uint32_t v) {
-    if (b.bits < 8) {
-        const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
-        const int shift = 8 - b.bits - x * b.bits % 8;
-        const uint32_t mask = ((1u << b.bits) - 1) << shift;
-        c.write8(at, uint8_t((c.read8(at) & ~mask) | (v << shift & mask)));
-        return;
-    }
-    const uint32_t bytes = uint32_t(b.bits / 8);
-    const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
-    for (uint32_t i = 0; i < bytes; ++i)
-        c.write8(at + i, uint8_t(v >> (8 * i)));
+    const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
+    const uint32_t bytes = uint32_t(b.bits + 7) / 8;
+    if (b.bits > 0 && c.valid(at, bytes))
+        storePixel(c.toWrite(at, bytes), b.bits, b.bits < 8 ? x % (8 / b.bits) : 0, v);
 }
 
 namespace {
@@ -171,12 +202,39 @@ bool usesPattern(uint8_t op) {
 }
 
 uint32_t rasterOp(uint8_t op, uint32_t source, uint32_t destination) {
-    uint32_t r = 0;
-    for (int i = 0; i < 4; ++i)
-        if (op >> i & 1)
-            r |= (i & 2 ? source : ~source) & (i & 1 ? destination : ~destination);
-    return r;
+    const auto where = [op](int bit) { return op >> bit & 1 ? 0xffffffffu : 0u; };
+    return (~source & ((~destination & where(0)) | (destination & where(1)))) |
+           (source & ((~destination & where(2)) | (destination & where(3))));
 }
+
+// Where row `y` of a bitmap is in memory; 0 if any of it isn't there.
+uint32_t rowOf(const Cpu &c, const Win32Process::GdiBitmap &b, int y) {
+    const uint32_t at = b.memory + uint32_t(y * b.pitch);
+    return b.width > 0 && c.valid(at, (uint64_t(b.width) * uint64_t(b.bits) + 7) / 8) ? at : 0;
+}
+
+// The colours converted last from one bitmap's values to another's, each by
+// its value: all of an indexed bitmap's have a place of their own.
+class Converted {
+public:
+    explicit Converted(size_t pixels) : _shift(pixels <= 4096 ? 24 : 20), _entries(size_t(1) << (32 - _shift)) {}
+    template<typename Convert>
+    uint32_t operator()(uint32_t v, const Convert &convert) {
+        Entry &e = _entries[v < 256 ? v : v * 0x9e3779b1u >> _shift];
+        if (!e.known || e.from != v)
+            e = {v, convert(v), true};
+        return e.to;
+    }
+
+private:
+    struct Entry {
+        uint32_t from = 0;
+        uint32_t to = 0;
+        bool known = false;
+    };
+    int _shift;
+    std::vector<Entry> _entries;
+};
 
 } // namespace
 
@@ -215,56 +273,81 @@ bool gdi::blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw
     const uint32_t black = to.pixelOf ? to.pixelOf(0) : 0;
     const uint32_t white = to.pixelOf ? to.pixelOf(0xffffff) : mask;
     const std::array<int, 4> clip = options.clip.value_or(std::array<int, 4>{0, 0, to.width, to.height});
-    const bool raw = !options.convert && from && sameFormat(*from, to);
-    std::unordered_map<uint32_t, uint32_t> converted;
-    // A bitmap copied onto itself is read whole before it's written.
-    std::vector<uint32_t> before;
-    if (from && from->memory == to.memory) {
-        before.reserve(size_t(from->width) * size_t(from->height));
-        for (int y = 0; y < from->height; ++y)
-            for (int x = 0; x < from->width; ++x)
-                before.push_back(readPixel(c, *from, x, y));
+    const int left = int(std::max<int64_t>({clip[0], 0, dx}));
+    const int right = int(std::min<int64_t>({clip[2], to.width, int64_t(dx) + dw}));
+    const int top = int(std::max<int64_t>({clip[1], 0, dy}));
+    const int bottom = int(std::min<int64_t>({clip[3], to.height, int64_t(dy) + dh}));
+    if (left >= right || top >= bottom)
+        return true;
+    const size_t columns = size_t(right - left);
+    const size_t pixels = columns * size_t(bottom - top);
+    // The source's column for each of the destination's; -1 outside it.
+    std::vector<int> column(columns, -1);
+    const bool sourced = from && from->bits > 0 && sw && sh && op != 0x00 && op != 0xff;
+    bool inside = sourced;
+    for (int tx = left; tx < right && sourced; ++tx) {
+        const int64_t i = int64_t(tx) - dx;
+        const int64_t x = sx + (flipX ? dw - 1 - i : i) * sw / dw;
+        if (x >= 0 && x < from->width)
+            column[size_t(tx - left)] = int(x);
+        else
+            inside = false;
     }
-    auto sourceValue = [&](int x, int y) {
-        if (!from || x < 0 || y < 0 || x >= from->width || y >= from->height)
-            return black;
-        const uint32_t v =
-            before.empty() ? readPixel(c, *from, x, y) : before[size_t(y) * size_t(from->width) + size_t(x)];
-        if (raw || (!options.convert && (!from->colorOf || !to.pixelOf)))
-            return v;
-        auto [it, added] = converted.try_emplace(v, 0);
-        if (added)
-            it->second = options.convert ? options.convert(v) : to.pixelOf(from->colorOf(v));
-        return it->second;
+    // Copied as they are if the formats are the same. Of indexed ones that's
+    // only quicker, and trying every value isn't worth it for a small copy.
+    const bool indexed = sourced && from->bits <= 8 && !(from->system && to.system) && from->colorOf && to.pixelOf;
+    const bool raw = sourced && !options.convert && (!indexed || pixels >= 16384) && sameFormat(*from, to);
+    const bool converts = !raw && (options.convert || (sourced && from->colorOf && to.pixelOf));
+    const auto convert = [&](uint32_t v) {
+        return options.convert ? options.convert(v) : to.pixelOf(from->colorOf(v));
     };
-    for (int j = 0; j < dh; ++j) {
-        const int ty = dy + j;
-        if (ty < std::max(clip[1], 0) || ty >= std::min(clip[3], to.height))
+    Converted converted(converts ? pixels : 0);
+    const bool byteRows = raw && op == 0xcc && inside && sw == dw && !flipX && to.bits >= 8;
+    // A bitmap copied onto itself is read whole before it's written.
+    std::vector<uint8_t> before;
+    const uint32_t rowBytes = sourced ? uint32_t((uint64_t(from->width) * uint64_t(from->bits) + 7) / 8) : 0;
+    if (sourced && from->memory == to.memory) {
+        before.resize(size_t(rowBytes) * size_t(std::max(from->height, 0)));
+        for (int y = 0; y < from->height; ++y)
+            if (const uint32_t at = rowOf(c, *from, y))
+                std::memcpy(before.data() + size_t(y) * rowBytes, c.bytes() + at, rowBytes);
+    }
+    for (int ty = top; ty < bottom; ++ty) {
+        const uint32_t at = rowOf(c, to, ty);
+        if (!at)
             continue;
-        const int y = sy + int(int64_t(flipY ? dh - 1 - j : j) * sh / dh);
-        for (int i = 0; i < dw; ++i) {
-            const int tx = dx + i;
-            if (tx < std::max(clip[0], 0) || tx >= std::min(clip[2], to.width))
-                continue;
+        uint8_t *const out = c.toWrite(at, uint32_t((uint64_t(to.width) * uint64_t(to.bits) + 7) / 8));
+        const uint8_t *in = nullptr;
+        const int64_t j = int64_t(ty) - dy;
+        const int64_t y = sourced ? sy + (flipY ? dh - 1 - j : j) * sh / dh : -1;
+        if (y >= 0 && y < from->height) {
+            if (!before.empty())
+                in = before.data() + size_t(y) * rowBytes;
+            else if (const uint32_t row = rowOf(c, *from, int(y)))
+                in = c.bytes() + row;
+        }
+        if (byteRows && in) {
+            const size_t bytes = size_t(to.bits / 8);
+            std::memmove(out + size_t(left) * bytes, in + size_t(column[0]) * bytes, columns * bytes);
+            continue;
+        }
+        for (int tx = left; tx < right; ++tx) {
             const std::optional<uint32_t> pattern = patterned ? options.pattern(tx, ty) : 0u;
             if (!pattern)
                 continue;
-            uint32_t v;
-            if (op == 0x00) {
-                v = black;
-            } else if (op == 0xff) {
-                v = white;
-            } else {
-                const int x = sx + int(int64_t(flipX ? dw - 1 - i : i) * sw / dw);
-                const uint32_t s = sw && sh ? sourceValue(x, y) : black;
-                if (op == 0xcc)
-                    v = s;
-                else if (patterned)
-                    v = shapes::rasterOp3(op, *pattern, s, readPixel(c, to, tx, ty)) & mask;
-                else
-                    v = rasterOp(op, s, readPixel(c, to, tx, ty)) & mask;
+            uint32_t v = black;
+            if (const int x = column[size_t(tx - left)]; in && x >= 0) {
+                v = loadPixel(in, from->bits, x);
+                if (converts)
+                    v = converted(v, convert);
             }
-            writePixel(c, to, tx, ty, v);
+            if (op == 0xff)
+                v = white;
+            else if (patterned)
+                v = shapes::rasterOp3(op, *pattern, v, loadPixel(out, to.bits, tx)) & mask;
+            else if (op != 0xcc && op != 0x00)
+                v = rasterOp(op, v, loadPixel(out, to.bits, tx)) & mask;
+            storePixel(out, to.bits, tx, v);
         }
     }
     return true;
@@ -362,13 +445,16 @@ void Win32Process::drawnOn(uint32_t dc) {
         return;
     const GdiBitmap &b = it->second.bitmap;
     if (b.bits == 8) {
-        std::vector<uint32_t> pixels;
-        pixels.reserve(size_t(b.width) * size_t(b.height));
+        std::array<uint32_t, 256> colors{}; // 0x00rrggbb
+        for (uint32_t i = 0; i < colors.size(); ++i) {
+            const uint32_t ref = b.colorOf(i);
+            colors[i] = (ref & 0xff) << 16 | (ref & 0xff00) | ref >> 16;
+        }
+        std::vector<uint32_t> pixels(size_t(b.width) * size_t(b.height));
         for (int y = 0; y < b.height; ++y)
-            for (int x = 0; x < b.width; ++x) {
-                const uint32_t ref = b.colorOf(readPixel(_cpu, b, x, y));
-                pixels.push_back((ref & 0xff) << 16 | (ref & 0xff00) | ref >> 16);
-            }
+            if (const uint32_t row = rowOf(_cpu, b, y))
+                std::transform(_cpu.bytes() + row, _cpu.bytes() + row + b.width,
+                               pixels.begin() + std::ptrdiff_t(y) * b.width, [&](uint8_t v) { return colors[v]; });
         windowDrawn(window, pixels.data(), b.width, b.height);
         return;
     }
