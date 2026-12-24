@@ -1,0 +1,10 @@
+objects: fca799359b6c80ca
+films: a3638de9f332273b
+pictures: d07a08d358e5f736
+sounds: 804e8fdf615b0253
+text: 5eca97c366681338
+objects.png: 9012ab835238cf8d
+films.png: 83930aca88c251cd
+pictures.png: 603a54dab3258cb8
+sounds.png: 3cfd9a8bc447f5ef
+text.png: bb7ebd387919ee9f

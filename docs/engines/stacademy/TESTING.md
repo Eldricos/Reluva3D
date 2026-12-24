@@ -11,8 +11,11 @@ files):
 | Suite | What it checks |
 |---|---|
 | `stacademy.unit.detection` | Recognising the game, which CDs are missing, and Verify Game Files naming what's missing or damaged |
+| `stacademy.unit.formats` | Each reader on files made there, whole and cut short, and an object put together from its scene, model and picture |
 | `stacademy.unit.import` | Importing it from images side by side, copies added one at a time, an install with the CDs copied together, and an import |
 | `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, and the engine started and ended as the launcher does, with either program by its setting |
+
+The sounds' and films' decoders are shared: `common.unit.interplay`.
 
 ### The basic engine test
 
@@ -30,6 +33,10 @@ Its steps, on an import made from the five CDs:
 
 - `release` recognises it, and checks its list of files and that each is
   whole.
+- `files` reads every file in it with its reader (`reluva-tool stacademy
+  check`): none may fail, and the counts and sums of what was decoded have
+  to be the same. It takes about 20 seconds on four processors.
+- `viewer` draws each of the data viewer's pages.
 - `run` plays `data/new-game.txt` with `reluva-tool stacademy run`: past
   the opening films, the main menu, a new game's first film and the Save
   Game menu. The files opened, when, and three pictures have to be the

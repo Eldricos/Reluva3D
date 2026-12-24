@@ -4,7 +4,9 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- **A film's sound** as Reluva decodes it
+  ([interplay-mve.md](../../common/video/interplay-mve.md)): its pictures
+  were compared with the program's own, its sound only read from its code.
 
 ## Seen running, not traced in the code
 
@@ -14,7 +16,10 @@ None yet.
 
 ## Inferred
 
-None yet.
+- **Where a model's pictures are,** and what the points of a ship's other
+  scenes are for ([lwo.md](formats/lwo.md), [lws.md](formats/lws.md)).
+- **What the values of ships, objects and star systems mean**
+  ([definitions.md](formats/definitions.md), [sys.md](formats/sys.md)).
 
 ## Guessed
 

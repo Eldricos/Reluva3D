@@ -70,7 +70,8 @@ LZSS. A scratch reader unpacked all 6,728 to their stated sizes.
 `SCRIPTS\MISSIONS.TXT` names the missions and their scripts, among them
 three marked `(WIP)`.
 
-**Sounds.** `SFAD`, then a big-endian 1,024, then blocks of that many
+**Sounds.** (Since found to be Interplay's ACM after all, behind the plain
+start: [sounds.md](../formats/sounds.md).) `SFAD`, then a big-endian 1,024, then blocks of that many
 bytes. Each block looks like a few plain 16-bit samples followed by packed
 data. The tag is checked at `0x401195`; the decoder hasn't been read.
 

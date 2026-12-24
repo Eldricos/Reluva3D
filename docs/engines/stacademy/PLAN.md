@@ -64,16 +64,23 @@ written, and is committed.
    draw with none; fixed, with a test there. `sfa.exe` stays the default and
    `sfad3d.exe` is an option. Drawing its scenes on the GPU was left out
    ([Decisions](#decisions)).
-5. **Readers and the data viewer**, a page in `formats/` for each:
-   - the archive (`data.dat`, `music.dat`), as an `Archive`;
-   - the sounds (`SFAD`), a block codec to work out from the program;
-   - movies (Interplay MVE) in `src/video/`, from the published
-     descriptions, as shared code: other Interplay games use it;
-   - models and scenes (LightWave `LWOB` and `LWSC`), pictures, fonts,
-     strings, ships, star systems, screens;
-   - the scripts (`.INT`), as a disassembly.
+5. **Readers and the data viewer.** *Done, December 2026:* a page in
+   `formats/` for each of
+   - [the archives](formats/dat.md), as an `Archive`;
+   - [the sounds](formats/sounds.md), Interplay's ACM behind a header, and
+     the films, both as shared code
+     ([ACM](../../common/audio/interplay-acm.md),
+     [MVE](../../common/video/interplay-mve.md)), and the films'
+     [masks](formats/mra.md);
+   - [models](formats/lwo.md) and [scenes](formats/lws.md),
+     [palettes](formats/palettes.md), [fonts](formats/fonts.md),
+     [strings](formats/sdb.md), [star systems](formats/sys.md),
+     [ships, objects and screens](formats/definitions.md);
+   - [the scripts](formats/int.md), as a disassembly.
 
-   It doesn't wait on phase 4: either can go first.
+   Every file of those kinds is read. Left: the computer players' binary
+   files (`.ATK`, `.LRN`, `.SLD`), and what many script instructions and
+   definitions mean, which a native engine would need and hosting doesn't.
 6. **The launcher's integration**: the rest of the
    [checklist](../../launcher-integration.md#checklist): every control in
    Game Controls (the game's own list is `default.kbf`, a player's

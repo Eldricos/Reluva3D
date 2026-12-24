@@ -24,6 +24,10 @@ None yet.
   there's no device or an unknown error.
 - **Saved games** in an install being imported are left where they are.
 
+- **In the data viewer,** parts of a ship go in a straight line between
+  their scene's keys, not LightWave's curve ([lws.md](formats/lws.md)), and
+  planets are plain: the game chooses their pictures.
+
 ## Additions outside the game
 
 None yet.
