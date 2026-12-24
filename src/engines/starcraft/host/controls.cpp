@@ -46,7 +46,7 @@ std::vector<Control> makeControls() {
         {"select", "Select / Click", kPointer, {"mouse:left"}, {"pad:GamepadFaceDown"}},
         {"order", "Give Order", kPointer, {"mouse:right"}, {"pad:GamepadFaceRight"}},
         {"cancel", "Cancel / Leave Menu", kPointer, {"key:Escape"}, {"pad:GamepadFaceUp"}},
-        {"queue", "Queue Orders / Add To Selection", kPointer, {}, {"pad:GamepadL1"}, false, keymod::kShift},
+        {"queue", "Queue Orders / Add to Selection", kPointer, {}, {"pad:GamepadL1"}, false, keymod::kShift},
         {"alike", "Select All Alike", kPointer, {}, {"pad:GamepadR1"}, false, keymod::kCtrl},
         {"regroup", "Select Unit's Group", kPointer, {}, {}, false, keymod::kAlt},
         {"left", "Scroll Left", kMap, {"key:LeftArrow"}, {"axis:2-"}},
@@ -61,7 +61,7 @@ std::vector<Control> makeControls() {
     for (const char *n : {"2", "3", "4"}) {
         const std::string f = std::string("F") + n;
         const std::string place = std::to_string(n[0] - '1');
-        controls.push_back({"place" + place, "Go To Location " + place, kMap, {"key:" + f}});
+        controls.push_back({"place" + place, "Go to Location " + place, kMap, {"key:" + f}});
         controls.push_back({"setplace" + place, "Set Location " + place, kMap, {"key:Shift+" + f}});
     }
     // What a letter does depends on what's selected; these five are every unit's.
@@ -73,7 +73,7 @@ std::vector<Control> makeControls() {
         const auto order = orders.find(c);
         const std::string letter(1, c);
         controls.push_back({std::string(1, char(c - 'A' + 'a')),
-                            "Command " + letter + (order == orders.end() ? "" : std::string(" / ") + order->second),
+                            (order == orders.end() ? "" : std::string(order->second) + " / ") + "Command " + letter,
                             kCommands,
                             {"key:" + letter},
                             c == 'A' ? std::vector<std::string>{"pad:GamepadFaceLeft"} : std::vector<std::string>{}});
@@ -99,8 +99,8 @@ std::vector<Control> makeControls() {
         {"music", "Music On / Off", kGame, {"key:Ctrl+M"}},
         {"sounds", "Sound Effects On / Off", kGame, {"key:Ctrl+S"}},
         {"message", "Send Message", kGame, {"key:Enter"}},
-        {"messageall", "Message To All", kGame, {"key:Shift+Enter"}},
-        {"messageallies", "Message To Allies", kGame, {"key:Ctrl+Enter"}},
+        {"messageall", "Message to All", kGame, {"key:Shift+Enter"}},
+        {"messageallies", "Message to Allies", kGame, {"key:Ctrl+Enter"}},
         {"ranking", "Leader Board", kGame, {"key:Ctrl+R"}},
         {"quitmission", "Quit Mission", kGame, {"key:Ctrl+Q", "key:Alt+Q"}},
         {"exit", "Exit Game", kGame, {"key:Ctrl+X", "key:Alt+X"}},
