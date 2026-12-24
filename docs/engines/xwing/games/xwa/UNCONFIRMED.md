@@ -10,18 +10,16 @@ None yet.
 
 ## Seen running, not traced in the code
 
-- **A clipped label at the bottom left of the briefings**, only its end
-  showing. A screenshot of the original's briefing would settle whether
-  it's the game's own.
-- **Lines spreading from the ship** in the briefing's wireframe
-  animation: the game's own, or a fault of the emulator's. The same
-  screenshot would settle it.
-- **The target display is an empty purple panel** with no target chosen.
-- **Direct3D's darker picture**: the hangar's floor averages 78 of 255
-  where the software renderer's averages 104, at the same brightness
-  setting ([systems/hosting.md](systems/hosting.md#drawing)). A screenshot
-  of the original drawing by Direct3D would settle whether it's the
-  game's own.
+- **Blue striped bars** in flight, drawn by the software renderer at
+  1024 by 768 and larger. The black gaps beside them are the game's own
+  ([systems/hosting.md](systems/hosting.md#drawing)); the original drawing
+  in software at such a size would settle whether these are.
+- **The panels stay purple in software** whatever *HUD Color* is chosen,
+  where Direct3D's take the colour. The same picture would settle it.
+- **Empty space is a very dark blue in patches** (0, 0, 8 of 255), by both
+  renderers, where a recording of the original shows black. The game's
+  own drawing in 16 bits, lost in the recording, or the emulator's: a
+  screenshot of the original would settle it.
 
 ## Inferred
 
@@ -36,6 +34,18 @@ None yet.
 None yet.
 
 ## Settled
+
+By a recording of the original ([TESTING.md](TESTING.md#against-a-recording)):
+
+- **Lines spreading from the ship** in the briefings, and the black box
+  left for a moment as it goes, are the game's own.
+- **The briefings' button labels** follow the pointer and are whole, in
+  the original and in Reluva.
+- **The target display is an empty panel** with no target chosen.
+- **Direct3D's picture is darker** than the software renderer's
+  ([systems/hosting.md](systems/hosting.md#drawing)).
+
+By running and tracing:
 
 - **CD 2 is put in the drive as a battle asks for it:** battle 1's first
   mission opens the speech of its briefing and of its flight, which only

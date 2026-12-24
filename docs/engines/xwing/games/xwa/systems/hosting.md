@@ -67,18 +67,24 @@ options (`use_3d_hardware1` in `config.cfg`).
 
 Through the emulator's Direct3D the same scene has the same shapes in the
 same places, its textures smoothed and its panels see-through, where the
-software renderer's are solid. It's darker too: why isn't known
-([UNCONFIRMED.md](../UNCONFIRMED.md)). It draws its text and gauges as
+software renderer's are solid. It's darker too, as the original is: the
+hangar's floor in a recording of it averages 96, 102, 110 of 255, and in
+Reluva 98, 104, 110 at the darkest *Brightness* *(confirmed)*. It draws its text and gauges as
 triangles, each a whole number of pixels, and resets the depth under a
 panel by drawing it with a depth test that always passes.
 
-`screenres1` picks flight's size (`0x504646`): 640 by 480, 800 by 600 and
-so on to 1600 by 1200. The width then goes three places, and how far the
+`screenres1` picks flight's size (`0x504646`): from 0 to 5, 640 by 480,
+800 by 600, 1024 by 768, 1152 by 864, 1280 by 1024 and 1600 by 1200. At
+one the display hasn't got, flight doesn't start. The width then goes three places, and how far the
 view is zoomed and how large its gauges are go by the setting
 (`0x5092e0`), not by the width *(from the code)*. So a wider picture shows
 more at the sides, its gauges at its edges *(confirmed)*, by seeing it.
-Only Direct3D does it whole: the software renderer leaves gaps in its
-panels at a width that isn't one of its own.
+Only Direct3D does it whole. The software renderer skips the pixels its
+solid panels will cover, by a mask of them, and the mask's pieces are
+placed as for 640 by 480 at every size (`0x461526`, their corners at 531,
+94, 359 and 441 across) *(from the code)*. So at any larger size the
+picture has black gaps where the panels would be at 640 by 480
+*(confirmed)*: that's the game's own.
 
 ### Its frame rate
 
@@ -144,9 +150,10 @@ the game draws by its own settings.
 - **Where the facts come from:** `XWINGALLIANCE.EXE`'s imports, its code
   at the addresses given, and what it did when run.
 - **How it was checked:** by the pictures and sound of runs, by eye and
-  by measure, with no recording of the original to compare with.
+  by measure; and against a recording of the original drawing by
+  Direct3D ([TESTING.md](../TESTING.md#against-a-recording)).
 
 ## Open questions
 
-- Whether Direct3D's picture is darker than software's in the original too.
-- Whether its timing is the original's: nothing was compared with it.
+- Whether a whole mission's timing is the original's: only the start of
+  some was compared ([TESTING.md](../TESTING.md#against-a-recording)).

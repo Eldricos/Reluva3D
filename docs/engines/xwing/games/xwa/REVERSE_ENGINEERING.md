@@ -21,6 +21,8 @@ extended. The facts themselves are on their pages, each with its source.
   It's neither packed nor encrypted, and is loaded at `0x400000`.
 - **The game's `README.TXT` and `JOYSTICK.TXT`:** its controls and
   requirements.
+- **A recording of the original being played,** for how it looks, sounds
+  and is timed ([TESTING.md](TESTING.md#against-a-recording)).
 - **Not used, and not to be:** decompilations of the game, and the code
   of mods that patch its program
   ([PLAN.md](PLAN.md#decisions)). No published write-up has been used

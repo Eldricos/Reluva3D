@@ -125,7 +125,8 @@ What it needed, all of it shared code of use to other games:
    to battle 7, against the original or a recording of it:
    [how it's done](TESTING.md#a-playthrough-by-hand). Scripts have flown
    the start of every mission, and gone through the campaign with the
-   missions changed to be won at once.
+   missions changed to be won at once; and the start of seven missions was
+   compared with [a recording](TESTING.md#against-a-recording).
    *Done when* what differs is fixed or on
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
 

@@ -8,7 +8,7 @@
 | `xwing.unit.import` | Imported from copies of the CDs, from their images, from a folder of both images, and from an install; what's made compared file by file |
 | `xwing.unit.flight_stick` | The game's joystick from a controller, the mouse and the arrow keys |
 | `xwing.unit.flight_controls` | The controls changed in the launcher: keys, with Shift and Alt; mouse and controller; steering; nothing taken out of flight |
-| `xwing.unit.widescreen` | How wide each choice of widescreen is, at each of the game's sizes |
+| `xwing.unit.widescreen` | How wide each choice of widescreen is, at each of the game's sizes; every size its options offer there to be used |
 | `common.unit.scene_gpu` | What the graphics card is given to draw: places, depth, and the game's panels |
 | `xwing.unit.formats` | Pictures, fonts, text, subtitles and music's map read from files made in the test, whole and cut short |
 | `xwing.unit.missions`, `xwing.unit.models` | The same for a mission, a skirmish and a model |
@@ -108,6 +108,29 @@ scripted flights can't show, and so matters most:
 - the movies between battles, and the medals and ranks earned;
 - the last mission, inside the Death Star.
 
+### Against a recording
+
+*X-Wing Alliance - A Playthrough*, parts 1 to 10, on YouTube: the original
+on a modern system, by Direct3D in a wide picture, through the campaign's
+missions 0 to 9. It isn't in this repository. Reluva was run by
+`reluva-tool xwing play -gpu` beside it, at 1152 by 864, with the darkest
+*Brightness* and blue *HUD Color*, as the recording looks. What agrees:
+
+- **The opening movies:** the sound matches throughout, and from half a
+  minute in never drifts, in five and a half minutes.
+- **The first briefing:** the same steps at the same pace, and the same
+  music and speech.
+- **Missions 0, 1, 5 and 8 from the hangar:** the same views, and the
+  first radio messages within a second of the recording's; in mission 1
+  to 37 seconds in, with the turret's view, the planets and hyperspace.
+- **Missions 3, 6 and 7 from the hangar:** the same views, and the same
+  first messages in the same order, their times not compared.
+
+What differs is the recording's width, its smoother colours, and what's in
+[UNCONFIRMED.md](UNCONFIRMED.md#seen-running-not-traced-in-the-code). Not
+compared: the software renderer, fights, docking, and how a mission ends,
+which take a person flying; and missions 2, 4 and 9.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -123,3 +146,4 @@ scripted flights can't show, and so matters most:
 | December 2026 | English 1.0 | Linux, no window | Two copies by `reluva-tool xwing play -net`: one hosted, the other joined, and both flew a skirmish of a minute to the same scores ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)) |
 | December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` at each of the campaign's 53 missions, by a pilot made to stand there: every one launched and flew for about half a minute, and its pictures were looked at |
 | December 2026 | English 1.0 | Linux, no window | The same, with copies of the missions changed so that their goals are met at once: each of the 53 won, debriefed, and followed by the next, with the movies and medals between battles, to the end of the campaign. Mission 20's enemies were made friends too, to leave it without a penalty. Not checked: the real goals met by flying |
+| December 2026 | English 1.0 | Linux, a virtual display, llvmpipe | Seven of the missions 0 to 8 started beside a recording of the original ([Against a recording](#against-a-recording)); the first mission's hangar or launch at all six of the game's sizes, by the software renderer and by Direct3D |
