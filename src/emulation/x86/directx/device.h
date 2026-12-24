@@ -425,13 +425,27 @@ public:
     /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */
     void depthFilled(uint32_t value);
 
+protected:
+    /** Before a draw's vertices: takes its states, and its textures. `projected` if they come transformed. */
+    void beginVertices(bool projected);
+    /**
+     * Draws vertices in clip space (or on the screen, as beginVertices was told), lit.
+     * @param indices Into them; nullptr for all in turn.
+     * @param sizes Direct3D 8's points', in pixels, one a vertex; only for points.
+     */
+    void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
+                          const std::vector<float> &sizes);
+
 private:
     // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world
     // matrices are from 256 on.
     uint32_t transformIndex(uint32_t type) const { return version8 && type == 256 ? 1 : type; }
     // Points as Direct3D 8 draws them: squares of their size on the screen.
-    void drawPoints(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
-                    const std::vector<ClipVertex> &lit, const std::vector<uint32_t> &order);
+    void drawPoints(const std::vector<ClipVertex> &points, const std::vector<uint32_t> &order,
+                    const std::vector<float> &sizes);
+    // Each vertex's size as a point, by its own or the state, and scaled by its distance.
+    std::vector<float> pointSizes(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
+                                  uint32_t count) const;
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();

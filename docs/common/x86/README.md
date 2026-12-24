@@ -15,7 +15,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
-| [directx.md](directx.md) | DirectDraw, Direct3D 5, 7 and 8 (without shaders) and DirectInput, to version 8 |
+| [directx.md](directx.md) | DirectDraw, Direct3D 5, 7 and 8 (without pixel shaders) and DirectInput, to version 8 |
 | [dsound.md](dsound.md) | DirectSound, to version 8, and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |

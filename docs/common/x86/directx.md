@@ -100,7 +100,7 @@ headers' (`directx/interfaces.cpp`).
   `IDirect3DDevice2`: its methods of the same name and arguments as
   Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
   a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
-- **`D3D8.dll`**, Direct3D 8's fixed pipeline, for an engine that asks for
+- **`D3D8.dll`**, Direct3D 8 without pixel shaders, for an engine that asks for
   it (`DirectX::provideDirect3D8`), [below](#direct3d-8).
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
@@ -251,8 +251,9 @@ have in their tests' records. No engine asks for it yet.
   the same object as the texture, with one reference count for both.
 - **What it says it does:** one adapter, with the 16- and 32-bit modes of
   `DirectX::modes`, and one hardware device that transforms and lights,
-  with 8 texture stages and 8 streams. It has vertex and pixel shaders of
-  version 0.0, so programs that look don't use any.
+  with 8 texture stages and 8 streams. It has vertex shaders of version
+  1.1 with 96 constants, and pixel shaders of version 0.0, so programs
+  that look don't use any of those.
 - **Showing frames:** `CreateDevice` and `Reset` set the mode full screen,
   and the device's end puts the desktop's back. `Present` flips the
   buffers, or copies with the two COPY effects. In a window, it stretches
@@ -264,10 +265,27 @@ have in their tests' records. No engine asks for it yet.
   32 bits, with stencil in D24S8. DXT2 and DXT4 are read as DXT3 and DXT5:
   their colours come multiplied by alpha already, as the program expects.
 - **Vertices** come from stream 0 by an FVF, from several streams by a
-  layout made with `CreateVertexShader` without a function, or from the
-  program's own memory (`DrawPrimitiveUP`), which leaves stream 0 empty.
-  Only the vertices a draw's indices use are transformed, whatever range
-  the program gives.
+  layout made with `CreateVertexShader`, or from the program's own memory
+  (`DrawPrimitiveUP`), which leaves stream 0 empty. Only the vertices a
+  draw's indices use are transformed, whatever range the program gives.
+- **Vertex shaders** (`dx::VertexShader`) run on the processor, the GPU
+  drawing too, an instruction at a time for each vertex. Real Direct3D 8
+  ran them in software on any card, so a program may count on them being
+  there.
+  - A shader that does what version 1.1 can't isn't made. One that breaks
+    a rule Reluva doesn't need, such as never writing its position, is.
+  - Constants are the device's: those a declaration brings
+    (`D3DVSD_CONST`) and a function's own (`def`) are written over them
+    when the shader is set *(inferred)*.
+  - The address register is rounded down, as NVIDIA's `ARL` instruction
+    for the same processors is. Microsoft's reference says to nearest,
+    which it also says of later versions *(inferred)*.
+  - What a shader doesn't write is undefined in Direct3D. Here the colour
+    is white, the specular black, there's no fog, and points are of
+    `POINTSIZE`; distance doesn't scale points *(inferred)*.
+  - Each stage takes the coordinates of its own number, whatever its
+    `TEXCOORDINDEX`; with `D3DTTFF_PROJECTED`, they're divided by the
+    fourth at each vertex, not at each pixel.
 - **Drawn beyond Direct3D 7:** `COLORWRITEENABLE`, `BLENDOP` (least and
   most leave the blend factors out *(inferred)*), the MULTIPLYADD and LERP
   operations with their third argument, the temporary register, `ZBIAS`,
@@ -284,10 +302,8 @@ have in their tests' records. No engine asks for it yet.
 - **`GetInfo`** answers `S_FALSE`, as the retail DirectX does.
   `GetRasterStatus` is in the vertical blank every other time it's asked,
   so that a program waiting for either goes on: Reluva's own choice.
-- **Refused**, with `D3DERR_INVALIDCALL`: shaders with a function, volume
-  and cube textures, multisampling, and vertices with blending weights.
-  Real Direct3D 8 ran vertex shaders in software on any card, so a program
-  may count on them being there.
+- **Refused**, with `D3DERR_INVALIDCALL`: pixel shaders, volume and cube
+  textures, multisampling, and vertices with blending weights.
 - **Taken and not done:** clip planes, the hardware cursor, the level of
   detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
   capabilities don't have them.
@@ -421,7 +437,11 @@ use.
   and Microsoft's published references: Direct3D 8's in Windows CE .NET
   4.2's documentation (methods, render states, texture stage states and
   their defaults), and Direct3D 9's (*Point Sprites*, `D3DBLENDOP`, the
-  compressed formats' blocks, and the state blocks' lists). Those two
+  compressed formats' blocks, the state blocks' lists, and *Vertex Shader
+  Reference*, with what each instruction of version 1.1 does). The address
+  register's rounding is from the published specification of
+  `NV_vertex_program`, OpenGL's extension for the same processors. The
+  Windows CE and Direct3D 9 references
   disagree on the default of `AMBIENTMATERIALSOURCE`: Reluva has Direct3D
   9's, the material *(inferred)*. The places of `SetTransform` and
   `SetRenderState` are also as
@@ -430,7 +450,8 @@ use.
 - `tests/common/direct3d8.cpp` (`common.unit.direct3d8`) checks it, on one
   thread and with the GPU: what's offered and refused; frames shown full
   screen and in a window; references; each kind of format; mip levels;
-  buffers, streams and layouts; the states Direct3D 7 hasn't got; points;
+  buffers, streams and layouts; vertex shaders, by each instruction's
+  result as a colour drawn; the states Direct3D 7 hasn't got; points;
   render targets and copies; state blocks and lights. No game has run on
   it yet.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK

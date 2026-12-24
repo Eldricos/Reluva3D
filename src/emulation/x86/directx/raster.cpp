@@ -633,15 +633,27 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     const VertexLayout layout(fvf);
     if (!layout.position || !target || !vertexCount)
         return;
-    _projected = layout.rhw;
+    beginVertices(layout.rhw);
+    std::vector<ClipVertex> v;
+    transformAndLight(layout, vertices, stride, vertexCount, v);
+    std::vector<float> sizes;
+    if (version8 && primitive == 1)
+        sizes = pointSizes(layout, vertices, stride, vertexCount);
+    drawClipVertices(primitive, std::move(v), indices, sizes);
+}
+
+void Device::beginVertices(bool projected) {
+    _projected = projected;
     _stages = 0;
     while (_stages < 8 && stageStates[size_t(_stages)][kColorOp] != 1)
         ++_stages;
     for (int st = 0; st < _stages; ++st)
         _bound[st] = texture(st);
     configure();
-    std::vector<ClipVertex> v;
-    transformAndLight(layout, vertices, stride, vertexCount, v);
+}
+
+void Device::drawClipVertices(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> *indices,
+                              const std::vector<float> &sizes) {
     if (v.empty())
         return;
     std::vector<uint32_t> order;
@@ -651,8 +663,8 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
             if (i >= v.size())
                 return;
     } else {
-        order.resize(vertexCount);
-        for (uint32_t i = 0; i < vertexCount; ++i)
+        order.resize(v.size());
+        for (uint32_t i = 0; i < v.size(); ++i)
             order[i] = i;
     }
     const size_t n = order.size();
@@ -660,7 +672,7 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
         for (ClipVertex &p : v) // as setup() has it for the others
             p.z -= float(std::min(renderStates[kZBias], 16u)) / 65536;
     if (version8 && primitive == 1) {
-        drawPoints(layout, vertices, stride, v, order);
+        drawPoints(v, order, sizes);
         target->touched();
         if (depth)
             depth->touched();
@@ -694,25 +706,15 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
         depth->touched();
 }
 
-void Device::drawPoints(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
-                        const std::vector<ClipVertex> &lit, const std::vector<uint32_t> &order) {
-    const bool scaled = renderStates[kPointScaleEnable] && !_projected;
-    const bool sprite = renderStates[kPointSpriteEnable] != 0;
-    const float least = asFloat(renderStates[kPointSizeMin]);
-    const float most = std::min(asFloat(renderStates[kPointSizeMax]), kMaxPointSize);
-    const Matrix worldView = multiply(transforms[1], transforms[2]);
-    std::vector<ClipVertex> corners;
-    std::vector<uint32_t> squares;
-    for (const uint32_t i : order) {
-        ClipVertex p = lit[i];
-        if (!_projected) {
-            if (p.w <= 0 || p.z < 0 || p.z > p.w)
-                continue;
-            p = project(p);
-        }
+std::vector<float> Device::pointSizes(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
+                                      uint32_t count) const {
+    const bool scaled = renderStates[kPointScaleEnable] && !layout.rhw;
+    const Matrix worldView = multiply(transforms.at(1), transforms.at(2));
+    std::vector<float> sizes(count, asFloat(renderStates[kPointSize]));
+    for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *vertex = vertices + size_t(i) * stride;
-        float size =
-            layout.pointSizeAt >= 0 ? vertexFloat(vertex + layout.pointSizeAt) : asFloat(renderStates[kPointSize]);
+        if (layout.pointSizeAt >= 0)
+            sizes[i] = vertexFloat(vertex + layout.pointSizeAt);
         if (scaled) {
             const float at[4] = {vertexFloat(vertex), vertexFloat(vertex + 4), vertexFloat(vertex + 8), 1};
             float eye[4];
@@ -720,9 +722,27 @@ void Device::drawPoints(const VertexLayout &layout, const uint8_t *vertices, uin
             const float d = std::sqrt(dot3(eye, eye));
             const float fall = asFloat(renderStates[kPointScaleA]) + asFloat(renderStates[kPointScaleB]) * d +
                                asFloat(renderStates[kPointScaleC]) * d * d;
-            size *= float(viewport.height) * (fall > 0 ? std::sqrt(1 / fall) : 1);
+            sizes[i] *= float(viewport.height) * (fall > 0 ? std::sqrt(1 / fall) : 1);
         }
-        size = std::max(std::min(size, most), least);
+    }
+    return sizes;
+}
+
+void Device::drawPoints(const std::vector<ClipVertex> &points, const std::vector<uint32_t> &order,
+                        const std::vector<float> &sizes) {
+    const bool sprite = renderStates[kPointSpriteEnable] != 0;
+    const float least = asFloat(renderStates[kPointSizeMin]);
+    const float most = std::min(asFloat(renderStates[kPointSizeMax]), kMaxPointSize);
+    std::vector<ClipVertex> corners;
+    std::vector<uint32_t> squares;
+    for (const uint32_t i : order) {
+        ClipVertex p = points[i];
+        if (!_projected) {
+            if (p.w <= 0 || p.z < 0 || p.z > p.w)
+                continue;
+            p = project(p);
+        }
+        const float size = std::max(std::min(sizes[i], most), least);
         const uint32_t first = uint32_t(corners.size());
         for (const auto &[u, v] : {std::pair{0.0f, 0.0f}, {1.0f, 0.0f}, {1.0f, 1.0f}, {0.0f, 1.0f}}) {
             ClipVertex corner = p;

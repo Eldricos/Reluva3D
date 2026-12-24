@@ -9,6 +9,7 @@
 
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
+#include "emulation/x86/directx/shader.h"
 
 #include <array>
 #include <cstdint>
@@ -116,7 +117,8 @@ struct PresentParameters {
 /**
  * An IDirect3DDevice8: Direct3D 7's device, whose methods of the same name
  * and arguments it shares, with its own buffers to draw into and show,
- * vertex streams, and vertex layouts made as shaders without a function.
+ * vertex streams and shaders, among them vertex layouts made as shaders
+ * without a function.
  */
 class Device8 : public Device {
 public:
@@ -160,17 +162,25 @@ private:
     /** Direct3D 8's own part of a state block; nothing for what it doesn't set. */
     struct Block8 {
         std::optional<uint32_t> vertexShader;
+        std::map<uint32_t, ShaderValue> vertexConstants;
         std::map<uint32_t, Stream> streams;
         std::optional<Indices> indices;
     };
-    /** A vertex layout made by CreateVertexShader: each part's stream, where it is there, and its FVF. */
+    /**
+     * What CreateVertexShader makes: where in the streams each register
+     * is, the constants it brings, and its function or, without one, the
+     * FVF its registers come to.
+     */
     struct Layout8 {
         struct Element {
+            uint32_t reg;
+            uint32_t type; // D3DVSDT_
             uint32_t stream;
             uint32_t offset;
-            uint32_t size; // bytes
         };
-        std::vector<Element> elements; // in the order an FVF has them
+        std::vector<Element> elements; // by register, the order an FVF has them in
+        std::vector<ShaderConstant> constants;
+        std::optional<VertexShader> shader;
         uint32_t fvf = 0;
         std::vector<uint32_t> tokens;
     };
@@ -185,7 +195,14 @@ private:
                                       uint32_t caps);
     uint32_t createTexture(Cpu &c);
     uint32_t createBuffer(Cpu &c, uint32_t type, uint32_t format, uint32_t fvf, uint32_t pool, uint32_t out);
+    // A declaration at `at`; nothing if it isn't one.
+    static std::optional<Layout8> readDeclaration(const Cpu &c, uint32_t at);
+    // The FVF of a layout for the fixed pipeline; nothing if it can't take it.
+    static std::optional<uint32_t> fvfOf(const Layout8 &layout);
     uint32_t createVertexShader(Cpu &c);
+    void setVertexShader(uint32_t handle);
+    // Set- or GetVertexShaderConstant(first, memory, count).
+    uint32_t vertexConstants(Cpu &c, bool set);
     uint32_t present(Cpu &c);
     uint32_t copyRects(Cpu &c);
     uint32_t updateTexture(const Surface *from, Surface *to);
@@ -205,6 +222,11 @@ private:
     // there is one.
     uint32_t drawStreams(uint32_t primitive, const std::array<Source, kStreams> &from, uint32_t first, uint32_t count,
                          const std::vector<uint32_t> *order);
+    // Those vertices put through a vertex shader, and drawn.
+    uint32_t drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
+                        uint32_t first, uint32_t count, const std::vector<uint32_t> *order);
+    // `size` bytes at `offset` in each of those vertices; nullptr if they aren't all in the process.
+    const uint8_t *vertexPart(const Source &from, uint32_t first, uint32_t count, uint32_t offset, uint32_t size) const;
     // The same, by the 16-bit (`wide`: 32-bit) indices at `indices`, `base` added to each.
     uint32_t drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,
                          uint32_t indices, bool wide, uint32_t base);
@@ -216,6 +238,7 @@ private:
     uint32_t _vertexShader = 0; // an FVF, or a handle of _layouts (odd, as an FVF isn't)
     std::map<uint32_t, Layout8> _layouts;
     uint32_t _nextLayout = 1;
+    VertexShader::Constants _vertexConstants{};
     std::array<Stream, kStreams> _streams;
     Indices _indices;
     std::map<uint32_t, std::shared_ptr<Palette>> _palettes;
@@ -234,6 +257,7 @@ private:
         Material material;
         std::map<uint32_t, Light> lights;
         uint32_t vertexShader;
+        VertexShader::Constants vertexConstants;
         std::array<Stream, kStreams> streams;
         Indices indices;
     };
