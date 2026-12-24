@@ -2854,7 +2854,8 @@ static void testBinkAudio() {
         for (int i = 0; i < n; i++, pos++) {
             if (pos / 8 >= bytes.size())
                 bytes.push_back(0);
-            bytes[pos / 8] |= uint8_t(((v >> i) & 1) << (pos % 8));
+            if (i < 32) // past the value: zeros
+                bytes[pos / 8] |= uint8_t(((v >> i) & 1) << (pos % 8));
         }
     };
     put(0, 2);      // (skipped)
