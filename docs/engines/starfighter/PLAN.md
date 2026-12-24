@@ -63,8 +63,8 @@ What it needed, most of it shared code of use to other games:
   (the one for `MSVCR71.dll` has it), `acos`, `asin`, `frexp`, `puts`,
   `rewind` and `_chsize`.
 - **Windows calls:** `LocalLock`, `LocalUnlock`, `LocalSize`, `mouse_event`
-  and `GetFileInformationByHandle`; the last was only there to load, and
-  wasn't called. `GetOpenFileNameA` and `GetTabbedTextExtentA` are missing
+  and `GetFileInformationByHandle`; the last seemed only to be there to load, but
+  the saves' dates come from it. `GetOpenFileNameA` and `GetTabbedTextExtentA` are missing
   too, and weren't reached.
 - **Load order.** Every DLL of the game's asks for the same address, so the
   place for `Europa.exe`, which can't move, has to be kept from them.
@@ -81,7 +81,9 @@ What it needed, most of it shared code of use to other games:
   trial's folder, and the game played its default sound instead.
 - **The OpenGL renderer** stopped on a read of address 0 after about 11
   seconds. The game's installer chooses Direct3D, so it can wait.
-- **The date of a save**, shown as 12/31/8904.
+- **The date of a save**, shown as 12/31/8904: the missing
+  `GetFileInformationByHandle`, since settled
+  ([UNCONFIRMED.md](UNCONFIRMED.md#settled)).
 - **Drawing on a graphics card.**
 - **Correctness.** No recording of the original was compared.
 
@@ -91,13 +93,15 @@ What it needed, most of it shared code of use to other games:
    from the template, the release recognised, and *Import Game...* from the
    CD or its image ([game-files.md](systems/game-files.md)). An install made
    from the image has the same files as the retail one, and is recognised.
-2. **The emulator's gaps** (next): the calls above, each its own commit with a
-   unit test, and the other hosted games' tests still passing. The registry
-   comes from the engine, with the player's settings in it.
-   *Done when* a `host` command in `reluva-tool` repeats the trial from the
-   repository's code alone.
-3. **The first playable game:** Reluva's window and sound, keyboard,
-   mouse and joystick, the save folder, clean leaving, and the save's date.
+2. **The emulator's gaps** (done, December 2026): the calls above, but for
+   the two that weren't reached, each with a unit test, and the registry
+   filled by the engine. `reluva-tool starfighter host` repeats the trial
+   from the repository's code alone
+   ([running.md](systems/running.md#sources-and-checks)). Of the player's
+   settings, only the size to draw at is in the registry so far.
+3. **The first playable game** (next): Reluva's window and sound, keyboard,
+   mouse and joystick, the save folder, the player's other settings and
+   those the game writes itself.
    *Done when* a person has flown mission 1 to its end, heard its music,
    effects and speech, saved, quit, and gone on into mission 2.
 4. **Files and the data viewer:** packfiles, pictures, text and sounds,

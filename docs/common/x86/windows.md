@@ -449,7 +449,7 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are. `starfighter` asks for it.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in code page 1252 ('?' for what that lacks), so both do the same.
@@ -628,8 +628,8 @@ always at its end). Calling one names it as missing.
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; paths; local blocks; a file's
-  information by its handle; and `mouse_event`. No program has run on it
-  yet.
+  information by its handle; and `mouse_event`. Starfighter's program has
+  run on it.
 - `tests/common/msvcrt.cpp` (`common.unit.msvcrt`) loads a small library
   that imports MSVCRT's rarer functions, and calls each.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
@@ -658,3 +658,6 @@ always at its end). Calling one names it as missing.
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
+- **`starfighter`**: Star Wars: Starfighter's whole program, on a drive,
+  with host threads, Windows XP's calls and MSVCRT's type information
+  ([running.md](../../engines/starfighter/systems/running.md)).

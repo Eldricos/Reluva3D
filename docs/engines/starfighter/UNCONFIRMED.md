@@ -1,7 +1,7 @@
 # Star Wars: Starfighter: unconfirmed items
 
 What these pages say that hasn't been checked against the running original.
-Reluva doesn't run the game yet.
+Reluva only runs the game from `reluva-tool`, with no window.
 
 ## Read from the code, not seen running
 
@@ -11,12 +11,12 @@ Reluva doesn't run the game yet.
 
 ## Seen running, not traced in the code
 
-- **About 30 frames a second in flight and in the menus**, steady, with
-  little work done between frames. Whether the game holds itself to 30, and
-  whether it plays the same at more, isn't known; its wait for the next
-  frame would settle it.
-- **A save's date shown as 12/31/8904** in the trial. The original on
-  Windows would show whether that's the game's own or the emulator's.
+- **The frame rate:** 25 to 30 frames a second in the menus, and 38 to 54
+  in mission 1, so the game doesn't hold flight to 30. Whether it plays the
+  same at each rate isn't known; its use of the clock would settle it.
+- **Steering by the arrow keys:** pressed for half a second each in
+  flight, but not told apart from the ship's own path in the pictures. A
+  person flying it would settle it.
 
 ## Inferred
 
@@ -38,4 +38,6 @@ None yet.
 
 ## Settled
 
-None yet.
+- **A save's date, 12/31/8904 in the trial**, was the emulator's:
+  `LECSystem.dll` reads it with `GetFileInformationByHandle`, which wasn't
+  there. With it, a save shows the day and time it was made.

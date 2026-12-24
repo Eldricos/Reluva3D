@@ -41,11 +41,13 @@ extended. The facts themselves are on their pages, each with its source.
 
 `reluva-tool import` lists what a CD or image installs, and `reluva-tool
 starfighter pak` a packfile's files. The surveys were made with throwaway
-scripts, the rest to be replaced by commands in phases 2 and 4.
+scripts, the rest to be replaced by commands in phase 4. `reluva-tool
+starfighter host` runs the program with timed keys, and keeps pictures and
+sound.
 
 ## Working files not included
 
-- The trial's host, its pictures and logs. Phase 2's `host` command is
-  their replacement.
+- The trial's host, its pictures and logs. The `host` command does what
+  it did.
 - The files unpacked from the packfiles and the cabinet: any copy of the
   game gives them again.

@@ -272,7 +272,7 @@ How it's kept quick, each change giving the same pixels:
 `Direct3DCreate8` gives an `IDirect3D8`, whatever SDK version it's
 called with. It isn't always there, as its interfaces take room in the
 program's memory, which would move what the programs hosted without it
-have in their tests' records. No engine asks for it yet.
+have in their tests' records. `starfighter` asks for it.
 
 - **Its device is Direct3D 7's** (`dx::Device8` from `dx::Device`), so
   both draw by the same code. Its textures and surfaces are DirectDraw's
@@ -655,3 +655,5 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
 - **`sith`**: Jedi Knight's DirectDraw, Direct3D 1's devices (when its
   Setup chooses 3D acceleration) and DirectInput, and the scenes kept for
   the GPU ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).
+- **`starfighter`**: Star Wars: Starfighter's Direct3D 8 and DirectInput 8
+  ([running.md](../../engines/starfighter/systems/running.md)).
