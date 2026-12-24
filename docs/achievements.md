@@ -3,9 +3,10 @@
 > **Status:** the shared core, the messages, the launcher's list and the
 > shared part of fair play are built
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
-> Harbinger, Need for Speed III and Murder on the Orient Express have first
-> sets, not final, and have been checked for fair play; the testbed has a made-up one. The rules of RetroAchievements quoted here
-> were read in December 2026.
+> Harbinger, Need for Speed III, Murder on the Orient Express and And Then
+> There Were None have first sets, not final, and have been checked for fair
+> play; the testbed has a made-up one. The rules of RetroAchievements quoted
+> here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
 fair play, and how [RetroAchievements](https://retroachievements.org) (RA
@@ -183,6 +184,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `nfs3` | Codes typed in the menus, 21 names and `GO` with a number: they give cars and a track, or change how cars drive ([its page](engines/nfs/games/nfs3/systems/achievements.md#cheats)). Each one that does something drops the session |
 | `ds9harbinger` | None found: no codes, no options, and debug flags nothing sets ([cheats.md](engines/stharbinger/research/cheats.md)). Reluva's own *Developer: Start Scene* setting works from `reluva.ini` with developer features off, so it is refused |
 | `motoe` | A developer mode behind a code, which Reluva's engine doesn't have ([its page](engines/awe/games/motoe/systems/achievements.md#cheats)) |
+| `attwn` | Keys in the original's main menu that choose the act a new game starts at, which Reluva's engine doesn't have ([its page](engines/awe/games/attwn/systems/achievements.md#cheats)) |
 | `nfs2se` | Codes typed in the menus, checked at `0x404df4` ([host.md](engines/nfs/games/nfs2se/systems/host.md)); what they do isn't recorded |
 | `stvef` | Single player starts with `sv_cheats` at 1, as set in `src/engines/idtech3/eliteforce/sp_game_host.cpp`, so that value alone can't tell whether a cheat was used |
 | `stgenerations` | Two names for a saved game are noted as cheats in the [research notes](engines/stgenerations/research/frontend.md); whether Reluva's engine acts on them isn't checked |
@@ -206,6 +208,7 @@ engine does and counted, not only hashed one by one.
 | `nfs3` | Classics (US), with or without the CD's Voodoo3 patch | [achievements.md](engines/nfs/games/nfs3/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `ds9harbinger` | English (DOS), both CDs | [discs.md](engines/stharbinger/formats/discs.md#the-files-that-decide-how-the-game-plays) |
 | `motoe` | English 1.0 | [achievements.md](engines/awe/games/motoe/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `attwn` | English | [achievements.md](engines/awe/games/attwn/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -296,14 +299,15 @@ Each is useful without the next, and only the last needs anything of RA.
    ([nfs3](engines/nfs/games/nfs3/systems/achievements.md),
    [ds9harbinger](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
-   its set tested. Begun with `motoe` (rewritten), which has a first set
-   ([its page](engines/awe/games/motoe/systems/achievements.md)).
+   its set tested. Begun with `motoe` and `attwn` (rewritten), which have
+   first sets ([motoe](engines/awe/games/motoe/systems/achievements.md),
+   [attwn](engines/awe/games/attwn/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.
 
 ## Decisions to take
 
-- **The three sets.** None has been earned by a person playing yet, so
+- **The four sets.** None has been earned by a person playing yet, so
   they aren't final until they have.
 - **Whether a fair session needs the original's controls,** or any the
   player binds. This design allows any.

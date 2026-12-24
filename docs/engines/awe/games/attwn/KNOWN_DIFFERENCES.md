@@ -53,6 +53,10 @@ gives their detail.
 
 ### Saves and scenes
 
+- **No act to choose for a new game.** In the game's main menu, Ctrl+Shift
+  with a digit or a letter sets where a new game starts
+  ([systems/achievements.md](systems/achievements.md#cheats)). In Reluva a
+  new game starts at 1A.
 - **Scenes aren't kept in memory.** The game loads a place's scenes
   together (`0x4035d0`, [systems/acts.md](systems/acts.md)); Reluva
   reads a scene again when it's shown, keeping what the game would have

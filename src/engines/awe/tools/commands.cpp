@@ -19,7 +19,7 @@
 #include "engines/awe/game/story.h"
 #include "engines/awe/formats/tables.h"
 #include "engines/awe/game/scene_page.h"
-#include "engines/awe/motoe/play_files.h"
+#include "engines/awe/game/play_files.h"
 #include "engines/awe/pages/scene_browser.h"
 #include "engines/awe/pages/viewers.h"
 #include "common/archive.h"
@@ -1195,7 +1195,7 @@ int cmdBinkInfo(int argc, char **argv) {
     return 0;
 }
 
-// The files fair play checks, for motoe/play_files.cpp's table of releases.
+// The files fair play checks, for each game's table of releases (GameInfo::playReleases).
 int cmdPlayFiles(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool awe play-files <game folder>\n");
@@ -1207,14 +1207,14 @@ int cmdPlayFiles(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
-    if (!game || std::strcmp(game->id, "motoe") != 0) {
-        std::fprintf(stderr, "%s: not Murder on the Orient Express\n", argv[2]);
+    if (!game) {
+        std::fprintf(stderr, "%s: no game of this engine\n", argv[2]);
         return 1;
     }
-    const auto files = awe::motoe::playFiles(*archive);
+    const auto files = awe::playFiles(*archive);
     for (const reluva::PlayFiles &f : files)
         std::printf("%-10s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
-    const reluva::PlayRelease *release = reluva::playRelease(files, awe::motoe::playReleases());
+    const reluva::PlayRelease *release = reluva::playRelease(files, game->playReleases);
     std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
     return 0;
 }

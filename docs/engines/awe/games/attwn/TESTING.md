@@ -15,6 +15,11 @@ conversations played by its dialogue manager's rules
 ([systems/lighting.md](systems/lighting.md)), and its saves' layout
 ([systems/saves.md](systems/saves.md)).
 
+`awe.unit.progress` (`tests/engines/awe/unit/progress.cpp`), shared with
+Orient Express: what the engine tells of the player's progress
+([systems/achievements.md](systems/achievements.md)), and the files fair
+play checks.
+
 ### The basic engine test
 
 `awe.engine` (`tests/engines/awe/engine.cpp`), after Orient Express's,
@@ -49,10 +54,12 @@ the same script (`tests/engines/awe/gamedata.cmake`), with
 | `awe.attwn.gamedata.release` | What the game is (`detect`) |
 | `awe.attwn.gamedata.files` | Every file read (`awe files-check`) |
 | `awe.attwn.gamedata.scripts` | Every script's commands counted, and the verbs Reluva doesn't know (`awe script-check`) |
+| `awe.attwn.gamedata.play-files` | The files fair play checks are the release's (`awe play-files`) |
 | `awe.attwn.gamedata.route-search` | A way from a new game to the credits, searched for (`awe game-run -solve`), kept in the build (`gamedata/awe.attwn/route.txt`) |
 | `awe.attwn.gamedata.route` | The whole game by it, four ways (`awe game-check -quick`) |
 | `awe.attwn.gamedata.endings` | The four codas: the route played back, and changed to let Lombard die in 9A (his five minutes waited out before the rescue), Vera in 10A (another of her room's hotspots clicked for the marble chunk), and both, each to the credits with the coda its movie names (`awe game-run -play -v`) |
-| `awe.attwn.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_ATTWN_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
+| `awe.attwn.gamedata.progress` | The [achievements](systems/achievements.md) the route earns, in one go and loaded after every action (`awe game-run -play -progress`) |
+| `awe.attwn.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_ATTWN_CDS` naming a folder that holds them, as `Disc 1` and `Disc 2`: the record has the names), each file compared with the installed game's; skipped without it |
 
 The records are in `tests/engines/awe/data/gamedata/attwn-english/`.
 
@@ -154,6 +161,13 @@ show is in [Last checked](#last-checked).
 - [ ] The deposit boxes swapped wrongly; the safe dialed wrongly; the
       bookcase's books on the wrong shelves.
 
+### Achievements
+
+- [ ] Earn each one in `src/engines/awe/achievements/attwn.ini`, in a fair
+      session (*Achievements*, *Fair Play*).
+- [ ] Load a save from before one was earned, and earn it again: no second
+      message.
+
 ### Moments worth a close look
 
 - [ ] Chapter 1: the boat to the island, the dinner and the gramophone.
@@ -170,6 +184,7 @@ show is in [Last checked](#last-checked).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English (retail, two CDs) | Linux, a virtual display | Achievements: a route with detours from the search's, 2,122 actions to the credits, earned all 25 (`awe game-run -play <route> -mouse -characters -progress`), and the same loaded after every action; in `reluva`, a fair session earned one by the mouse, and a copy with a letter of a script changed was refused. The `release`, `files`, `scripts`, `play-files` and `import` steps passed on another copy |
 | 16 November 2026 | English (retail, two CDs) | Linux | The import from the CDs (`import` step): all 5,865 files the same as the installed game's and as `unshield x` gives, in about 12 s |
 | 16 November 2026 | English (retail, two CDs) | Linux, a virtual display | The route played by the mouse in a window (`awe game-run -play <route> -mouse -3d -draw -sound`, Vulkan on llvmpipe): all 2,162 actions to the credits, every frame drawn, the "both alive" coda, nothing but `sounda sfx\knock` missing (no such sound in the install); in about 3.5 hours. A save made through Escape, Save, a slot and OK, listed on the load screen with its 200 by 150 picture in the row |
 | 16 November 2026 | English (retail, two CDs) | Linux | Timings against the footage, at its 30 frames a second: the inventory panel's slide (0.63 s both ways, as Reluva's), the deposit boxes' swap (0.73 to 0.77 s after the second drawer, eight times; 0.75 in the code and Reluva), a chapter's title card (in 1.1 s, held 5.2, out 1.1; Reluva's 1.2, 5, 1.0), the screen's fades (0.75 to 0.9 s, one step a frame: fixed, Reluva's took as many steps as the time allowed); the object fades `fade in <object>` (fixed: Reluva's were at once) |

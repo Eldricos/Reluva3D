@@ -36,7 +36,8 @@ const GameInfo &game() {
         .width = 1024,
         .height = 768,
         .facts = progressFacts(),
-        .fact = progressFact,
+        // As `reluva-tool awe play-files` prints them.
+        .playReleases = {{"English 1.0", {"447073c4a22bab49962431ff2068df47", "8600e9e0b38c2eb65f40689af4003ed6"}}},
         .dialogue = {},    // the defaults are its tables' (motoe.exe 0x438f00)
         .talk = {},        // and its dialogue manager's (0x43a630 on)
         .lighting = {},    // and its lights' (0x420cb0 on)

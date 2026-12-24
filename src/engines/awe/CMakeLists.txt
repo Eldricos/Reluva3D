@@ -12,6 +12,7 @@ reluva_add_engine(awe
         attwn/inventory.cpp
         attwn/journal.cpp
         attwn/overlay.cpp
+        attwn/progress.cpp
         attwn/puzzles.cpp
         attwn/acts.cpp
         attwn/script.cpp
@@ -33,6 +34,8 @@ reluva_add_engine(awe
         game/dialogue.cpp
         game/game_paths.cpp
         game/picking.cpp
+        game/play_files.cpp
+        game/progress.cpp
         game/scene_autoplay.cpp
         game/scene_cursor.cpp
         game/scene_interface.cpp
@@ -46,7 +49,6 @@ reluva_add_engine(awe
         game/walk_grid.cpp
         games.cpp
         motoe/motoe.cpp
-        motoe/play_files.cpp
         motoe/progress.cpp
         motoe/puzzles.cpp
         render/lighting.cpp
@@ -122,7 +124,7 @@ reluva_add_gamedata_test(awe
     GAME attwn
     ENV RELUVA_ATTWN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route endings import)
+    STEPS release files scripts play-files route-search route endings progress import)
 # The route's search can take more than the hour each step is given.
 if(RELUVA_BUILD_TESTS)
     set_tests_properties(awe.gamedata.route-search awe.attwn.gamedata.route-search PROPERTIES TIMEOUT 7200)

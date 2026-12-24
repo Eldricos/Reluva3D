@@ -8,7 +8,7 @@
 
 #include <vector>
 
-namespace reluva::awe::motoe {
+namespace reluva::awe {
 
 /**
  * The files that decide how the game plays, in groups that are always the
@@ -18,7 +18,4 @@ namespace reluva::awe::motoe {
  */
 std::vector<PlayFiles> playFiles(const Archive &files);
 
-/** The releases whose files are known. */
-const std::vector<PlayRelease> &playReleases();
-
-} // namespace reluva::awe::motoe
+} // namespace reluva::awe

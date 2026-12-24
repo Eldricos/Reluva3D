@@ -26,7 +26,7 @@
 #            And Then There Were None's takes hours, over several runs of
 #            the step, each going on from where the last stopped.
 #   play-files  the files fair play checks, and the release they are
-#            (play-files; Orient Express only, as is the next).
+#            (play-files).
 #   progress the route played with the achievements judged, in one go and
 #            loaded after every action, as what was saved must earn nothing
 #            again (game-run -play -progress, and -reloadeach).

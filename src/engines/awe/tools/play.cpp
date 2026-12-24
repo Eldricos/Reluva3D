@@ -921,10 +921,10 @@ void wander(Player &player, size_t at, Wander &w) {
 
 // -progress: the facts achievements are judged by that aren't as they were.
 void printProgress(const GameState &state, std::map<std::string, int64_t> &before) {
-    for (const std::string &name : state.game->facts) {
-        const int64_t now = state.game->fact(state, name).value_or(0);
-        if (int64_t &was = before[name]; was != now)
-            std::printf("      %s: %lld\n", name.c_str(), static_cast<long long>(was = now));
+    for (const ProgressFact &fact : state.game->facts) {
+        const int64_t now = fact.value(state);
+        if (int64_t &was = before[fact.name]; was != now)
+            std::printf("      %s: %lld\n", fact.name.c_str(), static_cast<long long>(was = now));
     }
 }
 
@@ -1110,7 +1110,7 @@ int aweCommandSolve(int argc, char **argv) {
     size_t earnedCount = 0;
     if (progress) {
         achievements::AchievementSet set;
-        if (!game || !game->fact || builtInAchievements("awe", game->id, set)) {
+        if (!game || game->facts.empty() || builtInAchievements("awe", game->id, set)) {
             std::fprintf(stderr, "-progress: the game has no achievements\n");
             return 1;
         }

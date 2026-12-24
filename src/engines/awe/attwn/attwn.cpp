@@ -7,6 +7,7 @@
 #include "engines/awe/attwn/files.h"
 #include "engines/awe/attwn/inventory.h"
 #include "engines/awe/attwn/overlay.h"
+#include "engines/awe/attwn/progress.h"
 #include "engines/awe/attwn/script.h"
 
 #include <string>
@@ -59,6 +60,9 @@ const GameInfo &game() {
         .verb = verb,
         .clock = true,
         .movie = movie,
+        .facts = progressFacts(),
+        // As `reluva-tool awe play-files` prints them.
+        .playReleases = {{"English", {"2375ceba283faaa00484aeb685e4b6b8", "f3d5773ea56ba44c78ef3c98af5f9b0e"}}},
         // The table loader (0x431160) reads 14 columns: the 7th, Tone (notes
         // for the voices: "sleeping noises"), it drops; Duration and Location
         // it doesn't read; Line Translation it keeps apart (none in the

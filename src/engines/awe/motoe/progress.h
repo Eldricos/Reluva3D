@@ -3,22 +3,13 @@
 
 #pragma once
 
-#include "engines/awe/game/conditions.h"
+#include "engines/awe/game/progress.h"
 
-#include <cstdint>
-#include <optional>
-#include <string>
 #include <vector>
 
 namespace reluva::awe::motoe {
 
-/**
- * Every fact achievements are judged by, by name
- * (docs/engines/awe/games/motoe/systems/achievements.md).
- */
-std::vector<std::string> progressFacts();
-
-/** A fact's value in `state`, all of them read from what a saved game keeps; nothing if it isn't a fact. */
-std::optional<int64_t> progressFact(const GameState &state, const std::string &name);
+/** What Orient Express tells of the player's progress (docs/engines/awe/games/motoe/systems/achievements.md). */
+std::vector<ProgressFact> progressFacts();
 
 } // namespace reluva::awe::motoe

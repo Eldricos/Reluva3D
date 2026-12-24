@@ -72,7 +72,7 @@ beside them, 5,865 files, 1.36 GB. `reluva-tool import <first CD>
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's files: [names and scrambled text](formats/files.md), [scenes (`.ac1`)](formats/ac1.md) |
-| [systems/](systems/) | How the game behaves: [chapters and places](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [the journal](systems/journal.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [saves and menus](systems/saves.md) |
+| [systems/](systems/) | How the game behaves: [chapters and places](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [the journal](systems/journal.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [saves and menus](systems/saves.md), [achievements](systems/achievements.md) |
 | [PLAN.md](PLAN.md) | The survey of the install, the phases, the decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

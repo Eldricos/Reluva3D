@@ -1,6 +1,6 @@
 # Murder on the Orient Express: achievements
 
-> **Status:** partial · **Code:** `src/engines/awe/motoe/progress.*`, `src/engines/awe/motoe/play_files.*`, `src/engines/awe/achievements/motoe.ini` · **Checked against:** the game's scenes and text (English 1.0), played in Reluva · **Confidence:** from the code (the game's own scripts) unless marked
+> **Status:** partial · **Code:** `src/engines/awe/motoe/progress.*`, `src/engines/awe/game/play_files.*`, `src/engines/awe/achievements/motoe.ini` · **Checked against:** the game's scenes and text (English 1.0), played in Reluva · **Confidence:** from the code (the game's own scripts) unless marked
 
 ## Overview
 
@@ -97,7 +97,7 @@ clues all at once. Its condition is `debug`, which the game answers as `0`
 ### The files that decide how the game plays
 
 A fair session needs these as a known release has them
-(`motoe/play_files.cpp`; `reluva-tool awe play-files <install>` prints a
+(`game/play_files.cpp`; `reluva-tool awe play-files <install>` prints a
 digest of each kind). A file added or missing counts too.
 
 | Kind | Files |

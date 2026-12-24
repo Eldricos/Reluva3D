@@ -1,17 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What Murder on the Orient Express says of its progress, its achievements
-// earned by it, and the files fair play checks.
+// What each game says of its progress, Orient Express's achievements earned
+// by it, and the files fair play checks.
 //
 //   reluva-tests awe.unit.progress
 
 #include "common/achievements.h"
 #include "common/headless_system.h"
 #include "engines/achievement_sets.h"
+#include "engines/awe/attwn/progress.h"
+#include "engines/awe/game/play_files.h"
 #include "engines/awe/game/scene_page.h"
 #include "engines/awe/games.h"
-#include "engines/awe/motoe/play_files.h"
 #include "engines/awe/motoe/progress.h"
 #include "engines/registry.h"
 #include "tests/engines/awe/fixtures.h"
@@ -32,8 +33,8 @@ namespace {
 
 void testFacts() {
     GameState state;
-    auto fact = [&](const std::string &name) { return motoe::progressFact(state, name); };
-    for (const std::string &name : motoe::progressFacts())
+    auto fact = [&](const std::string &name) { return factValue(motoe::progressFacts(), state, name); };
+    for (const std::string &name : factNames(motoe::progressFacts()))
         CHECK(fact(name) == 0);
     CHECK(!fact("no.such-fact"));
 
@@ -69,6 +70,53 @@ void testFacts() {
     state.tags["failkiller"] = 1;
     state.tags["failheat"] = 1; // help taken, not an answer
     CHECK(fact("solution.reached") == 1 && fact("solution.mistakes") == 1);
+}
+
+void testAttwnFacts() {
+    GameState state;
+    const std::vector<ProgressFact> facts = attwn::progressFacts();
+    auto fact = [&](const std::string &name) { return factValue(facts, state, name); };
+    for (const std::string &name : factNames(facts))
+        CHECK(fact(name) == 0);
+
+    // The last film only plays in the last act, on the screen pulled down,
+    // by a bulb, with the home movie taken out.
+    state.act = "09a";
+    state.tags["projector_bulb"] = 0;
+    state.tags["projector_moviehello"] = 0;
+    CHECK(fact("story.act") == 91 && fact("machine.projector") == 1 && fact("story.finished") == 0);
+    state.act = "10b";
+    CHECK(fact("story.finished") == 1);
+    for (const char *stops : {"screenup", "projector_moviehome"}) {
+        state.tags[stops] = 0;
+        CHECK(fact("story.finished") == 0);
+        state.tags.erase(stops);
+    }
+
+    // Trust lost is no gift, nor is that of those who want nothing.
+    state.tags["suspicion_brent"] = 1;
+    state.tags["suspicion_wargrave"] = 0;
+    state.tags["suspicion_lombard"] = 1;
+    CHECK(fact("guests.gifts") == 1);
+
+    // Of two letters to Rogers, one is no invitation; nor is a book the
+    // notebook has no page for one of the seven.
+    state.tags["read_rogersletter"] = 0;
+    state.tags["read_rogersdelay"] = 0;
+    state.tags["read_bookbeekeep"] = 0;
+    state.tags["read_bookwarjust"] = 0;
+    CHECK(fact("evidence.invitations") == 1 && fact("evidence.books") == 1);
+
+    // Items count once used up too.
+    state.items = {{"cardoldbones", 2, 0}, {"cardtakeair", 4, 0}, {"medalertcard", 2, 0}, {"juiceglass", 4, 0}};
+    CHECK(fact("evidence.cards") == 2 && fact("machine.apple-press") == 1);
+
+    // Every tube in, but no wire yet.
+    for (const char *part : {"parlorradio_tube1", "parlorradio_tube2", "parlorradio_tube3", "parlorradio_power"})
+        state.tags[part] = 0;
+    CHECK(fact("machine.parlor-radio") == 0);
+    state.tags["parlorradio_wire"] = 0;
+    CHECK(fact("machine.parlor-radio") == 1);
 }
 
 void putFile(const std::filesystem::path &p, const std::vector<uint8_t> &data) {
@@ -190,7 +238,7 @@ void testPlayFiles(const std::filesystem::path &tmp) {
     auto filesOf = [](const std::filesystem::path &game) {
         std::unique_ptr<Archive> archive;
         CHECK(!openGameFiles(findGame("motoe"), game, archive));
-        return motoe::playFiles(*archive);
+        return playFiles(*archive);
     };
     makeInstall(tmp / "known");
     const auto known = filesOf(tmp / "known");
@@ -217,22 +265,22 @@ void testPlayFiles(const std::filesystem::path &tmp) {
           Reasons{sentence("story text")});
     CHECK(altered([](const auto &copy) { putFile(copy / "Cutscenes/more.ac1", {1}); }) == Reasons{sentence("scenes")});
 
-    // The engine's own reasons: the stand-in is no release's, and the other
-    // game hasn't been looked into.
+    // The engine's own reasons: the stand-in is no release's.
     GameTarget target;
     target.engineId = "awe";
     target.gameId = "motoe";
     target.path = tmp / "known";
     const MetaEngine &engine = *findEngine("awe");
     CHECK((engine.fairPlayProblems(target) == Reasons{sentence("scenes"), sentence("story text")}));
-    CHECK(engine.gameplayCapabilities("motoe").achievementFacts == motoe::progressFacts());
+    CHECK(engine.gameplayCapabilities("motoe").achievementFacts == factNames(motoe::progressFacts()));
     target.gameId = "attwn";
-    CHECK(engine.fairPlayProblems(target).size() == 1);
-    CHECK(engine.gameplayCapabilities("attwn").achievementFacts.empty());
-    CHECK(motoe::playReleases().size() == 1 && motoe::playReleases()[0].digests.size() == 2);
+    CHECK((engine.fairPlayProblems(target) == Reasons{sentence("scenes"), sentence("story text")}));
+    CHECK(engine.gameplayCapabilities("attwn").achievementFacts == factNames(attwn::progressFacts()));
+    CHECK(findGame("motoe")->playReleases.size() == 1 && findGame("motoe")->playReleases[0].digests.size() == 2);
 }
 
 const test::Suite kSuite("awe.unit.progress", {{"facts", [](const std::filesystem::path &) { testFacts(); }},
+                                               {"attwn facts", [](const std::filesystem::path &) { testAttwnFacts(); }},
                                                {"earning", testEarning},
                                                {"play files", testPlayFiles}});
 

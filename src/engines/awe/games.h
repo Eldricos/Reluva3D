@@ -5,14 +5,15 @@
 
 #include "common/archive.h"
 #include "common/detection.h"
+#include "common/play_files.h"
 #include "common/types.h"
 #include "engines/awe/formats/savegame.h"
+#include "engines/awe/game/progress.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
 #include <memory>
-#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -388,22 +389,19 @@ struct GameInfo {
     bool clock = false;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
-    /** What achievements are judged by: the facts' names, none if it tells of none, and a fact's value. */
-    ///@{
-    std::vector<std::string> facts = {};
-    std::optional<int64_t> (*fact)(const GameState &state, const std::string &name) = nullptr;
-    ///@}
-    DialogueTables dialogue;       ///< its dialogue tables' layout
-    DialogueRules talk;            ///< how its conversations go
-    LightingRules lighting;        ///< how its characters are lit
-    std::vector<GameFont> fonts;   ///< its fonts if its code sets them up; empty: text/fonts.txt's
-    DialogueBoxLayout dialogueBox; ///< how its dialogue box is drawn
-    GameSaves saves;               ///< its saved games' files
-    GameFlow flow;                 ///< how it starts, its acts and scenes
-    OptionsLayout options;         ///< its options screen
-    YesNoLayout yesNo;             ///< its yes/no popup
-    InventoryRules inventory;      ///< its items
-    SafeRules safe;                ///< its safe's puzzle screen
+    std::vector<ProgressFact> facts = {};       ///< what achievements are judged by; empty: it has none
+    std::vector<PlayRelease> playReleases = {}; ///< the releases whose play files (playFiles) are known
+    DialogueTables dialogue;                    ///< its dialogue tables' layout
+    DialogueRules talk;                         ///< how its conversations go
+    LightingRules lighting;                     ///< how its characters are lit
+    std::vector<GameFont> fonts;                ///< its fonts if its code sets them up; empty: text/fonts.txt's
+    DialogueBoxLayout dialogueBox;              ///< how its dialogue box is drawn
+    GameSaves saves;                            ///< its saved games' files
+    GameFlow flow;                              ///< how it starts, its acts and scenes
+    OptionsLayout options;                      ///< its options screen
+    YesNoLayout yesNo;                          ///< its yes/no popup
+    InventoryRules inventory;                   ///< its items
+    SafeRules safe;                             ///< its safe's puzzle screen
     /** Its own window over its scenes (the journal); null: none. */
     std::unique_ptr<GameOverlay> (*overlay)(OverlayHost &host) = nullptr;
     const char *exe = nullptr; ///< its executable, in the game's folder

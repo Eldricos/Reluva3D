@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/awe/motoe/play_files.h"
+#include "engines/awe/game/play_files.h"
 
 #include "common/fs.h"
 #include "common/md5.h"
@@ -10,7 +10,7 @@
 #include <map>
 #include <string>
 
-namespace reluva::awe::motoe {
+namespace reluva::awe {
 
 namespace {
 
@@ -18,12 +18,12 @@ enum Group { kScenes, kTextFiles, kGroupCount };
 
 // Which group `name`, in lower case, is of; kGroupCount: none.
 Group groupOf(const std::string &name) {
-    // The scenes ScenePage lists. The other, for And Then There Were None's
-    // .ac1, would be read here too.
+    // The scenes ScenePage lists, both games'.
     if (name.starts_with("locations/") || name.starts_with("cutscenes/") || name.starts_with("interface/scenes/"))
         return name.ends_with(".ac2") || name.ends_with(".ac1") ? kScenes : kGroupCount;
     // Subtitles and the list of fonts only change what's shown.
-    if (!name.starts_with("text/") || name.starts_with("text/movies/") || name == "text/fonts.txt")
+    if (!(name.starts_with("text/") || name.starts_with("dialogue/")) || name.starts_with("text/movies/") ||
+        name == "text/fonts.txt")
         return kGroupCount;
     return name.ends_with(".txt") || name.ends_with(".ac2") ? kTextFiles : kGroupCount;
 }
@@ -54,12 +54,4 @@ std::vector<PlayFiles> playFiles(const Archive &files) {
     return found;
 }
 
-const std::vector<PlayRelease> &playReleases() {
-    // As `reluva-tool awe play-files` prints them.
-    static const std::vector<PlayRelease> kReleases = {
-        {"English 1.0", {"447073c4a22bab49962431ff2068df47", "8600e9e0b38c2eb65f40689af4003ed6"}},
-    };
-    return kReleases;
-}
-
-} // namespace reluva::awe::motoe
+} // namespace reluva::awe

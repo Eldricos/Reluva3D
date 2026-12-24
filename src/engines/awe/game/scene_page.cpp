@@ -828,9 +828,9 @@ void ScenePage::newGame() {
 void ScenePage::judgeAchievements() {
     // A saved game's story is in place before its scene is: until it is,
     // the act is the last game's.
-    if (!_ctx.achievements || !_ctx.game || !_ctx.game->fact || !_playing || _restoring)
+    if (!_ctx.achievements || !_ctx.game || _ctx.game->facts.empty() || !_playing || _restoring)
         return;
-    _ctx.achievements->tick([this](const std::string &name) { return _ctx.game->fact(_state, name); });
+    _ctx.achievements->tick([this](const std::string &name) { return factValue(_ctx.game->facts, _state, name); });
 }
 
 void ScenePage::interruptAchievements() {
