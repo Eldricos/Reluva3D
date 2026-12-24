@@ -149,7 +149,10 @@ private:
     int _texturesUnwaited = 0;                        // made since the last wait for everything
     SDL_GPUFence *_frameFences[kFramesInFlight] = {}; // the last frames sent, by _frameIndex
     unsigned _frameIndex = 0;
-    SDL_GPUGraphicsPipeline *pipeline(const gfx::DrawState &state);
+    SDL_GPUGraphicsPipeline *pipeline(const gfx::DrawState &state, bool shaded);
+    // The rest of draw() for one with a Shading, its pipeline and mesh bound;
+    // `blendSrc` and `blendDst` as FragmentUniforms::blend has them.
+    void drawShaded(const gfx::DrawCall &call, float blendSrc, float blendDst);
 
     SDL_GPUDevice *_device;
     SDL_Renderer *_renderer;
@@ -197,6 +200,8 @@ private:
     gfx::MeshId _screenQuad = 0;
     SDL_GPUShader *_vertexShader = nullptr;
     SDL_GPUShader *_fragmentShader = nullptr;
+    SDL_GPUShader *_shadingVertexShader = nullptr;
+    SDL_GPUShader *_shadingFragmentShader = nullptr;
     SDL_GPUSampler *_samplers[32] = {}; // by clamp | mipmaps << 1 | nearest << 2 | mipNearest << 3 | anisotropic << 4
     std::unordered_map<uint32_t, SDL_GPUGraphicsPipeline *> _pipelines; // by packed DrawState and pass
     std::unordered_map<gfx::TextureId, Texture> _textures;

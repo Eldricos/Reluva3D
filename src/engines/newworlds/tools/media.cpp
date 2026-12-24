@@ -7,27 +7,57 @@
 
 #include "audio/decode.h"
 #include "audio/wav.h"
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/fif.h"
-#include "engines/newworlds/model_textures.h"
+#include "common/system.h"
+#include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/formats/exe_image.h"
+#include "engines/newworlds/formats/exe_tables.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/render/ground_textures.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/savestate.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/x86_calls.h"
+#include "graphics/font.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <memory>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace {
 
 using namespace reluva::tool;
+using reluva::newworlds::bytes::asFloat;
 
 int cmdWavInfo(int argc, char **argv) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds wav-info <file.wav | file.mp3 | file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool wav-info <file.wav | file.mp3 | file.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
@@ -45,7 +75,7 @@ int cmdWavInfo(int argc, char **argv) {
     const std::string path = argv[2];
     if (path.size() > 4 && path.compare(path.size() - 4, 4, ".cat") == 0) {
         nw::CatArchive cat;
-        if (reluva::Error err = cat.open(path)) {
+        if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(path))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -81,35 +111,9 @@ int cmdWavInfo(int argc, char **argv) {
     return describe(path, data) ? 0 : 1;
 }
 
-int cmdWavDecode(int argc, char **argv) {
-    if (argc != 4) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds wav-decode <in.wav | in.mp3> <out.wav>\n");
-        return 2;
-    }
-    std::vector<uint8_t> data;
-    if (!readFile(argv[2], data)) {
-        std::fprintf(stderr, "cannot open %s\n", argv[2]);
-        return 1;
-    }
-    reluva::audio::Sound s;
-    if (reluva::Error err = reluva::audio::decodeSound(data, s)) {
-        std::fprintf(stderr, "%s\n", err.message.c_str());
-        return 1;
-    }
-    const std::vector<uint8_t> out = reluva::audio::encodePcmWav(s);
-    std::ofstream f(argv[3], std::ios::binary);
-    f.write(reinterpret_cast<const char *>(out.data()), std::streamsize(out.size()));
-    if (!f) {
-        std::fprintf(stderr, "cannot write %s\n", argv[3]);
-        return 1;
-    }
-    std::printf("%zu frames at %d Hz written to %s\n", s.frames(), s.rate, argv[3]);
-    return 0;
-}
-
 int cmdFifInfo(int argc, char **argv) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds fif-info <file.fif | file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool fif-info <file.fif | file.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
@@ -128,7 +132,7 @@ int cmdFifInfo(int argc, char **argv) {
     const std::string path = argv[2];
     if (path.size() > 4 && path.compare(path.size() - 4, 4, ".cat") == 0) {
         auto cat = std::make_unique<nw::CatArchive>();
-        if (reluva::Error err = cat->open(path)) {
+        if (reluva::Error err = cat->open(reluva::newworlds::fs::fromUtf8(path))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -158,6 +162,32 @@ int cmdFifInfo(int argc, char **argv) {
         std::printf("  %3u %c  x %3d y %3d  %2d x %2d%s\n", code, code < 127 ? char(code) : ' ', g.x, g.y, g.width,
                     g.height, g.height ? "" : "  (none)");
     }
+    return 0;
+}
+
+int cmdWavDecode(int argc, char **argv) {
+    if (argc != 4) {
+        std::fprintf(stderr, "usage: reluva-tool wav-decode <in.wav | in.mp3> <out.wav>\n");
+        return 2;
+    }
+    std::vector<uint8_t> data;
+    if (!readFile(argv[2], data)) {
+        std::fprintf(stderr, "cannot open %s\n", argv[2]);
+        return 1;
+    }
+    reluva::audio::Sound s;
+    if (reluva::Error err = reluva::audio::decodeSound(data, s)) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    const std::vector<uint8_t> out = reluva::audio::encodePcmWav(s);
+    std::ofstream f(reluva::newworlds::fs::fromUtf8(argv[3]), std::ios::binary);
+    f.write(reinterpret_cast<const char *>(out.data()), std::streamsize(out.size()));
+    if (!f) {
+        std::fprintf(stderr, "cannot write %s\n", argv[3]);
+        return 1;
+    }
+    std::printf("%zu frames at %d Hz written to %s\n", s.frames(), s.rate, argv[3]);
     return 0;
 }
 

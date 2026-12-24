@@ -1,42 +1,49 @@
-# Unconfirmed items (Star Trek: New Worlds)
+# Star Trek: New Worlds: unconfirmed items
 
-What Reluva does that hasn't been checked against the running game. Most of
-it is listed where it belongs, in each page's open questions; this page
-gathers them. [vm-checklist.md](vm-checklist.md) says what to collect in the
-game to settle them.
+What Reluva does that hasn't been checked against the running original.
+Each page's open questions say more; the dated notes in
+[research/](research/README.md) say what was traced and recorded when.
 
-## Guessed or by eye
+## Read from the code, not seen running
 
-- **The play layer's figures** (speeds, camera distances, build times,
-  costs, power, mining, refining, crew growth): each placeholder and its
-  source is in [game.md](game.md#placeholders).
-- **The starting units:** four of the side's ground scouts. Every recorded
-  colony starts with four vehicles of one kind; which kind isn't known
-  ([game.md](game.md#whats-modelled)).
-- **Construction:** how many construction bees the game sends, and whether
-  they come from the construction yard; whether the game forbids building on
-  deposits ([game.md](game.md#the-colony)).
-- **Mining:** which ore makes which material ([game.md](game.md#the-colony),
-  [gmf.md](gmf.md#open-questions)).
+- **Most of play's rules** are traced in `STNW.exe` and checked against a
+  recording only where a recording shows them: each system page marks
+  which ([systems/](systems/)).
+- **Where the code and a recording disagree:** the burst's last pulse
+  ([combat.md](systems/combat.md#open-questions)) and the construction
+  bee's climb's end ([research/traces-2026-11-21.md](research/traces-2026-11-21.md)),
+  both left open.
 
-## Inferred, not seen
+## Seen running, not traced in the code
 
-- **Mission script blocks the recordings didn't show** (a fail never
-  reached, a message the panel hid) are inferred from the objective and
-  fail strings, and marked "(inferred)" in the scripts
-  ([mission-scripts.md](mission-scripts.md#how-far-they-go)).
-- **The starting colonies' layouts** ([colony.md](colony.md)).
+- **How fast the bees carry ore** (about 2 t a second from each mine, from
+  the training missions' timings) ([economy.md](systems/economy.md#still-open)).
+- **The recordings' extra cycle a face** in construction, which the code
+  read doesn't explain ([construction.md](systems/construction.md#construction)).
+- **Map positions** are eighths of a block, row first, as the mines
+  reported exhausted showed ([gmf.md](formats/gmf.md#map-positions-in-the-game)).
+- **The six ores' deposit kinds** as the Tricorder named them in the
+  Romulan recordings; magnesite's only partly read
+  ([gmf.md](formats/gmf.md#resource-deposits)).
 
-## Open questions in the format pages
+## Inferred
 
-| Page | About |
-|---|---|
-| [arf.md](arf.md#open-questions) | Animation speed; whether `walk` loops |
-| [cat.md](cat.md#open-questions) | An unknown table field; the `0x00` containers |
-| [fif.md](fif.md#open-questions) | The size field; which interface uses which font |
-| [geo.md](geo.md#open-questions) | What parts are for; several header and corner fields; terrain grids |
-| [gmf.md](gmf.md#open-questions) | Ground textures, terrain codes, tile flags, walls between levels |
-| [lbp.md](lbp.md#open-questions) | Padded images, other format values, sprite sheet frames |
-| [mdl.md](mdl.md#open-questions) | Turret speeds and limits; records around the pose and states |
-| [media.md](media.md#open-questions) | Each briefing's pages and views; which line is which |
-| [stb.md](stb.md#open-questions) | How the game picks a mission's strings; what `~` does |
+- **The terrain codes as heights:** the tile reader skips them, so what
+  the game uses them for isn't known ([gmf.md](formats/gmf.md#terrain-codes)).
+- **The font blend** by each pixel's brightness; the game's isn't traced
+  ([fif.md](formats/fif.md#in-reluva)).
+
+## Guessed
+
+- **`.mmb`'s second byte** as the number of levels ([lbp.md](formats/lbp.md#texture-sets)).
+- **`ksmile_m.lbp`** as an unused test sprite ([lbp.md](formats/lbp.md#colour-keyed-textures)).
+
+## Settled
+
+- **2026-11 to 2026-12:** the placeholders of the first play layer, the
+  starting colonies placed from recordings, the tile numbering fitted by
+  hand, and the interface drawn from recordings were all replaced by the
+  exe's own tables and code; what they were is kept in
+  [research/game.md](research/game.md), [research/colony.md](research/colony.md),
+  [research/map-tile-fit.md](research/map-tile-fit.md) and
+  [research/interface-from-recordings.md](research/interface-from-recordings.md).
