@@ -42,12 +42,22 @@ has called them.
 
 ### Its CDs
 
-Each time it needs a CD it calls one check (`0x52c730`), its argument 0
-for CD 1 or anything else for CD 2. The check opens `DISK1.ID`, at the
+CD 1 has the speech and movies of the prologue and of joining the
+Rebellion, missions 0 to 8; CD 2 those of the battles. The program calls
+one check (`0x52c730`), its argument 0 for CD 1 or anything else for
+CD 2. The check opens `DISK1.ID`, at the
 CD's root or in `ALLIANCE`, or `DISK2.ID`, then
 `WAVE/REBEL_PILOT1/A0P1001.WAV`, and answers whether both were there
-*(from the code)*. Reluva jumps from its start to code of its own that
-puts that CD in the drive, so the game never asks a player to change it.
+*(from the code)*. It's called for two reasons:
+
+- **To have the CD a mission needs**, asking the player for it if it
+  isn't there (`0x5206d0`, `0x523cc7`, `0x56dc5d`, `0x57669c`). Reluva
+  jumps from the check's start to code of its own that puts that CD in
+  the drive, so the game never asks.
+- **To see which CD is there**, first CD 1, then CD 2, as the front end
+  begins, at the start and after each flight (`0x55b24d`), and before
+  each flight (`0x574b40`). The CD is left as it is, or the battles would
+  be flown without their speech.
 
 ### Drawing
 
@@ -109,8 +119,8 @@ found again the next time, the first mission launched and flown by mouse
 and by arrow keys, a skirmish, a pause of five seconds, and the game's
 menu in flight. Run by `host` on an import of both CDs, the front end works, and the campaign's
 first mission and a skirmish are flown at 25 to 31 frames a second by the
-software renderer, on a 4-core Linux machine. The mission was started with
-CD 2 in the drive: the check asked for CD 1, and found it.
+software renderer, on a 4-core Linux machine. Each of the campaign's 53
+missions was launched and flown for about half a minute by `play`.
 
 `play -gpu` draws on the graphics card, and `-set` sets any of the
 launcher's options.
@@ -139,6 +149,4 @@ the game draws by its own settings.
 ## Open questions
 
 - Whether Direct3D's picture is darker than software's in the original too.
-- When it asks for CD 2: only the drive's change to it was checked, not a
-  battle that needs it.
 - Whether its timing is the original's: nothing was compared with it.

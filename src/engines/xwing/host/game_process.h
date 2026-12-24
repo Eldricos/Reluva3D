@@ -49,7 +49,7 @@ public:
     /**
      * Loads the program and TGSMUSH.DLL from the install, and runs the
      * DLL's start-up. Where the program is release 1.0, its CD check puts
-     * the CD it asks for in drive D (insertCd).
+     * the CD it wants in drive D (insertCd).
      */
     Error load();
     /** Puts CD `number` (1 or 2) in drive D; false if it wasn't found. */

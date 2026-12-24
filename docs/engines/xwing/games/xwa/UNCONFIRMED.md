@@ -6,8 +6,7 @@ running original.
 
 ## Read from the code, not seen running
 
-- **CD 2 put in the drive as a battle asks for it.** The check that asks
-  is the one CD 1 comes by; flying battle 1 settles it.
+None yet.
 
 ## Seen running, not traced in the code
 
@@ -38,6 +37,10 @@ None yet.
 
 ## Settled
 
+- **CD 2 is put in the drive as a battle asks for it:** battle 1's first
+  mission opens the speech of its briefing and of its flight, which only
+  CD 2 has, and the game never asks for a disc (December 2026,
+  `xwing.gamedata.campaign`).
 - **White surfaces through Direct3D** came from the emulator: a texture
   set again after a draw without one was left out, once a program had
   chosen how textures blend. The textures' size had no part in it, as

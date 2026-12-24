@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <algorithm>
 #include <chrono>
 #include <system_error>
 #include <utility>
@@ -27,6 +28,10 @@ constexpr std::array<const char *, size_t(kCdCount)> kCdLabels = {"XWA__DISK_1",
 // CD 1, else CD 2: it opens that CD's DISK1.ID or DISK2.ID and a voice.
 constexpr uint32_t kCdCheck = 0x52c730;
 constexpr std::array<uint8_t, 5> kCdCheckStart = {0xa0, 0x77, 0xee, 0xa9, 0x00};
+// Where the check returns to when it only asks which CD is there, first
+// about CD 1, then about CD 2: the CD stays the one it is. As the front
+// end begins, and before each flight; elsewhere it wants the CD it names.
+constexpr std::array<uint32_t, 6> kCdLooks = {0x55b252, 0x55b26f, 0x55b296, 0x55b2ab, 0x574b45, 0x574b60};
 
 // The routine that reads the joystick for a frame of flight, release 1.0's,
 // and its first instruction, mov eax, [whether there's a joystick].
@@ -151,7 +156,10 @@ Error GameProcess::load() {
         return e;
     // At the check, its argument follows the return address the trampoline
     // was reached with.
-    hook(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) { insertCd(cpu.arg(1) ? 2 : 1); });
+    hook(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) {
+        if (std::find(kCdLooks.begin(), kCdLooks.end(), cpu.arg(0)) == kCdLooks.end())
+            insertCd(cpu.arg(1) ? 2 : 1);
+    });
     _release10 = hook(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
     if (_across)
         hook(kSizeChosen, kSizeChosenStart, "flight size", [this](x86::Cpu &cpu) {

@@ -21,6 +21,8 @@
 #            (xwing movies -all)
 #   mission  the game's program run in the emulator (xwing host): a pilot
 #            made, and the campaign's first mission launched and flown
+#   campaign the same, for battle 1's first mission, by a pilot standing
+#            there (xwing pilot): its speech is on CD 2
 #   skirmish the same, for a skirmish
 #
 # A command that fails fails the step. The records, in
@@ -54,10 +56,23 @@ set(new_pilot "2:r,3:enter")
 # whose loading goes on as it plays, nor their lists, a wingman's voice
 # being chosen by chance, nor how many frames it drew, but
 # whether it drew any.
+# With a mission's number after them, by a pilot standing at it, made in a
+# shorter run before.
 function(record_host keys)
     set(out "${OUTPUT}/${STEP}")
     file(REMOVE_RECURSE "${out}/write")
     file(MAKE_DIRECTORY "${out}/write")
+    if(ARGC GREATER 1)
+        run_tool(log xwing host "${game_dir}" -seconds 7 -pad -write "${out}/write" -keys "${new_pilot}")
+        file(GLOB pilots "${out}/write/*.plt")
+        list(LENGTH pilots count)
+        if(NOT count EQUAL 1)
+            message(FATAL_ERROR "No pilot was made in 7 seconds:\n${log}")
+        endif()
+        run_tool(log xwing pilot "${pilots}" "${ARGV1}" "${pilots}")
+        # What the game writes as it's left, to know its last pilot by.
+        file(WRITE "${out}/write/config.cfg" "lastpilot r\n")
+    endif()
     run_tool(log xwing host "${game_dir}" -seconds 40 -pad -files -write "${out}/write" -keys "${keys}")
     file(REMOVE_RECURSE "${out}/write")
     file(WRITE "${out}/host.txt" "${log}")
@@ -82,6 +97,9 @@ function(record_host keys)
     if(NOT CMAKE_MATCH_1 GREATER 100)
         message(FATAL_ERROR "The game drew ${CMAKE_MATCH_1} frames (see ${out}/host.txt)")
     endif()
+    if(NOT names MATCHES "\\.tie")
+        message(FATAL_ERROR "No mission was launched (see ${out}/host.txt)")
+    endif()
     set(record "${record}host: ${sum} | ${files} files opened\nopened:${names}\n" PARENT_SCOPE)
 endfunction()
 
@@ -94,6 +112,12 @@ elseif(STEP STREQUAL "movies")
     record_run(movies "BATTLE7D\\.SNM" xwing movies "${game_dir}" -all)
 elseif(STEP STREQUAL "mission")
     record_host("${new_pilot},5:click170x340,9:click170x200,11:enter,13:click554x461,25:space")
+elseif(STEP STREQUAL "campaign")
+    record_host("3:enter,6:click330x200,10:click554x461,14:click554x461,18:click554x461,26:space" 9)
+    file(STRINGS "${OUTPUT}/${STEP}/host.txt" speech REGEX "MissionVoice.B1m1.M010101\\.wav$")
+    if(NOT speech)
+        message(FATAL_ERROR "Its speech wasn't found: CD 2 isn't in the drive in flight")
+    endif()
 elseif(STEP STREQUAL "skirmish")
     record_host("${new_pilot},5:click60x260,8:click320x160,10:enter,13:click554x461,25:space")
 else()
