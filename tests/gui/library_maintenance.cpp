@@ -401,13 +401,13 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
+        {"stacademy", "stacademy", Group::kLimited},
         {"nfs", "nfs3", Group::kSynced},
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
         // Not playable yet, or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
-        {"stacademy", "stacademy", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
         {"testbed", "testbed", Group::kUnreviewed},
     };

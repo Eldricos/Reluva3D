@@ -1,0 +1,409 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// reluva-tool stacademy run: the game played as the engine plays it
+// (host/player.h), with no window, by a script, on a clock of its own: the
+// program's time is counted from the instructions it runs, so a script does
+// the same however fast this machine is
+// (docs/engines/stacademy/systems/running.md).
+
+#include "audio/mixer.h"
+#include "common/stream.h"
+#include "devtools/tool.h"
+#include "engines/stacademy/host/game_process.h"
+#include "engines/stacademy/host/player.h"
+#include "image/image.h"
+
+#include <algorithm>
+#include <atomic>
+#include <chrono>
+#include <cstdio>
+#include <cstdlib>
+#include <deque>
+#include <fstream>
+#include <iostream>
+#include <memory>
+#include <sstream>
+#include <string>
+#include <thread>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::stacademy;
+
+constexpr int kRate = 22050;
+// About what a Pentium of 1997 ran.
+constexpr uint64_t kInstructionsPerMs = 100000;
+
+constexpr const char *kPadName = "Gamepad";
+
+constexpr const char *kUsage = "usage: \"reluva-tool help stacademy run\" says how\n";
+
+struct KeyName {
+    const char *name;
+    uint32_t key;
+};
+constexpr KeyName kKeyNames[] = {
+    {"return", key::kReturn},
+    {"escape", key::kEscape},
+    {"space", key::kSpace},
+    {"tab", key::kTab},
+    {"up", key::kUp},
+    {"down", key::kDown},
+    {"left", key::kLeft},
+    {"right", key::kRight},
+    {"insert", key::kInsert},
+    {"backspace", key::kBackspace},
+    {"delete", key::kDelete},
+    {"home", key::kHome},
+    {"end", key::kEnd},
+    {"pageup", key::kPageUp},
+    {"pagedown", key::kPageDown},
+    {"shift", key::kLShift},
+    {"ctrl", key::kLCtrl},
+    {"alt", key::kLAlt},
+    {"kp+", key::kKpPlus},
+    {"kp-", key::kKpMinus},
+    {"kp*", key::kKpMultiply},
+    {"kp/", key::kKpDivide},
+    {"kpenter", key::kKpEnter},
+    {"kp.", key::kKpPeriod},
+};
+
+// A key by its name above, "f1" to "f12", "kp0" to "kp9", or its character; 0 for none.
+uint32_t keyNamed(const std::string &name) {
+    for (const KeyName &k : kKeyNames)
+        if (name == k.name)
+            return k.key;
+    if (name.size() == 1)
+        return uint32_t(uint8_t(name[0] >= 'A' && name[0] <= 'Z' ? name[0] - 'A' + 'a' : name[0]));
+    if (name.size() > 1 && name[0] == 'f')
+        if (const int n = std::atoi(name.c_str() + 1); n >= 1 && n <= 12)
+            return key::kF1 + uint32_t(n - 1);
+    if (name.size() == 3 && name.compare(0, 2, "kp") == 0 && name[2] >= '0' && name[2] <= '9')
+        return key::kKp0 + uint32_t(name[2] - '0');
+    return 0;
+}
+
+// 16-bit stereo samples at kRate as a WAVE file.
+std::vector<uint8_t> waveFile(const std::vector<int16_t> &samples) {
+    std::vector<uint8_t> out;
+    const auto text = [&out](const char *s) { out.insert(out.end(), s, s + 4); };
+    const auto put = [&out](uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            out.push_back(uint8_t(v >> (8 * i)));
+    };
+    const auto bytes = uint32_t(samples.size() * 2);
+    text("RIFF");
+    put(36 + bytes, 4);
+    text("WAVE");
+    text("fmt ");
+    put(16, 4);
+    put(1, 2); // PCM
+    put(2, 2);
+    put(kRate, 4);
+    put(kRate * 4, 4);
+    put(4, 2);
+    put(16, 2);
+    text("data");
+    put(bytes, 4);
+    for (const int16_t v : samples)
+        put(uint16_t(v), 2);
+    return out;
+}
+
+Event keyEvent(uint32_t key, bool down) {
+    Event ev;
+    ev.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+    ev.key = key;
+    return ev;
+}
+
+Event buttonEvent(MouseButton button, bool down) {
+    Event ev;
+    ev.type = down ? EventType::kMouseDown : EventType::kMouseUp;
+    ev.button = button;
+    return ev;
+}
+
+Event moveEvent(float x, float y) {
+    Event ev;
+    ev.type = EventType::kMouseMove;
+    ev.moveX = x;
+    ev.moveY = y;
+    return ev;
+}
+
+// A script played: each line is a wait in the program's seconds, then what
+// to do. A line is read when its turn comes, so what to do next can be
+// chosen from the pictures when the script is typed or piped.
+class Script {
+public:
+    Script(std::istream &in, Player &player, std::string shots) : _in(in), _player(player), _shots(std::move(shots)) {}
+
+    // Does what's due at the program's `ms`. False once the script is over.
+    bool turn(uint32_t ms, const Picture &picture, GameProcess *game) {
+        while (true) {
+            while (!_actions.empty() && _actions.front().at <= ms) {
+                if (_actions.front().isEvent)
+                    _player.input(_actions.front().event);
+                else
+                    command(_actions.front().words, ms, picture, game);
+                _actions.pop_front();
+            }
+            if (!_actions.empty())
+                return !_failed;
+            if (_failed || !readLine(ms))
+                return false;
+        }
+    }
+    bool failed() const { return _failed; }
+
+private:
+    struct Action {
+        uint32_t at = 0;
+        bool isEvent = false;
+        Event event;
+        std::vector<std::string> words;
+    };
+
+    void add(const Event &event, uint32_t after) {
+        _end += after;
+        _actions.push_back({_end, true, event, {}});
+    }
+
+    bool fail(const std::string &why) {
+        std::fprintf(stderr, "%s\n", why.c_str());
+        _failed = true;
+        return false;
+    }
+
+    bool readLine(uint32_t ms) {
+        std::string line;
+        std::vector<std::string> words;
+        while (words.empty()) {
+            if (!std::getline(_in, line))
+                return false;
+            std::istringstream in(line.substr(0, line.find('#')));
+            for (std::string w; in >> w;)
+                words.push_back(w);
+        }
+        _end = std::max(_end, ms) + uint32_t(std::atof(words[0].c_str()) * 1000);
+        words.erase(words.begin());
+        if (words.empty())
+            words.emplace_back("wait");
+        return plan(words, line);
+    }
+
+    // A line's actions, with the time a hand would take between them.
+    bool plan(const std::vector<std::string> &words, const std::string &line) {
+        const std::string &what = words[0];
+        const auto number = [&](size_t i) { return i < words.size() ? float(std::atof(words[i].c_str())) : 0.0f; };
+        if (what == "key" || what == "down" || what == "up") {
+            const uint32_t key = words.size() > 1 ? keyNamed(words[1]) : 0;
+            if (!key)
+                return fail("no such key: " + line);
+            if (what != "up")
+                add(keyEvent(key, true), 0);
+            if (what != "down")
+                add(keyEvent(key, false), what == "key" ? 100 : 0);
+        } else if (what == "type") {
+            for (size_t i = 1; i < words.size(); ++i)
+                for (char c : (i > 1 ? " " : "") + words[i]) {
+                    const uint32_t key = keyNamed(std::string(1, c));
+                    add(keyEvent(key, true), 50);
+                    add(keyEvent(key, false), 50);
+                }
+        } else if (what == "by") {
+            add(moveEvent(number(1), number(2)), 0);
+        } else if (what == "move" || what == "click" || what == "rightclick") {
+            // The program only hears movement: its pointer is sent to its
+            // top left corner first, and from there.
+            if (words.size() > 2) {
+                add(moveEvent(-4000, -4000), 0);
+                add(moveEvent(number(1), number(2)), 200);
+            }
+            const MouseButton button = what == "click" ? MouseButton::kLeft : MouseButton::kRight;
+            if (what != "move") {
+                add(buttonEvent(button, true), 300);
+                add(buttonEvent(button, false), 150);
+            }
+        } else if (what == "pad") {
+            _actions.push_back({_end, false, {}, words});
+        } else if (what == "press" || what == "release") {
+            add(buttonEvent(MouseButton::kLeft, what == "press"), 0);
+        } else if (what == "shot" || what == "peek" || what == "say" || what == "calls" || what == "wait") {
+            _actions.push_back({_end, false, {}, words});
+        } else {
+            return fail("unknown command: " + line);
+        }
+        return true;
+    }
+
+    void command(const std::vector<std::string> &words, uint32_t ms, const Picture &picture, GameProcess *game) {
+        const double seconds = ms / 1000.0;
+        if (words[0] == "shot") {
+            image::Image shot;
+            shot.w = picture.width;
+            shot.h = picture.height;
+            shot.rgba.reserve(picture.pixels.size() * 4);
+            for (const uint32_t v : picture.pixels)
+                shot.rgba.insert(shot.rgba.end(), {uint8_t(v >> 16), uint8_t(v >> 8), uint8_t(v), 255});
+            const std::string name = words.size() > 1 ? words[1] : std::to_string(ms);
+            const auto file = std::filesystem::path(_shots) / (name + ".png");
+            if (!writeFile(file, image::encodePng(shot)))
+                fail("can't write " + file.string());
+            std::printf("%.2f saved %s, %d x %d\n", seconds, name.c_str(), picture.width, picture.height);
+        } else if (words[0] == "peek" && game && words.size() > 1) {
+            const uint32_t address = uint32_t(std::strtoul(words[1].c_str(), nullptr, 16));
+            const uint32_t count = words.size() > 2 ? uint32_t(std::atoi(words[2].c_str())) : 1;
+            std::printf("%.2f %08x:", seconds, address);
+            for (uint32_t i = 0; i < count && game->cpu().valid(address + 4 * i, 4); ++i)
+                std::printf(" %08x", game->cpu().read32(address + 4 * i));
+            std::printf("\n");
+        } else if (words[0] == "pad") {
+            GamepadState pad;
+            pad.name = kPadName;
+            for (size_t i = 1; i < words.size() && i < 3; ++i)
+                pad.axes[i - 1] = float(std::atof(words[i].c_str()));
+            if (words.size() > 3)
+                pad.buttons = uint32_t(std::strtoul(words[3].c_str(), nullptr, 16));
+            _player.gamepad(0, &pad);
+        } else if (words[0] == "calls" && game) {
+            auto left = std::make_shared<int>(words.size() > 1 ? std::atoi(words[1].c_str()) : 100);
+            const std::string wanted = words.size() > 2 ? words[2] : "";
+            game->cpu().nativeTrace = [left, game, wanted](x86::Cpu &, const std::string &name) {
+                if (*left <= 0 || name.find(wanted) == std::string::npos)
+                    return;
+                --*left;
+                std::printf("%.3f [call] %s\n", game->process().milliseconds() / 1000.0, name.c_str());
+            };
+        } else if (words[0] == "say") {
+            std::printf("%.2f", seconds);
+            for (size_t i = 1; i < words.size(); ++i)
+                std::printf(" %s", words[i].c_str());
+            std::printf(", CD %d in the drive\n", game ? game->discInDrive() : 0);
+        }
+    }
+
+    std::istream &_in;
+    Player &_player;
+    std::string _shots;
+    std::deque<Action> _actions;
+    uint32_t _end = 0; // when the last action read is due
+    bool _failed = false;
+};
+
+int cmdRun(int argc, char **argv) {
+    if (argc < 4) {
+        std::fputs(kUsage, stderr);
+        return 2;
+    }
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+    std::string saveDir;
+    std::string shots = ".";
+    std::string wavFile;
+    bool files = false;
+    bool pad = false;
+    uint64_t speed = kInstructionsPerMs;
+    for (int a = 4; a < argc; ++a) {
+        const std::string arg = argv[a];
+        if (arg == "-files") {
+            files = true;
+        } else if (arg == "-pad") {
+            pad = true;
+        } else if (a + 1 == argc) {
+            std::fputs(kUsage, stderr);
+            return 2;
+        } else if (arg == "-save") {
+            saveDir = argv[++a];
+        } else if (arg == "-shots") {
+            shots = argv[++a];
+        } else if (arg == "-wav") {
+            wavFile = argv[++a];
+        } else if (arg == "-speed") {
+            speed = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
+        } else {
+            std::fprintf(stderr, "unknown option %s\n", arg.c_str());
+            return 2;
+        }
+    }
+    std::ifstream file;
+    const std::string scriptName = argv[3];
+    if (scriptName != "-") {
+        file.open(scriptName);
+        if (!file) {
+            std::fprintf(stderr, "can't read %s\n", scriptName.c_str());
+            return 1;
+        }
+    }
+
+    audio::Mixer mixer(kRate);
+    std::vector<int16_t> sound;
+    uint64_t mixed = 0;
+    int loudest = 0;
+    GameProcess *game = nullptr;
+    Player player(argv[2], saveDir, &mixer);
+    Script script(scriptName == "-" ? std::cin : file, player, shots);
+    player.setFixedClock(speed);
+    std::atomic<uint32_t> programMs{0};
+    player.setSetup([&](GameProcess &g) {
+        game = &g;
+        g.process().output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
+        if (files)
+            g.process().fileOpened = [&g](const std::string &path, bool found) {
+                std::printf("%.2f [file] %s%s\n", g.process().milliseconds() / 1000.0, path.c_str(),
+                            found ? "" : " (not found)");
+            };
+    });
+    player.setOnTurn([&](uint32_t ms, const Picture &picture) {
+        programMs = ms;
+        // The sound, mixed as the program's time goes by.
+        const uint64_t due = uint64_t(ms) * kRate / 1000;
+        if (due > mixed) {
+            std::vector<int16_t> part(size_t(due - mixed) * 2);
+            mixer.mix(part.data(), int(due - mixed));
+            mixed = due;
+            for (const int16_t v : part)
+                loudest = std::max(loudest, std::abs(int(v)));
+            if (!wavFile.empty())
+                sound.insert(sound.end(), part.begin(), part.end());
+        }
+        return script.turn(ms, picture, game);
+    });
+    // There from the start, when the program looks for one.
+    if (pad) {
+        GamepadState centred;
+        centred.name = kPadName;
+        player.gamepad(0, &centred);
+    }
+    player.start();
+    bool ended = false;
+    std::string error;
+    while (!player.finished(ended, error))
+        std::this_thread::sleep_for(std::chrono::milliseconds(10));
+    std::printf("%s after %.2f s of the program's, loudest sample %d%s%s\n", ended ? "the game exited" : "stopped",
+                programMs / 1000.0, loudest, error.empty() ? "" : ": ", error.c_str());
+    if (!wavFile.empty() && !writeFile(wavFile, waveFile(sound))) {
+        std::fprintf(stderr, "can't write %s\n", wavFile.c_str());
+        return 1;
+    }
+    return error.empty() && !script.failed() ? 0 : 1;
+}
+
+const reluva::tool::Commands
+    kCommands("stacademy",
+              {
+                  {"run",
+                   "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
+                   "[-files] [-pad] [-speed instructions-per-ms]",
+                   "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
+                   "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
+                   "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "
+                   "say text or wait",
+                   cmdRun},
+              });
+
+} // namespace

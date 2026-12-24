@@ -1346,10 +1346,11 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
+| Starfleet Academy (hosted) | Limited | its Settings' Keyboard page sets its keys, kept in custom.kbf; no Game Controls yet, so nothing to keep in step |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-New Worlds is viewer-only, Starfleet Academy can't be played yet and the
-testbed is diagnostic: none has a group.
+New Worlds is viewer-only and the testbed is diagnostic: neither has a
+group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

@@ -29,6 +29,13 @@ extended. The facts themselves are on their pages, each with its source.
 A published layout is a starting point: it counts once a reader made from
 it has read every one of this game's files.
 
+What the program does is first seen in a scripted run
+(`reluva-tool stacademy run`), with the files it opens (`-files`) and the
+Windows functions it calls (`calls`), then found in its disassembly. A
+later part of the story is reached by altering a copy of a saved game: it
+holds the scripts' variables by name (`currentNode`, `nextSpaceMission`),
+each number just before its name.
+
 ## The tools
 
 `reluva-tool help stacademy` lists the engine's commands
@@ -36,5 +43,5 @@ it has read every one of this game's files.
 
 ## Working files not included
 
-The scratch archive reader and emulator host the first survey was made
-with: the engine's own replace them as they're written.
+The scratch archive reader the first survey was made with: the engine's
+own replaces it when it's written.

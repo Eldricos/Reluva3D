@@ -8,8 +8,8 @@
 //
 //   reluva-tests stacademy.engine [--update]
 //
-// The game can't be run yet: add steps as it can, then --update and review
-// the record.
+// The program's running is tested by unit/host.cpp and, with the game's
+// files, by gamedata.cmake.
 
 #include "engines/registry.h"
 

@@ -8,22 +8,30 @@ Engine id `stacademy`, in `src/engines/stacademy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Imported and checked; not yet playable |
+| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; no mission played to its end yet |
 
 Another release is taken as *unknown release*, by its files' names.
 
 ## Where it stands
 
-The game is recognised, imported from its CDs, and its files checked. It
-can't be started yet. The plan is in [PLAN.md](PLAN.md).
+The game's own program runs in Reluva's
+[x86 emulator](../../common/x86/README.md): the films, the menus and
+settings, saving and loading, and the first mission's bridge, flight and
+fighting, with sound. The CDs change by themselves. That much was seen in
+scripted runs; no mission has been played to its end yet, and there is no
+network play. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
 **Import Game…** with any of the five CDs, a copy of one, its image, or a
 folder holding all of these; **Add Another CD…** adds the others. It needs
 2.6 GB. **Add Game…** takes only a folder that has the CDs' files too
-([systems/game-files.md](systems/game-files.md)). There is nothing to play
-yet.
+([systems/game-files.md](systems/game-files.md)).
+
+**Start** plays it. The game's own Settings menu has its keys (Keyboard)
+and turns on a controller (Controls: *Use Joystick*, then the stick to the
+corners and centre as it asks, a button pressed at each). Pause/Break
+pauses, if Manual Pause is on in the game's settings in the launcher.
 
 ## This folder
 
@@ -32,6 +40,7 @@ yet.
 | This page | The games, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | The files on the CDs and installed; recognising, importing and checking them |
+| [systems/running.md](systems/running.md) | Running the program: its frames, input, sound, CDs, settings and saves |
 | [research/](research/README.md) | Working notes: the first survey of the discs and programs |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -44,6 +53,7 @@ yet.
 |---|---|
 | `stacademy.cpp` | The `MetaEngine` (name, what the launcher is told) and the `Engine` |
 | `detection.h`, `.cpp` | Recognising, importing and checking the game's files |
+| `host/` | The program in the emulator: `game_process` sets it up and changes its CDs, `player` runs it on a thread and passes frames and input |
 | `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool stacademy` commands (`reluva-tool help stacademy` lists them) |
 
@@ -51,8 +61,8 @@ yet.
 
 - `reluva-tests stacademy` runs its unit tests and its engine test
   (`tests/engines/stacademy/`).
-- A game-files test (`RELUVA_STACADEMY`, ctest
-  `stacademy.gamedata.release`): see
+- Game-files tests (`RELUVA_STACADEMY`, ctest
+  `stacademy.gamedata.release` and `stacademy.gamedata.run`): see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 

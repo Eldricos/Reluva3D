@@ -51,13 +51,14 @@ written, and is committed.
    each CD's movies and sounds kept apart; Discs Needed; Verify Game Files;
    the metadata, icon and title
    ([systems/game-files.md](systems/game-files.md)).
-3. **Hosting it** (next): `host/`, from what `sith`'s and `scoobydoo`'s have in
+3. **Hosting it** (written; its gate still to be passed): `host/`, from what `sith`'s and `scoobydoo`'s have in
    common: the program on its thread, its frames, DirectInput's mouse and
    keyboard, joysticks, DirectSound on the mixer. The CD changed when the
    program asks for another. Its settings and saves under
    `GameTarget::savePath`. The frames it draws held to a sensible rate.
    A `reluva-tool` command, `run`, for scripted runs. *Gate: from the launcher
    to the end of the first mission, by hand, with sound.*
+   ([systems/running.md](systems/running.md))
 4. **The Direct3D program**: find why ships are drawn without their
    textures, and fix it in the shared Direct3D stand-in, with a test there.
    Then choose which program is the default, the other an option, and draw
@@ -96,5 +97,6 @@ widescreen, and native parts. Each needs a copy to study.
 |---|---|---|
 | December 2026 | An engine for one game, `stacademy` | Named as `stgenerations` and `stharbinger` are. Its archives, scripts and movies are of kinds other Interplay games use, but its program is its own; what's shared goes in `src/common/` and `src/video/`. *Chekov's Lost Missions* adds to this game |
 | December 2026 | Host the retail program, with native readers | [Two ways to play the game](#two-ways-to-play-the-game), and the trial's results |
-| December 2026 | Discs kept apart in the import, not merged | The program checks the disc's label (`SFACD_1` to `SFACD_5`) in the drive its movies come from; changing the drive under it should be all it needs, as with Jedi Knight's CDs. Not yet tried |
+| December 2026 | Discs kept apart in the import, not merged | The program checks the disc's label (`SFACD_1` to `SFACD_5`) in the drive its movies come from; changing the drive under it is all it needs, as with Jedi Knight's CDs |
 | December 2026 | Published descriptions used for facts only | The archive, the scripts and MVE are documented by fans of Interplay's other games. No code is copied. Rebuilt or decompiled sources of those games aren't read at all: their licence and origin don't fit [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
+| December 2026 | `sfa.exe` is the program run | It draws as the game means it to; `sfad3d.exe` draws ships without their textures until phase 4 |

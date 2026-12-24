@@ -1,0 +1,8 @@
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 shot menu
+0 click 525 118
+1.5 shot film
+0 key escape
+3 shot save

@@ -8,7 +8,9 @@ None yet.
 
 ## Seen running, not traced in the code
 
-None yet.
+- **The game goes by time, not by frames.** Turning and speeding up for the
+  same time came out nearly the same at about 40 and 60 frames a second.
+  Whether everything does (the AI, mines, repairs) isn't known.
 
 ## Inferred
 

@@ -7,12 +7,15 @@ reluva_add_engine(stacademy
     ACCESSOR stacademyMetaEngine
     SOURCES
         detection.cpp
+        host/game_process.cpp
+        host/player.cpp
         stacademy.cpp)
 
 # Its reluva-tool commands (reluva-tool help stacademy lists them).
 reluva_add_engine_tools(stacademy
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/run.cpp)
 
 # Its tests (tests/engines/stacademy/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -22,13 +25,14 @@ reluva_add_engine_tests(stacademy
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/host.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.host engine)
 
 # Its engine test with the game's own files (docs/engines/stacademy/TESTING.md).
 reluva_add_gamedata_test(stacademy
     GAME stacademy
     ENV RELUVA_STACADEMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release)
+    STEPS release run)
