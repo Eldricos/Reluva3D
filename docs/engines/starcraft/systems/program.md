@@ -72,6 +72,7 @@ nothing of how 1.05 looks. The missions are the same:
 |---|---|---|
 | Each mission's start, the tutorial and ten | | The same men and buildings in the same places, minerals, gas and supplies |
 | The third mission's countdown, at *Fastest* | 28:02 to 1:59 in 1,050 s: 1.4886 a second | 29:50 to 19:22 in 421.9 s: 1.4885 a second |
+| The third mission's end | At 0:00 dropships come and land; victory 10 s later | The same; victory 9 to 12 s later |
 | The ninth mission's opening talk, during which nothing moves | 50 s | 48 to 51 s, and the same words |
 | Between missions | Titles, texts, movies and scores in the order Reluva has them | |
 
@@ -176,4 +177,6 @@ What only `battle.snp` imports isn't done, Battle.net being
 
 ## Open questions
 
-- A mission played to its end by hand: not tried.
+- A mission played to its end by hand: not tried. The third Terran one was
+  won by its own rule, its thirty minutes survived with the game's cheat
+  against damage.

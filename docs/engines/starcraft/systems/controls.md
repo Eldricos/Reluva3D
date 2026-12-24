@@ -70,3 +70,6 @@ the code that writes them.
 ## Open questions
 
 - A real controller: not tried.
+- With the box that tells of a victory up, `GameProcess::takesCommands`
+  still says it's in play, so a moved key is a command there and not the
+  box's. Which count says that box is open isn't known.
