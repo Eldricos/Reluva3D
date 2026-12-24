@@ -5,11 +5,13 @@
 // documentation describes them. A surface's pixels are in the process's
 // memory, rows `pitch` bytes apart, in its pixel format.
 
+#include "common/bytes.h"
 #include "emulation/x86/directx/gpu_raster.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/internal.h"
 
 #include <algorithm>
+#include <bit>
 #include <cstring>
 #include <mutex>
 #include <tuple>
@@ -51,11 +53,9 @@ int shiftOf(uint32_t mask) {
     }
     return s;
 }
+// From its lowest bit to its highest: a mask with gaps in it has them counted.
 int widthOf(uint32_t mask) {
-    int n = 0;
-    for (mask >>= shiftOf(mask); mask & 1; mask >>= 1)
-        ++n;
-    return n;
+    return std::bit_width(mask >> shiftOf(mask));
 }
 // A channel's bits scaled to 0..255.
 uint32_t channel(uint32_t value, uint32_t mask) {
@@ -80,6 +80,37 @@ int signedChannel(uint32_t value, uint32_t mask) {
     const int width = widthOf(mask);
     const uint32_t v = (value & mask) >> shiftOf(mask);
     return int8_t(uint8_t(width >= 8 ? v >> (width - 8) : v << (8 - width)));
+}
+
+// A pixel of 1 to 4 bytes, little-endian.
+RELUVA_FORCE_INLINE uint32_t loadPixel(const uint8_t *p, uint32_t bytes) {
+    switch (bytes) {
+    case 1:
+        return *p;
+    case 2:
+        return readLE16(p);
+    case 3:
+        return readLE16(p) | uint32_t(p[2]) << 16;
+    default:
+        return readLE32(p);
+    }
+}
+RELUVA_FORCE_INLINE void storePixel(uint8_t *p, uint32_t bytes, uint32_t v) {
+    switch (bytes) {
+    case 1:
+        *p = uint8_t(v);
+        break;
+    case 2:
+        writeLE16(p, uint16_t(v));
+        break;
+    case 3:
+        writeLE16(p, uint16_t(v));
+        p[2] = uint8_t(v >> 16);
+        break;
+    default:
+        writeLE32(p, v);
+        break;
+    }
 }
 
 void writeRect(Cpu &c, uint32_t p, const Rect &r) {
@@ -682,12 +713,20 @@ void Surface::fill(Rect r, uint32_t value) {
     if (r.left >= r.right || r.top >= r.bottom || d.format.compressed())
         return;
     const uint32_t bytes = d.format.bytes();
-    uint8_t *mem = s->cpu.memory().data();
+    if (bytes < 1 || bytes > 4)
+        return;
+    const uint32_t rowBytes = uint32_t(r.right - r.left) * bytes;
+    uint8_t *mem = s->cpu.pixels();
+    const uint8_t *first = mem + d.memory + uint32_t(r.top * d.pitch) + uint32_t(r.left) * bytes;
     for (int y = r.top; y < r.bottom; ++y) {
         uint8_t *row = mem + d.memory + uint32_t(y * d.pitch) + uint32_t(r.left) * bytes;
-        for (int x = r.left; x < r.right; ++x, row += bytes)
-            for (uint32_t b = 0; b < bytes; ++b)
-                row[b] = uint8_t(value >> (8 * b));
+        if (y > r.top)
+            std::memmove(row, first, rowBytes);
+        else if (bytes == 1)
+            std::memset(row, int(value & 0xff), rowBytes);
+        else
+            for (int x = r.left; x < r.right; ++x, row += bytes)
+                storePixel(row, bytes, value);
     }
     touched();
 }
@@ -754,19 +793,51 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         touched();
         return;
     }
+    if (bytes < 1 || bytes > 4)
+        return;
+    // The columns inside both surfaces, and the source's for each.
+    std::vector<int> columns;
+    columns.reserve(size_t(std::max(x1 - x0, 0)));
+    int left = x0;
+    for (int x = x0; x < x1; ++x) {
+        const int sxi = from.left + int((x - to.left + 0.5) * sx);
+        if (sxi >= 0 && sxi < src.d.width)
+            columns.push_back(sxi);
+        else if (columns.empty())
+            left = x + 1;
+        else
+            break;
+    }
+    const bool converts = !(src.d.format == d.format);
     const uint32_t *pal = src.paletteArgb();
+    // The colours converted last, by the value's low bits: each of an 8-bit
+    // source's has its place.
+    struct Converted {
+        uint32_t from = 0;
+        uint32_t to = 0;
+        bool known = false;
+    };
+    std::vector<Converted> converted(converts ? 256 : 0);
+    const uint32_t srcBytes = src.d.format.compressed() ? 0 : src.d.format.bytes();
     for (int y = y0; y < y1; ++y) {
         const int syi = from.top + int((y - to.top + 0.5) * sy);
         if (syi < 0 || syi >= src.d.height)
             continue;
-        for (int x = x0; x < x1; ++x) {
-            const int sxi = from.left + int((x - to.left + 0.5) * sx);
-            if (sxi < 0 || sxi >= src.d.width)
-                continue;
-            const uint32_t v = src.pixel(sxi, syi);
+        const uint8_t *in = mem + src.d.memory + uint32_t(syi * src.d.pitch);
+        uint8_t *out = mem + d.memory + uint32_t(y * d.pitch) + uint32_t(left) * bytes;
+        for (const int sxi : columns) {
+            uint8_t *const at = out;
+            out += bytes;
+            uint32_t v = srcBytes ? loadPixel(in + uint32_t(sxi) * srcBytes, srcBytes) : src.pixel(sxi, syi);
             if (keyed && v >= keyLow && v <= keyHigh)
                 continue;
-            setPixel(x, y, src.d.format == d.format ? v : d.format.fromArgb(src.d.format.toArgb(v, pal)));
+            if (converts) {
+                Converted &c = converted[(v ^ v >> 8) & 0xff];
+                if (!c.known || c.from != v)
+                    c = {v, d.format.fromArgb(src.d.format.toArgb(v, pal)), true};
+                v = c.to;
+            }
+            storePixel(at, bytes, v);
         }
     }
     touched();
