@@ -24,6 +24,7 @@ constexpr uint32_t kRedAlert = 'r';
 constexpr uint32_t kFaster = 's';
 constexpr uint32_t kSlower = 'a';
 constexpr uint32_t kFire = 'z';
+constexpr int kEsg = 17;
 constexpr uint32_t kNearestEnemy = '`';
 constexpr uint32_t kNextTarget = 't';
 // T went round Claw's Edge's Mirak and never came to the allied relay by them.
@@ -911,8 +912,16 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
                   player.shield[1] / 128, player.shield[2] / 128, player.shield[3] / 128, player.shield[4] / 128,
                   player.shield[5] / 128, target.id, double(target.health), double(target.speed), double(range),
                   double(std::round(bearing / 10.0f) * 10.0f), hostile);
-    if (_lastNote != line)
-        _note = _lastNote = line;
+    std::string note = line;
+    // An ESG (17) charges in the same fields, and Z fires it at any range.
+    for (const Battle::Object::Mount &m : player.mounts)
+        if (m.weapon == kEsg) {
+            char esg[48];
+            std::snprintf(esg, sizeof esg, ", ESG %.1f/%.1f radius %d", double(m.holds), double(m.needs), m.radius);
+            note += esg;
+        }
+    if (_lastNote != note)
+        _note = _lastNote = note;
     return out;
 }
 

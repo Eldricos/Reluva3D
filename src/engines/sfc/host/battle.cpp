@@ -45,6 +45,7 @@ constexpr int kHellbore = 9;
 constexpr int kFirstPlasma = 11;
 constexpr int kLastPlasma = 16;
 constexpr int kPpd = 18;
+constexpr int kEsg = 17;
 // Dis1 to Dis4, and DisF.
 constexpr int kFirstDisruptor = 2;
 constexpr int kLastDisruptor = 6;
@@ -134,8 +135,13 @@ Battle::Object Battle::object(int id) const {
                     // takes: 4, or 8 overloaded (0x4cf64d, 0x4cf776). A
                     // hellbore by the same test (0x4cd0d4); a disruptor
                     // was seen to hold 2, 4 overloaded, and fire.
-                    const Object::Mount &m = o.mounts.emplace_back(Object::Mount{
+                    Object::Mount &m = o.mounts.emplace_back(Object::Mount{
                         static_cast<int>(_cpu.read32(mount + 0xc)), readFloat(mount + 0x38), readFloat(mount + 0x3c)});
+                    // One bit for radius 0, 1 or 2, none for 3, in the ESG's +0x100 (0x4caa93, set by 0x4caab6).
+                    if (m.weapon == kEsg && _cpu.valid(mount, 0x104)) {
+                        const uint32_t bits = _cpu.read8(mount + 0x100);
+                        m.radius = (bits & 4) ? 2 : (bits & 2) ? 1 : (bits & 1) ? 0 : 3;
+                    }
                     const bool armed = m.needs > 0 && m.holds >= m.needs;
                     if (armed && m.weapon == kPhoton)
                         ++o.photonsArmed;

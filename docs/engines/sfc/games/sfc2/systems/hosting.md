@@ -4452,6 +4452,47 @@ against loading one mode's saves in the other.
 - Not yet seen: what the game does when an empire is gone from the map.
   At the rate seen, that is far more play than a headless run gives.
 
+Lyran vs Mirak (eleventh on the New Campaign list, at (146, 346)) put
+the ESG in the player's hands for the first time. Every Lyran ship in
+`shiplist.txt` carries one, the frigate included. The campaign began in
+the middle era with the frigate Call of the Wild (an L-FF: two
+disruptors, an ESG and two Ph-2s) and 50 prestige.
+
+- The first moves offered generic missions: Convoy Escort, Monster,
+  Shipyard Defense, Patrol. Which ones were offered differed between
+  runs from the same save.
+- Shipyard Defense, against the Mirak Growler, was lost ("the enemy
+  got the best of the shipyard"), with no prestige gained.
+- A Patrol against the Mirak Faux was won with the pilot as it is:
+  "Astounding Victory", 300 prestige, nothing lost.
+- **The ESG** *(confirmed)*. Its mount charges in the same fields as a
+  torpedo's: it holds up to 5 (+0x3c), which its shot takes (+0x38).
+  The pilot's Z, which fires everything, also fires it at any range:
+  in the Patrol it emptied five times, the first with the target at
+  range 67. It then filled again in about 2,000 frames.
+  - Clicking the ESG's mount in the weapons display (at (60, 291) on
+    the frigate) brings up its panel. The panel has an OFFLINE switch,
+    the capacitor, and RADIUS buttons 0 to 3 at (93, 455), (118, 455),
+    (145, 455) and (170, 455). Within 100 frames of a click the panel
+    goes back to MULTIPLE by itself, but the radius stays set.
+  - The default radius is 1. Fought from the same snapshot at radius
+    1, the Patrol was won again. The one discharge at range 1 was
+    followed by the target falling from 0.59 to 0.36 within 300 frames.
+    The disruptors and phasers were firing too, so how much of that was
+    the ESG wasn't told apart. Discharges with the target at range 2 or
+    more left its health as it was.
+  - At radius 3 a faint sphere showed round the player's own ship
+    while the target was at range 6 to 7, well outside it. That fight
+    stalled: from frame 37,128 the ESG and the phasers stayed empty, the
+    ship held at speed 4, and the target was back to full health after
+    150,000 frames. The ship had also been hit hard (health 0.89 to
+    0.36), so whether the power was lost to the ESG or to the damage
+    wasn't traced. The fight was stopped there.
+- The pilot's status line now ends with each ESG's charge and radius
+  (`ESG 5.0/5.0 radius 1`), read from the mount.
+- Still to do: fire the ESG only when an enemy or a drone is inside its
+  radius, rather than with every Z.
+
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
 time it finds no DirectPlay object, and goes on. As it starts it calls

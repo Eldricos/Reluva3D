@@ -155,6 +155,19 @@ ESG (17); HvyWpn's (+0x78, 0x44c7ae) passes every other weapon from 0 to
 20, the Shuttles and Fighters among them. Phaser mounts are 11-25
 whatever they hold.
 
+The ESG's mount is a `tESG2` (vtable 0x72b330) *(from the code)*. Its
+sphere's radius, 0 to 3, is kept in the low three bits of its byte
++0x100: bit 0 for radius 0, bit 1 for 1, bit 2 for 2, and none for 3.
+The vtable's +0x244 (0x4caab6) sets it, and +0x23c (0x4caa93) reads it.
+The ESG panel's RADIUS buttons call +0x244 on each ESG mount, calling
++0xf0 first when +0xf8 doesn't return 1 (0x486702); by the panel's
+OFFLINE switch, that is bringing the mount online *(inferred)*.
+The mount also streams `fNumberofBanks` (+0x4c4), `fCurrentBank`
+(+0x4c8), `fBankUsedthisTimeSlice` (+0x4c0), and a `fRecoverTimer` and
+`fESGDurationTimer` for each bank (from +0x480 and +0x490, 0x4ca4f9).
+The ship's systems keep `fDesiredESGRate` at +0x704, after
+`fDesiredPhaserRate` (+0x6d8). What the rate does wasn't traced.
+
 ### Repair
 
 Each system that can be repaired keeps its health as 128 a box (+0x10,

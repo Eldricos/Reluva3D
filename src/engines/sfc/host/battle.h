@@ -67,6 +67,8 @@ public:
             int weapon = 0;  ///< +0xc: its number in the shiplist's weapons (0 Phot ... 33 Ph1)
             float needs = 0; ///< +0x38; 0 for a weapon that doesn't arm this way
             float holds = 0; ///< +0x3c
+            /** An ESG's sphere radius, 0 to 3, as the panel's radio sets it; -1 for other weapons. */
+            int radius = -1;
         };
         std::vector<Mount> mounts;
         /** Its photon tubes holding the energy their next shot takes. */
