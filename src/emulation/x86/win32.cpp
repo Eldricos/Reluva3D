@@ -903,10 +903,10 @@ void Win32Process::addStandIns() {
         const bool byOrdinal = name < 0x10000;
         const std::string function = byOrdinal ? std::string() : c.string(name);
         if (handle >= kKernel32Handle && handle <= kKernel32Handle + 0x1000 * uint32_t(_standInDlls.size()) &&
-            (handle - kKernel32Handle) % 0x1000 == 0 && !byOrdinal) {
+            (handle - kKernel32Handle) % 0x1000 == 0) {
             const uint32_t i = (handle - kKernel32Handle) / 0x1000;
             const std::string dll = i == 0 ? "kernel32.dll" : _standInDlls[i - 1];
-            auto it = _provided.find(dll + "!" + function);
+            auto it = _provided.find(dll + "!" + (byOrdinal ? "#" + std::to_string(name) : function));
             if (it == _provided.end())
                 _lastError = 127; // ERROR_PROC_NOT_FOUND
             return it == _provided.end() ? 0u : it->second;

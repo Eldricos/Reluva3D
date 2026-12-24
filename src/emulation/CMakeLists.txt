@@ -11,6 +11,7 @@ add_library(reluva_emulation STATIC
     x86/dib.cpp
     x86/video_compression.cpp
     x86/wing.cpp
+    x86/winsock.cpp
     x86/a3d_echoes.cpp
     x86/a3d_geometry.cpp
     x86/a3d_interfaces.cpp

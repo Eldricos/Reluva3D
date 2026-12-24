@@ -34,7 +34,6 @@ reluva_add_engine(nfs
         host/directx.cpp
         host/force_effects.cpp
         host/native_sound.cpp
-        host/winsock.cpp
         host/serial.cpp
         host/thrash.cpp
         nfs3/host/thrash_native.cpp

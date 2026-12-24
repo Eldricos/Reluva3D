@@ -40,6 +40,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [directshow.md](directshow.md) | DirectShow's filter graph: films and sound files played |
 | [midi-out.md](midi-out.md) | WINMM's MIDI output and streams, on a synthesizer |
 | [acm.md](acm.md) | The Audio Compression Manager: waves converted between PCM and ADPCM |
+| [winsock.md](winsock.md) | WSOCK32: Windows Sockets 1.1, with IPX over UDP |
 | [mixer-device.md](mixer-device.md) | WINMM's mixer functions, and the volumes the sound devices share |
 | [play-sound.md](play-sound.md) | WINMM's PlaySound |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |

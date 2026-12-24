@@ -208,6 +208,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/glide_gpu.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_process.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sockets.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/winsock.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sdl_controller.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/input_actions.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/tracker.cpp
@@ -227,7 +228,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/mpq.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.windows_more unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
-        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.sdl_controller unit.input_actions
+        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.winsock unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_desktop unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime unit.mpq)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).

@@ -1,6 +1,6 @@
 # Need for Speed III: network messages
 
-> **Status:** done · **Code:** `src/engines/nfs/host/winsock.cpp`, `serial.cpp` · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/emulation/x86/winsock.cpp`, `src/engines/nfs/host/serial.cpp` · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -1054,7 +1054,7 @@ was the lower.
 ## In Reluva
 
 The game's own code sends and reads these messages; Reluva gives it the
-network underneath. `src/engines/nfs/host/winsock.cpp` is the game's
+network underneath. `src/emulation/x86/winsock.cpp` is the game's
 Winsock on the machine's network, IPX carried over UDP;
 `src/engines/nfs/host/serial.cpp` its COM ports and modem, each a link
 over TCP (`serial=`, `modem=`; nfs host `-serial`, `-modem`).
