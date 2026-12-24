@@ -247,6 +247,7 @@ public:
         } run;
         struct {
             const void *ops = nullptr;
+            const uint8_t *code = nullptr;
             uint32_t count = 0;
             uint32_t start = 0;
         } counting;
@@ -525,6 +526,10 @@ private:
     void setLogicFlags(uint32_t result, int size);
     bool condition(int cc) const;
     void group3(int size);
+    // MUL, IMUL, DIV and IDIV (ModRM's reg field, 4 to 7) of the accumulator by `v`.
+    void multiplyDivide(int op, uint32_t v, int size);
+    // SHLD and SHRD by `count`, 1 to 31.
+    uint32_t doubleShift(bool right, uint32_t dst, uint32_t src, uint32_t count, int size);
     void stringOp(uint8_t op);
     void twoByte();
     void x87(uint8_t op);
@@ -533,6 +538,11 @@ private:
     RELUVA_FORCE_INLINE double &st(int i) { return fpu.regs[size_t((fpu.top + i) & 7)]; }
     void fpuCompare(double a, double b, bool setEflags, bool unordered);
     double fpuRound(double v) const;
+    // st(0) as FIST stores it: rounded by the rounding control, to an
+    // integer of `bits` bits, or the "integer indefinite" if it doesn't fit.
+    int64_t fpuInteger(int bits);
+    // FISTP m64's: the exact integer, if st(0) still is it (Fpu::exact).
+    int64_t fpuInteger64();
 
     Memory _memory;
     uint32_t _span = 0; // its size less the first page (valid)
@@ -677,11 +687,12 @@ private:
         if (_codePages[a >> 12]) [[unlikely]]
             ++_codeEpoch;
     }
-    // The block running, counted whole before it ran: its instructions
-    // (the table's, or the copy its native code has), how many, and where
-    // it began. No block: ops nullptr.
-    struct {
+    // The block running, counted whole before it ran: its instructions,
+    // how many, and where it began; or, of one the Jit went on to, its code
+    // (whose header has them). No block: ops and code nullptr.
+    struct Counting {
         const Cached *ops = nullptr;
+        const uint8_t *code = nullptr;
         uint32_t count = 0;
         uint32_t start = 0;
     } _counting;

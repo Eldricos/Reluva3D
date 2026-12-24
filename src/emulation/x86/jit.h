@@ -5,6 +5,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <cstring>
 #include <vector>
 
 namespace reluva::x86 {
@@ -23,10 +24,10 @@ namespace reluva::x86 {
  *
  * The emulated eip and the instruction's start (for faults) are stored
  * only where something reads them: before each handler called, at a
- * fault, and at the block's end.
+ * fault, and before the dispatch.
  *
- * A block's code ends in a jump to the dispatch, which does what
- * runCached's loop does between blocks where all is ready: unless the run
+ * A block's code ends in a jump to the next's, or to the dispatch, which
+ * does what runCached's loop does between blocks where all is ready: unless the run
  * is over (eip at its return address or a native), or asked to stop, it
  * finds the next block, and if that's there with its bytes unchanged
  * since checked (the code epoch), made in this generation and within the
@@ -51,8 +52,23 @@ public:
      */
     static bool flagsOps();
 
-    /** Where the Cpu keeps what the code reads and writes. */
+    /** What's before a block's code: its copy of the entries, their count, and where the block starts. */
+    struct Header {
+        const void *entries;
+        uint32_t count;
+        uint32_t start;
+    };
+    static_assert(sizeof(void *) != 8 || sizeof(Header) == 16);
+    /** The header of code compile() made. */
+    static Header header(const uint8_t *code) {
+        Header h;
+        std::memcpy(&h, code - sizeof h, sizeof h);
+        return h;
+    }
+
+    /** Marks a store's fault (Layout::memoryFault). */
     static constexpr uint32_t kWriting = 0x100;
+    /** Where the Cpu keeps what the code reads and writes. */
     struct Layout {
         // offsets into the Cpu
         size_t reg;
@@ -74,14 +90,11 @@ public:
         // size, with kWriting for a store).
         void (*memoryFault)(void *, uint32_t, uint32_t);
         // For going from block to block (Jit::compile's dispatch): offsets
-        // into the Cpu of the count run, the block counted (its instructions,
-        // their count and its start),
-        // the stop flag (a byte), and the run's return address, where
-        // natives start and the count's limit (runCached's);
+        // into the Cpu of the count run, the block counted (its code, see
+        // header()), the stop flag (a byte), and the run's return address,
+        // where natives start and the count's limit (runCached's);
         size_t executed;
-        size_t countingOps;
-        size_t countingCount;
-        size_t countingStart;
+        size_t countingCode;
         size_t stop;
         size_t runReturn;
         size_t runNative;
@@ -109,20 +122,30 @@ public:
     /** What an instruction, as decoded (Cpu::Cached), becomes. */
     enum class Kind : uint8_t {
         kCall,      // its handler, called
-        kMovRegRm,  // reg <- r/m (size 1 or 4)
+        kMovRegRm,  // reg <- r/m (size 1, 2 or 4)
         kMovRmReg,  // r/m <- reg
         kMovRmImm,  // r/m <- imm
         kMovRegImm, // rm <- imm (4)
+        kMovExtend, // reg (cc bytes) <- r/m (size 1 or 2), with its sign if alu
         kLea,       // reg <- the address
         kPushReg,   // push rm
         kPushImm,   // push imm
+        kPushRm,    // push r/m
         kPopReg,    // pop rm
+        kLeave,     // esp <- ebp, pop ebp
+        kCdq,       // edx <- eax's sign
+        kNop,
         // With flags (Jit::flagsOps: where the host has LAHF). `alu` is
         // the operation: 0-7 ADD OR ADC SBB AND SUB XOR CMP, 8 TEST, 9
-        // INC, 10 DEC, 11 SHL, 12 SHR, 13 SAR (32 bits, by imm 1 to 31);
-        // `form` the operands: 0 r/m, reg; 1 reg, r/m; 2 the accumulator,
-        // imm; 3 r/m, imm (INC and DEC: r/m).
+        // INC, 10 DEC, 11 SHL, 12 SHR, 13 SAR (32 bits, by imm 1 to 31),
+        // 14 NEG, 15 NOT (no flags); `form` the operands: 0 r/m, reg; 1
+        // reg, r/m; 2 the accumulator, imm; 3 r/m, imm (INC, DEC, NEG and
+        // NOT: r/m).
         kAlu,
+        kSetcc,       // r/m (a byte) <- the condition cc
+        kImul,        // reg <- reg * r/m (form 1), or r/m * imm (form 3): size 2 or 4
+        kMulWide,     // edx:eax <- eax * r/m, signed if cc
+        kDoubleShift, // SHLD (SHRD if cc) of r/m, reg by imm (1 to 31)
         // Going elsewhere (a block's last): Jcc on `cc`, and the relative
         // JMP and CALL (to imm past the end), JMP and CALL to r/m, RET imm.
         kJcc,
@@ -134,10 +157,10 @@ public:
         // The x87 unit on Cpu::fpu's doubles, as the handlers have them
         // (SSE2's double arithmetic, which theirs compiles to; precision
         // control's 24 bits by way of float). `size` 4 or 8 for a memory
-        // operand's; `alu` the operation (0 ADD, 1 MUL, 4 SUB, 5 SUBR, 6
-        // DIV, 7 DIVR); `cc` 1 to pop after; `rm` st(i)'s i.
+        // operand's; `form` 1 for one that's an integer (`size` 2 or 4);
+        // `alu` the operation (0 ADD, 1 MUL, 4 SUB, 5 SUBR, 6 DIV, 7
+        // DIVR); `cc` how many to pop after; `rm` st(i)'s i.
         kFLoad,     // push the memory operand
-        kFLoadInt,  // push the memory operand's 32-bit integer
         kFLoadSt,   // push st(i)
         kFStore,    // the memory operand <- st(0)
         kFStoreSt,  // st(i) <- st(0)
@@ -147,6 +170,10 @@ public:
         kFxch,      // st(0) <-> st(i)
         kFCom,      // FCOM/FCOMP: st(0) against the memory operand (mem) or st(i), into the status word
         kFnstswAx,  // AX <- the status word, with top
+        kFSign,     // st(0)'s sign turned over (alu 0), or cleared (1)
+        kFConstant, // push 0 or 1 (alu)
+        kFldcw,     // the control word <- the memory operand
+        kFnstcw,    // the memory operand <- the control word
     };
     /** An instruction to compile: what it becomes, and its decoded operands. */
     struct Op {
@@ -170,12 +197,10 @@ public:
         const void *entry = nullptr;   // its Cached, for kCall
     };
     /**
-     * Code for a block of `count` instructions (after a 16-byte header: the
-     * address of its copy of the entries, and their count, which the
-     * dispatch and the links read for the count's record), ending at `end`
-     * (where eip goes on if the last doesn't say), with `entries` (the Cpu's
-     * decoded instructions, `entrySize` bytes each) copied for the handlers
-     * it calls and for the count's record: the code depends on nothing in
+     * Code for a block of `count` instructions (after its Header), ending
+     * at `end` (where eip goes on if the last doesn't say), with `entries`
+     * (the Cpu's decoded instructions, `entrySize` bytes each) copied for the
+     * handlers it calls and for the count's record: the code depends on nothing in
      * the table, so a jump to it stays good while the bytes it was made from
      * are (the code epoch).
      * @return The code; nullptr if there's no room (reset() makes it) or no

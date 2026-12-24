@@ -419,11 +419,20 @@ void Cpu::group3(int size) {
         writeRm(size, r);
         break;
     }
+    default:
+        multiplyDivide(_d.regField, v, size);
+        break;
+    }
+}
+
+void Cpu::multiplyDivide(int op, uint32_t v, int size) {
+    const uint32_t m = mask(size);
+    switch (op) {
     case 4:   // MUL
     case 5: { // IMUL
         uint64_t product;
         bool overflow;
-        if (_d.regField == 4) {
+        if (op == 4) {
             product = uint64_t(readReg(size, EAX)) * v;
             overflow = (product >> (size * 8)) != 0;
         } else {
@@ -451,7 +460,7 @@ void Cpu::group3(int size) {
             fault("division by zero", FaultKind::kDivision);
         if (size == 1) {
             const uint32_t ax = reg[EAX] & 0xffff;
-            if (_d.regField == 6) {
+            if (op == 6) {
                 const uint32_t q = ax / v;
                 const uint32_t rem = ax % v;
                 if (q > 0xff)
@@ -468,7 +477,7 @@ void Cpu::group3(int size) {
             }
         } else if (size == 2) {
             const uint32_t n = (reg[EDX] & 0xffff) << 16 | (reg[EAX] & 0xffff);
-            if (_d.regField == 6) {
+            if (op == 6) {
                 const uint32_t q = n / v;
                 const uint32_t rem = n % v;
                 if (q > 0xffff)
@@ -487,7 +496,17 @@ void Cpu::group3(int size) {
             }
         } else {
             const uint64_t n = uint64_t(reg[EDX]) << 32 | reg[EAX];
-            if (_d.regField == 6) {
+            // Most dividends fit 32 bits (EDX zeroed, or CDQ before): divided
+            // as such, much the quicker on many processors.
+            if (op == 6 && !reg[EDX]) {
+                const uint32_t low = reg[EAX];
+                reg[EAX] = low / v;
+                reg[EDX] = low % v;
+            } else if (op == 7 && int64_t(n) == int32_t(n) && v != 0xffffffffu) {
+                const int32_t low = int32_t(n);
+                reg[EAX] = uint32_t(low / int32_t(v));
+                reg[EDX] = uint32_t(low % int32_t(v));
+            } else if (op == 6) {
                 const uint64_t q = n / v;
                 const uint64_t rem = n % v;
                 if (q > 0xffffffffu)
@@ -522,10 +541,18 @@ void Cpu::stringOp(uint8_t op) {
         const uint64_t bytes = uint64_t(reg[ECX]) * uint32_t(size);
         const uint32_t src = reg[ESI] + _d.segment;
         const uint32_t dst = reg[EDI];
-        if (bytes <= 0xffffffffu && (uint64_t(dst) + bytes <= src || dst < src)) {
+        // Into its own source further on, it repeats what lies between (a
+        // decompressor's run): in pieces of that length, which don't overlap.
+        const uint32_t apart = dst - src;
+        const bool repeats = dst > src && apart < bytes;
+        if (bytes <= 0xffffffffu && (!repeats || apart >= uint32_t(size))) {
             uint8_t *to = atWrite(dst, uint32_t(bytes));
             const uint8_t *from = at(src, uint32_t(bytes));
-            std::memmove(to, from, size_t(bytes));
+            if (repeats)
+                for (uint64_t done = 0; done < bytes; done += apart)
+                    std::memcpy(to + done, from + done, size_t(std::min<uint64_t>(apart, bytes - done)));
+            else
+                std::memmove(to, from, size_t(bytes));
             reg[ESI] += uint32_t(bytes);
             reg[EDI] += uint32_t(bytes);
             reg[ECX] = 0;
@@ -545,6 +572,35 @@ void Cpu::stringOp(uint8_t op) {
             reg[EDI] += uint32_t(bytes);
             reg[ECX] = 0;
             return;
+        }
+    }
+    // repne scasb (strlen's, inline) and repe cmps forward: found first, up
+    // to the memory's end; the last compared below, for its flags.
+    if (repeat && !(eflags & DF) && reg[ECX] > 1 && op == 0xae && !_d.rep && valid(reg[EDI], 1)) {
+        const uint32_t most = std::min(reg[ECX], memorySize() - reg[EDI]) - 1;
+        const uint8_t *from = _memory.data() + reg[EDI];
+        const void *found = std::memchr(from, int(reg[EAX] & 0xff), most);
+        const uint32_t skipped = found ? uint32_t(static_cast<const uint8_t *>(found) - from) : most;
+        reg[EDI] += skipped;
+        reg[ECX] -= skipped;
+    }
+    if (repeat && !(eflags & DF) && reg[ECX] > 1 && (op == 0xa6 || op == 0xa7) && _d.rep) {
+        const uint32_t src = reg[ESI] + _d.segment;
+        const uint32_t dst = reg[EDI];
+        if (valid(src, 1) && valid(dst, 1)) {
+            const uint32_t room = (memorySize() - std::max(src, dst)) / uint32_t(size);
+            const uint32_t most = room ? std::min(reg[ECX], room) - 1 : 0;
+            const uint8_t *a = _memory.data() + src;
+            const uint8_t *b = _memory.data() + dst;
+            uint32_t skipped = 0;
+            while (skipped < most && std::memcmp(a, b, size_t(size)) == 0) {
+                a += size;
+                b += size;
+                ++skipped;
+            }
+            reg[ESI] += skipped * uint32_t(size);
+            reg[EDI] += skipped * uint32_t(size);
+            reg[ECX] -= skipped;
         }
     }
     while (!repeat || reg[ECX]) {
@@ -583,6 +639,29 @@ void Cpu::stringOp(uint8_t op) {
         if (compare && (_d.rep ? !(eflags & ZF) : (eflags & ZF) != 0))
             break;
     }
+}
+
+uint32_t Cpu::doubleShift(bool right, uint32_t dst, uint32_t src, uint32_t count, int size) {
+    const int bits = size * 8;
+    uint64_t r;
+    bool cf;
+    if (!right) {
+        const uint64_t joined = (uint64_t(dst) << bits) | src;
+        r = (joined << count) >> bits;
+        // (Past 16 of a 16-bit operand, no processor says what it does.)
+        cf = (dst >> ((bits - int(count)) & 31)) & 1;
+    } else {
+        const uint64_t joined = (uint64_t(src) << bits) | dst;
+        r = joined >> count;
+        cf = (dst >> (count - 1)) & 1;
+    }
+    const uint32_t result = uint32_t(r) & mask(size);
+    setLogicFlags(result, size);
+    if (cf)
+        eflags |= CF;
+    if (((result ^ dst) & signBit(size)) != 0)
+        eflags |= OF;
+    return result;
 }
 
 void Cpu::twoByte() {
@@ -692,27 +771,7 @@ void Cpu::twoByte() {
         const uint32_t count = ((op & 1) ? reg[ECX] : fetch8()) & 31;
         if (!count)
             return;
-        const uint32_t dst = readRm(osz);
-        const uint32_t src = readReg(osz, _d.regField);
-        const int bits = osz * 8;
-        uint64_t r;
-        bool cf;
-        if (op < 0xac) {
-            const uint64_t joined = (uint64_t(dst) << bits) | src;
-            r = (joined << count) >> bits;
-            cf = (dst >> (bits - int(count))) & 1;
-        } else {
-            const uint64_t joined = (uint64_t(src) << bits) | dst;
-            r = joined >> count;
-            cf = (dst >> (count - 1)) & 1;
-        }
-        const uint32_t result = uint32_t(r) & mask(osz);
-        setLogicFlags(result, osz);
-        if (cf)
-            eflags |= CF;
-        if (((result ^ dst) & signBit(osz)) != 0)
-            eflags |= OF;
-        writeRm(osz, result);
+        writeRm(osz, doubleShift(op >= 0xac, readRm(osz), readReg(osz, _d.regField), count, osz));
         return;
     }
     case 0xaf: { // IMUL r, r/m
@@ -1424,6 +1483,7 @@ Cpu::Context Cpu::saveContext() const {
     c.run.nativeStart = _run.nativeStart;
     c.run.end = _run.end;
     c.counting.ops = _counting.ops;
+    c.counting.code = _counting.code;
     c.counting.count = _counting.count;
     c.counting.start = _counting.start;
     return c;
@@ -1446,6 +1506,7 @@ void Cpu::loadContext(const Context &c) {
     _run.nativeStart = c.run.nativeStart;
     _run.end = c.run.end;
     _counting.ops = static_cast<const Cached *>(c.counting.ops);
+    _counting.code = c.counting.code;
     _counting.count = c.counting.count;
     _counting.start = c.counting.start;
 }
