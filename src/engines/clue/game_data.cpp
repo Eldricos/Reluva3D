@@ -6,8 +6,11 @@
 #include "common/archive.h"
 #include "common/content_names.h"
 #include "common/fs.h"
+#include "engines/clue/own_text.h"
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 
 namespace reluva::clue {
 
@@ -91,7 +94,74 @@ Error GameData::open(const std::filesystem::path &gameDir, Language language,
         _folders.push_back(dir);
         add(dir, nullptr);
     }
+    _archive.reset();
+    readOwnText();
     return Error::success();
+}
+
+Error GameData::open(std::shared_ptr<const Archive> files, Language language) {
+    _language = language;
+    _folders.clear();
+    _files.clear();
+    _drives.clear();
+    _images.clear();
+    _animations.clear();
+    _objects.clear();
+    if (!files)
+        return Error::fail("no files");
+    for (const std::string &name : files->list()) {
+        // By name alone, as the game finds them, the first of a name winning.
+        const std::string base = fs::toLower(std::filesystem::path(name).filename().string());
+        _files.emplace(base, name);
+    }
+    _archive = std::move(files);
+    readOwnText();
+    return Error::success();
+}
+
+void GameData::readOwnText() {
+    _own.clear();
+    const std::filesystem::path *file = find(kOwnTextFile);
+    if (!file)
+        return;
+    std::vector<uint8_t> bytes;
+    if (_archive) {
+        if (_archive->read(file->generic_string(), bytes))
+            return;
+    } else {
+        std::ifstream in(*file, std::ios::binary);
+        bytes.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    // Each line its English and, after a tab, what's shown in its place.
+    std::string_view text(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+    while (!text.empty()) {
+        const size_t end = std::min(text.find('\n'), text.size());
+        std::string_view line = text.substr(0, end);
+        text.remove_prefix(std::min(end + 1, text.size()));
+        if (!line.empty() && line.back() == '\r')
+            line.remove_suffix(1);
+        const size_t tab = line.find('\t');
+        if (tab != std::string_view::npos)
+            _own[std::string(line.substr(0, tab))] = std::string(line.substr(tab + 1));
+    }
+}
+
+std::string GameData::say(std::string_view english, const std::vector<std::string> &args) const {
+    const auto it = _own.find(std::string(english));
+    return withArgs(it == _own.end() ? english : std::string_view(it->second), args);
+}
+
+std::string GameData::sayLine(std::string_view line) const {
+    if (_own.empty())
+        return std::string(line);
+    for (const OwnText &own : ownText()) {
+        const auto it = _own.find(own.english);
+        if (it == _own.end())
+            continue;
+        if (const auto args = argsOf(own.english, line))
+            return withArgs(it->second, *args);
+    }
+    return std::string(line);
 }
 
 const std::filesystem::path *GameData::find(std::string_view fileName) const {
@@ -118,7 +188,19 @@ const DataDrive *GameData::drive(std::string_view driveName, char kind) const {
         std::unique_ptr<DataDrive> d;
         if (const auto *path = find(file)) {
             d = std::make_unique<DataDrive>();
-            if (Error err = d->open(*path)) {
+            Error err;
+            if (_archive) {
+                std::vector<uint8_t> raw;
+                std::vector<uint8_t> bytes;
+                err = _archive->read(path->generic_string(), raw);
+                if (!err)
+                    err = unpack(raw, bytes);
+                if (!err)
+                    err = d->load(std::move(bytes));
+            } else {
+                err = d->open(*path);
+            }
+            if (err) {
                 _lastError = err.message;
                 d.reset();
             }

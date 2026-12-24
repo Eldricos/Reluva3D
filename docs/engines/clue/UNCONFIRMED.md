@@ -65,6 +65,10 @@ checks are in [TESTING.md](TESTING.md).
 - The menus' lightning on a click, and the music by screen.
 - The in-game Preferences and How to Play windows (dialogs 37-39): their
   sliders and the rules' scroll knob.
+- How to Play's text in font 2 (`ticker:Aticker`), as `dialogInfo.res`
+  has it: its topics use `' - " ( ) ·`, which that font has no glyph
+  for, and Reluva draws them as nothing. Whether the original draws
+  them in another font, or also as nothing, isn't known.
 
 ### Read but not used
 

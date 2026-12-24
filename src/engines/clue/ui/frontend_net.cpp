@@ -51,22 +51,22 @@ void FrontEnd::netShow(Screen s) {
     case Screen::kNetAddress:
         showDialog(kNetHostDialog);
         if (s == Screen::kNetHost) {
-            _dialog->setText(0, _netName + "'s game");
+            _dialog->setText(0, _data.say("%1 Game", {_netName}));
             for (int n = 2; n <= kSeats; ++n) {
                 _dialog->setVisible(3 + 2 * (n - 2), n == _netMaxHumans);
                 _dialog->setVisible(4 + 2 * (n - 2), n != _netMaxHumans);
             }
         } else {
             // Joining by address, in place of the Game Zone.
-            _dialog->setTextAt(kTitleAt, "Join Game");
-            _dialog->setTextAt(kGameNameLabelAt, "Please Enter the Host's Address");
+            _dialog->setTextAt(kTitleAt, _data.say("Join Game"));
+            _dialog->setTextAt(kGameNameLabelAt, _data.say("Please Enter the Address of the Host"));
             for (size_t i = kMaxLabelAt; i < kMaxLabelAt + 6; ++i)
                 _dialog->setVisibleAt(i, false);
             for (int id = 3; id <= 12; ++id)
                 _dialog->setVisible(id, false);
             // The row of boxes behind them is in the window's picture:
             // covered as it's drawn (FrontEnd::update).
-            _dialog->setText(0, _netMessage.empty() ? std::string() : _netMessage);
+            _dialog->setText(0, _data.sayLine(_netMessage));
             _netMessage.clear();
         }
         _dialog->setText(1, _netName);
@@ -105,7 +105,7 @@ void FrontEnd::netShow(Screen s) {
         _sys.setTextInput(false);
         showDialog(_netMessage == "host" ? kHostGone : kSessionLost);
         if (_netMessage != "host")
-            _dialog->setTextAt(1, _netMessage);
+            _dialog->setTextAt(1, _data.sayLine(_netMessage));
         break;
     default:
         break;
@@ -123,8 +123,9 @@ void FrontEnd::refreshLobby() {
         _dialog->setVisible(11 + k, taken);
         _dialog->setVisible(23 + k, taken);
         if (taken)
-            _dialog->setText(23 + k, seat.kind == netplay::Seat::kHuman ? "is|" + seat.name
-                                                                        : std::string("is|") + kLevelName[seat.level]);
+            _dialog->setText(
+                23 + k, _data.say("is|%1", {seat.kind == netplay::Seat::kHuman ? seat.name
+                                                                               : _data.say(kLevelName[seat.level])}));
     }
     const bool host = _net->isHost();
     _dialog->setVisible(65, !host);
@@ -134,7 +135,7 @@ void FrontEnd::refreshLobby() {
     // The chat's last three lines.
     for (int k = 0; k < 3; ++k) {
         const int from = int(_netChat.size()) - 3 + k;
-        _dialog->setText(61 + k, from >= 0 ? _netChat[size_t(from)] : std::string());
+        _dialog->setText(61 + k, from >= 0 ? _data.sayLine(_netChat[size_t(from)]) : std::string());
     }
 }
 
@@ -182,7 +183,7 @@ void FrontEnd::netClick(int id) {
             std::string error;
             auto socket = netSocket(netplay::kDefaultPort, error);
             if (!socket) {
-                _dialog->setTextAt(kGameNameLabelAt, "Can't host: " + error);
+                _dialog->setTextAt(kGameNameLabelAt, _data.say("Cannot host: %1", {error}));
                 break;
             }
             _net = netplay::Session::host(std::move(socket), _dialog->text(0), _netName, _netMaxHumans);
@@ -203,7 +204,8 @@ void FrontEnd::netClick(int id) {
             uint32_t ip = 0;
             if (!net::parseAddress(_dialog->text(0), netplay::kDefaultPort, address)) {
                 if (hostName.empty() || !_sys.resolveHost(hostName, ip)) {
-                    _dialog->setTextAt(kGameNameLabelAt, "No such address. Please Enter the Host's Address");
+                    _dialog->setTextAt(kGameNameLabelAt,
+                                       _data.say("No such address. Please Enter the Address of the Host"));
                     break;
                 }
                 address = {ip, port};
@@ -211,7 +213,7 @@ void FrontEnd::netClick(int id) {
             std::string error;
             auto socket = netSocket(0, error);
             if (!socket) {
-                _dialog->setTextAt(kGameNameLabelAt, "Can't connect: " + error);
+                _dialog->setTextAt(kGameNameLabelAt, _data.say("Cannot connect: %1", {error}));
                 break;
             }
             _net = netplay::Session::join(std::move(socket), address, _netName);
@@ -338,9 +340,9 @@ void FrontEnd::netUpdate() {
             for (int slot = 1; slot <= 5; ++slot) {
                 const size_t i = size_t(slot - 1);
                 if (i < found.size())
-                    _dialog->setText(slot, found[i].gameName + " (" + std::to_string(found[i].humans) + "/" +
-                                               std::to_string(found[i].maxHumans) + ")" +
-                                               (found[i].started ? " playing" : ""));
+                    _dialog->setText(slot, _data.say(found[i].started ? "%1: %2/%3 playing" : "%1: %2/%3",
+                                                     {found[i].gameName, std::to_string(found[i].humans),
+                                                      std::to_string(found[i].maxHumans)}));
                 _dialog->setEnabled(slot, i < found.size() && !found[i].started);
             }
         }

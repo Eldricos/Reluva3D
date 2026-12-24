@@ -320,7 +320,7 @@ void FrontEnd::go(Screen s) {
     case Screen::kConnection:
         showDialog(kConnection);
         // The Internet Game Zone is gone: games by address instead.
-        _dialog->setText(0, "Internet|by address");
+        _dialog->setText(0, _data.say("Internet|by address"));
         break;
     case Screen::kNetGame:
         showDialog(kNetGame);
@@ -485,8 +485,9 @@ void FrontEnd::refreshPicker() {
         _dialog->setVisible(11 + k, taken);
         _dialog->setVisible(23 + k, taken);
         if (taken)
-            _dialog->setText(23 + k, p.kind == Player::kHuman ? "is|" + (p.name.empty() ? "Human" : p.name)
-                                                              : std::string("is|") + kLevelName[p.level]);
+            _dialog->setText(
+                23 + k, _data.say("is|%1", {p.kind == Player::kHuman ? (p.name.empty() ? _data.say("Human") : p.name)
+                                                                     : _data.say(kLevelName[p.level])}));
     }
     _dialog->setVisible(0, count == 0);
     _dialog->setVisible(1, count > 0);
@@ -547,7 +548,7 @@ void FrontEnd::scrollText(DialogView &view, int textId, int knobId, int lines) {
 void FrontEnd::startGame() {
     for (Player &p : _players)
         if (p.kind == Player::kHuman && p.name.empty())
-            p.name = "Human";
+            p.name = _data.say("Human");
     _play.reset();
     go(Screen::kLoading);
 }
@@ -826,7 +827,7 @@ std::string FrontEnd::savedName(int slot) const {
     std::string name;
     if (!readSaveHeader(in, name))
         return {};
-    return name.empty() ? "Game " + std::to_string(slot + 1) : name;
+    return name.empty() ? _data.say("Game %1", {std::to_string(slot + 1)}) : name;
 }
 
 Error FrontEnd::saveGame(int slot, const std::string &name) {

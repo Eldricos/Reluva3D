@@ -26,6 +26,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <random>
 #include <string>
 #include <system_error>
 #include <vector>
@@ -158,6 +159,7 @@ bool findGame(const std::filesystem::path &gameDir, bool uk, std::vector<Detecte
 struct RunArgs {
     std::filesystem::path gameDir;
     std::filesystem::path shots;
+    std::filesystem::path translation;
     bool uk = false;
 };
 
@@ -169,6 +171,8 @@ RunArgs runArgs(int argc, char **argv) {
             a.shots = argv[++i];
         else if (std::strcmp(argv[i], "-uk") == 0)
             a.uk = true;
+        else if (std::strcmp(argv[i], "-translation") == 0 && i + 1 < argc)
+            a.translation = argv[++i];
     }
     return a;
 }
@@ -186,7 +190,8 @@ void printRun(const PlayingSystem &sys, const Error &err) {
 
 int cmdGameRun(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]\n");
         return 2;
     }
     const RunArgs args = runArgs(argc, argv);
@@ -277,13 +282,28 @@ int cmdGameRun(int argc, char **argv) {
     if (missing)
         return 1;
 
-    const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-clue-game-run";
+    // A folder of its own: the game-files test's steps run side by side.
+    const std::filesystem::path saves =
+        std::filesystem::temp_directory_path() / ("reluva-clue-game-run-" + std::to_string(std::random_device{}()));
     std::error_code ec;
     std::filesystem::remove_all(saves, ec);
     GameTarget target{"clue", "clue", found[0].gameId, found[0].description, gameDir, saves, {}, {}};
+    if (!args.translation.empty())
+        target.settings["translation-pack"] = args.translation.string();
     std::unique_ptr<Engine> game = engine->create(sys, target);
     const Error err = game->run();
     printRun(sys, err);
+    if (!args.translation.empty()) {
+        // The files the pack's text was written into, as the game read them.
+        std::string written;
+        std::vector<std::string> names;
+        for (const auto &entry : std::filesystem::directory_iterator(saves / ".reluva-cache" / "translation", ec))
+            names.push_back(entry.path().filename().string());
+        std::sort(names.begin(), names.end());
+        for (const std::string &name : names)
+            written += (written.empty() ? "" : ", ") + name;
+        std::printf("translated: %s\n", written.empty() ? "nothing" : written.c_str());
+    }
     std::printf("saved: %s\n", savesIn(saves).c_str());
     std::filesystem::remove_all(saves, ec);
     return err ? 1 : 0;

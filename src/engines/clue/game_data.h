@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/archive.h"
 #include "common/content_folder_layer.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/formats/resources.h"
@@ -59,6 +60,22 @@ public:
      */
     Error open(const std::filesystem::path &gameDir, Language language,
                const std::vector<ContentFolderLayer> &layers = {});
+    /**
+     * Over an archive's files, by name, for their pictures and fonts: a
+     * translation's check of where its text is drawn. find()'s paths are
+     * then the archive's names, which no file reader opens.
+     */
+    Error open(std::shared_ptr<const Archive> files, Language language);
+    /**
+     * A line of Reluva's own (ownText), as the translation read with the
+     * game's files has it (reluva.txt), its %1 to %9 then replaced by `args`.
+     */
+    std::string say(std::string_view english, const std::vector<std::string> &args = {}) const;
+    /**
+     * A line to show that may be one of Reluva's own made elsewhere (by a
+     * network game's host): translated if it is, else as it is.
+     */
+    std::string sayLine(std::string_view line) const;
     /** The language it was opened with. */
     Language language() const { return _language; }
 
@@ -92,7 +109,11 @@ public:
     const std::string &lastError() const { return _lastError; }
 
 private:
+    void readOwnText();
+
     Language _language = Language::kUS;
+    std::shared_ptr<const Archive> _archive;
+    std::map<std::string, std::string> _own; // a translation's lines of Reluva's own, by their English
     std::vector<std::filesystem::path> _folders;
     std::map<std::string, std::filesystem::path> _files;
     mutable std::map<std::string, std::unique_ptr<DataDrive>> _drives; // by file name; null if it failed

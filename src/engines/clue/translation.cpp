@@ -1,0 +1,542 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/clue/translation.h"
+
+#include "common/fs.h"
+#include "common/text.h"
+#include "engines/clue/formats/resi.h"
+#include "engines/clue/game/play.h"
+#include "engines/clue/own_text.h"
+#include "engines/clue/ui/ui.h"
+#include "graphics/bitmap_letters.h"
+
+#include <algorithm>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+#include <optional>
+#include <set>
+
+namespace reluva::clue {
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+constexpr const char *kTicker = "tickerstrings.txt";
+constexpr const char *kNotepad = "notepad.txt";
+constexpr const char *kDialogs = "dialoginfo.res";
+// How to Play's topics (FrontEnd's kRulesFile), and the two credits.
+constexpr const char *kRules[] = {"setup.txt",
+                                  "character movement.txt",
+                                  "entering or leaving a room.txt",
+                                  "making a suggestion.txt",
+                                  "disproving a suggestion.txt",
+                                  "making an accusation.txt",
+                                  "game variants.txt"};
+constexpr const char *kCredits[] = {"clue credits.txt", "eai_credits.txt"};
+
+// The fonts by dialogInfo.res's numbers, as each text file is drawn: the
+// ticker's and the topics' (dialog 5's text, control 15) in font 2, the
+// notepad's in font 1, the credits (dialog 14's, control 7) in font 0.
+constexpr int kTickerFont = 2;
+constexpr int kNotepadFont = 1;
+constexpr int kRulesFont = 2;
+constexpr int kCreditsFont = 0;
+
+// Where a font's name in a pack's tables is told apart by how its lines are
+// drawn: the ticker's sentences without a break at |, which only labels and
+// text boxes have (splitLines); Reluva's own with %1 to %9 for what goes in.
+constexpr const char *kTickerLine = ", ticker line";
+constexpr const char *kOwnFont = ", Reluva's";
+
+// The kinds of file a pack's line is written into.
+enum class Kind { kNone, kTicker, kNotepad, kRules, kCredits, kDialogs, kOwn };
+
+Kind kindOf(std::string_view file) {
+    if (file == kTicker)
+        return Kind::kTicker;
+    if (file == kNotepad)
+        return Kind::kNotepad;
+    if (file == kDialogs)
+        return Kind::kDialogs;
+    if (file == kOwnTextFile)
+        return Kind::kOwn;
+    for (const char *rules : kRules)
+        if (file == rules)
+            return Kind::kRules;
+    for (const char *credits : kCredits)
+        if (file == credits)
+            return Kind::kCredits;
+    return Kind::kNone;
+}
+
+// A font's name in a pack's tables: its drive's, "small" for small:Asmall.
+std::string fontName(const Resi &resi, int id) {
+    const ResiFont *font = resi.font(uint32_t(id));
+    if (!font)
+        return {};
+    return font->animation.substr(0, font->animation.find(':'));
+}
+
+std::string utf8(std::string_view cp1252) {
+    return text::windows1252ToUtf8(cp1252);
+}
+
+// A translation as the game draws it, a byte a letter: a tab is a space.
+// In a text file's line or a label a line end would be another line, so
+// it's a space there too; a label's | still breaks it.
+std::string shown(std::string_view translation) {
+    std::string flat(translation);
+    std::replace_if(flat.begin(), flat.end(), [](char c) { return c == '\n' || c == '\r' || c == '\t'; }, ' ');
+    return text::toCodePage(flat, text::CodePage::kWindows1252);
+}
+
+std::string lineKey(size_t n) {
+    return "line " + std::to_string(n);
+}
+
+std::string dialogKey(int32_t dialog, size_t control) {
+    return "dialog " + std::to_string(dialog) + " / control " + std::to_string(control);
+}
+
+// A text file's lines, each without its line end, with where it starts and ends.
+struct Line {
+    size_t start;
+    size_t end;
+};
+
+std::vector<Line> linesOf(std::string_view data) {
+    std::vector<Line> out;
+    size_t at = 0;
+    while (at < data.size()) {
+        size_t end = data.find('\n', at);
+        const size_t next = end == std::string_view::npos ? data.size() : end + 1;
+        if (end == std::string_view::npos)
+            end = data.size();
+        if (end > at && data[end - 1] == '\r')
+            --end;
+        out.push_back({at, end});
+        at = next;
+    }
+    return out;
+}
+
+std::string_view lineText(std::string_view data, const Line &line) {
+    return data.substr(line.start, line.end - line.start);
+}
+
+// Whether a text file's line is one the game shows: the notepad's "//"
+// lines are its notes to itself, and a blank line is nothing.
+bool shownLine(Kind kind, std::string_view line) {
+    if (line.empty())
+        return false;
+    return kind != Kind::kNotepad || line.rfind("//", 0) != 0;
+}
+
+int fontOf(Kind kind) {
+    switch (kind) {
+    case Kind::kTicker:
+        return kTickerFont;
+    case Kind::kNotepad:
+        return kNotepadFont;
+    case Kind::kRules:
+        return kRulesFont;
+    default:
+        return kCreditsFont;
+    }
+}
+
+bool isTextControl(const ResiControl &c) {
+    return (c.type == ResiControl::kText || c.type == ResiControl::kTextButton) && !c.text.empty();
+}
+
+Error readResi(const Archive &files, Resi &out) {
+    std::vector<uint8_t> bytes;
+    if (Error e = files.read(kDialogs, bytes))
+        return e;
+    return parseResi(bytes, out);
+}
+
+// The game's files read by their names alone, as GameData finds them.
+class GameFiles : public Archive {
+public:
+    explicit GameFiles(std::shared_ptr<const GameData> data) : _data(std::move(data)) {}
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (const auto &[name, path] : _data->files())
+            out.push_back(name);
+        if (!_data->find(kOwnTextFile))
+            out.push_back(kOwnTextFile);
+        return out;
+    }
+    bool has(std::string_view name) const override {
+        return _data->find(name) || normalizeArchiveName(name) == kOwnTextFile;
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        if (const stdfs::path *path = _data->find(normalizeArchiveName(name))) {
+            std::ifstream in(*path, std::ios::binary);
+            if (!in)
+                return Error::fail(path->string() + " can't be read");
+            out.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+            return Error::success();
+        }
+        if (normalizeArchiveName(name) == kOwnTextFile) {
+            const std::string own = ownTextFile();
+            out.assign(own.begin(), own.end());
+            return Error::success();
+        }
+        return Error::fail("No " + std::string(name) + " in the game's files");
+    }
+    std::string describe() const override { return "the game's files"; }
+
+private:
+    std::shared_ptr<const GameData> _data;
+};
+
+// The files a translation can change: those with its text, and the fonts'.
+std::vector<std::string> changeable(const Archive &files) {
+    std::set<std::string> out = {kTicker, kNotepad, kDialogs, kOwnTextFile};
+    out.insert(std::begin(kRules), std::end(kRules));
+    out.insert(std::begin(kCredits), std::end(kCredits));
+    Resi resi;
+    if (!readResi(files, resi))
+        for (const ResiFont &font : resi.fonts) {
+            const std::string drive = fs::toLower(font.animation.substr(0, font.animation.find(':')));
+            out.insert(drive + ".res");
+            out.insert(drive + ".a");
+        }
+    return {out.begin(), out.end()};
+}
+
+// Where a translated line is measured against: the box it's drawn in.
+struct Room {
+    int width = 0;  // pixels; 0: not known
+    int height = 0; // lines; 0: not known
+};
+
+class Adapter : public TranslationAdapter {
+public:
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        std::vector<TranslatableText> out;
+        Resi resi;
+        const bool haveResi = !readResi(files, resi);
+        for (const std::string &file : files.list()) {
+            const std::string name = normalizeArchiveName(file);
+            const Kind kind = kindOf(name);
+            if (kind == Kind::kNone)
+                continue;
+            std::vector<uint8_t> bytes;
+            if (files.read(file, bytes))
+                continue;
+            const std::string_view data(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            if (kind == Kind::kDialogs) {
+                for (const ResiDialog &dialog : resi.dialogs)
+                    for (size_t c = 0; c < dialog.controls.size(); ++c)
+                        if (isTextControl(dialog.controls[c]))
+                            out.push_back({{name, dialogKey(dialog.id, c), ""},
+                                           utf8(dialog.controls[c].text),
+                                           fontName(resi, dialog.controls[c].font)});
+                continue;
+            }
+            if (kind == Kind::kOwn) {
+                for (const OwnText &own : ownText())
+                    out.push_back({{name, utf8(own.english), ""},
+                                   utf8(own.english),
+                                   haveResi ? fontName(resi, own.font) + kOwnFont : std::string()});
+                continue;
+            }
+            const std::vector<Line> lines = linesOf(data);
+            for (size_t i = 0; i < lines.size(); ++i) {
+                const std::string_view line = lineText(data, lines[i]);
+                if (shownLine(kind, line))
+                    out.push_back({{name, lineKey(i + 1), ""},
+                                   utf8(line),
+                                   haveResi ? fontName(resi, fontOf(kind)) + (kind == Kind::kTicker ? kTickerLine : "")
+                                            : std::string()});
+            }
+        }
+        return out;
+    }
+
+    std::string table(std::string_view file) const override {
+        switch (kindOf(file)) {
+        case Kind::kTicker:
+            return "ticker.tsv";
+        case Kind::kNotepad:
+            return "notepad.tsv";
+        case Kind::kRules:
+            return "how-to-play.tsv";
+        case Kind::kCredits:
+            return "credits.tsv";
+        case Kind::kDialogs:
+            return "dialogs.tsv";
+        case Kind::kOwn:
+            return "reluva.tsv";
+        default:
+            return "other.tsv";
+        }
+    }
+
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        const std::string name(file);
+        const Kind kind = kindOf(name);
+        size_t count = 0;
+        if (kind == Kind::kDialogs) {
+            Resi resi;
+            if (Error e = parseResi(bytes, resi))
+                return e;
+            std::map<std::pair<int32_t, size_t>, std::string> texts;
+            for (const ResiDialog &dialog : resi.dialogs)
+                for (size_t c = 0; c < dialog.controls.size(); ++c) {
+                    const auto found = applied.find({name, dialogKey(dialog.id, c), ""});
+                    if (found != applied.end() && isTextControl(dialog.controls[c])) {
+                        texts[{dialog.id, c}] = shown(found->second);
+                        ++count;
+                    }
+                }
+            if (Error e = writeResiTexts(bytes, texts, out))
+                return e;
+        } else if (kind == Kind::kOwn) {
+            // Each line its English, then after a tab what's shown in its place.
+            std::string own;
+            for (const OwnText &line : ownText()) {
+                own += line.english;
+                const auto found = applied.find({name, utf8(line.english), ""});
+                if (found != applied.end()) {
+                    own += "\t" + shown(found->second);
+                    ++count;
+                }
+                own += "\r\n";
+            }
+            out.assign(own.begin(), own.end());
+        } else {
+            const std::string_view data(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            const std::vector<Line> lines = linesOf(data);
+            std::string written;
+            size_t at = 0;
+            for (size_t i = 0; i < lines.size(); ++i) {
+                const auto found = applied.find({name, lineKey(i + 1), ""});
+                if (found == applied.end() || !shownLine(kind, lineText(data, lines[i])))
+                    continue;
+                written += data.substr(at, lines[i].start - at);
+                written += shown(found->second);
+                at = lines[i].end;
+                ++count;
+            }
+            written += data.substr(at);
+            out.assign(written.begin(), written.end());
+        }
+        if (filled)
+            *filled = count;
+        return Error::success();
+    }
+
+    std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
+        std::vector<std::string> out;
+        for (const std::string &file : changeable(game)) {
+            const Kind kind = kindOf(file);
+            if (kind == Kind::kNone && pack.has(file) && game.has(file))
+                out.push_back(file);
+        }
+        return out;
+    }
+
+    Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
+        out.clear();
+        Resi resi;
+        if (Error e = readResi(files, resi))
+            return e;
+        GameData data;
+        if (Error e = data.open(std::shared_ptr<const Archive>(&files, [](const Archive *) {}), Language::kUS))
+            return e;
+        for (const ResiFont &font : resi.fonts) {
+            const std::string name = fontName(resi, int(font.id));
+            const FontLetters letters = fontLetters(data, font);
+            if (!letters.letters)
+                return Error::fail("The font " + name + " can't be read: " + data.lastError());
+            const auto has = bitmapFontLetters(letters.letters, text::CodePage::kWindows1252);
+            out.emplace(name + kTickerLine, has);
+            out.emplace(name, [has](uint32_t c) { return c == '|' || has(c); });
+            out.emplace(name + kOwnFont, [has](uint32_t c) { return c == '|' || c == '%' || has(c); });
+        }
+        return Error::success();
+    }
+
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        std::vector<TranslationOverflow> out;
+        Resi resi;
+        GameData data;
+        if (readResi(files, resi) ||
+            data.open(std::shared_ptr<const Archive>(&files, [](const Archive *) {}), Language::kUS))
+            return out;
+        const Fonts fonts(data, resi);
+        const ResiFont *tickerFont = resi.font(kTickerFont);
+        std::unique_ptr<BitmapFont> ticker =
+            tickerFont ? std::make_unique<BitmapFont>(data, *tickerFont, true) : nullptr;
+        // The notepad's rows hold what the game's widest card or heading is.
+        int notepadRoom = 0;
+        const BitmapFont *notepad = fonts.get(kNotepadFont);
+        for (const TranslatableText &line : text)
+            if (notepad && kindOf(line.key.file) == Kind::kNotepad)
+                notepadRoom =
+                    std::max(notepadRoom, notepad->width(text::toCodePage(line.english, text::CodePage::kWindows1252)));
+        for (const TranslatableText &line : text) {
+            const auto found = applied.find(line.key);
+            if (found == applied.end())
+                continue;
+            const std::string written = shown(found->second);
+            const std::string english = text::toCodePage(line.english, text::CodePage::kWindows1252);
+            switch (kindOf(line.key.file)) {
+            case Kind::kTicker: {
+                // Two of the game's own sentences are a little over.
+                const int room = ticker ? std::max(kTickerRight - kTickerLeft, ticker->width(english)) : 0;
+                if (ticker && ticker->width(written) > room)
+                    out.push_back({line.key, pixels(ticker->width(written), room)});
+                break;
+            }
+            case Kind::kNotepad:
+                if (notepad && notepad->width(written) > notepadRoom)
+                    out.push_back({line.key, pixels(notepad->width(written), notepadRoom)});
+                break;
+            case Kind::kDialogs:
+                if (written.size() > kResiTextBytes) {
+                    out.push_back({line.key, std::to_string(written.size()) + " bytes, a label holds " +
+                                                 std::to_string(kResiTextBytes)});
+                    break;
+                }
+                if (const auto detail = tooLongInDialog(data, fonts, resi, line.key.key, english, written))
+                    out.push_back({line.key, *detail});
+                break;
+            default:
+                // How to Play's topics and the credits scroll; Reluva's own
+                // lines go in many boxes.
+                break;
+            }
+        }
+        return out;
+    }
+
+private:
+    static std::string pixels(int width, int room) {
+        return std::to_string(width) + " pixels wide, the line holds " + std::to_string(room);
+    }
+
+    // A label too long for its box, and for the English, which some of the
+    // game's own are a little over ("Please wait for the Host|to start this
+    // game"): its widest line, or its lines wrapped where its box wraps them.
+    static std::optional<std::string> tooLongInDialog(const GameData &data, const Fonts &fonts, const Resi &resi,
+                                                      const std::string &key, const std::string &english,
+                                                      const std::string &written) {
+        int32_t dialogId = 0;
+        size_t index = 0;
+        if (std::sscanf(key.c_str(), "dialog %d / control %zu", &dialogId, &index) != 2)
+            return std::nullopt;
+        const ResiDialog *dialog = resi.dialog(dialogId);
+        if (!dialog || index >= dialog->controls.size())
+            return std::nullopt;
+        const ResiControl &control = dialog->controls[index];
+        const BitmapFont *font = fonts.get(control.font);
+        if (!font)
+            return std::nullopt;
+        DialogView view(data, fonts, *dialog);
+        const UiRect box = view.rectOf(control);
+        const auto measure = [&](const std::string &text, int &width, int &lines) {
+            const std::vector<std::string> wrapped =
+                control.type == ResiControl::kText ? view.wrap(control, text) : splitLines(text);
+            width = 0;
+            for (const std::string &l : wrapped)
+                width = std::max(width, font->width(l));
+            lines = int(wrapped.size());
+        };
+        int englishWidth = 0;
+        int englishLines = 0;
+        int width = 0;
+        int lines = 0;
+        measure(english, englishWidth, englishLines);
+        measure(written, width, lines);
+        const int roomWidth = std::max(box.w, englishWidth);
+        if (box.w > 0 && width > roomWidth)
+            return std::to_string(width) + " pixels wide, the box holds " + std::to_string(roomWidth);
+        const bool scrolls = std::any_of(dialog->controls.begin(), dialog->controls.end(),
+                                         [](const ResiControl &k) { return k.type == ResiControl::kScrollKnob; });
+        const int roomLines = std::max(box.h / std::max(1, font->lineHeight()), englishLines);
+        if (control.type == ResiControl::kText && box.h > 0 && !scrolls && lines > roomLines)
+            return std::to_string(lines) + " lines, the box holds " + std::to_string(roomLines);
+        return std::nullopt;
+    }
+};
+
+} // namespace
+
+std::shared_ptr<const TranslationAdapter> translationAdapter() {
+    static const auto kAdapter = std::make_shared<Adapter>();
+    return kAdapter;
+}
+
+std::unique_ptr<Archive> gameFiles(std::shared_ptr<const GameData> data) {
+    return std::make_unique<GameFiles>(std::move(data));
+}
+
+Error releaseFiles(const stdfs::path &gameDir, Language language, const std::vector<stdfs::path> &over,
+                   std::unique_ptr<Archive> &out) {
+    std::vector<ContentFolderLayer> layers;
+    for (const stdfs::path &folder : over) {
+        std::error_code ec;
+        if (!stdfs::is_directory(folder, ec))
+            return Error::fail("No folder " + folder.string());
+        layers.push_back({folder, {}});
+    }
+    auto data = std::make_shared<GameData>();
+    if (Error e = data->open(gameDir, language, layers))
+        return e;
+    out = gameFiles(std::move(data));
+    return Error::success();
+}
+
+Error translateFiles(const GameData &data, const ContentSession *session, const stdfs::path &packFolder,
+                     const stdfs::path &folder, std::vector<ContentFolderLayer> &layers,
+                     std::vector<std::string> *log) {
+    const std::shared_ptr<const GameData> shared(&data, [](const GameData *) {});
+    std::unique_ptr<Archive> files = gameFiles(shared);
+    if (session) {
+        if (Error e = applyTranslation(translationAdapter(), *session, files, log))
+            return e;
+    } else if (!packFolder.empty()) {
+        if (Error e =
+                applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(), files, log))
+            return e;
+    } else {
+        return Error::success();
+    }
+    std::error_code ec;
+    stdfs::remove_all(folder, ec);
+    stdfs::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Can't make " + folder.string() + ": " + ec.message());
+    const std::unique_ptr<Archive> game = gameFiles(shared);
+    bool any = false;
+    for (const std::string &name : changeable(*game)) {
+        std::vector<uint8_t> translated;
+        std::vector<uint8_t> original;
+        if (files->read(name, translated))
+            continue;
+        if (!game->read(name, original) && original == translated)
+            continue;
+        std::ofstream file(folder / name, std::ios::binary);
+        file.write(reinterpret_cast<const char *>(translated.data()), std::streamsize(translated.size()));
+        if (!file)
+            return Error::fail("Can't write " + (folder / name).string());
+        any = true;
+    }
+    if (any)
+        layers.push_back({folder, {}});
+    return Error::success();
+}
+
+} // namespace reluva::clue

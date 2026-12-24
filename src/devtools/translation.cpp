@@ -37,10 +37,16 @@ struct Game {
     std::shared_ptr<const TranslationAdapter> adapter;
 };
 
-bool openGame(const stdfs::path &folder, Game &out, const std::vector<stdfs::path> &over = {}) {
-    const auto found = detectGames(folder);
+// The game in `folder`: the first that can be translated, or the one
+// `gameId` names where a folder has more than one (Clue's CD, US and UK).
+bool openGame(const stdfs::path &folder, const std::string &gameId, Game &out,
+              const std::vector<stdfs::path> &over = {}) {
+    auto found = detectGames(folder);
+    if (!gameId.empty())
+        std::erase_if(found, [&](const DetectedGame &g) { return g.gameId != gameId; });
     if (found.empty()) {
-        std::fprintf(stderr, "No game in %s\n", folder.string().c_str());
+        std::fprintf(stderr, "No game%s in %s\n", gameId.empty() ? "" : (" " + gameId).c_str(),
+                     folder.string().c_str());
         return false;
     }
     std::string refused;
@@ -103,6 +109,7 @@ bool writeText(const stdfs::path &path, const std::string &text) {
 
 int cmdTranslationExport(int argc, char **argv) {
     std::string language;
+    std::string gameId;
     bool madeUp = false;
     std::vector<std::string> args;
     for (int i = 2; i < argc; i++) {
@@ -110,17 +117,20 @@ int cmdTranslationExport(int argc, char **argv) {
             language = argv[++i];
         else if (std::strcmp(argv[i], "-made-up") == 0)
             madeUp = true;
+        else if (std::strcmp(argv[i], "-game") == 0 && i + 1 < argc)
+            gameId = argv[++i];
         else
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs("usage: reluva-tool translation-export <game folder> <pack folder> [-language <tag>] [-made-up]\n",
+        std::fputs("usage: reluva-tool translation-export <game folder> <pack folder> [-language <tag>] [-made-up]\n"
+                   "       [-game <id>]\n",
                    stderr);
         return 2;
     }
     const stdfs::path folder = args[1];
     Game game;
-    if (!openGame(args[0], game))
+    if (!openGame(args[0], gameId, game))
         return 1;
     TranslationPack read;
     if (!readPack(folder, false, read))
@@ -204,6 +214,7 @@ std::string utf8(char32_t c) {
 
 int cmdTranslationCheck(int argc, char **argv) {
     bool all = false;
+    std::string gameId;
     std::vector<stdfs::path> over;
     std::vector<std::string> args;
     for (int i = 2; i < argc; i++) {
@@ -211,16 +222,19 @@ int cmdTranslationCheck(int argc, char **argv) {
             all = true;
         else if (std::strcmp(argv[i], "-over") == 0 && i + 1 < argc)
             over.emplace_back(argv[++i]);
+        else if (std::strcmp(argv[i], "-game") == 0 && i + 1 < argc)
+            gameId = argv[++i];
         else
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs("usage: reluva-tool translation-check <game folder> <pack folder> [-over <folder>]... [-list]\n",
+        std::fputs("usage: reluva-tool translation-check <game folder> <pack folder> [-over <folder>]... [-list]\n"
+                   "       [-game <id>]\n",
                    stderr);
         return 2;
     }
     Game game;
-    if (!openGame(args[0], game, over))
+    if (!openGame(args[0], gameId, game, over))
         return 1;
     TranslationPack read;
     if (!readPack(args[1], true, read))
@@ -284,20 +298,21 @@ int cmdTranslationCheck(int argc, char **argv) {
     return problems ? 1 : 0;
 }
 
-const tool::Commands
-    kCommands("",
-              {
-                  {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up]",
-                   "a translation pack's tables written from the game's text: every line with its English and no "
-                   "translation, or a pack brought up to the game, its lines kept and the game's new ones added; a new "
-                   "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
-                   "made-up translation, its letters accented and a third longer, for trying the game with one",
-                   cmdTranslationExport},
-                  {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list]",
-                   "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
-                   "date, not the game's, in letters its font lacks, or too long for where it's "
-                   "drawn. -over lays a folder of files over the game's, as an add-on's official layer (a patch)",
-                   cmdTranslationCheck},
-              });
+const tool::Commands kCommands(
+    "", {
+            {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up] [-game <id>]",
+             "a translation pack's tables written from the game's text: every line with its English and no "
+             "translation, or a pack brought up to the game, its lines kept and the game's new ones added; a new "
+             "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
+             "made-up translation, its letters accented and a third longer, for trying the game with one. -game "
+             "names the game where the folder has more than one (clue-uk on Clue's CD)",
+             cmdTranslationExport},
+            {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list] [-game <id>]",
+             "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
+             "date, not the game's, in letters its font lacks, or too long for where it's "
+             "drawn. -over lays a folder of files over the game's, as an add-on's official layer (a patch); -game "
+             "names the game, as translation-export's does",
+             cmdTranslationCheck},
+        });
 
 } // namespace

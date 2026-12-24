@@ -31,6 +31,15 @@
 #            empty profile and a test mod (a copy of a resource file, a
 #            script), a rival's file chosen against, runs to its menus,
 #            safe mode, the game and mods unchanged (content-check)
+#   translation  a pack made from each language's text (translation-export
+#            -game), its tables checksummed, made again over itself, and
+#            held up to the game (translation-check); and the English as
+#            its own translation held up to it: what the game's own text
+#            has that its fonts can't draw
+#   translation-play  a made-up translation of every line held up to the
+#            game, then played as the play step plays (game-run
+#            -translation): its screens not the game's, and those of the
+#            English as its own translation the game's own
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/clue/data/gamedata/<release>/<step>.txt. The step passes when
@@ -128,6 +137,90 @@ elseif(STEP STREQUAL "viewer")
     endforeach()
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" clue content-check "${game_dir}" "${OUTPUT}/content-scratch")
+elseif(STEP STREQUAL "translation" OR STEP STREQUAL "translation-play")
+    foreach(language IN LISTS languages)
+        set(pack "${OUTPUT}/${STEP}-${language}")
+        file(REMOVE_RECURSE "${pack}" "${pack}-english")
+        if(STEP STREQUAL "translation")
+            record_run(${language}-export "translation:" translation-export "${game_dir}" "${pack}" -language fr
+                -game ${language})
+            file(GLOB tables RELATIVE "${pack}" "${pack}/*.tsv")
+            list(SORT tables)
+            foreach(name IN LISTS tables)
+                file(SHA256 "${pack}/${name}" sum)
+                string(SUBSTRING "${sum}" 0 16 sum)
+                set(record "${record}${language} ${name}: ${sum}\n")
+            endforeach()
+            record_run(${language}-again "translation:" translation-export "${game_dir}" "${pack}" -game ${language})
+            record_run(${language}-check "translation check:" translation-check "${game_dir}" "${pack}"
+                -game ${language})
+        else()
+            record_run(${language}-export "made up:" translation-export "${game_dir}" "${pack}" -language qps
+                -made-up -game ${language})
+        endif()
+        # The English as its translation: each line's translation cell its
+        # English, in a copy of the pack.
+        file(GLOB tables RELATIVE "${pack}" "${pack}/*")
+        foreach(name IN LISTS tables)
+            file(READ "${pack}/${name}" table)
+            if(name MATCHES "\\.tsv$")
+                string(REGEX REPLACE "\n([^\t\n]*\t[^\t\n]*\t[^\t\n]*\t([^\t\n]*))\t[^\n]*" "\n\\1\t\\2"
+                    table "${table}")
+            endif()
+            file(WRITE "${pack}-english/${name}" "${table}")
+        endforeach()
+        # The check's counts: a made-up pack has letters Windows-1252
+        # hasn't got and lines too long, by design, and the game's own
+        # text letters its fonts lack, so its exit isn't the step's.
+        if(STEP STREQUAL "translation")
+            set(checked "${pack}-english")
+        else()
+            set(checked "${pack}")
+        endif()
+        execute_process(COMMAND "${TOOL}" translation-check "${game_dir}" "${checked}" -game ${language}
+            OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+        if(NOT rc EQUAL 0 AND NOT rc EQUAL 1)
+            message(FATAL_ERROR "reluva-tool translation-check failed (${rc}):\n${out}")
+        endif()
+        string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+        foreach(line IN LISTS counts)
+            string(STRIP "${line}" line)
+            set(record "${record}${language} check: ${line}\n")
+        endforeach()
+        if(STEP STREQUAL "translation-play")
+            if(language STREQUAL "clue-uk")
+                set(uk -uk)
+            else()
+                set(uk "")
+            endif()
+            set(screens "")
+            foreach(run game made-up english)
+                if(run STREQUAL "game")
+                    run_tool(out clue game-run "${game_dir}" ${uk})
+                elseif(run STREQUAL "made-up")
+                    run_tool(out clue game-run "${game_dir}" ${uk} -translation "${pack}")
+                    string(REGEX MATCH "translated: [^\n]*" translated "${out}")
+                    set(record "${record}${language} ${translated}\n")
+                else()
+                    run_tool(out clue game-run "${game_dir}" ${uk} -translation "${pack}-english")
+                endif()
+                string(REGEX MATCH "screens: [0-9]+ [0-9a-f]+" shown "${out}")
+                list(APPEND screens "${shown}")
+                set(record "${record}${language} ${run}: ${shown}\n")
+            endforeach()
+            list(GET screens 0 game)
+            list(GET screens 1 made)
+            list(GET screens 2 english)
+            if(game STREQUAL made)
+                message(FATAL_ERROR "The made-up translation showed the game's own screens (${language})")
+            endif()
+            if(NOT game STREQUAL english)
+                message(FATAL_ERROR "The English as its translation showed other screens (${language}): ${english}, "
+                    "not ${game}")
+            endif()
+        endif()
+        file(REMOVE_RECURSE "${pack}" "${pack}-english")
+    endforeach()
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

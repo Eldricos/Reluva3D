@@ -3,7 +3,10 @@
 
 #include "engines/clue/ui/ui.h"
 
+#include "common/text.h"
+
 #include <algorithm>
+#include <map>
 
 namespace reluva::clue {
 
@@ -46,6 +49,71 @@ bool clickable(const ResiControl &c) {
 
 } // namespace
 
+namespace {
+
+// A glyph's image of a font's frame `c`; null if it has none.
+const Image *glyphImage(const GameData &data, const Animation &a, size_t c) {
+    if (a.layers.empty() || c >= a.frameCount())
+        return nullptr;
+    const Animation::Part &part = a.layers[0][c];
+    return part.image < a.images.size() ? data.image(a.images[part.image]) : nullptr;
+}
+
+// How far a glyph's pen moves: its cell, or its pixels in a version 0x200 image.
+int cellWidth(const Image &image) {
+    return image.version == 0x100 ? image.cellW : image.pixels.w;
+}
+
+} // namespace
+
+FontLetters fontLetters(const GameData &data, const ResiFont &font) {
+    FontLetters out;
+    const Animation *a = data.animation(font.animation);
+    if (!a || a->layers.empty())
+        return out;
+    out.colours.push_back({0, 0, 0, 0});
+    std::map<std::array<uint8_t, 4>, uint8_t> index;
+    int tallest = a->height;
+    for (size_t c = 0; c < 256; ++c)
+        if (const Image *image = glyphImage(data, *a, c))
+            tallest = std::max(tallest, image->offsetY + image->pixels.h);
+    auto glyphs = std::make_shared<std::array<BitmapGlyph, 256>>();
+    for (size_t c = 0; c < 256; ++c) {
+        const Image *image = glyphImage(data, *a, c);
+        if (!image)
+            continue;
+        BitmapGlyph &glyph = (*glyphs)[c];
+        glyph.width = std::max(cellWidth(*image), image->offsetX + image->pixels.w);
+        glyph.height = tallest;
+        glyph.pixels.assign(size_t(glyph.width) * size_t(tallest), 0);
+        const image::Image &px = image->pixels;
+        for (int y = 0; y < px.h; ++y)
+            for (int x = 0; x < px.w; ++x) {
+                const uint8_t *p = px.pixel(x, y);
+                if (!p[3])
+                    continue;
+                const std::array<uint8_t, 4> colour{p[0], p[1], p[2], p[3]};
+                auto it = index.find(colour);
+                if (it == index.end()) {
+                    // Past 255 colours a glyph can't be indexed.
+                    if (out.colours.size() > 255)
+                        return {};
+                    it = index.emplace(colour, uint8_t(out.colours.size())).first;
+                    out.colours.push_back(colour);
+                }
+                glyph.pixels[size_t(image->offsetY + y) * size_t(glyph.width) + size_t(image->offsetX + x)] =
+                    it->second;
+            }
+    }
+    out.letters = std::make_shared<BitmapLetters>([glyphs](uint32_t letter) -> const BitmapGlyph * {
+        if (!text::codePageHas(text::CodePage::kWindows1252, letter))
+            return nullptr;
+        const BitmapGlyph &glyph = (*glyphs)[text::toWindows1252(letter)];
+        return glyph.width > 0 ? &glyph : nullptr;
+    });
+    return out;
+}
+
 BitmapFont::BitmapFont(const GameData &data, const ResiFont &font, bool packed) {
     const Animation *a = data.animation(font.animation);
     if (!a || a->layers.empty())
@@ -53,16 +121,34 @@ BitmapFont::BitmapFont(const GameData &data, const ResiFont &font, bool packed) 
     _lineHeight = a->height + font.lineSpacing;
     // Characters without a glyph (the space) take a third of the cell.
     const int blank = std::max(3, a->width / 3);
-    for (size_t c = 0; c < _glyphs.size() && c < a->frameCount(); ++c) {
-        const Animation::Part &part = a->layers[0][c];
+    // A letter the font lacks, of Windows-1252's, built of its own glyphs.
+    const FontLetters letters = fontLetters(data, font);
+    for (size_t c = 0; c < _glyphs.size(); ++c) {
         Glyph &g = _glyphs[c];
-        g.advance = blank + font.textSpacing;
-        if (part.image >= a->images.size())
-            continue;
-        g.image = data.image(a->images[part.image]);
+        // Past the font's last frame a character takes no room.
+        if (c < a->frameCount())
+            g.advance = blank + font.textSpacing;
+        g.image = glyphImage(data, *a, c);
+        if (!g.image && letters.letters && letters.letters->builds(text::windows1252CodePoint(uint8_t(c))))
+            if (const BitmapGlyph *built = letters.letters->glyph(text::windows1252CodePoint(uint8_t(c)))) {
+                auto image = std::make_unique<Image>();
+                image->version = 0x100;
+                image->cellW = built->width;
+                image->cellH = built->height;
+                image->pixels.w = built->width;
+                image->pixels.h = built->height;
+                image->pixels.rgba.resize(built->pixels.size() * 4);
+                for (size_t i = 0; i < built->pixels.size(); ++i) {
+                    const uint8_t k = built->pixels[i];
+                    const auto &colour = k < letters.colours.size() ? letters.colours[k] : letters.colours[0];
+                    std::copy(colour.begin(), colour.end(), image->pixels.rgba.begin() + std::ptrdiff_t(i * 4));
+                }
+                g.image = image.get();
+                _built.push_back(std::move(image));
+            }
         if (!g.image)
             continue;
-        g.advance = (g.image->version == 0x100 ? g.image->cellW : g.image->pixels.w) + font.textSpacing;
+        g.advance = cellWidth(*g.image) + font.textSpacing;
         g.dx = g.image->offsetX;
         if (!packed)
             continue;
@@ -303,7 +389,10 @@ UiRect DialogView::rectOf(const ResiControl &c) const {
 
 std::vector<std::string> DialogView::wrapped(const ResiControl &c) const {
     const size_t i = size_t(&c - _dialog.controls.data());
-    const std::string &text = _state[i].textSet ? _state[i].text : c.text;
+    return wrap(c, _state[i].textSet ? _state[i].text : c.text);
+}
+
+std::vector<std::string> DialogView::wrap(const ResiControl &c, const std::string &text) const {
     const BitmapFont *font = _fonts.get(c.font);
     const UiRect r = rectOf(c);
     std::vector<std::string> out;

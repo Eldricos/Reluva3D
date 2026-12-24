@@ -180,6 +180,17 @@ folder's. A profile keeps its own preferences and saved games. In
 network play each side's files are compared as a player joins. See
 [the content system](../../common/content-system.md) (P7.8d).
 
+### Translations
+
+A profile's language is a translation pack, its lines written over the
+game's English where the game reads it: the ticker's sentences, the
+notepad, How to Play, the credits, the menus' labels and buttons, and
+Reluva's own English (its network screens, the players' levels), in
+Windows-1252, with letters the fonts lack built of their own
+([translation.md](../../common/translation.md#clue)). The US set and
+the UK set each need a pack of their own. `reluva-tool clue game-run
+<game> -translation <pack>` plays with one outside the launcher.
+
 ## This folder
 
 | Page | What's in it |

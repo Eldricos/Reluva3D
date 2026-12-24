@@ -1,0 +1,16 @@
+clue-export: e8c606db3c859695 | translation: 4508 lines in 6 tables, 4508 of them new
+clue credits.tsv: 3f83dd54840dd50c
+clue dialogs.tsv: 3f95929fa6fbb151
+clue how-to-play.tsv: c8069ef7dc6145ad
+clue notepad.tsv: 107e0980060f12df
+clue reluva.tsv: 60f0122052367995
+clue ticker.tsv: 0dc6652d18cb6b45
+clue-again: 8391ca13bfc31f4a | translation: 4508 lines in 6 tables, 0 of them new
+clue-check: c826ce73abf7c37f | translation check: 0 problem(s)
+clue check: translated: 4508 of the game's 4508 lines
+clue check: untranslated: 0
+clue check: out of date (the game's English changed): 0
+clue check: not the game's text: 0
+clue check: letters its font can't draw: 38
+clue check: too long for where it's drawn: 0
+clue check: translation check: 38 problem(s)

@@ -57,11 +57,9 @@ constexpr int kToldMs = 3000;
 constexpr int kTurnPanMs = 2000;
 // The ticker: a sentence stays centred 8 s, then scrolls left at 3.5 pixels
 // a second, coming round again from the right (as in recordings), between
-// the ticker's ends: its text's, 41 in and 558 wide (Clue.exe 0x435630).
+// its ends (kTickerLeft, kTickerRight).
 constexpr int kTickerStillMs = 8000;
 constexpr int kTickerSpeed = 35; // tenths of a pixel a second
-constexpr int kTickerLeft = 41;
-constexpr int kTickerRight = 599;
 
 // dialogInfo.res's in-game dialogs.
 enum {

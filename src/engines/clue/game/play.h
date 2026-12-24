@@ -53,6 +53,16 @@ inline void playAsClueExe(audio::Sound &s) {
  */
 constexpr int kClueSoundVolume = audio::kMaxVolume * 100 / 127;
 
+/**
+ * The ticker's ends on the screen, its text's: 41 in and 558 wide
+ * (Clue.exe 0x435630). A sentence wider than that runs into itself as it
+ * comes round.
+ */
+///@{
+constexpr int kTickerLeft = 41;
+constexpr int kTickerRight = 599;
+///@}
+
 /** Who plays a suspect, as the set-up screens choose. */
 struct Player {
     /** Nobody, a person or the computer. */

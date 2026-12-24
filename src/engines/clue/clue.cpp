@@ -25,6 +25,7 @@
 #include "engines/clue/formats/level.h"
 #include "engines/clue/formats/resi.h"
 #include "engines/clue/formats/resources.h"
+#include "engines/clue/translation.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/content_network.h"
 #include "engines/engine.h"
@@ -149,6 +150,25 @@ public:
             log::warning("Mod profile: %s", line.c_str());
         if (Error err = _data.open(_target.path, language, layers))
             return err;
+        // A translation's files, written where the profile keeps its own,
+        // read over the mods'. Without a profile's, the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            std::vector<std::string> told;
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-clue"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            const size_t before = layers.size();
+            const std::filesystem::path packFolder = pack == _target.settings.end() ? "" : pack->second;
+            if (Error err = clue::translateFiles(_data, _target.content.get(), packFolder, folder, layers, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+            if (layers.size() != before)
+                if (Error err = _data.open(_target.path, language, layers))
+                    return err;
+        }
         if (Error err = _sys.initGraphics(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32);
@@ -242,7 +262,17 @@ public:
 
     // Mods are folders of files found before the game's: it has no mods of
     // its own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // A translation's text is written into the game's files.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        const auto language = target.gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS;
+        if (Error e = clue::releaseFiles(target.path, language, over, files))
+            return e;
+        adapter = clue::translationAdapter();
+        return Error::success();
+    }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return clue::officialFiles(gameId);
     }

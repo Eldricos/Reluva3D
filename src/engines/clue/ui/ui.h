@@ -10,6 +10,7 @@
 #include "common/types.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/resi.h"
+#include "graphics/bitmap_letters.h"
 
 #include <array>
 #include <map>
@@ -30,8 +31,22 @@ constexpr int kScreenH = 480;
 void fillRect(Surface &s, int x, int y, int w, int h, Color c);
 
 /**
+ * A font's letters (T11): each of its glyphs in its cell, as palette
+ * indices of its own colours, those it lacks built of its own
+ * (BitmapLetters), by code point.
+ */
+struct FontLetters {
+    std::shared_ptr<const BitmapLetters> letters; // null: the font can't be read, or has over 255 colours
+    std::vector<std::array<uint8_t, 4>> colours;  // RGBA by index; index 0 is clear
+};
+
+/** The letters of the font dialogInfo.res numbers `font`, as `data` has its glyphs. */
+FontLetters fontLetters(const GameData &data, const ResiFont &font);
+
+/**
  * A font of the game's: frame n of its animation is character n
- * (Windows-1252), drawn as its glyph image in its cell.
+ * (Windows-1252), drawn as its glyph image in its cell. A letter it lacks
+ * is built of its own glyphs (fontLetters), as a translation needs.
  */
 class BitmapFont {
 public:
@@ -55,6 +70,7 @@ private:
         int advance = 0;
     };
     std::array<Glyph, 256> _glyphs{};
+    std::vector<std::unique_ptr<Image>> _built; // the glyphs built, which _glyphs point at
     int _lineHeight = 0;
 };
 
@@ -150,6 +166,10 @@ public:
      * id): for tools that click the game's own buttons.
      */
     UiRect rect(int id) const;
+    /** Where a control of the dialog is on the screen: its rectangle, or its picture's. */
+    UiRect rectOf(const ResiControl &c) const;
+    /** `text`'s lines as a Text of the dialog's, `c`, would show them: wrapped to its box. */
+    std::vector<std::string> wrap(const ResiControl &c, const std::string &text) const;
 
     /** Draws the dialog: its background, then its controls. */
     void draw(Surface &s) const { drawBackground(s), drawControls(s); }
@@ -175,7 +195,6 @@ private:
         int scroll = 0;
     };
     const ResiControl *hit(int mx, int my) const;
-    UiRect rectOf(const ResiControl &c) const;
     std::vector<std::string> wrapped(const ResiControl &c) const;
 
     const GameData &_data;

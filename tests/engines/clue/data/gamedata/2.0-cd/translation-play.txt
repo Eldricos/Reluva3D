@@ -1,0 +1,24 @@
+clue-export: a4f8c92a431f2a1d | made up: 4508 lines
+clue check: translated: 4508 of the game's 4508 lines
+clue check: untranslated: 0
+clue check: out of date (the game's English changed): 0
+clue check: not the game's text: 0
+clue check: letters its font can't draw: 4497
+clue check: too long for where it's drawn: 64
+clue check: translation check: 4561 problem(s)
+clue game: screens: 7678 e8fd451eeec68644
+clue translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
+clue made-up: screens: 7678 4db8bdfeedcde453
+clue english: screens: 7678 e8fd451eeec68644
+clue-uk-export: 30ef7986761c1f38 | made up: 4508 lines
+clue-uk check: translated: 4508 of the game's 4508 lines
+clue-uk check: untranslated: 0
+clue-uk check: out of date (the game's English changed): 0
+clue-uk check: not the game's text: 0
+clue-uk check: letters its font can't draw: 4498
+clue-uk check: too long for where it's drawn: 65
+clue-uk check: translation check: 4563 problem(s)
+clue-uk game: screens: 7678 ece9868922b33d39
+clue-uk translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
+clue-uk made-up: screens: 7678 d35fdee73285f4a2
+clue-uk english: screens: 7678 ece9868922b33d39

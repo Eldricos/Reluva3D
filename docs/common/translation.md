@@ -36,7 +36,8 @@ language (T5). Since T8 the pack's reading, checking and tools are
 every engine's, each engine saying where its game's text is
 ([For every engine](#for-every-engine)). And Then There Were None's
 text since T9 ([below](#and-then-there-were-none)), Star Trek
-Generations' since T10 ([below](#star-trek-generations)). Every other game
+Generations' since T10 ([below](#star-trek-generations)), Clue's since
+T11 ([below](#clue)). Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start.
 
@@ -218,6 +219,94 @@ paragraph break (`Bridge::startScan`), not a letter: its font is named
 Not translated: the menus' and the HUD's labels, which are pictures,
 and the file names in `UNIVERSE.INI`.
 
+### Clue
+
+Clue reads no language of its own either: its English is in text files
+and in `dialogInfo.res`, shown as written. A pack's line is written over
+the English, in Windows-1252, where the game reads it, and the files it
+changes are read over the game's and its mods' (`clue/translation.h`):
+
+| Text | File | Key | Table | Font |
+|---|---|---|---|---|
+| The ticker's sentences | `TickerStrings.txt` | `line <n>` | `ticker.tsv` | `ticker` (dialogInfo.res's 2), packed |
+| The notepad | `Notepad.txt`, its `//` lines left out | `line <n>` | `notepad.tsv` | `notepad` (1) |
+| How to Play's seven topics | `Setup.txt`, `Character Movement.txt`... | `line <n>` | `how-to-play.tsv` | `ticker` (2), in dialog 5's box |
+| The credits | `clue Credits.txt`, `EAI_credits.txt` | `line <n>` | `credits.tsv` | `small` (0), in dialog 14's box |
+| Labels and buttons | `dialogInfo.res`: its Texts and TextButtons | `dialog <d> / control <c>` (the control's place) | `dialogs.tsv` | the control's |
+| Reluva's own | `reluva.txt` (Reluva's, not the game's) | the English | `reluva.tsv` | where Reluva puts it |
+
+A text file's blank lines are none; each line keeps its place and its
+line end, as the game finds a sentence by its line: the ticker's line
+*n* is suspect *n* / 663's sentence *n* % 663 (`Play::readTexts`), each
+written out whole (*Mrs. White suggests it was Colonel Mustard in the
+Kitchen with the Rope.*), never built of parts. A label is a string of
+at most 255 bytes (its length a byte), its `|` a line break; a pack's
+longer one is cut there and named by the check. Image names, the
+other controls' text, aren't lines.
+
+Reluva's own English is that of its front end where the game had none:
+the computer players' levels, the network screens it adds (games by
+address instead of the Game Zone) and their messages (*%1 has
+joined.*). `reluva.txt` holds each line's English and, after a tab,
+the pack's; `%1` to `%9` stand for what Reluva puts in (a name, a
+number). Lines are translated as they are shown, so a message a
+network game's host sends in English shows in the player's language,
+matched by its pattern. A player's chat isn't translated. The line
+written in the ticker's font is without an apostrophe or brackets,
+which it hasn't got (*Please Enter the Address of the Host*, *Den:
+2/4*): its English was changed to fit (T11).
+
+With the 2.0 install (2026-12-24) that is 4,508 lines, no key twice:
+3,978 ticker sentences, 24 notepad lines, 61 lines of How to Play,
+72 of the credits, 345 labels of 42 dialogs and 28 lines of Reluva's;
+the 2.2 patch's and the CD's (each set) the same count. The UK set's
+English differs from the US's in 3,054 ticker sentences (its names:
+*Miss Scarlett*, *Rev. Green*), 7 lines of How to Play and a few
+labels (*Are you sure you want|to exit Cluedo?*), so a pack is the
+set's: the tools' `-game clue-uk` names it on the CD, where both
+are, and the check says which it read. Held up to the game with the
+English as its own translation: no problem but letters
+How to Play's topics have that font 2 hasn't got (38 lines; 41 in the
+UK set), `' - " ( ) ·`, which Reluva draws as nothing
+(`docs/engines/clue/UNCONFIRMED.md`). Played with a made-up
+translation (`clue game-run -translation`, 2026-12-24): the menus, the
+seat labels with Reluva's own (*is|Human*), the notepad and the ticker
+all the pack's; with the English as its translation, every screen the
+game's own.
+
+*Too long* is where each is drawn: a ticker sentence wider than its
+strip (558 pixels, `kTickerRight - kTickerLeft`) or than its English
+(two of the game's own are 579 and 588); a label wider than its box,
+or a Text with more lines than its box holds where the dialog doesn't
+scroll, either measured against the English's own if it is over; a
+notepad line wider than the widest English one. How to Play and the
+credits scroll; Reluva's lines are in boxes of many sizes, not
+measured.
+
+The fonts are bitmaps, frame *n* of a font's animation letter *n* of
+Windows-1252. A missing letter is built of the font's own base letter
+and accent ([Letters the font lacks](#letters-the-font-lacks)), its
+colours the glyphs' own. What each can't draw, built letters counted
+(every release's the same):
+
+| Font | Drawn in | Has (of Latin-1's 96) | Can't draw, of Windows-1252 |
+|---|---|---|---|
+| `small`, `14ptfont`, `16ptfont`, `18ptup`, `largeu`, `notepad` | labels, buttons, the notepad, the credits | 65 (`notepad` 64): the letters of the Western languages, `¡ ¿ ß Ø ø Å å Æ æ Ñ ñ` | `^` `` ` `` `€ ‚ ƒ „ … † ‡ ˆ ‰ ‹ › ‘ ’ “ ” • – — ˜ ¢ £ ¤ ¥ ¦ § ¨ ª « » ¬ ¯ ° ² ³ ´ µ ¶ · ¸ ¹ º ¼ ½ ¾ × ÷ Þ þ` (`largeu` and `_`) |
+| `ticker` | the ticker, How to Play | 60 | as the others, and `" # % & ' ( ) * + - < = > ? @ [ \ ] _ { } ~ ® ± ¿ ß Ð ð Ø ø`, which has nothing to build them of |
+
+So French, German, Spanish, Italian and Portuguese need nothing more
+in the labels but their quotation marks (`« »`, `„ “`); the ticker
+lacks the apostrophe, `?` and `ß`, which a pack's font brings: a
+font's files by name (`ticker.a`, `ticker.res`) in the pack take the
+game's place. Extended-A's letters aren't in Windows-1252, so the
+check names each as missing.
+
+At the start a profile's pack is written into its save folder's
+`.reluva-cache/translation` (the temporary folder's where there is
+none), only the files it changes, and that folder is the top layer
+the game reads. Not translated: the pictures (the cards, the logo),
+the players' names and chat, and the launcher's list of saved games.
+
 ### A translation pack
 
 A folder, added to the library as a mod is, whose `reluva.mod.ini` says
@@ -283,7 +372,9 @@ and its English is the one the translation was made from. It reports:
 Two of reluva-tool's shared commands (`devtools/translation.cpp`), for
 a game whose engine can show it a pack: Orient Express, so far. The game
 is the first an engine finds in the folder that can; any other is
-refused, as it can't show a pack yet.
+refused, as it can't show a pack yet. Where a folder holds more than
+one game, `-game <id>` (to either command) names it: Clue's CD holds
+`clue` and `clue-uk`. Both print the game they read.
 
 ```bash
 reluva-tool translation-export <game folder> <pack folder> -language fr
@@ -448,10 +539,12 @@ whose base or accent the font hasn't got (an ogonek in a font with no
 cedilla nor comma), stays missing.
 
 Generations draws built letters since T10, in its four fonts
-([Star Trek Generations](#star-trek-generations)); Clue, The Fallen and
-Harbinger take them up in their rounds. They are tested with fonts made
-in the tests (`common.unit.letters`, `stgenerations.unit.translation`),
-glyph by glyph, and seen in Generations' own fonts in its game.
+([Star Trek Generations](#star-trek-generations)), Clue since T11 in its
+seven ([Clue](#clue)); The Fallen and Harbinger take them up in their
+rounds. They are tested with fonts made in the tests
+(`common.unit.letters`, `stgenerations.unit.translation`,
+`clue.unit.translation`), glyph by glyph, and seen in the games' own
+fonts in their games.
 
 ### Played with a made-up translation
 
@@ -599,8 +692,8 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8, T9 and T10 done
-2026-12-24.
+Reluva draws, still in Latin-script languages. T8, T9, T10 and T11
+done 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -642,11 +735,11 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
     Generations](#star-trek-generations)). Its subtitles keyed by archive and
     path, the scans by section and key, the text screens by line, the
     credits by place; the subtitle panel's width for *too long*.
-11. **T11, Clue.** Its text files by file and line, the dialogs by
-    dialog, control and item; Reluva's own English as a table of its
-    own. Each ticker line translated as written (no sentences built
-    from parts, which the game doesn't do); the check names the US or
-    UK set.
+11. **T11, Clue** (done: [Clue](#clue)). Its text files by file and
+    line, the dialogs by dialog and control (no dialog has items);
+    Reluva's own English as a table of its own. Each ticker line
+    translated as written (no sentences built from parts, which the game
+    doesn't do); the check names the US or UK set.
 12. **T12, The Fallen.** `.int` strings by file, section and key; the
     dialogue tables by line. Its letters built from its fonts' own, or
     a pack's font package in place of the game's.
@@ -690,6 +783,11 @@ menus) translatable as a table of its own.
 | 2026-12-24 | Generations' credits written to a section added to the program read | They are strings in `sgens.exe`; a new section leaves the game's own bytes where they are, and the file in its folder unchanged |
 | 2026-12-24 | An ending text's line keeps the English's middle | The game draws its lines from the left, centred by the spaces before them |
 | 2026-12-24 | Generations' subtitles too long by where they're drawn | The game cuts a line at its panel's edge or its 110 letters, so the room is known; 96 of its own are already cut |
+| 2026-12-24 | Clue's text files keyed by line, blank lines kept | The ticker finds a sentence by its line (a suspect's 663); a line moved would be another sentence |
+| 2026-12-24 | Reluva's own English in Clue translated as it's shown, by its pattern | A network game's host sends its messages in its own English; matched where they're shown, they are the player's language whoever sent them |
+| 2026-12-24 | Reluva's own lines in Clue's ticker font written without an apostrophe or brackets | The font has neither, nor anything to build them of: *Please Enter the Address of the Host*, *Den: 2/4* |
+| 2026-12-24 | A Clue label too long only past its box and its English | Some of the game's own are over their boxes; the English is what its boxes were made to hold |
+| 2026-12-24 | The translator's tools take `-game` | Clue's CD holds the US set and the UK set, whose English differs; a pack is the set's |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
@@ -764,4 +862,7 @@ its start (`awe/translation.h`) and the shared tools
 (`reluva-tool translation-export`, `translation-check`). The
 `stgenerations` engine's
 [Star Trek Generations](../engines/stgenerations/README.md): its start
-(`stgenerations/translation.h`) and `play --translation`.
+(`stgenerations/translation.h`) and `play --translation`. The `clue`
+engine's [Clue](../engines/clue/README.md): its start
+(`clue/translation.h`), Reluva's own English (`clue/own_text.h`) and
+`game-run -translation`.

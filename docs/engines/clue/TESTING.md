@@ -21,6 +21,7 @@ and needing no game files, so they run in CI:
 | `clue.unit.rules` | Dealing, suggestions, disproving, accusations; the notebook; computer players at each level |
 | `clue.unit.saves` | A game saved and read back |
 | `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone, each side's files compared as a player joins (let in and told, or refused by a host playing only with its own) |
+| `clue.unit.translation` | A translation pack's text (T11): Reluva's own lines and what goes in them, `dialogInfo.res`'s labels written over (cut at 255 bytes), the text files' lines found and written in place, a font's letters built of its own glyphs, and a pack written into the layer the game reads ([translation.md](../../common/translation.md#clue)) |
 | `clue.unit.content` | A mod profile (P7.8d): its mods' folders searched first, as an install's or the CD's, the later first; a choice kept or told; an empty profile the same as none; the preferences taken once; the layout; the fingerprint; scripts; the releases' files (the CD's, an install's, the 2.2 patch's) and the installer's log apart |
 
 ### The basic engine test
@@ -75,8 +76,10 @@ the steps show as skipped.
 | `clue.gamedata.play` | The game itself, headless, as below (`clue game-run`; on the CD, the US's and the UK's) |
 | `clue.gamedata.viewer` | The data viewer, headless, as below (`clue viewer-run`; on the CD, for the US's game and the UK's) |
 | `clue.gamedata.content` | Mod profiles over the game, as below (`clue content-check`; the install, the CD and the 2.2 patch each have a record) |
+| `clue.gamedata.translation` | A pack made from each language's text (`translation-export -game`), its tables checksummed, made again over itself (nothing new) and held up to the game (`translation-check`); and the English as its own translation held up to it: the letters How to Play's font lacks |
+| `clue.gamedata.translation-play` | A made-up translation of every line held up to the game, its counts recorded, then played as the play step plays (`clue game-run -translation`): its screens not the game's; the English as its own translation, the game's own screens |
 
-`reluva-tool clue game-run <game folder> [-uk] [-shots <folder>]` plays the game
+`reluva-tool clue game-run <game folder> [-uk] [-shots <folder>] [-translation <pack>]` plays the game
 on a System with no window whose clock moves only as the game waits, so
 every run is the same: the intro skipped, a new game of Miss Scarlet (a
 person) and two computer players set up in the menus by clicking the game's
@@ -85,7 +88,8 @@ game, saved as "Reluva" from the Esc menu, left, and loaded again from the
 main menu. It prints a checksum of every screen shown and of the saved
 game; `-uk` plays the UK's game (Cluedo: Murder at Blackwell Grange)
 where the folder has it; `-shots` writes a screen a second as PNG files,
-to look at. On the CD the files step
+to look at; `-translation` plays with a translation pack's text, and
+names the files it wrote. On the CD the files step
 also checks the UK's files (`clue check -uk`).
 
 `reluva-tool clue viewer-run <game folder> [-uk] [-shots <folder>]` runs
@@ -254,6 +258,7 @@ worked through yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-24 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | T11's translation: the unit tests and `clue.engine` as recorded; the *translation* and *translation-play* steps' records made, the play and content steps as recorded. The files step (2.2, the CD) and the viewer step (all three) differ from their records with the copies of the game checked here, the same with the build before T11 (each command's output the same, built from commit `db998956`): the records are this copy's to make again, not changed here |
 | 2026-11-14 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After the source layout, formatting and renames, and the data viewer's move to `reluva-viewer`: the unit tests, `clue.engine`'s game and the game-files test as recorded (the game draws every screen as before); the viewer, driven through all its pages on the 2.2 install, the same pixel for pixel as the viewer before the move (behind F9 in the game, at commit `63860aa6`); the viewer's new records made; the style checks clean; the 47 harnesses built, `doorwalk` and `roomwalk` as before |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After walks into rooms took the way-finder: the unit tests, `clue.engine` and the game-files test, all as recorded; `harness/doorwalk` on the 2.2 install, all 17 doors' ways and the 4 passages' good |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | The unit tests, `clue.engine`, and every step of the game-files test: all as recorded |

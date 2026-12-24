@@ -10,6 +10,8 @@ reluva_add_engine(clue
         content.cpp
         release_files.cpp
         game_data.cpp
+        own_text.cpp
+        translation.cpp
         formats/level.cpp
         formats/resi.cpp
         formats/resources.cpp
@@ -61,9 +63,10 @@ reluva_add_engine_tests(clue
         ${tests}/unit/saves.cpp
         ${tests}/unit/network.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.saves unit.network unit.content engine)
+        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.saves unit.network unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/clue/gamedata.cmake):
 # RELUVA_CLUE=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -72,4 +75,4 @@ reluva_add_gamedata_test(clue
     GAME clue
     ENV RELUVA_CLUE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files levels boards play viewer content)
+    STEPS release files levels boards play viewer content translation translation-play)

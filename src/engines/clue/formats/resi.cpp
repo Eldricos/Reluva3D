@@ -3,6 +3,7 @@
 
 #include "engines/clue/formats/resi.h"
 
+#include <algorithm>
 #include <cstring>
 
 namespace reluva::clue {
@@ -116,6 +117,7 @@ Error parseResi(const std::vector<uint8_t> &data, Resi &out) {
             k.group = k.raw[16];
             k.maxLength = k.raw[20];
             k.style = k.raw[21];
+            k.textAt = r.pos();
             k.text = r.text();
             k.animation = r.text();
             const size_t items = r.u16();
@@ -129,6 +131,34 @@ Error parseResi(const std::vector<uint8_t> &data, Resi &out) {
         return Error::fail("RESI file cut short");
     if (r.pos() != data.size())
         return Error::fail("RESI file has " + std::to_string(data.size() - r.pos()) + " bytes left over");
+    return Error::success();
+}
+
+Error writeResiTexts(const std::vector<uint8_t> &data, const std::map<std::pair<int32_t, size_t>, std::string> &texts,
+                     std::vector<uint8_t> &out) {
+    Resi resi;
+    if (Error e = parseResi(data, resi))
+        return e;
+    // Each string's place and its new text, from the end back.
+    std::vector<std::pair<size_t, std::string>> changes;
+    for (const auto &[place, text] : texts) {
+        const ResiDialog *dialog = resi.dialog(place.first);
+        if (!dialog || place.second >= dialog->controls.size())
+            continue;
+        changes.emplace_back(dialog->controls[place.second].textAt, text.substr(0, kResiTextBytes));
+    }
+    std::sort(changes.begin(), changes.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    out = data;
+    for (const auto &[at, text] : changes) {
+        const size_t old = out[at] ? size_t(out[at]) + 2 : 1;
+        std::vector<uint8_t> bytes{uint8_t(text.size())};
+        if (!text.empty()) {
+            bytes.insert(bytes.end(), text.begin(), text.end());
+            bytes.push_back(0);
+        }
+        out.erase(out.begin() + std::ptrdiff_t(at), out.begin() + std::ptrdiff_t(at + old));
+        out.insert(out.begin() + std::ptrdiff_t(at), bytes.begin(), bytes.end());
+    }
     return Error::success();
 }
 

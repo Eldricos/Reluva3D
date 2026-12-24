@@ -1,0 +1,12 @@
+clue-export: 40df2aaa3f3ad791 | made up: 4508 lines
+clue check: translated: 4508 of the game's 4508 lines
+clue check: untranslated: 0
+clue check: out of date (the game's English changed): 0
+clue check: not the game's text: 0
+clue check: letters its font can't draw: 4497
+clue check: too long for where it's drawn: 197
+clue check: translation check: 4694 problem(s)
+clue game: screens: 7678 6453a4e88192ae85
+clue translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt
+clue made-up: screens: 7678 d2d8f10c654b6736
+clue english: screens: 7678 6453a4e88192ae85
