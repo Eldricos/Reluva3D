@@ -387,7 +387,7 @@ Error readDmSegment(const std::vector<uint8_t> &data, DmSegment &out) {
                             cv.cc = sub.u8(r + 26);
                             out.sequenceCurves.push_back(cv);
                         });
-                    at += 8 + size + (size & 1);
+                    at += 8 + size_t(size) + (size & 1);
                 }
             }
         }

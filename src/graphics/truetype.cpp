@@ -56,8 +56,8 @@ Error Font::load(std::vector<uint8_t> data) {
     _data.clear();
     _glyphs.clear();
     _info = std::make_unique<Info>();
-    const int offset = stbtt_GetFontOffsetForIndex(data.data(), 0);
-    if (data.size() < 12 || offset < 0 || !stbtt_InitFont(&_info->font, data.data(), offset)) {
+    const int offset = data.size() < 12 ? -1 : stbtt_GetFontOffsetForIndex(data.data(), 0);
+    if (offset < 0 || !stbtt_InitFont(&_info->font, data.data(), offset)) {
         _info.reset();
         return Error::fail("Not a TrueType font");
     }

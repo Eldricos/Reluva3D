@@ -278,7 +278,13 @@ Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
             return undo(Error::fail("Couldn't make " + to.parent_path().string() + ": " + ec.message()));
         fs::path part = to;
         part += ".part";
-        if (Error err = writePart(plan, f, part, buffer, done, total, progress)) {
+        Error err;
+        try {
+            err = writePart(plan, f, part, buffer, done, total, progress);
+        } catch (const std::exception &e) { // no memory for what a damaged archive says is in it
+            err = Error::fail("Couldn't unpack " + f.to + ": " + e.what());
+        }
+        if (err) {
             fs::remove(part, ec);
             return undo(err);
         }

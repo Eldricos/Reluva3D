@@ -266,6 +266,8 @@ private:
         if (mask > size - kFixed || !image.parse(p + kFixed + mask, size - kFixed - mask))
             return Error::fail("The picture is damaged");
         const size_t data = kFixed + mask + readBE32(p + kFixed + mask);
+        if (data > size)
+            return Error::fail("The picture is damaged");
         const auto decoder = quicktime::PictureDecoder::create(image);
         if (!decoder || !decoder->decode(p + data, uint32_t(size - data)))
             return Error::fail("The picture's codec isn't read, or it's damaged");

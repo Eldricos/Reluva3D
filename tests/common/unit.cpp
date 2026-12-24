@@ -61,6 +61,7 @@
 #include "common/installshield.h"
 #include "common/wise.h"
 #include "tests/support/big_endian_writer.h"
+#include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
 #include "tests/support/setup_factory_writer.h"
@@ -1557,6 +1558,12 @@ static void testSmacker() {
                  false);
     checkSmacker(kSmackerTest4, sizeof kSmackerTest4, kSmackerTest4Rgb, kSmackerTest4Pcm, sizeof kSmackerTest4Pcm,
                  true);
+    const std::vector<uint8_t> good(std::begin(kSmackerTest2), std::end(kSmackerTest2));
+    test::eachDamaged(good, 300, [](const std::vector<uint8_t> &damaged) {
+        smacker::Decoder d;
+        for (int i = d.load(std::make_unique<MemoryReadStream>(damaged)) ? 0 : 8; i < 8; ++i)
+            d.decodeNextFrame();
+    });
     smacker::Decoder bad;
     CHECK(!bad.load(std::make_unique<MemoryReadStream>(std::vector<uint8_t>(200, 0x55))));
 }
@@ -2109,6 +2116,7 @@ static void testTiff() {
     image::Image out;
     CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
     CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
+    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { image::decode(damaged, out); });
     writeLE32(&file[134], 198);
     CHECK(image::decode(file, out));
 }
@@ -2298,6 +2306,12 @@ static void testFlic() {
     CHECK(streamed.decodeFrame(file.data() + 128, file.size() - 128) && streamed.surface().row(1)[0] == 2);
     CHECK(!streamed.decodeFrame(file.data() + 130, 20)); // not a frame
     CHECK(!streamed.loadHeader(file.data() + 1, 128));
+
+    reluva::test::eachDamaged(file, 1000, [](const Bytes &damaged) {
+        reluva::flic::Decoder d;
+        for (int i = d.load(std::make_unique<reluva::MemoryReadStream>(damaged)) ? 0 : 8; i < 8; ++i)
+            d.decodeNextFrame();
+    });
 }
 
 static void testCinepak() {
@@ -2320,6 +2334,8 @@ static void testCinepak() {
     CHECK(decoder.decode(nullptr, 0) && is(p, 0, 0, 90, 100, 120));
     const uint8_t stub[4] = {};
     CHECK(!decoder.decode(stub, 4));
+    reluva::test::eachDamaged(f, 2000,
+                              [&](const Bytes &damaged) { decoder.decode(damaged.data(), uint32_t(damaged.size())); });
 }
 
 // Two frames in an AVI, with a PCM stereo soundtrack of two chunks. The
@@ -2724,6 +2740,11 @@ static void testMov() {
     CHECK(movie.readFrame(0, raw) && raw == Bytes({0x80, 0, 0x01, 0}) && !movie.readFrame(2, raw));
     for (size_t size = 0; size < file.size(); ++size)
         load(movie, {file.begin(), file.begin() + std::ptrdiff_t(size)});
+    reluva::test::eachDamaged(file, 1000, [&](const Bytes &damaged) {
+        reluva::mov::Decoder d;
+        if (load(d, damaged))
+            d.decodeNextFrame();
+    });
 
     // Sound without a name is by its bits; 8-bit is unsigned.
     CHECK(load(movie, TestMov(0, 8, 0, {0x80, 0xff}, 2).file) && movie.sound().samples[1] == 0x7f00);

@@ -126,7 +126,7 @@ bool Decoder::readList(uint32_t end, int depth) {
         const uint32_t size = _stream->readUint32LE();
         const uint32_t start = uint32_t(_stream->pos());
         const uint32_t next = start + size + (size & 1);
-        if (_stream->err() || start + size > end)
+        if (_stream->err() || size > end - start)
             break;
 
         if (id == fourcc("LIST")) {
