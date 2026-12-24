@@ -184,17 +184,20 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
         const std::string name = plainName(_joliet ? jolietName(raw) : raw);
         const uint32_t recordSector = readLE32(r + 2);
         const uint32_t lengthBytes = readLE32(r + 10);
+        const bool folder = r[25] & 2;
+        // An empty file's sector means nothing: some discs have one past their end.
+        const bool nowhere = !folder && lengthBytes == 0;
         if (name.empty() || name == "." || name == ".." ||
             std::any_of(name.begin(), name.end(),
                         [](unsigned char ch) { return ch < 32 || ch == '/' || ch == '\\' || ch == ':'; }) ||
             r[26] || r[27] || (r[25] & 0x80) || recordSector != readBE32(r + 6) || lengthBytes != readBE32(r + 14) ||
-            recordSector > UINT32_MAX - r[1] || !reader.contains(recordSector + r[1], lengthBytes))
+            (!nowhere && (recordSector > UINT32_MAX - r[1] || !reader.contains(recordSector + r[1], lengthBytes))))
             return Error::fail("A directory entry of " + _track.file.string() + " is broken");
         const std::string path = prefix + name;
-        if (r[25] & 2)
+        if (folder)
             folders.push_back({recordSector + r[1], lengthBytes, path});
         else
-            _files.push_back({path, lengthBytes, recordSector + r[1]});
+            _files.push_back({path, lengthBytes, nowhere ? 0 : recordSector + r[1]});
     }
     for (const Folder &f : folders)
         if (Error e = readFolder(reader, f.sector, f.size, f.path + "/", depth + 1, ancestors))

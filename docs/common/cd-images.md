@@ -28,6 +28,9 @@ length, flags and identifier. The reader checks the two byte orders for
 the extent and length and removes the identifier's ISO version suffix
 for the imported filename.
 
+**An empty file** has no extent, so its sector isn't checked: Starfleet
+Academy's CD 1 has one whose sector is past the end of the disc.
+
 **Joliet** is a second tree over the same files. Its volume descriptor
 is a supplementary one (type 2) with an escape sequence of `%/@`, `%/C` or
 `%/E` at byte 88, and is laid out as the primary one. Its names are
@@ -44,6 +47,9 @@ big-endian UCS-2, up to 64 characters.
 - The mixed-mode import test constructs a raw Mode 1 track with a file
   crossing a sector boundary and one audio sector. It checks extracted
   bytes, WAV output and cancellation cleanup.
+- `common.unit.files` reads a disc whose empty file is recorded past its
+  end, and refuses one whose file with bytes is. Starfleet Academy's
+  five CDs, imported from their images, match them byte for byte.
 - Ultimate Yahtzee's primary volume descriptor puts XA metadata in the
   root record after its extent fields. The reader uses those extent
   fields and checks interleave and extent flags on entries in the

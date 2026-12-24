@@ -754,6 +754,30 @@ static void testSearchSet(const std::filesystem::path &tmp) {
     std::filesystem::remove_all(tmp);
 }
 
+// An empty file whose sector is past the disc's end, as on Starfleet
+// Academy's CD 1, doesn't stop the disc being read; one with bytes there does.
+static void testIsoEmptyFile(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::vector<uint8_t> image = test::makeIsoImage({{"EMPTY.SVE", {}}, {"NEXT.TXT", {'h', 'i'}}}, "DISC");
+    const std::string name = "EMPTY.SVE;1";
+    const auto found = std::search(image.begin(), image.end(), name.begin(), name.end());
+    CHECK(found != image.end());
+    if (found == image.end())
+        return;
+    uint8_t *record = &*found - 33;
+    std::fill_n(record + 2, 8, uint8_t(0x69));
+    test::writeFile(tmp / "empty.iso", image);
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "empty.iso") && disc.files().size() == 2);
+    const IsoFile *empty = disc.find("EMPTY.SVE");
+    std::vector<uint8_t> bytes;
+    CHECK(empty && empty->size == 0 && !disc.readAll(*empty, bytes) && bytes.empty());
+
+    record[10] = record[17] = 1; // its size, little- and big-endian
+    test::writeFile(tmp / "outside.iso", image);
+    CHECK(disc.openFile(tmp / "outside.iso"));
+}
+
 // A disc's data track read as ISO 9660, raw through a cue sheet and bare
 // as an .iso; its files taken off it by an import.
 static void testIso(const std::filesystem::path &tmp) {
@@ -1899,6 +1923,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"disc image's empty file", [](const std::filesystem::path &tmp) { testIsoEmptyFile(tmp / "iso"); }},
         {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 
