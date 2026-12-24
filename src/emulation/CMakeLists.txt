@@ -41,6 +41,8 @@ add_library(reluva_emulation STATIC
     x86/win32_xp.cpp
     x86/win32_xp_user.cpp
     x86/wide_text.cpp
+    x86/winsock.cpp
+    x86/winsock_names.cpp
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d7.cpp

@@ -540,6 +540,11 @@ void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wPara
     _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
 }
 
+void Win32Process::askMessageSources() const {
+    for (const auto &source : messageSources)
+        source();
+}
+
 bool Win32Process::messageQueued(uint32_t thread) const {
     return std::any_of(_messages.begin(), _messages.end(), [thread](const Message &m) { return m.thread == thread; });
 }
@@ -1840,6 +1845,7 @@ void Win32Process::addUserStandIns() {
         };
         const auto findMessage = [&] { return std::find_if(_messages.begin(), _messages.end(), matches); };
         const auto ready = [&] {
+            askMessageSources();
             if (findMessage() != _messages.end())
                 return true;
             if (timers->empty())
@@ -1903,11 +1909,17 @@ void Win32Process::addUserStandIns() {
     stdcall(u, "WaitMessage", 0, [this](Cpu &) {
         runThreads();
         takeSentMessages();
+        askMessageSources();
         if (!messageQueued() && idle)
             idle();
         const uint32_t self = runningThreadId();
         if (!messageQueued() && _running)
-            wait([this, self] { return messageQueued(self) || sentMessageWaiting(self); }, kUserTimerMinimum);
+            wait(
+                [this, self] {
+                    askMessageSources();
+                    return messageQueued(self) || sentMessageWaiting(self);
+                },
+                kUserTimerMinimum);
         takeSentMessages();
         return 1u;
     });

@@ -23,6 +23,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
+| [winsock.md](winsock.md) | Windows Sockets, 1.1 and 2.2: TCP and UDP for programs that use the network themselves |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |

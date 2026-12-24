@@ -275,6 +275,12 @@ public:
      * (setEvent; DirectSound's notifications). They mustn't wait themselves.
      */
     std::vector<std::function<void()>> eventSources;
+    /**
+     * Called before the message queue is looked at, and while a thread waits
+     * for a message, on whichever thread looks: for stand-ins to post those
+     * whose time has come (Winsock's notifications). They mustn't wait.
+     */
+    std::vector<std::function<void()>> messageSources;
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }
@@ -891,6 +897,7 @@ private:
     // in, 'o' text out ('l' a list of strings), 'n' the room for it in
     // characters, '-' anything else.
     void addWide(const std::string &dll, const std::string &base, const std::string &shape);
+    void askMessageSources() const;
     // Calls the program's function, or a stand-in by name; a failure ends the run.
     uint32_t callGuest(uint32_t address, const std::vector<uint32_t> &args);
     uint32_t callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args);
