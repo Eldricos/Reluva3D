@@ -4739,6 +4739,52 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     "The diplomatic conference seems to be going well".
   - Saved by hand after DONE: 30,003 prestige, `Uni_6Wheel` named at
     400.
+- **The Wheel of Pain** (`Uni_6Wheel`, written at 1,000) as the
+  Lyrans: won with a battleship and a light cruiser bought for it
+  *(confirmed)*. Offered on the first move, to (450, 260).
+  - The Lyran communications are the First Officer's panel, the icon
+    at (165, 113) on the strip, not the Federation's (183, 114), which
+    falls between two Lyran icons and changes nothing. With a target,
+    the panel's HAIL is at about (85, 213); an offer's YES at (85, 188)
+    and NO below it. So the panel was opened at the start and the
+    pilot's hails left to click HAIL there. The strip's other icons:
+    helm (178, 17), engineering (178, 40), science (165, 55), security
+    (182, 70), weapons (180, 90), shuttles (180, 128), the 2D map (178,
+    152), the fleet (163, 165), power (180, 178) and the view (176,
+    203) *(seen, not traced)*.
+  - With the Starclaw alone, the Mirak was the Growler. Scanned (I),
+    the freighter hailed from 15 and the Growler from 60, YES made it
+    Allied: "We'll need to take control of the planet before they can".
+    The Growler destroyed the freighter by 26,989, and three Cult Ships
+    came. They destroyed the Growler by 37,198 and the Starclaw by
+    44,254.
+  - At the station hex (297, 280) the yard had an L-BB (BPV 371, 30
+    marines, 8,013), bought as the Rage from its row at (175, 341), and
+    the Starclaw traded in (196, 248). The list moved under the next
+    click, which bought an L-CWP light cruiser, the Pouncer (1,304),
+    in place of the L-CAP aimed at: 20,839 prestige left.
+  - With that fleet the Mirak were the Frenzy and the Crushing Blow,
+    near (-870, 270). The freighter hailed from 25,172 to 25,292 and
+    the Frenzy from 25,360 to 25,480; held from 25,490 with A ten times,
+    YES at 25,600: both Allied.
+  - Left still to 45,000: by then the freighter and the Cult Ships were
+    gone, the allies near (250, 800), the fleet unhurt.
+  - The helm following the planet (`-follow 45100 '#1029'`) left the
+    speed at 0; with S eight times from 45,200 it closed at about 6.4
+    of range a thousand frames. Held from 72,250 with A fifteen times,
+    the Rage stopped at 17.1 of the planet's middle (0.61 on the HUD).
+    From 72,000 it stopped at 18.8; from 72,400 both ships ran into the
+    planet.
+  - The security panel (182, 70) showed 30 marines; its CAPTURE (40,
+    40) showed the planet held 20 to 0, with ALL MARINES at (88, 217).
+    Sent at once, the marines left it at 19 to 3, then 18 to 0.
+  - The planet targeted and Z pressed every 150 frames from 74,700 to
+    82,000, the gauge was 2 to 0 at 82,600. ALL MARINES then:
+    "Astounding Victory!" at 30:17, 300 prestige, none lost; "If the
+    Wheel Cult had succeeded in their plans, there's no telling what
+    damage they might have inflicted on the galaxy".
+  - Saved by hand after DONE: 21,139 prestige, `Uni_7Gates` named at
+    400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
