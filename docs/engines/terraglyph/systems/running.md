@@ -125,8 +125,22 @@ In order (the frames with no input):
     five suspects (0x416b1c, by the names at 0x40a930). Clicked, it
     is found (`RedBallFound=Yes`, 0x41653d), and the jester turns up
     in the gallery; the ball isn't in the toolbar, and
-    `RedBallTaken` stays `No`. The save also has a blue and a yellow
-    ball, each found and taken.
+    `RedBallTaken` is `Yes` by the next save: the jester takes it. He
+    takes each ball found as the gang next meet him (0x412b80), and
+    there are a blue and a yellow one too: the blue is handled by the
+    princess's bedroom (`ROOM_P29_Princess_Bedroom`), the yellow by the
+    hedge maze's rooms.
+14. In the town, the round house with pink shutters is the gardener's
+    house (`ROOM_P05_Gardeners_House`). The crest above its barred gate
+    shows a lion, a bush, a stag and a dragon. Clicked in the order the
+    save's `CrestSequence0` to `3` give, counting the bush 1, the stag
+    2, the lion 3 and the dragon 4 (0x40fb20), it saves
+    `CrestPuzzle=Yes` and the bars go; four clicks in another order
+    leave it unsolved. This game's order was 2, 3, 1, 4: stag, lion,
+    bush, dragon. Through the gate is the garden (`ROOM_P06_Garden`),
+    and from there the hedge maze (`ROOM_Hedge_Maze`), crossed by
+    Shaggy on a unicycle with Scooby on his shoulders, one junction at
+    a time, with a pointer on each open side.
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -329,7 +343,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     `down`, `move` and `up` lines, and the shield given for the mirror;
     then the mirror put in the gallery's big mirror, and the gang through
     it and the four cameras' films watched; the jester's poem and the
-    red ball;
+    red ball; the gardener's crest, and into the hedge maze;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -346,7 +360,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
 - What the jester's poem says: it's only heard, and the shots don't
-  show it; and where the blue and yellow balls are.
+  show it; where in their rooms the blue and yellow balls are; and the
+  way through the hedge maze.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
