@@ -37,7 +37,9 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## The tools
 
-`reluva-tool xwing files` lists a folder's files.
+`reluva-tool xwing host` runs the retail program
+([systems/hosting.md](systems/hosting.md#in-reluva)); `files` lists a folder's
+files.
 `reluva-tool sith disasm` disassembles any program from an address on.
 
 ## Working files not included

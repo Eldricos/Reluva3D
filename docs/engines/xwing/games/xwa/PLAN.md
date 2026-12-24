@@ -88,12 +88,12 @@ What it needed, all of it shared code of use to other games:
    ([README.md](README.md#using-it)). An install made from the two images
    is recognised, and every file the game has in the retail one is the
    same.
-2. **The emulator's gaps** (next): the calls above, the vertical blank and
-   `_hread`, each its own commit with a unit test, and Jedi Knight's and
-   the other hosted games' tests still passing.
-   *Done when* a `host` command in `reluva-tool` repeats the trial from
-   the repository's code alone.
-3. **The first playable game:** Reluva's window, sound, keyboard and
+2. **The emulator's gaps** (done): the calls above, the vertical blank and
+   `_hread`, each with a unit test. A `host` command in `reluva-tool`
+   repeats the trial from the repository's code alone
+   ([systems/hosting.md](systems/hosting.md)). Jedi Knight's and the other
+   hosted games' game-files tests are still to be run with these changes.
+3. **The first playable game** (next): Reluva's window, sound, keyboard and
    mouse; a joystick from the player's controller, or from the mouse or
    keys for a player with none; the save folder; each CD put in the
    drive as the game asks for it. Software drawing, as the game's

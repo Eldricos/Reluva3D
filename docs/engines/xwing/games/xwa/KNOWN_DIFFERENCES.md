@@ -14,6 +14,8 @@ None yet.
 ## Not yet as the original
 
 - **It can't be played yet** ([PLAN.md](PLAN.md#phases)).
+- **No multiplayer:** the program is told there's no DirectPlay
+  ([systems/hosting.md](systems/hosting.md)).
 
 ## Additions outside the game
 

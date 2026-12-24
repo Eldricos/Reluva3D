@@ -62,10 +62,9 @@ page in `formats/` once it's read.
 ## Where it stands
 
 It's recognised, imported from its CDs and its files verified; starting
-it says it can't be played yet. A trial
-outside the repository ran the retail program in Reluva's x86 emulator
-as far as flying a mission
-([PLAN.md](PLAN.md#the-gate)).
+it says it can't be played yet. Its retail program runs in Reluva's x86
+emulator, by a command without a window, as far as flying a mission
+([systems/hosting.md](systems/hosting.md)).
 
 ## Using it
 
@@ -84,6 +83,7 @@ as far as flying a mission
 | Page | What's in it |
 |---|---|
 | This page | The release, the CDs and the files |
+| [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [PLAN.md](PLAN.md) | The goal, native or hosted, the phases, the decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

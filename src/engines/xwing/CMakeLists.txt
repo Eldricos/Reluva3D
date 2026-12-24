@@ -7,13 +7,15 @@ reluva_add_engine(xwing
     ACCESSOR xwingMetaEngine
     SOURCES
         detection.cpp
+        host/game_process.cpp
         import.cpp
         xwing.cpp)
 
 # Its reluva-tool commands (reluva-tool help xwing lists them).
 reluva_add_engine_tools(xwing
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/host.cpp)
 
 # Its tests (tests/engines/xwing/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in

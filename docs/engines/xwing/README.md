@@ -13,10 +13,10 @@ Wars: X-Wing Alliance.
 ## Where it stands
 
 X-Wing Alliance's install is recognised, or made from its two CDs, and
-its CDs are found. It can't be played yet: starting it says so. A trial
-outside the repository ran the retail program in Reluva's x86 emulator
-as far as flying a mission
-([games/xwa/PLAN.md](games/xwa/PLAN.md#the-gate)).
+its CDs are found. It can't be played yet: starting it says so. A
+command runs its retail program in Reluva's x86 emulator, without a
+window, as far as flying a mission
+([games/xwa/systems/hosting.md](games/xwa/systems/hosting.md)).
 
 ## Using it
 
@@ -40,6 +40,7 @@ second game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 | `xwing.cpp` | The `MetaEngine` and, until the game is played, an `Engine` that says it can't be |
 | `detection.cpp` | The releases, telling the CDs apart, and finding them for an install |
 | `import.cpp` | Making an install from the CDs, copies of them or their images |
+| `host/` | The retail program in the x86 emulator |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool xwing` commands (`reluva-tool help xwing` lists them) |
 

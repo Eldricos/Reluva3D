@@ -22,3 +22,4 @@ None yet: the checklist comes with the game.
 |---|---|---|---|
 | December 2026 | English 1.0 | Linux, no sound or window | The trial outside the repository ([PLAN.md](PLAN.md#the-gate)) |
 | December 2026 | English 1.0 | Linux | Imported from both CDs' images: every file the game has in a retail install made, byte for byte (the installer's and the launcher's own left out), and every file of the CDs' `WAVE/` and `MOVIES/` |
+| December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing host` on that import: the front end, the campaign's first mission and a skirmish, 50 seconds each ([systems/hosting.md](systems/hosting.md#in-reluva)) |
