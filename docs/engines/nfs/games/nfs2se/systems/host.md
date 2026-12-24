@@ -176,7 +176,7 @@ window (`src/engines/nfs/tools/host.cpp`).
 - **The 3dfx program** runs on Reluva's Glide stand-in as a Voodoo
   Graphics unless `glideboard=` (nfs host `-glideboard`) names another.
 - **Force feedback:** the game's DirectInput effects are played on the
-  wheel offered to it (`src/engines/nfs/host/force_effects.h`).
+  wheel offered to it (`src/emulation/x86/directx/force_effects.h`).
 
 **The clock.** On the real clock the game sees real time. `reluva-tool
 nfs host -deterministic N` gives it a clock of N instructions to the

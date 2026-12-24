@@ -7,10 +7,12 @@
 #include "emulation/x86/directx/dinput.h"
 
 #include "emulation/x86/com.h"
+#include "emulation/x86/directx/force_effects.h"
 
 #include <algorithm>
 #include <cstring>
 #include <deque>
+#include <mutex>
 #include <string_view>
 
 namespace reluva::x86 {
@@ -47,6 +49,14 @@ constexpr uint32_t kTypeOptional = 0x80000000u;
 constexpr uint32_t kRelativeAxes = 2; // DIDF_RELAXIS
 constexpr uint32_t kDevTypeMouse = 2;
 constexpr uint32_t kDevTypeKeyboard = 3;
+constexpr uint32_t kDevTypeJoystick = 0x204; // DIDEVTYPE_JOYSTICK, DIDEVTYPEJOYSTICK_TRADITIONAL
+constexpr uint32_t kForcesOnly = 0x100;      // DIEDFL_FORCEFEEDBACK
+constexpr uint32_t kStartNow = 0x20000000;   // DIEP_START
+// Reluva's own: the force joystick as an instance, as a product, and its force driver.
+const char *const kForceJoystick = "{52654c76-0001-11d0-8000-52654c757661}";
+const char *const kForceProduct = "{52654c76-0002-11d0-8000-52654c757661}";
+const char *const kForceDriver = "{52654c76-0003-11d0-8000-52654c757661}";
+const char *const kIidEffect = "{e7e1f7c0-88d2-11d0-9ad0-00a0c9a06e35}";
 
 const std::vector<ComInterface::Method> kUnknown = {{"QueryInterface", 2}, {"AddRef", 0}, {"Release", 0}};
 std::vector<ComInterface::Method> with(std::vector<ComInterface::Method> m) {
@@ -95,6 +105,19 @@ const std::vector<ComInterface::Method> kDevice7 = with({
     {"WriteEffectToFile", 4}, // 7
 });
 
+const std::vector<ComInterface::Method> kEffect = with({
+    {"Initialize", 3},
+    {"GetEffectGuid", 1},
+    {"GetParameters", 2},
+    {"SetParameters", 2},
+    {"Start", 2},
+    {"Stop", 0},
+    {"GetEffectStatus", 1},
+    {"Download", 0},
+    {"Unload", 0},
+    {"Escape", 1},
+});
+
 } // namespace
 
 struct DirectInput::State {
@@ -107,7 +130,28 @@ struct DirectInput::State {
     ComInterface device{"IDirectInputDeviceA", kIidDevice, first(kDevice7, 18)};
     ComInterface device2{"IDirectInputDevice2A", kIidDevice2, first(kDevice7, 27)};
     ComInterface device7{"IDirectInputDevice7A", kIidDevice7, kDevice7};
+    ComInterface effect{"IDirectInputEffect", kIidEffect, kEffect};
     int miceHeld = 0; // mice acquired exclusively
+    // Force feedback: the joystick attached, by name; the effects the
+    // program has made, its device's gain (DIPROP_FFGAIN) and centring
+    // (DIPROP_AUTOCENTER), and what SendForceFeedbackCommand has set.
+    mutable std::mutex forceLock; // guards what follows
+    std::string forceJoystick;
+    std::vector<std::weak_ptr<DiEffect>> effects;
+    uint32_t forceGain = 10000;
+    bool autoCentre = false;
+    bool forcePaused = false;
+    bool actuatorsOff = false;
+    // Every effect made and not released. With forceLock held.
+    std::vector<std::shared_ptr<DiEffect>> allEffects() {
+        std::vector<std::shared_ptr<DiEffect>> all;
+        std::erase_if(effects, [&](const std::weak_ptr<DiEffect> &e) {
+            if (auto held = e.lock())
+                all.push_back(std::move(held));
+            return e.expired();
+        });
+        return all;
+    }
     explicit State(Win32Process &p) : process(p), cpu(p.cpu()), com(p) {}
 };
 
@@ -421,6 +465,210 @@ public:
     }
 };
 
+uint32_t readKind(Cpu &c, uint32_t guid, DiEffect::Kind &kind) {
+    if (!c.valid(guid, 16))
+        return kErrInvalidParam;
+    return DiEffect::kindOf(c.read32(guid), kind) && kind != DiEffect::kCustom ? kOk : kErrDeviceNotReg;
+}
+
+// A force feedback effect (DiEffect). Its last release ends it.
+class Effect : public ComObject {
+public:
+    DirectInput::State *s = nullptr;
+    std::shared_ptr<DiEffect> effect = std::make_shared<DiEffect>();
+
+    const ComInterface *query(const std::string &iid) override { return iid == kIidEffect ? &s->effect : nullptr; }
+
+    void start(uint32_t iterations, bool alone) {
+        if (alone)
+            for (const auto &e : s->allEffects())
+                e->playing = false;
+        effect->playing = true;
+        effect->startedMs = s->process.now();
+        effect->iterations = iterations;
+    }
+
+    std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
+        const std::string_view m = iface.methods[size_t(index)].name;
+        std::lock_guard<std::mutex> lock(s->forceLock);
+        if (m == "Initialize" || m == "Download")
+            return kOk;
+        if (m == "GetEffectGuid") {
+            if (!c.valid(c.arg(1), 16))
+                return kErrInvalidParam;
+            writeEffectGuid(c, c.arg(1), effect->kind);
+            return kOk;
+        }
+        if (m == "SetParameters") { // (DIEFFECT*, DIEP_ flags)
+            if (!c.valid(c.arg(1), 52))
+                return kErrInvalidParam;
+            effect->set([&c](uint32_t a) { return c.valid(a, 4) ? c.read32(a) : 0; }, c.arg(1), c.arg(2));
+            if (c.arg(2) & kStartNow)
+                start(1, false);
+            return kOk;
+        }
+        if (m == "Start") { // (iterations, DIES_ flags: 1 alone)
+            start(c.arg(1), c.arg(2) & 1);
+            return kOk;
+        }
+        if (m == "Stop" || m == "Unload") {
+            effect->playing = false;
+            return kOk;
+        }
+        if (m == "GetEffectStatus") { // DIEGES_PLAYING, 1
+            if (!c.valid(c.arg(1), 4))
+                return kErrInvalidParam;
+            c.write32(c.arg(1), effect->active(s->process.now()) ? 1 : 0);
+            return kOk;
+        }
+        return std::nullopt;
+    }
+};
+
+// The joystick given for its forces.
+class ForceJoystick : public ComObject {
+public:
+    DirectInput::State *s = nullptr;
+
+    const ComInterface *query(const std::string &iid) override {
+        for (ComInterface *f : {&s->device7, &s->device2, &s->device})
+            if (iid == f->iid)
+                return f;
+        return nullptr;
+    }
+
+    static void writeInstance(Cpu &c, uint32_t p, const std::string &name) {
+        const uint32_t size = c.read32(p) >= 580 ? 580 : 560;
+        std::memset(c.memory().data() + p + 4, 0, size - 4);
+        c.write32(p, size);
+        ComHost::writeGuid(c, p + 4, kForceJoystick);
+        ComHost::writeGuid(c, p + 20, kForceProduct);
+        c.write32(p + 36, kDevTypeJoystick);
+        c.writeString(p + 40, name, 260);
+        c.writeString(p + 300, name, 260);
+        if (size == 580)
+            ComHost::writeGuid(c, p + 560, kForceDriver);
+    }
+
+    std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
+        const std::string_view m = iface.methods[size_t(index)].name;
+        if (m == "EnumEffects")
+            return enumEffects(c);
+        std::lock_guard<std::mutex> lock(s->forceLock);
+        if (m == "SetDataFormat" || m == "SetCooperativeLevel" || m == "SetEventNotification" || m == "Initialize" ||
+            m == "Acquire" || m == "Unacquire" || m == "Poll")
+            return kOk;
+        // DIDEVCAPS: attached, with force feedback (0x100); two axes, four
+        // buttons; samples and timing by the millisecond.
+        if (m == "GetCapabilities") {
+            const uint32_t p = c.arg(1);
+            if (!c.valid(p, 4) || c.read32(p) < 24 || !c.valid(p, c.read32(p)))
+                return kErrInvalidParam;
+            const uint32_t size = std::min<uint32_t>(c.read32(p), 44);
+            std::memset(c.memory().data() + p + 4, 0, size - 4);
+            c.write32(p + 4, 0x101);
+            c.write32(p + 8, kDevTypeJoystick);
+            c.write32(p + 12, 2);
+            c.write32(p + 16, 4);
+            if (size >= 32) {
+                c.write32(p + 24, 1000);
+                c.write32(p + 28, 1000);
+            }
+            return kOk;
+        }
+        if (m == "GetDeviceInfo") {
+            if (!c.valid(c.arg(1), 560))
+                return kErrInvalidParam;
+            writeInstance(c, c.arg(1), s->forceJoystick);
+            return kOk;
+        }
+        if (m == "SetProperty" || m == "GetProperty") { // DIPROPDWORD: the gain (7), centring (9)
+            const uint32_t which = c.arg(1);
+            const uint32_t p = c.arg(2);
+            if (!c.valid(p, 20))
+                return kErrInvalidParam;
+            const bool set = m == "SetProperty";
+            if (which != 7 && which != 9)
+                return set ? kOk : kErrUnsupported;
+            if (!set)
+                c.write32(p + 16, which == 7 ? s->forceGain : uint32_t(s->autoCentre));
+            else if (which == 7)
+                s->forceGain = std::min<uint32_t>(c.read32(p + 16), 10000);
+            else
+                s->autoCentre = c.read32(p + 16) != 0;
+            return kOk;
+        }
+        if (m == "CreateEffect") { // (guid, DIEFFECT*, effect**, outer)
+            DiEffect::Kind kind = DiEffect::kConstant;
+            if (const uint32_t e = readKind(c, c.arg(1), kind))
+                return e;
+            if (!c.valid(c.arg(3), 4) || (c.arg(2) && !c.valid(c.arg(2), 52)))
+                return kErrInvalidParam;
+            auto made = std::make_shared<Effect>();
+            made->s = s;
+            made->effect->kind = kind;
+            if (c.arg(2))
+                made->effect->set([&c](uint32_t a) { return c.valid(a, 4) ? c.read32(a) : 0; }, c.arg(2), 0x3ff);
+            s->effects.push_back(made->effect);
+            c.write32(c.arg(3), s->com.pointer(made, s->effect));
+            return kOk;
+        }
+        if (m == "GetEffectInfo") { // (DIEFFECTINFOA*, guid)
+            DiEffect::Kind kind = DiEffect::kConstant;
+            if (const uint32_t e = readKind(c, c.arg(2), kind))
+                return e;
+            if (!c.valid(c.arg(1), 292))
+                return kErrInvalidParam;
+            writeEffectInfo(c, c.arg(1), kind);
+            return kOk;
+        }
+        // DIGFFS_: no effects (1), none playing (2), paused (4), the motors
+        // on (0x10) or off (0x20), powered (0x40).
+        if (m == "GetForceFeedbackState") {
+            if (!c.valid(c.arg(1), 4))
+                return kErrInvalidParam;
+            const auto all = s->allEffects();
+            const bool playing =
+                std::any_of(all.begin(), all.end(), [&](const auto &e) { return e->active(s->process.now()); });
+            c.write32(c.arg(1), (all.empty() ? 1 : 0) | (playing ? 0 : 2) | (s->forcePaused ? 4 : 0) |
+                                    (s->actuatorsOff ? 0x20 : 0x10) | 0x40);
+            return kOk;
+        }
+        // DISFFC_: reset (1), stop all (2), pause (4), go on (8), the motors
+        // on (0x10) or off (0x20).
+        if (m == "SendForceFeedbackCommand") {
+            const uint32_t command = c.arg(1);
+            if (command & 3)
+                for (const auto &e : s->allEffects())
+                    e->playing = false;
+            if (command & 1)
+                s->forcePaused = s->actuatorsOff = false;
+            if (command & 0xc)
+                s->forcePaused = command & 4;
+            if (command & 0x30)
+                s->actuatorsOff = command & 0x20;
+            return kOk;
+        }
+        return std::nullopt;
+    }
+
+private:
+    // EnumEffects(callback(DIEFFECTINFOA*, context), context, type: 0 any).
+    uint32_t enumEffects(Cpu &c) const {
+        const uint32_t info = s->process.memory().alloc(292);
+        for (uint32_t k = 0; k < DiEffect::kCustom; ++k) {
+            const uint32_t type = writeEffectInfo(c, info, DiEffect::Kind(k));
+            if ((c.arg(3) & 0xff) && (c.arg(3) & 0xff) != (type & 0xff))
+                continue;
+            uint32_t keepGoing = 0;
+            if (c.call(c.arg(1), {info, c.arg(2)}, keepGoing) || !keepGoing)
+                break;
+        }
+        s->process.memory().free(info);
+        return kOk;
+    }
+};
+
 // The DirectInput object.
 class Input : public ComObject {
 public:
@@ -432,7 +680,18 @@ public:
         return nullptr;
     }
     // NOLINTNEXTLINE(readability-make-member-function-const): creates a device and registers it
-    std::shared_ptr<Device> make(const std::string &guid) {
+    std::shared_ptr<ComObject> make(const std::string &guid) {
+        if (guid == kForceJoystick) {
+            std::lock_guard<std::mutex> lock(s->forceLock);
+            if (s->forceJoystick.empty())
+                return nullptr;
+            s->forceGain = 10000;
+            s->autoCentre = true; // as a device is until told otherwise
+            s->forcePaused = s->actuatorsOff = false;
+            auto joystick = std::make_shared<ForceJoystick>();
+            joystick->s = s;
+            return joystick;
+        }
         if (guid != kSysMouse && guid != kSysKeyboard)
             return nullptr;
         auto d = std::make_shared<Device>();
@@ -473,6 +732,21 @@ public:
             const uint32_t callback = c.arg(2);
             const uint32_t context = c.arg(3);
             const uint32_t desc = s->process.memory().alloc(580);
+            const std::string joystick = [this] {
+                std::lock_guard<std::mutex> lock(s->forceLock);
+                return s->forceJoystick;
+            }();
+            if (c.arg(4) & kForcesOnly) {
+                if ((!type || type == (kDevTypeJoystick & 0xff)) && !joystick.empty()) {
+                    c.write32(desc, 580);
+                    ForceJoystick::writeInstance(c, desc, joystick);
+                    uint32_t ignored = 0;
+                    if (Error e = c.call(callback, {desc, context}, ignored))
+                        c.abort(e.message);
+                }
+                s->process.memory().free(desc);
+                return kOk;
+            }
             for (bool isMouse : {true, false}) {
                 const uint32_t devType = isMouse ? kDevTypeMouse : kDevTypeKeyboard;
                 if (type && type != devType) // 0: every kind of device
@@ -492,6 +766,10 @@ public:
         }
         if (m == "GetDeviceStatus") {
             const std::string guid = ComHost::guid(c, c.arg(1));
+            if (guid == kForceJoystick) {
+                std::lock_guard<std::mutex> lock(s->forceLock);
+                return s->forceJoystick.empty() ? kNoEffect : kOk; // DI_NOTATTACHED
+            }
             return guid == kSysMouse || guid == kSysKeyboard ? kOk : kErrNotFound;
         }
         if (m == "Initialize" || m == "RunControlPanel")
@@ -508,9 +786,31 @@ bool DirectInput::mouseHeld() const {
     return _s->miceHeld > 0;
 }
 
+void DirectInput::setForceJoystick(const std::string &name) {
+    std::lock_guard<std::mutex> lock(_s->forceLock);
+    _s->forceJoystick = name;
+}
+
+GamepadForce DirectInput::force() const {
+    std::lock_guard<std::mutex> lock(_s->forceLock);
+    if (_s->forceJoystick.empty() || _s->actuatorsOff)
+        return {};
+    GamepadForce f;
+    const auto all = _s->allEffects();
+    if (!_s->forcePaused) {
+        std::vector<const DiEffect *> playing;
+        for (const auto &e : all)
+            playing.push_back(e.get());
+        f = sumForces(playing, _s->forceGain, _s->process.now());
+    }
+    f.autoCentre = _s->autoCentre;
+    return f;
+}
+
 DirectInput::DirectInput(Win32Process &process) : _s(std::make_unique<State>(process)) {
     State *s = _s.get();
-    for (ComInterface *f : {&s->directInput, &s->directInput2, &s->directInput7, &s->device, &s->device2, &s->device7})
+    for (ComInterface *f :
+         {&s->directInput, &s->directInput2, &s->directInput7, &s->device, &s->device2, &s->device7, &s->effect})
         s->com.define(*f);
     auto make = [s] {
         auto input = std::make_shared<Input>();

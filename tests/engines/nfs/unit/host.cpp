@@ -16,6 +16,8 @@
 #include <thread>
 
 using namespace reluva::nfs::testing;
+using reluva::x86::DiEffect;
+using reluva::x86::sumForces;
 using reluva::nfs::nfs3::NativeThrash;
 using reluva::nfs::nfs3::ThrashFrame;
 
@@ -327,13 +329,13 @@ void testForceEffects() {
     memory[0x190] = 9000;
     DiEffect polar;
     polar.set(read32, 0x100, 0x3ff);
-    CHECK(polar.axisCount == 2 && std::fabs(polar.alongX() - 1.0f) < 1e-4f);
+    CHECK(polar.axisCount == 2 && std::fabs(polar.alongX() - 1.0f) < 1e-4f && std::fabs(polar.alongY()) < 1e-4f);
     // On Y alone: none of it along X.
     effect(0x2 | 0x10, 1, 4);
     memory[0x180] = 4;
     DiEffect onY;
     onY.set(read32, 0x100, 0x3ff);
-    CHECK(onY.xAxis == -1 && onY.alongX() == 0);
+    CHECK(onY.xAxis == -1 && onY.alongX() == 0 && onY.alongY() == 1.0f);
 
     // A sine (DIPERIODIC: magnitude, offset, phase, period in us) and a
     // spring (DICONDITION), as the game makes them for the engine and the

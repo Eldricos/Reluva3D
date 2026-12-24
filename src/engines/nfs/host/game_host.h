@@ -12,7 +12,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
 #include "engines/nfs/folders.h"
-#include "engines/nfs/host/force_effects.h"
+#include "emulation/x86/directx/force_effects.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
 
@@ -502,15 +502,13 @@ private:
     std::array<std::array<std::pair<int32_t, int32_t>, 8>, 2> _axisRange{};
     void joystickState(x86::Cpu &c, uint32_t to, uint32_t size, bool second);
     uint32_t joystickType(bool second) const; // DIDEVTYPE
-    // Fills a DIEFFECTINFOA for the effect with that GUID; its DIEFT type.
-    uint32_t effectInfo(x86::Cpu &c, uint32_t at, uint32_t guidData1);
     void addForceEffects(
         const std::function<std::vector<Method>(const std::string &, std::function<bool(uint32_t)>)> &unknown);
     // Force feedback: the effects by object, the device's gain
     // (DIPROP_FFGAIN), auto-centring (DIPROP_AUTOCENTER), and whether
     // SendForceFeedbackCommand has paused them or turned the motors off.
     std::mutex _forceMutex;
-    std::map<uint32_t, DiEffect> _effects;
+    std::map<uint32_t, x86::DiEffect> _effects;
     uint32_t _forceGain = 10000;
     bool _autoCentre = true;
     bool _forcePaused = false;

@@ -32,7 +32,6 @@ reluva_add_engine(nfs
         ui/play_page.cpp
         host/game_host.cpp
         host/directx.cpp
-        host/force_effects.cpp
         host/native_sound.cpp
         host/winsock.cpp
         host/serial.cpp

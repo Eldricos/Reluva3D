@@ -17,7 +17,7 @@
 #include "engines/nfs/formats/fsh.h"
 #include "engines/nfs/game_files.h"
 #include "engines/nfs/nfs3/formats/hrz.h"
-#include "engines/nfs/host/force_effects.h"
+#include "emulation/x86/directx/force_effects.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
 #include "engines/nfs/nfs2se/files.h"
 #include "engines/nfs/nfs3/formats/mad.h"

@@ -28,6 +28,7 @@ namespace reluva::nfs {
 namespace {
 
 using x86::Cpu;
+using x86::DiEffect;
 
 constexpr uint32_t kOk = 0;
 constexpr uint32_t kNoInterface = 0x80004002u;
@@ -817,7 +818,7 @@ void GameHost::addDirectX() {
                 return kOk;
             const uint32_t info = _process->memory().alloc(292);
             for (uint32_t k = 0; k < DiEffect::kCustom; ++k) {
-                const uint32_t type = effectInfo(c, info, 0x13541c20 + k);
+                const uint32_t type = x86::writeEffectInfo(c, info, DiEffect::Kind(k));
                 if (c.arg(3) & 0xff && (c.arg(3) & 0xff) != (type & 0xff))
                     continue;
                 uint32_t more = 0;
@@ -834,7 +835,7 @@ void GameHost::addDirectX() {
             DiEffect::Kind k;
             if (!_options.forceFeedback || !DiEffect::kindOf(c.read32(c.arg(2)), k) || k == DiEffect::kCustom)
                 return 0x80040154u;
-            effectInfo(c, c.arg(1), c.read32(c.arg(2)));
+            x86::writeEffectInfo(c, c.arg(1), k);
             return kOk;
         });
         // GetForceFeedbackState: DIGFFS_ flags (stopped, paused, actuators
@@ -949,35 +950,6 @@ uint32_t GameHost::joystickType(bool second) const {
     return 4 | ((second ? _options.joystick2Wheel : _options.joystickWheel) ? 6 : 2) << 8;
 }
 
-uint32_t GameHost::effectInfo(Cpu &c, uint32_t at, uint32_t guidData1) {
-    static const char *const kNames[] = {"Constant Force", "Ramp Force", "Square", "Sine",    "Triangle", "Sawtooth Up",
-                                         "Sawtooth Down",  "Spring",     "Damper", "Inertia", "Friction"};
-    DiEffect::Kind k = DiEffect::kConstant;
-    DiEffect::kindOf(guidData1, k);
-    // DIEFT_CONSTANTFORCE 1, RAMPFORCE 2, PERIODIC 3, CONDITION 4; with
-    // envelopes (DIEFT_FFATTACK, FFFADE) or both coefficients and
-    // saturations (DIEFT_POSNEGCOEFFICIENTS, POSNEGSATURATION, SATURATION),
-    // and a start delay (DIEFT_STARTDELAY).
-    const uint32_t type = k == DiEffect::kConstant ? 1 | 0x600
-                          : k == DiEffect::kRamp   ? 2 | 0x600
-                          : k < DiEffect::kSpring  ? 3 | 0x600
-                                                   : 4 | 0x3800;
-    for (uint32_t o = 0; o < 292; o += 4)
-        c.write32(at + o, 0);
-    c.write32(at, 292);
-    c.write32(at + 4, guidData1);
-    c.write16(at + 8, 0x8e33);
-    c.write16(at + 10, 0x11d0);
-    const uint8_t rest[8] = {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35};
-    for (uint32_t i = 0; i < 8; ++i)
-        c.write8(at + 12 + i, rest[i]);
-    c.write32(at + 20, type | 0x8000);
-    c.write32(at + 24, 0x3ff); // DIEP_ALLPARAMS, set when made...
-    c.write32(at + 28, 0x3ff); // ... and while it plays
-    c.writeString(at + 32, kNames[k], 260);
-    return type;
-}
-
 void GameHost::addForceEffects(
     const std::function<std::vector<Method>(const std::string &, std::function<bool(uint32_t)>)> &unknown) {
     // IDirectInputEffect: each effect's parameters (DIEFFECT, force_effects.h)
@@ -1005,12 +977,7 @@ void GameHost::addForceEffects(
     m.push_back({"Initialize", 4, ok});
     m.push_back({"GetEffectGuid", 2, [withEffect](Cpu &c) {
                      return withEffect(c, [&c](DiEffect &e) {
-                         c.write32(c.arg(1), 0x13541c20 + uint32_t(e.kind));
-                         c.write16(c.arg(1) + 4, 0x8e33);
-                         c.write16(c.arg(1) + 6, 0x11d0);
-                         const uint8_t rest[8] = {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35};
-                         for (uint32_t i = 0; i < 8; ++i)
-                             c.write8(c.arg(1) + 8 + i, rest[i]);
+                         x86::writeEffectGuid(c, c.arg(1), e.kind);
                          return kOk;
                      });
                  }});
@@ -1079,7 +1046,7 @@ GamepadForce GameHost::gamepadForce() {
         std::vector<const DiEffect *> playing;
         for (const auto &[object, e] : _effects)
             playing.push_back(&e);
-        f = sumForces(playing, _forceGain, _process->now());
+        f = x86::sumForces(playing, _forceGain, _process->now());
     }
     f.autoCentre = _autoCentre;
     return f;

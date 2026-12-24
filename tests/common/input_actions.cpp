@@ -1645,6 +1645,12 @@ void testCalibration() {
     CHECK(near(motors.first, 0) && near(motors.second, .7f));
     motors = settings::fallbackRumble(fallback, false, true);
     CHECK(near(motors.first, .6f) && near(motors.second, 0));
+    GamepadForce ahead;
+    ahead.constantY = -.3f;
+    ahead.constant = .4f;
+    CHECK(std::fabs(settings::fallbackRumble(ahead, false, false).first - .5f) < 1e-4f);
+    CHECK(std::fabs(settings::fallbackRumble(ahead, true, false).first - .3f) < 1e-4f);
+    CHECK(settings::calibrateForce(ahead, individual, true).constantY == 0);
     motors = settings::fallbackRumble(fallback, true, true);
     CHECK(near(motors.first, 0) && near(motors.second, 0));
     fallback.vibrationPeriodMs = 100;

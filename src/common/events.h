@@ -172,6 +172,10 @@ struct GamepadForce {
     float springSaturation = 1; // 0..1: the most the spring pulls with
     float damper = 0;           // 0..1: resisting being moved, by how fast
     float vibration = 0;        // 0..1: a periodic push, back and forth
+    // A stick's forward and back, which a wheel hasn't: + from behind,
+    // pushing forward. A pad's rumble gives them; a wheel leaves them out.
+    float constantY = 0;  // -1..1
+    float vibrationY = 0; // 0..1
     uint32_t vibrationPeriodMs = 0;
     bool vibrationSquare = false; // a square wave, else a sine
     bool autoCentre = false;      // the device's own centring spring (DirectInput's DIPROP_AUTOCENTER)

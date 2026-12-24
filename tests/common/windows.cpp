@@ -3681,6 +3681,105 @@ static void testDirectPlay4() {
     CHECK(!host.directPlay.inSession());
 }
 
+// DirectInput's force feedback, as XWINGALLIANCE.EXE uses it: a joystick
+// listed only to those who ask for forces, its IDirectInputDevice2A, its
+// gain and centring, and effects made, changed, started, stopped and
+// released, adding up to what the controller is to give.
+static void testForceFeedback() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectInput directInput(process);
+    auto mem = [&](uint32_t size) {
+        const uint32_t a = process.memory().alloc(size);
+        for (uint32_t i = 0; i < size; ++i)
+            cpu.write8(a + i, 0);
+        return a;
+    };
+    auto guid = [&](const char *g) {
+        const uint32_t a = mem(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t r = 0xffffffffu;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(object) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    const uint32_t out = mem(4);
+    uint32_t r = 1;
+    CHECK(!cpu.call(process.provided("DINPUT.dll", "DirectInputCreateA"), {0, 0x500, out, 0}, r) && r == 0);
+    const uint32_t input = cpu.read32(out);
+    int listed = 0;
+    const uint32_t instance = mem(16);
+    const uint32_t each = cpu.addNative("test!EnumDevices", [&](x86::Cpu &c) {
+        ++listed;
+        x86::ComHost::writeGuid(c, instance, x86::ComHost::guid(c, c.arg(0) + 4));
+        CHECK(c.string(c.arg(0) + 40) == "Stick");
+        c.reg[x86::Cpu::EAX] = 0;
+        return 8u;
+    });
+    CHECK(call(input, 4, {4, each, 0, 0x101}) == 0 && listed == 0); // none attached
+    directInput.setForceJoystick("Stick");
+    CHECK(call(input, 4, {4, each, 0, 0x1}) == 0 && listed == 0); // not without asking for forces
+    CHECK(call(input, 4, {3, each, 0, 0x101}) == 0 && listed == 0);
+    CHECK(call(input, 4, {4, each, 0, 0x101}) == 0 && listed == 1);
+    CHECK(call(input, 3, {instance, out, 0}) == 0); // CreateDevice
+    CHECK(call(cpu.read32(out), 0, {guid("{5944e682-c92e-11cf-bfc7-444553540000}"), out}) == 0);
+    const uint32_t device = cpu.read32(out);
+    auto property = [&](uint32_t which, uint32_t value) {
+        const uint32_t p = mem(20);
+        cpu.write32(p, 20);
+        cpu.write32(p + 4, 16);
+        cpu.write32(p + 16, value);
+        return call(device, 6, {which, p}); // SetProperty
+    };
+    CHECK(directInput.force().autoCentre);
+    CHECK(property(9, 0) == 0 && property(7, 5000) == 0 && call(device, 7, {}) == 0);
+    CHECK(directInput.force() == GamepadForce{});
+
+    // A push from the south (18000 hundredths of a degree) on X and Y, DirectX 5's DIEFFECT.
+    const uint32_t axes = mem(8);
+    cpu.write32(axes + 4, 4);
+    const uint32_t direction = mem(8);
+    cpu.write32(direction, 18000);
+    const uint32_t magnitude = mem(4);
+    cpu.write32(magnitude, 10000);
+    const uint32_t effect = mem(52);
+    const uint32_t fields[] = {52, 0x22, 0xffffffffu, 0, 8000, 0xffffffffu, 0, 2, axes, direction, 0, 4, magnitude};
+    for (uint32_t i = 0; i < 13; ++i)
+        cpu.write32(effect + 4 * i, fields[i]);
+    CHECK(call(device, 18, {guid("{13541c2b-8e33-11d0-9ad0-00a0c9a06e35}"), effect, out, 0}) == 0x80040154u); // custom
+    CHECK(call(device, 18, {guid("{13541c20-8e33-11d0-9ad0-00a0c9a06e35}"), effect, out, 0}) == 0); // CreateEffect
+    const uint32_t push = cpu.read32(out);
+    CHECK(directInput.force().constantY == 0);
+    CHECK(call(push, 7, {1, 0}) == 0); // Start
+    GamepadForce f = directInput.force();
+    CHECK(std::fabs(f.constantY - 0.4f) < 1e-3f && std::fabs(f.constant) < 1e-3f);
+    cpu.write32(direction, 9000);
+    CHECK(call(push, 6, {effect, 0x40}) == 0); // SetParameters: the direction, from the right
+    f = directInput.force();
+    CHECK(std::fabs(f.constant - 0.4f) < 1e-3f && std::fabs(f.constantY) < 1e-3f);
+    const uint32_t status = mem(4);
+    CHECK(call(push, 9, {status}) == 0 && cpu.read32(status) == 1);         // GetEffectStatus
+    CHECK(call(device, 22, {4}) == 0 && directInput.force().constant == 0); // SendForceFeedbackCommand: pause
+    CHECK(call(device, 22, {8}) == 0 && directInput.force().constant != 0); // go on
+    CHECK(call(push, 8, {}) == 0 && directInput.force().constant == 0);     // Stop
+    CHECK(call(push, 7, {1, 0}) == 0 && call(push, 2, {}) == 0);            // released as it plays
+    CHECK(directInput.force() == GamepadForce{});
+
+    // The kinds of condition there are: spring, damper, inertia, friction.
+    int kinds = 0;
+    const uint32_t eachKind = cpu.addNative("test!EnumEffects", [&](x86::Cpu &c) {
+        ++kinds;
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    CHECK(call(device, 19, {eachKind, 0, 4}) == 0 && kinds == 4);
+    directInput.setForceJoystick("");
+    CHECK(call(input, 3, {instance, out, 0}) == 0x80040154u); // gone
+}
+
 // WINMM's joysticks: none plugged in, then a game controller as the first,
 // its caps, axes, buttons and hat as JK.EXE reads them, and a second; the
 // Unicode caps, the registry's settings, thresholds and capture.
@@ -4314,6 +4413,7 @@ static const test::Suite
                {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
                {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+               {"force feedback", [](const std::filesystem::path &) { testForceFeedback(); }},
                {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
                {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
                {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},

@@ -1198,7 +1198,7 @@ Started. Done so far:
   - **The stand-in.** It does DirectInput's side: `IDirectInputEffect`
     objects for the constant, ramp, periodic and condition effects. Each
     reads `DIEFFECT` and its type-specific parameters
-    (`host/force_effects.h`: duration, gain, start delay, axes, direction
+    (`src/emulation/x86/directx/force_effects.h`: duration, gain, start delay, axes, direction
     in cartesian, polar or spherical form, envelope). `EnumEffects`,
     `GetEffectInfo`, `GetForceFeedbackState`, the device commands and
     `DIPROP_AUTOCENTER` are done too.

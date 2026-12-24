@@ -3,9 +3,11 @@
 
 #pragma once
 
+#include "common/events.h"
 #include "emulation/x86/win32.h"
 
 #include <memory>
+#include <string>
 
 namespace reluva::x86 {
 
@@ -15,7 +17,10 @@ namespace reluva::x86 {
  * Microsoft's documentation: the system mouse and keyboard, read with the
  * data formats programs give (c_dfDIMouse, c_dfDIKeyboard or their own),
  * as an immediate state or a buffer of changes. They hear the input the
- * engine passes to the process (Win32Process::rawInput).
+ * engine passes to the process (Win32Process::rawInput). Where the
+ * player's controller can be given forces, a joystick for them too
+ * (IDirectInputDevice2 and its effects), to programs that ask for one with
+ * force feedback; its axes and buttons aren't read here (Joysticks).
  */
 class DirectInput {
 public:
@@ -31,6 +36,14 @@ public:
      * exclusively, whose movement it reads, Windows' pointer hidden.
      */
     bool mouseHeld() const;
+
+    /**
+     * From now on a force feedback joystick by this name is attached; with
+     * an empty one, none is. From any thread.
+     */
+    void setForceJoystick(const std::string &name);
+    /** The forces the program's effects ask for now, none without such a joystick. From any thread. */
+    GamepadForce force() const;
 
     struct State;
 

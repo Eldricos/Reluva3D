@@ -1,14 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/nfs/host/force_effects.h"
+#include "emulation/x86/directx/force_effects.h"
 
 #include "common/maths.h"
+#include "emulation/x86/cpu.h"
 
 #include <algorithm>
 #include <cmath>
 
-namespace reluva::nfs {
+namespace reluva::x86 {
 
 namespace {
 
@@ -23,13 +24,14 @@ constexpr uint32_t kDirection = 0x40;
 constexpr uint32_t kEnvelope = 0x80;
 constexpr uint32_t kTypeSpecific = 0x100;
 constexpr uint32_t kStartDelay = 0x200;
+constexpr uint32_t kFirstKind = 0x13541c20; // GUID_ConstantForce's first part; the other kinds' follow
 
 } // namespace
 
 bool DiEffect::kindOf(uint32_t guidData1, Kind &kind) {
-    if (guidData1 < 0x13541c20 || guidData1 > 0x13541c2b)
+    if (guidData1 < kFirstKind || guidData1 > kFirstKind + kCustom)
         return false;
-    kind = Kind(guidData1 - 0x13541c20);
+    kind = Kind(guidData1 - kFirstKind);
     return true;
 }
 
@@ -42,15 +44,18 @@ void DiEffect::set(const std::function<uint32_t(uint32_t)> &read32, uint32_t at,
         gain = std::min<uint32_t>(read32(at + 16), 10000);
     if (which & kAxes) {
         // rgdwAxes: by offset in the data format (DIEFF_OBJECTOFFSETS, 2),
-        // X's 0; or by object ID (DIEFF_OBJECTIDS, 1), X's instance 0 of
-        // an axis.
+        // X's 0 and Y's 4; or by object ID (DIEFF_OBJECTIDS, 1), X's
+        // instance 0 of an axis and Y's 1.
         axisCount = std::clamp<uint32_t>(read32(at + 28), 0, 3);
-        xAxis = -1;
+        xAxis = yAxis = -1;
         const uint32_t axes = read32(at + 32);
-        for (uint32_t i = 0; axes && i < axisCount && xAxis < 0; ++i) {
+        for (uint32_t i = 0; axes && i < axisCount; ++i) {
             const uint32_t a = read32(axes + 4 * i);
-            if ((flags & 2) ? a == 0 : (a & 3) && (a >> 8 & 0xffff) == 0)
+            const uint32_t axis = (flags & 2) ? a / 4 : (a & 3) ? a >> 8 & 0xffff : 2;
+            if (axis == 0 && xAxis < 0)
                 xAxis = int(i);
+            else if (axis == 1 && yAxis < 0)
+                yAxis = int(i);
         }
     }
     if (which & kDirection) {
@@ -125,6 +130,21 @@ float DiEffect::alongX() const {
     return norm > 0 ? float(direction[xAxis] / std::sqrt(norm)) : 0.0f;
 }
 
+float DiEffect::alongY() const {
+    if (yAxis < 0)
+        return 0;
+    if (axisCount <= 1)
+        return direction[0] < 0 ? -1.0f : 1.0f;
+    if (coordinates == 0x20)
+        return float(-maths::cos(direction[0] / 18000.0 * kPi));
+    if (coordinates == 0x40)
+        return float(maths::sin(direction[0] / 18000.0 * kPi));
+    double norm = 0;
+    for (uint32_t i = 0; i < axisCount; ++i)
+        norm += double(direction[i]) * direction[i];
+    return norm > 0 ? float(direction[yAxis] / std::sqrt(norm)) : 0.0f;
+}
+
 bool DiEffect::active(uint64_t nowMs) const {
     const uint64_t from = startedMs + startDelayUs / 1000;
     if (!playing || nowMs < from)
@@ -160,13 +180,16 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
             return std::copysign(size, level);
         };
         const float x = e->alongX();
+        const float y = e->alongY();
         switch (e->kind) {
         case DiEffect::kConstant:
             f.constant += float(shaped(e->magnitude) / kMax * g * x);
+            f.constantY += float(shaped(e->magnitude) / kMax * g * y);
             break;
         case DiEffect::kRamp: {
             const double level = finite ? e->magnitude + (e->rampEnd - e->magnitude) * t / e->durationUs : e->magnitude;
             f.constant += float(shaped(level) / kMax * g * x);
+            f.constantY += float(shaped(level) / kMax * g * y);
             break;
         }
         case DiEffect::kSquare:
@@ -175,10 +198,13 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
         case DiEffect::kSawUp:
         case DiEffect::kSawDown: {
             f.constant += float(e->offset / kMax * g * x);
-            const float size = float(std::fabs(shaped(e->magnitude)) / kMax * g * std::fabs(x));
-            f.vibration += size;
-            if (size > strongestVibration) {
-                strongestVibration = size;
+            f.constantY += float(e->offset / kMax * g * y);
+            const float size = float(std::fabs(shaped(e->magnitude)) / kMax * g);
+            f.vibration += size * std::fabs(x);
+            f.vibrationY += size * std::fabs(y);
+            const float felt = size * std::max(std::fabs(x), std::fabs(y));
+            if (felt > strongestVibration) {
+                strongestVibration = felt;
                 f.vibrationPeriodMs = std::max<uint32_t>(e->periodUs / 1000, 1);
                 f.vibrationSquare = e->kind == DiEffect::kSquare;
             }
@@ -211,14 +237,47 @@ GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t de
         }
     }
     f.constant = std::clamp(f.constant, -1.0f, 1.0f);
+    f.constantY = std::clamp(f.constantY, -1.0f, 1.0f);
     f.spring = std::min(f.spring, 1.0f);
     f.damper = std::min(f.damper, 1.0f);
     f.vibration = std::min(f.vibration, 1.0f);
-    if (f.vibration <= 0)
+    f.vibrationY = std::min(f.vibrationY, 1.0f);
+    if (f.vibration <= 0 && f.vibrationY <= 0)
         f.vibrationPeriodMs = 0, f.vibrationSquare = false;
     if (f.spring <= 0)
         f.springCentre = 0, f.springSaturation = 1;
     return f;
 }
 
-} // namespace reluva::nfs
+void writeEffectGuid(Cpu &c, uint32_t at, DiEffect::Kind kind) {
+    c.write32(at, kFirstKind + uint32_t(kind));
+    c.write16(at + 4, 0x8e33);
+    c.write16(at + 6, 0x11d0);
+    const uint8_t rest[8] = {0x9a, 0xd0, 0x00, 0xa0, 0xc9, 0xa0, 0x6e, 0x35};
+    for (uint32_t i = 0; i < 8; ++i)
+        c.write8(at + 8 + i, rest[i]);
+}
+
+uint32_t writeEffectInfo(Cpu &c, uint32_t at, DiEffect::Kind kind) {
+    static const char *const kNames[] = {"Constant Force", "Ramp Force", "Square", "Sine",    "Triangle", "Sawtooth Up",
+                                         "Sawtooth Down",  "Spring",     "Damper", "Inertia", "Friction", "Custom"};
+    // DIEFT_CONSTANTFORCE 1, RAMPFORCE 2, PERIODIC 3, CONDITION 4; with
+    // envelopes (DIEFT_FFATTACK, FFFADE) or both coefficients and
+    // saturations (DIEFT_POSNEGCOEFFICIENTS, POSNEGSATURATION, SATURATION),
+    // and a start delay (DIEFT_STARTDELAY).
+    const uint32_t type = kind == DiEffect::kConstant ? 1 | 0x600
+                          : kind == DiEffect::kRamp   ? 2 | 0x600
+                          : kind < DiEffect::kSpring  ? 3 | 0x600
+                                                      : 4 | 0x3800;
+    for (uint32_t o = 0; o < 292; o += 4)
+        c.write32(at + o, 0);
+    c.write32(at, 292);
+    writeEffectGuid(c, at + 4, kind);
+    c.write32(at + 20, type | 0x8000);
+    c.write32(at + 24, 0x3ff); // DIEP_ALLPARAMS, set when made...
+    c.write32(at + 28, 0x3ff); // ... and while it plays
+    c.writeString(at + 32, kNames[kind], 260);
+    return type;
+}
+
+} // namespace reluva::x86

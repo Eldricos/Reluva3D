@@ -9,10 +9,12 @@
 #include <functional>
 #include <vector>
 
-namespace reluva::nfs {
+namespace reluva::x86 {
+
+class Cpu;
 
 /**
- * A DirectInput force feedback effect (IDirectInputEffect) as the game
+ * A DirectInput force feedback effect (IDirectInputEffect) as a program
  * sets it: DIEFFECT and its type-specific parameters, and whether it's
  * playing. Times are in microseconds, as DirectInput has them; levels in
  * its units, 10000 the most (DI_FFNOMINALMAX).
@@ -44,10 +46,11 @@ struct DiEffect {
     uint32_t durationUs = kInfinite;
     uint32_t gain = 10000;
     uint32_t startDelayUs = 0;
-    // Its axes: how many, and which of them is X (-1: none); its direction
+    // Its axes: how many, and which of them are X and Y (-1: none); its direction
     // (DIEFF_CARTESIAN 0x10, POLAR 0x20 or SPHERICAL 0x40, and the values).
     uint32_t axisCount = 1;
     int xAxis = 0;
+    int yAxis = -1;
     uint32_t coordinates = 0x10;
     int32_t direction[3] = {1, 0, 0};
     /**
@@ -55,6 +58,8 @@ struct DiEffect {
      * the sign the side it comes from (+ from +X).
      */
     float alongX() const;
+    /** The same along Y: + from behind, a stick pushed forward. */
+    float alongY() const;
     bool envelope = false;
     uint32_t attackLevel = 0;
     uint32_t attackUs = 0;
@@ -80,7 +85,7 @@ struct DiEffect {
     /**
      * Reads what DIEFFECT at `at` gives, for the DIEP_ parts in `which`
      * (SetParameters' flags; CreateEffect sets all). `read32` reads the
-     * game's memory.
+     * program's memory.
      */
     void set(const std::function<uint32_t(uint32_t)> &read32, uint32_t at, uint32_t which);
     /**
@@ -95,5 +100,9 @@ struct DiEffect {
  * (DIPROP_FFGAIN, 0..10000).
  */
 GamepadForce sumForces(const std::vector<const DiEffect *> &effects, uint32_t deviceGain, uint64_t nowMs);
+/** Writes a kind's DIEFFECTINFOA (292 bytes) at `at`; its type (DIEFT_). */
+uint32_t writeEffectInfo(Cpu &c, uint32_t at, DiEffect::Kind kind);
+/** Writes a kind's GUID, 16 bytes, at `at`. */
+void writeEffectGuid(Cpu &c, uint32_t at, DiEffect::Kind kind);
 
-} // namespace reluva::nfs
+} // namespace reluva::x86

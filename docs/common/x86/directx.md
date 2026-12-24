@@ -111,6 +111,14 @@ headers' (`directx/interfaces.cpp`).
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
     window for it.
+  - **Force feedback:** with `DirectInput::setForceJoystick`, a joystick
+    listed only to a program that asks for one that gives forces. It has
+    `IDirectInputDevice2`'s effects, gain, centring and commands
+    (`directx/force_effects.h`): constant, ramp and periodic forces, and
+    springs and dampers, not custom ones. `DirectInput::force` is what
+    they add up to, across and forward, for `System::setGamepadForce`.
+    Its axes and buttons can't be read by it: programs run here read
+    their joystick through WINMM ([joystick.md](joystick.md)).
 
 ## How it works
 
@@ -302,6 +310,9 @@ use.
   and a device made on a surface, with its descriptions, texture formats
   and render states.
 
+- `testForceFeedback` checks DirectInput's force joystick: who it's listed
+  to, and an effect made, turned, paused, stopped and released, by the
+  force it gives.
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
 - **Confidence:** published unless marked.

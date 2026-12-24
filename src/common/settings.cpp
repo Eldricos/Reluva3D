@@ -301,15 +301,20 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
     force.spring = bounded(force.spring, 0, 1);
     force.damper = bounded(force.damper, 0, 1);
     force.vibration = bounded(force.vibration, 0, 1);
+    force.constantY = bounded(force.constantY, -1, 1);
+    force.vibrationY = bounded(force.vibrationY, 0, 1);
     force.springCentre = bounded(force.springCentre, -1, 1);
     force.springSaturation = bounded(force.springSaturation, 0, 1);
     const float gain = bounded(wheel ? p.wheelForce : p.vibration, 0, 1);
     if (!wheel) {
         force.constant *= gain;
         force.vibration *= gain;
+        force.constantY *= gain;
+        force.vibrationY *= gain;
         force.spring = force.damper = 0;
         force.autoCentre = false;
     } else {
+        force.constantY = force.vibrationY = 0;
         force.constant *= gain * bounded(p.wheelConstantGain, 0, 1);
         const float springGain = gain * bounded(p.wheelSpringGain, 0, 1);
         force.spring *= springGain;
@@ -332,10 +337,14 @@ GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &p, bool
 
 std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered) {
     const bool quick = force.vibrationPeriodMs > 0 && force.vibrationPeriodMs < 50;
-    const float constant =
-        constantDelivered || !std::isfinite(force.constant) ? 0 : std::clamp(std::abs(force.constant), 0.0f, 1.0f);
-    const float vibration =
-        periodicDelivered || !std::isfinite(force.vibration) ? 0 : std::clamp(force.vibration, 0.0f, 1.0f);
+    // Haptics give what's along X alone. A push at an angle is as strong as its two parts together.
+    auto both = [](float x, float y, bool delivered) {
+        x = delivered || !std::isfinite(x) ? 0 : x;
+        y = std::isfinite(y) ? y : 0;
+        return std::min(std::sqrt(x * x + y * y), 1.0f);
+    };
+    const float constant = both(force.constant, force.constantY, constantDelivered);
+    const float vibration = both(force.vibration, force.vibrationY, periodicDelivered);
     return {std::min(1.0f, constant + (quick ? 0 : vibration)), quick ? vibration : 0};
 }
 
