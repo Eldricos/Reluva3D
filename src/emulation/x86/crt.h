@@ -116,6 +116,9 @@ struct CrtState {
  */
 std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll);
 
+/** Provides C++'s type information as the runtime's: dynamic_cast, typeid, and the exceptions they throw. */
+void addTypeInformation(const std::shared_ptr<CrtState> &state);
+
 /** A double argument on the stack, from its first 4-byte slot. */
 double argDouble(const Cpu &c, int slot);
 /** Stores a double. */

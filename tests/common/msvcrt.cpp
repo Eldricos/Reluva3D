@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // MSVCRT.dll's rarer functions, which are there only once a program imports
-// them.
+// them, and its type information, which an engine asks for.
 //
 //   reluva-tests common.unit.msvcrt
 
@@ -34,13 +34,13 @@ struct Harness {
     x86::Win32Process process{cpu};
     std::string output;
 
-    explicit Harness(const std::filesystem::path &folder = {}) {
+    explicit Harness(const std::filesystem::path &folder = {}, bool classes = false) {
         process.output = [this](const std::string &text) { output += text; };
         if (!folder.empty())
             process.mapPath = [folder](const std::string &path, bool) -> std::optional<std::filesystem::path> {
                 return folder / path.substr(path.rfind('\\') + 1);
             };
-        x86::addMsvcrt(process);
+        x86::addMsvcrt(process, classes);
     }
     void import(const std::vector<std::string> &names) {
         const x86::Win32Process::Module *module = nullptr;
@@ -121,10 +121,36 @@ void testFiles(const std::filesystem::path &tmp) {
     h.call("fclose", {read});
 }
 
+// dynamic_cast from a base at 8 to the whole object, to a class it isn't,
+// and that to a reference, which throws.
+void testTypes() {
+    Harness h({}, true);
+    const auto type = [&h](const std::string &name) {
+        const uint32_t a = h.process.memory().alloc(uint32_t(9 + name.size()));
+        h.cpu.write32(a, 0);
+        h.cpu.write32(a + 4, 0);
+        h.cpu.writeString(a + 8, name, uint32_t(name.size() + 1));
+        return a;
+    };
+    const uint32_t whole = type(".?AVWhole@@");
+    const uint32_t base = type(".?AVBase@@");
+    const uint32_t other = type(".?AVOther@@");
+    const uint32_t bases = h.words({h.words({whole, 1, 0, kNone, 0, 0}), h.words({base, 0, 8, kNone, 0, 0})});
+    const uint32_t hierarchy = h.words({0, 0, 2, bases});
+    const auto vftable = [&](uint32_t offset) { return h.words({h.words({0, offset, 0, whole, hierarchy}), 0}) + 4; };
+    const uint32_t object = h.words({vftable(0), 0, vftable(8)});
+    CHECK(h.call("__RTDynamicCast", {object + 8, 0, base, whole, 0}) == object);
+    CHECK(h.call("__RTDynamicCast", {object + 8, 0, base, other, 0}) == 0);
+    uint32_t r = 0;
+    const Error thrown = h.cpu.call(h.process.provided(kRuntime, "__RTDynamicCast"), {object, 0, whole, other, 1}, r);
+    CHECK(thrown && thrown.message.find("bad_cast") != std::string::npos);
+}
+
 const test::Suite kSuite("common.unit.msvcrt",
                          {
                              {"numbers and text", [](const std::filesystem::path &) { testNumbersAndText(); }},
                              {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "msvcrt"); }},
+                             {"types", [](const std::filesystem::path &) { testTypes(); }},
                          });
 
 } // namespace

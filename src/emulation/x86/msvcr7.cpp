@@ -648,6 +648,15 @@ void addVersion7(Win32Process &process, const char *dll) {
 
 } // namespace
 
+void addTypeInformation(const std::shared_ptr<CrtState> &state) {
+    const auto crt = std::make_shared<Crt7>(state);
+    crt->addClasses();
+    // The functions refer to it: one of the process's keeps it.
+    state->p.provideWhenImported(state->dll, "_set_sbh_threshold", [crt](Cpu &c) { return c.reg[Cpu::EAX] = 0u; });
+    // Called often, and writes only through Cpu::write32.
+    state->c.setWritesTracked(state->dll + "!__RTDynamicCast");
+}
+
 void addMsvcr70(Win32Process &process) {
     addVersion7(process, "MSVCR70.dll");
 }

@@ -19,8 +19,11 @@ namespace reluva::x86 {
  * from Microsoft's documentation of each function; where the documentation
  * leaves a result open, Visual C++'s behaviour of the time is followed and
  * said so.
+ * @param classes Whether C++'s type information is there too (dynamic_cast,
+ * typeid, bad_cast and its like), for a program that uses it. It takes
+ * addresses, which others' engine tests have recorded without it.
  */
-void addMsvcrt(Win32Process &process);
+void addMsvcrt(Win32Process &process, bool classes = false);
 
 /**
  * Stand in for MSVCR70.dll and MSVCR71.dll, the C runtimes of Visual C++

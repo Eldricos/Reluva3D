@@ -388,12 +388,14 @@ void addRarer(const std::shared_ptr<CrtState> &s) {
 
 } // namespace
 
-void addMsvcrt(Win32Process &process) {
+void addMsvcrt(Win32Process &process, bool classes) {
     const std::shared_ptr<CrtState> crt = addCrt(process, "MSVCRT.dll");
     crt->exceptions->addMore([&](const std::string &name, Cpu::Native fn) {
         process.provideWhenImported("MSVCRT.dll", name, std::move(fn));
     });
     addRarer(crt);
+    if (classes)
+        addTypeInformation(crt);
 }
 
 std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) {

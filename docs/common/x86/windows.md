@@ -64,6 +64,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - `acos`, `asin`, `frexp`, `puts`, `rewind` and `_chsize`, given only to
     a program that imports them. `_chsize` takes a `FILE`'s `_file`, which
     is the process's handle, and refuses a file opened only to read;
+  - `dynamic_cast` and `typeid` (`__RTDynamicCast` and what goes with it),
+    for an engine that asks: `addMsvcrt(process, true)`;
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
