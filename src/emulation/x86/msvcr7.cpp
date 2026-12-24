@@ -5,6 +5,7 @@
 // stand-in: the process, C++'s classes and type information, and maths.
 
 #include "emulation/x86/crt7.h"
+#include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
@@ -200,13 +201,12 @@ void Crt7::addProcess() {
         return 0u;
     });
     alias("__CppXcptFilter", "_XcptFilter");
-    cdecl("__uncaught_exception", nothing);
+    cdecl("__uncaught_exception", [this](Cpu &) { return uint32_t(s->exceptions->uncaught()); });
 
     // Handlers of the program's: each call sets one and gives the last.
     const auto keeps = [this](const char *name, uint32_t Crt7::*handler) {
         cdecl(name, [this, handler](Cpu &cpu) { return std::exchange(this->*handler, cpu.arg(0)); });
     };
-    keeps("?set_terminate@@YAP6AXXZP6AXXZ@Z", &Crt7::terminateHandler);
     keeps("?set_unexpected@@YAP6AXXZP6AXXZ@Z", &Crt7::unexpectedHandler);
     keeps("?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z", &Crt7::newHandler);
     keeps("?_set_new_mode@@YAHH@Z", &Crt7::newMode);
@@ -221,12 +221,6 @@ void Crt7::addProcess() {
         if (purecallHandler)
             callBack(purecallHandler, {});
         cpu.abort("a pure virtual function was called");
-        return 0u;
-    });
-    cdecl("?terminate@@YAXXZ", [this](Cpu &cpu) {
-        if (terminateHandler)
-            callBack(terminateHandler, {});
-        cpu.abort("the program called terminate()");
         return 0u;
     });
 
@@ -298,51 +292,6 @@ void Crt7::addProcess() {
                    ? system("KERNEL32.dll", "CreateThread", {0, 0, start, arg, 0, 0}, 0)
                    : p.startThread(start, arg);
     });
-
-    // setjmp and longjmp, by the jmp_buf of setjmp.h (_JUMP_BUFFER): EBP,
-    // EBX, EDI, ESI, ESP, EIP, the exception frame and its try level. No
-    // destructor or __finally block in between is run.
-    const auto setjmp = [this](Cpu &cpu) {
-        const uint32_t to = cpu.arg(0);
-        const uint32_t frame = cpu.read32(cpu.fsBase);
-        const uint32_t kept[8] = {cpu.reg[Cpu::EBP],
-                                  cpu.reg[Cpu::EBX],
-                                  cpu.reg[Cpu::EDI],
-                                  cpu.reg[Cpu::ESI],
-                                  cpu.reg[Cpu::ESP],
-                                  cpu.read32(cpu.reg[Cpu::ESP]),
-                                  frame,
-                                  frame == 0xffffffffu ? 0xffffffffu : cpu.read32(frame + 12)};
-        for (uint32_t i = 0; i < 8; ++i)
-            cpu.write32(to + 4 * i, kept[i]);
-        jumpDepths[to] = cpu.saveContext().depth;
-        return 0u;
-    };
-    cdecl("_setjmp", setjmp);
-    cdecl("_setjmp3", setjmp);
-    p.provide(s->dll, "longjmp", [this](Cpu &cpu) {
-        const uint32_t from = cpu.arg(0);
-        const uint32_t value = cpu.arg(1);
-        const auto depth = jumpDepths.find(from);
-        if (depth == jumpDepths.end() || depth->second != cpu.saveContext().depth) {
-            cpu.abort("longjmp out of a function Reluva called, which it can't leave");
-            return 0u;
-        }
-        uint32_t kept[8];
-        for (uint32_t i = 0; i < 8; ++i)
-            kept[i] = cpu.read32(from + 4 * i);
-        cpu.reg[Cpu::EBP] = kept[0];
-        cpu.reg[Cpu::EBX] = kept[1];
-        cpu.reg[Cpu::EDI] = kept[2];
-        cpu.reg[Cpu::ESI] = kept[3];
-        cpu.reg[Cpu::ESP] = kept[4];
-        cpu.write32(kept[4], kept[5]); // returned to, as from setjmp
-        cpu.write32(cpu.fsBase, kept[6]);
-        if (kept[6] != 0xffffffffu)
-            cpu.write32(kept[6] + 12, kept[7]);
-        cpu.reg[Cpu::EAX] = value ? value : 1;
-        return 0u;
-    });
 }
 
 // C++'s classes, and type information.
@@ -365,6 +314,8 @@ struct Base {
     uint32_t address = 0;
     bool hidden = false; // not reached by public bases alone
 };
+
+constexpr uint32_t kNoTable = 0xffffffffu; // no virtual base
 
 struct WholeObject {
     uint32_t address = 0;
@@ -508,25 +459,64 @@ void Crt7::addClasses() {
         return copyMessage(self, badCast, cpu.read32(cpu.arg(0)));
     });
 
+    // The ThrowInfo of a class derived from exception: attributes, the
+    // destructor, nothing, and the types it's caught as, each a
+    // CatchableType: qualities, descriptor, where in the object, size, copy
+    // constructor.
+    const auto throwInfo = [this](const std::vector<std::string> &names) {
+        const auto words = [this](const std::vector<uint32_t> &v) {
+            const uint32_t at = s->alloc(uint32_t(4 * v.size()));
+            for (uint32_t i = 0; i < v.size(); ++i)
+                c.write32(at + 4 * i, v[i]);
+            return at;
+        };
+        std::vector<uint32_t> types{uint32_t(names.size())};
+        for (const std::string &name : names) {
+            const std::string decorated = ".?AV" + name + "@@";
+            const uint32_t descriptor = s->alloc(uint32_t(9 + decorated.size()));
+            c.write32(descriptor, 0);
+            c.write32(descriptor + 4, 0);
+            c.writeString(descriptor + 8, decorated, uint32_t(decorated.size() + 1));
+            types.push_back(
+                words({0, descriptor, 0, kNoTable, 0, 12, p.provided(s->dll, "??0" + name + "@@QAE@ABV0@@Z")}));
+        }
+        return words({0, p.provided(s->dll, "??1" + names[0] + "@@UAE@XZ"), 0, words(types)});
+    };
+    // Throws one, on the stack, from a native.
+    const auto throwNew = [this, copyMessage](const char *name, uint32_t info, const char *message) {
+        constexpr uint32_t kSize = 12;
+        const uint32_t object = c.reg[Cpu::ESP] - kSize;
+        const uint32_t kept = s->alloc(uint32_t(std::strlen(message) + 1));
+        c.writeString(kept, message, uint32_t(std::strlen(message) + 1));
+        copyMessage(object, p.provided(s->dll, "??_7" + std::string(name) + "@@6B@"), kept);
+        p.memory().free(kept);
+        s->exceptions->throwObject(object, info, 0, kSize);
+    };
+    const uint32_t throwCast = throwInfo({"bad_cast", "exception"});
+    const uint32_t throwTypeid = throwInfo({"bad_typeid", "exception"});
+    const uint32_t throwNoTypes = throwInfo({"__non_rtti_object", "bad_typeid", "exception"});
+
     // __RTDynamicCast(object, its vftable's offset, from type, to type, whether to a reference)
-    cdecl("__RTDynamicCast", [](Cpu &cpu) -> uint32_t {
+    cdecl("__RTDynamicCast", [throwNew, throwCast, throwNoTypes](Cpu &cpu) -> uint32_t {
         const uint32_t object = cpu.arg(0);
         if (!object)
             return 0;
         const std::optional<WholeObject> whole = wholeObject(cpu, object);
         if (!whole) {
-            cpu.abort("dynamic_cast of an object without type information");
+            throwNew("__non_rtti_object", throwNoTypes, "dynamic_cast of an object without type information");
             return 0;
         }
         const uint32_t result = castTo(cpu, *whole, object - cpu.arg(1), cpu.arg(2), cpu.arg(3));
         if (!result && cpu.arg(4))
-            cpu.abort("the program threw a C++ exception (bad_cast); exceptions aren't dispatched yet");
+            throwNew("bad_cast", throwCast, "dynamic_cast to a reference of another type");
         return result;
     });
-    cdecl("__RTtypeid", [](Cpu &cpu) -> uint32_t {
+    cdecl("__RTtypeid", [throwNew, throwTypeid, throwNoTypes](Cpu &cpu) -> uint32_t {
         const std::optional<WholeObject> whole = wholeObject(cpu, cpu.arg(0));
-        if (!whole)
-            cpu.abort("the program threw a C++ exception (bad_typeid); exceptions aren't dispatched yet");
+        if (!cpu.arg(0))
+            throwNew("bad_typeid", throwTypeid, "typeid of a null pointer");
+        else if (!whole)
+            throwNew("__non_rtti_object", throwNoTypes, "typeid of an object without type information");
         return whole ? whole->descriptor : 0;
     });
     cdecl("__RTCastToVoid", [](Cpu &cpu) -> uint32_t {
@@ -641,6 +631,10 @@ namespace {
 void addVersion7(Win32Process &process, const char *dll) {
     // Its functions keep it, and go with the process.
     const auto crt = std::make_shared<Crt7>(addCrt(process, dll));
+    const std::shared_ptr<CrtState> &state = crt->s;
+    state->exceptions->addMore(
+        [&](const std::string &name, Cpu::Native fn) { process.provide(dll, name, std::move(fn)); });
+    process.provideData(dll, "_longjmpex", process.provided(dll, "longjmp"));
     crt->addProcess();
     crt->addClasses();
     crt->addMaths();

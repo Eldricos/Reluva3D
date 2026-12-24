@@ -33,7 +33,6 @@ struct Crt7 {
     uint32_t newHandler = 0;
     uint32_t newMode = 0;
     uint32_t purecallHandler = 0;
-    uint32_t terminateHandler = 0;
     uint32_t unexpectedHandler = 0;
     std::map<std::string, uint32_t> variables; // the environment's, as given by _putenv
     std::map<uint32_t, uint32_t> undecorated;  // type_info -> its name(), once asked for
@@ -64,8 +63,6 @@ struct Crt7 {
 
     /** The program's arguments, by the command line; fills __argc, __argv and their like. */
     void readArguments();
-
-    std::map<uint32_t, int> jumpDepths; // jmp_buf -> how deep in calls from the host it was filled
 
     /** The parts, each in its file. */
     ///@{

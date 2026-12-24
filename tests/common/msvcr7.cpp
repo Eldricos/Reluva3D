@@ -148,7 +148,7 @@ void testArguments() {
 }
 
 // Machine code that fills a jmp_buf and leaves by it: once from the same
-// call, then from a function Reluva calls, which can't be left.
+// call, then from a function the host calls.
 void testJumps() {
     Harness h;
     const uint32_t buffer = h.block(64);
@@ -177,9 +177,19 @@ void testJumps() {
     h.cpu.reg[x86::Cpu::EBX] = 99;
     uint32_t r = 0;
     CHECK(!h.cpu.call(code(both), {}, r) && r == 20 && h.cpu.reg[x86::Cpu::EBX] == 99);
+    // From a function the host called: its calls are given up.
     const uint32_t compare = code(leave);
-    const uint32_t key = h.words({1});
-    CHECK(h.failure(h.function("bsearch"), {key, key, 1, 4, compare}).find("longjmp") != std::string::npos);
+    const uint32_t pair = h.words({1, 2});
+    std::vector<uint8_t> sorts;
+    with(sorts, 0x68, buffer);
+    with(sorts, 0xb8, h.function("_setjmp3"));
+    sorts.insert(sorts.end(), {0xff, 0xd0, 0x83, 0xc4, 4, 0x85, 0xc0, 0x75, 24}); // ...; jnz past
+    with(sorts, 0x68, compare);
+    sorts.insert(sorts.end(), {0x6a, 4, 0x6a, 2}); // push 4; push 2
+    with(sorts, 0x68, pair);
+    with(sorts, 0xb8, h.function("qsort"));
+    sorts.insert(sorts.end(), {0xff, 0xd0, 0x83, 0xc4, 16, 0xc3}); // call eax; add esp, 16; ret
+    CHECK(!h.cpu.call(code(sorts), {}, r) && r == 7);
 }
 
 // Type information as the compiler writes it.

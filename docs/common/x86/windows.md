@@ -64,8 +64,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
-  Throwing a C++ exception, or reaching an exception handler, ends the run
-  naming the type thrown, since dispatching isn't done yet.
+  Exceptions, and `longjmp`, are in [exceptions.md](exceptions.md).
 - **`msvcr7*.cpp`: MSVCR70.dll and MSVCR71.dll**
   ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
@@ -488,10 +487,6 @@ additions, though a few of them are in only one of the real DLLs:
   program; `type_info`; `bad_cast` and its like; `new[]`. `name()` undoes
   the decoration of plain classes, structures, unions and enumerations,
   nested ones too, and gives any other type's as it is.
-- **`setjmp` and `longjmp`** restore the registers and the exception
-  frame, and run no destructor or `__finally` block in between. Leaving a
-  function that Reluva called (`qsort`'s comparison, a window procedure)
-  ends the run, saying so.
 - **Text:** UTF-16's functions, whose cases and classes are ASCII's alone;
   `%S` and `%ls`, in code page 1252; the multibyte functions, for code
   page 1252, where a character is one byte. The only locale is "C".
@@ -503,12 +498,13 @@ additions, though a few of them are in only one of the real DLLs:
 - **Threads:** `_beginthreadex` by `CreateThread` where the engine uses
   host threads, else in turns with the main thread, as MSVCRT's.
 
-As with MSVCRT's, exceptions aren't dispatched, so `throw`, a failed
-`dynamic_cast` to a reference and `typeid` of nothing end the run. What
-`atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and `_gcvt`,
-starting other programs, pipes, the console's input (it's always at its
-end), and `__try`'s unwinding (`_local_unwind2`). Calling one names it as
-missing.
+Exceptions and `longjmp` are as MSVCRT's ([exceptions.md](exceptions.md)).
+A failed `dynamic_cast` to a reference throws `bad_cast`, and `typeid` of
+nothing `bad_typeid`; their messages are Reluva's own words.
+
+What `atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and
+`_gcvt`, starting other programs, pipes, and the console's input (it's
+always at its end). Calling one names it as missing.
 
 ## Sources and checks
 
@@ -594,7 +590,7 @@ missing.
   yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
-  arguments; `longjmp`, in machine code, and where it can't go; casts to
+  arguments; `longjmp`, in machine code; casts to
   public, private and virtual bases; text; files by number and by `FILE`;
   numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; no game

@@ -52,6 +52,7 @@ public:
     static bool flagsOps();
 
     /** Where the Cpu keeps what the code reads and writes. */
+    static constexpr uint32_t kWriting = 0x100;
     struct Layout {
         // offsets into the Cpu
         size_t reg;
@@ -69,7 +70,8 @@ public:
         const uint8_t *memory; // its memory
         const uint8_t *pages;  // a byte per page, nonzero where code was cached
         uint32_t span;         // the memory's size less the first page (Cpu::valid)
-        // Throws the fault for an access outside memory: (cpu, address, size).
+        // Throws the fault for an access outside memory: (cpu, address,
+        // size, with kWriting for a store).
         void (*memoryFault)(void *, uint32_t, uint32_t);
         // For going from block to block (Jit::compile's dispatch): offsets
         // into the Cpu of the count run, the block counted (its instructions,

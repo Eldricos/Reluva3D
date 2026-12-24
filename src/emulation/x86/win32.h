@@ -208,6 +208,12 @@ public:
      * program is loaded.
      */
     void provideXpCalls();
+    /**
+     * As provide(), but only once a program imports it: it takes no address
+     * till then, so what an engine's tests know of addresses holds when
+     * more is stood in for. provides() doesn't know of it.
+     */
+    void provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
@@ -401,6 +407,46 @@ public:
      * isn't there).
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
+    // Exceptions (win32_exceptions.cpp).
+
+    /** An exception as Windows describes one (EXCEPTION_RECORD). */
+    struct Exception {
+        uint32_t code = 0;
+        uint32_t flags = 0; // 1: the program can't go on from it
+        std::vector<uint32_t> parameters;
+    };
+    /**
+     * Raises an exception where the program is at `at`: its handlers are
+     * asked, from the innermost, along the chain at FS:[0]. One that takes
+     * it unwinds the stack to itself, so this doesn't return (Cpu::leaveTo).
+     * @return True if a handler said to go on: the processor is then as the
+     * handlers left it, eip included, which a native has to see to
+     * (goOn()). False if none took it, with `why` saying what it was.
+     */
+    bool raiseException(const Exception &e, const Cpu::Context &at, std::string &why);
+    /** From a native: raises an exception as from its caller, `popBytes` of arguments popped. */
+    uint32_t raiseFromNative(const Exception &e, uint32_t popBytes);
+    /**
+     * Unwinds the stack to the handler frame at `frame` (0: all of it), as
+     * RtlUnwind does: each handler before it is told, and taken off the
+     * chain. `record` is the exception's in memory, 0 for none. General
+     * registers are kept. Follow it with Cpu::leaveTo(frame).
+     */
+    void unwindTo(uint32_t frame, uint32_t record);
+    /**
+     * Has the program's own faults (memory out of bounds, division by zero,
+     * undefined instructions, breakpoints) raised as exceptions too, for it
+     * to handle, as on Windows. Without this they end the run: a fault may
+     * be a mistake of Reluva's, which a handler would hide. An instruction
+     * Reluva doesn't have counts as undefined.
+     */
+    void raiseFaults();
+    // Each exception raised, whether or not it's handled: what it was, for
+    // logs.
+    std::function<void(const std::string &what)> exceptionRaised;
+    /** What an exception was, for messages: a C++ one by its type, others by their code. */
+    std::string describeException(const Exception &e) const;
+
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as
@@ -797,6 +843,7 @@ private:
     // "dll!function" (lower-case dll) -> native address
     std::map<std::string, uint32_t> _provided;
     std::vector<std::string> _missing;
+    std::map<std::string, Cpu::Native> _whenImported; // by key, as _provided
     uint32_t _stackTop = 0;
     uint32_t _tib = 0;
     uint32_t _peb = 0;
@@ -820,6 +867,8 @@ private:
     uint32_t _lastError = 0;
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
+    uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
+    uint32_t _unwindGuard = 0;
     uint64_t _startMs = 0;
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();

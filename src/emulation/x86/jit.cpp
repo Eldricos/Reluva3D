@@ -378,11 +378,11 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             w.rbx({0x03}, kEax, L.fsBase); // add eax, [fsBase]
     };
     // Faults to make after the block: where to jump from, the instruction,
-    // and the access's size.
+    // and the access's size, with kWriting for a store.
     struct Fault {
         uint8_t *from;
         const Op *op;
-        uint8_t size;
+        uint32_t access;
     };
     struct Mark {
         uint8_t *from;
@@ -394,21 +394,21 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
     int nMarks = 0;
     // Cpu::valid(eax, size), else the fault: lea ecx, [rax - 4096];
     // cmp ecx, span - size; ja fault.
-    auto check = [&](const Op &o, int size) {
+    auto check = [&](const Op &o, int size, uint32_t writing) {
         w.u8(0x8d), w.u8(0x88), w.u32(uint32_t(-4096));
         w.u8(0x81), w.u8(0xf9), w.u32(L.span - uint32_t(size));
         w.u8(0x0f), w.u8(0x87);
-        faults[nFaults++] = {w.rel32(), &o, uint8_t(size)};
+        faults[nFaults++] = {w.rel32(), &o, uint32_t(size) | writing};
     };
     auto load = [&](const Op &o, int dst, int size) { // dst <- memory at eax
-        check(o, size);
+        check(o, size, 0);
         if (size == 4)
             w.u8(0x41), w.u8(0x8b), w.u8(uint8_t(0x04 | dst << 3)), w.u8(0x04); // mov dst, [r12 + rax]
         else
             w.u8(0x41), w.u8(0x0f), w.u8(0xb6), w.u8(uint8_t(0x04 | dst << 3)), w.u8(0x04); // movzx
     };
     auto store = [&](const Op &o, int src, int size) { // memory at eax <- src (ecx is taken)
-        check(o, size);
+        check(o, size, kWriting);
         // Cpu::notePageWrite: mov ecx, eax; shr ecx, 12; cmp byte [r13 + rcx], 0; jne mark.
         w.u8(0x89), w.u8(0xc1);
         w.u8(0xc1), w.u8(0xe9), w.u8(12);
@@ -576,7 +576,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
             else if (o.form == 1) {
                 if (o.mem) {
                     address(o);
-                    check(o, size);
+                    check(o, size, 0);
                     if (size == 4)
                         w.u8(0x45), w.u8(0x8b), w.u8(0x04), w.u8(0x04); // mov r8d, [r12 + rax]
                     else
@@ -945,7 +945,7 @@ const uint8_t *Jit::compile(const Op *ops, int count, uint32_t end, const void *
         storeImm32(L.start, faults[i].op->start);
         w.bytes(kFirstArgCpu);
         w.bytes(kSecondArgEax);
-        w.bytes(kThirdArgImm32), w.u32(faults[i].size);
+        w.bytes(kThirdArgImm32), w.u32(faults[i].access);
         w.call(reinterpret_cast<const void *>(L.memoryFault));
         w.u8(0xcc);
     }

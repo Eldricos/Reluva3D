@@ -808,8 +808,9 @@ void Cpu::renewCodeEpoch() {
         _jit->reset();
 }
 
-void Cpu::jitMemoryFault(void *cpu, uint32_t address, uint32_t size) {
+void Cpu::jitMemoryFault(void *cpu, uint32_t address, uint32_t access) {
     Cpu &c = *static_cast<Cpu *>(cpu);
+    const uint32_t size = access & ~Jit::kWriting;
     if (c.readableFirstPage && address < kPageSize && address + size <= kPageSize) {
         // Perhaps a load (a store faults still): runCached runs the
         // instruction again from its bytes, as one that faulted would be
@@ -817,7 +818,7 @@ void Cpu::jitMemoryFault(void *cpu, uint32_t address, uint32_t size) {
         c.uncountBlock();
         throw FirstPageLoad{};
     }
-    c.memoryFault(address, size);
+    c.memoryFault(address, size, (access & Jit::kWriting) != 0);
 }
 
 // A native at eip, from the Jit's dispatch, as runUntil's step() calls it:

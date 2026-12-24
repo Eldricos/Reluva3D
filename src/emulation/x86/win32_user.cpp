@@ -608,10 +608,15 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     uint32_t result = 0;
     // From inside the program, a fault goes on up through call(); only a
     // call from the engine itself sees it here.
-    const bool alreadyPainting = _paintingWindow;
+    struct Painting { // put back though an exception of the program's goes past
+        bool &now;
+        const bool before;
+        ~Painting() { now = before; }
+    };
+    std::optional<Painting> painting(Painting{_paintingWindow, _paintingWindow});
     _paintingWindow |= message == kWmPaint;
     const Error error = _cpu.call(it->second.proc, {window, message, wParam, lParam}, result);
-    _paintingWindow = alreadyPainting;
+    painting.reset();
     if (error) {
         if (output)
             output("A window procedure failed: " + error.message + "\n");

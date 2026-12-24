@@ -96,8 +96,9 @@ SDK documentation, through Reluva's mixer:
 
 ### Not supported, and not needed
 
-- Structured exception handling (`RaiseException`, `RtlUnwind`) ends the
-  run instead of being dispatched. The game hasn't been seen to use it.
+- A fault of the game's own code (memory out of bounds, division by zero)
+  ends the run, even where the game would handle it. It hasn't been seen
+  to need that.
 - `AutoLoadPuzzle` in `Config.txt` (skip the menus straight to a
   mission) gives a black screen. That's the game's own code: the key is a
   leftover the shipped game doesn't support (traced in

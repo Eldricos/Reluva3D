@@ -3,6 +3,7 @@
 
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/crt.h"
+#include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
@@ -333,7 +334,10 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
 }
 
 void addMsvcrt(Win32Process &process) {
-    addCrt(process, "MSVCRT.dll");
+    const std::shared_ptr<CrtState> crt = addCrt(process, "MSVCRT.dll");
+    crt->exceptions->addMore([&](const std::string &name, Cpu::Native fn) {
+        process.provideWhenImported("MSVCRT.dll", name, std::move(fn));
+    });
 }
 
 std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) {
@@ -428,38 +432,22 @@ std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) 
         c.abort("a pure virtual function was called");
         return 0u;
     });
-    provideCdecl("?terminate@@YAXXZ", [](Cpu &c) {
-        c.abort("the program called terminate()");
+    provideCdecl("?terminate@@YAXXZ", [s](Cpu &) {
+        s->exceptions->terminate("the program called terminate()");
         return 0u;
     });
 
     // Exceptions.
-    // Structured and C++ exceptions aren't dispatched yet: the handlers are
-    // only called when one is, so reaching them, or throwing, ends the run
-    // (naming the C++ type thrown, from its ThrowInfo).
+    st.exceptions = std::make_shared<CrtExceptions>(st);
+    CrtExceptions *const exceptions = st.exceptions.get();
     provideCdecl("_XcptFilter", [](Cpu &) { return 0u; }); // EXCEPTION_CONTINUE_SEARCH
-    provideCdecl("_except_handler3", [](Cpu &c) {
-        c.abort("an exception reached a handler; exceptions aren't dispatched yet");
-        return 1u;
+    provideCdecl("_except_handler3",
+                 [exceptions](Cpu &c) { return exceptions->structuredHandler(c.arg(0), c.arg(1), c.arg(2)); });
+    provideCdecl("__CxxFrameHandler", [exceptions](Cpu &c) {
+        return exceptions->cppHandler(c.arg(0), c.arg(1), c.arg(2), c.reg[Cpu::EAX]);
     });
-    provideCdecl("__CxxFrameHandler", [](Cpu &c) {
-        c.abort("an exception reached a C++ handler; exceptions aren't dispatched yet");
-        return 1u;
-    });
-    // _CxxThrowException(object, ThrowInfo*): the ThrowInfo's catchable
-    // types' first is the object's own type; its TypeDescriptor's name
-    // follows two pointers.
-    process.provideStdcall(dll, "_CxxThrowException", 2, [](Cpu &c) {
-        const uint32_t info = c.arg(1);
-        std::string type = "?";
-        if (c.valid(info, 16)) {
-            const uint32_t types = c.read32(info + 12);
-            const uint32_t first = c.valid(types, 8) ? c.read32(types + 4) : 0;
-            const uint32_t descriptor = c.valid(first, 8) ? c.read32(first + 4) : 0;
-            if (c.valid(descriptor, 9))
-                type = c.string(descriptor + 8, 200);
-        }
-        c.abort("the program threw a C++ exception (" + type + "); exceptions aren't dispatched yet");
+    process.provideStdcall(dll, "_CxxThrowException", 2, [exceptions](Cpu &c) {
+        exceptions->throwObject(c.arg(0), c.arg(1), 8);
         return 0u;
     });
     // _EH_prolog: sets up a function's exception frame, with the handler in

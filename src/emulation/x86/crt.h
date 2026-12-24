@@ -34,6 +34,8 @@ constexpr uint32_t kErrnoInvalid = 22;
 constexpr uint32_t kErrnoRange = 34;
 ///@}
 
+struct CrtExceptions;
+
 /** One C runtime's own state, shared by its functions: each DLL has its own, as on Windows. */
 struct CrtState {
     CrtState(Win32Process &process, std::string name) : p(process), c(process.cpu()), dll(std::move(name)) {}
@@ -56,6 +58,7 @@ struct CrtState {
     uint32_t argv = 0;
     uint32_t envp = 0;
     uint32_t exceptionVftable = 0;
+    std::shared_ptr<CrtExceptions> exceptions; // crt_exceptions.h
 
     /** At least a byte of the process's memory, zeroed. */
     uint32_t alloc(uint32_t n) { return p.memory().alloc(std::max(n, 1u)); }
