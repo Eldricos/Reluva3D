@@ -29,8 +29,9 @@ an install with the CD added. The engine runs its own program in
 Reluva's x86 interpreter: its logo and title films, the Guest Book
 where a player signs in, the choice of how hard, the opening film, and
 the first rooms: the drawbridge, the town, and the castle's hall of
-doors, armoury, throne room, dining room, kitchen and its storage room,
-with Maria's trays, the snack game and Ewan's questions done. A save loads, back to the
+doors, armoury, throne room, dining room, kitchen and its storage room
+and the second arena, with Maria's trays, the snack game, Ewan's
+questions and Brad's armour done, and the mirror taken. A save loads, back to the
 room it was made in ([systems/running.md](systems/running.md)). What's past that hasn't
 been tried. The plan is in [PLAN.md](PLAN.md).
 

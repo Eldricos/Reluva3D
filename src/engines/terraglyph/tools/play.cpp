@@ -58,7 +58,8 @@ public:
     std::vector<Input> inputs;
     std::filesystem::path shots;
     uint64_t shotEveryMs = 1000;
-    // Lines read as they're added: "click x,y", "move x,y", "key name",
+    // Lines read as they're added: "click x,y", "down x,y", "up x,y",
+    // "move x,y", "key name",
     // "log on", "log some" (leaving out what every frame calls), "log off",
     // "threads", "at address [register]", "at off" or "quit".
     std::filesystem::path inputFile;
@@ -205,6 +206,16 @@ private:
             int y = 0;
             if (std::sscanf(line.c_str(), "click %d,%d", &x, &y) == 2) {
                 click(getMillis(), x, y);
+            } else if (std::sscanf(line.c_str(), "down %d,%d", &x, &y) == 2 ||
+                       std::sscanf(line.c_str(), "up %d,%d", &x, &y) == 2) {
+                // Apart, so that a drag can be made of moves between them.
+                Event e;
+                e.button = MouseButton::kLeft;
+                e.mouseX = x;
+                e.mouseY = y;
+                e.type = line[0] == 'd' ? EventType::kMouseDown : EventType::kMouseUp;
+                e.clicks = line[0] == 'd' ? 1 : 0;
+                add(getMillis(), e);
             } else if (std::sscanf(line.c_str(), "move %d,%d", &x, &y) == 2) {
                 Event e;
                 e.type = EventType::kMouseMove;

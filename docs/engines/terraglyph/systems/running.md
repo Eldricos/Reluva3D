@@ -94,6 +94,12 @@ In order (the frames with no input):
     the shield is taken, and the screwdriver on a chest; the door, which
     shuts behind the gang, opens with the screwdriver as the pointer,
     back to the kitchen.
+11. From the throne room, the arch on the right leads to the second
+    arena (`ROOM_P14_Arena2`), where Brad lies in a heap of armour. A
+    click on the heap shows him close up (`ROOM_Brad_SPOOKY`); with
+    its pieces pulled off one by one he stands up in the armour
+    and joins the suspects. Given the shield, he lets
+    the gang have the mirror (`OBJ_INV_MIRROR`).
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -120,6 +126,14 @@ In order (the frames with no input):
   then wait at that table. A knight that's drinking keeps coming on
   until the mug reaches him, and a second mug poured then goes past
   him.
+- **Brad's armour** (from the code): each piece hangs on a spring
+  from its place, and follows the pointer while the button is held on
+  it (0x41dd60). The pieces come off in a set order (0x41f550): only
+  the next one, pulled more than 60 px from its place, comes away and
+  flies off (0x41de3e); the others spring back. Once the last is off,
+  the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved. Which
+  pieces there are depends on how hard the game is (`EASY`, `MED`,
+  `HARD` in the pieces' names, 0x41ea60).
 - **Ewan's questions:** twelve, asked a few at a time and in no fixed
   order; the save's `[ROOM_Ewan]` keeps `CurrentQuestion` and which have
   been answered (`Question0` to `Question11`). A wrong answer is
@@ -248,7 +262,9 @@ real time, as a player would, with no window:
 - `-wav <file>` writes the sound, as mixed, to a 16-bit stereo WAV
   file at 22,050 Hz, mixed by the real clock as a device would take it;
 - `-input <file>` follows a file as lines are added to it, for playing
-  by hand while it runs: `click x,y`, `move x,y`, `key name`, `log on`
+  by hand while it runs: `click x,y`, `down x,y` and `up x,y` (the
+  button pressed and let go, for a drag), `move x,y`, `key name`,
+  `log on`
   (each stand-in called, with its thread and where it was called from),
   `log some` (the same, less what every frame calls), `log off`,
   `threads`, `at <address> [register]` (the registers each time the
@@ -281,7 +297,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     from the dining room's save, the cheeseburger taken, two rounds of
     the snack game played (by a script that read the frames written
     every 100 ms and added lines to the input file), Ewan's questions
-    answered and the storage room's shield and screwdriver taken;
+    answered and the storage room's shield and screwdriver taken; and,
+    from the second arena's save, Brad's armour pulled off with
+    `down`, `move` and `up` lines, and the shield given for the mirror;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -297,8 +315,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the storage room: the shield is for a knight in the hall
-  of doors, by the walkthrough.
+- What's past the mirror.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
