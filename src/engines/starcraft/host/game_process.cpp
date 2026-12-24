@@ -1,0 +1,137 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/starcraft/host/game_process.h"
+
+#include "common/fs.h"
+#include "common/stream.h"
+#include "emulation/x86/msvcrt.h"
+
+#include <algorithm>
+#include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <system_error>
+
+namespace reluva::starcraft {
+
+namespace {
+
+constexpr const char *kProgram = "StarCraft.exe";
+// What the program imports, each before the ones that need it.
+constexpr const char *kLibraries[] = {"storm.dll", "Smackw32.dll"};
+constexpr const char *kKey = "Software\\Blizzard Entertainment\\Starcraft";
+
+} // namespace
+
+GameProcess::GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
+                         const std::filesystem::path &saveFolder, audio::Mixer *mixer)
+    : _install(install), _registryFile(saveFolder / "registry.txt"), _cpu(256u << 20),
+      _process(_cpu, kProgram, true, true), _directX(_process), _directInput(_process), _directSound(_process),
+      _joysticks(_process), _waveOut(_process, mixer) {
+    std::error_code ec;
+    std::filesystem::create_directories(saveFolder, ec);
+    x86::Win32Process &p = _process;
+    p.setProgram(kProgram, "C:\\");
+    p.setCommandLine(kProgram);
+    p.addDrive({'C', install, saveFolder, 3, "DISK", 0x12345678});
+    // Storm takes only a disc without Joliet's names for the game's (0x150128a5).
+    if (!cd.empty())
+        p.addDrive({'D', cd, {}, 5, "STARCRAFT", 0xced0, false});
+    loadRegistry();
+    // The installer's; the program looks in both.
+    for (const std::string root : {"HKEY_LOCAL_MACHINE\\", "HKEY_CURRENT_USER\\"}) {
+        p.setRegistryString(root + kKey, "StarCD", "D:\\");
+        p.setRegistryString(root + kKey, "InstallPath", "C:\\");
+        p.setRegistryString(root + kKey, "Program", std::string("C:\\") + kProgram);
+    }
+    p.registryWritten = [this](const std::string &key, const std::string &name) {
+        const std::pair<std::string, std::string> value(key, name);
+        if (std::find(_registryNames.begin(), _registryNames.end(), value) == _registryNames.end())
+            _registryNames.push_back(value);
+        saveRegistry();
+    };
+    p.useHostThreads();
+    p.useEraGdi();
+    x86::addMsvcrt(p);
+    x86::addCrtdll(p);
+    _directX.modes.insert(_directX.modes.begin(), {{640, 480, 8}, {800, 600, 8}});
+}
+
+GameProcess::~GameProcess() = default;
+
+Error GameProcess::loadModule(const std::string &name, const x86::Win32Process::Module *&module) {
+    const auto path = fs::findFile(_install, name);
+    if (!path)
+        return Error::fail(name + " isn't in " + _install.string());
+    std::vector<uint8_t> file;
+    if (!readFile(*path, file))
+        return Error::fail("can't read " + path->string());
+    if (Error err = _process.load(name, file, module))
+        return Error::fail(name + ": " + err.message);
+    return Error::success();
+}
+
+Error GameProcess::load() {
+    std::vector<const x86::Win32Process::Module *> libraries;
+    for (const char *name : kLibraries) {
+        const x86::Win32Process::Module *library = nullptr;
+        if (Error err = loadModule(name, library))
+            return err;
+        libraries.push_back(library);
+    }
+    const x86::Win32Process::Module *exe = nullptr;
+    if (Error err = loadModule(kProgram, exe))
+        return err;
+    // Storm reads its archives only when told it was loaded with the program (0x150252f0).
+    for (const x86::Win32Process::Module *library : libraries)
+        if (Error err = _process.attach(*library, x86::Win32Process::LoadedBy::kImports))
+            return err;
+    _exe = exe;
+    return Error::success();
+}
+
+Error GameProcess::run(uint32_t &exitCode) {
+    if (!_exe)
+        return Error::fail(std::string(kProgram) + " isn't loaded");
+    return _process.run(*_exe, exitCode);
+}
+
+// A value a line: its key, name, type and bytes in hex, separated by tabs.
+void GameProcess::loadRegistry() {
+    std::ifstream file(_registryFile);
+    std::string line;
+    while (std::getline(file, line)) {
+        std::vector<std::string> fields(1);
+        for (const char c : line) {
+            if (c == '\t')
+                fields.emplace_back();
+            else
+                fields.back() += c;
+        }
+        if (fields.size() != 4)
+            continue;
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i + 1 < fields[3].size(); i += 2)
+            data.push_back(uint8_t(std::strtoul(fields[3].substr(i, 2).c_str(), nullptr, 16)));
+        _registryNames.emplace_back(fields[0], fields[1]);
+        _process.setRegistryValue(fields[0], fields[1], uint32_t(std::strtoul(fields[2].c_str(), nullptr, 10)),
+                                  std::move(data));
+    }
+}
+
+void GameProcess::saveRegistry() const {
+    std::ofstream file(_registryFile);
+    for (const auto &[key, name] : _registryNames) {
+        uint32_t type = 0;
+        const auto value = _process.registryValue(key, name, &type);
+        if (!value)
+            continue;
+        file << key << '\t' << name << '\t' << type << '\t';
+        for (const uint8_t byte : *value)
+            file << "0123456789abcdef"[byte >> 4] << "0123456789abcdef"[byte & 15];
+        file << '\n';
+    }
+}
+
+} // namespace reluva::starcraft

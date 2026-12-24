@@ -8,7 +8,7 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- A trial's pictures were sometimes black or half drawn:
+- The game's speed, not compared with a recording of the original:
   [program.md](systems/program.md#open-questions).
 
 ## Inferred

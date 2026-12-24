@@ -1,6 +1,6 @@
 # StarCraft: its program, and what it needs
 
-> **Status:** partial · **Code:** `src/engines/starcraft/starcraft.cpp` · **Checked against:** the program running in Reluva's x86 emulator, in a trial outside this repository · **Confidence:** confirmed by running it, unless marked
+> **Status:** partial · **Code:** `src/engines/starcraft/host/` · **Checked against:** the program running in Reluva's x86 emulator · **Confidence:** confirmed by running it, unless marked
 
 ## Overview
 
@@ -21,11 +21,15 @@ At 640 x 480 in 256 colours:
   the campaign and custom game screens;
 - a custom game on Challenger: the hatchery picked, a drone started, the
   menu opened, and a save of 137,949 bytes written;
-- the Terran campaign's first briefing with its moving portrait, and its
-  first mission, where the workers mined and one was picked with the
-  mouse.
+- each campaign's first briefing with its moving portrait, and its first
+  mission; the Terran ones' second, where men were picked with a box and
+  sent across the map, meeting Raynor on the way;
+- a saved game loaded by another run, a mission won (with the game's own
+  cheat), its scores, and the mission after it;
+- the menu's music, the same sample for sample as `music\title.wav`, at its
+  speed.
 
-It drew 100 to 300 frames a second in the menus and games, and about 16 in
+It drew 100 to 250 pictures a second in the menus and games, and about 16 in
 the movies.
 
 ### Starting
@@ -58,8 +62,8 @@ games in `save\<name>\<game>.sng`.
 
 ### What it needs of Windows
 
-All of it is on the branch `common/x86-win98-gaps`; what only `battle.snp`
-imports isn't, Battle.net being [out of the goal](../PLAN.md#goal).
+What only `battle.snp` imports isn't done, Battle.net being
+[out of the goal](../PLAN.md#goal).
 
 | What | Why |
 |---|---|
@@ -71,7 +75,19 @@ imports isn't, Battle.net being [out of the goal](../PLAN.md#goal).
 
 ## In Reluva
 
-Not done yet: the engine recognises the game, and doesn't run it.
+- **`GameProcess`** sets up the machine: the install as drive C, what the
+  game writes going to the save folder, and the `cd` folder as drive D.
+  Storm and Smacker are attached as the program's imports. The registry's
+  values are the installer's, and those the game writes are kept in
+  `registry.txt` in the save folder.
+- **`Player`** runs it on a thread of its own, which takes the input at
+  each picture and whenever the program waits. Its pictures aren't held
+  back: the game keeps its own time by Windows' clock.
+- **Pausing** (*Pause/Break*, or leaving the window) holds the program and
+  its clock.
+- **Closing** posts `WM_CLOSE`, which ends the program in a second or two;
+  it's stopped if that takes more than three.
+- `reluva-tool starcraft play` does the same with no window, from a script.
 
 ## Sources and checks
 
@@ -82,8 +98,7 @@ Not done yet: the engine recognises the game, and doesn't run it.
 
 ## Open questions
 
-- How it sounds, loading a save, winning a mission, a long game and a
-  network game: not tried.
-- Some pictures taken during the trial were black or half drawn. Whether
-  that was the trial's way of taking them isn't known.
+- A mission played to its end by hand, a long game and a network game: not
+  tried.
+- How fast the game goes beside the original: not compared with a recording.
 - How `standard.snp` reaches IPX: it imports no network library by name.

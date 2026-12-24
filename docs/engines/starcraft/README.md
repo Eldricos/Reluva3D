@@ -7,21 +7,30 @@ It runs one game, Blizzard Entertainment's StarCraft. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05 | Recognised; not played yet |
+| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05 | Partial: one player, not played through |
 
 A folder with other versions of `StarCraft.exe`, `storm.dll` and
 `StarDat.mpq` is taken for an unknown release.
 
 ## Where it stands
 
-It recognises the game's installed folder, and shows an empty screen when
-started. Its archives, pictures, terrain, maps, tables and texts can be
-read, with `reluva-tool starcraft`. What comes next is in [PLAN.md](PLAN.md).
+The game's own program runs in the x86 emulator, from the launcher, with no
+CD in a drive: movies, menus, campaigns, custom games, saved games, sound
+and music. The first mission of each campaign was started, and won with the
+game's own cheat; none has been played to its end by hand, and network games
+haven't been tried.
+What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Add the folder the game is installed to, patched to 1.05. The CD will be
-needed too, once the game is played, for its campaigns, movies and music.
+Use *Import Game* on the folder the game is installed to, patched to 1.05,
+or on the folder that one is in. The game doesn't start without a file from
+its CD: the import takes it from the CD's image (`.cue` or `.iso`) if that's
+in one of those folders, or *Add CD...* from the CD, a copy or an image.
+
+What the game writes (players, saved games and settings) is in the target's
+save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
+`INSTALL.EXE` to use in place of the import's `cd`.
 
 ## This folder
 
@@ -41,6 +50,8 @@ needed too, once the game is played, for its campaigns, movies and music.
 | Path | What |
 |---|---|
 | `starcraft.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `folders.cpp` | Finding the CD's file, and the import |
+| `host/` | The program run in the emulator, and its player: a thread that takes input and gives pictures |
 | `formats/` | The readers of the game's files |
 | `metadata/` | What the launcher says of the game |
 | `tools/` | `reluva-tool starcraft` commands (`reluva-tool help starcraft` lists them) |

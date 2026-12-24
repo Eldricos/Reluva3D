@@ -35,8 +35,8 @@ extended. The facts themselves are on their pages, each with its source.
   and the maps, and its bytes compared with Reluva's.
 - The layout of the tables was read from the lists the program loads them
   by, and the columns' meaning from their values, the texts and the maps.
-- The program was run in a throwaway host with a script of keys and
-  clicks, its screen saved each second. Where it stopped, the code that
+- The program was run with a script of keys and clicks, its screen saved
+  as it went. Where it stopped, the code that
   refused was found from its last calls to Windows.
 
 ## The tools
@@ -47,6 +47,7 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool starcraft files` | Lists a folder's files and their sizes |
+| `reluva-tool starcraft play` | Plays the game with no window, from a script of keys and clicks, and saves its pictures and sound |
 | `reluva-tool starcraft list` | Lists the archives' named files, or one archive's or map's |
 | `reluva-tool starcraft extract` | Copies a file out of an archive |
 | `reluva-tool starcraft picture` | Writes a `.pcx`, or a `.grp`'s frames, as a PNG |
@@ -60,4 +61,3 @@ extended. The facts themselves are on their pages, each with its source.
 ## Working files not included
 
 - The extracted archives and the disassembly.
-- The throwaway host, which the engine's own will replace.

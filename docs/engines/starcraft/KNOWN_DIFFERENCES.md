@@ -5,7 +5,7 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- The CD isn't asked for: its file is read from the import.
 
 ## Bugs fixed
 
@@ -13,7 +13,9 @@ None yet.
 
 ## Not yet as the original
 
-- The game isn't played yet: started, it shows an empty screen.
+- Games over a network haven't been tried.
+- *Campaign Editor* in the main menu says the editor can't be found:
+  Reluva doesn't run `StarEdit.exe`.
 - Brood War isn't recognised as such, and Battle.net and the map editor
   aren't planned: [PLAN.md](PLAN.md#goal).
 

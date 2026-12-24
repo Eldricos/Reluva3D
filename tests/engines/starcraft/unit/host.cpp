@@ -1,0 +1,120 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// StarCraft's unit tests: importing it with its CD, and the player of its
+// program, on files made in code.
+
+#include "common/stream.h"
+#include "engines/registry.h"
+#include "engines/starcraft/folders.h"
+#include "engines/starcraft/host/game_process.h"
+#include "engines/starcraft/host/player.h"
+
+#include "tests/support/iso_writer.h"
+#include "tests/support/mpq_writer.h"
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <chrono>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::starcraft;
+
+namespace {
+
+std::vector<uint8_t> text(const std::string &s) {
+    return {s.begin(), s.end()};
+}
+
+void makeInstall(const std::filesystem::path &dir) {
+    std::filesystem::create_directories(dir / "maps");
+    for (const char *name : {"StarCraft.exe", "storm.dll", "StarDat.mpq", "Smackw32.dll", "maps/One.scm"})
+        CHECK(writeFile(dir / name, text("made up")));
+}
+
+std::vector<uint8_t> makeCdFile() {
+    return test::makeMpq({{"SMK\\MADE.SMK", text("a movie")}}, 1024);
+}
+
+bool has(const ImportPlan &plan, const std::string &to) {
+    return std::any_of(plan.files.begin(), plan.files.end(), [&](const ImportPlan::File &f) { return f.to == to; });
+}
+
+void testImport(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("starcraft");
+    if (!engine)
+        return test::fail("starcraft isn't registered");
+    makeInstall(tmp / "one" / "Install");
+    std::vector<ImportPlan> plans = engine->planImport(tmp / "one");
+    CHECK(plans.size() == 1);
+    if (plans.empty())
+        return;
+    CHECK(plans[0].game.gameId == "starcraft" && has(plans[0], "maps/One.scm") && !plans[0].incomplete.empty());
+
+    // Another program's setup isn't the CD; the CD's image is.
+    std::string message;
+    std::filesystem::create_directories(tmp / "other");
+    CHECK(writeFile(tmp / "other" / "INSTALL.EXE", std::vector<uint8_t>(5000)));
+    CHECK(!engine->addToImport(plans[0], tmp / "other", message) && !message.empty());
+    std::filesystem::create_directories(tmp / "disc");
+    CHECK(writeFile(tmp / "disc" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", makeCdFile()}}, "STARCRAFT")));
+    CHECK(engine->addToImport(plans[0], tmp / "disc", message));
+    CHECK(plans[0].incomplete.empty() && has(plans[0], "cd/INSTALL.EXE"));
+    CHECK(!engine->addToImport(plans[0], tmp / "disc", message));
+
+    const std::filesystem::path imported = tmp / "imported";
+    CHECK(!engine->missingParts("starcraft", tmp / "one" / "Install", {}).empty());
+    CHECK(!runImport(plans[0], imported, [](uint64_t, uint64_t) { return true; }));
+    CHECK(engine->missingParts("starcraft", imported, {}).empty() && !engine->detect(imported).empty());
+    std::vector<uint8_t> copied;
+    CHECK(readFile(imported / "cd" / "INSTALL.EXE", copied) && copied == makeCdFile());
+
+    // The image beside the install's folder is found by itself, and isn't copied whole.
+    CHECK(writeFile(tmp / "one" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", makeCdFile()}}, "STARCRAFT")));
+    plans = engine->planImport(tmp / "one");
+    CHECK(plans.size() == 1 && plans[0].incomplete.empty() && !has(plans[0], "disc.iso"));
+    CHECK(engine->planImport(tmp / "disc").empty());
+}
+
+void testCdSetting(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "elsewhere");
+    std::filesystem::create_directories(tmp / "install");
+    CHECK(writeFile(tmp / "elsewhere" / "Install.exe", makeCdFile()));
+    CHECK(findCd(tmp / "install", {}).empty());
+    CHECK(!findCd(tmp / "install", {{"cdpath", "../elsewhere"}}).empty());
+    CHECK(!findCd(tmp / "install", {{"cdpath", (tmp / "elsewhere").string()}}).empty());
+}
+
+void testRegistry(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    const std::string key = "HKEY_LOCAL_MACHINE\\Software\\Blizzard Entertainment\\Starcraft";
+    std::filesystem::create_directories(tmp / "save");
+    CHECK(writeFile(tmp / "save" / "registry.txt",
+                    text(key + "\tspeed\t4\t03000000\nnot a value\n" + key + "\tStarCD\t1\t5a00\n")));
+    GameProcess game(tmp / "install", {}, tmp / "save", nullptr);
+    CHECK(game.process().registryValue(key, "speed") == (std::vector<uint8_t>{3, 0, 0, 0}));
+    // The CD is where the host puts it, whatever was kept.
+    CHECK(game.process().registryValue(key, "StarCD") == (std::vector<uint8_t>{'D', ':', '\\', 0}));
+}
+
+void testPlayer(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    Player player(tmp / "install", {}, tmp / "save", nullptr);
+    CHECK(!player.suspend(std::chrono::milliseconds(1)));
+    player.start();
+    std::string error;
+    for (int i = 0; i < 1000 && !player.finished(error); ++i)
+        player.waitForFrame(std::chrono::milliseconds(10));
+    CHECK(player.finished(error) && error.find("storm.dll") != std::string::npos);
+}
+
+const test::Suite kSuite("starcraft.unit.host", {
+                                                    {"import", testImport},
+                                                    {"the CD's folder", testCdSetting},
+                                                    {"registry", testRegistry},
+                                                    {"player", testPlayer},
+                                                });
+
+} // namespace

@@ -12,6 +12,7 @@ files):
 |---|---|
 | `starcraft.unit.detection` | An unknown release is said to be one, and a folder without the game's files isn't the game |
 | `starcraft.unit.formats` | Each reader, on whole and damaged files; the order the archives are looked in; that the CD key's files are known; and Verify Game Files |
+| `starcraft.unit.host` | The import, with the CD's file from an image; where the CD is looked for; the settings kept; and a program that can't be loaded, said to be so |
 
 The archives themselves are `common.unit.mpq`'s.
 
@@ -27,16 +28,27 @@ Not yet.
 
 ### What the automated checks don't cover
 
-That the 1.05 release is recognised: it needs the game's own files
-(`reluva-tool detect <game folder>`).
+That the 1.05 release is recognised, and that it runs: both need the game's
+own files (`reluva-tool detect <game folder>`, `reluva-tool starcraft
+play`).
 
 ## A playthrough by hand
 
-To come when the game is played.
+1. Import the install with the CD's image, and start the game: two movies
+   play, and Escape or a click skips each.
+2. *Single Player*, a new name, and each campaign: its text, its briefing
+   with a voice and a moving portrait, and its first mission.
+3. Pick units with a box, send them, scroll at each edge of the screen and
+   by the small map.
+4. Save (F10), quit to the launcher, start again and load.
+5. Win a mission: the scores, then the next briefing.
+6. A custom game against the computer.
+7. Pause/Break, and another window over the game: it holds, sound too.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 2026-12-24 | English 1.05 | Linux | Recognised by `reluva-tool detect` |
+| 2026-12-24 | English 1.05, and a US CD | Linux | Imported from the install and the CD's image. With no window: each campaign's first mission started; each, and the tutorial, won with the game's cheat; Terran and Protoss saves loaded; a custom game started; paused and let go three times. In the launcher's program: the movies, the menus, a new player by mouse and keyboard, and the question before quitting |
 | 2026-12-24 | English 1.05, and a US CD | Linux | Verify Game Files passes; every named file of the three archives and every map read; a unit, the title screen, the jungle and The Hunters looked at |

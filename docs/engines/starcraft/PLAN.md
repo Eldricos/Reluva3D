@@ -24,8 +24,7 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the template, in the layout of a one-game
    engine; the standard pages; the facts above on their own pages; and the
    1.05 release recognised.
-2. **The shared emulator's gaps** (done, on `common/x86-win98-gaps`, to be
-   merged before phase 4): [what the program
+2. **The shared emulator's gaps** (done): [what the program
    needs](systems/program.md#what-it-needs-of-windows), with unit tests. The
    hosted games' tests that need their files are still to be run on it, by
    someone who has them: a search in a folder with written files, and the
@@ -37,18 +36,16 @@ Each phase ends with something that runs, is tested and is committed.
    shows them. Every file whose name is known is read, and Verify Game Files
    uses the readers. The launcher has nowhere to show maps' names, so they
    wait for phase 5.
-4. **The game played** (next) from the launcher: the host in the engine, on the
-   patterns of `sith/host`; picture, palette, pointer, keyboard, sound and
-   music; the CD's archive found in the imported image, so that no disc is
-   asked for; the registry's settings and the saves kept under the save
-   path. Done when the first mission of each campaign is won, saved, loaded,
-   and compared with a recording of the original for its speed and its
-   sound.
-5. **The launcher's checklist**
+4. **The game played** (done, but for two checks by hand): the
+   [host](systems/program.md#in-reluva), and the import from an install and
+   the CD or its image. Each campaign's first mission was won with the
+   game's own cheat, and saves were loaded. Still to do, by someone with the
+   original: a mission won by playing it, and the speed compared with a
+   recording.
+5. **The launcher's checklist** (next)
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
-   import from the CD image and an installed folder. The CD alone holds
-   version 1.00, so an import without an install needs that one recognised
-   and tried too; missing parts named (the campaigns, music and movies are
+   import from the CD alone, which holds version 1.00, so that one has to be
+   recognised and tried too; missing parts named (the campaigns, music and movies are
    the CD's); titles, icon, options, actions and their keys, Continue Game,
    pause, documents (the readme, the manual's help file); tests that list
    the game wherever every game is listed.

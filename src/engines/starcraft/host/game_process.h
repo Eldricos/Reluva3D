@@ -1,0 +1,74 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/dinput.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/joystick.h"
+#include "emulation/x86/wave_out.h"
+#include "emulation/x86/win32.h"
+
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+namespace reluva::audio {
+class Mixer;
+}
+
+namespace reluva::starcraft {
+
+/**
+ * StarCraft.exe run in the x86 emulator (docs/engines/starcraft/systems/program.md):
+ * the install as drive C, what the game writes going to a save folder, and
+ * the CD's files as drive D.
+ */
+class GameProcess {
+public:
+    /**
+     * Sets up the process and its stand-ins; nothing is loaded until load().
+     * @param cd The folder with the CD's INSTALL.EXE; empty for no CD.
+     * @param saveFolder Where what the game writes goes, and is read back from
+     *        first; the settings it keeps in the registry are kept there too
+     *        (registry.txt).
+     * @param mixer Plays waveOut's sound; may be null, and outlives this.
+     */
+    GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
+                const std::filesystem::path &saveFolder, audio::Mixer *mixer);
+    ~GameProcess();
+
+    /** Loads the program and its libraries from the install, and runs the libraries' start-up. */
+    Error load();
+    /** Runs the program on threads of this machine until it ends or is stopped. */
+    Error run(uint32_t &exitCode);
+
+    x86::Cpu &cpu() { return _cpu; }
+    x86::Win32Process &process() { return _process; }
+    x86::DirectX &directX() { return _directX; }
+    x86::DirectSound &directSound() { return _directSound; }
+
+private:
+    Error loadModule(const std::string &name, const x86::Win32Process::Module *&module);
+    void loadRegistry();
+    void saveRegistry() const;
+
+    std::filesystem::path _install;
+    std::filesystem::path _registryFile;
+    std::vector<std::pair<std::string, std::string>> _registryNames; // the keys and names of the values the game wrote
+    x86::Cpu _cpu;
+    x86::Win32Process _process;
+    x86::DirectX _directX;
+    x86::DirectInput _directInput;
+    x86::DirectSound _directSound;
+    x86::Joysticks _joysticks;
+    x86::WaveOut _waveOut;
+    const x86::Win32Process::Module *_exe = nullptr;
+};
+
+} // namespace reluva::starcraft

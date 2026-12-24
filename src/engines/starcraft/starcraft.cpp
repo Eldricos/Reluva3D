@@ -2,13 +2,21 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // StarCraft: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. The game isn't played yet: it
-// shows an empty screen.
+// importing them, making an Engine to run one) and its Engine, which runs the
+// game's own program (host/player.h).
 
+#include "audio/mixer.h"
 #include "common/fs.h"
+#include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/starcraft/folders.h"
 #include "engines/starcraft/formats/game_files.h"
+#include "engines/starcraft/host/player.h"
+
+#include <chrono>
+#include <cstdint>
+#include <vector>
 
 namespace reluva::starcraft {
 
@@ -36,35 +44,106 @@ const std::vector<GameVariant> kFallback = {
     {kGameId, "StarCraft (unknown release)", "", "windows", {{kProgram, "", -1}, {kLibrary, "", -1}, {kData, "", -1}}},
 };
 
-/**
- * The game running: for now an empty screen until the player quits.
- */
+/** The game running: its program's pictures shown and the player's input passed on, until it ends or they leave. */
 class StarcraftEngine : public Engine {
 public:
     StarcraftEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kCLUT8))
+        const std::filesystem::path cd = findCd(_target.path, _target.settings);
+        if (cd.empty())
+            return Error::fail(missingCd(_target.path, _target.settings));
+        // Without an audio device the game still has its sound card, unheard.
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        const bool audioOut = !audio::startMixerOutput(_sys, mixer);
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, audioOut};
+        if (Error err = _sys.initGraphics(640, 480, PixelFormat::kRGBA32))
             return err;
-        Surface screen;
-        screen.create(kWidth, kHeight, PixelFormat::kCLUT8);
-        for (bool running = true; running;) {
-            Event ev;
-            while (_sys.pollEvent(ev))
-                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher ||
-                    (ev.type == EventType::kKeyDown && ev.key == key::kEscape))
-                    running = false;
-            _sys.updateScreen(screen);
-            _sys.delayMillis(1);
-        }
-        return Error::success();
+        _screen.create(640, 480, PixelFormat::kRGBA32);
+        _sys.updateScreen(_screen); // black while it loads
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        Player player(_target.path, cd, _target.savePath, audioOut ? &mixer : nullptr);
+        player.start();
+        _sys.setPauseHandshake([&player](bool suspend) {
+            if (suspend)
+                return player.suspend(std::chrono::milliseconds(500));
+            player.resume();
+            return true;
+        });
+        struct HandshakeClear {
+            System &sys;
+            ~HandshakeClear() { sys.setPauseHandshake({}); }
+        } handshakeClear{_sys};
+        return play(player);
     }
 
 private:
-    static constexpr int kWidth = 640;
-    static constexpr int kHeight = 480;
+    Error play(Player &player) {
+        std::vector<uint32_t> pixels;
+        bool pointer = true;
+        while (true) {
+            if (const bool shown = player.pointerShown(); shown != pointer) {
+                pointer = shown;
+                _sys.setMouseCursorVisible(shown);
+            }
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                const bool toLauncher = ev.type == EventType::kReturnToLauncher;
+                if (!toLauncher && ev.type != EventType::kQuit)
+                    player.input(ev);
+                else if (confirmQuit(toLauncher))
+                    return Error::success();
+            }
+            int width = 0;
+            int height = 0;
+            if (player.frame(pixels, width, height))
+                if (Error err = show(pixels, width, height))
+                    return err;
+            std::string error;
+            if (player.finished(error))
+                return error.empty() ? Error::success() : Error::fail("StarCraft stopped: " + error);
+            player.waitForFrame(std::chrono::milliseconds(5));
+        }
+    }
+
+    Error show(const std::vector<uint32_t> &pixels, int width, int height) {
+        if (width != _screen.w || height != _screen.h) {
+            if (Error err = _sys.initGraphics(width, height, PixelFormat::kRGBA32))
+                return err;
+            _screen.create(width, height, PixelFormat::kRGBA32);
+        }
+        for (int y = 0; y < height; ++y) {
+            const uint32_t *from = &pixels[size_t(y) * size_t(width)];
+            uint8_t *to = _screen.row(y);
+            for (int x = 0; x < width; ++x, to += 4) {
+                to[0] = uint8_t(from[x] >> 16);
+                to[1] = uint8_t(from[x] >> 8);
+                to[2] = uint8_t(from[x]);
+                to[3] = 255;
+            }
+        }
+        _sys.updateScreen(_screen);
+        return Error::success();
+    }
+
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(std::string("StarCraft is still running. Anything since the game was last saved will "
+                                            "be lost.\n\n") +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
     System &_sys;
     GameTarget _target;
+    Surface _screen;
 };
 
 /**
@@ -105,6 +184,19 @@ public:
         return found;
     }
 
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &settings) const override {
+        return gameId == kGameId ? missingCd(dir, settings) : std::string();
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return starcraft::planImport(source, [this](const std::filesystem::path &dir) { return detect(dir); });
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return addCd(plan, source, message);
+    }
+
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, gameId, dir);
         for (FileCheck &check : checks)
@@ -122,10 +214,10 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        caps.manualPause = true;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = "StarCraft isn't played yet";
-        caps.pauseRestriction = "StarCraft isn't played yet";
-        caps.fpsRestriction = "StarCraft isn't played yet";
+        caps.resumeRestriction = "Saved games are each player's own, picked in the game after their name.";
+        caps.fpsRestriction = "The game draws as often as it can, and keeps its own time.";
         return caps;
     }
 
