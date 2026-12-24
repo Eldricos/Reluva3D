@@ -4462,7 +4462,8 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
   Shipyard Defense, Patrol. Which ones were offered differed between
   runs from the same save.
 - Shipyard Defense, against the Mirak Growler, was lost ("the enemy
-  got the best of the shipyard"), with no prestige gained.
+  got the best of the shipyard"), with no prestige gained. It was won
+  later with the pilot firing the ESG itself (below).
 - A Patrol against the Mirak Faux was won with the pilot as it is:
   "Astounding Victory", 300 prestige, nothing lost.
 - **The ESG** *(confirmed)*. Its mount charges in the same fields as a
@@ -4528,6 +4529,23 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
 
     Battles from one snapshot differ, so one run each doesn't show
     which is better.
+- **Shipyard Defense won with `-esg`** *(confirmed)*. A new campaign
+  replayed with the first run's clicks was offered the same mission, and
+  it was snapshotted at the battle's start (18,300). The player's
+  frigate and the allied IKV Annihilation and three Spacedocks
+  (relation 2) faced the Growler (relation 6) alone.
+  - Without `-esg` the fight went exactly as the first time, ending at
+    26,880 (5:14) as "the enemy got the best of the shipyard". The
+    Growler's phasers took the frigate from 0.84 to 0.31 between
+    24,500 and 25,546. The frigate was destroyed at 26,867, with the
+    Spacedocks untouched. Its ESG had gone off with Z at ranges 31, 7
+    and 5.
+  - With `-esg` it was won: "Congratulations. You successfully
+    defended the shipyard", 8:33, 450 prestige, nothing lost, the
+    Growler destroyed at 33,900. The ESG fired five times, each with
+    the Growler 2.2 to 3.0 away and its drones in the band. The two
+    drones out at 20,479 were gone 21 and 40 frames after the first
+    sphere. The frigate ended at 0.67.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
