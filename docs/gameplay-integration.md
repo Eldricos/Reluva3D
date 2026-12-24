@@ -1348,7 +1348,8 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+New Worlds is viewer-only, Starfleet Academy can't be played yet and the
+testbed is diagnostic: none has a group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1780,6 +1781,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
+| Starfleet Academy | No | No | No |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 
@@ -2103,6 +2105,9 @@ library as it is. Six games are:
   Asked for while a copy of either CD isn't found where the engine finds
   them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
   folder (an import's `cd1/` and `cd2/`) or beside it.
+- **Starfleet Academy** asks for each of its five CDs as its story goes on
+  ([game-files.md](engines/stacademy/systems/game-files.md)). Only an
+  import, with all five under `cd1/` to `cd5/`, passes.
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 
@@ -2250,6 +2255,9 @@ be recorded where an install has it, not guessed.
     import's `disc1/`, by a listing of both CDs
     ([stharbinger](engines/stharbinger/README.md#in-the-launcher)).
     Where an install keeps one isn't recorded.
+  - **Starfleet Academy:** `readme.txt` and `netproft.txt`, a guide to one
+    of its network games, from CD 1's top; the installer and the import
+    copy both ([game-files.md](engines/stacademy/systems/game-files.md)).
   - **Midtown Madness 2:** its booklet (`Booklet.pdf`), Readme
     (`Readme.rtf`) and troubleshooting (`TROUBLE.RTF`) beside its help
     file, by listings of a retail install and CD

@@ -8,16 +8,22 @@ Engine id `stacademy`, in `src/engines/stacademy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Starfleet Academy | | Interplay, 1997 | Windows | None yet; 1.00 (English, five CDs) is the one studied | Not yet recognised |
+| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Imported and checked; not yet playable |
+
+Another release is taken as *unknown release*, by its files' names.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is in [PLAN.md](PLAN.md).
+The game is recognised, imported from its CDs, and its files checked. It
+can't be started yet. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-There is nothing to play yet.
+**Import Game…** with any of the five CDs, a copy of one, its image, or a
+folder holding all of these; **Add Another CD…** adds the others. It needs
+2.6 GB. **Add Game…** takes only a folder that has the CDs' files too
+([systems/game-files.md](systems/game-files.md)). There is nothing to play
+yet.
 
 ## This folder
 
@@ -25,6 +31,7 @@ There is nothing to play yet.
 |---|---|
 | This page | The games, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
+| [systems/game-files.md](systems/game-files.md) | The files on the CDs and installed; recognising, importing and checking them |
 | [research/](research/README.md) | Working notes: the first survey of the discs and programs |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -35,14 +42,17 @@ There is nothing to play yet.
 
 | Path | What |
 |---|---|
-| `stacademy.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `stacademy.cpp` | The `MetaEngine` (name, what the launcher is told) and the `Engine` |
+| `detection.h`, `.cpp` | Recognising, importing and checking the game's files |
+| `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool stacademy` commands (`reluva-tool help stacademy` lists them) |
 
 ## Tests
 
 - `reluva-tests stacademy` runs its unit tests and its engine test
   (`tests/engines/stacademy/`).
-- A game-files test, when it has one: see
+- A game-files test (`RELUVA_STACADEMY`, ctest
+  `stacademy.gamedata.release`): see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).
 

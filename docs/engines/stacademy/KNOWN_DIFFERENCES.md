@@ -13,7 +13,9 @@ None yet.
 
 ## Not yet as the original
 
-None yet.
+- **The game can't be played yet**: it's recognised, imported and checked
+  only ([PLAN.md](PLAN.md)).
+- **Saved games** in an install being imported are left where they are.
 
 ## Additions outside the game
 

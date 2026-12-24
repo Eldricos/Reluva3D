@@ -1,42 +1,47 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Star Trek: Starfleet Academy as a whole, without any game's files: the basic engine test, run
-// by ctest and CI. It makes a small install of its own, takes the engine
-// through what playing does, and writes what happens into a record (counts,
-// checksums: tests/support/record.h), compared with
-// tests/engines/stacademy/data/engine-record.txt.
+// Star Trek: Starfleet Academy as a whole, without the game's files: the
+// basic engine test, run by ctest and CI. It imports made-up CDs and
+// writes what happens into a record (tests/support/record.h), compared
+// with tests/engines/stacademy/data/engine-record.txt.
 //
 //   reluva-tests stacademy.engine [--update]
 //
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// The game can't be run yet: add steps as it can, then --update and review
+// the record.
 
 #include "engines/registry.h"
 
+#include "tests/engines/stacademy/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
 using namespace reluva;
+namespace made = reluva::stacademy::test;
 
 namespace {
 
 void engineTest(const std::filesystem::path &tmp) {
-    const std::filesystem::path dir = tmp / "install";
-    std::filesystem::create_directories(dir);
-    test::Record rec;
     const MetaEngine *engine = findEngine("stacademy");
     if (!engine)
         return test::fail("stacademy isn't registered");
-    rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    for (int disc = 1; disc <= stacademy::kDiscCount; ++disc)
+        made::write(tmp / "discs" / std::to_string(disc), made::discFiles(disc));
+    test::Record rec;
+    const std::vector<ImportPlan> plans = engine->planImport(tmp / "discs");
+    rec.add("import.plans", int64_t(plans.size()));
+    if (!plans.empty()) {
+        rec.add("import.files", int64_t(plans[0].files.size()));
+        rec.add("import.bytes", int64_t(plans[0].totalBytes()));
+        CHECK(!runImport(plans[0], tmp / "game", nullptr));
+    }
+    rec.add("detect.games", int64_t(engine->detect(tmp / "game").size()));
+    rec.add("verify.passes", int64_t(engine->verifyGameFiles("stacademy", tmp / "game") ? 0 : 1));
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/stacademy/data/engine-record.txt", "stacademy.engine",
               "tests/engines/stacademy/engine.cpp");
 }
 
 } // namespace
 
-static const reluva::test::Suite kSuite("stacademy.engine",
-                                        {
-                                            {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                                        });
+static const reluva::test::Suite kSuite("stacademy.engine", {{"import", engineTest}});

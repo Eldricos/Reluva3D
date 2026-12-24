@@ -46,13 +46,12 @@ written, and is committed.
 
 1. **The engine's start** (done): the template, these pages, the survey
    and this plan.
-2. **Detection and import** (next): `kVariants` by `sfa.exe`, `sfad3d.exe`
-   and `data.dat`. *Add Game...* on an install, *Import Game...* from the
-   five CDs or their images into one folder, each disc's movies and sounds
-   kept apart under `cd1/` to `cd5/`. `missingParts` asks for the discs
-   not there: the campaign can't be finished without all five.
-   `verifyGameFiles`, the metadata, icon and title.
-3. **Hosting it**: `host/`, from what `sith`'s and `scoobydoo`'s have in
+2. **Detection and import** (done): an install or an import recognised;
+   the five CDs, copies, images or an install imported into one folder,
+   each CD's movies and sounds kept apart; Discs Needed; Verify Game Files;
+   the metadata, icon and title
+   ([systems/game-files.md](systems/game-files.md)).
+3. **Hosting it** (next): `host/`, from what `sith`'s and `scoobydoo`'s have in
    common: the program on its thread, its frames, DirectInput's mouse and
    keyboard, joysticks, DirectSound on the mixer. The CD changed when the
    program asks for another. Its settings and saves under

@@ -16,7 +16,11 @@ None yet.
 
 ## Guessed
 
-None yet.
+- **Other releases' files.** Digital releases are said to exist
+  ([Wikipedia](https://en.wikipedia.org/wiki/Star_Trek:_Starfleet_Academy_(1997_video_game)),
+  read December 2026). None was at hand. One that keeps the CDs' `MOVIES`
+  and `SOUNDS` folders, together or apart, should import; one that names
+  them otherwise won't.
 
 ## Settled
 

@@ -1,0 +1,3 @@
+release: Star Trek: Starfleet Academy (English, 1.00) (en, windows)
+files: 1d2fcdd12bc2aa53
+verify: 4c1f90d83319864a | every file is there and whole
