@@ -151,6 +151,23 @@ In order (the frames with no input):
     the wall (`ROOM_P27A_Below_Balcony_Door`), with the blue ball on
     the ground. Found (`BlueBallFound=Yes`), it brings the jester, who
     takes it when clicked (`BlueBallTaken=Yes`).
+16. The hole in that wall leads into the dining room. The tokens buy
+    a sports bottle in the souvenir shop (the bottles under its "4
+    tokens" sign; the shop's way out is at its left edge). In the
+    kitchen, the bottle filled from the green puddle is full of
+    grease (`OBJ_INV_BOTTLE_FULL`). The purple door in the hall of
+    doors leads to the king's armoury (`ROOM_P20_Kings_Armory`), and
+    there the grease, used on the big knight on the right, lets Fred
+    slide his pedestal off a lit hole. Below is a cave
+    (`ROOM_P18_Storage`), and beyond its arch a room with a coil of
+    rope (`OBJ_INV_ROPE`).
+17. In arena one (`ROOM_P09_Arena1`, the throne room's left doorway),
+    the rusty shears used on the grindstone come out sharp; with them,
+    Scooby cuts the thorns below the balcony, and the vines lead up to
+    the castle balcony (`ROOM_P26_Castle_Balcony`). Its door on the
+    right leads to the wizard's library (`ROOM_P25_Wizards_Library`),
+    and the lit doorway left of that door to the princess's bedroom
+    (`ROOM_P29_Princess_Bedroom`).
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -185,6 +202,16 @@ In order (the frames with no input):
   the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved. Which
   pieces there are depends on how hard the game is (`EASY`, `MED`,
   `HARD` in the pieces' names, 0x41ea60).
+- **To the well** (from the code): the well in the maze
+  (`ROOM_P22_Well_In_Maze`) is reached by the maze map's
+  `OBJ_MAZEMAP_WELL` (0x42a9fb); no exit in the maze's own rooms leads
+  there. The map (`OBJ_INV_MAZE_MAP`) is given by the wizard when the
+  gang first come into `ROOM_P30_WFR` (0x42cd70), which is entered from
+  the wizard's bedroom. The library's way to the bedroom
+  (`OBJ_P25_TO_P24`) doesn't show at first, and the library's shelf
+  wants the spell book (`OBJ_P25_WIZARDS_LIBRARY_SHELF`); Daphne takes
+  the spell book in the princess's bedroom (0x415418). The well itself
+  wants the rope (`OBJ_P22_WELL`).
 - **The hedge maze** (from the code): a grid of cells, ten to a
   column, each a set of open sides: 1 back, 2 right, 4 ahead and 8
   left (0x42b744). The view never turns, so right is always the next
@@ -362,7 +389,10 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     it and the four cameras' films watched; the jester's poem and the
     red ball; the gardener's crest, the hedge maze (by a script that
     tried each side's pointer and went depth first) to its centre and
-    below the balcony, the tokens, the shears and the blue ball;
+    below the balcony, the tokens, the shears and the blue ball; the
+    bottle, the grease, the armoury and the rope; the shears sharpened,
+    the thorns cut, and the balcony, the library and the princess's
+    bedroom;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -379,9 +409,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
 - What the jester's poem says: it's only heard, and the shots don't
-  show it; and where the yellow ball is: at the maze's well, by the
-  walkthrough.
-- Whether the purple door in the hall of doors ever opens.
+  show it; and how the spell book is found in the princess's bedroom:
+  clicking her chest of drawers opens the toolbar, as a spot does that
+  wants something.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room

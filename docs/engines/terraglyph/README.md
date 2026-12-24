@@ -33,7 +33,8 @@ doors, armoury, throne room, dining room, kitchen and its storage room
 and the second arena, with Maria's trays, the snack game, Ewan's
 questions and Brad's armour done, the Royal Gallery, and through its
 mirror to the magic mirror room's cameras, the red ball, the
-gardener's crest, the hedge maze and its fountain, and the blue ball. A save loads, back to the
+gardener's crest, the hedge maze and its fountain, the blue ball,
+the grease, the rope, and up to the castle balcony. A save loads, back to the
 room it was made in ([systems/running.md](systems/running.md)). What's past that hasn't
 been tried. The plan is in [PLAN.md](PLAN.md).
 
