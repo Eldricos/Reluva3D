@@ -1,0 +1,3 @@
+# The record of stacademy.engine (tests/engines/stacademy/engine.cpp).
+# Written by `reluva-tests stacademy.engine --update`; review its diff before committing.
+detect.games: 0

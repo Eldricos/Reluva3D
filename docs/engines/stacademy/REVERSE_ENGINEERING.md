@@ -1,0 +1,40 @@
+# Star Trek: Starfleet Academy: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- See [CONTRIBUTING.md](../../../CONTRIBUTING.md) for what may and may not
+  be used.
+
+## Sources
+
+- **The game's files:** images of the five CDs of the English 1.00 release
+  (labels `SFACD_1` to `SFACD_5`), and an install made from them. Their
+  hashes are in [research/first-survey.md](research/first-survey.md#the-discs).
+- **The programs:** `sfa.exe` and `sfad3d.exe`, disassembled with
+  binutils' `objdump`, and run in Reluva's
+  [x86 emulator](../../common/x86/README.md).
+- **Published write-ups,** for facts only: descriptions of Fallout's
+  [`.DAT` archives](https://formats.kaitai.io/fallout_dat) and
+  [scripts](https://fodev.net/files/fo2/int.html), and of
+  [Interplay MVE](https://wiki.multimedia.cx/index.php/Interplay_MVE).
+
+## Methods
+
+A published layout is a starting point: it counts once a reader made from
+it has read every one of this game's files.
+
+## The tools
+
+`reluva-tool help stacademy` lists the engine's commands
+(`src/engines/stacademy/tools/`).
+
+## Working files not included
+
+The scratch archive reader and emulator host the first survey was made
+with: the engine's own replace them as they're written.

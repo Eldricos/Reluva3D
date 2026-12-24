@@ -1,0 +1,101 @@
+# Star Trek: Starfleet Academy: plan
+
+## Goal
+
+The English five-CD release (1.00, Interplay, 1997), imported from its
+CDs or added from an install, and played as the original plays it: the
+opening, the menus, the campaign's story scenes and missions to the
+credits, Create Mission, the settings, saving and loading, and network
+play between copies of Reluva. No CD is asked for once it's imported.
+
+What the discs and programs hold, and how far the retail programs ran in
+a trial, is in [research/first-survey.md](research/first-survey.md).
+
+### Two ways to play the game
+
+**A. Native.** Read the data and write the game in Reluva: the script
+interpreter and the functions it calls, the renderer, flight, combat, AI,
+the bridge, dialogue and movies.
+
+- For: portable, and open to higher resolutions and changes. More of this
+  game is data than in most: 77 scripts hold the missions, menus and
+  story, and text files describe the ships and screens.
+- Against: the scripts call into the program for everything that happens
+  in space. Flight, weapons, damage, the AI (which reads learned tactics
+  from `.LRN` and `.ATK` files) and each function the scripts call would have to be
+  worked out and checked one by one.
+
+**B. Hosted.** Run the retail program in the
+[x86 emulator](../../common/x86/README.md), as `sith`, `nfs`,
+`legoisland`, `scoobydoo` and `simant` do.
+
+- For: it plays as the original does by construction. In the trial it
+  already reached a battle, with the stand-ins Reluva has.
+- Against: held to what the original can do (640x480), unless its drawing
+  is taken over on the GPU.
+
+**The choice: B, with the file readers written natively.** The
+readers are needed for the data viewer, Verify Game Files and the import,
+and they keep A open: parts can go native later, one at a time, each
+checked against the hosted original.
+
+## Phases
+
+Each phase ends with something that runs, is tested, has its pages
+written, and is committed.
+
+1. **The engine's start** (done): the template, these pages, the survey
+   and this plan.
+2. **Detection and import** (next): `kVariants` by `sfa.exe`, `sfad3d.exe`
+   and `data.dat`. *Add Game...* on an install, *Import Game...* from the
+   five CDs or their images into one folder, each disc's movies and sounds
+   kept apart under `cd1/` to `cd5/`. `missingParts` asks for the discs
+   not there: the campaign can't be finished without all five.
+   `verifyGameFiles`, the metadata, icon and title.
+3. **Hosting it**: `host/`, from what `sith`'s and `scoobydoo`'s have in
+   common: the program on its thread, its frames, DirectInput's mouse and
+   keyboard, joysticks, DirectSound on the mixer. The CD changed when the
+   program asks for another. Its settings and saves under
+   `GameTarget::savePath`. The frames it draws held to a sensible rate.
+   A `reluva-tool` command, `run`, for scripted runs. *Gate: from the launcher
+   to the end of the first mission, by hand, with sound.*
+4. **The Direct3D program**: find why ships are drawn without their
+   textures, and fix it in the shared Direct3D stand-in, with a test there.
+   Then choose which program is the default, the other an option, and draw
+   its scenes on the GPU (`DirectX::sceneCapture`), as Jedi Knight's are.
+5. **Readers and the data viewer**, a page in `formats/` for each:
+   - the archive (`data.dat`, `music.dat`), as an `Archive`;
+   - the sounds (`SFAD`), a block codec to work out from the program;
+   - movies (Interplay MVE) in `src/video/`, from the published
+     descriptions, as shared code: other Interplay games use it;
+   - models and scenes (LightWave `LWOB` and `LWSC`), pictures, fonts,
+     strings, ships, star systems, screens;
+   - the scripts (`.INT`), as a disassembly.
+
+   It doesn't wait on phase 4: either can go first.
+6. **The launcher's integration**: the rest of the
+   [checklist](../../launcher-integration.md#checklist): every control in
+   Game Controls (the game's own list is `default.kbf`, a player's
+   `custom.kbf`), Continue Game, pause, frame rate, documents.
+7. **Network play**: WSOCK32 is written inside `nfs`
+   (`src/engines/nfs/host/winsock.cpp`). Moving it to
+   `src/emulation/x86/` is a commit of its own, checked by `nfs`'s tests;
+   then the game's three kinds: Neo-Anarchy, Galactic War, Net Profit.
+   Serial and modem play last, if at all.
+8. **A full playthrough** by a person, against
+   [TESTING.md](TESTING.md)'s checklist, and a game-files test of scripted
+   runs. Only then is the game called complete.
+
+After that, if wanted: the official patch
+([said](https://gaming.trekcore.com/starfleetacademy/support.html) to add
+external views), *Chekov's Lost Missions*, the DVD edition with its MPEG-2 movies,
+widescreen, and native parts. Each needs a copy to study.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | An engine for one game, `stacademy` | Named as `stgenerations` and `stharbinger` are. Its archives, scripts and movies are of kinds other Interplay games use, but its program is its own; what's shared goes in `src/common/` and `src/video/`. *Chekov's Lost Missions* adds to this game |
+| December 2026 | Host the retail program, with native readers | [Two ways to play the game](#two-ways-to-play-the-game), and the trial's results |
+| December 2026 | Discs kept apart in the import, not merged | The program checks the disc's label (`SFACD_1` to `SFACD_5`) in the drive its movies come from; changing the drive under it should be all it needs, as with Jedi Knight's CDs. Not yet tried |
+| December 2026 | Published descriptions used for facts only | The archive, the scripts and MVE are documented by fans of Interplay's other games. No code is copied. Rebuilt or decompiled sources of those games aren't read at all: their licence and origin don't fit [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
