@@ -4723,6 +4723,22 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     II of the mission".
   - Saved by hand after DONE: 29,703 prestige, `Uni_5BFunny2` named at
     400.
+- **What's So Funny, Part II** (`Uni_5BFunny2`, written at 1,000) as
+  the Lyrans, with the Starclaw: won *(confirmed)*. Offered on the first
+  move, to (450, 260).
+  - The planets are numbered one lower than with the Hydrans' fleet:
+    the Lyran delegation's 1025 at (300, 1,200) (radius 80), 1026 to
+    1028 the others (relation 4), the player's own 1029 at (-200, 100).
+    The Starclaw starts at (-1,000, 1,000).
+  - The pilot's hail (`-pilot 19300 -hail '#1025' -reach 15 -hail-slow
+    30`) ran in at speed 31, slowed to 3 from about 34, and was at 15 at
+    30,708, where it clicked the communications icon.
+  - Held from 30,900 with A ten times, N at 31,000, BEAM OUT (50, 427)
+    at 31,200 and ENERGIZE (62, 380) at 31,250: "Mission complete." by
+    31,300, "Astounding Victory!" at 6:44, 300 prestige, none lost;
+    "The diplomatic conference seems to be going well".
+  - Saved by hand after DONE: 30,003 prestige, `Uni_6Wheel` named at
+    400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
