@@ -341,8 +341,7 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
     std::string path = name;
     if (path.find('\\') == std::string::npos && path.find(':') == std::string::npos)
         path = _programFolder + path;
-    else
-        path = fullPath(path);
+    path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
     const auto file = mapPath(path, false);

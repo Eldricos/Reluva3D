@@ -47,13 +47,15 @@ std::optional<stdfs::path> GameFolders::find(const std::string &path, bool forWr
         return original;
     if (_saves.empty() || name.empty())
         return std::nullopt;
+    const auto target = fs::pathInside(_saves, name);
+    if (!target)
+        return std::nullopt;
     std::error_code ec;
-    const stdfs::path target = _saves / name;
-    stdfs::create_directories(target.parent_path(), ec);
+    stdfs::create_directories(target->parent_path(), ec);
     // It may change only part of it.
     if (original && stdfs::is_regular_file(*original, ec))
-        stdfs::copy_file(*original, target, ec);
-    return ec ? std::nullopt : std::optional(target);
+        stdfs::copy_file(*original, *target, ec);
+    return ec ? std::nullopt : target;
 }
 
 std::vector<stdfs::path> GameFolders::list(const std::string &path) const {

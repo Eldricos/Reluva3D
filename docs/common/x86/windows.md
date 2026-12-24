@@ -368,6 +368,8 @@ place of those above; `mapPath` then finds files on the drives too
 a host folder:
 
 - names are matched ignoring case;
+- a path stays on its drive: `..` at the top is the top, as on Windows,
+  and a name with a colon in it is no file's;
 - what the program writes can be kept in a folder of its own
   (`Drive::writable`), so the game's folder stays as it was; a file
   changed is copied there at its first write, and a search lists both. A
