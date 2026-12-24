@@ -6,9 +6,10 @@
 far enough to play a movie: the first video stream's frames and the first
 audio stream's PCM. For a codec other than Cinepak and Microsoft Video 1
 ([msvideo1.md](msvideo1.md)) it hands out each
-frame's bytes (`readFrame`), which is how Indeo 5 films are played, by
-the movie player (`video/movie.h`) and in a program's own windows
-(`src/emulation/x86/avi_movie.h`). The layout is Microsoft's published
+frame's bytes (`readFrame`), which is how Indeo 5 films are played by
+the movie player (`video/movie.h`), and every film in a program's own
+windows (`src/emulation/x86/avi_movie.h`), through the
+[frame decoder](frame-decoder.md) for its format (`frameFormat`). The layout is Microsoft's published
 RIFF/AVI format.
 
 ## What Reluva supports

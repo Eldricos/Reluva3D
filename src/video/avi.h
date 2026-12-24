@@ -6,6 +6,7 @@
 #include "common/stream.h"
 #include "common/types.h"
 #include "video/cinepak.h"
+#include "video/frame_decoder.h"
 #include "video/msvideo1.h"
 
 #include <array>
@@ -46,6 +47,8 @@ public:
     ///@}
     /** The video stream's codec (its strh handler), e.g. fourcc("cvid"). */
     uint32_t videoCodec() const { return _videoCodec; }
+    /** All its stream says of its frames, for a decoder made apart (video::FrameDecoder). */
+    video::FrameFormat frameFormat() const;
     /** Whether its frames decode here (Cinepak or Microsoft Video 1). */
     bool canDecode() const { return _cinepak || _msvideo1; }
     /** How many frames there are, and the last decoded (-1 before the first). */
@@ -98,7 +101,9 @@ private:
     uint32_t _videoCodec = 0;
     uint32_t _compression = 0; // strf's biCompression
     int _bits = 0;             // strf's biBitCount
+    bool _topDown = false;     // a height below 0
     std::array<uint32_t, 256> _palette{};
+    std::array<uint32_t, 3> _masks{}; // of an uncompressed picture with its own (BI_BITFIELDS)
     int _streams = 0;
     int _videoStream = -1;
     int _audioStream = -1;

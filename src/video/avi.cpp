@@ -27,7 +27,9 @@ bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
     _frameMicros = 41666;
     _videoCodec = _compression = 0;
     _bits = 0;
+    _topDown = false;
     _palette.fill(0);
+    _masks.fill(0);
     _streams = 0;
     _videoStream = _audioStream = -1;
     _audioRate = _audioChannels = _audioBits = 0;
@@ -97,11 +99,18 @@ bool Decoder::readList(uint32_t end, int depth) {
             if (streamType == 0 && size >= 12) {
                 _stream->readUint32LE(); // biSize
                 _width = int32_t(_stream->readUint32LE());
-                _height = std::abs(int32_t(_stream->readUint32LE()));
+                _height = int32_t(_stream->readUint32LE());
+                _topDown = _height < 0;
+                _height = std::abs(_height);
                 if (size >= 20) {
                     _stream->readUint16LE(); // planes
                     _bits = _stream->readUint16LE();
                     _compression = _stream->readUint32LE();
+                }
+                if (size >= 52 && _compression == 3) { // BI_BITFIELDS
+                    _stream->seek(start + 40);
+                    for (uint32_t &mask : _masks)
+                        mask = _stream->readUint32LE();
                 }
                 // An 8-bit picture's palette follows the 40-byte header, as
                 // blue, green, red and a byte unused.
@@ -168,6 +177,19 @@ bool Decoder::decodeNextFrame() {
     else
         _msvideo1->decode(data.data(), uint32_t(data.size()));
     return true;
+}
+
+video::FrameFormat Decoder::frameFormat() const {
+    video::FrameFormat f;
+    f.handler = _videoCodec;
+    f.compression = _compression;
+    f.width = _width;
+    f.height = _height;
+    f.topDown = _topDown;
+    f.bits = _bits;
+    f.palette = _palette;
+    f.masks = _masks;
+    return f;
 }
 
 const Surface &Decoder::surface() const {

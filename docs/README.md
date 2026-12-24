@@ -51,6 +51,7 @@ Laid out as `src/common/` is, a page per component:
   [Microsoft Video 1](common/video/msvideo1.md),
   [AVI files](common/video/avi.md),
   [Intel Indeo 5](common/video/indeo5.md),
+  [the frame decoder](common/video/frame-decoder.md),
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md) and
   [4X movies](common/video/fourxm.md).

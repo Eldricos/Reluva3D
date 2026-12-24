@@ -17,22 +17,15 @@ bool readProgramFile(const Win32Process &process, const std::string &name, std::
 }
 
 bool AviMovie::open(std::vector<uint8_t> file) {
-    _file = std::make_shared<const std::vector<uint8_t>>(std::move(file));
-    _decoder = std::make_unique<avi::Decoder>();
-    if (!_decoder->load(std::make_unique<MemoryReadStream>(_file, 0, uint32_t(_file->size()))) ||
-        _decoder->frameCount() == 0)
+    const auto bytes = std::make_shared<const std::vector<uint8_t>>(std::move(file));
+    _file = std::make_unique<avi::Decoder>();
+    if (!_file->load(std::make_unique<MemoryReadStream>(bytes, 0, uint32_t(bytes->size()))) || _file->frameCount() == 0)
         return false;
-    const avi::Decoder &d = *_decoder;
-    _indeo.reset();
-    if (d.videoCodec() == avi::fourcc("IV50") || d.videoCodec() == avi::fourcc("iv50")) {
-        if (d.width() <= 0 || d.height() <= 0)
-            return false;
-        _indeo.emplace();
-        _indeoShown = -1;
-        _indeoPicture.create(d.width(), d.height(), PixelFormat::kRGBA32);
-    } else if (!d.canDecode()) {
+    _decoder = video::FrameDecoder::make(_file->frameFormat());
+    _shown = -1;
+    if (!_decoder)
         return false;
-    }
+    const avi::Decoder &d = *_file;
     if (!d.hasAudio() || (d.audioBits() != 16 && d.audioBits() != 8) || d.audioChannels() <= 0)
         return true;
     _sound = std::make_shared<audio::Sound>();
@@ -52,38 +45,20 @@ bool AviMovie::open(std::vector<uint8_t> file) {
 
 bool AviMovie::show(int frame) {
     frame = std::clamp(frame, 0, frames() - 1);
-    if (_indeo)
-        return showIndeo(frame);
-    // An earlier one is decoded again from the start.
-    if (frame < _decoder->currentFrame()) {
-        _decoder = std::make_unique<avi::Decoder>();
-        _decoder->load(std::make_unique<MemoryReadStream>(_file, 0, uint32_t(_file->size())));
-    }
-    bool changed = false;
-    while (_decoder->currentFrame() < frame && _decoder->decodeNextFrame())
-        changed = true;
-    return changed;
-}
-
-bool AviMovie::showIndeo(int frame) {
-    if (frame == _indeoShown)
+    if (frame == _shown)
         return false;
     // An earlier one is decoded again from the start.
-    if (frame < _indeoShown) {
-        _indeo.emplace();
-        _indeoShown = -1;
+    if (frame < _shown) {
+        _decoder = video::FrameDecoder::make(_file->frameFormat());
+        _shown = -1;
     }
     std::vector<uint8_t> data;
-    bool decoded = false;
-    while (_indeoShown < frame)
+    bool changed = false;
+    while (_shown < frame)
         // The picture stays for a dropped frame, and for a damaged one until the next key frame mends it.
-        if (_decoder->readFrame(++_indeoShown, data) && !data.empty() && !_indeo->decode(data.data(), data.size()))
-            decoded = true;
-    // The picture's size is the stream's own to say: one unlike the film's wouldn't fit.
-    if (!decoded || _indeo->width() != width() || _indeo->height() != height())
-        return false;
-    _indeo->rgba(_indeoPicture.pixels.data(), _indeoPicture.pitch);
-    return true;
+        if (_file->readFrame(++_shown, data) && !data.empty() && _decoder->decode(data.data(), data.size()))
+            changed = true;
+    return changed;
 }
 
 void AviMovie::draw(Win32Process &process, uint32_t window, const std::array<int, 4> &to) const {

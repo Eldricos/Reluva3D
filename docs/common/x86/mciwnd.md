@@ -17,8 +17,7 @@ may give it a mixer for the films' sound.
 - **Opening:** `MCIWNDM_OPEN` (0x499) with a file's name, found through
   `mapPath`. It answers 0, or MCI's error 275 (file not found) or 304
   (a file that isn't a movie decoded here). The movie has to be an AVI
-  file in a codec [the AVI reader](../video/avi.md) decodes, Cinepak or
-  Microsoft Video 1, or in [Indeo 5](../video/indeo5.md). Unless the window's style has
+  file in a codec [the frame decoder](../video/frame-decoder.md) has. Unless the window's style has
   `MCIWNDF_NOAUTOSIZEWINDOW`, the window takes the movie's size; one made
   at `CW_USEDEFAULT` goes to its parent's top left. The first frame is
   shown.
