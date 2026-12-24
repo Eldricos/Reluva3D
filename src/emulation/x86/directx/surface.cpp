@@ -932,9 +932,22 @@ std::shared_ptr<dx::Surface> DirectX::State::makeSurface(int w, int h, const dx:
 // The frame is the primary surface; with a window (not fullscreen), the
 // window's client area of it.
 void DirectX::State::present() {
+    if (owner.gatherChanges) {
+        gathered = true;
+        return;
+    }
     finishDrawsFor(primary.lock().get(), nullptr); // on the GPU, only what's drawn there
     presentShown();
     latePending = false; // a late frame waiting is shown with it
+}
+
+bool DirectX::showGathered() {
+    if (!_s->gathered)
+        return false;
+    _s->gathered = false;
+    _s->finishDrawsFor(_s->primary.lock().get(), nullptr);
+    _s->presentShown();
+    return true;
 }
 
 void DirectX::State::presentFrameBefore() {

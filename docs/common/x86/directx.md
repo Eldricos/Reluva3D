@@ -38,6 +38,11 @@ headers' (`directx/interfaces.cpp`).
   draws it, after that frame's draws and before the next's, and the blt
   shows the frame before. LEGO Island's island frames are 40 to 54%
   quicker for it on four processors, the same pixels a frame later.
+  A program that puts each frame on the screen in many parts would have
+  each handed over as a frame, torn: with `DirectX::gatherChanges` they
+  wait for the engine's `showGathered()`, which hands over one. Starfleet
+  Academy's go by it, some 40 parts each
+  ([running.md](../../engines/stacademy/systems/running.md)).
 - **Direct3D 1 and 2** (DirectX 3 and 5), on the same DirectDraw object:
   `IDirect3D` and `IDirect3D2`, listing the same RGB emulation and HAL
   devices with DirectX 5's `D3DDEVICEDESC` (204 bytes), a description for

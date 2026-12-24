@@ -478,6 +478,7 @@ struct DirectX::State {
     ///@{
     void present();
     void presentShown();
+    bool gathered = false; // DirectX::gatherChanges: a change not shown yet
     // A window's picture drawn through GDI (Win32Process::windowDrawn), as
     // a frame: how a game windowed shows its frames.
     void presentWindow(uint32_t window, const uint32_t *pixels, int width, int height);

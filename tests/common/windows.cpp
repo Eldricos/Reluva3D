@@ -1933,6 +1933,16 @@ static void testDirectX() {
     CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);
     CHECK(f.number == shown + 5 && at(40, 5) == 0x00ffff); // the cyan one
     dx.presentLate = false;
+    // Gathered: what's put on the screen shows once, when the engine asks.
+    dx.gatherChanges = true;
+    CHECK(!dx.showGathered());
+    CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);
+    CHECK(call(device, 10, {0, 0, 1, 0xffff00ffu, bits(1.0f), 0}) == 0); // magenta
+    CHECK(call(primary, 5, {0, back, 0, 0, 0}) == 0);
+    CHECK(f.number == shown + 5);
+    CHECK(dx.showGathered() && f.number == shown + 6 && at(40, 5) == 0xff00ff);
+    CHECK(!dx.showGathered());
+    dx.gatherChanges = false;
     // Drawing by rows on several threads draws the same as on one:
     // overlapping triangles, depth tested, bilinear, blended.
     CHECK(call(device, 37, {0, 16, 2}) == 0); // MAGFILTER: linear

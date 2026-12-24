@@ -161,6 +161,15 @@ public:
     // drawing and shows it at once, which tests and frame counts need.
     bool presentLate = false;
     /**
+     * For a program that puts each frame on the screen in many parts, one
+     * Lock or Blt of the primary surface after another: they're gathered,
+     * and shown as one frame when the engine calls showGathered(), as it
+     * can tell where the program's frames end.
+     */
+    bool gatherChanges = false;
+    /** Shows what's changed on the screen with gatherChanges; false if nothing has. The emulator's thread. */
+    bool showGathered();
+    /**
      * Direct3D's triangles drawn into the display's flipping chain drawn
      * here (kNone); kept for the engine (Frame::scene) instead (kInstead),
      * the buffer filled with a colour of its own where the scene is drawn,
