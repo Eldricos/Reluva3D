@@ -52,6 +52,32 @@ In the twenty minutes on The Hunters no step was late: 42 ms each throughout.
 With the wait cut out, a step took 6 to 18 ms, on a 4-processor cloud machine
 that was running three other games.
 
+A mission's countdown loses a second every 16 steps: at *Fastest*, 1.488 a
+second, as [a recording](#beside-a-recording) shows too.
+
+### Speech as text
+
+What people say in a mission is only heard, unless *Subtitles On* is ticked
+in *Options*, *Sound*. It's off at first: the program's table of settings
+gives `trigtext` 0, and `unitspeech` 1 (0x4fdf74 and 0x4fdf14, in 1.05).
+
+### Beside a recording
+
+A player's recording of the whole Terran campaign, in five videos, was
+compared with Reluva's 1.05. It's of StarCraft: Remastered (its menu says
+1.23.10.12409), whose pictures were drawn anew for a wide screen, so it says
+nothing of how 1.05 looks. The missions are the same:
+
+| What | The recording | Reluva |
+|---|---|---|
+| Each mission's start, the tutorial and ten | | The same men and buildings in the same places, minerals, gas and supplies |
+| The third mission's countdown, at *Fastest* | 28:02 to 1:59 in 1,050 s: 1.4886 a second | 29:50 to 19:22 in 421.9 s: 1.4885 a second |
+| The ninth mission's opening talk, during which nothing moves | 50 s | 48 to 51 s, and the same words |
+| Between missions | Titles, texts, movies and scores in the order Reluva has them | |
+
+While the ninth mission's talk holds the game, the cheat that wins it does
+nothing; after it, it works.
+
 ### Colours
 
 While a mission's colours cycle (water, lights) the game sets some of the
@@ -146,7 +172,7 @@ What only `battle.snp` imports isn't done, Battle.net being
 - **Where the facts come from:** `storm.dll`'s code at the addresses
   given, and the files and functions the program was seen to ask for.
 - **How it was checked:** by running it with each need met and not met,
-  and looking at its screen.
+  and looking at its screen; and beside [a recording](#beside-a-recording).
 
 ## Open questions
 

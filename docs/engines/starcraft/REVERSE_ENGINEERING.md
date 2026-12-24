@@ -25,6 +25,10 @@ extended. The facts themselves are on their pages, each with its source.
   archives' layout; the Staredit Network's description of `scenario.chk`,
   in [StarCraft AI's copy](https://starcraftai.com/wiki/CHK_Format), for
   the maps'; ZSoft's of PCX.
+- **A recording:** five public videos, 7 h 24 min in all, of a player's
+  first time through the Terran campaign, in StarCraft: Remastered:
+  "First time #Starcraft | #Campaign #Terran", missions 1 to 3, 4 to 6, 7,
+  8-9 and 10. Only times and observations were taken from it.
 
 ## Methods
 

@@ -36,12 +36,12 @@ Each phase ends with something that runs, is tested and is committed.
    shows them. Every file whose name is known is read, and Verify Game Files
    uses the readers. The launcher has nowhere to show maps' names, so they
    wait for phase 5.
-4. **The game played** (done, but for two checks by hand): the
+4. **The game played** (done, but for a check by hand): the
    [host](systems/program.md#in-reluva), and the import from an install and
    the CD or its image. Each campaign's first mission was won with the
-   game's own cheat, and saves were loaded. Still to do, by someone with the
-   original: a mission won by playing it, and the speed compared with a
-   recording.
+   game's own cheat, and saves were loaded. The speed is
+   [a recording's](systems/program.md#beside-a-recording). Still to do, by a
+   person: a mission won by playing it.
 5. **The launcher's checklist** (done)
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
    version 1.00 recognised; the CD alone explained, and the install added to
