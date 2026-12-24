@@ -24,8 +24,9 @@ Each phase ends with something that runs, is tested and is committed.
    by hand as it runs. It signs in, and the first room's puzzle is
    solved, and a save loads. Its sound is recorded, checked against
    the game's files, and sounds right. One game has been played
-   through to its ending and credits, at the easiest level. Next: the
-   other levels, and a wrong accusation.
+   through to its ending and credits, at the easiest level. A wrong
+   accusation ends it too. Next: the harder levels, and the other
+   culprits.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained.

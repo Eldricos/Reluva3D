@@ -38,8 +38,9 @@ the grease, the rope, the castle balcony, the wizard's skulls and his
 game, the maze map and the yellow ball, the ruby, the treasury, the
 final clue and the culprit's unmasking: one game played to its end,
 at the easiest level, with the right suspect chosen. A save loads,
-back to the room it was made in ([systems/running.md](systems/running.md)). The
-other levels and a wrong accusation haven't been tried. The plan is in [PLAN.md](PLAN.md).
+back to the room it was made in ([systems/running.md](systems/running.md)). A wrong
+accusation has been tried too, and a game at the hardest level begun;
+the harder levels haven't been played through. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

@@ -262,11 +262,19 @@ In order (the frames with no input):
   (`+0x24`), which the secret passage sets to the level plus 2
   (0x416f30); clicked before then, its fire plays a hint scene
   (`Treasury.360A_`), and after, it goes out (0x416f03).
-- **The ending** (from the code): with the final clue found, a click
-  on a suspect plays the culprit's scene, one of `Treasury.720A_` to
-  `E_` or `730A_` to `E_` by a flag of the board's (0x425eb0), then
-  `ROOM_Credits`. Which of the two sets is for a wrong choice
-  *(inferred)*: only the right one was tried.
+- **The culprit** (from the code): drawn when a game is begun, one of
+  the five by `rand() % 5` (0x42e91b), and kept in the save as
+  `Whodunit`. A new game at the hardest level drew Ewan again, with a
+  new crest order (4, 2, 3, 1) and skull combo (1, 0, 1, 0).
+- **The ending** (from the code, and played both ways): with the
+  final clue found, a click on a suspect sets the board's flag if the
+  name is the save's `Whodunit` (0x425d40), and the culprit's ending
+  is one of `Treasury.720A_` to `E_` if it was, or `730A_` to `E_` if
+  not (0x425eb0); then `ROOM_Credits`. So a wrong choice still
+  unmasks the real culprit, with other scenes: with Brad chosen,
+  Ewan was unmasked all the same, and taken away in handcuffs. Either
+  way the game then goes back to the guest book, and the save is
+  deleted.
 - **To the well** (from the code): the well in the maze
   (`ROOM_P22_Well_In_Maze`) is reached by the maze map's
   `OBJ_MAZEMAP_WELL` (0x42a9fb); no exit in the maze's own rooms leads
@@ -480,7 +488,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   show it.
 - Why the wizard's game, played to the end, added only one Scooby
   Snack: whether the clicks were judged late.
-- What a wrong accusation plays, and whether it ends the game.
+- Whether the other four culprits each have their own clues and
+  ending, as their scene names suggest: only Ewan has been drawn.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room
