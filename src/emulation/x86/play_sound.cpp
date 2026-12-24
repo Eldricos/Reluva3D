@@ -3,112 +3,139 @@
 
 #include "emulation/x86/play_sound.h"
 
-#include "audio/wav.h"
-#include "common/stream.h"
+#include "audio/decode.h"
+#include "audio/mixer.h"
+#include "emulation/x86/avi_movie.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/win32.h"
 
-#include <algorithm>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace reluva::x86 {
 
 namespace {
 
+// playsoundapi.h's flags.
 constexpr uint32_t kAsync = 0x1;
 constexpr uint32_t kMemory = 0x4;
 constexpr uint32_t kLoop = 0x8;
 constexpr uint32_t kNoStop = 0x10;
 constexpr uint32_t kAlias = 0x10000;
-constexpr uint32_t kResource = 0x40000; // with kMemory
+constexpr uint32_t kFileName = 0x20000;
+constexpr uint32_t kResource = 0x40004; // kMemory with it
 
 } // namespace
 
-SoundPlayer::SoundPlayer(Win32Process &process, audio::Mixer *mixer) : _process(process), _mixer(mixer) {
-    // sndPlaySoundA(name, flags), PlaySoundA(name, module, flags)
-    process.provideStdcall("WINMM.dll", "sndPlaySoundA", 2,
-                           [this](Cpu &c) { return play(c, c.arg(0), 0, c.arg(1) & 0xffff); });
-    for (const char *name : {"PlaySoundA", "PlaySound"})
-        process.provideStdcall("WINMM.dll", name, 3, [this](Cpu &c) { return play(c, c.arg(0), c.arg(1), c.arg(2)); });
-}
+struct PlaySound::State {
+    Win32Process &process;
+    audio::Mixer *mixer;
+    std::shared_ptr<SoundLines> lines;
+    audio::SoundHandle sound = audio::kNoSound;
+    bool on = false; // one is playing, heard or not, until `endsAt`
+    bool loops = false;
+    uint32_t endsAt = 0;  // on the process's clock
+    uint32_t started = 0; // how many have been
 
-SoundPlayer::~SoundPlayer() {
-    stop();
-}
+    uint32_t now() const { return process.milliseconds ? uint32_t(process.milliseconds()) : 0; }
+    bool playing() const { return on && (loops || int32_t(endsAt - now()) > 0); }
 
-bool SoundPlayer::playing() const {
-    return _length && (_loops || _process.milliseconds() - _started < _length);
-}
+    void applyVolume() const {
+        if (sound != audio::kNoSound)
+            lines->apply(*mixer, sound, SoundLines::kWave);
+    }
 
-void SoundPlayer::stop() {
-    if (_sound != audio::kNoSound)
-        _mixer->stop(_sound);
-    _sound = audio::kNoSound;
-    _length = 0;
-}
+    void stop() {
+        if (sound != audio::kNoSound)
+            mixer->stop(sound);
+        sound = audio::kNoSound;
+        on = false;
+    }
 
-std::vector<uint8_t> SoundPlayer::find(Cpu &c, uint32_t name, uint32_t module, uint32_t flags) {
-    const auto copied = [&](uint32_t at, uint32_t size) {
-        if (!at || !size || !c.valid(at, size))
-            return std::vector<uint8_t>();
-        const uint8_t *p = c.memory().data() + at;
-        return std::vector<uint8_t>(p, p + size);
-    };
-    if (flags & kResource) {
-        const auto call = [&](const char *function, const std::vector<uint32_t> &arguments) {
-            uint32_t result = 0;
-            if (Error e = c.call(_process.standIn("KERNEL32.dll", function), arguments, result))
-                c.abort(e.message);
-            return result;
-        };
-        const uint32_t type = _process.memory().alloc(8);
+    uint32_t call(Cpu &c, const char *name, const std::vector<uint32_t> &arguments) const {
+        uint32_t result = 0;
+        if (Error error = c.call(process.provided("KERNEL32.dll", name), arguments, result))
+            c.abort(error.message);
+        return result;
+    }
+
+    // A "WAVE" resource's bytes, by its name or number; empty if there's none.
+    std::vector<uint8_t> resource(Cpu &c, uint32_t module, uint32_t name) const {
+        const uint32_t type = process.memory().alloc(8);
         c.writeString(type, "WAVE", 8);
-        const uint32_t resource = call("FindResourceA", {module, name, type});
-        _process.memory().free(type);
-        if (!resource)
+        const uint32_t found = call(c, "FindResourceA", {module, name, type});
+        process.memory().free(type);
+        if (!found)
             return {};
-        return copied(call("LockResource", {call("LoadResource", {module, resource})}),
-                      call("SizeofResource", {module, resource}));
+        const uint32_t size = call(c, "SizeofResource", {module, found});
+        const uint32_t at = call(c, "LockResource", {call(c, "LoadResource", {module, found})});
+        return bytes(c, at, size);
     }
-    if (flags & kMemory) // its size is the RIFF chunk's
-        return c.valid(name, 8) ? copied(name, uint32_t(std::min<uint64_t>(uint64_t(c.read32(name + 4)) + 8, 1u << 30)))
-                                : std::vector<uint8_t>();
-    if (flags & kAlias)
-        return {};
-    std::string file = c.string(name);
-    if (file.find('.', file.find_last_of("\\/:") + 1) == std::string::npos)
-        file += ".wav";
-    const auto path = _process.mapPath ? _process.mapPath(_process.fullPath(file), false) : std::nullopt;
-    std::vector<uint8_t> bytes;
-    if (path && !readFile(*path, bytes))
-        bytes.clear();
-    return bytes;
+
+    static std::vector<uint8_t> bytes(Cpu &c, uint32_t at, uint32_t size) {
+        if (!at || !c.valid(at, size))
+            return {};
+        const uint8_t *from = c.memory().data() + at;
+        return {from, from + size};
+    }
+
+    // PlaySoundA(name, module, flags): whether it played.
+    bool play(Cpu &c, uint32_t name, uint32_t module, uint32_t flags) {
+        if (name && flags & kNoStop && playing())
+            return false;
+        stop();
+        if (!name)
+            return true; // only to stop what played
+        std::vector<uint8_t> file;
+        if ((flags & kResource) == kResource) {
+            file = resource(c, module, name);
+        } else if (flags & kMemory) {
+            // The RIFF header says how long it is.
+            if (c.valid(name, 8))
+                file = bytes(c, name, c.read32(name + 4) + 8);
+        } else if (!(flags & kAlias) || (flags & kFileName)) {
+            // Names with an extension left out are .wav's.
+            const std::string path = c.string(name);
+            if (!readProgramFile(process, path, file))
+                readProgramFile(process, path + ".wav", file);
+        }
+        auto wave = std::make_shared<audio::Sound>();
+        // Not even Windows's default sound is here to play instead.
+        if (file.empty() || audio::decodeSound(file, *wave) || wave->rate <= 0 || !wave->frames())
+            return false;
+        // The whole of it is repeated, whatever loop the file has.
+        wave->loopStart = 0;
+        wave->loopEnd = 0;
+        loops = (flags & kLoop) && (flags & kAsync);
+        endsAt = now() + uint32_t(wave->frames() * 1000 / size_t(wave->rate));
+        on = true;
+        ++started;
+        if (mixer)
+            sound = mixer->play(std::move(wave), audio::SoundType::kEffects, audio::kMaxVolume, 0, loops);
+        applyVolume();
+        if (!(flags & kAsync) && process.currentThread()) {
+            const uint32_t mine = started;
+            if (!process.wait([this, mine] { return started != mine || !playing(); }, 0xffffffff))
+                c.abort("ended while PlaySound played");
+        }
+        return true;
+    }
+};
+
+PlaySound::PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines)
+    : _s(std::make_unique<State>(State{process, mixer, orOwnLines(std::move(lines))})) {
+    State *s = _s.get();
+    s->lines->onChange([s](SoundLines::Line, bool) { s->applyVolume(); });
+    for (const char *name : {"PlaySoundA", "PlaySound"})
+        process.provideStdcall("WINMM.dll", name, 3,
+                               [s](Cpu &c) { return uint32_t(s->play(c, c.arg(0), c.arg(1), c.arg(2))); });
+    process.provideStdcall("WINMM.dll", "sndPlaySoundA", 2,
+                           [s](Cpu &c) { return uint32_t(s->play(c, c.arg(0), 0, c.arg(1) & 0xffff)); });
 }
 
-uint32_t SoundPlayer::play(Cpu &c, uint32_t name, uint32_t module, uint32_t flags) {
-    if (flags & kNoStop && playing())
-        return 0;
-    stop();
-    if (!name)
-        return 1;
-    auto sound = std::make_shared<audio::Sound>();
-    const std::vector<uint8_t> bytes = find(c, name, module, flags);
-    if (bytes.empty() || audio::decodeWav(bytes, *sound) || sound->rate <= 0 || !sound->frames())
-        return 0;
-    // The whole of it is repeated, whatever loop the file has.
-    sound->loopStart = 0;
-    sound->loopEnd = 0;
-    _started = _process.milliseconds();
-    _length = std::max(1u, uint32_t(sound->frames() * 1000 / size_t(sound->rate)));
-    _loops = flags & kLoop && flags & kAsync;
-    if (_mixer)
-        _sound = _mixer->play(std::move(sound), audio::SoundType::kEffects, audio::kMaxVolume, 0, _loops);
-    if (!(flags & kAsync)) {
-        // Until it ends, or another call takes its place.
-        const uint32_t started = _started;
-        _process.wait([this, started] { return !playing() || _started != started; }, _length + 1000);
-    }
-    return 1;
+PlaySound::~PlaySound() {
+    _s->stop();
 }
 
 } // namespace reluva::x86

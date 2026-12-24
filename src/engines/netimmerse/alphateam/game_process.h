@@ -6,8 +6,8 @@
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cpu.h"
-#include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -63,8 +63,8 @@ public:
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
-    x86::DirectX &directX() { return *_directX; }
-    x86::A3d &a3d() { return *_a3d; }
+    x86::DirectX &directX() { return _media->directX(); }
+    x86::A3d &a3d() { return *_media->a3d(); }
     ///@}
     /** Module names in the order they were loaded (the program last). */
     const std::vector<std::string> &loadOrder() const { return _order; }
@@ -74,9 +74,7 @@ private:
     std::filesystem::path _saveDir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
-    std::unique_ptr<x86::DirectX> _directX;
-    std::unique_ptr<x86::DirectInput> _directInput;
-    std::unique_ptr<x86::A3d> _a3d;
+    std::unique_ptr<x86::MediaLibraries> _media;
     std::vector<std::string> _order;
     std::vector<const x86::Win32Process::Module *> _modules;
 };

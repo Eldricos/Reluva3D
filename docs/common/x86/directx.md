@@ -5,19 +5,28 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's for its Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
-headers' (`directx/interfaces.cpp`).
+DirectX 7 documentation, and DirectX 5's and 6's for their Direct3D
+(`d3d5.cpp`, `d3d6.cpp`, `legacy.cpp`). Interfaces, method orders and IIDs
+are the SDK headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
 
 - **DirectDraw:**
   - one adapter with 3D;
-  - the modes `DirectX::modes` lists;
+  - the modes `DirectX::modes` lists, those of 8 bits among them once an
+    engine asks for them (`DirectX::offerPalettized`);
   - surfaces in the program's memory, as programs lock them and write to
     them;
   - blits (stretching, colour keys, colour and depth fills) and flipping
     chains;
-  - palettes and clippers;
+  - palettes, and clippers: a window, or a list of rectangles that `Blt`
+    keeps within;
+  - surfaces listed, duplicated (but for the primary, those drawn to in 3D
+    or with others attached, and Z buffers), in the program's own system
+    memory, and with its private data;
+  - no overlays, as many cards of the time had none: making one is refused
+    as having no hardware for it, and no surface is one;
+  - mode tests, which find every mode listed good;
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's
     pixels, a palettized surface's as its palette's nearest entry;
@@ -70,15 +79,48 @@ headers' (`directx/interfaces.cpp`).
     With no texture the vertex's colour is drawn; the blend holds for
     the next texture, whichever of the two is set first. Culling starts off, as
     Direct3D 1's did.
-  - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), **viewports**
-    (`IDirect3DViewport` and `IDirect3DViewport2`: the area drawn to, and
-    `Clear` to the background material's colour), **materials** by handle,
-    and **lights** (kept, not lit with).
+  - **Picking** (`Pick`, `GetPickRecords`): each triangle of a buffer at a
+    point, with its place in the buffer and its depth there.
+  - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), and
+    **materials** by handle.
   - **Textures:** a texture surface's `IDirect3DTexture` and
     `IDirect3DTexture2` are its own: `GetHandle`, and `Load` copying
     another's pixels and palette.
-- **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
-  blocks.
+- **Direct3D 2 and 3's devices** (DirectX 5 and 6): `IDirect3D2` and
+  `IDirect3D3` find (`FindDevice`, by GUID and by hardware) and make the
+  Direct3D 7 device, as `IDirect3DDevice2` or `IDirect3DDevice3`. The
+  methods named as Direct3D 7's, with its arguments, are those. Their own:
+  - drawing by vertex type (2) or vertex format (3), from strided data and
+    vertex buffers, and a vertex at a time (`Begin`, `BeginIndexed`,
+    `Vertex`, `Index`, `End`);
+  - the render states Direct3D 1's device has, on the first stage: in 3
+    the texture handle is ignored, as `SetTexture` is there instead;
+  - light states, `GetStats` (all zeros), `SwapTextureHandles`,
+    `ComputeSphereVisibility`, and descriptions of the size asked for (172,
+    204 or 252 bytes).
+- **Viewports, lights and materials as objects** (Direct3D 1 to 3,
+  `directx/legacy.cpp`):
+  - a viewport's area, and the part of the clip volume it shows
+    (`D3DVIEWPORT2`'s, or as `D3DVIEWPORT`'s scales leave it);
+  - `Clear` to the background material's colour, and `Clear2` with a
+    colour, depth and stencil value;
+  - `TransformVertices`, with its clip flags and extent;
+  - lights, which light what's drawn through the viewports they're added
+    to. Vertices are lit if they have normals and aren't transformed,
+    there's a light material, and `D3DDP_DONOTLIGHT` isn't given.
+
+  A background depth surface is kept but not copied in by `Clear`.
+  `LightElements` returns unsupported.
+- **Vertex buffers** (`IDirect3DVertexBuffer` and `7`), their
+  `ProcessVertices` transforming and lighting into another. A vertex
+  behind the viewer isn't clipped when that one is drawn.
+- **8-bit surfaces and the Ramp device** (`directx/palettes.cpp`): the
+  software devices draw into palettized surfaces
+  ([how](#into-8-bits)). Direct3D 1 and 2 have the Ramp device, the
+  monochromatic lighting model's: made for any program that asks for it by
+  its GUID, found by its colour model, and listed once an engine calls
+  `DirectX::offerPalettized`. Not for every game, as one that chooses
+  among what's listed may take it. Its textures are of 8 bits only.
 - **Direct3D 7:** RGB emulation and HAL devices, vertex buffers and state
   blocks. The drawing is a software rasterizer (`directx/raster.cpp`),
   which Retained Mode's stand-in draws through too, its vertices the
@@ -87,20 +129,32 @@ headers' (`directx/interfaces.cpp`).
     clamped to 0 to 1 at the vertex), materials and their vertex-colour
     sources, and texture coordinate generation and
     transforms;
-  - clipping to the view volume, and culling by winding; a flat-shaded
+  - clipping to the view volume and to 6 planes of the program's own
+    (`SetClipPlane`), and culling by winding; a flat-shaded
     triangle keeps its first vertex's colour however clipping cuts it;
   - pixel centres at whole coordinates, with a top-left fill rule;
   - perspective-correct interpolation;
-  - up to 8 texture stages with all the D3D7 operations from DISABLE to
-    BLENDCURRENTALPHA, mip levels and bilinear filtering;
+  - up to 8 texture stages with all the D3D7 operations but PREMODULATE,
+    bump mapping among them, mip levels and bilinear filtering (not
+    anisotropic);
   - colour keys, the alpha test, vertex and table fog, all the blend
-    factors, and the depth test into any Z format.
-- **`IDirect3D2`'s own devices** (`directx/d3d5.cpp`): besides
-  Direct3D 1 and 2's above, `FindDevice` (by GUID and by hardware) and
-  `CreateDevice`. The device is the Direct3D 7 one, as
-  `IDirect3DDevice2`: its methods of the same name and arguments as
-  Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
-  a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
+    factors, the depth test into any Z format, and the stencil test and
+    its eight operations;
+  - for [OpenGL's stand-in](opengl.md), which draws through the same pixel
+    code: a colour mask, logic operations, a polygon stipple, and stage
+    operations of three arguments.
+- **Texture formats:** 565, 1555, 4444, 555, 8888 and X888; palettized
+  (8 bits, with alpha in a palette made with `DDPCAPS_ALPHA`); luminance
+  (L8, A4L4, A8L8); bump maps (V8U8, L6V5U5, X8L8V8U8); and compressed
+  (DXT1 to DXT5, `directx/formats.cpp`). **Z buffers** of 16, 24 and 32
+  bits, and 24 with 8 of stencil.
+  - An engine can have only the RGB ones and the Z buffers without
+    stencil offered (`DirectX::formats`, `kPlain`). The games hosted so
+    far do, having been checked with those.
+  - Direct3D 1 and 2 are given the RGB ones alone, whatever the setting.
+  - A compressed surface is copied to another of its format by whole
+    blocks, and read by any blit. One that would compress is refused, and
+    so is any other FourCC.
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
@@ -109,6 +163,11 @@ headers' (`directx/interfaces.cpp`).
     buffer of changes (`DIPROP_BUFFERSIZE`, `GetDeviceData`).
   - A key is its scan code, an extended key's with 0x80 (the up arrow,
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
+  - Their axes, buttons and keys are listed and described (`EnumObjects`,
+    `GetObjectInfo`), under English names of Reluva's own.
+  - Neither gives forces: no effects are listed or made, and the rest of
+    force feedback answers `DIERR_UNSUPPORTED` *(inferred)*. A device is
+    never found by name (`FindDevice`).
   - `DirectInput::mouseHeld` tells the engine when the program has the
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
@@ -193,7 +252,7 @@ does too.
   the tile's triangles in order, so depth and blending see what the
   earlier ones wrote.
 - **The pixel pipeline in the kernel**, from `Draw::shade`, `sample` and
-  `finish`: the depth test, every texture stage operation and argument
+  `finish`: the depth and stencil tests, every texture stage operation and argument
   modifier, point and bilinear sampling with the software one's 8-bit
   weights and integer mixing, the address modes and border colour, the
   colour key (the nearest texel's), specular, the alpha test, vertex and
@@ -271,11 +330,70 @@ use.
   too, and at `EndScene` the target as drawn goes into the scene
   (`Scene::software`), for the GPU's picture to be checked against.
 
+### The rules DirectX 6 brought
+
+- **Stencil:** `(reference & mask) function (stored & mask)`, before the
+  depth test. The operation is the failing test's, or the passing one's,
+  written through the write mask. A pixel left out by the colour key or the
+  alpha test changes nothing. Without `STENCILENABLE` a drawn pixel keeps
+  its stencil.
+- **Bump mapping** (`BUMPENVMAP`): the stage's du and dv, -1 to 1, go
+  through its matrix and are added to the next stage's coordinates:
+  u + du·M00 + dv·M10, v + du·M01 + dv·M11. `BUMPENVMAPLUMINANCE` also
+  multiplies that texture's colour by its luminance times a scale plus an
+  offset, clamped to 0 to 1. The stage's own colour passes through.
+- **Compressed blocks** of 4x4 pixels: two 565 colours and two bits a
+  pixel. The mixes are 2:1 and 1:2, or in DXT1 with the first colour no
+  greater than the second, half way and transparent. DXT2 and 3 add four
+  bits of alpha a pixel; DXT4 and 5 two alphas and three bits a pixel. DXT2
+  and 4 are drawn as 3 and 5: their colours come multiplied by alpha, which
+  the program's blending allows for.
+- **Attenuation before Direct3D 7:** with d the share of the range left (1
+  at the light, 0 at the range), att0 + att1·d + att2·d², at most 1.
+
+### Into 8 bits
+
+Direct3D draws into a palettized surface with the entries the program
+leaves it. Each `PALETTEENTRY`'s flags say so: `D3DPAL_READONLY` may be
+drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
+
+- **Free entries** are set as the draws need colours, and
+  `GetEntries` gives them back. They run out: a colour then gets the
+  nearest entry, as does one an entry is already near *(inferred)*. An
+  entry the program sets again is its own until Direct3D needs it.
+- **The RGB devices** set a cube of colours, 6 a side if there's room
+  *(inferred)*. Nothing is dithered.
+- **The Ramp device** gives each vertex a shade from 0 to 1: the blue of
+  its colour, or, lit, what the lights come to, each taken as a grey
+  *(inferred)*. The material has a colour for each shade, from
+  its ambient to its diffuse colour; if it has a specular one, that takes
+  the last quarter, and a lit shade is
+  `0.75 × diffuse × (1 − specular) + specular` *(inferred)*. A texture is
+  multiplied by the first and has the highlight added. `dwRampSize` is how
+  many shades of each colour are asked of the palette; the shading itself
+  isn't in steps.
+- **Copy mode** (`D3DTBLEND_COPY`) draws a texture's colours unlit, by
+  colour and not by index, which is the same when the palettes are, as
+  they have to be.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
-  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`).
+  the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For
+  Direct3D 3, stencil, the texture operations and bump mapping, the SDK's
+  `d3d.h`, `d3dtypes.h` and `d3dcaps.h`. For compressed blocks, Microsoft's
+  Direct3D 9 pages "Opaque and 1-Bit Alpha Textures" and "Compressed
+  Texture Formats".
+
+- `common.unit.directx6` (`tests/common/directx6.cpp`) draws through
+  `IDirect3D3`: stencilled rectangles, each new texture operation, the
+  viewport's volume, a square lit by a viewport's light, and vertices by
+  each way of giving them. Decoded blocks are checked against values worked
+  out by hand. A scene of 36 random triangles, stencilled, blended, in two
+  stages, compressed and bump mapped, is the same on one thread and on
+  several, and on the GPU at most a 565 step apart (on Mesa's software
+  Vulkan, the same to the pixel).
 
 - `testDirectX` in `tests/common/windows.cpp` (`common.unit.windows`) checks these, called through
   the vtables: a clear, a Gouraud triangle, the depth test, a textured
@@ -299,9 +417,27 @@ use.
   and a device made on a surface, with its descriptions, texture formats
   and render states.
 
+- `common.unit.directdraw` (`tests/common/directdraw.cpp`) checks surfaces
+  listed, duplicated, clipped, in the program's memory and with its data,
+  the answers about overlays and mode tests, clip planes, and picking;
+  and 8-bit surfaces: the Ramp device's shades, highlight and textures,
+  the RGB one's colours, the entries left alone, and which devices are
+  listed.
+
+- `testInputObjects` checks the objects listed, and what neither device has.
 - `testInput` checks DirectInput's mouse (its state, its movement since
   the last read, its buffer) and keyboard.
-- **Confidence:** published unless marked.
+- **Confidence:** published unless marked. Inferred, with no game or
+  original run to check them against:
+  - attenuation before Direct3D 7, from Microsoft's note in its
+    `D3DLIGHT7` page that an att1 of 1 alone falls evenly to nothing at
+    the range;
+  - vertices with normals staying unlit when no light material is set;
+  - a parallel point light as a directional one, from the light to the
+    object's origin;
+  - DXT mixes rounded to the nearest;
+  - `StartModeTest` and `EvaluateMode` answering that the test is finished;
+  - a pick record's offset counted from the buffer's start.
 
 ## Used by
 

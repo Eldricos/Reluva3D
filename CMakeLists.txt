@@ -166,6 +166,14 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/jit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_more.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/directdraw.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/retained_mode.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/directsound.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/x_file.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/directx6.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/opengl.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/glu.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/media_libraries.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/indeo.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mdec.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/fourxm.cpp
@@ -180,12 +188,25 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/area.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/drives.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mixer.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/general_midi.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/acm.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/mci.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/directmusic_objects.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/directshow.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/a3d.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/avi_file.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/video_compression.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/frame_decoder.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/wing.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/dciman.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/midi_out.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/ea_audio.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/prologic.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_boards.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/glide_gpu.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/glide_process.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sockets.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sdl_controller.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/input_actions.cpp
@@ -203,9 +224,9 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
-        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
-        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
+        unit.jit unit.windows unit.windows_more unit.media_libraries unit.directx6 unit.opengl unit.glu unit.directdraw unit.retained_mode unit.directsound unit.x_file unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.midi unit.general_midi unit.midi_out unit.directmusic_objects unit.directshow unit.a3d unit.wing unit.avi_file unit.video_compression unit.frame_decoder unit.dciman unit.mci unit.acm unit.ea_audio unit.prologic
+        unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.glide_process unit.sockets unit.sdl_controller unit.input_actions
+        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools

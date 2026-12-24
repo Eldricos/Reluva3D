@@ -82,8 +82,8 @@ blocks, then keep (third value - 44) / (2 x channels) samples.
 
 `SndArchive` (`src/engines/botf/formats/snd_archive.cpp`) reads both
 layouts. WAV entries go through the common WAV reader
-(`src/audio/wav.cpp`), and the bare IMA ADPCM through its
-`decodeImaAdpcm` at 22,050 Hz. `src/engines/botf/game_files.cpp` finds
+(`src/audio/wav.cpp`), and the bare IMA ADPCM through
+`decodeImaAdpcm` (`src/audio/adpcm.cpp`) at 22,050 Hz. `src/engines/botf/game_files.cpp` finds
 `music.snd` on the CD or copied beside the game. reluva-viewer's Birth of
 the Federation Sounds page plays the effects, speech and music pieces, and
 `reluva-tool botf snd-list <file.snd> [-m] [-r rate] [output folder]` lists

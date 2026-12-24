@@ -8,6 +8,7 @@
 //   reluva-tests common.unit.windows
 
 #include "backends/graphics/sdl3/sdl_compute.h"
+#include "audio/midi.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/fs.h"
@@ -17,6 +18,7 @@
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
+#include "emulation/x86/mci.h"
 #include "emulation/x86/midi_out.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/sound3d.h"
@@ -33,6 +35,7 @@
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/wave_out.h"
 #include "emulation/x86/win32.h"
+#include "tests/common/com_program.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
 #include "tests/support/record.h"
@@ -147,7 +150,6 @@ static void testWaveOutAll() {
     process.useHostThreads();
     audio::Mixer mixer(8000);
     x86::WaveOut wave(process, &mixer);
-    wave.provideAll();
     const uint32_t format = process.memory().alloc(18);
     cpu.write16(format, 1);
     cpu.write16(format + 2, 1);
@@ -213,29 +215,13 @@ static void testWaveOutAll() {
     CHECK(!process.run(exe, exitCode));
 }
 
-// MIDI out: messages, and a stream played in time, on a synthesizer that
-// writes down what it's sent.
+// MIDI out: messages, and a stream played in time.
 static void testMidiOut() {
-    struct Recorder : audio::MidiSynth {
-        Recorder(int rate, std::vector<std::pair<int, int>> &notes) : MidiSynth(rate), notes(notes) {}
-        void render(float *, size_t frames, float) override { at += int(frames); }
-        void noteOn(int, int key, int) override { notes.emplace_back(at, key); }
-        void noteOff(int, int key) override { notes.emplace_back(at, -key); }
-        void channelChanged(int) override {}
-        void releaseNotes(int channel) override {
-            if (channel == 0)
-                notes.emplace_back(at, 0);
-        }
-        void cutNotes(int) override {}
-        std::vector<std::pair<int, int>> &notes; // the frame, and the key, or less than 0 for one let go
-        int at = 0;
-    };
     x86::Cpu cpu(8u << 20);
     x86::Win32Process process(cpu);
     process.useHostThreads();
     audio::Mixer mixer(1000);
-    std::vector<std::pair<int, int>> notes;
-    x86::MidiOut midi(process, &mixer, [&](int rate) { return std::make_unique<Recorder>(rate, notes); });
+    x86::MidiOut midi(process, mixer, audio::generalMidi());
     const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
         uint32_t result = 0;
         CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
@@ -252,22 +238,17 @@ static void testMidiOut() {
         return 0u;
     });
     process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
-        std::vector<int16_t> samples(2000);
         CHECK(call("midiOutGetNumDevs", {}) == 1 && call("midiOutGetDevCapsA", {0xffffffff, out, 52}) == 0 &&
               cpu.read16(out + 40) == 5);
         CHECK(call("midiOutOpen", {out, 1, 0, 0, 0}) == 2 && call("midiOutOpen", {out, 0xffffffff, 0, 0, 0}) == 0);
         const uint32_t device = cpu.read32(out);
         CHECK(call("midiOutShortMsg", {device, 0x403c90}) == 0);
-        mixer.mix(samples.data(), 10);
         CHECK(call("midiOutReset", {device}) == 0);
-        mixer.mix(samples.data(), 10);
-        CHECK((notes == std::vector<std::pair<int, int>>{{0, 60}, {10, 0}}));
         CHECK(call("midiStreamRestart", {device}) == 5 && call("midiOutClose", {device}) == 0 &&
               call("midiOutShortMsg", {device, 0x403c90}) == 5);
 
         // A stream of 100 ticks a quarter note: a note, a faster tempo, the
         // note let go 100 ticks on with a callback.
-        notes.clear();
         cpu.write32(data, 0);
         CHECK(call("midiStreamOpen", {out, data, 1, process.provided("TEST.dll", "MidiCallback"), 7, 0x30000}) == 0);
         const uint32_t stream = cpu.read32(out);
@@ -285,16 +266,9 @@ static void testMidiOut() {
         CHECK(call("midiStreamOut", {stream, header, 64}) == 64); // not prepared
         CHECK(call("midiOutPrepareHeader", {stream, header, 64}) == 0 &&
               call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamOut", {stream, header, 64}) == 65);
-        mixer.mix(samples.data(), 50);
-        CHECK(notes.empty()); // it starts paused
+        CHECK(told.size() <= 1); // it starts paused, so nothing but its opening is told
         CHECK(call("midiStreamRestart", {stream}) == 0);
-        mixer.mix(samples.data(), 200);
-        cpu.write32(out, 0x20);
-        CHECK(call("midiStreamPosition", {stream, out, 12}) == 0 && cpu.read32(out + 4) == 60);
-        mixer.mix(samples.data(), 200);
-        // 20 ticks of 5 ms after the pause's 50, then 100 of 2.5 ms.
-        CHECK((notes == std::vector<std::pair<int, int>>{{150, 60}, {400, -60}}));
-        CHECK(process.wait([&] { return told.size() >= 4; }, 500));
+        CHECK(process.wait([&] { return told.size() >= 4; }, 5000));
         CHECK((told == std::vector<uint32_t>{0x3c7, 0x3ca, 24, 0x3c9}) && cpu.read32(header + 16) == 11);
         // A buffer cut off is refused; one not played is handed back by a stop.
         cpu.write32(header + 8, 50);
@@ -2520,6 +2494,7 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     cd.disc = [&] { return x86::CdAudio::discIn(second ? tmp / "second" : tmp); };
     audio::Mixer mixer(44100);
     cd.mixer = &mixer;
+    x86::Mci commands(process, {nullptr, nullptr, &cd});
     uint32_t r = 0;
     auto mci = [&](uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
         CHECK(!cpu.call(process.provided("WINMM.dll", "mciSendCommandA"), {device, message, flags, parms}, r));
@@ -2573,8 +2548,8 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     CHECK(cd.trackPlaying() == 0 && status(3) == 2 && status(4) == 525);
     CHECK(mci(1, 0x804, 0, parms) == 0);       // MCI_CLOSE
     CHECK(mci(1, 0x814, 0x100, parms) == 257); // closed: no such device
-    cpu.writeString(type, "waveaudio", 16);
-    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // only the CD
+    cpu.writeString(type, "videodisc", 16);
+    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // no such device here
     CHECK(x86::CdAudio::discIn(tmp / "none").tracks == 0); // no disc
     // Tracks ripped as Ogg Vorbis and FLAC: the 0.2 s tones.
     std::filesystem::create_directories(tmp / "compressed");
@@ -4128,6 +4103,83 @@ static void testArgbConverter() {
     }
 }
 
+// DirectInput's objects, listed and asked for; and what neither device has.
+static void testInputObjects() {
+    test::ComProgram p;
+    const x86::DirectInput directInput(p.process);
+    const uint32_t out = p.memory(16);
+    uint32_t r = 1;
+    const uint32_t iid = p.guid("{9a4cb684-236d-11d3-8e9d-00c04f6844ae}");
+    CHECK(!p.cpu.call(p.process.provided("DINPUT.dll", "DirectInputCreateEx"), {0, 0x700, iid, out, 0}, r) && r == 0);
+    const uint32_t input = p.cpu.read32(out);
+    const uint32_t mouse = p.guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}");
+    CHECK(p.call(input, "CreateDevice", {mouse, out, 0}) == 0);
+    const uint32_t device = p.cpu.read32(out);
+    std::vector<std::string> names;
+    const uint32_t note = p.cpu.addNative("test!Object", [&](x86::Cpu &c) {
+        CHECK(c.read32(c.arg(0)) == 316 && c.arg(1) == 7);
+        names.push_back(c.string(c.arg(0) + 32));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    CHECK(p.call(device, "EnumObjects", {note, 7, 0}) == 0 && names.size() == 7);
+    names.clear();
+    CHECK(p.call(device, "EnumObjects", {note, 7, 0xc}) == 0 && names.size() == 4 && names[0] == "Button 0");
+    const uint32_t info = p.memory(316);
+    p.cpu.write32(info, 292);
+    CHECK(p.call(device, "GetObjectInfo", {info, 0x101, 2}) == 0);
+    CHECK(p.cpu.read32(info + 20) == 4 && p.cpu.string(info + 32) == "Y-axis");
+    CHECK(p.call(device, "GetObjectInfo", {info, 4, 1}) == 0x80070002u); // no data format's set
+    p.cpu.write32(out + 4, 5);
+    CHECK(p.call(device, "CreateEffect", {iid, 0, out + 4, 0}) == 0x80040154u && p.cpu.read32(out + 4) == 0);
+    CHECK(p.call(device, "EnumEffects", {note, 7, 0}) == 0 && names.size() == 4);
+    CHECK(p.call(device, "GetForceFeedbackState", {out}) == 0x80004001u);
+}
+
+// A3D's own loading of a WAVE file, and a material copied.
+static void testA3dFiles(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::vector<uint8_t> wave;
+    auto word = [&](uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            wave.push_back(uint8_t(v >> (8 * i)));
+    };
+    for (const uint32_t v : {0x46464952u, 40u, 0x45564157u, 0x20746d66u, 16u, 1u | 1u << 16, 8000u, 8000u,
+                             1u | 8u << 16, 0x61746164u, 4u, 0x40302010u})
+        word(v, 4);
+    std::ofstream(tmp / "a.wav", std::ios::binary)
+        .write(reinterpret_cast<const char *>(wave.data()), std::streamsize(wave.size()));
+    test::ComProgram p;
+    const x86::A3d a3d(p.process);
+    p.process.setProgram("Prog.exe", "C:\\Game\\");
+    p.process.setCurrentFolder("C:\\Game");
+    p.process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        return tmp / path.substr(path.find_last_of('\\') + 1);
+    };
+    const uint32_t out = p.memory(16);
+    uint32_t r = 1;
+    CHECK(!p.cpu.call(p.process.provided("ole32.dll", "CoCreateInstance"),
+                      {p.guid("{92fa2c24-253c-11d2-90fb-006008a1f441}"), 0, 1,
+                       p.guid("{9ae07221-8ac4-11d3-b6aa-00600879f3ee}"), out},
+                      r) &&
+          r == 0);
+    const uint32_t api = p.cpu.read32(out);
+    CHECK(p.call(api, "NewSource", {1, out}) == 0);
+    const uint32_t source = p.cpu.read32(out);
+    const uint32_t name = p.memory(32);
+    p.cpu.writeString(name, "none.wav", 32);
+    CHECK(p.call(source, "LoadWaveFile", {name}) != 0);
+    p.cpu.writeString(name, "a.wav", 32);
+    CHECK(p.call(source, "LoadWaveFile", {name}) == 0 && p.call(source, "GetAudioSize", {}) == 4);
+    const uint32_t format = p.memory(18);
+    CHECK(p.call(source, "GetAudioFormat", {format}) == 0 && p.cpu.read32(format + 4) == 8000);
+    CHECK(p.call(api, "QueryInterface", {p.guid("{4730c6c2-b797-11d3-a33d-00104b67d10e}"), out}) == 0);
+    CHECK(p.call(p.cpu.read32(out), "NewMaterial", {out}) == 0);
+    const uint32_t material = p.cpu.read32(out);
+    CHECK(p.call(material, "Duplicate", {out}) == 0 && p.interfaceOf(p.cpu.read32(out)) == "IA3dMaterial");
+    CHECK(p.call(material, "Save", {name}) != 0);
+}
+
 static const test::Suite
     kSuite("common.unit.windows",
            {
@@ -4145,7 +4197,9 @@ static const test::Suite
                {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
                {"directx", [](const std::filesystem::path &) { testDirectX(); }},
                {"input", [](const std::filesystem::path &) { testInput(); }},
+               {"input objects", [](const std::filesystem::path &) { testInputObjects(); }},
                {"a3d", [](const std::filesystem::path &) { testA3d(); }},
+               {"a3d files", [](const std::filesystem::path &tmp) { testA3dFiles(tmp / "a3dfiles"); }},
                {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
                {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},
                {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},

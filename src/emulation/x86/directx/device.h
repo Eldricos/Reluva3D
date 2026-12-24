@@ -16,7 +16,9 @@
 #endif
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
+#include <string_view>
 #include <unordered_map>
 #include <vector>
 
@@ -39,7 +41,9 @@ struct Color {
 
 /** A D3DLIGHT7, and whether it's on. */
 struct Light {
-    uint32_t type = 3; // POINT 1, SPOT 2, DIRECTIONAL 3
+    // POINT 1, SPOT 2, DIRECTIONAL 3, and before Direct3D 7 PARALLELPOINT 4
+    // (directional, from the light to the object's origin), GLSPOT 5.
+    uint32_t type = 3;
     Color diffuse;
     Color specular;
     Color ambient;
@@ -53,6 +57,9 @@ struct Light {
     float theta = 0;
     float phi = 0;
     bool enabled = false;
+    // Direct3D 1 to 3's attenuation: with d the distance left to the range,
+    // 1 at the light and 0 at the range, att0 + att1 d + att2 d², at most 1.
+    bool attenuationByRange = false;
     bool attenuationAtMostOne = false; // Retained Mode's lights: never brighter for it
 };
 
@@ -100,6 +107,7 @@ struct DecodedTexture {
 
 class Device;
 class GpuRaster;
+class LegacyViewport;
 struct VertexLayout;
 
 /** A D3DVIEWPORT7: the area drawn to, in pixels, and the depths it maps z to. */
@@ -122,6 +130,8 @@ struct TriangleSetup {
     bool projected = false; // the vertices came transformed (XYZRHW)
     bool flat = false;      // flat shaded: the first vertex's colours
     uint32_t cull = 1;      // D3DCULL: 1 none, 2 clockwise, 3 counter-clockwise
+    // Planes to clip to besides the view volume's, in clip space.
+    std::vector<std::array<float, 4>> planes;
 
     /** A clip-space vertex on the screen: x, y, z and 1/w. */
     ClipVertex project(const ClipVertex &v) const;
@@ -156,11 +166,24 @@ struct Draw {
         uint32_t magFilter;
         uint32_t minFilter;
         uint32_t mipFilter;
+        // Bump mapping (D3DTOP_BUMPENVMAP): the matrix (00, 01, 10, 11) its
+        // du and dv go through, and what its luminance does.
+        float bump[4];
+        float luminanceScale;
+        float luminanceOffset;
         // For the quick path (PixelConfig::simpleStages): the arguments as
         // sources (0 diffuse, 1 current, 2 texture, 3 factor, 4 specular),
         // and whether the texture is one.
         uint8_t source[4];
         bool usesTexture;
+        // OpenGL's (OpenGL's environments blend three arguments): the third
+        // argument, a constant of the stage's own (argument 6), and what the
+        // results are multiplied by.
+        uint32_t colorArg0 = 1;
+        uint32_t alphaArg0 = 1;
+        Color constant;
+        float colorScale = 1;
+        float alphaScale = 1;
     };
     /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
@@ -193,6 +216,24 @@ struct Draw {
         double zMax = 0;
         uint32_t zBytes = 0;
         uint32_t zMask = 0;
+        // The stencil beside the Z in the depth buffer's pixels, tested and
+        // written with `stencil`; else kept as it is.
+        bool stencil = false;
+        uint32_t stencilMask = 0; // 0: the buffer has none
+        uint32_t stencilShift = 0;
+        uint32_t stencilFail = 0;
+        uint32_t stencilZFail = 0;
+        uint32_t stencilPass = 0;
+        uint32_t stencilFunc = 0;
+        uint32_t stencilRef = 0;
+        uint32_t stencilRead = 0;
+        uint32_t stencilWrite = 0;
+        // OpenGL's: the target's bits left as they are (its colour mask), its
+        // logic operation (GL_CLEAR's 0 to GL_SET's 15; -1 for none), and its
+        // polygon stipple, 32 rows from the top of the target.
+        uint32_t keep = 0;
+        int logicOp = -1;
+        std::shared_ptr<const std::array<uint32_t, 32>> stipple;
         // Where the target and the depth buffer are, for this draw.
         uint8_t *targetAt = nullptr;
         uint8_t *depthAt = nullptr;
@@ -203,6 +244,10 @@ struct Draw {
         int depthHeight = 0;
         int depthPitch = 0;
         uint32_t targetBytes = 0;
+        /** Sets where `color` and `z` (or null) are, and their formats, within `memory`. */
+        void setSurfaces(uint8_t *memory, const Surface &color, const Surface *z);
+        /** Finds whether the first `stages` stages can go the quick way. */
+        void findQuickStages(int stages);
     };
     /**
      * A stage's texture as it's sampled for the triangle being drawn (its
@@ -240,6 +285,10 @@ struct Draw {
     Viewport viewport;
     std::shared_ptr<Surface> target;
     std::shared_ptr<Surface> depth;
+    std::shared_ptr<Palette> palette; // an 8-bit target's
+    std::shared_ptr<const NearestColors> nearest;
+    // What `bound` points to, where it isn't the device's own: kept while the draw waits.
+    std::vector<std::shared_ptr<const DecodedTexture>> held;
 
     /**
      * Fills a projected triangle, within the viewport and the target: the
@@ -256,11 +305,19 @@ struct Draw {
     void prepareSamplers(Raster &r) const;
 
 private:
-    bool depthTest(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew) const;
-    void shade(const Raster &r, int x, int y, float z, float eyeW, const float *attributes, uint8_t *zAt,
-               uint32_t zNew) const;
-    void finish(int x, int y, float z, float eyeW, const float *attributes, Color current, uint8_t *zAt,
-                uint32_t zNew) const;
+    // A pixel's place in the depth buffer, and what goes there if it's drawn.
+    struct Depth {
+        uint8_t *at = nullptr; // nothing to write if null
+        uint32_t value = 0;
+        // Failed the stencil or depth test: only `value` is written, and only
+        // if the pixel is there at all (the colour key, the alpha test).
+        bool hidden = false;
+    };
+    bool depthTest(int x, int y, float z, Depth &out) const;
+    void shade(const Raster &r, int x, int y, float z, float eyeW, const float *attributes,
+               const Depth &depthHere) const;
+    void finish(int x, int y, float z, float eyeW, const float *attributes, Color current,
+                const Depth &depthHere) const;
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
@@ -280,7 +337,16 @@ private:
 
 struct DrawQueue;
 
-/** An IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
+/** A colour's brightness, as the Ramp device takes a light's. */
+float greyOf(const Color &c);
+
+/** Render states' numbers that more than one file here uses. */
+///@{
+constexpr uint32_t kRsTextureMapBlend = 21;
+constexpr uint32_t kRsAmbient = 139;
+///@}
+
+/** An IDirect3DVertexBuffer or IDirect3DVertexBuffer7: `count` vertices of the `fvf` layout, in the process's memory. */
 class VertexBuffer : public ComObject {
 public:
     uint32_t fvf = 0;
@@ -319,6 +385,33 @@ public:
      * them; so lights adding up past white don't wash a colour out.
      */
     bool lightsAtMostWhite = false;
+    /**
+     * The Ramp device's (the monochromatic lighting model): lights are grey,
+     * a vertex has a shade, 0 to 1, and its material's ramp a colour for
+     * each. The material's own is used if `rampMaterial`; else white's.
+     */
+    ///@{
+    bool ramp = false;
+    bool rampMaterial = false;
+    uint32_t rampShades = 0; // the material's dwRampSize
+    ///@}
+    /** A colour (0xAARRGGBB) as the target has it: with a palette, its nearest entry. */
+    uint32_t targetValue(uint32_t color) const;
+    /**
+     * Direct3D 1 to 3's viewports: those added, the one drawn through
+     * (Direct3D 2 and 3), and the part of the volume it shows, applied after
+     * projection.
+     */
+    ///@{
+    std::vector<std::shared_ptr<LegacyViewport>> viewports;
+    std::shared_ptr<LegacyViewport> currentViewport;
+    Matrix clipVolume = identity();
+    ///@}
+    /** The program's own clip planes, in the world, each used while its bit of CLIPPLANEENABLE is on. */
+    ///@{
+    static constexpr size_t kClipPlanes = 6;
+    std::array<std::array<float, 4>, kClipPlanes> clipPlanes{};
+    ///@}
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
@@ -355,8 +448,39 @@ public:
     uint64_t drawsQueued();
     void finishDrawsThrough(uint64_t count);
     ///@}
-    /** IDirect3DDevice2's own methods (d3d5.cpp); nothing for those it shares with IDirect3DDevice7. */
-    std::optional<uint32_t> invoke2(std::string_view method, Cpu &c) const;
+    /** IDirect3DDevice2's and 3's own methods (d3d6.cpp); nothing for those they share with IDirect3DDevice7. */
+    std::optional<uint32_t> invokeLegacy(const ComInterface &iface, std::string_view method, Cpu &c);
+    /**
+     * SetRenderState before Direct3D 7: the states texture stages replaced
+     * (the texture by its handle, how it's blended, filtered and wrapped)
+     * go to the first stage.
+     */
+    void setLegacyState(uint32_t state, uint32_t value);
+    /** EnumTextureFormats before Direct3D 3: each format given to the program's `callback` in a DDSURFACEDESC. */
+    void enumLegacyFormats(uint32_t callback, uint32_t context) const;
+    /**
+     * The nearest of a triangle's pixels at x, y of the target, its corners
+     * `fvf` vertices: how near (0 to 1), or nothing if it isn't there.
+     */
+    std::optional<float> depthAt(uint32_t fvf, const uint8_t *vertices, uint32_t stride,
+                                 const std::array<uint32_t, 3> &corners, int x, int y);
+    /** A point of the program's, in clip space (its colours and coordinates aren't set). */
+    ClipVertex transformed(float x, float y, float z) const;
+    /** Where a clip-space vertex is on the screen: x, y, z and 1/w. */
+    ClipVertex project(const ClipVertex &v) const;
+    /**
+     * DrawPrimitiveStrided's vertices (a D3DDRAWPRIMITIVESTRIDEDDATA at
+     * `data`) put together in `out` as `fvf` lays them out.
+     * @return False if any is outside memory.
+     */
+    static bool readStrided(Cpu &c, uint32_t fvf, uint32_t data, uint32_t count, std::vector<uint8_t> &out);
+    /**
+     * IDirect3DVertexBuffer's ProcessVertices: vertices transformed, and lit
+     * if `operations` (D3DVOP_) says so, into `to` from its `first`. A
+     * vertex behind the viewer isn't clipped when it's drawn later.
+     */
+    uint32_t processVertices(VertexBuffer &to, uint32_t first, uint32_t count, uint32_t fvf, const uint8_t *vertices,
+                             uint32_t stride, uint32_t operations);
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
@@ -370,12 +494,13 @@ public:
     void drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride, uint32_t vertexCount,
                       const std::vector<uint32_t> *indices);
     /**
-     * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1)
-     * and the Z buffer to `z` (0 to 1, flag 2), within the viewport.
+     * IDirect3DDevice7::Clear: the target to `color` (0xAARRGGBB, flag 1),
+     * the Z buffer to `z` (0 to 1, flag 2) and its stencil to `stencil`
+     * (flag 4), within the viewport.
      * @param rects `count` D3DRECTs in the program's memory, clipped to the
      *        viewport; 0 for the whole viewport.
      */
-    void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z);
+    void clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t color, float z, uint32_t stencil);
     /**
      * Work on the target's pixels done in turn with the draws, on their
      * threads: `rows(band, bands)` does the rows a thread draws (groups of
@@ -384,12 +509,40 @@ public:
      * @param area The pixels it comes to, roughly.
      */
     void queueRows(std::function<void(int band, int bands)> rows, double area);
+    /**
+     * Draws a draw of the caller's own, its triangles projected and culled,
+     * in turn with the device's: for a library with a pipeline of its own
+     * (OpenGL's). What it holds isn't changed until finishQueue().
+     */
+    void submit(Draw draw, std::vector<std::array<ClipVertex, 3>> triangles);
     /** EndScene: with DirectX::SceneCapture::kAlso, the scene kept gets the picture drawn. */
     void endScene();
     /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */
     void depthFilled(uint32_t value);
 
 private:
+    // Begin's to End's vertices (Direct3D 2 and 3).
+    struct Begun {
+        uint32_t primitive = 0;
+        uint32_t fvf = 0;
+        uint32_t flags = 0;
+        bool indexed = false;
+        std::vector<uint8_t> vertices;
+        std::vector<uint32_t> indices;
+    };
+    std::optional<Begun> _begun;
+    std::array<uint32_t, 9> _lightStates{0, 0, 0, 0, 0, 0, 0, 0, 1}; // D3DLIGHTSTATE_; COLORVERTEX on
+    const LegacyViewport *_viewportUsed = nullptr;                   // as last taken by prepareLegacyDraw
+    uint64_t _viewportChanges = 0;
+    void setLegacyBlend(uint32_t value);
+    void prepareLegacyDraw(uint32_t fvf, uint32_t flags);
+    std::optional<uint32_t> invokeLegacyDraw(std::string_view method, bool third, Cpu &c);
+    std::optional<uint32_t> invokeImmediate(std::string_view method, bool third, Cpu &c);
+    uint32_t drawStrided(Cpu &c, bool indexed);
+    uint32_t sphereVisibility(Cpu &c, bool legacy) const;
+    Matrix worldToClip() const;
+    std::vector<std::array<float, 4>> _clipPlanes; // in clip space, for this draw
+    void setClipPlanes();
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();
@@ -404,7 +557,6 @@ private:
     void triangle(const ClipVertex &a, const ClipVertex &b, const ClipVertex &c);
     void line(const ClipVertex &a, const ClipVertex &b);
     void point(const ClipVertex &a);
-    ClipVertex project(const ClipVertex &v) const;
     TriangleSetup setup() const;
     GpuRaster *gpu() const;                // with DirectX::DrawThreads::kGpu, if there's a GPU
     DirectX::DrawThreads drawMode() const; // DirectX::drawThreads, kGpu only if there's a GPU
@@ -426,6 +578,19 @@ private:
     using PixelConfig = Draw::PixelConfig;
     using StageConfig = Draw::StageConfig;
     PixelConfig _cfg;
+    // An 8-bit target's palette, and which entry each colour gets: taken
+    // for a draw, once the palette has the colours it needs.
+    std::shared_ptr<Palette> _palette;
+    std::shared_ptr<const NearestColors> _nearest;
+    void takePalette();
+    std::shared_ptr<Palette> targetPalette() const;
+    // Whether the texture's colours are drawn as they are, by its blend.
+    bool copiesTexture() const;
+    // A shade's colour in the ramp: what a texture is lit by, and what's
+    // added for its highlight.
+    std::pair<Color, Color> rampAt(float shade) const;
+    // Whether the ramp's last quarter is the highlight's.
+    bool rampSpecular() const;
     void configure();
 };
 
@@ -452,7 +617,14 @@ struct VertexLayout {
  * Writes the D3DDEVICEDESC7 at `p` for the device `iid` names: the same
  * for each, but the hardware one (kIidHalDevice) says it's hardware.
  */
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid);
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats);
+/** What a device says of its stencil and its texture operations (D3DSTENCILCAPS_, D3DTEXOPCAPS_). */
+///@{
+uint32_t stencilCaps(DirectX::Formats formats);
+uint32_t textureOpCaps(DirectX::Formats formats);
+///@}
+/** SwapTextureHandles: the textures at two pointers take each other's D3DTEXTUREHANDLE. */
+void swapTextureHandles(DirectX::State &s, uint32_t first, uint32_t second);
 /** Writes the D3DPRIMCAPS (56 bytes) every device offers for lines and triangles at `p`. */
 void writePrimCaps(Cpu &c, uint32_t p);
 

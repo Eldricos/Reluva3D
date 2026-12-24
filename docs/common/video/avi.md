@@ -5,9 +5,11 @@
 `src/video/avi.{h,cpp}` (`reluva::avi::Decoder`) reads Microsoft's AVI container
 far enough to play a movie: the first video stream's frames and the first
 audio stream's sound. `makeWindowsDecoder` (`src/video/frame_decoder.h`)
-gives it the decoder for the frames' codec; for a codec there's none for it
-hands out each frame's bytes (`readFrame`), which is how the Indeo 5 movie
-player (`video/movie.h`) uses it. The layout is Microsoft's published
+gives it the [decoder](frame-decoder.md) for the frames' codec; for a codec
+there's none for it hands out each frame's bytes (`readFrame`) and their
+format (`frameFormat`), which is how the Indeo 5 movie player
+(`video/movie.h`) uses it, and every film in a program's own windows
+(`src/emulation/x86/avi_movie.h`). The layout is Microsoft's published
 RIFF/AVI format.
 
 ## What Reluva supports

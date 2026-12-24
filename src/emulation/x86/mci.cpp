@@ -43,7 +43,21 @@ uint32_t typeNamed(const std::string &name) {
     return 0;
 }
 
+uint32_t typeOfFile(const std::string &file) {
+    const size_t dot = file.rfind('.');
+    const std::string extension = dot == std::string::npos ? std::string() : lower(file.substr(dot + 1));
+    for (const Kind &k : kKinds)
+        if (extension == k.extension)
+            return k.type;
+    return 0;
+}
+
 } // namespace
+
+uint32_t typeOf(const std::string &name) {
+    const uint32_t type = typeNamed(lower(name.substr(0, name.find('!'))));
+    return type ? type : typeOfFile(name);
+}
 
 const char *errorText(uint32_t error) {
     static const std::map<uint32_t, const char *> kTexts = {
@@ -75,6 +89,7 @@ const char *errorText(uint32_t error) {
         {kErrInvalidFile, "The device can't play the file."},
         {kErrNullParameters, "The command's parameters weren't given."},
         {kErrNotifyAutoOpen, "A device opened by the command itself can't notify."},
+        {kErrIllegalAutoOpen, "The device has to be opened before that command."},
         {kErrFileRequired, "The device needs a file's name."},
         {kErrNoWindow, "The device has no window."},
     };
@@ -83,13 +98,13 @@ const char *errorText(uint32_t error) {
 }
 
 uint32_t State::numberOf(const std::string &name) const {
-    const std::string key = lower(name);
-    return key == "all" ? kAllDevices : find(key);
+    return lower(name) == "all" ? kAllDevices : find(name);
 }
 
 uint32_t State::find(const std::string &name) const {
+    const std::string key = lower(name);
     for (const auto &[id, entry] : _entries)
-        if (entry.name == name)
+        if (lower(entry.name) == key)
             return id;
     return 0;
 }
@@ -126,21 +141,20 @@ uint32_t State::open(uint32_t flags, uint32_t parameters) {
     }
     if (!type && kind.empty() && !file.empty()) {
         const size_t dot = file.rfind('.');
-        const std::string extension = dot == std::string::npos ? std::string() : lower(file.substr(dot + 1));
-        if (extension.empty())
+        if (dot == std::string::npos || dot + 1 == file.size())
             return kErrDeviceName;
-        const auto *const k = std::find_if(std::begin(kKinds), std::end(kKinds),
-                                           [&](const Kind &each) { return extension == each.extension; });
-        if (k == std::end(kKinds))
+        type = typeOfFile(file);
+        if (!type)
             return kErrExtension;
-        type = k->type;
-        kind = k->name;
+        for (const Kind &k : kKinds)
+            if (k.type == type && kind.empty())
+                kind = k.name;
     }
     if (!_host.offers(type))
         return kErrDeviceName;
 
     const bool cd = type == kCdAudio;
-    std::string name = lower(flags & kOpenAlias ? text(16) : cd || file.empty() ? kind : file);
+    std::string name = flags & kOpenAlias ? text(16) : cd || file.empty() ? kind : file;
     if (find(name)) {
         if (flags & kOpenAlias)
             return kErrDuplicateAlias;
@@ -281,6 +295,8 @@ uint32_t State::command(uint32_t id, uint32_t message, uint32_t flags, uint32_t 
         tell(id, found->second, kSuccessful);
 
     const std::shared_ptr<Device> device = found->second.device;
+    const bool wasPlaying = device->mode() == kPlaying;
+    const double end = device->end();
     if (const uint32_t error = device->command(message, flags, parameters))
         return error;
     // The command may have run the program, which may have closed it.
@@ -288,8 +304,10 @@ uint32_t State::command(uint32_t id, uint32_t message, uint32_t flags, uint32_t 
     if (still == _entries.end())
         return 0;
     Entry &entry = still->second;
-    if (message == kPlay || message == kStop || message == kSeek)
-        tell(id, entry, message == kPlay && window ? kSuperseded : kAborted);
+    // What was waited for still comes when it plays on to the same end.
+    const bool sameEnd = message == kPlay && wasPlaying && device->mode() == kPlaying && device->end() == end;
+    if (!sameEnd && (message == kPlay || message == kStop || message == kSeek))
+        tell(id, entry, kAborted);
     if (window) {
         if (message == kPlay || (message == kResume && device->mode() == kPlaying)) {
             tell(id, entry, kSuperseded);
@@ -312,6 +330,16 @@ bool State::due() const {
 
 bool State::isExpecting() const {
     return std::ranges::any_of(_entries, [](const auto &each) { return each.second.notify || each.second.closeAtEnd; });
+}
+
+void State::uncovered(uint32_t window) {
+    for (const auto &[id, entry] : _entries)
+        entry.device->uncovered(window);
+}
+
+void State::volumeChanged() {
+    for (const auto &[id, entry] : _entries)
+        entry.device->volumeChanged();
 }
 
 void State::update() {

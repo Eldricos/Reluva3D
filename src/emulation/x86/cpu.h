@@ -95,12 +95,17 @@ public:
     static constexpr uint32_t OF = 1u << 11;
     static constexpr uint32_t kPageSize = 4096;
 
+    /** How many native functions there's room for, unless it's asked for otherwise. */
+    static constexpr uint32_t kUsualNatives = 4096;
+
     /**
      * `memorySize` bytes of memory (a multiple of 4096), the top of it the
      * natives' reserved range (nativeBase()). The environment variable
      * RELUVA_NO_JIT, set, turns jitOn off.
+     * @param maxNatives How many functions addNative() has room for. The
+     *        range is that much larger, and the program's memory smaller.
      */
-    explicit Cpu(uint32_t memorySize);
+    explicit Cpu(uint32_t memorySize, uint32_t maxNatives = kUsualNatives);
     ~Cpu();
 
     // Memory.
@@ -239,7 +244,7 @@ public:
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
      * @param name For logs, nativeName() and setWritesTracked().
-     * @return 0 if the range is full (4096 natives).
+     * @return 0, with a warning, if the range is full.
      */
     uint32_t addNative(std::string name, Native fn);
     /**
@@ -494,9 +499,9 @@ private:
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
+    const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
-    static constexpr uint32_t kMaxNatives = 4096;
     uint32_t _instructionStart = 0;
     uint64_t _executed = 0;
     uint64_t _limit = 0;

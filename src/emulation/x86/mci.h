@@ -7,9 +7,14 @@
 
 #include <memory>
 
+namespace reluva::audio {
+class MidiInstruments;
+} // namespace reluva::audio
+
 namespace reluva::x86 {
 
 class CdAudio;
+class SoundLines;
 class Win32Process;
 
 namespace mci {
@@ -34,6 +39,13 @@ public:
         audio::Mixer *mixer = nullptr;          // none: silence, in the same time
         audio::MidiPlayer::MakeSynth makeSynth; // none: the FM one
         CdAudio *cdAudio = nullptr;             // made before, for the same process; none: no such device
+        audio::Mixer *midiMixer = nullptr;      // where MIDI files go; none: `mixer`
+        // What they're played on, in makeSynth's place, if given.
+        std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
+        std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: its own
+        // Whether the PC has anything to play them on: without, there's no such device.
+        bool waveAudio = true;
+        bool sequencer = true;
     };
     /** Provides the functions to `process`; it and what the options name have to outlive their use. */
     Mci(Win32Process &process, Options options);
