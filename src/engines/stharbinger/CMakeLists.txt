@@ -13,6 +13,7 @@ reluva_add_engine(stharbinger
         harbinger.cpp
         content.cpp
         platform.cpp
+        translation.cpp
         formats/archive.cpp
         formats/audio.cpp
         formats/dialogue.cpp
@@ -58,9 +59,10 @@ reluva_add_engine_tests(stharbinger
         ${tests}/unit/formats.cpp
         ${tests}/unit/game.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.game unit.content engine)
+        unit.detection unit.formats unit.game unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/stharbinger/
 # gamedata.cmake): RELUVA_STHARBINGER=<the game's folder> ctest -L gamedata.
@@ -69,4 +71,4 @@ reluva_add_gamedata_test(stharbinger
     GAME ds9harbinger
     ENV RELUVA_STHARBINGER
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release info scripts conversations content)
+    STEPS release info scripts conversations content translation translation-play)

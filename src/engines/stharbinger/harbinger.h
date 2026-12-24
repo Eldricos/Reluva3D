@@ -6,6 +6,7 @@
 #include "engines/stharbinger/formats/resources.h"
 #include "engines/stharbinger/platform.h"
 
+#include <filesystem>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -59,6 +60,11 @@ struct Options {
     std::shared_ptr<const ContentSession> content;
     // The files its mods' scripts wrote, by their mods' layers.
     ContentScriptFolders scripts;
+    // A translation pack's folder, where the profile has none (the tools').
+    std::filesystem::path translation;
+    // Where a translation's files are written, emptied first; a folder of
+    // the system's temporary one if empty.
+    std::filesystem::path translationFolder;
 };
 
 /**

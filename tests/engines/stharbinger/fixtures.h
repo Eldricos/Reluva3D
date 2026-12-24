@@ -12,6 +12,7 @@
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <filesystem>
 #include <fstream>
@@ -135,6 +136,44 @@ inline std::vector<uint8_t> makeRle() {
         file.insert(file.end(), body.begin(), body.end());
     }
     return file;
+}
+
+/**
+ * A minimal DEEP.EXE: an MZ stub pointing to an LE header with one data
+ * object at 0x50000 whose table at 0x55464 points to 269 lines, `lines`
+ * over and over.
+ */
+inline std::vector<uint8_t> makeExe(const std::vector<std::string> &lines) {
+    std::vector<uint8_t> exe(0x40, 0);
+    exe[0] = 'M';
+    exe[1] = 'Z';
+    exe[0x3C] = 0x40; // e_lfanew
+    std::vector<uint8_t> le(0x100, 0);
+    le[0] = 'L';
+    le[1] = 'E';
+    auto put32 = [](std::vector<uint8_t> &v, size_t o, uint32_t x) {
+        for (int i = 0; i < 4; i++)
+            v[o + i] = uint8_t(x >> (8 * i));
+    };
+    put32(le, 0x28, 4096);        // page size
+    put32(le, 0x40, 0x84);        // object table (relative to LE)
+    put32(le, 0x44, 1);           // one object
+    put32(le, 0x80, 0x200);       // data pages (relative to the MZ)
+    put32(le, 0x84 + 0, 0x8000);  // object size
+    put32(le, 0x84 + 4, 0x50000); // base
+    put32(le, 0x84 + 12, 1);      // first page
+    exe.insert(exe.end(), le.begin(), le.end());
+    exe.resize(0x200, 0);
+    std::vector<uint8_t> obj(0x8000, 0);
+    uint32_t pos = 0x6000;
+    for (int i = 0; i < 269; i++) {
+        const std::string &l = lines[i % lines.size()];
+        put32(obj, 0x5464 + i * 4, pos);
+        std::copy(l.begin(), l.end(), obj.begin() + pos);
+        pos += uint32_t(l.size()) + 1;
+    }
+    exe.insert(exe.end(), obj.begin(), obj.end());
+    return exe;
 }
 
 } // namespace reluva::stharbinger::testing

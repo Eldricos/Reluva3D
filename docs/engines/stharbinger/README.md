@@ -164,6 +164,18 @@ taking the game's `dlas.ds9`. A copy of the game changed outside Reluva
 can be kept as a mod: the files of the CDs' are known by their
 signatures, and a changed program is never kept.
 
+### Translations
+
+A profile's language is a translation pack, its lines shown where the
+game shows its English: the reply menu's labels, the game menu's
+questions, the credits, and Reluva's own two lines, in Windows-1252,
+with letters the fonts lack built of their own
+([translation.md](../../common/translation.md#harbinger)). The spoken
+lines have no subtitles yet, and the menu's buttons are pictures: not
+translated. `reluva-tool stharbinger conversations <game> 1 <pack>`
+plays every conversation with one outside the launcher, and
+`stharbinger shots <game> <out> <pack>` draws its menus and credits.
+
 ### Saved games
 
 In the game's own folder of Reluva's

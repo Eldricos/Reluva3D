@@ -22,6 +22,7 @@
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/game/game.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/translation.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -163,6 +164,10 @@ public:
         }
         log::setDebugLevel(options.debug ? std::atoi(setting(_target, kDebugLevel).c_str()) : 0);
         options.content = _target.content;
+        if (const auto pack = _target.settings.find("translation-pack"); pack != _target.settings.end())
+            options.translation = pack->second;
+        if (!_target.savePath.empty())
+            options.translationFolder = _target.savePath / ".reluva-cache" / "translation";
         if (_target.content) {
             std::vector<std::string> printed;
             if (Error err = Resources::runContentScripts(
@@ -351,7 +356,21 @@ public:
 
     // Mods are folders of files read over the game's: it has no mods of its
     // own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // A translation's text is written into the game's files.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        std::vector<std::string> paths;
+        for (const GamePart &part : findGameParts(target.path))
+            paths.push_back(part.folder.string());
+        if (paths.empty())
+            return Error::fail("Harbinger isn't found in " + target.path.string());
+        if (Error e = releaseFiles(paths, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return stharbinger::officialFiles(gameId);
     }

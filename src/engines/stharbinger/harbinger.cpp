@@ -6,6 +6,7 @@
 #include "common/log.h"
 #include "common/text.h"
 #include "engines/stharbinger/game/game.h"
+#include "engines/stharbinger/translation.h"
 
 #include <cstdarg>
 #include <cstdio>
@@ -34,6 +35,18 @@ void Harbinger::initResources() {
             fatal("Cannot start Harbinger with the mod profile: %s", e.message.c_str());
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
+    }
+    // The profile's language, or a pack the tools name, over its mods.
+    if (_options.content || !_options.translation.empty()) {
+        const std::filesystem::path folder =
+            _options.translationFolder.empty()
+                ? std::filesystem::temp_directory_path() / "reluva-stharbinger" / "translation"
+                : _options.translationFolder;
+        std::vector<std::string> told;
+        if (Error e = translateFiles(_resources, _options.content.get(), _options.translation, folder, &told))
+            fatal("Cannot start Harbinger with the translation: %s", e.message.c_str());
+        for (const std::string &line : told)
+            log::warning("%s", line.c_str());
     }
     std::string err;
     if (!_resources.loadScenes(_scenes, err))

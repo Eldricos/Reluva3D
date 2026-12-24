@@ -11,6 +11,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/translation.h"
 
 #include <algorithm>
 #include <cstdio>
@@ -190,7 +191,7 @@ void Game::drawMenuScreen() {
     std::string text = _menu.infoValid ? _menu.description : std::string();
     if (_menu.mode == GameMenu::kNameEntry) {
         bool blinkOn = (_millis / 200) % 2 == 0;
-        text = _menu.typed ? _menu.name + (blinkOn ? "_" : "") : (blinkOn ? "Type a name for your saved game!!!" : "");
+        text = _menu.typed ? _menu.name + (blinkOn ? "_" : "") : (blinkOn ? say(kNameSaveText) : "");
     }
     if (!text.empty() || _menu.mode == GameMenu::kNameEntry) {
         draw::fillRect(dst, kTextBar.left, kTextBar.top, kTextBar.width(), kTextBar.height(), black);
@@ -204,7 +205,7 @@ void Game::drawMenuScreen() {
         if (!_font.empty()) {
             _font.drawString(dst, 162, 220, _menu.confirmText, white, black);
             if (!_vm->getOptions().original)
-                _font.drawString(dst, 162, 256, "Right button: yes     Left button: no", grey, black);
+                _font.drawString(dst, 162, 256, say(kYesNoText), grey, black);
         }
     }
 }
@@ -274,7 +275,7 @@ void Game::handleMenuEvent(const InputEvent &event) {
 
 void Game::menuButton(int button) {
     bool canResume = !_menu.first && !_dead;
-    auto confirm = [&](const char *text) {
+    auto confirm = [&](const std::string &text) {
         _menu.mode = GameMenu::kConfirm;
         _menu.confirmButton = button;
         _menu.confirmText = text;
@@ -283,7 +284,7 @@ void Game::menuButton(int button) {
     int n = int(_menu.saves.size());
     switch (button) {
     case kButtonNew:
-        confirm("Start a new game?");
+        confirm(say(kNewGameText));
         return;
     case kButtonSave:
         if (!canResume)
@@ -295,10 +296,10 @@ void Game::menuButton(int button) {
         break;
     case kButtonLoad:
         if (n)
-            confirm("Load this saved game?");
+            confirm(say(kLoadGameText));
         return;
     case kButtonQuit:
-        confirm("Quit the game?");
+        confirm(say(kQuitText));
         return;
     case kButtonResume:
         if (!canResume)
@@ -311,7 +312,7 @@ void Game::menuButton(int button) {
         return;
     case kButtonDelete:
         if (n)
-            confirm("Delete saved game?");
+            confirm(say(kDeleteGameText));
         return;
     case kButtonEasy:
     case kButtonEasy + 1:

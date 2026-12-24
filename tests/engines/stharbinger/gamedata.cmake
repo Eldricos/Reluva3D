@@ -22,6 +22,14 @@
 #                  from a package), a rival's files left out by choices, a
 #                  script, runs of the game, safe mode, the game and mods
 #                  unchanged (content-check)
+#   translation    a pack made from the game's text (translation-export), its
+#                  tables checksummed, made again over itself, and held up to
+#                  the game (translation-check)
+#   translation-play  a made-up translation of every line, held up to the
+#                  game; every conversation played with it, the labels shown
+#                  counted (conversations); shots of a reply menu, the game
+#                  menu's question and the credits with it, with the game's
+#                  English as its own translation and without either (shots)
 # A command that fails fails the step. What each prints (paths taken out) is
 # checksummed, with a summary line, into a record:
 # tests/engines/stharbinger/data/gamedata/<release>/<step>.txt. The step
@@ -65,6 +73,82 @@ elseif(STEP STREQUAL "conversations")
     record_run(conversations "conversations played" stharbinger conversations "${game_dir}" 3)
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" stharbinger content-check "${game_dir}" "${OUTPUT}/content-scratch")
+elseif(STEP STREQUAL "translation")
+    set(pack "${OUTPUT}/translation-pack")
+    file(REMOVE_RECURSE "${pack}")
+    record_run(export "translation:" translation-export "${game_dir}" "${pack}" -language fr)
+    file(GLOB tables RELATIVE "${pack}" "${pack}/*.tsv")
+    list(SORT tables)
+    foreach(name IN LISTS tables)
+        file(SHA256 "${pack}/${name}" sum)
+        string(SUBSTRING "${sum}" 0 16 sum)
+        set(record "${record}${name}: ${sum}\n")
+    endforeach()
+    record_run(again "translation:" translation-export "${game_dir}" "${pack}")
+    record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
+    file(REMOVE_RECURSE "${pack}")
+elseif(STEP STREQUAL "translation-play")
+    set(pack "${OUTPUT}/made-up-pack")
+    set(english "${OUTPUT}/english-pack")
+    file(REMOVE_RECURSE "${pack}" "${english}")
+    record_run(export "made up:" translation-export "${game_dir}" "${pack}" -language qps -made-up)
+    # The check's counts: the made-up pack has letters Windows-1252 hasn't
+    # got, and lines too long, by design, so its exit isn't the step's.
+    execute_process(COMMAND "${TOOL}" translation-check "${game_dir}" "${pack}"
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+    if(NOT rc EQUAL 0 AND NOT rc EQUAL 1)
+        message(FATAL_ERROR "reluva-tool translation-check failed (${rc}):\n${out}")
+    endif()
+    string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+    foreach(line IN LISTS counts)
+        string(STRIP "${line}" line)
+        if(NOT line MATCHES "^game:")
+            set(record "${record}check: ${line}\n")
+        endif()
+    endforeach()
+    # Every label shown is a made-up one: in brackets.
+    run_tool(talked stharbinger conversations "${game_dir}" 1 "${pack}")
+    if(NOT talked MATCHES "\n([0-9]+) labels shown, ([0-9]+) of them in brackets")
+        message(FATAL_ERROR "No labels counted:\n${talked}")
+    endif()
+    if(NOT CMAKE_MATCH_1 STREQUAL CMAKE_MATCH_2 OR CMAKE_MATCH_1 EQUAL 0)
+        message(FATAL_ERROR "Not every label shown was the pack's:\n${talked}")
+    endif()
+    set(record "${record}conversations: ${CMAKE_MATCH_1} labels shown, ${CMAKE_MATCH_2} of them the pack's\n")
+    # The English as its own translation: each table's translation its English.
+    file(MAKE_DIRECTORY "${english}")
+    file(GLOB tables RELATIVE "${pack}" "${pack}/*")
+    foreach(name IN LISTS tables)
+        file(READ "${pack}/${name}" text)
+        if(name MATCHES "\\.tsv$")
+            string(REGEX REPLACE "(\n[^\t\n]*\t[^\t\n]*\t[^\t\n]*\t)([^\t\n]*)\t[^\t\n]*" "\\1\\2\t\\2" text "${text}")
+        endif()
+        file(WRITE "${english}/${name}" "${text}")
+    endforeach()
+    # Shots with each, and the game's own.
+    foreach(run own english made-up)
+        set(with "")
+        if(run STREQUAL "english")
+            set(with "${english}")
+        elseif(run STREQUAL "made-up")
+            set(with "${pack}")
+        endif()
+        run_tool(shots_${run} stharbinger shots "${game_dir}" "${OUTPUT}/${STEP}/${run}" ${with})
+    endforeach()
+    foreach(kind menu "new game\\?" credits)
+        string(REGEX MATCH "\n${kind}: [^\n]*" own "\n${shots_own}")
+        string(REGEX MATCH "\n${kind}: [^\n]*" same "\n${shots_english}")
+        string(REGEX MATCH "\n${kind}: [^\n]*" made "\n${shots_made-up}")
+        string(STRIP "${own}" own)
+        string(STRIP "${same}" same)
+        string(STRIP "${made}" made)
+        if(own STREQUAL "" OR NOT own STREQUAL "${same}" OR own STREQUAL "${made}")
+            message(FATAL_ERROR "The ${kind} shot isn't the game's with its English, or is with the made-up pack:\n"
+                "${shots_own}\n${shots_english}\n${shots_made-up}")
+        endif()
+        set(record "${record}own ${own}\nmade up ${made}\n")
+    endforeach()
+    file(REMOVE_RECURSE "${pack}" "${english}")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

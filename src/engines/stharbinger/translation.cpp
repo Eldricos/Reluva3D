@@ -1,0 +1,462 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/stharbinger/translation.h"
+
+#include "common/bytes.h"
+#include "common/mod_directory_archive.h"
+#include "common/stream.h"
+#include "common/text.h"
+#include "engines/stharbinger/formats/archive.h"
+#include "engines/stharbinger/formats/dialogue.h"
+#include "engines/stharbinger/formats/font.h"
+#include "engines/stharbinger/formats/resources.h"
+
+#include <algorithm>
+#include <fstream>
+#include <set>
+
+namespace reluva::stharbinger {
+
+namespace {
+
+namespace stdfs = std::filesystem;
+
+constexpr std::string_view kLabelsPrefix = "ccr.all/";
+constexpr const char *kMenuFont = "SHORT.FNT";
+constexpr const char *kCreditsFont = "HAN.FNT";
+constexpr const char *kMenuFontFile = "art/short.fnt";
+constexpr const char *kCreditsFontFile = "art/han.fnt";
+
+// Where a line is drawn, in pixels from its left to its box's right: the
+// confirmation's (x 162 in its box of 120 to 520) and the description
+// bar's (x 301, the bar to 626) (game_menu.cpp); the credits centred in
+// their window, 380 wide (game_extras.cpp).
+constexpr int kConfirmRoom = 520 - 162;
+constexpr int kBarRoom = 626 - 301;
+constexpr int kCreditsRoom = 638 - 258;
+
+enum class Kind { kNone, kLabels, kMenu, kCredits, kOwn };
+
+Kind kindOf(std::string_view file) {
+    if (file.starts_with(kLabelsPrefix))
+        return Kind::kLabels;
+    if (file == normalizeArchiveName(kMenuTextFile))
+        return Kind::kMenu;
+    if (file == normalizeArchiveName(kCreditsTextFile))
+        return Kind::kCredits;
+    if (file == normalizeArchiveName(kOwnTextFile))
+        return Kind::kOwn;
+    return Kind::kNone;
+}
+
+std::vector<std::string> menuText() {
+    return {kNewGameText,  kLoadGameText, kDeleteGameText, kNameSaveText, kHoloSaveText,
+            kAdr2SaveText, kPlanSaveText, kCannSaveText,   kDefiSaveText};
+}
+
+std::vector<std::string> ownText() {
+    return {kQuitText, kYesNoText};
+}
+
+// The credits' lines, each once, a heading's without its * (the game's mark
+// for its colour), blank lines left out.
+std::vector<std::string> creditsText(const std::vector<std::string> &lines) {
+    std::vector<std::string> out;
+    std::set<std::string> seen;
+    for (const std::string &line : lines) {
+        const std::string t = text::trim(line.starts_with('*') ? line.substr(1) : line);
+        if (!t.empty() && seen.insert(t).second)
+            out.push_back(t);
+    }
+    return out;
+}
+
+std::string linesFile(const std::vector<std::string> &lines) {
+    std::string out;
+    for (const std::string &line : lines)
+        out += line + "\r\n";
+    return out;
+}
+
+// The English of one of the text files the game's text is shown as.
+std::vector<std::string> englishLines(std::string_view data) {
+    std::vector<std::string> out;
+    for (std::string line : text::split(data, '\n')) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        if (!line.empty())
+            out.push_back(line);
+    }
+    return out;
+}
+
+// A dialogue's labels, each ended by a NUL; the last kept if not.
+std::vector<std::string> labelsOf(std::string_view data, bool &ended) {
+    std::vector<std::string> out = text::split(data, '\0');
+    ended = !data.empty() && data.back() == '\0';
+    if (ended || (!out.empty() && out.back().empty()))
+        out.pop_back();
+    return out;
+}
+
+// What a line shows, in the game's code page: no line breaks, tabs or
+// NULs, which would end its line or its label.
+std::string shown(std::string_view utf8) {
+    std::string s = text::toCodePage(utf8, text::CodePage::kWindows1252);
+    std::erase(s, '\0');
+    for (char &c : s)
+        if (c == '\r' || c == '\n' || c == '\t')
+            c = ' ';
+    return s;
+}
+
+std::string labelKey(size_t choice) {
+    return "choice " + std::to_string(choice);
+}
+
+Error loadFont(const Archive &files, std::string_view file, std::string_view otherShapes, Font &out) {
+    std::vector<uint8_t> bytes;
+    if (Error e = files.read(file, bytes))
+        return e;
+    MemoryReadStream stream(std::move(bytes));
+    if (!out.load(stream, otherShapes))
+        return Error::fail(std::string(file) + " isn't a font");
+    return Error::success();
+}
+
+// Each dialogue's labels as a member of its own, the text files Reluva
+// holds, and the fonts, over the game's files.
+class TextView : public Archive {
+public:
+    explicit TextView(const Resources &resources)
+        : _search(resources.getSearchSet()), _ccr(LstArchive::open(_search, "CCR")) {
+        if (_ccr)
+            for (uint32_t i = 0; i < _ccr->size() && i < uint32_t(kNumDialogues); i++)
+                _files[normalizeArchiveName(std::string(kLabelsPrefix) + getDialogueName(int(i)))] = i;
+        _text[normalizeArchiveName(kMenuTextFile)] = linesFile(menuText());
+        _text[normalizeArchiveName(kOwnTextFile)] = linesFile(ownText());
+        const std::vector<std::string> credits = creditsText(resources.loadCredits());
+        if (!credits.empty())
+            _text[normalizeArchiveName(kCreditsTextFile)] = linesFile(credits);
+    }
+
+    std::vector<std::string> list() const override {
+        std::vector<std::string> out;
+        for (const auto &[name, index] : _files)
+            out.push_back(name);
+        for (const auto &[name, data] : _text)
+            out.push_back(name);
+        for (const char *font : {kMenuFontFile, kCreditsFontFile})
+            if (_search.has(font))
+                out.emplace_back(font);
+        return out;
+    }
+    bool has(std::string_view name) const override {
+        const std::string n = normalizeArchiveName(name);
+        return _files.contains(n) || _text.contains(n) ||
+               ((n == kMenuFontFile || n == kCreditsFontFile) && _search.has(n));
+    }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
+        const std::string n = normalizeArchiveName(name);
+        if (const auto it = _files.find(n); it != _files.end()) {
+            const auto entry = _ccr->getEntry(it->second);
+            out.assign(entry->data(), entry->data() + entry->size());
+            return Error::success();
+        }
+        if (const auto it = _text.find(n); it != _text.end()) {
+            out.assign(it->second.begin(), it->second.end());
+            return Error::success();
+        }
+        if (n == kMenuFontFile || n == kCreditsFontFile)
+            return _search.read(n, out);
+        return Error::fail("No " + std::string(name) + " in the game's text");
+    }
+    std::string describe() const override { return "the game's text"; }
+
+private:
+    const SearchSet &_search;
+    std::shared_ptr<LstArchive> _ccr;
+    std::map<std::string, uint32_t> _files;
+    std::map<std::string, std::string> _text;
+};
+
+// A view that keeps the Resources it reads from.
+class OwningView : public Archive {
+public:
+    OwningView(std::unique_ptr<Resources> resources)
+        : _resources(std::move(resources)), _view(std::make_unique<TextView>(*_resources)) {}
+    std::vector<std::string> list() const override { return _view->list(); }
+    bool has(std::string_view name) const override { return _view->has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _view->read(name, out); }
+    std::string describe() const override { return _view->describe(); }
+
+private:
+    std::unique_ptr<Resources> _resources;
+    std::unique_ptr<TextView> _view;
+};
+
+class Adapter : public TranslationAdapter {
+public:
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        std::vector<TranslatableText> out;
+        for (const std::string &file : files.list()) {
+            const std::string name = normalizeArchiveName(file);
+            const Kind kind = kindOf(name);
+            if (kind == Kind::kNone)
+                continue;
+            std::vector<uint8_t> bytes;
+            if (files.read(file, bytes))
+                continue;
+            const std::string_view data(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+            if (kind == Kind::kLabels) {
+                bool ended = false;
+                const std::vector<std::string> labels = labelsOf(data, ended);
+                for (size_t i = 0; i < labels.size(); i++)
+                    if (!labels[i].empty())
+                        out.push_back({{name, labelKey(i), ""}, text::windows1252ToUtf8(labels[i]), kMenuFont});
+                continue;
+            }
+            for (const std::string &line : englishLines(data)) {
+                const std::string english = text::windows1252ToUtf8(line);
+                out.push_back({{name, english, ""}, english, kind == Kind::kCredits ? kCreditsFont : kMenuFont});
+            }
+        }
+        return out;
+    }
+
+    std::string table(std::string_view file) const override {
+        switch (kindOf(file)) {
+        case Kind::kLabels:
+            return "labels.tsv";
+        case Kind::kMenu:
+            return "menu.tsv";
+        case Kind::kCredits:
+            return "credits.tsv";
+        case Kind::kOwn:
+            return "reluva.tsv";
+        default:
+            return "other.tsv";
+        }
+    }
+
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        const std::string name(file);
+        const std::string_view data(reinterpret_cast<const char *>(bytes.data()), bytes.size());
+        size_t count = 0;
+        std::string written;
+        if (kindOf(name) == Kind::kLabels) {
+            bool ended = false;
+            const std::vector<std::string> labels = labelsOf(data, ended);
+            for (size_t i = 0; i < labels.size(); i++) {
+                const auto found = applied.find({name, labelKey(i), ""});
+                if (found != applied.end() && !labels[i].empty()) {
+                    written += shown(found->second);
+                    ++count;
+                } else {
+                    written += labels[i];
+                }
+                if (ended || i + 1 < labels.size())
+                    written += '\0';
+            }
+        } else if (kindOf(name) != Kind::kNone) {
+            // Each line its English, then after a tab what's shown in its
+            // place: none where that's the English, so the file is the game's.
+            for (const std::string &line : englishLines(data)) {
+                written += line;
+                const auto found = applied.find({name, text::windows1252ToUtf8(line), ""});
+                if (found != applied.end()) {
+                    if (const std::string s = shown(found->second); s != line)
+                        written += "\t" + s;
+                    ++count;
+                }
+                written += "\r\n";
+            }
+        } else {
+            written = data;
+        }
+        out.assign(written.begin(), written.end());
+        if (filled)
+            *filled = count;
+        return Error::success();
+    }
+
+    std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
+        std::vector<std::string> out;
+        for (const std::string &name : pack.list()) {
+            const std::string file = normalizeArchiveName(name);
+            if ((file == kMenuFontFile || file == kCreditsFontFile) && game.has(file))
+                out.push_back(file);
+        }
+        std::sort(out.begin(), out.end());
+        return out;
+    }
+
+    Error letters(const Archive &files, bool /*borrowed*/, TranslationFonts &out) const override {
+        out.clear();
+        TranslationFonts fonts;
+        std::set<std::string> used;
+        for (const TranslatableText &line : text(files))
+            used.insert(line.font);
+        for (const std::string &font : used) {
+            Font loaded;
+            const bool credits = font == kCreditsFont;
+            if (Error e = loadFont(files, credits ? kCreditsFontFile : kMenuFontFile,
+                                   credits ? kCreditsOtherShapes : std::string_view(), loaded))
+                return e;
+            fonts.emplace(font, bitmapFontLetters(loaded.letters(), text::CodePage::kWindows1252));
+        }
+        out = std::move(fonts);
+        return Error::success();
+    }
+
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        std::vector<TranslationOverflow> out;
+        Font menu;
+        Font credits;
+        const bool haveMenu = !loadFont(files, kMenuFontFile, {}, menu);
+        const bool haveCredits = !loadFont(files, kCreditsFontFile, kCreditsOtherShapes, credits);
+        for (const TranslatableText &line : text) {
+            const auto found = applied.find(line.key);
+            if (found == applied.end())
+                continue;
+            const std::string written = shown(found->second);
+            const Kind kind = kindOf(line.key.file);
+            if (kind == Kind::kLabels) {
+                if (written.size() > kLabelBytes)
+                    out.push_back({line.key, std::to_string(written.size()) + " letters, the menu shows " +
+                                                 std::to_string(kLabelBytes)});
+                continue;
+            }
+            // The name prompt and the automatic saves' names are in the bar.
+            const bool bar = kind == Kind::kMenu && line.english != kNewGameText && line.english != kLoadGameText &&
+                             line.english != kDeleteGameText;
+            const Font *font =
+                kind == Kind::kCredits ? (haveCredits ? &credits : nullptr) : (haveMenu ? &menu : nullptr);
+            if (!font)
+                continue;
+            const int room = kind == Kind::kCredits ? kCreditsRoom : bar ? kBarRoom : kConfirmRoom;
+            const int width = font->getStringWidth(written);
+            if (width > room)
+                out.push_back(
+                    {line.key, std::to_string(width) + " pixels wide, the line holds " + std::to_string(room)});
+        }
+        return out;
+    }
+};
+
+Error writeFile(const stdfs::path &to, const std::vector<uint8_t> &bytes) {
+    std::error_code ec;
+    stdfs::create_directories(to.parent_path(), ec);
+    std::ofstream file(to, std::ios::binary);
+    file.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    if (!file)
+        return Error::fail("Can't write " + to.string());
+    return Error::success();
+}
+
+} // namespace
+
+std::shared_ptr<const TranslationAdapter> translationAdapter() {
+    return std::make_shared<Adapter>();
+}
+
+std::unique_ptr<Archive> textFiles(const Resources &resources) {
+    return std::make_unique<TextView>(resources);
+}
+
+Error releaseFiles(const std::vector<std::string> &paths, const std::vector<stdfs::path> &over,
+                   std::unique_ptr<Archive> &out) {
+    auto resources = std::make_unique<Resources>();
+    for (const std::string &path : paths)
+        resources->addGamePath(path);
+    for (const stdfs::path &folder : over)
+        resources->addTopFolder(folder);
+    out = std::make_unique<OwningView>(std::move(resources));
+    return Error::success();
+}
+
+Error translateFiles(Resources &resources, const ContentSession *session, const stdfs::path &packFolder,
+                     const stdfs::path &folder, std::vector<std::string> *log) {
+    std::unique_ptr<Archive> translated = textFiles(resources);
+    const Archive *untranslated = translated.get();
+    if (session) {
+        if (Error e = applyTranslation(translationAdapter(), *session, translated, log))
+            return e;
+    } else if (!packFolder.empty()) {
+        if (Error e = applyTranslationFolder(translationAdapter(), packFolder, packFolder.filename().string(),
+                                             translated, log))
+            return e;
+    }
+    // A profile with no translation: the files as they are.
+    if (translated.get() == untranslated)
+        return Error::success();
+    std::error_code ec;
+    stdfs::remove_all(folder, ec);
+    stdfs::create_directories(folder, ec);
+    if (ec)
+        return Error::fail("Can't make " + folder.string() + ": " + ec.message());
+    const std::unique_ptr<Archive> game = textFiles(resources);
+    bool any = false;
+    // The labels: CCR.ALL made again of each dialogue's, CCR.LST of where
+    // each starts, and the end.
+    std::vector<uint8_t> all;
+    std::vector<uint8_t> lst;
+    bool labelsChanged = false;
+    if (const auto ccr = LstArchive::open(resources.getSearchSet(), "CCR")) {
+        for (uint32_t i = 0; i < ccr->size(); i++) {
+            const uint32_t at = uint32_t(all.size());
+            lst.insert(lst.end(), {uint8_t(at), uint8_t(at >> 8), uint8_t(at >> 16), uint8_t(at >> 24)});
+            const auto entry = ccr->getEntry(i);
+            std::vector<uint8_t> bytes(entry->data(), entry->data() + entry->size());
+            if (i < uint32_t(kNumDialogues)) {
+                std::vector<uint8_t> shownBytes;
+                const std::string member = normalizeArchiveName(std::string(kLabelsPrefix) + getDialogueName(int(i)));
+                if (!translated->read(member, shownBytes) && shownBytes != bytes) {
+                    bytes = std::move(shownBytes);
+                    labelsChanged = true;
+                }
+            }
+            all.insert(all.end(), bytes.begin(), bytes.end());
+        }
+        const uint32_t end = uint32_t(all.size());
+        lst.insert(lst.end(), {uint8_t(end), uint8_t(end >> 8), uint8_t(end >> 16), uint8_t(end >> 24)});
+    }
+    if (labelsChanged) {
+        if (Error e = writeFile(folder / "CCR.ALL", all))
+            return e;
+        if (Error e = writeFile(folder / "CCR.LST", lst))
+            return e;
+        any = true;
+    }
+    // The text files and the fonts, under the names the game reads them by.
+    for (const std::string &name : game->list()) {
+        if (name.starts_with(kLabelsPrefix))
+            continue;
+        std::vector<uint8_t> bytes;
+        std::vector<uint8_t> original;
+        if (translated->read(name, bytes) || (!game->read(name, original) && original == bytes))
+            continue;
+        if (Error e = writeFile(folder / stdfs::path(text::toUpper(name)), bytes))
+            return e;
+        any = true;
+    }
+    if (any)
+        resources.addTopFolder(folder);
+    return Error::success();
+}
+
+void readShownLines(std::string_view file, std::map<std::string, std::string> &out) {
+    for (std::string line : text::split(file, '\n')) {
+        if (!line.empty() && line.back() == '\r')
+            line.pop_back();
+        const size_t tab = line.find('\t');
+        if (tab != std::string::npos)
+            out[line.substr(0, tab)] = line.substr(tab + 1);
+    }
+}
+
+} // namespace reluva::stharbinger

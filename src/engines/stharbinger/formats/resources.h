@@ -60,6 +60,12 @@ public:
                                    const ContentFolderScripts &run, ContentScriptFolders &out,
                                    std::vector<std::string> &log);
 
+    /**
+     * Reads a folder of loose files over all the rest, mods' too, the last
+     * added on top: a translation's (T13).
+     */
+    void addTopFolder(const std::filesystem::path &folder);
+
     /** Every file of the game directories, by the names above. */
     const SearchSet &getSearchSet() const { return _search; }
     /** Whether a file is there, and a stream over it (nullptr if not). */
@@ -125,6 +131,7 @@ public:
 private:
     SearchSet _search;
     int _nextPriority = 0;
+    int _nextTopPriority = 1000000;
     std::map<std::string, std::shared_ptr<LstArchive>> _archives;
     void loadLinkTables();
     bool _linkLoaded = false;

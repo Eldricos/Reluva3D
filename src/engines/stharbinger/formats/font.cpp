@@ -3,48 +3,82 @@
 
 #include "engines/stharbinger/formats/font.h"
 
+#include "common/text.h"
+
+#include <algorithm>
+#include <map>
+
 namespace reluva::stharbinger {
 
-bool Font::load(SeekableReadStream &stream) {
+bool Font::load(SeekableReadStream &stream, std::string_view otherShapes) {
     _glyphs.clear();
+    _letters.reset();
     int count = stream.readUint16LE();
     if (stream.err() || count <= 0 || count > 224)
         return false;
+    int tallest = 0;
     for (int i = 0; i < count; i++) {
-        Glyph g;
-        g.height = stream.readByte();
-        g.width = stream.readByte();
-        int length = stream.readByte();
-        g.bits.resize(length);
-        if (length && stream.read(g.bits.data(), uint32_t(length)) != uint32_t(length)) {
+        const int height = stream.readByte();
+        const int width = stream.readByte();
+        const int length = stream.readByte();
+        std::vector<uint8_t> bits(size_t(length), 0);
+        if (length && stream.read(bits.data(), uint32_t(length)) != uint32_t(length)) {
             _glyphs.clear();
             return false;
         }
-        g.pitch = g.height ? length / g.height : 0;
+        // Its rows' bits, cut at its advance: no glyph of the game's has ink
+        // past it, and a letter built of it is that wide.
+        const int pitch = height ? length / height : 0;
+        BitmapGlyph g{width, height, std::vector<uint8_t>(size_t(width) * size_t(height), 0)};
+        for (int r = 0; r < height; r++)
+            for (int c = 0; c < width && c < pitch * 8; c++)
+                if (bits[size_t(r * pitch + c / 8)] & (0x80 >> (c % 8)))
+                    g.pixels[size_t(r * width + c)] = 1;
+        tallest = std::max(tallest, height);
         _glyphs.push_back(std::move(g));
     }
+    _raised = std::max(3, (tallest + 1) / 2);
+    auto raisedGlyphs = std::make_shared<std::map<uint32_t, BitmapGlyph>>();
+    for (size_t i = 0; i < _glyphs.size(); i++) {
+        const char c = char(0x20 + i);
+        if (otherShapes.find(c) != std::string_view::npos)
+            continue;
+        const BitmapGlyph &own = _glyphs[i];
+        BitmapGlyph g{own.width, own.height + _raised, std::vector<uint8_t>(size_t(_raised) * size_t(own.width), 0)};
+        g.pixels.insert(g.pixels.end(), own.pixels.begin(), own.pixels.end());
+        raisedGlyphs->emplace(text::windows1252CodePoint(uint8_t(c)), std::move(g));
+    }
+    _letters = std::make_shared<BitmapLetters>([raisedGlyphs](uint32_t letter) -> const BitmapGlyph * {
+        const auto it = raisedGlyphs->find(letter);
+        return it == raisedGlyphs->end() ? nullptr : &it->second;
+    });
     return true;
 }
 
-const Font::Glyph *Font::getGlyph(char c) const {
-    int index = int(uint8_t(c)) - 0x20;
-    if (index < 0 || index >= int(_glyphs.size()))
-        index = 0;
-    return _glyphs.empty() ? nullptr : &_glyphs[index];
+Font::Drawn Font::getGlyph(char c) const {
+    if (_glyphs.empty())
+        return {};
+    const int index = int(uint8_t(c)) - 0x20;
+    if (index >= 0 && index < int(_glyphs.size()))
+        return {&_glyphs[size_t(index)], 0};
+    if (uint8_t(c) >= 0x80)
+        if (const BitmapGlyph *built = _letters->glyph(text::windows1252CodePoint(uint8_t(c))))
+            return {built, _raised};
+    return {&_glyphs[0], 0};
 }
 
 int Font::getStringWidth(const std::string &text) const {
     int w = 0;
     for (char c : text)
-        if (const Glyph *g = getGlyph(c))
-            w += g->width;
+        if (const Drawn d = getGlyph(c); d.glyph)
+            w += d.glyph->width;
     return w;
 }
 
-void Font::drawGlyph(Surface &dst, int x, int y, const Glyph &g, uint8_t color, bool shadow) const {
+void Font::drawGlyph(Surface &dst, int x, int y, const BitmapGlyph &g, uint8_t color, bool shadow) {
     for (int r = 0; r < g.height; r++) {
-        for (int c = 0; c < g.pitch * 8; c++) {
-            if (!(g.bits[r * g.pitch + c / 8] & (0x80 >> (c % 8))))
+        for (int c = 0; c < g.width; c++) {
+            if (!g.pixels[size_t(r * g.width + c)])
                 continue;
             // The shadow covers the pixels right, below and diagonally below.
             static const int kOffsets[3][2] = {{1, 0}, {0, 1}, {1, 1}};
@@ -64,11 +98,11 @@ void Font::drawString(Surface &dst, int x, int y, const std::string &text, uint8
     for (int pass = 0; pass < 2; pass++) {
         int cx = x;
         for (char ch : text) {
-            const Glyph *g = getGlyph(ch);
-            if (!g)
+            const Drawn d = getGlyph(ch);
+            if (!d.glyph)
                 return;
-            drawGlyph(dst, cx, y, *g, pass == 0 ? shadow : color, pass == 0);
-            cx += g->width;
+            drawGlyph(dst, cx, y - d.raised, *d.glyph, pass == 0 ? shadow : color, pass == 0);
+            cx += d.glyph->width;
         }
     }
 }

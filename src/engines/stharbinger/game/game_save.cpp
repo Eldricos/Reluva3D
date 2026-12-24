@@ -15,6 +15,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/translation.h"
 
 #include <algorithm>
 #include <chrono>
@@ -675,11 +676,9 @@ void Game::autosave(int type) {
         const char *file;
         const char *title;
     } kAutosaves[] = {
-        {0x04, "holosave.ds9", "Holosuite Simulation: Citadel Run"},
-        {0x05, "adr2save.ds9", "Drones attack Deep Space Nine"},
-        {0x06, "plansave.ds9", "Kira and Bannik descend upon the Citadel"},
-        {0x19, "cannsave.ds9", "Harbinger menaces Deep Space Nine"},
-        {0x1B, "defisave.ds9", "Nemesis assails Deep Space Nine"},
+        {0x04, "holosave.ds9", kHoloSaveText}, {0x05, "adr2save.ds9", kAdr2SaveText},
+        {0x06, "plansave.ds9", kPlanSaveText}, {0x19, "cannsave.ds9", kCannSaveText},
+        {0x1B, "defisave.ds9", kDefiSaveText},
     };
     if (!_autosave)
         return;
@@ -689,7 +688,7 @@ void Game::autosave(int type) {
         draw::create(_menuGameScreen, kScreenWidth, kScreenHeight);
         draw::blit(_menuGameScreen, _screen, 0, 0);
         _menuGamePalette = _palette;
-        saveGame(a.file, a.title, _actionSeqPc);
+        saveGame(a.file, say(a.title), _actionSeqPc);
     }
 }
 

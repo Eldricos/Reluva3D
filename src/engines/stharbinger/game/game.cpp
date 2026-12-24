@@ -8,6 +8,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/formats/audio.h"
 #include "engines/stharbinger/harbinger.h"
+#include "engines/stharbinger/translation.h"
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
@@ -36,6 +37,17 @@ const char *const kHelp = "Game keys:\n"
 
 Game::Game(Harbinger *vm)
     : _vm(vm), _system(vm->getSystem()), _resources(vm->getResources()), _scenes(vm->getScenes()) {
+    // A translation's lines for the menu, Reluva's own and the credits.
+    for (const char *file : {kMenuTextFile, kOwnTextFile, kCreditsTextFile})
+        if (auto text = _resources.openFile(file)) {
+            const std::vector<uint8_t> bytes = text->readAll();
+            readShownLines({reinterpret_cast<const char *>(bytes.data()), bytes.size()}, _shown);
+        }
+}
+
+std::string Game::say(const std::string &english) const {
+    const auto it = _shown.find(english);
+    return it == _shown.end() ? english : it->second;
 }
 
 Game::~Game() {

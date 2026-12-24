@@ -47,6 +47,13 @@ None yet.
   sequences and other special functions): the meaning of some types and of the arcade parameter
   tables (frame counts, start frames).
 
+* A reply label's place in its `CCR` entry is its choice number: the menu
+  reads `CCR[item.choice]`, and every choice of the game's dialogues names a
+  label there, but a translated entry is checked only by Reluva's reading.
+* `HAN.FNT`'s `` @ ^ _ ` { | } ~ `` are drawn as other shapes (blanks, an
+  underlined `A`, `B` and `a`, ™, ©), seen in its glyphs; whether the game
+  draws them anywhere isn't traced.
+
 ## Guessed
 
 ### Guesses

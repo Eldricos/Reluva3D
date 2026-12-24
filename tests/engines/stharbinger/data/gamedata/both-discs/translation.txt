@@ -1,0 +1,7 @@
+export: 29956b039028759d | translation: 1900 lines in 4 tables, 1900 of them new
+credits.tsv: 267a96f5c0c9add4
+labels.tsv: 0b001aaa11543968
+menu.tsv: dfd50429113252d8
+reluva.tsv: 7d63b63b31adbaed
+again: cebfd5afb472d158 | translation: 1900 lines in 4 tables, 0 of them new
+check: 65763cb1ff3d095d | translation check: 0 problem(s)

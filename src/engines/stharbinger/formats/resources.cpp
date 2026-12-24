@@ -105,6 +105,15 @@ Error Resources::runContentScripts(const ContentSession &session, const std::vec
     return runContentSetScripts(session, run, openLooseContentLayer, kScriptRank, mount, out, log);
 }
 
+void Resources::addTopFolder(const std::filesystem::path &folder) {
+    auto files = std::make_unique<DirectoryArchive>();
+    if (files->open(folder, 8))
+        return;
+    _search.add(std::move(files), _nextTopPriority++);
+    // An archive read before may now be another.
+    _archives.clear();
+}
+
 std::unique_ptr<SeekableReadStream> Resources::openFile(const std::string &name) const {
     return stharbinger::openFile(_search, name);
 }

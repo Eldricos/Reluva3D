@@ -54,6 +54,7 @@ confidence marks.
 | `exe-strings <DEEP.EXE> <out>` | The executable's map: its LE (Linear Executable, the 32-bit format DOS/4GW loads) objects and fixups, every string with the code that uses it, functions named from their debug messages, string tables | `harbinger_strings.py` |
 | `exe-disasm <DEEP.EXE> <start> <end> [names]` | A range of the code disassembled, with fixup targets, strings and handler names | `harbinger_disasm.py` (no longer needs capstone) |
 | `files`, `info`, `conversations` | The game's parts and files; what its data holds; every conversation played through | (`--info`, and a test) |
+| `shots <game> <out> [pack]` | The reply menu, the game menu's question and the credits drawn, with a translation pack or without, and each one's checksum | (new) |
 
 `<game>` is anything the launcher takes: a CD, both CDs side by side, an
 install.

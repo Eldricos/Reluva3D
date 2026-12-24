@@ -1,0 +1,15 @@
+export: 9fb2fb660d2d4bbc | made up: 1900 lines
+check: translated: 1900 of the game's 1900 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 1896
+check: too long for where it's drawn: 161
+check: translation check: 2057 problem(s)
+conversations: 955 labels shown, 955 of them the pack's
+own menu: 4 labels, 0ec1d4fd1b143ccc
+made up menu: 4 labels, ec37af711d86d690
+own new game?: f69fe0f74ee5f541
+made up new game?: 915956deeac2d877
+own credits: 8e1ac952c4851a1c
+made up credits: 845a706b3ccfad12

@@ -12,6 +12,7 @@ in code, never the game's own:
 | `stharbinger.unit.formats` | Archives, scripts and name lists, RLE frames, raw sound detection, a disc's folders, dialogue records, fonts and lip-sync |
 | `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading, the credits and deck map, playing as the original, special functions, animations |
 | `stharbinger.unit.content` | Mod profiles: a mod's files over the game's and its script archives, choices, the layout, the settings a profile starts with, scripts, the release's files |
+| `stharbinger.unit.translation` | A translation pack: the fonts' letters built of their own and drawn raised, other shapes left out; the labels, menu lines and credits found, filled and measured; `CCR.ALL`, `CCR.LST` and the text files written and read over the game's, the English as its own writing nothing; the game showing a pack's lines |
 | `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs; Verify Game Files checking each archive's `.LST` against its `.ALL` on both discs |
 
 The Smacker decoder, DCL and the mixer's streams are tested with the shared
@@ -31,7 +32,12 @@ Run by the same `reluva-tests stharbinger`, on data built in code:
 runs the game-files test (`tests/engines/stharbinger/gamedata.cmake`): the
 game's parts and files, what its data holds, every conversation played
 through three times, and the game under mod profiles as the launcher starts
-it (the `content` step, `stharbinger content-check`). The path is anything the launcher takes: a CD, both CDs
+it (the `content` step, `stharbinger content-check`), and translation
+packs (the `translation` and `translation-play` steps: a pack made from
+the game's text and held up to it; a made-up one held up to it, every
+conversation played with it, and shots of the reply menu, the game
+menu's question and the credits with it and with the English as its
+own). The path is anything the launcher takes: a CD, both CDs
 side by side, an install, or Reluva's import of them.
 
 The records are in `tests/engines/stharbinger/data/gamedata/<release>/`, one
@@ -42,6 +48,14 @@ Linux. That run played 210 conversations (70 in each of three runs) through
 dialogue). There are none yet for disc 1 alone (`disc-1/`) or another
 release: make them with `RELUVA_GAMEDATA_UPDATE=1`
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
+
+The `release` and `info` records were made from Reluva's import of the
+CDs (`disc1`, `disc2`) and the `content` record from the CDs' `D1` and
+`D2` folders, which name the parts differently in what they print: the
+other steps give the same record from either. The `translation` and
+`translation-play` records were made on 2026-12-24: 1,900 lines, the
+made-up pack's 955 labels shown in one run all the pack's, its shots
+differing from the game's, the English pack's the same.
 
 The `content` record was made again on 2026-12-22, when main's launcher
 work was merged: the game's loop now stops as soon as it's told to quit,

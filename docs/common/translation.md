@@ -390,6 +390,73 @@ game reads. Not translated: the textures with words in them (the
 menus' buttons), the movies, the speech, and Unreal's own `Language=`
 setting, which Reluva doesn't follow (`.int` only).
 
+### Harbinger
+
+Harbinger shows its English in three places: the reply menu's labels,
+the game menu's questions, and the credits. Its spoken lines (5,941 on
+file) have no subtitles, so no text of theirs is shown: they wait for
+subtitles over the game, a later phase. The game's text is ASCII; a
+pack's is written in Windows-1252 (`stharbinger/translation.h`):
+
+| Text | Where the game has it | Key | Table | Font |
+|---|---|---|---|---|
+| The reply menu's labels | `CCR.ALL` in disc 1's `SSE/SSE.ALL`, an entry a dialogue, its labels NUL-terminated | the dialogue's entry (`ccr.all/com010`), `choice <n>` | `labels.tsv` | `SHORT.FNT` |
+| The game menu's questions, the name prompt, the automatic saves' names | `DEEP.EXE`, compiled into Reluva | the English | `menu.tsv` | `SHORT.FNT` |
+| The credits | `DEEP.EXE`'s 269 lines | the English, each line once | `credits.tsv` | `HAN.FNT` |
+| Reluva's own: *Quit the game?*, *Right button: yes Left button: no* | Reluva | the English | `reluva.tsv` | `SHORT.FNT` |
+
+A label is keyed by its place in its dialogue's entry, which is the
+choice number the menu reads it by (`menuLabels[item.choice]`), an
+empty label left out. A translated label is written in its place, the
+entry's NULs kept, and `CCR.ALL` and its `CCR.LST` are written again
+whole. The menu shows a label's first 24 bytes, as the game does (a
+25-byte buffer: [research/dialogue.md](../engines/stharbinger/research/dialogue.md)),
+so a label longer is *too long*. The game's 1,717 labels are at most 24
+bytes. The other lines are measured in their font's pixels against
+their place: the confirmation box's 358 pixels, the description bar's
+325 (the name prompt, the automatic saves' names), the credits' 380.
+
+The menu's lines and the credits are kept as text files in the pack's
+layer (`TEXT/MENU.TXT`, `TEXT/CREDITS.TXT`, `TEXT/RELUVA.TXT`): a line's
+English, then after a tab what's shown. The game reads them at its
+start and shows a line's translation where it would show the English.
+A credits heading keeps its `*`, which only marks it a heading; the
+credits name the same person in more than one place, a line translated
+once for all of them.
+
+The fonts are bitmaps of 95 glyphs from the space to `~`, their height
+the line's (`SHORT.FNT` 13, `HAN.FNT` 19). A letter they lack is built
+of their own ([Letters the font lacks](#letters-the-font-lacks)), and
+drawn with room above it: `SHORT.FNT`'s capitals start at its glyphs'
+top row, as The Fallen's small fonts' do. `HAN.FNT`'s `` @ ^ _ ` { | } ~ ``
+are other shapes (blanks, an underlined `A`, `B` and `a`, ™, ©), so no
+accent is taken of them, and they aren't counted as letters. What each
+font can't draw of Latin-1, built letters counted:
+
+| Font | Drawn in | Can't draw |
+|---|---|---|
+| `SHORT.FNT` | the reply menu, the game menu | `Å Æ Ð Ø Þ ß` and their small letters, `Œ œ`, `¡ ¿ « »`, curly quotes, dashes and the signs |
+| `HAN.FNT` | the credits | the same, and every grave, circumflex and tilde (`À Â Ã È Ê Ì Î Ñ Ò Ô Õ Ù Û` and their small letters) |
+
+`SHORT.FNT`'s `` ` `` leans as an apostrophe does, so a grave built of it
+looks like an acute. A pack's `ART/SHORT.FNT` or `ART/HAN.FNT` takes
+the game's place, and the check counts its letters.
+
+With the English release (2026-12-24) that is 1,900 lines: 1,717
+labels, 9 of the menu, 2 of Reluva's and 172 of the credits. Held up
+to the game with the English as its own translation: no problem, no
+file written, and the reply menu's, the game menu's and the credits'
+screens the game's own. Played with a made-up translation (`reluva-tool
+stharbinger conversations <game> 1 <pack>`): every conversation played
+through, its 955 labels shown all the pack's; its shots
+(`stharbinger shots`) differ from the game's.
+
+At the start a profile's pack is written into its save folder's
+`.reluva-cache/translation` (the temporary folder's where there is
+none), only the files it changes, and that folder is read over the
+game's and its mods'. Not translated: the pictures with words in them
+(the game menu's buttons), the videos and the speech.
+
 ### A translation pack
 
 A folder, added to the library as a mod is, whose `reluva.mod.ini` says
@@ -624,10 +691,11 @@ cedilla nor comma), stays missing.
 Generations draws built letters since T10, in its four fonts
 ([Star Trek Generations](#star-trek-generations)), Clue since T11 in its
 seven ([Clue](#clue)), The Fallen since T12 in its HUD's, given room
-above the letter ([The Fallen](#the-fallen)); Harbinger takes them up
-in its round. They are tested with fonts made in the tests
+above the letter ([The Fallen](#the-fallen)), Harbinger since T13 in
+its two, raised as The Fallen's ([Harbinger](#harbinger)). They are tested with fonts made in the tests
 (`common.unit.letters`, `stgenerations.unit.translation`,
-`clue.unit.translation`, `unreal.unit.translation`), glyph by glyph,
+`clue.unit.translation`, `unreal.unit.translation`,
+`stharbinger.unit.translation`), glyph by glyph,
 and seen in the games' own fonts in their games.
 
 ### Played with a made-up translation
@@ -776,8 +844,7 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8, T9, T10, T11 and
-T12 done 2026-12-24.
+Reluva draws, still in Latin-script languages. T8 to T13 done 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -828,7 +895,7 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
     strings by file, section and key; the dialogue tables by line. Its
     letters built from its fonts' own, or a pack's font package in
     place of the game's; the scripts' strings UTF-8.
-13. **T13, Harbinger.** Its menu labels by dialogue and choice, cut at
+13. **T13, Harbinger** (done: [Harbinger](#harbinger)). Its menu labels by dialogue and choice, cut at
     24 bytes as the game cuts them; letters as T12. Its spoken lines
     wait for subtitles over the game.
 14. **T14, acceptance with the real games**: a made-up translation of
@@ -878,6 +945,10 @@ menus) translatable as a table of its own.
 | 2026-12-24 | A Fallen spoken line that begins with `[` isn't a line | The game shows no such line: they are notes of what's heard |
 | 2026-12-24 | The Fallen's built letters drawn with room above, raised | Its small fonts' capitals start at their glyphs' top row: an accent drawn there would cover the letter |
 | 2026-12-24 | A pack's Unreal fonts in a package of their own, by the game's names | A font is an object in `Engine.u`; a package beside it, read with the game's, replaces one without the game's package changed |
+| 2026-12-24 | Harbinger's labels keyed by their choice number, `CCR.ALL` written again | The menu reads a label by its choice: a label's place in its entry is what names it, and the game reads the archive's entries by its `.LST` |
+| 2026-12-24 | Harbinger's menu lines and credits as text files in the pack's layer | They are strings in `DEEP.EXE`, which Reluva doesn't run; the game reads them at its start, as Generations' credits are read from a section of their own |
+| 2026-12-24 | Harbinger's labels too long past 24 bytes | The game copies a label into a 25-byte buffer: its menu shows no more |
+| 2026-12-24 | `HAN.FNT`'s `` @ ^ _ ` { \| } ~ `` not letters | They are other shapes (™, ©, underlined letters): a circumflex built of its `^` would be a blank |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |

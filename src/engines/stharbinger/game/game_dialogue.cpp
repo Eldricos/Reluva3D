@@ -16,6 +16,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/formats/audio.h"
 #include "engines/stharbinger/harbinger.h"
+#include "engines/stharbinger/translation.h"
 #include "engines/stharbinger/platform.h"
 
 #include <algorithm>
@@ -70,7 +71,6 @@ enum DialogueCommand {
 const int kMaxTalkers = 20;
 const size_t kMaxProtagonistLines = 25;
 const size_t kMaxMenuEntries = 20;
-const size_t kMaxLabelLength = 24;
 const uint32_t kLinePauseMillis = 250;
 const int kRestMouth = 5;
 // Mouth frame for each phoneme code, for mouths with 5 frames (0x246CA).
@@ -884,7 +884,7 @@ void Game::layoutMenu(DialogueState &st) {
         const DialogueItem &item = st.data.choices[ref.group][ref.item];
         std::string text =
             item.choice < st.data.menuLabels.size() ? st.data.menuLabels[item.choice] : st.data.getMenuLabel(item.line);
-        return text.substr(0, kMaxLabelLength);
+        return text.substr(0, kLabelBytes);
     };
     auto width = [&](const std::string &text) {
         return _font.empty() ? int(text.size()) * 8 : _font.getStringWidth(text);
@@ -892,7 +892,7 @@ void Game::layoutMenu(DialogueState &st) {
     // The widest label of the whole dialogue decides which side the menu goes.
     int widest = 0;
     for (const std::string &l : st.data.menuLabels)
-        widest = std::max(widest, width(l.substr(0, kMaxLabelLength)));
+        widest = std::max(widest, width(l.substr(0, kLabelBytes)));
     _conv.lineHeight = _font.empty() ? 10 : std::max(1, _font.getLineHeight());
     _conv.menuWidths.clear();
     for (const ItemRef &ref : _conv.menu)
@@ -935,7 +935,7 @@ void Game::drawMenu(Surface &dst) {
         const DialogueItem &item = st.data.choices[ref.group][ref.item];
         std::string text =
             item.choice < st.data.menuLabels.size() ? st.data.menuLabels[item.choice] : st.data.getMenuLabel(item.line);
-        text = text.substr(0, kMaxLabelLength);
+        text = text.substr(0, kLabelBytes);
         int y = _conv.menuY + i * _conv.lineHeight;
         uint8_t color = (i == _conv.hover || i == _conv.picked) ? bright : normal;
         if (_font.empty())

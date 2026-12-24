@@ -9,6 +9,7 @@
 #include "common/text.h"
 #include "engines/stharbinger/harbinger.h"
 #include "engines/stharbinger/platform.h"
+#include "engines/stharbinger/translation.h"
 
 #include <algorithm>
 
@@ -74,8 +75,12 @@ void Game::startCredits(bool withBlank, bool fromMenu) {
     if (!_creditsLoaded) {
         _creditsLoaded = true;
         _creditLines = _resources.loadCredits();
+        for (std::string &line : _creditLines) {
+            const bool heading = line.starts_with('*');
+            line = (heading ? "*" : "") + say(text::trim(heading ? line.substr(1) : line));
+        }
         auto s = _resources.openFile("ART/HAN.FNT");
-        if (!s || !_creditsFont.load(*s))
+        if (!s || !_creditsFont.load(*s, kCreditsOtherShapes))
             log::warning("art\\han.fnt not found: the credits have no text");
     }
     _credits = CreditsScreen();

@@ -87,16 +87,25 @@ public:
     ///@}
     /** A key pressed (common/events.h codes), as the player would. */
     void pressKey(uint32_t key);
-    /** For tests: press a menu button, answer a confirmation, type a save name. */
+    /** For tests: open the game menu, press a button, answer a confirmation, type a save name. */
     ///@{
+    void showMenu() { openMenu(false); }
     void pressMenuButton(int button) { menuButton(button); }
     void answerMenu(bool yes) { menuConfirm(yes); }
     void typeSaveName(const std::string &name);
     ///@}
     /** How many saved games the menu lists. */
     int getSaveCount() const { return int(_menu.saves.size()); }
-    /** The picture as the game last drew it. */
+    /**
+     * What's shown for a line of the menu, the credits or Reluva's own: a
+     * translation's (kMenuTextFile ...), or else the English.
+     */
+    std::string say(const std::string &english) const;
+    /** The picture as the game last drew it, and its colours before any fade. */
+    ///@{
     const Surface &getScreen() const { return _screen; }
+    const Palette &getPalette() const { return _palette; }
+    ///@}
     /** The mouse moved to (x, y). */
     void moveMouse(int x, int y);
     /** For tests: a right click (torpedo) at the given point. */
@@ -448,6 +457,8 @@ private:
     uint16_t evalReturnValue(const Argument *a) const;
     std::string listName(ListKind kind, int index) const;
     std::string describe(const Directive &d) const;
+
+    std::map<std::string, std::string> _shown; // a translation's lines, by their English (say)
 
     // game_dialogue.cpp
     void loadFont();
