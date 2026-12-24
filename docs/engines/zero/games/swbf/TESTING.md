@@ -9,9 +9,13 @@
 
 | Suite | What it checks |
 |---|---|
+| `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
+| `zero.unit.maps` | Settings, classes, worlds, and ground with its textures' shares, holes and water |
+| `zero.unit.models` | Models that bend and that don't, skeletons, animations and their hash |
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
+| `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
 | `zero.unit.ucfb` | The container: chunks, nested levels, an animation's, broken files; hashes and tags |
 
 ### The basic engine test
@@ -33,13 +37,15 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 |---|---|
 | `release` | What the game is taken for |
 | `files` | Every data file is the original's, and every chunk reads: 141 files, 890,423 chunks |
+| `open` | Every texture, font, text, model, animation, sky and map opens; what they name that isn't there: 14 textures |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
 
 The records are in `tests/engines/zero/data/gamedata/english-1.0/`.
 
 ### What the automated checks don't cover
 
-Everything a player would see: there's nothing to play yet.
+Everything a player would see: there's nothing to play yet. And how the
+data viewer's pictures look, which has to be judged by eye.
 
 ## A playthrough by hand
 
@@ -51,3 +57,4 @@ game and checking its files haven't been tried by hand either.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 24 December 2026 | English 1.0 | Linux | Import from the three CD images: 193 files, all byte for byte the install's |
+| 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations |

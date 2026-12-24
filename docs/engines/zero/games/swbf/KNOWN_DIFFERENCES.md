@@ -15,6 +15,9 @@ None yet.
 
 - **The game isn't played yet.** The engine shows an empty screen. What comes when is in
   [PLAN.md](PLAN.md#phases).
+- **The data viewer's pictures are plainer than the game's.** Bump maps,
+  scrolling, reflections, detail textures, shadows, grass, effects, moving
+  water and the coarse ground in the distance aren't drawn.
 
 ## Additions outside the game
 

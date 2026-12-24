@@ -11,10 +11,6 @@ namespace reluva::zero {
 
 namespace {
 
-constexpr uint32_t tag(const char (&text)[5]) {
-    return tagLE(text[0], text[1], text[2], text[3]);
-}
-
 constexpr uint32_t kLevel = tag("lvl_");
 // A nested level's name and size, before its chunks.
 constexpr size_t kLevelHeader = 8;
@@ -141,6 +137,10 @@ bool UcfbReader::find(uint32_t tag, UcfbChunk &out) {
         if (out.tag == tag)
             return true;
     return false;
+}
+
+bool findChunk(const UcfbChunk &parent, uint32_t tag, UcfbChunk &out) {
+    return UcfbReader(parent).find(tag, out);
 }
 
 Error openUcfb(const std::vector<uint8_t> &data, UcfbReader &out) {

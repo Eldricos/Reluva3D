@@ -67,23 +67,24 @@ what the nested levels hold:
 | Tag | Count | Holds |
 |---|---|---|
 | `tex_` | 2,255 | A [picture](textures.md) |
-| `modl`, `skel`, `gmod` | 1,213, 899, 831 | A model, its skeleton, and which of its models is drawn at which distance *(inferred)* |
+| `modl`, `skel`, `gmod` | 1,213, 899, 831 | A [model](models.md), its skeleton, and which of its models is drawn at which distance *(inferred)* |
 | `coll`, `prim` | 653, 279 | Collision: a mesh in a tree, and simple shapes *(inferred)* |
 | `entc`, `expc`, `wpnc`, `ordc` | 750, 25, 12, 10 | [Classes](classes.md) |
 | `fx__` | 205 | An effect |
 | `scr_` | 107 | A [script](scripts.md) |
-| `zaa_`, `zaf_` | 17, 20 | Animations *(inferred)* |
+| `zaa_`, `zaf_` | 17, 20 | [Animations](animations.md), and skeletons for them *(inferred)* |
 | `SHDR` | 26 | A kind of material's shaders, in Direct3D 9 bytecode |
-| `wrld`, `tern`, `sky_`, `bnd_`, `prp_` | 21, 21, 21, 18, 16 | A map's objects, terrain, sky, bounds and foliage *(inferred)* |
+| `wrld`, `tern`, `sky_`, `bnd_`, `prp_` | 21, 21, 21, 18, 16 | A map's [objects](worlds.md), [terrain](terrain.md), sky, bounds and foliage *(inferred)* |
 | `PATH`, `plan` | 21, 21 | A map's paths, and the hubs and connections the computer's soldiers go by *(inferred)* |
-| `Locl`, `font` | 6, 5 | Text by language, and fonts |
+| `Locl`, `font` | 6, 5 | [Text by language, and fonts](texts.md) |
 | `load`, `mcfg` | 1, 1 | The loading screen's settings, and the menus' *(inferred)* |
 
 ## In Reluva
 
 `UcfbReader` goes through the chunks of a file or of a chunk that holds
 others, and `holdsChunks` says which do. `reluva-tool zero chunks` lists a
-file's, and `reluva-tool zero check` reads every one.
+file's, and `reluva-tool zero check` reads every one. `Catalog` lists
+what a whole game's files hold, by kind and name.
 
 ## Sources and checks
 

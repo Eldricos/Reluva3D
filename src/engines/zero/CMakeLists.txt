@@ -6,8 +6,18 @@
 reluva_add_engine(zero
     ACCESSOR zeroMetaEngine
     SOURCES
+        formats/animations.cpp
+        formats/catalog.cpp
+        formats/config.cpp
+        formats/models.cpp
         formats/property_names.cpp
+        formats/terrain.cpp
+        formats/texts.cpp
+        formats/textures.cpp
         formats/ucfb.cpp
+        formats/worlds.cpp
+        render/assets.cpp
+        render/map_scene.cpp
         swbf/detection.cpp
         swbf/files.cpp
         zero.cpp)
@@ -15,8 +25,18 @@ reluva_add_engine(zero
 # Its reluva-tool commands (reluva-tool help zero lists them).
 reluva_add_engine_tools(zero
     SOURCES
+        tools/assets.cpp
         tools/chunks.cpp
         tools/files.cpp)
+
+# Its data viewer, in reluva-viewer.
+reluva_add_engine_viewers(zero
+    ACCESSOR zeroMetaViewer
+    SOURCES
+        pages/flat_pages.cpp
+        pages/map_page.cpp
+        pages/model_page.cpp
+        pages/viewer.cpp)
 
 # Its tests (tests/engines/zero/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -24,13 +44,18 @@ reluva_add_engine_tools(zero
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/zero)
 reluva_add_engine_tests(zero
     SOURCES
+        ${tests}/unit/catalog.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/maps.cpp
+        ${tests}/unit/models.cpp
         ${tests}/unit/names.cpp
+        ${tests}/unit/textures.cpp
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.names unit.ucfb engine)
+        unit.catalog unit.detection unit.import unit.maps unit.models unit.names unit.textures unit.ucfb
+        engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
 # RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -39,4 +64,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files import)
+    STEPS release files open import)

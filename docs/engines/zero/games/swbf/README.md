@@ -13,8 +13,9 @@ Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
 ## Where it stands
 
 It can't be played yet: started, it shows an empty screen. It's
-recognised, imported from its CDs, and its files checked. Their container
-is read, and nearly all its classes' properties are named. The plan is in [PLAN.md](PLAN.md).
+recognised, imported from its CDs, and its files checked. Its pictures,
+fonts, texts, models, animations and maps are read, and shown in the
+[data viewer](#the-data-viewer). The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -27,6 +28,20 @@ does the same. It takes 2.7 GB.
 *Verify Game Files* compares every data file with the original's. A copy
 that lacks any of them isn't added, and the launcher says which.
 
+### The data viewer
+
+`reluva-viewer <install>` shows what the files hold, a page at a time. Tab
+goes to the next page and Esc leaves; on each, Left and Right step,
+PageUp and PageDown go by 10, Home and End to the ends.
+
+| Page | Shows | Keys |
+|---|---|---|
+| Maps | A map as it starts: ground, water, sky, what's placed in it | Drag to look, W/A/S/D, E and Q to move, Shift faster; G, O, U, K, F hide the ground, objects, water, sky, fog; R the start, I the info |
+| Models | A model, with its bones and animations | Drag to turn, wheel or +/- to zoom, R resets; B bones, C and V the animation, Space pauses, I the info |
+| Textures | A picture | A alpha, F the format, U and D the mip level, N the face or slice |
+| Fonts | A font's characters | P its pictures |
+| Text | A language's texts | Up, Down and the wheel scroll |
+
 ## This folder
 
 | Page | What's in it |
@@ -37,6 +52,11 @@ that lacks any of them isn't added, and the launcher says which.
 | [formats/classes.md](formats/classes.md) | Soldiers, weapons, shots, explosions and props, as lists of properties |
 | [formats/scripts.md](formats/scripts.md) | The menus' and missions' scripts |
 | [formats/textures.md](formats/textures.md) | Pictures |
+| [formats/texts.md](formats/texts.md) | Texts by language, and fonts |
+| [formats/models.md](formats/models.md) | Models, their skeletons and materials |
+| [formats/animations.md](formats/animations.md) | Animations |
+| [formats/terrain.md](formats/terrain.md) | A map's ground and water |
+| [formats/worlds.md](formats/worlds.md) | What's placed in a map, its sky and light |
 | [formats/sounds.md](formats/sounds.md) | Sample banks and streams |
 | [formats/movies.md](formats/movies.md) | The films' file |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |

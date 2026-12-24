@@ -15,6 +15,8 @@
 #   release  what the game is (detect)
 #   files    every file checked as Verify Game Files does (verify), and every
 #            chunk of its containers read and counted by kind (check)
+#   open     every texture, font, text, model, animation, sky and map opened,
+#            and what they name that isn't there listed (open)
 #   import   the game imported from its three CDs (import, from the folder
 #            RELUVA_SWBF_CDS names, which holds their images or a folder for
 #            each), every file compared with the installed game's
@@ -49,6 +51,8 @@ if(STEP STREQUAL "release")
 elseif(STEP STREQUAL "files")
     record_run(verify "every file" zero verify "${game_dir}")
     record_run(chunks "files, " zero check "${game_dir}")
+elseif(STEP STREQUAL "open")
+    record_run(open "opened|placed" zero open "${game_dir}")
 elseif(STEP STREQUAL "import")
     set(cds "$ENV{${GAME_ENV}_CDS}")
     if(cds STREQUAL "")

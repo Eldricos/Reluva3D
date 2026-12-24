@@ -65,6 +65,11 @@ extended. The facts themselves are on their pages, each with its source.
   the end: with a known ending taken off, several unknown names came to
   the same hash, so shared their beginning (`PCMax`, `AimFactorPosture`,
   `--`). `RoundsPerClip` was guessed from its values.
+- **Models, animations and terrain** were worked out by making a guess
+  and testing it over every file by numbers: boxes against vertices,
+  neighbours' edges, turns of length 1, holes against what fills them. The
+  data viewer's pictures then showed what was still wrong. Each page says
+  which test settled what.
 - **The CDs' cabinets** were compared with the install by the names and
   sizes in `data1.hdr`, then by importing the game from them and comparing
   every file. The two groups setup installs were told from its own by
@@ -82,6 +87,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool zero chunks <file> [depth]` | lists a file's chunks, and those in them |
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
+| `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky and map, and lists what they name that isn't there |
 | `reluva-tool zero hash <name...>` | prints names' hashes |
 
 ## Working files not included

@@ -133,10 +133,10 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    import from the three discs or their images; `missingParts` where files
    are absent; Verify Game Files. Gate: an import from the discs matches
    the install, file for file.
-4. **Pictures, models and maps in the data viewer** (next): textures, fonts,
+4. **Pictures, models and maps in the data viewer** (done): textures, fonts,
    text, models with their skeletons and animations, terrain, sky and a
    map's objects in place. Gate: every texture, model and map opens.
-5. **Drawing as the game does:** the additions to `gfx3d.h` as a
+5. **Drawing as the game does** (next): the additions to `gfx3d.h` as a
    `common/` branch of their own, with the render check; then the
    materials, terrain, foliage, water, shadows and effects. Gate: `nab1`
    flown through, compared with the original's picture.
