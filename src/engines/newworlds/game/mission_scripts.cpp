@@ -12,6 +12,7 @@
 // mission and side. Each script ends with what it can't say yet ("Not
 // expressible yet").
 
+#include "engines/newworlds/game/embedded_files.h"
 #include "engines/newworlds/game/mission_script.h"
 
 #include <cstddef>
@@ -21,23 +22,12 @@
 
 namespace reluva::newworlds {
 
-namespace {
-
-struct EmbeddedFile {
-    const char *name; // scripts/c4.nws
-    const unsigned char *data;
-    std::size_t size;
-};
-
-#include "mission_scripts.inc" // kEmbeddedFiles: scripts/*.nws
-
-} // namespace
-
 const std::vector<MissionScript> &missionScripts() {
     static const std::vector<MissionScript> kScripts = [] {
         std::vector<MissionScript> s;
         std::vector<MissionScript> file;
-        for (const EmbeddedFile &f : kEmbeddedFiles) {
+        for (std::size_t i = 0; i < kEmbeddedFileCount; ++i) {
+            const EmbeddedFile &f = kEmbeddedFiles[i];
             const std::string_view text(reinterpret_cast<const char *>(f.data), f.size);
             // (The tests parse them, so this shouldn't happen; if it does, play
             // goes on unscripted, and says why.)

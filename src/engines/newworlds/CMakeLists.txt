@@ -65,8 +65,10 @@ reluva_add_engine(newworlds
 # into the engine as byte arrays (cmake/EmbedFileTable.cmake).
 include(${PROJECT_SOURCE_DIR}/cmake/EmbedFileTable.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/game/scripts/scripts.cmake)
-reluva_embed_files(reluva_engine_newworlds mission_scripts.inc
+reluva_embed_files(reluva_engine_newworlds mission_scripts_data.cpp
     BASE ${CMAKE_CURRENT_SOURCE_DIR}/game/scripts
+    HEADER engines/newworlds/game/embedded_files.h
+    NAMESPACE reluva::newworlds
     FILES ${RELUVA_MISSION_SCRIPTS})
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
