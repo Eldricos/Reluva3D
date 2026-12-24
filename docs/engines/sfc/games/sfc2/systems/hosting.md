@@ -4672,6 +4672,20 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     nice if you had scanned the ship or got a copy of its logs".
   - Saved by hand after DONE: 28,655 prestige, `Uni_4Playtime` named
     at 400.
+- **Playtime** (`Uni_4Playtime`, written at 1,000) as the Lyrans: won
+  *(confirmed)*. Offered on the second move, as Tug of War was. The
+  layout is the Hydrans', but the planet is object 1027 (relation 4, at
+  (100, 200), radius 70), the Asteroid 1028 at (-300, -100).
+  - The pilot's hail (`-hail '#1027' -reach 10.5`) slowed from about
+    range 88, its own reach plus 130 less its reach for the moon, and
+    crawled at speed 3: still 33 out at 43,000. With `-hail-slow 30` it
+    ran in at speed 30 and was at 10.4 by 33,860.
+  - The pilot held from 33,900; N at 33,950, BEAM OUT (50, 430) at
+    34,100 and ENERGIZE (62, 380) at 34,150 sent the survey team:
+    "Victory!" at 7:19, 225 prestige, none lost. The debriefing said
+    the asteroids had been worth a closer look.
+  - Saved by hand after DONE: 28,880 prestige, `Uni_5AFunny1` named at
+    400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
