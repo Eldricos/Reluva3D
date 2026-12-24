@@ -123,13 +123,17 @@ missions 0 to 9. It isn't in this repository. Reluva was run by
 - **Missions 0, 1, 5 and 8 from the hangar:** the same views, and the
   first radio messages within a second of the recording's; in mission 1
   to 37 seconds in, with the turret's view, the planets and hyperspace.
+- **Missions 2, 4 and 9 from the hangar:** the same views, and the same
+  radio messages in the first half minute, at the same second at the
+  game's full speed. At 1 to 2 frames a second, as without a graphics
+  card, some come up to 2 seconds late.
 - **Missions 3, 6 and 7 from the hangar:** the same views, and the same
   first messages in the same order, their times not compared.
 
 What differs is the recording's width, its smoother colours, and what's in
 [UNCONFIRMED.md](UNCONFIRMED.md#seen-running-not-traced-in-the-code). Not
-compared: the software renderer, fights, docking, and how a mission ends,
-which take a person flying; and missions 2, 4 and 9.
+compared: the software renderer; and fights, docking, and how a mission
+ends, which take a person flying.
 
 ## Last checked
 
@@ -146,4 +150,4 @@ which take a person flying; and missions 2, 4 and 9.
 | December 2026 | English 1.0 | Linux, no window | Two copies by `reluva-tool xwing play -net`: one hosted, the other joined, and both flew a skirmish of a minute to the same scores ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)) |
 | December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` at each of the campaign's 53 missions, by a pilot made to stand there: every one launched and flew for about half a minute, and its pictures were looked at |
 | December 2026 | English 1.0 | Linux, no window | The same, with copies of the missions changed so that their goals are met at once: each of the 53 won, debriefed, and followed by the next, with the movies and medals between battles, to the end of the campaign. Mission 20's enemies were made friends too, to leave it without a penalty. Not checked: the real goals met by flying |
-| December 2026 | English 1.0 | Linux, a virtual display, llvmpipe | Seven of the missions 0 to 8 started beside a recording of the original ([Against a recording](#against-a-recording)); the first mission's hangar or launch at all six of the game's sizes, by the software renderer and by Direct3D |
+| December 2026 | English 1.0 | Linux, a virtual display, llvmpipe | Missions 0 to 9 started beside a recording of the original ([Against a recording](#against-a-recording)); the first mission's hangar or launch at all six of the game's sizes, by the software renderer and by Direct3D |
