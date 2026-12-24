@@ -379,9 +379,75 @@ real game; all done, and the phase accepted on 2026-12-24:
    mods were. Patch 1, which changes `Text/acts.txt` and two scenes,
    shows what *out of date* catches.
 
-After it, in later phases: the other games whose text Reluva draws (And
-Then There Were None, Clue, The Fallen, Generations, Harbinger), then
-subtitles drawn over a game that has none, then other scripts.
+After it, in later phases: the other games whose text Reluva draws (the
+second phase, below), then subtitles drawn over a game that has none,
+then other scripts.
+
+### The second phase: the other games
+
+Proposed 2026-12-24, not yet started: the same packs, tools, launcher
+and checks for the five other games whose text Reluva draws, still in
+Latin-script languages.
+
+**Audit** (2026-12-24, by reading each install and Reluva's code; the
+ATTWN fonts' letters counted again by hand):
+
+| Game | Its text | Fonts | What stands in the way |
+|---|---|---|---|
+| And Then There Were None (`awe`) | 77 dialogue tables (1,920 lines) under `Dialogue/`, `Text/itemlist` (141 items), 4 journal tables (239 rows), `interface` (39 `key=value` lines); cp1252, scrambled `.act` files read as `.txt` | TrueType: Arial Narrow (dialogue, items) and Arial have every letter; Innsbruck (menus) 95 of Latin-1, 10 of Extended-A; RulyRG (journal) 58 and 0 | No Translation columns but the dialogue's, which the game never shows; `translatableText` reads only `Text/`; the fixed font list skips composing and the fallback; a journal heading is matched by its text |
+| Star Trek Generations | about 2,360 subtitle files (one beside each spoken line, the same name in several archives), 163 scans in `UNIVERSE.INI`, two text screens, the credits in `sgens.exe`; ASCII, upper case | 4 bitmap fonts with Latin-1's French, German and Italian letters, not `ñ ¿ ¡ ã õ å æ ø` nor Extended-A | Each string a byte of cp1252; a file keyed by archive and path; menus and HUD labels are pictures |
+| Clue | 12 text files (the ticker's 3,978 lines: each suggestion written out, 663 a suspect), 345 labels of 42 dialogs in `dialogInfo.res`; cp1252; US and UK sets | 7 bitmap fonts, frame n letter n of cp1252: ASCII and most of Latin-1; the CD's ticker font lacks some punctuation | Reluva's own English in its front end; the UK set's English differs from the US's |
+| The Fallen (`unreal`) | 91 `.int` files (about 3,270 strings: documents, objectives, tricorder scans, menus), 13 dialogue tables (about 2,100 lines, every one shown as the HUD's text); cp1252 | 46 Unreal fonts, one 256-letter page each, colours drawn in: only `SmallFont` has Latin-1; the HUD's have ASCII, the large ones capitals only | Fonts; Unreal's own `Language=` isn't followed (`.int` only); a missing letter is skipped silently |
+| Harbinger | 1,717 dialogue menu labels (at most 24 bytes) shown; 5,941 spoken lines on file, never shown (no subtitles); the credits in `DEEP.EXE`; ASCII | 2 bitmap fonts, ASCII only | Fonts; its spoken lines need subtitles over the game, a later phase |
+
+Text not to touch, seen in the audit: ATTWN's item ids and journal tab
+names in `itemlist`; Generations' `STATES.INI`, the first three lines
+of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
+(their letters drive the lip-sync), speaker codes and recording notes.
+
+**Rounds**, each tested with synthetic data, then the real game:
+
+8. **T8, shared parts.** Each engine gives its game's lines and reads a
+   pack's over its files, as `awe` does; the tools (`translation-export`,
+   `-check`, `-made-up`) and the launcher's progress shared, not per
+   engine. A pack's text written in the game's code page (cp1252, or
+   ASCII), a letter outside it a *missing letter*. For bitmap fonts:
+   which letters a font has, and a missing one built from the font's
+   own glyphs, its base letter and an accent taken from one of its
+   accented letters (`é` less `e`) or its ASCII marks (`` ` ' ^ ~ " , ``),
+   in the font's colours; a pack may bring a font file in the game's
+   place, as T6.
+9. **T9, And Then There Were None.** Its tables under `Dialogue/` and
+   `Text/`, keyed as Orient Express's. With no Translation columns, a
+   pack's line written into the column shown (*Line*, *In-game Item
+   Description*, *Entry*), and `interface`'s values by key. Composing
+   and the Arial fallback for Innsbruck and RulyRG. A heading
+   translated once for all its rows.
+10. **T10, Star Trek Generations.** Its subtitles keyed by archive and
+    path, the scans by section and key, the text screens by line, the
+    credits by place; the subtitle panel's width for *too long*.
+11. **T11, Clue.** Its text files by file and line, the dialogs by
+    dialog, control and item; Reluva's own English as a table of its
+    own. Each ticker line translated as written (no sentences built
+    from parts, which the game doesn't do); the check names the US or
+    UK set.
+12. **T12, The Fallen.** `.int` strings by file, section and key; the
+    dialogue tables by line. Its letters built from its fonts' own, or
+    a pack's font package in place of the game's.
+13. **T13, Harbinger.** Its menu labels by dialogue and choice, cut at
+    24 bytes as the game cuts them; letters as T12. Its spoken lines
+    wait for subtitles over the game.
+14. **T14, acceptance with the real games**: a made-up translation of
+    each, played or run until it is seen on screen: ATTWN's route to
+    each of its codas, the content checks' runs for the others, with
+    shots of each kind of text.
+
+Questions for the owner, with what the plan takes if not told
+otherwise: all five games, in this order; letters built from a bitmap
+font's own glyphs, a pack's font as well; ATTWN's packs written into
+the shown columns; Clue's ticker translated line by line; Reluva's own
+English in a game (Clue's front end, Generations' and Harbinger's
+menus) translatable as a table of its own.
 
 ### Decisions
 
