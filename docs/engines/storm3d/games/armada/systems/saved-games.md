@@ -1073,7 +1073,18 @@ fields, and there was no saved game of the program's to check one on.
   by 952, Unholy Alliances, to its end at 538, one player unit against
   four, and Call to Power, A Good Day to Die and Assimilation lose
   fewer computer ships, a few late builds left unbuilt where the logs
-  end. With the friend's hunt alone, three of the other 19 missions' reruns part from the run before: Call to
+  end. With the freighters slowed by their moons too, all 20 ran to
+  their ends four at once; against the run before both, the 11 with
+  freighters part within 30 seconds, mostly by them, and five missions
+  end with the same units. Federation 2's scout dies at 589 and Dark
+  Omens' destroyer and special ship by 952, as above; Cloak and Dagger's
+  freighters make 23 loads against 29 and The Gauntlet's 60 against
+  54; in A Good Day to Die the player's sensor array falls at 895; in
+  Unholy Alliances, to its end at 542, the Klingons lose 30 and the
+  Borg 13 against 34 and 15; in Assimilation the player keeps a Borg
+  cruiser that died at 278; and in A Line in the Sand three turrets
+  stand that fell from 436 to 687, while a scout, a cruiser and the
+  yard that stood fall at 425, 441 and 844 *(confirmed)*. With the friend's hunt alone, three of the other 19 missions' reruns part from the run before: Call to
   Power from 570, the player with one ship more at the end; Unholy
   Alliances from 90, still lost by 534, with six player units left
   against three; Once and Again from 30, with the same units at the
