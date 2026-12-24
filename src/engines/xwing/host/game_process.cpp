@@ -84,8 +84,8 @@ GameProcess::GameProcess(const std::filesystem::path &install,
     // straight on the screen (0x53fd4b).
     p.useEraGdi();
     _directX = std::make_unique<x86::DirectX>(p);
-    _directX->modes = {{640, 480, 8},   {640, 480, 16},  {800, 600, 16},
-                       {1024, 768, 16}, {1152, 864, 16}, {1600, 1200, 16}};
+    _directX->modes = {{640, 480, 8},   {640, 480, 16},   {800, 600, 16},  {1024, 768, 16},
+                       {1152, 864, 16}, {1280, 1024, 16}, {1600, 1200, 16}};
     _directX->timedVerticalBlank = true; // each frame of flight waits for one to begin (0x506ab6)
     _directInput = std::make_unique<x86::DirectInput>(p);
     _directSound = std::make_unique<x86::DirectSound>(p);
