@@ -218,6 +218,14 @@ void testFiles(const std::filesystem::path &tmp, bool drives) {
     CHECK(h.call(kKernel, "GetFileSizeEx", {file, out}) == 1 && h.read64(out) == 8);
     CHECK(h.call(kKernel, "SetFilePointerEx", {file, uint32_t(-3), kNone, out, 2}) == 1 && h.read64(out) == 5);
     CHECK(h.call(kKernel, "ReadFile", {file, out, 8, out + 16, 0}) == 1 && cpu.string(out) == "nts");
+    // Its size, times and one link; the place in it stays.
+    CHECK(h.call(kKernel, "GetFileInformationByHandle", {file, out}) == 1 && cpu.read32(out) == 0x20);
+    CHECK(cpu.read32(out + 32) == 0 && cpu.read32(out + 36) == 8 && cpu.read32(out + 40) == 1);
+    const uint32_t times = h.block(24);
+    CHECK(h.call(kKernel, "GetFileTime", {file, times, times + 8, times + 16}) == 1);
+    CHECK(h.read64(times) != 0 && h.read64(out + 4) == h.read64(times) && h.read64(out + 20) == h.read64(times + 16));
+    CHECK(h.call(kKernel, "SetFilePointer", {file, 0, 0, 1}) == 8);
+    CHECK(h.call(kKernel, "GetFileInformationByHandle", {0x7777, out}) == 0);
     h.call(kKernel, "CloseHandle", {file});
 
     CHECK(h.call(kKernel, "CopyFileW", {h.wide("C:\\a.txt"), h.wide("C:\\b.txt"), 1}) == 1);

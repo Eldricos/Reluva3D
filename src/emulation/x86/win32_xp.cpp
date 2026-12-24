@@ -794,6 +794,22 @@ void Win32Process::addXpFileCalls() {
             write64(c, c.arg(3), place);
         return 1u;
     });
+    // GetFileInformationByHandle(file, out): attributes, three times, the
+    // volume's serial number, size, links, the file's number on the volume.
+    // The serial and file numbers aren't known here, and stay 0.
+    addMissing(k, "GetFileInformationByHandle", 2, [this](Cpu &c) {
+        const uint32_t out = c.arg(1);
+        const uint32_t size = callStandIn("KERNEL32.dll", "GetFileSize", {c.arg(0), 0});
+        if (size == kInvalid || !c.valid(out, 52))
+            return 0u;
+        for (uint32_t i = 0; i < 52; i += 4)
+            c.write32(out + i, 0);
+        c.write32(out, 0x20); // FILE_ATTRIBUTE_ARCHIVE
+        callStandIn("KERNEL32.dll", "GetFileTime", {c.arg(0), out + 4, out + 12, out + 20});
+        c.write32(out + 36, size);
+        c.write32(out + 40, 1);
+        return 1u;
+    });
     addMissing(k, "SetFileTime", 4, [](Cpu &) { return 1u; });
     // No other program has a file open to be kept from it.
     addMissing(k, "LockFile", 5, [](Cpu &) { return 1u; });
