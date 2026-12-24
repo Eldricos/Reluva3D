@@ -1378,7 +1378,8 @@ bool checkOpponents(yahtzee::HostOptions options, const std::filesystem::path &w
     system.add({"player setup", [](const Surface &f) { return blueAt(f, {85, 133}); }, {}, 350ms});
     // Mr. Yahtzee and Ms. Lower are on the lists as they open; Ms. Smart is one line on, after Ms. Lower.
     struct Choice {
-        int arrow, line;
+        int arrow;
+        int line;
         bool scrolled;
     };
     for (const auto &[arrow, line, scrolled] : {Choice{296, 327, false}, {413, 353, false}, {530, 353, true}}) {
