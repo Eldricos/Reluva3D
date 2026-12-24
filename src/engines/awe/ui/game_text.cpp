@@ -99,6 +99,7 @@ Error GameFonts::load(const Archive &files, const std::vector<GameFont> &fixed) 
             s.pixels = s.font ? s.font->sizeForPoints(s.points) : s.points;
             _styles.push_back(std::move(s));
         }
+        composeAndFallBack(loadFont("interface/fonts/arial.ttf"));
         return Error::success();
     }
     std::vector<uint8_t> data;
@@ -159,17 +160,20 @@ Error GameFonts::load(const Archive &files, const std::vector<GameFont> &fixed) 
         s.pixels = s.font ? s.font->sizeForPoints(s.points) : s.points;
         _styles.push_back(std::move(s));
     }
+    composeAndFallBack(loadFont("interface/fonts/arial.ttf"));
+    return Error::success();
+}
+
+void GameFonts::composeAndFallBack(ttf::Font *arial) {
     // A letter a font lacks, which no English line has but a translation's
-    // may (Calisto MT has 6 of Latin Extended-A's 128): made of its own
-    // letter and accent where it can be (ż, č, ő), else drawn in Arial,
-    // the game's own font that has them all (ł).
-    ttf::Font *arial = loadFont("interface/fonts/arial.ttf");
+    // may (Calisto MT has 6 of Latin Extended-A's 128, RulyRG none): made
+    // of its own letter and accent where it can be (ż, č, ő), else drawn
+    // in Arial, the game's own font that has them all (ł).
     for (TextStyle &s : _styles)
         if (s.font) {
             s.font->setComposedLetters(true);
             s.font->setFallback(arial);
         }
-    return Error::success();
 }
 
 const TextStyle *GameFonts::style(std::string_view use) const {

@@ -50,10 +50,10 @@ namespace {
 
 using enum AccentPlace;
 
-// Latin-1's letters are in every font Orient Express names, and so not
-// composed yet: which of And Then There Were None's need it is T9's.
+// Latin-1's as well as Extended-A's: And Then There Were None's RulyRG
+// lacks ý and ÿ, though it has their accents.
 const LetterParts *compositionOf(uint32_t letter) {
-    return letter >= 0x100 ? letterParts(letter) : nullptr;
+    return letterParts(letter);
 }
 
 } // namespace

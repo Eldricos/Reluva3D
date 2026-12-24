@@ -306,6 +306,8 @@ void testComposed() {
     CHECK(!font.composes(0x17c));
     font.setComposedLetters(true);
     CHECK(font.composes(0x17c) && font.composes(0x17b) && font.composes(0x113));
+    // Latin-1's as well (And Then There Were None's RulyRG lacks ý).
+    CHECK(font.composes(0xe9) && !font.composes(0xe8));
     // No base or accent for it: not composed.
     CHECK(!font.composes(0x142) && !font.composes(0x10d));
     CHECK(font.width("\u017c", 100) == font.width("z", 100));

@@ -49,7 +49,7 @@
 #            from a package), a rival's files left out by choices, a
 #            script, runs of the game, safe mode, the game and mods
 #            unchanged (content-check)
-#   translation  a translation pack for Orient Express made from its text
+#   translation  a translation pack made from the game's text
 #            (translation-export), its tables checksummed, made again over
 #            itself, and held up to the game (translation-check)
 #   translation-play  a made-up translation of every line (translation-export
@@ -294,9 +294,6 @@ elseif(STEP STREQUAL "translation")
     record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
     file(REMOVE_RECURSE "${pack}")
 elseif(STEP STREQUAL "translation-play")
-    if(NOT GAME STREQUAL "motoe")
-        message(FATAL_ERROR "Only Orient Express shows a translation yet")
-    endif()
     set(route "${OUTPUT}/route.txt")
     if(NOT EXISTS "${route}")
         message(FATAL_ERROR "No route: the route-search step makes it (ctest -R gamedata.route-search)")

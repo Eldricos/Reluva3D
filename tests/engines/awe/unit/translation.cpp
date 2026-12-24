@@ -3,7 +3,8 @@
 
 // A translation pack over Orient Express's text (T3, awe/translation.h):
 // the lines its tables hold, their Translation cells filled as the game
-// reads them, above the profile's mods.
+// reads them, above the profile's mods; And Then There Were None's (T9)
+// written over its English.
 //
 //   reluva-tests awe.unit.translation
 
@@ -153,7 +154,7 @@ void testFill(const stdfs::path &) {
 }
 
 // A profile's translation as Orient Express starts: over its mods, its
-// out-of-date lines told; And Then There Were None can't show one yet.
+// out-of-date lines told.
 void testSession(const stdfs::path &tmp) {
     ContentFixture fixture(tmp, "awe", "motoe", "Orient Express");
     writeGame(fixture.game);
@@ -210,8 +211,6 @@ void testSession(const stdfs::path &tmp) {
     // A table it doesn't translate is the mods' own.
     CHECK(succeeded(files->read("text/acts.txt", data)) &&
           std::string(data.begin(), data.end()) == table({"Act\tEvent", "01a\tscene start"}));
-    target.gameId = "attwn";
-    CHECK(!meta->contentGame(target).support.translations);
 }
 
 // A pack brought up to the game: its own lines kept as they are, the
@@ -310,6 +309,97 @@ void testFonts(const stdfs::path &tmp) {
     CHECK(!translated->has("interface/fonts/new.ttf"));
 }
 
+// As the inventory takes a cell's quotes off after the table's (0x41b220).
+std::string ends(std::string s) {
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+        s = s.substr(1, s.size() - 2);
+    return s;
+}
+
+// And Then There Were None's text: its lines written over the English, in
+// the cells each of its readers reads, as they read them.
+void testAttwn(const stdfs::path &tmp) {
+    const stdfs::path game = tmp / "attwn";
+    writeFile(game / "Dialogue" / "acts" / "act01a.txt",
+              table({"Name\tAct\tConver.\tThread\tNest\tSpeaker\tTone\tLine\tLine Translation\tCondition",
+                     "dia_vera\t01a\ta\t1\t0\tvera\tn\tGood evening.\t0\t0",
+                     "dia_vera\t01a\ta\t1\t0\tlombard\tn\tGood evening, Miss.\t0\t0"}));
+    // A script, not lines, however many columns it has.
+    writeFile(game / "Dialogue" / "acts" / "events" / "act01a.txt",
+              table({"Name\tAct\tConver.\tThread\tNest\tSpeaker\tTone\tLine", "x\t01a\ta\t1\t0\tvera\tn\tset a"}));
+    writeFile(game / "Text" / "itemlist.txt",
+              table({"Item\tItem Name\tWhere\tActs\t2 Handed\tNotes\tIn-game Item Description\tExamine",
+                     "1\trope\tboat\t1\t0\t\t\"A rope.\"\tgeneral",
+                     // The table's quotes off, then the inventory's own.
+                     "2\toar\tboat\t1\t0\t\t\"\"\"An oar.\"\"\"\tgeneral"}));
+    writeFile(game / "Text" / "journal" / "general.txt",
+              table({"Sub-Heading\tCondition\tEntry", "The Island\t0\t\"Soldier Island, off Devon.\"",
+                     "The Island\t0\tA house on its top.", "short", "Ab\t0\tCd", "The Guests\t0\tTen of them."}));
+    writeFile(game / "Text" / "interface.txt", table({"loading=LOADING", "wait=Please Wait  "}));
+    DirectoryArchive files;
+    CHECK(!files.open(game));
+    const auto adapter = translationAdapter(*findGame("attwn"));
+    const auto lines = adapter->text(files);
+    // Rows under 10 letters, as "Ab\t0\tCd", the journal leaves out.
+    CHECK(lines.size() == 11);
+    const auto line = [&](const std::string &key, const std::string &column) {
+        for (const auto &l : lines)
+            if (l.key.key == key && l.key.column == column)
+                return l;
+        return TranslatableText{};
+    };
+    CHECK(line("dia_vera / a / 1 / 0 #2", "Line").english == "Good evening, Miss.");
+    CHECK(line("dia_vera / a / 1 / 0", "Line").key.file == "dialogue/acts/act01a.txt");
+    CHECK(line("rope", "In-game Item Description").english == "A rope.");
+    CHECK(line("rope", "In-game Item Description").font == "font 6");
+    CHECK(line("oar", "In-game Item Description").english == "An oar.");
+    CHECK(line("The Island", "Sub-Heading").font == "font 5");
+    CHECK(line("The Island #2", "Entry").english == "A house on its top.");
+    CHECK(line("The Guests", "Entry").font == "font 4");
+    CHECK(line("wait", "").english == "Please Wait");
+    CHECK(adapter->table("text/journal/general.txt") == "journal.tsv");
+    CHECK(adapter->table("dialogue/acts/act01a.txt") == "dialogue.tsv");
+
+    const std::map<TranslationKey, std::string> fr = {
+        {{"dialogue/acts/act01a.txt", "dia_vera / a / 1 / 0 #2", "Line"}, "Bonsoir, \"mademoiselle\"."},
+        {{"text/itemlist.txt", "rope", "In-game Item Description"}, "Une corde."},
+        {{"text/itemlist.txt", "oar", "In-game Item Description"}, "\"Une rame.\""},
+        {{"text/journal/general.txt", "The Island", "Sub-Heading"}, "L'île"},
+        {{"text/journal/general.txt", "The Island", "Entry"}, "L'île du Nègre,\tau large\ndu Devon."},
+        {{"text/interface.txt", "wait", ""}, "Patientez"},
+    };
+    std::vector<uint8_t> bytes;
+    std::vector<uint8_t> out;
+    size_t filled = 0;
+    CHECK(!files.read("dialogue/acts/act01a.txt", bytes));
+    CHECK(succeeded(adapter->fill("dialogue/acts/act01a.txt", bytes, fr, out, &filled)));
+    const Table d = parseTable(decodeText(out));
+    CHECK(filled == 1 && d.cell(0, 7) == "Good evening." && d.cell(1, 7) == "Bonsoir, \"mademoiselle\".");
+    CHECK(d.cell(1, 8) == "0" && d.cell(1, 9) == "0");
+    CHECK(!files.read("text/itemlist.txt", bytes));
+    CHECK(succeeded(adapter->fill("text/itemlist.txt", bytes, fr, out, &filled)));
+    const Table items = parseTable(decodeText(out));
+    CHECK(filled == 2 && items.cell(0, 6) == "Une corde." && items.cell(0, 7) == "general");
+    // Its quotes kept through both readings.
+    CHECK(ends(items.cell(1, 6)) == "\"Une rame.\"" && items.cell(1, 7) == "general");
+    // The heading once, in both its rows; the entry's tab and line end
+    // would split it.
+    CHECK(!files.read("text/journal/general.txt", bytes));
+    CHECK(succeeded(adapter->fill("text/journal/general.txt", bytes, fr, out, &filled)));
+    CHECK(filled == 2);
+    CHECK(decodeText(out) == "Sub-Heading\tCondition\tEntry\r\nL'île\t0\tL'île du Nègre, au large du Devon.\r\n"
+                             "L'île\t0\tA house on its top.\r\nshort\r\nAb\t0\tCd\r\nThe Guests\t0\tTen of them.\r\n");
+    CHECK(!files.read("text/interface.txt", bytes));
+    CHECK(succeeded(adapter->fill("text/interface.txt", bytes, fr, out, &filled)));
+    CHECK(filled == 1 && decodeText(out) == "loading=LOADING\r\nwait=Patientez  \r\n");
+
+    const MetaEngine *meta = findEngine("awe");
+    GameTarget target;
+    target.engineId = "awe";
+    target.gameId = "attwn";
+    CHECK(meta && meta->contentGame(target).support.translations);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.translation", {
@@ -320,4 +410,5 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"length", testLength},
                                                                     {"fonts", testFonts},
                                                                     {"prints", testPrints},
+                                                                    {"attwn", testAttwn},
                                                                 });

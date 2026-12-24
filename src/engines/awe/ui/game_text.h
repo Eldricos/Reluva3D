@@ -61,6 +61,8 @@ public:
              uint8_t alpha = 255) const;
 
 private:
+    void composeAndFallBack(ttf::Font *arial);
+
     std::map<std::string, std::unique_ptr<ttf::Font>> _fonts; // by file name
     std::vector<TextStyle> _styles;
     std::vector<std::pair<std::string, Color>> _colours;

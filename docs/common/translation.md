@@ -34,9 +34,10 @@ Orient Express's text in it (T3), the translator's two commands for it
 (T4), and the launcher's choice of it, with profiles shared with their
 language (T5). Since T8 the pack's reading, checking and tools are
 every engine's, each engine saying where its game's text is
-([For every engine](#for-every-engine)). Every other game, And Then
-There Were None included, still says it can't show a translation, and a
-profile that chooses one doesn't start.
+([For every engine](#for-every-engine)). And Then There Were None's
+text since T9 ([below](#and-then-there-were-none)). Every other game
+still says it can't show a translation, and a profile that chooses one
+doesn't start.
 
 ### Orient Express
 
@@ -80,6 +81,54 @@ Reluva draws no English of its own in the game's screens: its messages
 come from `interface.txt` (the placard's *Save Game* is `ingamemenu2`).
 The names of the game's controls and Reluva's error messages are
 Reluva's interface, not the game's, and stay as they are.
+
+### And Then There Were None
+
+Its tables have no Translation column the game reads: its dialogue's
+*Line Translation* is `0` in every row, and the game shows the *Line*
+(`GameInfo::dialogue.translation` is off for it). So a pack's line is
+written over the English, in the cell the game shows, read as each of
+Reluva's readers reads its table:
+
+| Table | Key | Column | Read as | Font |
+|---|---|---|---|---|
+| `Dialogue\` (not its `events\` scripts) | Name, Conver., Thread and Nest, joined by ` / ` | *Line* (the 8th) | a table, by position (`0x431160`) | *dialogue* |
+| `Text\itemlist` | Item Name | *In-game Item Description* (the 7th) | a table, its cell's quotes taken off (`0x41b220`) | *font 6* |
+| `Text\journal\` general, characters, docs, books | Sub-Heading | *Sub-Heading*, once for all its rows; *Entry* | lines after the first, by tabs; under 10 letters left out (`0x41c360`) | *font 5*; *font 4* |
+| `Text\interface` | the tag before `=` | (none) | `tag=text` lines | none: several |
+
+A heading is one line for all its rows, written into each: the journal
+lists an entry under the heading it has, and its contents leave out a
+heading the one before has in it (`0x41c84e`), so a heading translated
+differently in two rows would split its entries. The journal and
+`interface.txt` are read line by line, so a tab or line end in a
+translation becomes a space. Text not touched: the items' ids and
+journal tab names (*Examine*), the journal's conditions, `menu.txt` and
+`errors.txt` (which Reluva doesn't read).
+
+With its install (2026-12-24) that is 2,379 lines, no key twice: 1,920
+of dialogue in 77 tables, 141 items, 279 of the journal (239 entries
+under 40 headings) and 39 of the interface. Each kind was filled with a
+translation and read back from its cell (`awe.unit.translation`,
+*attwn*), and the whole made up and held up to the install (the
+*translation* step).
+
+Its fonts are the code's own list, not a `fonts.txt` (`attwn.cpp`).
+Since T9 they compose a missing letter and draw what they can't in
+Arial, as Orient Express's do, Latin-1's letters as well as
+Extended-A's ([Letters the font lacks](#letters-the-font-lacks)):
+
+| Font | Uses | Latin-1 (of 96) | Extended-A (of 128) | Accents |
+|---|---|---|---|---|
+| Arial, Arial Narrow | dialogue, items, fonts 0 and 3 | 96 | 128 | all |
+| Innsbruck (`INNSWFTE.TTF`) | fonts 2, 7, 8 | 95 | 10 | all but the double acute |
+| RulyRG (`RULYRRG_.TTF`) | the journal, fonts 4 and 5 | 58 | 0 | `` ` ¨ ´ `` |
+
+So in the journal `Ý ý ÿ`, and Extended-A's letters with an acute
+(`ć ś ź ń`), are RulyRG's own letter and accent; `Ç ç ß Æ æ Ø ø`, and
+Extended-A's with any other accent, Arial's. ATTWN's English has no
+letter its fonts lack (its quotes, dashes and ellipses are in each), so
+it draws as before.
 
 ### A translation pack
 
@@ -461,7 +510,9 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8 done 2026-12-24.
+Reluva draws, still in Latin-script languages. T8 done 2026-12-24; T9's
+text and fonts done 2026-12-24, its route played with a made-up
+translation still to come.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -492,7 +543,8 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
    accented letters (`é` less `e`) or its ASCII marks (`` ` ' ^ ~ " , ``),
    in the font's colours; a pack may bring a font file in the game's
    place, as T6.
-9. **T9, And Then There Were None.** Its tables under `Dialogue/` and
+9. **T9, And Then There Were None** ([And Then There Were
+   None](#and-then-there-were-none)). Its tables under `Dialogue/` and
    `Text/`, keyed as Orient Express's. With no Translation columns, a
    pack's line written into the column shown (*Line*, *In-game Item
    Description*, *Entry*), and `interface`'s values by key. Composing
@@ -541,6 +593,9 @@ menus) translatable as a table of its own.
 | 2026-12-24 | An engine gives an adapter; reading, checking, the tools and progress are shared | Every game's pack is a pack of the same tables; only where a game keeps its text and how it draws it differ |
 | 2026-12-24 | A bitmap font's missing letter built of its own base letter and an accent from its own glyphs | Its pixels and colours are the font's, which no other font's letter would match; a capital's accent may overlap its top, as a cell has no room above it |
 | 2026-12-24 | TrueType's composing still for Extended-A only | Orient Express's fonts have Latin-1; which of And Then There Were None's need it is T9's to see |
+| 2026-12-24 | And Then There Were None's line written over its English | No column of its the game reads is a translation's; the cell shown is the one the game's code and its mods' scripts don't name |
+| 2026-12-24 | A journal heading translated once for all its rows | The journal groups entries by their heading's text: translated row by row, one heading could become two |
+| 2026-12-24 | TrueType's composing for Latin-1 as well | RulyRG, the journal's font, has 58 of Latin-1's letters, and the grave, diaeresis and acute accents |
 | 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
@@ -610,6 +665,7 @@ Latin-1 letter Calisto MT lacks is `·`, which no English line has.
 ## Used by
 
 The `awe` engine's
-[Murder on the Orient Express](../engines/awe/games/motoe/README.md):
+[Murder on the Orient Express](../engines/awe/games/motoe/README.md)
+and [And Then There Were None](../engines/awe/games/attwn/README.md):
 its start (`awe/translation.h`) and the shared tools
 (`reluva-tool translation-export`, `translation-check`).

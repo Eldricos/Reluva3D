@@ -193,6 +193,235 @@ std::vector<uint8_t> utf16(std::string_view utf8) {
     return out;
 }
 
+// And Then There Were None's text (T9). Its tables have no Translation
+// columns the game reads (its dialogue's Line Translation is all "0", and
+// GameInfo::dialogue.translation is off), so a pack's line is written
+// over the English in the cell the game shows, as each of Reluva's
+// readers reads it.
+enum class AttwnFile : uint8_t { kNone, kDialogue, kItems, kJournal, kInterface };
+
+AttwnFile attwnFile(std::string_view file) {
+    if (!file.ends_with(".txt"))
+        return AttwnFile::kNone;
+    // dialogue/*/events/ are scripts.
+    if (file.starts_with("dialogue/") && file.find("/events/") == std::string_view::npos)
+        return AttwnFile::kDialogue;
+    if (file == "text/itemlist.txt")
+        return AttwnFile::kItems;
+    for (const char *table :
+         {"text/journal/general.txt", "text/journal/characters.txt", "text/journal/docs.txt", "text/journal/books.txt"})
+        if (file == table)
+            return AttwnFile::kJournal;
+    if (file == "text/interface.txt")
+        return AttwnFile::kInterface;
+    return AttwnFile::kNone;
+}
+
+// How a cell's reader takes quotes off: parseTable's (a cell in quotes, ""
+// for a quote; the dialogue), the journal's (the two at its ends), both
+// (the inventory's, the table's then its own), or not at all
+// (interface.txt).
+enum class Quotes : uint8_t { kTable, kEnds, kTableEnds, kNone };
+
+// A line of the game's, and the cells it's in: a sub-heading is in every
+// row under it.
+struct AttwnLine {
+    TranslatableText text;
+    std::vector<std::pair<size_t, size_t>> cells;
+    Quotes quotes = Quotes::kTable;
+};
+
+std::string ends(std::string s) {
+    if (s.size() >= 2 && s.front() == '"' && s.back() == '"')
+        s = s.substr(1, s.size() - 2);
+    return s;
+}
+
+// The key a row gets: its parts, and " #2" on for the second with them.
+std::string numbered(std::map<std::string, int> &seen, const std::string &key) {
+    const int n = ++seen[key];
+    return n == 1 ? key : key + " #" + std::to_string(n);
+}
+
+std::vector<AttwnLine> attwnLines(const std::string &file, const std::string &text) {
+    std::vector<AttwnLine> out;
+    const AttwnFile kind = attwnFile(file);
+    std::map<std::string, int> seen;
+    if (kind == AttwnFile::kDialogue || kind == AttwnFile::kItems) {
+        const auto rows = cellsOf(text);
+        // By position, as DialogueBook::add and the inventory read them
+        // (0x431160, 0x41b220): a dialogue line its Name, Conver., Thread
+        // and Nest, in the Line column; an item its Item Name, in its
+        // In-game Item Description.
+        const size_t column = kind == AttwnFile::kDialogue ? 7 : 6;
+        if (rows.empty() || rows[0].size() <= column)
+            return out;
+        for (size_t r = 1; r < rows.size(); r++) {
+            const std::string &value = valueAt(rows[r], column);
+            if (!isText(value) || column >= rows[r].size())
+                continue;
+            std::string key;
+            if (kind == AttwnFile::kDialogue) {
+                if (valueAt(rows[r], 0).empty())
+                    continue;
+                key = valueAt(rows[r], 0) + " / " + valueAt(rows[r], 2) + " / " + valueAt(rows[r], 3) + " / " +
+                      valueAt(rows[r], 4);
+            } else {
+                key = valueAt(rows[r], 1);
+            }
+            AttwnLine line;
+            line.text = {{file, numbered(seen, key), rows[0][column].value},
+                         kind == AttwnFile::kItems ? ends(value) : value,
+                         kind == AttwnFile::kDialogue ? "dialogue" : "font 6"};
+            line.cells = {{rows[r][column].begin, rows[r][column].end}};
+            line.quotes = kind == AttwnFile::kItems ? Quotes::kTableEnds : Quotes::kTable;
+            out.push_back(std::move(line));
+        }
+        return out;
+    }
+    // Lines, read as Journal and ScenePage::interfaceText read them: the
+    // journal's after its first, by tabs, those under 10 letters left out
+    // (0x41c360); interface.txt's each "tag=text".
+    std::map<std::string, size_t> headings;
+    bool first = kind == AttwnFile::kJournal;
+    for (size_t at = 0; at < text.size();) {
+        const size_t lineEnd = std::min(text.find('\n', at), text.size());
+        size_t end = lineEnd;
+        while (end > at && (text[end - 1] == '\r' || text[end - 1] == (kind == AttwnFile::kJournal ? '\t' : ' ')))
+            end--;
+        const size_t begin = at;
+        at = lineEnd + 1;
+        if (first) {
+            first = false;
+            continue;
+        }
+        const std::string_view line(text.data() + begin, end - begin);
+        if (kind == AttwnFile::kInterface) {
+            const size_t eq = line.find('=');
+            if (eq == std::string_view::npos || eq + 1 >= line.size())
+                continue;
+            AttwnLine l;
+            // No font: the loading screen's two, the map bar's, and others.
+            l.text = {{file, std::string(line.substr(0, eq)), ""}, std::string(line.substr(eq + 1)), ""};
+            l.cells = {{begin + eq + 1, end}};
+            l.quotes = Quotes::kNone;
+            out.push_back(std::move(l));
+            continue;
+        }
+        if (line.size() < 10)
+            continue;
+        std::vector<std::pair<size_t, size_t>> cells;
+        for (size_t from = 0;;) {
+            const size_t tab = line.find('\t', from);
+            cells.emplace_back(begin + from, begin + (tab == std::string_view::npos ? line.size() : tab));
+            if (tab == std::string_view::npos)
+                break;
+            from = tab + 1;
+        }
+        if (cells.size() < 3)
+            continue;
+        const auto cellText = [&](size_t i) {
+            return ends(text.substr(cells[i].first, cells[i].second - cells[i].first));
+        };
+        const std::string heading = cellText(0);
+        const std::string entry = cellText(2);
+        // A heading once for all its rows: the journal lists an entry
+        // under the heading it has, and leaves out one the heading before
+        // it has in it (0x41c84e).
+        if (!heading.empty()) {
+            const auto [it, added] = headings.emplace(heading, out.size());
+            if (added)
+                out.push_back({{{file, heading, "Sub-Heading"}, heading, "font 5"}, {}, Quotes::kEnds});
+            out[it->second].cells.push_back(cells[0]);
+        }
+        if (!entry.empty())
+            out.push_back({{{file, numbered(seen, heading), "Entry"}, entry, "font 4"}, {cells[2]}, Quotes::kEnds});
+    }
+    return out;
+}
+
+// A translation as the cell's reader takes it back: no tab nor line end,
+// which would end the cell or the row; a quote at its start kept.
+std::string attwnCell(std::string_view translation, Quotes quotes) {
+    std::string clean;
+    for (char c : translation)
+        clean += c == '\t' || c == '\n' || c == '\r' ? ' ' : c;
+    if (clean.empty() || clean.front() != '"' || quotes == Quotes::kNone)
+        return clean;
+    if (quotes != Quotes::kTable)
+        clean = "\"" + clean + "\"";
+    if (quotes == Quotes::kEnds)
+        return clean;
+    std::string out = "\"";
+    for (char c : clean)
+        out += c == '"' ? std::string("\"\"") : std::string(1, c);
+    return out + "\"";
+}
+
+std::vector<TranslatableText> attwnText(const Archive &files) {
+    std::vector<TranslatableText> out;
+    for (const std::string &name : files.list()) {
+        const std::string file = normalizeArchiveName(name);
+        if (attwnFile(file) == AttwnFile::kNone)
+            continue;
+        std::vector<uint8_t> data;
+        if (files.read(name, data))
+            continue;
+        for (AttwnLine &line : attwnLines(file, decodeText(data)))
+            out.push_back(std::move(line.text));
+    }
+    return out;
+}
+
+Error fillAttwn(std::string_view file, const std::vector<uint8_t> &bytes,
+                const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out, size_t *filled) {
+    const std::string text = decodeText(bytes);
+    struct Edit {
+        size_t begin;
+        size_t end;
+        std::string text;
+    };
+    std::vector<Edit> edits;
+    size_t count = 0;
+    for (const AttwnLine &line : attwnLines(std::string(file), text)) {
+        const auto it = applied.find(line.text.key);
+        if (it == applied.end())
+            continue;
+        count++;
+        for (const auto &[begin, end] : line.cells)
+            edits.push_back({begin, end, attwnCell(it->second, line.quotes)});
+    }
+    std::sort(edits.begin(), edits.end(), [](const Edit &a, const Edit &b) { return a.begin < b.begin; });
+    std::string result;
+    size_t from = 0;
+    for (const Edit &edit : edits) {
+        result.append(text, from, edit.begin - from);
+        result += edit.text;
+        from = edit.end;
+    }
+    result.append(text, from, std::string::npos);
+    out = utf16(result);
+    if (filled)
+        *filled = count;
+    return Error::success();
+}
+
+std::string attwnTable(std::string_view file) {
+    switch (attwnFile(file)) {
+    case AttwnFile::kDialogue:
+        return "dialogue.tsv";
+    case AttwnFile::kItems:
+        return "items.tsv";
+    case AttwnFile::kJournal:
+        return "journal.tsv";
+    case AttwnFile::kInterface:
+        return "interface.tsv";
+    case AttwnFile::kNone:
+        break;
+    }
+    return "text.tsv";
+}
+
 } // namespace
 
 std::vector<TranslatableText> translatableText(const Archive &files) {
@@ -277,7 +506,7 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
 }
 
 bool showsTranslations(std::string_view gameId) {
-    return gameId == "motoe";
+    return gameId == "motoe" || gameId == "attwn";
 }
 
 std::string translationTable(std::string_view file) {
@@ -370,14 +599,19 @@ namespace {
 
 class Adapter : public TranslationAdapter {
 public:
-    explicit Adapter(const GameInfo &game) : _game(game) {}
+    explicit Adapter(const GameInfo &game) : _game(game), _attwn(std::string_view(game.id) == "attwn") {}
 
-    std::vector<TranslatableText> text(const Archive &files) const override { return translatableText(files); }
-    std::string table(std::string_view file) const override { return translationTable(file); }
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        return _attwn ? attwnText(files) : translatableText(files);
+    }
+    std::string table(std::string_view file) const override {
+        return _attwn ? attwnTable(file) : translationTable(file);
+    }
     Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
                const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
                size_t *filled) const override {
-        return fillTranslations(file, bytes, applied, out, filled);
+        return _attwn ? fillAttwn(file, bytes, applied, out, filled)
+                      : fillTranslations(file, bytes, applied, out, filled);
     }
     std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
         return packFonts(pack, game);
@@ -385,7 +619,7 @@ public:
     Error letters(const Archive &files, bool borrowed, TranslationFonts &out) const override {
         out.clear();
         auto fonts = std::make_shared<GameFonts>();
-        if (Error e = fonts->load(files))
+        if (Error e = fonts->load(files, _game.fonts))
             return e;
         // Each keeps the fonts its letters are looked up in.
         for (auto &[use, has] : translationFonts(*fonts, borrowed))
@@ -396,13 +630,14 @@ public:
     std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
                                               const std::map<TranslationKey, std::string> &applied) const override {
         GameFonts fonts;
-        if (fonts.load(files))
+        if (fonts.load(files, _game.fonts))
             return {};
         return overlongTranslations(text, applied, translationMeasure(fonts, _game.dialogue.wrap));
     }
 
 private:
     const GameInfo &_game;
+    bool _attwn;
 };
 
 } // namespace

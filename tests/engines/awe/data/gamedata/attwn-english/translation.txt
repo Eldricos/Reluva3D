@@ -1,0 +1,7 @@
+export: 98dd25d7079ba43d | translation: 2379 lines in 4 tables, 2379 of them new
+dialogue.tsv: 1d47679aa8f11001
+interface.tsv: 07e5f727babcc0a9
+items.tsv: a64d3335118c206c
+journal.tsv: 9a1d23efb80275da
+again: 0ca8360e531594a9 | translation: 2379 lines in 4 tables, 0 of them new
+check: 994290cf69b46dde | translation check: 0 problem(s)

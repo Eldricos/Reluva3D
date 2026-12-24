@@ -54,6 +54,8 @@ the same script (`tests/engines/awe/gamedata.cmake`), with
 | `awe.attwn.gamedata.endings` | The four codas: the route played back, and changed to let Lombard die in 9A (his five minutes waited out before the rescue), Vera in 10A (another of her room's hotspots clicked for the marble chunk), and both, each to the credits with the coda its movie names (`awe game-run -play -v`) |
 | `awe.attwn.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_ATTWN_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's; skipped without it |
 | `awe.attwn.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 3 minutes |
+| `awe.attwn.gamedata.translation` | A translation pack made from the game's text, its four tables checksummed, made again over itself (no line new), and held up to the game (`translation-export`, `translation-check`; [translation.md](../../../../common/translation.md#and-then-there-were-none)) |
+| `awe.attwn.gamedata.translation-play` | A made-up translation of every line held up to the game, and the route played with it to the credits, each line said counted as the pack's (`translation-export -made-up`, `awe game-run -translation`); needs the route |
 
 The records are in `tests/engines/awe/data/gamedata/attwn-english/`.
 
