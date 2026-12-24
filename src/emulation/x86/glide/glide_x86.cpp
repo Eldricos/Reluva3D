@@ -232,6 +232,10 @@ void GlideDll::flushMirror(Mirror &m) {
     const int h = p.height();
     const uint8_t *g = _cpu.bytes() + m.address;
     const int bpp = m.lock.bytesPerPixel;
+    // (Opened again larger since the lock, the copy isn't of these buffers.)
+    if (size_t(w) * size_t(bpp) > size_t(m.lock.strideBytes) ||
+        size_t(h) * size_t(m.lock.strideBytes) > m.snapshot.size())
+        return;
     // grLfbWriteColorSwizzle works on the 32-bit words written: for the
     // 16-bit modes, two pixels at a time.
     const bool swizzle = _core->lfbSwizzleBytes() || _core->lfbSwapWords();

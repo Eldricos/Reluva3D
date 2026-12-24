@@ -30,6 +30,7 @@ constexpr uint32_t kInvalidHandle = 0xffffffffu;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorPathNotFound = 3;
 constexpr uint32_t kErrorAccessDenied = 5;
+constexpr uint32_t kErrorNotEnoughMemory = 8;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorNoMoreFiles = 18;
 // FILETIME of 1970-01-01, in 100 ns units since 1601.
@@ -1035,9 +1036,13 @@ void Win32Process::addDriveStandIns() {
                 }
                 m->file = f;
             }
-        } else {
-            m->data.resize(c.arg(4)); // memory only (a handle of -1)
         }
+        // No view of more than there's memory for can be had.
+        if (c.arg(4) > c.memorySize()) {
+            _lastError = kErrorNotEnoughMemory;
+            return 0u;
+        }
+        // (Memory only, for a handle of -1.)
         if (c.arg(4) > m->data.size()) {
             const size_t had = m->data.size();
             m->data.resize(c.arg(4));

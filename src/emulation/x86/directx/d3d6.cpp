@@ -316,7 +316,8 @@ uint32_t Device::processVertices(VertexBuffer &to, uint32_t first, uint32_t coun
                                  const uint8_t *vertices, uint32_t stride, uint32_t operations) {
     const VertexLayout in(fvf);
     const VertexLayout out(to.fvf);
-    if (!(operations & 1) || !in.position || in.rhw || !out.rhw || first + count > to.count) // D3DVOP_TRANSFORM
+    if (!(operations & 1) || !in.position || in.rhw || !out.rhw ||
+        uint64_t(first) + count > to.count) // D3DVOP_TRANSFORM
         return kDDErrInvalidParams;
     const uint32_t lighting = renderStates[kRsLighting];
     if (!(operations & 0x400)) // D3DVOP_LIGHT

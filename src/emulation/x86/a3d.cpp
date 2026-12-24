@@ -797,7 +797,7 @@ public:
             }
             formatSet = true;
             formatTag = c.read16(p);
-            channels = std::max<uint16_t>(c.read16(p + 2), 1);
+            channels = std::clamp<uint16_t>(c.read16(p + 2), 1, 2);
             rate = c.read32(p + 4);
             bytesPerSecond = c.read32(p + 8);
             blockAlign = std::max<uint16_t>(c.read16(p + 12), 1);

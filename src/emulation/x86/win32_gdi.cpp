@@ -415,7 +415,8 @@ Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
     if (dc > kWindowDeviceContexts && dc <= kWindowDeviceContexts + 0xffff) {
         const uint32_t window = 0x10000 | (dc & 0xffff);
         const auto area = clientArea(window);
-        if (!area || (*area)[2] <= 0 || (*area)[3] <= 0)
+        if (!area || (*area)[2] <= 0 || (*area)[3] <= 0 ||
+            int64_t(strideOf((*area)[2], 32)) * (*area)[3] > kLargestBitmap)
             return d;
         auto it = _windowSurfaces.find(window);
         if (it == _windowSurfaces.end() || it->second.bitmap.width != (*area)[2] ||

@@ -829,11 +829,11 @@ std::optional<float> Device::depthAt(uint32_t fvf, const uint8_t *vertices, uint
 void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
                   uint32_t indices, uint32_t indexCount) {
     Cpu &c = s->cpu;
-    if (!vertexCount || !c.valid(vertices, stride * vertexCount))
+    if (!vertexCount || !c.valid(vertices, uint64_t(stride) * vertexCount))
         return;
     std::vector<uint32_t> order;
     if (indices) {
-        if (!c.valid(indices, indexCount * 2))
+        if (!c.valid(indices, uint64_t(indexCount) * 2))
             return;
         order.resize(indexCount);
         for (uint32_t i = 0; i < indexCount; ++i)

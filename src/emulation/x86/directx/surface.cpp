@@ -1092,7 +1092,7 @@ std::optional<uint32_t> Palette::invoke(const ComInterface &iface, int index, Cp
         const uint32_t start = c.arg(2);
         const uint32_t count = c.arg(3);
         const uint32_t p = c.arg(4);
-        if (start + count > 256 || !c.valid(p, count * 4))
+        if (uint64_t(start) + count > 256 || !c.valid(p, count * 4))
             return kDDErrInvalidParams;
         for (uint32_t i = 0; i < count; ++i) {
             if (m == "SetEntries") {
@@ -1175,7 +1175,7 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
         if (window)
             return kDDErrClipperUsesWindow;
         const uint32_t p = c.arg(1);
-        if (p && (!c.valid(p, 32) || !c.valid(p + c.read32(p), 16 * std::min(c.read32(p + 8), 0x100000u))))
+        if (p && (!c.valid(p, 32) || !c.valid(p + c.read32(p), 16ull * c.read32(p + 8))))
             return kDDErrInvalidParams;
         list.clear();
         listed = p != 0;
@@ -1209,7 +1209,11 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
 namespace reluva::x86 {
 
 uint32_t DirectX::State::allocate(dx::SurfaceData &d) {
+    if (!d.fits())
+        return 0;
     d.pitch = int((d.format.rowBytes(d.width) + 7) & ~7u);
+    if (!d.fits())
+        return 0;
     d.memory = process.memory().alloc(d.size(), 16);
     if (d.memory && (d.caps[0] & dx::kCapsVideoMemory))
         videoUsed += d.size();

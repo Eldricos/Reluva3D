@@ -118,9 +118,10 @@ uint32_t Surface::useMemory(Cpu &c, uint32_t desc) {
         now.width = int(c.read32(desc + 12));
     if (flags & kSdPixelFormat)
         now.format = PixelFormat::read(c, desc + 72);
+    if (now.width <= 0 || now.height <= 0 || !now.fits())
+        return kDDErrInvalidParams;
     now.pitch = (flags & kSdPitch) ? int(c.read32(desc + 16)) : int(now.format.rowBytes(now.width));
-    if (now.width <= 0 || now.height <= 0 || now.pitch < int(now.format.rowBytes(now.width)) ||
-        !c.valid(now.memory, now.size()))
+    if (now.pitch < int(now.format.rowBytes(now.width)) || !now.fits() || !c.valid(now.memory, now.size()))
         return kDDErrInvalidParams;
     if (ownsMemory)
         s->process.memory().free(d.memory);

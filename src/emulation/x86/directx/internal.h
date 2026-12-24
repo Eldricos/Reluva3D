@@ -258,8 +258,14 @@ struct SurfaceData {
     PixelFormat format;
     std::array<uint32_t, 4> caps{};
     uint64_t version = 1; // changes whenever the pixels may have
-    /** The bytes its pixels take. */
+    /** The bytes its pixels take: 32 bits hold them, for a surface that was made (fits). */
     uint32_t size() const { return uint32_t(pitch * std::max(format.rows(height), 1)); }
+    /** Whether a surface so large, in either direction and in all, can be. */
+    bool fits() const {
+        return width >= 0 && height >= 0 && width <= kMostSide && height <= kMostSide && pitch >= 0 &&
+               uint64_t(pitch) * uint64_t(std::max(format.rows(height), 1)) <= INT32_MAX;
+    }
+    static constexpr int kMostSide = 0x7fff;
 };
 
 /** An IDirectDrawSurface7 (and the older surface interfaces). */

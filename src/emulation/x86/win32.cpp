@@ -567,7 +567,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     const uint32_t delta = base - uint32_t(pe.imageBase);
     if (delta)
         for (uint32_t rva : pe.relocations)
-            if (rva + 4 <= size) {
+            if (uint64_t(rva) + 4 <= size) {
                 uint32_t v;
                 std::memcpy(&v, image + rva, 4);
                 v += delta;
@@ -575,7 +575,7 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
             }
     for (const PeImage::ImportedDll &dll : pe.imports)
         for (const PeImage::Import &f : dll.functions)
-            if (f.iatRva + 4 <= size)
+            if (uint64_t(f.iatRva) + 4 <= size)
                 _cpu.write32(base + f.iatRva, bind(dll.name, f.name, f.ordinal));
     m->entry = pe.entryPoint ? base + pe.entryPoint : 0;
     _modules.push_back(std::move(m));

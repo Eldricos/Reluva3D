@@ -415,7 +415,7 @@ void MidiOut::State::provideStreams(Win32Process &p) {
         const uint32_t header = c.arg(1);
         if (!header || c.arg(2) < kStreamHeaderSize || !c.valid(header, kStreamHeaderSize) ||
             c.read32(header + kHeaderRecorded) > c.read32(header + kHeaderLength) ||
-            (c.read32(header + kHeaderRecorded) & 3))
+            (c.read32(header + kHeaderRecorded) & 3) || !c.valid(c.read32(header), c.read32(header + kHeaderRecorded)))
             return kInvalidParameter;
         const uint32_t flags = c.read32(header + kHeaderFlags);
         if (!(flags & kPrepared))

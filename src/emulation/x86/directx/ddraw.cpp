@@ -128,7 +128,7 @@ uint32_t DirectDraw::enumModes(Cpu &c, const ComInterface &iface) {
 // smaller mip levels).
 // NOLINTNEXTLINE(readability-make-member-function-const): creates a surface of its own
 uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p, uint32_t out) {
-    if (!c.valid(p, 108) || !c.valid(out, 4))
+    if (!c.valid(p, 108) || !c.valid(p, c.read32(p) == 124 ? 124 : 108) || !c.valid(out, 4))
         return kDDErrInvalidParams;
     const bool desc2 = c.read32(p) == 124;
     const uint32_t flags = c.read32(p + 4);
