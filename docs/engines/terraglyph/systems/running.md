@@ -83,6 +83,17 @@ In order (the frames with no input):
    where Maria's trays are balanced with bowls and cups picked up and
    put down by clicks. Balanced, the dining room's table is shown, and
    Maria is added to the suspects (`Suspect0=MARIA`, `MariaPuzzle=Yes`).
+10. In the dining room, the lid on the table shows a film of Shaggy and
+    Scooby eating, and leaves a gnawed cheeseburger in the toolbar
+    (`OBJ_INV_BURGER`). The mug of fizzy drink starts the game that
+    earns Scooby Snacks (`ROOM_P31_KST`); the inventory's `Snacks`
+    counts them (8 after two rounds). The curtained door at the back
+    leads to the kitchen (`ROOM_P13_Kitchen`), where Ewan asks three
+    questions and, answered right, joins the suspects and leaves the
+    door to the storage room open (`ROOM_P17_Kitchen_Storage`). There,
+    the shield is taken, and the screwdriver on a chest; the door, which
+    shuts behind the gang, opens with the screwdriver as the pointer,
+    back to the kitchen.
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -95,6 +106,29 @@ In order (the frames with no input):
   are chosen at random: in two runs, two bowls and four cups, so a bowl
   and two cups a side.
 
+- **The snack game** (from the code): knights come along three tables
+  towards Shaggy, at the barrels. Shaggy walks up or down to whichever
+  table is nearest the pointer's height, at most 10 px a frame; the
+  pointer's x plays no part (0x419370). With the button held he fills a
+  mug, and on its release slides it down the table. A knight that's
+  reached by a mug drinks and slides the empty back; Shaggy catches it
+  himself if he's standing idle at that table when it reaches the end
+  (0x41a820). A full mug that passes the knights breaks off the far end
+  (0x4188d0), and an empty not caught falls and breaks (0x418b85); each
+  breakage costs one of the five mugs at the top (0x419e30), and the
+  game ends with none. So: one mug per knight, poured as it comes on,
+  then wait at that table. A knight that's drinking keeps coming on
+  until the mug reaches him, and a second mug poured then goes past
+  him.
+- **Ewan's questions:** twelve, asked a few at a time and in no fixed
+  order; the save's `[ROOM_Ewan]` keeps `CurrentQuestion` and which have
+  been answered (`Question0` to `Question11`). A wrong answer is
+  crossed out and the gang are sent away; the question stays the same
+  when they come back. The answers seem to be in the names of Ewan's
+  animations, `ANIM_EWAN_ANSWER` with the letter and the question's
+  number counted from 1: B, B, A, D, B, A, B, A, C, A, A, B for
+  questions 0 to 11 *(inferred)*: questions 2, 9 and 10 were answered
+  so.
 - **The save** is written as the gang move between rooms: `[Game]`
   holds `StartRoom`, the clues and suspects, the films seen and the
   puzzles' state (some answers too, as `CrestSequence0`–`3` and
@@ -209,6 +243,8 @@ real time, as a player would, with no window:
 - `-click <second>@<x>,<y>` and `-key <second>@<key>` give input then;
 - `-shots <folder>` writes a frame a second;
 - `-save <folder>` is where its saves go;
+- `-every <ms>` writes a screen that often instead of each second, to
+  follow a game played quickly, such as the snack game;
 - `-wav <file>` writes the sound, as mixed, to a 16-bit stereo WAV
   file at 22,050 Hz, mixed by the real clock as a device would take it;
 - `-input <file>` follows a file as lines are added to it, for playing
@@ -241,7 +277,11 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     `-input`, the drawbridge's flags matched, a snack given to Shaggy,
     and the gang into the town, the castle's hall of doors, the
     armoury, the throne room and the dining room, with Maria's trays
-    balanced; and a save from the throne room loaded in a new run;
+    balanced; and a save from the throne room loaded in a new run; and
+    from the dining room's save, the cheeseburger taken, two rounds of
+    the snack game played (by a script that read the frames written
+    every 100 ms and added lines to the input file), Ewan's questions
+    answered and the storage room's shield and screwdriver taken;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -257,7 +297,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the dining room.
+- What's past the storage room: the shield is for a knight in the hall
+  of doors, by the walkthrough.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the

@@ -18,6 +18,7 @@
 #include "engines/terraglyph/host/player.h"
 #include "image/image.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
@@ -56,6 +57,7 @@ public:
     };
     std::vector<Input> inputs;
     std::filesystem::path shots;
+    uint64_t shotEveryMs = 1000;
     // Lines read as they're added: "click x,y", "move x,y", "key name",
     // "log on", "log some" (leaving out what every frame calls), "log off",
     // "threads", "at address [register]", "at off" or "quit".
@@ -97,9 +99,9 @@ public:
 
     void updateScreen(const Surface &s) override {
         HeadlessSystem::updateScreen(s);
-        if (shots.empty() || getMillis() / 1000 == _lastShot)
+        if (shots.empty() || getMillis() / shotEveryMs == _lastShot)
             return;
-        _lastShot = getMillis() / 1000;
+        _lastShot = getMillis() / shotEveryMs;
         image::Image picture;
         picture.w = s.w;
         picture.h = s.h;
@@ -251,7 +253,7 @@ int cmdPlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool terraglyph play <game folder> [-for seconds] [-save folder] "
-            "[-shots folder] [-click seconds@x,y]... [-key seconds@key]... [-input file] [-wav file] [-trace]\n");
+            "[-shots folder] [-every ms] [-click seconds@x,y]... [-key seconds@key]... [-input file] [-wav file] [-trace]\n");
         return 2;
     }
     PlayingSystem sys;
@@ -292,6 +294,8 @@ int cmdPlay(int argc, char **argv) {
                 sys.press(uint64_t(at * 1000), keyCode(name));
         } else if (arg == "-input") {
             sys.inputFile = value;
+        } else if (arg == "-every") {
+            sys.shotEveryMs = std::max<uint64_t>(1, std::strtoull(value, nullptr, 10));
         } else if (arg == "-wav") {
             sys.wavFile = value;
         }
@@ -365,15 +369,15 @@ int cmdPlay(int argc, char **argv) {
     return e ? 1 : 0;
 }
 
-const reluva::tool::Commands
-    kCommands("terraglyph",
-              {
-                  {"play",
-                   "<game folder> [-for seconds] [-save folder] [-shots folder] [-click seconds@x,y]... "
-                   "[-key seconds@key]... [-input file] [-wav file] [-trace]",
-                   "play the game as reluva does, with no window, for a time (60 s), with clicks and keys at given "
-                   "moments or read from a file as lines are added to it, writing a screen a second",
-                   cmdPlay},
-              });
+const reluva::tool::Commands kCommands(
+    "terraglyph",
+    {
+        {"play",
+         "<game folder> [-for seconds] [-save folder] [-shots folder] [-every ms] [-click seconds@x,y]... "
+         "[-key seconds@key]... [-input file] [-wav file] [-trace]",
+         "play the game as reluva does, with no window, for a time (60 s), with clicks and keys at given "
+         "moments or read from a file as lines are added to it, writing a screen a second (or every -every ms)",
+         cmdPlay},
+    });
 
 } // namespace
