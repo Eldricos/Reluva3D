@@ -73,6 +73,9 @@ public:
     /** Called as the saved game starts loading. */
     std::function<void()> resumed;
 
+    /** Called with each message the program and its scripts leave for their makers. Before load(). */
+    std::function<void(const std::string &)> message;
+
     // The game's commands: what its keys do, each a number of its own
     // (docs/engines/stacademy/systems/controls.md).
 
@@ -108,6 +111,7 @@ private:
     bool hookCommands(const ProgramCode &code);
     int nextCommand(bool heldDue); // of the frame's, or -1 once they've all been given
     Error hookMainMenu(const ProgramCode &code);
+    Error hookMessages(const ProgramCode &code);
     Error writeSettings() const;
 
     std::filesystem::path _dir;

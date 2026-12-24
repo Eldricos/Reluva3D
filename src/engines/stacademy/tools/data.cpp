@@ -11,6 +11,7 @@
 #include "engines/stacademy/formats/strings.h"
 #include "engines/stacademy/formats/systems.h"
 #include "engines/stacademy/game/game_files.h"
+#include "engines/stacademy/game/saves.h"
 #include "image/image.h"
 #include "video/interplay_mve.h"
 
@@ -164,6 +165,36 @@ int cmdShow(int argc, char **argv) {
     return 0;
 }
 
+int cmdSave(int argc, char **argv) {
+    if (argc != 3 && argc < 5) {
+        std::fputs("usage: reluva-tool stacademy save <saved game> [<new file> name=value...]\n", stderr);
+        return 2;
+    }
+    Bytes bytes;
+    std::vector<SavedVariable> variables;
+    if (!readFile(argv[2], bytes) || !readSave(bytes, variables)) {
+        std::fprintf(stderr, "%s isn't a saved game\n", argv[2]);
+        return 1;
+    }
+    if (argc == 3) {
+        for (const SavedVariable &variable : variables)
+            std::printf("%-24s %-12s %s\n", variable.name.c_str(), variable.value().c_str(), variable.script.c_str());
+        return 0;
+    }
+    for (int a = 4; a < argc; ++a) {
+        const std::string change = argv[a];
+        const size_t equals = change.find('=');
+        const auto variable = std::find_if(variables.begin(), variables.end(),
+                                           [&](const SavedVariable &v) { return v.name == change.substr(0, equals); });
+        if (equals == std::string::npos || variable == variables.end() ||
+            !variable->setValue(change.substr(equals + 1))) {
+            std::fprintf(stderr, "no such variable, or not a value for it: %s\n", change.c_str());
+            return 1;
+        }
+    }
+    return writeFile(argv[3], writeSave(variables));
+}
+
 const Commands
     kCommands("stacademy",
               {
@@ -175,6 +206,8 @@ const Commands
                    "decode a film: one frame, counted from 0, and its sound", cmdFilm},
                   {"show", "<game folder> <name>",
                    "print a script's instructions, a table's strings, a star system's bodies, or a text", cmdShow},
+                  {"save", "<saved game> [<new file> name=value...]",
+                   "list a saved game's variables, or write a copy with some of them changed", cmdSave},
               });
 
 } // namespace

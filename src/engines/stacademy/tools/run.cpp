@@ -367,12 +367,13 @@ int cmdRun(int argc, char **argv) {
         std::fputs(kUsage, stderr);
         return 2;
     }
-    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     std::string program = kProgram;
     std::string saveDir;
     std::string shots = ".";
     std::string wavFile;
+    std::string log;
     bool files = false;
+    bool messages = false;
     bool pad = false;
     uint64_t speed = kInstructionsPerMs;
     int framesPerSecond = 60;
@@ -383,6 +384,8 @@ int cmdRun(int argc, char **argv) {
         const std::string arg = argv[a];
         if (arg == "-files") {
             files = true;
+        } else if (arg == "-messages") {
+            messages = true;
         } else if (arg == "-pad") {
             pad = true;
         } else if (arg == "-net") {
@@ -400,6 +403,8 @@ int cmdRun(int argc, char **argv) {
             shots = argv[++a];
         } else if (arg == "-wav") {
             wavFile = argv[++a];
+        } else if (arg == "-log") {
+            log = argv[++a];
         } else if (arg == "-fps") {
             framesPerSecond = std::atoi(argv[++a]);
         } else if (arg == "-continue") {
@@ -436,6 +441,11 @@ int cmdRun(int argc, char **argv) {
             return 2;
         }
     }
+    if (!log.empty() && !std::freopen(log.c_str(), "w", stdout)) {
+        std::fprintf(stderr, "can't write %s\n", log.c_str());
+        return 1;
+    }
+    std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
     std::ifstream file;
     const std::string scriptName = argv[3];
     if (scriptName != "-") {
@@ -467,6 +477,11 @@ int cmdRun(int argc, char **argv) {
     player.setSetup([&](GameProcess &g) {
         game = &g;
         g.process().output = [](const std::string &text) { std::printf("[program] %s\n", text.c_str()); };
+        if (messages)
+            g.message = [&g](const std::string &text) {
+                std::printf("%.2f [message] %s%s", g.process().milliseconds() / 1000.0, text.c_str(),
+                            text.ends_with('\n') ? "" : "\n");
+            };
         if (files)
             g.process().fileOpened = [&g](const std::string &path, bool found) {
                 std::printf("%.2f [file] %s%s\n", g.process().milliseconds() / 1000.0, path.c_str(),
@@ -508,19 +523,19 @@ int cmdRun(int argc, char **argv) {
     return error.empty() && !script.failed() ? 0 : 1;
 }
 
-const reluva::tool::Commands
-    kCommands("stacademy",
-              {
-                  {"run",
-                   "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
-                   "[-files] [-pad] [-speed instructions-per-ms] [-fps frames] [-program sfad3d.exe] "
-                   "[-bind action=input]... [-continue slot] [-realtime] [-net] [-netaddr address] "
-                   "[-broadcast address]... [-netlog file] [-netdrop every-nth[:from-ms]]",
-                   "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
-                   "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
-                   "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "
-                   "say text or wait",
-                   cmdRun},
-              });
+const reluva::tool::Commands kCommands(
+    "stacademy",
+    {
+        {"run",
+         "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
+         "[-log file] [-files] [-messages] [-pad] [-speed instructions-per-ms] [-fps frames] [-program sfad3d.exe] "
+         "[-bind action=input]... [-continue slot] [-realtime] [-net] [-netaddr address] "
+         "[-broadcast address]... [-netlog file] [-netdrop every-nth[:from-ms]]",
+         "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
+         "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
+         "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "
+         "say text or wait",
+         cmdRun},
+    });
 
 } // namespace

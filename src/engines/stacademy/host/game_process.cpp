@@ -75,6 +75,12 @@ constexpr uint8_t kMainMenuArguments = 0x18;
 constexpr std::string_view kCallProcedure = "83 ec 08 85 d2 53 74 ?? 8b 44 24 14 89 44 24 04 83 f8 01 74";
 constexpr uint8_t kNumberArgument = 3;
 
+// Writes a message out with the function whose place is kept at the
+// address in it, if there is one (0x53cba0); the game has set none. That
+// function gets the text in ECX.
+constexpr std::string_view kPrintMessage = "81 ec 00 01 00 00 a1 ?? ?? ?? ?? 85 c0 90 53 74 2f";
+constexpr uint32_t kMessageOutputAt = 7;
+
 constexpr uint32_t kEax = 0;
 constexpr uint32_t kEcx = 1;
 
@@ -134,6 +140,10 @@ Error GameProcess::load() {
     _commandsHooked = hookCommands(code);
     if (!_commandsHooked)
         log::warning("%s's commands weren't found: only its own keys work", _program.c_str());
+    if (message) {
+        if (Error e = hookMessages(code))
+            return e;
+    }
     return _resumeSlot >= 0 ? hookMainMenu(code) : Error::success();
 }
 
@@ -282,6 +292,18 @@ Error GameProcess::hookMainMenu(const ProgramCode &code) {
     if (!menu || !callProcedure || !slot || !at)
         return Error::fail(_program + " isn't a release Reluva can continue a saved game in.");
     divert(*_cpu, menu, at, kMainMenuReplaced);
+    return Error::success();
+}
+
+Error GameProcess::hookMessages(const ProgramCode &code) {
+    const uint32_t print = code.find(kPrintMessage);
+    const uint32_t output = _cpu->addNative("message", [this](x86::Cpu &cpu) {
+        message(cpu.string(cpu.reg[kEcx]));
+        return 0u;
+    });
+    if (!print || !output)
+        return Error::fail(_program + " isn't a release whose messages Reluva can show.");
+    _cpu->write32(_cpu->read32(print + kMessageOutputAt), output);
     return Error::success();
 }
 

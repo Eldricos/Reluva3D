@@ -6,9 +6,12 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <bit>
 #include <charconv>
 #include <cstdio>
+#include <cstdlib>
 #include <sstream>
+#include <utility>
 
 namespace reluva::stacademy {
 
@@ -39,13 +42,15 @@ public:
         return value;
     }
     // Its length counts the zero that ends it.
-    void text() {
+    std::string text() {
         const uint32_t size = number(4);
         if (_failed || size == 0 || _bytes.size() - _at < size || _bytes[_at + size - 1] != 0) {
             _failed = true;
-            return;
+            return {};
         }
+        const auto start = _bytes.begin() + std::ptrdiff_t(_at);
         _at += size;
+        return {start, start + std::ptrdiff_t(size - 1)};
     }
     bool failed() const { return _failed; }
     bool finished() const { return !_failed && _at == _bytes.size(); }
@@ -56,30 +61,109 @@ private:
     bool _failed = false;
 };
 
+void putNumber(std::vector<uint8_t> &out, uint32_t value, size_t size) {
+    for (size_t i = 0; i < size; ++i)
+        out.push_back(uint8_t(value >> (8 * i)));
+}
+
+void putText(std::vector<uint8_t> &out, const std::string &text) {
+    putNumber(out, uint32_t(text.size() + 1), 4);
+    out.insert(out.end(), text.begin(), text.end());
+    out.push_back(0);
+}
+
 } // namespace
 
-bool isSave(const std::vector<uint8_t> &bytes) {
+SavedVariable::Kind SavedVariable::kind() const {
+    switch (type & kTypeMask) {
+    case kString:
+        return Kind::kText;
+    case kFloat:
+        return Kind::kFloat;
+    default:
+        return Kind::kInteger;
+    }
+}
+
+std::string SavedVariable::value() const {
+    if (kind() == Kind::kText)
+        return text;
+    char written[32];
+    if (kind() == Kind::kFloat)
+        std::snprintf(written, sizeof written, "%g", double(std::bit_cast<float>(bits)));
+    else
+        std::snprintf(written, sizeof written, "%d", int32_t(bits));
+    return written;
+}
+
+bool SavedVariable::setValue(const std::string &written) {
+    if (kind() == Kind::kText) {
+        text = written;
+        return true;
+    }
+    if (kind() == Kind::kFloat) {
+        char *end = nullptr;
+        const float value = std::strtof(written.c_str(), &end);
+        if (written.empty() || *end != '\0')
+            return false;
+        bits = std::bit_cast<uint32_t>(value);
+        return true;
+    }
+    int32_t value = 0;
+    const auto read = std::from_chars(written.data(), written.data() + written.size(), value);
+    if (read.ec != std::errc{} || read.ptr != written.data() + written.size())
+        return false;
+    bits = uint32_t(value);
+    return true;
+}
+
+bool readSave(const std::vector<uint8_t> &bytes, std::vector<SavedVariable> &variables) {
+    variables.clear();
     Reader in(bytes);
     const uint32_t count = in.number(4);
     if (count == 0)
         return false;
     for (uint32_t i = 0; i < count && !in.failed(); ++i) {
-        in.number(4); // its place in the program's table
-        switch (in.number(2) & kTypeMask) {
+        SavedVariable variable;
+        variable.place = in.number(4);
+        variable.type = uint16_t(in.number(2));
+        switch (variable.type & kTypeMask) {
         case kString:
-            in.text();
+            variable.text = in.text();
             break;
         case kFloat:
         case kInteger:
-            in.number(4);
+            variable.bits = in.number(4);
             break;
         default:
             return false;
         }
-        in.text(); // its name, then the script that has it
-        in.text();
+        variable.name = in.text();
+        variable.script = in.text();
+        variables.push_back(std::move(variable));
     }
     return in.finished();
+}
+
+std::vector<uint8_t> writeSave(const std::vector<SavedVariable> &variables) {
+    std::vector<uint8_t> out;
+    putNumber(out, uint32_t(variables.size()), 4);
+    for (const SavedVariable &variable : variables) {
+        putNumber(out, variable.place, 4);
+        putNumber(out, variable.type, 2);
+        if (variable.kind() == SavedVariable::Kind::kText)
+            putText(out, variable.text);
+        else
+            putNumber(out, variable.bits, 4);
+        putText(out, variable.name);
+        putText(out, variable.script);
+    }
+    return out;
+}
+
+bool isSave(const std::vector<uint8_t> &bytes) {
+    std::vector<SavedVariable> variables;
+    return readSave(bytes, variables);
 }
 
 std::vector<SavedMission> savedMissions(const std::filesystem::path &saveDir) {

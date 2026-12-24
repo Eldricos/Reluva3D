@@ -74,6 +74,37 @@ void testSettings(const std::filesystem::path &tmp) {
     CHECK(textOf(tmp / "save" / "sfa.cfg") == "kept");
 }
 
+// A program that writes a message, as the game's do, with no output of its own.
+void testMessages(const std::filesystem::path &tmp) {
+    made::writeWholeGame(tmp / "game");
+    made::Code code;
+    code.call("print").add({0x31, 0xc0, 0xc3}); // xor eax, eax; ret
+    made::addRequest(code);
+    code.function("print")
+        .add({0x81, 0xec, 0, 1, 0, 0, 0xa1}) // sub esp, 0x100; mov eax, [the output]
+        .u32(made::kData)
+        .add({0x85, 0xc0, 0x90, 0x53, 0x74, 0x2f}) // test eax, eax; nop; push ebx; je to the end
+        .add({0x8d, 0x4c, 0x24, 0x04, 0xc7, 0x01}) // lea ecx, [esp + 4]; mov dword [ecx], the text
+        .add({'H', 'i', '!', 0, 0xff, 0x15})       // call [the output]
+        .u32(made::kData)
+        .pad("print", 17 + 0x2f)
+        .add({0x5b, 0x81, 0xc4, 0, 1, 0, 0, 0xc3}); // pop ebx; add esp, 0x100; ret
+    CHECK(writeFile(tmp / "game" / "sfa.exe", code.program()));
+    GameProcess game(tmp / "game", tmp / "save");
+    std::vector<std::string> messages;
+    game.message = [&](const std::string &text) { messages.push_back(text); };
+    CHECK(!game.load());
+    uint32_t exitCode = 1;
+    CHECK(!game.run(exitCode) && exitCode == 0);
+    CHECK(messages == std::vector<std::string>{"Hi!"});
+
+    // One without that function can't show any.
+    CHECK(writeFile(tmp / "game" / "sfa.exe", program(1, 1)));
+    GameProcess other(tmp / "game", tmp / "save");
+    other.message = [](const std::string &) {};
+    CHECK(other.load());
+}
+
 void testUnknownPrograms(const std::filesystem::path &tmp) {
     made::writeWholeGame(tmp / "game");
     CHECK(GameProcess(tmp / "game", tmp / "save").load()); // not a program
@@ -151,6 +182,7 @@ void testEngine(const std::filesystem::path &tmp) {
 
 static const reluva::test::Suite kSuite("stacademy.unit.host", {{"discs", testDiscs},
                                                                 {"settings", testSettings},
+                                                                {"messages", testMessages},
                                                                 {"unknown programs", testUnknownPrograms},
                                                                 {"player", testPlayer},
                                                                 {"networked", testNetworked},

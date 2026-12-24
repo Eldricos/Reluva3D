@@ -64,6 +64,23 @@ void testSave(const std::filesystem::path &) {
     CHECK(!isSave({0, 0, 0, 0}));
 }
 
+void testVariables(const std::filesystem::path &) {
+    std::vector<SavedVariable> variables;
+    CHECK(readSave(save(), variables) && variables.size() == 3);
+    if (variables.size() != 3)
+        return;
+    CHECK(variables[0].name == "currentNode" && variables[0].script == "scripts\\mainmenu.int");
+    CHECK(variables[0].value() == "6" && variables[1].value() == "Brady" && variables[2].value() == "1");
+    CHECK(writeSave(variables) == save());
+
+    CHECK(variables[0].setValue("-2") && variables[1].setValue("Scott") && variables[2].setValue("0.5"));
+    for (const char *const wrong : {"", "2x", "0.5", "99999999999"})
+        CHECK(!variables[0].setValue(wrong));
+    std::vector<SavedVariable> changed;
+    CHECK(readSave(writeSave(variables), changed) && changed.size() == 3);
+    CHECK(changed[0].value() == "-2" && changed[1].value() == "Scott" && changed[2].value() == "0.5");
+}
+
 void testList(const std::filesystem::path &tmp) {
     CHECK(savedMissions({}).empty() && savedMissions(tmp / "none").empty());
     const auto folder = tmp / "savegame";
@@ -96,4 +113,5 @@ void testList(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("stacademy.unit.saves", {{"a save", testSave}, {"the list", testList}});
+static const reluva::test::Suite
+    kSuite("stacademy.unit.saves", {{"a save", testSave}, {"its variables", testVariables}, {"the list", testList}});
