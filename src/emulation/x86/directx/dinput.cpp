@@ -43,8 +43,13 @@ constexpr uint32_t kErrUnsupported = 0x80004001u;
 constexpr uint32_t kTypeAxis = 0x3;
 constexpr uint32_t kTypeButton = 0xc;
 constexpr uint32_t kTypeAnyInstance = 0xffff;
+constexpr uint32_t kTypeRelativeAxis = 0x1;
+constexpr uint32_t kTypePushButton = 0x4;
 constexpr uint32_t kTypeOptional = 0x80000000u;
 constexpr uint32_t kRelativeAxes = 2; // DIDF_RELAXIS
+// DIDEVICEOBJECTINSTANCEA's size, DirectX 3's and 5's.
+constexpr uint32_t kObjectSize3 = 292;
+constexpr uint32_t kObjectSize5 = 316;
 constexpr uint32_t kDevTypeMouse = 2;
 constexpr uint32_t kDevTypeKeyboard = 3;
 
@@ -292,8 +297,114 @@ public:
         c.writeString(p + 300, mouse ? "Mouse" : "Keyboard", 260);
     }
 
+    // An axis, button or key as DIDEVICEOBJECTINSTANCEA lists it: its type
+    // with its number above, and its place in the system's own data format.
+    struct Listed {
+        const char *guid;
+        uint32_t offset;
+        uint32_t type;
+        std::string name;
+    };
+    std::vector<Listed> listed() const {
+        std::vector<Listed> all;
+        if (!mouse) {
+            for (uint32_t k = 0; k < 256; ++k)
+                all.push_back({kKey, k, kTypePushButton | k << 8, "Key " + std::to_string(k)});
+            return all;
+        }
+        const char *const axisGuids[] = {kXAxis, kYAxis, kZAxis};
+        const char *const axisNames[] = {"X-axis", "Y-axis", "Wheel"};
+        for (uint32_t a = 0; a < 3; ++a)
+            all.push_back({axisGuids[a], 4 * a, kTypeRelativeAxis | a << 8, axisNames[a]});
+        for (uint32_t b = 0; b < 4; ++b)
+            all.push_back({kButton, 12 + b, kTypePushButton | b << 8, "Button " + std::to_string(b)});
+        return all;
+    }
+    // DIDEVICEOBJECTINSTANCEA: size, type's GUID, offset, type, flags, name;
+    // DirectX 5's has force feedback's and HID's after them, all 0.
+    static void writeObject(Cpu &c, uint32_t p, const Listed &o) {
+        const uint32_t size = c.read32(p);
+        std::memset(c.memory().data() + p + 4, 0, size - 4);
+        ComHost::writeGuid(c, p + 4, o.guid);
+        c.write32(p + 20, o.offset);
+        c.write32(p + 24, o.type);
+        c.writeString(p + 32, o.name, 260);
+    }
+    // EnumObjects(callback(DIDEVICEOBJECTINSTANCEA*, context), context, types)
+    uint32_t enumObjects(Cpu &c) const {
+        constexpr uint32_t kForces = 0x0f000000; // no object here has a type of these
+        const uint32_t types = c.arg(3);
+        const uint32_t desc = s->process.memory().alloc(kObjectSize5);
+        if (!c.arg(1) || !desc)
+            return kErrInvalidParam;
+        for (const Listed &o : listed()) {
+            if ((types & kForces) || ((types & 0xff) && !(types & 0xff & o.type)))
+                continue;
+            c.write32(desc, kObjectSize5);
+            writeObject(c, desc, o);
+            uint32_t keepGoing = 0;
+            if (Error e = c.call(c.arg(1), {desc, c.arg(2)}, keepGoing))
+                break;
+            if (!keepGoing) // DIENUM_STOP
+                break;
+        }
+        s->process.memory().free(desc);
+        return kOk;
+    }
+    // GetObjectInfo(DIDEVICEOBJECTINSTANCEA*, object, how it's named)
+    uint32_t objectInfo(Cpu &c) const {
+        const uint32_t p = c.arg(1);
+        const uint32_t size = c.valid(p, 4) ? c.read32(p) : 0;
+        if ((size != kObjectSize3 && size != kObjectSize5) || !c.valid(p, size))
+            return kErrInvalidParam;
+        uint32_t id = c.arg(2);
+        const uint32_t how = c.arg(3);
+        if (how == 1) { // DIPH_BYOFFSET, in the program's data format
+            const auto at =
+                std::find_if(objects.begin(), objects.end(), [&](const Object &o) { return o.offset == id; });
+            if (at == objects.end())
+                return kErrNotFound;
+            id = (at->kind == Object::Kind::kAxis ? kTypeRelativeAxis : kTypePushButton) | uint32_t(at->index) << 8;
+        } else if (how != 2) { // DIPH_BYID
+            return kErrInvalidParam;
+        }
+        for (const Listed &o : listed())
+            if (o.type == id) {
+                writeObject(c, p, o);
+                return kOk;
+            }
+        return kErrNotFound;
+    }
+    // Neither device gives forces: no effects to list or make, and no state
+    // of theirs.
+    static std::optional<uint32_t> forces(std::string_view m, Cpu &c) {
+        if (m == "CreateEffect") { // (effect, DIEFFECT*, out, outer)
+            if (c.valid(c.arg(3), 4))
+                c.write32(c.arg(3), 0);
+            return kErrDeviceNotReg;
+        }
+        if (m == "GetEffectInfo")
+            return kErrDeviceNotReg;
+        if (m == "EnumEffects" || m == "EnumCreatedEffectObjects")
+            return kOk;
+        if (m == "SendDeviceData" && c.valid(c.arg(3), 4))
+            c.write32(c.arg(3), 0); // none of it sent
+        if (m == "GetForceFeedbackState" || m == "SendForceFeedbackCommand" || m == "Escape" || m == "SendDeviceData" ||
+            m == "EnumEffectsInFile" || m == "WriteEffectToFile")
+            return kErrUnsupported;
+        return std::nullopt;
+    }
+
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
         const std::string_view m = iface.methods[size_t(index)].name;
+        if (m == "EnumObjects")
+            return enumObjects(c);
+        if (m == "GetObjectInfo")
+            return objectInfo(c);
+        if (m == "RunControlPanel")
+            return kOk; // none is shown
+        if (std::optional<uint32_t> r = forces(m, c))
+            return r;
         if (m == "SetDataFormat")
             return setFormat(c, c.arg(1));
         if (m == "SetCooperativeLevel") { // (window, flags)
@@ -318,6 +429,8 @@ public:
         if (m == "GetCapabilities") { // DIDEVCAPS: size, flags, type, axes, buttons, POVs
             const uint32_t p = c.arg(1);
             const uint32_t size = std::min<uint32_t>(c.read32(p), 44);
+            if (size < 24 || !c.valid(p, size))
+                return kErrInvalidParam;
             std::memset(c.memory().data() + p + 4, 0, size - 4);
             c.write32(p + 4, 1); // DIDC_ATTACHED
             c.write32(p + 8, mouse ? kDevTypeMouse : kDevTypeKeyboard);
@@ -326,6 +439,8 @@ public:
             return kOk;
         }
         if (m == "GetDeviceInfo") {
+            if (!c.valid(c.arg(1), 560)) // the smaller structure, DirectX 3's
+                return kErrInvalidParam;
             writeInstance(c, c.arg(1));
             return kOk;
         }
@@ -491,6 +606,8 @@ public:
             const std::string guid = ComHost::guid(c, c.arg(1));
             return guid == kSysMouse || guid == kSysKeyboard ? kOk : kErrNotFound;
         }
+        if (m == "FindDevice") // (class, name, out): a plug and play device's name, and there are none
+            return kErrDeviceNotReg;
         if (m == "Initialize" || m == "RunControlPanel")
             return kOk;
         return std::nullopt;

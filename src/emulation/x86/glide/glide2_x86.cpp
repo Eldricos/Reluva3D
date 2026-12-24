@@ -14,9 +14,13 @@ namespace reluva::glide {
 
 using x86::Cpu;
 
-Glide2Dll::Glide2Dll(Cpu &cpu, x86::Arena &memory, Board board) : GlideDll(cpu, memory, "glide2x.dll"), _glide(board) {
+Glide2Dll::Glide2Dll(Cpu &cpu, x86::Arena &memory, Board board) : Glide2Dll(cpu, memory, "glide2x.dll", board) {
+}
+
+Glide2Dll::Glide2Dll(Cpu &cpu, x86::Arena &memory, const std::string &dllName, const Board &board)
+    : GlideDll(cpu, memory, dllName), _glide(board) {
     setCore(_glide);
-    _glide.logName = "glide2x";
+    _glide.logName = dllName.substr(0, dllName.find('.'));
     addAll();
 }
 
@@ -101,7 +105,7 @@ void Glide2Dll::addAll() {
         return 0u;
     });
     add("grGlideGetVersion", 4, [&g](Cpu &c) {
-        c.writeString(c.arg(0), g.glideGetVersion(), 80);
+        c.writeString(c.arg(0), g.version, 80);
         return 0u;
     });
     add("grSstQueryBoards", 4, [this, &g](Cpu &c) {

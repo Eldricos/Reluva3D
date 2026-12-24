@@ -122,6 +122,10 @@ constexpr Word kSetWords[] = {{"time format milliseconds", kSetTimeFormat, kNone
                               {"time format msf", kSetTimeFormat, kNone, 0, 4, kMsf},
                               {"time format tmsf", kSetTimeFormat, kNone, 0, 4, kTmsf},
                               {"time format frames", kSetTimeFormat, kNone, 0, 4, kFrames},
+                              {"time format smpte 24", kSetTimeFormat, kNone, 0, 4, kSmpte24},
+                              {"time format smpte 25", kSetTimeFormat, kNone, 0, 4, kSmpte25},
+                              {"time format smpte 30", kSetTimeFormat, kNone, 0, 4, kSmpte30},
+                              {"time format smpte 30 drop", kSetTimeFormat, kNone, 0, 4, kSmpte30Drop},
                               {"time format bytes", kSetTimeFormat, kNone, 0, 4, kBytes},
                               {"time format samples", kSetTimeFormat, kNone, 0, 4, kSamples},
                               {"time format song pointer", kSetTimeFormat, kNone, 0, 4, kSongPointer},
@@ -265,6 +269,14 @@ const char *formatName(uint32_t format) {
         return "tmsf";
     case kFrames:
         return "frames";
+    case kSmpte24:
+        return "smpte 24";
+    case kSmpte25:
+        return "smpte 25";
+    case kSmpte30:
+        return "smpte 30";
+    case kSmpte30Drop:
+        return "smpte 30 drop";
     case kBytes:
         return "bytes";
     case kSamples:
@@ -289,7 +301,10 @@ const char *typeName(uint32_t type) {
 
 // A place, or a length, in a time format: two figures to each byte in use.
 std::string timeText(uint32_t value, uint32_t format, bool isLength) {
-    const int parts = format == kTmsf && !isLength ? 4 : format == kTmsf || format == kMsf || format == kHms ? 3 : 0;
+    const bool smpte = format >= kSmpte24 && format <= kSmpte30Drop;
+    const int parts = smpte || (format == kTmsf && !isLength)               ? 4
+                      : format == kTmsf || format == kMsf || format == kHms ? 3
+                                                                            : 0;
     if (!parts)
         return std::to_string(value);
     std::string text;
@@ -322,8 +337,12 @@ std::string statusText(uint32_t type, uint32_t item, uint32_t value, uint32_t fo
         return value == 0x440 ? "audio" : "other";
     if (type == kSequencer && item == kSequencerPort)
         return "mapper";
-    if (type == kSequencer && item == kSequencerDivision)
-        return "PPQN";
+    if (type == kSequencer && item == kSequencerDivision) {
+        constexpr const char *kNames[] = {"PPQN", "SMPTE 24 frame", "SMPTE 25 frame", "SMPTE 30 drop frame",
+                                          "SMPTE 30 frame"};
+        const uint32_t which = value - kDivisionPpqn;
+        return which < std::size(kNames) ? kNames[which] : "";
+    }
     if (type == kDigitalVideo && item == kVideoAudio)
         return value ? "on" : "off";
     return std::to_string(value);
@@ -463,9 +482,12 @@ uint32_t State::string(const std::string &text, uint32_t out, uint32_t outSize, 
 
     bool opened = false;
     if (!id) {
-        // Playing a file that isn't open opens it, until it has played.
-        if (message != kPlay)
+        if (!typeOf(name.text))
             return kErrDeviceName;
+        if (message != kPlay && message != kStatus && message != kGetDevCaps && message != kInfo)
+            return kErrIllegalAutoOpen;
+        // A file, or a kind of device, that isn't open is opened for the
+        // one command, or until it has played.
         _host.write32(opening + 8, scratch.text(name.text));
         if (const uint32_t error = open(kOpenType, opening))
             return error;

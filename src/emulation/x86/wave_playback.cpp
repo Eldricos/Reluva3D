@@ -41,45 +41,35 @@ bool WavePlayback::write(uint32_t header, std::span<const uint8_t> data, uint32_
     for (size_t i = 0; i < sound->samples.size(); ++i)
         sound->samples[i] =
             _format.bits == 16 ? int16_t(readLE16(data.data() + i * 2)) : int16_t((int(data[i]) - 128) * 256);
-    if (flags & kBeginLoop && !_loop) {
-        _loop = std::move(sound);
-        _loopCount = std::max(1u, loops);
-    } else if (_loop) {
-        _loop->samples.insert(_loop->samples.end(), sound->samples.begin(), sound->samples.end());
-    } else {
-        _pending.push_back({header});
-        _queue->push(std::move(sound), 0);
+    _pending.push_back(header);
+    const bool begins = flags & kBeginLoop && _held.empty();
+    const bool ends = (flags & kEndLoop) != 0;
+    _held.push_back({std::move(sound), {begins, ends, std::max(1u, loops)}});
+    if (_held.front().loop.begins && !ends)
         return true;
-    }
-    _loopHeaders.push_back(header);
-    if (flags & kEndLoop) {
-        _pending.push_back(std::exchange(_loopHeaders, {}));
-        _queue->push(std::exchange(_loop, nullptr), 0, _loopCount - 1);
-    }
+    for (Held &held : _held)
+        _queue->push(std::move(held.sound), 0, held.loop);
+    _held.clear();
     return true;
 }
 
 bool WavePlayback::hasFinished() const {
-    return !_pending.empty() && _pending.size() > _queue->queued();
+    return _pending.size() > _queue->queued() + _held.size();
 }
 
 std::vector<uint32_t> WavePlayback::finished() {
     std::vector<uint32_t> headers;
-    for (const size_t queued = _queue->queued(); _pending.size() > queued; _pending.pop_front())
-        headers.insert(headers.end(), _pending.front().begin(), _pending.front().end());
+    for (const size_t queued = _queue->queued() + _held.size(); _pending.size() > queued; _pending.pop_front())
+        headers.push_back(_pending.front());
     return headers;
 }
 
 std::vector<uint32_t> WavePlayback::reset() {
     _mixer.stop(_output);
+    _held.clear();
     start();
-    std::vector<uint32_t> headers;
-    for (const std::vector<uint32_t> &each : std::exchange(_pending, {}))
-        headers.insert(headers.end(), each.begin(), each.end());
-    headers.insert(headers.end(), _loopHeaders.begin(), _loopHeaders.end());
-    _loopHeaders.clear();
-    _loop = nullptr;
-    return headers;
+    const std::deque<uint32_t> pending = std::exchange(_pending, {});
+    return {pending.begin(), pending.end()};
 }
 
 void WavePlayback::setVolume(uint32_t volume) {
@@ -95,7 +85,7 @@ uint32_t WavePlayback::position(uint32_t &kind) const {
     constexpr uint32_t kMs = 1;
     constexpr uint32_t kSamples = 2;
     constexpr uint32_t kBytes = 4;
-    const auto frames = uint64_t(_queue->played());
+    const uint64_t frames = _queue->played();
     if (kind == kMs)
         return uint32_t(frames * 1000 / _format.rate);
     if (kind == kSamples)

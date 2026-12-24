@@ -59,7 +59,12 @@ uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, u
         return 0;
     const ResourceSection resources{_cpu, module.base + rva, size};
     const auto find = [&](uint32_t directory, uint32_t key) {
-        return resources.find(directory, key, key < 0x10000 ? "" : text::windows1252ToUtf8(_cpu.string(key)));
+        if (key < 0x10000)
+            return resources.find(directory, key, "");
+        const std::string text = _cpu.string(key);
+        if (text.size() > 1 && text[0] == '#') // "#258" is the number 258
+            return resources.find(directory, uint32_t(std::strtoul(text.c_str() + 1, nullptr, 10)), "");
+        return resources.find(directory, key, text::windows1252ToUtf8(text));
     };
     const uint32_t typeDirectory = find(0, type);
     if (!(typeDirectory & kDirectoryFlag))
@@ -97,6 +102,18 @@ std::pair<uint32_t, uint32_t> Win32Process::resourceData(const Module &module, u
     if (rva >= module.size || length > module.size - rva)
         return {};
     return {module.base + rva, length};
+}
+
+std::pair<uint32_t, uint32_t> Win32Process::resource(uint32_t module, uint32_t type, uint32_t name) const {
+    const Module *m = moduleAt(module ? module : exeBase());
+    return m ? resourceData(*m, findModuleResource(*m, type, name)) : std::pair<uint32_t, uint32_t>{};
+}
+
+std::pair<uint32_t, uint32_t> Win32Process::resource(uint32_t handle) const {
+    for (const auto &m : _modules)
+        if (handle >= m->base && handle - m->base < m->size)
+            return resourceData(*m, handle);
+    return {};
 }
 
 void Win32Process::addResourceStandIns() {

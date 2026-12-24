@@ -43,7 +43,8 @@ public:
     WavePlayback &operator=(const WavePlayback &) = delete;
 
     /**
-     * Queues a buffer. Those of a loop play when its last is written.
+     * Queues a buffer. Those of a loop play when its last is written, and
+     * are finished together, when it's done.
      * @param flags The header's.
      * @param loops How often a loop that begins here plays.
      * @return False if it isn't whole samples.
@@ -56,7 +57,7 @@ public:
     /** Drops what's queued, and gives its headers. */
     std::vector<uint32_t> reset();
     /** Whether any are queued. */
-    bool isBusy() const { return !_pending.empty() || _loop; }
+    bool isBusy() const { return !_pending.empty(); }
 
     /** Left in the low half, right in the high one, each up to 0xffff. */
     ///@{
@@ -66,7 +67,7 @@ public:
     /** Holds it where it is, or lets it go on. */
     void setPaused(bool paused) { _mixer.setPaused(_output, paused); }
     /** The loop playing ends when it next comes round. */
-    void breakLoop() { _queue->endRepeats(); }
+    void breakLoop() { _queue->breakLoop(); }
     /**
      * How far it has played, in the units of an MMTIME's kind: milliseconds
      * or samples, or bytes for any other, which then becomes bytes'.
@@ -79,12 +80,13 @@ private:
     audio::Mixer &_mixer;
     Format _format;
     std::shared_ptr<audio::SoundQueue> _queue;
-    // The headers of each sound queued: more than one for a loop of several.
-    std::deque<std::vector<uint32_t>> _pending;
+    std::deque<uint32_t> _pending; // the headers of the sounds queued, and of _held
     // A loop whose last buffer hasn't been written yet.
-    std::shared_ptr<audio::Sound> _loop;
-    std::vector<uint32_t> _loopHeaders;
-    uint32_t _loopCount = 0;
+    struct Held {
+        std::shared_ptr<const audio::Sound> sound;
+        audio::SoundQueue::Loop loop;
+    };
+    std::vector<Held> _held;
     audio::SoundHandle _output = audio::kNoSound;
     uint32_t _volume;
 };

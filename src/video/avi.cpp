@@ -22,8 +22,8 @@ bool Decoder::load(std::unique_ptr<SeekableReadStream> stream) {
     _bits = 0;
     _topDown = false;
     _palette.fill(0);
+    _masks.fill(0);
     _paletteChanges.clear();
-    _nextChange = 0;
     _streams = 0;
     _videoStream = _audioStream = -1;
     _audioFormat.clear();
@@ -79,6 +79,11 @@ void Decoder::readVideoFormat(uint32_t start, uint32_t size) {
         _stream->readUint16LE(); // planes
         _bits = _stream->readUint16LE();
         _compression = _stream->readUint32LE();
+    }
+    if (size >= 52 && _compression == video::kBitFields) {
+        _stream->seek(start + 40);
+        for (uint32_t &mask : _masks)
+            mask = _stream->readUint32LE();
     }
     // The palette follows the 40-byte header, as blue, green, red and a byte
     // unused.
@@ -200,15 +205,34 @@ bool Decoder::decodeNextFrame() {
     std::vector<uint8_t> data;
     if (!readFrame(_current, data))
         return false;
-    const size_t applied = _nextChange;
-    for (; _nextChange < _paletteChanges.size() && _paletteChanges[_nextChange].frame <= _current; ++_nextChange) {
-        const PaletteChange &change = _paletteChanges[_nextChange];
-        std::copy(change.colors.begin(), change.colors.end(), _palette.begin() + change.first);
-    }
-    if (_nextChange != applied)
-        _decoder->setPalette(_palette);
+    if (const auto palette = newPalette(_current))
+        _decoder->setPalette(*palette);
     _decoder->decode(data.data(), uint32_t(data.size()));
     return true;
+}
+
+video::FrameFormat Decoder::frameFormat() const {
+    video::FrameFormat f;
+    f.handler = _videoCodec;
+    f.compression = _compression;
+    f.width = _width;
+    f.height = _height;
+    f.topDown = _topDown;
+    f.bits = _bits;
+    f.palette = _palette;
+    f.masks = _masks;
+    return f;
+}
+
+std::optional<video::MoviePalette> Decoder::newPalette(int frame) const {
+    if (std::none_of(_paletteChanges.begin(), _paletteChanges.end(),
+                     [&](const PaletteChange &change) { return change.frame == frame; }))
+        return std::nullopt;
+    video::MoviePalette palette = _palette;
+    for (const PaletteChange &change : _paletteChanges)
+        if (change.frame <= frame)
+            std::copy(change.colors.begin(), change.colors.end(), palette.begin() + change.first);
+    return palette;
 }
 
 const Surface &Decoder::surface() const {

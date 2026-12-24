@@ -2,11 +2,12 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Indeo 5 video (video/indeo5.h), and an Indeo AVI read through
-// avi::Decoder as the movie player does.
+// avi::Decoder as the movie player does, or shown in a program's window.
 //
 //   reluva-tests common.unit.indeo
 
 #include "common/stream.h"
+#include "emulation/x86/avi_movie.h"
 #include "video/avi.h"
 #include "video/indeo5.h"
 #include "tests/support/test.h"
@@ -214,6 +215,15 @@ static void testVideo() {
     CHECK(avi.audio().size() == 8 && avi.audio()[6] == 3);
     Indeo5Decoder fromAvi;
     CHECK(!fromAvi.decode(first.data(), first.size()) && fromAvi.width() == 16);
+
+    // Shown in a program's window: the key frame, the dropped one (which
+    // leaves it as it was), and back.
+    x86::AviMovie film;
+    CHECK(film.open(a) && film.frames() == 2 && film.shown() == -1 && film.sound()->samples.size() == 4);
+    CHECK(film.show(0) && film.shown() == 0 && film.picture().w == 16 && film.picture().row(15)[4 * 15] == 130);
+    CHECK(!film.show(1) && film.shown() == 1 && film.picture().row(0)[0] == 130);
+    CHECK(film.show(0) && film.shown() == 0);
+
     a[0] = 'X';
     avi::Decoder damaged;
     CHECK(!damaged.load(std::make_unique<MemoryReadStream>(a)));

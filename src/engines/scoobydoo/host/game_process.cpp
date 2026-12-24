@@ -7,6 +7,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "emulation/x86/directx/directx.h"
 
 #include <system_error>
 
@@ -48,8 +49,9 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     cd.pop_back();
     if (const auto cdDir = fs::findDirectory(_dir, cd))
         _process->addDrive({'D', *cdDir, {}, kCdDrive, kCdLabel, 0x4a494e58});
-    _directSound = std::make_unique<x86::DirectSound>(*_process);
-    _movies = std::make_unique<x86::MciWnd>(*_process);
+    _media = std::make_unique<x86::MediaLibraries>(*_process, x86::MediaLibraries::Machine{});
+    // Checked with these alone; what it would choose among them all isn't known.
+    _media->directX().formats = x86::DirectX::Formats::kPlain;
 }
 
 Error GameProcess::load() {

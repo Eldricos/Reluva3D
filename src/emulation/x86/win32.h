@@ -206,8 +206,12 @@ public:
      * variable's, in the process's memory) instead of a function's.
      */
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
+    /** Supplies everything supplied for `dll` so far under another DLL's name too. */
+    void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
+    /** Whether anything is supplied for `dll`: LoadLibrary finds it then. */
+    bool providesAny(const std::string &dll) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
     uint32_t provided(const std::string &dll, const std::string &name) const;
     /** The same, for a stand-in's address (for calling it from tests). */
@@ -261,6 +265,12 @@ public:
     void trackEvent(uint32_t handle);
     bool setEvent(uint32_t handle);
     ///@}
+    /**
+     * Calls `source` whenever a wait is about to look at an event, on the
+     * thread looking: for what sets events as time passes (DirectSound's
+     * notifications), to set those now due with setEvent. It must not wait.
+     */
+    void addEventSource(std::function<void()> source) { _eventSources.push_back(std::move(source)); }
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }
@@ -340,6 +350,16 @@ public:
     // the CD-ROM drive, if any ("LEGOATEN").
     std::string cdDrive = "D";
     std::string cdLabel;
+
+    /**
+     * Where a resource's data is in memory, and its bytes; 0 and 0 if it
+     * isn't there. By the module's handle (0 the program's own), its type
+     * and name, numbers or pointers to text; or by what FindResource gave.
+     */
+    ///@{
+    std::pair<uint32_t, uint32_t> resource(uint32_t module, uint32_t type, uint32_t name) const;
+    std::pair<uint32_t, uint32_t> resource(uint32_t handle) const;
+    ///@}
 
     /**
      * An open file, for the stand-ins that work with files (KERNEL32's
@@ -635,6 +655,19 @@ public:
      * False if the window has no client area.
      */
     bool drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels);
+    /** The window a device context of GetDC's or BeginPaint's draws in; 0 for any other. */
+    static uint32_t windowOf(uint32_t dc) {
+        return dc > kWindowDeviceContexts && dc <= kWindowDeviceContexts + 0xffff ? 0x10000 | (dc & 0xffff) : 0;
+    }
+    /** A character as TextOutA draws it in a device context's font: its cell, rows from the top. */
+    struct Glyph {
+        int width = 0;
+        int height = 0;
+        int descent = 0; // rows below the baseline
+        std::vector<bool> set;
+    };
+    /** The one of a character. */
+    Glyph glyph(uint32_t dc, uint32_t character);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
     // Schedule the first paint when the host draws the window through GDI.
@@ -778,6 +811,11 @@ public:
     void deleteDeviceContext(uint32_t dc);
     ///@}
     /**
+     * The PALETTEENTRYs last realized on a desktop of 8 bits, as animated
+     * since; empty before.
+     */
+    const std::vector<uint32_t> &systemPalette() const { return _systemPalette; }
+    /**
      * A program's drawing reaching a window through GDI: a blit (BitBlt,
      * StretchBlt, StretchDIBits) into a device context GetDC or BeginPaint
      * gave for it. The window's client area's pixels follow, 0x00rrggbb, a
@@ -811,6 +849,9 @@ public:
     // "{xxxxxxxx-...}"), writing its address to `out`; returns the HRESULT.
     // Without it, no class is registered.
     std::function<uint32_t(const std::string &clsid, const std::string &iid, uint32_t out)> createComObject;
+    // The COM interfaces stood in for: each one's name and IID (empty for
+    // one never asked for by it), as ComHost::define adds them.
+    std::vector<std::pair<std::string, std::string>> comInterfaces;
 
 private:
     Cpu &_cpu;
@@ -925,23 +966,28 @@ private:
         uint32_t color;
         uint32_t style = 0; // LOGBRUSH's: BS_SOLID, or a PatternBrush's
     };
-    struct PatternBrush;
+    struct PatternBrush; // win32_gdi_era.h
+    // CreatePatternBrush's and CreateDIBPatternBrushPt's without
+    // useEraGdi(): a bitmap's top left corner, up to 8 by 8, or 0.
+    uint32_t patternBrush(const GdiBitmap &from);
     struct Pen : KernelObject {
         Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
         uint32_t style;
         uint32_t width;
         uint32_t color;
     };
-    // Whether a handle is a brush: a solid one, or a stock one.
+    // Whether a handle is a brush: a solid one, a pattern's or a stock one.
     bool isBrush(uint32_t handle) const;
     // The COLORREF a brush paints with: a solid brush's or a stock one's,
     // or, where `systemColors`, a system colour's index + 1 (FillRect's);
-    // none for the null brush or what isn't a brush.
+    // none for the null brush, a pattern's or what isn't a brush.
     std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
     // Fills a rectangle of a device context's bitmap (left, top, right,
-    // bottom, in logical units) with a COLORREF, or inverts it (none),
-    // within its clipping rectangle; then tells windowDrawn.
-    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color);
+    // bottom, in logical units) with a pattern, repeated from the corner of
+    // the bitmap, or else a COLORREF, or inverts it (neither), within its
+    // clipping rectangle; then tells windowDrawn.
+    bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color,
+                  const PatternBrush *pattern = nullptr);
     // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
     struct EraGdi;
     std::shared_ptr<EraGdi> _era;
@@ -958,6 +1004,8 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
+    std::vector<uint32_t> _systemPalette; // systemPalette()'s
+    uint32_t _realizedPalette = 0;        // the palette it's from
     // A bitmap of 1, 4, 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);
@@ -1056,6 +1104,11 @@ private:
         bool tracked = false;
     };
     std::map<uint32_t, Event> _events;
+    std::vector<std::function<void()>> _eventSources; // addEventSource's
+    void setDueEvents() const {
+        for (const auto &source : _eventSources)
+            source();
+    }
     std::string _currentFolder = "C:\\";
     std::map<uint32_t, OpenFile> _files;
     uint32_t _nextFile = 0x2000;

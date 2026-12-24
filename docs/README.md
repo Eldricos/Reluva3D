@@ -7,6 +7,7 @@ requirements, building, running and contributing. The rest is here.
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Notes for working on Reluva: build options, tests, the render check, shaders, IDEs, troubleshooting |
 | [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
+| [graphics-audio-plan.md](graphics-audio-plan.md) | Plan for the graphics and sound systems of Windows 95 and 98 games: what there is, what's missing, and in what order |
 | [win31-media.md](win31-media.md) | Windows 3.1 graphics and audio: what Reluva has, what's missing, and the plan to add it |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
@@ -26,7 +27,10 @@ Laid out as `src/common/` is, a page per component:
   Windows game code: [the processor](common/x86/cpu.md),
   [native code for it](common/x86/jit.md), the stand-ins for
   [Windows](common/x86/windows.md),
+  [the graphics and sound libraries together](common/x86/media-libraries.md),
   [DirectX](common/x86/directx.md), [DirectSound](common/x86/dsound.md),
+  [DirectMusic's objects](common/x86/directmusic.md),
+  [DirectShow](common/x86/directshow.md),
   [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
   [MSVCP60](common/x86/msvcp60.md), and
   [a disassembler](common/x86/disasm.md).
@@ -46,10 +50,12 @@ Laid out as `src/common/` is, a page per component:
   [SoundFont](common/audio/soundfont.md);
   [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
-  synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
+  synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md)
+  on instruments of its own too; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
-  [IMA 4:1](common/audio/ima4.md); and [the mixer](common/audio/mixer.md)'s
-  filters, reverb and muffling.
+  [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) sounds;
+  [the mixer](common/audio/mixer.md)'s filters, reverb and muffling; and
+  [environments](common/audio/environments.md), EAX's reverberating places.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
@@ -58,6 +64,7 @@ Laid out as `src/common/` is, a page per component:
   [AVI files](common/video/avi.md),
   [simple QuickTime movies](common/video/mov.md) read from a stream,
   [Intel Indeo 5](common/video/indeo5.md),
+  [the frame decoder](common/video/frame-decoder.md),
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md),
   [4X movies](common/video/fourxm.md), and
@@ -91,6 +98,8 @@ Laid out as `src/common/` is, a page per component:
   topics, links and pictures.
 - **[winwrite.md](common/winwrite.md):** Windows Write documents (`.wri`):
   readmes, shown as web pages.
+- **[x-files.md](common/x-files.md):** DirectX's model files (`.x`), as
+  text and as binary.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server

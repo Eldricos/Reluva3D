@@ -56,6 +56,23 @@ bool DibVideoDecoder::decode(const uint8_t *data, uint32_t size) {
     return size == 0 || drawRows(_picture, data, size, _bits, _topDown);
 }
 
+bool MaskedVideoDecoder::decode(const uint8_t *data, uint32_t size) {
+    const size_t stride = rowBytes(_picture.width(), _format.bits);
+    const int rows = int(std::min<size_t>(size / stride, size_t(_picture.height())));
+    for (int row = 0; row < rows; ++row)
+        for (int x = 0; x < _picture.width(); ++x) {
+            const uint8_t *p = data + size_t(row) * stride + size_t(x) * size_t(_format.bits / 8);
+            const uint32_t value = _format.bits == 16 ? readLE16(p) : readLE32(p);
+            uint32_t rgb = 0;
+            for (const uint32_t mask : _format.masks) {
+                const uint32_t lowest = mask & (~mask + 1);
+                rgb = rgb << 8 | (mask ? uint32_t(uint64_t((value & mask) / lowest) * 255 / (mask / lowest)) : 0);
+            }
+            _picture.set(x, _format.topDown ? row : _picture.height() - 1 - row, rgb);
+        }
+    return size == 0 || rows == _picture.height();
+}
+
 QuickTimeRawDecoder::QuickTimeRawDecoder(int width, int height, int bits)
     : _bits(bits), _picture(width, height, bits <= 8) {
 }

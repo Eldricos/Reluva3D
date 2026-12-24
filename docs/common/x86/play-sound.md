@@ -2,39 +2,36 @@
 
 ## What it is
 
-`src/emulation/x86/play_sound.cpp` (`x86::SoundPlayer`): WINMM's
-`sndPlaySoundA` and `PlaySoundA`, the simplest way for a program to play a
-sound, for the [x86 emulator](README.md). An engine makes one, before the
-program is loaded, for a game that calls them.
+`src/emulation/x86/play_sound.cpp`: WINMM's `PlaySoundA` and
+`sndPlaySoundA`, the simplest way for a program to play a sound, for
+programs run in the [x86 emulator](README.md).
 
 ## What Reluva supports
 
-- **Where the sound is:** a [WAV file](../audio/wav.md) found through
-  `mapPath` (`.wav` added to a name with no extension), one in the
-  program's memory (`SND_MEMORY`), or one of its resources, of the type
-  "WAVE" (`SND_RESOURCE`).
-- **How it plays:** one at a time, a new one taking the place of the last
-  unless `SND_NOSTOP` says not to; over and over with `SND_LOOP` and
-  `SND_ASYNC`; stopped by a call with no name. Its volume is that of
-  effects.
-- **Without `SND_ASYNC`** the call returns at the sound's end, for a
-  process with host threads. Without them it returns at once, and the sound
-  plays on.
-- **Not supported:** the system's own sounds: a call for one by its name
-  (`SND_ALIAS`) fails, and a sound that isn't found leaves silence, not
-  the default beep.
+- A sound from a file (its `.wav` may be left out), from a `WAVE`
+  resource, or from memory, in any kind of file
+  `src/audio/decode.h` reads, through the host's wave mixer.
+- One at a time: another stops it, unless `SND_NOSTOP` asks not to; no
+  name stops it.
+- Waited for, or with `SND_ASYNC` not, and with `SND_LOOP` over and over.
+- **Not supported:** the system's sounds (`SND_ALIAS`), and the default
+  one Windows plays for a sound that isn't there: nothing plays and the
+  function says it failed, as Windows does where it has no default sound.
+  Where the process has no host threads, nothing is waited for. Without a
+  mixer, sounds are played in silence, as long as they'd take.
 
 ## Sources and checks
 
-- **Where the facts come from:** Microsoft's documentation of
-  [`PlaySound`](https://learn.microsoft.com/en-us/previous-versions/dd743680(v=vs.85)),
-  and the flags' numbers from its `windows-sys` bindings.
-  That `.wav` is added to a name isn't there *(inferred)*.
-- `testPlaySound` (`common.unit.windows_more`) plays a sound of its own
-  from a file, from memory and from a resource, checking what's heard: once,
-  looped, refused, stopped and waited for; and one whose size is wrong.
+- **Where the facts come from:** Microsoft's documentation of `PlaySound`
+  and `sndPlaySound`; the flags' values are the Windows SDK's
+  `playsoundapi.h`.
+- `common.unit.mci`'s "play sound" case plays a file to its end, leaves
+  one playing, is refused another, loops one from memory and stops it. `testPlaySound` and `testPlaySoundWaits`
+  (`common.unit.windows_more`) add a resource, a sound whose size is wrong,
+  and one waited for in silence. No game that uses it has been tried.
+  That `.wav` is added to a name isn't in the documentation *(inferred)*.
 - **Confidence:** published.
 
 ## Used by
 
-- No engine yet.
+- Every program given [the media libraries](media-libraries.md).

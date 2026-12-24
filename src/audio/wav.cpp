@@ -3,12 +3,14 @@
 
 #include "audio/wav.h"
 
+#include "audio/adpcm.h"
 #include "audio/ima.h"
 
 #include <algorithm>
 #include <cstdlib>
 #include <cstring>
 #include <string>
+#include <utility>
 
 namespace reluva::audio {
 
@@ -19,98 +21,6 @@ uint16_t u16(std::span<const uint8_t> d, size_t o) {
 }
 uint32_t u32(std::span<const uint8_t> d, size_t o) {
     return uint32_t(u16(d, o)) | uint32_t(u16(d, o + 2)) << 16;
-}
-
-// Microsoft's IMA ADPCM blocks: per channel a header (s16 first sample, u8
-// step index, u8 0); then groups of 4 bytes per channel in turn, each 8
-// codes, low nibble first.
-Error decodeIma(std::span<const uint8_t> d, int channels, size_t blockAlign, std::vector<int16_t> &out) {
-    if (blockAlign < 4 * size_t(channels))
-        return Error::fail("ADPCM block of " + std::to_string(blockAlign) + " bytes is too small");
-    for (size_t block = 0; block < d.size(); block += blockAlign) {
-        const size_t len = std::min(blockAlign, d.size() - block);
-        if (len < 4 * size_t(channels))
-            break;
-        ImaChannel ch[2];
-        std::vector<int16_t> frames;
-        for (int c = 0; c < channels; ++c) {
-            ch[c].sample = int16_t(u16(d, block + 4 * size_t(c)));
-            ch[c].index = std::min(int(d[block + 4 * size_t(c) + 2]), 88);
-        }
-        // The header's sample, then 2 per byte of each channel's codes.
-        const size_t blockFrames = 1 + (len - 4 * size_t(channels)) * 2 / size_t(channels);
-        frames.resize(blockFrames * size_t(channels));
-        for (int c = 0; c < channels; ++c)
-            frames[size_t(c)] = int16_t(ch[c].sample);
-        size_t p = block + 4 * size_t(channels);
-        for (size_t group = 0; p + 4 * size_t(channels) <= block + len; ++group)
-            for (int c = 0; c < channels; ++c, p += 4)
-                for (size_t k = 0; k < 8; ++k) {
-                    const unsigned code = k % 2 ? d[p + k / 2] >> 4 : d[p + k / 2] & 15;
-                    const size_t frame = 1 + group * 8 + k;
-                    frames[frame * size_t(channels) + size_t(c)] = ch[c].decode(code);
-                }
-        out.insert(out.end(), frames.begin(), frames.end());
-    }
-    return Error::success();
-}
-
-// How much Microsoft ADPCM's step grows after each code, in 256ths, and the
-// seven pairs of coefficients every encoder starts from.
-constexpr int kAdaptation[16] = {230, 230, 230, 230, 307, 409, 512, 614, 768, 614, 512, 409, 307, 230, 230, 230};
-constexpr int16_t kMSCoefficients[] = {256, 0, 512, -256, 0, 0, 192, 64, 240, 0, 460, -208, 392, -232};
-
-struct MSChannel {
-    int coefficient1 = 0;
-    int coefficient2 = 0;
-    int delta = 0;
-    int sample1 = 0; // the last, and the one before
-    int sample2 = 0;
-    int16_t decode(int code) {
-        // Wide enough for any coefficients a file may bring.
-        const auto predicted = int((int64_t(sample1) * coefficient1 + int64_t(sample2) * coefficient2) / 256);
-        const int sample = std::clamp(predicted + (code >= 8 ? code - 16 : code) * delta, -32768, 32767);
-        sample2 = sample1;
-        sample1 = sample;
-        // Bounded so that a damaged file can't overflow it.
-        delta = std::clamp(kAdaptation[code] * delta / 256, 16, 0x1fffff);
-        return int16_t(sample);
-    }
-};
-
-// Blocks of a header (for each channel in turn: the pair of coefficients;
-// then the steps; then the last samples; then those before them), then a
-// code for each channel in turn, high half first.
-Error decodeMS(std::span<const uint8_t> d, const WavFormat &f, std::vector<int16_t> &out) {
-    const std::span<const int16_t> pairs =
-        f.coefficients.empty() ? std::span<const int16_t>(kMSCoefficients) : std::span(f.coefficients);
-    const auto channels = size_t(f.channels);
-    const size_t header = 7 * channels;
-    if (f.blockAlign < header)
-        return Error::fail("ADPCM block of " + std::to_string(f.blockAlign) + " bytes is too small");
-    for (size_t block = 0; block + header <= d.size(); block += f.blockAlign) {
-        const size_t end = std::min(block + f.blockAlign, d.size());
-        MSChannel ch[2];
-        for (size_t c = 0; c < channels; ++c) {
-            const size_t pair = d[block + c];
-            if (pair * 2 + 1 >= pairs.size())
-                return Error::fail("ADPCM block with coefficients it doesn't have");
-            ch[c].coefficient1 = pairs[pair * 2];
-            ch[c].coefficient2 = pairs[pair * 2 + 1];
-            ch[c].delta = int16_t(u16(d, block + channels + c * 2));
-            ch[c].sample1 = int16_t(u16(d, block + channels * 3 + c * 2));
-            ch[c].sample2 = int16_t(u16(d, block + channels * 5 + c * 2));
-        }
-        for (size_t c = 0; c < channels; ++c)
-            out.push_back(int16_t(ch[c].sample2));
-        for (size_t c = 0; c < channels; ++c)
-            out.push_back(int16_t(ch[c].sample1));
-        for (size_t p = block + header; p < end; ++p) {
-            out.push_back(ch[0].decode(d[p] >> 4));
-            out.push_back(ch[channels - 1].decode(d[p] & 15));
-        }
-    }
-    return Error::success();
 }
 
 } // namespace
@@ -159,7 +69,6 @@ Error decodeWavData(const WavFormat &f, std::span<const uint8_t> d, size_t frame
     out.format = f.tag;
     out.channels = f.channels;
     out.rate = f.rate;
-    bool compressed = false;
     if (f.tag == kWavePCM && f.bits == 16) {
         for (size_t i = 0; i + 1 < d.size(); i += 2)
             out.samples.push_back(int16_t(u16(d, i)));
@@ -171,19 +80,17 @@ Error decodeWavData(const WavFormat &f, std::span<const uint8_t> d, size_t frame
         for (const uint8_t v : d)
             out.samples.push_back(f.tag == kWaveALaw ? decodeALaw(v) : decodeMuLaw(v));
     } else if (f.tag == kWaveIMAADPCM && f.bits == 4) {
-        compressed = true;
-        if (Error err = decodeIma(d, f.channels, f.blockAlign, out.samples))
-            return err;
+        return decodeImaAdpcm(d.data(), d.size(), f.channels, f.rate, f.blockAlign, frameLimit, out);
     } else if (f.tag == kWaveMSADPCM && f.bits == 4) {
-        compressed = true;
-        if (Error err = decodeMS(d, f, out.samples))
-            return err;
+        std::vector<AdpcmPredictor> predictors;
+        for (size_t i = 0; i + 1 < f.coefficients.size(); i += 2)
+            predictors.emplace_back(f.coefficients[i], f.coefficients[i + 1]);
+        return decodeMsAdpcm(d.data(), d.size(), f.channels, f.rate, f.blockAlign, frameLimit,
+                             predictors.empty() ? msAdpcmPredictors() : predictors, out);
     } else {
         return Error::fail("WAVE format " + std::to_string(f.tag) + " with " + std::to_string(f.bits) +
                            " bits isn't supported");
     }
-    if (compressed && frameLimit && out.samples.size() > frameLimit * size_t(f.channels))
-        out.samples.resize(frameLimit * size_t(f.channels));
     return Error::success();
 }
 
@@ -250,17 +157,6 @@ std::vector<int16_t> decodeAppleIma(std::span<const uint8_t> data, int channels)
         }
     }
     return out;
-}
-
-Error decodeImaAdpcm(const uint8_t *data, size_t size, int channels, int rate, size_t blockAlign, size_t frameLimit,
-                     Sound &out) {
-    WavFormat format;
-    format.tag = kWaveIMAADPCM;
-    format.channels = channels;
-    format.rate = rate;
-    format.blockAlign = blockAlign;
-    format.bits = 4;
-    return decodeWavData(format, {data, size}, frameLimit, out);
 }
 
 std::vector<uint8_t> encodePcmWav(const Sound &s) {

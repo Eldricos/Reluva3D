@@ -7,8 +7,10 @@
 #include "common/types.h"
 #include "video/frame_decoder.h"
 
+#include <array>
 #include <cstdint>
 #include <memory>
+#include <optional>
 #include <vector>
 
 namespace reluva::avi {
@@ -43,6 +45,10 @@ public:
     ///@}
     /** The video stream's codec (its strh handler), e.g. fourcc("cvid"). */
     uint32_t videoCodec() const { return _videoCodec; }
+    /** All its stream says of its frames, for a decoder made apart (video::makeWindowsDecoder). */
+    video::FrameFormat frameFormat() const;
+    /** The palette from a frame on, if the file changes it there. */
+    std::optional<video::MoviePalette> newPalette(int frame) const;
     /** Whether its frames decode here. */
     bool canDecode() const { return _decoder != nullptr; }
     /** How many frames there are, and the last decoded (-1 before the first). */
@@ -105,9 +111,9 @@ private:
     uint32_t _compression = 0; // strf's biCompression
     int _bits = 0;             // strf's biBitCount
     bool _topDown = false;
-    video::MoviePalette _palette{};
+    video::MoviePalette _palette{};             // the first
     std::vector<PaletteChange> _paletteChanges; // in order
-    size_t _nextChange = 0;
+    std::array<uint32_t, 3> _masks{};           // of an uncompressed picture with its own (BI_BITFIELDS)
     int _streams = 0;
     int _videoStream = -1;
     int _audioStream = -1;

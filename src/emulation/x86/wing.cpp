@@ -22,7 +22,6 @@ constexpr uint32_t kDeleteScans = 3; // STRETCH_DELETESCANS
 } // namespace
 
 WinG::WinG(Win32Process &process) {
-    process.useEraGdi();
     // Calls one of GDI's functions.
     const auto gdi = [&process](Cpu &c, const char *name, const std::vector<uint32_t> &arguments) {
         uint32_t result = 0;

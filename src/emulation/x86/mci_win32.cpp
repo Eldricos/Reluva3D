@@ -48,7 +48,8 @@ private:
 class Mci::Host : public mci::Host {
 public:
     Host(Win32Process &process, const Options &options)
-        : _process(process), _cpu(process.cpu()), _mixer(options.mixer), _cd(options.cdAudio) {}
+        : _process(process), _cpu(process.cpu()), _cd(options.cdAudio), _waveAudio(options.waveAudio),
+          _sequencer(options.sequencer) {}
 
     bool valid(uint32_t at, uint32_t size) const override { return _cpu.valid(at, size); }
     uint32_t read32(uint32_t at) const override { return _cpu.read32(at); }
@@ -82,29 +83,34 @@ public:
             false, "MCI");
     }
     bool offers(uint32_t type) const override {
-        return type == kDigitalVideo || (type == kCdAudio && _cd) || mci::Host::offers(type);
+        return type == kDigitalVideo || (type == kCdAudio && _cd) || (type == kWaveAudio && _waveAudio) ||
+               (type == kSequencer && _sequencer);
     }
     std::shared_ptr<Device> openCd() override { return std::make_shared<CdDevice>(*_cd, _cpu); }
     uint32_t openMovie(const OpenRequest &request, std::vector<uint8_t> &&bytes,
                        std::shared_ptr<Device> &out) override {
-        return mci::openMovie(*this, _process, _mixer, request, std::move(bytes), out);
+        return mci::openMovie(*this, _process, sound, request, std::move(bytes), out);
     }
 
     State *state = nullptr; // the devices it's for
+    Sound sound;
 
 private:
     Win32Process &_process;
     Cpu &_cpu;
-    audio::Mixer *_mixer;
     CdAudio *_cd;
+    bool _waveAudio;
+    bool _sequencer;
     bool _working = false;
 };
 
-Mci::Mci(Win32Process &process, Options options)
-    : _host(std::make_unique<Host>(process, options)),
-      _state(std::make_unique<State>(*_host, Sound{options.mixer, std::move(options.makeSynth)})) {
+Mci::Mci(Win32Process &process, Options options) : _host(std::make_unique<Host>(process, options)) {
+    _host->sound = {options.mixer, std::move(options.makeSynth), options.midiMixer, std::move(options.instruments),
+                    orOwnLines(std::move(options.lines))};
+    _state = std::make_unique<State>(*_host, _host->sound);
     State *s = _state.get();
     _host->state = s;
+    _host->sound.lines->onChange([s](SoundLines::Line, bool) { s->volumeChanged(); });
     const auto add = [&process](const char *name, int arguments, std::function<uint32_t(Cpu &)> function) {
         process.provideStdcall("WINMM.dll", name, arguments, std::move(function));
     };
@@ -116,12 +122,31 @@ Mci::Mci(Win32Process &process, Options options)
             c.write8(c.arg(1), 0);
         return s->string(c.arg(0) ? c.string(c.arg(0)) : std::string(), c.arg(1), size, c.arg(3));
     });
-    add("mciExecute", 1, [s](Cpu &c) { return s->string(c.string(c.arg(0)), 0, 0, 0) == 0 ? 1u : 0u; });
+    // mciExecute(command): a message box says what went wrong.
+    add("mciExecute", 1, [s, &process](Cpu &c) {
+        const uint32_t error = s->string(c.string(c.arg(0)), 0, 0, 0);
+        const char *text = errorText(error);
+        if (error && text && process.messageBox)
+            process.messageBox("MCI", c.string(c.arg(0)) + "\n" + text);
+        return uint32_t(!error);
+    });
     add("mciGetErrorStringA", 3, [](Cpu &c) {
         const char *text = errorText(c.arg(0) & 0xffff);
         return text && c.arg(2) && c.writeString(c.arg(1), text, c.arg(2)) ? 1u : 0u;
     });
     add("mciGetDeviceIDA", 1, [s](Cpu &c) { return s->numberOf(c.string(c.arg(0))); });
+    const uint32_t defaultProc = process.standIn("USER32.dll", "DefWindowProcA");
+    add(kMovieWindowProc, 4, [s, defaultProc](Cpu &c) {
+        constexpr uint32_t kPaint = 0xf; // WM_PAINT
+        const uint32_t window = c.arg(0);
+        const uint32_t message = c.arg(1);
+        uint32_t result = 0;
+        if (Error e = c.call(defaultProc, {window, message, c.arg(2), c.arg(3)}, result))
+            c.abort(e.message);
+        if (message == kPaint)
+            s->uncovered(window);
+        return result;
+    });
 }
 
 Mci::~Mci() = default;

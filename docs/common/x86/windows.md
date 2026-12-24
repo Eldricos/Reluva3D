@@ -157,7 +157,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     areas and the screen;
   - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
     it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
-    32 bits;
+    32 bits; `EnumDisplaySettingsA` lists 640 by 480, 800 by 600 and 1024
+    by 768, at 8, 16 and 32 bits and 60 Hz, and gives the mode it's in;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
@@ -289,13 +290,19 @@ C++ library have pages of their own ([directx.md](directx.md),
     there's room, with its pixels' address), a palette, a font, a brush
     or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
     at once;
+  - pattern brushes (`CreatePatternBrush`, `CreateDIBPatternBrushPt` with
+    a colour table of its own) fill with `FillRect` and `PatBlt`'s
+    PATCOPY, 8 by 8 pixels of the bitmap at most, from the corner of what's
+    drawn into (`common.unit.wing`);
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
   - palettes: `CreatePalette`, `SelectPalette`, `GetNearestPaletteIndex`,
-    `AnimatePalette` (only PC_RESERVED entries change) and an 8-bit DIB
-    section's `SetDIBColorTable`. `RealizePalette` maps every entry on a
-    desktop of 8 bits and none above, where `GetSystemPaletteUse` says
+    `AnimatePalette` (only PC_RESERVED entries change),
+    `GetPaletteEntries`, `SetPaletteEntries`, and an 8-bit DIB section's
+    `SetDIBColorTable` and `GetDIBColorTable`. `RealizePalette` maps every
+    entry on a desktop of 8 bits, where `GetSystemPaletteEntries` then
+    gives them, and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
 - **`win32_gdi_era.cpp`: GDI as games of Windows 3.1's time use it**, for
@@ -310,8 +317,7 @@ C++ library have pages of their own ([directx.md](directx.md),
     every raster operation. A solid brush is its nearest colour, not
     dithered;
   - bitmaps of 1 and 4 bits: `CreateBitmap`, `CreateDIBitmap`,
-    `LoadBitmapA`, `SetDIBits`, `SetDIBitsToDevice` and the calls above;
-    `GetDIBColorTable`.
+    `LoadBitmapA`, `SetDIBits`, `SetDIBitsToDevice` and the calls above.
     A monochrome one becomes the text and background colours when blitted
     to colour; the other way, the background colour becomes 1. RLE DIBs
     fail;
@@ -327,12 +333,6 @@ C++ library have pages of their own ([directx.md](directx.md),
     WM_QUERYNEWPALETTE as it's activated, and `AnimatePalette` shows at
     once. `UpdateColors` changes nothing: a window behind keeps its slots
     until it draws again. DirectDraw's palettes stay apart.
-- **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
-  uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
-  the bitmap's. A compressed one fails, unless an engine makes a
-  [`VideoCodecs`](video-codecs.md). The
-  palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
-  its own table's.
 - **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
   class whose procedure is a native function, as
   [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a
@@ -343,7 +343,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
   they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
-  unless an engine makes a [`MidiOut`](midi-out.md).
+  unless there's [one](midi-out.md).
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
@@ -567,7 +567,7 @@ executable's entry point on the main thread until it ends the process.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
+    origin, and `GetObjectA`.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 
 ## Used by

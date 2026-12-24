@@ -41,6 +41,7 @@ add_library(reluva_common STATIC
     winhelp.cpp
     winwrite.cpp
     wise.cpp
+    x_file.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(reluva_common PRIVATE reluva_warnings)
