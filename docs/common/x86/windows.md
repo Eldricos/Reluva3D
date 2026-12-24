@@ -471,6 +471,8 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
   `WritePrivateProfileString`, which writes the INI file at once.
   `SetFileTime` and `LockFile` are accepted and do nothing.
+- **Memory:** `LocalLock`, `LocalUnlock` and `LocalSize`, the same as
+  their `Global` twins: a local block's handle is its address too.
 - **Windows:** classes unregistered and their fields read and set,
   `SetWindowPlacement`, `EnumWindows`, `SendMessageTimeout` (which never
   times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
@@ -621,7 +623,8 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
+  modes and monitor; the keyboard; paths; and local
+  blocks. No program has run on it
   yet.
 - `tests/common/msvcrt.cpp` (`common.unit.msvcrt`) loads a small library
   that imports MSVCRT's rarer functions, and calls each.

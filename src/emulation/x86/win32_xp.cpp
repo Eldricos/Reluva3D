@@ -212,6 +212,10 @@ void Win32Process::provideXpCalls() {
 
 void Win32Process::addXpProcessCalls() {
     const char *k = "KERNEL32.dll";
+    // A local block's handle is its address, as a global one's is.
+    addSame(k, "LocalLock", "GlobalLock");
+    addSame(k, "LocalUnlock", "GlobalUnlock");
+    addSame(k, "LocalSize", "GlobalSize");
     const auto yes = [](Cpu &) { return 1u; };
     const auto no = [](Cpu &) { return 0u; };
 

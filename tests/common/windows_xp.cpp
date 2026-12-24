@@ -101,6 +101,12 @@ void testProcess() {
     cpu.write32(wanted + 8, 9);
     CHECK(h.call(kKernel, "VerifyVersionInfoA", {wanted, 3, mask, high}) == 1);
 
+    const uint32_t local = h.call(kKernel, "LocalAlloc", {2, 40}); // LMEM_MOVEABLE
+    CHECK(h.call(kKernel, "LocalLock", {local}) == local && h.call(kKernel, "LocalSize", {local}) >= 40);
+    CHECK(h.call(kKernel, "LocalUnlock", {local}) == 0 && h.call(kKernel, "GetLastError", {}) == 0);
+    h.call(kKernel, "LocalFree", {local});
+    CHECK(h.call(kKernel, "LocalLock", {local}) == 0);
+
     const uint32_t memory = h.block(64);
     CHECK(h.call(kKernel, "GlobalMemoryStatusEx", {memory}) == 0);
     cpu.write32(memory, 64);
