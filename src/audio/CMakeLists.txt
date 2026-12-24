@@ -27,6 +27,7 @@ add_library(reluva_audio STATIC
     stream.cpp
     synth.cpp
     tracker.cpp
+    vima.cpp
     voc.cpp
     wav.cpp)
 target_link_libraries(reluva_audio PUBLIC reluva_common PRIVATE nuked_opl3 reluva_warnings)
