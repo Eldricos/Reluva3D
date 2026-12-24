@@ -529,6 +529,11 @@ Federation, gave a Patrol.
   `tEntity_ShipPiece`, 0x71c194 `tEntity_Transporter`, 0x71c118
   `tEntity_Tractor`, 0x71c934 `tEntity_Shockwave`, 0x73080c
   `tAICaptain`, read from each class's type information *(from the code)*.
+  A seeker's team is read from +0x60, where a ship's is: in the Lyran
+  Patrol, the `tEntity_Seeker`s that came out three a shot just after
+  the player's weapon-2 shots read relation 1, and the
+  `tEntity_DriftingSeeker`s after the Mirak Faux's weapon-7 shots read 6
+  *(seen, not traced)*.
 - `-target <frame> <name>` presses T from that frame until the player's
   target is the object of that name ("Organia"): with a fleet, the order
   T goes through the targets in changes, so a count of presses doesn't
@@ -571,6 +576,14 @@ Federation, gave a Patrol.
   Z whenever a plasma torpedo (PlaR to PlaD, weapons 11 to 16) or PPD
   (18) holds its shot, at any range, since their reach isn't known
   ([hosting.md](hosting.md), The War Criminals);
+  `-esg <x> <y>` to keep the ship's ESG offline till an enemy ship or
+  drone is between 0.75 of its radius and 1.5 beyond it, then put it
+  online and fire, the mount clicked at that place to bring up its
+  panel ((60, 291) on the L-FF). Clicking the mount leaves the ESG the
+  only weapon selected, so the pilot saves them all as group 1 first
+  (Ctrl+1) and presses 1 after each change; the clicks wait 30 frames
+  for the panel, which took none sooner *(confirmed)*
+  ([hosting.md](hosting.md), Lyran vs Mirak);
   `-board <name>`, given once for each ship, to board them in turn,
   with `-unshield <range>` to bring its shield down first ("pilot:
   health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
@@ -597,8 +610,9 @@ Federation, gave a Patrol.
   range and never boarded, a ship to board waited for till it comes,
   and a
   capture's tractor
-  beam engaged within range 3 and not before, and a ship towed fired on
-  only with `-tow-fire`.
+  beam engaged within range 3 and not before, a ship towed fired on
+  only with `-tow-fire`, and an ESG taken offline with no enemy near
+  its sphere's edge and brought online for an enemy ship or drone there.
 
 ## Sources and checks
 

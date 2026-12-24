@@ -4488,10 +4488,46 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     150,000 frames. The ship had also been hit hard (health 0.89 to
     0.36), so whether the power was lost to the ESG or to the damage
     wasn't traced. The fight was stopped there.
-- The pilot's status line now ends with each ESG's charge and radius
-  (`ESG 5.0/5.0 radius 1`), read from the mount.
-- Still to do: fire the ESG only when an enemy or a drone is inside its
-  radius, rather than with every Z.
+- The pilot's status line now ends with each ESG's charge and radius,
+  and "offline" when it is (`ESG 5.0/5.0 radius 1 offline`), read
+  from the mount.
+- **The pilot's ESG** (`-esg 60 291`), fought from the Patrol's
+  snapshot at 30,800.
+  - Taking it offline by the panel worked once it was done after red
+    alert *(confirmed)*. Before red alert, the ESG was online again
+    after it. Offline, it was left at 5.0 through the pilot's Z volleys
+    down to range 4. Its OFFLINE switch took no click 3 frames after
+    the mount's, nor one followed by 1 in the next frame; it took one
+    after 30 frames of pointing.
+  - Clicking the mount left the ESG the only weapon selected *(confirmed)*:
+    in the first managed run the phasers fired five times, the
+    disruptors never, and neither ship was hurt in 60,000 frames.
+    Saving all five as group 1 (Ctrl+1) and pressing 1 after each
+    change kept them all firing. Pressing 1 left the ESG offline.
+  - How the sphere hurts *(seen, not traced)*. Each shot makes a
+    `tEntity_ESG` object, gone up to 1,500 frames later. Of nine
+    fired from radius 1, six (at a target 0.8 to 2.5 away) were gone
+    400 to 1,000 frames after, with 256 off a shield of the target
+    within 10 frames. Three, fired with the target at 0.2 to 0.5, lasted
+    their 1,500 frames and took nothing. So the pilot fires it with an
+    enemy between 0.75 and 2.5, which still missed twice (at 1.5 and
+    1.8) when the target kept its distance.
+  - Enemy drones count. The Faux's are `tEntity_DriftingSeeker`s that
+    read relation 6. In the last run the ESG fired once with the Faux
+    at 4.6 for one in the band, and a drone was gone 11 frames after
+    that sphere. Each drone lasted about 160 frames all the same, so the
+    sphere can't be credited with it.
+  - Won all three times: an Astounding Victory, 300 prestige, nothing
+    lost.
+
+    | Run | ESG shots | Ended at frame | Mission time |
+    |-----|-----------|----------------|--------------|
+    | Z fires it at any range (the panel's clicks not yet taking) | 9 | 55,980 | 13:44 |
+    | Managed, enemy ships only | 3 | 45,840 | 8:44 |
+    | Managed, drones too | 4 | 49,620 | 10:36 |
+
+    Battles from one snapshot differ, so one run each doesn't show
+    which is better.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

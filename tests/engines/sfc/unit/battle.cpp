@@ -485,6 +485,63 @@ void testTowFire() {
     CHECK(fires(true));
 }
 
+// An ESG is taken offline by its panel while no enemy is near its
+// sphere's edge, all the weapons saved as group 1 first and selected again
+// after; and brought online by its radius button and fired once an
+// enemy ship, or an enemy's drone, comes within the band round radius 1.
+void testEsg() {
+    const auto clicked = [](const std::vector<sfc::Pilot::Action> &actions, int x, int y) {
+        return std::any_of(actions.begin(), actions.end(),
+                           [&](const sfc::Pilot::Action &a) { return a.key == 0 && a.down && a.x == x && a.y == y; });
+    };
+    const auto esg = [](Fixture &f, bool online) {
+        const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+        f.arm(whole, {17});
+        const uint32_t player = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+        const uint32_t mount = f.cpu.read32(f.cpu.read32(player + 0xac8) + 0x584 + 4 * 52);
+        f.cpu.write8(mount + 0x100, 2);
+        f.cpu.write8(mount + 0x45, online ? 1 : 0);
+    };
+    {
+        Fixture f;
+        esg(f, true);
+        const sfc::Battle::Object me = sfc::Battle(f.cpu).object(1024);
+        CHECK(me.mounts.size() == 1 && me.mounts[0].radius == 1 && me.mounts[0].online);
+        sfc::Pilot pilot(f.cpu);
+        pilot.esgMount(60, 291);
+        const std::vector<sfc::Pilot::Action> got = fly(pilot, 500);
+        CHECK(std::any_of(got.begin(), got.end(), [](const sfc::Pilot::Action &a) { return a.key == '1' && a.ctrl; }));
+        CHECK(clicked(got, 60, 291) && clicked(got, 122, 381) && !clicked(got, 118, 455));
+        CHECK(std::any_of(got.begin(), got.end(), [](const sfc::Pilot::Action &a) { return a.key == '1' && !a.ctrl; }));
+    }
+    const auto fires = [&](Fixture &f) {
+        sfc::Pilot pilot(f.cpu);
+        pilot.esgMount(60, 291);
+        const std::vector<sfc::Pilot::Action> got = fly(pilot, 500);
+        return clicked(got, 118, 455) && !clicked(got, 122, 381);
+    };
+    {
+        Fixture f;
+        esg(f, false);
+        CHECK(!fires(f));
+        const uint32_t enemy = f.cpu.read32(kWorld + 0x30 + 4 * 1026);
+        writeFloat(f.cpu, enemy + 0x34, 12.0f);
+        writeFloat(f.cpu, enemy + 0x38, -9.0f);
+        CHECK(fires(f));
+    }
+    {
+        Fixture f;
+        esg(f, false);
+        const uint32_t drone = f.allocate(0x80);
+        f.cpu.write32(drone, 0x71c824);
+        writeFloat(f.cpu, drone + 0x34, 15.0f);
+        f.cpu.write32(drone + 0x60, 2);
+        f.cpu.write32(kWorld + 0x30 + 4 * 1027, drone);
+        CHECK(sfc::Battle(f.cpu).object(1027).seeker && sfc::Battle(f.cpu).object(1027).hostile());
+        CHECK(fires(f));
+    }
+}
+
 // A boarding follows the ship named and sends the marines from the
 // security officer's panel (CAPTURE, ALL MARINES) once within range 4, not
 // before; with the ship gone, the next named is boarded.
@@ -1034,6 +1091,7 @@ static const reluva::test::Suite
                {"stand off", [](const std::filesystem::path &) { testStandOff(); }},
                {"speed cap", [](const std::filesystem::path &) { testSpeedCap(); }},
                {"fire while towing", [](const std::filesystem::path &) { testTowFire(); }},
+               {"esg", [](const std::filesystem::path &) { testEsg(); }},
                {"map helm", [](const std::filesystem::path &) { testMapHelm(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},

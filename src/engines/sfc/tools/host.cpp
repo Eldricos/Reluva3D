@@ -129,7 +129,7 @@ int cmdHost(int argc, char **argv) {
             "[-type frame text] [-click frame x y] [-move frame x y] [-shot frame out.png]... [-sound folder] [-writes address]... "
             "[-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] [-key frame name[+name]]... [-down frame name] [-up frame name] "
             "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...\n");
+            "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-esg x y] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...\n");
         return 2;
     }
     uint64_t limit = 2000000000ull;
@@ -184,6 +184,7 @@ int cmdHost(int argc, char **argv) {
     float speedCap = 0;                         // the pilot goes no faster than this; 0 for the ship's most
     std::string capture;                        // -capture: the ship the pilot approaches and captures
     bool towFire = false;                       // -tow-fire: the captured ship fired on while towed
+    std::optional<std::pair<int, int>> esgAt;   // -esg: where the ESG's mount is clicked
     std::optional<std::pair<float, float>> via; // -via: the place the pilot passes on the way
     // -target and -follow: from each frame, T is pressed until the player
     // targets the object named, one after another by frame; for -follow,
@@ -295,7 +296,10 @@ int cmdHost(int argc, char **argv) {
                 capture = args[++a].c_str();
             else if (arg == "-tow-fire")
                 towFire = true;
-            else if (arg == "-via" && a + 2 < n) {
+            else if (arg == "-esg" && a + 2 < n) {
+                esgAt = {std::atoi(args[a + 1].c_str()), std::atoi(args[a + 2].c_str())};
+                a += 2;
+            } else if (arg == "-via" && a + 2 < n) {
                 via = {std::strtof(args[a + 1].c_str(), nullptr), std::strtof(args[a + 2].c_str(), nullptr)};
                 a += 2;
             } else if (arg == "-hold" && a + 2 < n) {
@@ -539,6 +543,8 @@ int cmdHost(int argc, char **argv) {
             pilot->capture(capture);
         if (towFire)
             pilot->fireWhileTowing();
+        if (esgAt)
+            pilot->esgMount(esgAt->first, esgAt->second);
         if (via)
             pilot->via(via->first, via->second);
         for (const std::string &b : boards)
@@ -606,6 +612,7 @@ int cmdHost(int argc, char **argv) {
             orbit.clear();
             capture.clear();
             towFire = false;
+            esgAt.reset();
             unshield = 0;
             bombard.clear();
             speedCapFrom = 0;
@@ -685,18 +692,26 @@ int cmdHost(int argc, char **argv) {
             uint32_t vk = 0;
             uint32_t scan = 0;
             if (pilotHeld) {
-                if (!pilotHeld->key)
-                    process.mouseButton(0, false);
-                else if (x86::windowsKey(pilotHeld->key, vk, scan))
+                if (!pilotHeld->key) {
+                    if (pilotHeld->down)
+                        process.mouseButton(0, false);
+                } else if (x86::windowsKey(pilotHeld->key, vk, scan)) {
                     process.key(vk, scan, false);
+                    if (pilotHeld->ctrl && x86::windowsKey(key::kLCtrl, vk, scan))
+                        process.key(vk, scan, false);
+                }
             }
             pilotHeld = pilotHolds ? std::nullopt : pilot->step(frames);
             if (pilotHeld) {
                 if (!pilotHeld->key) {
                     process.mouseMoveTo(pilotHeld->x, pilotHeld->y);
-                    process.mouseButton(0, true);
-                } else if (x86::windowsKey(pilotHeld->key, vk, scan)) {
-                    process.key(vk, scan, true);
+                    if (pilotHeld->down)
+                        process.mouseButton(0, true);
+                } else {
+                    if (pilotHeld->ctrl && x86::windowsKey(key::kLCtrl, vk, scan))
+                        process.key(vk, scan, true);
+                    if (x86::windowsKey(pilotHeld->key, vk, scan))
+                        process.key(vk, scan, true);
                 }
             }
             if (!pilotHolds && !pilot->note().empty())
@@ -1189,7 +1204,7 @@ const Commands kCommands(
          "[-writes address]... [-newcode from to] [-profile from to] [-rate from to] [-fixed-clock] "
          "[-key frame name]... "
          "[-net] [-netlog] [-survey frame]... [-shots from to] [-pilot frame] [-hold from to]... [-escort name] [-deliver name] "
-         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...",
+         "[-approach name] [-hail name]... [-hail-at frame name]... [-hail-within range name]... [-reach range] [-hail-slow range] [-mirak] [-standoff near far] [-orbit name] [-attack name]... [-attack-after name]... [-capture name] [-tow-fire] [-esg x y] [-board name]... [-unshield range] [-bombard name range] [-speed frame most] [-via x y] [-target frame name]... [-follow frame name]...",
          "run StarFleet2.exe in the x86 emulator, headless, and say how far it gets; keys and clicks "
          "given at frames it shows",
          cmdHost},

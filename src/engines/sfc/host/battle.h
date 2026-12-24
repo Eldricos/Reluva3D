@@ -36,6 +36,8 @@ public:
         bool asteroid = false; ///< of the asteroids' class (0x71acf8, tEntityAsteroid)
         /** Of the map's edges' class (0x71b664, tEntity_Astral_Edge_O_Space): two, at opposite corners. */
         bool edge = false;
+        /** A drone or other seeking weapon (tEntity_Seeker 0x71c654, tEntity_DriftingSeeker 0x71c824). */
+        bool seeker = false;
         /**
          * +0x2c, read for all but asteroids: how far it reaches from where it
          * is, in the world's units, as seen (150 a planet, 11.8 a defense
@@ -69,6 +71,8 @@ public:
             float holds = 0; ///< +0x3c
             /** An ESG's sphere radius, 0 to 3, as the panel's radio sets it; -1 for other weapons. */
             int radius = -1;
+            /** Whether it is online: +0x45, as its method at +0xf8 of the class's table reads it (0x431595). */
+            bool online = true;
         };
         std::vector<Mount> mounts;
         /** Its photon tubes holding the energy their next shot takes. */

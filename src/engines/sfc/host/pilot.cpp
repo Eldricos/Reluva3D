@@ -302,6 +302,32 @@ Action click(int x, int y) {
     return Action{0, x, y};
 }
 
+Action point(int x, int y) {
+    return Action{0, x, y, false};
+}
+
+// The ESG panel's OFFLINE switch, and its RADIUS buttons 0 to 3; a radius
+// button puts an ESG that is offline online first (0x486702).
+constexpr int kEsgOfflineX = 122;
+constexpr int kEsgOfflineY = 381;
+constexpr int kEsgRadiusX[4] = {93, 118, 145, 170};
+constexpr int kEsgRadiusY = 455;
+// Red alert puts weapons online, so the ESG is left alone till it has
+// been pressed: taken offline before it, the ESG was online again after.
+constexpr uint64_t kEsgSettle = 300;
+constexpr uint64_t kEsgClickSettle = 60;
+// Frames to wait for the panel to come up after its mount is clicked, and
+// for a switch to take its click before 1 changes the view: clicked only
+// 3 frames after the mount, and with 1 the frame after, OFFLINE did nothing.
+constexpr int kEsgPanelWait = 30;
+// The sphere seems to hurt a ship as it crosses the edge, not one inside
+// it as it forms: from radius 1, six fired at a ship 0.8 to 2.5 away took
+// 256 off a shield as they collapsed, three fired at 0.2 to 0.5 ran their
+// 1,500 frames out and hurt nothing. So it's fired at one in this band;
+// two fired at 1.5 and 1.8 still missed, as the ship kept its distance.
+constexpr float kEsgInside = 0.75f;
+constexpr float kEsgOutside = 1.5f;
+
 const Battle::Object *named(const std::vector<Battle::Object> &ships, const std::string &name) {
     for (const Battle::Object &s : ships)
         if (s.called(name))
@@ -916,8 +942,9 @@ std::vector<Pilot::Action> Pilot::fight(uint64_t frame, const Battle::Object &pl
     // An ESG (17) charges in the same fields, and Z fires it at any range.
     for (const Battle::Object::Mount &m : player.mounts)
         if (m.weapon == kEsg) {
-            char esg[48];
-            std::snprintf(esg, sizeof esg, ", ESG %.1f/%.1f radius %d", double(m.holds), double(m.needs), m.radius);
+            char esg[64];
+            std::snprintf(esg, sizeof esg, ", ESG %.1f/%.1f radius %d%s", double(m.holds), double(m.needs), m.radius,
+                          m.online ? "" : " offline");
             note += esg;
         }
     if (_lastNote != note)
@@ -982,6 +1009,7 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     std::vector<Battle::Object> ships;
     std::vector<Battle::Object> asteroids;
     std::vector<Battle::Object> edges;
+    std::vector<Battle::Object> seekers;
     // Planets are the game's ships (Organia is), and lie in the way as asteroids do.
     for (const Battle::Object &o : _battle.objects())
         if (o.ship) {
@@ -992,6 +1020,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
             asteroids.push_back(o);
         else if (o.edge)
             edges.push_back(o);
+        else if (o.seeker && o.hostile())
+            seekers.push_back(o);
     const Battle::Object *player = nullptr;
     for (const Battle::Object &s : ships)
         if (s.id == playerId)
@@ -1005,6 +1035,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         _shield = -1;
         _followed = -1;
         _orbited = -1;
+        _esgFrom = 0;
+        _grouped = false;
     }
     if (!_started) {
         _started = true;
@@ -1073,6 +1105,8 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
     // The game's own "nearest enemy" picks the target: again when the one
     // held isn't hostile, or another has come much nearer.
     const std::set<int> foes = hostiles(ships, playerId);
+    if (_esgAt && esg(frame, *player, ships, seekers, foes, out))
+        return out;
     for (const std::string &name : _attack)
         if (const Battle::Object *o = named(ships, name); o && standing(*o)) {
             const float range = Battle::range(*player, *o);
@@ -1122,6 +1156,65 @@ std::vector<Pilot::Action> Pilot::decide(uint64_t frame) {
         return out;
 
     return fight(frame, *player, *target, foes.size());
+}
+
+bool Pilot::esg(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
+                const std::vector<Battle::Object> &seekers, const std::set<int> &foes, std::vector<Action> &out) {
+    if (!_esgFrom)
+        _esgFrom = frame + kEsgSettle;
+    if (frame < _esgFrom || frame < _nextEsg)
+        return false;
+    const auto mount = std::find_if(player.mounts.begin(), player.mounts.end(),
+                                    [](const Battle::Object::Mount &m) { return m.weapon == kEsg; });
+    if (mount == player.mounts.end() || mount->radius < 0)
+        return false;
+    if (!_grouped) {
+        _grouped = true;
+        Action save = press('1');
+        save.ctrl = true;
+        out.push_back(save);
+        return true;
+    }
+    // The enemy's drones count as its ships do: stopping them is what the sphere is for.
+    const float radius = float(mount->radius);
+    const auto edging = [&](const Battle::Object &o) {
+        const float range = Battle::range(player, o);
+        return range >= kEsgInside * radius && range <= radius + kEsgOutside;
+    };
+    const bool within = std::any_of(ships.begin(), ships.end(),
+                                    [&](const Battle::Object &o) { return foes.count(o.id) && edging(o); }) ||
+                        std::any_of(seekers.begin(), seekers.end(), edging);
+    const bool full = mount->needs > 0 && mount->holds >= mount->needs;
+    const auto [x, y] = *_esgAt;
+    if (within && !mount->online) {
+        _nextEsg = frame + kEsgClickSettle;
+        out.push_back(click(x, y));
+        for (int i = 0; i < kEsgPanelWait; ++i)
+            out.push_back(point(kEsgRadiusX[mount->radius], kEsgRadiusY));
+        out.push_back(click(kEsgRadiusX[mount->radius], kEsgRadiusY));
+        for (int i = 0; i < kEsgPanelWait; ++i)
+            out.push_back(point(kEsgRadiusX[mount->radius], kEsgRadiusY));
+        out.push_back(press('1'));
+        return true;
+    }
+    if (within && full && frame >= _nextFire) {
+        _nextFire = frame + kFireSettle;
+        out.push_back(press(kFire));
+        return true;
+    }
+    // Taken offline only once charged: whether an offline ESG charges isn't known.
+    if (!within && full && mount->online) {
+        _nextEsg = frame + kEsgClickSettle;
+        out.push_back(click(x, y));
+        for (int i = 0; i < kEsgPanelWait; ++i)
+            out.push_back(point(kEsgOfflineX, kEsgOfflineY));
+        out.push_back(click(kEsgOfflineX, kEsgOfflineY));
+        for (int i = 0; i < kEsgPanelWait; ++i)
+            out.push_back(point(kEsgOfflineX, kEsgOfflineY));
+        out.push_back(press('1'));
+        return true;
+    }
+    return false;
 }
 
 std::optional<std::vector<Pilot::Action>> Pilot::holdingOff(uint64_t frame, const Battle::Object &player,

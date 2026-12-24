@@ -33,6 +33,10 @@ public:
         uint32_t key = 0;
         int x = 0;
         int y = 0;
+        /** For a click, false to move the pointer there only: the ESG panel's OFFLINE took a click only after it. */
+        bool down = true;
+        /** For a key, held with Ctrl, as Ctrl+1 sets weapon group 1. */
+        bool ctrl = false;
     };
 
     /** The pilot of the program running on this CPU. */
@@ -143,6 +147,16 @@ public:
      */
     void fireWhileTowing() { _towFire = true; }
     /**
+     * Keeps the ship's ESG offline, so that Z doesn't spend it at any range,
+     * till a hostile ship or drone is near its sphere's edge; then
+     * puts it online by its panel's radius button and fires. The ESG's mount
+     * is clicked at this place in the weapons display to bring up its panel
+     * ((60, 291) on the L-FF). Clicking it leaves the ESG the only weapon
+     * selected, so all of them are first saved as weapon group 1 and
+     * selected again by 1 after.
+     */
+    void esgMount(int x, int y) { _esgAt = {x, y}; }
+    /**
      * Boards the ship of this name, after any named before: closes on it
      * (by the place to pass first, if one is given), sends the marines across to capture it and goes on to the next once
      * it's no longer the enemy's or gone; then fights as usual. One yet to come is waited for, fighting meanwhile.
@@ -225,6 +239,9 @@ private:
                                                   const std::vector<Battle::Object> &ships,
                                                   const std::vector<Battle::Object> &asteroids,
                                                   const std::set<int> &foes);
+    /** Takes the ESG offline, or brings it online and fires it; true when it has input to give. */
+    bool esg(uint64_t frame, const Battle::Object &player, const std::vector<Battle::Object> &ships,
+             const std::vector<Battle::Object> &seekers, const std::set<int> &foes, std::vector<Action> &out);
     std::vector<Action> fight(uint64_t frame, const Battle::Object &player, const Battle::Object &target,
                               size_t hostile);
     /** Orbiting this body and firing from there. */
@@ -299,10 +316,14 @@ private:
     int _foe = -1;         ///< the ship last fired on from the orbit
     uint64_t _window = 0;  ///< till when the body is fired on at every chance
     std::string _capture;
-    bool _tractored = false; ///< J and ENGAGE pressed on the ship to capture
-    bool _towFire = false;   ///< fireWhileTowing()
-    uint64_t _towFrom = 0;   ///< the frame the tow's turning begins
-    int _turning = 0;        ///< ROTATE held: 1 right, -1 left, 0 stopped
+    bool _tractored = false;                   ///< J and ENGAGE pressed on the ship to capture
+    bool _towFire = false;                     ///< fireWhileTowing()
+    std::optional<std::pair<int, int>> _esgAt; ///< esgMount()
+    uint64_t _esgFrom = 0;                     ///< the frame the ESG is first managed, once red alert has settled
+    bool _grouped = false;                     ///< all weapons saved as group 1
+    uint64_t _nextEsg = 0;
+    uint64_t _towFrom = 0; ///< the frame the tow's turning begins
+    int _turning = 0;      ///< ROTATE held: 1 right, -1 left, 0 stopped
     uint64_t _nextTurn = 0;
     std::string _escort;
     std::string _deliver;

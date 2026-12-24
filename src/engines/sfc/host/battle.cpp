@@ -23,6 +23,8 @@ constexpr int kMaxObjects = 0x4000;
 constexpr uint32_t kShipKind = 0x71bd3c;
 constexpr uint32_t kAsteroidKind = 0x71acf8;
 constexpr uint32_t kEdgeKind = 0x71b664;
+constexpr uint32_t kSeekerKind = 0x71c654;
+constexpr uint32_t kDriftingSeekerKind = 0x71c824;
 // The mission's teams (0x8872d4, made at 0x4be5b5): the player's slot at
 // +0x6200 (0x4bf781). The table of how teams stand to each other
 // (0x86a758): a row for each of 20 slots from +0x54, each row's entries
@@ -95,6 +97,13 @@ Battle::Object Battle::object(int id) const {
     o.ship = o.kind == kShipKind;
     o.asteroid = o.kind == kAsteroidKind;
     o.edge = o.kind == kEdgeKind;
+    o.seeker = o.kind == kSeekerKind || o.kind == kDriftingSeekerKind;
+    // A seeker's team is at a ship's place for it: those launched in the
+    // Patrol after the player's shots read 1, after the Faux's 6 (seen, not traced).
+    if (o.seeker) {
+        o.slot = static_cast<int>(_cpu.read32(a + 0x60));
+        o.relation = relation(o.slot);
+    }
     if (!o.asteroid)
         o.radius = readFloat(a + 0x2c);
     if (o.ship) {
@@ -142,6 +151,7 @@ Battle::Object Battle::object(int id) const {
                         const uint32_t bits = _cpu.read8(mount + 0x100);
                         m.radius = (bits & 4) ? 2 : (bits & 2) ? 1 : (bits & 1) ? 0 : 3;
                     }
+                    m.online = _cpu.read8(mount + 0x45) != 0;
                     const bool armed = m.needs > 0 && m.holds >= m.needs;
                     if (armed && m.weapon == kPhoton)
                         ++o.photonsArmed;

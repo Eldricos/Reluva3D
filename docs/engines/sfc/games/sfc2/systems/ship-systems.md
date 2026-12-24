@@ -160,8 +160,10 @@ sphere's radius, 0 to 3, is kept in the low three bits of its byte
 +0x100: bit 0 for radius 0, bit 1 for 1, bit 2 for 2, and none for 3.
 The vtable's +0x244 (0x4caab6) sets it, and +0x23c (0x4caa93) reads it.
 The ESG panel's RADIUS buttons call +0x244 on each ESG mount, calling
-+0xf0 first when +0xf8 doesn't return 1 (0x486702); by the panel's
-OFFLINE switch, that is bringing the mount online *(inferred)*.
++0xf0 first when +0xf8 doesn't return 1 (0x486702). +0xf8 (0x431595)
+returns the mount's byte +0x45, its being online: after the panel's
+OFFLINE switch it read 0, after a RADIUS button 1 again, and an ESG
+offline was left charged through the pilot's Z volleys *(confirmed)*.
 The mount also streams `fNumberofBanks` (+0x4c4), `fCurrentBank`
 (+0x4c8), `fBankUsedthisTimeSlice` (+0x4c0), and a `fRecoverTimer` and
 `fESGDurationTimer` for each bank (from +0x480 and +0x490, 0x4ca4f9).
