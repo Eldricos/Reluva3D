@@ -110,8 +110,8 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         kMaxStride,
         0xfffe0101u, // vertex shaders: version 1.1
         VertexShader::kConstants,
-        0xffff0000u, // pixel shaders: version 0.0
-        0,
+        0xffff0104u, // pixel shaders: version 1.4
+        asBits(PixelShader::kMostValue),
     };
     for (uint32_t i = 0; i < 53; ++i)
         c.write32(p + 4 * i, v[i]);
@@ -388,6 +388,8 @@ void Device8::setDefaults8() {
     }
     _vertexShader = 0;
     _vertexConstants = {};
+    _pixelShader = 0;
+    _pixelConstants = {};
     _streams = {};
     _indices = {};
     _recording = {};
@@ -603,7 +605,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
     if (m == "ProcessVertices" || m == "CreateAdditionalSwapChain")
         return std::nullopt;
     for (const auto part : {&Device8::invokeDraws, &Device8::invokeStates, &Device8::invokeShaders,
-                            &Device8::invokeBlocks, &Device8::invokeResources})
+                            &Device8::invokePixelShaders, &Device8::invokeBlocks, &Device8::invokeResources})
         if (std::optional<uint32_t> r = (this->*part)(m, c))
             return r;
     if (m == "TestCooperativeLevel" || m == "ResourceManagerDiscardBytes" || m == "SetCursorProperties" ||
@@ -855,6 +857,23 @@ ShaderValue registerFrom(const uint8_t *at, uint32_t type) {
     return v;
 }
 
+// A shader's or a declaration's tokens given out, to a call's (handle,
+// data, size in and out).
+uint32_t giveTokens(Cpu &c, const std::vector<uint32_t> &tokens) {
+    if (!c.valid(c.arg(3), 4))
+        return kD3DErrInvalidCall;
+    const uint32_t size = uint32_t(tokens.size()) * 4;
+    const uint32_t room = c.read32(c.arg(3));
+    c.write32(c.arg(3), size);
+    if (!c.arg(2))
+        return kDDOk;
+    if (room < size)
+        return kD3DErrMoreData;
+    for (uint32_t i = 0; i < size / 4; ++i)
+        c.write32(c.arg(2) + 4 * i, tokens[i]);
+    return kDDOk;
+}
+
 } // namespace
 
 std::optional<Device8::Layout8> Device8::readDeclaration(const Cpu &c, uint32_t at) {
@@ -963,23 +982,97 @@ void Device8::setVertexShader(uint32_t handle) {
             _vertexConstants[constant.index] = constant.value;
 }
 
-uint32_t Device8::vertexConstants(Cpu &c, bool set) {
+uint32_t Device8::shaderConstants(Cpu &c, bool set, ShaderValue *all, uint32_t size,
+                                  std::map<uint32_t, ShaderValue> &recorded) const {
     const uint32_t first = c.arg(1);
     const uint32_t count = c.arg(3);
-    if (first >= VertexShader::kConstants || count > VertexShader::kConstants - first ||
-        !c.valid(c.arg(2), std::max(count * 16, 1u)))
+    if (first >= size || count > size - first || !c.valid(c.arg(2), std::max(count * 16, 1u)))
         return kD3DErrInvalidCall;
     for (uint32_t i = 0; i < count; ++i) {
-        ShaderValue &value = _vertexConstants[first + i];
+        ShaderValue &value = all[first + i];
         for (uint32_t k = 0; k < 4; ++k)
             if (set)
                 value[k] = std::bit_cast<float>(c.read32(c.arg(2) + 16 * i + 4 * k));
             else
                 c.write32(c.arg(2) + 16 * i + 4 * k, asBits(value[k]));
         if (set && _kept)
-            _recording.vertexConstants[first + i] = value;
+            recorded[first + i] = value;
     }
     return kDDOk;
+}
+
+// CreatePixelShader(function, handle out).
+uint32_t Device8::createPixelShader(Cpu &c) {
+    if (!c.valid(c.arg(2), 4))
+        return kD3DErrInvalidCall;
+    c.write32(c.arg(2), 0);
+    std::optional<PixelShader> shader = PixelShader::read(c, c.arg(1));
+    if (!shader)
+        return kD3DErrInvalidCall;
+    const uint32_t handle = _nextPixelShader++;
+    _pixelShaders[handle] = std::make_shared<const PixelShader>(std::move(*shader));
+    c.write32(c.arg(2), handle);
+    return kDDOk;
+}
+
+void Device8::setPixelShader(uint32_t handle) {
+    _pixelShader = handle;
+    if (const auto found = _pixelShaders.find(handle); found != _pixelShaders.end())
+        for (const ShaderConstant &constant : found->second->defined)
+            _pixelConstants[constant.index] = constant.value;
+}
+
+void Device8::bindPixelShader() {
+    _pixelProgram.reset();
+    if (!_pixelShader)
+        return;
+    auto program = std::make_shared<PixelProgram>();
+    program->shader = _pixelShaders.at(_pixelShader);
+    program->constants = _pixelConstants;
+    for (const ShaderConstant &constant : program->shader->defined)
+        program->constants[constant.index] = constant.value;
+    for (size_t i = 0; i < program->stages.size(); ++i) {
+        const auto &states = stageStates[i];
+        PixelProgram::Stage &stage = program->stages[i];
+        for (size_t k = 0; k < 4; ++k)
+            stage.bump[k] = std::bit_cast<float>(states[7 + k]);            // BUMPENVMAT00 on
+        stage.luminanceScale = std::bit_cast<float>(states[22]);            // BUMPENVLSCALE
+        stage.luminanceOffset = std::bit_cast<float>(states[23]);           // BUMPENVLOFFSET
+        stage.projected = !program->shader->latest() && states[24] & 0x100; // TEXTURETRANSFORMFLAGS: PROJECTED
+    }
+    _pixelProgram = std::move(program);
+}
+
+std::optional<uint32_t> Device8::invokePixelShaders(std::string_view m, Cpu &c) {
+    if (m == "CreatePixelShader")
+        return createPixelShader(c);
+    if (m == "SetPixelShader") { // a handle, or 0
+        if (c.arg(1) && !_pixelShaders.count(c.arg(1)))
+            return kD3DErrInvalidCall;
+        setPixelShader(c.arg(1));
+        if (_kept)
+            _recording.pixelShader = c.arg(1);
+        return kDDOk;
+    }
+    if (m == "GetPixelShader") {
+        c.write32(c.arg(1), _pixelShader);
+        return kDDOk;
+    }
+    if (m == "DeletePixelShader") {
+        if (!_pixelShaders.erase(c.arg(1)))
+            return kD3DErrInvalidCall;
+        if (_pixelShader == c.arg(1))
+            _pixelShader = 0;
+        return kDDOk;
+    }
+    if (m == "GetPixelShaderFunction") {
+        const auto found = _pixelShaders.find(c.arg(1));
+        return found == _pixelShaders.end() ? kD3DErrInvalidCall : giveTokens(c, found->second->tokens);
+    }
+    if (m == "SetPixelShaderConstant" || m == "GetPixelShaderConstant")
+        return shaderConstants(c, m == "SetPixelShaderConstant", _pixelConstants.data(), PixelShader::kConstants,
+                               _recording.pixelConstants);
+    return std::nullopt;
 }
 
 std::optional<uint32_t> Device8::invokeShaders(std::string_view m, Cpu &c) {
@@ -1008,33 +1101,14 @@ std::optional<uint32_t> Device8::invokeShaders(std::string_view m, Cpu &c) {
     if (m == "GetVertexShaderDeclaration" || m == "GetVertexShaderFunction") { // (handle, data, size in and out)
         const auto found = _layouts.find(c.arg(1));
         const bool function = m == "GetVertexShaderFunction";
-        if (found == _layouts.end() || !c.valid(c.arg(3), 4) || (function && !found->second.shader))
+        if (found == _layouts.end() || (function && !found->second.shader))
             return kD3DErrInvalidCall;
         const std::vector<uint32_t> &tokens = function ? found->second.shader->tokens : found->second.tokens;
-        const uint32_t size = uint32_t(tokens.size()) * 4;
-        const uint32_t room = c.read32(c.arg(3));
-        c.write32(c.arg(3), size);
-        if (!c.arg(2))
-            return kDDOk;
-        if (room < size)
-            return kD3DErrMoreData;
-        for (uint32_t i = 0; i < size / 4; ++i)
-            c.write32(c.arg(2) + 4 * i, tokens[i]);
-        return kDDOk;
+        return giveTokens(c, tokens);
     }
     if (m == "SetVertexShaderConstant" || m == "GetVertexShaderConstant")
-        return vertexConstants(c, m == "SetVertexShaderConstant");
-    if (m == "SetPixelShader") // none, for the texture stages
-        return c.arg(1) ? kD3DErrInvalidCall : kDDOk;
-    if (m == "GetPixelShader") {
-        c.write32(c.arg(1), 0);
-        return kDDOk;
-    }
-    if (m == "CreatePixelShader") // (function, handle out)
-        c.write32(c.arg(2), 0);
-    if (m == "CreatePixelShader" || m == "DeletePixelShader" || m == "GetPixelShaderFunction" ||
-        m == "SetPixelShaderConstant" || m == "GetPixelShaderConstant")
-        return kD3DErrInvalidCall;
+        return shaderConstants(c, m == "SetVertexShaderConstant", _vertexConstants.data(), VertexShader::kConstants,
+                               _recording.vertexConstants);
     if (m == "SetStreamSource") { // (stream, buffer or 0, stride)
         const std::shared_ptr<Buffer8> b = c.arg(2) ? s->com.shared<Buffer8>(c.arg(2)) : nullptr;
         if (c.arg(1) >= kStreams || (c.arg(2) && (!b || b->resource.type != 6)) || c.arg(3) > kMaxStride)
@@ -1114,6 +1188,10 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
     if (order)
         for (const uint32_t i : *order)
             used[i] = true;
+    // The function's own constants go before the device's.
+    VertexShader::Constants constants = _vertexConstants;
+    for (const ShaderConstant &constant : layout.shader->defined)
+        constants[constant.index] = constant.value;
     beginVertices(false);
     std::vector<ClipVertex> vertices(count);
     std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
@@ -1127,13 +1205,18 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
             inputs[e.reg] = registerFrom(parts[k] + size_t(i) * from[e.stream].stride, e.type);
         }
         VertexShader::Output out;
-        layout.shader->run(inputs, _vertexConstants, out);
+        layout.shader->run(inputs, constants, out);
         ClipVertex &v = vertices[i];
         v.x = out.position[0], v.y = out.position[1], v.z = out.position[2], v.w = out.position[3];
-        const auto &[diffuse, specular] = out.colors;
+        const ShaderValue &diffuse = out.colors[0];
+        const ShaderValue &specular = out.colors[1];
         v.diffuse = {diffuse[0], diffuse[1], diffuse[2], diffuse[3]};
         v.specular = {specular[0], specular[1], specular[2], out.fog};
-        for (size_t st = 0; st < 8; ++st) {
+        for (size_t st = 0; _pixelProgram && st < 8; ++st)
+            projectLast(out.coordinates[st], stageStates[st][24]);
+        if (_pixelProgram)
+            _pixelProgram->shader->pack(out.coordinates, specular[3], &v.tex[0][0]);
+        for (size_t st = 0; !_pixelProgram && st < 8; ++st) {
             const ShaderValue &t = out.coordinates[st];
             const bool divided = (stageStates[st][24] & 0x100) && t[3] != 0; // TEXTURETRANSFORMFLAGS: PROJECTED
             v.tex[st][0] = divided ? t[0] / t[3] : t[0];
@@ -1151,6 +1234,7 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
     if (!_vertexShader)
         return kD3DErrInvalidCall;
     bindPalettes();
+    bindPixelShader();
     if (!(_vertexShader & 1)) {
         const uint32_t size = uint32_t(VertexLayout(_vertexShader).size);
         const uint8_t *vertices = from[0].stride >= size ? vertexPart(from[0], first, count, 0, size) : nullptr;
@@ -1286,8 +1370,8 @@ std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
         if (_kept)
             return kD3DErrInvalidCall;
         _recording = {};
-        _kept = Kept{renderStates, stageStates,   textures,         transforms, viewport, material,
-                     lights,       _vertexShader, _vertexConstants, _streams,   _indices};
+        _kept = Kept{renderStates,  stageStates,      textures,     transforms,      viewport, material, lights,
+                     _vertexShader, _vertexConstants, _pixelShader, _pixelConstants, _streams, _indices};
         return base();
     }
     if (m == "EndStateBlock") { // (handle out)
@@ -1304,6 +1388,8 @@ std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
         lights = _kept->lights;
         _vertexShader = _kept->vertexShader;
         _vertexConstants = _kept->vertexConstants;
+        _pixelShader = _kept->pixelShader;
+        _pixelConstants = _kept->pixelConstants;
         _streams = _kept->streams;
         _indices = _kept->indices;
         _kept.reset();
@@ -1320,6 +1406,11 @@ std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
             mine.vertexShader = _vertexShader;
             for (uint32_t i = 0; i < VertexShader::kConstants; ++i)
                 mine.vertexConstants[i] = _vertexConstants[i];
+        }
+        if (type != 3) {
+            mine.pixelShader = _pixelShader;
+            for (uint32_t i = 0; i < PixelShader::kConstants; ++i)
+                mine.pixelConstants[i] = _pixelConstants[i];
         }
         if (type == 1) {
             for (uint32_t i = 0; i < kStreams; ++i)
@@ -1356,6 +1447,10 @@ std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
             setVertexShader(*b.vertexShader);
         for (const auto &[i, value] : b.vertexConstants)
             _vertexConstants[i] = value;
+        if (b.pixelShader)
+            setPixelShader(_pixelShaders.count(*b.pixelShader) ? *b.pixelShader : 0); // it may be deleted since
+        for (const auto &[i, value] : b.pixelConstants)
+            _pixelConstants[i] = value;
         for (const auto &[i, stream] : b.streams)
             _streams[i] = stream;
         _indices = b.indices.value_or(_indices);
@@ -1366,6 +1461,10 @@ std::optional<uint32_t> Device8::invokeBlocks(std::string_view m, Cpu &c) {
             b.vertexShader = _vertexShader;
         for (auto &[i, value] : b.vertexConstants)
             value = _vertexConstants[i];
+        if (b.pixelShader)
+            b.pixelShader = _pixelShader;
+        for (auto &[i, value] : b.pixelConstants)
+            value = _pixelConstants[i];
         for (auto &[i, stream] : b.streams)
             stream = _streams[i];
         if (b.indices)
@@ -1385,10 +1484,27 @@ void DirectX::provideDirect3D8() {
         s->com.define(*f);
     // As the constructor has Direct3D 7's: these write the process's memory
     // only through Cpu::write32, or not at all.
-    for (const char *m : {"SetRenderState", "SetTextureStageState", "SetTexture", "SetTransform", "MultiplyTransform",
-                          "SetViewport", "SetMaterial", "SetLight", "LightEnable", "SetVertexShader",
-                          "SetVertexShaderConstant", "SetStreamSource", "SetIndices", "BeginScene", "EndScene",
-                          "DrawPrimitive", "DrawIndexedPrimitive", "DrawPrimitiveUP", "DrawIndexedPrimitiveUP"})
+    for (const char *m : {"SetRenderState",
+                          "SetTextureStageState",
+                          "SetTexture",
+                          "SetTransform",
+                          "MultiplyTransform",
+                          "SetViewport",
+                          "SetMaterial",
+                          "SetLight",
+                          "LightEnable",
+                          "SetVertexShader",
+                          "SetVertexShaderConstant",
+                          "SetPixelShader",
+                          "SetPixelShaderConstant",
+                          "SetStreamSource",
+                          "SetIndices",
+                          "BeginScene",
+                          "EndScene",
+                          "DrawPrimitive",
+                          "DrawIndexedPrimitive",
+                          "DrawPrimitiveUP",
+                          "DrawIndexedPrimitiveUP"})
         s->cpu.setWritesTracked(i.device8.name + "::" + m);
     // Direct3DCreate8(SDK version): any version, DirectX 8.0's or 8.1's.
     s->process.provideStdcall("D3D8.dll", "Direct3DCreate8", 1, [s](Cpu &) {

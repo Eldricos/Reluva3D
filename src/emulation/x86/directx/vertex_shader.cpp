@@ -147,6 +147,20 @@ std::optional<uint32_t> ShaderTokens::nextInstruction() {
     return token;
 }
 
+std::optional<ShaderConstant> ShaderTokens::constant() {
+    const std::optional<uint32_t> to = next();
+    if (!to)
+        return std::nullopt;
+    ShaderConstant constant{ShaderTarget(*to).index, {}};
+    for (float &v : constant.value) {
+        const std::optional<uint32_t> bits = next();
+        if (!bits)
+            return std::nullopt;
+        v = std::bit_cast<float>(*bits);
+    }
+    return constant;
+}
+
 ShaderSource::ShaderSource(uint32_t token)
     : file(uint8_t(token >> 28 & 7)), modifier(uint8_t(token >> 24 & 0xf)), relative(token & 0x2000),
       index(uint16_t(token & 0xfff)) {
@@ -208,18 +222,10 @@ std::optional<VertexShader> VertexShader::read(const Cpu &c, uint32_t at) {
         if (in.op == kNop)
             continue;
         if (in.op == kDef) {
-            const std::optional<uint32_t> to = from.next();
-            ShaderConstant constant;
-            for (float &v : constant.value) {
-                const std::optional<uint32_t> bits = from.next();
-                if (!bits)
-                    return std::nullopt;
-                v = std::bit_cast<float>(*bits);
-            }
-            constant.index = ShaderTarget(*to).index;
-            if (constant.index >= kConstants)
+            const std::optional<ShaderConstant> constant = from.constant();
+            if (!constant || constant->index >= kConstants)
                 return std::nullopt;
-            shader.defined.push_back(constant);
+            shader.defined.push_back(*constant);
             continue;
         }
         const std::optional<uint32_t> sources = sourcesOf(in.op);

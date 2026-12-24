@@ -9,6 +9,7 @@
 #pragma once
 
 #include "emulation/x86/directx/internal.h"
+#include "emulation/x86/directx/shader.h"
 
 #include <array>
 #if defined(__SSE2__) || defined(_M_X64)
@@ -75,7 +76,9 @@ struct ClipVertex {
     // 0..1; specular's alpha is the fog factor
     Color diffuse;
     Color specular;
-    float tex[8][2];
+    // Each texture stage's u and v; with a pixel shader, what
+    // PixelShader::pack makes of the coordinates.
+    float tex[10][2];
 };
 
 /**
@@ -91,6 +94,9 @@ struct DecodedTexture {
         std::vector<uint8_t> keyed; // 1 where the colour key matches
     };
     std::vector<Level> levels;
+    // The channels that are signed (PixelFormat::signedChannels), -1 to 1
+    // as 1 to 255.
+    uint32_t signedChannels = 0;
     std::vector<uint64_t> versions; // each level's surface's, when decoded
     std::weak_ptr<Surface> owner;
     // The top level as scenes kept for the engine take it, made once (by
@@ -260,6 +266,7 @@ struct Draw {
     PixelConfig cfg;
     int stages = 0; // texture stages in use
     const DecodedTexture *bound[8]{};
+    std::shared_ptr<const PixelProgram> program; // in place of the texture stages
     Viewport viewport;
     std::shared_ptr<Surface> target;
     std::shared_ptr<Surface> depth;
@@ -272,12 +279,15 @@ struct Draw {
     /**
      * One pixel: stencil and depth tests, texture stages, alpha test, fog,
      * blending.
-     * `attributes` are the vertex attributes there (diffuse, specular, then
-     * each stage's u and v).
+     * `attributes` are the vertex attributes there (attributesOf).
      */
     void pixel(Raster &r, int x, int y, float z, float eyeW, const float *attributes) const;
     /** Sets `r`'s samplers for its mip levels (Raster::lod). */
     void prepareSamplers(Raster &r) const;
+    /** The pairs of ClipVertex::tex the pixels take. */
+    int pairs() const { return program ? int(program->shader->packed() / 2) : stages; }
+    /** A vertex's attributes in the order pixels take them: diffuse, specular, then its pairs. */
+    void attributesOf(const ClipVertex &v, float *attributes) const;
 
 private:
     bool depthTest(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew) const;
@@ -289,6 +299,14 @@ private:
                bool drawn) const;
     void finish(int x, int y, float z, float eyeW, const float *attributes, Color current, uint8_t *zAt, uint32_t zNew,
                 bool drawn) const;
+    // shade, by the pixel shader.
+    void shadeByProgram(const Raster &r, int x, int y, float z, float eyeW, const float *attributes, uint8_t *zAt,
+                        uint32_t zNew, bool drawn) const;
+    // Whether a pixel goes on to be shaded: by its depth and stencil
+    // tests, or, where the shader gives its depth, before them.
+    bool passes(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew, bool &drawn) const;
+    // A stage's mip level for a triangle covering `area` twice over: texels per pixel.
+    float lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, double area) const;
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
@@ -435,6 +453,8 @@ protected:
      */
     void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
                           const std::vector<float> &sizes);
+    /** Direct3D 8's pixel shader for the draws that follow; none for the texture stages. */
+    std::shared_ptr<const PixelProgram> _pixelProgram;
 
 private:
     // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world

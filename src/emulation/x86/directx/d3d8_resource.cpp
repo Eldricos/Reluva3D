@@ -63,6 +63,14 @@ std::optional<PixelFormat> formatOf(uint32_t d3dFormat) {
         return make(kPfLuminance, 16, 0xff00, 0xff, 0, 0);
     case 52: // A4L4
         return make(kPfLuminance, 8, 0xf0, 0x0f, 0, 0);
+    case 60: // V8U8
+        return make(kPfBumpDuDv, 16, 0, 0xff, 0xff00, 0);
+    case 61: // L6V5U5
+        return make(kPfBumpDuDv | kPfBumpLuminance, 16, 0, 0x1f, 0x03e0, 0xfc00);
+    case 62: // X8L8V8U8
+        return make(kPfBumpDuDv | kPfBumpLuminance, 32, 0, 0xff, 0xff00, 0xff0000);
+    case 63: // Q8W8V8U8
+        return make(kPfBumpDuDv, 32, 0xff000000u, 0xff, 0xff00, 0xff0000);
     case 70: // D16_LOCKABLE
     case 80: // D16
         return depth(16, 0xffff, 0);

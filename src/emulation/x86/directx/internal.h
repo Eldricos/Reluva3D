@@ -50,6 +50,7 @@ enum : uint32_t {
     kPfZBuffer = 0x400,
     kPfStencilBuffer = 0x4000,
     kPfLuminance = 0x20000,
+    kPfBumpLuminance = 0x40000,
     kPfBumpDuDv = 0x80000
 };
 /** DXT1's four characters, as DDPIXELFORMAT and D3DFORMAT have them; DXT2 to DXT5 differ in the last. */
@@ -75,6 +76,13 @@ struct PixelFormat {
     bool isZ() const { return flags & kPfZBuffer; }
     /** A Z buffer's bits that are its stencil's, 0 for none. */
     uint32_t stencilMask() const { return (flags & kPfStencilBuffer) ? b : 0; }
+    /**
+     * Which of a bump map's channels are signed, a bit each for red,
+     * green, blue and alpha (its u, v, w and q); 0 for any other format.
+     */
+    uint32_t signedChannels() const {
+        return !(flags & kPfBumpDuDv) ? 0 : 3u | (b && !(flags & kPfBumpLuminance) ? 4u : 0) | (a ? 8u : 0);
+    }
     /** Bytes per pixel. */
     uint32_t bytes() const { return (bits + 7) / 8; }
     /** A compressed format's bytes for each block of 4 x 4 pixels (DXT1 to DXT5); 0 for any other. */

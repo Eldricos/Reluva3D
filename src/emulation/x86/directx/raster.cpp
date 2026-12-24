@@ -119,7 +119,7 @@ enum : uint32_t {
     kAlphaArg0 = 27,
     kResultArg = 28
 };
-constexpr int kAttributes = 8 + 2 * 8; // diffuse, specular, a u and v per stage
+constexpr int kAttributes = 8 + 2 * 10; // diffuse, specular, ClipVertex::tex
 
 float asFloat(uint32_t v) {
     float f;
@@ -282,7 +282,7 @@ ClipVertex lerp(const ClipVertex &a, const ClipVertex &b, float t) {
     };
     r.diffuse = mix(a.diffuse, b.diffuse);
     r.specular = mix(a.specular, b.specular);
-    for (int i = 0; i < 8; ++i)
+    for (int i = 0; i < 10; ++i)
         for (int j = 0; j < 2; ++j)
             r.tex[i][j] = a.tex[i][j] + (b.tex[i][j] - a.tex[i][j]) * t;
     return r;
@@ -442,6 +442,8 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 eyeLights.push_back(e);
             }
 
+    std::array<ShaderValue, 8> whole{}; // a vertex's coordinates, all four of each set, for a pixel shader
+    const int sets = _pixelProgram ? int(_pixelProgram->shader->sets()) : _stages;
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *v = mem + i * stride;
         ClipVertex &o = out[i];
@@ -451,6 +453,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
         const Color vSpecular = hasSpecular ? unpack(vertexWord(v + layout.specularAt)) : Color{0, 0, 0, 0};
         float eye[4] = {0, 0, 0, 1};
         float normal[3] = {0, 0, 0};
+        float specularAlpha = vSpecular.a; // the colour's, not the fog's
         if (layout.rhw) {
             o.x = vertexFloat(v), o.y = vertexFloat(v + 4), o.z = vertexFloat(v + 8), o.w = vertexFloat(v + 12);
             o.diffuse = vDiffuse;
@@ -539,6 +542,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     d = add(mEmissive, mul({clamp01(fallen.r), clamp01(fallen.g), clamp01(fallen.b), 1}, mDiffuse));
                 o.diffuse = {clamp01(d.r), clamp01(d.g), clamp01(d.b), mDiffuse.a};
                 o.specular = {clamp01(sp.r), clamp01(sp.g), clamp01(sp.b), 1};
+                specularAlpha = clamp01(sp.a);
             } else {
                 o.diffuse = vDiffuse;
                 o.specular = vSpecular;
@@ -557,11 +561,12 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             }
         }
         // Each stage's coordinates: a set of the vertex's, or generated.
-        for (int st = 0; st < _stages; ++st) {
+        for (int st = 0; st < sets; ++st) {
             const uint32_t index = stageStates[size_t(st)][kTexCoordIndex];
             const uint32_t set = index & 0xffff;
             const uint32_t gen = index >> 16;
             float coord[4] = {0, 0, 1, 0};
+            int given = 0; // for a pixel shader: how many of the four the vertex has
             if (gen && !layout.rhw) {
                 float g[3] = {0, 0, 0};
                 if (gen == 1) { // CAMERASPACENORMAL
@@ -575,13 +580,27 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                     g[0] = e[0] - k * normal[0], g[1] = e[1] - k * normal[1], g[2] = e[2] - k * normal[2];
                 }
                 coord[0] = g[0], coord[1] = g[1], coord[2] = g[2], coord[3] = 1;
+                given = 3;
             } else if (int(set) < layout.texSets) {
                 const uint8_t *t = v + layout.texAt[set];
                 coord[0] = vertexFloat(t);
                 if (layout.texSize[set] > 1)
                     coord[1] = vertexFloat(t + 4);
+                given = layout.texSize[set];
+                if (_pixelProgram && given > 2) {
+                    coord[2] = vertexFloat(t + 8);
+                    coord[3] = given > 3 ? vertexFloat(t + 12) : 1;
+                }
             }
             const uint32_t transformFlags = stageStates[size_t(st)][kTextureTransformFlags];
+            if (_pixelProgram) {
+                float r[4] = {coord[0], coord[1], given > 2 ? coord[2] : 0, given > 3 ? coord[3] : 1};
+                if ((transformFlags & 0xff) && !layout.rhw)
+                    transformPoint(transforms[16 + uint32_t(st)], coord, r);
+                std::copy(std::begin(r), std::end(r), whole[size_t(st)].begin());
+                projectLast(whole[size_t(st)], transformFlags);
+                continue;
+            }
             if ((transformFlags & 0xff) && !layout.rhw) {
                 float r[4];
                 transformPoint(transforms[16 + uint32_t(st)], coord, r);
@@ -593,6 +612,8 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             }
             o.tex[st][0] = coord[0], o.tex[st][1] = coord[1];
         }
+        if (_pixelProgram)
+            _pixelProgram->shader->pack(whole, specularAlpha, &o.tex[0][0]);
     }
 }
 
@@ -644,8 +665,8 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
 
 void Device::beginVertices(bool projected) {
     _projected = projected;
-    _stages = 0;
-    while (_stages < 8 && stageStates[size_t(_stages)][kColorOp] != 1)
+    _stages = _pixelProgram ? int(_pixelProgram->shader->stages) : 0;
+    while (!_pixelProgram && _stages < 8 && stageStates[size_t(_stages)][kColorOp] != 1)
         ++_stages;
     for (int st = 0; st < _stages; ++st)
         _bound[st] = texture(st);
@@ -748,9 +769,15 @@ void Device::drawPoints(const std::vector<ClipVertex> &points, const std::vector
             ClipVertex corner = p;
             corner.x += (u - 0.5f) * size;
             corner.y += (v - 0.5f) * size;
-            if (sprite)
+            if (sprite && _pixelProgram) {
+                std::array<ShaderValue, 8> across;
+                across.fill({u, v, 0, 1});
+                float *tex = &corner.tex[0][0];
+                _pixelProgram->shader->pack(across, _pixelProgram->shader->specularAlpha(tex), tex);
+            } else if (sprite) {
                 for (auto &tex : corner.tex)
                     tex[0] = u, tex[1] = v;
+            }
             corners.push_back(corner);
         }
         for (const uint32_t k : {0u, 1u, 2u, 0u, 2u, 3u})
@@ -995,6 +1022,7 @@ Draw Device::current() const {
     d.cfg = _cfg;
     d.stages = _stages;
     std::copy(std::begin(_bound), std::end(_bound), d.bound);
+    d.program = _pixelProgram;
     d.viewport = viewport;
     d.target = target;
     d.depth = depth;
@@ -1217,10 +1245,7 @@ void Device::line(const ClipVertex &a0, const ClipVertex &b0) {
     float attr[kAttributes];
     for (int i = 0; i <= steps; ++i) {
         const ClipVertex p = lerp(a, b, float(i) / float(steps));
-        attr[0] = p.diffuse.r, attr[1] = p.diffuse.g, attr[2] = p.diffuse.b, attr[3] = p.diffuse.a;
-        attr[4] = p.specular.r, attr[5] = p.specular.g, attr[6] = p.specular.b, attr[7] = p.specular.a;
-        for (int st = 0; st < _stages; ++st)
-            attr[8 + 2 * st] = p.tex[st][0], attr[9 + 2 * st] = p.tex[st][1];
+        d.attributesOf(p, attr);
         d.pixel(r, int(std::lround(p.x)), int(std::lround(p.y)), p.z, p.w > 0 ? 1 / p.w : 1, attr);
     }
 }
@@ -1238,11 +1263,42 @@ void Device::point(const ClipVertex &a0) {
     Draw::Raster r;
     d.prepareSamplers(r);
     float attr[kAttributes];
-    attr[0] = a.diffuse.r, attr[1] = a.diffuse.g, attr[2] = a.diffuse.b, attr[3] = a.diffuse.a;
-    attr[4] = a.specular.r, attr[5] = a.specular.g, attr[6] = a.specular.b, attr[7] = a.specular.a;
-    for (int st = 0; st < _stages; ++st)
-        attr[8 + 2 * st] = a.tex[st][0], attr[9 + 2 * st] = a.tex[st][1];
+    d.attributesOf(a, attr);
     d.pixel(r, int(std::lround(a.x)), int(std::lround(a.y)), a.z, a.w > 0 ? 1 / a.w : 1, attr);
+}
+
+void Draw::attributesOf(const ClipVertex &v, float *attributes) const {
+    const float colors[8] = {v.diffuse.r,  v.diffuse.g,  v.diffuse.b,  v.diffuse.a,
+                             v.specular.r, v.specular.g, v.specular.b, v.specular.a};
+    std::copy(std::begin(colors), std::end(colors), attributes);
+    for (int i = 0; i < pairs(); ++i)
+        attributes[8 + 2 * i] = v.tex[i][0], attributes[9 + 2 * i] = v.tex[i][1];
+}
+
+float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, double area) const {
+    const DecodedTexture *t = bound[stage];
+    if (!t || t->levels.empty())
+        return 0;
+    float uv[3][2];
+    const ClipVertex *v[3] = {&a, &b, &c};
+    for (int i = 0; i < 3; ++i) {
+        uv[i][0] = v[i]->tex[stage][0], uv[i][1] = v[i]->tex[stage][1];
+        if (!program)
+            continue;
+        const PixelShader::Lookup &from = program->shader->lookups[size_t(stage)];
+        if (from.set < 0)
+            return 0;
+        const ShaderValue all = program->shader->coordinates(&v[i]->tex[0][0], uint32_t(from.set));
+        const bool divided = (from.divided || program->stages[size_t(stage)].projected) && all[3] != 0;
+        uv[i][0] = divided ? all[0] / all[3] : all[0];
+        uv[i][1] = divided ? all[1] / all[3] : all[1];
+    }
+    const double du1 = (uv[1][0] - uv[0][0]) * t->levels[0].width;
+    const double dv1 = (uv[1][1] - uv[0][1]) * t->levels[0].height;
+    const double du2 = (uv[2][0] - uv[0][0]) * t->levels[0].width;
+    const double dv2 = (uv[2][1] - uv[0][1]) * t->levels[0].height;
+    const double texels = std::fabs(du1 * dv2 - du2 * dv1);
+    return texels > 0 ? float(0.5 * std::log2(texels / area)) : 0;
 }
 
 // Fills a projected triangle: every pixel whose centre (whole
@@ -1289,31 +1345,14 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
     }
     // Attributes divided by w, and 1/w, to interpolate in screen space.
     float attr[3][kAttributes];
-    const int count = 8 + 2 * stages;
+    const int count = 8 + 2 * pairs();
     for (int i = 0; i < 3; ++i) {
-        const ClipVertex &p = *v[i];
-        const float rhw = p.w;
-        const float plain[8] = {p.diffuse.r,  p.diffuse.g,  p.diffuse.b,  p.diffuse.a,
-                                p.specular.r, p.specular.g, p.specular.b, p.specular.a};
-        for (int k = 0; k < 8; ++k)
-            attr[i][k] = plain[k] * rhw;
-        for (int st = 0; st < stages; ++st)
-            attr[i][8 + 2 * st] = p.tex[st][0] * rhw, attr[i][9 + 2 * st] = p.tex[st][1] * rhw;
+        attributesOf(*v[i], attr[i]);
+        for (int k = 0; k < count; ++k)
+            attr[i][k] *= v[i]->w;
     }
-    // Each stage's mip level for the triangle: texels per pixel.
-    for (int st = 0; st < stages; ++st) {
-        r.lod[st] = 0;
-        const DecodedTexture *t = bound[st];
-        if (!t || t->levels.empty())
-            continue;
-        const double du1 = (b.tex[st][0] - a.tex[st][0]) * t->levels[0].width;
-        const double dv1 = (b.tex[st][1] - a.tex[st][1]) * t->levels[0].height;
-        const double du2 = (c.tex[st][0] - a.tex[st][0]) * t->levels[0].width;
-        const double dv2 = (c.tex[st][1] - a.tex[st][1]) * t->levels[0].height;
-        const double texels = std::fabs(du1 * dv2 - du2 * dv1);
-        if (texels > 0)
-            r.lod[st] = float(0.5 * std::log2(texels / area));
-    }
+    for (int st = 0; st < stages; ++st)
+        r.lod[st] = lodOf(st, a, b, c, area);
     prepareSamplers(r);
     // z, 1/w and the attributes (divided by w) are planes on the screen:
     // f = fx x + fy y + f0.
@@ -1389,7 +1428,7 @@ void Draw::rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const 
             uint32_t zNew;
             bool drawn = true;
             // The attributes only for pixels that pass.
-            if (cfg.stencil ? stencilTest(x, y, row[0], zAt, zNew, drawn) : depthTest(x, y, row[0], zAt, zNew)) {
+            if (passes(x, y, row[0], zAt, zNew, drawn)) {
                 const float rhw = row[1];
                 const float inv = rhw != 0 ? 1 / rhw : 0;
                 for (int k = 0; k < count; ++k)
@@ -1724,6 +1763,34 @@ int Draw::span4(const Raster &r, int x, int last, int y, float *row, const float
 
 // Textures.
 
+namespace {
+
+// A bump map's pixel as DecodedTexture has it; a channel it hasn't got is 1.
+uint32_t bumpArgb(const PixelFormat &f, uint32_t raw) {
+    const uint32_t masks[4] = {f.r, f.g, f.b, f.a};
+    constexpr int kTo[4] = {16, 8, 0, 24};
+    uint32_t argb = 0;
+    for (int i = 0; i < 4; ++i) {
+        const uint32_t mask = masks[i];
+        uint32_t v = 255;
+        if (mask) {
+            const uint32_t most = mask >> std::countr_zero(mask);
+            v = (raw & mask) >> std::countr_zero(mask);
+            if (f.signedChannels() >> i & 1) {
+                const int half = int(most / 2); // the largest above 0
+                const int value = int(v) > half ? int(v) - int(most) - 1 : int(v);
+                v = uint32_t(128 + std::lround(float(std::max(value, -half)) * 127 / float(half)));
+            } else {
+                v = (v * 255 + most / 2) / most;
+            }
+        }
+        argb |= v << kTo[i];
+    }
+    return argb;
+}
+
+} // namespace
+
 const DecodedTexture *Device::texture(int stage) {
     const std::shared_ptr<Surface> &t = textures[size_t(stage)];
     if (!t)
@@ -1757,6 +1824,7 @@ const DecodedTexture *Device::texture(int stage) {
     fill.scene.reset();
     fill.levels.clear();
     fill.versions.clear();
+    fill.signedChannels = t->d.format.signedChannels();
     for (Surface *l : levels) {
         DecodedTexture::Level level{l->d.width, l->d.height, {}, {}};
         level.argb.resize(size_t(l->d.width) * size_t(l->d.height));
@@ -1764,6 +1832,14 @@ const DecodedTexture *Device::texture(int stage) {
         if (l->d.format.blockBytes()) {
             level.argb =
                 decodeBlocks(l->d.format.fourCC, s->cpu.memory().data() + l->d.memory, l->d.width, l->d.height);
+            fill.levels.push_back(std::move(level));
+            fill.versions.push_back(l->d.version);
+            continue;
+        }
+        if (fill.signedChannels) {
+            for (int y = 0; y < l->d.height; ++y)
+                for (int x = 0; x < l->d.width; ++x)
+                    level.argb[size_t(y) * size_t(l->d.width) + size_t(x)] = bumpArgb(l->d.format, l->pixel(x, y));
             fill.levels.push_back(std::move(level));
             fill.versions.push_back(l->d.version);
             continue;
@@ -1997,8 +2073,17 @@ void Draw::pixel(Raster &r, int x, int y, float z, float eyeW, const float *attr
     uint8_t *zAt;
     uint32_t zNew;
     bool drawn = true;
-    if (cfg.stencil ? stencilTest(x, y, z, zAt, zNew, drawn) : depthTest(x, y, z, zAt, zNew))
+    if (passes(x, y, z, zAt, zNew, drawn))
         shade(r, x, y, z, eyeW, attr, zAt, zNew, drawn);
+}
+
+RELUVA_PIXEL_STEP bool Draw::passes(int x, int y, float z, uint8_t *&zAt, uint32_t &zNew, bool &drawn) const {
+    if (program && program->shader->writesDepth) {
+        zAt = nullptr;
+        zNew = 0;
+        return true;
+    }
+    return cfg.stencil ? stencilTest(x, y, z, zAt, zNew, drawn) : depthTest(x, y, z, zAt, zNew);
 }
 
 // Whether a pixel is on the target and passes the depth test; where its
@@ -2051,7 +2136,7 @@ RELUVA_PIXEL_STEP bool Draw::stencilTest(int x, int y, float z, uint8_t *&zAt, u
     zNew = (raw & ~cf.stencilBits) | result << shift;
     if (drawn && cf.zWrite)
         zNew = (zNew & ~cf.zMask) | depthNew;
-    if (drawn || cf.alphaTest || cf.colorKey)
+    if (drawn || cf.alphaTest || cf.colorKey || program)
         return true;
     std::memcpy(zAt, &zNew, cf.zBytes);
     return false;
@@ -2060,6 +2145,10 @@ RELUVA_PIXEL_STEP bool Draw::stencilTest(int x, int y, float z, uint8_t *&zAt, u
 // A pixel past the depth test: texture stages, then the rest (finish).
 RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float eyeW, const float *attr, uint8_t *zAt,
                                    uint32_t zNew, bool drawn) const {
+    if (program) {
+        shadeByProgram(r, x, y, z, eyeW, attr, zAt, zNew, drawn);
+        return;
+    }
     const PixelConfig &cf = cfg;
     // Texture stages.
     if (cf.simpleStages && !cf.colorKey) {
@@ -2235,6 +2324,50 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
     finish(x, y, z, eyeW, attr, current, zAt, zNew, drawn);
 }
 
+namespace {
+
+// The draw's textures as a pixel shader samples them.
+class StageTextures : public PixelTextures {
+public:
+    using Sample = uint32_t (Draw::*)(const Draw::Raster &, int, float, float, bool *) const;
+    StageTextures(const Draw &draw, const Draw::Raster &raster, Sample sample)
+        : _draw(draw), _raster(raster), _sample(sample) {}
+    ShaderValue sample(uint32_t stage, float u, float v) const override {
+        if (!_raster.samplers[stage].argb)
+            return {0, 0, 0, 1};
+        // Within what a texture repeats (D3DCAPS8's MaxTextureRepeat), which fits an int.
+        const auto within = [](float t) { return t > -8192 ? std::min(t, 8192.0f) : -8192.0f; };
+        const uint32_t argb = (_draw.*_sample)(_raster, int(stage), within(u), within(v), nullptr);
+        const Color c = unpack(argb);
+        ShaderValue out{c.r, c.g, c.b, c.a};
+        if (const uint32_t isSigned = _draw.bound[stage]->signedChannels)
+            for (size_t i = 0; i < 4; ++i)
+                if (isSigned >> i & 1)
+                    out[i] = std::max((out[i] * 255 - 128) / 127, -1.0f);
+        return out;
+    }
+
+private:
+    const Draw &_draw;
+    const Draw::Raster &_raster;
+    Sample _sample;
+};
+
+} // namespace
+
+void Draw::shadeByProgram(const Raster &r, int x, int y, float z, float eyeW, const float *attr, uint8_t *zAt,
+                          uint32_t zNew, bool drawn) const {
+    PixelShader::Output out;
+    if (!program->shader->run(*program, attr, StageTextures(*this, r, &Draw::sample), out))
+        return;
+    if (program->shader->writesDepth) {
+        z = std::clamp(out.depth, 0.0f, 1.0f);
+        if (!(cfg.stencil ? stencilTest(x, y, z, zAt, zNew, drawn) : depthTest(x, y, z, zAt, zNew)))
+            return;
+    }
+    finish(x, y, z, eyeW, attr, {out.color[0], out.color[1], out.color[2], out.color[3]}, zAt, zNew, drawn);
+}
+
 // The rest of a pixel's way, from its colour after the texture stages:
 // specular, alpha test, fog, blending, the write.
 RELUVA_PIXEL_STEP void Draw::finish(int x, int y, float z, float eyeW, const float *attr, Color current, uint8_t *zAt,
@@ -2341,7 +2474,9 @@ void Device::configure8() {
     c.keepBits = ~((written & 1 ? f.r : 0) | (written & 2 ? f.g : 0) | (written & 4 ? f.b : 0) |
                    (written & 8 ? ~(f.r | f.g | f.b) : 0));
     c.blendOp = renderStates[kBlendOp];
-    c.beyond7 = (written & 7) != 7 || (c.keepBits & f.a) || (c.blend && c.blendOp != 1);
+    c.beyond7 = (written & 7) != 7 || (c.keepBits & f.a) || (c.blend && c.blendOp != 1) || _pixelProgram;
+    if (_pixelProgram)
+        c.specular = false; // the shader's to add
     for (int i = 0; i < _stages; ++i) {
         const auto &st = stageStates[size_t(i)];
         StageConfig &sc = c.stage[i];

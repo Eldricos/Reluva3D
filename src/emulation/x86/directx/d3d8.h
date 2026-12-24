@@ -163,6 +163,8 @@ private:
     struct Block8 {
         std::optional<uint32_t> vertexShader;
         std::map<uint32_t, ShaderValue> vertexConstants;
+        std::optional<uint32_t> pixelShader;
+        std::map<uint32_t, ShaderValue> pixelConstants;
         std::map<uint32_t, Stream> streams;
         std::optional<Indices> indices;
     };
@@ -201,8 +203,15 @@ private:
     static std::optional<uint32_t> fvfOf(const Layout8 &layout);
     uint32_t createVertexShader(Cpu &c);
     void setVertexShader(uint32_t handle);
-    // Set- or GetVertexShaderConstant(first, memory, count).
-    uint32_t vertexConstants(Cpu &c, bool set);
+    // Set- or GetVertex- or PixelShaderConstant(first, memory, count) on
+    // the `size` constants at `all`, `recorded` too while a block records.
+    uint32_t shaderConstants(Cpu &c, bool set, ShaderValue *all, uint32_t size,
+                             std::map<uint32_t, ShaderValue> &recorded) const;
+    uint32_t createPixelShader(Cpu &c);
+    void setPixelShader(uint32_t handle);
+    std::optional<uint32_t> invokePixelShaders(std::string_view m, Cpu &c);
+    // The pixel shader set, with the states it takes, for the draws that follow.
+    void bindPixelShader();
     uint32_t present(Cpu &c);
     uint32_t copyRects(Cpu &c);
     uint32_t updateTexture(const Surface *from, Surface *to);
@@ -239,6 +248,10 @@ private:
     std::map<uint32_t, Layout8> _layouts;
     uint32_t _nextLayout = 1;
     VertexShader::Constants _vertexConstants{};
+    uint32_t _pixelShader = 0; // a handle of _pixelShaders; 0 for the texture stages
+    std::map<uint32_t, std::shared_ptr<const PixelShader>> _pixelShaders;
+    uint32_t _nextPixelShader = 1;
+    PixelShader::Constants _pixelConstants{};
     std::array<Stream, kStreams> _streams;
     Indices _indices;
     std::map<uint32_t, std::shared_ptr<Palette>> _palettes;
@@ -258,6 +271,8 @@ private:
         std::map<uint32_t, Light> lights;
         uint32_t vertexShader;
         VertexShader::Constants vertexConstants;
+        uint32_t pixelShader;
+        PixelShader::Constants pixelConstants;
         std::array<Stream, kStreams> streams;
         Indices indices;
     };

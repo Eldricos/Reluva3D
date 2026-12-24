@@ -42,6 +42,10 @@ enum : uint32_t {
     kD24S8 = 75,
     kD16 = 80,
     kIndex16 = 101,
+    kV8U8 = 60,
+    kL6V5U5 = 61,
+    kX8L8V8U8 = 62,
+    kQ8W8V8U8 = 63,
     kDxt1 = 0x31545844,
     kDxt3 = 0x33545844,
     kDxt5 = 0x35545844
@@ -110,7 +114,13 @@ enum Method : uint32_t {
     kSetStreamSource = 83,
     kGetStreamSource = 84,
     kSetIndices = 85,
-    kCreatePixelShader = 87
+    kCreatePixelShader = 87,
+    kSetPixelShader = 88,
+    kGetPixelShader = 89,
+    kDeletePixelShader = 90,
+    kSetPixelShaderConstant = 91,
+    kGetPixelShaderConstant = 92,
+    kGetPixelShaderFunction = 93
 };
 
 uint32_t bits(float f) {
@@ -250,9 +260,10 @@ void testOffered() {
     CHECK(h.cpu.read32(caps + 4 * 34) == 0xff);        // StencilCaps
     CHECK(h.cpu.read32(caps + 4 * 49) == 0xfffe0101u); // VertexShaderVersion
     CHECK(h.cpu.read32(caps + 4 * 50) == 96);          // MaxVertexShaderConst
+    CHECK(h.cpu.read32(caps + 4 * 51) == 0xffff0104u); // PixelShaderVersion
+    CHECK(h.cpu.read32(caps + 4 * 52) == bits(8));     // MaxPixelShaderValue
     CHECK(h.cpu.read32(caps + 4 * 53) == 0);           // nothing past the end
     CHECK(h.cpu.read32(h.params + 4 * 5) == 1);        // (EnumAdapterModes wrote only its 16 bytes)
-    CHECK(h.on(kCreatePixelShader, {caps, h.out}) == kInvalidCall);
     CHECK(h.made(kGetDirect3D, {}) == h.d3d);
     // Without a way of processing vertices, or in a mode there isn't: no device.
     h.present(kX8R8G8B8, 1);
@@ -732,14 +743,38 @@ struct ShaderHarness : Harness {
         CHECK(on(kCreateVertexShader, {d, f, out, 0}) == 0);
         return cpu.read32(out);
     }
-    void constant(uint32_t index, const Four &v) {
-        CHECK(on(kSetVertexShaderConstant, {index, words({bits(v[0]), bits(v[1]), bits(v[2]), bits(v[3])}), 1}) == 0);
+    void constant(uint32_t index, const Four &v, Method set = kSetVertexShaderConstant) {
+        CHECK(on(set, {index, words({bits(v[0]), bits(v[1]), bits(v[2]), bits(v[3])}), 1}) == 0);
     }
-    // The whole viewport as a strip, each vertex its position and `rest`.
+    // Sets a pixel shader of version 1.`minor`.
+    uint32_t pixelShader(uint32_t minor, const std::vector<uint32_t> &code) {
+        const uint32_t f = words(joined(joined({0xffff0100u | minor}, code), {kFunctionEnd}));
+        CHECK(on(kCreatePixelShader, {f, out}) == 0);
+        const uint32_t shader = cpu.read32(out);
+        CHECK(shader && on(kSetPixelShader, {shader}) == 0);
+        return shader;
+    }
+    // What such a shader draws, with the same sets of texture coordinates all over.
+    uint32_t shaded(uint32_t minor, const std::vector<uint32_t> &code, const std::vector<Four> &sets = {}) {
+        const uint32_t shader = pixelShader(minor, code);
+        std::vector<uint32_t> rest;
+        uint32_t fvf = 0x2 | uint32_t(sets.size()) << 8;
+        for (uint32_t i = 0; i < sets.size(); ++i) {
+            fvf |= 2u << (16 + 2 * i); // of four
+            for (const float v : sets[i])
+                rest.push_back(bits(v));
+        }
+        CHECK(on(kSetVertexShader, {fvf}) == 0);
+        cover(rest);
+        CHECK(on(kDeletePixelShader, {shader}) == 0);
+        return drawn(320, 240);
+    }
+    float reach = 0.1f; // how much of the viewport cover fills, about its middle
+    // A strip, each vertex its position and `rest`.
     void cover(const std::vector<uint32_t> &rest = {}) {
         std::vector<uint32_t> v;
         for (const auto &[x, y] : {std::pair{-1.0f, 1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}}) {
-            for (const float p : {x, y, 0.5f})
+            for (const float p : {x * reach, y * reach, 0.5f})
                 v.push_back(bits(p));
             v.insert(v.end(), rest.begin(), rest.end());
         }
@@ -988,6 +1023,342 @@ void testShaderObjects(Threads threads) {
     CHECK(h.on(kDeleteVertexShader, {shader}) == 0 && h.on(kSetVertexShader, {shader}) == kInvalidCall);
 }
 
+constexpr Registers kTexture = kAddress; // to pixel shaders
+constexpr uint32_t kBlue = 0xaa;
+constexpr uint32_t kPhase = 0xfffd;
+constexpr uint32_t kPaired = 0x40000000u;
+
+// What a pixel shader's arithmetic makes of its registers.
+void testPixelArithmetic(Threads threads) {
+    struct Case {
+        const char *name;
+        uint32_t minor;
+        std::vector<uint32_t> code; // to r0
+        Four result;
+    };
+    // c0 to c2 and c5; c6 is all halves.
+    const Four a{0.5f, -0.25f, 1, 0.75f};
+    const Four b{-0.5f, 0.5f, 0.25f, 1};
+    const Four c{0.25f, 0, -1, 0.5f};
+    const uint32_t r0 = to(kTemp, 0);
+    const uint32_t c0 = of(kConst, 0);
+    const uint32_t c1 = of(kConst, 1);
+    const uint32_t c2 = of(kConst, 2);
+    const auto modified = [](uint32_t modifier) { return of(kConst, 0, kAsIs, modifier << 24); };
+    const std::vector<Case> cases{
+        {"mov", 1, {1, r0, c0}, a},
+        {"add", 1, {2, r0, c0, c1}, {0, 0.25f, 1.25f, 1.75f}},
+        {"sub", 1, {3, r0, c0, c1}, {1, -0.75f, 0.75f, -0.25f}},
+        {"mad", 1, {4, r0, c0, c1, c2}, {0, -0.125f, -0.75f, 1.25f}},
+        {"mul", 1, {5, r0, c0, c1}, {-0.25f, -0.125f, 0.25f, 0.75f}},
+        {"dp3", 1, {8, r0, c0, c1}, {-0.125f, -0.125f, -0.125f, -0.125f}},
+        {"dp4", 2, {9, r0, c0, c1}, {0.625f, 0.625f, 0.625f, 0.625f}},
+        {"lrp", 1, {18, r0, c0, c1, c2}, {-0.125f, -0.125f, 0.25f, 0.875f}},
+        {"cnd", 1, {1, r0, c0, 80, r0, of(kTemp, 0, kW), c1, c2}, b},
+        {"cnd by channel", 4, {80, r0, c0, c1, c2}, {0.25f, 0, 0.25f, 1}},
+        {"cmp", 2, {88, r0, c0, c1, c2}, {-0.5f, 0, 0.25f, 1}},
+        {"negated", 1, {1, r0, modified(1)}, {-0.5f, 0.25f, -1, -0.75f}},
+        {"bias", 1, {1, r0, modified(2)}, {0, -0.75f, 0.5f, 0.25f}},
+        {"-bias", 1, {1, r0, modified(3)}, {0, 0.75f, -0.5f, -0.25f}},
+        {"bx2", 1, {1, r0, modified(4)}, {0, -1.5f, 1, 0.5f}},
+        {"-bx2", 1, {1, r0, modified(5)}, {0, 1.5f, -1, -0.5f}},
+        {"invert", 1, {1, r0, modified(6)}, {0.5f, 1.25f, 0, 0.25f}},
+        {"x2", 4, {1, r0, modified(7)}, {1, -0.5f, 2, 1.5f}},
+        {"-x2", 4, {1, r0, modified(8)}, {-1, 0.5f, -2, -1.5f}},
+        {"_x2", 1, {1, r0 | 1 << 24, c0}, {1, -0.5f, 2, 1.5f}},
+        {"_d2", 1, {1, r0 | 15 << 24, c0}, {0.25f, -0.125f, 0.5f, 0.375f}},
+        {"_x2_sat", 1, {1, r0 | 1 << 24 | 1 << 20, c0}, {1, 0, 1, 1}},
+        {"constants from -1 to 1", 1, {1, r0, of(kConst, 5)}, {1, -1, 1, -1}},
+        // Each of a pair reads what was there before both.
+        {"paired",
+         1,
+         {1, r0, c0, 1, to(kTemp, 0, 7), c1, 1 | kPaired, to(kTemp, 0, 8), of(kTemp, 0, kBlue)},
+         {-0.5f, 0.5f, 0.25f, 1}},
+        {"a constant of its own",
+         1,
+         {0x51, to(kConst, 0), bits(1), bits(0), bits(0.5f), bits(0), 1, r0, c0},
+         {1, 0, 0.5f, 0}},
+    };
+    ShaderHarness h(threads);
+    for (const Case &t : cases)
+        for (const uint32_t swizzle : {kAsIs, kW}) {
+            uint32_t i = 0;
+            for (const Four &v : {a, b, c})
+                h.constant(i++, v, kSetPixelShaderConstant);
+            h.constant(5, {3, -3, 1.5f, -1.5f}, kSetPixelShaderConstant);
+            h.constant(6, {0.5f, 0.5f, 0.5f, 0.5f}, kSetPixelShaderConstant);
+            // -2 to 2 as black to white: r0 / 4 + 0.5.
+            const std::vector<uint32_t> shown{5,  r0 | 15 << 24, of(kTemp, 0, swizzle), of(kConst, 6), 2,
+                                              r0, of(kTemp, 0),  of(kConst, 6)};
+            uint32_t expected = 0;
+            for (size_t k = 0; k < 3; ++k)
+                expected = expected << 8 | uint32_t((t.result[swizzle == kW ? 3 : k] / 4 + 0.5f) * 255 + 0.5f);
+            const uint32_t drawn = h.shaded(t.minor, joined(t.code, shown));
+            if (!near(drawn, expected))
+                std::printf("%s: %06x, not %06x\n", t.name, drawn, expected);
+            CHECK(near(drawn, expected));
+        }
+}
+
+// What each texture instruction samples: a texture whose texels say where they are.
+void testPixelTextures(Threads threads) {
+    ShaderHarness h(threads);
+    const auto one = [&](uint32_t format, uint32_t texel) {
+        return h.texture(1, 1, 1, format, [&](uint32_t at, uint32_t) { h.cpu.write32(at, texel); });
+    };
+    const uint32_t color = one(kA8R8G8B8, 0x804080c0u); // red 1/4, green 1/2, blue 3/4, alpha 1/2
+    const uint32_t map = h.texture(16, 16, 1, kX8R8G8B8, [&](uint32_t at, uint32_t pitch) {
+        for (uint32_t y = 0; y < 16; ++y)
+            for (uint32_t x = 0; x < 16; ++x)
+                h.cpu.write32(at + y * pitch + 4 * x, x << 20 | y << 12 | 0x80);
+    });
+    CHECK(h.on(kSetTexture, {0, color}) == 0);
+    for (uint32_t st = 1; st < 6; ++st)
+        CHECK(h.on(kSetTexture, {st, map}) == 0);
+    const std::vector<uint32_t> tex0{66, to(kTexture, 0)};
+    const auto t = [](uint32_t i) { return to(kTexture, i); };
+    const auto from = [](uint32_t i) { return of(kTexture, i); };
+    const auto shown = [](uint32_t i) { return std::vector<uint32_t>{1, to(kTemp, 0), of(kTexture, i)}; };
+    const Four none{0, 0, 0, 1};
+    // By the instructions after `tex t0`, and the register shown.
+    const auto by = [&](uint32_t minor, const std::vector<uint32_t> &code, uint32_t result,
+                        const std::vector<Four> &sets) {
+        return h.shaded(minor, joined(joined(tex0, code), shown(result)), sets);
+    };
+    const Four spot{0.3f, 0.6f, 1.5f, 1};
+    CHECK(by(1, {}, 0, {none}) == 0x4080c0);
+    CHECK(by(1, {66, t(1)}, 1, {none, spot}) == 0x409080);
+    CHECK(near(by(1, {64, t(1)}, 1, {none, spot}), 0x4d99ff));      // texcoord: 0 to 1
+    CHECK(by(1, {69, t(1), from(0)}, 1, {none, none}) == 0x804080); // texreg2ar
+    CHECK(by(1, {70, t(1), from(0)}, 1, {none, none}) == 0x80c080); // texreg2gb
+    CHECK(by(2, {82, t(1), from(0)}, 1, {none, none}) == 0x408080); // texreg2rgb
+    const Four x{1, 0, 0, 1};
+    const Four y{0, 1, 0, 1};
+    const Four z{0, 0, 1, 1};
+    CHECK(by(1, {71, t(1), from(0), 72, t(2), from(0)}, 2, {none, x, z}) == 0x40c080); // texm3x2tex
+    CHECK(by(1, {73, t(1), from(0), 73, t(2), from(0), 74, t(3), from(0)}, 3, {none, y, x, z}) == 0x804080);
+    CHECK(by(2, {73, t(1), from(0), 73, t(2), from(0), 86, t(3), from(0)}, 3, {none, y, x, z}) == 0x8040c0);
+    CHECK(near(by(2, {85, t(1), from(0)}, 1, {none, {1, 1, 0, 1}}), 0xc0c0c0)); // texdp3
+    CHECK(by(2, {83, t(1), from(0)}, 1, {none, {1, 1, 0, 1}}) == 0xc00080);     // texdp3tex
+    // Reflected by a normal along z: from the shader's constant, then from the coordinates' fourths.
+    h.constant(0, {-0.3f, -0.6f, 1, 0}, kSetPixelShaderConstant);
+    CHECK(by(1, {73, t(1), from(0), 73, t(2), from(0), 76, t(3), from(0), of(kConst, 0)}, 3, {none, none, none, z}) ==
+          0x409080);
+    CHECK(by(1, {73, t(1), from(0), 73, t(2), from(0), 77, t(3), from(0)}, 3,
+             {none, {0, 0, 0, -0.3f}, {0, 0, 0, -0.6f}, z}) == 0x409080);
+    // Projected, by the fourth, or by the last of the transform's count.
+    h.stage(24, 0x100, 1);
+    CHECK(by(1, {66, t(1)}, 1, {none, {0.6f, 1.2f, 0, 2}}) == 0x409080);
+    h.stage(24, 0x103, 1);
+    CHECK(by(1, {66, t(1)}, 1, {none, {0.6f, 1.2f, 2, 1}}) == 0x409080);
+    h.stage(24, 0, 1);
+    CHECK(h.on(kSetTexture, {1, 0}) == 0); // none there: black
+    CHECK(by(1, {66, t(1)}, 1, {none, spot}) == 0);
+    CHECK(h.on(kSetTexture, {1, map}) == 0);
+
+    // texkill
+    CHECK(by(1, {65, t(1)}, 0, {none, {0, 0, -0.1f, 1}}) == 0);
+    CHECK(by(1, {65, t(1)}, 0, {none, {0, 0, 0, -1}}) == 0x4080c0);
+
+    // Bump maps: u 64 / 127 and v -64 / 127, or as near as the format has.
+    const float matrix[4] = {0.5f, 0.25f, 0, 0.5f};
+    for (uint32_t i = 0; i < 4; ++i)
+        h.stage(7 + i, bits(matrix[i]), 1);
+    h.stage(22, bits(1), 1);
+    h.stage(23, bits(0.25f), 1);
+    for (const auto &[format, texel] : {std::pair{uint32_t(kV8U8), 0xc040u},
+                                        {uint32_t(kX8L8V8U8), 0x80c040u},
+                                        {uint32_t(kQ8W8V8U8), 0xc040u},
+                                        {uint32_t(kL6V5U5), 32u << 10 | 25u << 5 | 7u}}) {
+        CHECK(h.on(kSetTexture, {0, one(format, texel)}) == 0);
+        CHECK(by(1, {67, t(1), from(0)}, 1, {none, spot}) == 0x807080);
+    }
+    CHECK(near(by(1, {68, t(1), from(0)}, 1, {none, spot}), 0x605460)); // half the luminance, and a quarter
+    CHECK(h.on(kSetTexture, {0, one(kQ8W8V8U8, 0x40008180u)}) == 0);    // -1, -1, 0, 64 / 127
+    const std::vector<uint32_t> half{
+        1, to(kTemp, 0) | 15 << 24, of(kTemp, 0), 2, to(kTemp, 0), of(kTemp, 0), of(kConst, 6)};
+    h.constant(6, {0.5f, 0.5f, 0.5f, 0.5f}, kSetPixelShaderConstant);
+    CHECK(near(h.shaded(1, joined(joined(tex0, shown(0)), half), {none}), 0x000080));
+    CHECK(h.on(kSetTexture, {0, color}) == 0);
+
+    // No bump at all is exactly 0.
+    h.stage(7, bits(100), 1);
+    CHECK(h.on(kSetTexture, {0, one(kV8U8, 0)}) == 0);
+    CHECK(by(1, {67, t(1), from(0)}, 1, {none, spot}) == 0x409080);
+    CHECK(h.on(kSetTexture, {0, color}) == 0);
+
+    // The depth from the shader: 1/4 over 3/4, whatever the vertices'.
+    h.reach = 1;
+    const std::vector<uint32_t> depth{71, t(1), from(0), 84, t(2), from(0)};
+    h.state(23, 5); // ZFUNC: GREATER
+    CHECK(by(3, depth, 0, {none, x, z}) == 0);
+    h.state(23, 8);
+    CHECK(by(3, depth, 0, {none, x, z}) == 0x4080c0);
+    const uint32_t under = h.pixelShader(1, {1, to(kTemp, 0), of(kInput, 0)});
+    h.state(23, 4); // LESSEQUAL
+    h.quad(0, 0, 320, 480, 0xffff0000u, 0.3f);
+    h.quad(320, 0, 640, 480, 0xff00ff00u, 0.4f);
+    CHECK(h.drawn(100, 100) == 0xff0000 && h.drawn(500, 100) == 0x4080c0);
+    CHECK(h.on(kDeletePixelShader, {under}) == 0);
+}
+
+// Version 1.4's own: coordinates to any stage, and lookups by what's worked out.
+void testPixelVersion14(Threads threads) {
+    ShaderHarness h(threads);
+    const uint32_t map = h.texture(16, 16, 1, kX8R8G8B8, [&](uint32_t at, uint32_t pitch) {
+        for (uint32_t y = 0; y < 16; ++y)
+            for (uint32_t x = 0; x < 16; ++x)
+                h.cpu.write32(at + y * pitch + 4 * x, x << 20 | y << 12 | 0x80);
+    });
+    for (uint32_t st = 0; st < 6; ++st)
+        CHECK(h.on(kSetTexture, {st, map}) == 0);
+    constexpr uint32_t kXyw = 0xf4;
+    constexpr uint32_t kByZ = 9u << 24;
+    constexpr uint32_t kByW = 10u << 24;
+    const auto r = [](uint32_t i, uint32_t mask = 0xf) { return to(kTemp, i, mask); };
+    const std::vector<uint32_t> show{1, r(0), of(kTemp, 5)};
+    const Four none{0, 0, 0, 1};
+    const Four spot{0.3f, 0.6f, 0, 1};
+    const std::vector<Four> sets{none, none, none, none, none, spot};
+    CHECK(h.shaded(4, joined({66, r(5), of(kTexture, 5)}, show), sets) == 0x409080);
+    CHECK(h.shaded(4, joined({66, r(5), of(kTexture, 0, kXyw, kByW)}, show), {{0.6f, 1.2f, 9, 2}}) == 0x409080);
+    CHECK(near(h.shaded(4, joined({64, r(5, 7), of(kTexture, 0)}, show), {{0.2f, 0.4f, 0.6f, 1}}), 0x336699));
+    CHECK(near(h.shaded(4, joined({64, r(5, 7), of(kTexture, 0, kXyw)}, show), {{0.2f, 0.4f, 0, 0.6f}}), 0x336699));
+    // Looked up again, by the first, then divided by its blue (1/2).
+    CHECK(h.shaded(4, joined({66, r(1), of(kTexture, 0), kPhase, 66, r(5), of(kTemp, 1)}, show), {spot}) == 0x409080);
+    CHECK(h.shaded(4, joined({66, r(1), of(kTexture, 0), kPhase, 66, r(5), of(kTemp, 1, kAsIs, kByZ)}, show),
+                   {{0.3f, 0.2f, 0, 1}}) == 0x806080);
+    // bem, by its destination's stage.
+    const float matrix[4] = {0.5f, 0.25f, 0, 0.5f};
+    for (uint32_t i = 0; i < 4; ++i)
+        h.stage(7 + i, bits(matrix[i]), 1);
+    h.constant(0, {0.4f, 0.2f, 0, 0}, kSetPixelShaderConstant);
+    h.constant(1, {0.2f, 0.4f, 0, 0}, kSetPixelShaderConstant);
+    CHECK(near(h.shaded(4, {89, r(1, 3), of(kConst, 0), of(kConst, 1), kPhase, 1, r(0), of(kTemp, 1)}), 0x807300));
+    // texkill, of coordinates or a register.
+    const std::vector<uint32_t> white{1, r(0), of(kInput, 0)};
+    CHECK(h.shaded(4, joined({65, to(kTexture, 0)}, white), {{0, -1, 0, 1}}) == 0);
+    CHECK(h.shaded(4, joined({1, r(1), of(kConst, 0, kAsIs, kNegated), kPhase, 65, r(1)}, white)) == 0);
+    CHECK(h.shaded(4, joined({1, r(1), of(kConst, 0), kPhase, 65, r(1)}, white)) == 0xffffff);
+    // texdepth: 0.4 over 0.2, held to the farthest; then 0.2 over 0.4.
+    h.state(23, 2); // ZFUNC: LESS, of a buffer cleared to 1
+    const auto depth = [&](uint32_t constant) {
+        return h.shaded(4, joined({1, r(5), of(kConst, constant), kPhase, 87, r(5)}, white));
+    };
+    CHECK(depth(0) == 0 && depth(1) == 0xffffff);
+}
+
+// Where a pixel shader stands among the other states, and its calls.
+void testPixelShaders(Threads threads) {
+    ShaderHarness h(threads);
+    const std::vector<uint32_t> position{0x20000000u, part(0, 2)};
+    const std::vector<uint32_t> second{1, to(kTemp, 0), of(kInput, 1)};
+    const std::vector<uint32_t> secondAlpha{1, to(kTemp, 0), of(kInput, 1, kW)};
+    // The specular colour and its alpha, from a vertex shader and from
+    // vertices, with fog going its own way.
+    const auto specular = [&](const std::vector<uint32_t> &code) {
+        const uint32_t shader = h.pixelShader(1, code);
+        h.cover({0xff000000u, 0x80ff4020u});
+        CHECK(h.on(kDeletePixelShader, {shader}) == 0);
+        return h.drawn(320, 240);
+    };
+    h.state(29, 1); // SPECULARENABLE, which adds nothing to a shader's colour
+    CHECK(h.on(kSetVertexShader, {0x2 | 0x40 | 0x80}) == 0);
+    CHECK(near(specular(second), 0xff4020));
+    CHECK(near(specular(secondAlpha), 0x808080));
+    CHECK(specular({1, to(kTemp, 0), of(kInput, 0)}) == 0);
+    h.state(28, 1); // FOGENABLE, by the vertices: a quarter of the way to blue
+    h.state(140, 3);
+    h.state(36, bits(0));
+    h.state(37, bits(2));
+    h.state(34, 0x0000ff);
+    CHECK(near(specular(secondAlpha), 0x6060a0));
+    h.state(28, 0);
+    h.state(140, 0);
+    h.constant(0, {1, 0.25f, 0.125f, 0.5f});
+    h.constant(1, {0.5f, 0, 0, 0});
+    const uint32_t shader = h.vertexShader(joined(position, {part(5, 4), part(6, 4)}),
+                                           joined(kPlace, {1, to(kColor, 1), of(kConst, 0), 1, to(kRasterizer, 1),
+                                                           of(kConst, 1), 1, to(kCoordinates, 1), of(kInput, 6)}));
+    CHECK(h.on(kSetVertexShader, {shader}) == 0);
+    CHECK(near(specular(secondAlpha), 0x808080));
+    CHECK(near(specular({64, to(kTexture, 1), 1, to(kTemp, 0), of(kTexture, 1)}), 0xff4020));
+    h.state(28, 1); // FOGENABLE: half way to blue, after the shader
+    h.state(34, 0x0000ff);
+    CHECK(near(specular(second), 0x80208f));
+    h.state(28, 0);
+    // The alpha test, by the shader's; a pixel it hides keeps its stencil.
+    h.state(15, 1);
+    h.state(24, 0x90);
+    h.state(25, 5); // GREATER
+    CHECK(specular(second) == 0);
+    h.state(15, 0);
+
+    // Killed pixels leave the stencil, others count.
+    h.state(52, 1); // STENCILENABLE, always passing, adding one
+    h.state(55, 7);
+    CHECK(h.shaded(1, {65, to(kTexture, 0), 1, to(kTemp, 0), of(kInput, 0)}, {{-1, 0, 0, 1}}) == 0);
+    h.state(55, 1);
+    h.state(54, 7); // hidden ones counting too
+    h.state(23, 1);
+    CHECK(h.shaded(1, {65, to(kTexture, 0), 1, to(kTemp, 0), of(kInput, 0)}, {{-1, 0, 0, 1}}) == 0);
+    h.state(54, 1);
+    h.state(23, 4);
+    h.state(56, 3); // EQUAL to 0
+    CHECK(h.on(kSetVertexShader, {0x42}) == 0 && h.on(kSetPixelShader, {0}) == 0);
+    h.quad(0, 0, 640, 480, 0xff00ff00u, 0);
+    CHECK(h.drawn(320, 240) == 0x00ff00);
+    h.state(52, 0);
+
+    // Its calls.
+    const std::vector<uint32_t> function{0xffff0101u, 1, to(kTemp, 0), of(kInput, 0), kFunctionEnd};
+    CHECK(h.on(kCreatePixelShader, {h.words(function), h.out}) == 0);
+    const uint32_t made = h.cpu.read32(h.out);
+    const uint32_t size = h.block(4);
+    const uint32_t data = h.block(64);
+    CHECK(h.on(kGetPixelShaderFunction, {made, 0, size}) == 0 && h.cpu.read32(size) == 20);
+    CHECK(h.on(kGetPixelShaderFunction, {made, data, size}) == 0 && h.cpu.read32(data + 8) == function[2]);
+    CHECK(h.on(kSetPixelShader, {made + 1}) == kInvalidCall);
+    const std::vector<std::vector<uint32_t>> refused{
+        {0xffff0200u, kFunctionEnd},                                                // no such version
+        {0xfffe0101u, kFunctionEnd},                                                // a vertex shader
+        {0xffff0101u, 9, to(kTemp, 0), of(kInput, 0), of(kInput, 0), kFunctionEnd}, // dp4: 1.2's
+        {0xffff0104u, 67, to(kTexture, 1), of(kTexture, 0), kFunctionEnd},          // texbem: not 1.4's
+        {0xffff0101u, 1, to(kTemp, 2), of(kInput, 0), kFunctionEnd},                // registers past the last
+        {0xffff0101u, 66, to(kTexture, 4), kFunctionEnd},                           //
+        {0xffff0101u, 1, to(kTemp, 0), of(kConst, 8), kFunctionEnd},                //
+        {0xffff0101u, 72, to(kTexture, 0), of(kTexture, 0), kFunctionEnd},          // no room for a first row
+        {0xffff0104u, 66, to(kTemp, 0), of(kTexture, 0), 66, to(kTemp, 1), of(kTexture, 0, 0xf4), kFunctionEnd},
+    };
+    for (const std::vector<uint32_t> &code : refused)
+        CHECK(h.on(kCreatePixelShader, {h.words(code), h.out}) == kInvalidCall && h.cpu.read32(h.out) == 0);
+
+    // In state blocks: the pixels' states have it, the vertices' don't.
+    const auto x = [&] {
+        CHECK(h.on(kGetPixelShaderConstant, {7, data, 1}) == 0);
+        return h.cpu.read32(data);
+    };
+    for (const uint32_t type : {1u, 2u, 3u}) {
+        h.constant(7, {1, 0, 0, 0}, kSetPixelShaderConstant);
+        CHECK(h.on(kSetPixelShader, {made}) == 0);
+        const uint32_t block = h.made(kCreateStateBlock, {type});
+        h.constant(7, {2, 0, 0, 0}, kSetPixelShaderConstant);
+        CHECK(h.on(kSetPixelShader, {0}) == 0);
+        CHECK(h.on(kApplyStateBlock, {block}) == 0 && x() == bits(type != 3 ? 1 : 2));
+        CHECK(h.made(kGetPixelShader, {}) == (type != 3 ? made : 0));
+    }
+    CHECK(h.on(kSetPixelShader, {0}) == 0);
+    CHECK(h.on(kBeginStateBlock, {}) == 0);
+    CHECK(h.on(kSetPixelShader, {made}) == 0);
+    h.constant(7, {3, 0, 0, 0}, kSetPixelShaderConstant);
+    CHECK(h.on(kEndStateBlock, {h.out}) == 0);
+    const uint32_t recorded = h.cpu.read32(h.out);
+    CHECK(h.made(kGetPixelShader, {}) == 0 && x() == bits(2));
+    CHECK(h.on(kApplyStateBlock, {recorded}) == 0 && h.made(kGetPixelShader, {}) == made && x() == bits(3));
+    CHECK(h.on(kDeletePixelShader, {made}) == 0 && h.made(kGetPixelShader, {}) == 0);
+    CHECK(h.on(kApplyStateBlock, {recorded}) == 0 && h.made(kGetPixelShader, {}) == 0);
+}
+
 template<void (*Test)(Threads)>
 void onBoth(const std::filesystem::path &) {
     Test(Threads::kOne);
@@ -1047,6 +1418,10 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},
                                                       {"shaderobjects", onBoth<testShaderObjects>},
+                                                      {"pixelarithmetic", onBoth<testPixelArithmetic>},
+                                                      {"pixeltextures", onBoth<testPixelTextures>},
+                                                      {"pixelversion14", onBoth<testPixelVersion14>},
+                                                      {"pixelshaders", onBoth<testPixelShaders>},
                                                   });
 
 } // namespace
