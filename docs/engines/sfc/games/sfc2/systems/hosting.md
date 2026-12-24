@@ -4686,6 +4686,43 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     the asteroids had been worth a closer look.
   - Saved by hand after DONE: 28,880 prestige, `Uni_5AFunny1` named at
     400.
+- **What's So Funny, Part I** (`Uni_5AFunny1`, written at 1,000) as
+  the Lyrans: won with a frigate bought for it *(confirmed)*. The
+  first move offered it, to (450, 260) or to the station hex below.
+  - With the Impaler the escort was the Mirak Fiend and Horn Trophy,
+    near (-300, -610); the Basestation (relation 2) at (-300, 600), the
+    planet 1028 (radius 150) at (0, 700), the Impaler at (-700, 1,100).
+  - Fought from the start (`-attack` both), the Impaler was down to
+    0.1 by 27,576 and lost, having scored little on either.
+  - Hailed and held near the planet, scanned (I), the ambassador beamed
+    up from about 17 of its middle: "The ambassador is aboard", "We
+    should deal with the Mirak forces quickly before they destroy the
+    base". The pilot kept on toward the planet after its hold, and the
+    Impaler ran into it at 15.5.
+  - A Lyran station hex, the one at (297, 280), has an open SHIPYARD.
+    Its list scrolls by clicks on its lowest row (175, 410); it holds
+    the L-FF (BPV 63, 306 prestige) and an L-FSML (BPV 23, 124) among
+    others. The L-NCA Impaler is BPV 146 by shiplist.txt.
+  - The L-FF Starclaw bought and the Impaler traded in (TRADE IN at
+    (180, 248)), the escort was the Alpha and the Crushing Blow, as
+    the Mirak's escort was seen to grow with the fleet.
+  - Without the scan, BEAM IN stayed empty. From 24.5 of the middle,
+    ENERGIZE did nothing for 1,500 frames. The frigate stops sooner
+    than the Impaler, so it was held only once the pilot had brought
+    it to 17 (`-reach 17 -hail-slow 10`, 26,887): with `-key 23400 I`,
+    A ten times from 26,895, the planet targeted at 27,000, N at
+    27,050, BEAM IN (145, 427) at 27,300 and ENERGIZE (62, 380) at
+    27,340, the ambassador was aboard by 27,400.
+  - From there, left parked, the base was destroyed at 38,228, which
+    lost the mission. Given back to the pilot to attack, or capped at
+    speed 0, the frigate ran into the planet within 400 frames.
+  - Given back to the pilot to orbit the planet (`-pilot 27600 -orbit
+    '#1028'`), it fired from there with the base: the Crushing Blow
+    destroyed at 34,155, the Alpha at 36,503, "Astounding Victory!" at
+    7:28, 300 prestige, the Starclaw undamaged; "Now proceed to Phase
+    II of the mission".
+  - Saved by hand after DONE: 29,703 prestige, `Uni_5BFunny2` named at
+    400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
