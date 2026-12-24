@@ -20,7 +20,6 @@ enum StateWord : uint32_t {
     kSZTest = 0,
     kSZWrite = 1,
     kSZFunc = 2,
-    kSZMax = 3,
     kSZMask = 4,
     kSAlphaTest = 5,
     kSAlphaFunc = 6,
@@ -74,6 +73,7 @@ enum PrimWord : uint32_t {
     kPKeyLow, // a blit's (kPClear 4: its pixels at kPClearColor, keyed if kPClearDepth); a depth clear's mask
     kPKeyHigh,
     kPBlitWidth,
+    kPX0, // the column its planes start from, as they do from the row kPY0
     kPrimWords,
 };
 constexpr int kAttributes = int(kValues) - 2; // diffuse, specular, a u and v per stage
@@ -444,7 +444,6 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
     w[kSZTest] = c.zTest;
     w[kSZWrite] = c.zWrite;
     w[kSZFunc] = c.zFunc;
-    w[kSZMax] = bitsOf(float(c.zMax));
     w[kSZMask] = c.zMask;
     w[kSAlphaTest] = c.alphaTest;
     w[kSAlphaFunc] = c.alphaFunc;
@@ -609,8 +608,11 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
         _spans.resize(spansAt);
         return;
     }
-    std::vector<uint32_t> w(kPrimWords, 0);
+    const size_t primAt = _prims.size();
+    _prims.resize(primAt + kPrimWords, 0);
+    uint32_t *const w = _prims.data() + primAt;
     w[kPState] = state;
+    w[kPX0] = uint32_t(x0);
     w[kPY0] = uint32_t(y0);
     w[kPRows] = uint32_t(y1 - y0 + 1);
     w[kPSpans] = spansAt;
@@ -655,7 +657,12 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
     }
     for (int k = 0; k < 8; ++k)
         w[kPFlat + uint32_t(k)] = bitsOf(attr[0][k] / a.w); // the first vertex's colours
-    // z, 1/w and the attributes as planes: f = fx x + fy y + f0.
+    // z, 1/w and the attributes as planes: f = fx x + fy y + f0, x and y
+    // from the triangle's own corner: from the screen's, a steep plane's f0
+    // is far larger than its values, and takes bits the kernel's floats need.
+    double start[3];
+    for (int i = 0; i < 3; ++i)
+        start[i] = e[i].a * x0 + e[i].b * y0 + e[i].c;
     float values[3][2 + kAttributes];
     for (int i = 0; i < 3; ++i) {
         values[i][0] = v[i]->z;
@@ -666,12 +673,11 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
     for (int k = 0; k < 2 + count; ++k) {
         const double fx = (e[0].a * values[0][k] + e[1].a * values[1][k] + e[2].a * values[2][k]) / area;
         const double fy = (e[0].b * values[0][k] + e[1].b * values[1][k] + e[2].b * values[2][k]) / area;
-        const double f0 = (e[0].c * values[0][k] + e[1].c * values[1][k] + e[2].c * values[2][k]) / area;
+        const double f0 = (start[0] * values[0][k] + start[1] * values[1][k] + start[2] * values[2][k]) / area;
         w[kPPlanes + uint32_t(k)] = bitsOf(float(fx));
         w[kPPlanes + kValues + uint32_t(k)] = bitsOf(float(fy));
         w[kPPlanes + 2 * kValues + uint32_t(k)] = bitsOf(float(f0));
     }
-    _prims.insert(_prims.end(), w.begin(), w.end());
     _bounds.push_back({x0, y0, x1, y1});
 }
 

@@ -438,12 +438,17 @@ does too.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel
-  in 32-bit floats; the software one works it out at the row's start and
-  adds its step pixel by pixel. A value right at a rounding boundary can
-  then come out a step apart: on LEGO Island's island, about 1 pixel in
-  130 of a frame is a 565 step off, scattered over textured faces.
-- **Depth** is worked out in floats, not doubles: exact for 16-bit depth
-  buffers, a little off for deeper ones.
+  in 32-bit floats, from the triangle's own corner; the software one works
+  it out at the row's start and adds its step pixel by pixel. A value right
+  at a rounding boundary can then come out a step apart: on LEGO Island's
+  island, with the planes taken from the screen's corner, about 1 pixel in
+  130 of a frame was a 565 step off, scattered over textured faces. Of 8.3
+  million pixels in Starfighter, 1 in 87 is off, by 1 or 2 of 255 but for 1
+  in 38,000, up to 107 off, where another texel is taken *(inferred)*.
+- **Depth.** For a 16-bit depth buffer the two agree. For deeper ones they
+  part by up to 203 steps of 2^-24 across Starfighter's wide triangles. The
+  kernel's is the nearer to exact: over a row of 640 pixels, adding a step
+  in floats drifts by up to about 300 such steps, and the plane is within 2.
 - **The depth buffer's memory** isn't what the GPU drew until something
   reads it, so the process's memory (and a fixed-clock run's state hash)
   differs from the software rasterizer's, with the same frames.
