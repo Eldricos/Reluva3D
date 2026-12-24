@@ -701,6 +701,63 @@ void testStates(Threads threads) {
     CHECK(h.drawn(100, 100) == 0 && h.drawn(500, 100) == 0xffffff);
 }
 
+// Targets, depth buffers and textures made where others were let go of:
+// what the GPU keeps of those isn't taken for the new ones'.
+void testRemade(Threads threads) {
+    Harness h(threads);
+    const uint32_t back = h.made(kGetBackBuffer, {0, 0});
+    const uint32_t depth = h.made(kGetDepthStencilSurface, {});
+    for (const uint32_t color : {0x112233u, 0x445566u, 0x778899u, 0xaabbccu}) {
+        const uint32_t t = h.made(kCreateTexture, {64, 64, 1, 1, kX8R8G8B8, 0});
+        CHECK(h.call(t, 15, {0, h.out}) == 0);
+        const uint32_t surface = h.cpu.read32(h.out);
+        const uint32_t own = h.made(kCreateDepthStencilSurface, {64, 64, kD16, 0});
+        CHECK(h.on(kSetRenderTarget, {surface, own}) == 0);
+        CHECK(h.on(kClear, {0, 0, 3, 0, bits(1), 0}) == 0);
+        h.quad(0, 0, 64, 64, color);
+        CHECK(h.on(kSetRenderTarget, {surface, 0}) == 0);
+        h.quad(0, 0, 32, 64, color >> 1 & 0x7f7f7f);
+        CHECK(h.on(kSetRenderTarget, {back, depth}) == 0);
+        CHECK(h.call(own, kRelease, {}) == 0);
+        const uint32_t plain = h.made(kCreateTexture, {4, 4, 1, 0, kX8R8G8B8, 0});
+        CHECK(h.call(plain, 16, {0, h.out, 0, 0}) == 0);
+        for (uint32_t i = 0; i < 16; ++i)
+            h.cpu.write32(h.cpu.read32(h.out + 4) + h.cpu.read32(h.out) * (i / 4) + 4 * (i % 4), ~color);
+        CHECK(h.call(plain, 17, {0}) == 0);
+        h.clear(0);
+        h.stage(1, 2);
+        CHECK(h.on(kSetTexture, {0, t}) == 0);
+        h.quad(-0.5f, -0.5f, 63.5f, 63.5f, 0xffffffffu);
+        CHECK(h.on(kSetTexture, {0, plain}) == 0);
+        h.quad(99.5f, -0.5f, 163.5f, 63.5f, 0xffffffffu);
+        CHECK(h.drawn(16, 32) == (color >> 1 & 0x7f7f7f) && h.drawn(48, 32) == color);
+        CHECK(h.drawn(130, 32) == (~color & 0xffffff));
+        CHECK(h.on(kSetTexture, {0, 0}) == 0);
+        h.stage(1, 3);
+        h.call(surface, kRelease, {});
+        CHECK(h.call(t, kRelease, {}) == 0 && h.call(plain, kRelease, {}) == 0);
+    }
+
+    // A depth buffer drawn with before the target was, then let go of, and
+    // the target drawn into without one.
+    const uint32_t own = h.made(kCreateDepthStencilSurface, {64, 64, kD16, 0});
+    uint32_t surfaces[2];
+    for (uint32_t &surface : surfaces) {
+        const uint32_t t = h.made(kCreateTexture, {64, 64, 1, 1, kX8R8G8B8, 0});
+        CHECK(h.call(t, 15, {0, h.out}) == 0);
+        surface = h.cpu.read32(h.out);
+        CHECK(h.on(kSetRenderTarget, {surface, own}) == 0);
+        h.state(7, 1);
+        CHECK(h.on(kClear, {0, 0, 3, 0, bits(1), 0}) == 0);
+        h.quad(0, 0, 64, 64, 0x123456);
+    }
+    CHECK(h.on(kSetRenderTarget, {surfaces[1], 0}) == 0 && h.call(own, kRelease, {}) == 0);
+    h.quad(0, 0, 32, 64, 0x654321);
+    CHECK(h.on(kCopyRects, {surfaces[1], 0, 0, back, 0}) == 0);
+    CHECK(h.on(kSetRenderTarget, {back, depth}) == 0);
+    CHECK(h.drawn(16, 32) == 0x654321 && h.drawn(48, 32) == 0x123456);
+}
+
 // Shaders' tokens (d3d8types.h).
 enum Registers : uint32_t {
     kTemp = 0,
@@ -1576,6 +1633,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"stages", onBoth<testStages>},
                                                       {"points", onBoth<testPoints>},
                                                       {"targets", onBoth<testTargets>},
+                                                      {"remade", onBoth<testRemade>},
                                                       {"states", onBoth<testStates>},
                                                       {"instructions", onBoth<testInstructions>},
                                                       {"vertexshaders", onBoth<testVertexShaders>},

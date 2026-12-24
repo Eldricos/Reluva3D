@@ -433,8 +433,8 @@ does too.
   brings back only the back buffer's drawn rows, once a frame, for the
   present: the depth buffer never comes back.
 - **Textures** go into one buffer, as ARGB words with a bit a texel for
-  the colour key, kept while their surfaces' versions don't change, and
-  started again once it's 256 MB.
+  the colour key, kept until the texture is decoded again
+  (`DecodedTexture::serial`), and started again once it's 256 MB.
 
 Deviations from the software rasterizer:
 - **The planes per pixel.** The kernel works each value out at each pixel

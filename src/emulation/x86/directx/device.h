@@ -107,6 +107,9 @@ struct DecodedTexture {
     // as 1 to 255.
     uint32_t signedChannels = 0;
     std::vector<uint64_t> versions; // each level's surface's, when decoded
+    /** Its own, and another once it's decoded again, by which a copy kept elsewhere knows it (never 0). */
+    uint64_t serial = nextSerial();
+    static uint64_t nextSerial();
     std::weak_ptr<Surface> owner;
     // The top level as scenes kept for the engine take it, made once (by
     // a draw holding the texture as it's bound, const).

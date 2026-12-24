@@ -20,6 +20,7 @@
 #include "emulation/x86/directx/gpu_raster.h"
 
 #include <algorithm>
+#include <atomic>
 #include <bit>
 #include <cmath>
 #include <condition_variable>
@@ -1166,6 +1167,11 @@ Device::~Device() {
     }
 }
 
+uint64_t DecodedTexture::nextSerial() {
+    static std::atomic<uint64_t> last = 0;
+    return ++last;
+}
+
 void Device::finishQueue() {
     if (_queue)
         _queue->finish();
@@ -2063,6 +2069,7 @@ const DecodedTexture *Device::texture(int stage) {
             it = it->second.owner.expired() ? decoded.erase(it) : std::next(it);
     DecodedTexture &fill = decoded[t.get()];
     fill.owner = t;
+    fill.serial = DecodedTexture::nextSerial();
     fill.scene.reset();
     fill.levels.clear();
     fill.versions.clear();

@@ -165,7 +165,13 @@ GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
                 flush();
             if (alive)
                 bringBack(r);
-            _gpu->destroyBuffer(r.buffer);
+            if (r.buffer)
+                _gpu->destroyBuffer(r.buffer);
+            // A later draw into the same target takes _depth without asking.
+            if (&r == _target)
+                _target = nullptr;
+            if (&r == _depth)
+                _depth = nullptr;
             _resident.erase(it);
             return resident(s);
         }
@@ -413,11 +419,11 @@ Error GpuRaster::ensureBuffer(gfx::ComputeBuffer &buffer, uint32_t &capacity, ui
 
 const GpuRaster::TextureSlot &GpuRaster::textureSlot(const DecodedTexture &t) {
     TextureSlot &slot = _textures[&t];
-    if (slot.versions == t.versions && slot.levels.size() == t.levels.size())
+    if (slot.serial == t.serial)
         return slot;
     // New, or decoded again: its levels added at the end (flush starts
     // texture memory again once it's large).
-    slot.versions = t.versions;
+    slot.serial = t.serial;
     slot.levels.clear();
     for (const DecodedTexture::Level &l : t.levels) {
         const uint32_t base = uint32_t(_texWords.size());

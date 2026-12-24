@@ -93,7 +93,7 @@ private:
     explicit GpuRaster(std::unique_ptr<gfx::Compute> compute) : _gpu(std::move(compute)) {}
     // Where a texture's levels are in texture memory, as last uploaded.
     struct TextureSlot {
-        std::vector<uint64_t> versions;
+        uint64_t serial = 0;                         // DecodedTexture's
         std::vector<std::array<uint32_t, 4>> levels; // base, key base, width, height
     };
     // A surface kept on the GPU: its memory, its copy there, and its words
