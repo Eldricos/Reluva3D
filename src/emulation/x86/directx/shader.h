@@ -152,6 +152,21 @@ public:
 
     /** Whether it's of version 1.4, whose texture instructions are other ones. */
     bool latest() const { return _minor == 4; }
+    /** An instruction as a texture stage's operation (D3DTOP) on its arguments (D3DTA). */
+    struct StageStep {
+        uint32_t op = 0;
+        std::array<uint32_t, 3> args{1, 1, 1}; // D3DTSS_COLORARG0, 1 and 2, for alpha too
+        ShaderValue constant{};                // argument kConstantArgument
+    };
+    /** The stage argument that is a constant of the stage's own (OpenGL's, which Direct3D 8 lacks). */
+    static constexpr uint32_t kConstantArgument = 6;
+    /**
+     * Texture stages, the first instruction's first, that make of every
+     * pixel what the shader does; nothing if stages can't, or it isn't
+     * known that they do. Each stage's texture is taken at coordinate set
+     * of the same number, undivided.
+     */
+    std::optional<std::vector<StageStep>> asStages(const Constants &constants) const;
     /** The coordinate sets it takes, 0 to one less than this. */
     uint32_t sets() const { return _sets; }
     /** The floats pack writes, for one vertex: an even number, 20 at most. */

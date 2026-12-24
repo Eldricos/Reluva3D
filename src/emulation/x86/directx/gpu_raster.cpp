@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 
 namespace reluva::x86::dx {
 
@@ -126,8 +127,52 @@ std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
     return r;
 }
 
+namespace {
+
+// The draw with texture stages in its pixel shader's place; nothing if they
+// can't do what it does.
+std::optional<Draw> withoutShader(const Draw &d) {
+    const PixelShader &shader = *d.program->shader;
+    const auto steps = shader.asStages(d.program->constants);
+    if (!steps)
+        return std::nullopt;
+    for (uint32_t st = 0; st < shader.stages; ++st) {
+        const DecodedTexture *t = d.bound[st];
+        if (!t || t->levels.empty() || t->faces > 1 || d.program->stages[st].projected)
+            return std::nullopt;
+    }
+    Draw out = d;
+    out.program.reset();
+    out.stages = int(std::max(steps->size(), size_t(shader.stages)));
+    out.cfg.beyond7 = false;
+    out.cfg.simpleStages = false;
+    out.cfg.colorKey = false; // a shader's textures aren't keyed
+    for (size_t st = 0; st < size_t(out.stages); ++st) {
+        // A texture past the last instruction isn't used.
+        const PixelShader::StageStep step =
+            st < steps->size() ? (*steps)[st] : PixelShader::StageStep{2, {1, 1, 1}, {}}; // SELECTARG1: CURRENT
+        Draw::StageConfig &sc = out.cfg.stage[st];
+        sc.colorOp = sc.alphaOp = step.op;
+        sc.colorArg0 = sc.alphaArg0 = step.args[0];
+        sc.colorArg1 = sc.alphaArg1 = step.args[1];
+        sc.colorArg2 = sc.alphaArg2 = step.args[2];
+        sc.constant = {step.constant[0], step.constant[1], step.constant[2], step.constant[3]};
+        sc.colorScale = sc.alphaScale = 1;
+        sc.toTemp = false;
+        if (st >= shader.stages)
+            out.bound[st] = nullptr;
+    }
+    return out;
+}
+
+} // namespace
+
 bool GpuRaster::canDraw(const Draw &d) {
     using Target = Draw::PixelConfig::Target;
+    if (d.program && !(d.cfg.blend && d.cfg.blendOp != 1)) {
+        const auto stages = withoutShader(d);
+        return stages && canDraw(*stages);
+    }
     if (!d.target || d.cfg.beyond7 || d.cfg.logicOp >= 0 || d.cfg.stipple ||
         (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
         return false;
@@ -519,6 +564,21 @@ uint32_t GpuRaster::stateRecord(const Draw &d) {
 void GpuRaster::add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles) {
     if (triangles.empty())
         return;
+    if (d.program) {
+        const std::optional<Draw> stages = withoutShader(d);
+        if (!stages)
+            return; // canDraw said so
+        // Its vertices' coordinates, four floats a set (PixelShader::pack),
+        // as the stages take them.
+        const uint32_t sets = d.program->shader->sets();
+        std::vector<std::array<ClipVertex, 3>> moved = triangles;
+        for (auto &t : moved)
+            for (ClipVertex &v : t)
+                for (uint32_t set = 1; set < sets; ++set)
+                    std::copy_n(v.tex[size_t(set) * 2], 2, v.tex[set]);
+        add(*stages, moved);
+        return;
+    }
     Resident *target = resident(d.target);
     Resident *depth = (d.cfg.zTest || d.cfg.stencil) && d.depth ? resident(d.depth) : nullptr;
     // Draws without depth go into the batch of the target's depth buffer as

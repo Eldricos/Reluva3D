@@ -390,9 +390,10 @@ software rasterizer's own rules (`dx::GpuRaster`, `directx/gpu_raster.cpp`,
 does ([glide.md](../graphics/glide.md#the-gpu-backend)), through
 `gfx::Compute` on a GPU device of its own. Where there's none, the first
 draw finds out, says so in the process's output (as it names the GPU when
-there is one), and `drawThreads` becomes `kAuto`. LEGO Island uses it unless
-its *3D Drawn By* setting is *The Processor*; `reluva-tool legoisland run -gpu`
-does too.
+there is one), and `drawThreads` becomes `kAuto`. LEGO Island and Star Wars:
+Starfighter use it unless their *3D Drawn By* setting is *The Processor*;
+`reluva-tool legoisland run -gpu` and `reluva-tool starfighter host -gpu` do
+too.
 
 - **Set-up on the CPU, as the software one does it** (`Draw::rasterize`'s
   own steps, in doubles): each triangle's pixels on each row, exactly, so
@@ -413,6 +414,14 @@ does too.
   table fog, every blend factor, and the write to a 565 or X888 target.
   Other targets, and depth buffers other than 2 or 4 bytes a pixel, are
   drawn on the CPU, after what's waiting on the GPU.
+- **Pixel shaders as texture stages** (`PixelShader::asStages`). The kernel
+  has no shaders, but a stage does what a simple instruction does: each
+  `mov`, `mul`, `add`, `sub`, `mad` and `lrp` to all of `r0` becomes a stage,
+  if it takes only `r0`, `v0`, the texture register of the stage's number
+  and one constant, unmodified. A stage holds its result to 0 to 1 and a
+  register keeps 8 either way, so only the last instruction may leave that
+  range. Every other shader is drawn on the CPU, as are cube maps, divided
+  coordinates and the rest that only Direct3D 8 has.
 - **Clears, fills and copies on the GPU too.** A device's clear, a blt's
   colour or depth fill, and a blt copy (unstretched, in the same format,
   keyed by a source colour key or not) onto a surface the GPU keeps go into
@@ -574,8 +583,12 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   buffers, streams and layouts; vertex and pixel shaders, by each
   instruction's result as a colour drawn; cube textures, each quarter of
   each face; the states Direct3D 7 hasn't got; points; render targets and
-  copies; state blocks and lights. No game has run on
-  it yet.
+  copies; state blocks and lights; which pixel shaders are drawn as texture
+  stages, and that they look the same; and surfaces and textures made where
+  others were let go of. Star Wars: Starfighter runs on it
+  ([running.md](../../engines/starfighter/systems/running.md)): one draw in
+  300 of its menus and three missions was drawn by the GPU as well, on Mesa's
+  software Vulkan, and compared.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For

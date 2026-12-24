@@ -11,6 +11,7 @@
 #include "emulation/x86/com.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/directx/shader.h"
 #include "emulation/x86/win32.h"
 #include "graphics/gpu_compute.h"
 #include "tests/support/test.h"
@@ -1260,6 +1261,72 @@ void testPixelTextures(Threads threads) {
     CHECK(h.on(kDeletePixelShader, {under}) == 0);
 }
 
+// Pixel shaders the GPU draws as texture stages: which they are, and that
+// they draw the same.
+void testShaderStages(Threads threads) {
+    using x86::dx::PixelShader;
+    ShaderHarness h(threads);
+    const uint32_t r0 = to(kTemp, 0);
+    const uint32_t was = of(kTemp, 0);
+    const uint32_t v0 = of(kInput, 0);
+    const uint32_t t0 = of(kTexture, 0);
+    const uint32_t t1 = of(kTexture, 1);
+    const uint32_t c0 = of(kConst, 0);
+    const uint32_t c1 = of(kConst, 1); // less than 0
+    const std::vector<uint32_t> tex{66, to(kTexture, 0), 66, to(kTexture, 1)};
+    PixelShader::Constants constants{};
+    constants[0] = {0.25f, 0.5f, 0.125f, 0.5f};
+    constants[1] = {-0.25f, 0, 0, 0};
+    const auto steps = [&](uint32_t minor, const std::vector<uint32_t> &code) {
+        const auto shader =
+            PixelShader::read(h.cpu, h.words(joined(joined({0xffff0100u | minor}, joined(tex, code)), {kFunctionEnd})));
+        CHECK(shader);
+        const auto stages = shader->asStages(constants);
+        return stages ? stages->size() : 0;
+    };
+    const uint32_t saturated = r0 | 1 << 20;
+    CHECK(steps(1, {5, r0, v0, t0, 2, r0, was, c0}) == 2); // Starfighter's menus'
+    CHECK(steps(1, {5, r0, v0, t0, 2, r0, was, c1}) == 2);
+    CHECK(steps(1, {4, r0, v0, t0, c0}) == 1);
+    CHECK(steps(1, {1, r0, t0, 5, r0, was, t1, 18, r0, c0, was, v0}) == 3);
+    CHECK(steps(1, {2, saturated, v0, t0, 5, r0, was, t1}) == 2);
+    // Held to 0 to 1 only at a stage.
+    CHECK(steps(1, {2, r0, v0, t0, 5, r0, was, c0}) == 0);
+    CHECK(steps(1, {5, r0, v0, c1, 2, r0, was, t1}) == 0);
+    CHECK(steps(1, {5, r0, v0, t1}) == 0);                               // another stage's texture
+    CHECK(steps(1, {5, r0, c0, c1}) == 0);                               // two constants
+    CHECK(steps(1, {5, r0, v0, of(kInput, 1)}) == 0);                    // the specular colour
+    CHECK(steps(1, {1, r0, was}) == 0);                                  // nothing written yet
+    CHECK(steps(1, {5, r0, v0, of(kTexture, 0, kW)}) == 0);              // a swizzle
+    CHECK(steps(1, {1, r0, of(kTexture, 0, kAsIs, kNegated)}) == 0);     // a modifier
+    CHECK(steps(1, {5, to(kTemp, 0, 7), v0, t0}) == 0);                  // some channels
+    CHECK(steps(1, {1, to(kTemp, 1), t0, 1, r0, of(kTemp, 1)}) == 0);    // another register
+    CHECK(steps(1, {1, r0, t0, 1 | kPaired, to(kTemp, 0, 8), v0}) == 0); // a pair
+    CHECK(steps(1, {8, r0, v0, t0}) == 0 && steps(1, {}) == 0);          // dp3; nothing to r0
+
+    const uint32_t first =
+        h.texture(1, 1, 1, kA8R8G8B8, [&](uint32_t at, uint32_t) { h.cpu.write32(at, 0xff4080c0u); });
+    const uint32_t second = h.texture(16, 16, 1, kX8R8G8B8, [&](uint32_t at, uint32_t pitch) {
+        for (uint32_t y = 0; y < 16; ++y)
+            for (uint32_t x = 0; x < 16; ++x)
+                h.cpu.write32(at + y * pitch + 4 * x, x << 20 | y << 12 | 0x80);
+    });
+    CHECK(h.on(kSetTexture, {0, first}) == 0 && h.on(kSetTexture, {1, second}) == 0);
+    h.constant(0, {0.25f, 0.5f, 0.125f, 0.5f}, kSetPixelShaderConstant);
+    h.constant(1, {-0.25f, 0, 0, 0}, kSetPixelShaderConstant);
+    const std::vector<Four> sets{{0, 0, 0, 1}, {0.3f, 0.6f, 0, 1}}; // the second's texel: 0x409080
+    const auto drawn = [&](const std::vector<uint32_t> &code) { return h.shaded(1, joined(tex, code), sets); };
+    CHECK(near(drawn({5, r0, v0, t0, 2, r0, was, c0}), 0x80ffe0));
+    CHECK(near(drawn({5, r0, v0, t0, 3, r0, was, c0}), 0x0000a0));
+    CHECK(near(drawn({5, r0, v0, t0, 2, r0, was, c1}), 0x0080c0));
+    CHECK(near(drawn({4, r0, v0, t0, c0}), 0x80ffe0));
+    CHECK(near(drawn({1, r0, t0, 5, r0, was, t1}), 0x104860));
+    CHECK(near(drawn({1, r0, t0, 18, r0, c0, was, t1}), 0x408888));
+    // A stage with no texture is black to a shader, white to a stage.
+    CHECK(h.on(kSetTexture, {0, 0}) == 0);
+    CHECK(near(drawn({5, r0, v0, t0, 2, r0, was, c0}), 0x408020));
+}
+
 // Version 1.4's own: coordinates to any stage, and lookups by what's worked out.
 void testPixelVersion14(Threads threads) {
     ShaderHarness h(threads);
@@ -1640,6 +1707,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"shaderobjects", onBoth<testShaderObjects>},
                                                       {"pixelarithmetic", onBoth<testPixelArithmetic>},
                                                       {"pixeltextures", onBoth<testPixelTextures>},
+                                                      {"shaderstages", onBoth<testShaderStages>},
                                                       {"pixelversion14", onBoth<testPixelVersion14>},
                                                       {"pixelshaders", onBoth<testPixelShaders>},
                                                       {"cubes", onBoth<testCubes>},

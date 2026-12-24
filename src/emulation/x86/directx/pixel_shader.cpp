@@ -320,6 +320,84 @@ void PixelShader::pack(const std::array<ShaderValue, 8> &coordinates, float spec
         *out = 0;
 }
 
+// A stage's result is held to 0 to 1 and a register's isn't, so only the
+// last instruction may make anything outside that.
+std::optional<std::vector<PixelShader::StageStep>> PixelShader::asStages(const Constants &constants) const {
+    constexpr uint32_t kDiffuse = 0;
+    constexpr uint32_t kCurrent = 1;
+    constexpr uint32_t kSampled = 2;
+    std::vector<StageStep> steps;
+    std::array<bool, 4> loaded{};
+    bool within = true; // what r0 holds is from 0 to 1
+    if (latest())
+        return std::nullopt;
+    for (const Instruction &in : _instructions) {
+        if (in.op == kTex && steps.empty()) {
+            loaded[in.to.index] = true;
+            continue;
+        }
+        const uint32_t stage = uint32_t(steps.size());
+        if (!within || stage >= 8 || in.paired || in.to.file != kTemp || in.to.index != 0 || in.to.mask != 0xf ||
+            in.to.shift || onTextures(in.op))
+            return std::nullopt;
+        StageStep step;
+        std::optional<uint32_t> constant; // a stage has one
+        const uint32_t sources = sourcesOf(in.op, _minor).value_or(0);
+        std::array<uint32_t, 3> args{kCurrent, kCurrent, kCurrent};
+        for (uint32_t i = 0; i < sources; ++i) {
+            const ShaderSource &s = in.from[i];
+            if (s.modifier != kNone || s.swizzle != std::array<uint8_t, 4>{0, 1, 2, 3})
+                return std::nullopt;
+            if (s.file == kInput && s.index == 0) {
+                args[i] = kDiffuse;
+            } else if (s.file == kTemp && s.index == 0 && stage) {
+                args[i] = kCurrent;
+            } else if (s.file == kTexture && s.index == stage && loaded[stage]) {
+                args[i] = kSampled;
+            } else if (s.file == kConst && constant.value_or(s.index) == s.index) {
+                args[i] = kConstantArgument;
+                for (size_t k = 0; k < 4; ++k) {
+                    step.constant[k] = limited(constants[s.index][k], 1);
+                    within = within && step.constant[k] >= 0;
+                }
+                constant = s.index;
+            } else {
+                return std::nullopt;
+            }
+        }
+        switch (in.op) {
+        case kMov:
+            step.op = 2; // SELECTARG1
+            step.args = {kCurrent, args[0], kCurrent};
+            break;
+        case kMul:
+            step.op = 4; // MODULATE
+            step.args = {kCurrent, args[0], args[1]};
+            break;
+        case kAdd:
+        case kSub:
+            step.op = in.op == kAdd ? 7 : 10; // ADD, SUBTRACT
+            step.args = {kCurrent, args[0], args[1]};
+            within = in.to.saturate;
+            break;
+        case kMad:
+            step.op = 25; // MULTIPLYADD, whose argument 0 is added
+            step.args = {args[2], args[0], args[1]};
+            within = in.to.saturate;
+            break;
+        case kLrp:
+            step.op = 26; // LERP, by argument 0
+            step.args = args;
+            break;
+        default:
+            return std::nullopt;
+        }
+        within = within || in.to.saturate;
+        steps.push_back(step);
+    }
+    return steps.empty() ? std::nullopt : std::optional(steps);
+}
+
 ShaderValue PixelShader::coordinates(const float *packed, uint32_t set) const {
     const float *t = packed + size_t(set) * _parts;
     if (!latest())
