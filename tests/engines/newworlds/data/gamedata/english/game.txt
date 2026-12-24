@@ -1,0 +1,32 @@
+game: 22f3bb41b3495752 | 31 points, 2058 frames: 143689659d6f4abc
+  F1-briefing 42 ca0a5896aa0ac5fc
+  F1-play 163 c77b0074828b80c1
+  F1-panels 195 bec966ee788d1203
+  F1-tricorder 199 d65257d0c3adcdd6
+  F1-mid 315 a0684579f8d8fee2
+  F1-end 00 412 1ca5402b33c618fe
+  K2-briefing 454 5fcb23c94eb46df1
+  K2-play 555 49a55ffb1262d22c
+  K2-panels 587 84b3888de66dc6ad
+  K2-tricorder 591 14b9722b6c60a95f
+  K2-mid 710 ea383675f87a5314
+  K2-end 00 831 a1ca4b29c4715871
+  R8-briefing 873 3df1e35d1a73aa15
+  R8-play 979 5da969d1c72c0cbe
+  R8-panels 1011 8cccbc44e1ce71a8
+  R8-tricorder 1015 20fbd264602919e4
+  R8-mid 1130 ae4626d033e73631
+  R8-end 00 1229 cb8fb79640e910ff
+  J1-briefing 1271 628a9a63a62ce00e
+  J1-play 1377 4de3bfb43f3007ec
+  J1-panels 1409 3691793fea8918a1
+  J1-tricorder 1413 a9549c318d225db4
+  J1-mid 1533 5c46ff4d99269194
+  J1-end 00 1649 545b62067e2d5251
+  C4-briefing 1691 fd29934ac76d3dcd
+  C4-play 1757 e8ee913b551adb35
+  C4-panels 1789 675137cf98803182
+  C4-tricorder 1793 adf20fdfd81c789d
+  C4-mid 1947 36a43ded2d0e1666
+  C4-end 00 2057 307c47cd2d1fb5a7
+  done 2058 143689659d6f4abc

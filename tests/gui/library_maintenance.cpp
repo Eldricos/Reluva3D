@@ -259,7 +259,7 @@ void testMetadata(const fs::path &) {
     CHECK(metadata::invalidRecords().empty());
     CHECK(metadata::lookup("testbed", "testbed").at("compatibility") == "diagnostic");
     CHECK(metadata::lookup("testbed", "").at("title") == "Reluva Testbed");
-    CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "viewer_only");
+    CHECK(metadata::lookup("newworlds", "newworlds").at("compatibility") == "partial");
     // Every game's known-issues page is in the repository.
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
@@ -403,9 +403,10 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
-        // Viewer-only or a diagnostic: nothing to say of the game's own.
-        {"newworlds", "newworlds", Group::kUnreviewed},
+        // Game Options holds the volumes and the screen size, no keys.
+        {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())

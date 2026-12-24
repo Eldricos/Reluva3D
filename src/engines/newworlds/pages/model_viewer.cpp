@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "engines/newworlds/render/view3d.h"
 #include "common/maths.h"
-#include "engines/newworlds/soft3d.h"
 #include "engines/newworlds/pages/viewers.h"
 
 #include <algorithm>
@@ -40,7 +40,7 @@ constexpr uint8_t kPartColours[8][3] = {
 } // namespace
 
 ModelViewer::ModelViewer(System &sys, Surface &screen, const Archives &archives)
-    : _sys(sys), _screen(screen), _archives(archives), _metamodels(archives) {
+    : _sys(sys), _screen(screen), _archives(archives), _modelDescriptions(archives) {
     for (size_t a = 0; a < _archives.size(); ++a) {
         const auto &entries = _archives[a]->entries();
         for (size_t i = 0; i < entries.size(); ++i)
@@ -106,7 +106,7 @@ void ModelViewer::show(int index) {
     if (!_status.empty())
         _model = GeoModel{};
     loadTextures(cat.entries()[ref.entry].name);
-    loadMetamodel(cat.entries()[ref.entry].name);
+    loadModelDescription(cat.entries()[ref.entry].name);
     _selectedPoint = -1;
 
     // Frame the model: centre of its bounding box, distance to the farthest vertex.
@@ -136,9 +136,9 @@ void ModelViewer::show(int index) {
     updateTitle();
 }
 
-void ModelViewer::loadMetamodel(const std::string &modelName) {
-    _hasMdl = _metamodels.find(modelName, _mdl);
-    _animations = _hasMdl ? _metamodels.animations(modelName, _mdl) : std::vector<Animation>{};
+void ModelViewer::loadModelDescription(const std::string &modelName) {
+    _hasMdl = _modelDescriptions.find(modelName, _mdl);
+    _animations = _hasMdl ? _modelDescriptions.animations(modelName, _mdl) : std::vector<Animation>{};
     _turret = _hasMdl && hasTurret(_mdl);
     _animation = -1;
     _animFrame = 0;
@@ -323,7 +323,7 @@ void ModelViewer::update(uint64_t nowMs) {
 }
 
 void ModelViewer::updateTitle() {
-    std::string title = std::string("New Worlds models [") + kFilterNames[_filter] + "] ";
+    std::string title = std::string("New Worlds Models [") + kFilterNames[_filter] + "] ";
     if (_visible.empty()) {
         _sys.setWindowTitle(title + _status + " (Tab: Textures)");
         return;
@@ -486,7 +486,7 @@ void ModelViewer::render() {
                 poly[i].s = tex ? 0.45f + 0.55f * d : 0.3f + 0.7f * d;
             }
 
-            poly = clipNear(poly, cam.nearZ);
+            clipNearInPlace(poly, cam.nearZ);
             if (poly.size() < 3)
                 continue;
             projected.clear();

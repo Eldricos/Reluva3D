@@ -1,0 +1,125 @@
+# The Star Trek: New Worlds engine (src/engines/newworlds/), brought in with a
+# flat layout, in the standard engine layout (docs/ADDING_AN_ENGINE.md, "Code
+# layout"). For branches made before:
+#     python3 tools/relocate.py tools/relocations/2026-12-newworlds-engine.txt
+# Left at the top: newworlds.cpp (the MetaEngine), metadata/ and tools/.
+
+# formats/: reading the game's files (archives, strings, textures, models,
+# maps, the executable's tables, game.ini) and the file helpers
+src/engines/newworlds/cat_archive.cpp           src/engines/newworlds/formats/cat_archive.cpp
+src/engines/newworlds/cat_archive.h             src/engines/newworlds/formats/cat_archive.h
+src/engines/newworlds/string_table.cpp          src/engines/newworlds/formats/string_table.cpp
+src/engines/newworlds/string_table.h            src/engines/newworlds/formats/string_table.h
+src/engines/newworlds/texture.cpp               src/engines/newworlds/formats/texture.cpp
+src/engines/newworlds/texture.h                 src/engines/newworlds/formats/texture.h
+src/engines/newworlds/geo.cpp                   src/engines/newworlds/formats/geo.cpp
+src/engines/newworlds/geo.h                     src/engines/newworlds/formats/geo.h
+src/engines/newworlds/gmf.cpp                   src/engines/newworlds/formats/gmf.cpp
+src/engines/newworlds/gmf.h                     src/engines/newworlds/formats/gmf.h
+src/engines/newworlds/mdl.cpp                   src/engines/newworlds/formats/mdl.cpp
+src/engines/newworlds/mdl.h                     src/engines/newworlds/formats/mdl.h
+src/engines/newworlds/arf.cpp                   src/engines/newworlds/formats/arf.cpp
+src/engines/newworlds/arf.h                     src/engines/newworlds/formats/arf.h
+src/engines/newworlds/fif.cpp                   src/engines/newworlds/formats/fif.cpp
+src/engines/newworlds/fif.h                     src/engines/newworlds/formats/fif.h
+src/engines/newworlds/levels.cpp                src/engines/newworlds/formats/levels.cpp
+src/engines/newworlds/levels.h                  src/engines/newworlds/formats/levels.h
+src/engines/newworlds/bytes.h                   src/engines/newworlds/formats/bytes.h
+src/engines/newworlds/exe_image.cpp             src/engines/newworlds/formats/exe_image.cpp
+src/engines/newworlds/exe_image.h               src/engines/newworlds/formats/exe_image.h
+src/engines/newworlds/x86_calls.cpp             src/engines/newworlds/formats/x86_calls.cpp
+src/engines/newworlds/x86_calls.h               src/engines/newworlds/formats/x86_calls.h
+src/engines/newworlds/exe_tables.cpp            src/engines/newworlds/formats/exe_tables.cpp
+src/engines/newworlds/exe_tables.h              src/engines/newworlds/formats/exe_tables.h
+src/engines/newworlds/campaign.cpp              src/engines/newworlds/formats/campaign.cpp
+src/engines/newworlds/campaign.h                src/engines/newworlds/formats/campaign.h
+src/engines/newworlds/paths.h                   src/engines/newworlds/formats/paths.h
+
+# game/: the game's logic and state, and the mission scripts
+src/engines/newworlds/world.cpp                 src/engines/newworlds/game/world.cpp
+src/engines/newworlds/world.h                   src/engines/newworlds/game/world.h
+src/engines/newworlds/economy.cpp               src/engines/newworlds/game/economy.cpp
+src/engines/newworlds/economy.h                 src/engines/newworlds/game/economy.h
+src/engines/newworlds/colony.cpp                src/engines/newworlds/game/colony.cpp
+src/engines/newworlds/colony.h                  src/engines/newworlds/game/colony.h
+src/engines/newworlds/ai_data.cpp               src/engines/newworlds/game/ai_data.cpp
+src/engines/newworlds/ai_data.h                 src/engines/newworlds/game/ai_data.h
+src/engines/newworlds/ai_sides.cpp              src/engines/newworlds/game/ai_sides.cpp
+src/engines/newworlds/ai_sides.h                src/engines/newworlds/game/ai_sides.h
+src/engines/newworlds/field_work.cpp            src/engines/newworlds/game/field_work.cpp
+src/engines/newworlds/field_work.h              src/engines/newworlds/game/field_work.h
+src/engines/newworlds/research.cpp              src/engines/newworlds/game/research.cpp
+src/engines/newworlds/research.h                src/engines/newworlds/game/research.h
+src/engines/newworlds/repairs.cpp               src/engines/newworlds/game/repairs.cpp
+src/engines/newworlds/repairs.h                 src/engines/newworlds/game/repairs.h
+src/engines/newworlds/fog.cpp                   src/engines/newworlds/game/fog.cpp
+src/engines/newworlds/fog.h                     src/engines/newworlds/game/fog.h
+src/engines/newworlds/script_effects.cpp        src/engines/newworlds/game/script_effects.cpp
+src/engines/newworlds/script_effects.h          src/engines/newworlds/game/script_effects.h
+src/engines/newworlds/placement.cpp             src/engines/newworlds/game/placement.cpp
+src/engines/newworlds/placement.h               src/engines/newworlds/game/placement.h
+src/engines/newworlds/ground.cpp                src/engines/newworlds/game/ground.cpp
+src/engines/newworlds/ground.h                  src/engines/newworlds/game/ground.h
+src/engines/newworlds/mission_sim.cpp           src/engines/newworlds/game/mission_sim.cpp
+src/engines/newworlds/mission_sim.h             src/engines/newworlds/game/mission_sim.h
+src/engines/newworlds/mission_script.cpp        src/engines/newworlds/game/mission_script.cpp
+src/engines/newworlds/mission_script.h          src/engines/newworlds/game/mission_script.h
+src/engines/newworlds/mission_scripts.cpp       src/engines/newworlds/game/mission_scripts.cpp
+src/engines/newworlds/start_data.cpp            src/engines/newworlds/game/start_data.cpp
+src/engines/newworlds/start_data.h              src/engines/newworlds/game/start_data.h
+src/engines/newworlds/selection_sets.cpp        src/engines/newworlds/game/selection_sets.cpp
+src/engines/newworlds/selection_sets.h          src/engines/newworlds/game/selection_sets.h
+src/engines/newworlds/briefing.cpp              src/engines/newworlds/game/briefing.cpp
+src/engines/newworlds/briefing.h                src/engines/newworlds/game/briefing.h
+src/engines/newworlds/briefing_data.cpp         src/engines/newworlds/game/briefing_data.cpp
+src/engines/newworlds/briefing_data.h           src/engines/newworlds/game/briefing_data.h
+src/engines/newworlds/planet_data.cpp           src/engines/newworlds/game/planet_data.cpp
+src/engines/newworlds/planet_data.h             src/engines/newworlds/game/planet_data.h
+src/engines/newworlds/model_pose.cpp            src/engines/newworlds/game/model_pose.cpp
+src/engines/newworlds/model_pose.h              src/engines/newworlds/game/model_pose.h
+src/engines/newworlds/savestate.cpp             src/engines/newworlds/game/savestate.cpp
+src/engines/newworlds/savestate.h               src/engines/newworlds/game/savestate.h
+src/engines/newworlds/scripts/                  src/engines/newworlds/game/scripts/
+
+# render/: drawing models, ground, star systems and movies
+src/engines/newworlds/rasterizer.h              src/engines/newworlds/render/rasterizer.h
+src/engines/newworlds/view3d.h                  src/engines/newworlds/render/view3d.h
+src/engines/newworlds/model_render.cpp          src/engines/newworlds/render/model_render.cpp
+src/engines/newworlds/model_render.h            src/engines/newworlds/render/model_render.h
+src/engines/newworlds/model_textures.cpp        src/engines/newworlds/render/model_textures.cpp
+src/engines/newworlds/model_textures.h          src/engines/newworlds/render/model_textures.h
+src/engines/newworlds/ground_textures.cpp       src/engines/newworlds/render/ground_textures.cpp
+src/engines/newworlds/ground_textures.h         src/engines/newworlds/render/ground_textures.h
+src/engines/newworlds/star_system.cpp           src/engines/newworlds/render/star_system.cpp
+src/engines/newworlds/star_system.h             src/engines/newworlds/render/star_system.h
+src/engines/newworlds/movie_player.cpp          src/engines/newworlds/render/movie_player.cpp
+src/engines/newworlds/movie_player.h            src/engines/newworlds/render/movie_player.h
+
+# ui/: the front end, the in-game screens and the mission's HUD, input and flow
+src/engines/newworlds/front_end.cpp             src/engines/newworlds/ui/front_end.cpp
+src/engines/newworlds/front_end.h               src/engines/newworlds/ui/front_end.h
+src/engines/newworlds/game_ui.cpp               src/engines/newworlds/ui/game_ui.cpp
+src/engines/newworlds/game_ui.h                 src/engines/newworlds/ui/game_ui.h
+src/engines/newworlds/cursors.cpp               src/engines/newworlds/ui/cursors.cpp
+src/engines/newworlds/cursors.h                 src/engines/newworlds/ui/cursors.h
+src/engines/newworlds/mission_hud.cpp           src/engines/newworlds/ui/mission_hud.cpp
+src/engines/newworlds/mission_input.cpp         src/engines/newworlds/ui/mission_input.cpp
+src/engines/newworlds/mission_briefing.cpp      src/engines/newworlds/ui/mission_briefing.cpp
+src/engines/newworlds/mission_flow.cpp          src/engines/newworlds/ui/mission_flow.cpp
+src/engines/newworlds/mission_play.cpp          src/engines/newworlds/ui/mission_play.cpp
+src/engines/newworlds/mission_audio.cpp         src/engines/newworlds/ui/mission_audio.cpp
+src/engines/newworlds/mission_surface.h         src/engines/newworlds/ui/mission_surface.h
+src/engines/newworlds/mission_ui.h              src/engines/newworlds/ui/mission_ui.h
+src/engines/newworlds/game_folder.cpp           src/engines/newworlds/ui/game_folder.cpp
+src/engines/newworlds/game_folder.h             src/engines/newworlds/ui/game_folder.h
+
+# pages/: the data viewer's pages (the map and mission pages' play code
+# later split out of them: render/world_view.cpp, ui/mission.cpp)
+src/engines/newworlds/map_viewer.cpp            src/engines/newworlds/pages/map_viewer.cpp
+src/engines/newworlds/mission_viewer.cpp        src/engines/newworlds/pages/mission_viewer.cpp
+src/engines/newworlds/viewers.h                 src/engines/newworlds/pages/viewers.h
+src/engines/newworlds/model_viewer.cpp          src/engines/newworlds/pages/model_viewer.cpp
+src/engines/newworlds/texture_viewer.cpp        src/engines/newworlds/pages/texture_viewer.cpp
+src/engines/newworlds/sound_viewer.cpp          src/engines/newworlds/pages/sound_viewer.cpp
+src/engines/newworlds/string_viewer.cpp         src/engines/newworlds/pages/string_viewer.cpp
+src/engines/newworlds/font_viewer.cpp           src/engines/newworlds/pages/font_viewer.cpp

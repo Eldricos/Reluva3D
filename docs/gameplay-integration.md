@@ -262,9 +262,8 @@ also exposes the Controls screen's 14 away and 17 starship actions, with
 the game's defaults; overrides move an action's keys in play's copy of the
 key map, controller inputs arrive as the same actions, and native
 synchronization keeps settings.ini's maps and the launcher in step
-(docs/engines/stgenerations/formats/menu.md). New Worlds remains excluded
-because its Engine::run reports that it is not playable, and testbed
-is not a game target. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
+(docs/engines/stgenerations/formats/menu.md). New Worlds has Game
+Controls for its keys, mouse buttons and wheel (commit e041387e); testbed is not a game target. None of these adapters has been compiled or exercised yet. Keep that capability false until its consumer and native
 defaults have been verified. Hosted engines should adapt their emulated
 input interface, rather than injecting arbitrary key events globally.
 
@@ -1346,9 +1345,10 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
+| New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1595,8 +1595,10 @@ progress. No verified direct resume entry point was found for those engines.
 Sith runs the retail executable and has a configurable command line, but a
 verified saved-game startup argument and compatible save validation are
 still needed. Birth of the Federation can read save summaries but its
-playable load path is explicitly unimplemented. New Worlds is viewer-only
-and Testbed has no game state. These engines keep resume disabled rather
+playable load path is explicitly unimplemented. New Worlds has no saved
+games at all (the player confirmed the original has none): a mission is
+played from its start and `game.ini` keeps only each race's progress, so it
+offers no resume and says why. Testbed has no game state. These engines keep resume disabled rather
 than offering a button that only opens their normal menu.
 
 The launcher caches discovery for the selected target for ten seconds and
@@ -1683,8 +1685,8 @@ audio, offline network exclusion and both retail games.
 Manual pause applicability review is complete for the 13 engines. Birth of
 the Federation supports suspension in its currently implemented local menus
 only (strategy gameplay and multiplayer are not implemented). Testbed
-exposes pause for clock, rendering and audio diagnostics. New Worlds remains
-viewer-only and does not advertise gameplay pause. The cooperative gate now
+exposes pause for clock, rendering and audio diagnostics. New Worlds
+supports manual pause in play: time, sound and held keys stop with it. The cooperative gate now
 waits for the previous thaw before acknowledging a new request, and tests
 exercise twenty consecutive cycles, repeated requests and close while parked.
 SDL reports a failed handshake in the window title for three seconds and
@@ -1721,7 +1723,8 @@ Generations preserves original one-animation-frame-per-tick punch behavior,
 with zero-duration and elapsed-counter overflow guards. These four engines
 show explanations for unavailable shared FPS caps instead of adding a
 second limiter. Harbinger's 50 FPS boundary is now selectable. New Worlds
-is viewer-only. The original default timing and network restrictions remain.
+allows 30–60: play moves in fixed 50 ms ticks, the camera too, whatever
+the frame rate. The original default timing and network restrictions remain.
 
 Compiled game metadata is now parsed by a shared validator. Duplicate keys,
 malformed sections and missing required descriptive fields are rejected.
@@ -1729,8 +1732,8 @@ Tests cover all compiled records, regional aliases and malformed inputs.
 Unknown historical values remain blank rather than inferred.
 
 Metadata distinguishes viewer-only engines and diagnostic utilities from
-retail gameplay. New Worlds cannot launch through the normal player;
-experimental missions remain accessible through its optional viewer build.
+retail gameplay. New Worlds launches through the normal player into its
+front end (partial: no multiplayer yet); its data viewer is still there.
 Testbed has its own non-retail record. Original features and current engine
 capabilities have separate sections, including action remapping and FPS
 restrictions. Player-count syntax is validated, but unknown historical
@@ -1774,7 +1777,7 @@ remains open.
 | Clue / Cluedo | Yes | Local sessions | 30–60 |
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
-| New Worlds | No | No | No |
+| New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "graphics/font.h"
+#include "engines/newworlds/formats/paths.h"
 #include "common/text.h"
 #include "engines/newworlds/pages/viewers.h"
 
@@ -274,9 +275,9 @@ void StringViewer::updateTitle() {
     if (_tables.empty())
         return;
     const EntryRef &ref = _tables[size_t(_current)];
-    std::string title = "New Worlds strings " + std::to_string(_current + 1) + "/" + std::to_string(_tables.size()) +
+    std::string title = "New Worlds Strings " + std::to_string(_current + 1) + "/" + std::to_string(_tables.size()) +
                         ": " + _archives[ref.archive]->entries()[ref.entry].name + " in " +
-                        _archives[ref.archive]->path().filename().string() + " (";
+                        fs::toUtf8(_archives[ref.archive]->path().filename()) + " (";
     if (!_status.empty()) {
         title += _status + ")";
     } else {
