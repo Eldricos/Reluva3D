@@ -6,6 +6,9 @@ Murder on the Orient Express and Latin-script languages, as the owner
 chose on 2026-12-23. Other scripts, other games and subtitles drawn over
 a game come after it works there.
 
+Status: the first phase (T1 to T7, Orient Express in Latin-script
+languages) accepted by the owner on 2026-12-24.
+
 ## What it is
 
 A player chooses a language for a game, and a translation pack
@@ -341,7 +344,7 @@ nor can the mod that runs as the game.
 ### The plan
 
 The rounds of the first phase, each tested with synthetic data, then the
-real game:
+real game; all done, and the phase accepted on 2026-12-24:
 
 1. **T1, audit** (done: [Sources and checks](#sources-and-checks)).
 2. **T2, the pack** (done: [A translation pack](#a-translation-pack)): a translation pack as a kind of mod, with a
@@ -391,6 +394,7 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | An out-of-date line isn't shown | Its English changed, so what it says may be wrong; the game's English is the safer thing to show until the translator looks |
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
 | 2026-12-24 | A pack's font is one of the game's by file name, not a new row of `fonts.txt` | Every row names Calisto MT, Arial or Arial Narrow: a file of that name takes the font's place everywhere it's used, with no table changed |
+| 2026-12-24 | The first phase (T1 to T7) accepted | Orient Express shows a pack's text in Latin-script languages, played through to the credits with one |
 | 2026-12-24 | A print card's Flipped Description isn't a line | It names the card it matches, which the magnifier compares: translated, the card never matches and act 6b can't end |
 | 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
