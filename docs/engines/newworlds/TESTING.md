@@ -61,14 +61,14 @@ gamedata/english/, one per step:
   one compiler and build type, since drawing uses floating point;
   `--shots` and `--log` help find where two builds part.
 
-The records aren't made yet. The first run with the game's files makes
-them:
+The records were made with the English retail install. After a change
+that alters them on purpose, make them again and review the diff:
 
 ```sh
 RELUVA_NEWWORLDS=/path/to/game RELUVA_GAMEDATA_UPDATE=1 ctest --test-dir build -R newworlds.gamedata --output-on-failure
 ```
 
-Review and commit them; after that, `ctest --test-dir build -L gamedata
+Otherwise, `ctest --test-dir build -L gamedata
 -R newworlds` checks against them. Nothing is written into the install.
 
 ### What the automated checks don't cover
@@ -100,4 +100,5 @@ Review and commit them; after that, `ctest --test-dir build -L gamedata
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-24 | English retail (STNW.exe of 17 Aug 2000) | Linux, headless | The game-files test made and run against its records: detection and Verify Game Files, all 24 archives, 969 models, the exe tables (224, no differences), `play-check -r` for 600 s of every mission and side (all 59 savestates the same at the end; one unit held up in F1, F3 and J4 each, as before the move), and `game-run` over F1, K2, R8, J1 and C4 |
 | 2026-12-04 | English retail (STNW.exe of 17 Aug 2000) | Linux, headless | `play-check -r` over every mission and side, 600 s and 900 s ([research/traces-2026-11-29-to-12-04.md](research/traces-2026-11-29-to-12-04.md)) |
