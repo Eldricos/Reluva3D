@@ -112,14 +112,12 @@ under 40 headings) and 39 of the interface. Each kind was filled with a
 translation and read back from its cell (`awe.unit.translation`,
 *attwn*), and the whole made up and held up to the install (the
 *translation* step). Played with a made-up translation of every line
-(2026-12-24): the route search's first 2,109 actions, from New Game to
-the radio in act 10B, said 1,401 lines, every one the pack's, and
-played as they do in English (the same scenes, the same 248.3 minutes
-of game time); a line seen in the dialogue box, its Extended-A letters
-drawn. The rest of the way, the projector and the credits, waits for
-the search, which on this day went round the projector for hours
-without the last film; the *translation-play* step is the check once
-there is a route. Shots of the journal and the inventory are T14's.
+(2026-12-24, the *translation-play* step): a route of 2,103 actions from
+New Game to the credits said 1,398 lines, every one the pack's; the
+search's first 2,109 actions played as they do in English (the same
+scenes, the same 248.3 minutes of game time); a line seen in the
+dialogue box, its Extended-A letters drawn. Shots of the journal and
+the inventory are T14's.
 
 Its fonts are the code's own list, not a `fonts.txt` (`attwn.cpp`).
 Since T9 they compose a missing letter and draw what they can't in
@@ -518,10 +516,8 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8 done 2026-12-24; T9's
-text and fonts done 2026-12-24, its play to the credits with a made-up
-translation waiting for the route ([And Then There Were
-None](#and-then-there-were-none)).
+Reluva draws, still in Latin-script languages. T8 and T9 done
+2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -552,7 +548,7 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
    accented letters (`é` less `e`) or its ASCII marks (`` ` ' ^ ~ " , ``),
    in the font's colours; a pack may bring a font file in the game's
    place, as T6.
-9. **T9, And Then There Were None** ([And Then There Were
+9. **T9, And Then There Were None** (done: [And Then There Were
    None](#and-then-there-were-none)). Its tables under `Dialogue/` and
    `Text/`, keyed as Orient Express's. With no Translation columns, a
    pack's line written into the column shown (*Line*, *In-game Item

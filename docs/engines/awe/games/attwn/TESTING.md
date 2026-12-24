@@ -96,7 +96,12 @@ its lines go by. The search gives up a scene with nothing to click but
 the inventory (a conversation's close-up), and a state with the player
 hidden once all is over; and it counts
 something newly clickable as new (the projector's bulb shows once the
-drawers above it are shut).
+drawers above it are shut). It doesn't see the screen in
+`screeningroom03` as something to do: once it is raised, the search
+may reach the projector with it up and never end, as the last film
+plays only with the screen down. Then the search's route, finished by
+hand (the screen lowered, the switch), is the route the other steps
+need.
 
 ### What the automated checks don't cover
 
@@ -189,7 +194,7 @@ show is in [Last checked](#last-checked).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 24 December 2026 | English (retail, two CDs) | Linux | A translation (T9, [translation.md](../../../../common/translation.md#and-then-there-were-none)): the `translation` step recorded and passed (2,379 lines); a made-up translation held up to the game, 0 problems, 279 lines with letters drawn in Arial; the route search's first 2,109 actions (to the radio in 10B) played with it, 1,401 lines said, all the pack's, the play as in English; the `files`, `scripts` and `content` steps passed. The route search, run for about four hours from New Game, went round the projector in 10B without reaching the credits: `route-search`, `route`, `endings` and `translation-play` not passed this day |
+| 24 December 2026 | English (retail, two CDs) | Linux | A translation (T9, [translation.md](../../../../common/translation.md#and-then-there-were-none)): the `translation` step recorded and passed (2,379 lines); a made-up translation held up to the game, 0 problems, 279 lines with letters drawn in Arial; played with it to the credits, 1,398 lines said, all the pack's (the `translation-play` step, recorded and passed); the `files`, `scripts` and `content` steps passed. The route search, run for about four hours, reached the projector in 10B with the screen up and went round it: it doesn't lower the screen (in `screeningroom03`), which shows nothing new, and the end needs it down. Its 2,095 actions finished by hand (to the screen, down, back, the switch; 2,103 in all) passed `route` four ways and all four `endings`; those steps' records, made with November's 2,162-action route, left as they are |
 | 23 December 2026 | English (retail, two CDs) | Linux | Under mod profiles: the `content` step, 0 problems (its record made); `capture-check` against a changed copy (two tables changed, a new file, the program changed, two `Thumbs.db`) and against a release missing a chapter's table, 0 problems; the `release`, `scripts` and `import` steps as their records; the install the CDs' import byte for byte |
 | 16 November 2026 | English (retail, two CDs) | Linux | The import from the CDs (`import` step): all 5,865 files the same as the installed game's and as `unshield x` gives, in about 12 s |
 | 16 November 2026 | English (retail, two CDs) | Linux, a virtual display | The route played by the mouse in a window (`awe game-run -play <route> -mouse -3d -draw -sound`, Vulkan on llvmpipe): all 2,162 actions to the credits, every frame drawn, the "both alive" coda, nothing but `sounda sfx\knock` missing (no such sound in the install); in about 3.5 hours. A save made through Escape, Save, a slot and OK, listed on the load screen with its 200 by 150 picture in the row |
