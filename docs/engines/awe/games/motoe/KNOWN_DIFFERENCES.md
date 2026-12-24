@@ -69,6 +69,9 @@ The format pages give the detail; this page gathers them.
 
 ### Saves and scenes
 
+- **No developer mode.** The game's opens with a code, after F12
+  ([systems/achievements.md](systems/achievements.md#cheats)). In Reluva
+  F12 saves a screenshot, and there is no box to type the code in.
 - **Scenes aren't kept in memory.** The game keeps every scene of the
   place loaded; Reluva reads a scene again when it's shown. What the
   game would have kept is kept instead: characters' positions, and what

@@ -22,6 +22,7 @@
 #include "engines/awe/formats/ac2.h"
 #include "engines/awe/game/scene_page.h"
 #include "engines/awe/games.h"
+#include "engines/awe/motoe/play_files.h"
 #include "engines/awe/ui/page.h"
 
 #include <memory>
@@ -149,9 +150,24 @@ public:
         }
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        const awe::GameInfo *game = awe::findGame(gameId);
+        if (game && game->fact)
+            caps.achievementFacts = game->facts;
+        else
+            caps.achievementsRestriction =
+                "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
         return caps;
+    }
+
+    // Orient Express's cheats are all behind a code Reluva's engine doesn't
+    // take (docs/engines/awe/games/motoe/systems/achievements.md).
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != "motoe")
+            return MetaEngine::fairPlayProblems(target);
+        std::unique_ptr<Archive> files;
+        if (Error err = awe::openGameFiles(awe::findGame(target.gameId), target.path, files))
+            return {err.message + "."};
+        return alteredPlayFiles(awe::motoe::playFiles(*files), awe::motoe::playReleases());
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

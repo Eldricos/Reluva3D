@@ -33,8 +33,10 @@
 
 #include "engines/awe/tools/tools.h"
 #include "engines/awe/games.h"
+#include "engines/achievement_sets.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
+#include "common/achievements.h"
 #include "common/archive.h"
 #include "audio/mixer.h"
 #include "engines/awe/game/story.h"
@@ -132,7 +134,7 @@ bool fromLine(const std::string &line, Action &a) {
 class Player {
 public:
     Player(const Archive &files, const GameInfo *game, double limit, System *threeD = nullptr, bool characters = false,
-           bool sound = false)
+           bool sound = false, achievements::Session *achievements = nullptr)
         : _limit(limit) {
         _sys.threeD = threeD;
         _sys.characters = characters;
@@ -152,7 +154,8 @@ public:
                                                           haveFonts ? &_fonts : nullptr,
                                                           {},
                                                           -1,
-                                                          game});
+                                                          game,
+                                                          achievements});
         // As reluva runs it: without the scene browser, its overlays or keys.
         _page = std::make_unique<ScenePage>(*_ctx);
         _page->cutLines = !sound;
@@ -199,8 +202,9 @@ public:
     size_t linesSaid = 0;
     uint64_t lineShotAt = 0;
     std::string lineShotFile;
-    size_t action = 0;    // the playthrough's action being done, from 1
-    bool drawing = false; // -draw: every frame drawn, as in a window (RELUVA_PERF times them)
+    size_t action = 0;     // the playthrough's action being done, from 1
+    bool progress = false; // -progress: what achievements are judged by is printed as it changes
+    bool drawing = false;  // -draw: every frame drawn, as in a window (RELUVA_PERF times them)
 
     // -shot: the screen as it is now, drawn (the 3D under the 2D with a
     // window), saved to `file` as a TGA.
@@ -915,6 +919,15 @@ void wander(Player &player, size_t at, Wander &w) {
         problem("couldn't go back to the route");
 }
 
+// -progress: the facts achievements are judged by that aren't as they were.
+void printProgress(const GameState &state, std::map<std::string, int64_t> &before) {
+    for (const std::string &name : state.game->facts) {
+        const int64_t now = state.game->fact(state, name).value_or(0);
+        if (int64_t &was = before[name]; was != now)
+            std::printf("      %s: %lld\n", name.c_str(), static_cast<long long>(was = now));
+    }
+}
+
 // Plays a playthrough from its start; false if an action can't be done
 // or the game sticks. `print` shows where each action leaves the game;
 // with `reloadEach`, every action out of the menus is followed by
@@ -922,6 +935,7 @@ void wander(Player &player, size_t at, Wander &w) {
 bool replay(Player &player, std::vector<Action> &path, bool print, size_t &done, size_t logFrom = SIZE_MAX,
             const std::map<size_t, std::string> &shots = {}, const std::string &shotsDir = {}, bool reloadEach = false,
             Wander *w = nullptr) {
+    std::map<std::string, int64_t> facts;
     done = 0;
     for (Action &a : path) {
         if (!shotsDir.empty()) {
@@ -946,6 +960,8 @@ bool replay(Player &player, std::vector<Action> &path, bool print, size_t &done,
         if (done + 1 >= logFrom)
             for (size_t i = logAt; i < player.log().size(); i++)
                 std::printf("      %s\n", player.log()[i].c_str());
+        if (player.progress)
+            printProgress(player.page().gameState(), facts);
         if (!ok) {
             std::printf("  failed: %s\n", player.problem.c_str());
             return false;
@@ -976,7 +992,7 @@ int aweCommandSolve(int argc, char **argv) {
     // reluva-tool awe game-run <game> -solve <out> [-from <file>] [-budget n] [-level n] [-noclimb]
     //     [-goal text] [-t s] [-v]
     // reluva-tool awe game-run <game> -play <file> [-list] [-reload] [-log n] [-mouse]
-    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
+    //     [-3d [-draw] | -characters] [-sound] [-progress] [-wav file] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
 
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<reluva::Archive> archive;
@@ -1005,6 +1021,7 @@ int aweCommandSolve(int argc, char **argv) {
     bool characters = false;
     bool draw = false;
     bool sound = false;
+    bool progress = false;
     std::string wavFile;
     std::map<size_t, std::string> shots;
     std::string shotsDir; // -shots: a frame before every action
@@ -1056,6 +1073,8 @@ int aweCommandSolve(int argc, char **argv) {
             characters = true;
         else if (a == "-sound")
             sound = true;
+        else if (a == "-progress")
+            progress = true;
         else if (a == "-wav" && i + 1 < argc)
             sound = true, wavFile = argv[++i];
         else if (a == "-shots" && i + 1 < argc)
@@ -1085,7 +1104,28 @@ int aweCommandSolve(int argc, char **argv) {
     // nowhere), so their routines run and the pick finds them.
     // -sound: the voices and sounds played, by a mixer the game's clock
     // drives, and lines left to play out; -wav <file> keeps what's mixed.
-    Player player(files, game, limit, window.get(), characters, sound);
+    // -progress: the game's achievements judged as the route is played.
+    achievements::UnlockStore unlocks; // no file: a route earns nothing for good
+    std::unique_ptr<achievements::Session> session;
+    size_t earnedCount = 0;
+    if (progress) {
+        achievements::AchievementSet set;
+        if (!game || !game->fact || builtInAchievements("awe", game->id, set)) {
+            std::fprintf(stderr, "-progress: the game has no achievements\n");
+            return 1;
+        }
+        session = std::make_unique<achievements::Session>(
+            std::string("awe/") + game->id, std::move(set), achievements::Play::kFair, unlocks,
+            [&earnedCount](const achievements::Event &event) {
+                if (!event.achievement)
+                    return;
+                ++earnedCount;
+                std::printf("      earned: %s (%s)\n", event.achievement->title.c_str(), event.achievement->id.c_str());
+            },
+            [] { return 1; });
+    }
+    Player player(files, game, limit, window.get(), characters, sound, session.get());
+    player.progress = progress;
     player.recording = !wavFile.empty();
     player.mouse = mouse;
     if ((player.drawing = draw))
@@ -1122,6 +1162,8 @@ int aweCommandSolve(int argc, char **argv) {
         std::printf("%zu of %zu actions; act %s, scene %s; %s; %.1f minutes of game time\n", done, path.size(),
                     st.act.c_str(), st.scene.c_str(), player.credits() ? "the credits were reached" : "no credits",
                     player.gameMs() / 60000.0);
+        if (session)
+            std::printf("%zu of %zu achievements earned\n", earnedCount, session->set().achievements.size());
         if (hand) {
             std::printf("%zu inputs by the hand; %zu actions it couldn't do:\n", player.handInputs,
                         player.handMissed.size());

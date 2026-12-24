@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cstdlib>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -139,14 +140,8 @@ bool testClause(std::string_view clause, const GameState &state) {
         if (item == "all") {
             const std::string kind = fs::toLower(arg(2));
             if (within(kind, "passport") || within(kind, "fingerprint")) {
-                result = true;
-                if (within(kind, "passport")) {
-                    for (const char *p : kPassports)
-                        result = result && state.itemState(p) != 0;
-                } else {
-                    for (const char *p : kPrints)
-                        result = result && state.itemState(p) != 0;
-                }
+                result = within(kind, "passport") ? passportsHeld(state) == int(std::size(kPassports))
+                                                  : fingerprintsHeld(state) == int(std::size(kPrints));
             }
         } else if (fs::toLower(arg(2)) == "available") {
             result = state.itemAvailable(item);
@@ -235,7 +230,20 @@ bool testClause(std::string_view clause, const GameState &state) {
     return result != negate;
 }
 
+int held(const GameState &state, const char *const (&names)[19]) {
+    return int(std::count_if(std::begin(names), std::end(names),
+                             [&](const char *name) { return state.itemState(name) != 0; }));
+}
+
 } // namespace
+
+int passportsHeld(const GameState &state) {
+    return held(state, kPassports);
+}
+
+int fingerprintsHeld(const GameState &state) {
+    return held(state, kPrints);
+}
 
 const GameState::Item *GameState::findItem(const std::string &name, std::initializer_list<int> states) const {
     const std::string n = fs::toLower(name);

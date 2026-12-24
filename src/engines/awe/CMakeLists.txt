@@ -46,6 +46,8 @@ reluva_add_engine(awe
         game/walk_grid.cpp
         games.cpp
         motoe/motoe.cpp
+        motoe/play_files.cpp
+        motoe/progress.cpp
         motoe/puzzles.cpp
         render/lighting.cpp
         render/model_draw.cpp
@@ -98,9 +100,11 @@ reluva_add_engine_tests(awe
         ${tests}/unit/characters.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/attwn.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.scene unit.script unit.dialogue unit.characters unit.saves unit.attwn engine)
+        unit.formats unit.scene unit.script unit.dialogue unit.characters unit.saves unit.attwn
+        unit.progress engine)
 
 # Its engine test with the game's own files (tests/engines/awe/gamedata.cmake):
 # RELUVA_MOTOE=<Orient Express's folder> ctest -L gamedata, and for the import
@@ -110,7 +114,7 @@ reluva_add_gamedata_test(awe
     GAME motoe
     ENV RELUVA_MOTOE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts route-search route import)
+    STEPS release files scripts play-files route-search route progress import)
 # And Then There Were None's: RELUVA_ATTWN=<its folder>, and for the import
 # step RELUVA_ATTWN_CDS=<a folder holding its two CDs>.
 reluva_add_gamedata_test(awe

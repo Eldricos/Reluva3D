@@ -819,9 +819,23 @@ void ScenePage::newGame() {
     _slots.reset();
     _optionsMenu.reset();
     closePuzzle();
+    interruptAchievements();
     logScript("new game");
     makeOverlay();
     _runner->run(_ctx.game ? _ctx.game->flow.start : GameFlow().start);
+}
+
+void ScenePage::judgeAchievements() {
+    // A saved game's story is in place before its scene is: until it is,
+    // the act is the last game's.
+    if (!_ctx.achievements || !_ctx.game || !_ctx.game->fact || !_playing || _restoring)
+        return;
+    _ctx.achievements->tick([this](const std::string &name) { return _ctx.game->fact(_state, name); });
+}
+
+void ScenePage::interruptAchievements() {
+    if (_ctx.achievements)
+        _ctx.achievements->interrupt();
 }
 
 void ScenePage::makeOverlay() {
@@ -1901,6 +1915,7 @@ void ScenePage::update(uint64_t nowMs) {
             changed = true;
         }
     changed |= scrollPictures(dt);
+    judgeAchievements();
     updateHotspots();
     changed |= std::exchange(_cursorMoved, false);
     if (changed || redraw)

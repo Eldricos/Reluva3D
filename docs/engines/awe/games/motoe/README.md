@@ -147,10 +147,11 @@ scenes, two Granny files, the text tables, two backgrounds):
     with `RELUVA_PERF`);
   - `awe bink-info` (a movie's header and frames; `-yuv`, `-wav`, `-tga` to
     decode it);
-  - `awe save-check` (a saved game's records, read and written back).
+  - `awe save-check` (a saved game's records, read and written back);
+  - `awe play-files` (the files fair play checks, and the release they are).
 - **Tests:** the unit tests (`tests/engines/awe/unit/`, suites
   `awe.unit.formats`, `.scene`, `.script`, `.dialogue`, `.characters`,
-  `.saves`) and the basic engine test (`awe.engine`), on files built in the
+  `.saves`, `.progress`) and the basic engine test (`awe.engine`), on files built in the
   tests; and the game-files test (`awe.gamedata.*`, with `RELUVA_MOTOE`).
   See [TESTING.md](TESTING.md).
 
@@ -233,7 +234,7 @@ into `reluva-viewer` and `reluva-tool` only, not `reluva`.
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's files: [scenes (`.ac2`)](formats/ac2.md), [text files and script commands](formats/text.md); Granny 2 is the engine's ([gr2.md](../../formats/gr2.md)) |
-| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md) |
+| [systems/](systems/) | How the game behaves: [acts and scenes](systems/acts.md), [the script runner](systems/script.md), [dialogue](systems/dialogue.md), [characters](systems/characters.md), [lighting](systems/lighting.md), [shadows](systems/shadows.md), [the interface](systems/interface.md), [puzzles](systems/puzzles.md), [options](systems/options.md), [saved games](systems/saves.md), [movies and video loops](systems/movies.md), [achievements](systems/achievements.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What's read from the code or inferred but not seen running |
 | [TESTING.md](TESTING.md) | The automated checks, and a playthrough by hand |

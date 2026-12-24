@@ -49,7 +49,8 @@ Error runPages(System &sys, const GameTarget &target, const MakePages &make, con
     GameFonts fonts;
     const bool haveFonts = !fonts.load(files, game ? game->fonts : std::vector<GameFont>());
     ViewerContext ctx{
-        sys, files, audioOut ? &mixer : nullptr, screen, target.savePath, haveFonts ? &fonts : nullptr, {}, -1, game};
+        sys, files, audioOut ? &mixer : nullptr, screen, target.savePath, haveFonts ? &fonts : nullptr, {},
+        -1,  game,  target.achievements};
 
     // Made after what they draw with, so they go first.
     const std::vector<std::unique_ptr<Page>> pages = make(ctx);

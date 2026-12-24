@@ -19,6 +19,7 @@
 #include "engines/awe/game/story.h"
 #include "engines/awe/formats/tables.h"
 #include "engines/awe/game/scene_page.h"
+#include "engines/awe/motoe/play_files.h"
 #include "engines/awe/pages/scene_browser.h"
 #include "engines/awe/pages/viewers.h"
 #include "common/archive.h"
@@ -1194,6 +1195,30 @@ int cmdBinkInfo(int argc, char **argv) {
     return 0;
 }
 
+// The files fair play checks, for motoe/play_files.cpp's table of releases.
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool awe play-files <game folder>\n");
+        return 2;
+    }
+    std::unique_ptr<reluva::Archive> archive;
+    const awe::GameInfo *game = nullptr;
+    if (reluva::Error e = awe::openInstall(argv[2], archive, &game)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    if (!game || std::strcmp(game->id, "motoe") != 0) {
+        std::fprintf(stderr, "%s: not Murder on the Orient Express\n", argv[2]);
+        return 1;
+    }
+    const auto files = awe::motoe::playFiles(*archive);
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-10s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const reluva::PlayRelease *release = reluva::playRelease(files, awe::motoe::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 // A saved game's records, and whether writing it back gives a file of the
 // same size (the buffers' old memory aside, the same layout).
 int cmdAweSave(int argc, char **argv) {
@@ -1276,7 +1301,7 @@ const reluva::tool::Commands kCommands(
          "      <game folder> -solve <out.txt> [-from <playthrough>] [-budget n] [-level n] [-noclimb] [-goal text] "
          "[-characters] [-v]\n"
          "      <game folder> -play <playthrough> [-list] [-reload] [-log n] [-mouse] [-3d [-draw] | -characters] "
-         "[-sound] [-wav file] [-shot n out.tga] [-v]",
+         "[-sound] [-progress] [-wav file] [-shot n out.tga] [-v]",
          "play the acts without a player as far as they go; -solve searches for a way from a new game to the "
          "credits, -play plays one back (-3d in a window, -draw drawing every frame)",
          cmdAweActs},
@@ -1293,5 +1318,7 @@ const reluva::tool::Commands kCommands(
          "paths planned by Reluva's port and by the game's own code, compared", reluva::awe::aweCommandPath},
         {"script-check", "<game folder> [-v]",
          "every script in the install read, and the verbs it uses that Reluva lacks", reluva::awe::aweCommandScripts},
+        {"play-files", "<game folder>",
+         "the files fair play checks, by group, and the release they are (Orient Express)", cmdPlayFiles},
         {"save-check", "<slot.ac2>... [-v]", "a saved game's records, read and written back", cmdAweSave},
     });

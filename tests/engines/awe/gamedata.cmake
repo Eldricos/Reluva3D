@@ -25,6 +25,11 @@
 #            an hour or so, so it has a step of its own, with a longer time;
 #            And Then There Were None's takes hours, over several runs of
 #            the step, each going on from where the last stopped.
+#   play-files  the files fair play checks, and the release they are
+#            (play-files; Orient Express only, as is the next).
+#   progress the route played with the achievements judged, in one go and
+#            loaded after every action, as what was saved must earn nothing
+#            again (game-run -play -progress, and -reloadeach).
 #   route    the whole game by that route, four ways: by the mouse with
 #            sound, by the hand alone, saved and loaded after every action,
 #            and wandering off it (game-check -quick).
@@ -101,6 +106,20 @@ elseif(STEP STREQUAL "route-search")
         file(RENAME "${route}.part" "${route}")
     endif()
     record_file(route.txt "${route}")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" awe play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    set(route "${OUTPUT}/route.txt")
+    if(NOT EXISTS "${route}")
+        message(FATAL_ERROR "No route: the route-search step makes it (ctest -R gamedata.route-search)")
+    endif()
+    foreach(reload "" -reloadeach)
+        run_tool(out awe game-run "${game_dir}" -play "${route}" -mouse -characters -progress ${reload})
+        string(REGEX MATCHALL "earned: [^\n]*" earned "${out}")
+        string(REGEX MATCH "[0-9]+ of [0-9]+ achievements earned" summary "${out}")
+        list(JOIN earned "\n" earned)
+        set(record "${record}progress${reload}: ${summary}\n${earned}\n")
+    endforeach()
 elseif(STEP STREQUAL "route")
     set(route "${OUTPUT}/route.txt")
     if(NOT EXISTS "${route}")

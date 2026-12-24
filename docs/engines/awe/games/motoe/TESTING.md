@@ -54,8 +54,10 @@ the steps show as skipped.
 | `awe.gamedata.release` | What the game is (`detect`) |
 | `awe.gamedata.files` | Every Granny file, scene, text, movie and sound read; the cameras and compressed curves compared with `granny2.dll`'s (`awe files-check`) |
 | `awe.gamedata.scripts` | Every script's commands counted, and any verb Reluva doesn't know (`awe script-check`) |
+| `awe.gamedata.play-files` | The files fair play checks are the release's (`awe play-files`) |
 | `awe.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve`) |
 | `awe.gamedata.route` | The whole game by it, four ways, as below (`awe game-check -quick`) |
+| `awe.gamedata.progress` | The [achievements](systems/achievements.md) the route earns, in one go and loaded after every action (`awe game-run -play -progress`) |
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
 
 The search runs the first time only, and keeps the route in the build
@@ -198,6 +200,13 @@ wrong, and if possible compare with the same moment of a recording.
 - [ ] In the forest, walk without and with the snowshoes; the wolf;
       the hut's window.
 
+### Achievements
+
+- [ ] Earn each one in `src/engines/awe/achievements/motoe.ini`, in a fair
+      session (*Achievements*, *Fair Play*).
+- [ ] Load a save from before one was earned, and earn it again: no second
+      message.
+
 ### Moments worth a close look
 
 - [ ] Act 1, Sirkeci: the market's crowd and the cleaver puzzle.
@@ -215,6 +224,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English 1.0, another copy | Linux | The game-files test but `import`, with the new `play-files` and `progress` steps: all passed but `files`, which read everything but with another checksum than the record's, for a reason not found (this copy has 86 movies, not 87, and none the scripts name is missing) |
 | 16 November 2026 | English 1.0 (two CDs) | Linux | The import from the CDs (`import` step): all 7,875 files the same as the installed game's and as `unshield x` gives, in about 10 s; the game's steps again (release, files, scripts, route) passed |
 | 6 November 2026 | English 1.0 | Linux | The game-files test, every step passed and its records made ([above](#the-game-files-test-with-your-own-copy-of-the-game)): the files read, the scripts' 9,797 commands, the route searched twice (the same route both times) and played the four ways |
 | 6 November 2026 | English 1.0 | Linux | The movies by Reluva's one Bink decoder against the game's `binkw32.dll`, all 87 files (`awe bink-check`, [systems/movies.md](systems/movies.md)); the path-finder against the game's code, every scene with a walk grid (`awe path-check -all`) |

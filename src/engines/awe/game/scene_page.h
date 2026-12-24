@@ -672,6 +672,10 @@ private:
     const std::string &gameTitle();
     // The game's own window (GameInfo::overlay), made afresh for a game.
     void makeOverlay();
+    // A step over, told to the session of achievements; and a story put in
+    // place, not played (a new game, a saved one).
+    void judgeAchievements();
+    void interruptAchievements();
     // Whether the scene is one of the game's menus, and the main menu's.
     bool inMenuScene() const;
     bool atMainMenu() const;

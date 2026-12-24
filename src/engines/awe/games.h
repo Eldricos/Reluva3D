@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <memory>
+#include <optional>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -387,6 +388,11 @@ struct GameInfo {
     bool clock = false;
     /** The movie "movie `<name>`" plays (attwn's "coda", one of four); null: that name. */
     std::string (*movie)(const GameState &state, const std::string &name) = nullptr;
+    /** What achievements are judged by: the facts' names, none if it tells of none, and a fact's value. */
+    ///@{
+    std::vector<std::string> facts = {};
+    std::optional<int64_t> (*fact)(const GameState &state, const std::string &name) = nullptr;
+    ///@}
     DialogueTables dialogue;       ///< its dialogue tables' layout
     DialogueRules talk;            ///< how its conversations go
     LightingRules lighting;        ///< how its characters are lit

@@ -289,6 +289,7 @@ bool ScenePage::preloadData(const std::vector<uint8_t> &data, const std::string 
     for (const SaveGame::Position &p : save->positions)
         _npcPositions[fs::toLower(p.scene) + "|" + fs::toLower(p.character)] = p.at;
     _restoring = std::move(save);
+    interruptAchievements();
     logScript("  (saved game \"" + _restoring->description + "\": act " +
               actName(_restoring->actMajor, _restoring->actMinor) + ", " + fileNameOf(_restoring->scene) + ")");
     return true;

@@ -132,6 +132,12 @@ struct GameState {
 /** The key of a thread's progress in GameState::talks, the name and act lower-cased. */
 std::string talkKey(std::string_view name, std::string_view act, int part, int thread);
 
+/** How many are held of the 19 passports, or the 19 fingerprint cards, that "has all" asks for. */
+///@{
+int passportsHeld(const GameState &state);
+int fingerprintsHeld(const GameState &state);
+///@}
+
 /**
  * Whether `condition` holds. An empty one does, and "1"; "0" never does.
  * "tag name" holds if the tag exists (whatever its value); with a number,

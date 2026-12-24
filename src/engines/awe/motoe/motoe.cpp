@@ -3,6 +3,8 @@
 
 #include "engines/awe/motoe/motoe.h"
 
+#include "engines/awe/motoe/progress.h"
+
 namespace reluva::awe::motoe {
 
 const GameInfo &game() {
@@ -33,6 +35,8 @@ const GameInfo &game() {
         // The fog's full-screen pictures are 1024x768 (docs/engines/awe/games/motoe/PLAN.md).
         .width = 1024,
         .height = 768,
+        .facts = progressFacts(),
+        .fact = progressFact,
         .dialogue = {},    // the defaults are its tables' (motoe.exe 0x438f00)
         .talk = {},        // and its dialogue manager's (0x43a630 on)
         .lighting = {},    // and its lights' (0x420cb0 on)

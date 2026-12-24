@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/achievements.h"
 #include "common/archive.h"
 #include "audio/mixer.h"
 #include "common/events.h"
@@ -51,7 +52,8 @@ struct ViewerContext {
     // measured one (-1: not shown).
     std::string title;
     int fps = -1;
-    const GameInfo *game = nullptr; // the game shown (games.h), if it's known
+    const GameInfo *game = nullptr;                // the game shown (games.h), if it's known
+    achievements::Session *achievements = nullptr; // told of the game's progress; null for none
     /** Sets the window's title, the frame rate after it if it's shown. */
     void setTitle(const std::string &t) {
         title = t;
