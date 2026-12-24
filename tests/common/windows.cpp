@@ -1122,6 +1122,19 @@ static void testDirect3D5() {
     const uint32_t dd = cpu.read32(out);
     CHECK(call(dd, 20, {0, 0x11}) == 0);    // SetCooperativeLevel: exclusive, fullscreen
     CHECK(call(dd, 21, {64, 48, 16}) == 0); // SetDisplayMode
+    // GetVerticalBlankStatus: always in one, or once in each 60th of a
+    // second by the clock.
+    uint32_t clock = 0;
+    process.milliseconds = [&] { return clock; };
+    CHECK(call(dd, 17, {out}) == 0 && cpu.read32(out) == 1);
+    dx.timedVerticalBlank = true;
+    int began = 0;
+    for (uint32_t before = 0; clock < 1000; ++clock) {
+        CHECK(call(dd, 17, {out}) == 0);
+        began += cpu.read32(out) && !before;
+        before = cpu.read32(out);
+    }
+    CHECK(began == 60);
     CHECK(call(dd, 0, {guid("{6aae1ec1-662a-11d0-889d-00aa00bbb76a}"), out}) == 0);
     const uint32_t d3d = cpu.read32(out);
 

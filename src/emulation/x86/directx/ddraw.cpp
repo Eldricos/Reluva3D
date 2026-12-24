@@ -333,7 +333,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return kDDOk;
     }
     if (m == "GetVerticalBlankStatus") {
-        c.write32(c.arg(1), 1);
+        // The last 45 of each frame's 525 lines, as a VGA display's 640 by
+        // 480: a time of 60 a millisecond in frames of 1000.
+        const uint64_t inFrame = uint64_t(s->process.milliseconds()) * 60 % 1000;
+        c.write32(c.arg(1), !s->owner.timedVerticalBlank || inFrame >= 1000 * 480 / 525);
         return kDDOk;
     }
     if (m == "Compact" || m == "FlipToGDISurface" || m == "RestoreAllSurfaces" || m == "TestCooperativeLevel" ||

@@ -18,6 +18,10 @@ headers' (`directx/interfaces.cpp`).
   - blits (stretching, colour keys, colour and depth fills) and flipping
     chains;
   - palettes and clippers;
+  - `GetVerticalBlankStatus`: always in a blank, or with
+    `DirectX::timedVerticalBlank` in one 60 times a second by the
+    process's clock, for a program that waits for it to change (X-Wing
+    Alliance);
   - a surface's device context (`GetDC`, `ReleaseDC`), for GDI's text
     and bitmaps ([windows.md](windows.md)): colours become the surface's
     pixels, a palettized surface's as its palette's nearest entry;

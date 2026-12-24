@@ -144,6 +144,10 @@ public:
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;
+    // Whether GetVerticalBlankStatus follows a 60 Hz display by the
+    // process's clock, for a program that waits for the blank to begin or
+    // end; else it always says the display is in one.
+    bool timedVerticalBlank = false;
     /**
      * How a draw's triangles are drawn: on this thread (kOne), or by rows on
      * as many threads as there are processors, each at its own pace (kAuto
