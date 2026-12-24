@@ -127,6 +127,22 @@ void writeAddress(Cpu &c, uint32_t at, uint32_t lengthAt, const net::Address &a)
         c.write32(lengthAt, 16);
 }
 
+// The machine's address that a datagram to `ip` would be sent from, 0 if
+// it can't be sent. Connecting a datagram socket sends nothing: it only has
+// the system choose that address.
+uint32_t addressToward(net::Sockets &sockets, uint32_t ip) {
+    constexpr uint16_t kAnyPort = 9;
+    const int s = sockets.open(net::Sockets::kDatagram);
+    if (s < 0)
+        return 0;
+    sockets.setOption(s, net::Sockets::kBroadcast, 1);
+    net::Address own;
+    const bool chosen =
+        sockets.connect(s, {ip, kAnyPort}) == net::Sockets::kOk && sockets.localAddress(s, own) == net::Sockets::kOk;
+    sockets.close(s);
+    return chosen ? own.ip : 0;
+}
+
 } // namespace
 
 Winsock::Winsock(Win32Process &process, Options options, const Provide &provide)
@@ -358,10 +374,14 @@ void Winsock::provideAll(const Provide &provide) {
         const Result r = net->shutdown(s->socket, int(c.arg(1)));
         return r == Result::kOk || r == Result::kNotConnected ? 0u : fail(wsError(r));
     });
-    // This machine's address for an IPX node: Options::address, or its
-    // name's.
+    // This machine's address for an IPX node: Options::address, or the one
+    // its packets leave from. Its name's comes last: on many systems that's
+    // 127.0.0.1 on every machine, and games tell players apart by it.
     auto ipxNode = [this, net] {
         uint32_t ip = _options.address;
+        if (!ip)
+            ip = addressToward(*net, _options.broadcastTo.empty() ? net::Address::broadcast(0).ip
+                                                                  : _options.broadcastTo.front());
         if (!ip && !net->resolve(net->hostName(), ip))
             ip = 0x7f000001;
         return ip;

@@ -14,7 +14,9 @@ go to real sockets of the machine's (`net::Sockets`).
   ignored. While a call waits, the program's other threads run.
 - **IPX datagrams** (`AF_IPX`), carried over UDP: a node is an IPv4 address,
   its first four bytes; a socket number is a UDP port; the node of all FF is
-  a UDP broadcast. So two copies find each other on one local network, or
+  a UDP broadcast. A socket bound to any node gets the address its
+  broadcasts leave from: the address of the machine's name is 127.0.0.1 on
+  many, and games tell players apart by the node. So two copies find each other on one local network, or
   where `broadcastTo` says. `getsockopt` tells of one adapter.
 - **Names:** `gethostname`, `gethostbyname`, `inet_addr`, `inet_ntoa` and the
   byte orders.
@@ -38,7 +40,8 @@ go to real sockets of the machine's (`net::Sockets`).
 - `common.unit.winsock` calls the functions as a program does: IPX on a made-up
   network, and a TCP connection on the machine's loopback.
 - Two copies of each Need for Speed raced each other on it, by IPX and TCP
-  ([net.md](../../engines/nfs/games/nfs3/systems/net.md)).
+  ([net.md](../../engines/nfs/games/nfs3/systems/net.md)), before a socket's
+  own address was found as above.
 - **Confidence:** confirmed for IPX and TCP as those games use them,
   published for the other calls.
 

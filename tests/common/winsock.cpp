@@ -37,6 +37,8 @@ public:
     std::vector<net::Address> bound;
     int broadcasters = 0;
     int left = 0;
+    uint32_t own = 0;       // the machine's address, if it's on a network
+    net::Address connected; // where the last socket opened was connected to
 
     int open(Type) override { return ++left; }
     void close(int) override { --left; }
@@ -46,7 +48,10 @@ public:
     }
     Result listen(int, int) override { return kInvalid; }
     Result accept(int, int &, net::Address &) override { return kInvalid; }
-    Result connect(int, const net::Address &) override { return kInvalid; }
+    Result connect(int, const net::Address &to) override {
+        connected = to;
+        return own ? kOk : kUnreachable;
+    }
     Result send(int, const uint8_t *, size_t, size_t &) override { return kInvalid; }
     Result receive(int, uint8_t *, size_t, size_t &, bool) override { return kInvalid; }
     Result sendTo(int, const net::Address &to, const uint8_t *data, size_t size) override {
@@ -70,7 +75,8 @@ public:
     }
     Result shutdown(int, int) override { return kOk; }
     Result localAddress(int, net::Address &out) override {
-        out = bound.empty() ? net::Address{} : bound.back();
+        out = connected.ip ? net::Address{own, 1024} : bound.empty() ? net::Address{} : bound.back();
+        connected = {};
         return kOk;
     }
     Result peerAddress(int, net::Address &) override { return kNotConnected; }
@@ -201,6 +207,25 @@ void testBroadcastAndLoss() {
     CHECK(p.call(20, {s, data, 1, 0, all, 14}) == 1 && net->sent.size() == 4);
 }
 
+// The node of a socket bound to any address is what its packets come from,
+// not what the machine's name says.
+void testNode() {
+    const auto net = std::make_shared<MadeNetwork>();
+    Program p(on(net));
+    CHECK(p.call(115, {0x101, 0}) == 0);
+    const uint32_t s = p.call(23, {6, 2, 0});
+    CHECK(p.call(2, {s, p.memory({6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x12, 0x34}), 14}) == 0);
+    const uint32_t name = p.memory(std::vector<uint8_t>(16));
+    const uint32_t length = p.memory({16, 0, 0, 0});
+    net->own = 0xc0a80105;
+    CHECK(p.call(6, {s, name, length}) == 0);
+    CHECK((p.bytes(name + 6, 4) == std::vector<uint8_t>{192, 168, 1, 5}) && net->left == 1);
+    net->own = 0;
+    p.cpu.write32(length, 16);
+    CHECK(p.call(6, {s, name, length}) == 0);
+    CHECK((p.bytes(name + 6, 4) == std::vector<uint8_t>{10, 0, 0, 1}));
+}
+
 void testMachineAddresses() {
     MadeNetwork net;
     const std::vector<uint32_t> both{0x0a000009, 0x0a000001};
@@ -261,6 +286,7 @@ static const reluva::test::Suite
     kSuite("common.unit.winsock",
            {{"no network", [](const std::filesystem::path &) { testNoNetwork(); }},
             {"ipx over udp", testIpx},
+            {"node", [](const std::filesystem::path &) { testNode(); }},
             {"broadcast and loss", [](const std::filesystem::path &) { testBroadcastAndLoss(); }},
             {"machine addresses", [](const std::filesystem::path &) { testMachineAddresses(); }},
             {"stream", [](const std::filesystem::path &) { testStream(); }},
