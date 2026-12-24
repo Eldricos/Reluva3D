@@ -2757,6 +2757,38 @@ static void testDirect3D1() {
     CHECK(call(texture, 4, {device, out}) == 0 && cpu.read32(out) != 0); // GetHandle
     CHECK(call(texSurface, 25, {0, lock, 1, 0}) == 0 && cpu.read16(cpu.read32(lock + 36)) == 0x07e0);
     CHECK(call(texSurface, 32, {0}) == 0);
+    // The square again, white, with that texture (its corner's green texel):
+    // the blend set first, then no texture, then this one, as Starfleet
+    // Academy does.
+    CHECK(call(texture, 4, {device, out}) == 0);
+    const uint32_t handle = cpu.read32(out);
+    CHECK(call(eb, 4, {ebDesc}) == 0); // Lock
+    for (uint32_t i = 0; i < 4; ++i)
+        cpu.write32(data + 32 * i + 16, 0xffffffffu);
+    at = data + 128 + 20; // after PROCESSVERTICES
+    instruction(8, 8, 3);
+    const uint32_t states[3][2] = {{21, 2}, {1, 0}, {1, handle}}; // TEXTUREMAPBLEND MODULATE, TEXTUREHANDLE
+    for (const auto &state : states) {
+        cpu.write32(at, state[0]);
+        cpu.write32(at + 4, state[1]);
+        at += 8;
+    }
+    instruction(3, 8, 2);
+    for (const auto &t : tris) {
+        for (uint32_t k = 0; k < 4; ++k)
+            cpu.write16(at + 2 * k, t[k]);
+        at += 8;
+    }
+    instruction(11, 0, 0);
+    CHECK(call(eb, 5, {}) == 0); // Unlock
+    cpu.write32(exec + 16, at - data - 128);
+    CHECK(call(eb, 6, {exec}) == 0);
+    CHECK(call(device, 19, {}) == 0);
+    CHECK(call(device, 8, {eb, viewport, 1}) == 0);
+    CHECK(call(device, 20, {}) == 0);
+    CHECK(call(back, 25, {0, lock, 1, 0}) == 0);
+    CHECK(cpu.read16(cpu.read32(lock + 36) + 24 * cpu.read32(lock + 16) + 2 * 32) == 0x07e0);
+    CHECK(call(back, 32, {0}) == 0);
 }
 
 // DirectPlay 3 created through COM, with no connections to offer.

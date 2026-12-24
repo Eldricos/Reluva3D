@@ -67,7 +67,8 @@ headers' (`directx/interfaces.cpp`).
     operations as the DirectX 6 documentation maps the legacy blends
     (DECAL and COPY the texture, MODULATE its colour times the vertex's
     and its own alpha if it has one, DECALALPHA, MODULATEALPHA, ADD).
-    With no texture the vertex's colour is drawn. Culling starts off, as
+    With no texture the vertex's colour is drawn; the blend holds for
+    the next texture, whichever of the two is set first. Culling starts off, as
     Direct3D 1's did.
   - **Matrices** by handle (`CreateMatrix`, `SetMatrix`), **viewports**
     (`IDirect3DViewport` and `IDirect3DViewport2`: the area drawn to, and
