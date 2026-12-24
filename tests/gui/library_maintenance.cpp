@@ -280,6 +280,7 @@ void testMetadata(const fs::path &) {
                                                             {"simant", "simant"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
+                                                            {"starcraft", "starcraft"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"starcraft", "starcraft", "StarCraft"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -395,6 +397,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"simant", "simant", Group::kLauncherOnly},
+        {"starcraft", "starcraft", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -473,6 +476,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
+                                                            {"starcraft", "starcraft"},
                                                             {"ishell", "crystalkey"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},

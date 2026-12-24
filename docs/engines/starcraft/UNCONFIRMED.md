@@ -1,0 +1,28 @@
+# StarCraft: unconfirmed items
+
+What Reluva does that hasn't been checked against the running original.
+
+## Read from the code, not seen running
+
+None yet.
+
+## Seen running, not traced in the code
+
+- A trial's pictures were sometimes black or half drawn:
+  [program.md](systems/program.md#open-questions).
+
+## Inferred
+
+- `StarDat.mpq` differs between installs, by the CD key's data; two
+  installs with different keys would settle it:
+  [files.md](formats/files.md#the-players-own-data).
+- An install without the patch is version 1.00; installing from the CD
+  would settle it: [files.md](formats/files.md#the-version-on-the-cd).
+
+## Guessed
+
+None yet.
+
+## Settled
+
+None yet.

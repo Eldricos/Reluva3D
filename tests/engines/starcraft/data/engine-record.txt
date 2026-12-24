@@ -1,0 +1,3 @@
+# The record of starcraft.engine (tests/engines/starcraft/engine.cpp).
+# Written by `reluva-tests starcraft.engine --update`; review its diff before committing.
+detect.games: 0
