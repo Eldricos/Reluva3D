@@ -723,6 +723,16 @@ static void testVerify(const std::filesystem::path &tmp) {
     CHECK(paks.size() == 2 && paks[0].name == "pak0.pk3" && paks[1].name == "pak1.pk3");
     CHECK(filesIn(tmp, "DATA", {".dat"}, {}).size() == 1 && filesIn(tmp, "none", {".dat"}, {}).empty());
     CHECK(filesIn(tmp, "", {".dat"}, {}, true).size() == 1);
+    // A file linked from elsewhere is named where it is in the install.
+    test::writeFile(tmp.parent_path() / "elsewhere.pk3", toBytes("linked"));
+    std::error_code linked;
+    std::filesystem::create_symlink(tmp.parent_path() / "elsewhere.pk3", tmp / "pak2.pk3", linked);
+    if (!linked) {
+        const auto all = filesIn(tmp, "", {".pk3"}, {});
+        CHECK(all.size() == 3 && all[2].name == "pak2.pk3" && !verifyFiles(tmp, all));
+        std::filesystem::remove(tmp / "pak2.pk3");
+    }
+    std::filesystem::remove(tmp.parent_path() / "elsewhere.pk3");
 
     test::writeFile(tmp / "pak1.pk3", toBytes("definitely not a zip archive"));
     CHECK(verifyFiles(tmp, {{"pak1.pk3", archiveTest<ZipArchive>()}}).message.find("pak1.pk3: ") != std::string::npos);

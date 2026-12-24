@@ -97,7 +97,8 @@ std::vector<FileCheck> filesIn(const std::filesystem::path &dir, const std::stri
         const auto extension = fs::toLower(entry.path().extension().string());
         for (const auto &wanted : extensions)
             if (extension == fs::toLower(wanted)) {
-                checks.push_back({std::filesystem::relative(entry.path(), dir).generic_string(), test});
+                // Lexically: relative() follows a linked file to where it lies, out of the install.
+                checks.push_back({entry.path().lexically_relative(dir).generic_string(), test});
                 return;
             }
     };
