@@ -17,8 +17,8 @@ constexpr uint32_t kHasBones = 0x4;
 constexpr uint32_t kHasWeights = 0x8;
 constexpr uint32_t kHasNormal = 0x20;
 constexpr uint32_t kHasTangents = 0x40;
-constexpr uint32_t kHasLight = 0x80;
-constexpr uint32_t kHasColor = 0x100;
+constexpr uint32_t kHasTint = 0x80;
+constexpr uint32_t kHasLight = 0x100;
 constexpr uint32_t kHasUv = 0x200;
 constexpr uint32_t kPacked = 0xf000;
 
@@ -44,7 +44,7 @@ Error readVertices(const UcfbChunk &c, std::vector<ModelVertex> &out) {
     const uint32_t flags = c.u32(8);
     const size_t expected = 12 + (flags & kHasWeights ? 8 : 0) + (flags & kHasBones ? 4 : 0) +
                             (flags & kHasNormal ? 12 : 0) + (flags & kHasTangents ? 24 : 0) +
-                            (flags & (kHasLight | kHasColor) ? 4 : 0) + (flags & kHasUv ? 8 : 0);
+                            (flags & (kHasTint | kHasLight) ? 4 : 0) + (flags & kHasUv ? 8 : 0);
     if (c.size < 12 || stride != expected || (c.size - 12) / stride < count)
         return Error::fail("a vertex buffer that isn't as it says");
     out.resize(count);
@@ -67,7 +67,7 @@ Error readVertices(const UcfbChunk &c, std::vector<ModelVertex> &out) {
         }
         if (flags & kHasTangents)
             at += 24;
-        if (flags & (kHasLight | kHasColor)) {
+        if (flags & (kHasTint | kHasLight)) {
             v.color = {c.data[at + 2], c.data[at + 1], c.data[at], c.data[at + 3]};
             at += 4;
         }
@@ -87,7 +87,7 @@ Error readSegment(const UcfbChunk &chunk, ModelSegment &out) {
         if (c.tag == tag("INFO") && c.u32(0) != kTriangleStrip)
             return Error::fail("a segment that isn't a triangle strip");
         if (c.tag == tag("MTRL"))
-            out.flags = c.u32(0);
+            out.flags = c.u32(0), out.settings = {c.u32(4), c.u32(8)};
         else if (c.tag == tag("RTYP"))
             out.material = c.text();
         else if (c.tag == tag("TNAM") && c.u32(0) < out.textures.size())
@@ -103,6 +103,7 @@ Error readSegment(const UcfbChunk &chunk, ModelSegment &out) {
                 return err;
             out.weighted = (c.u32(8) & kHasWeights) != 0;
             out.lightBaked = (c.u32(8) & kHasLight) != 0;
+            out.tinted = (c.u32(8) & kHasTint) != 0;
         }
     }
     if (reader.err() || strip.size < 4 || (strip.size - 4) / 2 < strip.u32(0) ||

@@ -47,8 +47,10 @@ Error readSkeleton(const UcfbChunk &chunk, Skeleton &out);
 constexpr uint32_t kMaterialLit = 0x1;
 constexpr uint32_t kMaterialCutOut = 0x2;
 constexpr uint32_t kMaterialTranslucent = 0x4;
-constexpr uint32_t kMaterialVertexColors = 0x40;
+constexpr uint32_t kMaterialShiny = 0x20;
+constexpr uint32_t kMaterialLightBaked = 0x40;
 constexpr uint32_t kMaterialAdditive = 0x80;
+constexpr uint32_t kMaterialScrolls = 0x400;
 ///@}
 
 /** A model's vertex. */
@@ -63,10 +65,17 @@ struct ModelVertex {
 
 /** A part of a model, all of one material. */
 struct ModelSegment {
-    std::string material;                ///< The kind of shading: "Normal", "Bump"...
-    uint32_t flags = 0;                  ///< kMaterial... bits, and others not known.
+    std::string material; ///< The kind of shading: "Normal", "Bump"...
+    uint32_t flags = 0;   ///< kMaterial... bits, and others not known.
+    /**
+     * With kMaterialScrolls, how far its picture moves in a second along u
+     * and v (floats' bits); with kMaterialShiny, how sharp its shine is, and
+     * the shine's colour (blue in the lowest byte).
+     */
+    std::array<uint32_t, 2> settings{};
     std::array<std::string, 4> textures; ///< By place: the picture first, then a bump map.
-    bool lightBaked = false;             ///< Its vertices' colours are the light on them.
+    bool lightBaked = false;             ///< Its vertices' colours are its light, in place of the scene's.
+    bool tinted = false;                 ///< Its vertices' colours multiply its picture.
     std::vector<ModelVertex> vertices;
     std::vector<uint32_t> indices; ///< Three a triangle.
     /** The bone it's fixed to, its vertices in that bone's space; empty when it bends. */

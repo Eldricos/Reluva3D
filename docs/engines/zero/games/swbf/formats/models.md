@@ -55,9 +55,9 @@ holds, by these bits, in this order:
 | 0x8 | 8 | The weights of its first two bones; the third's is what's left |
 | 0x4 | 4 | Its three bones, places in `BMAP`: the third first |
 | 0x20 | 12 | Normal |
-| 0x40 | 24 | Two tangents, for bump maps *(inferred)* |
-| 0x80 | 4 | The light on it, worked out beforehand *(inferred)*: blue, green, red, alpha |
-| 0x100 | 4 | Its own colour, in the same order |
+| 0x40 | 24 | Two tangents, for bump maps: the ways the picture's u and v go |
+| 0x80 | 4 | A tint, which its picture is multiplied by: blue, green, red, alpha |
+| 0x100 | 4 | The light on it, worked out beforehand, in the same order |
 | 0x200 | 8 | Texture coordinates |
 
 With any of 0xf000 the numbers are packed into fewer bits. Every segment
@@ -78,22 +78,31 @@ Told from what each is found on, and from how it looks drawn:
 | 0x1 | Lit; without it, a sky or an effect *(inferred)* |
 | 0x2 | Cut out, and seen from both sides: leaves, banners, gratings *(inferred)* |
 | 0x4 | See-through, by the picture's alpha *(inferred)* |
-| 0x40 | Its vertices have colours of their own: set exactly when they do |
+| 0x20 | It shines ([drawing.md](../systems/drawing.md#kinds-of-shading)) |
+| 0x40 | Its vertices have light worked out beforehand: set exactly when they do |
 | 0x80 | Added to what's behind it: flashes, lightning, holograms *(inferred)* |
 | 0x100, 0x200, 0x400, 0x4000 | Set with `glow`, `Detail`, `Scroll`, `Refraction` |
 
-0x8, 0x10, 0x20, 0x10000 and 0x20000 aren't known.
+0x8, 0x10, 0x10000 and 0x20000 aren't known.
+
+Two more numbers follow in some materials. With 0x20 they're how sharp the
+shine is, and its colour (blue in the lowest byte). With 0x400 they're how
+far the picture moves in a second along u and v, as floats. With 0x200 they
+aren't known.
 
 ### Levels of detail (`gmod`)
 
-A name, 8 bytes, and up to three models, each with a count: `LOD0`,
-`LOD1` and `LOWD`. Which is drawn at which distance isn't known.
+A name, 8 bytes (`INFO`), and up to four models, each with a count: `LOD0`,
+`LOD1`, `LOD2` and `LOWD`. The program fills those that are missing with
+the others (0x442ff0). `LOWD`, whose model's name ends in `LOWD`, is what the
+far scene draws *(inferred)*: a tree's has its crown, which the others lack.
 
 ## In Reluva
 
 `readModel` and `readSkeleton` read them, and `Assets` uploads and draws
-them. Bump maps, scrolling, reflections and the other shading are left for
-[phase 5](../PLAN.md#phases): only the first texture is drawn.
+them, as [drawing.md](../systems/drawing.md) says: the full model near by,
+and the `LOWD` one, if there is one, in the far scene. It doesn't read the
+tangents: it works them out from the picture's coordinates, by the pixel.
 
 ## Sources and checks
 
@@ -107,10 +116,15 @@ them. Bump maps, scrolling, reflections and the other shading are left for
     bone each, it fits 56 the same way.
   - **The winding:** of 58,629 triangles, 58,595 face the way their
     normals do.
+  - **The tangents:** in 122 segments with a bump map, the first goes the
+    way u grows and the second the way v does, for more than 98% of 21,000
+    triangles.
+  - **Tint and light:** the shaders' bytecode adds one to the ambient light
+    and multiplies by the other.
   - The unit tests are in `zero.unit.models`.
 
 ## Open questions
 
-- The flags not known, and the two numbers of some `MTRL`s.
+- The flags not known, and the two numbers of `Detail` materials.
 - The rest of `INFO`, and `NODE`, `MNAM` and `shdw`.
-- `gmod`'s numbers.
+- `gmod`'s numbers, and from how far the program draws `LOD1` and `LOD2`.

@@ -3,10 +3,16 @@
 
 #pragma once
 
+#include "engines/zero/formats/foliage.h"
+#include "engines/zero/formats/sky.h"
 #include "engines/zero/formats/terrain.h"
+#include "engines/zero/formats/water.h"
 #include "engines/zero/formats/worlds.h"
 #include "engines/zero/render/assets.h"
+#include "engines/zero/render/plant_patch.h"
 
+#include <array>
+#include <map>
 #include <string>
 #include <vector>
 
@@ -22,13 +28,17 @@ std::vector<size_t> mapFiles(const Catalog &catalog);
  */
 std::string geometryOf(const WorldObject &object, const ObjectClass &type);
 
-/** A map as it starts: its ground, water, sky and what's placed in it, drawn. */
+/**
+ * A map as it starts: its ground, water, sky, what grows and what's placed
+ * in it, drawn (docs/engines/zero/games/swbf/systems/drawing.md).
+ */
 class MapScene {
 public:
     /** What to draw. */
     struct Shown {
         bool ground = true;
         bool objects = true;
+        bool plants = true;
         bool water = true;
         bool sky = true;
         bool fog = true;
@@ -43,8 +53,8 @@ public:
 
     /** Loads the map of a file, letting the last one go. */
     Error load(size_t file);
-    /** Draws it, in the frame begun, as seen from `eye`. */
-    void draw(const gfx::Vec3 &eye, const Shown &shown);
+    /** Draws it, in the frame begun, as seen from `eye`, `seconds` after some start. */
+    void draw(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, float seconds);
     /** Lets it go. */
     void clear();
 
@@ -62,30 +72,90 @@ public:
 private:
     struct Object {
         const DrawnModel *model;
+        const DrawnModel *far; // what the far scene shows of it
+        size_t kind;           // one number for each model
         gfx::Mat4 place;
     };
-    // The triangles that have one texture in one of the layers.
-    struct Layer {
+    // The patches of ground that mix the same textures.
+    struct Ground {
+        gfx::MeshId mesh = 0;
+        uint32_t count = 0;
+        std::array<gfx::TextureId, kMostPatchTextures> textures{};
+        std::array<float, kMostPatchTextures> sizes{}; // how far each goes before it repeats
+    };
+    // The ground again, coarse, with one picture over all of it.
+    struct FarGround {
         gfx::MeshId mesh = 0;
         uint32_t count = 0;
         gfx::TextureId texture = 0;
-        bool blended = false;
-        bool water = false;
+        gfx::TextureId detail = 0;
+        float size = 1;
+        float cell = 1;
+    };
+    struct Sea {
+        gfx::MeshId mesh = 0;
+        uint32_t count = 0;
+    };
+    // A class of grass or leaves, its cards made anew for each view.
+    struct Patch {
+        PlantPatch plant;
+        gfx::MeshId mesh = 0;
+        uint32_t count = 0;
+        gfx::TextureId texture = 0;
+    };
+    // A plant: a model, or a patch.
+    struct Growing {
+        const DrawnModel *model = nullptr;
+        const Patch *patch = nullptr;
+        size_t kind = 0;    // one number for each model or patch
+        float fadeNear = 0; // it fades out from here
+        float distance = 0; // to here
+        gfx::Vec3 color{1, 1, 1};
+        gfx::Mat4 place{};
+    };
+    struct Dome {
+        const DrawnModel *model = nullptr;
+        float offset = 0;
+        float movement = 1;
     };
 
     Error loadGround(const Terrain &terrain, size_t file);
-    Error loadWater(const Water &water, size_t file);
+    Error loadFarGround(const Terrain &terrain, size_t file);
+    Error loadWater(const Terrain &terrain, size_t file);
     void loadSky(size_t file);
-    Error addLayer(const std::vector<gfx::Vertex> &vertices, const std::vector<uint32_t> &indices, Layer layer);
+    void loadPlants(const Terrain &terrain, size_t file);
+    // A class of grass or leaves by its name, in any case; null if it's neither.
+    const Patch *patchOf(const std::string &name, size_t file);
+    // The patches that hang on the bones of something placed.
+    void hangPatches(const ObjectClass &type, const DrawnModel &model, const gfx::Mat4 &place, size_t file);
+    void growPatch(const Patch *patch, const gfx::Vec3 &at);
+    // The first chunk of settings of a kind in a file; false without one.
+    bool settings(uint32_t wanted, size_t file, ConfigItem &out) const;
+
+    void drawFar(const gfx::Vec3 &eye, const Facing &facing, const Shown &shown, const Light &light);
+    void drawGround(const Light &light);
+    void drawSea(const Light &light);
+    void drawPlants(const gfx::Vec3 &eye, const Facing &facing, const Light &light);
+    void drawObjects(const gfx::Vec3 &eye, const Facing &facing, const Light &light, float from, float to, Pass pass,
+                     const DrawnModel *Object::*shows = &Object::model);
 
     gfx::Renderer3D &_renderer;
     const Catalog &_catalog;
     Assets _assets;
     World _world;
-    Light _light;
+    Sky _sky;
     std::vector<Object> _objects;
-    std::vector<Layer> _layers;
-    std::vector<const DrawnModel *> _domes;
+    std::vector<Ground> _ground;
+    gfx::TextureId _groundDetail = 0;
+    float _groundCell = 1;
+    FarGround _farGround;
+    std::vector<Sea> _seas;
+    WaterLook _waterLook;
+    gfx::TextureId _waterTexture = 0;
+    std::vector<gfx::TextureId> _glints; // where the water glints, one after another
+    std::vector<Growing> _plants;
+    std::map<std::string, Patch> _patches; // by name, in small letters
+    std::vector<Dome> _domes;
     gfx::Vec3 _middle{};
 };
 

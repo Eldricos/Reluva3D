@@ -1,11 +1,11 @@
-# Star Wars Battlefront: worlds and settings (`wrld`, `sky_`)
+# Star Wars Battlefront: worlds and settings (`wrld`)
 
-> **Status:** partial · **Code:** `src/engines/zero/formats/worlds.cpp`, `src/engines/zero/formats/config.cpp`, `src/engines/zero/render/map_scene.cpp` · **Checked on:** English 1.0, all 21 maps · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/zero/formats/worlds.cpp`, `src/engines/zero/formats/config.cpp` · **Checked on:** English 1.0, all 21 maps · **Confidence:** confirmed unless marked
 
 ## Overview
 
-What a map has besides its [ground](terrain.md): the things placed in it,
-its sky and its light. Each map's file has one world, one terrain and one
+What a map has besides its [ground](terrain.md) and [sky](sky.md): the
+things placed in it; and the settings its sky and more are kept as. Each map's file has one world, one terrain and one
 sky.
 
 ## Layout
@@ -41,26 +41,15 @@ chunk:
 | after | 4 | The size of its texts |
 | after | that | Its texts, each ending in 0 |
 
-A text's place counts from the texts' size, so the first is at 4. A
+A text's place counts from the end of the first value, so with one value
+the first text is at 4, and with three at 12. A
 `SCOP` chunk holds the settings within the one before it.
-
-### A sky
-
-| Setting | Within it, as used here |
-|---|---|
-| `SkyInfo` | `FogColor`, `FogRange` (from, to), `AmbientColor` |
-| `SunInfo` | `Angle` (round, up; in degrees), `Color` |
-| `DomeInfo` | `DomeModel`, for each its `Geometry`: a model about 7 metres round, drawn behind everything *(inferred)* |
-
-Colours are 0 to 255. Others named and not used yet are `NearSceneRange`
-and `FarSceneRange`, `TopDirectionalAmbientColor` and
-`BottomDirectionalAmbientColor`, a dome's `Offset`, and `LowResTerrain`.
 
 ## In Reluva
 
 `readWorld`, `readClass` and `readConfig` read them; `Catalog` finds what
-they name, in the map's file first; `MapScene` draws the whole. What's
-used of the sky is drawn as its names suggest *(inferred)*.
+they name, in the map's file first; `MapScene` draws the whole, as
+[drawing.md](../systems/drawing.md) says.
 
 ## Sources and checks
 
@@ -73,7 +62,4 @@ used of the sky is drawn as its names suggest *(inferred)*.
 
 ## Open questions
 
-- What the unused settings do, and the names of several.
 - Regions, barriers, hints, `PATH` and `plan`.
-- Bespin's ground (`bes1`) is a flat sea with Kamino's water on it, and its
-  fog is pure red. The game may well show neither.

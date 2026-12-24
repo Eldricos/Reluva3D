@@ -6,6 +6,7 @@
 #include "engines/zero/formats/models.h"
 
 #include <algorithm>
+#include <cmath>
 
 namespace reluva::zero {
 
@@ -17,6 +18,8 @@ constexpr uint32_t kPlain = 0x122;
 constexpr uint32_t kPacked = 0x5122;
 constexpr size_t kPlainSize = 28;
 constexpr size_t kPackedSize = 16;
+// The coarse ground's buffer of nothing but places.
+constexpr uint32_t kPlaces = 0x2;
 
 struct Grid {
     float cell = 0;
@@ -91,13 +94,14 @@ bool readWater(const UcfbChunk &chunk, std::vector<Water> &out) {
     if (across == 0 || across > kMostAcross || map.size < across * across / 2)
         return false;
     Water water;
-    water.texture = layers.text();
-    // A number after the name isn't known: 10 in every map.
-    const size_t at = water.texture.size() + 5;
-    if (layers.size < at + 24)
+    // A texture, a number, the height, and how the texture lies, moves and is
+    // coloured; the program passes over all but the height (0x622eea).
+    const size_t height = layers.text().size() + 5;
+    if (layers.size < height + 4)
         return false;
-    water.height = layers.f32(at);
-    water.color = {layers.data[at + 22], layers.data[at + 21], layers.data[at + 20], layers.data[at + 23]};
+    water.height = layers.f32(height);
+    constexpr uint32_t kMostUnits = 1024;
+    water.units = int(std::clamp(info.u32(20), 1u, kMostUnits));
     water.across = int(across);
     water.cell = info.f32(8);
     for (size_t i = 0; i < across * across; ++i)
@@ -106,7 +110,91 @@ bool readWater(const UcfbChunk &chunk, std::vector<Water> &out) {
     return true;
 }
 
+// "LOWR": patches of places in the world, most with the strip they share.
+Error readFar(const UcfbChunk &chunk, FarTerrain &out) {
+    UcfbChunk patches;
+    UcfbChunk common;
+    UcfbChunk commonStrip;
+    if (!findChunk(chunk, tag("PCHS"), patches))
+        return Error::fail("no patches");
+    if (findChunk(patches, tag("COMN"), common))
+        findChunk(common, tag("IBUF"), commonStrip);
+    UcfbReader reader(patches);
+    UcfbChunk patch;
+    while (reader.next(patch)) {
+        if (patch.tag == tag("COMN"))
+            continue;
+        UcfbChunk strip;
+        if (!findChunk(patch, tag("IBUF"), strip))
+            strip = commonStrip;
+        UcfbChunk places;
+        UcfbReader parts(patch);
+        while (parts.next(places))
+            if (places.tag == tag("VBUF") && places.u32(8) == kPlaces)
+                break;
+        const size_t count = places.u32(0);
+        constexpr size_t kPlaceSize = 12;
+        std::vector<uint32_t> indices;
+        if (parts.err() || places.u32(8) != kPlaces || places.size < 12 + count * kPlaceSize || strip.size < 4 ||
+            (strip.size - 4) / 2 < strip.u32(0) || !unpackStrip(strip.data + 4, strip.u32(0), count, indices))
+            return Error::fail("a patch that isn't whole");
+        const uint32_t first = uint32_t(out.positions.size());
+        for (size_t i = 0; i < count; ++i) {
+            const size_t at = 12 + i * kPlaceSize;
+            out.positions.push_back({places.f32(at), places.f32(at + 4), places.f32(at + 8)});
+        }
+        for (const uint32_t i : indices)
+            out.indices.push_back(first + i);
+    }
+    return reader.err() ? Error::fail("cut short") : Error::success();
+}
+
+void readFoliage(const UcfbChunk &chunk, std::vector<uint8_t> &out) {
+    constexpr size_t kCells = size_t(kFoliageAcross) * kFoliageAcross;
+    if (chunk.size < 4 + kCells / 2)
+        return;
+    for (size_t i = 0; i < kCells; ++i)
+        out.push_back(uint8_t(chunk.data[4 + i / 2] >> (i % 2 * 4) & 15));
+}
+
 } // namespace
+
+GroundGrid::GroundGrid(const Terrain &terrain) {
+    if (terrain.cell <= 0)
+        return;
+    _cell = terrain.cell;
+    float most = 0;
+    for (const TerrainPatch &patch : terrain.patches)
+        for (const TerrainVertex &v : patch.vertices)
+            most = std::max({most, std::abs(v.position[0]), std::abs(v.position[2])});
+    const int half = int(std::lround(most / _cell));
+    _across = half * 2 + 1;
+    _heights.resize(size_t(_across) * size_t(_across));
+    _lights.resize(_heights.size());
+    for (const TerrainPatch &patch : terrain.patches)
+        for (const TerrainVertex &v : patch.vertices) {
+            const int x = int(std::lround(v.position[0] / _cell)) + half;
+            const int z = int(std::lround(v.position[2] / _cell)) + half;
+            const size_t point = size_t(z * _across + x);
+            _heights[point] = v.position[1];
+            _lights[point] = float(v.color[0] + v.color[1] + v.color[2]) / (3 * 255);
+        }
+}
+
+float GroundGrid::at(const std::vector<float> &points, float x, float z) const {
+    const float u = x / _cell + float(_across / 2);
+    const float v = z / _cell + float(_across / 2);
+    if (!(u >= 0 && v >= 0 && u < float(_across - 1) && v < float(_across - 1)))
+        return 0;
+    const int col = int(u);
+    const int row = int(v);
+    const auto point = [&](int c, int r) { return points[size_t(r * _across + c)]; };
+    const float s = u - float(col);
+    const float t = v - float(row);
+    const float near = point(col, row) * (1 - s) + point(col + 1, row) * s;
+    const float far = point(col, row + 1) * (1 - s) + point(col + 1, row + 1) * s;
+    return near * (1 - t) + far * t;
+}
 
 Error readTerrain(const UcfbChunk &chunk, Terrain &out) {
     out = {};
@@ -130,6 +218,8 @@ Error readTerrain(const UcfbChunk &chunk, Terrain &out) {
         } else if (c.tag == tag("WATR")) {
             if (!readWater(c, out.water))
                 return Error::fail(out.name + ": its water can't be read");
+        } else if (c.tag == tag("FOLG")) {
+            readFoliage(c, out.foliage);
         } else if (c.tag == tag("PCHS")) {
             if (grid.cells <= 0 || grid.patch <= 0 || grid.cells % grid.patch)
                 return Error::fail(out.name + ": a size it can't have");
@@ -145,6 +235,9 @@ Error readTerrain(const UcfbChunk &chunk, Terrain &out) {
                     return Error::fail(out.name + ": " + err.message);
                 out.patches.push_back(std::move(read));
             }
+            if (UcfbChunk far; findChunk(c, tag("LOWR"), far))
+                if (Error err = readFar(far, out.far))
+                    return Error::fail(out.name + ", far off: " + err.message);
             const size_t across = size_t(grid.cells / grid.patch);
             if (patches.err() || out.patches.size() != across * across)
                 return Error::fail(out.name + ": it hasn't all its patches");

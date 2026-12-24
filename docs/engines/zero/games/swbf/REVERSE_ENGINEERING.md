@@ -70,6 +70,11 @@ extended. The facts themselves are on their pages, each with its source.
   neighbours' edges, turns of length 1, holes against what fills them. The
   data viewer's pictures then showed what was still wrong. Each page says
   which test settled what.
+- **Drawing** was worked out from the program as it lies in its file. The
+  settings' hashes, found in its code, lead to the parsers that read them,
+  and where those keep the numbers leads to what draws with them. The
+  shaders were read as Direct3D's documented bytecode, with throwaway
+  Python, and the numbers they work with followed back to the program.
 - **The CDs' cabinets** were compared with the install by the names and
   sizes in `data1.hdr`, then by importing the game from them and comparing
   every file. The two groups setup installs were told from its own by

@@ -106,6 +106,8 @@ void MapPage::handleEvent(const Event &ev) {
             _shown.ground = !_shown.ground;
         else if (ev.key == 'o')
             _shown.objects = !_shown.objects;
+        else if (ev.key == 'v')
+            _shown.plants = !_shown.plants;
         else if (ev.key == 'u')
             _shown.water = !_shown.water;
         else if (ev.key == 'k')
@@ -156,9 +158,13 @@ void MapPage::update(uint64_t nowMs) {
     }
     const float seconds = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _lastMs = nowMs;
+    _seconds += seconds;
     const gfx::Vec3 forward{-maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
                             -maths::cos(_pitch) * maths::cos(_yaw)};
     const gfx::Vec3 right{maths::cos(_yaw), 0, -maths::sin(_yaw)};
+    const gfx::Vec3 up{maths::sin(_pitch) * maths::sin(_yaw), maths::cos(_pitch),
+                       maths::sin(_pitch) * maths::cos(_yaw)};
+    const gfx::Vec3 back{-forward[0], -forward[1], -forward[2]};
     const float step = kSpeed * (_keys & kFast ? kFaster : 1) * seconds;
     const auto way = [&](uint32_t to, uint32_t from) {
         return step * (float((_keys & to) != 0) - float((_keys & from) != 0));
@@ -170,7 +176,7 @@ void MapPage::update(uint64_t nowMs) {
     const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(kFov, float(kScreenW) / float(kScreenH), kNear, kFar),
                                              gfx::lookAlong(_eye, forward, {0, 1, 0}));
     _renderer->beginFrame(viewProj, _eye, _scene->farColor());
-    _scene->draw(_eye, _shown);
+    _scene->draw(_eye, {right, up, back}, _shown, _seconds);
     drawInfo();
     _renderer->endFrame(&_overlay);
 }

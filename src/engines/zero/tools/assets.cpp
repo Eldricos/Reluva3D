@@ -9,9 +9,12 @@
 #include "engines/zero/formats/animations.h"
 #include "engines/zero/formats/catalog.h"
 #include "engines/zero/formats/config.h"
+#include "engines/zero/formats/foliage.h"
+#include "engines/zero/formats/sky.h"
 #include "engines/zero/formats/terrain.h"
 #include "engines/zero/formats/texts.h"
 #include "engines/zero/formats/textures.h"
+#include "engines/zero/formats/water.h"
 #include "engines/zero/formats/worlds.h"
 #include "engines/zero/render/map_scene.h"
 #include "engines/zero/swbf/files.h"
@@ -19,8 +22,10 @@
 #include <algorithm>
 #include <cstdio>
 #include <functional>
+#include <map>
 #include <set>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -145,18 +150,46 @@ int cmdOpen(int argc, char **argv) {
         animations += set.animations.size();
         return err;
     });
-    for (const uint32_t kind : {tag("sky_"), tag("bnd_"), tag("prp_")})
-        opener.open(kind, [](const CatalogEntry &, const UcfbChunk &chunk) {
-            ConfigItem settings;
-            return readConfig(chunk, settings);
-        });
+    opener.open(tag("bnd_"), [](const CatalogEntry &, const UcfbChunk &chunk) {
+        ConfigItem settings;
+        return readConfig(chunk, settings);
+    });
+    opener.open(tag("sky_"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
+        ConfigItem settings;
+        Error err = readConfig(chunk, settings);
+        const Sky sky = readSky(settings);
+        for (const SkyDome &dome : sky.domes)
+            opener.want(tag("modl"), dome.geometry, entry.file);
+        for (const std::string &texture : {sky.farTexture, sky.farDetail})
+            opener.want(tag("tex_"), texture, entry.file);
+        return err;
+    });
+    std::map<size_t, std::vector<FoliageLayer>> growing; // by file
+    opener.open(tag("prp_"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
+        ConfigItem settings;
+        Error err = readConfig(chunk, settings);
+        growing[entry.file] = readFoliageLayers(settings);
+        return err;
+    });
+    std::map<size_t, WaterLook> waters; // by file
+    opener.open(tag("fx__"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
+        ConfigItem settings;
+        Error err = readConfig(chunk, settings);
+        waters[entry.file] = readWaterLook(settings);
+        return err;
+    });
+    size_t plants = 0;
+    size_t coarse = 0;
     opener.open(tag("tern"), [&](const CatalogEntry &entry, const UcfbChunk &chunk) {
         Terrain terrain;
         Error err = readTerrain(chunk, terrain);
         for (const std::string &texture : terrain.textures)
             opener.want(tag("tex_"), texture, entry.file);
-        for (const Water &water : terrain.water)
-            opener.want(tag("tex_"), water.texture, entry.file);
+        if (!terrain.water.empty())
+            opener.want(tag("tex_"), waters[entry.file].texture, entry.file);
+        opener.want(tag("tex_"), terrain.detail, entry.file);
+        coarse += terrain.far.indices.size() / 3;
+        plants += placePlants(terrain.foliage, growing[entry.file]).size();
         return err;
     });
     size_t objects = 0;
@@ -187,6 +220,7 @@ int cmdOpen(int argc, char **argv) {
         std::printf("missing: %s\n", name.c_str());
     std::printf("%zu pictures, %zu characters, %zu texts, %zu bones, %zu triangles, %zu animations\n", pictures,
                 characters, texts, bones, triangles, animations);
+    std::printf("%zu plants placed, and %zu triangles of coarse ground\n", plants, coarse);
     std::printf("%zu things placed, %zu with a model; %zu couldn't be opened, %zu missing\n", objects, shown,
                 opener.bad(), opener.missing().size());
     return opener.bad() || !catalog.problems().empty() ? 1 : 0;

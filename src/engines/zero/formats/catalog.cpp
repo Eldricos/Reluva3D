@@ -108,6 +108,13 @@ const CatalogEntry *Catalog::find(uint32_t wanted, const std::string &name, size
     return best;
 }
 
+const CatalogEntry *Catalog::findHashed(uint32_t wanted, uint32_t name, size_t file) const {
+    const auto it = std::find_if(_entries.begin(), _entries.end(), [&](const CatalogEntry &e) {
+        return e.tag == wanted && !e.name.empty() && hashName(e.name) == name;
+    });
+    return it == _entries.end() ? nullptr : find(wanted, it->name, file);
+}
+
 Error Catalog::load(const CatalogEntry &entry, LoadedChunk &out) const {
     std::ifstream in(_dir / _files[entry.file], std::ios::binary);
     out.tag = entry.tag;

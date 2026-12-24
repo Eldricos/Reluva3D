@@ -15,14 +15,22 @@
 
 namespace reluva::zero {
 
-/** The light things are drawn in. */
+/** The light, fog and distances things are drawn with. */
 struct Light {
-    gfx::Vec3 ambient{0.45f, 0.45f, 0.45f};
+    gfx::Vec3 ambientTop{0.45f, 0.45f, 0.45f}; ///< On what faces up.
+    gfx::Vec3 ambientBottom{0.45f, 0.45f, 0.45f};
     gfx::Vec3 sun{0.7f, 0.7f, 0.7f};
-    gfx::Vec3 toSun{0.4f, 0.8f, 0.4f};
+    gfx::Vec3 toSun{0.41f, 0.81f, 0.41f}; ///< A unit vector.
     gfx::Vec3 fog{};
     float fogNear = 0;
-    float fogFar = 0; ///< 0: no fog.
+    float fogFar = 0;   ///< 0: no fog.
+    float showFrom = 0; ///< Nothing nearer is drawn.
+    float fadeNear = 0; ///< From here to fadeFar things fade out.
+    float fadeFar = 0;  ///< 0: they never do.
+    float seconds = 0;  ///< For what moves by itself.
+
+    /** All of it for a draw. */
+    gfx::Shading shading() const;
 };
 
 /** Which of a model's parts to draw: what's behind the see-through ones goes first. */
@@ -35,7 +43,8 @@ struct DrawnModel {
         gfx::MeshId mesh = 0;
         uint32_t count = 0;
         gfx::TextureId texture = 0;
-        int bone = -1; ///< What it's fixed to; none when it bends, or its bone isn't known.
+        gfx::TextureId bump = 0; ///< A normal map; 0: none.
+        int bone = -1;           ///< What it's fixed to; none when it bends, or its bone isn't known.
     };
     Model model;
     Skeleton skeleton;
@@ -61,15 +70,27 @@ public:
     gfx::TextureId texture(const std::string &name, size_t file);
     /** A model by name; null if it's missing or can't be read. */
     DrawnModel *model(const std::string &name, size_t file);
+    /** The model's copy for the distance, or without one, the model itself. */
+    const DrawnModel *farModel(const std::string &name, size_t file);
     /** Draws a model's parts that belong to `pass`, with its bones at `pose` (in its own space). */
     void draw(const DrawnModel &model, const gfx::Mat4 &place, const std::vector<gfx::Mat4> &pose, const Light &light,
               Pass pass);
-    /** Draws a model round the camera, behind everything. */
-    void drawSky(const DrawnModel &model);
+    /** Draws a model behind everything drawn after it, with nothing of the light. */
+    void drawSky(const DrawnModel &model, const gfx::Mat4 &place);
+    /**
+     * Draws a plant, both its sides, with no light but the fog and distances
+     * of `light`, its picture times `color`.
+     */
+    void drawPlant(const DrawnModel &model, const gfx::Mat4 &place, const Light &light, const gfx::Vec3 &color);
+    /** Draws a patch's cards the same way (PlantPatch::cards). */
+    void drawCards(gfx::MeshId mesh, uint32_t count, gfx::TextureId texture, const gfx::Mat4 &place, const Light &light,
+                   const gfx::Vec3 &color);
     /** Moves the vertices of the parts that bend to where `pose` puts them. */
     Error bend(DrawnModel &model, const std::vector<gfx::Mat4> &pose);
     /** What was missing or couldn't be read. */
     const std::set<std::string> &problems() const { return _problems; }
+    /** Adds to problems(). */
+    void report(const std::string &problem) { _problems.insert(problem); }
     /** Lets everything go. */
     void clear();
 

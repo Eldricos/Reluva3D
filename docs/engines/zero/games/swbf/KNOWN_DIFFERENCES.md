@@ -15,9 +15,13 @@ None yet.
 
 - **The game isn't played yet.** The engine shows an empty screen. What comes when is in
   [PLAN.md](PLAN.md#phases).
-- **The data viewer's pictures are plainer than the game's.** Bump maps,
-  scrolling, reflections, detail textures, shadows, grass, effects, moving
-  water and the coarse ground in the distance aren't drawn.
+- **The data viewer's maps lack a few things the game draws:** the scene
+  mirrored in water and bent below it (the game's own plainest water is
+  drawn instead), Kamino's waves and foam (its sea is flat), bumps on the ground, decals, the two
+  shadings `Refraction` and `Detail`, trees as flat pictures far off, falling leaves,
+  birds that fly up, and ships passing overhead.
+- **Shadows and effects aren't drawn.** Those of soldiers, vehicles and
+  weapons come with them; a map as it starts has only its weather.
 
 ## Additions outside the game
 

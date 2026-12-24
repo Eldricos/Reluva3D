@@ -57,6 +57,8 @@ public:
      * `file` comes first, then one in its folder, then any.
      */
     const CatalogEntry *find(uint32_t tag, const std::string &name, size_t file) const;
+    /** The same by its name's hash (hashName), as settings have it. */
+    const CatalogEntry *findHashed(uint32_t tag, uint32_t name, size_t file) const;
     /** Reads a chunk's bytes. */
     Error load(const CatalogEntry &entry, LoadedChunk &out) const;
 

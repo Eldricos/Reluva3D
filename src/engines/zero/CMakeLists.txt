@@ -9,8 +9,11 @@ reluva_add_engine(zero
         formats/animations.cpp
         formats/catalog.cpp
         formats/config.cpp
+        formats/foliage.cpp
         formats/models.cpp
         formats/property_names.cpp
+        formats/sky.cpp
+        formats/water.cpp
         formats/terrain.cpp
         formats/texts.cpp
         formats/textures.cpp
@@ -18,6 +21,7 @@ reluva_add_engine(zero
         formats/worlds.cpp
         render/assets.cpp
         render/map_scene.cpp
+        render/plant_patch.cpp
         swbf/detection.cpp
         swbf/files.cpp
         zero.cpp)

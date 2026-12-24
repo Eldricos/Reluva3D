@@ -10,8 +10,8 @@
 //
 // Maps:     every map as it starts: ground, water, sky and what's placed in
 //           it. Drag to look, W/A/S/D to move, E and Q for up and down,
-//           Shift to go faster; G, O, U, K and F show or hide the ground,
-//           objects, water, sky and fog; R goes back to the start, I shows
+//           Shift to go faster; G, O, V, U, K and F show or hide the ground,
+//           objects, plants, water, sky and fog; R goes back to the start, I shows
 //           or hides the info.
 // Models:   every model in 3D. Drag to turn, wheel or +/- to zoom, R resets
 //           the view, B shows or hides the bones, I the info. C and V pick
@@ -121,6 +121,7 @@ private:
     int _lastX = 0;
     int _lastY = 0;
     uint64_t _lastMs = 0;
+    float _seconds = 0; // what moves by itself has been shown for
     uint32_t _keys = 0; // the moving keys held, a bit each
 };
 
@@ -167,6 +168,7 @@ private:
     int _lastX = 0;
     int _lastY = 0;
     uint64_t _lastMs = 0;
+    float _seconds = 0; // what moves by itself has been shown for
 };
 
 /** Every texture (keys in the comment at the top). */

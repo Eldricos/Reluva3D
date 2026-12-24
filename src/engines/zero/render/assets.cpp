@@ -6,6 +6,7 @@
 #include "engines/zero/formats/textures.h"
 
 #include <algorithm>
+#include <bit>
 #include <cmath>
 
 namespace reluva::zero {
@@ -66,7 +67,7 @@ ModelVertex bent(const ModelSegment &segment, const ModelVertex &v, const std::v
     return out;
 }
 
-gfx::Vertex toVertex(const ModelVertex &v, bool colors) {
+gfx::Vertex toVertex(const ModelVertex &v) {
     gfx::Vertex out{};
     for (size_t i = 0; i < 3; ++i) {
         out.pos[i] = v.position[i];
@@ -75,12 +76,52 @@ gfx::Vertex toVertex(const ModelVertex &v, bool colors) {
     out.uv[0] = v.uv[0];
     out.uv[1] = v.uv[1];
     for (size_t i = 0; i < 4; ++i)
-        out.color[i] = colors ? v.color[i] : 255;
+        out.color[i] = v.color[i];
     return out;
 }
 
-bool hasColors(const ModelSegment &segment) {
-    return segment.lightBaked || (segment.flags & kMaterialVertexColors);
+// How sharp a shine is, from the material's number, as the program makes a
+// power its shaders can work out (0x649090).
+float shinePower(uint32_t given) {
+    constexpr float kKept = 24;
+    const float power = float(given);
+    return std::max(1.0f, power < kKept ? power : power / 2 + kKept / 2);
+}
+
+// What a material does to the light (docs/engines/zero/games/swbf/formats/models.md).
+gfx::Shading shadingOf(const ModelSegment &segment, const DrawnModel::Part &part, const Light &light) {
+    gfx::Shading out = light.shading();
+    if (segment.lightBaked) {
+        // In place of the scene's ambient and sun (0x5fea74).
+        out.vertexColors = gfx::Shading::VertexColors::kLight;
+        out.ambientTop = out.ambientBottom = {};
+        out.sun = {};
+    } else if (!(segment.flags & kMaterialLit)) {
+        out.ambientTop = out.ambientBottom = {1, 1, 1};
+        out.sun = {};
+    }
+    if (segment.tinted && !segment.lightBaked)
+        out.vertexColors = gfx::Shading::VertexColors::kTint;
+    if (part.bump) {
+        out.kind = gfx::Shading::Kind::kBump;
+        out.textures[0] = part.bump;
+    }
+    if (segment.flags & kMaterialShiny) {
+        if (!part.bump)
+            out.kind = gfx::Shading::Kind::kShine;
+        for (size_t i = 0; i < 3; ++i)
+            out.shine[i] = float(segment.settings[1] >> (16 - 8 * i) & 255) / 255 * light.sun[i];
+        out.shinePower = shinePower(segment.settings[0]);
+    }
+    if (segment.flags & kMaterialScrolls) {
+        // Against the speeds given (0x642450).
+        const auto moved = [&](size_t i) {
+            const float way = std::bit_cast<float>(segment.settings[i]) * light.seconds;
+            return -(way - std::floor(way));
+        };
+        out.map[0] = {{{1, 0, 0, moved(0)}, {0, 1, 0, moved(1)}}};
+    }
+    return out;
 }
 
 bool seenThrough(const ModelSegment &segment) {
@@ -88,6 +129,21 @@ bool seenThrough(const ModelSegment &segment) {
 }
 
 } // namespace
+
+gfx::Shading Light::shading() const {
+    gfx::Shading out;
+    out.ambientTop = ambientTop;
+    out.ambientBottom = ambientBottom;
+    out.sun = sun;
+    out.toSun = toSun;
+    out.fogColor = fog;
+    out.fogNear = fogNear;
+    out.fogFar = fogFar;
+    out.showFrom = showFrom;
+    out.fadeNear = fadeNear;
+    out.fadeFar = fadeFar;
+    return out;
+}
 
 gfx::TextureId Assets::texture(const std::string &name, size_t file) {
     if (name.empty())
@@ -152,10 +208,12 @@ DrawnModel *Assets::model(const std::string &name, size_t file) {
         part.bone = segment.boneMap.empty() ? out->skeleton.find(segment.bone) : -1;
         part.count = uint32_t(segment.indices.size());
         part.texture = texture(segment.textures[0], entry->file);
+        if (segment.material == "Bump")
+            part.bump = texture(segment.textures[1], entry->file);
         std::vector<gfx::Vertex> vertices;
         for (const ModelVertex &read : segment.vertices) {
             const ModelVertex v = segment.boneMap.empty() || segment.weighted ? read : bent(segment, read, out->rest);
-            vertices.push_back(toVertex(v, hasColors(segment)));
+            vertices.push_back(toVertex(v));
             const gfx::Vec3 at =
                 part.bone < 0 ? v.position : gfx::transformPoint(out->rest[size_t(part.bone)], v.position);
             for (size_t i = 0; i < 3; ++i) {
@@ -179,6 +237,10 @@ DrawnModel *Assets::model(const std::string &name, size_t file) {
     return it->second.get();
 }
 
+const DrawnModel *Assets::farModel(const std::string &name, size_t file) {
+    return model(_catalog.find(tag("modl"), name + kFarSuffix, file) ? name + kFarSuffix : name, file);
+}
+
 void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::vector<gfx::Mat4> &pose,
                   const Light &light, Pass pass) {
     for (size_t i = 0; i < model.parts.size(); ++i) {
@@ -192,57 +254,45 @@ void Assets::draw(const DrawnModel &model, const gfx::Mat4 &place, const std::ve
         call.texture = part.texture;
         call.model =
             part.bone >= 0 && size_t(part.bone) < pose.size() ? gfx::multiply(place, pose[size_t(part.bone)]) : place;
-        if (hasColors(segment)) {
-            call.rgbSource = gfx::ColorSource::kVertex;
-            call.alphaSource = gfx::ColorSource::kVertex;
-        } else if (segment.flags & kMaterialLit) {
-            call.rgbSource = gfx::ColorSource::kLighting;
-            call.ambientLight = light.ambient;
-            call.directedLight = light.sun;
-            call.lightDirection = light.toSun;
-        }
-        call.fogColor = light.fog;
-        call.fogNear = light.fogNear;
-        call.fogFar = light.fogFar;
+        gfx::Shading shading = shadingOf(segment, part, light);
+        call.shading = &shading;
         if (segment.flags & kMaterialAdditive) {
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOne;
-            call.fogColor = {};
-        } else if (segment.flags & kMaterialTranslucent) {
+            shading.fogColor = {};
+        } else if (seenThrough(segment) || light.fadeFar > 0) {
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
         }
-        if (seenThrough(segment)) {
-            call.state.depthWrite = false;
-            call.state.alphaTest = gfx::AlphaTest::kGt0;
-        }
+        // Elsewhere the alpha is something else's, like how much shines.
+        shading.textureAlpha = seenThrough(segment);
+        call.state.depthWrite = !seenThrough(segment);
         if (segment.flags & kMaterialCutOut) {
             call.state.cull = gfx::Cull::kNone;
             // Blended as well: its solid pixels still hide what's behind.
             call.state.depthWrite = true;
-            call.state.alphaTest = gfx::AlphaTest::kGe128;
+            shading.cutOut = 0.5f;
         }
         _renderer.draw(call);
     }
 }
 
-void Assets::drawSky(const DrawnModel &model) {
+void Assets::drawSky(const DrawnModel &model, const gfx::Mat4 &place) {
     for (size_t i = 0; i < model.parts.size(); ++i) {
         const DrawnModel::Part &part = model.parts[i];
+        const ModelSegment &segment = model.model.segments[i];
         if (!part.mesh)
             continue;
+        gfx::Shading shading;
+        if (segment.lightBaked || segment.tinted)
+            shading.vertexColors = gfx::Shading::VertexColors::kTint;
         gfx::DrawCall call;
         call.mesh = part.mesh;
         call.indexCount = part.count;
         call.texture = part.texture;
-        call.followCamera = true;
-        if (part.bone >= 0)
-            call.model = model.rest[size_t(part.bone)];
-        if (hasColors(model.model.segments[i])) {
-            call.rgbSource = gfx::ColorSource::kVertex;
-            call.alphaSource = gfx::ColorSource::kVertex;
-        }
-        if (seenThrough(model.model.segments[i])) {
+        call.model = part.bone >= 0 ? gfx::multiply(place, model.rest[size_t(part.bone)]) : place;
+        call.shading = &shading;
+        if (seenThrough(segment)) {
             call.state.src = gfx::Blend::kSrcAlpha;
             call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
         }
@@ -253,6 +303,33 @@ void Assets::drawSky(const DrawnModel &model) {
     }
 }
 
+void Assets::drawPlant(const DrawnModel &model, const gfx::Mat4 &place, const Light &light, const gfx::Vec3 &color) {
+    for (const DrawnModel::Part &part : model.parts)
+        if (part.mesh)
+            drawCards(part.mesh, part.count, part.texture,
+                      part.bone >= 0 ? gfx::multiply(place, model.rest[size_t(part.bone)]) : place, light, color);
+}
+
+void Assets::drawCards(gfx::MeshId mesh, uint32_t count, gfx::TextureId texture, const gfx::Mat4 &place,
+                       const Light &light, const gfx::Vec3 &color) {
+    gfx::Shading shading = light.shading();
+    shading.vertexColors = gfx::Shading::VertexColors::kTint;
+    shading.ambientTop = shading.ambientBottom = {1, 1, 1};
+    shading.sun = {};
+    shading.cutOut = 0.25f; // by its shader's alpha test
+    gfx::DrawCall call;
+    call.mesh = mesh;
+    call.indexCount = count;
+    call.texture = texture;
+    call.model = place;
+    call.color = {color[0], color[1], color[2], 1};
+    call.shading = &shading;
+    call.state.src = gfx::Blend::kSrcAlpha;
+    call.state.dst = gfx::Blend::kOneMinusSrcAlpha;
+    call.state.cull = gfx::Cull::kNone;
+    _renderer.draw(call);
+}
+
 Error Assets::bend(DrawnModel &model, const std::vector<gfx::Mat4> &pose) {
     const std::vector<gfx::Mat4> moved = fromRest(model.rest, pose);
     for (size_t p = 0; p < model.parts.size(); ++p) {
@@ -261,7 +338,7 @@ Error Assets::bend(DrawnModel &model, const std::vector<gfx::Mat4> &pose) {
             continue;
         std::vector<gfx::Vertex> vertices;
         for (const ModelVertex &v : segment.vertices)
-            vertices.push_back(toVertex(bent(segment, v, segment.weighted ? moved : pose), hasColors(segment)));
+            vertices.push_back(toVertex(bent(segment, v, segment.weighted ? moved : pose)));
         if (Error err = _renderer.setMeshVertices(model.parts[p].mesh, vertices))
             return err;
     }

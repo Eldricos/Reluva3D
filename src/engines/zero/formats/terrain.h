@@ -31,14 +31,22 @@ struct TerrainPatch {
     std::vector<uint32_t> indices; ///< Three a triangle.
 };
 
-/** Still water, a layer of it. */
+/** Still water; how it looks is among the map's effects (WaterLook). */
 struct Water {
-    std::string texture; ///< Empty in some maps.
     float height = 0;
-    std::array<uint8_t, 4> color{}; ///< RGBA.
-    int across = 0;                 ///< How many cells, either way.
-    float cell = 0;                 ///< A cell's size.
-    std::vector<bool> cells;        ///< Where there's water, x first.
+    int across = 0;          ///< How many cells, either way.
+    float cell = 0;          ///< A cell's size.
+    int units = 1;           ///< How many units, by which WaterLook goes, along a cell.
+    std::vector<bool> cells; ///< Where there's water, x first.
+};
+
+/** How many cells the map of what grows has, either way. */
+constexpr int kFoliageAcross = 512;
+
+/** The ground again, coarse, for the distance. */
+struct FarTerrain {
+    std::vector<gfx::Vec3> positions; ///< In the world.
+    std::vector<uint32_t> indices;    ///< Three a triangle.
 };
 
 /** A "tern" chunk: a map's ground (docs/engines/zero/games/swbf/formats/terrain.md). */
@@ -50,9 +58,37 @@ struct Terrain {
     std::string detail;                ///< A picture over them all, near by.
     std::vector<TerrainPatch> patches;
     std::vector<Water> water;
+    FarTerrain far; ///< Empty in some maps.
+    /**
+     * What grows on each cell of kFoliageAcross x kFoliageAcross, x first: a
+     * bit for each of the map's four layers (Foliage). Empty without any.
+     */
+    std::vector<uint8_t> foliage;
 };
 
-/** Reads a "tern" chunk; its coarse copy for the distance is left out. */
+/** How high and how light the ground is, anywhere on it. */
+class GroundGrid {
+public:
+    /** Of no ground. */
+    GroundGrid() = default;
+    /** Of a terrain, which it doesn't need after. */
+    explicit GroundGrid(const Terrain &terrain);
+
+    /** The height at a place in the world: between the four corners of its cell; 0 off the ground. */
+    float height(float x, float z) const { return at(_heights, x, z); }
+    /** The light there, as its vertices' colours have it: 1 is their brightest. */
+    float light(float x, float z) const { return at(_lights, x, z); }
+
+private:
+    float at(const std::vector<float> &points, float x, float z) const;
+
+    float _cell = 1;
+    int _across = 0; // points, either way; the middle one is at 0, 0
+    std::vector<float> _heights;
+    std::vector<float> _lights;
+};
+
+/** Reads a "tern" chunk. */
 Error readTerrain(const UcfbChunk &chunk, Terrain &out);
 
 } // namespace reluva::zero

@@ -36,7 +36,7 @@ PageUp and PageDown go by 10, Home and End to the ends.
 
 | Page | Shows | Keys |
 |---|---|---|
-| Maps | A map as it starts: ground, water, sky, what's placed in it | Drag to look, W/A/S/D, E and Q to move, Shift faster; G, O, U, K, F hide the ground, objects, water, sky, fog; R the start, I the info |
+| Maps | A map as it starts: ground, water, sky, what grows and what's placed in it | Drag to look, W/A/S/D, E and Q to move, Shift faster; G, O, V, U, K, F hide the ground, objects, plants, water, sky, fog; R the start, I the info |
 | Models | A model, with its bones and animations | Drag to turn, wheel or +/- to zoom, R resets; B bones, C and V the animation, Space pauses, I the info |
 | Textures | A picture | A alpha, F the format, U and D the mip level, N the face or slice |
 | Fonts | A font's characters | P its pictures |
@@ -55,10 +55,14 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/texts.md](formats/texts.md) | Texts by language, and fonts |
 | [formats/models.md](formats/models.md) | Models, their skeletons and materials |
 | [formats/animations.md](formats/animations.md) | Animations |
-| [formats/terrain.md](formats/terrain.md) | A map's ground and water |
-| [formats/worlds.md](formats/worlds.md) | What's placed in a map, its sky and light |
+| [formats/terrain.md](formats/terrain.md) | A map's ground, water and plants |
+| [formats/sky.md](formats/sky.md) | A map's light, fog and far distance |
+| [formats/water.md](formats/water.md) | How a map's water looks |
+| [formats/worlds.md](formats/worlds.md) | What's placed in a map, and the layout of settings |
 | [formats/sounds.md](formats/sounds.md) | Sample banks and streams |
 | [formats/movies.md](formats/movies.md) | The films' file |
+| [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
+| [systems/plants.md](systems/plants.md) | Grass, bushes and trees' crowns |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

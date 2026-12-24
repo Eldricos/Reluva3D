@@ -110,7 +110,7 @@ SecuROM's `CmdLineExt` library inside.
 |---|---|---|
 | CD import | ISO 9660, InstallShield 7, three discs in one plan | Nothing |
 | Films | Bink | Reading them out of `shell.mvs` |
-| 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states | Bone weights and tangents in a vertex, and shading for the 26 kinds; the backend's shaders are compiled beforehand, so the game's bytecode can't be handed to it |
+| 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states, and draws of several textures with light and fog of their own | The kinds of shading not drawn yet ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
 | Scripts | Nothing for Lua | Lua 4.0 with 32-bit float numbers |
 | Network | `net.h`, `meeting.h`, `crypto.h` | A session protocol for 32 players |
 | World | Nothing shared | Terrain, collision, skeletal animation, AI, vehicles |
@@ -136,11 +136,14 @@ committed. `nab1` is the map to begin with: it has the fewest models.
 4. **Pictures, models and maps in the data viewer** (done): textures, fonts,
    text, models with their skeletons and animations, terrain, sky and a
    map's objects in place. Gate: every texture, model and map opens.
-5. **Drawing as the game does** (next): the additions to `gfx3d.h` as a
-   `common/` branch of their own, with the render check; then the
-   materials, terrain, foliage, water, shadows and effects. Gate: `nab1`
-   flown through, compared with the original's picture.
-6. **Scripts and the menus:** Lua, then the functions the menu scripts
+5. **Drawing as the game does** (done but for the comparison): the
+   additions to `gfx3d.h` as a `common/` branch of their own, with the
+   render check; then the materials, terrain, foliage and water. Shadows
+   and effects come with the soldiers and weapons that have them, in
+   phase 8: a map as it starts has none. Gate: `nab1` flown through,
+   compared with the original's picture; there's no picture of the
+   original's yet.
+6. **Scripts and the menus** (next): Lua, then the functions the menu scripts
    call; the films and the interface's sounds. Gate: from the logos
    through every menu to a map's loading screen, by the game's own
    scripts.

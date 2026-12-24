@@ -24,10 +24,10 @@ bool readItems(UcfbReader reader, std::vector<ConfigItem> &out, int depth) {
             const size_t count = c.data[4];
             for (size_t i = 0; i < count; ++i)
                 item.values.push_back(c.u32(5 + i * 4));
-            // The texts have their size before them, which their places
-            // count as well.
-            const size_t at = 5 + count * 4;
-            item.texts = {c.tag, c.data + at, c.size - at};
+            // A text's place counts from the end of the first value; the
+            // texts' size comes before them.
+            constexpr size_t kTexts = 9;
+            item.texts = {c.tag, c.data + kTexts, c.size - kTexts};
             out.push_back(std::move(item));
         } else if (c.tag == tag("SCOP")) {
             // What's within the setting before it.

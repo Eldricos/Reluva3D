@@ -12,7 +12,7 @@
 | `zero.unit.catalog` | What files hold, listed by kind and name, and which of two with one name is found |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
-| `zero.unit.maps` | Settings, classes, worlds, and ground with its textures' shares, holes and water |
+| `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
 | `zero.unit.models` | Models that bend and that don't, skeletons, animations and their hash |
 | `zero.unit.names` | Each property name is there once and found by its hash, with its source |
 | `zero.unit.textures` | A pixel of every format, cubes and volumes, texts, fonts |
@@ -57,4 +57,4 @@ game and checking its files haven't been tried by hand either.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 24 December 2026 | English 1.0 | Linux | Import from the three CD images: 193 files, all byte for byte the install's |
-| 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations |
+| 24 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU) | The data viewer: every map, the fonts, English texts, and some of the textures, models and animations; `nab1` flown through |

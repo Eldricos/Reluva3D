@@ -104,7 +104,7 @@ void testBendingModel() {
     const Data one = join({floats({1, 2, 3, 0.5f, 0.25f}), {9, 1, 0, 0}, {30, 20, 10, 255}});
     const auto model = [&](const Data &map) {
         return join({chunk(tag("NAME"), text("man")),
-                     segment(join({one, one, one}), 28, 0x8e, chunk(tag("BMAP"), join({u32s({10}), map})))});
+                     segment(join({one, one, one}), 28, 0x10e, chunk(tag("BMAP"), join({u32s({10}), map})))});
     };
     Model read;
     const Data good = model({4, 5, 0, 0, 0, 0, 0, 0, 0, 7});
@@ -113,7 +113,7 @@ void testBendingModel() {
     if (!(read.segments.size() == 1))
         return;
     const ModelSegment &part = read.segments[0];
-    CHECK(part.lightBaked && part.weighted && part.bone.empty());
+    CHECK(part.lightBaked && !part.tinted && part.weighted && part.bone.empty());
     CHECK(part.boneMap.size() == size_t(10));
     const ModelVertex &v = part.vertices[0];
     CHECK(int(v.bones[0]) == 0);

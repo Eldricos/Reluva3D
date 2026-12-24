@@ -196,6 +196,7 @@ void ModelPage::update(uint64_t nowMs) {
     }
     const float seconds = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _lastMs = nowMs;
+    _seconds += seconds;
     std::vector<gfx::Mat4> pose;
     if (_model) {
         pose = _model->rest;
@@ -217,9 +218,11 @@ void ModelPage::update(uint64_t nowMs) {
         gfx::perspective(kFov, float(kScreenW) / float(kScreenH), _distance * 0.01f, _distance + radius * 4),
         gfx::lookAlong(eye, {-back[0], -back[1], -back[2]}, {0, 1, 0}));
     _renderer->beginFrame(viewProj, eye, {48, 52, 60});
+    Light light;
+    light.seconds = _seconds;
     if (_model)
         for (const Pass pass : {Pass::kOpaque, Pass::kTranslucent})
-            _assets->draw(*_model, gfx::identity(), pose, {}, pass);
+            _assets->draw(*_model, gfx::identity(), pose, light, pass);
     drawInfo(pose, viewProj);
     _renderer->endFrame(&_overlay);
 }
