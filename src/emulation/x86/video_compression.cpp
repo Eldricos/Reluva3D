@@ -8,7 +8,6 @@
 
 #include "emulation/x86/dib.h"
 #include "emulation/x86/win32.h"
-#include "emulation/x86/wing.h"
 #include "video/avi.h"
 #include "video/frame_decoder.h"
 
@@ -277,25 +276,12 @@ struct VideoCompression::State {
         return n;
     }
 
-    // What an input is decoded to unless something else is asked for: 8 bits
-    // in its own colours, or 24.
+    // As a Dib is decoded, in the palette the program has set.
     static Dib outputOf(const Instance &from, const Dib &in, int bits = 0) {
-        Dib out = Dib::uncompressed(in.width, in.height, bits ? bits : in.bits == 8 ? 8 : 24);
-        if (out.bits != 8)
-            return out;
-        if (from.palette)
+        Dib out = in.decoded(bits);
+        if (out.bits == 8 && from.palette)
             out.palette = from.palette->palette;
-        else if (in.bits == 8)
-            out.palette = in.palette;
-        else
-            out.palette = halftone();
         return out;
-    }
-    static std::array<uint32_t, 256> halftone() {
-        std::array<uint32_t, 256> colors = WinG::halftonePalette();
-        for (uint32_t &each : colors) // a PALETTEENTRY's red is where an RGBQUAD's blue is
-            each = (each & 0xff) << 16 | (each & 0xff00) | (each >> 16 & 0xff);
-        return colors;
     }
     static bool takes(const Instance &instance, const Dib &in) {
         return codecOf(in.compression) == instance.codec &&
@@ -451,9 +437,7 @@ struct VideoCompression::State {
         const auto it = instances.find(handle);
         if (it == instances.end())
             return 0;
-        const int wanted = c.arg(3) ? int(c.arg(3)) : process.screenBits;
-        const int depth = wanted <= 8 ? 8 : std::min((wanted + 7) / 8 * 8, 32);
-        const Dib out = outputOf(it->second, *in, depth);
+        const Dib out = outputOf(it->second, *in, c.arg(3) ? int(c.arg(3)) : process.screenBits);
         if (c.valid(c.arg(2), out.headerSize())) {
             out.write(c, c.arg(2));
             if (send(c, handle, kDecompressQuery, c.arg(1), c.arg(2)) == kOk ||

@@ -45,6 +45,6 @@ Microsoft RLE, a palette's index for each pixel, from the bottom row up:
 ## Used by
 
 - [Video for Windows' codecs](../x86/video-compression.md), as programs
-  call them.
+  call them, and [its files'](../x86/avi-file.md) frames.
 - [MCI](../x86/mci.md)'s and [MCIWnd](../x86/mciwnd.md)'s films, and
   [DirectShow](../x86/directshow.md)'s.

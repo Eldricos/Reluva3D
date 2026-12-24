@@ -55,7 +55,7 @@ the COM host does when a method isn't stood in for
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
 | Audio Compression Manager | PCM, Microsoft and IMA ADPCM, both ways | Other codecs, filters, a program's own drivers |
-| **Video for Windows** | [MCIWnd](common/x86/mciwnd.md); [its codecs and `DrawDib`](common/x86/video-compression.md), for decoding | [`avifil32.dll`](#10-video-for-windows)'s files, compressing, Indeo 3 and 4 |
+| **Video for Windows** | [MCIWnd](common/x86/mciwnd.md); [its codecs and `DrawDib`](common/x86/video-compression.md), for decoding; [AVI files' streams](common/x86/avi-file.md), read | Compressing and writing films; Indeo 3 and 4 |
 | DirectShow (ActiveMovie) | [Films and sound files played](common/x86/directshow.md) through its filter graph | MPEG films, a program's own filters, `amstream.dll` |
 
 Miles, Smacker, Bink, QMixer and the like need no work of their own: they
@@ -231,14 +231,15 @@ through A3D 1 and 2 as through 3.
 Done when: WinG and DCI are tested, and each other library is either in or
 has its reason here.
 
-### 10. Video for Windows
+### 10. Video for Windows (done)
 
 - The codecs of `msvfw32.dll` for programs that decode films' frames
   themselves, and the whole of `DrawDib`
   ([video-compression.md](common/x86/video-compression.md)) (done; no
   game has been tried on it yet).
 - `avifil32.dll`: AVI files read by their streams, and frames got from
-  them.
+  them ([avi-file.md](common/x86/avi-file.md)) (done; no game has been
+  tried on it yet).
 - Writing films, by either, only if a game needs it.
 
 Done when: a test reads a film and its sound through `avifil32.dll`, and

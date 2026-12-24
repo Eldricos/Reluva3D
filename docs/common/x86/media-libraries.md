@@ -14,7 +14,8 @@ reads which of them a program needs before it's run.
   DirectSound, DirectInput, DirectPlay, WINMM's joysticks, CD audio and
   `waveOut`, [MCI](mci.md), [PlaySound](play-sound.md), the
   [mixer functions](mixer-device.md) and MCIWnd,
-  [Video for Windows' codecs](video-compression.md), the
+  [Video for Windows' codecs](video-compression.md) and
+  [files](avi-file.md), the
   [Audio Compression Manager](acm.md);
   [MIDI output](midi-out.md), [DirectMusic](directmusic.md) and
   [DirectShow](directshow.md) where the host gives them a mixer. Aureal A3D is

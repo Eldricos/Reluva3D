@@ -243,6 +243,11 @@ struct Objects : test::ComProgram {
         make(graph, "EnumFilters", {}, 0);
         const uint32_t pins = make(filter, "EnumPins", {}, 0);
         make(pins, "Next", {1, 0}, 1);
+        const uint32_t avi = function("AVIFIL32.dll", "AVIFileOpenA", {out, name, 0, 0});
+        const uint32_t video = make(avi, "GetStream", {0, 0}, 0);
+        uint32_t frames = 0;
+        CHECK(!cpu.call(process.provided("AVIFIL32.dll", "AVIStreamGetFrameOpen"), {video, 0}, frames));
+        keep(frames);
         process.mapPath = nullptr;
         std::filesystem::remove(file);
     }

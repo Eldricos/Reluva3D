@@ -8,6 +8,7 @@
 #include "video/frame_decoder.h"
 
 #include <array>
+#include <cstddef>
 #include <cstdint>
 #include <optional>
 #include <vector>
@@ -30,9 +31,20 @@ struct Dib {
     std::array<uint32_t, 3> masks{0x7c00, 0x03e0, 0x001f};
 
     /** Reads one; nothing if it isn't there. */
+    ///@{
     static std::optional<Dib> read(Cpu &c, uint32_t at);
+    static std::optional<Dib> read(const uint8_t *data, size_t size);
+    ///@}
     /** An uncompressed one for pictures of this size, the bottom row first. */
     static Dib uncompressed(int width, int height, int bits);
+
+    /**
+     * What its frames are decoded to unless something else is asked for: 8
+     * bits in its own colours, or 24. In 8 bits asked for, those of a film
+     * with more are WinG's.
+     * @param bits at most this many, rounded up to a depth there is; 0 for the usual
+     */
+    Dib decoded(int bits = 0) const;
 
     /** Whether it's one pictures are written in: uncompressed, of 8, 16, 24 or 32 bits. */
     bool writable() const;

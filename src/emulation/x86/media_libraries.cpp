@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "emulation/x86/avi_file.h"
 #include "emulation/x86/media_libraries.h"
 
 #include "audio/general_midi.h"
@@ -35,9 +36,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
       _retainedMode(std::make_unique<Direct3DRM>(process, *_directX)),
       _openGl(std::make_unique<OpenGl>(process, *_directX)), _winG(std::make_unique<WinG>(process)),
       _dciMan(std::make_unique<DciMan>(process)), _videoCompression(std::make_unique<VideoCompression>(process)),
-      _directInput(std::make_unique<DirectInput>(process)), _directPlay(std::make_unique<DirectPlay>(process)),
-      _joysticks(std::make_unique<Joysticks>(process)), _cdAudio(std::make_unique<CdAudio>(process, _lines)),
-      _movies(std::make_unique<MciWnd>(process, _lines)),
+      _aviFile(std::make_unique<AviFile>(process)), _directInput(std::make_unique<DirectInput>(process)),
+      _directPlay(std::make_unique<DirectPlay>(process)), _joysticks(std::make_unique<Joysticks>(process)),
+      _cdAudio(std::make_unique<CdAudio>(process, _lines)), _movies(std::make_unique<MciWnd>(process, _lines)),
       _waveOut(std::make_unique<WaveOut>(process, machine.waveMixer, _lines)) {
     if (machine.voodooOpenGl)
         for (const char *name : {"3dfxgl.dll", "3dfxvgl.dll"})

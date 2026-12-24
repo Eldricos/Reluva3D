@@ -15,7 +15,9 @@ add_library(reluva_emulation STATIC
     x86/a3d_geometry.cpp
     x86/a3d_interfaces.cpp
     x86/acm.cpp
+    x86/avi_file.cpp
     x86/avi_movie.cpp
+    x86/avi_streams.cpp
     x86/cdaudio.cpp
     x86/joystick.cpp
     x86/com.cpp

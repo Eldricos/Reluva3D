@@ -3,6 +3,8 @@
 
 #include "emulation/x86/dib.h"
 
+#include "emulation/x86/wing.h"
+
 #include <algorithm>
 #include <cstdlib>
 #include <limits>
@@ -24,28 +26,38 @@ bool inside(const Dib::Rect &r, int width, int height) {
 std::optional<Dib> Dib::read(Cpu &c, uint32_t at) {
     if (!at || !c.valid(at, 40))
         return std::nullopt;
-    const uint32_t header = c.read32(at);
-    const int32_t height = int32_t(c.read32(at + 8));
+    return read(c.memory().data() + at, c.memory().size() - at);
+}
+
+std::optional<Dib> Dib::read(const uint8_t *data, size_t size) {
+    const auto word = [data](size_t at) {
+        return uint32_t(data[at]) | uint32_t(data[at + 1]) << 8 | uint32_t(data[at + 2]) << 16 |
+               uint32_t(data[at + 3]) << 24;
+    };
+    if (size < 40)
+        return std::nullopt;
+    const uint32_t header = word(0);
+    const int32_t height = int32_t(word(8));
     if (header < 40 || height == std::numeric_limits<int32_t>::min())
         return std::nullopt;
     Dib d;
-    d.width = int32_t(c.read32(at + 4));
+    d.width = int32_t(word(4));
     d.height = std::abs(height);
     d.topDown = height < 0;
-    d.bits = c.read16(at + 14);
-    d.compression = c.read32(at + 16);
-    d.sizeImage = c.read32(at + 20);
+    d.bits = int(word(12) >> 16);
+    d.compression = word(16);
+    d.sizeImage = word(20);
     if (d.width < 0)
         return std::nullopt;
     if (d.bits > 0 && d.bits <= 8) {
         const uint32_t most = 1u << d.bits;
-        const uint32_t used = c.read32(at + 32);
+        const uint32_t used = word(32);
         d.colors = used && used < most ? used : most;
-        for (uint32_t i = 0; i < d.colors && c.valid(at + header + 4 * i, 4); ++i)
-            d.palette[i] = c.read32(at + header + 4 * i) & 0xffffff;
-    } else if (d.compression == kBitFields && c.valid(at + 40, 12)) {
-        for (uint32_t i = 0; i < 3; ++i)
-            d.masks[i] = c.read32(at + 40 + 4 * i);
+        for (size_t i = 0; i < d.colors && size_t(header) + 4 * i + 4 <= size; ++i)
+            d.palette[i] = word(header + 4 * i) & 0xffffff;
+    } else if (d.compression == kBitFields && size >= 52) {
+        for (size_t i = 0; i < 3; ++i)
+            d.masks[i] = word(40 + 4 * i);
     } else if (d.bits == 32) {
         d.masks = {0xff0000, 0xff00, 0xff};
     }
@@ -62,6 +74,21 @@ Dib Dib::uncompressed(int width, int height, int bits) {
         d.masks = {0xff0000, 0xff00, 0xff};
     d.sizeImage = d.imageSize();
     return d;
+}
+
+Dib Dib::decoded(int wanted) const {
+    const int usual = bits == 8 ? 8 : 24;
+    Dib out = uncompressed(width, height, wanted <= 0 ? usual : std::clamp((wanted + 7) / 8 * 8, 8, 32));
+    if (out.bits != 8)
+        return out;
+    if (bits == 8) {
+        out.palette = palette;
+        return out;
+    }
+    out.palette = WinG::halftonePalette();
+    for (uint32_t &each : out.palette) // a PALETTEENTRY's red is where an RGBQUAD's blue is
+        each = (each & 0xff) << 16 | (each & 0xff00) | (each >> 16 & 0xff);
+    return out;
 }
 
 bool Dib::writable() const {
