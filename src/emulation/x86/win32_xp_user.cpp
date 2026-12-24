@@ -256,6 +256,33 @@ void Win32Process::addXpUserCalls() {
     const auto yes = [](Cpu &) { return 1u; };
     const char *u = kUser;
 
+    // mouse_event(flags, x, y, data, extra): as the player's own, the move
+    // first. A distance is taken as it is, without the pointer's speed.
+    addMissing(u, "mouse_event", 5, [this](Cpu &c) {
+        const uint32_t flags = c.arg(0);
+        const int x = int32_t(c.arg(1));
+        const int y = int32_t(c.arg(2));
+        if (flags & 0x1) {        // MOUSEEVENTF_MOVE
+            if (flags & 0x8000) { // MOUSEEVENTF_ABSOLUTE: 65536 across the screen
+                const auto place = [](int at, int size) {
+                    return std::clamp(int(int64_t(at) * size / 65536), 0, size - 1);
+                };
+                mouseMoveTo(place(x, screenWidth), place(y, screenHeight));
+            } else {
+                mouseMoveTo(std::clamp(cursorX + x, 0, screenWidth - 1), std::clamp(cursorY + y, 0, screenHeight - 1));
+            }
+        }
+        for (int button = 0; button < 3; ++button) { // a flag each for down and up: left, right, middle
+            if (flags & (0x2u << (2 * button)))
+                mouseButton(button, true);
+            if (flags & (0x4u << (2 * button)))
+                mouseButton(button, false);
+        }
+        if (flags & 0x800) // MOUSEEVENTF_WHEEL
+            mouseWheel(int32_t(c.arg(3)));
+        return 0u;
+    });
+
     // Messages have the same numbers in both forms. Their text goes about
     // the process as Windows-1252: SendMessageW turns WM_SETTEXT's and
     // WM_GETTEXT's from and to UTF-16, and a procedure sees it narrow.

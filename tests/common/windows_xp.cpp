@@ -397,6 +397,29 @@ void testWindows() {
     CHECK(h.process.window(w)->x == 5 && h.process.window(w)->height == 200);
     CHECK(h.call(kUser, "MonitorFromWindow", {w, 0}) != 0);
 
+    // The program moves the pointer into its window and clicks there. The
+    // next message's number and place, within the window.
+    const auto message = [&]() -> std::vector<int> {
+        if (!h.call(kUser, "PeekMessageW", {out, w, 0x200, 0x20a, 1}))
+            return {};
+        const uint32_t at = cpu.read32(out + 12);
+        return {int(cpu.read32(out + 4)), int(at & 0xffff), int(at >> 16)};
+    };
+    h.process.screenWidth = 640;
+    h.process.screenHeight = 480;
+    const uint32_t middle = 65536 / 640 * 40 + 64;
+    h.call(kUser, "mouse_event", {0x8007, middle, 65536 / 480 * 60 + 64, 0, 0}); // move, absolute, left down and up
+    CHECK(h.process.cursorX == 40 && h.process.cursorY == 60);
+    const std::vector<int> moved = message();
+    CHECK(moved.size() == 3 && moved[0] == 0x200);
+    CHECK(message()[0] == 0x201 && message()[0] == 0x202 && message().empty());
+    h.call(kUser, "mouse_event", {0x1, uint32_t(-10), 5, 0, 0});
+    CHECK(h.process.cursorX == 30 && h.process.cursorY == 65 && message()[0] == 0x200);
+    h.call(kUser, "mouse_event", {0x8018, 1, 1, 0, 0}); // no move: the right button where the pointer is
+    CHECK(h.process.cursorX == 30 && message()[0] == 0x204 && message()[0] == 0x205);
+    h.call(kUser, "mouse_event", {0x1, uint32_t(-1000), 0, 0, 0});
+    CHECK(h.process.cursorX == 0);
+
     CHECK(h.call(kUser, "UnregisterClassA", {h.text("GameClass"), 0}) == 0 && h.process.lastError() == 1412);
     h.call(kUser, "DestroyWindow", {w});
     CHECK(h.call(kUser, "UnregisterClassW", {h.wide("GameClass"), 0}) == 1);

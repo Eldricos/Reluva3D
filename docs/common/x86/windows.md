@@ -483,7 +483,9 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
   text is turned (a list box's strings, say).
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
-  never sent. `LoadImage` gives icons
+  never sent. `mouse_event` moves the pointer, presses the left, right and
+  middle buttons and turns the wheel, as the player's mouse does; a
+  distance is taken without the pointer's speed. `LoadImage` gives icons
   and cursors as `LoadIconA` and `LoadCursorA` do; for bitmaps and files it
   fails, saying so to `output`.
 - **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
@@ -625,8 +627,8 @@ always at its end). Calling one names it as missing.
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; paths; local blocks;
-  and a file's information by its handle. No program has run on it
+  modes and monitor; the keyboard; paths; local blocks; a file's
+  information by its handle; and `mouse_event`. No program has run on it
   yet.
 - `tests/common/msvcrt.cpp` (`common.unit.msvcrt`) loads a small library
   that imports MSVCRT's rarer functions, and calls each.
