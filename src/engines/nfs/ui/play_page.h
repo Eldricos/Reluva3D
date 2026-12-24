@@ -8,6 +8,7 @@
 #include "common/native_key_translation.h"
 #include "common/settings.h"
 #include <set>
+#include "engines/nfs/nfs2se/controls.h"
 #include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/ui/page.h"
@@ -75,8 +76,9 @@ public:
     /** Virtual racing controls exposed to the launcher. */
     static std::vector<input::Action> inputActions();
     /**
-     * Apply explicit virtual controller overrides, and NFS III's keyboard
-     * ones (nfs3::keyboardActions), before starting the game.
+     * Apply explicit virtual controller overrides, and the game's keyboard
+     * ones (nfs3::keyboardActions, nfs2se::keyboardActions), before
+     * starting the game; after setProgram, which says which game it is.
      */
     void configureInput(const std::map<std::string, std::string> &settings);
     void setPositionalUpdates(bool on) { _positionalUpdates = on; }
@@ -134,6 +136,7 @@ private:
     // itself (NFS II SE's 3dfx program).
     bool drawsThrash() const { return _program == "nfs3.exe"; }
     bool drawsGlide() const { return _program == "nfs2sea.exe"; }
+    bool nfs2se() const { return _program.starts_with("nfs2se"); }
 
     GameFolders _folders;
     std::string _program = "nfs3.exe";
@@ -151,6 +154,9 @@ private:
     std::set<std::string> _heldKeys;
     input::NativeKeyTranslation _keyTranslation;
     uint64_t _nativeKeysReadMs = 0;
+    nfs3::KeyActions _keyActions;
+    std::map<std::string, int> _nativeKeys; // the game's scan code by action, from config.dat
+    void pollKeyActions();
     bool _inputFocused = true;
     bool _inputArmed = false;
     settings::TransmissionProfile _transmission;

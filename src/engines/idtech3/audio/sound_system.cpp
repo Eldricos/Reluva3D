@@ -161,7 +161,7 @@ std::vector<std::string> SoundSystem::recent() const {
     std::vector<std::pair<uint64_t, std::string>> lines;
     for (const auto &[key, sum] : by)
         lines.emplace_back(sum.lastMs, std::to_string(sum.count) + " in 2 s, last " + *sum.last);
-    std::sort(lines.begin(), lines.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
+    std::stable_sort(lines.begin(), lines.end(), [](const auto &a, const auto &b) { return a.first > b.first; });
     std::vector<std::string> out;
     for (size_t i = 0; i < lines.size() && i < 6; ++i)
         out.push_back(lines[i].second);

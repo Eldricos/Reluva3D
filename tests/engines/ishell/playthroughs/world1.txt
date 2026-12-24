@@ -1,0 +1,160 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The gate house, the first world of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# A new game: the gate house, its books and its box.
+wait 1
+click 300 200
+wait 1
+click 60 303
+wait 1
+click 300 200
+arrive 60
+spot 66
+wait 2
+click 340 190
+wait 1
+arrive 60
+spot 66
+arrive 60
+spot 142
+arrive 60
+spot 59
+arrive 60
+spot 172
+arrive 60
+spot 65
+arrive 60
+spot 50
+wait 2
+click 359 242
+wait 8
+click 332 174
+wait 8
+click 302 194
+wait 1
+arrive 60
+spot 19
+arrive 60
+spot 46
+arrive 60
+spot 43
+arrive 60
+click 60 410
+wait 3
+click 196 433
+wait 1
+spot 129
+arrive 60
+click 196 433
+wait 1
+spot 150
+arrive 60
+click 196 433
+wait 1
+spot 138
+arrive 60
+click 276 418
+wait 1
+spot 49
+arrive 60
+spot 19
+arrive 60
+spot 60
+arrive 60
+spot 10
+arrive 60
+spot 142
+arrive 60
+spot 41
+wait 2
+click 359 220
+wait 6
+over 152 224
+down 152 224
+drag 152 184
+drag 152 144
+up 152 144
+wait 1
+over 237 174
+down 237 174
+drag 237 199
+drag 237 224
+up 237 224
+wait 1
+over 317 204
+down 317 204
+drag 317 214
+drag 317 224
+up 317 224
+wait 1
+over 397 204
+down 397 204
+drag 397 174
+drag 397 144
+up 397 144
+wait 1
+over 477 224
+down 477 224
+drag 477 201
+drag 477 179
+up 477 179
+wait 1
+wait 8
+click 512 280
+wait 2
+arrive 60
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key o
+key n
+key e
+key return
+arrive 20
+
+# The box's panel, and the gate to the ship.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 15
+arrive 60
+spot 157
+arrive 60
+spot 245
+wait 5
+click 60 410
+wait 3
+click 276 418
+wait 1
+press oActivated2
+wait 6
+press oRight_Button4
+wait 4
+press oIcon5
+wait 20
+press oPortal_On_Pict7
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key t
+key w
+key o
+key return
+arrive 20
+cookies currentQTVR worldSelected numberOfWorlds invItems

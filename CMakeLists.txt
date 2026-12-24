@@ -124,6 +124,7 @@ endif()
 
 # --- shared code: a library per folder (each folder's CMakeLists.txt) ------
 # common/ is the core the others build on; none of them may use SDL.
+add_subdirectory(third_party/musl)
 add_subdirectory(src/common)
 add_subdirectory(src/audio)
 add_subdirectory(src/graphics)
@@ -198,10 +199,14 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/truetype.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/maths.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
         unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
-        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting)
+        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
+        unit.random unit.quicktime)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools
     SOURCES ${PROJECT_SOURCE_DIR}/tests/devtools/test_runs.cpp

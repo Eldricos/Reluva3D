@@ -250,7 +250,8 @@ std::vector<ReplayEntry> listReplays(const std::filesystem::path &saveFolder) {
             continue;
         out.push_back({e.path(), r.name, r.city, r.kind, r.race, r.duration()});
     }
-    std::sort(out.begin(), out.end(), [](const ReplayEntry &a, const ReplayEntry &b) { return a.name < b.name; });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const ReplayEntry &a, const ReplayEntry &b) { return a.name < b.name; });
     return out;
 }
 

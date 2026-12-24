@@ -3,6 +3,8 @@
 
 #include "graphics/shapes.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -114,10 +116,12 @@ struct Ellipse {
         : cx((b.left + b.right - 1) / 2.0), cy((b.top + b.bottom - 1) / 2.0), rx(std::max(0, b.width() - 1) / 2.0),
           ry(std::max(0, b.height() - 1) / 2.0) {}
     Point at(double angle) const {
-        return {int(std::lround(cx + rx * std::cos(angle))), int(std::lround(cy - ry * std::sin(angle)))};
+        return {int(std::lround(cx + rx * maths::cos(angle))), int(std::lround(cy - ry * maths::sin(angle)))};
     }
     // The angle of the ellipse's point on the line to `p` (not the line's own angle, but for a circle).
-    double angleTo(Point p) const { return std::atan2((cy - p.y) * std::max(rx, 0.5), (p.x - cx) * std::max(ry, 0.5)); }
+    double angleTo(Point p) const {
+        return maths::atan2((cy - p.y) * std::max(rx, 0.5), (p.x - cx) * std::max(ry, 0.5));
+    }
 };
 
 int curvePoints(const Rect &b) {

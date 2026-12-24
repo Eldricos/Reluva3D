@@ -45,7 +45,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | System | Now | Missing for the era |
 |---|---|---|
 | AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
-| QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | The Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs, whose published descriptions couldn't be reached |
+| QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | Nothing known: `src/video/quicktime.cpp` ([page](common/video/quicktime.md)) reads the Animation, Video and Graphics codecs |
 | FLIC, Smacker | Both decode | Nothing known |
 | Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `ICOpen`, the `ICDecompress` calls and `DrawDib` with codecs ([page](common/x86/video-codecs.md)) | `AVIFile` |
 
@@ -118,9 +118,8 @@ its tests in `tests/common/` and its page in `docs/common/`.
    - Windows 3.1's two-part MIDI files, which carry the music twice, for
      base-level devices (channels 13 to 16) and extended ones (1 to 10):
      one part is played, never both.
-3. **Movies** (done, but for Indeo 2 and 3 and QuickTime's own three
-   codecs, which wait for their published descriptions, as the pages listed
-   below couldn't be reached):
+3. **Movies** (done, but for Indeo 2 and 3, which wait for their published
+   descriptions, as the pages listed below couldn't be reached):
    - in AVI: uncompressed frames, Microsoft RLE, ADPCM sound, palette
      changes, and Cinepak named only in `strf`;
    - Indeo 3, then Indeo 2;

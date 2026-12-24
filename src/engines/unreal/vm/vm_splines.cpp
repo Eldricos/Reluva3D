@@ -7,6 +7,7 @@
 // actor. As Engine.dll's ACTVE_Spline::GetData and ComputeRotation do it
 // (read for what they do, written here anew): see docs/engines/unreal/games/ds9fallen/systems/splines.md.
 
+#include "common/maths.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/vm/vm_level.h"
 
@@ -89,7 +90,7 @@ int32_t angleOf(float radians) {
 
 // The way a vector points (FVector::Rotation): yaw and pitch, no roll.
 Rot facing(const Vec &d) {
-    return {angleOf(std::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]))), angleOf(std::atan2(d[1], d[0])), 0};
+    return {angleOf(maths::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]))), angleOf(maths::atan2(d[1], d[0])), 0};
 }
 
 // v turned by r: a local offset into the world.

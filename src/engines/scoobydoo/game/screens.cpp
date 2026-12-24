@@ -5,6 +5,7 @@
 // (docs/engines/scoobydoo/games/jinx/systems/screens.md).
 
 #include "engines/scoobydoo/game/screens.h"
+#include "common/random.h"
 #include "engines/scoobydoo/game/progress.h"
 
 #include <algorithm>
@@ -441,7 +442,7 @@ Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool 
         std::vector<uint32_t> rows(_puzzle.hieroglyphs.size());
         for (uint32_t r = 0; r < rows.size(); ++r)
             rows[r] = r;
-        std::shuffle(rows.begin(), rows.end(), _random);
+        random::shuffle(_random, rows);
         kept.assign(rows.begin(), rows.begin() + std::ptrdiff_t(count));
         game.setHieroglyphs(kept);
     }
@@ -449,7 +450,7 @@ Error DoorPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool 
     _atPlace.resize(count);
     for (size_t i = 0; i < count; ++i)
         _atPlace[i] = i;
-    std::shuffle(_atPlace.begin(), _atPlace.end(), _random);
+    random::shuffle(_random, _atPlace);
 
     _buttons = _puzzle.activity.buttons;
     _firstGroup = _buttons.size();
@@ -512,8 +513,7 @@ void DoorPuzzlePlayer::clicked(size_t index) {
         sound(_puzzle.wrong);
         letGo();
         if (!_puzzle.wrongLines.empty())
-            say(_puzzle.wrongLines[std::uniform_int_distribution<size_t>(0, _puzzle.wrongLines.size() - 1)(_random)],
-                _saying);
+            say(random::pick(_random, _puzzle.wrongLines), _saying);
         note("group " + std::to_string(place) + " is wrong: every group let go");
         return;
     }
@@ -666,8 +666,7 @@ void BottleGamePlayer::enter(State state) {
     case State::kLeaveLine:
         _cursorHidden = true;
         if (!_game.leaveLines.empty())
-            say(_game.leaveLines[std::uniform_int_distribution<size_t>(0, _game.leaveLines.size() - 1)(_random)],
-                _saying);
+            say(random::pick(_random, _game.leaveLines), _saying);
         break;
     }
 }
@@ -802,7 +801,7 @@ Error MiniComputerPlayer::open(const ScriptFile &scripts, ScenePlayer &game, boo
     std::vector<uint32_t> rows(_game.landmarks.size());
     for (uint32_t r = 0; r < rows.size(); ++r)
         rows[r] = r;
-    std::shuffle(rows.begin(), rows.end(), _random);
+    random::shuffle(_random, rows);
     _drawn.assign(rows.begin(), rows.begin() + kLandmarksDrawn);
     // Ranked 0 to 7 in the order of the records' ranks (0x4519ce to 0x451a01).
     std::vector<size_t> byRank(kLandmarksDrawn);
@@ -909,8 +908,7 @@ void MiniComputerPlayer::advance(uint32_t ms) {
             // Played over whatever is said (0x4528e0).
             _idle = kIdleEvery;
             if (!_game.idleLines.empty())
-                say(_game.idleLines[std::uniform_int_distribution<size_t>(0, _game.idleLines.size() - 1)(_random)],
-                    _saying);
+                say(random::pick(_random, _game.idleLines), _saying);
         }
         return;
     }
@@ -981,7 +979,7 @@ void MiniComputerPlayer::testData() {
     }
     note("the test fails: the wrong boxes emptied");
     if (!_game.wrongLines.empty())
-        say(_game.wrongLines[std::uniform_int_distribution<size_t>(0, _game.wrongLines.size() - 1)(_random)], _saying);
+        say(random::pick(_random, _game.wrongLines), _saying);
     enter(State::kPlaying);
 }
 
@@ -1065,7 +1063,7 @@ Error RugGamePlayer::open(const ScriptFile &scripts, ScenePlayer &game, bool fir
     _rugs.clear();
     for (size_t r = 0; r < _game.rugs.size(); ++r)
         for (size_t pile = 0; pile < 2; ++pile) {
-            const size_t pick = std::uniform_int_distribution<size_t>(0, left.size() - 1)(random);
+            const size_t pick = random::below(random, uint32_t(left.size()));
             OneRug &rug = _rugs.emplace_back();
             rug.row = r;
             rug.pile = pile;
@@ -1281,7 +1279,7 @@ Error PrizeMachinePlayer::open(const ScriptFile &scripts, ScenePlayer &game, Lin
         return e;
     // Each window's prize, unless its flag says it was won; the sand
     // prize is one of two at random (0x4562b8 to 0x45687f).
-    const bool sandburger = std::uniform_int_distribution<int>(0, 1)(_random) == 1;
+    const bool sandburger = random::below(_random, 2) == 1;
     const MachinePrize *const byWindow[] = {&_game.scarab, &_game.burger,
                                             sandburger ? &_game.sandburger : &_game.statue, &_game.snacks};
     for (size_t w = 0; w < 4; ++w) {
@@ -1340,7 +1338,7 @@ bool PrizeMachinePlayer::lightsWait() const {
 // While nobody plays, a part chosen at random each time one ends (0x457720).
 void PrizeMachinePlayer::showAttract() {
     if (lightsWait())
-        lights(_game.demos[std::uniform_int_distribution<size_t>(0, _game.demos.size() - 1)(_random)]);
+        lights(random::pick(_random, _game.demos));
 }
 
 // Leaving the coin state: the coin goes in (0x457900).
@@ -1454,7 +1452,7 @@ void PrizeMachinePlayer::update(uint32_t ms) {
     case State::kStarting:
         if (lightsWait()) {
             // A way round at random each time (0x457a90).
-            lights(std::uniform_int_distribution<int>(0, 1)(_random) == 0 ? _game.anticlockwise : _game.clockwise);
+            lights(random::below(_random, 2) == 0 ? _game.anticlockwise : _game.clockwise);
             enter(State::kPlaying);
         }
         break;
@@ -1615,7 +1613,7 @@ Error PulleyPuzzlePlayer::open(const ScriptFile &scripts, ScenePlayer &game, Pic
     _lineInfo = std::move(lineInfo);
     _random.seed(seed);
     const uint32_t level = uint32_t(std::clamp(game.variable(kLevelVariable), 0, 2));
-    const uint32_t set = std::uniform_int_distribution<uint32_t>(0, 2)(_random);
+    const uint32_t set = random::below(_random, 3);
     if (Error e = readPulleyPuzzle(scripts, level, set, _game))
         return e;
     if (Error e = scripts.readAnimation(size_t(_game.rope), _ropeAnimation))
@@ -1915,8 +1913,7 @@ void PulleyPuzzlePlayer::advance(uint32_t ms) {
             _idle -= std::min(_idle, step);
             if (_idle == 0) {
                 _idle = kPulleyIdleMs;
-                ishmael(_firstHint ? kIshmaelFirstHint
-                                   : uint16_t(kIshmaelHint + std::uniform_int_distribution<int>(0, 1)(_random)));
+                ishmael(_firstHint ? kIshmaelFirstHint : uint16_t(kIshmaelHint + random::below(_random, 2)));
                 _firstHint = false;
             }
             if (std::all_of(_barrels.begin(), _barrels.end(),
@@ -2133,8 +2130,8 @@ void FruitStallPlayer::throwFruit(const Crow &crow) {
     f.x = from.x;
     f.y = from.y;
     // Both drawn each throw, both ends included (0x44ae16, 0x44add1).
-    f.rising = float(std::uniform_int_distribution<int32_t>(kind.risingLeast, kind.risingMost)(_random));
-    f.sideways = int(std::uniform_int_distribution<uint32_t>(kind.sidewaysLeast, kind.sidewaysMost)(_random));
+    f.rising = float(random::between(_random, kind.risingLeast, kind.risingMost));
+    f.sideways = random::between(_random, int(kind.sidewaysLeast), int(kind.sidewaysMost));
     f.direction = crow.direction;
     f.floor = float(kStageHeight - (kind.boxTo.y - kind.boxFrom.y));
     (void)f.player->play(kFruitSpins);
@@ -2803,7 +2800,7 @@ void SignInPlayer::advance(uint32_t ms) {
     // 0x44fd10: with a name, the prompt to go on; else one of two drawn.
     if (!_name.empty())
         sayLine(_screen.donePromptLine);
-    else if (std::uniform_int_distribution<int>(0, 1)(_random) == 0)
+    else if (random::below(_random, 2) == 0)
         sayLine(_screen.namePromptLine);
     else
         sayLine(_saved.empty() ? _screen.introLine : _screen.savedGameLine);

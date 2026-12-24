@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/pages/track_page.h"
 
+#include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
 
@@ -54,7 +55,7 @@ constexpr int kGameTicksPerSecond = 64;
 const ViewScreen kScreen = viewScreen(0, 0, kFrameW, kFrameH);
 const float kTanAcross = static_cast<float>(kFrameW) / 2 / kScreen.sx; // 1
 const float kTanUp = static_cast<float>(kFrameH) / 2 / -kScreen.sy;    // tan 36 degrees
-const float kFieldOfView = 2 * std::atan(kTanUp);
+const float kFieldOfView = 2 * maths::atan(kTanUp);
 
 std::string lower(const std::string &s) {
     return fs::toLower(s);
@@ -394,11 +395,11 @@ void TrackPage::loadSky() {
     // the screen; it's drawn upright here.)
     if (_sunPicture) {
         _sunFirst = static_cast<uint32_t>(indices.size());
-        const gfx::Vec3 centre{3000 * std::cos(sunAngle), 3000 * std::cos(sunHeight), -3000 * std::sin(sunAngle)};
+        const gfx::Vec3 centre{3000 * maths::cos(sunAngle), 3000 * maths::cos(sunHeight), -3000 * maths::sin(sunAngle)};
         const float length = std::sqrt(centre[0] * centre[0] + centre[1] * centre[1] + centre[2] * centre[2]);
         const gfx::Vec3 dir{centre[0] / length, centre[1] / length, centre[2] / length};
         // Right and up on the picture: across the direction, and up.
-        const float across = std::hypot(dir[0], dir[2]);
+        const float across = maths::hypot(dir[0], dir[2]);
         const gfx::Vec3 right{-dir[2] / across, 0, dir[0] / across};
         const gfx::Vec3 up{right[1] * dir[2] - right[2] * dir[1], right[2] * dir[0] - right[0] * dir[2],
                            right[0] * dir[1] - right[1] * dir[0]};
@@ -448,7 +449,7 @@ void TrackPage::loadSky() {
                 const float z = kCloudFirst + kCloudStep * static_cast<float>(row);
                 const uint8_t b = brightness[size_t(row * kCloudPoints + col)];
                 v.pos[0] = x;
-                v.pos[1] = cloudHeight(h, std::hypot(x, z), b);
+                v.pos[1] = cloudHeight(h, maths::hypot(x, z), b);
                 v.pos[2] = -z;
                 v.uv[0] = static_cast<float>(col);
                 v.uv[1] = static_cast<float>(row);
@@ -536,8 +537,8 @@ void TrackPage::updateSky(const gfx::Vec3 &forward, const gfx::Vec3 &right) {
         const float x = _sunCentre[0] * right[0] + _sunCentre[1] * right[1] + _sunCentre[2] * right[2];
         const float z = _sunCentre[0] * forward[0] + _sunCentre[1] * forward[1] + _sunCentre[2] * forward[2];
         const float turn = z > 0 ? x / z * kTau : 0;
-        const float c = std::cos(turn);
-        const float sn = std::sin(turn);
+        const float c = maths::cos(turn);
+        const float sn = maths::sin(turn);
         for (int corner = 0; corner < 4; ++corner) {
             const float cx = corner == 1 || corner == 2 ? 1.0f : -1.0f;
             const float cy = corner >= 2 ? 1.0f : -1.0f;
@@ -1146,7 +1147,7 @@ void TrackPage::prepareHeadlights(int here, const gfx::Vec3 &eye, const gfx::Vec
     // The car at the camera, upright, as long as the Corvette (half
     // length 2.40644, car.fce); its light where the game puts it.
     // A dump's human car stands for it where the dump has it.
-    const std::array<float, 3> look{std::sin(_yaw), 0, std::cos(_yaw)};
+    const std::array<float, 3> look{maths::sin(_yaw), 0, maths::cos(_yaw)};
     if (_humanPose.set && _computerCars)
         cars.push_back(
             {_humanPose.at, _humanPose.right, _humanPose.up, _humanPose.forward, _humanPose.halfLength, _beams});
@@ -1909,7 +1910,7 @@ void TrackPage::placeCars() {
     }
     const int n = static_cast<int>(road.size());
     const auto &rp = road[size_t(here)];
-    const float look = std::sin(_yaw) * rp.forward[0] + std::cos(_yaw) * rp.forward[2];
+    const float look = maths::sin(_yaw) * rp.forward[0] + maths::cos(_yaw) * rp.forward[2];
     const int way = look >= 0 ? 1 : -1;
     const bool night = _variant == 1 || _variant == 3;
     const bool weather = _variant >= 2;
@@ -1921,7 +1922,7 @@ void TrackPage::placeCars() {
             const int next = ((at + way) % n + n) % n;
             const auto &a = road[size_t(at)].position;
             const auto &b = road[size_t(next)].position;
-            gone += std::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+            gone += maths::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
             at = next;
             if (at == here)
                 break;
@@ -2057,7 +2058,7 @@ void TrackPage::gridCars() {
     const float x = aiGridOffset(p, 0);
     const auto &back = _collision.road[size_t((at - 3 + n) % n)];
     _eye = {back.position[0] + back.right[0] * x, back.position[1] + 3.0f, -(back.position[2] + back.right[2] * x)};
-    _yaw = std::atan2(p.forward[0], p.forward[2]);
+    _yaw = maths::atan2(p.forward[0], p.forward[2]);
     _pitch = -0.08f;
     _cameraCut = true;
     _carsMoving = true;
@@ -2220,10 +2221,10 @@ void TrackPage::carRows(ComputerCar &car) const {
     if (car.ai.roll != 0 || car.ai.pitch != 0) {
         const float p = car.ai.pitch * 2 * kPi;
         const float r = car.ai.roll * 2 * kPi;
-        const float cp = std::cos(p);
-        const float sp = std::sin(p);
-        const float cr = std::cos(r);
-        const float sr = std::sin(r);
+        const float cp = maths::cos(p);
+        const float sp = maths::sin(p);
+        const float cr = maths::cos(r);
+        const float sr = maths::sin(r);
         std::array<float, 3> f{};
         std::array<float, 3> u{};
         for (size_t k = 0; k < 3; ++k) {
@@ -2655,8 +2656,8 @@ void TrackPage::prepareCars(const gfx::Vec3 &eye, const gfx::Vec3 &forward, cons
         const float angle = (x / z + 1) * 0.25f * 2 * kPi;
         for (int corner = 0; corner < 4; ++corner) {
             const float a = angle + static_cast<float>(corner) * kPi / 2;
-            const float cx = std::cos(a) * size * scale;
-            const float cy = std::sin(a) * size * scale;
+            const float cx = maths::cos(a) * size * scale;
+            const float cy = maths::sin(a) * size * scale;
             gfx::Vertex v{};
             for (int k = 0; k < 3; ++k)
                 v.pos[k] = centre[size_t(k)] + right[size_t(k)] * cx + up[size_t(k)] * cy;
@@ -3231,8 +3232,8 @@ void TrackPage::drawMarks(const gfx::Vec3 &eye, const gfx::Vec3 &forward, const 
             colour = dimLight(colour, effectsIntensity());
             for (int corner = 0; corner < 4; ++corner) {
                 const float a = angle + static_cast<float>(corner) * kPi / 2;
-                const float cx = std::cos(a) * half;
-                const float cy = std::sin(a) * half;
+                const float cx = maths::cos(a) * half;
+                const float cy = maths::sin(a) * half;
                 gfx::Vertex &v = vertices[first + size_t(corner)];
                 for (int i = 0; i < 3; ++i)
                     v.pos[i] = m.at[size_t(i)] + right[size_t(i)] * cx + up[size_t(i)] * cy;
@@ -3425,7 +3426,8 @@ void TrackPage::updateSounds(const gfx::Vec3 &eye, const gfx::Vec3 &right) {
 // camera looks, at 40 (fast) or 18, its side against the wall, as the
 // game's impact code (0x42ac40) would see it. Made at the next tick.
 void TrackPage::hitWall(bool fast) {
-    const gfx::Vec3 forward{std::sin(_yaw) * std::cos(_pitch), std::sin(_pitch), -std::cos(_yaw) * std::cos(_pitch)};
+    const gfx::Vec3 forward{maths::sin(_yaw) * maths::cos(_pitch), maths::sin(_pitch),
+                            -maths::cos(_yaw) * maths::cos(_pitch)};
     const auto &road = _collision.road;
     int best = -1;
     bool bestRight = false;
@@ -3531,10 +3533,10 @@ void TrackPage::tickCarEffects(uint32_t tick) {
             const ParticleVec d{h.point[0] - _eye[0], h.point[1] - _eye[1], h.point[2] + _eye[2]};
             // Its azimuth from the camera (0x410d30: across its right, along
             // its forward; the track's z is the page's -z).
-            const float across = d[0] * std::cos(_yaw) - d[2] * std::sin(_yaw);
-            const float ahead = d[0] * std::sin(_yaw) + d[2] * std::cos(_yaw);
+            const float across = d[0] * maths::cos(_yaw) - d[2] * maths::sin(_yaw);
+            const float ahead = d[0] * maths::sin(_yaw) + d[2] * maths::cos(_yaw);
             const uint32_t azimuth =
-                static_cast<uint32_t>(std::lround(std::atan2(across, ahead) / (2 * kPi) * 65536.0)) & 0xffff;
+                static_cast<uint32_t>(std::lround(maths::atan2(across, ahead) / (2 * kPi) * 65536.0)) & 0xffff;
             playEffect(_hitSounds, slot, hitSoundVolume(soundDistance(d)), soundPan(azimuth));
         }
     }
@@ -3729,7 +3731,7 @@ void TrackPage::prepareParticles(const gfx::Vec3 &eye, const gfx::Vec3 &forward,
     // slot 0xF at full volume, ahead (azimuth 0; one view).
     for (int i = _splats.takeSounds(); i > 0; --i)
         playEffect(_hitSounds, SplatScreen::kSoundSlot, SplatScreen::kSoundVolume, soundPan(0));
-    std::sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) { return a.depth > b.depth; });
+    std::stable_sort(shown.begin(), shown.end(), [](const Shown &a, const Shown &b) { return a.depth > b.depth; });
     std::vector<gfx::Vertex> vertices(kQuads * 4);
     // The pictures' corners at the texels' centres, half a texel in from
     // each edge of the picture: 0x4d3f50 keeps 1 / (2 x its width) and
@@ -4089,7 +4091,7 @@ void TrackPage::toBlock(int block) {
     const Track::Vec3 &c = _track.blocks[_block].centre;
     const Track::Vec3 &next = _track.blocks[(_block + 1) % n].centre;
     _eye = {c[0], c[1] + 3.0f, -c[2]};
-    _yaw = std::atan2(next[0] - c[0], next[2] - c[2]);
+    _yaw = maths::atan2(next[0] - c[0], next[2] - c[2]);
     _pitch = -0.08f;
     _cameraCut = true;
 }
@@ -4321,7 +4323,7 @@ void TrackPage::update(uint64_t nowMs) {
         // Along the road its way (it may stand across it).
         const ComputerCar &c = _cars[size_t(_followCop)];
         const auto &rf = _collision.road[size_t(c.ai.slice) % _collision.road.size()].forward;
-        const float flat = std::max(std::hypot(rf[0], rf[2]), 1e-3f);
+        const float flat = std::max(maths::hypot(rf[0], rf[2]), 1e-3f);
         const float fx = rf[0] * static_cast<float>(c.way) / flat;
         const float fz = rf[2] * static_cast<float>(c.way) / flat;
         // Stopping a racer: nearer, between the two, to see the officer.
@@ -4344,18 +4346,19 @@ void TrackPage::update(uint64_t nowMs) {
                 at[k] = (quad[0][k] + quad[1][k]) * 0.5f;
             const float w = static_cast<float>(-_cars[size_t(c.ai.watching)].way);
             const auto &sf = _collision.road[size_t(c.ai.stripSlice) % _collision.road.size()].forward;
-            const float sl = std::max(std::hypot(sf[0], sf[2]), 1e-3f);
+            const float sl = std::max(maths::hypot(sf[0], sf[2]), 1e-3f);
             dirX = sf[0] * w / sl;
             dirZ = sf[2] * w / sl;
             back = 14;
             up = 6;
         }
         _eye = {at[0] - dirX * back, at[1] + up, -(at[2] - dirZ * back)};
-        _yaw = std::atan2(dirX, dirZ);
+        _yaw = maths::atan2(dirX, dirZ);
         _pitch = -0.36f;
     }
-    const gfx::Vec3 forward{std::sin(_yaw) * std::cos(_pitch), std::sin(_pitch), -std::cos(_yaw) * std::cos(_pitch)};
-    const gfx::Vec3 right{std::cos(_yaw), 0, std::sin(_yaw)};
+    const gfx::Vec3 forward{maths::sin(_yaw) * maths::cos(_pitch), maths::sin(_pitch),
+                            -maths::cos(_yaw) * maths::cos(_pitch)};
+    const gfx::Vec3 right{maths::cos(_yaw), 0, maths::sin(_yaw)};
     const float speed = (held(key::kLShift) || held(key::kRShift) ? 120.0f : 25.0f) * dt;
     auto move = [&](const gfx::Vec3 &dir, float amount) {
         for (int i = 0; i < 3; ++i)
@@ -4396,7 +4399,8 @@ void TrackPage::update(uint64_t nowMs) {
     updateSky(forward, right);
     updateHorizon(forward);
     _skyBlack = _skyError.empty() && skyBlack(_horizon, std::atoi(_tracks[_index].substr(3).c_str()), roadSliceAt());
-    const gfx::Vec3 up{-std::sin(_pitch) * std::sin(_yaw), std::cos(_pitch), std::sin(_pitch) * std::cos(_yaw)};
+    const gfx::Vec3 up{-maths::sin(_pitch) * maths::sin(_yaw), maths::cos(_pitch),
+                       maths::sin(_pitch) * maths::cos(_yaw)};
     tickParticles(nowMs);
 
     // The batches to draw: the blocks the game draws from here, each at its

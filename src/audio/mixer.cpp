@@ -3,6 +3,7 @@
 
 #include "audio/mixer.h"
 #include "audio/prologic.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -201,14 +202,14 @@ void butterworth(double &a0, double &a1, double &a2, double &b1, double &b2, boo
     hz = std::clamp(hz, 20.0, rate / 2 - 1);
     const double r2 = std::sqrt(2.0);
     if (!high) {
-        const double c = 1 / std::tan(kPi * hz / rate);
+        const double c = 1 / maths::tan(kPi * hz / rate);
         a0 = 1 / (1 + r2 * c + c * c);
         a1 = 2 * a0;
         a2 = a0;
         b1 = 2 * a0 * (1 - c * c);
         b2 = a0 * (1 - r2 * c + c * c);
     } else {
-        const double c = std::tan(kPi * hz / rate);
+        const double c = maths::tan(kPi * hz / rate);
         a0 = 1 / (1 + r2 * c + c * c);
         a1 = -2 * a0;
         a2 = a0;
@@ -268,7 +269,7 @@ void Mixer::setUpReverb(Channel &c, const Reverb &r) const {
         butterworth(st->damp.a0, st->damp.a1, st->damp.a2, st->damp.b1, st->damp.b2, false, r.dampHz, rate);
     for (int k = 0; k < 4; ++k) {
         const double delay = double(st->comb[k].size()) / rate;
-        st->combGain[k] = std::pow(0.001, delay / std::max(0.01, double(r.seconds)));
+        st->combGain[k] = maths::pow(0.001, delay / std::max(0.01, double(r.seconds)));
     }
     st->params = r;
 }
@@ -335,8 +336,8 @@ void Mixer::mixSound(Channel &c, int frames, int64_t gain) {
     // Muffled: a one-pole low-pass, its cutoff from the full band down to
     // about 1 kHz (k = 1 - e^(-2 pi fc / rate)).
     const bool muffled = c.muffle > 0;
-    const double cutoff = 20000.0 * std::pow(1000.0 / 20000.0, double(c.muffle));
-    const double k = 1 - std::exp(-2 * 3.14159265358979 * cutoff / double(_outputRate));
+    const double cutoff = 20000.0 * maths::pow(1000.0 / 20000.0, double(c.muffle));
+    const double k = 1 - maths::exp(-2 * 3.14159265358979 * cutoff / double(_outputRate));
     for (int i = 0; i < frames; ++i) {
         // Ended (not looping): done, or with a reverb its tail first, the
         // reverb fed silence.

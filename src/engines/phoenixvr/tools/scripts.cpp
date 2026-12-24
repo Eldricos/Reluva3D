@@ -27,12 +27,12 @@ using namespace reluva::tool;
 bool readScript(const std::filesystem::path &file, Script &out, bool quiet = false) {
     std::vector<uint8_t> data;
     if (!readFile(file, data)) {
-        std::fprintf(stderr, "%s: can't be read\n", file.string().c_str());
+        std::fprintf(stderr, "%s: can't be read\n", file.generic_string().c_str());
         return false;
     }
     if (Error err = parseScript({reinterpret_cast<const char *>(data.data()), data.size()}, out)) {
         if (!quiet)
-            std::fprintf(stderr, "%s: %s\n", file.string().c_str(), err.message.c_str());
+            std::fprintf(stderr, "%s: %s\n", file.generic_string().c_str(), err.message.c_str());
         return false;
     }
     return true;

@@ -3,6 +3,8 @@
 
 #include "engines/nfs/nfs3/host/thrash_native.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -220,7 +222,7 @@ void NativeThrash::setState(uint32_t id, uint32_t value) {
         if (_fogOn) {
             _fogValue = float(value);
             for (int i = 0; i < 64; ++i) {
-                const float w = std::pow(2.0f, 3.0f + float(i >> 2)) / float(8 - (i & 3));
+                const float w = maths::pow(2.0f, 3.0f + float(i >> 2)) / float(8 - (i & 3));
                 _fogTable[size_t(i)] = std::round(glideFog(w, _fogValue) * 255) / 255;
             }
         }
@@ -260,7 +262,7 @@ float glideFog(float w, float value) {
     // Density 1 / value; the table's last entry is for w = 2^18 / 5, and
     // the curve is scaled to reach 1 there.
     const float d = 1.0f / value;
-    const float f = (1 - std::exp(-d * w)) / (1 - std::exp(-d * 52428.8f));
+    const float f = (1 - maths::exp(-d * w)) / (1 - maths::exp(-d * 52428.8f));
     return std::clamp(f, 0.0f, 1.0f);
 }
 

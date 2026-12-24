@@ -19,7 +19,9 @@ Studied October 2026, from a US "Need for Speed III Classics" PC CD and
 an install made from it.
 
 - **Executable.** `nfs3.exe` is 1,589,248 bytes, built 3 September 1998
-  (PE time stamp 904846030), version resource `3, 0`. The install's copy
+  (PE time stamp 904846030). Its version resource gives product version
+  `3, 0` and file version `27, 2.0` (2.0.0.0 in its fixed part), which
+  the window title shows as its version. The install's copy
   and the CD's are identical. It was built with Watcom C/C++ (its runtime's
   copyright string, sections `AUTO`/`DGROUP`). It has 46,398 relocations.
 - **Install** (239 MB). Holds `GameData` (tracks, cars, sounds, speech,
@@ -32,7 +34,26 @@ an install made from it.
   `install.win` lists `D:\GameData\Audio\pc\` as the music path, so the
   game reads music (and movies) from the CD.
 - **CD check.** The executable calls `GetVolumeInformationA`. The CD's
-  label is `NFS3`.
+  label is `NFS3`. At start-up `0x4b6320` looks for the CD by its
+  program instead: for each drive from A: to Z: that `GetDriveTypeA`
+  calls a CD-ROM (`0x4f9410`), `FindFirstFileA` on `<drive>:NFS3.EXE`
+  (`0x4f0330`). If no drive has it, the game shows a message box asking
+  for the CD and quits (`0x4dfd04`), before any window or sound. It also
+  refuses to run from a CD drive itself. Run in `reluva-tool nfs host`
+  with the install alone and no drive D: (December 2026), it did just
+  that: 27 `GetDriveTypeA` calls, the message box, and exit code 0,
+  after 56,151 instructions. So the game can't be played without its
+  CD at all, and the launcher won't add an install without it
+  (`missingParts`).
+- **Added cars.** The game takes its cars from the folders in
+  `GameData/CarModel`, each with its `car.viv`, and checks no two share a
+  car's 16-byte key (car record +0x31C, read by `0x439520`): at
+  `0x439d20` it compares every pair and shows "Duplicate cars found in
+  carmodel folder!" (string at `0x5376a4`) for a match. A car added
+  there is one the network car download can offer
+  ([systems/net.md](systems/net.md), Car download). Which tracks the game
+  lists, and whether an added one would be, wasn't looked at. Neither is
+  offered by *Add Expansion...*.
 
 Detection signatures (MD5 of the first 5000 bytes, size):
 

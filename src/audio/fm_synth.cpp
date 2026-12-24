@@ -6,6 +6,7 @@
 #include "audio/fm_synth.h"
 
 #include "audio/midi_file.h"
+#include "common/maths.h"
 
 #include <opl3.h>
 
@@ -36,7 +37,7 @@ bool isHat(int key) {
 
 // A controller's or velocity's attenuation, its square being the gain.
 double attenuation(int value) {
-    return value > 0 ? -40 * std::log10(value / 127.0) : 96;
+    return value > 0 ? -40 * maths::log10(value / 127.0) : 96;
 }
 
 } // namespace
@@ -88,7 +89,7 @@ void FMSynth::writeSettings(int index) {
 
 void FMSynth::writePitch(int index) {
     const Voice &v = _voices[size_t(index)];
-    const double frequency = 440 * std::pow(2.0, (v.playing - 69 + double(channel(v.channel).bend)) / 12);
+    const double frequency = 440 * maths::pow(2.0, (v.playing - 69 + double(channel(v.channel).bend)) / 12);
     double number = frequency * (1 << 20) / kChipRate;
     int block = 0;
     while (number >= 1023.5 && block < 7) {

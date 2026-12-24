@@ -37,8 +37,8 @@ std::vector<std::string> tracks(const GameFolders &folders) {
                              [&](const std::string &n) { return fs::toLower(n) == fs::toLower(name); }))
                 out.push_back(name);
         }
-    std::sort(out.begin(), out.end(),
-              [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
     return out;
 }
 
@@ -52,8 +52,8 @@ std::vector<std::string> carModels(const GameFolders &folders) {
         for (const std::string &name : viv.list())
             if (fs::toLower(stdfs::path(name).extension().string()) == ".geo")
                 out.push_back(stdfs::path(name).stem().string());
-        std::sort(out.begin(), out.end(),
-                  [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+        std::stable_sort(out.begin(), out.end(),
+                         [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
         return out;
     }
     return {};

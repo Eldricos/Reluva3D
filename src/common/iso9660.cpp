@@ -6,6 +6,7 @@
 #include "common/cue.h"
 #include "common/fs.h"
 #include "common/bytes.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cstring>
@@ -29,6 +30,21 @@ std::string plainName(std::string_view name) {
     if (!name.empty() && name.back() == '.')
         name.remove_suffix(1);
     return std::string(name);
+}
+
+// A Joliet name: big-endian UCS-2.
+std::string jolietName(std::string_view raw) {
+    std::vector<uint16_t> units;
+    for (size_t i = 0; i + 2 <= raw.size(); i += 2)
+        units.push_back(readBE16(raw.data() + i));
+    return text::utf16leToUtf8(units.data(), units.size());
+}
+
+// Whether a supplementary volume is Joliet's, by the escape sequence naming its characters.
+bool isJoliet(const uint8_t *descriptor) {
+    const uint8_t *escape = descriptor + 88;
+    return descriptor[0] == 2 && escape[0] == '%' && escape[1] == '/' &&
+           (escape[2] == '@' || escape[2] == 'C' || escape[2] == 'E');
 }
 
 std::string slashed(std::string_view path) {
@@ -99,37 +115,42 @@ Error IsoTrackReader::read(uint32_t sector, uint64_t at, void *out, size_t n) {
     return Error::success();
 }
 
-Error IsoImage::open(const IsoTrack &track) {
+Error IsoImage::open(const IsoTrack &track, Names names) {
     _track = track;
     _volume.clear();
     _files.clear();
     IsoTrackReader reader;
     if (Error e = reader.open(track))
         return e;
-    // The descriptors until the set's end (type 255), for the primary (1).
+    // The descriptors until the set's end (type 255): the primary (1), and Joliet's among the others.
     uint8_t d[kSectorData];
+    uint8_t chosen[kSectorData] = {};
+    _joliet = false;
     for (uint32_t s = kFirstDescriptor; s < kFirstDescriptor + 32; ++s) {
         if (Error e = reader.read(s, 0, d, sizeof d))
             return Error::fail(track.file.string() + " isn't a CD's data track");
-        if (std::memcmp(d + 1, "CD001", 5) != 0)
+        if (std::memcmp(d + 1, "CD001", 5) != 0 || d[0] == 255)
             break;
-        if (d[0] == 255)
-            break;
-        if (d[0] != 1)
-            continue;
-        std::string volume(reinterpret_cast<const char *>(d + 40), 32);
-        volume.erase(volume.find_last_not_of(' ') + 1);
-        _volume = volume;
-        const uint8_t *root = d + 156;
-        // Some XA discs put additional metadata after the root extent.
-        const uint32_t sector = readLE32(root + 2);
-        if (readLE16(d + 128) != kSectorData || sector != readBE32(root + 6) ||
-            readLE32(root + 10) != readBE32(root + 14) || sector > UINT32_MAX - root[1])
-            break;
-        std::set<uint32_t> ancestors;
-        return readFolder(reader, sector + root[1], readLE32(root + 10), "", 0, ancestors);
+        if (d[0] == 1 && !chosen[0]) {
+            std::memcpy(chosen, d, sizeof d);
+            std::string volume(reinterpret_cast<const char *>(d + 40), 32);
+            volume.erase(volume.find_last_not_of(' ') + 1);
+            _volume = volume;
+            if (names == Names::kPrimary)
+                break;
+        } else if (names == Names::kLong && isJoliet(d)) {
+            std::memcpy(chosen, d, sizeof d);
+            _joliet = true;
+        }
     }
-    return Error::fail(track.file.string() + " has no ISO 9660 file system");
+    const uint8_t *root = chosen + 156;
+    // Some XA discs put additional metadata after the root extent.
+    const uint32_t sector = readLE32(root + 2);
+    if (!chosen[0] || readLE16(chosen + 128) != kSectorData || sector != readBE32(root + 6) ||
+        readLE32(root + 10) != readBE32(root + 14) || sector > UINT32_MAX - root[1])
+        return Error::fail(track.file.string() + " has no ISO 9660 file system");
+    std::set<uint32_t> ancestors;
+    return readFolder(reader, sector + root[1], readLE32(root + 10), "", 0, ancestors);
 }
 
 Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
@@ -160,7 +181,7 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
         p += length;
         if (raw.size() == 1 && (raw[0] == 0 || raw[0] == 1)) // the folder itself, its parent
             continue;
-        const std::string name = plainName(raw);
+        const std::string name = plainName(_joliet ? jolietName(raw) : raw);
         const uint32_t recordSector = readLE32(r + 2);
         const uint32_t lengthBytes = readLE32(r + 10);
         if (name.empty() || name == "." || name == ".." ||
@@ -182,11 +203,11 @@ Error IsoImage::readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t siz
     return Error::success();
 }
 
-Error IsoImage::openFile(const stdfs::path &cueOrIso) {
+Error IsoImage::openFile(const stdfs::path &cueOrIso, Names names) {
     if (fs::toLower(cueOrIso.extension().string()) != ".cue") {
         IsoTrack track;
         track.file = cueOrIso;
-        return open(track);
+        return open(track, names);
     }
     std::vector<CueTrack> tracks;
     if (Error e = readCueSheet(cueOrIso, tracks))
@@ -205,7 +226,7 @@ Error IsoImage::openFile(const stdfs::path &cueOrIso) {
                                ", isn't beside it");
         if (track.dataOffset < 0)
             return Error::fail(cueOrIso.filename().string() + "'s data track is " + t.mode + ", which isn't read");
-        return open(track);
+        return open(track, names);
     }
     return Error::fail(cueOrIso.filename().string() + " has no data track");
 }
@@ -227,8 +248,8 @@ std::vector<const IsoFile *> IsoImage::filesIn(std::string_view folder) const {
             lower.find('/', prefix.size()) == std::string::npos)
             out.push_back(&f);
     }
-    std::sort(out.begin(), out.end(),
-              [](const IsoFile *a, const IsoFile *b) { return fs::windowsNameLess(a->path, b->path); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const IsoFile *a, const IsoFile *b) { return fs::windowsNameLess(a->path, b->path); });
     return out;
 }
 
@@ -250,7 +271,7 @@ std::vector<stdfs::path> discImagesIn(const stdfs::path &folder) {
         if (e.is_regular_file(ec) && (ext == ".cue" || ext == ".iso"))
             out.push_back(e.path());
     }
-    std::sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
+    std::stable_sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     return out;

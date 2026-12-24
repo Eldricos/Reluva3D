@@ -54,14 +54,12 @@ None yet.
   wheel), with force feedback to a wheel's motor or a pad's rumble.
   Player 2's controller is a second joystick, for split screen, without
   forces.
-- **Added without its CD:** Add Game takes an install whose CD's files
-  Reluva can't find, and doesn't say that its music and movies are
-  missing. Import Game asks for the CD first.
-- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
-  only, so far. With sync off, one bound to a mouse or controller input
-  alone does nothing, and the game's own key for it is off too. A
-  controller is bound under *Controller* instead, and given its use in
-  the game's menu.
+- **Remapped controls:** Game Controls' *Keyboard* actions can be bound to
+  a mouse button or a controller's input, which the game's Controllers
+  screen can't do: held, it presses the game's key for the action (its
+  key in `config.dat`), and the game's joystick doesn't also get it
+  (`nfs3::KeyActions`). Player 2's controller inputs work the same. The
+  left mouse button still clicks as well, as the menus need it.
 - `positionalupdates=on`: network races with the game's positional
   updates, meant for slow links.
 - `reluva-tool nfs` commands for studying the game's files and running

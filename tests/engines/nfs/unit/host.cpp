@@ -8,6 +8,7 @@
 //
 //   reluva-tests nfs.unit.host
 
+#include "common/maths.h"
 #include "engines/nfs/host/game_host.h"
 #include "tests/engines/nfs/fixtures.h"
 
@@ -24,7 +25,7 @@ namespace {
 void testThrashFog() {
     CHECK(glideFog(0, 5) == 0);
     CHECK(std::fabs(glideFog(52428.8f, 5) - 1) < 1e-4f);
-    CHECK(std::fabs(glideFog(1, 5) - (1 - std::exp(-0.2f))) < 1e-4f);
+    CHECK(std::fabs(glideFog(1, 5) - (1 - maths::exp(-0.2f))) < 1e-4f);
     CHECK(glideFog(100, 500) < glideFog(1000, 500));
     CHECK(glideFog(1000, 0) == 0);
 

@@ -5,6 +5,7 @@
 // the map and the renderer (sectors, walls, sky, lighting, visible
 // zones), the walker, missions, actors, projectiles and movers.
 
+#include "common/maths.h"
 #include "tests/engines/stgenerations/support.h"
 
 #include <algorithm>
@@ -1578,7 +1579,7 @@ static void actorsWanderAboutWhatTheyGuard() {
             double z;
             uint16_t heading;
             actors.getPosition(1, x, y, z, heading);
-            best = std::min(best, std::hypot(x - px, y - py));
+            best = std::min(best, maths::hypot(x - px, y - py));
         }
         return best;
     };

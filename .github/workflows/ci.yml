@@ -21,6 +21,12 @@
 # with the code it uses (src/engines/engine.h, the tests' and tools'
 # frameworks).
 #
+# The "maths" jobs build the maths functions' and random numbers' tests alone
+# (tests/common/maths/) with each system's compiler, macOS's on ARM: the
+# results have to be the same to the last bit on all of them, which is what
+# lets one system's test records stand for the others (docs/common/maths.md,
+# docs/common/random.md).
+#
 # The "style" job checks the code against docs/CODING_GUIDE.md and fails
 # the run on anything that isn't: formatting (tools/format.py, clang-format
 # 18) on every file (fix: python3 tools/format.py --changed, and commit),
@@ -59,7 +65,7 @@ on:
           - comprehensive
           - clean
       macos:
-        description: Include the experimental macOS Metal check
+        description: Include the macOS build, tests and Metal check
         type: boolean
         default: false
 
@@ -150,10 +156,11 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Opt in explicitly until a hosted Metal run succeeds.
-    if: (github.event_name == 'workflow_dispatch' && inputs.macos) || (github.event_name == 'pull_request' && vars.RELUVA_CI_MACOS == 'true')
+    # Only when started by hand: GitHub often has no Mac free, which cancels
+    # the job and fails the run.
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
     timeout-minutes: 45
-    runs-on: macos-14
+    runs-on: macos-latest
     steps:
       - uses: actions/checkout@v7
       - name: Packages
@@ -324,6 +331,32 @@ jobs:
           path: ninja
       - name: Compare test inventories and results
         run: python3 tools/ci/compare-windows-tests.py msbuild ninja
+
+  maths:
+    name: Maths (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Linux, GCC
+            os: ubuntu-24.04
+          - name: Linux, Clang
+            os: ubuntu-24.04
+            options: -DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+          - name: Windows, Visual Studio
+            os: windows-2022
+          - name: macOS, ARM
+            os: macos-latest
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - name: Configure
+        run: cmake -S tests/common/maths -B build-maths ${{ matrix.options }}
+      - name: Build
+        run: cmake --build build-maths --config Release --parallel
+      - name: Test
+        run: ctest --test-dir build-maths -C Release --verbose --no-tests=error
 
   engines:
     name: Engine list
@@ -592,6 +625,11 @@ jobs:
         if: always()
         shell: bash
         run: python3 tools/check-headers.py | tee headers.txt
+      - name: Maths functions
+        # Every file: common/maths.h's and random.h's, not the system's (docs/common/maths.md, random.md).
+        if: always()
+        shell: bash
+        run: python3 tools/check-maths.py --github | tee maths.txt
       - name: Launcher labels
         # Every launcher and viewer file: a label in Title Case
         # (docs/CODING_GUIDE.md); the engines' settings and actions are
@@ -615,6 +653,8 @@ jobs:
             tail -n 1 comments.txt 2> /dev/null || echo "not run"
             echo "### License lines (tools/check-headers.py)"
             tail -n 1 headers.txt 2> /dev/null || echo "not run"
+            echo "### Maths functions (tools/check-maths.py)"
+            tail -n 1 maths.txt 2> /dev/null || echo "not run"
             echo "### Launcher labels (tools/check-labels.py)"
             tail -n 1 labels.txt 2> /dev/null || echo "not run"
           } >> "$GITHUB_STEP_SUMMARY"

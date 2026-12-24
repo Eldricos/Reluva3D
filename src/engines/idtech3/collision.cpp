@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/idtech3/collision.h"
+#include "common/maths.h"
 #include "engines/idtech3/render/patch.h"
 
 #include <algorithm>
@@ -540,12 +541,12 @@ void AreaPortals::flood() {
 
 std::array<Vec3f, 3> CollisionWorld::turnAxes(const Vec3f &angles) {
     constexpr float kRad = 3.14159265358979f / 180;
-    const float sp = std::sin(angles[0] * kRad);
-    const float cp = std::cos(angles[0] * kRad);
-    const float sy = std::sin(angles[1] * kRad);
-    const float cy = std::cos(angles[1] * kRad);
-    const float sr = std::sin(angles[2] * kRad);
-    const float cr = std::cos(angles[2] * kRad);
+    const float sp = maths::sin(angles[0] * kRad);
+    const float cp = maths::cos(angles[0] * kRad);
+    const float sy = maths::sin(angles[1] * kRad);
+    const float cy = maths::cos(angles[1] * kRad);
+    const float sr = maths::sin(angles[2] * kRad);
+    const float cr = maths::cos(angles[2] * kRad);
     const Vec3f forward{cp * cy, cp * sy, -sp};
     const Vec3f left{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, sr * cp};
     const Vec3f up{cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp};

@@ -54,6 +54,17 @@ None: the game's code isn't read.
   ([menus.md](systems/menus.md#not-drawn)). A recording of hosting Cops &
   Robbers would settle it.
 
+- **The minimum install leaves `mm2audex.ar` on the CD**: from the
+  Readme's 250 MB and the archives' sizes
+  ([README.md](README.md#the-install-and-the-cd)). A listing of a
+  minimum install would settle it, and which other files it leaves.
+- **The XP compatibility update changes only the program**: from its
+  notes as quoted, not its files ([README.md](README.md#the-install-and-the-cd)).
+- **The most players in a session**: the lobby's words go up to "Waiting
+  for 7 players", which suggests 8, and `plim_dlg`'s picture says 18
+  ([menus.md](systems/menus.md#not-drawn)); the details panel leaves it
+  blank until one is confirmed.
+
 ## Guessed
 
 - **The engine sound's volumes**: Min and Max Volume read as the

@@ -26,7 +26,8 @@ inline std::vector<input::Action> pointerActions() {
             {"wheel_down", "Mouse Wheel Down", "pointer", {"pad:GamepadDpadDown"}, false},
             {"enter", "Enter", "pointer", {"pad:GamepadStart"}, false},
             {"escape", "Escape", "pointer", {"pad:GamepadBack"}, false},
-            {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false}};
+            {"space", "Space", "pointer", {"pad:GamepadFaceLeft"}, false},
+            {"tab", "Tab", "pointer", {"pad:GamepadFaceUp"}, false}};
 }
 
 template<class Player>
@@ -94,7 +95,7 @@ public:
                 _nativeKeys.insert(ev.key);
             else
                 _nativeKeys.erase(ev.key);
-            for (int i = 0; i < 3; ++i)
+            for (int i = 0; i < kKeys; ++i)
                 if (ev.key == keyFor(i)) {
                     sendKey(player, i, ev.repeat);
                     return;
@@ -157,10 +158,11 @@ public:
         for (int i = 0; i < 3; ++i) {
             _nativeMouse[i] = _mappedMouse[i] = false;
             sendMouse(player, i);
-            _mappedKeys[i] = false;
         }
+        for (bool &mapped : _mappedKeys)
+            mapped = false;
         for (uint32_t k : _nativeKeys) {
-            if (k == keyFor(0) || k == keyFor(1) || k == keyFor(2))
+            if (isMappedKey(k))
                 continue;
             Event ev;
             ev.type = EventType::kKeyUp;
@@ -168,7 +170,7 @@ public:
             player.input(ev);
         }
         _nativeKeys.clear();
-        for (int i = 0; i < 3; ++i)
+        for (int i = 0; i < kKeys; ++i)
             sendKey(player, i, false);
         _wheelUp = _wheelDown = false;
     }
@@ -177,10 +179,12 @@ private:
     void syncDigital(Player &player) {
         auto value = [&](const char *id) { return _armed ? std::abs(_resolver.value(id)) : 0.0f; };
         const char *mouseIds[] = {"left_click", "right_click", "middle_click"};
-        const char *keyIds[] = {"enter", "escape", "space"};
+        const char *keyIds[kKeys] = {"enter", "escape", "space", "tab"};
         for (int i = 0; i < 3; ++i) {
             _mappedMouse[i] = value(mouseIds[i]) != 0;
             sendMouse(player, i);
+        }
+        for (int i = 0; i < kKeys; ++i) {
             _mappedKeys[i] = value(keyIds[i]) != 0;
             sendKey(player, i, false);
         }
@@ -202,7 +206,19 @@ private:
                : button == MouseButton::kMiddle ? 2
                                                 : -1;
     }
-    static uint32_t keyFor(int i) { return i == 0 ? key::kReturn : i == 1 ? key::kEscape : key::kSpace; }
+    // The keys the game answers in its screens and missions, in keyIds' order:
+    // Tab is the next camera view (PE0300.DLL's key handler, 0x10028698).
+    static constexpr int kKeys = 4;
+    static uint32_t keyFor(int i) {
+        static constexpr uint32_t kKeyCodes[kKeys] = {key::kReturn, key::kEscape, key::kSpace, key::kTab};
+        return kKeyCodes[i];
+    }
+    static bool isMappedKey(uint32_t k) {
+        for (int i = 0; i < kKeys; ++i)
+            if (k == keyFor(i))
+                return true;
+        return false;
+    }
     void sendMouse(Player &player, int i) {
         const bool down = _nativeMouse[i] || _mappedMouse[i];
         if (down == _sentMouse[i])
@@ -230,8 +246,8 @@ private:
     bool _nativeMouse[3] = {};
     bool _mappedMouse[3] = {};
     bool _sentMouse[3] = {};
-    bool _mappedKeys[3] = {};
-    bool _sentKeys[3] = {};
+    bool _mappedKeys[kKeys] = {};
+    bool _sentKeys[kKeys] = {};
     bool _focused = true;
     bool _armed = false;
     bool _wheelUp = false;

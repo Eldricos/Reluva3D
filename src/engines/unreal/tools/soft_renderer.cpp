@@ -3,6 +3,8 @@
 
 #include "engines/unreal/tools/soft_renderer.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -543,7 +545,7 @@ void SoftRenderer3D::endFrame(const Surface *overlay) {
         return;
     std::array<uint8_t, 256> curve{};
     for (int i = 0; i < 256; ++i)
-        curve[size_t(i)] = uint8_t(std::clamp(std::pow(float(i) / 255.0f, 1 / _gamma), 0.0f, 1.0f) * 255.0f + 0.5f);
+        curve[size_t(i)] = uint8_t(std::clamp(maths::pow(float(i) / 255.0f, 1 / _gamma), 0.0f, 1.0f) * 255.0f + 0.5f);
     for (int y = 0; y < _h; ++y) {
         const uint8_t *in = _color.row(y);
         uint8_t *out = _frame.row(y);

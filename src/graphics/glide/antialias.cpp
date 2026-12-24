@@ -18,6 +18,7 @@
 // vertex alpha as it is. The blending that turns coverage into a softened
 // edge is the application's (grAlphaBlendFunction), as the manuals say.
 
+#include "common/maths.h"
 #include "graphics/glide/raster_setup.h"
 
 #include <algorithm>
@@ -175,7 +176,7 @@ void aaLinePixels(const State &s, int width, int height, const Vertex &a, const 
             const double t = len2 > 0 ? (px * dx + py * dy) / len2 : 0.0;
             if (t < 0 || t > 1)
                 continue;
-            const double d = len2 > 0 ? std::fabs(px * dy - py * dx) / std::sqrt(len2) : std::hypot(px, py);
+            const double d = len2 > 0 ? std::fabs(px * dy - py * dx) / std::sqrt(len2) : maths::hypot(px, py);
             const double coverage = 1.0 - d;
             if (coverage <= 0)
                 continue;

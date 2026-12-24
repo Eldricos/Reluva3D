@@ -300,9 +300,20 @@ void PlayPage::configureInput(const std::map<std::string, std::string> &settings
     _drivingInput.configure(declarations, overrides);
     _drivingInput.setContext("controller");
     std::map<std::string, std::vector<std::string>> keyboard;
-    for (const auto &control : nfs3::keyControls())
-        if (const auto it = settings.find("binding.keyboard." + std::string(control.id)); it != settings.end())
-            keyboard[control.id] = input::bindings(it->second);
+    for (const auto &token :
+         _keyActions.configure(settings, nfs2se() ? nfs2se::keyboardActions() : nfs3::keyboardActions()))
+        // The game's joystick doesn't also get a controller's.
+        (secondPlayerToken(token) ? _second.reserved : _reservedNativeBindings).push_back(token);
+    const auto bound = [&](const char *id) {
+        if (const auto it = settings.find("binding.keyboard." + std::string(id)); it != settings.end())
+            keyboard[id] = input::bindings(it->second);
+    };
+    if (nfs2se())
+        for (const auto &control : nfs2se::keyControls())
+            bound(control.id);
+    else
+        for (const auto &control : nfs3::keyControls())
+            bound(control.id);
     _keyTranslation.configure(std::move(keyboard));
     readNativeKeys();
 }
@@ -311,15 +322,24 @@ void PlayPage::readNativeKeys() {
     if (!_keyTranslation.active())
         return;
     const auto overlay = writtenFolder(_folders, _saveFolder);
-    std::ifstream in(nfs3::configFile(_folders.install, overlay, false), std::ios::binary);
+    std::ifstream in(nfs2se() ? nfs2se::configFile(_folders.install, overlay)
+                              : nfs3::configFile(_folders.install, overlay, false),
+                     std::ios::binary);
     const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     std::map<std::string, int> keys;
-    // Unreadable, the launcher's keys go nowhere and the game's stay as they are.
-    nfs3::readKeys(bytes, keys);
+    // NFS III's unreadable, the launcher's keys go nowhere and the game's
+    // stay as they are; NFS II SE's gives its defaults, which it then plays with.
+    if (nfs2se())
+        keys = nfs2se::readKeys(bytes);
+    else
+        nfs3::readKeys(bytes, keys);
     std::map<std::string, std::vector<int>> native;
+    _nativeKeys.clear();
     for (const auto &[id, scan] : keys)
-        if (scan >= 0)
+        if (scan >= 0) {
             native[id] = {scan};
+            _nativeKeys[id] = scan;
+        }
     _keyTranslation.setNative(std::move(native));
 }
 
@@ -341,6 +361,9 @@ void PlayPage::releaseInput() {
     }
     _heldKeys.clear();
     _keyTranslation.releaseAll();
+    for (const uint8_t scan : _keyActions.releaseAll())
+        if (_host && _running)
+            _host->queueKey(nfs3::scanKeyName(scan), false);
     _leftMouseHeld = false;
     _mouseLeftX = _mouseLeftY = 0;
     stopForces();
@@ -740,6 +763,7 @@ void PlayPage::handleEvent(const Event &ev) {
     if (!_host || !_running || !_inputFocused)
         return;
     _drivingInput.event(ev);
+    _keyActions.input().event(ev);
     switch (ev.type) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
@@ -751,7 +775,7 @@ void PlayPage::handleEvent(const Event &ev) {
             translated = down ? _keyTranslation.press(ev.key, nfs3::keyScan(ev.key)) : _keyTranslation.release(ev.key);
         if (translated) {
             for (const int scan : *translated) {
-                const auto sent = nfs3::scanKeyName(uint8_t(scan));
+                const auto sent = nfs2se() ? nfs2se::scanKeyName(uint8_t(scan)) : nfs3::scanKeyName(uint8_t(scan));
                 if (down)
                     _heldKeys.insert(sent);
                 else
@@ -811,6 +835,7 @@ void PlayPage::pollGamepad() {
         _acceptedGear = {};
         stopForces();
     }
+    _keyActions.input().controller(0, connected && _inputFocused ? &primary : nullptr);
     const GamepadState state = mappedController(primary, connected);
     _drivingInput.beginFrame();
     auto same = [](const GamepadState &a, const GamepadState &b) {
@@ -825,6 +850,7 @@ void PlayPage::pollGamepad() {
         return;
     GamepadState sample;
     const bool secondConnected = _sys->readGamepad(1, sample);
+    _keyActions.input().controller(1, secondConnected && _inputFocused ? &sample : nullptr);
     GamepadState second = mappedSecond(sample, secondConnected);
     second.wheel = _second.pad.wheel;
     _second.input.beginFrame();
@@ -834,6 +860,14 @@ void PlayPage::pollGamepad() {
     }
 }
 
+// The keys come from config.dat, which the game rewrites (readNativeKeys).
+void PlayPage::pollKeyActions() {
+    if (_keyActions.empty() || !_host || !_running)
+        return;
+    for (const auto &[scan, down] : _keyActions.update(_nativeKeys, _inputFocused))
+        _host->queueKey(nfs2se() ? nfs2se::scanKeyName(scan) : nfs3::scanKeyName(scan), down);
+}
+
 bool PlayPage::tick(uint64_t nowMs) {
     // The game writes its keys at a race's start and as it exits.
     if (_keyTranslation.active() && nowMs - _nativeKeysReadMs >= 1000) {
@@ -841,6 +875,7 @@ bool PlayPage::tick(uint64_t nowMs) {
         readNativeKeys();
     }
     pollGamepad();
+    pollKeyActions();
     passForces();
     reportSpeed(nowMs);
     std::lock_guard<std::mutex> lock(_mutex);
@@ -925,6 +960,7 @@ void PlayPage::reportSpeed(uint64_t nowMs) {
 
 void PlayPage::update(uint64_t nowMs) {
     pollGamepad();
+    pollKeyActions();
     passForces();
     reportSpeed(nowMs);
     std::deque<Pending> frames;
@@ -1018,7 +1054,6 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
         setting("glidedll"), setting("glideboard"));
-    play->configureInput(settings);
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));
     if (!program.empty()) {
@@ -1029,6 +1064,8 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
             ch = char(std::tolower(static_cast<unsigned char>(ch)));
         play->setProgram(name, program.parent_path() == folders.install ? std::filesystem::path() : program);
     }
+    // After the program: its keys are its game's.
+    play->configureInput(settings);
     return play;
 }
 

@@ -3,6 +3,8 @@
 
 // Small self-contained tests for common/.
 
+#include "audio/aiff.h"
+#include "audio/ima4.h"
 #include "audio/decode.h"
 #include "audio/mixer.h"
 #include "audio/compressed.h"
@@ -20,6 +22,7 @@
 #include "common/config.h"
 #include "common/cue.h"
 #include "common/iso9660.h"
+#include "common/setup_factory.h"
 #include "common/log.h"
 #include "graphics/cursor.h"
 #include "common/dcl.h"
@@ -56,8 +59,10 @@
 #include "common/inflate.h"
 #include "common/installshield.h"
 #include "common/wise.h"
+#include "tests/support/big_endian_writer.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -161,6 +166,11 @@ static void testImportLanguageChoices() {
     plans.pop_back();
     CHECK(importLanguageChoices(plans).empty());
     CHECK(importLanguageChoices({}).empty());
+    // Another game ID counts in the first one's group only.
+    plans[1].game.language = "en-gb";
+    CHECK(importLanguageChoices(plans).empty());
+    plans[0].languageGroup = plans[1].languageGroup = "group";
+    CHECK(importLanguageChoices(plans) == std::vector<size_t>({0, 1}));
 }
 
 static void testConfig(const std::filesystem::path &tmp) {
@@ -811,6 +821,54 @@ static void testIso(const std::filesystem::path &tmp) {
     CHECK(image.openFile(tmp / "lost.cue"));
 }
 
+// Joliet's tree beside the primary one, naming the same file.
+static void testJoliet(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    constexpr size_t kSector = 2048;
+    std::vector<uint8_t> image = test::makeIsoImage({{"LONGNA~1.TXT", {'h', 'i'}}}, "DISC");
+    test::writeFile(tmp / "plain.iso", image);
+    IsoImage disc;
+    CHECK(!disc.openFile(tmp / "plain.iso", IsoImage::Names::kLong) && disc.find("LONGNA~1.TXT"));
+    const uint32_t fileSector = disc.files()[0].sector;
+
+    const uint32_t root = uint32_t(image.size() / kSector);
+    image.resize(image.size() + kSector);
+    const auto record = [&](uint8_t *p, uint32_t sector, uint32_t size, int flags, const std::vector<uint8_t> &name) {
+        p[0] = uint8_t((33 + name.size() + 1) & ~size_t(1));
+        writeLE32(p + 2, sector);
+        writeBE32(p + 6, sector);
+        writeLE32(p + 10, size);
+        writeBE32(p + 14, size);
+        p[25] = uint8_t(flags);
+        p[32] = uint8_t(name.size());
+        std::copy(name.begin(), name.end(), p + 33);
+        return size_t(p[0]);
+    };
+    std::vector<uint8_t> name;
+    for (const char c : std::string("Long Name \xe9.txt;1")) {
+        name.push_back(0);
+        name.push_back(uint8_t(c));
+    }
+    uint8_t *folder = &image[size_t(root) * kSector];
+    folder += record(folder, root, kSector, 2, {0});
+    folder += record(folder, root, kSector, 2, {1});
+    record(folder, fileSector, 2, 0, name);
+    uint8_t *joliet = &image[17 * kSector];
+    std::copy_n(&image[16 * kSector], kSector, joliet);
+    joliet[0] = 2;
+    joliet[88] = '%';
+    joliet[89] = '/';
+    joliet[90] = 'E';
+    record(joliet + 156, root, kSector, 2, {0});
+    test::writeFile(tmp / "joliet.iso", image);
+    CHECK(!disc.openFile(tmp / "joliet.iso") && disc.files().size() == 1 && disc.find("LONGNA~1.TXT"));
+    CHECK(!disc.openFile(tmp / "joliet.iso", IsoImage::Names::kLong) && disc.files().size() == 1);
+    const IsoFile *found = disc.find("Long Name \xc3\xa9.txt");
+    std::vector<uint8_t> bytes;
+    CHECK(found && !disc.readAll(*found, bytes) && bytes == std::vector<uint8_t>({'h', 'i'}) &&
+          disc.volume() == "DISC");
+}
+
 // A patch that fails or is stopped leaves the game as it was.
 static void testImportUndo(const std::filesystem::path &tmp) {
     const auto source = tmp / "patch";
@@ -1229,6 +1287,21 @@ static void testX86Dll() {
     const x86::Win32Process::Module *moved = nullptr;
     CHECK(!withProgram.load("early.dll", atProgram, moved));
     CHECK(moved && (moved->base + moved->size <= 0x400000 || moved->base >= 0x1000000));
+
+    // Told the program's real place (LEGO Alpha Team's: 60 KB at 0x400000),
+    // a DLL that asks for somewhere past it keeps its place, as NiDirect3d.dll
+    // does at 0x6f0000 on Windows; one asking for the program's is moved.
+    std::vector<uint8_t> pastProgram = file;
+    writeLE32(&pastProgram[peHeader + 0x34], 0x6f0000);
+    x86::Cpu cpu3(64u << 20);
+    x86::Win32Process small(cpu3, "game.exe", true);
+    small.setProgramArea(0x400000, 0xf000);
+    const x86::Win32Process::Module *kept = nullptr;
+    CHECK(!small.load("past.dll", pastProgram, kept));
+    CHECK(kept && kept->base == 0x6f0000);
+    const x86::Win32Process::Module *movedAgain = nullptr;
+    CHECK(!small.load("early.dll", atProgram, movedAgain));
+    CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
@@ -1317,6 +1390,31 @@ static void testDcl() {
     CHECK(std::string(out.begin(), out.end()) == "AIAIAIAIAIAIA");
     const uint8_t bad[] = {0x02, 0x09, 0xff};
     CHECK(!decompressDCL(bad, sizeof(bad), out));
+}
+
+static void testSetupFactory(const std::filesystem::path &tmp) {
+    const std::vector<uint8_t> first = test::toBytes("module oFirst is cBox");
+    const std::vector<uint8_t> installer =
+        test::makeSetupFactory({{"\\Scripts", "First.k", first}, {"", "Readme.txt", {7, 8, 9}}});
+    std::vector<SetupFactoryFile> files;
+    CHECK(!unpackSetupFactory(installer, files) && files.size() == 2);
+    if (files.size() == 2) {
+        CHECK(files[0].path == "Scripts/First.k" && files[0].data == first);
+        CHECK(files[1].path == "Readme.txt" && files[1].data == std::vector<uint8_t>({7, 8, 9}));
+        // As an import copies one.
+        ImportPlan plan;
+        plan.files.emplace_back(tmp / "Setup.exe", "Scripts/First.k", first.size());
+        plan.files.back().contents = std::make_shared<const std::vector<uint8_t>>(files[0].data);
+        CHECK(!runImport(plan, tmp / "out", nullptr));
+        std::vector<uint8_t> copied;
+        CHECK(readFile(tmp / "out/Scripts/First.k", copied) && copied == first);
+    }
+    std::vector<uint8_t> damaged = installer;
+    damaged.back() ^= 1;
+    CHECK(unpackSetupFactory(damaged, files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.end() - 1), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(installer.begin(), installer.begin() + 0x80), files));
+    CHECK(unpackSetupFactory(std::vector<uint8_t>(200), files) && unpackSetupFactory({}, files));
 }
 
 static void testDrawAndPalette() {
@@ -1801,6 +1899,7 @@ static const reluva::test::Suite kFilesSuite(
         {"streams", [](const std::filesystem::path &tmp) { testStreams(tmp / "streams"); }},
         {"serializer", [](const std::filesystem::path &) { testSerializer(); }},
         {"disc images", [](const std::filesystem::path &tmp) { testIso(tmp / "iso"); }},
+        {"Joliet names", [](const std::filesystem::path &tmp) { testJoliet(tmp / "joliet"); }},
     });
 
 static const reluva::test::Suite kArchivesSuite(
@@ -1811,6 +1910,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
+        {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},
         {"mixed-mode CD import", [](const std::filesystem::path &tmp) { testCdImport(tmp / "cd-import"); }},
         {"import undo", [](const std::filesystem::path &tmp) { testImportUndo(tmp / "undo"); }},
@@ -1855,11 +1955,54 @@ static void testMixerPause() {
     CHECK(out[0] == 1 && !m.allPaused());
 }
 
+static void testAiff() {
+    using Bytes = std::vector<uint8_t>;
+    using Writer = test::BigEndianWriter;
+    const auto file = [](const char *form, const Bytes &format, const Bytes &sound) {
+        const auto chunk = [](const char *name, const Bytes &contents) {
+            return Writer().tag(name).u32(uint32_t(contents.size())).add(contents).data;
+        };
+        return chunk("FORM", Writer()
+                                 .tag(form)
+                                 .add(chunk("COMM", format))
+                                 .add(chunk("SSND", Writer().u32(0).u32(0).add(sound).data))
+                                 .data);
+    };
+    // 22050 as an 80-bit number: 0x5622 at 2 to the 14th.
+    const auto format = [](int channels, uint32_t frames, int bits) {
+        return Writer().u16(channels).u32(frames).u16(bits).u16(0x400d).u32(0xac440000).u32(0).data;
+    };
+    audio::Sound sound;
+    CHECK(!audio::decodeSound(file("AIFF", format(2, 2, 16), Writer().u16(1).u16(-1).u16(300).u16(-300).data), sound));
+    CHECK(sound.rate == 22050 && sound.channels == 2 && sound.samples == std::vector<int16_t>({1, -1, 300, -300}));
+    CHECK(!audio::decodeAiff(file("AIFF", format(1, 2, 8), {1, 0xff}), sound));
+    CHECK(sound.samples == std::vector<int16_t>({256, -256}));
+
+    // A packet starting at 128, step index 0: code 7 adds 11, then nothing is added.
+    Bytes packet(audio::kIma4PacketBytes);
+    packet[1] = 0x80;
+    packet[2] = 0x07;
+    const Bytes compressed = Writer().add(format(1, 1, 16)).tag("ima4").u16(0).data;
+    CHECK(!audio::decodeAiff(file("AIFC", compressed, packet), sound));
+    CHECK(sound.frames() == audio::kIma4PacketSamples && sound.samples[0] == 128 + 11);
+    // The next packet's header rounds where the first left off (139, step index 0) down to 128.
+    Bytes second = packet;
+    second[2] = 0;
+    std::vector<int16_t> samples;
+    packet.insert(packet.end(), second.begin(), second.end());
+    audio::decodeIma4(packet.data(), packet.size(), 1, samples);
+    CHECK(samples.size() == 128 && samples[64] == samples[63]);
+    Bytes other = compressed;
+    other[18] = 'x';
+    CHECK(audio::decodeAiff(file("AIFC", other, packet), sound) && audio::decodeAiff(Bytes(50), sound));
+}
+
 static const reluva::test::Suite
     kAudioSuite("common.unit.audio",
                 {
                     {"wav", [](const std::filesystem::path &) { testWav(); }},
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
+                    {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
@@ -1938,6 +2081,37 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testTiff() {
+    // Little-endian: two pixels across, two strips of one row.
+    std::vector<uint8_t> file(200);
+    const auto put16 = [&](size_t at, int v) { writeLE16(&file[at], uint16_t(v)); };
+    writeLE32(file.data(), 0x002a4949);
+    writeLE32(&file[4], 8);
+    const std::vector<std::vector<uint32_t>> fields = {{256, 3, 1, 2}, {257, 3, 1, 2}, {258, 3, 3, 120},
+                                                       {259, 3, 1, 1}, {262, 3, 1, 2}, {273, 4, 2, 130},
+                                                       {277, 3, 1, 3}, {278, 3, 1, 1}};
+    put16(8, int(fields.size()));
+    for (size_t i = 0; i < fields.size(); ++i) {
+        put16(10 + i * 12, int(fields[i][0]));
+        put16(12 + i * 12, int(fields[i][1]));
+        writeLE32(&file[14 + i * 12], fields[i][2]);
+        writeLE32(&file[18 + i * 12], fields[i][3]);
+    }
+    for (size_t i = 0; i < 3; ++i)
+        put16(120 + i * 2, 8);
+    writeLE32(&file[130], 150);
+    writeLE32(&file[134], 160);
+    for (size_t i = 0; i < 6; ++i) {
+        file[150 + i] = uint8_t(i);
+        file[160 + i] = uint8_t(10 + i);
+    }
+    image::Image out;
+    CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
+    CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
+    writeLE32(&file[134], 198);
+    CHECK(image::decode(file, out));
+}
+
 static const reluva::test::Suite
     kImageSuite("common.unit.image",
                 {
@@ -1946,6 +2120,7 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 
 // Cinepak frames and an AVI holding them, built here: an 8 x 4 picture

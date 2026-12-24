@@ -3,6 +3,7 @@
 
 #include "engines/phoenixvr/render/panorama.h"
 
+#include "common/maths.h"
 #include "engines/phoenixvr/formats/vr.h"
 
 #include <algorithm>
@@ -82,21 +83,21 @@ Camera makeCamera(const ViewAngles &view, int width, int height) {
     c.height = float(height);
     c.halfWidth = c.width * 0.5f;
     c.halfHeight = c.height * 0.5f;
-    const float t = float(std::tan(double(view.fov) * 0.5));
+    const float t = float(maths::tan(double(view.fov) * 0.5));
     const float scaleX = float(1.0 / double(t));
     const float scaleY = float(double(c.width) / (double(t) * double(c.height)));
     c.depth = float(double(c.halfWidth) / double(t));
 
     // The turn by the yaw less π/2, the pitch and the roll (0x457a50).
     const float a = float(double(view.yaw) - double(kHalfPi));
-    const double sa = std::sin(double(a));
-    const double cc = std::cos(double(view.roll));
-    const float ca = float(std::cos(double(a)));
-    const double cbd = std::cos(double(view.pitch));
+    const double sa = maths::sin(double(a));
+    const double cc = maths::cos(double(view.roll));
+    const float ca = float(maths::cos(double(a)));
+    const double cbd = maths::cos(double(view.pitch));
     const float cb = float(cbd);
     const double p = cbd * double(ca);
-    const float sc = float(std::sin(double(view.roll)));
-    const double sbd = std::sin(double(view.pitch));
+    const float sc = float(maths::sin(double(view.roll)));
+    const double sbd = maths::sin(double(view.pitch));
     const float sb = float(sbd);
     const double q = double(cb) * sa;
     Matrix r{};
@@ -574,21 +575,21 @@ void viewDirection(const ViewAngles &view, int width, int height, float x, float
     const float dy = float(inv * t.y);
     const float dz = float(inv * t.z);
     // π/2 less the angle from x, as the game turns its yaw; Reluva keeps it within 0 to 2π.
-    double a = double(float(double(float(-std::atan2(double(dy), double(dx)))) + double(kHalfPi)));
+    double a = double(float(double(float(-maths::atan2(double(dy), double(dx)))) + double(kHalfPi)));
     if (a < 0)
         a += 2 * kPi;
     yaw = float(a);
-    pitch = float(std::acos(std::clamp(-double(dz), -1.0, 1.0)));
+    pitch = float(maths::acos(std::clamp(-double(dz), -1.0, 1.0)));
 }
 
 bool screenPoint(const ViewAngles &view, int width, int height, float yaw, float pitch, float &x, float &y) {
     // A point 1000 out that way, drawn only at 1 or more deep (0x44b3d0).
     const Camera cam = makeCamera(view, width, height);
     const double a = double(yaw) - double(kHalfPi);
-    const double sp = std::sin(double(pitch));
-    const float px = float((std::cos(a) * sp) * 1000.0);
-    const float py = float((std::sin(a) * sp) * -1000.0);
-    const float pz = float(std::cos(double(pitch)) * -1000.0);
+    const double sp = maths::sin(double(pitch));
+    const float px = float((maths::cos(a) * sp) * 1000.0);
+    const float py = float((maths::sin(a) * sp) * -1000.0);
+    const float pz = float(maths::cos(double(pitch)) * -1000.0);
     const Transformed t = transform(cam.toView, px, py, pz);
     if (t.z < 1.0f)
         return false;

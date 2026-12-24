@@ -3,6 +3,7 @@
 
 #include "engines/unreal/formats/actors.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/class_defaults.h"
 #include "engines/unreal/formats/mesh.h"
 #include "engines/unreal/formats/texture.h"
@@ -330,12 +331,12 @@ std::array<Vec3f, 3> rotationAxes(const Rotator &r) {
     const float p = float(r.pitch) * 2 * kPi / 65536;
     const float y = float(r.yaw) * 2 * kPi / 65536;
     const float rl = float(r.roll) * 2 * kPi / 65536;
-    const float sp = std::sin(p);
-    const float cp = std::cos(p);
-    const float sy = std::sin(y);
-    const float cy = std::cos(y);
-    const float sr = std::sin(rl);
-    const float cr = std::cos(rl);
+    const float sp = maths::sin(p);
+    const float cp = maths::cos(p);
+    const float sy = maths::sin(y);
+    const float cy = maths::cos(y);
+    const float sr = maths::sin(rl);
+    const float cr = maths::cos(rl);
     return {Vec3f{cp * cy, cp * sy, sp}, Vec3f{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp},
             Vec3f{-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp}};
 }
@@ -344,7 +345,7 @@ Rotator rotatorFromAxes(const std::array<Vec3f, 3> &a) {
     // From rotationAxes: X = (cp cy, cp sy, sp), Y.z = -sr cp, Z.z = cr cp.
     auto angle = [](float radians) { return int32_t(std::lround(radians * 32768.0f / kPi)); };
     const float sp = std::clamp(a[0][2], -1.0f, 1.0f);
-    return {angle(std::asin(sp)), angle(std::atan2(a[0][1], a[0][0])), angle(std::atan2(-a[1][2], a[2][2]))};
+    return {angle(maths::asin(sp)), angle(maths::atan2(a[0][1], a[0][0])), angle(maths::atan2(-a[1][2], a[2][2]))};
 }
 
 namespace {
@@ -395,10 +396,10 @@ Rotator slerpRotators(const Rotator &from, const Rotator &to, float t) {
     float wa = 1 - t;
     float wb = t;
     if (1 - cosine > 1e-6f) {
-        const float angle = std::acos(std::min(cosine, 1.0f));
-        const float sine = std::sin(angle);
-        wa = std::sin((1 - t) * angle) / sine;
-        wb = std::sin(t * angle) / sine;
+        const float angle = maths::acos(std::min(cosine, 1.0f));
+        const float sine = maths::sin(angle);
+        wa = maths::sin((1 - t) * angle) / sine;
+        wb = maths::sin(t * angle) / sine;
     }
     Quat q{};
     float length = 0;

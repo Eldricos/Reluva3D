@@ -5,6 +5,7 @@
 // marks.
 
 #include "common/fs.h"
+#include "common/random.h"
 #include "engines/idtech3/client/bindings.h"
 #include "engines/idtech3/client/joystick_input.h"
 #include "engines/idtech3/client/player_input.h"
@@ -97,7 +98,7 @@ static void testServerWorld() {
     map.models[0].maxs = {1024, 1024, 256};
     world.setLevel(&map, nullptr, nullptr);
     std::mt19937 rng(7);
-    auto r = [&](float lo, float hi) { return std::uniform_real_distribution<float>(lo, hi)(rng); };
+    auto r = [&](float lo, float hi) { return random::between(rng, lo, hi); };
     for (int32_t n = 0; n < 200; ++n) {
         EntityShape s;
         s.origin = {r(-1000, 1000), r(-1000, 1000), r(-200, 200)};

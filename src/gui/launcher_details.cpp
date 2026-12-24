@@ -203,7 +203,9 @@ void drawGameDetails(const Config &config, const std::string &target, bool avail
             field("Launcher Continue Game", caps.resume ? "Integrated; save availability varies" : "Not integrated");
             because(caps.resume, caps.resumeRestriction);
             field("Manual Pause", caps.manualPause ? "Available in eligible modes" : "Not available");
-            because(caps.manualPause, caps.pauseRestriction);
+            // Offered, a reason says where it isn't.
+            if (!caps.pauseRestriction.empty())
+                ImGui::TextWrapped("%s", caps.pauseRestriction.c_str());
             field("Action Remapping", caps.actionBindings ? "Integrated" : "Not integrated");
             // Without Reluva's bindings either, the game's controls are as it made them.
             const char *none = caps.actionBindings ? "None: set controls in Reluva" : "None: its controls are fixed";

@@ -298,7 +298,7 @@ std::vector<std::filesystem::path> runLogs(const std::filesystem::path &folder) 
     for (std::filesystem::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))
         if (it->is_regular_file(ec) && isRunLog(it->path().filename().string()))
             logs.push_back(it->path());
-    std::sort(logs.begin(), logs.end(), [](const auto &a, const auto &b) { return runBefore(b, a); });
+    std::stable_sort(logs.begin(), logs.end(), [](const auto &a, const auto &b) { return runBefore(b, a); });
     return logs;
 }
 

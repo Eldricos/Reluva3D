@@ -355,7 +355,7 @@ bool writeText(const std::filesystem::path &path, const std::string &text) {
     std::ofstream out(path, std::ios::binary);
     out << text;
     if (!out) {
-        std::fprintf(stderr, "%s: cannot write\n", path.string().c_str());
+        std::fprintf(stderr, "%s: cannot write\n", path.generic_string().c_str());
         return false;
     }
     return true;
@@ -529,7 +529,8 @@ int cmdExeStrings(int argc, char **argv) {
     for (const auto &[cat, n] : counts)
         summary += (summary.empty() ? "" : ", ") + cat + " " + std::to_string(n);
     std::printf("%zu fixups, %zu strings (%s)\n", le.fixups.size(), strings.size(), summary.c_str());
-    std::printf("%zu named functions, %zu string tables -> %s\n", funcs.size(), tables.size(), out.string().c_str());
+    std::printf("%zu named functions, %zu string tables -> %s\n", funcs.size(), tables.size(),
+                out.generic_string().c_str());
     return 0;
 }
 

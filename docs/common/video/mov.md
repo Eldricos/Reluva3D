@@ -19,7 +19,9 @@ reader's.
 Left out:
 
 - the Animation (`rle `), Video (`rpza`) and Graphics (`smc `) codecs: a
-  movie in one loads, and `videoCodec()` names it;
+  movie in one loads, and `videoCodec()` names it.
+  [quicktime.md](quicktime.md)'s reader has them, and every track, but
+  only opens files;
 - MACE sound, edit lists (a track plays from its start), tables compressed
   as QuickTime 3 could, files over 4 GB, and movies whose data is in another
   file or whose tables are in a Macintosh resource fork: a movie made for
@@ -66,8 +68,6 @@ sample before, 7 of the step's index, then the codes, low half first.
   bits, the Macintosh's colours, 8-bit greys, and sound in `twos` (both
   widths), `sowt`, `raw `, `ulaw` and `ima4` came out the same, every pixel
   and every sample. No game's movie has been tried.
-- **Tool:** `reluva-tool mov-frames <file.mov> [folder] [frames... | all]`
-  writes a movie's sound as a WAV and its frames as TGA files.
 
 ## Used by
 

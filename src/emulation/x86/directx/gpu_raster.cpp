@@ -3,6 +3,7 @@
 
 #include "emulation/x86/directx/gpu_raster.h"
 
+#include "common/maths.h"
 #include "emulation/x86/directx/internal.h"
 #include "emulation/x86/directx/shaders/dx_kernels.h"
 
@@ -586,7 +587,7 @@ void GpuRaster::addTriangle(const Draw &d, uint32_t state, const ClipVertex &a, 
         const double dv2 = (c.tex[st][1] - a.tex[st][1]) * t->levels[0].height;
         const double texels = std::fabs(du1 * dv2 - du2 * dv1);
         if (texels > 0)
-            lod = float(0.5 * std::log2(texels / area));
+            lod = float(0.5 * maths::log2(texels / area));
         const Draw::StageConfig &sc = d.cfg.stage[st];
         size_t level = 0;
         if (sc.mipFilter >= 2 && lod > 0)

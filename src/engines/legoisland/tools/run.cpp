@@ -242,6 +242,7 @@ int cmdRun(int argc, char **argv) {
             return uint32_t(cpu.executed() / instructionsPerMs + idleMs);
         };
         process.idleTick = [&idleMs] { ++idleMs; };
+        process.fixedDate = x86::Win32Process::kTestDate;
     }
     auto speedFrom = std::chrono::steady_clock::now();
     uint64_t speedInstructions = 0;

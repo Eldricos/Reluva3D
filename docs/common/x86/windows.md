@@ -418,7 +418,11 @@ executable's entry point on the main thread until it ends the process.
 - a DLL loaded before the EXE (one it imports) that asks for the EXE's
   place is put elsewhere, as Windows loads the program first: Jedi
   Knight's `SMACKW32.DLL` asks for 0x400000, as `JK.EXE` does, which has
-  no relocations;
+  no relocations. The EXE's place is what the engine gives from its
+  header (`setProgramArea`), or else 0x400000 and the 12 MB after it, a
+  guess wide enough for any program: LEGO Alpha Team gives its own, as
+  its `NiDirect3d.dll` asks for 0x6f0000, past `LEGOATeam.exe`'s 60 KB,
+  and Windows leaves it there;
 - its name, folder and command line are set by the engine (`setProgram`,
   `setCommandLine`);
 - zero-filled sections are left as zeros whatever raw size the file

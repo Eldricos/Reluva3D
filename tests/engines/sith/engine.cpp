@@ -29,16 +29,9 @@ using namespace reluva;
 
 namespace {
 
-// A page as drawn: its pixels' checksum; for the 3D pages, whose edges
-// floating point rounds differently from one compiler to another, whether
-// a good part of the screen (a thousand pixels) isn't the background.
-std::string summary(const std::string &page, const Surface &screen) {
-    if (page != "Models" && page != "Sprites" && page != "Levels")
-        return test::Hash().bytes(screen.pixels).hex();
-    size_t drawn = 0;
-    for (size_t i = 0; i + 3 < screen.pixels.size(); i += 4)
-        drawn += screen.pixels[i] != 40 || screen.pixels[i + 1] != 40 || screen.pixels[i + 2] != 48;
-    return drawn > 1000 ? "drawn" : "nothing drawn";
+// A page as drawn: its pixels' checksum.
+std::string summary(const Surface &screen) {
+    return test::Hash().bytes(screen.pixels).hex();
 }
 
 void engineTest(const std::filesystem::path &tmp) {
@@ -122,7 +115,7 @@ void engineTest(const std::filesystem::path &tmp) {
         if (page->count() == 0)
             continue;
         page->draw(screen);
-        rec.add(step + ".drawn", summary(page->name(), screen));
+        rec.add(step + ".drawn", summary(screen));
         // A key that changes each page: transparency, light level, size, a
         // line, the next frame.
         const std::string name = page->name();
@@ -135,13 +128,13 @@ void engineTest(const std::filesystem::path &tmp) {
                         : name == "Levels"     ? uint32_t('v')
                                                : uint32_t(key::kDown));
         page->draw(screen);
-        rec.add(step + ".after_keys", summary(page->name(), screen));
+        rec.add(step + ".after_keys", summary(screen));
         if (name == "Models") {
             // The animation that fits it, five frames in.
             for (const char *key : {"k", ".", ".", ".", ".", "."})
                 page->handleKey(uint32_t(key[0]));
             page->draw(screen);
-            rec.add(step + ".animated", summary(name, screen));
+            rec.add(step + ".animated", summary(screen));
         }
         if (name == "Cut Scenes") {
             // Played without sound, by the clock: a second on, to its end.

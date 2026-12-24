@@ -9,6 +9,7 @@ add_library(reluva_image STATIC
     icon.cpp
     image.cpp
     metafile.cpp
+    tiff.cpp
     write_html.cpp)
 target_link_libraries(reluva_image PUBLIC reluva_common reluva_graphics PRIVATE reluva_warnings)
 # stb_image (third_party/, see its README) as a system include.

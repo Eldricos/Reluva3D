@@ -3,6 +3,7 @@
 
 #include "audio/decode.h"
 
+#include "audio/aiff.h"
 #include "audio/compressed.h"
 #include "audio/mp3.h"
 #include "audio/voc.h"
@@ -17,6 +18,8 @@ Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
         return decodeWav(data, out);
     if (isVoc(data))
         return decodeVoc(data, out);
+    if (isAiff(data))
+        return decodeAiff(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "OggS", 4) == 0)
         return decodeVorbis(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "fLaC", 4) == 0)

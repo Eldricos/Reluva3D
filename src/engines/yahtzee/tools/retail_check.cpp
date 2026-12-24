@@ -1895,7 +1895,7 @@ int cmdRenderWareTrace(int argc, char **argv) {
         std::fputs("Couldn't finish writing renderware.tsv\n", stderr);
         return 1;
     }
-    std::printf("RenderWare trace written to %s\n", (work / "renderware.tsv").string().c_str());
+    std::printf("RenderWare trace written to %s\n", (work / "renderware.tsv").generic_string().c_str());
     return 0;
 }
 

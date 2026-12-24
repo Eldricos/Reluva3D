@@ -32,6 +32,7 @@ add_library(reluva_common STATIC
     portmap.cpp
     riff.cpp
     settings.cpp
+    setup_factory.cpp
     stb_image.cpp
     stream.cpp
     text.cpp
@@ -41,6 +42,9 @@ add_library(reluva_common STATIC
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)
 target_link_libraries(reluva_common PRIVATE reluva_warnings)
+# musl's maths functions, which maths.h is over: PUBLIC, so that everything
+# linking reluva_common can include it.
+target_link_libraries(reluva_common PUBLIC reluva_musl_maths)
 # stb_image (third_party/, see its README) as a system include, so our
 # warnings don't apply to it: stb_image.cpp builds it, zip.cpp uses its
 # inflate.

@@ -147,7 +147,7 @@ bool findGame(const std::filesystem::path &gameDir, bool uk, std::vector<Detecte
         if ((g.gameId == "clue-uk") == uk)
             found.push_back(g);
     if (found.empty()) {
-        std::fprintf(stderr, "No %s in %s\n", uk ? "Cluedo (the UK's)" : "Clue", gameDir.string().c_str());
+        std::fprintf(stderr, "No %s in %s\n", uk ? "Cluedo (the UK's)" : "Clue", gameDir.generic_string().c_str());
         return false;
     }
     std::printf("game: %s %s\n", found[0].gameId.c_str(), found[0].description.c_str());
@@ -207,7 +207,7 @@ int cmdGameRun(int argc, char **argv) {
     const std::filesystem::path *resiFile = data.find("dialogInfo.res");
     std::vector<uint8_t> resiBytes;
     if (!resiFile || !readFile(resiFile->string().c_str(), resiBytes) || clue::parseResi(resiBytes, resi)) {
-        std::fprintf(stderr, "No dialogInfo.res to read in %s\n", gameDir.string().c_str());
+        std::fprintf(stderr, "No dialogInfo.res to read in %s\n", gameDir.generic_string().c_str());
         return 1;
     }
     const clue::Fonts fonts(data, resi);
@@ -227,6 +227,13 @@ int cmdGameRun(int argc, char **argv) {
         sys.inputs.push_back({t, e});
         t += wait;
     };
+    // A key pressed and let go, as a keyboard sends it.
+    const auto press = [&](uint32_t key, uint64_t wait) {
+        Event up = keyDown(key);
+        up.type = EventType::kKeyUp;
+        sys.inputs.push_back({t, keyDown(key)});
+        at(up, wait);
+    };
     const auto click = [&](int dialog, int id, bool overGame = false) {
         const clue::ResiDialog *d = resi.dialog(dialog);
         clue::UiRect r;
@@ -244,10 +251,10 @@ int cmdGameRun(int argc, char **argv) {
         at(mouse(EventType::kMouseDown, x, y), 20);
         at(mouse(EventType::kMouseUp, x, y), 2500);
     };
-    at(keyDown(key::kEscape), 2000); // the intro
-    click(1, 1);                     // New Game
-    click(2, 0);                     // a game here
-    click(17, 5);                    // Miss Scarlet: a person
+    press(key::kEscape, 2000); // the intro
+    click(1, 1);               // New Game
+    click(2, 0);               // a game here
+    click(17, 5);              // Miss Scarlet: a person
     click(18, 0);
     click(18, 10001);
     click(17, 6); // Colonel Mustard: a computer player
@@ -258,16 +265,16 @@ int cmdGameRun(int argc, char **argv) {
     click(20, 10001);
     click(17, 29); // Start
     t += 2000;
-    at(keyDown(key::kEscape), 10000); // the deal
-    at(keyDown(key::kEscape), 1500);  // the Esc menu
-    click(35, 0, true);               // Save
-    click(36, 2, true);               // the first slot
+    press(key::kEscape, 10000); // the deal
+    press(key::kEscape, 1500);  // the Esc menu
+    click(35, 0, true);         // Save
+    click(36, 2, true);         // the first slot
     Event typed;
     typed.type = EventType::kTextInput;
     std::snprintf(typed.text, sizeof typed.text, "Reluva");
     at(typed, 500);
     click(36, 1, true); // Save
-    at(keyDown(key::kEscape), 1500);
+    press(key::kEscape, 1500);
     click(35, 3, true); // Exit
     click(44, 10001, true);
     click(1, 3); // Load Game

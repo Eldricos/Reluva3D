@@ -10,6 +10,16 @@ Game id `jk`, on the [Sith engine](../../README.md); its code is in
 | US retail, two CDs (English, Windows), unpatched; `JK.EXE` linked 11 September 1997 | `JK.EXE`, `Resource/Res2.gob` and `Episode/JK1.GOB` (`detectionTable`, `src/engines/sith/games.cpp`) | Recognised and imported from its CDs, its CDs found; played, with its sound and music, changing CDs by itself |
 | Other releases (other languages, patched) | The same three files present (`fallbackTable`): "unknown release" | Not checked |
 
+No patch or expansion is offered in the launcher (`MetaEngine::addons`
+reports neither): Reluva hasn't seen an updated program. Where the host
+reaches into the program, it checks the US release's instructions first
+(`ProgramCode`, `src/engines/sith/host/game_process.cpp`), so an updated
+`JK.EXE` would run without those steps: not changing CDs by itself, not
+keeping *Setup*'s settings, and without the frame rate and widescreen
+changes, by the checks, untried *(inferred)*. Mysteries of the Sith is
+a game of its own in the library, not an expansion installed into this
+one.
+
 Detection signatures (MD5 of the first 5000 bytes, size):
 
 | File | MD5 (first 5000 bytes) | Size |
@@ -89,7 +99,12 @@ cut scenes), the first of:
 
 A folder is taken for a CD by its `GAMEDATA/RESOURCE/JK_.CD`, so a copy
 of the whole CD, or of just its `GAMEDATA/RESOURCE` folder, will do.
-`reluva-tool sith folders <install>` shows what's found.
+`reluva-tool sith folders <install>` shows what's found. The game asks for
+its CDs as it plays, CD 1 for levels 1 to 8 and CD 2 for 9 to 21
+([formats/jk-cd.md](formats/jk-cd.md#behaviour)), so an install without a
+copy of each isn't added as it is: the launcher's *Discs Needed* asks for
+them and imports the game with them, and *Import Game...* waits for CD 2
+before it starts (`MetaEngine::missingParts`, `ImportPlan::incomplete`).
 
 The game's music is on the CDs' audio tracks, which a copy of a CD's
 files doesn't hold. Put each CD's tracks in its folder beside its files:
@@ -101,14 +116,20 @@ folder>` makes `.wav` ones). *Import Game...* copies them with each CD's files
 when they're in the CD's folder: a copy of the CD's files with its cue
 sheet and images (or ripped tracks) beside them. `reluva-tool sith
 folders` says how much music each CD has. Without them the game plays
-without music. Imported from a CD's image, the music comes with it.
+without music, and the game's details say so under Installation, as
+*Missing Content*, naming the CD (`MetaEngine::missingContent`). Imported
+from a CD's image, the music comes with it.
 
 For multiplayer, choose TCP/IP as the network provider. *Join Game*
 finds the games hosted by other copies of Reluva on the local network
 and on the same machine; for a host further away, set `joinaddress` in
 the game's section of `reluva.ini` to its address (`host` or
 `host:port`). A host's router has to pass UDP port 47624 on to it for
-players from outside.
+players from outside. The launcher's *Network Play* setting (on by
+default) set to Off leaves the network out: no multiplayer, but the game
+then pauses, with Pause/Break or when its window loses focus. With it on
+the game never pauses, since a game on the network can't wait; the
+game's details say so under Reluva Capabilities.
 
 A game controller is the game's joystick, and a second (a pad, or else
 a racing wheel) its second. As

@@ -13,6 +13,7 @@
 
 #include <map>
 #include <memory>
+#include <utility>
 #include <vector>
 
 namespace reluva::unreal {
@@ -120,7 +121,8 @@ private:
         float radius = 0;
         Vec3f at{};
     };
-    std::map<VmObject *, Ambient> _ambient;
+    // By actor, in the order started; one fading out can outlast its actor's level.
+    std::vector<std::pair<VmObject *, Ambient>> _ambient;
     std::vector<LevelPlay::Ambient> _ambientNow;
 
     audio::SoundHandle _music = audio::kNoSound;

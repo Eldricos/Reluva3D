@@ -25,6 +25,7 @@
 // they are only noted.
 
 #include "engines/scoobydoo/game/places.h"
+#include "common/maths.h"
 #include "engines/scoobydoo/game/progress.h"
 #include "engines/scoobydoo/game/screens.h"
 #include "engines/scoobydoo/pages/pages.h"
@@ -793,7 +794,7 @@ private:
     // The same as a share of the sound as recorded, 0 to 1.
     double gain(uint32_t variable) const {
         const double v = std::clamp(double(_player.variable(variable)), 0.0, kVolumeTop) / kVolumeTop;
-        return std::pow(v, 5.0 / 3.0);
+        return maths::pow(v, 5.0 / 3.0);
     }
 
     void setPaused(bool paused) {

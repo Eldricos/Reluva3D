@@ -6,6 +6,7 @@
 #include "engines/awe/games.h"
 
 #include "common/fs.h"
+#include "common/random.h"
 
 #include <algorithm>
 #include <cctype>
@@ -167,7 +168,7 @@ bool testClause(std::string_view clause, const GameState &state) {
     } else if (word == "rand") {
         // Holds one time in n (0x4084c7).
         const int n = std::atoi(arg(1).c_str());
-        result = n != 0 && std::rand() % n == 0;
+        result = n != 0 && random::msvcRand(state.random) % n == 0;
     } else if (word == "scene") {
         result = within(state.scene, arg(1));
     } else if (word == "timer" && state.game && state.game->clock) {

@@ -8,6 +8,7 @@
 
 #include "engines/scoobydoo/formats/epac.h"
 
+#include "common/maths.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -44,9 +45,9 @@ EpacTables tables() {
     EpacTables t;
     const double pi = std::numbers::pi;
     for (size_t i = 0; i < t.longWindow.size(); ++i)
-        t.longWindow[i] = float(std::sin(pi * (double(i) + 0.5) / 2048));
+        t.longWindow[i] = float(maths::sin(pi * (double(i) + 0.5) / 2048));
     for (size_t i = 0; i < t.shortWindow.size(); ++i)
-        t.shortWindow[i] = float(std::sin(pi * (double(i) + 0.5) / 256));
+        t.shortWindow[i] = float(maths::sin(pi * (double(i) + 0.5) / 256));
     for (size_t i = 0; i < t.longBands.size(); ++i)
         t.longBands[i] = int16_t(i + 1 < t.longBands.size() ? 4 * (i + 1) : 1024);
     for (size_t i = 0; i < t.shortBands.size(); ++i)
@@ -78,7 +79,7 @@ std::vector<uint8_t> longBlock(int book) {
 double dct4(const std::vector<double> &x, int k) {
     double s = 0;
     for (size_t n = 0; n < x.size(); ++n)
-        s += x[n] * std::cos(std::numbers::pi / double(x.size()) * (double(n) + 0.5) * (k + 0.5));
+        s += x[n] * maths::cos(std::numbers::pi / double(x.size()) * (double(n) + 0.5) * (k + 0.5));
     return s;
 }
 
@@ -141,8 +142,8 @@ void testStereo() {
     // Channel 0 had (-2, 3, -2, 3) times 50, to the power of 1.5; channel 1 (1, 0, 0, 0).
     std::vector<double> c0(1024, 0.0);
     std::vector<double> c1(1024, 0.0);
-    const double a = std::pow(2.0, 1.5) * 50;
-    const double b = std::pow(3.0, 1.5) * 50;
+    const double a = maths::pow(2.0, 1.5) * 50;
+    const double b = maths::pow(3.0, 1.5) * 50;
     const std::vector<double> left = {-a, b, -a, b};
     const std::vector<double> right = {50, 0, 0, 0};
     for (size_t k = 0; k < 4; ++k) {
