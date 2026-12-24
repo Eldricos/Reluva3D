@@ -6,6 +6,7 @@
 #include "engines/newworlds/render/model_textures.h"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 
 namespace reluva::newworlds {
@@ -95,9 +96,11 @@ std::string groundMdlName(const std::string &folder, const std::string &stem) {
         name = "arche";
     else if (stem == "finger_1")
         name = "finger01";
-    else if (const size_t u = stem.find('_'); u != std::string::npos && u + 1 < stem.size() &&
-                                              std::all_of(stem.begin() + long(u) + 1, stem.end(), ::isdigit) &&
-                                              std::all_of(stem.begin(), stem.begin() + long(u), ::isalpha))
+    else if (const size_t u = stem.find('_');
+             u != std::string::npos && u + 1 < stem.size() &&
+             std::all_of(stem.begin() + long(u) + 1, stem.end(),
+                         [](unsigned char c) { return std::isdigit(c) != 0; }) &&
+             std::all_of(stem.begin(), stem.begin() + long(u), [](unsigned char c) { return std::isalpha(c) != 0; }))
         name = (stem.compare(0, u, "vol") == 0 ? std::string("volc") : stem.substr(0, u)) + stem.substr(u + 1);
     const std::string planet = folder.substr(folder.rfind('/') + 1);
     return "mdl/" + planet + "/" + name + ".mdl";
