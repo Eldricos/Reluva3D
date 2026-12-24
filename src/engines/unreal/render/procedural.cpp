@@ -20,6 +20,7 @@ namespace reluva::unreal {
 namespace {
 
 constexpr float kPi = 3.14159265358979f;
+constexpr int32_t kMostSparks = 8192;
 
 // A texture's properties and where its class's own data starts, after its
 // mipmaps (one list, or two with bHasComp; see texture.md).
@@ -271,12 +272,12 @@ public:
             sparks.end());
         int32_t limit = props.integer("SparksLimit");
         if (size_t(std::max(0, limit)) < sparks.size()) {
-            limit = std::clamp<int32_t>(limit, 4, 8192);
+            limit = std::clamp<int32_t>(limit, 4, kMostSparks);
             if (sparks.size() > size_t(limit))
                 sparks.resize(size_t(limit));
         }
         _count = sparks.size();
-        sparks.resize(std::max<size_t>(_count, size_t(limit)));
+        sparks.resize(std::max<size_t>(_count, size_t(std::clamp(limit, 0, kMostSparks))));
         _sparks = std::move(sparks);
         _limit = _sparks.size();
         _heat.assign(size_t(w) * size_t(h), 0);

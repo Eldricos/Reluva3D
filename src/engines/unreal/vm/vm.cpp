@@ -355,6 +355,14 @@ VmClass *Vm::classAt(const Package &package, int exportIndex) {
     return s && s->kind == VmStruct::Kind::kClass ? static_cast<VmClass *>(s) : nullptr;
 }
 
+// Whether `s` is `from`, or comes from it: a damaged package's could go round.
+static bool derives(const VmStruct *s, const VmStruct *from) {
+    for (; s; s = s->super)
+        if (s == from)
+            return true;
+    return false;
+}
+
 VmStruct *Vm::structAt(const Package &package, int exportIndex) {
     const auto key = std::make_pair(&package, exportIndex);
     if (auto it = _structs.find(key); it != _structs.end())
@@ -383,8 +391,9 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
             _structs.emplace(key, std::move(owned));
             if (e.superRef) {
                 const ObjectRef sup = _packages.resolve(package, e.superRef);
-                if (sup)
-                    st->super = structAt(*sup.package, sup.exportIndex);
+                VmStruct *above = sup ? structAt(*sup.package, sup.exportIndex) : nullptr;
+                if (!derives(above, st))
+                    st->super = above;
                 if (st->super) {
                     st->properties = st->super->properties;
                     st->slots = st->super->slots;
@@ -398,7 +407,7 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
         }
         // Up the outers to the class, then look again.
         int32_t outer = e.package;
-        for (int guard = 0; guard < 16 && outer > 0; ++guard) {
+        for (int guard = 0; guard < 16 && outer > 0 && size_t(outer) <= package.exports().size(); ++guard) {
             const Export &o = package.exports()[size_t(outer - 1)];
             if (o.classRef == 0) {
                 classAt(package, outer - 1);
@@ -431,6 +440,8 @@ VmStruct *Vm::structAt(const Package &package, int exportIndex) {
     if (e.superRef) {
         const ObjectRef sup = _packages.resolve(package, e.superRef);
         VmClass *parent = sup ? classAt(*sup.package, sup.exportIndex) : nullptr;
+        if (derives(parent, c))
+            parent = nullptr;
         c->super = parent;
         if (parent) {
             if (c->configName.empty())
@@ -1184,7 +1195,7 @@ VmState *Vm::loadState(const Package &package, int index, VmClass *owner) {
     if (e.superRef) {
         const ObjectRef sup = _packages.resolve(package, e.superRef);
         VmStruct *s = sup ? structAt(*sup.package, sup.exportIndex) : nullptr;
-        if (s && s->kind == VmStruct::Kind::kState)
+        if (s && s->kind == VmStruct::Kind::kState && !derives(s, st))
             st->super = s;
     }
     loadStruct(*st, so);
@@ -2015,7 +2026,10 @@ public:
                                 ") in " + where(f));
                 return temp(f, base ? *base : Value());
             }
-            return base + index;
+            // What stands for an array that isn't there (None's) is a value alone.
+            if (index && base && f.temps && !f.temps->empty() && base == &f.temps->back())
+                return temp(f, *base);
+            return base ? base + index : nullptr;
         }
         case kStructMember: {
             Value *base = ref(f, arg(x, 0), ctx);
