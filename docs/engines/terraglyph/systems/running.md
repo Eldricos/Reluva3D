@@ -114,7 +114,19 @@ In order (the frames with no input):
     from left to right, staying longest on the first, and the save then
     has `SkullMovie=Yes`. The save's `SkullCombo0` to `3` were 3, 1, 1
     and 2 in this game: how many times each skull is to be turned
-    *(guessed)*.
+    *(guessed)*. The other cameras show Brad's heap of armour, an old
+    woman pouring something over Ewan asleep on a cauldron, and a black
+    knight carrying off a lady in a pointed hat. The big mirror leads
+    back to the gallery.
+13. Back in the hall of doors, the jester, clicked, says his poem to
+    Fred and Daphne and joins the suspects (`Suspect3=JESTER`). Only
+    then does the red ball lie on the gallery's floor: the gallery
+    shows it while it hasn't been found and the jester is among the
+    five suspects (0x416b1c, by the names at 0x40a930). Clicked, it
+    is found (`RedBallFound=Yes`, 0x41653d), and the jester turns up
+    in the gallery; the ball isn't in the toolbar, and
+    `RedBallTaken` stays `No`. The save also has a blue and a yellow
+    ball, each found and taken.
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -316,7 +328,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     from the second arena's save, Brad's armour pulled off with
     `down`, `move` and `up` lines, and the shield given for the mirror;
     then the mirror put in the gallery's big mirror, and the gang through
-    it and the fourth camera's film watched;
+    it and the four cameras' films watched; the jester's poem and the
+    red ball;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -332,7 +345,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the fourth camera; what the other three show.
+- What the jester's poem says: it's only heard, and the shots don't
+  show it; and where the blue and yellow balls are.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
