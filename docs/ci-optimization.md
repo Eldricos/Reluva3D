@@ -316,7 +316,7 @@ The following table describes the final modes.
 | Doxygen | No | Yes | No | Yes | Yes |
 | Commit standards | No | Yes | No | No | No |
 | Compiler cache | Read/write | Read only | Read/write | Read/write | Off |
-| macOS | No | Yes | Opt-in | Opt-in | Opt-in |
+| macOS | No | No | Opt-in | Opt-in | Opt-in |
 
 Pushes compare against a successful ancestor on the same branch.
 Documentation-only changes skip isolation and template; uncertain
@@ -326,7 +326,7 @@ linked every time.
 
 After integration, use Actions, CI, Run workflow to choose standard,
 comprehensive (default), or clean. Select macOS explicitly for a
-Metal verification attempt. PRs always run the macOS job. Do not make macOS
+Metal verification attempt; pushes and PRs never run it. Do not make macOS
 required until a successful runner and Metal result are recorded.
 Clean mode is available on demand; no scheduled cold rebuild is
 introduced to avoid unnecessary runner consumption.

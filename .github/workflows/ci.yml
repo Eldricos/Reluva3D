@@ -156,8 +156,9 @@ jobs:
 
   macos:
     name: macOS (Metal)
-    # Every pull request; not each push, as it builds without a cache.
-    if: github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && inputs.macos)
+    # Only when started by hand: GitHub often has no Mac free, which cancels
+    # the job and fails the run.
+    if: github.event_name == 'workflow_dispatch' && inputs.macos
     timeout-minutes: 45
     runs-on: macos-latest
     steps:
