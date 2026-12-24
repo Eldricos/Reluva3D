@@ -614,19 +614,8 @@ void PlayPage::start() {
         options.sockets = _sys->sockets();
         options.serial = _serial;
         options.modem = _modem;
-        for (size_t at = 0; at < _broadcast.size();) {
-            size_t end = _broadcast.find(',', at);
-            if (end == std::string::npos)
-                end = _broadcast.size();
-            const std::string host = _broadcast.substr(at, end - at);
-            net::Address address;
-            uint32_t ip = 0;
-            if (net::parseAddress(host, 0, address))
-                options.broadcastTo.push_back(address.ip);
-            else if (!host.empty() && _sys->resolveHost(host, ip))
-                options.broadcastTo.push_back(ip);
-            at = end + 1;
-        }
+        if (options.sockets)
+            options.broadcastTo = x86::machineAddresses(*options.sockets, _broadcast);
     }
     // A controller connected now is offered to the game as a joystick (it
     // looks for them once, as it starts).

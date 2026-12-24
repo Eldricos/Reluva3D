@@ -194,9 +194,25 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
     }
 }
 
-GameHost::~GameHost() {
-    if (_netLog)
-        std::fclose(_netLog);
+GameHost::~GameHost() = default;
+
+void GameHost::addNetwork() {
+    x86::Winsock::Options options;
+    options.sockets = _options.sockets;
+    options.address = _options.netAddress;
+    options.broadcastTo = _options.broadcastTo;
+    options.log = _options.netLog;
+    options.drop = _options.netDrop;
+    options.dropFrom = _options.netDropFrom;
+    options.dropTo = _options.netDropTo;
+    if (_options.callLog)
+        options.say = [this](const std::string &line) { say("  winsock: " + line); };
+    // As the host's own, which GetProcAddress finds too.
+    _winsock = std::make_unique<x86::Winsock>(
+        *_process, std::move(options),
+        [this](const char *name, int arguments, std::function<uint32_t(Cpu &)> function) {
+            provide("WSOCK32.dll", name, arguments, std::move(function));
+        });
 }
 
 namespace {

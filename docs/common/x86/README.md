@@ -34,6 +34,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
+| [winsock.md](winsock.md) | Windows Sockets 1.1 on the machine's network, with IPX over UDP |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |
 | [directmusic.md](directmusic.md) | DirectMusic's COM objects: loader, segments, performance and port |

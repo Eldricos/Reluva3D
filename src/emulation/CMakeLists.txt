@@ -74,6 +74,7 @@ add_library(reluva_emulation STATIC
     x86/mixer_device.cpp
     x86/play_sound.cpp
     x86/wave_out.cpp
+    x86/winsock.cpp
     x86/wave_playback.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d6.cpp

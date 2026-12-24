@@ -1,28 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// WSOCK32, Windows Sockets 1.1, as nfs3.exe imports it (by ordinal), on
-// the network the host is given (Options::sockets, net::Sockets). IPX
-// datagram sockets (AF_IPX) are carried over UDP: an IPX node is an IPv4
-// address (its first four bytes), an IPX socket number a UDP port, and the
-// broadcast node (all FF) a UDP broadcast. From
-// the Windows Sockets 1.1 specification: its structures (sockaddr_in,
-// fd_set, hostent, WSADATA) in the game's memory, its error numbers, and
-// its blocking: a socket blocks unless the game makes it non-blocking
-// (FIONBIO), and a blocked call lets the game's other threads run while it
-// waits. Without a network, WSAStartup fails and the game offers no
-// network play.
+// From the Windows Sockets 1.1 specification: its structures (sockaddr_in,
+// fd_set, hostent, WSADATA) in the program's memory, its error numbers, and
+// its blocking: a socket blocks unless the program makes it non-blocking
+// (FIONBIO).
 
-#include "engines/nfs/host/game_host.h"
+#include "emulation/x86/winsock.h"
 
 #include <algorithm>
 #include <cstdio>
+#include <utility>
 
-namespace reluva::nfs {
+namespace reluva::x86 {
 
 namespace {
 
-using x86::Cpu;
 using Result = net::Sockets::Result;
 
 constexpr uint32_t kSocketError = 0xffffffffu;
@@ -136,84 +129,94 @@ void writeAddress(Cpu &c, uint32_t at, uint32_t lengthAt, const net::Address &a)
 
 } // namespace
 
-void GameHost::logTraffic(bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
-                          bool dropped) {
-    if (!_netLog || !size)
+Winsock::Winsock(Win32Process &process, Options options, const Provide &provide)
+    : _process(process), _options(std::move(options)) {
+    if (!_options.log.empty())
+        _log = std::fopen(_options.log.c_str(), "w");
+    provideAll(provide ? provide
+                       : [&process](const char *name, int arguments, std::function<uint32_t(Cpu &)> function) {
+                             process.provideStdcall("WSOCK32.dll", name, arguments, std::move(function));
+                         });
+}
+
+Winsock::~Winsock() {
+    for (const auto &entry : _handles)
+        _options.sockets->close(entry.second.socket);
+    if (_log)
+        std::fclose(_log);
+}
+
+void Winsock::logTraffic(bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
+                         bool dropped) {
+    if (!_log || !size)
         return;
-    const uint32_t ms = _process->milliseconds ? _process->milliseconds() : 0;
-    std::fprintf(_netLog, "%u %c %u %s %zu ", ms,
-                 dropped ? 'x'
-                 : sent  ? '>'
-                         : '<',
-                 handle, peer.toString().c_str(), size);
+    const uint32_t ms = _process.milliseconds ? _process.milliseconds() : 0;
+    std::fprintf(_log, "%u %c %u %s %zu ", ms, dropped ? 'x' : sent ? '>' : '<', handle, peer.toString().c_str(), size);
     for (size_t i = 0; i < size; ++i)
-        std::fprintf(_netLog, "%02x", data[i]);
-    std::fprintf(_netLog, "\n");
-    std::fflush(_netLog);
+        std::fprintf(_log, "%02x", data[i]);
+    std::fprintf(_log, "\n");
+    std::fflush(_log);
 }
 
-bool GameHost::dropOutgoing() {
-    const uint32_t ms = _process->milliseconds ? _process->milliseconds() : 0;
-    if (!_options.netDrop || ms < _options.netDropFrom || (_options.netDropTo && ms >= _options.netDropTo))
+bool Winsock::dropOutgoing() {
+    const uint32_t ms = _process.milliseconds ? _process.milliseconds() : 0;
+    if (!_options.drop || ms < _options.dropFrom || (_options.dropTo && ms >= _options.dropTo))
         return false;
-    return ++_netSent % _options.netDrop == 0;
+    return ++_sent % _options.drop == 0;
 }
 
-void GameHost::addNetwork() {
-    if (!_options.netLog.empty() && !_netLog)
-        _netLog = std::fopen(_options.netLog.c_str(), "w");
-    const char *w = "WSOCK32.dll";
+void Winsock::provideAll(const Provide &provide) {
     net::Sockets *net = _options.sockets.get();
-    auto self = [this] { return _process->currentThread() ? _process->currentThread()->id : 0u; };
+    auto self = [this] { return _process.currentThread() ? _process.currentThread()->id : 0u; };
     auto fail = [this, self](uint32_t error) {
-        _wsLastError[self()] = error;
+        _lastError[self()] = error;
         return kSocketError;
     };
-    auto find = [this](uint32_t handle) -> WsSocket * {
-        auto it = _wsSockets.find(handle);
-        return it == _wsSockets.end() ? nullptr : &it->second;
+    auto find = [this](uint32_t handle) -> Socket * {
+        auto it = _handles.find(handle);
+        return it == _handles.end() ? nullptr : &it->second;
     };
-    // The address the game gives, with "any" as Options::netAddress.
+    // The address the program gives, with "any" as Options::address.
     auto ours = [this](net::Address a) {
-        if (!a.ip && _options.netAddress)
-            a.ip = _options.netAddress;
+        if (!a.ip && _options.address)
+            a.ip = _options.address;
         return a;
     };
-    // A socket not yet bound, given Options::netAddress before it's used,
+    // A socket not yet bound, given Options::address before it's used,
     // so what it sends comes from there.
-    auto bindIfNeeded = [this, net](WsSocket &s) {
-        if (s.bound || !_options.netAddress)
+    auto bindIfNeeded = [this, net](Socket &s) {
+        if (s.bound || !_options.address)
             return;
-        net->bind(s.socket, {_options.netAddress, 0});
+        net->bind(s.socket, {_options.address, 0});
         s.bound = true;
     };
     // Calls again while it would block, if the socket blocks: waiting for
-    // it to be readable (or writable), the game's other threads running.
+    // it to be readable (or writable), the program's other threads running.
     // (By the socket's number, in case another thread closes it meanwhile.)
-    auto blocking = [this, net](const WsSocket &s, bool forWrite, const std::function<Result()> &call) {
+    auto blocking = [this, net](const Socket &s, bool forWrite, const std::function<Result()> &call) {
         const int socket = s.socket;
         const bool nonBlocking = s.nonBlocking;
         Result r = call();
         while (!nonBlocking && (r == Result::kWouldBlock || r == Result::kInProgress)) {
-            _process->wait(
+            _process.wait(
                 [net, socket, forWrite] {
                     const net::Sockets::Ready ready = net->ready(socket);
                     return ready.failed || (forWrite ? ready.write : ready.read);
                 },
                 kInfinite);
-            if (_process->ending())
+            if (_process.ending())
                 return Result::kFailed;
             r = call();
         }
         return r;
     };
     auto log = [this](const std::string &line) {
-        if (_options.callLog)
-            say("  winsock: " + line);
+        if (_options.say)
+            _options.say(line);
     };
 
     // WSAStartup(version, WSADATA*): version 1.1, if there's a network.
-    provide(w, "#115", 2, [this, net](Cpu &c) {
+    provide("#115", 2, [this, net](Cpu &c) {
         if (!net)
             return kSYSNOTREADY;
         const uint32_t d = c.arg(1);
@@ -227,35 +230,36 @@ void GameHost::addNetwork() {
             c.write16(d + 390, 256);   // iMaxSockets
             c.write16(d + 392, 65467); // iMaxUdpDg
         }
-        _wsStarted = true;
+        _started = true;
         return 0u;
     });
-    provide(w, "#116", 0, [this, net](Cpu &) { // WSACleanup: the sockets left closed
-        for (const auto &entry : _wsSockets)   // (not a structured binding: Visual Studio wants it captured)
+    provide("#116", 0, [this, net](Cpu &) { // WSACleanup: the sockets left closed
+        for (const auto &entry : _handles)  // (not a structured binding: Visual Studio wants it captured)
             net->close(entry.second.socket);
-        _wsSockets.clear();
-        _wsStarted = false;
+        _handles.clear();
+        _open = _handles.size();
+        _started = false;
         return 0u;
     });
-    provide(w, "#111", 0, [this, net, self](Cpu &) { // WSAGetLastError
-        return net ? _wsLastError[self()] : kSYSNOTREADY;
+    provide("#111", 0, [this, net, self](Cpu &) { // WSAGetLastError
+        return net ? _lastError[self()] : kSYSNOTREADY;
     });
-    provide(w, "#112", 1, [this, self](Cpu &c) { // WSASetLastError
-        _wsLastError[self()] = c.arg(0);
+    provide("#112", 1, [this, self](Cpu &c) { // WSASetLastError
+        _lastError[self()] = c.arg(0);
         return 0u;
     });
 
     // socket(af, type, protocol): TCP and UDP over IPv4, and IPX datagrams
     // (AF_IPX 6, SOCK_DGRAM, NSPROTO_IPX 1000-1255) over UDP; not SPX.
-    provide(w, "#23", 3, [this, net, fail, log](Cpu &c) {
-        if (!_wsStarted)
+    provide("#23", 3, [this, net, fail, log](Cpu &c) {
+        if (!_started)
             return fail(kNOTINITIALISED);
         const bool ipx = c.arg(0) == 6;
         if (c.arg(0) != 2 && !ipx)
             return fail(kEAFNOSUPPORT);
         if (ipx ? c.arg(1) != 2 || (c.arg(2) && (c.arg(2) < 1000 || c.arg(2) > 1255)) : c.arg(1) != 1 && c.arg(1) != 2)
             return fail(kEPROTONOSUPPORT);
-        WsSocket s;
+        Socket s;
         s.ipx = ipx;
         s.stream = c.arg(1) == 1;
         s.socket = net->open(s.stream ? net::Sockets::kStream : net::Sockets::kDatagram);
@@ -263,21 +267,23 @@ void GameHost::addNetwork() {
             return fail(kEMFILE);
         if (ipx) // IPX sockets may broadcast and hear broadcasts without asking
             net->setOption(s.socket, net::Sockets::kBroadcast, 1);
-        const uint32_t handle = _nextWsSocket++;
-        _wsSockets[handle] = s;
+        const uint32_t handle = _nextHandle++;
+        _handles[handle] = s;
+        _open = _handles.size();
         log("socket " + std::to_string(handle) + (s.stream ? " (TCP)" : s.ipx ? " (IPX)" : " (UDP)"));
         return handle;
     });
-    provide(w, "#3", 1, [this, net, find, fail](Cpu &c) { // closesocket
-        WsSocket *s = find(c.arg(0));
+    provide("#3", 1, [this, net, find, fail](Cpu &c) { // closesocket
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         net->close(s->socket);
-        _wsSockets.erase(c.arg(0));
+        _handles.erase(c.arg(0));
+        _open = _handles.size();
         return 0u;
     });
-    provide(w, "#2", 3, [net, find, fail, ours, log](Cpu &c) { // bind(s, name, namelen)
-        WsSocket *s = find(c.arg(0));
+    provide("#2", 3, [net, find, fail, ours, log](Cpu &c) { // bind(s, name, namelen)
+        Socket *s = find(c.arg(0));
         net::Address a;
         if (!s)
             return fail(kENOTSOCK);
@@ -291,15 +297,15 @@ void GameHost::addNetwork() {
         s->bound = true;
         return 0u;
     });
-    provide(w, "#13", 2, [net, find, fail](Cpu &c) { // listen(s, backlog)
-        WsSocket *s = find(c.arg(0));
+    provide("#13", 2, [net, find, fail](Cpu &c) { // listen(s, backlog)
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         const Result r = net->listen(s->socket, int(c.arg(1)));
         return r == Result::kOk ? 0u : fail(wsError(r));
     });
-    provide(w, "#1", 3, [this, net, find, fail, blocking, log](Cpu &c) { // accept(s, addr, addrlen)
-        WsSocket *s = find(c.arg(0));
+    provide("#1", 3, [this, net, find, fail, blocking, log](Cpu &c) { // accept(s, addr, addrlen)
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         int accepted = -1;
@@ -309,21 +315,22 @@ void GameHost::addNetwork() {
         const Result r = blocking(*s, false, [&] { return net->accept(sock, accepted, from); });
         if (r != Result::kOk)
             return fail(wsError(r));
-        WsSocket a;
+        Socket a;
         a.stream = true;
         a.bound = true;
         a.socket = accepted;
         a.nonBlocking = nonBlocking;
-        const uint32_t handle = _nextWsSocket++;
-        _wsSockets[handle] = a;
+        const uint32_t handle = _nextHandle++;
+        _handles[handle] = a;
+        _open = _handles.size();
         writeAddress(c, c.arg(1), c.arg(2), from);
         log("accept on " + std::to_string(c.arg(0)) + ": " + std::to_string(handle) + " from " + from.toString());
         return handle;
     });
     // connect(s, name, namelen): a non-blocking one is under way
     // (WSAEWOULDBLOCK) until select says it's writable.
-    provide(w, "#4", 3, [net, find, fail, bindIfNeeded, blocking, log](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#4", 3, [net, find, fail, bindIfNeeded, blocking, log](Cpu &c) {
+        Socket *s = find(c.arg(0));
         net::Address to;
         if (!s)
             return fail(kENOTSOCK);
@@ -344,24 +351,24 @@ void GameHost::addNetwork() {
                                         : ": failed"));
         return r == Result::kOk ? 0u : fail(wsError(r));
     });
-    provide(w, "#22", 2, [net, find, fail](Cpu &c) { // shutdown(s, how)
-        WsSocket *s = find(c.arg(0));
+    provide("#22", 2, [net, find, fail](Cpu &c) { // shutdown(s, how)
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         const Result r = net->shutdown(s->socket, int(c.arg(1)));
         return r == Result::kOk || r == Result::kNotConnected ? 0u : fail(wsError(r));
     });
-    // This machine's address for an IPX node: Options::netAddress, or its
+    // This machine's address for an IPX node: Options::address, or its
     // name's.
     auto ipxNode = [this, net] {
-        uint32_t ip = _options.netAddress;
+        uint32_t ip = _options.address;
         if (!ip && !net->resolve(net->hostName(), ip))
             ip = 0x7f000001;
         return ip;
     };
     for (const bool peer : {true, false}) // getpeername (5), getsockname (6)
-        provide(w, peer ? "#5" : "#6", 3, [net, find, fail, peer, ipxNode](Cpu &c) {
-            WsSocket *s = find(c.arg(0));
+        provide(peer ? "#5" : "#6", 3, [net, find, fail, peer, ipxNode](Cpu &c) {
+            Socket *s = find(c.arg(0));
             if (!s)
                 return fail(kENOTSOCK);
             net::Address a;
@@ -379,8 +386,8 @@ void GameHost::addNetwork() {
         });
 
     // send(s, buf, len, flags), recv(s, buf, len, flags): MSG_PEEK (2).
-    provide(w, "#19", 4, [this, net, find, fail, blocking](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#19", 4, [this, net, find, fail, blocking](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         std::vector<uint8_t> data(c.arg(2));
@@ -395,15 +402,15 @@ void GameHost::addNetwork() {
             return fail(wsError(Result::kWouldBlock));
         }
         const Result r = blocking(*s, true, [&] { return net->send(sock, data.data(), data.size(), done); });
-        if (r == Result::kOk && _netLog) {
+        if (r == Result::kOk && _log) {
             net::Address peer;
             net->peerAddress(sock, peer);
             logTraffic(true, c.arg(0), peer, data.data(), done);
         }
         return r == Result::kOk ? uint32_t(done) : fail(wsError(r));
     });
-    provide(w, "#16", 4, [this, net, find, fail, blocking](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#16", 4, [this, net, find, fail, blocking](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         std::vector<uint8_t> data(c.arg(2));
@@ -415,7 +422,7 @@ void GameHost::addNetwork() {
             return fail(wsError(r));
         for (size_t i = 0; i < done; ++i)
             c.write8(c.arg(1) + uint32_t(i), data[i]);
-        if (!peek && _netLog) {
+        if (!peek && _log) {
             net::Address peer;
             net->peerAddress(sock, peer);
             logTraffic(false, c.arg(0), peer, data.data(), done);
@@ -424,8 +431,8 @@ void GameHost::addNetwork() {
     });
     // sendto(s, buf, len, flags, to, tolen): a broadcast to each of
     // Options::broadcastTo if given.
-    provide(w, "#20", 6, [this, net, find, fail, bindIfNeeded](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#20", 6, [this, net, find, fail, bindIfNeeded](Cpu &c) {
+        Socket *s = find(c.arg(0));
         net::Address to;
         if (!s)
             return fail(kENOTSOCK);
@@ -452,14 +459,14 @@ void GameHost::addNetwork() {
         }
         Result r = Result::kOk;
         for (const net::Address &t : targets)
-            if (!(_options.netAddress && t.ip == _options.netAddress)) // not to itself
+            if (!(_options.address && t.ip == _options.address)) // not to itself
                 r = net->sendTo(s->socket, t, data.data(), data.size());
         logTraffic(true, c.arg(0), to, data.data(), data.size());
         return r == Result::kOk ? c.arg(2) : fail(wsError(r));
     });
     // recvfrom(s, buf, len, flags, from, fromlen).
-    provide(w, "#17", 6, [this, net, find, fail, blocking](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#17", 6, [this, net, find, fail, blocking](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         std::vector<uint8_t> data(c.arg(2));
@@ -480,8 +487,8 @@ void GameHost::addNetwork() {
     });
 
     // ioctlsocket(s, cmd, argp): FIONBIO, FIONREAD, SIOCATMARK.
-    provide(w, "#12", 3, [net, find, fail](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#12", 3, [net, find, fail](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         switch (c.arg(1)) {
@@ -502,8 +509,8 @@ void GameHost::addNetwork() {
         }
     });
     // setsockopt(s, level, name, value, length), getsockopt(...).
-    provide(w, "#21", 5, [net, find, fail, log](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#21", 5, [net, find, fail, log](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         const uint32_t level = c.arg(1);
@@ -539,8 +546,8 @@ void GameHost::addNetwork() {
     // getsockopt: zeros (SO_ERROR none, SO_TYPE from the socket); for IPX
     // (NSPROTO_IPX), one adapter (IPX_MAX_ADAPTER_NUM) and its address
     // (IPX_ADDRESS: network 0, node this machine's address).
-    provide(w, "#7", 5, [find, fail, ipxNode, log](Cpu &c) {
-        WsSocket *s = find(c.arg(0));
+    provide("#7", 5, [find, fail, ipxNode, log](Cpu &c) {
+        Socket *s = find(c.arg(0));
         if (!s)
             return fail(kENOTSOCK);
         if (!c.arg(3) || !c.arg(4))
@@ -578,7 +585,7 @@ void GameHost::addNetwork() {
     // select(nfds, readfds, writefds, exceptfds, timeout): fd_set is a count
     // and up to 64 sockets; each set is left with those ready. A null
     // timeout waits for ever.
-    provide(w, "#18", 5, [this, net, find, fail](Cpu &c) {
+    provide("#18", 5, [this, net, find, fail](Cpu &c) {
         struct Entry {
             uint32_t handle;
             int socket;
@@ -592,7 +599,7 @@ void GameHost::addNetwork() {
             const uint32_t count = std::min<uint32_t>(c.read32(at), 64);
             for (uint32_t i = 0; i < count; ++i) {
                 const uint32_t handle = c.read32(at + 4 + 4 * i);
-                WsSocket *s = find(handle);
+                Socket *s = find(handle);
                 if (!s)
                     return fail(kENOTSOCK);
                 entries.push_back({handle, s->socket, set});
@@ -612,8 +619,8 @@ void GameHost::addNetwork() {
         if (c.arg(4))
             timeoutMs = c.read32(c.arg(4)) * 1000 + c.read32(c.arg(4) + 4) / 1000;
         if (!check() && timeoutMs != 0) {
-            _process->wait(check, timeoutMs);
-            if (_process->ending())
+            _process.wait(check, timeoutMs);
+            if (_process.ending())
                 return fail(kEINTR);
             check();
         }
@@ -631,7 +638,7 @@ void GameHost::addNetwork() {
         }
         return total;
     });
-    provide(w, "#151", 2, [](Cpu &c) { // __WSAFDIsSet(s, fd_set)
+    provide("#151", 2, [](Cpu &c) { // __WSAFDIsSet(s, fd_set)
         const uint32_t at = c.arg(1);
         const uint32_t count = std::min<uint32_t>(c.read32(at), 64);
         for (uint32_t i = 0; i < count; ++i)
@@ -643,11 +650,11 @@ void GameHost::addNetwork() {
     // Byte order and dotted addresses.
     auto swap16 = [](uint32_t v) { return ((v & 0xff) << 8) | ((v >> 8) & 0xff); };
     auto swap32 = [](uint32_t v) { return (v >> 24) | ((v >> 8) & 0xff00) | ((v << 8) & 0xff0000) | (v << 24); };
-    provide(w, "#9", 1, [swap16](Cpu &c) { return swap16(c.arg(0)); });  // htons
-    provide(w, "#15", 1, [swap16](Cpu &c) { return swap16(c.arg(0)); }); // ntohs
-    provide(w, "#8", 1, [swap32](Cpu &c) { return swap32(c.arg(0)); });  // htonl
-    provide(w, "#14", 1, [swap32](Cpu &c) { return swap32(c.arg(0)); }); // ntohl
-    provide(w, "#10", 1, [](Cpu &c) {                                    // inet_addr
+    provide("#9", 1, [swap16](Cpu &c) { return swap16(c.arg(0)); });  // htons
+    provide("#15", 1, [swap16](Cpu &c) { return swap16(c.arg(0)); }); // ntohs
+    provide("#8", 1, [swap32](Cpu &c) { return swap32(c.arg(0)); });  // htonl
+    provide("#14", 1, [swap32](Cpu &c) { return swap32(c.arg(0)); }); // ntohl
+    provide("#10", 1, [](Cpu &c) {                                    // inet_addr
         unsigned a = 0;
         unsigned b = 0;
         unsigned d = 0;
@@ -662,11 +669,11 @@ void GameHost::addNetwork() {
     // inet_ntoa's text at +0, gethostbyname's hostent at +32 (name at +64,
     // its address list at +48, the address at +56).
     auto buffer = [this] {
-        if (!_wsBuffer)
-            _wsBuffer = _process->memory().alloc(384);
-        return _wsBuffer;
+        if (!_buffer)
+            _buffer = _process.memory().alloc(384);
+        return _buffer;
     };
-    provide(w, "#11", 1, [buffer](Cpu &c) { // inet_ntoa
+    provide("#11", 1, [buffer](Cpu &c) { // inet_ntoa
         const uint32_t v = c.arg(0);
         const uint32_t at = buffer();
         char text[16];
@@ -674,18 +681,18 @@ void GameHost::addNetwork() {
         c.writeString(at, text, 16);
         return at;
     });
-    // gethostname(name, length): the machine's (or, with Options::netAddress,
+    // gethostname(name, length): the machine's (or, with Options::address,
     // that address, so each copy's is its own).
     auto ourName = [this, net] {
-        if (_options.netAddress) {
-            const uint32_t ip = _options.netAddress;
+        if (_options.address) {
+            const uint32_t ip = _options.address;
             return std::to_string(ip >> 24) + "." + std::to_string((ip >> 16) & 0xff) + "." +
                    std::to_string((ip >> 8) & 0xff) + "." + std::to_string(ip & 0xff);
         }
         return net ? net->hostName() : std::string("localhost");
     };
-    provide(w, "#57", 2, [this, ourName, fail](Cpu &c) {
-        if (!_wsStarted)
+    provide("#57", 2, [this, ourName, fail](Cpu &c) {
+        if (!_started)
             return fail(kNOTINITIALISED);
         const std::string name = ourName();
         if (name.size() + 1 > c.arg(1))
@@ -694,18 +701,18 @@ void GameHost::addNetwork() {
         return 0u;
     });
     // gethostbyname(name): one IPv4 address; this machine's own name as
-    // Options::netAddress if set.
-    provide(w, "#52", 1, [this, net, buffer, ourName, self, log](Cpu &c) -> uint32_t {
-        if (!_wsStarted) {
-            _wsLastError[self()] = kNOTINITIALISED;
+    // Options::address if set.
+    provide("#52", 1, [this, net, buffer, ourName, self, log](Cpu &c) -> uint32_t {
+        if (!_started) {
+            _lastError[self()] = kNOTINITIALISED;
             return 0;
         }
         const std::string name = c.string(c.arg(0), 256);
         uint32_t ip = 0;
-        if (_options.netAddress && name == ourName())
-            ip = _options.netAddress;
+        if (_options.address && name == ourName())
+            ip = _options.address;
         else if (!net->resolve(name, ip)) {
-            _wsLastError[self()] = kHostNotFound;
+            _lastError[self()] = kHostNotFound;
             log("gethostbyname " + name + ": not found");
             return 0;
         }
@@ -729,4 +736,22 @@ void GameHost::addNetwork() {
     });
 }
 
-} // namespace reluva::nfs
+std::vector<uint32_t> machineAddresses(net::Sockets &sockets, const std::string &list) {
+    std::vector<uint32_t> out;
+    for (size_t at = 0; at < list.size();) {
+        const size_t end = std::min(list.find(',', at), list.size());
+        const size_t first = std::min(list.find_first_not_of(' ', at), end);
+        const size_t last = first == end ? end : list.find_last_not_of(' ', end - 1) + 1;
+        const std::string machine = list.substr(first, last - first);
+        net::Address address;
+        uint32_t ip = 0;
+        if (net::parseAddress(machine, 0, address))
+            out.push_back(address.ip);
+        else if (!machine.empty() && sockets.resolve(machine, ip))
+            out.push_back(ip);
+        at = end + 1;
+    }
+    return out;
+}
+
+} // namespace reluva::x86

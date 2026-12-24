@@ -1,6 +1,6 @@
 # Need for Speed II SE: network play
 
-> **Status:** done · **Code:** `src/engines/nfs/host/winsock.cpp`, `serial.cpp`, `src/engines/nfs/ui/play_page.cpp` · **Checked against:** two copies of the original on one machine, on Reluva's host · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/emulation/x86/winsock.cpp`, `src/engines/nfs/host/serial.cpp`, `src/engines/nfs/ui/play_page.cpp` · **Checked against:** two copies of the original on one machine, on Reluva's host · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -163,7 +163,7 @@ The game's own code makes the links; Reluva gives it the machine's
 network underneath, with the stand-ins NFS III's network play runs on,
 unchanged:
 
-- `src/engines/nfs/host/winsock.cpp`: the game's Winsock, IPX carried
+- `src/emulation/x86/winsock.cpp`: the game's Winsock, IPX carried
   over UDP. `broadcast=` (addresses or host names, by commas) sends the
   game's searches to those machines instead of the local network
   (nfs host `-broadcast`). The game addresses its packets by each
