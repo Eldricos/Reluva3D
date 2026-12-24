@@ -1,0 +1,17 @@
+codes: 18
+race.finished 0
+race.place 8
+race.top-speed 0
+race.lap-record 0
+race.style 1
+race.traffic 0
+race.car 20
+tournament.cars 0
+knockout.won 0
+race.backward 0
+race.laps 4
+race.mirrored 0
+race.opponents 7
+race.skill 0
+race.track 8
+race.type 0

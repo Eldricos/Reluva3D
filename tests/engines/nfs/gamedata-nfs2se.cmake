@@ -21,6 +21,13 @@
 #   formats  every archive, picture, string table, font, track, model,
 #            sound, music section and movie frame decoded, each kind as a
 #            checksum (nfs survey -hash)
+#   play-files  the files fair play checks, a digest of each kind, and the
+#            release they are (nfs play-files)
+#   progress  a fair session's nfs2sen.exe from its menu into a race, every
+#            cheat code typed first: the codes taken, and the facts
+#            achievements are judged by as they change (nfs host -progress
+#            -fair)
+#   progress_glide  the same with the 3dfx program
 #   host     the retail nfs2sen.exe run on an instruction clock (nfs host
 #            -deterministic 300000): the title movie skipped, the menu
 #            taken to RACE with the keys, a race at Proving Grounds with
@@ -116,6 +123,64 @@ function(record_host name)
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
+# A game's codes typed at the menu, then a race begun: how many were taken,
+# and what is known of the race. ARGN: the program and the limit.
+function(record_progress)
+    # Three words do nothing in one program or the other. The program looks
+    # for each code's letters in what is typed, and starts again after a
+    # wrong one: a code whose first letter ends the one before is missed. After
+    # PIONEER it waits for a key, which the X is.
+    set(keys "6000:enter")
+    set(ms 14000)
+    foreach(code IN ITEMS fzr2000 tombstone bomber hollywood pioneer x slot mad rain chase kcjones rushhour madland
+                          schoolzone vip roadrage slip rexhour go20)
+        string(LENGTH "${code}" length)
+        math(EXPR last "${length} - 1")
+        foreach(i RANGE ${last})
+            string(SUBSTRING "${code}" ${i} 1 letter)
+            string(APPEND keys ",${ms}:${letter}")
+            math(EXPR ms "${ms} + 200")
+        endforeach()
+        math(EXPR ms "${ms} + 300")
+    endforeach()
+    foreach(key IN ITEMS down down down down enter)
+        string(APPEND keys ",${ms}:${key}")
+        math(EXPR ms "${ms} + 700")
+    endforeach()
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}/save")
+    file(MAKE_DIRECTORY "${out}/save")
+    execute_process(COMMAND "${TOOL}" nfs host "${game_dir}" -save "${out}/save" -deterministic 300000 -progress -fair
+                    ${ARGN} -keys "${keys}"
+                    OUTPUT_VARIABLE log ERROR_VARIABLE log RESULT_VARIABLE rc TIMEOUT 3000)
+    file(WRITE "${out}/progress.txt" "${log}")
+    if(NOT (rc EQUAL 1 AND log MATCHES "stopped: instruction limit reached"))
+        message(FATAL_ERROR "reluva-tool nfs host -progress failed (${rc}):\n${log}")
+    endif()
+    string(REGEX MATCHALL "a cheat code was typed" codes "${log}")
+    list(LENGTH codes codes)
+    set(record "${record}codes: ${codes}\n")
+    string(REGEX MATCHALL "fact ms [0-9]+: [^\n]+" facts "${log}")
+    foreach(fact IN LISTS facts)
+        string(REGEX REPLACE "fact ms [0-9]+: " "" fact "${fact}")
+        set(record "${record}${fact}\n")
+    endforeach()
+    file(REMOVE_RECURSE "${out}/save")
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
+# The 3dfx program, the install's or else the CD's.
+function(find_glide_program var)
+    foreach(candidate IN ITEMS "${game_dir}/nfs2sea.exe" "${game_dir}/NFS2SEA.EXE" "${cd_dir}/NFS2SEA.EXE"
+                               "${cd_dir}/nfs2sea.exe")
+        if(EXISTS "${candidate}")
+            set(${var} "${candidate}" PARENT_SCOPE)
+            return()
+        endif()
+    endforeach()
+    message(FATAL_ERROR "No nfs2sea.exe in the install or on the CD")
+endfunction()
+
 set(host_keys "6000:enter,14000:down,14500:down,15000:down,15500:down,17000:enter,40000:+up")
 
 if(STEP STREQUAL "release")
@@ -162,20 +227,17 @@ elseif(STEP STREQUAL "survey")
     record_run(survey "music segments" nfs survey "${game_dir}" ${cd_dir})
 elseif(STEP STREQUAL "formats")
     record_run(formats ".dct frames" nfs survey "${game_dir}" ${cd_dir} -hash)
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" nfs play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    record_progress(-limit 19000000000)
+elseif(STEP STREQUAL "progress_glide")
+    find_glide_program(program)
+    record_progress(-program "${program}" -limit 19000000000)
 elseif(STEP STREQUAL "host")
     record_host(host -limit 24000000000 -framesfrom 2000 -every 100)
 elseif(STEP STREQUAL "host_glide")
-    # The 3dfx program, the install's or else the CD's.
-    set(program "")
-    foreach(candidate IN ITEMS "${game_dir}/nfs2sea.exe" "${game_dir}/NFS2SEA.EXE" "${cd_dir}/NFS2SEA.EXE"
-                               "${cd_dir}/nfs2sea.exe")
-        if(NOT program AND EXISTS "${candidate}")
-            set(program "${candidate}")
-        endif()
-    endforeach()
-    if(NOT program)
-        message(FATAL_ERROR "No nfs2sea.exe in the install or on the CD")
-    endif()
+    find_glide_program(program)
     record_host(host_glide -program "${program}" -limit 16000000000 -every 50)
 elseif(STEP STREQUAL "drive")
     # Enter skips the movie, Enter opens game setup, Down and Right twice

@@ -38,10 +38,12 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-Five games have achievements so far, first sets, and have been checked for
+Six games have achievements so far, first sets, and have been checked for
 fair play: Harbinger (`ds9harbinger`,
 [its page](../engines/stharbinger/systems/achievements.md)), Need for
 Speed III (`nfs3`, [its page](../engines/nfs/games/nfs3/systems/achievements.md)),
+Need for Speed II SE (`nfs2se`,
+[its page](../engines/nfs/games/nfs2se/systems/achievements.md)),
 Murder on the Orient Express (`motoe`,
 [its page](../engines/awe/games/motoe/systems/achievements.md)), And Then
 There Were None (`attwn`,
@@ -168,6 +170,6 @@ choice of fair play. Fair play needs a build without developer features
 
 ## Used by
 
-The testbed, Harbinger, Need for Speed III, Murder on the Orient Express,
-And Then There Were None and The Mystery of the Mummy. Every other game says in the launcher why it has
-none.
+The testbed, Harbinger, Need for Speed III, Need for Speed II SE, Murder on
+the Orient Express, And Then There Were None and The Mystery of the Mummy.
+Every other game says in the launcher why it has none.

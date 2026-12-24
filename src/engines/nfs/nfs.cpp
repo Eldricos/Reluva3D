@@ -26,6 +26,8 @@
 #include "engines/nfs/formats/viv.h"
 #include "engines/nfs/games.h"
 #include "engines/nfs/nfs3/controls.h"
+#include "engines/nfs/nfs2se/play_files.h"
+#include "engines/nfs/nfs2se/progress.h"
 #include "engines/nfs/nfs3/play_files.h"
 #include "engines/nfs/nfs3/progress.h"
 #include "engines/nfs/nfs2se/files.h"
@@ -69,7 +71,8 @@ public:
                 pages.push_back(
                     nfs::makePlayPage(folders, _target.savePath, mixer, settings, {}, _target.achievements));
             } else if (const auto program = nfs::nfs2se::playProgram(folders, glideChosen()); !program.empty())
-                pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings, program));
+                pages.push_back(nfs::makePlayPage(folders, _target.savePath, mixer, _target.settings, program,
+                                                  _target.achievements));
             else
                 pages.push_back(std::make_unique<nfs::nfs2se::StatusPage>(folders));
             return pages;
@@ -452,20 +455,21 @@ public:
         caps.fpsRestriction = "NFS uses its original game timing; a frontend cap can delay input and queued rendering.";
         if (gameId == "nfs3")
             caps.achievementFacts = nfs::nfs3::Progress::facts();
-        else
-            caps.achievementsRestriction =
-                "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        else if (gameId == "nfs2se")
+            caps.achievementFacts = nfs::nfs2se::Progress::facts();
         return caps;
     }
 
     // The cheat codes end fair play when they're typed (PlayPage).
     std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
-        if (target.gameId != "nfs3")
-            return MetaEngine::fairPlayProblems(target);
         std::vector<std::string> problems;
         if (const auto dll = target.settings.find("glidedll"); dll != target.settings.end() && !dll->second.empty())
             problems.push_back("Its glidedll setting is set, in reluva.ini.");
-        const auto altered = alteredPlayFiles(nfs::nfs3::playFiles(target.path), nfs::nfs3::playReleases());
+        const auto altered = target.gameId == "nfs2se"
+                                 ? alteredPlayFiles(nfs::nfs2se::playFiles(
+                                                        nfs::findFolders(target.path, target.settings, "nfs2sen.exe")),
+                                                    nfs::nfs2se::playReleases())
+                                 : alteredPlayFiles(nfs::nfs3::playFiles(target.path), nfs::nfs3::playReleases());
         problems.insert(problems.end(), altered.begin(), altered.end());
         return problems;
     }

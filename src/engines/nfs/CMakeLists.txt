@@ -11,6 +11,8 @@ reluva_add_engine(nfs
         nfs.cpp
         games.cpp
         folders.cpp
+        play_files.cpp
+        progress.cpp
         game_files.cpp
         formats/viv.cpp
         formats/commented_text.cpp
@@ -42,6 +44,8 @@ reluva_add_engine(nfs
         host/thrash.cpp
         nfs3/host/thrash_native.cpp
         nfs2se/files.cpp
+        nfs2se/play_files.cpp
+        nfs2se/progress.cpp
         nfs2se/host/road_driver.cpp
         nfs2se/formats/can.cpp
         nfs2se/formats/col.cpp
@@ -111,4 +115,4 @@ reluva_add_gamedata_test(nfs
     GAME nfs2se
     ENV RELUVA_NFS2SE
     SCRIPT ${tests}/gamedata-nfs2se.cmake
-    STEPS release survey formats host host_glide drive)
+    STEPS release survey formats play-files progress progress_glide host host_glide drive)

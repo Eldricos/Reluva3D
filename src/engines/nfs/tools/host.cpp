@@ -20,8 +20,9 @@
 #include "engines/nfs/formats/fsh.h"
 #include "engines/nfs/game_files.h"
 #include "engines/nfs/host/game_host.h"
+#include "engines/nfs/nfs2se/play_files.h"
 #include "engines/nfs/nfs3/play_files.h"
-#include "engines/nfs/nfs3/progress.h"
+#include "engines/nfs/progress.h"
 #include "engines/nfs/nfs3/formats/hrz.h"
 #include "engines/nfs/nfs3/formats/mad.h"
 #include "engines/nfs/formats/mus.h"
@@ -88,6 +89,7 @@ int cmdNfsHost(int argc, char **argv) {
     uint32_t watchMem = 0;
     uint32_t watchMemSize = 0;
     bool showProgress = false;
+    bool fair = false;
     std::string keyScript;    // "ms:key,ms:key...": each pressed for 100 ms
     std::string keysFile;     // items as -keys has them, one a line, added as the game runs
     std::string frameLogFile; // each frame's time and instructions, as CSV
@@ -209,7 +211,7 @@ int cmdNfsHost(int argc, char **argv) {
         } else if (arg == "-progress") { // the facts achievements are judged by, as they change
             showProgress = true;
         } else if (arg == "-fair") { // without the install's earlier progress, as in a fair session
-            options.leftOut = reluva::nfs::nfs3::earlierProgress(argv[2]);
+            fair = true;
         } else if (arg == "-pointfilter") { // the native THRASH's textures point-sampled, not bilinear
             options.pointSampled = true;
         } else if (arg == "-direct3d") { // the game told of d3da.dll, drawn natively as d3da's device draws
@@ -345,6 +347,8 @@ int cmdNfsHost(int argc, char **argv) {
         // quits after loading a race (GameHost::Options::diskBytesPerMs).
         options.diskBytesPerMs = 2000;
     }
+    if (fair)
+        options.leftOut = nfs2se ? reluva::nfs::nfs2se::earlierProgress() : reluva::nfs::nfs3::earlierProgress(argv[2]);
     // NFS II SE's 3dfx program draws only through Glide, made for the
     // Voodoo Graphics (1997): that board unless -glideboard names another.
     if (options.program == "nfs2sea.exe") {
@@ -718,11 +722,11 @@ int cmdNfsHost(int argc, char **argv) {
     }
     if (Error err = host.load())
         return fail(err);
-    reluva::nfs::nfs3::Progress progress(host.cpu());
+    const auto progress = reluva::nfs::makeProgress(host.cpu(), options.program);
     std::map<std::string, std::optional<int64_t>> lastFacts;
     const auto showFacts = [&] {
-        for (const std::string &name : reluva::nfs::nfs3::Progress::facts()) {
-            const auto now = progress.fact(name);
+        for (const std::string &name : progress->names()) {
+            const auto now = progress->fact(name);
             if (now == lastFacts[name])
                 continue;
             lastFacts[name] = now;
@@ -733,15 +737,18 @@ int cmdNfsHost(int argc, char **argv) {
     if (showProgress) {
         reluva::nfs::GameHost::ProgressWatch follow;
         follow.step = [&] {
-            progress.stepped();
+            progress->stepped();
             showFacts();
         };
         follow.raceOver = [&] {
-            progress.raceOver();
+            progress->raceOver();
             std::printf("  race over\n");
             showFacts();
         };
-        follow.cupWon = [&](reluva::nfs::nfs3::Cup cup) { progress.cupWon(cup); };
+        follow.cupWon = [&](reluva::nfs::Cup cup, int cars) {
+            progress->cupWon(cup, cars);
+            showFacts();
+        };
         follow.code = [&] {
             std::printf("  a cheat code was typed, ms %llu\n", (unsigned long long)host.process().now());
         };

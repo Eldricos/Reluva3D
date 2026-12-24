@@ -12,6 +12,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   CD's files (in the install, beside it, or at `cdpath=`); no disc is
   needed ([README.md](README.md#using-it)).
 - **Ctrl+F5** goes back to the launcher.
+- **Achievements.** The game has none. In a fair session, what was won and
+  kept before isn't there, nor its settings
+  ([systems/achievements.md](systems/achievements.md#what-was-won-before)).
 - **Network Play** uses the machine's network: IPX carried over UDP, its
   searches on the local network or to the machines `broadcast=` names, and the
   serial link and the modem each as one TCP connection between two

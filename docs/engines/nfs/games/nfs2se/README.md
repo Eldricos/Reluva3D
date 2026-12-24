@@ -51,6 +51,8 @@ the cars' data is in both. The CD's 3dfx program, `NFS2SEA.EXE`, is in
   screens in the race's palette, as the software game draws them),
   strings, fonts, sounds, music, and movies with their sound. Its retail files were surveyed in
   [research/first-survey.md](research/first-survey.md).
+- **Achievements:** a first set of 16, for one player with either program
+  ([systems/achievements.md](systems/achievements.md)).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it
@@ -127,7 +129,7 @@ machines hasn't been tried yet.
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's own files: [trk.md](formats/trk.md) (tracks), [col.md](formats/col.md) (textures, objects, the virtual road), [hrz.md](formats/hrz.md) (skies and lights), [can.md](formats/can.md) (animation scripts), [geo.md](formats/geo.md) (car models), [dct.md](formats/dct.md) (movies) |
-| [systems/](systems/) | How the game behaves, a page per part: [host.md](systems/host.md) (the program on Reluva's host: start-up, pictures, keys, time), [network.md](systems/network.md) (network play) |
+| [systems/](systems/) | How the game behaves, a page per part: [host.md](systems/host.md) (the program on Reluva's host: start-up, pictures, keys, time), [network.md](systems/network.md) (network play), [achievements.md](systems/achievements.md) (what achievements are judged by, the cheat codes, and fair play) |
 | [research/](research/README.md) | Working notes: the first survey of the retail files and executables, the hosted program's first runs, network play, and the road driver |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

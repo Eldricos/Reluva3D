@@ -28,6 +28,7 @@
 #include "engines/nfs/host/game_host.h"
 #include "engines/nfs/nfs3/formats/hrz.h"
 #include "engines/nfs/nfs3/formats/mad.h"
+#include "engines/nfs/nfs2se/play_files.h"
 #include "engines/nfs/nfs3/play_files.h"
 #include "engines/nfs/formats/mus.h"
 #include "engines/nfs/formats/refpack.h"
@@ -254,16 +255,19 @@ struct SurveyCount {
     void add(int32_t v) { add(&v, 4); }
 };
 
-// The files fair play checks, for nfs3/play_files.cpp's table of releases.
+// The files fair play checks, for each game's table of releases (play_files.cpp).
 int cmdPlayFiles(int argc, char **argv) {
     if (argc != 3) {
         std::fprintf(stderr, "usage: reluva-tool nfs play-files <game folder>\n");
         return 2;
     }
-    const auto files = reluva::nfs::nfs3::playFiles(argv[2]);
+    const bool nfs2se = !reluva::fs::findFile(argv[2], "nfs3.exe") && reluva::fs::findFile(argv[2], "nfs2sen.exe");
+    const auto files = nfs2se ? reluva::nfs::nfs2se::playFiles(reluva::nfs::findFolders(argv[2], {}, "nfs2sen.exe"))
+                              : reluva::nfs::nfs3::playFiles(argv[2]);
     for (const reluva::PlayFiles &f : files)
         std::printf("%-16s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
-    const auto *release = reluva::playRelease(files, reluva::nfs::nfs3::playReleases());
+    const auto *release =
+        reluva::playRelease(files, nfs2se ? reluva::nfs::nfs2se::playReleases() : reluva::nfs::nfs3::playReleases());
     std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
     return 0;
 }

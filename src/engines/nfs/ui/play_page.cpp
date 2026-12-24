@@ -8,8 +8,9 @@
 #include "graphics/glide/pipeline.h"
 #include "image/image.h"
 #include "engines/nfs/host/game_host.h"
+#include "engines/nfs/nfs2se/play_files.h"
 #include "engines/nfs/nfs3/play_files.h"
-#include "engines/nfs/nfs3/progress.h"
+#include "engines/nfs/progress.h"
 #include "engines/nfs/ui/page_draw.h"
 
 #include <algorithm>
@@ -546,7 +547,8 @@ void PlayPage::start() {
         options.driveLabel = "NFS2SE";
     options.saveFolder = writtenFolder(_folders, _saveFolder);
     if (playedFair())
-        options.leftOut = nfs3::earlierProgress(_folders.install);
+        options.leftOut =
+            _program.starts_with("nfs2se") ? nfs2se::earlierProgress() : nfs3::earlierProgress(_folders.install);
     options.nativeThrash = true;
     options.pointSampled = !_smoothTextures;
     options.positionalUpdates = _positionalUpdates;
@@ -727,7 +729,7 @@ void PlayPage::start() {
 }
 
 void PlayPage::followProgress() {
-    _progress = std::make_unique<nfs3::Progress>(_host->cpu());
+    _progress = makeProgress(_host->cpu(), _program);
     const auto judge = [this] {
         _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
     };
@@ -743,7 +745,10 @@ void PlayPage::followProgress() {
         _progress->raceOver();
         judge();
     };
-    watch.cupWon = [this](nfs3::Cup cup) { _progress->cupWon(cup); };
+    watch.cupWon = [this, judge](Cup cup, int cars) {
+        _progress->cupWon(cup, cars);
+        judge();
+    };
     watch.code = [this] {
         _achievements->becomeCasual("A cheat code was typed.");
         // A code can give cars and a track, too.

@@ -15,7 +15,7 @@
 #include "engines/nfs/host/force_effects.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "engines/nfs/nfs3/host/thrash_native.h"
-#include "engines/nfs/nfs3/progress.h"
+#include "engines/nfs/progress.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -210,12 +210,13 @@ public:
     Error load();
     /** What watchProgress() tells of, on the game's own thread, between two of its instructions. */
     struct ProgressWatch {
-        std::function<void()> step;     ///< After each step of a race that is played, 64 a second.
-        std::function<void()> raceOver; ///< Once the game has given what a race won, before its results show.
-        std::function<void(nfs3::Cup cup)> cupWon; ///< Before raceOver, for the race that won it.
-        std::function<void()> code;                ///< Once a cheat code has been typed and taken.
+        std::function<void()> step;     ///< After each step of a race, 64 a second.
+        std::function<void()> raceOver; ///< Once the race is over, before its results show.
+        /** As Progress::cupWon. NFS III's before raceOver, NFS II SE's as the player leaves the cup's last screen. */
+        std::function<void(Cup cup, int cars)> cupWon;
+        std::function<void()> code; ///< Once a cheat code has been typed and taken.
     };
-    /** Follows the player's progress in the retail nfs3.exe. After load(); fails for any other program. */
+    /** Follows the player's progress in the retail program. After load(); fails for a program that isn't known. */
     Error watchProgress(ProgressWatch watch);
     /** Runs it until it ends the process or fails. */
     Error run(uint32_t &exitCode);

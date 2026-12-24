@@ -116,7 +116,7 @@ void Progress::stepped() {
     _cups[0] = _cups[1] = 0;
 }
 
-void Progress::cupWon(Cup cup) {
+void Progress::cupWon(Cup cup, int /*cars*/) {
     _cups[size_t(cup)] = _cpu.read32(kLevel) == 0 ? 1 : 2;
 }
 

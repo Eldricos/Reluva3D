@@ -26,9 +26,7 @@ namespace reluva::nfs {
 
 class GameHost;
 
-namespace nfs3 {
 class Progress;
-}
 
 /**
  * The game itself: its retail program (NFS III's nfs3.exe, NFS II SE's
@@ -154,7 +152,7 @@ private:
     audio::Mixer *_mixer;
     // Told by the game's thread as it runs, so gone after _host.
     achievements::Session *_achievements = nullptr;
-    std::unique_ptr<nfs3::Progress> _progress;
+    std::unique_ptr<Progress> _progress;
     std::unique_ptr<GameHost> _host;
     std::thread _thread;
     audio::SoundHandle _sound = audio::kNoSound;

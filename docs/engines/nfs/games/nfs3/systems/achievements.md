@@ -120,7 +120,7 @@ digest of each kind). The CD's are the same as the install's.
 | Renderers | `voodooa.dll`, `voodoo2a.dll`: the release's, or the CD's Voodoo3 patch |
 | Tracks | All in `GameData/Tracks` but pictures and skies (`.qfs`, `.fsh`, `.hrz`) |
 | Cars | All in `GameData/CarModel` and `FeData/plac` but sounds and speech (`.bnk`, `ipspch*.viv`). A car's look and its `carp.txt` are in the one `car.viv`, so a repainted car is refused too |
-| The list of folders | `install.win`, but for its language and where the sounds and movies are |
+| The list of folders | `install.win`, but for its language, the CD drive's letter, and where the sounds and movies are |
 
 The one release known is the US Classics. `glidedll` in `reluva.ini` is
 refused, being a program from elsewhere.
