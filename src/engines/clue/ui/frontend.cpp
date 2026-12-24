@@ -9,8 +9,10 @@
 
 #include "audio/decode.h"
 #include "common/fs.h"
+#include "common/save_replace.h"
 
 #include <algorithm>
+#include <chrono>
 #include <cstring>
 #include <fstream>
 #include <iterator>
@@ -140,11 +142,70 @@ FrontEnd::FrontEnd(System &sys, Surface &screen, const GameData &data, audio::Mi
 }
 
 FrontEnd::~FrontEnd() {
+    _sys.setFocusPauseAllowed(true);
+    _sys.setFrameLimitAllowed(true);
     stopMovie();
     stopMusic();
 }
 
-Error FrontEnd::open() {
+int resumeSlot(const std::string &id) {
+    for (int slot = 0; slot < 8; ++slot)
+        if (id == "slot" + std::to_string(slot + 1) + ".sav")
+            return slot;
+    return -1;
+}
+
+namespace {
+bool readSaveHeader(std::istream &in, std::string &name) {
+    std::string tag;
+    int version = 0;
+    return (in >> tag >> version) && tag == "reluva-clue-save" && version == 1 && in.get() == '\n' &&
+           saveio::getString(in, name);
+}
+} // namespace
+
+std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
+    std::vector<SavedGameInfo> saves;
+    if (saveRoot.empty())
+        return saves;
+    std::error_code ec;
+    const auto folder = saveRoot / "saves";
+    if (!std::filesystem::is_directory(std::filesystem::symlink_status(folder, ec)) || ec)
+        return saves;
+    for (int slot = 0; slot < 8; ++slot) {
+        const auto id = "slot" + std::to_string(slot + 1) + ".sav";
+        const auto path = folder / id;
+        if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(path, ec)) || ec)
+            continue;
+        const auto size = std::filesystem::file_size(path, ec);
+        if (ec || size > 1024 * 1024 || size == 0)
+            continue;
+        std::ifstream in(path, std::ios::binary);
+        std::string name;
+        std::string tag;
+        int version = 0;
+        if (!readSaveHeader(in, name) || !(in >> tag >> version) || tag != "play" || version != 1)
+            continue;
+        const auto modified = std::filesystem::last_write_time(path, ec);
+        if (ec)
+            continue;
+        const auto seconds = std::chrono::duration_cast<std::chrono::seconds>(
+                                 (modified - std::filesystem::file_time_type::clock::now()) +
+                                 std::chrono::system_clock::now().time_since_epoch())
+                                 .count();
+        saves.push_back({id, name.empty() ? "Game " + std::to_string(slot + 1) : name, seconds});
+    }
+    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+        return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
+    });
+    return saves;
+}
+
+bool FrontEnd::typing() const {
+    return _textInput || (_at == Screen::kGame && _play && _play->editingNote());
+}
+
+Error FrontEnd::open(const std::string &resume) {
     const std::filesystem::path *resi = _data.find("dialogInfo.res");
     if (!resi)
         return Error::fail("no dialogInfo.res");
@@ -161,7 +222,29 @@ Error FrontEnd::open() {
     applyVolumes();
     _sys.setWindowTitle(gameTitle(_data.language()));
     _sys.setMouseCursorVisible(false);
-    go(Screen::kIntro);
+    if (resume.empty()) {
+        go(Screen::kIntro);
+        return Error::success();
+    }
+    const int slot = resumeSlot(resume);
+    const auto saves = localSaves(_prefsFile.empty() ? std::filesystem::path() : _prefsFile.parent_path());
+    if (slot < 0 || std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == resume; }))
+        return Error::fail("Requested Clue save is unavailable or incompatible");
+    _mansion = std::make_unique<Mansion>();
+    const auto *lvl = _data.find("clue.lvl");
+    if (!lvl || _levelFile.open(*lvl) || parseLevel(_levelFile, _level) || _mansion->build(_data, _level))
+        return Error::fail("Cannot initialize mansion for saved game");
+    _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+    if (_inputConfigured)
+        _play->configureInput(_inputSettings);
+    _play->setLook(playLook());
+    if (Error err = loadGame(slot)) {
+        _play.reset();
+        return err;
+    }
+    go(Screen::kGame);
+    _musicInGame = true;
+    playTrack(2);
     return Error::success();
 }
 
@@ -203,7 +286,11 @@ void FrontEnd::showDialog(int id, int x, int y) {
 }
 
 void FrontEnd::go(Screen s) {
+    if (_play)
+        _play->clearInput();
     _at = s;
+    _sys.setFocusPauseAllowed(!_net);
+    _sys.setFrameLimitAllowed(!_net);
     _flashClick = -1; // a new screen hides the lightning (Clue.exe 0x40C420)
     // The screens without the storm stop its thunder: the character picker
     // and the network's player setup as they open (Clue.exe 0x412F30,
@@ -314,6 +401,8 @@ void FrontEnd::go(Screen s) {
             _loadSlot = -1;
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+            if (_inputConfigured)
+                _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             if (loadGame(slot)) {
                 _play.reset();
@@ -324,6 +413,8 @@ void FrontEnd::go(Screen s) {
         if (!_play && _mansion) {
             started = true;
             _play = std::make_unique<Play>(_sys, _screen, _data, _mixer, _resi, *_fonts, *_mansion, _level);
+            if (_inputConfigured)
+                _play->configureInput(_inputSettings);
             _play->setLook(playLook());
             const Error err = _net ? _play->startNetwork(*_net)
                                    : _play->start(_players, _noDieRoll, uint32_t(_sys.getMillis() * 2654435761u));
@@ -423,10 +514,10 @@ void FrontEnd::refreshSetup() {
     if (p.kind == Player::kHuman) {
         _dialog->setText(10, p.name);
         _dialog->focus(10);
-        _sys.setTextInput(true);
+        setTextInput(true);
     } else {
         _dialog->focus(-1);
-        _sys.setTextInput(false);
+        setTextInput(false);
     }
     int count = 0;
     for (int k = 0; k < kSuspects; ++k)
@@ -583,7 +674,7 @@ void FrontEnd::onClick(int id) {
             refreshSetup();
             break;
         }
-        _sys.setTextInput(false);
+        setTextInput(false);
         if (id == kOk || id == 12)
             _players[size_t(_setupSuspect)] = _setupDraft;
         if (id == kOk || id == kReturn)
@@ -634,7 +725,9 @@ void FrontEnd::onClick(int id) {
             _prefs.on[size_t((id - 1) / 4)] = (id - 1) % 4 < 2;
             refreshPrefs(*_gameMenu, 1, 29);
             if (_play)
-                _play->setLook(playLook());
+                if (_inputConfigured)
+                    _play->configureInput(_inputSettings);
+            _play->setLook(playLook());
         } else if (id == 29 || id == 30) {
             (id == 29 ? _prefs.musicVolume : _prefs.masterVolume) = _gameMenu->value(id);
             applyVolumes();
@@ -691,13 +784,13 @@ void FrontEnd::onClick(int id) {
             _gameMenu->setText(10 + _saveSlot, name);
             _gameMenu->focus(10 + _saveSlot);
             _gameMenu->setEnabled(1, true);
-            _sys.setTextInput(true);
+            setTextInput(true);
         } else if (id == 1 && _saveSlot >= 0 && _play && _play->canSave()) {
-            _sys.setTextInput(false);
+            setTextInput(false);
             saveGame(_saveSlot, _gameMenu->text(10 + _saveSlot));
             go(Screen::kGame);
         } else if (id == 0) {
-            _sys.setTextInput(false);
+            setTextInput(false);
             go(Screen::kGameMenu);
         }
         break;
@@ -724,13 +817,18 @@ std::filesystem::path FrontEnd::saveFile(int slot) const {
 }
 
 std::string FrontEnd::savedName(int slot) const {
-    if (savesFolder().empty())
+    if (slot < 0 || slot >= 8 || savesFolder().empty())
         return {};
-    std::ifstream in(saveFile(slot), std::ios::binary);
-    std::string tag;
+    const auto file = saveFile(slot);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return {};
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 1024 * 1024)
+        return {};
+    std::ifstream in(file, std::ios::binary);
     std::string name;
-    int version = 0;
-    if (!(in >> tag >> version) || tag != "reluva-clue-save" || in.get() != '\n' || !saveio::getString(in, name))
+    if (!readSaveHeader(in, name))
         return {};
     return name.empty() ? "Game " + std::to_string(slot + 1) : name;
 }
@@ -738,36 +836,53 @@ std::string FrontEnd::savedName(int slot) const {
 Error FrontEnd::saveGame(int slot, const std::string &name) {
     if (!_play || savesFolder().empty())
         return Error::fail("nothing to save");
-    std::error_code ec;
-    std::filesystem::create_directories(savesFolder(), ec);
-    // Written whole beside it, then put in its place.
-    const std::filesystem::path file = saveFile(slot);
-    const std::filesystem::path part = file.string() + ".part";
-    {
-        std::ofstream out(part, std::ios::binary);
-        out << "reluva-clue-save 1\n";
-        saveio::putString(out, name);
-        out << '\n';
-        _play->save(out);
-        if (!out)
-            return Error::fail("couldn't write " + part.string());
-    }
-    std::filesystem::rename(part, file, ec);
-    return ec ? Error::fail("couldn't write " + file.string()) : Error::success();
+    if (slot < 0 || slot >= 8)
+        return Error::fail("invalid save slot");
+    const auto file = saveFile(slot);
+    std::ostringstream out;
+    out << "reluva-clue-save 1\n";
+    saveio::putString(out, name);
+    out << '\n';
+    _play->save(out);
+    if (!out)
+        return Error::fail("couldn't serialize saved game");
+    const auto bytes = out.str();
+    if (!replaceSaveFile(file, std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size())))
+        return Error::fail("couldn't write " + file.string());
+    return Error::success();
 }
 
 Error FrontEnd::loadGame(int slot) {
-    std::ifstream in(saveFile(slot), std::ios::binary);
-    std::string tag;
+    if (!_play || slot < 0 || slot >= 8 || savesFolder().empty())
+        return Error::fail("invalid save slot");
+    const auto file = saveFile(slot);
+    std::error_code ec;
+    if (!std::filesystem::is_regular_file(std::filesystem::symlink_status(file, ec)) || ec)
+        return Error::fail("saved game is unavailable");
+    const auto size = std::filesystem::file_size(file, ec);
+    if (ec || size == 0 || size > 1024 * 1024)
+        return Error::fail("invalid saved game size");
+    std::ifstream in(file, std::ios::binary);
     std::string name;
-    int version = 0;
-    if (!(in >> tag >> version) || tag != "reluva-clue-save" || version != 1 || in.get() != '\n' ||
-        !saveio::getString(in, name))
+    if (!readSaveHeader(in, name))
         return Error::fail("not a saved game");
     return _play->load(in);
 }
 
 void FrontEnd::handleEvent(const Event &ev) {
+    struct PausePolicy {
+        FrontEnd &front;
+        ~PausePolicy() {
+            front._sys.setFocusPauseAllowed(!front._net);
+            front._sys.setFrameLimitAllowed(!front._net);
+        }
+    } policy{*this};
+    if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+        _heldEvents.clear();
+        if (_play)
+            _play->handleEvent(ev);
+        return;
+    }
     if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseUp) {
         _mouseX = ev.mouseX;
         _mouseY = ev.mouseY;
@@ -782,7 +897,7 @@ void FrontEnd::handleEvent(const Event &ev) {
         return;
     }
     if (_at == Screen::kGame) {
-        if (ev.type == EventType::kKeyDown && ev.key == key::kEscape)
+        if (ev.type == EventType::kKeyDown && ev.key == key::kEscape && (!_play || !_play->editingNote()))
             go(Screen::kGameMenu);
         else if (_play)
             _play->handleEvent(ev);
@@ -791,7 +906,7 @@ void FrontEnd::handleEvent(const Event &ev) {
     if (overGame()) {
         if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
             if (_at == Screen::kSaveGame)
-                _sys.setTextInput(false);
+                setTextInput(false);
             go(_at == Screen::kGameMenu ? Screen::kGame : Screen::kGameMenu);
             return;
         }
@@ -1022,6 +1137,8 @@ void FrontEnd::drawCursor() {
 void FrontEnd::update(uint64_t nowMs) {
     _now = nowMs;
     netUpdate(); // the network's, whatever is on the screen
+    _sys.setFocusPauseAllowed(!_net);
+    _sys.setFrameLimitAllowed(!_net);
     if (_movie) {
         const double t = double(nowMs - _movieStart) / 1000.0;
         const bool soundOn = _mixer && _movieSound != audio::kNoSound && _mixer->isPlaying(_movieSound);
@@ -1101,6 +1218,7 @@ void FrontEnd::update(uint64_t nowMs) {
                         (_rulesReturn == Screen::kGameMenu && (_at == Screen::kRulesMenu || _at == Screen::kRules));
     if (_play && (_at == Screen::kGame || behind)) {
         _play->setLook(playLook());
+        _play->setInputActive(_at == Screen::kGame);
         _play->update(nowMs);
     }
     // Save as the game stands now (it goes on behind the menu).

@@ -47,24 +47,15 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   may warn that the release isn't supported, and never refuses it for
   that alone. Supporting one means adding it to `kVariants` once it's
   been checked.
-- **Copying from a CD or an installer** (*Import Game...*) is the
-  `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
-  If the same source offers multiple install languages, return a separate
-  plan for each language with the same engine, game ID, and platform
-  and a distinct language code. Put the default first. The launcher
-  shows a language selector when it receives two or more such plans.
-  Each plan should include the selected language's files and all shared
-  files needed to play.
-- **Settings.** A game's choices that depend on what's in its folder (an
-  expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
-  games, which each game can also set for itself (the engine's sound
-  volumes, say, or its developer options), are its `engineOptions`: the
-  launcher shows them under **Settings...** and with each game. The engine
-  reads every setting from `GameTarget::settings`, already merged.
-- **The settings every engine has** (`src/common/settings.h`): the display
-  ones are applied for it before `run()`; the master volume it applies to
-  its mixer itself:
-  `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+
+### Launcher integration checklist (every new game)
+
+Go through the [checklist](launcher-integration.md#checklist) in
+launcher-integration.md for each game, including one added to an engine
+that has others. It lists everything the launcher can do for a game, with
+what each needs from the engine, and that page explains each one. Some of
+it can wait until the game runs, but it all has to be done or explained
+before the game is finished.
 
 ## 3. Make it run
 
@@ -93,6 +84,7 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
     CMakeLists.txt
     <name>.cpp        the MetaEngine: registration, options, importing
     detection.cpp/.h  recognising the game's folders, if it's more than a table
+    metadata/         one factual INI record per supported game
     formats/          reading (and writing) the game's files
     game/             the game's logic and state: rules, AI, scripts, the world
     render/           drawing: models, scenes, sprites, effects, movies

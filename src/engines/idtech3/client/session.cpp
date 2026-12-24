@@ -5,6 +5,9 @@
 
 #include "audio/mixer.h"
 #include "common/log.h"
+#include "common/config.h"
+#include "common/native_binding_sync.h"
+#include "engines/idtech3/client/player_input.h"
 #include "common/settings.h"
 #include "common/zip.h"
 #include "engines/idtech3/client/menu_page.h"
@@ -43,6 +46,11 @@ Error Session::run() {
     const auto modSetting = _target.settings.find("mod");
     std::string mod =
         modSetting == _target.settings.end() ? std::string() : modFolderName(modSetting->second, _game.baseDir);
+    if (!_target.resumeSave.empty()) {
+        const auto saves = SpPlayPage::localSaves(_target);
+        if (std::none_of(saves.begin(), saves.end(), [&](const auto &save) { return save.id == _target.resumeSave; }))
+            return Error::fail("Requested Elite Force save is unavailable or incompatible");
+    }
     if (Error err = mountFiles(mod, skip, warnings))
         return err;
 
@@ -91,7 +99,59 @@ Error Session::run() {
         _shaders.load(_files, nullptr);
         return Error::success();
     };
+    ctx.actionSettings = _target.settings;
     startSettings(ctx);
+    // Opt in per target. Mods have separate native configuration and must
+    // not share a baseline with the unmodified game.
+    bool synchronizationBlocked = false;
+    auto synchronize = [&](bool entering) {
+        if (synchronizationBlocked)
+            return;
+        if (!_target.bindingConfig || !_target.bindingConfig->has(_target.target, "native_binding_sync") ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1" || !ctx.gameDir.empty() ||
+            _target.gameId != "stvef" || ctx.savePath.empty())
+            return;
+        class SavedNativeAdapter : public input::NativeBindingAdapter {
+        public:
+            SavedNativeAdapter(PageContext &context, input::BindingSnapshot order)
+                : _context(context), _order(std::move(order)) {}
+            input::BindingSnapshot readBindings() const override { return adapter().readBindings(); }
+            bool storageUnchanged() const override { return nativeConfigUnchanged(_context); }
+            bool canApplyBindings(const input::BindingSnapshot &expected,
+                                  const input::BindingSnapshot &changes) const override {
+                return adapter().canApplyBindings(expected, changes);
+            }
+            bool applyBindings(const input::BindingSnapshot &expected, const input::BindingSnapshot &changes) override {
+                const auto before = _context.bindings;
+                if (!adapter().applyBindings(expected, changes))
+                    return false;
+                if (saveConfig(_context))
+                    return true;
+                _context.bindings = before;
+                return false;
+            }
+
+        private:
+            NativeKeyBindingAdapter adapter() const {
+                NativeKeyBindingAdapter keys(_context.bindings);
+                keys.preferOrder(_order);
+                return keys;
+            }
+            PageContext &_context;
+            input::BindingSnapshot _order;
+        };
+        const auto actions = PlayerInput::inputActions();
+        SavedNativeAdapter native(
+            ctx, input::ConfigBindingAdapter(*_target.bindingConfig, _target.target, actions).readBindings());
+        if (!input::synchronizeNativeBindings(*_target.bindingConfig, _target.target, actions, native, entering,
+                                              synchronizationBlocked))
+            return;
+        ctx.actionSettings = _target.bindingConfig->settingsFor(_target.target);
+        input::ConfigBindingAdapter launcher(*_target.bindingConfig, _target.target, actions);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(ctx.actionSettings, launcher.readBaseline(invalid), native.readBindings());
+    };
+    synchronize(true);
     struct SaveConfig { // keeps settings changed while running, however it ends
         PageContext &ctx;
         ~SaveConfig() { saveConfig(ctx); }
@@ -105,12 +165,24 @@ Error Session::run() {
         std::string switchedFrom;
         if (Error err = runPages(ctx, resumePage, switchedFrom))
             return err;
-        if (switchedFrom.empty())
+        if (switchedFrom.empty()) {
+            if (saveConfig(ctx))
+                synchronize(false);
+            else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
+                     _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
+                _target.bindingConfig->setBindingSyncOutcome(
+                    _target.target, "Native configuration save failed; baseline not advanced.");
             return Error::success();
+        }
         // fs_game changed and vid_restart run: the files mounted again
         // for the mod (or none), its own settings, and the menus over.
         const std::string next = modFolderName(ctx.cvars.string("fs_game"), _game.baseDir);
-        saveConfig(ctx);
+        if (saveConfig(ctx))
+            synchronize(false);
+        else if (_target.bindingConfig && ctx.gameDir.empty() && _target.gameId == "stvef" &&
+                 _target.bindingConfig->get(_target.target, "native_binding_sync") == "1")
+            _target.bindingConfig->setBindingSyncOutcome(_target.target,
+                                                         "Native configuration save failed; baseline not advanced.");
         warnings.clear();
         if (Error err = mountFiles(next, skip, warnings))
             return err;
@@ -119,7 +191,9 @@ Error Session::run() {
         ctx.savePath = modSavePath(_target.savePath, next);
         ctx.cvars = CvarStore();
         ctx.bindings = KeyBindings();
+        ctx.actionSettings = _target.settings;
         startSettings(ctx);
+        synchronize(true);
         resumePage = switchedFrom;
     }
 }
@@ -158,6 +232,14 @@ void Session::startSettings(PageContext &ctx) {
     if (!ctx.gameDir.empty() && !std::filesystem::exists(own / "reluva.cfg"))
         ctx.savePath = ctx.homePath;
     loadConfig(ctx);
+    if (ctx.savePath != own) {
+        // Inherited base settings are not the mod's own file. The latter
+        // was absent when selected; a newly created file must not be overwritten.
+        ctx.configSnapshotPath = own / "reluva.cfg";
+        ctx.configSnapshotBytes.clear();
+        ctx.configSnapshotExists = false;
+        ctx.configSnapshotValid = !own.empty();
+    }
     ctx.savePath = own;
     ctx.cvars.create("fs_game", ctx.gameDir, CvarStore::kSystemInfo | CvarStore::kInit);
     ctx.cvars.set("fs_game", ctx.gameDir, true);
@@ -171,7 +253,9 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
     // player, Holomatch's menus and play).
     Pages pages;
     pages.push_back(nullptr); // the start, made once the rest are known
-    pages.push_back(std::make_unique<SpPlayPage>(ctx));
+    auto single = std::make_unique<SpPlayPage>(ctx);
+    auto *singlePlayer = single.get();
+    pages.push_back(std::move(single));
     pages.push_back(std::make_unique<MenuPage>(ctx));
     pages.push_back(std::make_unique<PlayPage>(ctx));
     const size_t gamePages = pages.size();
@@ -193,7 +277,32 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
     for (size_t i = 1; i < gamePages; ++i)
         if (!resume.empty() && pages[i]->name() == resume && pages[i]->count() > 0)
             page = i;
+    const bool directResume = !_target.resumeSave.empty();
+    if (directResume) {
+        if (singlePlayer->count() == 0)
+            return Error::fail("Single player is unavailable for the requested save");
+        page = 1;
+        singlePlayer->setResumeSave(std::move(_target.resumeSave));
+        _target.resumeSave.clear();
+    }
+    // Only the start screen and single-player page permit backend suspension.
+    // Holomatch menus may discover servers; gameplay may host or join them.
+    struct RestorePausePolicy {
+        System &sys;
+        ~RestorePausePolicy() {
+            sys.setFocusPauseAllowed(true);
+            sys.setFrameLimitAllowed(true);
+        }
+    } restorePause{_sys};
+    _sys.setFocusPauseAllowed(page <= 1);
+    _sys.setFrameLimitAllowed(page <= 1);
     pages[page]->activate();
+    if (directResume) {
+        if (Error err = singlePlayer->resumeError()) {
+            singlePlayer->deactivate();
+            return err;
+        }
+    }
     // Leaving a 3D page: its renderer goes, the framebuffer comes back.
     auto switchTo = [&](size_t next) -> Error {
         const bool was3D = pages[page]->uses3D();
@@ -204,6 +313,8 @@ Error Session::runPages(PageContext &ctx, const std::string &resume, std::string
         const size_t from = page;
         page = next;
         switched(from, page);
+        _sys.setFocusPauseAllowed(page <= 1);
+        _sys.setFrameLimitAllowed(page <= 1);
         pages[page]->activate();
         return Error::success();
     };

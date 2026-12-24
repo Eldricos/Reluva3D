@@ -11,10 +11,11 @@ tests build (`makeNfs2seInstall`, `makeNfs2seCd` in
 | Suite | What it checks |
 |---|---|
 | `nfs.unit.nfs2se` | NFS II's own formats on files built in the tests: a two-block track (vertices made absolute, the next block's included; levels and their second groups; meshes, placements, an obstacle and a placed sound; a polygon past its level, and a cut file, refused); a `.col` (a texture's picture, flags, turn, colour and animation; meshes and placements; a road point's edges, lanes and lane widths; told from NFS III's); an animation script (`.can`: its keys' offsets and turns, a cut file and part of a key refused); both kinds of sky and the lights (a short file refused); the software program's depth cueing (`TR00`'s curve giving the lights the game had in memory at their buckets, and a quad's bucket); the 3dfx program's fog by track and road point, `TR04`'s tunnels either way, and its sky's ring colours; the pictures' corners for each turn and mirror; a car model (the 6 bytes after an odd vertex count, a polygon's frames and picture; a vertex past its part, bytes left over, a cut file refused); the paint (the colours' file; HSV to RGB; which palette entries are paint; a palette entry recoloured below and above the threshold and whitened, other colours left; the program's paint tables read from a program built in the test, a car's run past the table and another program refused); a movie (two frames around its sound; one without sound; frames of two sizes, a cut file and no frames refused) |
+| `nfs.unit.controls` (its `nfs2se's config.dat` case) | The ten keys read from a `config.dat` built as the game wrote one, Shift Up changed from A to Q in its menu; a record not a key's; the install's stand-in giving the defaults; the actions' defaults, an arrow bound with its keypad twin; the save folder's copy found over the install's |
 | `nfs.unit.host` (its `windows` case) | The host's Windows as `nfs2sen.exe` needs it, called as the program would: a key given to the keyboard hook first, and dropped when the hook keeps it; drawing into a flipping pair's front surface shown at its Unlock; `joyGetNumDevs` |
 | `common.unit.mdec` (`tests/common/mdec.cpp`) | MDEC frames built in the test: the macroblocks' order down the columns, the DC's scale and the colours, an escaped AC term, and bad frames refused |
 | `nfs.unit.formats` (`shapes nfs2se`, and in `text table` and `music`) | A bank's palette entry given to its pictures without one, a picture's own 5:6:5 palette winning over it, 4-bit pictures' order; the front end's text records with their places; zero padding between music streams, and other bytes there refused |
-| `nfs.unit.detection` (its `nfs2se` cases) | The install and the CD recognised by the fallback table, the CD once though both its programs match, an install with only the 3dfx program, and not without the cars' data; the CD's copy found beside the install, by `cdpath`, and missing; the tracks (once each, from the install and the CD), the car models in `cardata.viv`, which folder each program is in, the string tables found, and the race's palette from the loose `hud.fsh` |
+| `nfs.unit.detection` (its `nfs2se` cases) | The install and the CD recognised by the fallback table, the CD once though both its programs match, an install with only the 3dfx program, and not without the cars' data; the CD's copy found beside the install, by `cdpath`, and missing; the tracks (once each, from the install and the CD), the car models in `cardata.viv`, which folder each program is in, the string tables found, and the race's palette from the loose `hud.fsh`; its folder refused as Need for Speed III's CD; its import (`nfs2se import`): the install and its upper-case CD in one folder, the install's spelling and `install.win` kept, the CD's `SETUP` left out, NFS III's CD refused, and the imported folder found as its own CD, with its tracks and both programs |
 
 ### The basic engine test
 
@@ -23,7 +24,11 @@ its record `tests/engines/nfs/data/engine-record-nfs2se.txt`: a small
 install and a CD's copy beside it, recognised and found; the viewer
 through its pages (Status, Textures with a pause picture in the HUD's
 palette, Strings with their places, Sounds, Music, Movies with a one-macroblock movie); the game, whose program is a
-stand-in, which says it can't start it; and the game without the CD's copy, which says where to put it.
+stand-in, which says it can't start it; and the game without the CD's
+copy, which says where to put it, and which the launcher won't add
+(Discs Needed) but with `cdpath=` naming where the copy went. Its
+`verify game files` case checks Verify Game Files on the small install:
+whole, then without `nfs2sen.exe` and with its `cardata.viv` damaged.
 
 ### The game-files test
 
@@ -94,6 +99,10 @@ What a person has to check, by hand or on real machines:
 - **DirectPlay** on a real Windows install: the program has DirectPlay's
   names, but offered only IPX on the host, which has no DirectPlay
   ([systems/network.md](systems/network.md#open-questions)).
+- **The launcher's keys in play:** a key set in *Game Controls* sent as
+  the game's, with the defaults and after a change in the game's
+  *setup*; and split screen with them
+  ([A playthrough by hand](#a-playthrough-by-hand)).
 - **Other releases** than the US CD: not checked
   ([README.md](README.md#releases)).
 - **macOS:** Reluva plays on it
@@ -102,8 +111,9 @@ What a person has to check, by hand or on real machines:
 
 ## A playthrough by hand
 
-1. Add the install in the launcher, with a copy of the CD beside it: it's
-   found as "Need for Speed II SE".
+1. Add the install in the launcher alone: *Discs Needed* says its tracks
+   are on the CD, and *Add Disc...* with the CD's copy imports both. Add
+   it again with the copy beside it: it's found as "Need for Speed II SE".
 2. Start it: the EA logo and the title movie (Enter skips it), then the
    main menu. Up and Down move along it, every press; the mouse moves its
    cursor. RACE starts a race at Proving Grounds: Up accelerates.
@@ -123,11 +133,18 @@ What a person has to check, by hand or on real machines:
    road. The Cars page: each model, L through its levels. The Movies
    page: each movie (Up/Down) with its sound in step, Left/Right 5
    seconds.
+6. In *Game Controls*, set Shift Up (*Keyboard*) to W and start a race:
+   W shifts up, and A, the game's own, no longer does. In the game's
+   *options*, *controls*, *setup*, set Shift Up to Q, leave the game and
+   start it again: W shifts up still, and Q doesn't. Bound to a
+   controller's button, Shift Up shifts up while it's pressed. *Manual and Documents* opens the
+   readme and the licence.
 
 ## Last checked
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | US CD and an install from it | Linux | On the host (`-keysfile`): Shift Up set to Q in the game's *setup*, the game left by *exit*; the `config.dat` it wrote (684 bytes, Shift Up's record changed), the install's own `nfs2` alone till then; the load/save menu's tournaments and replays ([systems/host.md](systems/host.md#controls-and-what-it-saves)) |
 | 28 November 2026 | US CD and an install from it | Windows 10 | `nfs.nfs2se.gamedata` passed, its records as in the repository (the DirectX key, file reads taking a disk's time, the road driver's latest) |
 | November 2026 | US CD and an install from it | Linux | The host delivering input before the main thread's functions only: 63 Downs and Enter on two copies on the real clock, none lost (4 of 64 before); late connects on the serial link, 15-25 s apart, all to the lobby with the copies started 3 s apart; a software and a 3dfx copy linked and racing; the game-files host records made again ([research/network-play.md](research/network-play.md)) |
 | November 2026 | US CD and an install from it | Linux | Two copies on the serial link, both driven (`-roaddrive`): Proving Grounds, 4 laps, to the race summary, the same on both; again with `-netdrop 10`; one copy killed mid-race (the other's race *aborted*); two copies of the 3dfx program linked and racing ([research/network-play.md](research/network-play.md)) |

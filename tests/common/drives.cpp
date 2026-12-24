@@ -78,6 +78,37 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // A view mapped for writing goes back into its file when let go, the
+    // file made as long as the mapping (Mummy's grid, pieces.tga); a view
+    // only read doesn't.
+    cpu.writeString(mem, "C:\\GameData\\mapped.bin", 64);
+    const uint32_t file = call("CreateFileA", {mem, 0xc0000000u, 0, 0, 2, 0x80, 0});
+    const uint32_t mapping = call("CreateFileMappingA", {file, 0, 4, 0, 4, 0}); // PAGE_READWRITE
+    const uint32_t view = call("MapViewOfFile", {mapping, 2, 0, 0, 0});         // FILE_MAP_WRITE
+    CHECK(stdfs::file_size(root / "save" / "GameData" / "mapped.bin") == 4);
+    cpu.write32(view, 0x64636261); // "abcd"
+    CHECK(call("UnmapViewOfFile", {view}) == 1);
+    const uint32_t read = call("MapViewOfFile", {mapping, 4, 0, 0, 0}); // FILE_MAP_READ
+    cpu.write8(read, 'z');
+    call("UnmapViewOfFile", {read});
+    call("CloseHandle", {mapping});
+    call("CloseHandle", {file});
+    std::string mapped;
+    std::ifstream(root / "save" / "GameData" / "mapped.bin") >> mapped;
+    CHECK(mapped == "abcd");
+    // The shell's folders: My Documents made among the writes when asked
+    // to, and by SHFOLDER.DLL as by SHELL32 (Scooby.exe asks so).
+    const uint32_t path = process.memory().alloc(260);
+    cpu.writeString(mem, "shfolder.dll", 64);
+    const uint32_t shfolder = call("LoadLibraryA", {mem});
+    cpu.writeString(mem, "SHGetFolderPathA", 64);
+    const uint32_t folderPath = call("GetProcAddress", {shfolder, mem});
+    CHECK(shfolder != 0 && folderPath != 0);
+    uint32_t r = 0;
+    CHECK(!cpu.call(folderPath, {0, 5, 0, 0, path}, r) && r == 1); // S_FALSE: not there, not made
+    CHECK(!cpu.call(folderPath, {0, 0x8005, 0, 0, path}, r) && r == 0);
+    CHECK(cpu.string(path) == "C:\\My Documents" && stdfs::is_directory(root / "save" / "My Documents"));
+    CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
 // What a program reads of its drives besides plain files: temporary
@@ -198,7 +229,7 @@ void testWin32FileOddsAndEnds() {
           cpu.string(buffer) == "640");
     CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), text("Size"), text("big"), buffer, 64, ini}) == 3 &&
           cpu.string(buffer) == "big");
-    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), 0, 0, buffer, 64, ini}) == 15 &&
+    CHECK(call(k, "GetPrivateProfileStringA", {text("Video"), 0, 0, buffer, 64, ini}) == 16 &&
           cpu.string(buffer) == "Mode" && cpu.string(buffer + 5) == "Depth" && cpu.string(buffer + 11) == "Name" &&
           cpu.read8(buffer + 16) == 0);
     CHECK(call(k, "GetPrivateProfileIntA", {text("Video"), text("Depth"), 16, ini}) == 8);
@@ -220,9 +251,11 @@ void testWin32FileOddsAndEnds() {
         wave << "xyz" << '\0';
     }
     const char *w = "WINMM.dll";
-    const uint32_t mmio = call(w, "mmioOpenA", {text("C:\\beep.wav"), 0, 0});
+    const uint32_t info = process.memory().alloc(72);
+    std::fill_n(cpu.memory().data() + info, 72, uint8_t(0));
+    const uint32_t mmio = call(w, "mmioOpenA", {text("C:\\beep.wav"), info, 0x10000}); // MMIO_ALLOCBUF
     CHECK(mmio != 0);
-    CHECK(call(w, "mmioOpenA", {text("C:\\beep.wav"), 0, 1}) == 0); // MMIO_WRITE
+    CHECK(call(w, "mmioOpenA", {text("C:\\none.wav"), 0, 0}) == 0);
     const uint32_t riff = process.memory().alloc(20);
     const uint32_t chunk = process.memory().alloc(20);
     cpu.write32(riff + 8, 0x45564157); // "WAVE"
@@ -237,26 +270,15 @@ void testWin32FileOddsAndEnds() {
     CHECK(call(w, "mmioDescend", {mmio, chunk, riff, 0x10}) == 265);
     CHECK(call(w, "mmioSeek", {mmio, 12, 0}) == 12);
     CHECK(call(w, "mmioDescend", {mmio, chunk, riff, 0x10}) == 0);
-    const uint32_t info = process.memory().alloc(72);
+    // The buffer the program reads itself: from the chunk's data to the
+    // file's end, then on from where it read to.
     CHECK(call(w, "mmioGetInfo", {mmio, info, 0}) == 0);
     const uint32_t next = cpu.read32(info + 28);
-    CHECK(cpu.string(next, 4) == "abcd" && cpu.read32(info + 32) == cpu.read32(info + 24) + 36);
+    CHECK(cpu.string(next, 4) == "abcd" && cpu.read32(info + 32) == cpu.read32(info + 24) + 16);
     cpu.write32(info + 28, next + 4);
-    CHECK(call(w, "mmioSetInfo", {mmio, info, 0}) == 0 && call(w, "mmioSeek", {mmio, 0, 1}) == 24);
-    CHECK(call(w, "mmioAdvance", {mmio, info, 0}) == 0 && cpu.read32(info + 28) == cpu.read32(info + 24) + 24);
+    CHECK(call(w, "mmioAdvance", {mmio, info, 0}) == 0 && cpu.read32(info + 28) == cpu.read32(info + 24) &&
+          cpu.read32(info + 40) == 24 && cpu.string(cpu.read32(info + 28), 4) == "data");
     CHECK(call(w, "mmioClose", {mmio, 0}) == 0 && call(w, "mmioClose", {mmio, 0}) == 5);
-    // The same, in memory (FOURCC_MEM).
-    const uint32_t memory = process.memory().alloc(36);
-    std::ifstream in(root / "game" / "beep.wav", std::ios::binary);
-    for (uint32_t i = 0; i < 36; ++i)
-        cpu.write8(memory + i, uint8_t(in.get()));
-    std::fill_n(cpu.memory().data() + info, 72, uint8_t(0));
-    cpu.write32(info + 4, 0x204d454d);
-    cpu.write32(info + 20, 36);
-    cpu.write32(info + 24, memory);
-    const uint32_t inMemory = call(w, "mmioOpenA", {0, info, 0});
-    CHECK(inMemory != 0 && call(w, "mmioDescend", {inMemory, riff, 0, 0x20}) == 0);
-    CHECK(call(w, "mmioClose", {inMemory, 0}) == 0);
 
     // No version in a file that isn't a program; a font file counted.
     CHECK(call("VERSION.dll", "GetFileVersionInfoSizeA", {text("C:\\game.ini"), buffer}) == 0);

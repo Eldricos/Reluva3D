@@ -55,8 +55,9 @@ hardware.
 
 - **The intro movie** (`lmiintro.avi`) only plays if it has been copied
   from the CD into the install folder (the installer leaves it on the
-  CD). A key or click skips it, as in the original; its very last frame
-  isn't shown.
+  CD). Without it, the launcher shows it as *Missing Content* in the
+  game's details, with how to add it. A key or click skips it, as in the
+  original; its very last frame isn't shown.
 - **Quitting Reluva** while the game runs (closing the window, Ctrl+F5)
   asks first, and doesn't save: the game itself saves only through Exit
   Game and as an Adventure moves on, as it does on Windows.

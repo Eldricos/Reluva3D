@@ -10,6 +10,7 @@
 #include "engines/botf/formats/save_game.h"
 #include "engines/botf/formats/snd_archive.h"
 #include "engines/botf/game_files.h"
+#include "engines/registry.h"
 #include "image/image.h"
 
 #include "tests/engines/botf/unit/helpers.h"
@@ -314,6 +315,25 @@ void testGameFiles(const std::filesystem::path &tmp) {
     CHECK(plain.find("music.snd").has_value());
 }
 
+// A minimum install leaves the music and movies on the CD: missing until
+// they're copied in, or Stbof.ini's CDPATH names a copy of the CD.
+void testMissingContent(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("botf");
+    if (!engine)
+        return reluva::test::fail("botf isn't registered");
+    const auto game = tmp / "game";
+    writeFile(game / "trek.exe", {1});
+    const std::string none = engine->missingContent("botf", game);
+    CHECK(none.find("music and movies") != std::string::npos && none.find("ENGLISH folder") != std::string::npos);
+    writeFile(game / "ENGLISH" / "OPEN.AVI", {2});
+    CHECK(engine->missingContent("botf", game).find("Its music is") != std::string::npos);
+    const auto cd = tmp / "cd";
+    writeFile(cd / "music.snd", {3});
+    const std::string text = "CDPATH=" + cd.generic_string() + "\r\n";
+    writeFile(game / "Stbof.ini", Bytes(text.begin(), text.end()));
+    CHECK(engine->missingContent("botf", game).empty());
+}
+
 void testStbofIniWritten() {
     // As the game left it after a game: setting the values it holds changes
     // nothing, byte for byte.
@@ -353,5 +373,6 @@ static const reluva::test::Suite
                {"saved games", [](const std::filesystem::path &tmp) { testSaveSummary(tmp); }},
                {"snd", [](const std::filesystem::path &tmp) { testSnd(tmp); }},
                {"game files", [](const std::filesystem::path &tmp) { testGameFiles(tmp); }},
+               {"missing content", testMissingContent},
                {"Stbof.ini written", [](const std::filesystem::path &) { testStbofIniWritten(); }},
            });

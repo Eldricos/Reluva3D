@@ -157,6 +157,16 @@ struct FindObject : KernelObject {
 
 struct MappingObject : KernelObject {
     std::vector<uint8_t> data;
+    // The file a writable mapping writes back to; none for one read only or in memory.
+    std::shared_ptr<FileObject> file;
+};
+
+// A view of a mapping, written back to its file when it's let go.
+struct MappedView {
+    std::shared_ptr<MappingObject> mapping;
+    uint32_t offset = 0;
+    uint32_t bytes = 0;
+    bool write = false; // FILE_MAP_WRITE asked for, on a mapping that allows it
 };
 
 // "*.viv" and "tr0?.frd" against a name, ignoring case.
@@ -906,6 +916,28 @@ void Win32Process::addDriveStandIns() {
             c.write32(c.arg(3), c.arg(2) + uint32_t(full.rfind('\\') + 1));
         return uint32_t(full.size());
     });
+    // GetShortPathNameA(long, short, size): the drives keep no short names, so
+    // the path is its own, as Windows gives where 8.3 names are off.
+    stdcall(k, "GetShortPathNameA", 3, [this](Cpu &c) {
+        const std::string path = c.string(c.arg(0));
+        std::error_code ec;
+        if (!stdfs::exists(hostPath(drivePath(path), false), ec)) {
+            _lastError = kErrorFileNotFound;
+            return 0u;
+        }
+        if (c.arg(2) <= path.size())
+            return uint32_t(path.size() + 1);
+        c.writeString(c.arg(1), path, c.arg(2));
+        return uint32_t(path.size());
+    });
+    // GetTempPathA(size, buffer): a folder on C: that writes go to.
+    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
+        constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
+        if (c.arg(0) <= kTemp.size())
+            return uint32_t(kTemp.size() + 1);
+        c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
+        return uint32_t(kTemp.size());
+    });
     stdcall(k, "GetWindowsDirectoryA", 2, [](Cpu &c) {
         c.writeString(c.arg(0), "C:\\WINDOWS", c.arg(1));
         return 10u;
@@ -913,14 +945,6 @@ void Win32Process::addDriveStandIns() {
     stdcall(k, "GetSystemDirectoryA", 2, [](Cpu &c) {
         c.writeString(c.arg(0), "C:\\WINDOWS\\SYSTEM", c.arg(1));
         return 17u;
-    });
-    // GetTempPathA(size, buffer): the length without its nul, or the size needed.
-    stdcall(k, "GetTempPathA", 2, [](Cpu &c) {
-        constexpr std::string_view kTemp = "C:\\WINDOWS\\TEMP\\";
-        if (c.arg(0) <= kTemp.size())
-            return uint32_t(kTemp.size() + 1);
-        c.writeString(c.arg(1), std::string(kTemp), c.arg(0));
-        return uint32_t(kTemp.size());
     });
     // GetTempFileNameA(folder, prefix, unique, buffer): with unique 0 the
     // first free number's file is made, empty, as Windows makes it.
@@ -957,6 +981,44 @@ void Win32Process::addDriveStandIns() {
         c.writeString(c.arg(3), name, 260);
         return unique;
     });
+    // SHGetFolderPathA(window, csidl, token, flags, path): the shell's
+    // folders, as on a Windows 98 machine with one user. A program may ask
+    // SHFOLDER.DLL for it by name, as Scooby.exe does for its saves
+    // (0x42a550), so it's there as well as in SHELL32.
+    auto folderPath = [this, writable](Cpu &c) -> uint32_t {
+        const uint32_t create = 0x8000; // CSIDL_FLAG_CREATE
+        std::string folder;
+        switch (c.arg(1) & 0xff) {
+        case 0x05: // CSIDL_PERSONAL
+            folder = "C:\\My Documents";
+            break;
+        case 0x1a: // CSIDL_APPDATA
+        case 0x1c: // CSIDL_LOCAL_APPDATA
+        case 0x23: // CSIDL_COMMON_APPDATA
+            folder = "C:\\WINDOWS\\Application Data";
+            break;
+        case 0x24: // CSIDL_WINDOWS
+            folder = "C:\\WINDOWS";
+            break;
+        case 0x25: // CSIDL_SYSTEM
+            folder = "C:\\WINDOWS\\SYSTEM";
+            break;
+        case 0x26: // CSIDL_PROGRAM_FILES
+            folder = "C:\\Program Files";
+            break;
+        default:
+            return 0x80070057u; // E_INVALIDARG
+        }
+        std::error_code ec;
+        if (!stdfs::is_directory(hostPath(folder, false), ec)) {
+            if (!(c.arg(1) & create) || !writable(folder) || !stdfs::create_directories(hostPath(folder, true), ec))
+                return 1u; // S_FALSE: the folder isn't there
+        }
+        c.writeString(c.arg(4), folder, 260); // MAX_PATH: the buffer's size, by the call's rules
+        return 0u;
+    };
+    stdcall("SHELL32.dll", "SHGetFolderPathA", 5, folderPath);
+    stdcall("SHFOLDER.DLL", "SHGetFolderPathA", 5, std::move(folderPath));
     stdcall(k, "GetLogicalDrives", 0, [this](Cpu &) {
         uint32_t mask = 0;
         for (const Drive &d : _drives)
@@ -1024,11 +1086,15 @@ void Win32Process::addDriveStandIns() {
         return 1u;
     });
 
-    // File mappings, read as a copy: CreateFileMappingA(file, security,
-    // protect, sizeHigh, sizeLow, name), MapViewOfFile(mapping, access,
-    // offsetHigh, offsetLow, bytes).
+    // File mappings: CreateFileMappingA(file, security, protect, sizeHigh,
+    // sizeLow, name), MapViewOfFile(mapping, access, offsetHigh, offsetLow,
+    // bytes). A view is a copy of the bytes, put back into the file when
+    // it's flushed or let go if it was mapped for writing: a game that
+    // writes a picture through a view reads it back as a file.
+    auto views = std::make_shared<std::map<uint32_t, MappedView>>();
     stdcall(k, "CreateFileMappingA", 6, [this](Cpu &c) -> uint32_t {
         auto m = std::make_shared<MappingObject>();
+        const uint32_t protect = c.arg(2) & 0xff;
         if (auto f = object<FileObject>(c.arg(0))) {
             const long at = std::ftell(f->file);
             std::fseek(f->file, 0, SEEK_END);
@@ -1036,14 +1102,32 @@ void Win32Process::addDriveStandIns() {
             std::fseek(f->file, 0, SEEK_SET);
             m->data.resize(std::fread(m->data.data(), 1, m->data.size(), f->file));
             std::fseek(f->file, at, SEEK_SET);
+            // PAGE_READWRITE and PAGE_EXECUTE_READWRITE; a copy on write never reaches the file.
+            if (protect == 0x04 || protect == 0x40) {
+                if (!f->writable()) {
+                    _lastError = kAccessDenied;
+                    return 0u;
+                }
+                m->file = f;
+            }
         } else {
             m->data.resize(c.arg(4)); // memory only (a handle of -1)
         }
-        if (c.arg(4) > m->data.size())
+        if (c.arg(4) > m->data.size()) {
+            const size_t had = m->data.size();
             m->data.resize(c.arg(4));
+            // Windows makes the file as long as a writable mapping of it.
+            if (m->file) {
+                const long at = std::ftell(m->file->file);
+                std::fseek(m->file->file, long(had), SEEK_SET);
+                std::fwrite(m->data.data() + had, 1, m->data.size() - had, m->file->file);
+                std::fflush(m->file->file);
+                std::fseek(m->file->file, at, SEEK_SET);
+            }
+        }
         return addHandle(m);
     });
-    auto mapView = [this](Cpu &c) -> uint32_t {
+    auto mapView = [this, views](Cpu &c) -> uint32_t {
         auto m = object<MappingObject>(c.arg(0));
         if (!m)
             return 0u;
@@ -1057,12 +1141,41 @@ void Win32Process::addDriveStandIns() {
             std::memcpy(c.memory().data() + p, m->data.data() + offset, n);
             if (fileRead && n)
                 fileRead(uint32_t(n));
+            // FILE_MAP_WRITE, which FILE_MAP_ALL_ACCESS has too.
+            (*views)[p] = {m, offset, uint32_t(n), m->file && (c.arg(1) & 2)};
         }
         return p;
     };
+    auto writeBack = [](Cpu &c, uint32_t at, const MappedView &v) {
+        if (!v.write || !v.bytes)
+            return;
+        std::memcpy(v.mapping->data.data() + v.offset, c.memory().data() + at, v.bytes);
+        std::FILE *file = v.mapping->file->file;
+        const long was = std::ftell(file);
+        std::fseek(file, long(v.offset), SEEK_SET);
+        std::fwrite(v.mapping->data.data() + v.offset, 1, v.bytes, file);
+        std::fflush(file);
+        std::fseek(file, was, SEEK_SET);
+    };
     stdcall(k, "MapViewOfFile", 5, mapView);
     addMappingLookups(mapView);
-    stdcall(k, "UnmapViewOfFile", 1, [this](Cpu &c) {
+    // FlushViewOfFile(address, bytes): the whole view, whatever part is asked for.
+    stdcall(k, "FlushViewOfFile", 2, [views, writeBack](Cpu &c) {
+        auto it = views->upper_bound(c.arg(0));
+        if (it == views->begin())
+            return 0u;
+        --it;
+        if (c.arg(0) >= it->first + std::max(it->second.bytes, 1u))
+            return 0u;
+        writeBack(c, it->first, it->second);
+        return 1u;
+    });
+    stdcall(k, "UnmapViewOfFile", 1, [this, views, writeBack](Cpu &c) {
+        auto it = views->find(c.arg(0));
+        if (it != views->end()) {
+            writeBack(c, it->first, it->second);
+            views->erase(it);
+        }
         _arena->free(c.arg(0));
         return 1u;
     });

@@ -17,6 +17,7 @@ add_library(reluva_emulation STATIC
     x86/format.cpp
     x86/fpu.cpp
     x86/jit.cpp
+    x86/mciwnd.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
     x86/msvcrt.cpp
@@ -51,5 +52,5 @@ add_library(reluva_emulation STATIC
     x86/opengl/opengl_x86.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/) and the OpenGL
 # stand-in's context (src/graphics/opengl/), which x86/glide/ and x86/opengl/
-# serve to programs.
-target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics PRIVATE reluva_warnings)
+# serve to programs; video: the AVI decoder MCIWnd's movies play through.
+target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings)

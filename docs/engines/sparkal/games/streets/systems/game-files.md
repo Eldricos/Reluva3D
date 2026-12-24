@@ -118,7 +118,7 @@ no CD to run:
 | The CD's data folders | By the names the program gives them, in lower case (`bmp/`, `cities/`, `fonts/`, `games/`, `geo/`, `help/`, `scenarios/`, `smk/`, `sound/`, `weapons/`, `x/`); what's inside as the CD spells it |
 
 A source may be the CD (or a copy of it), an install, or a folder with
-both side by side; *Add CD or installed game...* adds the other. Where
+both side by side; *Add CD or Installed Game...* adds the other. Where
 both have a file (in any case), the install's is copied, as it may be
 the player's own: their careers, their cities. The import's notes say
 what's still missing: the program, the CD's data, or any of its models

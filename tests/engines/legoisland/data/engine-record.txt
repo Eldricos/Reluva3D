@@ -9,16 +9,16 @@ import.game: legoisland LEGO Island (unknown release)
 import.files: 5 68 6db3f0bf725e7dbc
 import.note: From the CD's LEGO\SCRIPTS folder, not found: ACT2/ACT2MAIN.SI, ACT3/ACT3.SI, BUILD/COPTER.SI, BUILD/DUNECAR.SI, .... The CD's copy may be incomplete, or another release's.
 options: 10
-options.turning: Turning | time By time | frame By frame, as the original (20 frames a second to match)
-options.framerate: Frame rate | 60 60 a second | 20 20 a second | 30 30 a second | 15 15 a second | 0 As many as it draws
-options.drawing: 3D drawn by | gpu The GPU | processor The processor
-options.device: 3D device | hardware Hardware | software Software (RGB Emulation)
-options.islandquality: Island model quality | 2 High | 1 Fast | 0 Lowest
-options.islandtexture: Island texture quality | 1 High | 0 Fast
+options.turning: Turning | time By Time | frame By Frame, as the Original (20 Frames a Second to Match)
+options.framerate: Frame Rate | 60 60 a Second | 20 20 a Second | 30 30 a Second | 15 15 a Second | 0 As Many as It Draws
+options.drawing: 3D Drawn By | gpu The GPU | processor The Processor
+options.device: 3D Device | hardware Hardware | software Software (RGB Emulation)
+options.islandquality: Island Model Quality | 2 High | 1 Fast | 0 Lowest
+options.islandtexture: Island Texture Quality | 1 High | 0 Fast
 options.music: Music [on]
-options.sound3d: 3D sound [on]
-options.drawcursor: The game's own cursor [off]
-options.usejoystick: Use a joystick [off]
+options.sound3d: 3D Sound [on]
+options.drawcursor: The Game's Own Cursor [off]
+options.usejoystick: Use a Joystick [off]
 settings.unset: 60 time - gpu
 settings.defaults: 60 time - gpu, 3D Device ID=0 0x84e63de0 0x11cf46aa 0x00006f81 0x6e1520c0, 3D Device Name=Direct3D HAL, Island Quality=2, Island Texture=1, Music=YES, 3DSound=YES, Draw Cursor=NO
 settings.original: 20 frame -

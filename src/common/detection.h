@@ -104,18 +104,28 @@ struct ImportPlan {
         // the track's image file), and the file's first sector there.
         std::optional<IsoTrack> disc;
         uint32_t discSector = 0;
+        // When it was unpacked already, from a small installer: its bytes.
+        std::shared_ptr<const std::vector<uint8_t>> contents;
     };
     std::vector<File> files;
     // The cabinet files are taken out of (a game's CDs'), when there is
     // one: kept while the plan waits for its other volumes, too.
     std::shared_ptr<const InstallShieldCabinet> cabinet;
     std::vector<std::string> notes;
+    /**
+     * Plans sharing a non-empty group are offered as each other's languages
+     * though their game IDs differ: one game sold under another name in
+     * another country (Clue and Cluedo, from one CD).
+     */
+    std::string languageGroup;
+    /** Why the game couldn't be played if it were imported now (its CDs not added yet, say); empty when it could. */
+    std::string incomplete;
     // What else the person importing may add (MetaEngine::addToImport): a
     // patch's installer, and a folder (an expansion's CD, say), with how the
     // launcher offers them; an empty label offers none.
-    std::string addPatchLabel = "Add patch...";
+    std::string addPatchLabel = "Add Patch...";
     std::string addPatchTooltip = "Apply the game's patch (its installer, e.g. eliteforcepatch1_2.exe) as it's copied";
-    std::string addFolderLabel = "Add expansion...";
+    std::string addFolderLabel = "Add Expansion...";
     std::string addFolderTooltip = "Copy an expansion too, from its CD (or a folder it was installed to)";
     /** The bytes the files come to, for the import's progress. */
     uint64_t totalBytes() const {
@@ -130,13 +140,36 @@ struct ImportPlan {
  * Copies a plan's files into `dest` (made if needed), each first to a
  * ".part" file renamed when whole, so an import stopped halfway leaves no
  * file cut short. `progress` is told the bytes copied so far and the total,
- * often; returning false stops the import (what was copied stays). Fails
- * on the first file that can't be read or written.
+ * often; returning false stops the import. A file it writes over (a
+ * patch's) is set aside until the whole plan has worked: a failure or a
+ * stop puts every one back and removes the files it added, so a game is
+ * never left half patched. Fails on the first file that can't be read or
+ * written, and on a plan naming a file outside `dest`.
  */
 Error runImport(const ImportPlan &plan, const std::filesystem::path &dest,
                 const std::function<bool(uint64_t done, uint64_t total)> &progress);
 
-/** Plan indices for distinct languages of the first game's platform, or empty for a single language. */
+/**
+ * Adds every file under `from` to `plan`, at `to` (a folder in the import,
+ * '/' between its parts; empty for the top) and the file's path below
+ * `from`, with a CD's ";1" versions left off. Each folder takes the
+ * spelling the plan has for it already, case aside, so a CD's GAMEDATA
+ * joins an install's GameData rather than making a second folder where
+ * names have case. A file the plan has already, case aside, is left as it
+ * is, and so is everything in a folder directly in `from` named in `skip`
+ * (an installer's own, say). Files are taken in name order.
+ * @param take when given, which files to take, by their paths below `from`.
+ * @return how many files were added.
+ */
+size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, const std::string &to = {},
+                         const std::vector<std::string> &skip = {},
+                         const std::function<bool(const std::string &relative)> &take = {});
+
+/**
+ * Plan indices for distinct languages of the first game's platform, or empty
+ * for a single language. A plan is the first game's when its game ID is, or
+ * when both share a languageGroup.
+ */
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans);
 
 /** Every variant in `table` whose files all match inside `dir` (a variant without files never does). */

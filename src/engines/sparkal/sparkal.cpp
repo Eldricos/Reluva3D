@@ -319,7 +319,7 @@ public:
             addPartToImport(plan, part);
         noteImport(plan);
         plan.addPatchLabel.clear(); // no patch for it is known yet
-        plan.addFolderLabel = "Add CD or installed game...";
+        plan.addFolderLabel = "Add CD or Installed Game...";
         plan.addFolderTooltip = "Copy the game's CD too (or a copy of it), or the game as its installer left it";
         return {plan};
     }

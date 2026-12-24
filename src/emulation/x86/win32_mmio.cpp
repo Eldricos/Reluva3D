@@ -1,226 +1,259 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// WINMM's buffered file I/O (mmio), as Microsoft documents it: a file
-// read, or memory (FOURCC_MEM), walked by RIFF chunks. A file is read
-// whole into a buffer in the program's memory when it's opened, so the
-// direct-buffer calls (mmioGetInfo, mmioAdvance, mmioSetInfo) hand out
-// that buffer; files are only read.
+// WINMM's multimedia file I/O (mmio), as Microsoft documents it: files of
+// RIFF chunks read by name, with the buffer a program may read straight
+// from (mmioGetInfo, mmioAdvance, mmioSetInfo). Files are only read.
 
 #include "emulation/x86/win32.h"
 
 #include <cstring>
-#include <fstream>
-#include <iterator>
+#include <map>
+#include <memory>
+#include <string>
 #include <vector>
 
 namespace reluva::x86 {
 
 namespace {
 
-constexpr uint32_t kMemory = 0x204d454d;             // FOURCC_MEM, "MEM "
-constexpr uint32_t kRiff = 0x46464952;               // "RIFF"
-constexpr uint32_t kList = 0x5453494c;               // "LIST"
-constexpr uint32_t kCannotSeek = 264;                // MMIOERR_CANNOTSEEK
-constexpr uint32_t kChunkNotFound = 265;             // MMIOERR_CHUNKNOTFOUND
-constexpr uint32_t kCannotOpen = 257;                // MMIOERR_CANNOTOPEN
-constexpr uint32_t kInvalidHandle = 5;               // MMSYSERR_INVALHANDLE
-constexpr uint32_t kFindChunk = 0x10;                // MMIO_FINDCHUNK
-constexpr uint32_t kFindRiff = 0x20;                 // MMIO_FINDRIFF
-constexpr uint32_t kFindList = 0x40;                 // MMIO_FINDLIST
-constexpr uint32_t kDirty = 0x10000000;              // MMIO_DIRTY
-constexpr uint32_t kInfoSize = 72;                   // MMIOINFO
-constexpr uint32_t kWriteModes = 0x1 | 0x2;          // MMIO_WRITE, MMIO_READWRITE
-constexpr uint32_t kCreateOrDelete = 0x1000 | 0x200; // MMIO_CREATE, MMIO_DELETE
+constexpr uint32_t kCannotOpen = 257;    // MMIOERR_CANNOTOPEN
+constexpr uint32_t kChunkNotFound = 265; // MMIOERR_CHUNKNOTFOUND
+constexpr uint32_t kCannotRead = 259;    // MMIOERR_CANNOTREAD
+constexpr uint32_t kCannotSeek = 261;    // MMIOERR_CANNOTSEEK
+constexpr uint32_t kInvalidHandle = 5;   // MMSYSERR_INVALHANDLE
+constexpr uint32_t kAllocBuffer = 0x10000;
+constexpr uint32_t kFindChunk = 0x10;
+constexpr uint32_t kFindRiff = 0x20;
+constexpr uint32_t kFindList = 0x40;
+constexpr uint32_t kRiff = 0x46464952; // "RIFF"
+constexpr uint32_t kList = 0x5453494c; // "LIST"
+constexpr uint32_t kDefaultBuffer = 8192;
 
-struct MmioFile : KernelObject {
-    uint32_t buffer = 0; // the file's bytes, in the program's memory
-    uint32_t size = 0;
-    uint32_t at = 0;    // the read position
-    bool owned = false; // the buffer is ours to free (not FOURCC_MEM's)
+// MMIOINFO's fields, by offset.
+constexpr uint32_t kInfoBufferSize = 20;
+constexpr uint32_t kInfoBuffer = 24;
+constexpr uint32_t kInfoNext = 28;
+constexpr uint32_t kInfoEndRead = 32;
+constexpr uint32_t kInfoEndWrite = 36;
+constexpr uint32_t kInfoBufferOffset = 40;
+constexpr uint32_t kInfoDiskOffset = 44;
+constexpr uint32_t kInfoHandle = 64;
+constexpr uint32_t kInfoSize = 72;
+
+// One open file: the process's handle, the place reads go on from, and the
+// buffer in the program's memory, if it has one.
+struct MmioFile {
+    uint32_t file = 0;
+    uint32_t buffer = 0;
+    uint32_t bufferSize = 0;
+    uint32_t bufferOffset = 0; // the file's offset of the buffer's first byte
+    uint32_t filled = 0;       // bytes read into the buffer
+    uint32_t next = 0;         // the buffer's next byte to be read, from its start
+    uint32_t place() const { return bufferOffset + next; }
 };
+
+// Bytes into the program's memory (a native may write it directly).
+void put(Cpu &c, uint32_t to, const uint8_t *bytes, uint32_t size) {
+    if (size && c.valid(to, size))
+        std::memcpy(&c.memory()[to], bytes, size);
+}
 
 } // namespace
 
 void Win32Process::addMmioStandIns() {
     const char *w = "WINMM.dll";
-    auto close = [this](uint32_t handle) {
-        const auto f = object<MmioFile>(handle);
-        if (!f)
-            return false;
-        if (f->owned)
-            _arena->free(f->buffer);
-        return closeHandle(handle);
+    auto files = std::make_shared<std::map<uint32_t, MmioFile>>();
+    auto nextHandle = std::make_shared<uint32_t>(0x6d6d0000);
+    const auto find = [files](uint32_t handle) -> MmioFile * {
+        auto it = files->find(handle);
+        return it == files->end() ? nullptr : &it->second;
     };
-    // mmioOpenA(name, MMIOINFO*, flags): a handle, or 0 with the error in
-    // the MMIOINFO's wErrorRet.
-    stdcall(w, "mmioOpenA", 3, [this](Cpu &c) {
+    // The buffer filled from `at` on; false if the file can't be read there.
+    const auto fill = [this](Cpu &c, MmioFile &m, uint32_t at) {
+        OpenFile *f = file(m.file);
+        if (!f || std::fseek(f->file, long(at), SEEK_SET) != 0)
+            return false;
+        m.bufferOffset = at;
+        m.next = 0;
+        m.filled = 0;
+        if (m.buffer) {
+            std::vector<uint8_t> bytes(m.bufferSize);
+            m.filled = uint32_t(std::fread(bytes.data(), 1, bytes.size(), f->file));
+            put(c, m.buffer, bytes.data(), m.filled);
+        }
+        return true;
+    };
+    // Reads `size` bytes from the place reads go on from; how many there were.
+    const auto read = [this, fill](Cpu &c, MmioFile &m, uint32_t to, uint32_t size) -> uint32_t {
+        OpenFile *f = file(m.file);
+        if (!f || std::fseek(f->file, long(m.place()), SEEK_SET) != 0)
+            return 0;
+        std::vector<uint8_t> bytes(size);
+        const uint32_t n = uint32_t(std::fread(bytes.data(), 1, size, f->file));
+        put(c, to, bytes.data(), n);
+        fill(c, m, m.place() + n);
+        return n;
+    };
+    // MMIOINFO from the file, and back.
+    const auto putInfo = [](Cpu &c, const MmioFile &m, uint32_t handle, uint32_t info) {
+        c.write32(info + kInfoBufferSize, m.bufferSize);
+        c.write32(info + kInfoBuffer, m.buffer);
+        c.write32(info + kInfoNext, m.buffer + m.next);
+        c.write32(info + kInfoEndRead, m.buffer + m.filled);
+        c.write32(info + kInfoEndWrite, m.buffer + m.bufferSize);
+        c.write32(info + kInfoBufferOffset, m.bufferOffset);
+        c.write32(info + kInfoDiskOffset, m.bufferOffset + m.filled);
+        c.write32(info + kInfoHandle, handle);
+    };
+
+    // mmioOpenA(name, info, flags): only reading; MMIO_ALLOCBUF gives a buffer.
+    stdcall(w, "mmioOpenA", 3, [this, files, nextHandle, fill](Cpu &c) {
         const uint32_t info = c.arg(1);
         const uint32_t flags = c.arg(2);
-        auto fail = [&](uint32_t error) {
+        const uint32_t handle = c.arg(0) ? openFile(c.string(c.arg(0)), "rb") : 0;
+        if (!handle) {
             if (info && c.valid(info, kInfoSize))
-                c.write32(info + 12, error);
+                c.write32(info + 12, kCannotOpen); // wErrorRet
             return 0u;
-        };
-        if (flags & (kWriteModes | kCreateOrDelete))
-            return fail(kCannotOpen);
-        auto f = std::make_shared<MmioFile>();
-        if (info && c.valid(info, kInfoSize) && c.read32(info + 4) == kMemory) {
-            f->size = c.read32(info + 20);
-            f->buffer = c.read32(info + 24);
-            if (!f->size || !c.valid(f->buffer, f->size))
-                return fail(kCannotOpen);
-        } else {
-            const std::string name = c.arg(0) ? c.string(c.arg(0)) : std::string();
-            const auto path = hostPath(drivePath(name), false);
-            std::ifstream in(path, std::ios::binary);
-            if (fileOpened)
-                fileOpened(drivePath(name), bool(in));
-            if (path.empty() || !in)
-                return fail(kCannotOpen);
-            const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), {});
-            f->size = uint32_t(bytes.size());
-            f->buffer = _arena->alloc(std::max(f->size, 1u));
-            if (!f->buffer)
-                return fail(kCannotOpen);
-            std::memcpy(c.memory().data() + f->buffer, bytes.data(), bytes.size());
-            f->owned = true;
         }
-        if (info && c.valid(info, kInfoSize))
-            c.write32(info + 12, 0);
-        return addHandle(f);
+        MmioFile m;
+        m.file = handle;
+        if (flags & kAllocBuffer) {
+            const uint32_t asked = info && c.valid(info, kInfoSize) ? c.read32(info + kInfoBufferSize) : 0;
+            m.bufferSize = asked ? asked : kDefaultBuffer;
+            m.buffer = _arena->alloc(m.bufferSize);
+        }
+        fill(c, m, 0);
+        const uint32_t h = (*nextHandle)++;
+        (*files)[h] = m;
+        return h;
     });
-    stdcall(w, "mmioClose", 2, [close](Cpu &c) { return close(c.arg(0)) ? 0u : kInvalidHandle; });
-    // mmioRead(handle, buffer, count): the bytes read, -1 on an error.
-    stdcall(w, "mmioRead", 3, [this](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        if (!f)
-            return 0xffffffffu;
-        const uint32_t n = std::min(c.arg(2), f->size - f->at);
-        if (!c.valid(c.arg(1), n))
-            return 0xffffffffu;
-        std::memmove(c.memory().data() + c.arg(1), c.memory().data() + f->buffer + f->at, n);
-        f->at += n;
-        return n;
-    });
-    // mmioSeek(handle, offset, origin): the new position, -1 past the ends.
-    stdcall(w, "mmioSeek", 3, [this](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        if (!f)
-            return 0xffffffffu;
-        const int64_t from = c.arg(2) == 1 ? f->at : c.arg(2) == 2 ? f->size : 0; // SEEK_CUR, SEEK_END
-        const int64_t to = from + int32_t(c.arg(1));
-        if (to < 0 || to > f->size)
-            return 0xffffffffu;
-        f->at = uint32_t(to);
-        return f->at;
-    });
-    // mmioDescend(handle, MMCKINFO*, parent MMCKINFO*, flags): into the
-    // next chunk, or the first with the id (or RIFF or LIST form type)
-    // asked, within the parent if one's given. MMCKINFO: ckid, cksize,
-    // fccType, dwDataOffset, dwFlags. Left after the chunk's header (and a
-    // RIFF or LIST chunk's form type).
-    stdcall(w, "mmioDescend", 4, [this](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        const uint32_t ck = c.arg(1);
-        if (!f || !c.valid(ck, 20))
+    stdcall(w, "mmioClose", 2, [this, files](Cpu &c) {
+        auto it = files->find(c.arg(0));
+        if (it == files->end())
             return kInvalidHandle;
+        closeFile(it->second.file);
+        if (it->second.buffer)
+            _arena->free(it->second.buffer);
+        files->erase(it);
+        return 0u;
+    });
+    stdcall(w, "mmioRead", 3, [find, read](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        if (!m || !c.valid(c.arg(1), c.arg(2)))
+            return 0xffffffffu;
+        return read(c, *m, c.arg(1), c.arg(2));
+    });
+    // mmioSeek(handle, offset, origin): SEEK_SET, SEEK_CUR or SEEK_END; the new place.
+    stdcall(w, "mmioSeek", 3, [this, find, fill](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        OpenFile *f = m ? file(m->file) : nullptr;
+        if (!f)
+            return 0xffffffffu;
+        int64_t base = 0;
+        if (c.arg(2) == 1) {
+            base = m->place();
+        } else if (c.arg(2) == 2) {
+            std::fseek(f->file, 0, SEEK_END);
+            base = std::ftell(f->file);
+        }
+        const int64_t at = base + int32_t(c.arg(1));
+        if (at < 0 || !fill(c, *m, uint32_t(at)))
+            return 0xffffffffu;
+        return uint32_t(at);
+    });
+    // mmioDescend(handle, chunk, parent, flags): into the next chunk, or the
+    // next of the id (or RIFF or LIST form) asked, within the parent.
+    stdcall(w, "mmioDescend", 4, [find, read](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        const uint32_t chunk = c.arg(1);
         const uint32_t parent = c.arg(2);
-        uint32_t end = f->size;
-        if (parent && c.valid(parent, 20))
-            end = std::min(end, c.read32(parent + 12) + c.read32(parent + 4));
         const uint32_t flags = c.arg(3);
-        const uint32_t wantId = c.read32(ck);
-        const uint32_t wantType = c.read32(ck + 8);
-        auto read32 = [&](uint32_t at) { return c.read32(f->buffer + at); };
-        for (uint32_t at = f->at; at + 8 <= end;) {
-            const uint32_t id = read32(at);
-            const uint32_t size = read32(at + 4);
-            const bool form = id == kRiff || id == kList;
-            const uint32_t type = form && at + 12 <= end ? read32(at + 8) : 0;
-            bool match = true;
-            if (flags & kFindChunk)
-                match = id == wantId;
-            else if (flags & kFindRiff)
-                match = id == kRiff && type == wantType;
-            else if (flags & kFindList)
-                match = id == kList && type == wantType;
-            if (match) {
-                c.write32(ck, id);
-                c.write32(ck + 4, size);
-                c.write32(ck + 8, type);
-                c.write32(ck + 12, at + 8);
-                c.write32(ck + 16, 0);
-                f->at = std::min(f->size, at + (form ? 12 : 8));
+        if (!m || !c.valid(chunk, 20))
+            return kInvalidHandle;
+        const uint32_t end = parent && c.valid(parent, 20) ? c.read32(parent + 12) + c.read32(parent + 4) : 0xffffffffu;
+        const uint32_t wantedId = c.read32(chunk);
+        const uint32_t wantedType = c.read32(chunk + 8);
+        for (;;) {
+            const uint32_t start = m->place();
+            if (start + 8 > end)
+                return kChunkNotFound;
+            uint32_t header[3] = {};
+            const uint32_t scratch = c.reg[Cpu::ESP] - 64; // below the stack's top, for the header
+            if (read(c, *m, scratch, 8) != 8)
+                return kChunkNotFound;
+            header[0] = c.read32(scratch);
+            header[1] = c.read32(scratch + 4);
+            const bool form = header[0] == kRiff || header[0] == kList;
+            if (form) {
+                if (read(c, *m, scratch, 4) != 4)
+                    return kChunkNotFound;
+                header[2] = c.read32(scratch);
+            }
+            const bool wanted = (flags & kFindRiff)    ? header[0] == kRiff && header[2] == wantedType
+                                : (flags & kFindList)  ? header[0] == kList && header[2] == wantedType
+                                : (flags & kFindChunk) ? header[0] == wantedId
+                                                       : true;
+            if (wanted) {
+                c.write32(chunk, header[0]);
+                c.write32(chunk + 4, header[1]);
+                c.write32(chunk + 8, form ? header[2] : 0);
+                c.write32(chunk + 12, start + 8);
+                c.write32(chunk + 16, 0);
                 return 0u;
             }
-            if (!flags)
-                break;
-            at += 8 + size + (size & 1);
+            // Past it, its size even.
+            const uint32_t after = start + 8 + header[1] + (header[1] & 1);
+            m->next = 0;
+            m->bufferOffset = after;
+            m->filled = 0;
         }
-        return kChunkNotFound;
     });
-    // mmioAscend(handle, MMCKINFO*, flags): past the chunk's end (padded
-    // to an even size).
-    stdcall(w, "mmioAscend", 3, [this](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        const uint32_t ck = c.arg(1);
-        if (!f || !c.valid(ck, 20))
+    // mmioAscend(handle, chunk, flags): to just past the chunk, its size even.
+    stdcall(w, "mmioAscend", 3, [find, fill](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        if (!m || !c.valid(c.arg(1), 20))
             return kInvalidHandle;
-        const uint32_t size = c.read32(ck + 4);
-        const uint64_t end = uint64_t(c.read32(ck + 12)) + size + (size & 1);
-        if (end > f->size)
-            return kCannotSeek;
-        f->at = uint32_t(end);
+        const uint32_t size = c.read32(c.arg(1) + 4);
+        return fill(c, *m, c.read32(c.arg(1) + 12) + size + (size & 1)) ? 0u : kCannotSeek;
+    });
+    // mmioGetInfo(handle, info, flags), and mmioSetInfo(handle, info, flags)
+    // taking back how far the program read the buffer.
+    stdcall(w, "mmioGetInfo", 3, [find, putInfo](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        if (!m || !c.valid(c.arg(1), kInfoSize))
+            return kInvalidHandle;
+        for (uint32_t i = 0; i < kInfoSize; i += 4)
+            c.write32(c.arg(1) + i, 0);
+        putInfo(c, *m, c.arg(0), c.arg(1));
         return 0u;
     });
-    // The buffer as the program reads it itself: the whole file, the next
-    // byte at the read position.
-    auto fillInfo = [](Cpu &c, const MmioFile &f, uint32_t info) {
-        std::memset(c.memory().data() + info, 0, kInfoSize);
-        c.write32(info + 20, f.size);
-        c.write32(info + 24, f.buffer);
-        c.write32(info + 28, f.buffer + f.at);
-        c.write32(info + 32, f.buffer + f.size);
-        c.write32(info + 36, f.buffer + f.size);
-        c.write32(info + 44, f.size);
-    };
-    // mmioGetInfo(handle, MMIOINFO*, flags)
-    stdcall(w, "mmioGetInfo", 3, [this, fillInfo](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        if (!f || !c.valid(c.arg(1), kInfoSize))
+    stdcall(w, "mmioSetInfo", 3, [find](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        if (!m || !c.valid(c.arg(1), kInfoSize))
             return kInvalidHandle;
-        fillInfo(c, *f, c.arg(1));
-        c.write32(c.arg(1) + 68, c.arg(0));
+        const uint32_t next = c.read32(c.arg(1) + kInfoNext);
+        if (m->buffer && next >= m->buffer && next <= m->buffer + m->filled)
+            m->next = next - m->buffer;
         return 0u;
     });
-    // mmioSetInfo(handle, MMIOINFO*, flags): the program's reading taken
-    // up from where its pchNext got to.
-    auto takeUp = [](Cpu &c, MmioFile &f, uint32_t info) {
-        const uint32_t next = c.read32(info + 28);
-        if (next >= f.buffer && next <= f.buffer + f.size)
-            f.at = next - f.buffer;
-    };
-    stdcall(w, "mmioSetInfo", 3, [this, takeUp](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
-        if (!f || !c.valid(c.arg(1), kInfoSize))
+    // mmioAdvance(handle, info, flags): the buffer read on from where the
+    // program got to (its pchNext); only MMIO_READ.
+    stdcall(w, "mmioAdvance", 3, [find, fill, putInfo](Cpu &c) -> uint32_t {
+        MmioFile *m = find(c.arg(0));
+        if (!m || !m->buffer)
             return kInvalidHandle;
-        takeUp(c, *f, c.arg(1));
-        return 0u;
-    });
-    // mmioAdvance(handle, MMIOINFO*, flags): the whole file is the buffer,
-    // so there's nothing more to read in; past its end the program finds
-    // pchNext at pchEndRead.
-    stdcall(w, "mmioAdvance", 3, [this, takeUp, fillInfo](Cpu &c) {
-        const auto f = object<MmioFile>(c.arg(0));
         const uint32_t info = c.arg(1);
-        if (!f || !c.valid(info, kInfoSize))
-            return kInvalidHandle;
-        if (c.read32(info) & kDirty)
-            return 258u; // MMIOERR_CANNOTWRITE
-        takeUp(c, *f, info);
-        fillInfo(c, *f, info);
-        c.write32(info + 68, c.arg(0));
+        if (info && c.valid(info, kInfoSize)) {
+            const uint32_t next = c.read32(info + kInfoNext);
+            if (next >= m->buffer && next <= m->buffer + m->filled)
+                m->next = next - m->buffer;
+        }
+        if (!fill(c, *m, m->place()))
+            return kCannotRead;
+        if (info && c.valid(info, kInfoSize))
+            putInfo(c, *m, c.arg(0), info);
         return 0u;
     });
 }

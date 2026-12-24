@@ -89,12 +89,10 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
         // kDeterministicDate (FILETIME's units: 100 ns since 1601).
         _process->fixedFileTime = (uint64_t(kDeterministicDate) + 11644473600ull) * 10000000ull;
     } else if (_options.timeScale != 1.0) {
-        const auto start = std::chrono::steady_clock::now();
+        const auto start = _process->elapsedGuestMillis();
         const double scale = _options.timeScale;
-        _process->milliseconds = [start, scale] {
-            const double ms =
-                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
-            return uint32_t(ms * scale);
+        _process->milliseconds = [this, start, scale] {
+            return uint32_t(double(_process->elapsedGuestMillis() - start) * scale);
         };
     }
     // The time stamp counter of a 300 MHz processor (Options::cpuMhz), by
@@ -140,6 +138,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
     // functions while the main thread may be between the two. The main
     // thread's own loop calls DirectInput (0x422d71) before the first
     // read, where a key lands safely.
+    _process->beforeSuspension = [this] { applyInput(); };
     _process->onSlice = [this](Cpu &) {
         if (_describeThreads.exchange(false, std::memory_order_relaxed))
             say(_process->describeThreads());
@@ -340,10 +339,23 @@ void GameHost::queueMouseMove(int dx, int dy, uint64_t atMs) {
     _inputQueued = true;
 }
 
-void GameHost::setJoystick(const GamepadState &state, uint64_t atMs) {
+void GameHost::setJoystick(const GamepadState &state, uint64_t atMs, bool second) {
     std::lock_guard<std::mutex> lock(_inputMutex);
-    _pendingJoystick.emplace_back(atMs, state);
+    _pendingJoystick.push_back({atMs, state, second});
     _inputQueued = true;
+}
+
+bool GameHost::linkedPlay() const {
+    // NFS III's kind of play, 0x6fd3b0 (systems/physics.md): 0 one player, 1
+    // two on one machine, 2 to 4 a modem, a serial link or a network. Read
+    // only where the retail code clears it as a link is picked (0x440761).
+    static constexpr uint8_t kCleared[] = {0x89, 0x15, 0xb0, 0xd3, 0x6f, 0x00};
+    if (_options.program != "nfs3.exe" || !_cpu)
+        return true;
+    for (uint32_t i = 0; i < sizeof kCleared; ++i)
+        if (_cpu->read8(0x440761 + i) != kCleared[i])
+            return true;
+    return _cpu->read32(0x6fd3b0) >= 2;
 }
 
 void GameHost::queueMouseButton(bool down, uint64_t atMs) {
@@ -364,7 +376,7 @@ bool GameHost::inputOverdue(uint64_t lateMs) {
     const uint64_t t = _process->now();
     auto late = [&](uint64_t atMs) { return atMs + lateMs <= t; };
     return (!_pendingKeys.empty() && late(_pendingKeys.front().atMs)) ||
-           (!_pendingJoystick.empty() && late(_pendingJoystick.front().first)) ||
+           (!_pendingJoystick.empty() && late(_pendingJoystick.front().atMs)) ||
            (!_pendingMouse.empty() && late(_pendingMouse.front().atMs));
 }
 
@@ -378,8 +390,8 @@ void GameHost::applyInput() {
             due.push_back(_pendingKeys.front());
             _pendingKeys.pop_front();
         }
-        while (!_pendingJoystick.empty() && _pendingJoystick.front().first <= t) {
-            _joystick = _pendingJoystick.front().second;
+        while (!_pendingJoystick.empty() && _pendingJoystick.front().atMs <= t) {
+            _joystick[_pendingJoystick.front().second] = _pendingJoystick.front().state;
             _pendingJoystick.pop_front();
         }
         while (!_pendingMouse.empty() && _pendingMouse.front().atMs <= t) {

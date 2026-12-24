@@ -80,4 +80,31 @@ std::vector<DetectedGame> detect(const char *engineId, const std::filesystem::pa
     return {};
 }
 
+bool knownRelease(const std::string &gameId, const std::filesystem::path &dir) {
+    for (const DetectedGame &game : detectFromTable("unreal", detectionTable(), dir))
+        if (game.gameId == gameId)
+            return true;
+    return false;
+}
+
+std::vector<FileCheck> releaseFiles(const std::string &gameId, const std::filesystem::path &dir) {
+    auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+    if (checks.empty())
+        checks = {{"System/Core.u", {}}, {"System/Engine.u", {}}};
+    if (gameId != "ds9fallen")
+        return checks;
+    // Every install has these: the settings the game makes its own from,
+    // the intro, and a dialogue table for each mission but 12, the full
+    // CD install's (formats/dialogue-tables.md); some copies lack M11's
+    // and the training room's, and play without their lines.
+    for (const char *name :
+         {"System/Default.ini", "System/DefUser.ini", "movies/intro.avi", "int/CIN_Dialogue.txt",
+          "int/DS9_Dialogue.txt", "int/GEN_Dialogue.txt", "int/GTG_Dialogue.txt", "int/M00_Dialogue.txt",
+          "int/M01_Dialogue.txt", "int/M03_Dialogue.txt", "int/M04_Dialogue.txt", "int/M05_Dialogue.txt",
+          "int/M06_Dialogue.txt", "int/M07_Dialogue.txt", "int/M10_Dialogue.txt", "int/M11_Dialogue.txt",
+          "int/TRN_Dialogue.txt"})
+        checks.push_back({name, {}});
+    return checks;
+}
+
 } // namespace reluva::unreal

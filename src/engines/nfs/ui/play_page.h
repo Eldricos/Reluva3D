@@ -4,6 +4,12 @@
 #pragma once
 
 #include "engines/nfs/folders.h"
+#include "common/input_actions.h"
+#include "common/native_key_translation.h"
+#include "common/settings.h"
+#include <set>
+#include "engines/nfs/nfs2se/controls.h"
+#include "engines/nfs/nfs3/controls.h"
 #include "engines/nfs/nfs3/render/thrash_gpu.h"
 #include "engines/nfs/ui/page.h"
 
@@ -67,6 +73,14 @@ public:
      * positionalupdates=on; GameHost::Options::positionalUpdates). Set
      * before the page is first shown; every player needs the same.
      */
+    /** Virtual racing controls exposed to the launcher. */
+    static std::vector<input::Action> inputActions();
+    /**
+     * Apply explicit virtual controller overrides, and the game's keyboard
+     * ones (nfs3::keyboardActions, nfs2se::keyboardActions), before
+     * starting the game; after setProgram, which says which game it is.
+     */
+    void configureInput(const std::map<std::string, std::string> &settings);
     void setPositionalUpdates(bool on) { _positionalUpdates = on; }
     /**
      * Where the game's IPX broadcasts go instead of the local network
@@ -111,7 +125,7 @@ private:
     void say(const std::string &line);
     // The game controller's state passed on to the game, when it changes.
     void pollGamepad();
-    // The forces the game's effects add up to, passed on when they change;
+    // The forces the game's effects add up to, passed on when they change or need refreshing;
     // stopped when the page is left or the game ends.
     void passForces();
     void stopForces();
@@ -122,6 +136,7 @@ private:
     // itself (NFS II SE's 3dfx program).
     bool drawsThrash() const { return _program == "nfs3.exe"; }
     bool drawsGlide() const { return _program == "nfs2sea.exe"; }
+    bool nfs2se() const { return _program.starts_with("nfs2se"); }
 
     GameFolders _folders;
     std::string _program = "nfs3.exe";
@@ -133,6 +148,41 @@ private:
     audio::SoundHandle _sound = audio::kNoSound;
     System *_sys = nullptr;
     GamepadState _pad; // as last passed on
+    input::Resolver _drivingInput;
+    std::set<std::string> _drivingOverrides;
+    std::vector<std::string> _reservedNativeBindings;
+    std::set<std::string> _heldKeys;
+    input::NativeKeyTranslation _keyTranslation;
+    uint64_t _nativeKeysReadMs = 0;
+    nfs3::KeyActions _keyActions;
+    std::map<std::string, int> _nativeKeys; // the game's scan code by action, from config.dat
+    void pollKeyActions();
+    bool _inputFocused = true;
+    bool _inputArmed = false;
+    settings::TransmissionProfile _transmission;
+    settings::GearSelector _gearSelector;
+    settings::GearSelection _acceptedGear;
+    bool _primaryConnected = false;
+    uint64_t _primaryInstance = 0;
+    bool _primaryWheel = false;
+    bool _primaryForceFeedback = false;
+    bool _leftMouseHeld = false;
+    void releaseInput();
+    // The game's keys from its config.dat, for the launcher's keys moved onto them.
+    void readNativeKeys();
+    GamepadState mappedController(const GamepadState &primary, bool connected);
+    // Player 2's controller, the game's second joystick (for split screen):
+    // its own bindings (pad2:, axis2:...), without a transmission or forces.
+    struct SecondPlayer {
+        GamepadState pad; // as last passed on
+        input::Resolver input;
+        std::set<std::string> overrides;
+        std::vector<std::string> reserved;
+        bool offered = false;
+        bool armed = false;
+    };
+    SecondPlayer _second;
+    GamepadState mappedSecond(const GamepadState &state, bool connected);
     bool _offerJoystick = true;
     bool _forceFeedback = true;
     bool _smoothTextures = true;
@@ -147,6 +197,7 @@ private:
     std::string _keysLine = "Keys and mouse go to the game   Ctrl+F5: launcher";
     GamepadForce _force; // as last passed on
     bool _forceShown = false;
+    uint64_t _forceSentMs = 0;
     bool _padOffered = false; // a joystick offered to the game at its start
     // the mouse's moves not yet passed on (fractions)
     float _mouseLeftX = 0;

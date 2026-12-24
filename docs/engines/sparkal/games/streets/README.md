@@ -45,7 +45,7 @@ copies of Reluva, a city sent to a joiner who hasn't it
 
 *Import Game...* in the launcher, with the CD (or a copy of it),
 copies everything the game needs, 450 MB, into a folder of its own;
-started from an install folder, *Add CD or installed game...* adds the
+started from an install folder, *Add CD or Installed Game...* adds the
 CD, and the install's own files (the player's careers, their cities)
 are kept. *Add Game...* recognises only a folder with the CD's data
 beside the program, as an import leaves it.

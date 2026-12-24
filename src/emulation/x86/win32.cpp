@@ -190,7 +190,7 @@ Win32Process::Win32Process(Cpu &cpu, std::string exeName, bool loadsExe, bool st
     : _cpu(cpu), _exeName(std::move(exeName)), _loadsExe(loadsExe) {
     _arena = std::make_unique<Arena>(cpu, 0x10000, cpu.nativeBase() & ~0xfffu);
     _startMs = steadyMs();
-    milliseconds = [this] { return uint32_t(steadyMs() - _startMs); };
+    milliseconds = [this] { return uint32_t(elapsedGuestMillis()); };
 
     // The thread: its stack, and its information block (which FS points
     // at): the exception handler chain's head, the stack's bounds, its own
@@ -403,6 +403,11 @@ void Win32Process::setProgram(const std::string &exeName, const std::string &fol
     _cpu.writeString(_commandLine, line, size);
 }
 
+void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
+    _programArea = base & ~(Cpu::kPageSize - 1);
+    _programAreaSize = (base + size - _programArea + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
+}
+
 void Win32Process::timeStampFromClock() {
     // The time stamp counter of a 1 GHz processor, going by the process's
     // clock: programs measure the processor's speed with it across a Sleep
@@ -512,21 +517,19 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     // Windows loads the program before its DLLs, at its base. A DLL loaded
     // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
     // at 0x400000) is moved, as the program may not be relocatable.
-    constexpr uint32_t kProgramArea = 0x400000;
-    constexpr uint32_t kProgramAreaSize = 0xc00000;
     const bool isDll = (pe.characteristics & 0x2000) != 0;
     const bool programsPlace = _loadsExe && isDll && !module(_exeName) &&
-                               pe.imageBase < kProgramArea + kProgramAreaSize &&
-                               pe.imageBase + uint64_t(size) > kProgramArea;
+                               pe.imageBase < uint64_t(_programArea) + _programAreaSize &&
+                               pe.imageBase + uint64_t(size) > _programArea;
     uint32_t base = 0;
     if (!programsPlace && pe.imageBase + uint64_t(size) <= _cpu.nativeBase() &&
         _arena->claim(uint32_t(pe.imageBase), size))
         base = uint32_t(pe.imageBase);
     else if (pe.relocationCount || !(pe.characteristics & 1)) {
-        const bool kept = programsPlace && _arena->claim(kProgramArea, kProgramAreaSize);
+        const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
         base = _arena->alloc(size, 0x10000);
         if (kept)
-            _arena->free(kProgramArea);
+            _arena->free(_programArea);
     }
     if (!base)
         return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");
@@ -566,11 +569,28 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     return Error::success();
 }
 
+uint64_t Win32Process::elapsedGuestMillis() const {
+    return _guestClock.time(steadyMs()) - _startMs;
+}
+
+void Win32Process::suspensionCheckpoint() {
+    if (_pauseGate->requested() && beforeSuspension)
+        beforeSuspension();
+    _pauseGate->checkpoint([this] { _guestClock.suspend(steadyMs()); }, [this] { _guestClock.resume(steadyMs()); });
+}
+
 Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     exitCode = 0;
     if (!exe.entry)
         return Error::fail(exe.name + " has no entry point");
-    if (Error e = _cpu.call(exe.entry, {}, exitCode); e)
+    _cpu.setSlice(10000, [this](Cpu &) {
+        suspensionCheckpoint();
+        return true;
+    });
+    const Error e = _cpu.call(exe.entry, {}, exitCode);
+    _cpu.setSlice(0, nullptr);
+    closeSuspension();
+    if (e)
         return Error::fail(exe.name + ": " + e.message);
     return Error::success();
 }
@@ -619,6 +639,12 @@ void Win32Process::addStandIns() {
     };
     stdcall(k, "InterlockedIncrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, 1); });
     stdcall(k, "InterlockedDecrement", 1, [interlockedAdd](Cpu &cpu) { return interlockedAdd(cpu, uint32_t(-1)); });
+    // InterlockedExchange(target, value): the value it held.
+    stdcall(k, "InterlockedExchange", 2, [](Cpu &cpu) {
+        const uint32_t was = cpu.read32(cpu.arg(0));
+        cpu.write32(cpu.arg(0), cpu.arg(1));
+        return was;
+    });
 
     // The heap, and pages.
     stdcall(k, "HeapCreate", 3, [this](Cpu &) { return _heapHandle += 0x10; });
@@ -700,6 +726,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "GlobalAlloc", 2, allocMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
     stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
+    stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });
     stdcall(k, "GlobalHandle", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "GlobalUnlock", 1, [this](Cpu &) {
         _lastError = 0;

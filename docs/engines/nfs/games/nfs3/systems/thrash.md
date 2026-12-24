@@ -594,7 +594,13 @@ choice's "Thrash Driver" for the game, which Reluva sets itself.
 in `voodoo2a.dll`'s place (the CD's file, never copied into the repo);
 one that names `glide3x.dll` gets Reluva's Glide 3 stand-in on a
 Voodoo3 (docs/common/graphics/glide.md, The Glide 3 front end). The Play page
-takes `glidedll=<file>` with `renderer=glide`. Its C library (Microsoft's)
+takes `glidedll=<file>` with `renderer=glide`; or the patch is applied, as
+its readme says (*Apply Patch...* or *Add Voodoo3 Patch...* in the
+launcher: its `voodoo2a.dll` over the install's, its `3ddata.dat` into
+`3dSetup`), and `renderer=glide` alone runs it, the host telling it from
+the retail DLL by its `glide3x.dll` (`GameHost::addGlide`). The launcher
+knows the patch's DLL by its size, 110,592 bytes, and that name in it
+(`addons`); no hash of it is recorded. Its C library (Microsoft's)
 also needed `CompareStringA`/`W`, `GetWindowThreadProcessId` (to post to
 the window's thread) and `IsProcessorFeaturePresent` (looked up, absent,
 as on Windows 95). What it does on Glide 3, from the run of the clicks

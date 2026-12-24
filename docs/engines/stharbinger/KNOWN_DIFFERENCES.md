@@ -6,7 +6,7 @@ is a bug.
 
 ## By choice
 
-### Added conveniences (turned off by *Play exactly as the original*)
+### Added conveniences (turned off by *Play Exactly as the Original*)
 
 | Difference | Original | Where |
 |---|---|---|

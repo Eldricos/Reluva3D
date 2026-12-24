@@ -124,7 +124,7 @@ void ImageViewer::show(size_t index) {
         fillRect(_screen, 0, _screen.h - 14, _screen.w, 14, {0, 0, 0});
         font::drawText(_screen, 4, _screen.h - 12, line, {230, 230, 230});
     }
-    _sys.setWindowTitle("Reluva - Birth of the Federation - images " + std::to_string(index + 1) + "/" +
+    _sys.setWindowTitle("Reluva - Birth of the Federation - Images " + std::to_string(index + 1) + "/" +
                         std::to_string(_images.size()) + ": " + ref.name +
                         " (Left/Right, S: next archive, K: colour key, I: info, Tab: next page)");
 }

@@ -82,6 +82,15 @@ colours ([x86/windows.md](x86/windows.md#what-reluva-supports)):
   `hhea`'s, scaled. The family is the `name` table's (ID 1, Windows'
   record, US English first); bold is OS/2's weight class of 600 or more.
 
+## Built-in typefaces
+
+Many games draw text in a typeface that came with Windows and can't be
+given away. `loadStandardFont` (`src/graphics/standard_fonts.h`) loads a
+free one with the same widths, Liberation Sans for Arial and Liberation
+Serif for Times New Roman (`third_party/liberation/`). The build writes
+them into the program (`cmake/EmbedFiles.cmake`), so text looks the same
+on every platform.
+
 ## Sources and checks
 
 - **Against FreeType**, as a black box: a program using the system's
@@ -138,6 +147,8 @@ colours ([x86/windows.md](x86/windows.md#what-reluva-supports)):
 
 ## Used by
 
+- **`ishell`**: The Crystal Key's fields, in the built-in typefaces
+  ([drawing.md](../engines/ishell/games/crystalkey/systems/drawing.md#text)).
 - **`awe`**: both games' text: the dialogue, the interface, the menus
   ([../engines/awe/games/attwn/systems/interface.md](../engines/awe/games/attwn/systems/interface.md)).
 - **The x86 emulator's GDI** (`src/emulation/x86/win32_gdi.cpp`), where an

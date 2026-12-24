@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "graphics/draw.h"
 
 #include <cstdint>
 #include <map>
@@ -93,6 +94,8 @@ public:
      * @return The x after it.
      */
     int draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha = 255);
+    /** The same, drawing only within `clip`. */
+    int draw(Surface &dst, int x, int y, std::string_view utf8, float pixels, Color color, uint8_t alpha, Rect clip);
 
     /**
      * The text broken into lines no wider than `maxWidth`, at spaces where

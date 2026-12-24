@@ -9,4 +9,4 @@ run.files: saves/slot1.sav (reluva-clue-save 1, "Test", abb6368d65cca631)
 viewer.result: ok
 viewer.left: by Esc
 viewer.screens: 700 795df32a0c83b073
-viewer.titles: Clue: Boddy Mansion / Clue videos: deal.avi / Clue videos: Intro.avi / Clue animations: floors:Awood / Clue animations: floors:Ahw / Clue images: test:Ib / Clue images: test:Ia / Clue text: TickerStrings.txt / Clue: Boddy Mansion
+viewer.titles: Clue: Boddy Mansion / Clue Videos: deal.avi / Clue Videos: Intro.avi / Clue Animations: floors:Awood / Clue Animations: floors:Ahw / Clue Images: test:Ib / Clue Images: test:Ia / Clue Text: TickerStrings.txt / Clue: Boddy Mansion

@@ -20,6 +20,11 @@ None.
 
 ## Settled
 
+- **December 2026: where the readmes are.** `README.TXT` and `Jedi.doc`
+  are in the install's own folder, by a listing of a retail install
+  ([README.md](README.md#the-install-and-the-cds)). Their place on CD 1
+  still isn't recorded, so Reluva's import doesn't copy them.
+
 - **November 2026: which textures are transparent.** Those whose flag
   bit 0 is set, clear where their colour is 0: through Direct3D they're
   loaded with a bit of alpha, clear just there, and drawn with the alpha

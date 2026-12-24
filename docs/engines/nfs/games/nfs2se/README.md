@@ -51,6 +51,9 @@ the cars' data is in both. The CD's 3dfx program, `NFS2SEA.EXE`, is in
   screens in the race's palette, as the software game draws them),
   strings, fonts, sounds, music, and movies with their sound. Its retail files were surveyed in
   [research/first-survey.md](research/first-survey.md).
+- **Partial** in the launcher (`compatibility`): no playthrough by hand
+  in Reluva is recorded, only the runs on the host and the checks in
+  [TESTING.md](TESTING.md#last-checked).
 - Plans, phases and decisions: [PLAN.md](PLAN.md).
 
 ## Using it
@@ -66,14 +69,76 @@ is found:
 - in a folder beside the install with the CD's `NFS2SEN.EXE` and its
   music (`GameData/Audio/pc`).
 
-Without it, the game says where to put it. The keys and mouse go to the
+*Import Game...* copies both into one folder: the install, then the CD
+(*Add CD or Installed Game...*) but for its setup. The CD alone can be
+imported too, as it plays alone; the install alone can't.
+
+An install whose CD's copy isn't found isn't added: *Discs Needed* says
+why and offers *Add Disc...*, which imports it with the CD (Developer
+Mode adds it as it is). Started without it, the game says where to put
+it. The keys and mouse go to the
 game, Esc included; Ctrl+F5 goes back to the launcher. A wheel's force
 feedback plays once the wheel is the game's controller: in *options*,
 *controls*, *setup*, re-map steering and the pedals by moving them. The game's
 *Renderer* setting picks its program: *Voodoo on Glide*
 (`renderer=glide` in `reluva.ini`) its 3dfx one, drawn on the GPU (or in
-software with `glide=software`), the others its software one. `reluva-viewer
+software with `glide=software`), the others its software one. Of the engine's other settings, *Textures*
+is the data viewer's alone, as both programs draw their own; *Dolby
+Surround*, *Game Controller*, *Force Feedback* and *Network Play* are
+the game's too; *Movies' Black Lines* fills a picture only where every
+other line is black, which isn't recorded of this game's movies. Pausing (Pause, and on losing
+focus) needs *Network Play* off: with it on, Reluva never stops the
+game, which a copy linked to it would be left waiting on. `reluva-viewer
 <its name in the launcher>` shows its files.
+
+### Keys, saves and split screen
+
+*Game Controls* lists the game's ten keys (*Keyboard*: steer left and
+right, accelerate, brake, handbrake, shift up and down, camera view,
+look behind, horn), the game's defaults theirs. A key set there is sent
+to the game as the key its own *setup* has for that control, read from
+the `config.dat` it saved; one changed in the game's menu counts once
+the game has been left, as it saves its controls only then
+([systems/host.md](systems/host.md#controls-and-what-it-saves)).
+One bound to a mouse button or a controller's input presses the game's
+key while it's held, as NFS III's do. Reluva doesn't change the game's own keys, so its controls are
+*Limited*.
+
+The game saves tournaments and replays in its own *options*,
+*load/save* menu, into Reluva's save folder; *Continue Game* isn't
+offered, as Reluva can't start the game in one. *Manual and Documents*
+has the install's readme (the manual's addendum, and the CD's too) and
+licence.
+
+The game has split screen too, two players at one machine, whose keys
+are other ones (its `2PLAYER.TXT`: player one round the arrows and
+Home, Insert, Delete and End, player two on E, S, D, F and the keys
+round them). It hasn't been tried in Reluva. The launcher's keys are the
+one player's, and would be sent as those in split screen as well, where
+some are player two's; and its controller is player one's alone. So
+Reluva counts one local player, and split screen is best left to the
+game's own keys.
+
+### H-pattern shifters and clutch
+
+Reluva's controller profile can expose an H-pattern shifter to the hosted game
+as DirectInput buttons 1–9 (reverse, then forward gears 1–8), with button 12
+representing the clutch threshold. Neutral releases the gear buttons. Buttons
+10 and 11 and the directional hat remain available for other assignments.
+Connect and configure the controller before starting the hosted executable;
+the guest discovers its joystick at startup. If the controller was not offered
+then, restart the Play page after connecting it.
+
+These are virtual button assignments, not direct writes to the game's
+transmission. The game's own controls must support and bind the relevant gear
+actions. The shared host interface provides the buttons, but direct gear and
+clutch binding support in the retail executables has not been verified.
+Use the standard/sequential controller configuration if the guest offers only
+shift-up and shift-down actions. The clutch-required option gates the virtual
+gear selection in Reluva; it does not add a native clutch simulation to the
+guest. The hosted joystick is player one only.
+
+### Network play
 
 Two players race each other (*game setup*, *game type*) over:
 

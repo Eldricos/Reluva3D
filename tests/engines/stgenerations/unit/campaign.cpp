@@ -6,12 +6,16 @@
 // combat.
 
 #include "tests/engines/stgenerations/support.h"
+#include "tests/support/native_binding_contract.h"
 
 #include "common/bytes.h"
 
 #include "common/serializer.h"
 #include "engines/stgenerations/game/campaign.h"
+#include "engines/stgenerations/game/controls.h"
 #include "engines/stgenerations/game/optionsmenu.h"
+#include "engines/stgenerations/game/generations.h"
+#include <fstream>
 
 using namespace reluva;
 using namespace reluva::stgenerations;
@@ -189,6 +193,114 @@ static void optionsMenuPanels() {
     CHECK_EQUAL(menu.takeResult(), M::kReturn);
 }
 
+// The Controls screen's actions as the launcher's, play's maps, and the
+// two kept in step over the game's settings file.
+static void controls(const std::filesystem::path &tmp) {
+    using Tokens = std::vector<std::string>;
+    const auto actions = controlActions();
+    CHECK_EQUAL(actions.size(), size_t(KeyMap::kAwayActions + KeyMap::kStarshipActions));
+    auto defaultsOf = [&](const std::string &context, const std::string &id) {
+        for (const auto &action : actions)
+            if (action.context == context && action.id == id)
+                return action.defaultBindings;
+        return Tokens{"missing"};
+    };
+    // The game's defaults the launcher can name, in virtual-key order; keypad keys aren't.
+    CHECK(defaultsOf("away", "forward") == Tokens({"key:UpArrow"}));
+    CHECK(defaultsOf("away", "attack") == Tokens({"mouse:left", "key:Insert"}));
+    CHECK(defaultsOf("away", "crouch") == Tokens({"key:LeftCtrl", "key:RightCtrl"}));
+    CHECK(defaultsOf("away", "slide_left").empty());
+    CHECK(defaultsOf("starship", "dive") == Tokens({"key:UpArrow"}));
+    CHECK(defaultsOf("starship", "helm_full_stop") == Tokens({"key:4"}));
+    CHECK_EQUAL(tokenVirtualKey("key:RightShift"), 0x10);
+    CHECK_EQUAL(tokenVirtualKey("pad:GamepadFaceDown"), -1);
+
+    // Play's map: an overridden action takes its new keys, keypad ones dropped.
+    const std::map<std::string, std::string> overrides{{"binding.away.forward", "key:W;pad:GamepadDpadUp"},
+                                                       {"binding.away.run", ""},
+                                                       {"binding.starship.dive", "key:S"}};
+    const KeyMap away = playKeyMap(KeyMap::awayDefaults(), "away", overrides);
+    CHECK_EQUAL(away.get('W'), (int)KeyMap::kAwayForward);
+    CHECK_EQUAL(away.get(0x26), (int)KeyMap::kNone);
+    CHECK_EQUAL(away.get(0x10), (int)KeyMap::kNone);
+    CHECK_EQUAL(away.get(0x2D), (int)KeyMap::kAwayAttack);
+    CHECK_EQUAL(away.get('S'), (int)KeyMap::kNone); // the starship's override isn't the away map's
+    const KeyMap ship = playKeyMap(KeyMap::starshipDefaults(), "starship", overrides);
+    CHECK_EQUAL(ship.get('S'), (int)KeyMap::kShipDive);
+    CHECK_EQUAL(ship.get(0x68), (int)KeyMap::kNone);
+
+    // The sync adapter, over a settings file with another setting in it.
+    const auto folder = tmp / "controls";
+    std::filesystem::create_directories(folder);
+    KeyMapBindingAdapter missing(folder);
+    const auto initial = missing.readBindings();
+    CHECK(initial.at("binding.away.forward") == Tokens({"key:UpArrow"}));
+    std::ofstream(folder / "settings.ini") << "difficulty=2\n";
+    KeyMapBindingAdapter native(folder);
+    const auto before = native.readBindings();
+    CHECK(before == initial);
+    const std::string forward = "binding.away.forward";
+    const std::string jump = "binding.away.jump";
+    const std::string look = "binding.away.mouse_look";
+    CHECK(!native.applyBindings(before, {{jump, {"key:UpArrow"}}}));                 // forward's
+    CHECK(!native.applyBindings(before, {{look, {"key:M"}}}));                       // buttons only
+    CHECK(!native.applyBindings(before, {{forward, {"key:LeftShift"}}}));            // half of Shift
+    CHECK(!native.applyBindings(before, {{forward, {"pad:GamepadDpadUp"}}}));        // no key for it
+    CHECK(!native.applyBindings(before, {{forward, {"key:W"}}, {jump, {"key:W"}}})); // twice
+    CHECK(native.applyBindings(before, {{forward, {"key:W"}}, {jump, {"key:UpArrow"}}, {look, {"mouse:middle"}}}) ==
+          false);
+    CHECK(native.applyBindings(before, {{forward, {"key:W"}}, {jump, {"key:UpArrow"}}, {look, {"mouse:left"}}}) ==
+          false); // the left button is Attack's
+    CHECK(native.applyBindings(before, {{forward, {"key:W"}}, {jump, {"key:UpArrow"}}}));
+    const auto after = native.readBindings();
+    CHECK(after.at(forward) == Tokens({"key:W"}) && after.at(jump) == Tokens({"key:UpArrow"}));
+    KeyMapBindingAdapter reread(folder);
+    CHECK(reread.readBindings() == after);
+    std::ifstream in(folder / "settings.ini");
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    CHECK(text.find("difficulty=2\n") != std::string::npos);
+    KeyMap written;
+    const auto at = text.find("away_keys=");
+    CHECK(at != std::string::npos && written.fromString(text.substr(at + 10, text.find('\n', at) - at - 10)));
+    CHECK_EQUAL(written.get(0x6F), (int)KeyMap::kAwaySlideLeft); // Num / kept
+    // The same keys come back in the launcher's order.
+    reread.preferOrder({{"binding.away.attack", {"key:Insert", "mouse:left"}}});
+    CHECK(reread.readBindings().at("binding.away.attack") == Tokens({"key:Insert", "mouse:left"}));
+    // Changed behind its back, or unreadable: nothing is written.
+    std::ofstream(folder / "settings.ini", std::ios::app) << "subtitles=1\n";
+    CHECK(!native.storageUnchanged());
+    CHECK(!native.applyBindings(after, {{forward, {"key:E"}}}));
+    std::ofstream(folder / "settings.ini") << "away_keys=bad\n";
+    KeyMapBindingAdapter unreadable(folder);
+    CHECK(unreadable.readBindings().empty());
+}
+
+// The checks every native adapter passes, over a settings file of the test's own.
+static void controlsContract(const std::filesystem::path &tmp) {
+    const auto folder = tmp / "controls-contract";
+    std::filesystem::remove_all(folder);
+    std::filesystem::create_directories(folder);
+    std::ofstream(folder / "settings.ini") << "difficulty=2\n";
+    test::NativeBindingFixture f;
+    f.name = "stgenerations";
+    f.actions = controlActions();
+    f.open = [folder] { return std::make_unique<KeyMapBindingAdapter>(folder); };
+    f.stored = [folder] {
+        std::ifstream in(folder / "settings.ini", std::ios::binary);
+        return std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    };
+    f.action = "binding.away.forward";
+    f.setBehind = [folder, action = f.action](const std::vector<std::string> &keys) {
+        KeyMapBindingAdapter menu(folder);
+        CHECK(menu.applyBindings(menu.readBindings(), {{action, keys}}));
+    };
+    f.freeKeys = {"key:W"};
+    f.otherFreeKeys = {"key:K", "key:J"};
+    f.takenKeys = {"key:Insert"}; // Attack's
+    test::checkNativeAdapter(f);
+    test::checkNativeSynchronization(tmp, f);
+}
+
 static void keyMaps() {
     KeyMap away = KeyMap::awayDefaults();
     CHECK_EQUAL(away.get(0x26), (int)KeyMap::kAwayForward);
@@ -336,12 +448,49 @@ static void campaignSavedInACombatStartsItAgain() {
     CHECK_EQUAL(n, 2);
 }
 
+static void resumeDiscovery(const std::filesystem::path &tmp) {
+    CHECK(Generations::localSaves(tmp).empty());
+    CHECK(Generations::resumeSlot("stg.s00") == 0);
+    CHECK(Generations::resumeSlot("stg.s09") == OptionsMenu::kAutoSaveSlot);
+    CHECK(Generations::resumeSlot("../stg.s00") == -1);
+    CHECK(Generations::resumeSlot("stg.s10") == -1);
+    auto fixture = [&](int slot, uint32_t version, bool campaign) {
+        std::ofstream out(tmp / Generations::getSaveFileName(slot), std::ios::binary);
+        out.write("STGS", 4);
+        auto number = [&](uint32_t n, unsigned bytes) {
+            for (unsigned i = 0; i < bytes; ++i)
+                out.put(char(n >> (8 * i)));
+        };
+        number(version, 4);
+        number(4, 2);
+        out.write("Test", 4);
+        number(0, 2);
+        number(0, 4);
+        number(0, 4);
+        out.put(campaign ? 1 : 0);
+        out.put(0);
+    };
+    fixture(0, kSaveVersion, true);
+    fixture(1, kSaveVersion + 1, true);
+    fixture(2, kSaveVersion, false);
+    fixture(3, kFirstBridgeSaveVersion - 1, true);
+    fixture(9, kSaveVersion, true);
+    std::ofstream(tmp / "stg.s04") << "STGS";
+    const auto saves = Generations::localSaves(tmp);
+    CHECK(saves.size() == 2);
+    for (const auto &save : saves)
+        CHECK((save.id == "stg.s00" || save.id == "stg.s09") && save.label == "Test");
+}
+
 static const reluva::test::Suite
     kSuite("stgenerations.unit.campaign",
            {
                {"campaign runs the script", [](const std::filesystem::path &) { campaignRunsTheScript(); }},
+               {"resume discovery", resumeDiscovery},
                {"options menu panels", [](const std::filesystem::path &) { optionsMenuPanels(); }},
                {"key maps", [](const std::filesystem::path &) { keyMaps(); }},
+               {"control actions and their sync", controls},
+               {"control sync contract", controlsContract},
                {"options menu controls", [](const std::filesystem::path &) { optionsMenuControls(); }},
                {"campaign saved in a combat starts it again",
                 [](const std::filesystem::path &) { campaignSavedInACombatStartsItAgain(); }},

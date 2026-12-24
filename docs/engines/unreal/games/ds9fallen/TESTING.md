@@ -19,7 +19,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.sounds` | Sounds, their errors, and the streamed MP3s that stand in for the placeholders |
 | `unreal.unit.levels` | The BSP model, actors, zone visibility, collision |
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
-| `unreal.unit.script` | Compiled script read and written as text, the VM, and settings written to the `.ini` files |
+| `unreal.unit.script` | Compiled script read and written as text, the VM, settings written to the `.ini` files, and native binding sync (keys, keypad, mouse and joystick buttons) |
 
 ### The basic engine test
 
@@ -28,7 +28,10 @@ files: a small install of its own (a System folder with its `.ini` and
 packages built in the test, a Textures folder), found as The Fallen, its
 packages opened through the `.ini`'s search path, the level it would
 start in read and a texture decoded, against its record
-(`tests/engines/unreal/data/engine-record.txt`).
+(`tests/engines/unreal/data/engine-record.txt`). Its Verify Game Files
+case checks that the made-up install passes whole, and that a missing
+package, a damaged one, a missing dialogue table and a track that isn't
+an MP3 are each named.
 
 ### The game-files test
 
@@ -47,6 +50,7 @@ either the steps are skipped.
 | `scripts` | Every class's compiled UnrealScript written as text (`unreal script -all`), with a checksum of all of it |
 | `levels` | Every map's scripts run for 20 seconds, the player logged in (`unreal run -all`) |
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
+| `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`), movement and command actions: 56 of 56 |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in
@@ -94,12 +98,35 @@ often added fields).
 - **`unreal play <game folder> <map> <steps...>`** plays a level without
   a window, driven by steps, and takes shots (`shot <file.ppm>`) to look
   at ([playing.md](systems/playing.md)).
+- **`unreal bindings <game folder>`** lists, for each gameplay action,
+  the keys DefUser.ini binds to it and the launcher's default keys, with
+  `DIFFERS` and what the game binds Reluva's keys to where they disagree.
+  Keys are named as synchronization names them: from the game's
+  `Console.KeyEvent` enum, the keypad, mouse and joystick by DefUser.ini's
+  names found in it. A key listed as `native only` has no launcher token.
+  Its output changed when those buttons became tokens, so the `bindings`
+  record waits for a run with the game (`RELUVA_GAMEDATA_UPDATE=1`).
 
 ### What the automated checks don't cover
 
 Everything that needs The Fallen's own files: the unit and engine tests
 use data built in the tests. And how the game looks and sounds against
-the original: that's checked by eye and ear, against recordings.
+the original: that's checked by eye and ear, against recordings. Play's
+handing of the keypad, the right and middle mouse buttons, the wheel and
+the joystick's buttons and hat to the game's bindings needs a level
+running, so it's checked by hand: in a level, the wheel selects weapons,
+the middle button holsters, a joystick's first button fires.
+
+### In the launcher, by hand
+
+Not yet checked with the game's files: Verify Game Files with files
+missing and restored, and Locate Game; the icon and the details panel;
+the window title's options; focus loss and return (timers, sound); each
+control in Game Controls with keyboard, mouse and controller, and the
+controller monitor's Live Action Preview; Continue Game; manual pause
+(sound, held keys, timers, animation, physics, quitting while paused);
+the frame range at 60 and 120 with VSync on and off; the release notes
+from Documents; play statistics after a session.
 
 ## A playthrough by hand
 
