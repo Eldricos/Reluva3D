@@ -13,11 +13,15 @@
 # skipped.
 #
 # Each step runs reluva-tool on the game:
-#   release  what the game is (detect)
+#   release  what the game is (detect), and its files verified (xwing
+#            verify)
 #   formats  every file of the kinds Reluva reads, in the install and on
 #            the CDs, decoded, each kind as a checksum (xwing formats -hash)
 #   movies   every movie's frames and sound decoded, each as a checksum
 #            (xwing movies -all)
+#   mission  the game's program run in the emulator (xwing host): a pilot
+#            made, and the campaign's first mission launched and flown
+#   skirmish the same, for a skirmish
 #
 # A command that fails fails the step. The records, in
 # tests/engines/xwing/data/gamedata/<release>/<step>.txt, hold only counts,
@@ -41,12 +45,57 @@ set(release "${CMAKE_MATCH_1}")
 string(TOLOWER "${release}" slug)
 string(REGEX REPLACE "[ ,]+" "-" slug "${slug}")
 
+set(new_pilot "2:r,3:enter")
+
+# The game run from a new state for 40 seconds with `keys`, by this
+# machine's clock: too slow a machine gets less far. Kept: every file it
+# opened of those it loads for its screens and for a mission, by name, as
+# a checksum, and the missions and models among them; not its sounds,
+# whose loading goes on as it plays, nor their lists, a wingman's voice
+# being chosen by chance, nor how many frames it drew, but
+# whether it drew any.
+function(record_host keys)
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}/write")
+    file(MAKE_DIRECTORY "${out}/write")
+    run_tool(log xwing host "${game_dir}" -seconds 40 -pad -files -write "${out}/write" -keys "${keys}")
+    file(REMOVE_RECURSE "${out}/write")
+    file(WRITE "${out}/host.txt" "${log}")
+    string(REPLACE ";" "," flat "${log}")
+    string(REGEX MATCHALL "opened: [^\n]*" lines "\n${flat}")
+    set(kept "")
+    set(files 0)
+    foreach(line IN LISTS lines)
+        string(TOLOWER "${line}" line)
+        if(NOT line MATCHES "\\.(abp|cbm|dat|fnt|lst|opt|plt|tie|txt)( |$)" OR line MATCHES "\\\\wave\\\\")
+            continue()
+        endif()
+        math(EXPR files "${files} + 1")
+        string(APPEND kept "${line}\n")
+        if(line MATCHES "([^\\/ ]+\\.(opt|tie))$")
+            set(names "${names} ${CMAKE_MATCH_1}")
+        endif()
+    endforeach()
+    string(SHA256 sum "${kept}")
+    string(SUBSTRING "${sum}" 0 16 sum)
+    string(REGEX MATCH "([0-9]+) frames shown" shown "${log}")
+    if(NOT CMAKE_MATCH_1 GREATER 100)
+        message(FATAL_ERROR "The game drew ${CMAKE_MATCH_1} frames (see ${out}/host.txt)")
+    endif()
+    set(record "${record}host: ${sum} | ${files} files opened\nopened:${names}\n" PARENT_SCOPE)
+endfunction()
+
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
+    record_run(verify "" xwing verify "${game_dir}")
 elseif(STEP STREQUAL "formats")
     record_run(formats "\\.wav: " xwing formats "${game_dir}" -q -hash)
 elseif(STEP STREQUAL "movies")
     record_run(movies "BATTLE7D\\.SNM" xwing movies "${game_dir}" -all)
+elseif(STEP STREQUAL "mission")
+    record_host("${new_pilot},5:click170x340,9:click170x200,11:enter,13:click554x461,25:space")
+elseif(STEP STREQUAL "skirmish")
+    record_host("${new_pilot},5:click60x260,8:click320x160,10:enter,13:click554x461,25:space")
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

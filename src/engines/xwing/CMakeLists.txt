@@ -67,4 +67,4 @@ reluva_add_gamedata_test(xwing
     GAME xwa
     ENV RELUVA_XWA
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release formats movies)
+    STEPS release formats movies mission skirmish)

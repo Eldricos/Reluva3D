@@ -105,12 +105,13 @@ What it needed, all of it shared code of use to other games:
    `formats/` and read on every retail file. It needs nothing from
    phase 3, so the two can go side by side.
    *Done when* the game-files test reads every file of every kind.
-5. **The launcher's checklist** (next)
+5. **The launcher's checklist** (done, but for what
+   [TESTING.md](TESTING.md#the-launchers-checklist) leaves to a person)
    ([docs/launcher-integration.md](../../../../launcher-integration.md#checklist)):
    metadata, icon, controls, saves, options, documents, pause, files
    verified; and the game-files test's runs of the program.
    *Done when* each item is done or explained.
-6. **Direct3D and enhanced graphics:** the white surfaces first, then the
+6. **Direct3D and enhanced graphics** (next): the white surfaces first, then the
    3D on the graphics card, larger and smoothed, then widescreen and
    higher frame rates where the game's timing allows.
    *Done when* hardware drawing matches software's at 640 by 480, and
