@@ -298,8 +298,8 @@ have in their tests' records. No engine asks for it yet.
   first.
   - Colours and texture coordinates reach them from a vertex shader or
     the fixed pipeline, at all their four parts and divided at each pixel.
-  - The matrix instructions meant for cube textures, which there aren't,
-    sample a flat texture by the first two of the three coordinates.
+  - The matrix instructions meant for cube textures take a flat texture
+    too, by the first two of the three coordinates.
   - One mip level is taken for a triangle, by the coordinates a texture is
     looked up with. Where the shader works those out, it's the largest.
   - A stage without a texture gives black, and registers never written
@@ -308,6 +308,20 @@ have in their tests' records. No engine asks for it yet.
     interpolated. These are Reluva's own choices.
   - `texm3x2depth` and `texdepth` set the depth, and the depth and stencil
     tests then come after the shader.
+- **Cube textures** are sampled by a direction: a texture stage's three
+  coordinates, given or generated, or those a shader has. They are drawn
+  on the processor, one pixel at a time, with the GPU too.
+  - The face is that of the longest coordinate; of equal ones, Z comes
+    before Y and Y before X. That is Direct3D 11's rule, as is
+    the way from the direction to the texel; Direct3D 8's reference
+    leaves it open *(inferred)*. Which way up each face is comes from
+    OpenGL's `ARB_texture_cube_map`, taken to be the same *(inferred)*.
+  - Each face is filtered by itself, so a seam can show between two.
+    `ADDRESSU` and `ADDRESSV` make no difference.
+  - One mip level is taken for a triangle, by the part of the sphere its
+    three directions span.
+  - With all eight stages in use, only the first four cubes have their
+    third coordinate: Reluva's own limit.
 - **Drawn beyond Direct3D 7:** `COLORWRITEENABLE`, `BLENDOP` (least and
   most leave the blend factors out *(inferred)*), the MULTIPLYADD and LERP
   operations with their third argument, the temporary register, `ZBIAS`,
@@ -324,8 +338,8 @@ have in their tests' records. No engine asks for it yet.
 - **`GetInfo`** answers `S_FALSE`, as the retail DirectX does.
   `GetRasterStatus` is in the vertical blank every other time it's asked,
   so that a program waiting for either goes on: Reluva's own choice.
-- **Refused**, with `D3DERR_INVALIDCALL`: volume and cube textures,
-  multisampling, and vertices with blending weights.
+- **Refused**, with `D3DERR_INVALIDCALL`: volume textures, multisampling,
+  and vertices with blending weights.
 - **Taken and not done:** clip planes, the hardware cursor, the level of
   detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
   capabilities don't have them.
@@ -463,8 +477,10 @@ use.
   Shader* and *Pixel Shader References*, with what each instruction of
   versions 1.1 to 1.4 does). The address
   register's rounding is from the published specification of
-  `NV_vertex_program`, OpenGL's extension for the same processors. The
-  Windows CE and Direct3D 9 references
+  `NV_vertex_program`, OpenGL's extension for the same processors. A
+  cube texture's faces are from `D3DCUBEMAP_FACES`, the specification of
+  `ARB_texture_cube_map` and Microsoft's *Direct3D 11.3 Functional
+  Specification* (7.18.7). The Windows CE and Direct3D 9 references
   disagree on the default of `AMBIENTMATERIALSOURCE`: Reluva has Direct3D
   9's, the material *(inferred)*. The places of `SetTransform` and
   `SetRenderState` are also as
@@ -474,8 +490,9 @@ use.
   thread and with the GPU: what's offered and refused; frames shown full
   screen and in a window; references; each kind of format; mip levels;
   buffers, streams and layouts; vertex and pixel shaders, by each
-  instruction's result as a colour drawn; the states Direct3D 7 hasn't got; points;
-  render targets and copies; state blocks and lights. No game has run on
+  instruction's result as a colour drawn; cube textures, each quarter of
+  each face; the states Direct3D 7 hasn't got; points; render targets and
+  copies; state blocks and lights. No game has run on
   it yet.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,

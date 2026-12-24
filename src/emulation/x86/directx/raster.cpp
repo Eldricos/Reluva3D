@@ -14,6 +14,7 @@
 //   alpha test, fog and blending, into the render target and Z buffer,
 //   whatever their pixel formats.
 
+#include "emulation/x86/directx/d3d8.h"
 #include "emulation/x86/directx/device.h"
 #include "emulation/x86/directx/gpu_raster.h"
 
@@ -25,6 +26,7 @@
 #include <deque>
 #include <functional>
 #include <mutex>
+#include <numbers>
 #include <thread>
 #if defined(__SSE2__) || defined(_M_X64)
 #include <emmintrin.h>
@@ -442,7 +444,8 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 eyeLights.push_back(e);
             }
 
-    std::array<ShaderValue, 8> whole{}; // a vertex's coordinates, all four of each set, for a pixel shader
+    const bool wide = _pixelProgram || _cfg.thirds; // more than u and v are taken
+    std::array<ShaderValue, 8> whole{};             // a vertex's coordinates then, all four of each set
     const int sets = _pixelProgram ? int(_pixelProgram->shader->sets()) : _stages;
     for (uint32_t i = 0; i < count; ++i) {
         const uint8_t *v = mem + i * stride;
@@ -566,7 +569,7 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
             const uint32_t set = index & 0xffff;
             const uint32_t gen = index >> 16;
             float coord[4] = {0, 0, 1, 0};
-            int given = 0; // for a pixel shader: how many of the four the vertex has
+            int given = 0; // if wide: how many of the four the vertex has
             if (gen && !layout.rhw) {
                 float g[3] = {0, 0, 0};
                 if (gen == 1) { // CAMERASPACENORMAL
@@ -587,18 +590,20 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
                 if (layout.texSize[set] > 1)
                     coord[1] = vertexFloat(t + 4);
                 given = layout.texSize[set];
-                if (_pixelProgram && given > 2) {
+                if (wide && given > 2) {
                     coord[2] = vertexFloat(t + 8);
                     coord[3] = given > 3 ? vertexFloat(t + 12) : 1;
                 }
             }
             const uint32_t transformFlags = stageStates[size_t(st)][kTextureTransformFlags];
-            if (_pixelProgram) {
+            if (wide) {
                 float r[4] = {coord[0], coord[1], given > 2 ? coord[2] : 0, given > 3 ? coord[3] : 1};
                 if ((transformFlags & 0xff) && !layout.rhw)
                     transformPoint(transforms[16 + uint32_t(st)], coord, r);
                 std::copy(std::begin(r), std::end(r), whole[size_t(st)].begin());
                 projectLast(whole[size_t(st)], transformFlags);
+                if (!_pixelProgram && (!(transformFlags & 0xff) || layout.rhw)) // only a transform's are divided
+                    whole[size_t(st)][3] = 1;
                 continue;
             }
             if ((transformFlags & 0xff) && !layout.rhw) {
@@ -614,6 +619,19 @@ void Device::transformAndLight(const VertexLayout &layout, const uint8_t *mem, u
         }
         if (_pixelProgram)
             _pixelProgram->shader->pack(whole, specularAlpha, &o.tex[0][0]);
+        else if (wide)
+            placeCoordinates(whole, o);
+    }
+}
+
+void Device::placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const {
+    for (int st = 0; st < _stages; ++st) {
+        const ShaderValue &t = coordinates[size_t(st)];
+        const bool divided = (stageStates[size_t(st)][kTextureTransformFlags] & 0x100) && t[3] != 0; // PROJECTED
+        const float by = divided ? t[3] : 1;
+        out.tex[st][0] = t[0] / by, out.tex[st][1] = t[1] / by;
+        if (const int third = _cfg.stage[st].third)
+            (&out.tex[0][0])[third - 8] = t[2] / by;
     }
 }
 
@@ -1279,10 +1297,12 @@ float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const Cli
     const DecodedTexture *t = bound[stage];
     if (!t || t->levels.empty())
         return 0;
-    float uv[3][2];
+    float uv[3][3];
     const ClipVertex *v[3] = {&a, &b, &c};
+    const int third = cfg.stage[stage].third;
     for (int i = 0; i < 3; ++i) {
         uv[i][0] = v[i]->tex[stage][0], uv[i][1] = v[i]->tex[stage][1];
+        uv[i][2] = third ? (&v[i]->tex[0][0])[third - 8] : 0;
         if (!program)
             continue;
         const PixelShader::Lookup &from = program->shader->lookups[size_t(stage)];
@@ -1292,6 +1312,22 @@ float Draw::lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const Cli
         const bool divided = (from.divided || program->stages[size_t(stage)].projected) && all[3] != 0;
         uv[i][0] = divided ? all[0] / all[3] : all[0];
         uv[i][1] = divided ? all[1] / all[3] : all[1];
+        uv[i][2] = all[2];
+    }
+    if (t->faces > 1) {
+        // By the solid angle the directions span (Van Oosterom and Strackee's
+        // formula), of which a face has a sixth of the sphere's; twice over,
+        // as `area` is.
+        for (auto &direction : uv)
+            normalize3(direction);
+        const float *p = uv[0];
+        const float *q = uv[1];
+        const float *w = uv[2];
+        const float n[3] = {q[1] * w[2] - q[2] * w[1], q[2] * w[0] - q[0] * w[2], q[0] * w[1] - q[1] * w[0]};
+        const double angle = 2 * std::atan2(std::fabs(double(dot3(p, n))), 1.0 + dot3(p, q) + dot3(q, w) + dot3(w, p));
+        const double edge = t->levels[0].width;
+        const double texels = angle * edge * edge * 3 / std::numbers::pi;
+        return texels > 0 ? float(0.5 * std::log2(texels / area)) : 0;
     }
     const double du1 = (uv[1][0] - uv[0][0]) * t->levels[0].width;
     const double dv1 = (uv[1][1] - uv[0][1]) * t->levels[0].height;
@@ -1795,16 +1831,21 @@ const DecodedTexture *Device::texture(int stage) {
     const std::shared_ptr<Surface> &t = textures[size_t(stage)];
     if (!t)
         return nullptr;
-    // The surface and its smaller mip levels.
-    std::vector<Surface *> levels{t.get()};
-    for (Surface *l = t.get(); l;) {
-        Surface *next = nullptr;
-        for (const auto &a : l->attached)
-            if (a->d.caps[0] & kCapsMipMap)
-                next = a.get();
-        if (next)
-            levels.push_back(next);
-        l = next;
+    // The surface and its smaller mip levels, then a cube's other faces and theirs.
+    std::vector<Surface *> levels;
+    const size_t faces = 1 + (t->resource ? t->resource->faces.size() : 0);
+    for (size_t face = 0; face < faces; ++face) {
+        levels.push_back(face ? t->resource->faces[face - 1].get() : t.get());
+        Surface *l = levels.back();
+        while (l) {
+            Surface *next = nullptr;
+            for (const auto &a : l->attached)
+                if (a->d.caps[0] & kCapsMipMap)
+                    next = a.get();
+            if (next)
+                levels.push_back(next);
+            l = next;
+        }
     }
     DecodedTexture &d = decoded[t.get()];
     bool fresh = d.owner.lock() == t && d.levels.size() == levels.size();
@@ -1824,6 +1865,7 @@ const DecodedTexture *Device::texture(int stage) {
     fill.scene.reset();
     fill.levels.clear();
     fill.versions.clear();
+    fill.faces = faces;
     fill.signedChannels = t->d.format.signedChannels();
     for (Surface *l : levels) {
         DecodedTexture::Level level{l->d.width, l->d.height, {}, {}};
@@ -1872,7 +1914,7 @@ void Draw::prepareSamplers(Raster &r) const {
         const float l = r.lod[st];
         size_t level = 0;
         if (sc.mipFilter >= 2 && l > 0)
-            level = std::min(t->levels.size() - 1, size_t(sc.mipFilter == 3 ? std::lround(l) : int(l)));
+            level = std::min(t->levels.size() / t->faces - 1, size_t(sc.mipFilter == 3 ? std::lround(l) : int(l)));
         const DecodedTexture::Level &tex = t->levels[level];
         sm.argb = tex.argb.data();
         sm.keyed = tex.keyed.data();
@@ -1883,11 +1925,45 @@ void Draw::prepareSamplers(Raster &r) const {
         auto pow2 = [](int n) { return n > 0 && (n & (n - 1)) == 0; };
         sm.wrapPow2 = sc.addressU <= 1 && sc.addressV <= 1 && pow2(tex.width) && pow2(tex.height);
         sm.clampBoth = sc.addressU == 3 && sc.addressV == 3;
+        if (t->faces > 1) {
+            sm.level = level;
+            sm.wrapPow2 = false, sm.clampBoth = true;
+        }
     }
 }
 
 RELUVA_PIXEL_STEP uint32_t Draw::sample(const Raster &r, int stage, float u, float v, bool *keyed) const {
-    const Sampler &sm = r.samplers[stage];
+    return sampleFrom(r.samplers[stage], u, v, keyed);
+}
+
+uint32_t Draw::sampleCube(const Raster &r, int stage, float x, float y, float z) const {
+    if (!r.samplers[stage].argb)
+        return 0xffffffffu;
+    // The face the longest part points at, and where on it.
+    const float ax = std::fabs(x);
+    const float ay = std::fabs(y);
+    const float az = std::fabs(z);
+    size_t face = 0;
+    float right = 0;
+    float down = 0;
+    float most = 0;
+    if (az >= ax && az >= ay)
+        face = z >= 0 ? 4 : 5, right = z >= 0 ? x : -x, down = -y, most = az;
+    else if (ay >= ax)
+        face = y >= 0 ? 2 : 3, right = x, down = y >= 0 ? z : -z, most = ay;
+    else
+        face = x >= 0 ? 0 : 1, right = x >= 0 ? -z : z, down = -y, most = ax;
+    const auto across = [most](float v) {
+        const float t = (v / most + 1) / 2;
+        return t > 0 ? std::min(t, 1.0f) : 0; // no direction, not a number: 0
+    };
+    Sampler sampler = r.samplers[stage];
+    const DecodedTexture &t = *bound[stage];
+    sampler.argb = t.levels[face * (t.levels.size() / t.faces) + sampler.level].argb.data();
+    return sampleFrom(sampler, across(right), across(down), nullptr);
+}
+
+RELUVA_PIXEL_STEP uint32_t Draw::sampleFrom(const Sampler &sm, float u, float v, bool *keyed) {
     if (!sm.argb)
         return 0xffffffffu;
     auto address = [](int i, int size, uint32_t mode, bool &border) {
@@ -2061,6 +2137,7 @@ void Device::configure() {
     c.keepBits = 0;
     c.blendOp = 1;
     c.beyond7 = false;
+    c.thirds = 0;
     if (version8)
         configure8();
     c.target = f.flags & (kPfPaletteIndexed8 | kPfAlphaPixels)                   ? PixelConfig::Target::kGeneric
@@ -2194,7 +2271,9 @@ RELUVA_PIXEL_STEP void Draw::shade(const Raster &r, int x, int y, float z, float
     for (int st = 0; st < stages; ++st) {
         const StageConfig &sc = cf.stage[st];
         bool k = false;
-        const Color tex = unpack(sample(r, st, attr[8 + 2 * st], attr[9 + 2 * st], cf.colorKey ? &k : nullptr));
+        const float *at = attr + 8 + 2 * st;
+        const Color tex = unpack(cf.stage[st].third ? sampleCube(r, st, at[0], at[1], attr[cf.stage[st].third])
+                                                    : sample(r, st, at[0], at[1], cf.colorKey ? &k : nullptr));
         if (bound[st] && k)
             keyed = true;
         auto arg = [&](uint32_t a, float *v) {
@@ -2330,14 +2409,17 @@ namespace {
 class StageTextures : public PixelTextures {
 public:
     using Sample = uint32_t (Draw::*)(const Draw::Raster &, int, float, float, bool *) const;
-    StageTextures(const Draw &draw, const Draw::Raster &raster, Sample sample)
-        : _draw(draw), _raster(raster), _sample(sample) {}
-    ShaderValue sample(uint32_t stage, float u, float v) const override {
+    using SampleCube = uint32_t (Draw::*)(const Draw::Raster &, int, float, float, float) const;
+    StageTextures(const Draw &draw, const Draw::Raster &raster, Sample sample, SampleCube sampleCube)
+        : _draw(draw), _raster(raster), _sample(sample), _sampleCube(sampleCube) {}
+    ShaderValue sample(uint32_t stage, const ShaderValue &at) const override {
         if (!_raster.samplers[stage].argb)
             return {0, 0, 0, 1};
         // Within what a texture repeats (D3DCAPS8's MaxTextureRepeat), which fits an int.
         const auto within = [](float t) { return t > -8192 ? std::min(t, 8192.0f) : -8192.0f; };
-        const uint32_t argb = (_draw.*_sample)(_raster, int(stage), within(u), within(v), nullptr);
+        const uint32_t argb = _draw.bound[stage]->faces > 1
+                                  ? (_draw.*_sampleCube)(_raster, int(stage), at[0], at[1], at[2])
+                                  : (_draw.*_sample)(_raster, int(stage), within(at[0]), within(at[1]), nullptr);
         const Color c = unpack(argb);
         ShaderValue out{c.r, c.g, c.b, c.a};
         if (const uint32_t isSigned = _draw.bound[stage]->signedChannels)
@@ -2351,6 +2433,7 @@ private:
     const Draw &_draw;
     const Draw::Raster &_raster;
     Sample _sample;
+    SampleCube _sampleCube;
 };
 
 } // namespace
@@ -2358,7 +2441,7 @@ private:
 void Draw::shadeByProgram(const Raster &r, int x, int y, float z, float eyeW, const float *attr, uint8_t *zAt,
                           uint32_t zNew, bool drawn) const {
     PixelShader::Output out;
-    if (!program->shader->run(*program, attr, StageTextures(*this, r, &Draw::sample), out))
+    if (!program->shader->run(*program, attr, StageTextures(*this, r, &Draw::sample, &Draw::sampleCube), out))
         return;
     if (program->shader->writesDepth) {
         z = std::clamp(out.depth, 0.0f, 1.0f);
@@ -2492,6 +2575,12 @@ void Device::configure8() {
         bool own = sc.toTemp || sc.colorOp >= 25 || sc.alphaOp >= 25;
         for (const uint32_t a : {sc.colorArg1, sc.colorArg2, sc.alphaArg1, sc.alphaArg2})
             own = own || (a & 0xf) == 5; // TEMP
+        // Cubes' third coordinates go where there's room after the pairs:
+        // for four with every stage in use, for all of them up to six.
+        if (!_pixelProgram && _bound[i] && _bound[i]->faces > 1 && 2 * _stages + c.thirds < 20) {
+            sc.third = 8 + 2 * _stages + c.thirds++;
+            own = true;
+        }
         if (own) {
             c.simpleStages = false;
             c.beyond7 = true;

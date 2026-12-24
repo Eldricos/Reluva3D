@@ -68,6 +68,7 @@ enum Method : uint32_t {
     kPresent = 15,
     kGetBackBuffer = 16,
     kCreateTexture = 20,
+    kCreateCubeTexture = 22,
     kCreateVertexBuffer = 23,
     kCreateIndexBuffer = 24,
     kCreateDepthStencilSurface = 26,
@@ -252,7 +253,7 @@ void testOffered() {
     CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 2, 1, kD24S8}) == 0);
     CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 2, 3, kD24S8}) == kNotAvailable);
     CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 1, 3, kDxt1}) == kNotAvailable);
-    CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 0, 5, kX8R8G8B8}) == kNotAvailable); // a cube texture
+    CHECK(h.call(h.d3d, kCheckDeviceFormat, {0, 1, kX8R8G8B8, 0, 4, kX8R8G8B8}) == kNotAvailable); // a cube texture
     CHECK(h.call(h.d3d, kCheckDepthStencilMatch, {0, 1, kX8R8G8B8, kX8R8G8B8, kD16}) == 0);
     const uint32_t caps = h.block(212 + 4);
     CHECK(h.call(h.d3d, kGetDeviceCaps, {0, 1, caps}) == 0);
@@ -1367,6 +1368,167 @@ void onBoth(const std::filesystem::path &) {
     gfx::setComputeFactory(nullptr);
 }
 
+using Three = std::array<float, 3>;
+// A cube's faces in order: where each looks, and which way its columns and rows go.
+struct Face {
+    Three out;
+    Three right;
+    Three down;
+};
+const std::array<Face, 6> kFaces{{{{1, 0, 0}, {0, 0, -1}, {0, -1, 0}},
+                                  {{-1, 0, 0}, {0, 0, 1}, {0, -1, 0}},
+                                  {{0, 1, 0}, {1, 0, 0}, {0, 0, 1}},
+                                  {{0, -1, 0}, {1, 0, 0}, {0, 0, -1}},
+                                  {{0, 0, 1}, {1, 0, 0}, {0, -1, 0}},
+                                  {{0, 0, -1}, {-1, 0, 0}, {0, -1, 0}}}};
+
+void testCubes(Threads threads) {
+    constexpr uint32_t kGetCubeMapSurface = 15;
+    constexpr uint32_t kLockRect = 16;
+    constexpr uint32_t kUnlockRect = 17;
+    ShaderHarness h(threads);
+    const auto fill = [&](uint32_t cube, uint32_t face, uint32_t level, uint32_t edge, const auto &color) {
+        CHECK(h.call(cube, kLockRect, {face, level, h.out, 0, 0}) == 0);
+        const uint32_t pitch = h.cpu.read32(h.out);
+        const uint32_t at = h.cpu.read32(h.out + 4);
+        for (uint32_t y = 0; y < edge; ++y)
+            for (uint32_t x = 0; x < edge; ++x)
+                h.cpu.write32(at + y * pitch + 4 * x, color(x, y));
+        CHECK(h.call(cube, kUnlockRect, {face, level}) == 0);
+    };
+    // The face in red, the column in green and the row in blue.
+    const auto texel = [](uint32_t face, uint32_t x, uint32_t y) { return (face + 1) << 20 | x << 15 | y << 7; };
+    const uint32_t cube = h.made(kCreateCubeTexture, {2, 1, 0, kX8R8G8B8, 2});
+    for (uint32_t face = 0; face < 6; ++face)
+        fill(cube, face, 0, 2, [&](uint32_t x, uint32_t y) { return texel(face, x, y); });
+    const uint32_t shown = h.made(kCreateCubeTexture, {2, 0, 0, kX8R8G8B8, 0});
+    CHECK(h.call(shown, 13, {}) == 2); // GetLevelCount
+    CHECK(h.on(kUpdateTexture, {cube, shown}) == 0);
+    CHECK(h.on(kSetTexture, {0, cube}) == kInvalidCall); // in system memory
+    CHECK(h.on(kSetTexture, {0, shown}) == 0);
+    CHECK(h.on(kGetTexture, {0, h.out}) == 0 && h.cpu.read32(h.out) == shown);
+    CHECK(h.call(shown, 10, {}) == 5); // GetType: D3DRTYPE_CUBETEXTURE
+    CHECK(h.call(shown, kLockRect, {6, 0, h.out, 0, 0}) == kInvalidCall);
+    CHECK(h.call(shown, kLockRect, {5, 2, h.out, 0, 0}) == kInvalidCall);
+    const uint32_t flat = h.texture(1, 1, 1, kX8R8G8B8, [&](uint32_t at, uint32_t) { h.cpu.write32(at, 0x123456); });
+    CHECK(h.on(kUpdateTexture, {cube, flat}) == kInvalidCall);
+
+    // A surface's container is the cube, for every face and level.
+    const uint32_t kCubeIid = h.words({0x3ee5b968, 0x4c342aca, 0x0c7eb58b, 0x50b7193d});
+    CHECK(h.call(shown, kGetCubeMapSurface, {3, 1, h.out}) == 0);
+    CHECK(h.call(h.cpu.read32(h.out), 7, {kCubeIid, h.out + 4}) == 0 && h.cpu.read32(h.out + 4) == shown);
+
+    // The same coordinates all over, for as many stages as given.
+    const auto toward = [&](const std::vector<Three> &sets) {
+        std::vector<uint32_t> rest;
+        uint32_t fvf = 0x2 | uint32_t(sets.size()) << 8;
+        for (uint32_t i = 0; i < sets.size(); ++i) {
+            fvf |= 1u << (16 + 2 * i); // of three
+            for (const float v : sets[i])
+                rest.push_back(bits(v));
+        }
+        CHECK(h.on(kSetVertexShader, {fvf}) == 0);
+        h.cover(rest);
+        return h.drawn(320, 240);
+    };
+    // Every quarter of every face: a direction of any length, through each way of drawing.
+    h.stage(1, 2); // COLOROP: SELECTARG1, the texture
+    const std::vector<uint32_t> tex{66, to(kTexture, 0), 1, to(kTemp, 0), of(kTexture, 0)};
+    const uint32_t passes =
+        h.vertexShader({0x20000000u, part(0, 2), part(7, 2)}, joined(kPlace, {1, to(kCoordinates, 0), of(kInput, 7)}));
+    for (uint32_t face = 0; face < 6; ++face)
+        for (uint32_t quarter = 0; quarter < 4; ++quarter) {
+            const uint32_t x = quarter & 1;
+            const uint32_t y = quarter >> 1;
+            Three d{};
+            for (size_t i = 0; i < 3; ++i)
+                d[i] = 3 * (kFaces[face].out[i] + (x ? 0.4f : -0.4f) * kFaces[face].right[i] +
+                            (y ? 0.6f : -0.6f) * kFaces[face].down[i]);
+            const uint32_t expected = texel(face, x, y);
+            CHECK(toward({d}) == expected);
+            CHECK(h.shaded(1, tex, {{d[0], d[1], d[2], 1}}) == expected);
+            CHECK(h.on(kSetVertexShader, {passes}) == 0);
+            h.cover({bits(d[0]), bits(d[1]), bits(d[2])});
+            CHECK(h.drawn(320, 240) == expected);
+        }
+    CHECK(toward({{0, 0, 0}}) >> 20 == 5); // no direction at all: somewhere on +Z
+    CHECK(toward({{1, 1, 1}}) >> 20 == 5); // as long: Z, then Y
+    CHECK(toward({{1, 1, 0}}) >> 20 == 3);
+
+    // By a vector for the vertex: its normal, that turned, then the reflection.
+    const auto by = [&](uint32_t generated, const Three &normal) {
+        h.stage(11, generated << 16);
+        CHECK(h.on(kSetVertexShader, {0x12}) == 0); // XYZ, NORMAL
+        h.cover({bits(normal[0]), bits(normal[1]), bits(normal[2])});
+        return (h.drawn(320, 240) >> 20) - 1;
+    };
+    CHECK(by(1, {1, 0, 0}) == 0);
+    CHECK(by(3, {0, 0, -1}) == 5);
+    CHECK(by(3, {0, 0.7071f, -0.7071f}) == 2);
+    const uint32_t zero = bits(0);
+    const uint32_t unit = bits(1);
+    h.stage(24, 3); // TEXTURETRANSFORMFLAGS: COUNT3
+    CHECK(h.on(kSetTransform, {16, h.words({zero, unit, zero, zero, unit, zero, zero, zero, zero, zero, unit, zero,
+                                            zero, zero, zero, unit})}) == 0); // x and y exchanged
+    CHECK(by(1, {1, 0, 0}) == 2);
+    h.stage(24, 0);
+    h.stage(11, 0);
+
+    // Cubes and a flat texture together, each stage with its own coordinates.
+    const std::vector<Three> sets{{1, 0.1f, 0.1f}, {0.5f, 0.5f, 0}, {0.1f, 0.1f, -1}};
+    CHECK(h.on(kSetTexture, {1, flat}) == 0 && h.on(kSetTexture, {2, shown}) == 0);
+    h.stage(1, 2, 1);
+    h.stage(11, 1, 1);
+    CHECK(toward(sets) == 0x123456);
+    h.stage(1, 7, 1); // ADD, of the texture and what's before
+    h.stage(3, 1, 1);
+    CHECK(toward(sets) == 0x123456 + texel(0, 0, 0));
+    h.stage(1, 2, 2);
+    h.stage(11, 2, 2);
+    CHECK(toward(sets) == texel(5, 0, 0));
+    h.stage(1, 1, 1);
+
+    // The level for the size it's drawn at: 256 texels over 64 by 48 pixels.
+    const uint32_t many = h.made(kCreateCubeTexture, {256, 0, 0, kX8R8G8B8, 1});
+    for (uint32_t face = 0; face < 6; ++face)
+        for (uint32_t level = 0; level < 9; ++level)
+            fill(many, face, level, 256u >> level, [&](uint32_t, uint32_t) { return (face + 1) << 20 | level; });
+    CHECK(h.on(kSetTexture, {0, many}) == 0);
+    h.stage(18, 1); // MIPFILTER: POINT
+    h.clear(0);
+    std::vector<uint32_t> wall;
+    for (const auto &[x, y] : {std::pair{-1.0f, 1.0f}, {1.0f, 1.0f}, {-1.0f, -1.0f}, {1.0f, -1.0f}})
+        for (const float v : {x * 0.1f, y * 0.1f, 0.5f, 1.0f, y, -x})
+            wall.push_back(bits(v));
+    CHECK(h.on(kSetVertexShader, {0x10102}) == 0);
+    CHECK(h.on(kDrawPrimitiveUP, {5, 2, h.words(wall), 24}) == 0);
+    CHECK(h.drawn(320, 240) == 0x100002);
+    CHECK(h.drawn(300, 230) == 0x100002);
+    CHECK(h.on(kDeletePixelShader, {h.pixelShader(1, tex)}) == 0);
+    h.stage(18, 0);
+
+    // Drawn into, a face at a time, and drawn with again.
+    const uint32_t target = h.made(kCreateCubeTexture, {64, 1, 1, kX8R8G8B8, 0});
+    const uint32_t back = h.made(kGetBackBuffer, {0, 0});
+    h.stage(1, 3);
+    for (int round = 0; round < 2; ++round) {
+        for (uint32_t face = 0; face < 6; ++face) {
+            CHECK(h.call(target, kGetCubeMapSurface, {face, 0, h.out}) == 0);
+            const uint32_t surface = h.cpu.read32(h.out);
+            CHECK(h.on(kSetRenderTarget, {surface, 0}) == 0);
+            h.quad(-0.5f, -0.5f, 63.5f, 63.5f, 0xff000000u | (face + 1) << (round ? 4 : 12));
+            CHECK(h.call(surface, kRelease, {}) != 0xffffffffu);
+        }
+        CHECK(h.on(kSetRenderTarget, {back, 0}) == 0);
+        CHECK(h.on(kSetTexture, {0, target}) == 0);
+        h.stage(1, 2);
+        for (uint32_t face = 0; face < 6; ++face)
+            CHECK(toward({kFaces[face].out}) == (face + 1) << (round ? 4 : 12));
+        h.stage(1, 3);
+        CHECK(h.on(kSetTexture, {0, 0}) == 0);
+    }
+}
+
 // In a window: the back buffer stretched over its client area.
 void testWindowed(Threads threads) {
     Harness h(threads);
@@ -1422,6 +1584,7 @@ const test::Suite kSuite("common.unit.direct3d8", {
                                                       {"pixeltextures", onBoth<testPixelTextures>},
                                                       {"pixelversion14", onBoth<testPixelVersion14>},
                                                       {"pixelshaders", onBoth<testPixelShaders>},
+                                                      {"cubes", onBoth<testCubes>},
                                                   });
 
 } // namespace

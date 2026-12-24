@@ -69,16 +69,17 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType) {
         0x2 | 0x10 | 0x20 | 0x40 | 0x80 | 0x400 | 0x800, // MASKZ, culling, COLORWRITEENABLE, TSSARGTEMP, BLENDOP
         // DITHER, ZTEST, fog by vertex and by pixel, ZBIAS, by range, by W and by Z
         0x1 | 0x10 | 0x80 | 0x100 | 0x4000 | 0x10000 | 0x100000 | 0x200000,
-        0xff,                              // Z compare: all
-        0x1fff,                            // source and destination blends
-        0x1fff,                            //
-        0xff,                              // alpha compare: all
-        0x8 | 0x200 | 0x4000 | 0x80000,    // Gouraud colour, specular, alpha, fog
-        0x1 | 0x4 | 0x40 | 0x400 | 0x4000, // PERSPECTIVE, ALPHA, any size repeats, PROJECTED, MIPMAP
-        0x03030300,                        // filters: point and linear, mip too
-        0,                                 // no cube textures
-        0,                                 // no volume textures
-        0x1f,                              // addressing: wrap, mirror, clamp, border, per axis
+        0xff,                           // Z compare: all
+        0x1fff,                         // source and destination blends
+        0x1fff,                         //
+        0xff,                           // alpha compare: all
+        0x8 | 0x200 | 0x4000 | 0x80000, // Gouraud colour, specular, alpha, fog
+        // PERSPECTIVE, ALPHA, any size repeats, PROJECTED, CUBEMAP, MIPMAP, MIPCUBEMAP
+        0x1 | 0x4 | 0x40 | 0x400 | 0x800 | 0x4000 | 0x10000,
+        0x03030300, // filters: point and linear, mip too
+        0x03030300, // and cube textures'
+        0,          // no volume textures
+        0x1f,       // addressing: wrap, mirror, clamp, border, per axis
         0,
         0x1f, // lines: textures, Z test, blends, alpha test, fog
         kMaxTexture,
@@ -218,7 +219,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
                             (resource == 7 && (c.arg(6) == kFmtIndex16 || c.arg(6) == kFmtIndex32));
         if (buffer)
             return kDDOk;
-        if (!f || (resource != 1 && resource != 3))
+        if (!f || (resource != 1 && resource != 3 && resource != 5))
             return kD3DErrNotAvailable;
         if ((usage & kUsageRenderTarget) && !isTarget(c.arg(6)))
             return kD3DErrNotAvailable;
@@ -432,17 +433,44 @@ std::shared_ptr<Surface> Device8::surface8(uint32_t width, uint32_t height, uint
 
 // CreateTexture(width, height, levels, usage, format, pool, out); 0 levels
 // for all there can be.
-uint32_t Device8::createTexture(Cpu &c) {
-    uint32_t width = c.arg(1);
-    uint32_t height = c.arg(2);
-    uint32_t levels = c.arg(3);
-    const uint32_t usage = c.arg(4);
-    const uint32_t format = c.arg(5);
-    const uint32_t pool = c.arg(6);
+std::shared_ptr<Surface> Device8::makeLevels(uint32_t width, uint32_t height, uint32_t levels, uint32_t usage,
+                                             uint32_t format, uint32_t pool) {
+    std::shared_ptr<Surface> top;
+    Surface *above = nullptr;
+    for (uint32_t i = 0; i < levels; ++i) {
+        const uint32_t caps = kCapsTexture | (levels > 1 ? kCapsMipMap | kCapsComplex : 0u);
+        std::shared_ptr<Surface> level = surface8(width, height, format, usage, pool, caps);
+        if (!level)
+            return nullptr;
+        Surface *made = level.get();
+        if (above) {
+            made->resource->container = top;
+            above->attached.push_back(std::move(level));
+        } else {
+            top = std::move(level);
+        }
+        above = made;
+        width = std::max(width / 2, 1u);
+        height = std::max(height / 2, 1u);
+    }
+    return top;
+}
+
+// CreateTexture(width, height, levels, usage, format, pool, out), or
+// CreateCubeTexture(edge, levels, usage, format, pool, out).
+uint32_t Device8::createTexture(Cpu &c, bool cube) {
+    const int at = cube ? 1 : 2; // where the arguments the same for both start
+    const uint32_t width = c.arg(1);
+    const uint32_t height = c.arg(at);
+    uint32_t levels = c.arg(at + 1);
+    const uint32_t usage = c.arg(at + 2);
+    const uint32_t format = c.arg(at + 3);
+    const uint32_t pool = c.arg(at + 4);
+    const uint32_t out = c.arg(at + 5);
     const std::optional<PixelFormat> f = formatOf(format);
-    if (!c.valid(c.arg(7), 4))
+    if (!c.valid(out, 4))
         return kD3DErrInvalidCall;
-    c.write32(c.arg(7), 0);
+    c.write32(out, 0);
     uint32_t most = 1;
     while (std::max(width, height) >> most)
         ++most;
@@ -451,26 +479,19 @@ uint32_t Device8::createTexture(Cpu &c) {
         (usage & kUsageDepthStencil) || ((usage & kUsageRenderTarget) && (!isTarget(format) || pool != kPoolDefault)) ||
         (f->blockBytes() && ((width | height) & 3)))
         return kD3DErrInvalidCall;
-    std::shared_ptr<Surface> top;
-    Surface *above = nullptr;
-    for (uint32_t i = 0; i < levels; ++i) {
-        const uint32_t caps = kCapsTexture | (levels > 1 ? kCapsMipMap | kCapsComplex : 0u);
-        std::shared_ptr<Surface> level = surface8(width, height, format, usage, pool, caps);
-        if (!level)
+    const std::shared_ptr<Surface> top = makeLevels(width, height, levels, usage, format, pool);
+    if (!top)
+        return kD3DErrOutOfVideoMemory;
+    top->resource->type = cube ? 5 : 3;
+    while (cube && top->resource->faces.size() < 5) {
+        std::shared_ptr<Surface> face = makeLevels(width, height, levels, usage, format, pool);
+        if (!face)
             return kD3DErrOutOfVideoMemory;
-        Surface *made = level.get();
-        if (above) {
-            made->resource->container = top;
-            above->attached.push_back(std::move(level));
-        } else {
-            made->resource->type = 3;
-            top = std::move(level);
-        }
-        above = made;
-        width = std::max(width / 2, 1u);
-        height = std::max(height / 2, 1u);
+        for (Surface *level = face.get(); level; level = const_cast<Surface *>(nextLevel(level)))
+            level->resource->container = top;
+        top->resource->faces.push_back(std::move(face));
     }
-    c.write32(c.arg(7), s->com.pointer(top, s->interfaces.texture8));
+    c.write32(out, s->com.pointer(top, cube ? s->interfaces.cubeTexture8 : s->interfaces.texture8));
     return kDDOk;
 }
 
@@ -552,18 +573,22 @@ uint32_t Device8::copyRects(Cpu &c) {
 
 // Each level of `to` from the one of its size in `from`.
 uint32_t Device8::updateTexture(const Surface *from, Surface *to) {
-    if (!from || !to || !from->resource || !to->resource || from->resource->type != 3 || to->resource->type != 3 ||
-        from->resource->format != to->resource->format || from->resource->pool != kPoolSystem ||
-        to->resource->pool != kPoolDefault)
+    if (!from || !to || !from->resource || !to->resource || !from->resource->isTexture() ||
+        from->resource->type != to->resource->type || from->resource->format != to->resource->format ||
+        from->resource->pool != kPoolSystem || to->resource->pool != kPoolDefault)
         return kD3DErrInvalidCall;
-    while (from && (from->d.width != to->d.width || from->d.height != to->d.height))
-        from = nextLevel(from);
-    if (!from)
-        return kD3DErrInvalidCall;
-    for (; from && to; from = nextLevel(from), to = const_cast<Surface *>(nextLevel(to))) {
-        s->finishDrawsFor(to, nullptr);
-        copySame(*from, from->bounds(), *to, 0, 0);
-        to->touched();
+    for (size_t i = 0; i <= from->resource->faces.size(); ++i) {
+        const Surface *source = i ? from->resource->faces[i - 1].get() : from;
+        Surface *face = i ? to->resource->faces[i - 1].get() : to;
+        while (source && (source->d.width != face->d.width || source->d.height != face->d.height))
+            source = nextLevel(source);
+        if (!source)
+            return kD3DErrInvalidCall;
+        for (; source && face; source = nextLevel(source), face = const_cast<Surface *>(nextLevel(face))) {
+            s->finishDrawsFor(face, nullptr);
+            copySame(*source, source->bounds(), *face, 0, 0);
+            face->touched();
+        }
     }
     return kDDOk;
 }
@@ -673,9 +698,11 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
 
 std::optional<uint32_t> Device8::invokeResources(std::string_view m, Cpu &c) {
     if (m == "CreateTexture")
-        return createTexture(c);
-    if (m == "CreateVolumeTexture" || m == "CreateCubeTexture") { // the caps have neither
-        c.write32(c.arg(m == "CreateCubeTexture" ? 6 : 8), 0);
+        return createTexture(c, false);
+    if (m == "CreateCubeTexture")
+        return createTexture(c, true);
+    if (m == "CreateVolumeTexture") { // the caps have none
+        c.write32(c.arg(8), 0);
         return kD3DErrInvalidCall;
     }
     if (m == "CreateVertexBuffer") // (size, usage, FVF, pool, out)
@@ -750,7 +777,7 @@ std::optional<uint32_t> Device8::invokeStates(std::string_view m, Cpu &c) {
     if (m == "SetTexture") { // (stage, texture or 0)
         const std::shared_ptr<Surface> t = c.arg(2) ? s->com.shared<Surface>(c.arg(2)) : nullptr;
         if (c.arg(1) >= 8 ||
-            (c.arg(2) && (!t || !t->resource || t->resource->type != 3 || t->resource->pool == kPoolSystem)))
+            (c.arg(2) && (!t || !t->resource || !t->resource->isTexture() || t->resource->pool == kPoolSystem)))
             return kD3DErrInvalidCall;
         return std::nullopt;
     }
@@ -758,7 +785,9 @@ std::optional<uint32_t> Device8::invokeStates(std::string_view m, Cpu &c) {
         if (c.arg(1) >= 8)
             return kD3DErrInvalidCall;
         const auto &t = textures[c.arg(1)];
-        c.write32(c.arg(2), t ? s->com.hand(t, s->interfaces.texture8) : 0);
+        c.write32(c.arg(2),
+                  !t ? 0
+                     : s->com.hand(t, t->resource->type == 5 ? s->interfaces.cubeTexture8 : s->interfaces.texture8));
         return kDDOk;
     }
     if (m == "LightEnable" && !lights.count(c.arg(1))) // one never set: white, along Z
@@ -1216,12 +1245,8 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
             projectLast(out.coordinates[st], stageStates[st][24]);
         if (_pixelProgram)
             _pixelProgram->shader->pack(out.coordinates, specular[3], &v.tex[0][0]);
-        for (size_t st = 0; !_pixelProgram && st < 8; ++st) {
-            const ShaderValue &t = out.coordinates[st];
-            const bool divided = (stageStates[st][24] & 0x100) && t[3] != 0; // TEXTURETRANSFORMFLAGS: PROJECTED
-            v.tex[st][0] = divided ? t[0] / t[3] : t[0];
-            v.tex[st][1] = divided ? t[1] / t[3] : t[1];
-        }
+        else
+            placeCoordinates(out.coordinates, v);
         if (layout.shader->writesPointSize)
             sizes[i] = out.pointSize;
     }
@@ -1480,7 +1505,8 @@ namespace reluva::x86 {
 void DirectX::provideDirect3D8() {
     State *s = _s.get();
     dx::Interfaces &i = s->interfaces;
-    for (ComInterface *f : {&i.direct3d8, &i.device8, &i.surface8, &i.texture8, &i.vertexBuffer8, &i.indexBuffer8})
+    for (ComInterface *f :
+         {&i.direct3d8, &i.device8, &i.surface8, &i.texture8, &i.cubeTexture8, &i.vertexBuffer8, &i.indexBuffer8})
         s->com.define(*f);
     // As the constructor has Direct3D 7's: these write the process's memory
     // only through Cpu::write32, or not at all.

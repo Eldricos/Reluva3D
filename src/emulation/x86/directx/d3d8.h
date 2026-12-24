@@ -56,16 +56,19 @@ uint32_t displayFormat(int bits);
 
 /** What Direct3D 8 keeps of a surface, a texture or a buffer besides its memory. */
 struct Resource8 {
-    uint32_t type = 1; // D3DRESOURCETYPE: 1 a surface, 3 a texture, 6 and 7 vertex and index buffers
+    uint32_t type = 1; // D3DRESOURCETYPE: 1 a surface, 3 a texture, 5 a cube, 6 and 7 vertex and index buffers
     uint32_t format = 0;
     uint32_t usage = 0;
     uint32_t pool = 0;
     uint32_t priority = 0;
     uint32_t lod = 0;
     std::weak_ptr<Device8> device;
-    std::weak_ptr<Surface> container;                        // a smaller mip level's texture
+    std::weak_ptr<Surface> container;                        // a texture's, for its other levels and faces
+    std::vector<std::shared_ptr<Surface>> faces;             // a cube's after +X, itself: -X, +Y, -Y, +Z, -Z
     std::map<std::string, std::vector<uint8_t>> privateData; // by GUID
 
+    /** Whether it's a texture of either kind, by its first level. */
+    bool isTexture() const { return type == 3 || type == 5; }
     /**
      * The methods every resource has: its device, private data, priority
      * and type.
@@ -195,7 +198,11 @@ private:
     std::shared_ptr<Resource8> resource8(uint32_t type, uint32_t format, uint32_t usage, uint32_t pool);
     std::shared_ptr<Surface> surface8(uint32_t width, uint32_t height, uint32_t format, uint32_t usage, uint32_t pool,
                                       uint32_t caps);
-    uint32_t createTexture(Cpu &c);
+    // CreateTexture, or CreateCubeTexture.
+    uint32_t createTexture(Cpu &c, bool cube);
+    // One texture's levels, or one face's of a cube; nullptr without the memory.
+    std::shared_ptr<Surface> makeLevels(uint32_t width, uint32_t height, uint32_t levels, uint32_t usage,
+                                        uint32_t format, uint32_t pool);
     uint32_t createBuffer(Cpu &c, uint32_t type, uint32_t format, uint32_t fvf, uint32_t pool, uint32_t out);
     // A declaration at `at`; nothing if it isn't one.
     static std::optional<Layout8> readDeclaration(const Cpu &c, uint32_t at);

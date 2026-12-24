@@ -371,7 +371,7 @@ bool PixelShader::run(const PixelProgram &program, const float *attributes, cons
     const auto place = [&](uint32_t stage) {
         ShaderValue t = coordinates(coords, stage);
         if (program.stages[stage].projected && t[3] != 0)
-            t[0] /= t[3], t[1] /= t[3];
+            t[0] /= t[3], t[1] /= t[3], t[2] /= t[3];
         return t;
     };
 
@@ -394,7 +394,7 @@ bool PixelShader::run(const PixelProgram &program, const float *attributes, cons
             const uint32_t n = std::exchange(padded, 0);
             return n > 1 ? ShaderValue{rows[0], rows[1], last, 1} : ShaderValue{rows[0], last, 0, 1};
         };
-        const auto sampled = [&](const ShaderValue &t) { return textures.sample(to, t[0], t[1]); };
+        const auto sampled = [&](const ShaderValue &t) { return textures.sample(to, t); };
         switch (in.op) {
         case kMov:
             r = a;

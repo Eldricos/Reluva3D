@@ -94,6 +94,8 @@ struct DecodedTexture {
         std::vector<uint8_t> keyed; // 1 where the colour key matches
     };
     std::vector<Level> levels;
+    /** 6 for a cube, whose faces' levels follow one another; else 1. */
+    size_t faces = 1;
     // The channels that are signed (PixelFormat::signedChannels), -1 to 1
     // as 1 to 255.
     uint32_t signedChannels = 0;
@@ -172,6 +174,9 @@ struct Draw {
         uint32_t colorArg0 = 1;
         uint32_t alphaArg0 = 1;
         bool toTemp = false;
+        // Where a cube's third coordinate is among a pixel's attributes; 0
+        // for a flat texture.
+        int third = 0;
     };
     /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
@@ -206,6 +211,7 @@ struct Draw {
         uint32_t keepBits = 0;
         uint32_t blendOp = 1;
         bool beyond7 = false;
+        int thirds = 0; // the stages with a third coordinate, after the stages' pairs in ClipVertex::tex
         /** The target's format, where a quick path knows it: 565, X888, or any other. */
         enum class Target { kGeneric, kRgb565, kRgb888 } target = Target::kGeneric;
         double zMax = 0;
@@ -250,6 +256,7 @@ struct Draw {
         uint32_t addressU = 0;
         uint32_t addressV = 0;
         uint32_t border = 0;
+        size_t level = 0; // the mip level, of a cube's faces
     };
     /**
      * What a thread drawing needs of its own: the triangle's mip levels
@@ -285,7 +292,7 @@ struct Draw {
     /** Sets `r`'s samplers for its mip levels (Raster::lod). */
     void prepareSamplers(Raster &r) const;
     /** The pairs of ClipVertex::tex the pixels take. */
-    int pairs() const { return program ? int(program->shader->packed() / 2) : stages; }
+    int pairs() const { return program ? int(program->shader->packed() / 2) : stages + (cfg.thirds + 1) / 2; }
     /** A vertex's attributes in the order pixels take them: diffuse, specular, then its pairs. */
     void attributesOf(const ClipVertex &v, float *attributes) const;
 
@@ -310,6 +317,9 @@ private:
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
+    static uint32_t sampleFrom(const Sampler &sampler, float u, float v, bool *keyed);
+    // A cube's texel in a direction.
+    uint32_t sampleCube(const Raster &r, int stage, float x, float y, float z) const;
     // Whether span4 can draw this draw's pixels: quick stages, no colour
     // key, no stencil, a 16- or 32-bit RGB target, the usual blend or none,
     // linear or vertex fog or none.
@@ -453,6 +463,11 @@ protected:
      */
     void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
                           const std::vector<float> &sizes);
+    /**
+     * Writes a vertex's coordinates, a set for each texture stage, as the
+     * stages take them: divided by the fourth where they're projected.
+     */
+    void placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const;
     /** Direct3D 8's pixel shader for the draws that follow; none for the texture stages. */
     std::shared_ptr<const PixelProgram> _pixelProgram;
 

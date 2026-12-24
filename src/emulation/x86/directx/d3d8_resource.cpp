@@ -288,9 +288,10 @@ const ComInterface *Surface::query8(const std::string &iid) const {
         return &i.surface8;
     // A texture's IDirect3DResource8 and IDirect3DBaseTexture8 are the start
     // of its own interface.
-    if (resource->type == 3 && (iid == i.texture8.iid || iid == "{1b36bb7b-09b7-410a-b445-7d1430d7b33f}" ||
-                                iid == "{b4211cfa-51b9-4a9f-ab78-db99b2bb678e}"))
-        return &i.texture8;
+    const ComInterface &own = resource->type == 5 ? i.cubeTexture8 : i.texture8;
+    if (resource->isTexture() && (iid == own.iid || iid == "{1b36bb7b-09b7-410a-b445-7d1430d7b33f}" ||
+                                  iid == "{b4211cfa-51b9-4a9f-ab78-db99b2bb678e}"))
+        return &own;
     return nullptr;
 }
 
@@ -307,7 +308,7 @@ std::optional<uint32_t> Surface::invoke8(const ComInterface &iface, int index, C
         }
         if (m == "GetContainer") { // (iid, out): its texture, or its device
             std::shared_ptr<ComObject> owner = resource->container.lock();
-            if (resource->type == 3)
+            if (resource->isTexture())
                 owner = shared_from_this();
             if (!owner)
                 owner = resource->device.lock();
@@ -317,19 +318,27 @@ std::optional<uint32_t> Surface::invoke8(const ComInterface &iface, int index, C
         }
         return resource->invoke(m, *s, c);
     }
-    if (m == "LockRect" || m == "UnlockRect" || m == "GetLevelDesc" || m == "GetSurfaceLevel") {
-        const std::shared_ptr<Surface> level =
-            levelOf(std::static_pointer_cast<Surface>(shared_from_this()), std::min(c.arg(1), 32u));
+    if (m == "LockRect" || m == "UnlockRect" || m == "GetLevelDesc" || m == "GetSurfaceLevel" ||
+        m == "GetCubeMapSurface") {
+        auto top = std::static_pointer_cast<Surface>(shared_from_this());
+        // A cube's have the face (D3DCUBEMAP_FACES) before the level.
+        const int at = resource->type == 5 && m != "GetLevelDesc" ? 2 : 1;
+        if (const uint32_t face = at == 2 ? c.arg(1) : 0) {
+            if (face > resource->faces.size())
+                return kD3DErrInvalidCall;
+            top = resource->faces[face - 1];
+        }
+        const std::shared_ptr<Surface> level = levelOf(std::move(top), std::min(c.arg(at), 32u));
         if (!level)
             return kD3DErrInvalidCall;
         if (m == "LockRect") // (level, D3DLOCKED_RECT*, rect, flags)
-            return lock(c, *level, c.arg(2), c.arg(3));
+            return lock(c, *level, c.arg(at + 1), c.arg(at + 2));
         if (m == "UnlockRect")
             return unlock(*level);
         if (m == "GetLevelDesc")
             writeDesc(c, c.arg(2), *level);
         else
-            c.write32(c.arg(2), s->com.hand(level, s->interfaces.surface8));
+            c.write32(c.arg(at + 1), s->com.hand(level, s->interfaces.surface8));
         return kDDOk;
     }
     if (m == "AddDirtyRect") // UpdateTexture copies the whole of it

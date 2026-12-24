@@ -389,6 +389,7 @@ struct Interfaces {
     ComInterface device8;
     ComInterface surface8;
     ComInterface texture8;
+    ComInterface cubeTexture8;
     ComInterface vertexBuffer8;
     ComInterface indexBuffer8;
     Interfaces();

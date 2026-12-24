@@ -115,8 +115,11 @@ struct PixelProgram;
 class PixelTextures {
 public:
     virtual ~PixelTextures() = default;
-    /** A stage's texture at u, v: red, green, blue and alpha, as they're filtered. */
-    virtual ShaderValue sample(uint32_t stage, float u, float v) const = 0;
+    /**
+     * A stage's texture at u and v or, a cube, in the direction of the
+     * first three: red, green, blue and alpha, as they're filtered.
+     */
+    virtual ShaderValue sample(uint32_t stage, const ShaderValue &at) const = 0;
 };
 
 /** A pixel shader of version 1.0 to 1.4. */
