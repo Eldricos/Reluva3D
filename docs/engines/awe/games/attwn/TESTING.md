@@ -69,7 +69,7 @@ The records are in `tests/engines/awe/data/gamedata/attwn-english/`.
 the mouse with sound, by the hand alone (every click, the inventory's
 panel and the conversations' choices made as a player's mouse does), saved
 and loaded after every action, and wandering off it. The search's route,
-2,162 actions from New Game to the projector's last film and the
+2,079 actions from New Game to the projector's last film and the
 credits, passes all four.
 
 The search (`awe game-run <game> -solve`) takes some hours here, over
@@ -85,6 +85,14 @@ the inventory (a conversation's close-up), and a state with the player
 hidden once all is over; and it counts
 something newly clickable as new (the projector's bulb shows once the
 drawers above it are shut).
+
+The recorded route isn't the search's alone. In 10B the search didn't
+find its way from the last film to the credits in over two hours: the
+screen has to be pulled down two rooms away, and nothing at the
+projector says so. Its route up to there (2,068 actions) was put in
+`build/gamedata/awe.attwn/route.txt.part` with the seven that pull the
+screen down and come back, and the step run again found the rest. A
+search from nothing may end in another route, and so in other records.
 
 ### What the automated checks don't cover
 
@@ -184,6 +192,7 @@ show is in [Last checked](#last-checked).
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English (retail, two CDs) | Linux | The search's route with the record's other side to be had, helped to its end by hand ([above](#the-whole-game-reluva-tool-awe-game-check)): the `route-search`, `route`, `endings` and `progress` steps, all four codas, and 24 of the 25 achievements (not `flip-side`) |
 | 24 December 2026 | English (retail, two CDs) | Linux, a virtual display | Achievements: a route with detours from the search's, 2,122 actions to the credits, earned all 25 (`awe game-run -play <route> -mouse -characters -progress`), and the same loaded after every action; in `reluva`, a fair session earned one by the mouse, and a copy with a letter of a script changed was refused. The `release`, `files`, `scripts`, `play-files` and `import` steps passed on another copy |
 | 16 November 2026 | English (retail, two CDs) | Linux | The import from the CDs (`import` step): all 5,865 files the same as the installed game's and as `unshield x` gives, in about 12 s |
 | 16 November 2026 | English (retail, two CDs) | Linux, a virtual display | The route played by the mouse in a window (`awe game-run -play <route> -mouse -3d -draw -sound`, Vulkan on llvmpipe): all 2,162 actions to the credits, every frame drawn, the "both alive" coda, nothing but `sounda sfx\knock` missing (no such sound in the install); in about 3.5 hours. A save made through Escape, Save, a slot and OK, listed on the load screen with its 200 by 150 picture in the row |
