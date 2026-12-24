@@ -1,6 +1,6 @@
 # Star Wars: Starfighter: packfiles (`.pak`, `.pmdl`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English (US) 1.0, 3 `.pak` and 921 `.pmdl` files · **Confidence:** confirmed on the files unless marked
+> **Status:** partial · **Code:** `src/engines/starfighter/formats/packfile.cpp` · **Checked on:** English (US) 1.0, 3 `.pak` and 921 `.pmdl` files · **Confidence:** confirmed on the files unless marked
 
 ## Overview
 
@@ -54,7 +54,9 @@ Counted in `resource.pak`'s 921 models.
 
 ## In Reluva
 
-Not read yet: phase 4 of the [plan](../PLAN.md#phases).
+`Packfile` reads the directory, and refuses one that's damaged or names data
+past the file's end. `reluva-tool starfighter pak` lists it. The files in it
+aren't read yet: phase 4 of the [plan](../PLAN.md#phases).
 
 ## Sources and checks
 

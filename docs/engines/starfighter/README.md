@@ -1,14 +1,15 @@
 # The Star Wars: Starfighter engine
 
 Meant to run Star Wars: Starfighter, LucasArts' space and air combat game,
-by hosting its retail program. Only planned so far: there's no engine yet.
+by hosting its retail program. So far it recognises the game, imports it
+and checks its files; it can't play it.
 Engine id `starfighter`, a single-game engine.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Starfighter | `starfighter` | LucasArts, 2002 | Windows | None yet; English (US) 1.0 studied | Planned |
+| Star Wars: Starfighter | `starfighter` | LucasArts, 2002 | Windows | English (US) 1.0; others as an unknown release | Recognised and imported |
 
 The program calls its engine Europa, and its files name the studio
 Secret Level for the Windows version. Its sequel, Jedi Starfighter,
@@ -17,7 +18,7 @@ came out on consoles only, so no second game is planned
 
 ## Where it stands
 
-Nothing can be played, and Reluva doesn't recognise the game. The retail
+Nothing can be played: starting the game says so. The retail
 program has been run in the x86 emulator by a trial outside the
 repository, as far as flying the first mission:
 [PLAN.md](PLAN.md#the-gate) has what was seen, what wasn't, and the phases
@@ -44,7 +45,15 @@ More is in [research/first-survey.md](research/first-survey.md).
 
 ## Using it
 
-Not yet possible.
+*Import Game...* takes the CD, a copy of it, an image of it (a cue sheet or
+an `.iso`), or an install, or a folder holding one of these. An install can
+also be added as it is: the folder with `Game` in it.
+
+```bash
+reluva-tool import <CD, image or folder> <destination>
+reluva-tool starfighter verify <game folder>
+reluva-tool starfighter pak <packfile>...
+```
 
 ## This folder
 
@@ -52,6 +61,7 @@ Not yet possible.
 |---|---|
 | This page | The game, where the engine stands |
 | [PLAN.md](PLAN.md) | How the game will be brought to Reluva, and the trial behind the choice |
+| [systems/game-files.md](systems/game-files.md) | The CD's and the install's files, telling releases apart, importing |
 | [formats/pak.md](formats/pak.md) | The packfiles, and what's in them |
 | [research/](research/README.md) | Working notes: the first survey |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -61,11 +71,19 @@ Not yet possible.
 
 ## Code
 
-None yet. [PLAN.md](PLAN.md#phases) says what comes first.
+In `src/engines/starfighter/`:
+
+| File | What's in it |
+|---|---|
+| `starfighter.cpp` | The engine as the launcher sees it |
+| `detection.cpp` | Recognising, importing and verifying the game |
+| `release_files.cpp` | The English 1.0 release's files, with sizes and MD5s |
+| `formats/packfile.cpp` | The packfiles' directory |
+| `src/engines/starfighter/tools/files.cpp` | The `reluva-tool` commands |
 
 ## Tests
 
-None yet: [TESTING.md](TESTING.md).
+Unit tests, an engine test and a game-files test: [TESTING.md](TESTING.md).
 
 ## Terms
 

@@ -2431,7 +2431,7 @@ under two names.
   (`MetaEngine::runsSeveralGames`), whether or not Reluva runs more than
   one of them yet: age, awe, idtech3, netimmerse, nfs, sith and unreal do.
   Only those are listed. botf, clue, legoisland, newworlds,
-  stgenerations, stharbinger and yahtzee are named for their one game.
+  starfighter, stgenerations, stharbinger and yahtzee are named for their one game.
 - Nothing is lost for those: an engine's own settings are in each of its
   games' Game Settings too, and the shared ones are there for every game.
 - An engine left out is listed after all when its section in reluva.ini

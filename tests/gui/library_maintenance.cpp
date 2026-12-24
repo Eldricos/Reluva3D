@@ -280,6 +280,7 @@ void testMetadata(const fs::path &) {
                                                             {"simant", "simant"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
+                                                            {"starfighter", "starfighter"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"starfighter", "starfighter", "Star Wars: Starfighter"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -403,8 +405,9 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
-        // Viewer-only or a diagnostic: nothing to say of the game's own.
+        // Viewer-only, not playable yet or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
+        {"starfighter", "starfighter", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -474,6 +477,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
                                                             {"ishell", "crystalkey"},
+                                                            {"starfighter", "starfighter"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},

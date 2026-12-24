@@ -1,0 +1,5 @@
+# The record of starfighter.engine (tests/engines/starfighter/engine.cpp).
+# Written by `reluva-tests starfighter.engine --update`; review its diff before committing.
+import.files: 8
+import.bytes: 324
+detect.games: 1

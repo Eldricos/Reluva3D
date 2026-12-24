@@ -87,15 +87,11 @@ What it needed, most of it shared code of use to other games:
 
 ## Phases
 
-1. **Skeleton, detection and import** (next): the engine from the
-   template, the release recognised, and *Import Game...* from the CD or
-   its image. It needs InstallShield 6's cabinets read; a reader is on the
-   `engine/tpw-start` branch, not yet in `main`, and is better merged from
-   there than written twice. The template refuses a docs folder that
-   exists, so these pages are set aside while it runs.
-   *Done when* an install made from the image has the same files as the
-   retail one, and is recognised.
-2. **The emulator's gaps:** the calls above, each its own commit with a
+1. **Skeleton, detection and import** (done, December 2026): the engine
+   from the template, the release recognised, and *Import Game...* from the
+   CD or its image ([game-files.md](systems/game-files.md)). An install made
+   from the image has the same files as the retail one, and is recognised.
+2. **The emulator's gaps** (next): the calls above, each its own commit with a
    unit test, and the other hosted games' tests still passing. The registry
    comes from the engine, with the player's settings in it.
    *Done when* a `host` command in `reluva-tool` repeats the trial from the

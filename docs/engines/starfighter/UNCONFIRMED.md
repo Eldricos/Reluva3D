@@ -1,7 +1,7 @@
 # Star Wars: Starfighter: unconfirmed items
 
 What these pages say that hasn't been checked against the running original.
-Reluva does nothing with the game yet.
+Reluva doesn't run the game yet.
 
 ## Read from the code, not seen running
 
@@ -27,6 +27,10 @@ Reluva does nothing with the game yet.
   play.
 - **Eight-digit numbers in the installer's script are 32-bit registry
   values.** An install on Windows would show their kind.
+
+- **Other releases** (other languages, the later downloads) have the same
+  program, libraries and packfile names, so are found as an unknown release.
+  None has been seen; a listing of one would settle it.
 
 ## Guessed
 

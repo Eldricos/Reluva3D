@@ -39,8 +39,9 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## The tools
 
-None in the repository yet. The surveys were made with throwaway scripts,
-to be replaced by `reluva-tool` commands in phases 1, 2 and 4.
+`reluva-tool import` lists what a CD or image installs, and `reluva-tool
+starfighter pak` a packfile's files. The surveys were made with throwaway
+scripts, the rest to be replaced by commands in phases 2 and 4.
 
 ## Working files not included
 

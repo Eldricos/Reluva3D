@@ -1,0 +1,3 @@
+common: a89eea7d6bde66c5 | <game>/Game/common.pak: 592 files
+english: 960ba7bebfabf69b | <game>/Game/english.pak: 7 files
+resource: 711c0f8ee9fbdd2c | <game>/Game/resource.pak: 3366 files
