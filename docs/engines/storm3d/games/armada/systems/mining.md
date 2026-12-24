@@ -142,7 +142,15 @@ The original's rounds, read each second in its memory (its clock at
 - **Going out,** along the line from its station to the moon's middle,
   its order's point, it was at 50 207 from the moon, 32.8 by 160 and
   20.5 by 140, slowed from about 175; within 120 8.5 seconds after it
-  left its dock.
+  left its dock. A Line in the Sand's east freighter, read each second
+  there, slowed the same, to 23 a second by 128 from its moon *(confirmed)*.
+  Reluva slows it as braking at a ship's 14 a second each second to
+  stop at its beam's range, 120, and not below its impulse, which
+  gives 49.4, 33.5 and 23.7 at 207, 160 and 140 *(inferred: fitted to
+  those)*. Flown in at full speed instead, that freighter's rounds came
+  each 48.3 seconds against the program's 50.7; slowed, each 50.2, and
+  the three freighters' unloading at about 410 falls within 3.3
+  seconds of the program's *(confirmed)*.
 
 Reluva's Assimilation freighter was within range at 1.2, full at 15.2
 at (9224, 9401), and planned the original's way back round the north,

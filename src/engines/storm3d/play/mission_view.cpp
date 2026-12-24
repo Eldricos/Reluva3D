@@ -711,6 +711,16 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             }
             break;
         }
+        // Nearing the moon it slows as if to stop at its beam's range, at
+        // the 14 a second each second a ship brakes by, and not below its
+        // impulse: Assimilation's Klingon freighter was at 50 207 from the
+        // moon, 32.8 by 160 and 20.5 by 140, and A Line in the Sand's east
+        // one at 23 by 128 *(inferred: fitted to those)*.
+        if (ship.goal && freighter.timer < 0) {
+            constexpr float kBrake = 14;
+            const float d = std::hypot(ship.at[0] - moon[0], ship.at[2] - moon[2]);
+            ship.most = std::max(impulse, std::sqrt(2 * kBrake * std::max(0.0f, d - kRange)));
+        }
         // In its beam's range (120) on the way, it mines from there:
         // Assimilation's Klingon freighter had its first load 109 from the
         // moon *(confirmed)*.
@@ -833,8 +843,10 @@ void MissionView::stopWorking(const std::vector<int> &units) {
         if (std::find(units.begin(), units.end(), int(f.unit)) != units.end()) {
             f.state = Freighter::State::kIdle;
             f.timer = 0;
-            if (f.unit < _ships.size())
+            if (f.unit < _ships.size()) {
                 _ships[f.unit].undocking = false;
+                _ships[f.unit].most = 0;
+            }
         }
 }
 

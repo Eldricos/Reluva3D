@@ -1051,9 +1051,21 @@ fields, and there was no saved game of the program's to check one on.
   freighter slid off its dock and ships steering for a point moved
   along their ways ([mining](mining.md)), Reluva's west freighter
   unloads within a second of the program's from 343 to 390, and the
-  wave's west three go for the yards as the program's do; but by 541
-  Reluva's Borg have the freighter and `Shipyard1` (4901, 4712) dead,
-  which the program's saves hold to 965 *(confirmed)*. The other
+  wave's west three go for the yards as the program's do. Its east
+  freighter, flown in at its moon at full speed, came 14.5 seconds
+  ahead of the program's by 410: mining by 417 in (5400, 5800), not
+  unloading at its station as the program's is from 413.7 to 423.7, so
+  the wave's east four took that cell's attack, at 2900, and flew
+  straight on past `Shipyard1` (4901, 4712), whose turrets were dead by
+  500, and the yard by 541. Slowed nearing its moon ([mining](mining.md)),
+  it's within 3.3 seconds; the east four go north for the attack on
+  (3400, 5400), as the program's three do from 408, at (3625, 4926) by
+  429 against the program's (3584, 5024), and they're dead by 499,
+  the program's by 522. The yard's turrets `fturret16` and `fturret26`
+  fall at about 642, `fturret28` at 786 and the yard at 844; the
+  program's saves lose the first two between 744 and 788 and keep the
+  others to 965 *(confirmed)*. Its battleship dies at 443 by (3541,
+  5012), where the program's goes on east and is by the yard at 478. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
