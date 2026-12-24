@@ -76,6 +76,15 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // The 16-bit era's calls read a drive's files too, _hread as _lread
+    // (X-Wing Alliance loads its pictures so).
+    const uint32_t old = call("_lopen", {mem, 0});
+    CHECK(old != 0xffffffffu);
+    CHECK(call("_hread", {old, buffer, 1}) == 1 && cpu.read8(buffer) == 'x');
+    CHECK(call("_lread", {old, buffer, 8}) == 1 && cpu.read8(buffer) == 'y');
+    CHECK(call("_hread", {old, buffer, 8}) == 0);
+    CHECK(call("_llseek", {old, 0, 0}) == 0 && call("_hread", {old, buffer, 8}) == 2);
+    CHECK(call("_lclose", {old}) == 0 && call("_hread", {old, buffer, 1}) == 0xffffffffu);
     // A view mapped for writing goes back into its file when let go, the
     // file made as long as the mapping (Mummy's grid, pieces.tga); a view
     // only read doesn't.

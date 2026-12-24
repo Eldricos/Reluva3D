@@ -488,13 +488,15 @@ void Win32Process::addDriveStandIns() {
         const OpenFile *open = file(handle);
         return open ? open->file : nullptr;
     };
-    stdcall(k, "_lread", 3, [legacyFile](Cpu &c) {
-        auto *file = legacyFile(c.arg(0));
-        const uint32_t count = c.arg(2);
-        if (!file || !c.valid(c.arg(1), count))
-            return kInvalidHandle;
-        return uint32_t(std::fread(c.memory().data() + c.arg(1), 1, count, file));
-    });
+    // _hread is _lread's 32-bit twin: the same, a long count.
+    for (const char *name : {"_lread", "_hread"})
+        stdcall(k, name, 3, [legacyFile](Cpu &c) {
+            auto *file = legacyFile(c.arg(0));
+            const uint32_t count = c.arg(2);
+            if (!file || !c.valid(c.arg(1), count))
+                return kInvalidHandle;
+            return uint32_t(std::fread(c.memory().data() + c.arg(1), 1, count, file));
+        });
     stdcall(k, "_llseek", 3, [legacyFile](Cpu &c) {
         auto *file = legacyFile(c.arg(0));
         const uint32_t method = c.arg(2);
