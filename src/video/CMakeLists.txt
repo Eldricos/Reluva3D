@@ -2,7 +2,7 @@
 # Copyright (C) 2026 The Reluva contributors
 
 # reluva_video: movie decoders (Bink, Smacker, SMUSH, Cinepak, Microsoft
-# Video 1, Microsoft RLE, Indeo 5, AVI, QuickTime, 4X, MDEC, and MPEG-1's intra coding tables) and the
+# Video 1, Microsoft RLE, Indeo 5, AVI, QuickTime, 4X, Interplay MVE, MDEC, and MPEG-1's intra coding tables) and the
 # movie player engines show them with.
 add_library(reluva_video STATIC
     avi.cpp
@@ -15,6 +15,7 @@ add_library(reluva_video STATIC
     frame_decoder.cpp
     indeo5.cpp
     indeo5_tables.cpp
+    interplay_mve.cpp
     mdec.cpp
     mov.cpp
     movie.cpp

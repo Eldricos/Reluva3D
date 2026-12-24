@@ -68,7 +68,8 @@ Laid out as `src/common/` is, a page per component:
   [the frame decoder](common/video/frame-decoder.md),
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md),
-  [4X movies](common/video/fourxm.md), and
+  [4X movies](common/video/fourxm.md),
+  [Interplay MVE films](common/video/interplay-mve.md), and
   [QuickTime movies](common/video/quicktime.md) with
   [Sorenson Video 1](common/video/svq1.md),
   [Apple Graphics](common/video/smc.md),
