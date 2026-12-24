@@ -18,7 +18,8 @@ The game's own program runs in Reluva's
 [x86 emulator](../../common/x86/README.md): the films, the menus and
 settings, saving and loading, and the first mission's bridge, flight and
 fighting, with sound. The CDs change by themselves. That much was seen in
-scripted runs. One got to the end of the first mission and the film after it,
+scripted runs. Its commands can be put on other keys, the mouse and
+controllers in Game Controls, and Continue Game goes to a saved game. One run got to the end of the first mission and the film after it,
 but by [altering the program's memory](systems/running.md#sources-and-checks)
 to bring the mines to the ship; nobody has played a mission by hand yet, and
 there is no network play. Reluva reads the
@@ -34,8 +35,13 @@ folder holding all of these; **Add Another CD…** adds the others. It needs
 
 **Start** plays it. *3D Drawing*, in the game's settings in the launcher,
 chooses between its two programs: the one that draws its 3D itself (the
-default), and the one that uses Direct3D, shaded more smoothly. The game's own Settings menu has its keys (Keyboard)
-and turns on a controller (Controls: *Use Joystick*, then the stick to the
+default), and the one that uses Direct3D, shaded more smoothly.
+**Continue Game** goes to the Save Game page with the latest save loaded.
+
+**Game Controls** has every command of the bridge, for keys, mouse and
+controllers ([systems/controls.md](systems/controls.md)). The game's own
+Settings menu has most of them too (Keyboard), and can use a controller as a
+joystick (Controls: *Use Joystick*, then the stick to the
 corners and centre as it asks, a button pressed at each). Pause/Break
 pauses, if Manual Pause is on in the game's settings in the launcher.
 
@@ -52,7 +58,8 @@ End from file to file; each page says its other keys. Esc leaves.
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | The files on the CDs and installed; recognising, importing and checking them |
 | [systems/running.md](systems/running.md) | Running the program: its frames, input, sound, CDs, settings and saves |
-| [formats/](formats/dat.md) | The files: [archives](formats/dat.md), [sounds](formats/sounds.md), [masks of films](formats/mra.md), [models](formats/lwo.md), [scenes](formats/lws.md), [palettes](formats/palettes.md), [fonts](formats/fonts.md), [strings](formats/sdb.md), [star systems](formats/sys.md), [scripts](formats/int.md), and [ships and screens](formats/definitions.md) |
+| [systems/controls.md](systems/controls.md) | The bridge's commands and keys, and Game Controls |
+| [formats/](formats/dat.md) | The files: [archives](formats/dat.md), [sounds](formats/sounds.md), [masks of films](formats/mra.md), [models](formats/lwo.md), [scenes](formats/lws.md), [palettes](formats/palettes.md), [fonts](formats/fonts.md), [strings](formats/sdb.md), [star systems](formats/sys.md), [scripts](formats/int.md), [keys](formats/kbf.md), [saved games](formats/saves.md), and [ships and screens](formats/definitions.md) |
 | [research/](research/README.md) | Working notes: the first survey of the discs and programs |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -66,8 +73,8 @@ End from file to file; each page says its other keys. Esc leaves.
 | `stacademy.cpp` | The `MetaEngine` (name, what the launcher is told) and the `Engine` |
 | `detection.h`, `.cpp` | Recognising, importing and checking the game's files |
 | `formats/` | Readers of the game's files, one for each kind |
-| `game/` | `game_files` finds a file wherever it is; `object_model` puts a ship together from its scene and models |
-| `host/` | The program in the emulator: `game_process` sets it up and changes its CDs, `player` runs it on a thread and passes frames and input |
+| `game/` | `game_files` finds a file wherever it is; `object_model` puts a ship together from its scene and models; `controls` has the commands and key files, `saves` the saved games |
+| `host/` | The program in the emulator: `game_process` sets it up and changes its CDs, `program_code` finds and diverts its functions, `player` runs it on a thread and passes frames and input, `command_keys` gives it the launcher's bindings |
 | `metadata/` | The game's details for the launcher |
 | `pages/` | The data viewer, in `reluva-viewer` |
 | `tools/` | `reluva-tool stacademy` commands (`reluva-tool help stacademy` lists them) |

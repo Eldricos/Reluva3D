@@ -9,8 +9,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   waits, Reluva puts it in the drive
   ([running.md](systems/running.md#changing-the-cd)). It still asks for one
   the import lacks.
-- **At most 60 frames a second.** The original draws as fast as the
-  computer can.
+- **At most 60 frames a second,** or the launcher's limit, from 30 to 100.
+  The original draws as fast as the computer can.
 
 ## Bugs fixed
 
@@ -30,4 +30,7 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **Commands on any key, the mouse and controllers**, among them seven the
+  game has no key for ([controls.md](systems/controls.md)).
+- **Continue Game** goes past the films and the main menu to a saved game
+  ([running.md](systems/running.md#continuing-a-saved-game)).

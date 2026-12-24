@@ -18,10 +18,14 @@ reluva_add_engine(stacademy
         formats/sounds.cpp
         formats/strings.cpp
         formats/systems.cpp
+        game/controls.cpp
         game/game_files.cpp
         game/object_model.cpp
+        game/saves.cpp
+        host/command_keys.cpp
         host/game_process.cpp
         host/player.cpp
+        host/program_code.cpp
         stacademy.cpp)
 
 # Its reluva-tool commands (reluva-tool help stacademy lists them).
@@ -30,6 +34,7 @@ reluva_add_engine_tools(stacademy
         tools/check.cpp
         tools/data.cpp
         tools/files.cpp
+        tools/keys.cpp
         tools/pages.cpp
         tools/run.cpp)
 
@@ -51,17 +56,20 @@ reluva_add_engine_viewers(stacademy
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/stacademy)
 reluva_add_engine_tests(stacademy
     SOURCES
+        ${tests}/unit/commands.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/host.cpp
+        ${tests}/unit/saves.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.import unit.host engine)
+        unit.commands unit.controls unit.detection unit.formats unit.import unit.host unit.saves engine)
 
 # Its engine test with the game's own files (docs/engines/stacademy/TESTING.md).
 reluva_add_gamedata_test(stacademy
     GAME stacademy
     ENV RELUVA_STACADEMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files viewer run direct3d)
+    STEPS release files viewer run direct3d controls continue)

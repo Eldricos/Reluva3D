@@ -19,8 +19,10 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <set>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 namespace reluva::audio {
@@ -30,6 +32,7 @@ class Mixer;
 namespace reluva::stacademy {
 
 class GameProcess;
+struct CommandTurn;
 
 /** A picture the program has shown. */
 struct Picture {
@@ -75,10 +78,28 @@ public:
     void setProgram(std::string program) { _program = std::move(program); }
     /** At most `framesPerSecond` frames a second, 60 unless set. Before start(). */
     void setFrameRate(int framesPerSecond) { _framesPerSecond = framesPerSecond; }
+    /** Continues saved game `slot` (savedMissions()), past the opening films. Before start(). */
+    void setResumeSlot(int slot) { _resumeSlot = slot; }
+    /** The commands (game/controls.h) the game's own keys no longer give. Before start(). */
+    void setTakenCommands(std::set<int> commands) { _taken = std::move(commands); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Queues an input event: keys, the mouse's movement and its buttons. */
     void input(const Event &event);
+    /** Whether the game is taking commands, rather than showing a menu or a film. */
+    bool inPlay();
+    /**
+     * Whether a menu of the bridge's is open in play: the typed keys are
+     * its own then.
+     */
+    bool submenuOpen();
+    /**
+     * Has the game do a command once, in play. With a menu of the bridge's
+     * open, it does instead what the key `typedCode` does there, if anything.
+     */
+    void press(int command, int typedCode);
+    /** The commands held down from now on, in place of those before. A new one is done at least once. */
+    void hold(const std::set<int> &commands);
     /**
      * Game controller `index` (0 or 1) now, offered to the game as that
      * joystick; nullptr when none is connected.
@@ -129,6 +150,8 @@ private:
     void shown(int width, int height, const std::vector<uint32_t> &pixels);
     void pace();
     void drain(); // the queued input given to the program
+    CommandTurn commandsDue(bool heldDue);
+    void skipFilms(uint32_t now);
     void offerPads();
     void queue(const Input &input); // with _mutex held
 
@@ -140,6 +163,8 @@ private:
     std::function<bool(uint32_t, const Picture &)> _onTurn;
     uint64_t _instructionsPerMs = 0;
     int _framesPerSecond = 60;
+    int _resumeSlot = -1;
+    std::set<int> _taken;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;
 
@@ -152,12 +177,20 @@ private:
     uint32_t _buttonGivenAt = 0;
     float _moveX = 0; // fractions of a pixel not given yet
     float _moveY = 0;
+    uint32_t _commandsAt = 0; // when it last took commands
+    bool _skipping = false;   // on its way to a saved game
+    uint32_t _skippedAt = 0;
 
     std::mutex _mutex; // guards what follows
     std::condition_variable _changed;
     std::deque<Input> _inputs;
     std::map<uint32_t, uint32_t> _keysHeld; // virtual key to scan code
     std::array<bool, 3> _buttonsHeld{};
+    std::deque<std::pair<int, int>> _pressed; // commands, and their typed keys' codes
+    std::set<int> _held;
+    std::set<int> _newlyHeld; // not done yet
+    bool _inPlay = false;
+    bool _submenu = false;
     std::array<Pad, x86::Joysticks::kConnectable> _pads;
     Picture _frame;
     bool _fresh = false;

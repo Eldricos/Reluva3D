@@ -401,7 +401,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
         {"nfs", "nfs2se", Group::kLimited},
-        {"stacademy", "stacademy", Group::kLimited},
+        {"stacademy", "stacademy", Group::kSynced},
         {"nfs", "nfs3", Group::kSynced},
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},

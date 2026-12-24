@@ -4,7 +4,8 @@
 # Starfleet Academy's engine test with the game's own files: an import is
 # recognised, every file in it whole and read by its reader, the data
 # viewer's pages drawn, and the programs run by scripts: to a new game's
-# first menu, and with Direct3D to the first mission. See docs/engines/stacademy/TESTING.md.
+# first menu, with Direct3D to the first mission, with its commands on other
+# inputs, and continuing a saved game. See docs/engines/stacademy/TESTING.md.
 include("${HELPERS}")
 gamedata_begin("an import of the game, holding sfa.exe and the folders cd1 to cd5")
 
@@ -59,6 +60,36 @@ elseif(STEP STREQUAL "direct3d")
     file(SHA256 "${out}/ship.png" sum)
     string(SUBSTRING "${sum}" 0 16 sum)
     set(record "${record}ship: ${sum}\n")
+elseif(STEP STREQUAL "controls")
+    # The game's keys as the launcher lists them, and commands given by
+    # other inputs on the first mission's bridge.
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}/save")
+    file(MAKE_DIRECTORY "${out}/save")
+    set(record "")
+    record_run(keys "0 not the launcher's defaults; written back, the file is the same" stacademy keys "${game_dir}")
+    record_run(bridge "" stacademy run "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/controls.txt"
+        -save "${out}/save" -shots "${out}" -bind turn_left=key:J -bind red_alert=pad:GamepadFaceRight
+        -bind alert=mouse:left -bind zoom_in=key:N)
+    foreach(shot IN ITEMS red menu zoomed turned)
+        file(SHA256 "${out}/${shot}.png" sum)
+        string(SUBSTRING "${sum}" 0 16 sum)
+        set(record "${record}${shot}: ${sum}\n")
+    endforeach()
+elseif(STEP STREQUAL "continue")
+    # A new game's own save, put in a slot as the Save Game page would, continued.
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}/save")
+    file(MAKE_DIRECTORY "${out}/save")
+    set(record "")
+    record_run(new_game "" stacademy run "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/new-save.txt"
+        -save "${out}/save" -shots "${out}")
+    file(RENAME "${out}/save/savegame/saveg99.sav" "${out}/save/savegame/saveg01.sav")
+    record_run(continued "" stacademy run "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/continue.txt"
+        -save "${out}/save" -shots "${out}" -continue 1)
+    file(SHA256 "${out}/continued.png" sum)
+    string(SUBSTRING "${sum}" 0 16 sum)
+    set(record "${record}continued: ${sum}\n")
 endif()
 
 gamedata_end("${release}" "1.00")

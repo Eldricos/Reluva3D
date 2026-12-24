@@ -10,10 +10,13 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `stacademy.unit.commands` | A made-up program that takes commands as the game does: Reluva's run once each, held ones when due, its own keys for them stopped, a menu's keys, a saved game continued in place of the first main menu; and the launcher's bindings through to it |
+| `stacademy.unit.controls` | Key files read, changed and written; what the Keyboard page refuses; every action's default; keeping them in step with the launcher's |
 | `stacademy.unit.detection` | Recognising the game, which CDs are missing, and Verify Game Files naming what's missing or damaged |
 | `stacademy.unit.formats` | Each reader on files made there, whole and cut short, and an object put together from its scene, model and picture |
 | `stacademy.unit.import` | Importing it from images side by side, copies added one at a time, an install with the CDs copied together, and an import |
 | `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, and the engine started and ended as the launcher does, with either program by its setting |
+| `stacademy.unit.saves` | A saved game whole and cut short, and which are listed |
 
 The sounds' and films' decoders are shared: `common.unit.interplay`.
 
@@ -45,6 +48,13 @@ Its steps, on an import made from the five CDs:
 - `direct3d` plays `data/direct3d.txt` with `sfad3d.exe`: a new game to the
   first mission's bridge, the starbase ahead with its textures. The files
   opened, when, and that picture have to be the same each time.
+
+- `controls` checks that the launcher's default keys are `default.kbf`'s, and
+  plays `data/controls.txt`: on the first mission's bridge, red alert by a
+  controller's button, zoom and a turn by other keys, and the alert menu by
+  the mouse. Four pictures have to be the same each time.
+- `continue` plays `data/new-save.txt`, a new game that saves itself, puts
+  that save in slot 1 and continues it past the films and the main menu.
 
 Other scripts can be played the same way
 ([running.md](systems/running.md#scripted-runs)).
@@ -78,7 +88,12 @@ From the launcher, with sound. Tick what was seen in
    flown with.
 8. **Direct3D.** *3D Drawing* set to *Direct3D* in the launcher: the menus,
    a game saved without it loaded, and a mission, its ships textured.
-9. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
+9. **Game Controls.** Turn Left on another key: it turns, and the keypad's 4
+   doesn't. Red Alert on a controller's button. Then synchronization on, there: the Keyboard page shows the key, and one changed there is in Game Controls
+   after leaving.
+10. **Continue Game.** The Save Game page with the last save loaded; its
+    *Continue* goes on with the story.
+11. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
    ask first.
 
 ## Last checked
@@ -89,3 +104,4 @@ From the launcher, with sound. Tick what was seen in
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`: the opening films, every menu, a new game to the first mission's bridge, warp, red alert, turning, firing, damage; Exit Mission; saving and loading; films from CDs 2, 3 and 5 reached by an altered save; a joystick calibrated and flown with. In Reluva's window on a virtual display, by simulated mouse and keyboard, in real time: from the launcher's Start to the first mission's bridge and turning there; Pause/Break; Ctrl+F5, and the game's own Quit, back to the launcher. No mission's end, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`, with the mines and their controllers brought in front of the ship by altering the program's memory: the first mission won, every objective, its debriefing, the Save Game menu and the start of the next film, from CD 2; and, in another run, lost with the ship, back to the same menu. Not in the window, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, `sfad3d.exe`: the opening films, menus, Settings, loading a game `sfa.exe` saved, and the first mission to its minefield: warp, turning, red alert and phasers, compared with `sfa.exe`. In Reluva's window on a virtual display, by the setting, to the first mission's bridge. No mission's end with it, and nothing heard by a person |
+| December 2026 | English 1.00 | Linux | By script, both programs: the first mission's bridge with commands on other keys, a controller and the mouse. In Reluva's window on a virtual display, by simulated mouse and keyboard: keys changed in the launcher seen on the game's Keyboard page and used; one changed there brought back; pausing with a key held; **Continue Game** from the launcher to the Save Game page. Nothing by a person |

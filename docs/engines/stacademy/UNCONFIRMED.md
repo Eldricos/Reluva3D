@@ -11,8 +11,11 @@ What Reluva does that hasn't been checked against the running original.
 ## Seen running, not traced in the code
 
 - **The game goes by time, not by frames.** Turning and speeding up for the
-  same time came out nearly the same at about 40 and 60 frames a second.
-  Whether everything does (the AI, mines, repairs) isn't known.
+  same time came out nearly the same at 30, 60 and 100 frames a second.
+  Whether everything does (the AI, mines, repairs, firing) isn't known.
+- **Three commands with nothing seen to change**: photon targeting mode,
+  disabling weapons and the next subsystem, tried on the first mission's
+  bridge ([controls.md](systems/controls.md)).
 
 ## Inferred
 

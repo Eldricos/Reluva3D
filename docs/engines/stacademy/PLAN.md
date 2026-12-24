@@ -81,10 +81,12 @@ written, and is committed.
    Every file of those kinds is read. Left: the computer players' binary
    files (`.ATK`, `.LRN`, `.SLD`), and what many script instructions and
    definitions mean, which a native engine would need and hosting doesn't.
-6. **The launcher's integration**: the rest of the
-   [checklist](../../launcher-integration.md#checklist): every control in
-   Game Controls (the game's own list is `default.kbf`, a player's
-   `custom.kbf`), Continue Game, pause, frame rate, documents.
+6. **The launcher's integration.** *Done, December 2026:* the rest of the
+   [checklist](../../launcher-integration.md#checklist): every command in
+   Game Controls and kept in step with the game's Keyboard page
+   ([systems/controls.md](systems/controls.md)), Continue Game
+   ([systems/running.md](systems/running.md#continuing-a-saved-game)), pause
+   and the frame limit.
 7. **Network play**: WSOCK32 is written inside `nfs`
    (`src/engines/nfs/host/winsock.cpp`). Moving it to
    `src/emulation/x86/` is a commit of its own, checked by `nfs`'s tests;

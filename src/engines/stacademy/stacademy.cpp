@@ -6,14 +6,22 @@
 // Engine, which runs the game's own program (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/config.h"
+#include "common/native_binding_sync.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/stacademy/detection.h"
+#include "engines/stacademy/game/controls.h"
+#include "engines/stacademy/game/saves.h"
+#include "engines/stacademy/host/command_keys.h"
 #include "engines/stacademy/host/game_process.h"
 #include "engines/stacademy/host/player.h"
 
+#include <algorithm>
 #include <chrono>
+#include <map>
 #include <memory>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -28,6 +36,13 @@ constexpr int kHeight = 480;
 // The setting for which of the game's two programs is played.
 constexpr const char *kDrawing = "drawing";
 constexpr const char *kDirect3D = "direct3d";
+
+// The rates its missions were seen to go the same at
+// (docs/engines/stacademy/systems/running.md), and the one it plays at
+// unless a limit is set: it has none of its own.
+constexpr int kSlowestFps = 30;
+constexpr int kFastestFps = 100;
+constexpr int kUsualFps = 60;
 
 /**
  * The game running: its program played (Player), its picture shown and
@@ -67,18 +82,62 @@ public:
     }
 
 private:
+    // Two-way synchronization of the game's own keys with the launcher's
+    // bindings, opted into per game: as play starts, then once it's over.
+    // Entering, those both sides then agree on leave `settings`: they're
+    // the game's.
+    void synchronizeKeys(bool entering, bool &blocked, std::map<std::string, std::string> &settings) const {
+        if (blocked || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = bridgeActions();
+        Config &config = *_target.bindingConfig;
+        KeyFileAdapter native(_target.path, _target.savePath);
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
     Error play(audio::Mixer *mixer) {
+        auto settings = _target.settings;
+        bool blocked = false;
+        synchronizeKeys(true, blocked, settings);
+        const Error err = playGame(mixer, settings);
+        if (!err)
+            synchronizeKeys(false, blocked, settings);
+        return err;
+    }
+
+    Error playGame(audio::Mixer *mixer, const std::map<std::string, std::string> &settings) {
+        CommandKeys keys(settings);
         Player player(_target.path, _target.savePath, mixer);
         if (const auto drawing = _target.settings.find(kDrawing);
             drawing != _target.settings.end() && drawing->second == kDirect3D)
             player.setProgram(kDirect3DProgram);
-        passPads(player);
+        player.setTakenCommands(keys.taken());
+        const int limit = settings::display(_target.settings).fpsLimit;
+        player.setFrameRate(limit ? std::clamp(limit, kSlowestFps, kFastestFps) : kUsualFps);
+        if (!_target.resumeSave.empty()) {
+            const auto saves = savedMissions(_target.savePath);
+            const auto save = std::find_if(saves.begin(), saves.end(), [this](const SavedMission &s) {
+                return std::to_string(s.slot) == _target.resumeSave;
+            });
+            if (save == saves.end())
+                return Error::fail("The saved game to continue isn't there any more, or can't be read.");
+            player.setResumeSlot(save->slot);
+        }
+        passPads(player, keys);
         player.start();
         // The launcher's pause holds the program too, its clock and films
         // with it. Cleared before the player goes.
-        _sys.setPauseHandshake([&player](bool suspend) {
-            if (suspend)
+        _sys.setPauseHandshake([&player, &keys](bool suspend) {
+            if (suspend) {
+                keys.clear();
                 return player.suspend(std::chrono::milliseconds(500));
+            }
             player.resume();
             return true;
         });
@@ -90,12 +149,15 @@ private:
         while (true) {
             Event ev;
             while (_sys.pollEvent(ev)) {
-                if (ev.type != EventType::kQuit && ev.type != EventType::kReturnToLauncher)
+                if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
+                    if (confirmQuit(ev.type == EventType::kReturnToLauncher))
+                        return Error::success();
+                } else if (!keys.event(ev, player)) {
                     player.input(ev);
-                else if (confirmQuit(ev.type == EventType::kReturnToLauncher))
-                    return Error::success();
+                }
             }
-            passPads(player);
+            passPads(player, keys);
+            keys.update(player);
             if (player.frame(picture)) {
                 if (picture.width != _screen.w || picture.height != _screen.h)
                     if (Error err = resize(picture.width, picture.height))
@@ -138,10 +200,12 @@ private:
 
     // The controllers, as the program's joysticks. It leaves them alone
     // until its own Settings are told to use one.
-    void passPads(Player &player) {
+    void passPads(Player &player, CommandKeys &keys) {
         for (int i = 0; i < x86::Joysticks::kConnectable; ++i) {
             GamepadState pad;
-            player.gamepad(i, _sys.readGamepad(i, pad) ? &pad : nullptr);
+            GamepadState *connected = _sys.readGamepad(i, pad) ? &pad : nullptr;
+            keys.controller(i, connected, player);
+            player.gamepad(i, connected);
         }
     }
 
@@ -215,14 +279,32 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
-        caps.nativeControls = NativeControls::kLimited;
-        caps.nativeControlsNotice = "Its keys are set in the game, on its Settings menu's Keyboard page, and a "
-                                    "controller is turned on and calibrated on its Controls page.";
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kSynced;
         caps.manualPause = true;
-        caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
-        caps.fpsRestriction = "The game draws as fast as it can, held to 60 frames a second; other limits haven't "
-                              "been tested with it.";
+        caps.resume = true;
+        caps.minimumSafeFps = kSlowestFps;
+        caps.maximumSafeFps = kFastestFps;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? bridgeActions() : std::vector<InputAction>{};
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> saves;
+        for (const SavedMission &save : savedMissions(target.savePath)) {
+            std::error_code ec;
+            const auto modified = std::filesystem::last_write_time(save.file, ec);
+            const int64_t seconds = ec ? 0
+                                       : std::chrono::duration_cast<std::chrono::seconds>(
+                                             (modified - std::filesystem::file_time_type::clock::now()) +
+                                             std::chrono::system_clock::now().time_since_epoch())
+                                             .count();
+            saves.push_back({std::to_string(save.slot), save.name, seconds});
+        }
+        return saves;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

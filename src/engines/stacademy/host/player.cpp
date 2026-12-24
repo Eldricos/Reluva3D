@@ -24,6 +24,14 @@ constexpr uint32_t kButtonGapMs = 70;
 // has drawn is shown, though it hasn't looked for messages.
 constexpr uint32_t kLongestWithoutInputMs = 100;
 
+// The program's milliseconds since it last took commands for it to be in
+// play: it takes them once a frame there.
+constexpr uint32_t kInPlayMs = 300;
+
+// Between one Escape and the next, skipping the films before a saved game:
+// longer than a film takes to begin.
+constexpr uint32_t kSkipMs = 500;
+
 // The date and time a fixed clock's runs all see: noon on Monday the 1st of
 // September 1997, UTC, with no time zone.
 void fixDate(x86::Win32Process &process) {
@@ -139,6 +147,32 @@ void Player::input(const Event &event) {
     }
 }
 
+bool Player::inPlay() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _inPlay;
+}
+
+bool Player::submenuOpen() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _inPlay && _submenu;
+}
+
+void Player::press(int command, int typedCode) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (_inPlay)
+        _pressed.emplace_back(command, typedCode);
+}
+
+void Player::hold(const std::set<int> &commands) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!_inPlay)
+        return;
+    for (const int command : commands)
+        if (!_held.count(command))
+            _newlyHeld.insert(command);
+    _held = commands;
+}
+
 void Player::gamepad(int index, const GamepadState *pad) {
     if (index < 0 || size_t(index) >= _pads.size())
         return;
@@ -163,6 +197,9 @@ bool Player::suspend(std::chrono::milliseconds timeout) {
             queue(up);
         }
         _keysHeld.clear();
+        _pressed.clear();
+        _held.clear();
+        _newlyHeld.clear();
         for (size_t i = 0; i < _buttonsHeld.size(); ++i) {
             if (!std::exchange(_buttonsHeld[i], false))
                 continue;
@@ -248,6 +285,13 @@ void Player::work() {
             process.requestExit();
         }
     }
+    game.commandTaken = [this](int command) { return _taken.count(command) != 0; };
+    game.takeCommands = [this](bool heldDue) { return commandsDue(heldDue); };
+    if (_resumeSlot >= 0) {
+        game.resumeSlot(_resumeSlot);
+        _skipping = true;
+        game.resumed = [this] { _skipping = false; };
+    }
     // It looks for joysticks as it starts.
     offerPads();
     if (_setup)
@@ -306,6 +350,39 @@ void Player::pace() {
     _pacer.submitted(now());
 }
 
+CommandTurn Player::commandsDue(bool heldDue) {
+    const bool submenu = _game->submenuOpen();
+    _commandsAt = _game->process().milliseconds();
+    CommandTurn turn;
+    std::lock_guard<std::mutex> lock(_mutex);
+    _inPlay = true;
+    _submenu = submenu;
+    for (const auto &[command, typedCode] : std::exchange(_pressed, {})) {
+        const int wanted = submenu && typedCode >= 0 ? _game->submenuCommand(typedCode) : command;
+        if (wanted >= 0 && (!submenu || typedCode >= 0))
+            turn.commands.push_back(wanted);
+    }
+    if (heldDue) {
+        std::set<int> held = std::exchange(_newlyHeld, {});
+        held.insert(_held.begin(), _held.end());
+        turn.held = !held.empty();
+        turn.commands.insert(turn.commands.end(), held.begin(), held.end());
+    }
+    return turn;
+}
+
+void Player::skipFilms(uint32_t now) {
+    if (!_skipping || now - _skippedAt < kSkipMs)
+        return;
+    _skippedAt = now;
+    uint32_t virtualKey = 0;
+    uint32_t scan = 0;
+    if (!x86::windowsKey(key::kEscape, virtualKey, scan))
+        return;
+    _game->process().key(virtualKey, scan, true);
+    _game->process().key(virtualKey, scan, false);
+}
+
 void Player::offerPads() {
     x86::Joysticks &joysticks = _game->joysticks();
     std::lock_guard<std::mutex> lock(_mutex);
@@ -333,9 +410,16 @@ void Player::drain() {
         p.requestExit();
     }
     offerPads();
+    skipFilms(now);
     std::deque<Input> inputs;
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_inPlay && now - _commandsAt >= kInPlayMs) {
+            _inPlay = false;
+            _pressed.clear();
+            _held.clear();
+            _newlyHeld.clear();
+        }
         while (!_inputs.empty()) {
             if (_inputs.front().kind == Input::Kind::kButton) {
                 if (_buttonGiven && now - _buttonGivenAt < kButtonGapMs)

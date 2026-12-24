@@ -10,6 +10,7 @@
 #include "audio/mixer.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/stacademy/host/command_keys.h"
 #include "engines/stacademy/host/game_process.h"
 #include "engines/stacademy/host/player.h"
 #include "image/image.h"
@@ -22,6 +23,7 @@
 #include <deque>
 #include <fstream>
 #include <iostream>
+#include <map>
 #include <memory>
 #include <sstream>
 #include <string>
@@ -141,14 +143,16 @@ Event moveEvent(float x, float y) {
 // chosen from the pictures when the script is typed or piped.
 class Script {
 public:
-    Script(std::istream &in, Player &player, std::string shots) : _in(in), _player(player), _shots(std::move(shots)) {}
+    Script(std::istream &in, Player &player, CommandKeys &keys, std::string shots)
+        : _in(in), _player(player), _keys(keys), _shots(std::move(shots)) {}
 
     // Does what's due at the program's `ms`. False once the script is over.
     bool turn(uint32_t ms, const Picture &picture, GameProcess *game) {
+        _keys.update(_player);
         while (true) {
             while (!_actions.empty() && _actions.front().at <= ms) {
                 if (_actions.front().isEvent)
-                    _player.input(_actions.front().event);
+                    give(_actions.front().event);
                 else
                     command(_actions.front().words, ms, picture, game);
                 _actions.pop_front();
@@ -168,6 +172,14 @@ private:
         Event event;
         std::vector<std::string> words;
     };
+
+    void give(Event event) {
+        if (event.key == key::kLShift)
+            _shift = event.type == EventType::kKeyDown;
+        event.mods = _shift ? keymod::kShift : 0;
+        if (!_keys.event(event, _player))
+            _player.input(event);
+    }
 
     void add(const Event &event, uint32_t after) {
         _end += after;
@@ -270,6 +282,7 @@ private:
                 pad.axes[i - 1] = float(std::atof(words[i].c_str()));
             if (words.size() > 3)
                 pad.buttons = uint32_t(std::strtoul(words[3].c_str(), nullptr, 16));
+            _keys.controller(0, &pad, _player);
             _player.gamepad(0, &pad);
         } else if (words[0] == "calls" && game) {
             auto left = std::make_shared<int>(words.size() > 1 ? std::atoi(words[1].c_str()) : 100);
@@ -290,9 +303,11 @@ private:
 
     std::istream &_in;
     Player &_player;
+    CommandKeys &_keys;
     std::string _shots;
     std::deque<Action> _actions;
     uint32_t _end = 0; // when the last action read is due
+    bool _shift = false;
     bool _failed = false;
 };
 
@@ -309,6 +324,9 @@ int cmdRun(int argc, char **argv) {
     bool files = false;
     bool pad = false;
     uint64_t speed = kInstructionsPerMs;
+    int framesPerSecond = 60;
+    int resumeSlot = -1;
+    std::map<std::string, std::string> settings;
     for (int a = 4; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-files") {
@@ -326,6 +344,18 @@ int cmdRun(int argc, char **argv) {
             shots = argv[++a];
         } else if (arg == "-wav") {
             wavFile = argv[++a];
+        } else if (arg == "-fps") {
+            framesPerSecond = std::atoi(argv[++a]);
+        } else if (arg == "-continue") {
+            resumeSlot = std::atoi(argv[++a]);
+        } else if (arg == "-bind") {
+            const std::string binding = argv[++a];
+            const size_t equals = binding.find('=');
+            if (equals == std::string::npos) {
+                std::fputs(kUsage, stderr);
+                return 2;
+            }
+            settings["binding.bridge." + binding.substr(0, equals)] = binding.substr(equals + 1);
         } else if (arg == "-speed") {
             speed = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else {
@@ -349,8 +379,13 @@ int cmdRun(int argc, char **argv) {
     int loudest = 0;
     GameProcess *game = nullptr;
     Player player(argv[2], saveDir, &mixer);
-    Script script(scriptName == "-" ? std::cin : file, player, shots);
+    CommandKeys keys(settings);
+    Script script(scriptName == "-" ? std::cin : file, player, keys, shots);
     player.setProgram(program);
+    player.setTakenCommands(keys.taken());
+    player.setFrameRate(framesPerSecond);
+    if (resumeSlot >= 0)
+        player.setResumeSlot(resumeSlot);
     player.setFixedClock(speed);
     std::atomic<uint32_t> programMs{0};
     player.setSetup([&](GameProcess &g) {
@@ -402,7 +437,8 @@ const reluva::tool::Commands
               {
                   {"run",
                    "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
-                   "[-files] [-pad] [-speed instructions-per-ms] [-program sfad3d.exe]",
+                   "[-files] [-pad] [-speed instructions-per-ms] [-fps frames] [-program sfad3d.exe] "
+                   "[-bind action=input]... [-continue slot]",
                    "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
                    "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
                    "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "

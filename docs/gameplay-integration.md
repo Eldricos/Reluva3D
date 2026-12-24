@@ -1346,7 +1346,7 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
-| Starfleet Academy (hosted) | Limited | its Settings' Keyboard page sets its keys, kept in custom.kbf; no Game Controls yet, so nothing to keep in step |
+| Starfleet Academy (hosted) | Synced | `custom.kbf`, as its Settings' Keyboard page writes it (stacademy controls.md); one key a command, F1 to F10 and Shift with a digit refused by that page; its joystick buttons stay the game's |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 New Worlds is viewer-only and the testbed is diagnostic: neither has a
@@ -1782,7 +1782,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Starfleet Academy | No | No | No |
+| Starfleet Academy | Yes | Everywhere | 30–100 |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

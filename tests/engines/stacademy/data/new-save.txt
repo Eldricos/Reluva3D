@@ -1,0 +1,5 @@
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 click 525 118
+3 wait

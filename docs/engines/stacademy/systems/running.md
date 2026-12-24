@@ -31,8 +31,7 @@ It writes, all in its own folder:
 
 It doesn't make `savegame\` itself: the installer does.
 
-A saved game holds the scripts' variables, each with its value, its name
-and the script it belongs to. `currentNode` says where in the story the
+A [saved game](../formats/saves.md) holds the scripts' variables. `currentNode` says where in the story the
 player is: set to 6, 12 or 25 in a copy, the game went on from a film on
 CD 2, 3 or 5.
 
@@ -50,8 +49,9 @@ The screen is 640 by 480 in 256 colours, through DirectDraw. The program
 draws a frame in memory, then puts it on the screen in up to 40 parts, a
 Lock and Unlock of the primary surface each (`0x5521d0`). After a frame
 it looks for Windows messages. Nothing in it waits for the display, so a
-mission runs at whatever rate the computer can draw; films are held to
-their own 15 a second.
+mission runs at whatever rate the computer can draw, and goes on by the time
+passed, at least 10 ms a step (`0x43e52e`); films are held to their own 15 a
+second.
 
 `sfad3d.exe` runs in 16-bit colour. Its films and menus reach the screen as
 above. A mission's frame is drawn in the back buffer and shown by a flip:
@@ -72,6 +72,8 @@ program writes, lists them).
   the first two, as the program starts (`0x42deb0`) and not again. One is used
   only once *Use Joystick* is on in the Settings, which then has it
   calibrated: the program waits for its buttons without looking for messages.
+
+The commands its keys give are in [controls.md](controls.md).
 
 ### Network
 
@@ -105,7 +107,8 @@ all fail.
 `Player` runs it on a thread of its own, in real time, and the engine's
 thread shows its frames and passes on the input. The parts of a frame are
 gathered (`DirectX::gatherChanges`) and shown as one when the program next looks
-for messages, at most 60 a second. Shown one by one they tore the picture, and
+for messages, at most 60 a second, or the launcher's frame limit, between 30
+and 100. Shown one by one they tore the picture, and
 cost most of the time.
 
 Input is given at the same point, or after 100 ms without one, for the
@@ -116,6 +119,16 @@ Controllers are always offered as its joysticks; it needs one connected
 as it starts.
 
 The launcher's pause holds the program's threads and its clock.
+
+### Continuing a saved game
+
+The launcher's **Continue Game** gives the slot. `Player` skips the opening
+films with Escape. As the program is about to show its main menu
+(`0x4456a0`), Reluva calls in its place what that menu's Load would: the
+script's own procedure, with the slot (through `0x442270`). The game goes to
+its Save Game page with the save loaded, as it does from its menu, and
+*Continue* there goes on with the story. The main menu is shown as usual
+after that.
 
 ### Changing the CD
 
@@ -150,9 +163,10 @@ lists the commands. `-program sfad3d.exe` plays the Direct3D program.
   `sfa.exe` and 10 with `sfad3d.exe`, on four processors.
 - The CD change: a saved game altered as above, with all five CDs and
   with CD 5 left out, when the program's own *Insert CD 5* came up.
-- The frame rate: a turn and an acceleration of the same length at 60,000
-  and 300,000 instructions a millisecond, about 40 and 60 frames a
-  second, came out nearly the same.
+- The frame rate: turning for the same time came to 59.2°, 61.6° and 61.8° at
+  30, 60 and 100 frames a second, and speeding up to 522, 507 and 520.
+- **Continue Game** with either program: the same page as by the game's own
+  menu, with the save loaded.
 - The first mission's end: scripted runs in which the mines and their
   controllers were put in front of the ship by writing their positions in the
   program's memory, then fired on and towed with the game's own keys. It shows
