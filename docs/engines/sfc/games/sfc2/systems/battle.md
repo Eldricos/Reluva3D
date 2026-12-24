@@ -576,17 +576,23 @@ Federation, gave a Patrol.
   Z whenever a plasma torpedo (PlaR to PlaD, weapons 11 to 16) or PPD
   (18) holds its shot, at any range, since their reach isn't known
   ([hosting.md](hosting.md), The War Criminals);
-  `-esg <x> <y>` to keep the ship's ESG offline till an enemy ship or
-  drone is between 0.75 of its radius and 1.5 beyond it, then put it
-  online and fire, the mount clicked at that place to bring up its
-  panel ((60, 291) on the L-FF). Clicking the mount leaves the ESG the
-  only weapon selected, so the pilot saves them all as group 1 first
-  (Ctrl+1) and presses 1 after each change; the clicks wait 30 frames
-  for the panel, which took none sooner *(confirmed)*
+  `-esg <x> <y>` to keep the ship's ESG offline while no enemy ship or
+  drone is within 12 beyond its sphere's edge, and fire it once one is
+  between 0.75 of its radius and 1.5 beyond, the mount clicked at that
+  place to bring up its panel ((60, 291) on the L-FF). A drone comes
+  out some 4 away and strikes 150 frames later, sooner than the panel's
+  clicks follow it into the band, so the sphere is put online early.
+  Clicking the mount leaves the ESG the only weapon selected; so at the
+  start each ESG is Shift-clicked out of the selection, which shows its
+  line red, and the rest saved as group 1 (Ctrl+1), pressed again after
+  each change. The fight's Z then leaves the ESG alone: kept online in
+  the group, it had gone off at range 9.4 with nothing near. It's fired
+  by its mount's click and Z. The clicks wait 30 frames for the panel,
+  which took none sooner *(confirmed)*
   ([hosting.md](hosting.md), Lyran vs Mirak). Given once for each ESG,
-  in the order of the ship's mounts, each is managed by its own place,
-  and Z fires when any is in the band: (118, 283) and (90, 305) on the
-  L-DN, the upper mount the first *(confirmed)*;
+  in the order of the ship's mounts, each is managed by its own place:
+  (118, 283) and (90, 305) on the L-DN, the upper mount the first
+  *(confirmed)*;
   `-board <name>`, given once for each ship, to board them in turn,
   with `-unshield <range>` to bring its shield down first ("pilot:
   health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
@@ -615,8 +621,9 @@ Federation, gave a Patrol.
   capture's tractor
   beam engaged within range 3 and not before, a ship towed fired on
   only with `-tow-fire`, and an ESG taken offline with no enemy near
-  its sphere's edge and brought online for an enemy ship or drone there,
-  and two ESGs each taken offline by its own mount's place.
+  its sphere's edge, brought online for an enemy ship or drone there,
+  and left online with one 12 beyond, and two ESGs each Shift-clicked
+  out of group 1, then taken offline by its own mount's place.
 
 ## Sources and checks
 

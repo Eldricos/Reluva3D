@@ -488,15 +488,18 @@ void testTowFire() {
 // An ESG is taken offline by its panel while no enemy is near its
 // sphere's edge, all the weapons saved as group 1 first and selected again
 // after; and brought online by its radius button and fired once an
-// enemy ship, or an enemy's drone, comes within the band round radius 1.
+// enemy ship, or an enemy's drone, comes within the band round radius 1,
+// and left online with one within 12 beyond the edge.
 void testEsg() {
     const auto clicked = [](const std::vector<sfc::Pilot::Action> &actions, int x, int y) {
         return std::any_of(actions.begin(), actions.end(),
                            [&](const sfc::Pilot::Action &a) { return a.key == 0 && a.down && a.x == x && a.y == y; });
     };
+    // The enemy put out at range 30, beyond what keeps the sphere online.
     const auto esg = [](Fixture &f, bool online) {
         const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
         f.arm(whole, {17});
+        writeFloat(f.cpu, f.cpu.read32(kWorld + 0x30 + 4 * 1026) + 0x34, 300.0f);
         const uint32_t player = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
         const uint32_t mount = f.cpu.read32(f.cpu.read32(player + 0xac8) + 0x584 + 4 * 52);
         f.cpu.write8(mount + 0x100, 2);
@@ -540,15 +543,24 @@ void testEsg() {
         CHECK(sfc::Battle(f.cpu).object(1027).seeker && sfc::Battle(f.cpu).object(1027).hostile());
         CHECK(fires(f));
     }
+    {
+        Fixture f;
+        esg(f, true);
+        writeFloat(f.cpu, f.cpu.read32(kWorld + 0x30 + 4 * 1026) + 0x34, 50.0f);
+        sfc::Pilot pilot(f.cpu);
+        pilot.esgMount(60, 291);
+        CHECK(!clicked(fly(pilot, 500), 122, 381));
+    }
 }
 
 // Each ESG is managed by its own place in the weapons display, in mount
-// order: with two online and no enemy near, the first is taken offline
-// first, then the second.
+// order: both Shift-clicked out of group 1 first, then, with two online and
+// no enemy near, the first taken offline, then the second.
 void testTwoEsgs() {
     Fixture f;
     const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
     f.arm(whole, {17, 17});
+    writeFloat(f.cpu, f.cpu.read32(kWorld + 0x30 + 4 * 1026) + 0x34, 300.0f);
     const uint32_t player = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
     const uint32_t systems = f.cpu.read32(player + 0xac8);
     for (uint32_t i = 0; i < 2; ++i) {
@@ -560,9 +572,11 @@ void testTwoEsgs() {
     pilot.esgMount(118, 283);
     pilot.esgMount(90, 305);
     std::vector<int> mounts;
+    std::vector<int> outOfGroup;
     for (const sfc::Pilot::Action &a : fly(pilot, 500))
         if (a.key == 0 && a.down && (a.x == 118 || a.x == 90))
-            mounts.push_back(a.x);
+            (a.shift ? outOfGroup : mounts).push_back(a.x);
+    CHECK(outOfGroup == std::vector<int>({118, 90}));
     // The test's memory doesn't take the clicks, so the first is clicked again after its settle.
     CHECK(mounts.size() >= 2 && mounts[0] == 118);
     f.cpu.write8(f.cpu.read32(systems + 0x584 + 4 * 52) + 0x45, 0);
@@ -571,7 +585,7 @@ void testTwoEsgs() {
     later.esgMount(90, 305);
     mounts.clear();
     for (const sfc::Pilot::Action &a : fly(later, 500))
-        if (a.key == 0 && a.down && (a.x == 118 || a.x == 90))
+        if (a.key == 0 && a.down && !a.shift && (a.x == 118 || a.x == 90))
             mounts.push_back(a.x);
     CHECK(!mounts.empty() && mounts[0] == 90 &&
           std::none_of(mounts.begin(), mounts.end(), [](int x) { return x == 118; }));

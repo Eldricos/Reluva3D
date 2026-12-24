@@ -695,6 +695,8 @@ int cmdHost(int argc, char **argv) {
                 if (!pilotHeld->key) {
                     if (pilotHeld->down)
                         process.mouseButton(0, false);
+                    if (pilotHeld->shift && x86::windowsKey(key::kLShift, vk, scan))
+                        process.key(vk, scan, false);
                 } else if (x86::windowsKey(pilotHeld->key, vk, scan)) {
                     process.key(vk, scan, false);
                     if (pilotHeld->ctrl && x86::windowsKey(key::kLCtrl, vk, scan))
@@ -704,6 +706,8 @@ int cmdHost(int argc, char **argv) {
             pilotHeld = pilotHolds ? std::nullopt : pilot->step(frames);
             if (pilotHeld) {
                 if (!pilotHeld->key) {
+                    if (pilotHeld->shift && x86::windowsKey(key::kLShift, vk, scan))
+                        process.key(vk, scan, true);
                     process.mouseMoveTo(pilotHeld->x, pilotHeld->y);
                     if (pilotHeld->down)
                         process.mouseButton(0, true);

@@ -4566,7 +4566,28 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
   The Mirak's shields took the hits and came back: Prey Finder's front
   shield went from 2,816 to 1,597 over the last fight, while its hull
   stayed above 0.99. Most of the damage done to the player came from
-  drones (39 seekers launched) *(seen, not traced)*. The loss gave a
+  drones (39 seekers launched) *(seen, not traced)*.
+
+  From one battle snapshot (the frigate against Alpha, the pilot from
+  21,100) the drones were looked at more closely *(confirmed)*:
+
+  | Flown | Frigate destroyed | Alpha |
+  | --- | --- | --- |
+  | `-esg 60 291` as it was | 25,279 | Shields hit 4 times, the hull untouched |
+  | The same, V (MaxPointDefense) pressed at 21,150 | 25,332 | Shields hit twice |
+  | Space (nearest seeking weapon) and Z by hand as the first drones came | Hit at 23,762 as before | Not looked at |
+  | The ESG online with a drone within 6 beyond its edge | 27,094 | Shields hit 3 times |
+  | Online with a drone or ship within 12, out of group 1 | 27,311 | The hull hit once, 1.00 to 0.91 |
+
+  Drones come out some 4 away and strike about 150 frames later; three
+  or four at once took 0.29 and 0.18 of the frigate's health at 25,257
+  and 25,273. Its phasers went on them, their capacitor dropping each
+  time drones vanished, so its two disruptors were all that reached
+  Alpha, and they fired once each, as Alpha circled at speed 25 to 29
+  off the bow. The skill level would change little: Economy.gf's
+  CaptainDiff is 0.85 against Commodore's 1.0, the factor the mission's
+  BPV is multiplied by (0x558955 to 0x55898a reads one of three, at
+  +0x15c to +0x164) *(from the code)*. The loss gave a
   new heavy cruiser (Ferocious), the rank of Lieutenant, and -75
   prestige; the story goes on from it, to Dilithium Dance, as it did
   for the Hydrans.

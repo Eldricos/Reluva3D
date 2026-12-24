@@ -37,6 +37,8 @@ public:
         bool down = true;
         /** For a key, held with Ctrl, as Ctrl+1 sets weapon group 1. */
         bool ctrl = false;
+        /** For a click, held with Shift, as a Shift-click takes a weapon out of those selected. */
+        bool shift = false;
     };
 
     /** The pilot of the program running on this CPU. */
@@ -152,9 +154,10 @@ public:
      * puts it online by its panel's radius button and fires. The ESG's mount
      * is clicked at this place in the weapons display to bring up its panel
      * ((60, 291) on the L-FF). Clicking it leaves the ESG the only weapon
-     * selected, so all of them are first saved as weapon group 1 and
-     * selected again by 1 after. Given once for each ESG, in the order of
-     * the ship's mounts; one not given is left to Z.
+     * selected, so the others are first saved as weapon group 1, the ESGs
+     * Shift-clicked out of it, and selected again by 1 after; the ESG is
+     * fired by its mount and Z alone, not by the fight's Z. Given once for
+     * each ESG, in the order of the ship's mounts.
      */
     void esgMount(int x, int y) { _esgAt.emplace_back(x, y); }
     /**
