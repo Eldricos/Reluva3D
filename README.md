@@ -23,7 +23,7 @@ Each engine is a module that can run a family of games.
 | `awe` | Agatha Christie: Murder on the Orient Express (English 1.0) and And Then There Were None (English); later, AWE's other Agatha Christie games | Playable from a new game to the credits; being checked against the original | [docs/engines/awe](docs/engines/awe/README.md) |
 | `clue` | Clue: Murder at Boddy Mansion, and in the UK Cluedo: Murder at Blackwell Grange (Windows, 2.0 and 2.2) | Playable: against computer players at three levels, hot seat, network play; being checked against the original | [docs/engines/clue](docs/engines/clue/README.md) |
 | `netimmerse` | LEGO Alpha Team (English, Windows); later, other NetImmerse games | Playable: menus, saving, options, sound in 3D, every mission; slower than the original in busy scenes; a data viewer of its files | [docs/engines/netimmerse](docs/engines/netimmerse/README.md) |
-| `nfs` | Need for Speed III: Hot Pursuit (US "Classics" CD); Need for Speed II SE (US CD) | NFS III playable: the retail game hosted, from its menus through every race type, single player and network (TCP, IPX, serial, modem); a data viewer of its files. NFS II SE playable: the retail game hosted (its software and 3dfx programs), every race type, single player and two players over IPX, serial or modem; a data viewer of its files | [docs/engines/nfs](docs/engines/nfs/README.md) |
+| `nfs` | Need for Speed III: Hot Pursuit (US "Classics" CD); Need for Speed II SE (US CD) | NFS III playable: the retail game hosted, from its menus through every race type, single player and network (TCP, IPX, serial, modem); a data viewer of its files. NFS II SE partial: the retail game hosted (its software and 3dfx programs), every race type, single player and two players over IPX, serial or modem; no playthrough by hand recorded; a data viewer of its files | [docs/engines/nfs](docs/engines/nfs/README.md) |
 | `unreal` | Star Trek: Deep Space Nine - The Fallen (Windows); later, other Unreal Engine 1 games | Playable: the intro, the title and its menus, New Game into the missions; every level with its scripts, HUD, saves and sound; being checked against a recording of the original | [docs/engines/unreal](docs/engines/unreal/README.md) |
 | `age` | Midtown Madness 2 (English, Windows); later, Midtown Madness | Partial: races, Crash Course and cruising in both cities from the game's menus, city life, multiplayer between copies of Reluva, as a first version; no playthrough by hand recorded; the handling not yet checked against the original; a data viewer of its files | [docs/engines/age](docs/engines/age/README.md) |
 | `botf` | Star Trek: Birth of the Federation (English retail, Windows) | The main menu and its screens (options, loading and saving, Hall of Fame, multiplayer setup) and the start of a new game (game setup, empire selection); a data viewer of its files | [docs/engines/botf](docs/engines/botf/README.md) |
@@ -31,7 +31,9 @@ Each engine is a module that can run a family of games.
 | `yahtzee` | Ultimate Yahtzee (Windows) | All five modes tested in English, French and German | [docs/engines/yahtzee](docs/engines/yahtzee/README.md) |
 | `legoisland` | LEGO Island (English 1.0, Windows) | Playable: the retail game hosted, from its intro through Acts 1, 2 and 3, its builds and saving; its 3D drawn on the GPU or the processor; a data viewer of its files | [docs/engines/legoisland](docs/engines/legoisland/README.md) |
 | `phoenixvr` | Sherlock Holmes: The Mystery of the Mummy (English, Windows); later, other Phoenix VR games | Playable from a new game to the credits: its panoramas, puzzles, inventory, movies, sound, saving and loading; a data viewer of its files; being checked against the original | [docs/engines/phoenixvr](docs/engines/phoenixvr/README.md) |
+| `ishell` | The Crystal Key (English 1.1, Windows, two CDs); later, perhaps other iShell titles | Imported from its CDs; plays from a new game to its ending, compared in part with a recording of the original | [docs/engines/ishell](docs/engines/ishell/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
+| `simant` | SimAnt (1.34, English, Windows 3.1) | Partial: the retail 16-bit program hosted; the tutorial, quick, full and experimental games start and play, with music, sound effects, saving, loading and its help; none played to a win yet | [docs/engines/simant](docs/engines/simant/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements
@@ -393,7 +395,8 @@ tests/               the tests (reluva-tests) and their data: shared code's in c
                      engine's in engines/<engine>/
 tools/               scripts for working on Reluva (docs checks, moving files)
 third_party/         outside code built in, each with its licence (minimp3, stb_image,
-                     stb_truetype, stb_vorbis, dr_flac)
+                     stb_truetype, stb_vorbis, dr_flac, Nuked OPL3, musl's maths, the Liberation
+                     fonts)
 docs/                documentation: shared in docs/common/, each engine's in docs/engines/<engine>/
 ```
 
@@ -452,6 +455,9 @@ changed. Each source file says the same in its first lines
 the license's "How to Apply These Terms" asks; `tools/check-headers.py`
 checks that every file does. Code in `third_party/` keeps its own
 licenses.
+
+The Liberation fonts built in (`third_party/liberation/`) are under the SIL
+Open Font License 1.1.
 
 The Indeo 5 decoder (`src/video/indeo5*`) is derived from FFmpeg's
 LGPL 2.1+ decoder by Maxim Poliakovski, used under the GPL 3 as the LGPL

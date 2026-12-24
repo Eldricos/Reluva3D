@@ -4,6 +4,7 @@
 #include "engines/awe/game/animator.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -253,8 +254,8 @@ void Animator::carryBack(const Model &model, const Slot &s, const std::vector<fl
     root = at;
     const float loop = std::fmod(s.time(), d) / d;
     const float a = -loop * s.carriedTurn / 57.29578f;
-    const float c = std::cos(a);
-    const float n = std::sin(a);
+    const float c = maths::cos(a);
+    const float n = maths::sin(a);
     BoneTransform &t = local[root];
     // Back along the way it went, then turned back: a turn's step aside
     // (rotater180's 115 units) is taken out where the turn has put it,
@@ -265,8 +266,8 @@ void Animator::carryBack(const Model &model, const Slot &s, const std::vector<fl
     t.position[1] = n * x + c * y;
     t.position[2] -= loop * s.carried[2];
     // The turn about Z before the bone's own: (0, 0, sin a/2, cos a/2) times q.
-    const float hz = std::sin(a / 2);
-    const float hw = std::cos(a / 2);
+    const float hz = maths::sin(a / 2);
+    const float hw = maths::cos(a / 2);
     const float *q = t.orientation;
     const float r[4] = {hw * q[0] - hz * q[1], hw * q[1] + hz * q[0], hw * q[2] + hz * q[3], hw * q[3] - hz * q[2]};
     for (int k = 0; k < 4; k++)

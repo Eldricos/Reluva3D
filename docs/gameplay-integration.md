@@ -1337,7 +1337,7 @@ The titles, and why each is where it is:
 | Star Trek Generations | Synced | its Controls screen's two VK-indexed key maps, kept in Reluva's settings.ini (menu.md); Mouse Look takes buttons only, and the screen still shows two keys an action |
 | Jedi Knight, Mysteries of the Sith (Sith, hosted) | Synced | the player's `.plr` (jk formats/plr.md), each game with its own table of functions |
 | Need for Speed III (hosted) | Synced | `config.dat`'s 13 key records (nfs3 net.md); one key an action, an arrow and its keypad digit one key, digits, F keys and Shift refused by its menu |
-| NFS II SE (hosted) | Limited | its `config.dat` layout isn't recorded |
+| NFS II SE (hosted) | Limited | its `config.dat` is read for its keys, not written: the rest isn't recorded |
 | Clue/Cluedo | Launcher only | Prefs.ini holds switches and volumes; the arrows and Shift are fixed |
 | Murder on the Orient Express, And Then There Were None | Launcher only | their registry settings hold no keys; shortcuts are fixed. Orient Express's Game Controls has I, P, S, L, F2 and F3; And Then There Were None's I, F2 and F3, as Escape alone opens its menus (`0x416f0c`) |
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
@@ -1346,6 +1346,7 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
+| SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 The testbed diagnostic has no group.
 
@@ -1398,9 +1399,9 @@ names for them
 
 **Still open.** The games whose controls can't all be remapped to any
 input are in [Remapping controls](launcher-integration.md#remapping-controls).
-NFS II SE needs its
-`config.dat` recorded (one key changed in its Controls menu, the file
-before and after); NFS III's menu hasn't been checked for Ctrl, Alt,
+NFS II SE's keys are read
+from its `config.dat`, not written to it, as the rest of the file isn't
+recorded; NFS III's menu hasn't been checked for Ctrl, Alt,
 Enter, Backspace, Period, Minus, Slash and the keys beside the keypad.
 
 ## Stage 4 native controls acceptance record
@@ -1781,6 +1782,7 @@ remains open.
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
+| SimAnt (hosted) | No | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 
@@ -1867,10 +1869,13 @@ answer for it: it offers the feature, or says why not.
 - **Compatibility**, reviewed with the maintainer: attwn playable (a new
   game to the credits, all four endings); mots playable (jk's evidence);
   botf detection_only; mm2 partial (no playthrough by hand recorded), its
-  pages and the README matching.
+  pages and the README matching; nfs2se partial, for the same reason
+  (the maintainer, December 2026).
 - **Still blank, no source found:** ESRB for nfs2se (only Need for Speed
   II's listing) and stgenerations; maximum players for mm2, botf, stvef,
-  nfs3, jk and mots. Other games' manuals wait for the maintainer's list
+  nfs3, nfs2se (two raced, its lobby with eight rows), jk and mots.
+  nfs2se's developer is EA Canada, by Wikipedia's text, the maintainer's
+  choice where its infobox has EA Seattle for the PC. Other games' manuals wait for the maintainer's list
   of what each install holds.
 
 ## Stage 6 desktop integrations: rules and decisions
@@ -2068,7 +2073,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Five games are:
+library as it is. Six games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2087,6 +2092,11 @@ library as it is. Five games are:
   side or imported, pass, and so does a folder with no CD's mark
   (`DS9/TORPEDOS/CD`: an install or an extracted copy), which can't be
   told apart from a complete one.
+- **Need for Speed II SE** reads its tracks from its CD; its install
+  has none ([README.md](engines/nfs/games/nfs2se/README.md#using-it)).
+  It looks for the CD's copy as the game does: where the entry's
+  `cdpath=` says, in the folder itself, or beside it. The CD, an import
+  and an install with the CD's copy beside it pass.
 - **Jedi Knight** checks for a CD before its opening and before each step
   of its episode, and asks for it until it's in: CD 1 for levels 1 to 8,
   CD 2 for 9 to 21 and their cut scenes
@@ -2108,9 +2118,11 @@ The rule is each engine's (`MetaEngine::missingParts`). Then:
 - **Import Game** won't start while the plan says it's incomplete
   (`ImportPlan::incomplete`): for Generations, until the install and both
   CDs' files are in it; for LEGO Island, until the game's own files and
-  the CD's scripts are; for Harbinger, until both CDs are; for Jedi
-  Knight, until CD 2 is, and for Mysteries of the Sith until Jedi Knight's
-  CD 2 is (CD 1 or the game's own CD is what the import starts from). The reason is shown under the plan's notes and on
+  the CD's scripts are; for Harbinger, until both CDs are; for NFS II
+  SE, until its CD is; for Jedi Knight, until CD 2 is, and for Mysteries
+  of the Sith until Jedi Knight's CD 2 is (CD 1 or the game's own CD is
+  what the import starts from). The reason is shown under the plan's
+  notes and on
   the disabled Import button.
 - **Choose Game** (several games in one folder) goes the same way as Add
   Game. **Scan for Games** lists such an install unticked and greyed,
@@ -2200,7 +2212,7 @@ and the games that still need one, are in
 ## Manuals the games ship
 
 The launcher's *Manual and Documents* (`MetaEngine::documents`) offered
-the files of five games. More games ship readmes, but each file has to
+the files of six games. More games ship readmes, but each file has to
 be recorded where an install has it, not guessed.
 
 - **Added:**
@@ -2220,9 +2232,18 @@ be recorded where an install has it, not guessed.
     has, as it copies the CD whole ([net.md](engines/nfs/games/nfs3/systems/net.md)).
   - **LEGO Alpha Team:** `readme.txt` and `license.txt`, which are on
     the CD only, once its import has copied them beside the game.
+  - **Need for Speed II SE:** `readme.txt` (the CD's `README.TXT`) and
+    `license.txt`, which the setup copies beside the program, by an
+    English install's listing; the CD alone has the readme
+    ([first-survey.md](engines/nfs/games/nfs2se/research/first-survey.md#the-set-up)).
+    Other languages' setups copy their own, presumably by the same
+    names. The CD's `EAHELP.HLP` is Windows Help, which nothing here
+    opens.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
+    Reluva shows in the game.
   - **Star Trek: Generations:** `readme.txt`, the European release's
     readme, which the setup copies beside `sgens.exe` from disc 1's
     `README.TXT` (the same file, by its hash) and opens in Notepad; the
@@ -2242,15 +2263,13 @@ be recorded where an install has it, not guessed.
     Windows 95 troubleshooting guide for its games, not the game's.
   - **`Jedi.txt` and `Sith.txt`:** small text files beside the readmes,
     whose content isn't recorded.
-  - **Need for Speed II SE:** the setup copies a readme and licence per
-    language, but their names aren't recorded.
   - **The Voodoo3 patch's readme:** its name isn't recorded.
   - **Elite Force's 1.2 patch readme:** an RTF inside the patch's
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
 - **Tested** by gui.unit.library_maintenance's "game documents", which
-  covers these games (and NFS II SE naming none), and Readme was seen listed in the details
+  covers these games, and Readme was seen listed in the details
   panel for a made-up Orient Express folder.
 
 ## Import for more games
@@ -2572,8 +2591,9 @@ mostly empty. Nothing behind them needs using while one is open.
 
 Known, and left for later by the maintainer's decision (December 2026):
 
-- NFS II SE's `config.dat` key layout isn't recorded, so its controls
-  stay Limited.
+- NFS II SE's `config.dat` is read for its keys, not written: the rest
+  of the file isn't recorded, and the game writes it only as it exits.
+  Its controls stay Limited.
 - NFS III's Controls menu hasn't been checked for Ctrl, Alt, Enter,
   Backspace, Period, Minus, Slash and the keys beside the keypad.
 - Discord activity needs a registered application id

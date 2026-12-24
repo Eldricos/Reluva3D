@@ -6,6 +6,7 @@
 
 #include "engines/scoobydoo/formats/epac.h"
 
+#include "common/maths.h"
 #include "common/pe.h"
 #include "common/stream.h"
 
@@ -105,13 +106,17 @@ int signedBits(uint32_t v, int shift, int bits) {
     return value & (1 << (bits - 1)) ? value - (1 << bits) : value;
 }
 
+std::complex<double> unitAt(double angle) {
+    return {maths::cos(angle), maths::sin(angle)};
+}
+
 // X[k] = sum x[n] cos(pi/N (n + 1/2)(k + 1/2)), done as a complex FFT of N/2.
 void dct4(double *x, int n) {
     const int m = n / 2;
     std::vector<std::complex<double>> z(static_cast<size_t>(m));
     const double pi = std::numbers::pi;
     for (int i = 0; i < m; ++i)
-        z[size_t(i)] = std::complex<double>(x[2 * i], x[n - 1 - 2 * i]) * std::polar(1.0, -pi * i / n);
+        z[size_t(i)] = std::complex<double>(x[2 * i], x[n - 1 - 2 * i]) * unitAt(-pi * i / n);
     for (int i = 1, j = 0; i < m; ++i) {
         int bit = m >> 1;
         for (; j & bit; bit >>= 1)
@@ -121,7 +126,7 @@ void dct4(double *x, int n) {
             std::swap(z[size_t(i)], z[size_t(j)]);
     }
     for (int len = 2; len <= m; len <<= 1) {
-        const std::complex<double> step = std::polar(1.0, -2 * pi / len);
+        const std::complex<double> step = unitAt(-2 * pi / len);
         for (int i = 0; i < m; i += len) {
             std::complex<double> w = 1;
             for (int k = 0; k < len / 2; ++k, w *= step) {
@@ -133,7 +138,7 @@ void dct4(double *x, int n) {
         }
     }
     for (int i = 0; i < m; ++i) {
-        const std::complex<double> y = z[size_t(i)] * std::polar(1.0, -pi * (4 * i + 1) / (4.0 * n));
+        const std::complex<double> y = z[size_t(i)] * unitAt(-pi * (4 * i + 1) / (4.0 * n));
         x[2 * i] = y.real();
         x[n - 1 - 2 * i] = -y.imag();
     }
@@ -249,7 +254,7 @@ EpacDecoder::EpacDecoder(const EpacTables &tables, int channels) : _tables(table
     // Half of 10 to the power of a tenth of the scale factor: in 32nds below
     // 20, whole numbers from there (0x463950).
     for (size_t i = 0; i < _gains.size(); ++i) {
-        const double v = std::pow(10.0, double(i) / 10);
+        const double v = maths::pow(10.0, double(i) / 10);
         _gains[i] = i < 20 ? std::nearbyint(v * 16) / 32 : std::nearbyint(v / 2);
     }
     const auto &wl = tables.longWindow;
@@ -393,7 +398,7 @@ Error EpacDecoder::decode(const uint8_t *data, size_t size, int16_t *out) {
                         }
                     }
                     for (int i = 0; i < n && k < layout.ends[size_t(band)]; ++i, ++k)
-                        coefs[size_t(k)] = std::copysign(std::pow(std::abs(values[i]), 1.5) * gain, values[i]);
+                        coefs[size_t(k)] = std::copysign(maths::pow(std::abs(values[i]), 1.5) * gain, values[i]);
                 }
             }
             from = end;

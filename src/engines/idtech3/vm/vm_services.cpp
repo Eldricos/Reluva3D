@@ -3,6 +3,7 @@
 
 #include "engines/idtech3/vm/vm_services.h"
 
+#include "common/maths.h"
 #include "engines/idtech3/filesystem.h"
 
 #include "engines/idtech3/vm/qvm.h"
@@ -177,13 +178,13 @@ bool commonSystemCall(Qvm &vm, int number, const int32_t *a, int32_t &result) {
         return true;
     }
     case 103:
-        result = Qvm::fromFloat(std::sin(f(a[0])));
+        result = Qvm::fromFloat(maths::sin(f(a[0])));
         return true;
     case 104:
-        result = Qvm::fromFloat(std::cos(f(a[0])));
+        result = Qvm::fromFloat(maths::cos(f(a[0])));
         return true;
     case 105:
-        result = Qvm::fromFloat(std::atan2(f(a[0]), f(a[1])));
+        result = Qvm::fromFloat(maths::atan2(f(a[0]), f(a[1])));
         return true;
     case 106:
         result = Qvm::fromFloat(std::sqrt(f(a[0])));

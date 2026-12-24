@@ -147,7 +147,7 @@ bool findGame(const std::filesystem::path &gameDir, bool uk, std::vector<Detecte
         if ((g.gameId == "clue-uk") == uk)
             found.push_back(g);
     if (found.empty()) {
-        std::fprintf(stderr, "No %s in %s\n", uk ? "Cluedo (the UK's)" : "Clue", gameDir.string().c_str());
+        std::fprintf(stderr, "No %s in %s\n", uk ? "Cluedo (the UK's)" : "Clue", gameDir.generic_string().c_str());
         return false;
     }
     std::printf("game: %s %s\n", found[0].gameId.c_str(), found[0].description.c_str());
@@ -207,7 +207,7 @@ int cmdGameRun(int argc, char **argv) {
     const std::filesystem::path *resiFile = data.find("dialogInfo.res");
     std::vector<uint8_t> resiBytes;
     if (!resiFile || !readFile(resiFile->string().c_str(), resiBytes) || clue::parseResi(resiBytes, resi)) {
-        std::fprintf(stderr, "No dialogInfo.res to read in %s\n", gameDir.string().c_str());
+        std::fprintf(stderr, "No dialogInfo.res to read in %s\n", gameDir.generic_string().c_str());
         return 1;
     }
     const clue::Fonts fonts(data, resi);

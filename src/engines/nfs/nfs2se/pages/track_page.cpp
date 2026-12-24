@@ -4,6 +4,7 @@
 #include "engines/nfs/nfs2se/pages/track_page.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 #include "engines/nfs/formats/fsh.h"
 #include "engines/nfs/nfs2se/pages/chroma_key.h"
 #include "graphics/font.h"
@@ -414,7 +415,7 @@ void TrackPage::buildDome() {
         const float r = std::sqrt(x * x + z * z);
         out.pos[0] = x;
         out.pos[1] = static_cast<float>(_sky.cloudDomeOffset) +
-                     static_cast<float>(_sky.cloudDomeHeight) * std::cos(2 * kPi * r / 4000);
+                     static_cast<float>(_sky.cloudDomeHeight) * maths::cos(2 * kPi * r / 4000);
         out.pos[2] = z;
         out.uv[0] = u;
         out.uv[1] = v;
@@ -473,7 +474,7 @@ void TrackPage::drawSky(const gfx::Vec3 &eye, const gfx::Vec3 &ahead, const Glid
     const float pictureTop = row(_sky.pixmapTop);
     auto ring = [&](int i) {
         const float turn = 2 * kPi * (static_cast<float>(_sky.angle) / 360 + static_cast<float>(i) / 16);
-        return gfx::Vec3{radius * std::sin(turn), 0, radius * std::cos(turn)};
+        return gfx::Vec3{radius * maths::sin(turn), 0, radius * maths::cos(turn)};
     };
     auto at = [&](int i, float y) {
         gfx::Vec3 p = ring(i);
@@ -655,7 +656,7 @@ void TrackPage::drawSoftwareSky(const gfx::Vec3 &eye, const gfx::Vec3 &ahead) {
     const auto height = static_cast<float>(sky.height);
     auto ring = [&](int i) {
         const float turn = 2 * kPi * (static_cast<float>(sky.angle) / 360 + static_cast<float>(i) / 16);
-        return gfx::Vec3{radius * std::sin(turn), 0, radius * std::cos(turn)};
+        return gfx::Vec3{radius * maths::sin(turn), 0, radius * maths::cos(turn)};
     };
     auto at = [&](int i, float y) {
         gfx::Vec3 p = ring(i);
@@ -812,8 +813,8 @@ void TrackPage::update(uint64_t nowMs) {
     gfx::Vec3 ahead{0, 0, 1};
     if (!_collision.road.empty()) {
         const Collision::RoadPoint &r = _collision.road[size_t(_point)];
-        const float c = std::cos(_look);
-        const float s = std::sin(_look);
+        const float c = maths::cos(_look);
+        const float s = maths::sin(_look);
         const float fx = r.forward[0] / 127.0f;
         const float fz = r.forward[2] / 127.0f;
         ahead = {fx * c - fz * s, r.forward[1] / 127.0f, fx * s + fz * c};

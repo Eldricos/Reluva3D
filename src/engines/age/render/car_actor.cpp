@@ -3,6 +3,7 @@
 
 #include "engines/age/render/car_actor.h"
 
+#include "common/maths.h"
 #include "engines/age/formats/tune.h"
 
 #include <algorithm>
@@ -264,8 +265,8 @@ CameraView updateCarCamera(const CarCamera &cam, const CarSim &sim, float dt, Ca
         // Turned with the steering past its least (the wheels' steer is
         // left positive).
         const float a = cam.steerAmount * steering;
-        ahead =
-            Vec3{ahead[0] * std::cos(a) - ahead[2] * std::sin(a), 0, ahead[0] * std::sin(a) + ahead[2] * std::cos(a)};
+        ahead = Vec3{ahead[0] * maths::cos(a) - ahead[2] * maths::sin(a), 0,
+                     ahead[0] * maths::sin(a) + ahead[2] * maths::cos(a)};
     }
     const Mat3 heading{cross(ahead, {0, 1, 0}), {0, 1, 0}, -ahead};
     v.target = sim.position + heading * cam.lookAt + Vec3{0, cam.lookAbove, 0};
@@ -298,7 +299,7 @@ CameraView updateCarCamera(const CarCamera &cam, const CarSim &sim, float dt, Ca
         across *= cam.rearRate;
     if (follow.swinging) {
         across = backwards ? cam.reverseOn : cam.reverseOff;
-        follow.swinging = std::hypot(wanted[0] - follow.position[0], wanted[2] - follow.position[2]) > 1;
+        follow.swinging = maths::hypot(wanted[0] - follow.position[0], wanted[2] - follow.position[2]) > 1;
     }
     // Across, round the car: its bearing and distance from the point it
     // looks at each eased, the distance kept within the camera's.
@@ -307,8 +308,8 @@ CameraView updateCarCamera(const CarCamera &cam, const CarSim &sim, float dt, Ca
     const float nowZ = follow.position[2] - v.target[2];
     const float wantX = wanted[0] - v.target[0];
     const float wantZ = wanted[2] - v.target[2];
-    float bearing = std::atan2(nowX, nowZ);
-    float turn = std::atan2(wantX, wantZ) - bearing;
+    float bearing = maths::atan2(nowX, nowZ);
+    float turn = maths::atan2(wantX, wantZ) - bearing;
     turn = std::remainder(turn, 6.2831853f);
     if (std::fabs(turn) > cam.stillTurn || follow.swinging) {
         float by = turn * pull;
@@ -316,12 +317,12 @@ CameraView updateCarCamera(const CarCamera &cam, const CarSim &sim, float dt, Ca
             by = std::clamp(by, -cam.turnRate * dt, cam.turnRate * dt);
         bearing += by;
     }
-    float distance = std::hypot(nowX, nowZ);
-    if (std::fabs(std::hypot(wantX, wantZ) - distance) > cam.stillMove)
-        distance += (std::hypot(wantX, wantZ) - distance) * pull;
+    float distance = maths::hypot(nowX, nowZ);
+    if (std::fabs(maths::hypot(wantX, wantZ) - distance) > cam.stillMove)
+        distance += (maths::hypot(wantX, wantZ) - distance) * pull;
     distance = std::clamp(distance, cam.minDistance, cam.maxDistance);
-    follow.position[0] = v.target[0] + std::sin(bearing) * distance;
-    follow.position[2] = v.target[2] + std::cos(bearing) * distance;
+    follow.position[0] = v.target[0] + maths::sin(bearing) * distance;
+    follow.position[2] = v.target[2] + maths::cos(bearing) * distance;
     follow.position[1] += (wanted[1] - follow.position[1]) * std::min(1.0f, dt * cam.approachUp);
     v.eye = follow.position;
     return v;

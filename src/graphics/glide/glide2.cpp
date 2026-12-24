@@ -39,12 +39,6 @@ void Glide2::glideShutdown() {
         _pipeline.close();
 }
 
-std::string Glide2::glideGetVersion() const {
-    // NFS III's voodoo2a.dll wants at least 2.42 and rates up to 2.5 best
-    // (its THRASH_is, 0x60001bf0); a Voodoo2 Glide 2.4x it is.
-    return "Glide Version 2.46";
-}
-
 bool Glide2::sstQueryBoards(Glide2HwConfig &out) const {
     out.numSst = 1;
     return true;

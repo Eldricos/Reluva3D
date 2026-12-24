@@ -11,9 +11,10 @@
 #include "common/system.h"
 #include "common/text.h"
 #include "emulation/x86/directx/directx.h"
-#include "emulation/x86/wave_out.h"
+#include "emulation/x86/media_libraries.h"
 #include "graphics/help_viewer.h"
 #include "image/image.h"
+#include "image/metafile.h"
 
 #include <algorithm>
 #include <array>
@@ -246,7 +247,8 @@ std::string printableTopic(const winhelp::Topic &topic, const std::vector<uint8_
         int number = 0;
         const auto [end, error] = std::from_chars(body.data() + mark + 1, body.data() + close, number);
         winhelp::Picture picture;
-        if (error == std::errc() && end == body.data() + close && !winhelp::readPicture(help, number, picture)) {
+        if (error == std::errc() && end == body.data() + close &&
+            !winhelp::readPicture(help, number, picture, image::drawHelpMetafile)) {
             appendPng(html, image::encodePng({picture.width, picture.height, std::move(picture.rgba)}));
         } else {
             html += "<p>";
@@ -290,7 +292,14 @@ Error runRetail(const HostOptions &options) {
     if (options.renderWareTrace)
         rendererTrace.emplace(process, options.renderWareTrace);
     process.useHostThreads();
-    x86::WaveOut waveOut(process, options.mixer);
+    // Its sound library, Miles', plays through waveOut; found DirectSound, it
+    // might choose that instead.
+    x86::MediaLibraries::Machine machine;
+    machine.waveMixer = options.mixer;
+    machine.directSound = false;
+    x86::MediaLibraries media(process, machine);
+    x86::DirectX &directX = media.directX();
+    directX.modes = {{640, 480, 8}, {640, 480, 16}};
     std::array<int, 2> canvasOrigin{};
     Surface pendingFrame;
     bool frameReady = false;
@@ -482,6 +491,7 @@ Error runRetail(const HostOptions &options) {
         return host.empty() ? std::nullopt : std::optional(host);
     };
     HelpViewer help;
+    help.setDrawMetafile(image::drawHelpMetafile);
     process.provideStdcall("USER32.dll", "WinHelpA", 4, [&](x86::Cpu &thread) {
         constexpr uint32_t kHelpQuit = 2;
         constexpr uint32_t kHelpFinder = 0x0b;
@@ -685,8 +695,6 @@ Error runRetail(const HostOptions &options) {
             }
         },
         canvasOrigin, options.system, options.saves, stop);
-    x86::DirectX directX(process);
-    directX.modes = {{640, 480, 8}, {640, 480, 16}};
     static constexpr std::array kLibraries = {"DLLS/WIN95/MSVCRT40.DLL", "DLLS/WIN95/MFC40.DLL", "DLLS/RWWIN/RWX20.DLL",
                                               "MSS32.DLL", "SMACKW32.DLL"};
     const auto loadImage = [&](const char *relative, const x86::Win32Process::Module *&module) -> Error {

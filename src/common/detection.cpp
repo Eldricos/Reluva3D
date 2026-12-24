@@ -38,8 +38,8 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
         if (it->is_regular_file(ec) && (!take || take(rel)))
             found.emplace_back(rel, it->path());
     }
-    std::sort(found.begin(), found.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
+    std::stable_sort(found.begin(), found.end(),
+                     [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
     size_t added = 0;
     for (const auto &[rel, path] : found) {
         // The path in the import, one part at a time, each folder as the plan spells it.
@@ -174,13 +174,15 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.packed || f.cabinetFile || f.archiveFile) {
+    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
         // Out of an installer or a cabinet: unpacked whole, then written.
         std::vector<uint8_t> bytes;
-        if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                        : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                        : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                        : Error::fail("No cabinet for " + f.to))
+        if (f.contents)
+            bytes = *f.contents;
+        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
+                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
+                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
+                                             : Error::fail("No cabinet for " + f.to))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))

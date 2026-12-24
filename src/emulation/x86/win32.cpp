@@ -381,8 +381,7 @@ uint32_t Win32Process::moduleHandle(const std::string &name) const {
     auto known = std::find(_standInDlls.begin(), _standInDlls.end(), key);
     if (known != _standInDlls.end())
         return kKernel32Handle + 0x1000 * uint32_t(1 + (known - _standInDlls.begin()));
-    auto it = _provided.lower_bound(key + "!");
-    if (it == _provided.end() || it->first.compare(0, key.size() + 1, key + "!") != 0)
+    if (!providesAny(key))
         return 0;
     _standInDlls.push_back(key);
     return kKernel32Handle + 0x1000 * uint32_t(_standInDlls.size());
@@ -401,6 +400,11 @@ void Win32Process::setProgram(const std::string &exeName, const std::string &fol
         _commandLine = _arena->alloc(size);
     }
     _cpu.writeString(_commandLine, line, size);
+}
+
+void Win32Process::setProgramArea(uint32_t base, uint32_t size) {
+    _programArea = base & ~(Cpu::kPageSize - 1);
+    _programAreaSize = (base + size - _programArea + Cpu::kPageSize - 1) & ~(Cpu::kPageSize - 1);
 }
 
 void Win32Process::timeStampFromClock() {
@@ -463,8 +467,22 @@ void Win32Process::provideData(const std::string &dll, const std::string &name, 
     _provided[dllKey(dll) + "!" + name] = address;
 }
 
+void Win32Process::provideSame(const std::string &dll, const std::string &otherName) {
+    const std::string from = dllKey(dll) + "!";
+    const auto all = _provided;
+    for (const auto &[key, address] : all)
+        if (key.compare(0, from.size(), from) == 0)
+            provideData(otherName, key.substr(from.size()), address);
+}
+
 bool Win32Process::provides(const std::string &dll, const std::string &name) const {
     return _provided.count(dllKey(dll) + "!" + name) != 0;
+}
+
+bool Win32Process::providesAny(const std::string &dll) const {
+    const std::string key = dllKey(dll) + "!";
+    auto it = _provided.lower_bound(key);
+    return it != _provided.end() && it->first.compare(0, key.size(), key) == 0;
 }
 
 uint32_t Win32Process::provided(const std::string &dll, const std::string &name) const {
@@ -512,21 +530,19 @@ Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &fi
     // Windows loads the program before its DLLs, at its base. A DLL loaded
     // here first that asks for the same place (JK.EXE's SMACKW32.DLL, both
     // at 0x400000) is moved, as the program may not be relocatable.
-    constexpr uint32_t kProgramArea = 0x400000;
-    constexpr uint32_t kProgramAreaSize = 0xc00000;
     const bool isDll = (pe.characteristics & 0x2000) != 0;
     const bool programsPlace = _loadsExe && isDll && !module(_exeName) &&
-                               pe.imageBase < kProgramArea + kProgramAreaSize &&
-                               pe.imageBase + uint64_t(size) > kProgramArea;
+                               pe.imageBase < uint64_t(_programArea) + _programAreaSize &&
+                               pe.imageBase + uint64_t(size) > _programArea;
     uint32_t base = 0;
     if (!programsPlace && pe.imageBase + uint64_t(size) <= _cpu.nativeBase() &&
         _arena->claim(uint32_t(pe.imageBase), size))
         base = uint32_t(pe.imageBase);
     else if (pe.relocationCount || !(pe.characteristics & 1)) {
-        const bool kept = programsPlace && _arena->claim(kProgramArea, kProgramAreaSize);
+        const bool kept = programsPlace && _arena->claim(_programArea, _programAreaSize);
         base = _arena->alloc(size, 0x10000);
         if (kept)
-            _arena->free(kProgramArea);
+            _arena->free(_programArea);
     }
     if (!base)
         return Error::fail("No room for " + name + " (" + std::to_string(size) + " bytes)");

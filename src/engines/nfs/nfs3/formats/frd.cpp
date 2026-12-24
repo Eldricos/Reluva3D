@@ -3,6 +3,8 @@
 
 #include "engines/nfs/nfs3/formats/frd.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -337,8 +339,8 @@ Headlight carHeadlight(int beams, bool projected, const std::array<float, 3> &at
     // The car's rows with up and forward turned about the right by the
     // tilt (0x4ea9e0): forward goes down.
     constexpr float kTau = 6.28318530718f;
-    const float s = std::sin(tilt * kTau);
-    const float c = std::cos(tilt * kTau);
+    const float s = maths::sin(tilt * kTau);
+    const float c = maths::cos(tilt * kTau);
     h.right = right;
     for (int i = 0; i < 3; ++i) {
         h.up[size_t(i)] = forward[size_t(i)] * s + up[size_t(i)] * c;
@@ -348,7 +350,7 @@ Headlight carHeadlight(int beams, bool projected, const std::array<float, 3> &at
 }
 
 Headlight carHeadlight(int beams, bool projected, const std::array<float, 3> &at, float heading, float intensity) {
-    const std::array<float, 3> forward{std::sin(heading), 0, std::cos(heading)};
+    const std::array<float, 3> forward{maths::sin(heading), 0, maths::cos(heading)};
     // Left-handed: the right of a forward (x, 0, z) is (z, 0, -x).
     return carHeadlight(beams, projected, at, {forward[2], 0, -forward[0]}, {0, 1, 0}, forward, intensity);
 }
@@ -363,8 +365,8 @@ Headlight sirenLight(const std::array<float, 3> &carAt, const std::array<float, 
     // rows right and forward mixed by its sine and cosine.
     constexpr float kTau = 6.28318530718f;
     const float turn = static_cast<float>(((step % 32) + 32) % 32) * 0.03125f;
-    const float s = std::sin(turn * kTau);
-    const float c = std::cos(turn * kTau);
+    const float s = maths::sin(turn * kTau);
+    const float c = maths::cos(turn * kTau);
     for (int i = 0; i < 3; ++i) {
         h.right[size_t(i)] = right[size_t(i)] * c - forward[size_t(i)] * s;
         h.forward[size_t(i)] = right[size_t(i)] * s + forward[size_t(i)] * c;
@@ -392,9 +394,9 @@ ViewScreen viewScreen(int left, int top, int width, int height, int viewAngle, b
     double sx = w;
     double sy = w;
     if (across != 0) {
-        const double t = std::tan(across * degree);
+        const double t = maths::tan(across * degree);
         sx = w / t;
-        sy = up != 0 ? h / std::tan(up * degree) : w / t;
+        sy = up != 0 ? h / maths::tan(up * degree) : w / t;
     }
     ViewScreen s;
     s.sx = static_cast<float>(sx) * 0.5f;
@@ -1244,8 +1246,8 @@ float aiHeadingOf(const TrackCollision &col, const AiCar &c, float yaw) {
     std::array<float, 3> r{};
     std::array<float, 3> u{};
     aiWayFrame(col, c.slice, c.way, f, r, u);
-    const std::array<float, 3> h{std::sin(yaw), 0, std::cos(yaw)};
-    return std::atan2(dot3(h, r), dot3(h, f));
+    const std::array<float, 3> h{maths::sin(yaw), 0, maths::cos(yaw)};
+    return maths::atan2(dot3(h, r), dot3(h, f));
 }
 
 float aiYawOf(const TrackCollision &col, const AiCar &c, float heading) {
@@ -1253,9 +1255,9 @@ float aiYawOf(const TrackCollision &col, const AiCar &c, float heading) {
     std::array<float, 3> r{};
     std::array<float, 3> u{};
     aiWayFrame(col, c.slice, c.way, f, r, u);
-    const float ch = std::cos(heading);
-    const float sh = std::sin(heading);
-    return std::atan2(f[0] * ch + r[0] * sh, f[2] * ch + r[2] * sh);
+    const float ch = maths::cos(heading);
+    const float sh = maths::sin(heading);
+    return maths::atan2(f[0] * ch + r[0] * sh, f[2] * ch + r[2] * sh);
 }
 
 // Whether the views were written since they were last taken from the
@@ -1324,7 +1326,7 @@ void aiBodyAxesOf(const TrackCollision &col, const AiCar &c, float yaw, std::arr
     std::array<float, 3> f{};
     std::array<float, 3> r{};
     aiWayFrame(col, c.slice, c.way, f, r, up);
-    const std::array<float, 3> h{std::sin(yaw), 0, std::cos(yaw)};
+    const std::array<float, 3> h{maths::sin(yaw), 0, maths::cos(yaw)};
     const float k = dot3(h, up);
     forward = unit3({h[0] - k * up[0], h[1] - k * up[1], h[2] - k * up[2]});
     right = unit3(cross3(up, forward));
@@ -1357,7 +1359,7 @@ void aiSetWorld(AiCar &c, const TrackCollision &col, const std::array<float, 3> 
     if (col.road.size() < 2)
         return;
     c.vel = velocity;
-    c.yaw = std::atan2(forward[0], forward[2]);
+    c.yaw = maths::atan2(forward[0], forward[2]);
     aiViews(col, c);
 }
 
@@ -1503,10 +1505,10 @@ void aiUnitAxes(const TrackCollision &col, const AiCar &c, std::array<float, 3> 
     std::array<float, 3> up{};
     std::array<float, 3> right{};
     aiBodyAxes(col, c, forward, right, up);
-    const float cr = std::cos(c.roll * kTurn);
-    const float sr = std::sin(c.roll * kTurn);
-    const float cp = std::cos(c.pitch * kTurn);
-    const float sp = std::sin(c.pitch * kTurn);
+    const float cr = maths::cos(c.roll * kTurn);
+    const float sr = maths::sin(c.roll * kTurn);
+    const float cp = maths::cos(c.pitch * kTurn);
+    const float sp = maths::sin(c.pitch * kTurn);
     for (size_t k = 0; k < 3; ++k) {
         r1[k] = right[k] * cr + up[k] * sr;
         u1[k] = up[k] * cr - right[k] * sr;
@@ -1517,7 +1519,7 @@ void aiUnitAxes(const TrackCollision &col, const AiCar &c, std::array<float, 3> 
     }
     // The forward keeps the yaw's direction across the world (+0x210 is
     // taken from it): the yaw's line laid on the tilted up.
-    const std::array<float, 3> h{std::sin(c.yaw), 0, std::cos(c.yaw)};
+    const std::array<float, 3> h{maths::sin(c.yaw), 0, maths::cos(c.yaw)};
     const bool heading = !c.worldKept || c.heading != c.keptHeading || c.way != c.keptWay;
     if (!heading && (c.roll != 0 || c.pitch != 0)) {
         const float k = dot3(h, u1);
@@ -1763,10 +1765,10 @@ std::array<float, 4> aiQuatBetween(const std::array<float, 4> &a, std::array<flo
     double wa = 1.0 - t;
     double wb = t;
     if (1.0 - c > 1e-4) {
-        const double angle = std::acos(c);
-        const double sine = std::sin(angle);
-        wa = std::sin((1.0 - t) * angle) / sine;
-        wb = std::sin(t * angle) / sine;
+        const double angle = maths::acos(c);
+        const double sine = maths::sin(angle);
+        wa = maths::sin((1.0 - t) * angle) / sine;
+        wb = maths::sin(t * angle) / sine;
     }
     const float fa = static_cast<float>(wa);
     const float fb = static_cast<float>(wb);
@@ -2117,8 +2119,8 @@ void aiAirTurn(AiCar &car, const TrackCollision &col) {
     const float angle = std::sqrt(dot3(w, w)) * 2 * kPi / 32.0f;
     if (angle > 0) {
         const std::array<float, 3> axis = unit3(w);
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        const float c = maths::cos(angle);
+        const float s = maths::sin(angle);
         auto turn = [&](const std::array<float, 3> &v) {
             const std::array<float, 3> x = cross3(axis, v);
             const float a = dot3(axis, v) * (1 - c);
@@ -2604,10 +2606,10 @@ AiDynamics aiModelSteer(AiCar &me, const TrackCollision &col, int step, int trac
             here->position[c] + here->right[c] * me.lateral + (next.position[c] - here->position[c]) * me.along;
         d[c] = p.position[c] + aimRight[c] * aim - car;
     }
-    float toward = std::atan2(d[0], d[2]) * 0.159154958f;
+    float toward = maths::atan2(d[0], d[2]) * 0.159154958f;
     if (toward < 0)
         toward += 1;
-    const int h1024 = static_cast<int>(std::atan2(bf[0], bf[2]) * 0.159154958f * 1024.0f); // chopped
+    const int h1024 = static_cast<int>(maths::atan2(bf[0], bf[2]) * 0.159154958f * 1024.0f); // chopped
     const float headingTurns =
         h1024 > 0 ? static_cast<float>(h1024) * 0.00097656f : static_cast<float>(h1024 + 512) * 0.0009765625f + 0.5f;
     float error = headingTurns - toward;
@@ -2668,7 +2670,7 @@ AiDynamics aiModelSteer(AiCar &me, const TrackCollision &col, int step, int trac
         // it never goes to the left.
         const float wantedYaw = clampTo(clampTo(-error * 2.5f, 1.6f), ground * 0.02f);
         const float wantedSide =
-            clampTo(clampTo(std::sin(std::fabs(error) * 2 * kPi) * out.forward, 16.0f), ground * 0.01f);
+            clampTo(clampTo(maths::sin(std::fabs(error) * 2 * kPi) * out.forward, 16.0f), ground * 0.01f);
         aiYawForce(me, tf, tr, tu, clampTo(-(spinUp - wantedYaw) * 10.0f, 0.8f));
         sideForce = clampTo(-(me.carSide - wantedSide) * 3.0f, 38.0f);
     } else {
@@ -2714,8 +2716,8 @@ void aiAdvance(AiCar &me, const TrackCollision &col) {
     const float turn = me.yawRate * 2 * kPi / 64.0f;
     me.yaw += turn;
     me.yaw = std::remainder(me.yaw, 2 * kPi);
-    const float ct = std::cos(turn);
-    const float st = std::sin(turn);
+    const float ct = maths::cos(turn);
+    const float st = maths::sin(turn);
     bu = {bu[0] * ct + bu[2] * st, bu[1], -bu[0] * st + bu[2] * ct};
     aiLocate(me, col, at);
     aiSetTilt(me, col, bu);
@@ -4460,8 +4462,8 @@ void aiTilt(AiCar &car, int step) {
     // (car_integrate_turn 0x4a2e20).
     if (car.airTicks == 0) {
         // 0x4a1b18-0x4a1cc6: the body's up against the road's, by axis.
-        const float r = std::sin(car.roll * kTurn);
-        const float p = std::sin(car.pitch * kTurn);
+        const float r = maths::sin(car.roll * kTurn);
+        const float p = maths::sin(car.pitch * kTurn);
         if (std::fabs(r) <= 0.02f && std::fabs(p) <= 0.02f) {
             car.rollRate = car.pitchRate = 0;
         } else {
@@ -4543,8 +4545,8 @@ void aiSetTilt(AiCar &c, const TrackCollision &col, const std::array<float, 3> &
     const std::array<float, 3> b = unit3(up);
     const float sp = std::clamp(-dot3(b, f), -1.0f, 1.0f);
     const float cp = std::sqrt(std::max(0.0f, 1 - sp * sp));
-    c.pitch = std::asin(sp) / kTurn;
-    c.roll = cp > 1e-6f ? std::atan2(-dot3(b, r) / cp, dot3(b, u) / cp) / kTurn : 0;
+    c.pitch = maths::asin(sp) / kTurn;
+    c.roll = cp > 1e-6f ? maths::atan2(-dot3(b, r) / cp, dot3(b, u) / cp) / kTurn : 0;
 }
 
 void aiSetFrame(AiCar &c, const TrackCollision &col, const std::array<float, 3> &forward,
@@ -4554,7 +4556,7 @@ void aiSetFrame(AiCar &c, const TrackCollision &col, const std::array<float, 3> 
     // The model's forward is its yaw's line laid on its tilted up
     // (aiUnitAxes), whose direction across the world is not quite the
     // yaw's: a few passes of the difference.
-    const float want = std::atan2(forward[0], forward[2]);
+    const float want = maths::atan2(forward[0], forward[2]);
     c.yaw = want;
     for (int pass = 0; pass < 8; ++pass) {
         aiSetTilt(c, col, up);
@@ -4562,7 +4564,7 @@ void aiSetFrame(AiCar &c, const TrackCollision &col, const std::array<float, 3> 
         std::array<float, 3> r{};
         std::array<float, 3> u{};
         aiUnitAxes(col, c, f, r, u);
-        const float d = std::remainder(want - std::atan2(f[0], f[2]), 2 * kPi);
+        const float d = std::remainder(want - maths::atan2(f[0], f[2]), 2 * kPi);
         if (std::fabs(d) < 1e-7f)
             break;
         c.yaw = std::remainder(c.yaw + d, 2 * kPi);

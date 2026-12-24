@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// A table-driven 32-bit x86 disassembler, after the Intel manuals' opcode
+// A table-driven x86 disassembler, after the Intel manuals' opcode
 // maps (volume 2, appendix A). Operands are written as capstone writes them
 // in Intel syntax, so listings read the same as those made with it.
 
@@ -514,12 +514,14 @@ private:
 };
 
 struct Decoder {
-    Decoder(const uint8_t *code, size_t size, uint32_t at) : in(code, size), address(at) {}
+    Decoder(const uint8_t *code, size_t size, uint32_t at, bool code16)
+        : in(code, size), address(at), mode16(code16), opsize16(code16), addrsize16(code16) {}
 
     Reader in;
     uint32_t address;
-    bool opsize16 = false;
-    bool addrsize16 = false;
+    bool mode16; // 16-bit code
+    bool opsize16;
+    bool addrsize16;
     int segment = -1; // a segment override, or -1
     bool rep = false;
     bool repne = false;
@@ -664,7 +666,9 @@ struct Decoder {
             const int32_t rel = code == "Jb" ? int8_t(in.get(1)) : opsize16 ? int16_t(in.get(2)) : int32_t(in.get(4));
             out.hasTarget = true;
             out.target = address + uint32_t(in.pos()) + uint32_t(rel);
-            if (opsize16 && code == "Jz")
+            if (mode16)
+                out.target = (address & 0xffff0000u) | (out.target & 0xffff);
+            else if (opsize16 && code == "Jz")
                 out.target &= 0xffff;
             text = hexAddress(out.target);
         } else if (code == "Ob" || code == "Ov") {
@@ -964,9 +968,9 @@ struct Decoder {
             if (!in.ok())
                 return false;
             if (p == 0x66)
-                opsize16 = true;
+                opsize16 = !mode16;
             else if (p == 0x67)
-                addrsize16 = true;
+                addrsize16 = !mode16;
             else if (p == 0xf0)
                 lock = true;
             else if (p == 0xf2)
@@ -1046,8 +1050,8 @@ struct Decoder {
         }
         if (!operands(chosen.operands, chosen.name, op))
             return false;
-        if (op == 0xe3 && addrsize16)
-            out.mnemonic = "jcxz";
+        if (op == 0xe3)
+            out.mnemonic = addrsize16 ? "jcxz" : "jecxz";
         if (lock)
             out.mnemonic = "lock " + out.mnemonic;
         return true;
@@ -1056,8 +1060,8 @@ struct Decoder {
 
 } // namespace
 
-Instruction disassemble(const uint8_t *code, size_t size, uint32_t address) {
-    Decoder d(code, size, address);
+Instruction disassemble(const uint8_t *code, size_t size, uint32_t address, int bits) {
+    Decoder d(code, size, address, bits == 16);
     d.out.address = address;
     if (d.decode() && d.in.ok()) {
         d.out.valid = true;

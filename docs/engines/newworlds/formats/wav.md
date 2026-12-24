@@ -95,12 +95,16 @@ refusal) is the game's: [sound.md](../systems/sound.md).
 
 ## In Reluva
 
-The decoder is in `src/audio/wav.cpp`, shared by every engine, and so is
-the mixer that plays them (`src/audio/mixer.cpp`). The data viewer's sounds
-page lists the sounds with their waveform (and the game folder's loose
-`.mp3` and `.wav` files after them); **Space** or **Enter** plays or
-stops one, **A** plays each as it's selected. Copies are listed once, with
-their count and other names in the title; **F** lists every copy.
+The decoder is in `src/audio/wav.cpp`, with the ADPCM in
+`src/audio/adpcm.cpp`; every engine shares both, and the mixer that plays
+them (`src/audio/mixer.cpp`).
+The data viewer's sounds page (`reluva-viewer`, **Tab**) lists the sounds with their waveform
+(and the game folder's loose `.mp3`/`.wav` files after them, see
+[media.md](media.md));
+**Space** or **Enter** plays or stops one, **A** plays each as it's
+selected. The title names the sound's archive. Copies are listed once, with their
+count and any other names and archives in the title; **F** lists every copy.
+
 Commands:
 
 - `reluva-tool newworlds wav-info <file.wav | archive.cat>` shows one, or

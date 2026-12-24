@@ -13,12 +13,12 @@ namespace reluva::audio {
 
 /**
  * A software synthesizer playing DLS instruments: notes on channels (as
- * MIDI's, but 64 of them), each channel an instrument, volume, expression
+ * MIDI's, but 256 of them), each channel an instrument, volume, expression
  * and pan; voices follow the instruments' articulations (volume envelope,
  * pitch envelope, LFO). Renders stereo, as floats where 1 is a 16-bit
  * sample's full scale. See docs/common/audio/dls.md.
  *
- * A channel outside 0-63 is ignored.
+ * A channel outside 0-255 is ignored.
  */
 class DlsSynth {
 public:
@@ -48,16 +48,26 @@ public:
 
     /**
      * Starts a note: a voice from the first of the instrument's regions
-     * that takes the key and velocity, if one does. A velocity of 0 starts
-     * nothing.
+     * that takes the key and velocity, if one does; from all that do, for a
+     * layered instrument. A velocity of 0 starts nothing.
      */
     void noteOn(int channel, int key, int velocity);
     /** Lets a channel's notes of that key go, each fading by its release. */
     void noteOff(int channel, int key);
+    /** Lets go of all of a channel's notes, as noteOff() does, or cuts them. */
+    ///@{
+    void releaseNotes(int channel);
+    void cutNotes(int channel);
+    ///@}
     /** Every voice, cut at once. */
     void allNotesOff();
-    /** Lets every note go, each fading by its release, the sustain pedals let up. */
+    /** Lets every note go, or a channel's, each fading by its release, the sustain pedals let up. */
+    ///@{
     void releaseAll();
+    void releaseAll(int channel);
+    ///@}
+    /** The most voices at once (0, as at first: any number): a note beyond them cuts the oldest. */
+    void setVoiceLimit(size_t voices) { _voiceLimit = voices; }
 
     /**
      * Adds `frames` stereo frames to `out` (interleaved, so 2 x frames
@@ -123,8 +133,9 @@ private:
     static float envelopeLevel(const Envelope &e, float time, float releasedAt, float releaseLevel, bool decibels);
 
     int _rate;
-    std::array<Channel, 64> _channels{};
-    std::vector<Voice> _voices;
+    std::array<Channel, 256> _channels{};
+    std::vector<Voice> _voices; // oldest first
+    size_t _voiceLimit = 0;
 };
 
 } // namespace reluva::audio

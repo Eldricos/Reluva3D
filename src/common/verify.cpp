@@ -109,7 +109,7 @@ std::vector<FileCheck> filesIn(const std::filesystem::path &dir, const std::stri
         for (const auto &entry : std::filesystem::directory_iterator(*root, ec))
             add(entry);
     }
-    std::sort(checks.begin(), checks.end(), [](const auto &a, const auto &b) { return a.name < b.name; });
+    std::stable_sort(checks.begin(), checks.end(), [](const auto &a, const auto &b) { return a.name < b.name; });
     return checks;
 }
 

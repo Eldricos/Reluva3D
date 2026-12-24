@@ -381,8 +381,9 @@ std::vector<ImportPlan> planInstall(const std::filesystem::path &source) {
         if (cue && !matchesDisc)
             plan.notes.push_back("The CUE image could not be read as a Yahtzee game disc.");
         addMusic(plan, matchesDisc ? &*image : nullptr, {game, disc, source});
-        std::sort(plan.files.begin(), plan.files.end(),
-                  [](const ImportPlan::File &a, const ImportPlan::File &b) { return fs::windowsNameLess(a.to, b.to); });
+        std::stable_sort(
+            plan.files.begin(), plan.files.end(),
+            [](const ImportPlan::File &a, const ImportPlan::File &b) { return fs::windowsNameLess(a.to, b.to); });
         plans.push_back(std::move(plan));
     }
     return plans;

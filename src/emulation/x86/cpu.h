@@ -7,10 +7,12 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <new>
 #include <string>
@@ -93,12 +95,17 @@ public:
     static constexpr uint32_t OF = 1u << 11;
     static constexpr uint32_t kPageSize = 4096;
 
+    /** How many native functions there's room for, unless it's asked for otherwise. */
+    static constexpr uint32_t kUsualNatives = 4096;
+
     /**
      * `memorySize` bytes of memory (a multiple of 4096), the top of it the
      * natives' reserved range (nativeBase()). The environment variable
      * RELUVA_NO_JIT, set, turns jitOn off.
+     * @param maxNatives How many functions addNative() has room for. The
+     *        range is that much larger, and the program's memory smaller.
      */
-    explicit Cpu(uint32_t memorySize);
+    explicit Cpu(uint32_t memorySize, uint32_t maxNatives = kUsualNatives);
     ~Cpu();
 
     // Memory.
@@ -237,7 +244,7 @@ public:
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
      * @param name For logs, nativeName() and setWritesTracked().
-     * @return 0 if the range is full (4096 natives).
+     * @return 0, with a warning, if the range is full.
      */
     uint32_t addNative(std::string name, Native fn);
     /**
@@ -492,9 +499,9 @@ private:
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
+    const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
-    static constexpr uint32_t kMaxNatives = 4096;
     uint32_t _instructionStart = 0;
     uint64_t _executed = 0;
     uint64_t _limit = 0;
@@ -693,6 +700,24 @@ RELUVA_FORCE_INLINE double Cpu::fpuRound(double v) const {
     // forms) and FSQRT; the transcendental instructions' results don't
     // follow it (Intel SDM vol. 1, 8.1.5.2).
     return (fpu.control & 0x300) == 0 ? double(float(v)) : v;
+}
+
+/**
+ * `result` of an x87 operation on `x` and `y`: if it's a NaN that neither
+ * was (an invalid operation's), the x87's, which is negative. The host's
+ * depends on its processor (an ARM's is positive) and its library.
+ */
+inline double x87Result(double result, double x, double y = 0) {
+    return std::isnan(result) && !std::isnan(x) && !std::isnan(y) ? -std::numeric_limits<double>::quiet_NaN() : result;
+}
+
+/** The same for +, -, *, / and the square root, which an x86 host works out as the x87 does. */
+RELUVA_FORCE_INLINE double x87Sum(double result, [[maybe_unused]] double x, [[maybe_unused]] double y = 0) {
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+    return result;
+#else
+    return x87Result(result, x, y);
+#endif
 }
 
 inline uint32_t Cpu::fetch8() {

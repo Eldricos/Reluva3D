@@ -87,7 +87,7 @@ bool findGame(const std::filesystem::path &dir, std::vector<DetectedGame> &found
     if (engine)
         found = engine->detect(dir);
     if (found.empty()) {
-        std::fprintf(stderr, "No Midtown Madness 2 in %s\n", dir.string().c_str());
+        std::fprintf(stderr, "No Midtown Madness 2 in %s\n", dir.generic_string().c_str());
         return false;
     }
     std::printf("game: %s %s\n", found[0].gameId.c_str(), found[0].description.c_str());

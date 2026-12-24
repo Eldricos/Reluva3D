@@ -145,7 +145,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     areas and the screen;
   - `ChangeDisplaySettingsA` sets the desktop's size and depth to what
     it's asked (unless `CDS_TEST`), from 320 by 200 up, at 8, 16, 24 or
-    32 bits;
+    32 bits; `EnumDisplaySettingsA` lists 640 by 480, 800 by 600 and 1024
+    by 768, at 8, 16 and 32 bits and 60 Hz, and gives the mode it's in;
   - `DispatchMessageA` and `TranslateMessage` (a key that types makes
     `WM_CHAR`: letters, digits, the marks and the keypad's, unshifted, as
     on a US keyboard);
@@ -247,20 +248,48 @@ C++ library have pages of their own ([directx.md](directx.md),
     there's room, with its pixels' address), a palette, a font, a brush
     or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
     at once;
+  - pattern brushes (`CreatePatternBrush`, `CreateDIBPatternBrushPt` with
+    a colour table of its own) fill with `FillRect` and `PatBlt`'s
+    PATCOPY, 8 by 8 pixels of the bitmap at most, from the corner of what's
+    drawn into (`common.unit.wing`);
   - `GetDIBits` gives a bitmap's format, or its scan lines in 16, 24 or
     32 bits (8 only from an 8-bit bitmap: colours aren't reduced to a
     table);
   - palettes: `CreatePalette`, `SelectPalette`, `GetNearestPaletteIndex`,
-    `AnimatePalette` (only PC_RESERVED entries change) and an 8-bit DIB
-    section's `SetDIBColorTable`. `RealizePalette` maps every entry on a
-    desktop of 8 bits and none above, where `GetSystemPaletteUse` says
+    `AnimatePalette` (only PC_RESERVED entries change),
+    `GetPaletteEntries`, `SetPaletteEntries`, and an 8-bit DIB section's
+    `SetDIBColorTable` and `GetDIBColorTable`. `RealizePalette` maps every
+    entry on a desktop of 8 bits, where `GetSystemPaletteEntries` then
+    gives them, and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
-- **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
-  uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
-  the bitmap's. A compressed one fails, there being no codecs here. The
-  palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
-  its own table's.
+- **`win32_gdi_era.cpp`: GDI as games of Windows 3.1's time use it**, for
+  an engine that calls `Win32Process::useEraGdi()` before its program
+  runs. Without it, everything above holds. With it:
+  - lines and shapes (`LineTo`, `Polyline`, `Polygon`, `PolyPolygon`,
+    `Rectangle`, `RoundRect`, `Ellipse`, `Arc`, `Pie`, `Chord`, by
+    [GDI's shapes](../graphics/shapes.md)), `SetPixel` and `GetPixel`,
+    flood fills, pens, `SetROP2` and `SetPolyFillMode`;
+  - hatched brushes, and ones with a bitmap or a DIB for a pattern;
+    `BitBlt`, `StretchBlt`, `StretchDIBits` and `PatBlt` take them in
+    every raster operation. A solid brush is its nearest colour, not
+    dithered;
+  - bitmaps of 1 and 4 bits: `CreateBitmap`, `CreateDIBitmap`,
+    `LoadBitmapA`, `SetDIBits`, `SetDIBitsToDevice` and the calls above.
+    A monochrome one becomes the text and background colours when blitted
+    to colour; the other way, the background colour becomes 1. RLE DIBs
+    fail;
+  - clipping, the window's and viewport's origins and `SetTextAlign` hold
+    for all drawing, and `SaveDC` and `RestoreDC` keep them.
+    Clipping is a rectangle, and `MM_TEXT` the only mapping mode;
+  - `DrawTextA`, `GetTextMetricsA`, `CreateFontIndirectA`,
+    `GetCharWidthA` and `GetTextFaceA`, of the built-in font;
+  - with `screenBits` 8, windows and bitmaps made for them hold slots of
+    one [system palette](../graphics/system-palette.md): `RealizePalette`
+    fits a palette in and sends WM_PALETTECHANGED, a window is sent
+    WM_QUERYNEWPALETTE as it's activated, and `AnimatePalette` shows at
+    once. `UpdateColors` changes nothing: a window behind keeps its slots
+    until it draws again. DirectDraw's palettes stay apart.
 - **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
   class whose procedure is a native function, as
   [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a
@@ -270,7 +299,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   where no address is asked for; `OpenProcess` opens only the program's
   own process, and `CreateProcessA` runs nothing (not found);
   `MoveFileA` moves a file where writes go, or copies one from where
-  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`).
+  they don't; WINMM's MIDI is as with no MIDI device (`win32_midi.cpp`),
+  unless there's [one](midi-out.md).
   WINMM's buffered file functions (`win32_mmio.cpp`): `mmioOpenA` on a
   file, its reads, seeks, `mmioDescend` and `mmioAscend` through RIFF
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
@@ -388,7 +418,11 @@ executable's entry point on the main thread until it ends the process.
 - a DLL loaded before the EXE (one it imports) that asks for the EXE's
   place is put elsewhere, as Windows loads the program first: Jedi
   Knight's `SMACKW32.DLL` asks for 0x400000, as `JK.EXE` does, which has
-  no relocations;
+  no relocations. The EXE's place is what the engine gives from its
+  header (`setProgramArea`), or else 0x400000 and the 12 MB after it, a
+  guess wide enough for any program: LEGO Alpha Team gives its own, as
+  its `NiDirect3d.dll` asks for 0x6f0000, past `LEGOATeam.exe`'s 60 KB,
+  and Windows leaves it there;
 - its name, folder and command line are set by the engine (`setProgram`,
   `setCommandLine`);
 - zero-filled sections are left as zeros whatever raw size the file
@@ -463,8 +497,8 @@ executable's entry point on the main thread until it ends the process.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
-  - [MCIWnd](mciwnd.md) playing a movie.
+    origin, and `GetObjectA`.
+  - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
 
 ## Used by
 

@@ -8,6 +8,8 @@
 
 #include "engines/idtech3/raven/ambient_sets.h"
 
+#include "common/random.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -181,7 +183,7 @@ AmbientSets::Set *AmbientSets::findSet(std::string_view name) {
 int AmbientSets::pick(int low, int high) {
     if (high <= low)
         return low;
-    return std::uniform_int_distribution<int>(low, high)(_random);
+    return random::between(_random, low, high);
 }
 
 void AmbientSets::fade(int64_t nowMs) {

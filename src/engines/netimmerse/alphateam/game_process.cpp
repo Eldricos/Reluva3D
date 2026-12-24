@@ -73,9 +73,14 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
     };
     _process->cdLabel = "LEGOATEN";
     x86::addMsvcrt(*_process);
-    _directX = std::make_unique<x86::DirectX>(*_process);
-    _directInput = std::make_unique<x86::DirectInput>(*_process);
-    _a3d = std::make_unique<x86::A3d>(*_process);
+    // Its sound is A3D's; what it would do on finding DirectSound too isn't
+    // known.
+    x86::MediaLibraries::Machine machine;
+    machine.directSound = false;
+    machine.a3d = true;
+    _media = std::make_unique<x86::MediaLibraries>(*_process, machine);
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX().formats = x86::DirectX::Formats::kPlain;
 }
 
 Error GameProcess::load() {
@@ -142,6 +147,12 @@ Error GameProcess::load() {
         _modules.push_back(m);
         return Error::success();
     };
+    // The program is loaded after its DLLs, so the loader is told its place
+    // (NiDirect3d.dll asks for 0x6f0000, clear of LEGOATeam.exe's).
+    PeImage program;
+    if (Error e = parsePe(found.at(fs::toLower(kProgram)).file, program))
+        return e;
+    _process->setProgramArea(uint32_t(program.imageBase), program.imageSize);
     if (Error e = place(fs::toLower(kProgram), 0))
         return e;
     // DDCycleCounter (DDPackedDirFileLib) times the program's work with

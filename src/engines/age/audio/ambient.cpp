@@ -4,6 +4,7 @@
 #include "engines/age/audio/ambient.h"
 
 #include "audio/decode.h"
+#include "common/random.h"
 
 #include <algorithm>
 #include <cmath>
@@ -138,7 +139,7 @@ Error AmbientSounds::load(const SearchSet &files, const std::string &map, audio:
                     !audio::decodeSound(data, *sound))
                     v.sound = sound;
             }
-            v.wait = std::uniform_real_distribution<float>(0, std::max(s.high, 0.1f))(_random);
+            v.wait = random::between(_random, 0.0f, std::max(s.high, 0.1f));
             _voices.push_back(std::move(v));
         }
     return Error::success();
@@ -255,7 +256,7 @@ void AmbientSounds::update(float dt, const Vec3 &listener, const Vec3 &right, co
             continue;
         const float low = std::max(0.5f, v.sample->low);
         const float high = std::max(low, v.sample->high);
-        v.wait = std::uniform_real_distribution<float>(low, high)(_random);
+        v.wait = random::between(_random, low, high);
         if (gain > 0.01f && _mixer && v.sound && v.handle == audio::kNoSound && busy < kMostVoices) {
             v.handle = _mixer->play(v.sound, audio::SoundType::kEffects, volume, v.heard.pan, false);
             _mixer->setRate(v.handle, v.heard.pitch);

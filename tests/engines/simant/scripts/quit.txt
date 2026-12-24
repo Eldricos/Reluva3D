@@ -1,0 +1,14 @@
+# That game loaded again, and the game's own Quit.
+# Times in ms; the commands are reluva-tool simant play's.
+9000 click 320 300 # past the title
+11000 click 320 300
+14000 click 342 380 # Load Game
+16000 shot load
+17000 key Z
+17300 key Q
+17600 key Return
+20000 shot loaded
+21000 key Ctrl+Q
+23000 shot quit
+24000 key N
+27000 quit

@@ -612,7 +612,7 @@ int cmdAtRun(int argc, char **argv) {
         game.process().mapPath = [map = game.process().mapPath](const std::string &path, bool writing) {
             const auto host = map(path, writing);
             std::printf("file %s %s -> %s\n", writing ? "write" : "read", path.c_str(),
-                        host ? host->string().c_str() : "(none)");
+                        host ? host->generic_string().c_str() : "(none)");
             return host;
         };
     if (files)
@@ -634,11 +634,13 @@ int cmdAtRun(int argc, char **argv) {
     uint64_t clockBaseInstructions = 0;
     uint64_t clockBaseMs = 0;
     uint64_t clockPerMs = 40000;
-    if (fixedClock)
+    if (fixedClock) {
         game.process().milliseconds = [&cpu, &game, &clockBaseInstructions, &clockBaseMs, &clockPerMs] {
             return uint32_t(clockBaseMs + (cpu.executed() - clockBaseInstructions) / clockPerMs +
                             game.process().slept());
         };
+        game.process().fixedDate = reluva::x86::Win32Process::kTestDate;
+    }
     // -shots: the first frame shown and every `every`th, as TGA files.
     uint64_t framesShown = 0;
     auto saveFrame = [&shots](const reluva::x86::DirectX::Frame &f) {

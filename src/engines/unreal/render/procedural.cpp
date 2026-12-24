@@ -3,6 +3,7 @@
 
 #include "engines/unreal/render/procedural.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/properties.h"
 #include "engines/unreal/formats/texture.h"
 
@@ -139,7 +140,7 @@ const std::array<uint8_t, 256> &sineTable() {
     static const std::array<uint8_t, 256> kTable = [] {
         std::array<uint8_t, 256> t{};
         for (int i = 0; i < 256; ++i)
-            t[size_t(i)] = uint8_t(std::nearbyint(std::sin(float(i) / 256 * 2 * kPi) * 127.5f + 127.45f));
+            t[size_t(i)] = uint8_t(std::nearbyint(maths::sin(float(i) / 256 * 2 * kPi) * 127.5f + 127.45f));
         return t;
     }();
     return kTable;
@@ -780,7 +781,7 @@ public:
             for (int i = 0; i < 1024; ++i) {
                 const float s = float(amp) / 255 * float(512 - i) / 196;
                 const float theta = 1.57075f * s / (1 + std::abs(s)) + kPi / 2;
-                int v = int(float(256 - range / 2) * std::cos(theta - light));
+                int v = int(float(256 - range / 2) * maths::cos(theta - light));
                 const float r = 2 * theta - light - view;
                 if (r * r < size * size)
                     v += int((size - std::abs(r)) * float(2 * range) / size);
@@ -1121,17 +1122,17 @@ private:
         auto whole = [](float x) { return float(int(std::lround(x))); };
         switch (_panning) {
         case kCircular:
-            _u = _uPan + whole(_amplitude * std::sin(f)), _v = _vPan + whole(_amplitude * std::cos(f));
+            _u = _uPan + whole(_amplitude * maths::sin(f)), _v = _vPan + whole(_amplitude * maths::cos(f));
             break;
         case kGestation:
-            _u = _uPan + whole(_amplitude * std::sin(f));
-            _v = _vPan + whole(_amplitude * std::cos(_frequency * _clock * 0.0011f));
+            _u = _uPan + whole(_amplitude * maths::sin(f));
+            _v = _vPan + whole(_amplitude * maths::cos(_frequency * _clock * 0.0011f));
             break;
         case kWavyX:
-            _u = _uPan + whole(_amplitude * std::sin(f) * 0.5f), _v = _vPan;
+            _u = _uPan + whole(_amplitude * maths::sin(f) * 0.5f), _v = _vPan;
             break;
         case kWavyY:
-            _u = _uPan, _v = _vPan + whole(_amplitude * std::cos(f) * 0.5f);
+            _u = _uPan, _v = _vPan + whole(_amplitude * maths::cos(f) * 0.5f);
             break;
         default:
             _u = _uPan, _v = _vPan;

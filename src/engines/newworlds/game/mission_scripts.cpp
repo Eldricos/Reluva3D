@@ -7,7 +7,7 @@
 // and fail criteria (the mission's strings, by id), triggers, conditions
 // and delays, written in Reluva's own format and words - the messages
 // paraphrase the game's. Each is a file in scripts/ (listed in
-// scripts/scripts.cmake), built into the program (cmake/EmbedFiles.cmake):
+// scripts/scripts.cmake), built into the program (cmake/EmbedFileTable.cmake):
 // the rules every mission shares (generic.nws), then a file for each
 // mission and side. Each script ends with what it can't say yet ("Not
 // expressible yet").

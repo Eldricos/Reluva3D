@@ -4,6 +4,7 @@
 // The Angel Game Engine's unit tests: multiplayer: the session and Cops & Robbers.
 // Every file is built in the test.
 
+#include "common/maths.h"
 #include "common/meeting.h"
 #include "tests/engines/age/support.h"
 
@@ -386,7 +387,7 @@ void testGoldGame() {
     s.limitValue = 2;
     GoldGame g;
     g.start(s, points, 7);
-    auto flatDist = [](const Vec3 &a, const Vec3 &b) { return std::hypot(a[0] - b[0], a[2] - b[2]); };
+    auto flatDist = [](const Vec3 &a, const Vec3 &b) { return maths::hypot(a[0] - b[0], a[2] - b[2]); };
     CHECK(flatDist(g.base(0), g.home()) >= 300 && flatDist(g.base(1), g.home()) >= 300 &&
           flatDist(g.base(0), g.base(1)) >= 300);
 

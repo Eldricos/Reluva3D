@@ -183,8 +183,8 @@ bool nativeKeyInventory(const std::map<std::string, Vm::InputEntry> &entries, co
         result.keyActions.emplace(name, action);
     }
     for (auto &[key, tokens] : result.actions)
-        std::sort(tokens.begin(), tokens.end(),
-                  [](const std::string &a, const std::string &b) { return tokenRank(a) < tokenRank(b); });
+        std::stable_sort(tokens.begin(), tokens.end(),
+                         [](const std::string &a, const std::string &b) { return tokenRank(a) < tokenRank(b); });
     out = std::move(result);
     return true;
 }

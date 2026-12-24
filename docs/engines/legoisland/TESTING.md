@@ -81,8 +81,10 @@ The records, in `tests/engines/legoisland/data/gamedata/english-1.0/`,
 hold only checksums, counts and summary lines. The `island` run's clock
 follows the instructions run, and its threads take turns by them, so it
 repeats exactly on one machine (two runs: the same instructions, state,
-frames and save files); on another system, the maths library's last bit
-can make it differ with nothing broken, so keep a baseline of your own
+frames and save files). The records were made with Linux's maths library,
+before Reluva had functions of its own that are the same on every system
+([maths.md](../../common/maths.md)), so until new ones are made a run can
+differ with nothing broken: keep a baseline of your own
 (`RELUVA_GAMEDATA_RECORDS`, [DEVELOPMENT.md](../../DEVELOPMENT.md)).
 If a change is meant, run again with `RELUVA_GAMEDATA_UPDATE=1` and
 review the records' diff.

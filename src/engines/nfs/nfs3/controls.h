@@ -90,10 +90,13 @@ class KeyActions {
 public:
     /**
      * From the game's settings (binding.keyboard.<id>).
+     * @param actions the game's keyboard actions: NFS III's, or NFS II SE's
+     *        (nfs2se::keyboardActions)
      * @return the mouse and controller inputs bound, which the game's mouse
      *         and joysticks shouldn't also get
      */
-    std::vector<std::string> configure(const std::map<std::string, std::string> &settings);
+    std::vector<std::string> configure(const std::map<std::string, std::string> &settings,
+                                       std::vector<input::Action> actions = keyboardActions());
     bool empty() const { return _held.empty(); }
     /** The inputs' state: give it events and controller samples. */
     input::Resolver &input() { return _input; }

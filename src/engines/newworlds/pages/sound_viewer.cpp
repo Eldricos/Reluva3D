@@ -74,8 +74,8 @@ SoundViewer::SoundViewer(System &sys, Surface &screen, const Archives &archives,
                 loose.push_back({std::move(name), it->path()});
             }
         }
-    std::sort(loose.begin(), loose.end(),
-              [](const auto &x, const auto &y) { return fs::toLower(x.first) < fs::toLower(y.first); });
+    std::stable_sort(loose.begin(), loose.end(),
+                     [](const auto &x, const auto &y) { return fs::toLower(x.first) < fs::toLower(y.first); });
     for (auto &[name, path] : loose) {
         _firstCopy.push_back(_sounds.size());
         _sounds.push_back({{0, 0}, std::move(path), std::move(name)});

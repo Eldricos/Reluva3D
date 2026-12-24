@@ -62,8 +62,8 @@ reluva_add_engine(newworlds
         game/planet_data.cpp)
 
 # The mission scripts (game/scripts/, listed in game/scripts/scripts.cmake), built
-# into the engine as byte arrays (cmake/EmbedFiles.cmake).
-include(${PROJECT_SOURCE_DIR}/cmake/EmbedFiles.cmake)
+# into the engine as byte arrays (cmake/EmbedFileTable.cmake).
+include(${PROJECT_SOURCE_DIR}/cmake/EmbedFileTable.cmake)
 include(${CMAKE_CURRENT_SOURCE_DIR}/game/scripts/scripts.cmake)
 reluva_embed_files(reluva_engine_newworlds mission_scripts.inc
     BASE ${CMAKE_CURRENT_SOURCE_DIR}/game/scripts

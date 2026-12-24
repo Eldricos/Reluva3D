@@ -1,0 +1,534 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# The second world of The Crystal Key, played from its start to its end:
+#   reluva-tool ishell play <game folder> <this file> <saves folder>
+# after the files before it, each going on from the last one's saved game. See
+# docs/engines/ishell/games/crystalkey/TESTING.md.
+
+# Back through the gate.
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 66
+arrive 60
+spot 43
+arrive 60
+spot 55
+arrive 60
+spot 19
+arrive 60
+spot 142
+arrive 60
+spot 13
+arrive 60
+spot 59
+arrive 60
+spot 218
+arrive 60
+spot 16
+arrive 60
+spot 60
+arrive 60
+spot 10
+arrive 60
+spot 107
+arrive 60
+spot 157
+arrive 60
+spot 245
+wait 5
+click 60 410
+wait 3
+click 196 433
+wait 1
+press oActivated2
+wait 6
+press oRight_Button4
+wait 4
+press oIcon5
+wait 20
+press oPortal_On_Pict7
+arrive 90
+key s
+wait 2
+press oGame_16
+wait 1
+key b
+key a
+key c
+key k
+key 2
+key return
+arrive 20
+
+# The mine.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 3
+arrive 60
+spot 59
+arrive 60
+spot 59
+arrive 60
+spot 199
+arrive 60
+spot 57
+arrive 60
+spot 47
+arrive 60
+spot 129
+arrive 60
+spot 142
+arrive 60
+spot 218
+arrive 60
+spot 119
+arrive 60
+spot 219
+arrive 60
+wait 3.5
+arrive 60
+spot 66
+wait 9
+over 162 229
+down 162 229
+drag 162 228
+drag 162 227
+drag 162 226
+drag 162 225
+drag 162 224
+drag 162 223
+drag 162 222
+drag 162 221
+drag 162 220
+drag 162 219
+drag 162 218
+drag 162 217
+drag 162 216
+drag 162 215
+drag 162 214
+drag 162 213
+drag 162 212
+drag 162 211
+drag 162 210
+drag 162 209
+drag 162 208
+drag 162 207
+drag 162 206
+drag 162 205
+drag 162 204
+drag 162 203
+drag 162 202
+drag 162 201
+drag 162 200
+drag 162 199
+drag 162 198
+drag 162 197
+drag 162 196
+drag 162 195
+drag 162 194
+drag 162 193
+drag 162 192
+drag 162 191
+drag 162 190
+drag 162 189
+drag 162 188
+drag 162 187
+drag 162 186
+drag 162 185
+drag 162 184
+drag 162 183
+drag 162 182
+drag 162 181
+drag 162 180
+drag 162 179
+drag 162 178
+drag 162 177
+drag 162 176
+drag 162 175
+drag 162 174
+drag 162 173
+drag 162 172
+drag 162 171
+drag 162 170
+drag 162 169
+drag 162 168
+drag 162 167
+drag 162 166
+drag 162 165
+drag 162 164
+drag 162 163
+drag 162 162
+drag 162 161
+drag 162 160
+drag 162 159
+up 162 159
+wait 10
+over 492 229
+down 492 229
+drag 492 228
+drag 492 227
+drag 492 226
+drag 492 225
+drag 492 224
+drag 492 223
+drag 492 222
+drag 492 221
+drag 492 220
+drag 492 219
+drag 492 218
+drag 492 217
+drag 492 216
+drag 492 215
+drag 492 214
+drag 492 213
+drag 492 212
+drag 492 211
+drag 492 210
+drag 492 209
+drag 492 208
+drag 492 207
+drag 492 206
+drag 492 205
+drag 492 204
+drag 492 203
+drag 492 202
+drag 492 201
+drag 492 200
+drag 492 199
+drag 492 198
+drag 492 197
+drag 492 196
+drag 492 195
+drag 492 194
+drag 492 193
+drag 492 192
+drag 492 191
+drag 492 190
+drag 492 189
+drag 492 188
+drag 492 187
+drag 492 186
+drag 492 185
+drag 492 184
+drag 492 183
+drag 492 182
+drag 492 181
+drag 492 180
+drag 492 179
+drag 492 178
+drag 492 177
+drag 492 176
+drag 492 175
+drag 492 174
+drag 492 173
+drag 492 172
+drag 492 171
+drag 492 170
+drag 492 169
+drag 492 168
+drag 492 167
+drag 492 166
+drag 492 165
+drag 492 164
+drag 492 163
+drag 492 162
+drag 492 161
+drag 492 160
+drag 492 159
+up 492 159
+wait 10
+press oBack_Box5
+arrive 60
+spot 55
+arrive 60
+spot 218
+wait 15
+press osubRide2
+wait 20
+arrive 200
+key s
+wait 2
+press oGame_16
+wait 1
+key r
+key o
+key c
+key k
+key return
+arrive 20
+
+# The coin.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 212
+arrive 60
+spot 19
+arrive 60
+spot 157
+arrive 60
+spot 183
+arrive 60
+wait 3.5
+arrive 60
+spot 172
+arrive 60
+spot 5
+arrive 60
+spot 183
+arrive 60
+spot 219
+arrive 60
+spot 66
+arrive 60
+spot 43
+arrive 60
+spot 40
+arrive 60
+spot 19
+arrive 60
+spot 2
+arrive 60
+spot 11
+arrive 60
+spot 172
+wait 10
+click 60 410
+wait 3
+click 276 418
+wait 1
+press oCircle395
+arrive 60
+spot 59
+wait 10
+press oCircle391
+arrive 90
+key s
+wait 2
+press oGame_16
+wait 1
+key c
+key o
+key i
+key n
+key return
+arrive 20
+
+# The pond, the hologram and the robot.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 12
+arrive 60
+spot 8
+arrive 60
+spot 60
+arrive 60
+spot 66
+arrive 60
+spot 14
+arrive 60
+spot 16
+arrive 60
+spot 18
+arrive 60
+spot 37
+arrive 60
+spot 19
+arrive 60
+spot 17
+arrive 60
+spot 15
+arrive 60
+spot 59
+arrive 60
+spot 9
+arrive 60
+spot 41
+arrive 60
+spot 28
+arrive 60
+spot 30
+arrive 60
+spot 32
+arrive 60
+spot 34
+arrive 60
+spot 59
+arrive 60
+spot 59
+arrive 60
+spot 112
+wait 3
+click 60 410
+wait 3
+click 356 433
+wait 1
+press oPond379
+wait 15
+press oholo_off382
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key h
+key o
+key l
+key o
+key return
+arrive 20
+spot 138
+wait 12
+pull ounplug3 -1 0 40
+wait 12
+arrive 30
+spot 224
+wait 10
+click 356 433
+wait 1
+press oSocket385
+arrive 60
+spot 237
+wait 15
+pull opbot3c2 1 0 70
+wait 10
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key r
+key o
+key b
+key o
+key t
+key return
+arrive 20
+
+# The cable, and the key.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+spot 16
+arrive 60
+spot 43
+arrive 60
+spot 2
+arrive 60
+spot 4
+arrive 60
+spot 152
+arrive 60
+click 60 410
+wait 3
+click 356 433
+wait 1
+spot 232
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key c
+key o
+key n
+key e
+key return
+arrive 20
+spot 5
+arrive 60
+spot 183
+arrive 60
+wait 3
+spot 13
+arrive 60
+spot 55
+arrive 60
+spot 73
+arrive 60
+key s
+wait 2
+press oGame_16
+wait 1
+key k
+key e
+key y
+key 3
+key return
+arrive 20
+
+# The gate to the third world.
+open Content/001_Main.k
+wait 1
+click 300 200
+wait 2
+click 60 370
+wait 2
+press oGame_16
+wait 1
+press orestore29
+arrive 60
+click 60 410
+wait 3
+click 196 433
+wait 1
+spot 59
+wait 20
+press oRight_Button4
+wait 5
+press oRight_Button4
+wait 5
+press oIcon5
+wait 25
+press oPortal_On_Pict7
+arrive 90
+key s
+wait 2
+press oGame_16
+wait 1
+key t
+key h
+key r
+key e
+key e
+key return
+arrive 20
+cookies currentQTVR worldSelected numberOfWorlds invItems

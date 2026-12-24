@@ -13,17 +13,39 @@ documentation. It's all in `src/emulation/x86/`.
 | Page | What it covers |
 |---|---|
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
+| [cpu16.md](cpu16.md) | A 16-bit processor with segments, for Windows 3.1's own programs |
+| [ne-loader.md](ne-loader.md) | Loading Windows 3.1's own programs and DLLs for it |
+| [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |
+| [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
+| [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
+| [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |
+| [wing.md](wing.md) | WinG's bitmaps, blits, halftone palette and brushes, on GDI |
+| [dciman.md](dciman.md) | DCI: the screen's memory, on DirectDraw's primary surface |
+| [opengl.md](opengl.md) | OpenGL 1.1, its extensions and GLU, drawn by Direct3D's pixel code |
 | [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
+| [mci.md](mci.md) | MCI: sounds, music, movies and CDs played by commands |
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |
+| [video-compression.md](video-compression.md) | Video for Windows' codecs, and `DrawDib` |
+| [avi-file.md](avi-file.md) | Video for Windows' files: AVI files read by their streams |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
+| [mci.md](mci.md) | WINMM's MCI: CD audio, waves, MIDI files and movies, by message or in words |
+| [directmusic.md](directmusic.md) | DirectMusic's COM objects: loader, segments, performance and port |
+| [directshow.md](directshow.md) | DirectShow's filter graph: films and sound files played |
+| [midi-out.md](midi-out.md) | WINMM's MIDI output and streams, on a synthesizer |
+| [acm.md](acm.md) | The Audio Compression Manager: waves converted between PCM and ADPCM |
+| [mixer-device.md](mixer-device.md) | WINMM's mixer functions, and the volumes the sound devices share |
+| [play-sound.md](play-sound.md) | WINMM's PlaySound |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |
+| [play-sound.md](play-sound.md) | WINMM's PlaySound: one sound at a time, from a file, memory or a resource |
+| [wing.md](wing.md) | WinG: bitmaps a program draws into by itself, and halftones |
+| [midi-out.md](midi-out.md) | Windows MIDI messages and streams, on Reluva's synthesizers |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |
 | [disasm.md](disasm.md) | A disassembler, for studying a game's executable |
 

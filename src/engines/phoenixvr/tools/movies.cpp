@@ -26,11 +26,11 @@ using namespace reluva::tool;
 bool openMovie(const std::filesystem::path &file, fourxm::Decoder &movie) {
     std::vector<uint8_t> data;
     if (!readFile(file, data)) {
-        std::fprintf(stderr, "%s: can't be read\n", file.string().c_str());
+        std::fprintf(stderr, "%s: can't be read\n", file.generic_string().c_str());
         return false;
     }
     if (Error err = movie.open(std::move(data))) {
-        std::fprintf(stderr, "%s: %s\n", file.string().c_str(), err.message.c_str());
+        std::fprintf(stderr, "%s: %s\n", file.generic_string().c_str(), err.message.c_str());
         return false;
     }
     return true;
@@ -96,12 +96,12 @@ int cmdDecode(int argc, char **argv) {
         char name[32];
         std::snprintf(name, sizeof(name), "_%04d.png", index);
         if (!writeFile(out / (stem + name), image::encodePng(img))) {
-            std::fprintf(stderr, "%s: can't be written\n", (out / (stem + name)).string().c_str());
+            std::fprintf(stderr, "%s: can't be written\n", (out / (stem + name)).generic_string().c_str());
             return 1;
         }
     }
     if (raw && !writeFile(out, frames)) {
-        std::fprintf(stderr, "%s: can't be written\n", out.string().c_str());
+        std::fprintf(stderr, "%s: can't be written\n", out.generic_string().c_str());
         return 1;
     }
     return 0;

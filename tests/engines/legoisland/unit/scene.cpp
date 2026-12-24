@@ -6,6 +6,7 @@
 
 #include "engines/legoisland/pages/scene.h"
 
+#include "common/maths.h"
 #include "tests/support/test.h"
 
 #include <cmath>
@@ -39,17 +40,17 @@ void testKeys(const std::filesystem::path &) {
     const float s = std::sqrt(0.5f);
     const std::vector<WdbKey> turns = {key(0, 1, 0, 0, 0), key(1000, s, 0, s, 0)};
     const std::array<float, 4> q = keyValue(turns, 500, true);
-    CHECK(near(q[0], std::cos(0.3926991f)) && near(q[2], std::sin(0.3926991f)));
+    CHECK(near(q[0], maths::cos(0.3926991f)) && near(q[2], maths::sin(0.3926991f)));
     // The same quarter turn written negated goes the long way round, as the
     // game turns: three-eighths of a turn the other way at halfway.
     const std::vector<WdbKey> flipped = {key(0, 1, 0, 0, 0), key(1000, -s, 0, -s, 0)};
     const std::array<float, 4> longWay = keyValue(flipped, 500, true);
-    CHECK(near(longWay[0], std::cos(1.1780972f)) && near(longWay[2], -std::sin(1.1780972f)));
+    CHECK(near(longWay[0], maths::cos(1.1780972f)) && near(longWay[2], -maths::sin(1.1780972f)));
     // Flag 2 on the next key takes it negated: the shorter way again.
     std::vector<WdbKey> other = flipped;
     other[1].flags = 2;
     const std::array<float, 4> shortWay = keyValue(other, 500, true);
-    CHECK(near(shortWay[0], std::cos(0.3926991f)) && near(shortWay[2], std::sin(0.3926991f)));
+    CHECK(near(shortWay[0], maths::cos(0.3926991f)) && near(shortWay[2], maths::sin(0.3926991f)));
     // Flag 4 on it holds the turn until then, and jumps to it.
     std::vector<WdbKey> held = turns;
     held[1].flags = 4;

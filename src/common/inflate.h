@@ -23,4 +23,12 @@ namespace reluva {
 Error inflateStream(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed,
                     size_t maxSize = size_t(1) << 31);
 
+/**
+ * The same, but adding to what `out` holds, which the stream may copy
+ * from: for data cut into streams that go on from each other. `maxSize`
+ * counts what was there.
+ */
+Error inflateMore(const uint8_t *data, size_t dataSize, std::vector<uint8_t> &out, size_t &consumed,
+                  size_t maxSize = size_t(1) << 31);
+
 } // namespace reluva

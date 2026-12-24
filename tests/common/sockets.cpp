@@ -8,10 +8,11 @@
 #include "backends/networking/sockets/socket_net.h"
 #include "tests/support/test.h"
 
-#include <filesystem>
-
+#include <chrono>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <thread>
 
 namespace {
 
@@ -21,6 +22,19 @@ using Result = net::Sockets::Result;
 namespace {
 
 constexpr uint32_t kLoopback = 0x7f000001;
+
+// Whether there's something to read within two seconds. ready() alone returns
+// at once for a socket that can be written to, and macOS's loopback delivers
+// a little after the send.
+bool readable(net::Sockets &s, int socket) {
+    const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(2);
+    while (!s.ready(socket).read) {
+        if (std::chrono::steady_clock::now() >= end)
+            return false;
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return true;
+}
 
 void testStream(net::Sockets &s) {
     const int listener = s.open(net::Sockets::kStream);
@@ -47,7 +61,7 @@ void testStream(net::Sockets &s) {
     const uint8_t hello[5] = {'h', 'e', 'l', 'l', 'o'};
     size_t done = 0;
     CHECK(s.send(client, hello, 5, done) == Result::kOk && done == 5);
-    CHECK(s.ready(accepted, 2000).read);
+    CHECK(readable(s, accepted));
     uint32_t pending = 0;
     CHECK(s.pending(accepted, pending) == Result::kOk && pending == 5);
     uint8_t got[16] = {};
@@ -58,7 +72,7 @@ void testStream(net::Sockets &s) {
 
     // The client goes: the other end reads 0 bytes, the end.
     s.close(client);
-    CHECK(s.ready(accepted, 2000).read);
+    CHECK(readable(s, accepted));
     CHECK(s.receive(accepted, got, sizeof got, done, false) == Result::kOk && done == 0);
     s.close(accepted);
     s.close(listener);
@@ -89,7 +103,7 @@ void testDatagrams(net::Sockets &s) {
     s.localAddress(b, atB);
     const uint8_t data[3] = {1, 2, 3};
     CHECK(s.sendTo(a, atB, data, 3) == Result::kOk);
-    CHECK(s.ready(b, 2000).read);
+    CHECK(readable(s, b));
     uint8_t got[8] = {};
     size_t done = 0;
     net::Address from;

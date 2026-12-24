@@ -7,6 +7,7 @@
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -81,6 +82,8 @@ public:
     T *as(uint32_t pointer) const {
         return dynamic_cast<T *>(object(pointer));
     }
+    /** Lets go of an object: the last Release of it, or one made to be shown and dropped. */
+    void release(ComObject *object);
     /** The object behind a pointer, shared; nullptr if it isn't a T. */
     template<class T>
     std::shared_ptr<T> shared(uint32_t pointer) const {
@@ -94,6 +97,9 @@ public:
     static std::string guid(Cpu &c, uint32_t address);
     /** Writes a GUID given that way; nothing if it isn't 38 characters or the memory isn't there. */
     static void writeGuid(Cpu &c, uint32_t address, const std::string &guid);
+
+    /** Called once the program has released its last pointer to an object, and what it held has gone with it. */
+    std::function<void()> released;
 
     /** The process the host makes its pointers in. */
     Win32Process &process() { return _process; }
@@ -109,7 +115,6 @@ private:
     // without walking every one made.
     std::unordered_map<const ComObject *, std::vector<std::pair<const ComInterface *, uint32_t>>> _byObject;
     uint32_t dispatch(const ComInterface &iface, int index, Cpu &c);
-    void release(ComObject *object);
 };
 
 /** COM's HRESULTs that the stand-ins return. */
@@ -117,6 +122,7 @@ private:
 constexpr uint32_t kSOk = 0;
 constexpr uint32_t kSFalse = 1;
 constexpr uint32_t kENoInterface = 0x80004002u;
+constexpr uint32_t kEPointer = 0x80004003u;
 constexpr uint32_t kEInvalidArg = 0x80070057u;
 constexpr uint32_t kEOutOfMemory = 0x8007000eu;
 constexpr uint32_t kENotImpl = 0x80004001u;

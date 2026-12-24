@@ -41,11 +41,10 @@ dialogue). There are none yet for disc 1 alone (`disc-1/`) or another
 release: make them with `RELUVA_GAMEDATA_UPDATE=1`
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)).
 
-On Windows the `conversations` step can differ from the Linux record with
-nothing broken: it picks replies with the C library's `rand()`, whose numbers
-differ between systems. Keep a baseline of your own there with
-`RELUVA_GAMEDATA_RECORDS=<a folder>` (and `RELUVA_GAMEDATA_UPDATE=1` the first
-time).
+The `conversations` step's record is out of date: it was made with replies
+picked by Linux's `rand()`, and they are now picked the same way on every
+system ([random.md](../../common/random.md)). Until it's made again, on any
+system, the step differs with nothing broken.
 
 **A baseline of your own in `reluva-viewer`'s Tests window**
 ([DEVELOPMENT.md](../../DEVELOPMENT.md#the-tests-window)) is kept in a folder

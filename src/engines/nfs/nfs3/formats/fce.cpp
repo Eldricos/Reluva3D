@@ -3,6 +3,8 @@
 
 #include "engines/nfs/nfs3/formats/fce.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstring>
@@ -199,7 +201,7 @@ std::array<float, 3> carLightDirection(int rotationDegrees) {
     // a turn (0x4f2380 sine, 0x4f23f0 cosine).
     const int units = rotationDegrees * 65536 / 360;
     const double turn = static_cast<double>(units) / 65536.0 * 6.283185307179586;
-    std::array<float, 3> d{static_cast<float>(std::sin(turn)), 0.5f, static_cast<float>(std::cos(turn))};
+    std::array<float, 3> d{static_cast<float>(maths::sin(turn)), 0.5f, static_cast<float>(maths::cos(turn))};
     const float length = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     for (float &v : d)
         v /= length;
@@ -463,12 +465,12 @@ CarReflection carReflection(uint32_t carColour, const std::array<int, 3> &sky, i
 
 std::array<std::array<float, 3>, 3> reflectionFrame(const std::array<float, 3> &d) {
     constexpr float kTurn = 6.28318530718f;
-    const float yaw = (std::atan2(d[0], d[2]) / kTurn - 0.5f) * kTurn;
-    const float pitch = (std::atan2(std::sqrt(d[0] * d[0] + d[2] * d[2]), d[1]) / kTurn - 0.25f) * kTurn;
-    const float c = std::cos(yaw);
-    const float s = std::sin(yaw);
-    const float cp = std::cos(pitch);
-    const float sp = std::sin(pitch);
+    const float yaw = (maths::atan2(d[0], d[2]) / kTurn - 0.5f) * kTurn;
+    const float pitch = (maths::atan2(std::sqrt(d[0] * d[0] + d[2] * d[2]), d[1]) / kTurn - 0.25f) * kTurn;
+    const float c = maths::cos(yaw);
+    const float s = maths::sin(yaw);
+    const float cp = maths::cos(pitch);
+    const float sp = maths::sin(pitch);
     // The columns of Ry(yaw) Rx(pitch), rows of vectors on the left.
     return {{{c, 0, s}, {s * sp, cp, -c * sp}, {-s * cp, sp, c * cp}}};
 }
@@ -548,7 +550,7 @@ FogBeam fogBeam(const std::array<float, 3> &lamp, const std::array<float, 3> &ri
     // Truncated (0x4dfd56), then 3-12.
     const int n = std::clamp(static_cast<int>((1 - distance * 0.01f) * 12), 3, 12);
     const float start = 0.5f * (-0.5f - (r + u) * 0.5f);
-    float w = std::atan2(0.75f, 6.0f) / kTurn * 5;
+    float w = maths::atan2(0.75f, 6.0f) / kTurn * 5;
     w = w > 1 ? 1 : w < 0.05f ? 0.05f : w;
     if (f > 1 - w) {
         const float k = 1 - (f - 1 + w) / w;
@@ -567,8 +569,8 @@ FogBeam fogBeam(const std::array<float, 3> &lamp, const std::array<float, 3> &ri
             const float ahead = ring ? 6.0f : 0.0f;
             std::array<float, 3> p{};
             for (int k = 0; k < 3; ++k)
-                p[size_t(k)] = lamp[size_t(k)] + right[size_t(k)] * std::cos(a) * radius +
-                               up[size_t(k)] * std::sin(a) * radius + forward[size_t(k)] * ahead;
+                p[size_t(k)] = lamp[size_t(k)] + right[size_t(k)] * maths::cos(a) * radius +
+                               up[size_t(k)] * maths::sin(a) * radius + forward[size_t(k)] * ahead;
             (ring ? b.farRing : b.nearRing).push_back(p);
         }
     }

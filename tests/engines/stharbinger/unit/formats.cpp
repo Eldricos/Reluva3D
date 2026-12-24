@@ -7,6 +7,7 @@
 //
 //   reluva-tests stharbinger.unit.formats
 
+#include "common/maths.h"
 #include "engines/stharbinger/formats/archive.h"
 #include "engines/stharbinger/formats/audio.h"
 #include "engines/stharbinger/formats/dialogue.h"
@@ -127,12 +128,12 @@ static void testRawFormatDetection(const std::filesystem::path & /*tmp*/) {
     std::vector<uint8_t> u8;
     std::vector<uint8_t> zeroLow;
     for (int i = 0; i < 20000; i++) {
-        int v = int(8000 * std::sin(i * 0.05)) + (i * 7919 % 97);
+        int v = int(8000 * maths::sin(i * 0.05)) + (i * 7919 % 97);
         s16.push_back(uint8_t(v & 0xFF));
         s16.push_back(uint8_t((v >> 8) & 0xFF));
-        u8.push_back(uint8_t(128 + int(60 * std::sin(i * 0.05))));
+        u8.push_back(uint8_t(128 + int(60 * maths::sin(i * 0.05))));
         zeroLow.push_back(0);
-        zeroLow.push_back(uint8_t(int(60 * std::sin(i * 0.05))));
+        zeroLow.push_back(uint8_t(int(60 * maths::sin(i * 0.05))));
     }
     CHECK((detectRawFormat(s16)) == (kRawS16LE));
     CHECK((detectRawFormat(u8)) == (kRawU8));

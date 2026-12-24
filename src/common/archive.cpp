@@ -55,8 +55,8 @@ std::vector<std::string> DirectoryArchive::list() const {
     for (const auto &[key, path] : _files)
         names.push_back(path.lexically_relative(_dir).generic_string());
     // In one order on every system (the map's is the library's own).
-    std::sort(names.begin(), names.end(),
-              [](const std::string &a, const std::string &b) { return fs::windowsNameLess(a, b); });
+    std::stable_sort(names.begin(), names.end(),
+                     [](const std::string &a, const std::string &b) { return fs::windowsNameLess(a, b); });
     return names;
 }
 

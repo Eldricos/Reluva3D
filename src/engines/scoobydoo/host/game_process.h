@@ -7,6 +7,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/mciwnd.h"
+#include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -43,15 +44,14 @@ public:
 
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
-    x86::DirectSound &directSound() { return *_directSound; }
-    x86::MciWnd &movies() { return *_movies; }
+    x86::DirectSound &directSound() { return *_media->directSound(); }
+    x86::MciWnd &movies() { return _media->movies(); }
 
 private:
     std::filesystem::path _dir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
-    std::unique_ptr<x86::DirectSound> _directSound;
-    std::unique_ptr<x86::MciWnd> _movies;
+    std::unique_ptr<x86::MediaLibraries> _media;
     const x86::Win32Process::Module *_exe = nullptr;
 };
 

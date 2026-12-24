@@ -26,11 +26,11 @@ using namespace reluva::tool;
 bool readVr(const std::filesystem::path &file, VrFile &out) {
     std::vector<uint8_t> data;
     if (!readFile(file, data)) {
-        std::fprintf(stderr, "%s: can't be read\n", file.string().c_str());
+        std::fprintf(stderr, "%s: can't be read\n", file.generic_string().c_str());
         return false;
     }
     if (Error err = parseVr(data, out)) {
-        std::fprintf(stderr, "%s: %s\n", file.string().c_str(), err.message.c_str());
+        std::fprintf(stderr, "%s: %s\n", file.generic_string().c_str(), err.message.c_str());
         return false;
     }
     return true;
@@ -58,7 +58,7 @@ int cmdVrInfo(int argc, char **argv) {
 bool writePng(const std::filesystem::path &file, const image::Image &img) {
     if (writeFile(file, image::encodePng(img)))
         return true;
-    std::fprintf(stderr, "%s: can't be written\n", file.string().c_str());
+    std::fprintf(stderr, "%s: can't be written\n", file.generic_string().c_str());
     return false;
 }
 
@@ -203,7 +203,7 @@ int cmdVrView(int argc, char **argv) {
         std::vector<uint8_t> data;
         std::vector<HotSpot> list;
         if (!found || !readFile(*found, data) || parseHotSpots(data, list)) {
-            std::fprintf(stderr, "%s: can't be read\n", tst.string().c_str());
+            std::fprintf(stderr, "%s: can't be read\n", tst.generic_string().c_str());
             return 1;
         }
         // Each spot a colour of its own, half over the picture.

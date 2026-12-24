@@ -5,6 +5,8 @@
 // signals.
 
 #include "audio/prologic.h"
+#include "common/maths.h"
+#include "common/random.h"
 #include "tests/support/test.h"
 
 #include <filesystem>
@@ -17,6 +19,7 @@
 namespace {
 
 using namespace reluva::audio;
+namespace maths = reluva::maths;
 
 namespace {
 
@@ -41,9 +44,9 @@ Levels decode(double angle, double hz, bool active, double amplitude = 0.5) {
     std::vector<float> in(2 * kRate);
     std::vector<float> out(4 * kRate);
     for (int i = 0; i < kRate; ++i) {
-        const double v = amplitude * std::sin(2 * kPi * hz * i / kRate);
-        in[2 * i] = float(std::cos(a) * v);
-        in[2 * i + 1] = float(std::sin(a) * v);
+        const double v = amplitude * maths::sin(2 * kPi * hz * i / kRate);
+        in[2 * i] = float(maths::cos(a) * v);
+        in[2 * i + 1] = float(maths::sin(a) * v);
     }
     dec.process(in.data(), out.data(), kRate);
     Levels lv{};
@@ -51,7 +54,7 @@ Levels decode(double angle, double hz, bool active, double amplitude = 0.5) {
         double e = 0;
         for (int i = kRate / 2; i < kRate; ++i)
             e += double(out[4 * i + ch]) * out[4 * i + ch];
-        lv.db[ch] = 10 * std::log10(e / (kRate / 2) + 1e-20);
+        lv.db[ch] = 10 * maths::log10(e / (kRate / 2) + 1e-20);
     }
     lv.direction = dec.direction();
     lv.dominance = dec.dominance();
@@ -143,11 +146,10 @@ void testNoDominance() {
     // Independent noise in Lt and Rt: nothing to steer, passive levels.
     ProLogicDecoder dec(kRate);
     std::mt19937 rng(1);
-    std::normal_distribution<float> n(0, 0.1f);
     std::vector<float> in(2 * kRate);
     std::vector<float> out(4 * kRate);
     for (float &v : in)
-        v = n(rng);
+        v = reluva::random::between(rng, -0.17f, 0.17f);
     dec.process(in.data(), out.data(), kRate);
     CHECK(dec.dominance() < 0.2);
     CHECK(dec.steering() == 0);
@@ -161,7 +163,7 @@ void testSwitch() {
     std::vector<float> in(2 * n);
     std::vector<float> out(4 * n);
     for (int i = 0; i < n; ++i) {
-        const float v = 0.5f * float(std::sin(2 * kPi * 500 * i / kRate));
+        const float v = 0.5f * float(maths::sin(2 * kPi * 500 * i / kRate));
         in[2 * i] = v;
         in[2 * i + 1] = i < n / 2 ? v : -v;
     }

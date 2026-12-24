@@ -2,18 +2,23 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/stream.h"
+#include "common/text.h"
+#include "common/winwrite.h"
 #include "engines/registry.h"
 #include "gui/desktop_integration.h"
+#include "image/write_html.h"
 
 #include <SDL3/SDL.h>
-#include <fstream>
-#include <optional>
-#include <chrono>
-#include <ctime>
-#include <limits>
+#include <algorithm>
 #include <array>
 #include <charconv>
-#include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <ctime>
+#include <fstream>
+#include <limits>
+#include <optional>
 
 namespace reluva::maintenance {
 namespace fs = std::filesystem;
@@ -52,7 +57,7 @@ std::vector<SavedGameInfo> normalizeSaves(std::vector<SavedGameInfo> saves) {
                std::any_of(save.id.begin(), save.id.end(), [](unsigned char c) { return c < 32 || c == 127; }) ||
                counts[save.id] != 1;
     });
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;
@@ -367,8 +372,9 @@ std::optional<std::string> folderState(const fs::path &dir) {
             const auto time = ec ? fs::file_time_type() : it->last_write_time(ec);
             if (ec)
                 break;
+            // int64_t: libc++ counts in 128 bits, which to_string hasn't.
             entries.push_back(name + "\t" + std::to_string(size) + "\t" +
-                              std::to_string(time.time_since_epoch().count()));
+                              std::to_string(int64_t(time.time_since_epoch().count())));
         } else {
             return std::nullopt; // a link or a device: not something a copy can stand for
         }
@@ -456,6 +462,26 @@ Error openFile(const fs::path &path) {
     if (!fs::is_regular_file(path, ec))
         return failure("File not found", path, ec);
     return openUrlFor(path);
+}
+
+Error documentToOpen(const fs::path &document, const std::string &title, const fs::path &pages, fs::path &out) {
+    out = document;
+    std::vector<uint8_t> data;
+    if (!text::hasSuffixIgnoreCase(document.extension().string(), ".wri") || !readFile(document, data) ||
+        !winwrite::isWriteFile(data))
+        return Error::success();
+    winwrite::Document read;
+    if (Error err = winwrite::readDocument(data, read))
+        return err;
+    const std::string html = image::writeDocumentHtml(read, title);
+    std::error_code ec;
+    fs::create_directories(pages, ec);
+    fs::path page = pages / document.stem();
+    page += ".html";
+    if (!writeFile(page, {html.begin(), html.end()}))
+        return failure("Cannot write", page, ec);
+    out = page;
+    return Error::success();
 }
 
 Error backupGame(const Config &config, const std::string &target, const fs::path &saveRoot,

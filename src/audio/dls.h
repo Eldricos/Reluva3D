@@ -65,6 +65,7 @@ struct DlsInstrument {
     std::string name;
     std::vector<DlsRegion> regions;
     std::vector<DlsConnection> articulation;
+    bool layered = false; // every region that takes a note plays it, not the first alone (a SoundFont's)
 
     static constexpr uint32_t kDrums = 0x80000000; // in `bank`: a drum kit
 };

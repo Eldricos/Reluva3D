@@ -121,7 +121,7 @@ Each script ends with what it can't say yet ("Not expressible yet").
 
 The scripts are `.nws` files in `src/engines/newworlds/game/scripts/`
 (listed in `src/engines/newworlds/game/scripts/scripts.cmake`), built
-into the program (`cmake/EmbedFiles.cmake`): `generic.nws`, then a file
+into the program (`cmake/EmbedFileTable.cmake`): `generic.nws`, then a file
 for each mission and side. `src/engines/newworlds/game/mission_script.cpp`
 reads and runs them, `src/engines/newworlds/game/script_effects.cpp`
 carries out their effects in play. The data viewer's missions page plays a

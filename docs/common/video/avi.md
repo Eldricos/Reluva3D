@@ -4,24 +4,28 @@
 
 `src/video/avi.{h,cpp}` (`reluva::avi::Decoder`) reads Microsoft's AVI container
 far enough to play a movie: the first video stream's frames and the first
-audio stream's PCM. For a codec other than Cinepak and Microsoft Video 1
-([msvideo1.md](msvideo1.md)) it hands out each
-frame's bytes (`readFrame`), which is how the Indeo 5 movie player
-(`video/movie.h`) uses it. The layout is Microsoft's published
+audio stream's sound. `makeWindowsDecoder` (`src/video/frame_decoder.h`)
+gives it the [decoder](frame-decoder.md) for the frames' codec; for a codec
+there's none for it hands out each frame's bytes (`readFrame`) and their
+format (`frameFormat`), which is how the Indeo 5 movie player
+(`video/movie.h`) uses it, and every film in a program's own windows
+(`src/emulation/x86/avi_movie.h`). The layout is Microsoft's published
 RIFF/AVI format.
 
 ## What Reluva supports
 
 - **AVI files:** the first video stream (its codec named by `videoCodec()`;
-  frames decode when it's Cinepak or Microsoft Video 1 in 8 or 16 bits,
-  `readFrame()` hands over any codec's
-  frames as stored) and the first audio stream when it's PCM, read whole
-  (`audio()`). Frames inside `rec ` lists are found; `nndc`, `nndb` and
+  frames decode when it's [Cinepak](cinepak.md),
+  [Microsoft Video 1](msvideo1.md) in 8 or 16 bits, or
+  [Microsoft RLE or uncompressed](dib-video.md); `readFrame()` hands over
+  any codec's frames as stored) and the first audio stream, read whole
+  (`audio()`), in any format a [WAV](../audio/wav.md) may have. Palette
+  changes (`nnpc`) are made when their frame comes. Frames inside `rec ` lists are found; `nndc`, `nndb` and
   `nnid` chunks are video (Generations names its inter frames `00id`),
   `nnwb` sound. The frame time is the main header's.
 - **Not handled:** the index (`idx1`; frames are found by walking the
-  file), OpenDML (files over 1 GB), compressed sound, and palette changes
-  for 8-bit codecs.
+  file), OpenDML (files over 1 GB), and MP3 or other
+  compressed sound.
 
 ## The format
 
@@ -36,7 +40,8 @@ RIFF/AVI format.
 - In each `strl`:
   - `strh` gives the stream's type (`vids`, `auds`) and handler (the video
     codec's fourcc, `IV50`) at 0 and 4, then scale and rate at 20 and 24
-    (some writers leave the handler 0, and name the codec in `strf`):
+    (some writers leave the handler 0, and name the codec in `strf`, which
+    is asked first):
     rate ÷ scale is the frames a second (agreeing with `avih`'s);
   - `strf`: for video a `BITMAPINFOHEADER` (width at 4, height at 8, bits
     a pixel at 14, compression's fourcc at 16, colours used at 32, 0 for
@@ -48,6 +53,9 @@ RIFF/AVI format.
   and a type: `dc` or `db` a video frame, `wb` audio. Chunks may be grouped
   in `LIST rec ` lists. A video chunk of size 0 is a dropped frame: the
   picture stays.
+- An `nnpc` chunk changes the palette from the next frame on: the first
+  colour changed, how many (0 for 256), two bytes of flags, then red, green,
+  blue and a byte unused for each.
 
 ## Sources and checks
 
