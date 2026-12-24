@@ -31,9 +31,12 @@
 #include "tests/support/test.h"
 
 #include <array>
+#include <csignal>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
+#include <exception>
 #include <deque>
 #include <filesystem>
 #include <fstream>
@@ -45,11 +48,72 @@
 #include <string_view>
 #include <vector>
 
+#ifdef _MSC_VER
+#include <stdlib.h>
+#endif
+
 using namespace reluva;
 using namespace reluva::newworlds;
 using namespace reluva::newworlds::testing;
 
 namespace {
+
+// Which input is being read, said if reading it brings the test down
+// rather than failing a check: an exception, abort(), or (Visual Studio's
+// C library) a call given an argument it refuses, which ends the program.
+struct Reading {
+    std::string testCase;
+    const char *what = "";
+    const char *how = "the good input";
+    size_t at = 0;
+    uint32_t value = 0;
+};
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): what the abort handlers say, set as each input is read
+Reading g_reading;
+
+void sayReading() {
+    std::fprintf(stderr, "while reading %s (%s): %s at %zu, 0x%x\n", g_reading.what, g_reading.testCase.c_str(),
+                 g_reading.how, g_reading.at, g_reading.value);
+    std::fflush(stderr);
+}
+
+extern "C" void onAbort(int) {
+    sayReading();
+}
+
+#ifdef _MSC_VER
+void onBadArgument(const wchar_t *, const wchar_t *, const wchar_t *, unsigned, uintptr_t) {
+    std::fprintf(stderr, "a C library call was given an argument it refuses\n");
+    sayReading();
+    std::abort();
+}
+#endif
+
+void reading(const char *what, const char *how, size_t at = 0, uint32_t value = 0) {
+    g_reading.what = what, g_reading.how = how, g_reading.at = at, g_reading.value = value;
+}
+
+// A case of this suite, run so that whatever stops it says where. (Its
+// name is its folder's: the runner gives each case one, named after it.)
+using CaseFn = void (*)(const std::filesystem::path &);
+template<CaseFn Run>
+void guarded(const std::filesystem::path &tmp) {
+    const std::string name = tmp.filename().string();
+    g_reading = Reading{};
+    g_reading.testCase = name;
+    g_reading.what = g_reading.testCase.c_str();
+    std::signal(SIGABRT, onAbort);
+#ifdef _MSC_VER
+    _set_invalid_parameter_handler(onBadArgument);
+#endif
+    try {
+        Run(tmp);
+    } catch (const std::exception &e) {
+        sayReading();
+        test::fail(name + ": threw " + e.what());
+    }
+    std::signal(SIGABRT, SIG_DFL);
+}
 
 // Bytes from hex digits (a short input written out in full).
 std::vector<uint8_t> fromHex(std::string_view hex) {
@@ -68,21 +132,27 @@ std::vector<uint8_t> fromHex(std::string_view hex) {
 // Returns how many spoiled inputs were read.
 template<class Read>
 int spoil(const char *what, const std::vector<uint8_t> &good, Read read, size_t stride = 1, bool emptyReads = false) {
+    reading(what, "the good input");
     if (!read(good))
         test::fail(std::string(what) + ": the good input doesn't read");
+    reading(what, "nothing");
     if (read({}) != emptyReads)
         test::fail(std::string(what) + (emptyReads ? ": nothing doesn't read" : ": nothing reads"));
     int readOk = 0;
-    for (size_t n = 1; n < good.size(); n += stride)
+    for (size_t n = 1; n < good.size(); n += stride) {
+        reading(what, "cut to", n);
         readOk += read(std::vector<uint8_t>(good.begin(), good.begin() + long(n)));
+    }
     for (size_t at = 0; at < good.size(); at += stride)
         for (uint8_t v : {0x00, 0x7f, 0x80, 0xff}) {
+            reading(what, "byte set", at, v);
             std::vector<uint8_t> b = good;
             b[at] = v;
             readOk += read(b);
         }
     for (size_t at = 0; at + 4 <= good.size(); at += stride)
         for (uint32_t v : {0u, 0x7fffffffu, 0x80000000u, 0xffffffffu}) {
+            reading(what, "word set", at, v);
             std::vector<uint8_t> b = good;
             set32(b, at, v);
             readOk += read(b);
@@ -180,7 +250,7 @@ void testCat(const std::filesystem::path &tmp) {
         3);
 }
 
-void testStringTable() {
+void testStringTable(const std::filesystem::path &) {
     spoil("stb", makeTable({{1, " 'Et Tu?'"}, {22, "~STELLAR CARTOGRAPHY~"}, {5, ""}}),
           [](const std::vector<uint8_t> &bytes) {
               StringTable t;
@@ -192,7 +262,7 @@ void testStringTable() {
           });
 }
 
-void testTexture() {
+void testTexture(const std::filesystem::path &) {
     auto read = [](const std::vector<uint8_t> &bytes) {
         Texture t;
         return !decodeTexture(bytes, t);
@@ -215,7 +285,7 @@ bool readGeo(const std::vector<uint8_t> &bytes) {
     return true;
 }
 
-void testGeo() {
+void testGeo(const std::filesystem::path &) {
     spoil("geo", triangleGeo(), readGeo);
     spoil("geo, two parts", triangleGeo(false, true, true), readGeo);
     // Fuzzing's: the one-part triangle with its counts and a float moved
@@ -231,7 +301,7 @@ void testGeo() {
     CHECK(bool(parseGeo(cutBounds, geo)));
 }
 
-void testGmf() {
+void testGmf(const std::filesystem::path &) {
     spoil("gmf", tinyGmf(), [](const std::vector<uint8_t> &bytes) {
         GmfMap map;
         if (parseGmf(bytes, map))
@@ -245,14 +315,14 @@ void testGmf() {
     });
 }
 
-void testMdl() {
+void testMdl(const std::filesystem::path &) {
     spoil("mdl", mdlBytes(), [](const std::vector<uint8_t> &bytes) {
         MdlModel m;
         return !parseMdl(bytes, m);
     });
 }
 
-void testArf() {
+void testArf(const std::filesystem::path &) {
     spoil("arf", arfBytes(), [](const std::vector<uint8_t> &bytes) {
         std::vector<PartTransform> frame;
         const bool ok = !parseArf(bytes, frame);
@@ -263,7 +333,7 @@ void testArf() {
     });
 }
 
-void testFif() {
+void testFif(const std::filesystem::path &) {
     spoil("fif", fifBytes(), [](const std::vector<uint8_t> &bytes) {
         GameFont font;
         return !parseFif(bytes, font);
@@ -279,7 +349,7 @@ void testFif() {
 
 // A sound as the game's archives hold them, read as the engine reads them
 // (audio::decodeSound), and written again as a WAV.
-void testSound() {
+void testSound(const std::filesystem::path &) {
     std::vector<uint8_t> wav;
     auto text = [&](const char *s) { wav.insert(wav.end(), s, s + 4); };
     auto wavHeader = [&](uint32_t rate, uint32_t dataBytes) {
@@ -318,7 +388,7 @@ void testSound() {
         audio::encodePcmWav(s);
 }
 
-void testLevels() {
+void testLevels(const std::filesystem::path &) {
     const std::string good =
         "// format comment\r\nF1,2,Power Corrupts\r\n// J1,6,Defiant\r\nJ1,3,Into the Arena\r\n\r\n"
         "//C9,2,(Bonus) \"Slaver's Run\"  \r\nF2,two,Bad\n";
@@ -355,7 +425,7 @@ void testLevels() {
 
 // A mission script (game/mission_script.h): cut, with characters put in
 // and numbers made huge; any that reads is played through its walkthrough.
-void testScripts() {
+void testScripts(const std::filesystem::path &) {
     const std::string good = "mission T F\nsite base 8 16\nzone gate 1 2 3 4\nobjective 5\nobjective 6 hidden\n"
                              "lose 9 destroyed hub\non built-all yard*2 gen|adv\n  say command \"Built at "
                              "{site:base}.\"\n  complete 5\n  reveal 6\n  timer t 10\non timer t\n  complete 6\n"
@@ -383,10 +453,14 @@ void testScripts() {
     const std::vector<std::string> kPuts = {
         "", "\"", "\n", " ", std::string(1, '\0'), "\xff", "*", "|", "{", "99999999999999999999", "-1"};
     int readOk = 0;
-    for (size_t n = 0; n < good.size(); ++n)
+    for (size_t n = 0; n < good.size(); ++n) {
+        reading("a mission script", "cut to", n);
         readOk += play(good.substr(0, n));
+    }
     for (size_t at = 0; at < good.size(); ++at)
-        for (const std::string &put : kPuts) {
+        for (size_t p = 0; p < kPuts.size(); ++p) {
+            const std::string &put = kPuts[p];
+            reading("a mission script", "text put", at, uint32_t(p));
             std::string t = good;
             t.replace(at, 1, put);
             readOk += play(t);
@@ -408,8 +482,10 @@ void testScripts() {
              "mission T FKR\n",
              "on start\n  win\n",
              "mission T F\r\non start\r\n  win\r\n",
-         })
+         }) {
+        reading("a mission script", bad);
         play(bad);
+    }
 }
 
 // The savestate's reader: a made-up state of every kind of value
@@ -447,7 +523,7 @@ void syncState(save::Serializer &s, State &v) {
     s(v.things)(v.flags)(v.queues)(v.ids)(v.owned)(v.pairs)(v.blob)(v.grid)(v.flag)(v.clock);
 }
 
-void testSavestate() {
+void testSavestate(const std::filesystem::path &) {
     State st;
     st.things.resize(2);
     st.things[0].names = {"one", "two"};
@@ -490,7 +566,7 @@ void testSavestate() {
 // A mission's play loaded from a spoilt savestate (MissionSim::syncState)
 // on a made-up flat map: a huge unit number, an enum out of its range,
 // cut short. What loads plays on a second.
-void testMissionState() {
+void testMissionState(const std::filesystem::path &) {
     auto sim = [] {
         Terrain t;
         t.width = t.height = 128;
@@ -522,9 +598,11 @@ void testMissionState() {
     // spread over the whole state.)
     const size_t stride = good.size() / 200 + 1;
     for (size_t at = 0; at < good.size(); at += stride) {
+        reading("a mission's savestate", "cut to", at);
         load(std::vector<uint8_t>(good.begin(), good.begin() + long(at)));
         for (uint32_t v : {0x80000000u, 0x7fffffffu, 0xffffffffu})
             if (at + 4 <= good.size()) {
+                reading("a mission's savestate", "word set", at & ~size_t(3), v);
                 std::vector<uint8_t> b = good;
                 set32(b, at & ~size_t(3), v);
                 load(b);
@@ -534,20 +612,18 @@ void testMissionState() {
 
 } // namespace
 
-static const reluva::test::Suite
-    kSuite("newworlds.unit.robustness",
-           {
-               {"cat", testCat},
-               {"string table", [](const std::filesystem::path &) { testStringTable(); }},
-               {"lbp", [](const std::filesystem::path &) { testTexture(); }},
-               {"geo", [](const std::filesystem::path &) { testGeo(); }},
-               {"gmf", [](const std::filesystem::path &) { testGmf(); }},
-               {"mdl", [](const std::filesystem::path &) { testMdl(); }},
-               {"arf", [](const std::filesystem::path &) { testArf(); }},
-               {"fif", [](const std::filesystem::path &) { testFif(); }},
-               {"sound", [](const std::filesystem::path &) { testSound(); }},
-               {"level.dat", [](const std::filesystem::path &) { testLevels(); }},
-               {"mission scripts", [](const std::filesystem::path &) { testScripts(); }},
-               {"savestate", [](const std::filesystem::path &) { testSavestate(); }},
-               {"mission state", [](const std::filesystem::path &) { testMissionState(); }},
-           });
+static const reluva::test::Suite kSuite("newworlds.unit.robustness", {
+                                                                         {"cat", guarded<testCat>},
+                                                                         {"string table", guarded<testStringTable>},
+                                                                         {"lbp", guarded<testTexture>},
+                                                                         {"geo", guarded<testGeo>},
+                                                                         {"gmf", guarded<testGmf>},
+                                                                         {"mdl", guarded<testMdl>},
+                                                                         {"arf", guarded<testArf>},
+                                                                         {"fif", guarded<testFif>},
+                                                                         {"sound", guarded<testSound>},
+                                                                         {"level.dat", guarded<testLevels>},
+                                                                         {"mission scripts", guarded<testScripts>},
+                                                                         {"savestate", guarded<testSavestate>},
+                                                                         {"mission state", guarded<testMissionState>},
+                                                                     });
