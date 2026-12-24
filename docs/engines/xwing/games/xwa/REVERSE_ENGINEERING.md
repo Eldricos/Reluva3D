@@ -34,12 +34,18 @@ extended. The facts themselves are on their pages, each with its source.
   sent at set seconds, a picture kept every second or so, the files it
   opened and the calls it made logged. Where it stopped, the code there
   was disassembled and read.
+- The files of each kind compared with each other, a guess at a field
+  tried on all of them, and a kind held to be known only once every file
+  read to its last byte. For the missions, the program's readers and its
+  writer were read in disassembly, and for the movies, `TGSMUSH.DLL`.
+- No write-up of the missions' format was found, or used.
 
 ## The tools
 
 `reluva-tool xwing host` runs the retail program
 ([systems/hosting.md](systems/hosting.md#in-reluva)); `files` lists a folder's
-files.
+files. `formats` and `movies` read every file of each kind, and `page`
+saves a page of the data viewer as a picture.
 `reluva-tool sith disasm` disassembles any program from an address on.
 
 ## Working files not included

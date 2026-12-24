@@ -21,12 +21,24 @@ reluva_add_engine(xwing
         import.cpp
         xwing.cpp)
 
+# Its data viewer, for reluva-viewer only: reluva, which players get,
+# doesn't link it. See docs/DEVELOPMENT.md (The data viewer).
+reluva_add_engine_viewers(xwing
+    ACCESSOR xwingMetaViewer
+    SOURCES
+        pages/model_pages.cpp
+        pages/picture_pages.cpp
+        pages/sound_pages.cpp
+        pages/text_pages.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help xwing lists them).
 reluva_add_engine_tools(xwing
     SOURCES
         tools/files.cpp
         tools/formats.cpp
         tools/host.cpp
+        tools/pages.cpp
         tools/play.cpp
         tools/script.cpp)
 

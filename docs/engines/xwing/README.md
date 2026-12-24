@@ -19,7 +19,9 @@ program in the x86 emulator
 controller, the mouse or the arrow keys as its joystick
 ([games/xwa/systems/controls.md](games/xwa/systems/controls.md)). Its
 menus, movies, first campaign mission and skirmishes were seen in
-scripted runs; nobody has played it through.
+scripted runs; nobody has played it through. Its files are read, and
+shown in the data viewer
+([games/xwa/README.md](games/xwa/README.md#its-files)).
 
 ## Using it
 
@@ -43,6 +45,8 @@ second game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 | `xwing.cpp` | The `MetaEngine`, and the `Engine`: the window, its input and the game's frames |
 | `detection.cpp` | The releases, telling the CDs apart, and finding them for an install |
 | `import.cpp` | Making an install from the CDs, copies of them or their images |
+| `formats/`, `game_files.cpp` | What the game's files hold, and finding them |
+| `pages/` | The data viewer's pages |
 | `host/` | The retail program in the x86 emulator, its thread, and its joystick |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool xwing` commands (`reluva-tool help xwing` lists them) |

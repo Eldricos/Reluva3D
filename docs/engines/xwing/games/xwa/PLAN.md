@@ -100,12 +100,12 @@ What it needed, all of it shared code of use to other games:
    default is.
    *Done when* a person has flown the prologue, heard it, saved, quit
    and gone on into battle 1 from CD 2.
-4. **Files and the data viewer** (next): text and lists, pictures and fonts,
+4. **Files and the data viewer** (done): text and lists, pictures and fonts,
    models, missions, sounds and music, movies; each with its page in
    `formats/` and read on every retail file. It needs nothing from
    phase 3, so the two can go side by side.
    *Done when* the game-files test reads every file of every kind.
-5. **The launcher's checklist**
+5. **The launcher's checklist** (next)
    ([docs/launcher-integration.md](../../../../launcher-integration.md#checklist)):
    metadata, icon, controls, saves, options, documents, pause, files
    verified; and the game-files test's runs of the program.
