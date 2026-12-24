@@ -130,7 +130,7 @@ void Crt7::addProcess() {
     // Variables, each with the function that gives its address.
     const auto variable = [this](const char *name, uint32_t address) {
         data(name, address);
-        cdecl(("__p_" + std::string(name)).c_str(), [address](Cpu &) { return address; });
+        provideCdecl(("__p_" + std::string(name)).c_str(), [address](Cpu &) { return address; });
     };
     const auto constant = [this, &variable](const char *name, uint32_t value) {
         const uint32_t at = s->alloc(4);
@@ -141,20 +141,20 @@ void Crt7::addProcess() {
     argvAt = s->alloc(4);
     wargvAt = s->alloc(4);
     wcmdln = s->alloc(4);
-    environ = s->alloc(4);
+    environAt = s->alloc(4);
     text = s->alloc(1024);
     wideText = s->alloc(1024);
-    c.write32(environ, s->envp);
+    c.write32(environAt, s->envp);
     variable("__argc", argc);
     variable("__argv", argvAt);
     variable("__wargv", wargvAt);
-    variable("__initenv", environ);
-    variable("_environ", environ);
+    variable("__initenv", environAt);
+    variable("_environ", environAt);
     variable("_wcmdln", wcmdln);
     variable("_acmdln", s->acmdln);
     data("_fmode", s->fmode);
     data("_commode", s->commode);
-    cdecl("__p__iob", [this](Cpu &) { return s->iob; });
+    provideCdecl("__p__iob", [this](Cpu &) { return s->iob; });
     constant("_pgmptr", c.read32(s->argv));
     // Windows XP's version, as GetVersionExA gives it.
     constant("_osplatform", 2);
@@ -166,16 +166,16 @@ void Crt7::addProcess() {
     writeDouble(c, huge, std::numeric_limits<double>::infinity());
     data("_HUGE", huge);
     const uint32_t doserrno = s->alloc(4);
-    cdecl("__doserrno", [doserrno](Cpu &) { return doserrno; });
+    provideCdecl("__doserrno", [doserrno](Cpu &) { return doserrno; });
 
-    cdecl("__getmainargs", [this](Cpu &cpu) {
+    provideCdecl("__getmainargs", [this](Cpu &cpu) {
         readArguments();
         cpu.write32(cpu.arg(0), cpu.read32(argc));
         cpu.write32(cpu.arg(1), cpu.read32(argvAt));
         cpu.write32(cpu.arg(2), s->envp);
         return 0u;
     });
-    cdecl("__wgetmainargs", [this](Cpu &cpu) {
+    provideCdecl("__wgetmainargs", [this](Cpu &cpu) {
         readArguments();
         cpu.write32(cpu.arg(0), cpu.read32(argc));
         cpu.write32(cpu.arg(1), cpu.read32(wargvAt));
@@ -185,40 +185,40 @@ void Crt7::addProcess() {
 
     // Ending. As with MSVCRT's, what atexit was given isn't run.
     const auto nothing = [](Cpu &) { return 0u; };
-    cdecl("_cexit", nothing);
-    cdecl("_c_exit", nothing);
-    cdecl("_amsg_exit", [this](Cpu &cpu) {
+    provideCdecl("_cexit", nothing);
+    provideCdecl("_c_exit", nothing);
+    provideCdecl("_amsg_exit", [this](Cpu &cpu) {
         p.exited = 255;
         cpu.abort("the C runtime ended the program with error " + std::to_string(cpu.arg(0)));
         return 0u;
     });
-    cdecl("_assert", [this](Cpu &cpu) { // (expression, file, line)
+    provideCdecl("_assert", [this](Cpu &cpu) { // (expression, file, line)
         cpu.abort("assertion failed: " + s->str(cpu.arg(0)) + ", " + s->str(cpu.arg(1)) + " line " +
                   std::to_string(cpu.arg(2)));
         return 0u;
     });
-    cdecl("__security_error_handler", [](Cpu &cpu) {
+    provideCdecl("__security_error_handler", [](Cpu &cpu) {
         cpu.abort("the program found its stack overwritten (__security_error_handler)");
         return 0u;
     });
     alias("__CppXcptFilter", "_XcptFilter");
-    cdecl("__uncaught_exception", [this](Cpu &) { return uint32_t(s->exceptions->uncaught()); });
+    provideCdecl("__uncaught_exception", [this](Cpu &) { return uint32_t(s->exceptions->uncaught()); });
 
     // Handlers of the program's: each call sets one and gives the last.
     const auto keeps = [this](const char *name, uint32_t Crt7::*handler) {
-        cdecl(name, [this, handler](Cpu &cpu) { return std::exchange(this->*handler, cpu.arg(0)); });
+        provideCdecl(name, [this, handler](Cpu &cpu) { return std::exchange(this->*handler, cpu.arg(0)); });
     };
     keeps("?set_unexpected@@YAP6AXXZP6AXXZ@Z", &Crt7::unexpectedHandler);
     keeps("?_set_new_handler@@YAP6AHI@ZP6AHI@Z@Z", &Crt7::newHandler);
     keeps("?_set_new_mode@@YAHH@Z", &Crt7::newMode);
     keeps("_set_purecall_handler", &Crt7::purecallHandler);
-    cdecl("?_query_new_handler@@YAP6AHI@ZXZ", [this](Cpu &) { return newHandler; });
-    cdecl("?_query_new_mode@@YAHXZ", [this](Cpu &) { return newMode; });
-    cdecl("_callnewh", [this](Cpu &cpu) {
+    provideCdecl("?_query_new_handler@@YAP6AHI@ZXZ", [this](Cpu &) { return newHandler; });
+    provideCdecl("?_query_new_mode@@YAHXZ", [this](Cpu &) { return newMode; });
+    provideCdecl("_callnewh", [this](Cpu &cpu) {
         const uint32_t size = cpu.arg(0);
         return newHandler ? callBack(newHandler, {size}) : 0u;
     });
-    cdecl("_purecall", [this](Cpu &cpu) {
+    provideCdecl("_purecall", [this](Cpu &cpu) {
         if (purecallHandler)
             callBack(purecallHandler, {});
         cpu.abort("a pure virtual function was called");
@@ -227,23 +227,23 @@ void Crt7::addProcess() {
 
     alias("??_U@YAPAXI@Z", "??2@YAPAXI@Z"); // operator new[]
     alias("??_V@YAXPAX@Z", "??3@YAXPAX@Z"); // operator delete[]
-    cdecl("_get_heap_handle", [this](Cpu &) { return system("KERNEL32.dll", "GetProcessHeap", {}, 0); });
-    cdecl("_heapchk", [](Cpu &) { return uint32_t(-2); }); // _HEAPOK
-    cdecl("_heapmin", nothing);
-    cdecl("_resetstkoflw", nothing);
-    cdecl("_set_error_mode", nothing);
-    cdecl("_set_SSE2_enable", nothing); // the processor hasn't got it
-    cdecl("_lock", nothing);
-    cdecl("_unlock", nothing);
-    cdecl("signal", nothing); // the last handler: SIG_DFL
-    cdecl("_getpid", [this](Cpu &) { return system("KERNEL32.dll", "GetCurrentProcessId", {}, 0x100); });
-    cdecl("_sleep", [this](Cpu &cpu) {
+    provideCdecl("_get_heap_handle", [this](Cpu &) { return system("KERNEL32.dll", "GetProcessHeap", {}, 0); });
+    provideCdecl("_heapchk", [](Cpu &) { return uint32_t(-2); }); // _HEAPOK
+    provideCdecl("_heapmin", nothing);
+    provideCdecl("_resetstkoflw", nothing);
+    provideCdecl("_set_error_mode", nothing);
+    provideCdecl("_set_SSE2_enable", nothing); // the processor hasn't got it
+    provideCdecl("_lock", nothing);
+    provideCdecl("_unlock", nothing);
+    provideCdecl("signal", nothing); // the last handler: SIG_DFL
+    provideCdecl("_getpid", [this](Cpu &) { return system("KERNEL32.dll", "GetCurrentProcessId", {}, 0x100); });
+    provideCdecl("_sleep", [this](Cpu &cpu) {
         system("KERNEL32.dll", "Sleep", {cpu.arg(0)}, 0);
         return 0u;
     });
 
     // Aligned blocks: the block's own start is kept in the word before.
-    cdecl("_aligned_malloc", [this](Cpu &cpu) -> uint32_t {
+    provideCdecl("_aligned_malloc", [this](Cpu &cpu) -> uint32_t {
         const uint32_t size = cpu.arg(0);
         const uint32_t align = std::max(cpu.arg(1), 4u);
         if ((align & (align - 1)) || size > 0x7fffffff || align > 0x10000)
@@ -255,7 +255,7 @@ void Crt7::addProcess() {
         cpu.write32(at - 4, block);
         return at;
     });
-    cdecl("_aligned_free", [this](Cpu &cpu) {
+    provideCdecl("_aligned_free", [this](Cpu &cpu) {
         if (cpu.arg(0))
             p.memory().free(cpu.read32(cpu.arg(0) - 4));
         return 0u;
@@ -264,7 +264,7 @@ void Crt7::addProcess() {
     // Threads: the host's where the engine has them (useHostThreads), else
     // in turns with the main one, as MSVCRT's.
     constexpr uint32_t kSuspended = 4;
-    cdecl("_beginthreadex", [this](Cpu &cpu) { // (security, stack, start, arg, flags, id*)
+    provideCdecl("_beginthreadex", [this](Cpu &cpu) { // (security, stack, start, arg, flags, id*)
         std::vector<uint32_t> args(6);
         for (int i = 0; i < 6; ++i)
             args[size_t(i)] = cpu.arg(i);
@@ -276,7 +276,7 @@ void Crt7::addProcess() {
         }
         return p.startThread(args[2], args[3]);
     });
-    cdecl("_endthreadex", [this](Cpu &cpu) {
+    provideCdecl("_endthreadex", [this](Cpu &cpu) {
         const uint32_t code = cpu.arg(0);
         if (p.provides("KERNEL32.dll", "ExitThread"))
             return system("KERNEL32.dll", "ExitThread", {code}, 0);
@@ -286,7 +286,7 @@ void Crt7::addProcess() {
             cpu.abort("the program ended its main thread (_endthreadex)");
         return 0u;
     });
-    cdecl("_beginthread", [this](Cpu &cpu) { // (start, stack, arg)
+    provideCdecl("_beginthread", [this](Cpu &cpu) { // (start, stack, arg)
         const uint32_t start = cpu.arg(0);
         const uint32_t arg = cpu.arg(2);
         return p.provides("KERNEL32.dll", "CreateThread")
@@ -498,7 +498,7 @@ void Crt7::addClasses() {
     const uint32_t throwNoTypes = throwInfo({"__non_rtti_object", "bad_typeid", "exception"});
 
     // __RTDynamicCast(object, its vftable's offset, from type, to type, whether to a reference)
-    cdecl("__RTDynamicCast", [throwNew, throwCast, throwNoTypes](Cpu &cpu) -> uint32_t {
+    provideCdecl("__RTDynamicCast", [throwNew, throwCast, throwNoTypes](Cpu &cpu) -> uint32_t {
         const uint32_t object = cpu.arg(0);
         if (!object)
             return 0;
@@ -512,7 +512,7 @@ void Crt7::addClasses() {
             throwNew("bad_cast", throwCast, "dynamic_cast to a reference of another type");
         return result;
     });
-    cdecl("__RTtypeid", [throwNew, throwTypeid, throwNoTypes](Cpu &cpu) -> uint32_t {
+    provideCdecl("__RTtypeid", [throwNew, throwTypeid, throwNoTypes](Cpu &cpu) -> uint32_t {
         const std::optional<WholeObject> whole = wholeObject(cpu, cpu.arg(0));
         if (!cpu.arg(0))
             throwNew("bad_typeid", throwTypeid, "typeid of a null pointer");
@@ -520,7 +520,7 @@ void Crt7::addClasses() {
             throwNew("__non_rtti_object", throwNoTypes, "typeid of an object without type information");
         return whole ? whole->descriptor : 0;
     });
-    cdecl("__RTCastToVoid", [](Cpu &cpu) -> uint32_t {
+    provideCdecl("__RTCastToVoid", [](Cpu &cpu) -> uint32_t {
         const std::optional<WholeObject> whole = wholeObject(cpu, cpu.arg(0));
         return whole ? whole->address : 0;
     });
@@ -581,9 +581,9 @@ void Crt7::addMaths() {
         cpu.write32(cpu.arg(2), uint32_t(exponent));
         return fraction;
     });
-    cdecl("_isnan", [](Cpu &cpu) { return std::isnan(argDouble(cpu, 0)) ? 1u : 0u; });
-    cdecl("_finite", [](Cpu &cpu) { return std::isfinite(argDouble(cpu, 0)) ? 1u : 0u; });
-    cdecl("_fpclass", [](Cpu &cpu) { // float.h's _FPCLASS_ bits
+    provideCdecl("_isnan", [](Cpu &cpu) { return std::isnan(argDouble(cpu, 0)) ? 1u : 0u; });
+    provideCdecl("_finite", [](Cpu &cpu) { return std::isfinite(argDouble(cpu, 0)) ? 1u : 0u; });
+    provideCdecl("_fpclass", [](Cpu &cpu) { // float.h's _FPCLASS_ bits
         const double x = argDouble(cpu, 0);
         const bool negative = std::signbit(x);
         switch (std::fpclassify(x)) {
@@ -600,14 +600,14 @@ void Crt7::addMaths() {
         }
     });
     alias("_control87", "_controlfp");
-    cdecl("_fpreset", [](Cpu &cpu) {
+    provideCdecl("_fpreset", [](Cpu &cpu) {
         cpu.fpu = {};
         cpu.fpu.control = 0x027f; // Visual C++'s: 53 bits, nothing raised
         return 0u;
     });
     const auto noExceptions = [](Cpu &) { return 0u; };
-    cdecl("_clearfp", noExceptions);
-    cdecl("_statusfp", noExceptions);
+    provideCdecl("_clearfp", noExceptions);
+    provideCdecl("_statusfp", noExceptions);
 
     const auto divide = [](Cpu &cpu) { // div_t, both words in registers
         const int64_t a = int32_t(cpu.arg(0));
@@ -622,9 +622,9 @@ void Crt7::addMaths() {
     large("ldiv", divide);
     const auto rotate = [](uint32_t v, uint32_t by) { return by & 31 ? v << (by & 31) | v >> (32 - (by & 31)) : v; };
     for (const char *name : {"_rotl", "_lrotl"})
-        cdecl(name, [rotate](Cpu &cpu) { return rotate(cpu.arg(0), cpu.arg(1)); });
+        provideCdecl(name, [rotate](Cpu &cpu) { return rotate(cpu.arg(0), cpu.arg(1)); });
     for (const char *name : {"_rotr", "_lrotr"})
-        cdecl(name, [rotate](Cpu &cpu) { return rotate(cpu.arg(0), 0u - cpu.arg(1)); });
+        provideCdecl(name, [rotate](Cpu &cpu) { return rotate(cpu.arg(0), 0u - cpu.arg(1)); });
 }
 
 namespace {

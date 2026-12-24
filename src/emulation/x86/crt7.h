@@ -26,7 +26,7 @@ struct Crt7 {
     uint32_t argvAt = 0;
     uint32_t wargvAt = 0;
     uint32_t wcmdln = 0;
-    uint32_t environ = 0;
+    uint32_t environAt = 0;
     uint32_t wtokNext = 0; // wcstok's place
     uint32_t text = 0;     // for the strings functions give back
     uint32_t wideText = 0;
@@ -46,7 +46,7 @@ struct Crt7 {
     std::map<uint32_t, Descriptor> descriptors;
 
     using Function = std::function<uint32_t(Cpu &)>;
-    void cdecl(const char *name, Function fn) { p.provideCdecl(s->dll, name, std::move(fn)); }
+    void provideCdecl(const char *name, Function fn) { p.provideCdecl(s->dll, name, std::move(fn)); }
     /** A cdecl function whose result is a double, on the FPU stack. */
     void real(const char *name, std::function<double(Cpu &)> fn);
     /** A cdecl function whose result is 64 bits, in EDX:EAX. */

@@ -74,31 +74,33 @@ void Crt7::addFiles() {
     alias("putc", "fputc");
     alias("_filbuf", "fgetc"); // stdio.h's macros call these, no FILE having a buffer
     alias("_flsbuf", "fputc");
-    cdecl("__iob_func", [this](Cpu &) { return s->iob; });
-    cdecl("putchar", [this](Cpu &cpu) {
+    provideCdecl("__iob_func", [this](Cpu &) { return s->iob; });
+    provideCdecl("putchar", [this](Cpu &cpu) {
         s->output(s->iob + kCrtFileSize, std::string(1, char(cpu.arg(0))));
         return cpu.arg(0) & 0xff;
     });
-    cdecl("puts", [this](Cpu &cpu) {
+    provideCdecl("puts", [this](Cpu &cpu) {
         s->output(s->iob + kCrtFileSize, s->str(cpu.arg(0)) + "\n");
         return 0u;
     });
-    cdecl("vprintf", [this](Cpu &cpu) {
+    provideCdecl("vprintf", [this](Cpu &cpu) {
         const std::string out = formatWideArguments(p, s->str(cpu.arg(0)), cpu.arg(1), false);
         s->output(s->iob + kCrtFileSize, out);
         return uint32_t(out.size());
     });
-    cdecl("perror", [this](Cpu &cpu) {
+    provideCdecl("perror", [this](Cpu &cpu) {
         const uint32_t message = callBack(p.provided(s->dll, "strerror"), {cpu.read32(s->errnoAt)});
         const std::string before = s->str(cpu.arg(0));
         s->output(s->iob + 2 * kCrtFileSize, (before.empty() ? "" : before + ": ") + s->str(message) + "\n");
         return 0u;
     });
     for (const char *name : {"getchar", "_getch", "_kbhit"})
-        cdecl(name, [end = std::strcmp(name, "_kbhit") != 0](Cpu &) { return end ? kCrtEof : 0u; }); // no console
-    cdecl("_fsopen", [this](Cpu &cpu) { return s->open(s->str(cpu.arg(0)), s->str(cpu.arg(1))); });
-    cdecl("_wfopen", [this](Cpu &cpu) { return s->open(wideString(cpu, cpu.arg(0)), wideString(cpu, cpu.arg(1))); });
-    cdecl("freopen", [this](Cpu &cpu) -> uint32_t { // (path, mode, FILE*)
+        provideCdecl(name,
+                     [end = std::strcmp(name, "_kbhit") != 0](Cpu &) { return end ? kCrtEof : 0u; }); // no console
+    provideCdecl("_fsopen", [this](Cpu &cpu) { return s->open(s->str(cpu.arg(0)), s->str(cpu.arg(1))); });
+    provideCdecl("_wfopen",
+                 [this](Cpu &cpu) { return s->open(wideString(cpu, cpu.arg(0)), wideString(cpu, cpu.arg(1))); });
+    provideCdecl("freopen", [this](Cpu &cpu) -> uint32_t { // (path, mode, FILE*)
         const uint32_t file = cpu.arg(2);
         if (s->isStd(file))
             return file; // the process's output stays where it goes
@@ -122,32 +124,32 @@ void Crt7::addFiles() {
         p.memory().free(opened);
         return file;
     });
-    cdecl("rewind", [this](Cpu &cpu) {
+    provideCdecl("rewind", [this](Cpu &cpu) {
         callBack(p.provided(s->dll, "fseek"), {cpu.arg(0), 0, 0});
         return 0u;
     });
-    cdecl("clearerr", [this](Cpu &cpu) {
+    provideCdecl("clearerr", [this](Cpu &cpu) {
         if (std::FILE *f = s->hostFile(cpu.arg(0))) {
             std::clearerr(f);
             s->keepFlags(cpu.arg(0), f);
         }
         return 0u;
     });
-    cdecl("setbuf", [](Cpu &) { return 0u; });
-    cdecl("_flushall", [this](Cpu &) {
+    provideCdecl("setbuf", [](Cpu &) { return 0u; });
+    provideCdecl("_flushall", [this](Cpu &) {
         for (const auto &[file, handle] : s->handles)
             if (std::FILE *f = s->hostFile(file))
                 std::fflush(f);
         return uint32_t(s->handles.size() + 3);
     });
-    cdecl("_fcloseall", [this](Cpu &) {
+    provideCdecl("_fcloseall", [this](Cpu &) {
         const uint32_t count = uint32_t(s->handles.size());
         while (!s->handles.empty())
             s->close(s->handles.begin()->first);
         return count;
     });
     // An fpos_t is 64 bits.
-    cdecl("fgetpos", [this](Cpu &cpu) {
+    provideCdecl("fgetpos", [this](Cpu &cpu) {
         const uint32_t at = callBack(p.provided(s->dll, "ftell"), {cpu.arg(0)});
         if (at == kCrtEof)
             return 1u;
@@ -155,10 +157,10 @@ void Crt7::addFiles() {
         cpu.write32(cpu.arg(1) + 4, 0);
         return 0u;
     });
-    cdecl("fsetpos", [this](Cpu &cpu) {
+    provideCdecl("fsetpos", [this](Cpu &cpu) {
         return callBack(p.provided(s->dll, "fseek"), {cpu.arg(0), cpu.read32(cpu.arg(1)), 0}) ? 1u : 0u;
     });
-    cdecl("fscanf", [this](Cpu &cpu) {
+    provideCdecl("fscanf", [this](Cpu &cpu) {
         constexpr size_t kMost = 4096; // more than any one call's items take
         const uint32_t file = cpu.arg(0);
         std::FILE *f = s->hostFile(file);
@@ -186,9 +188,10 @@ void Crt7::addFiles() {
         return uint32_t(stored);
     });
     // Text as UTF-16, in the file as bytes.
-    cdecl("fputws",
-          [this](Cpu &cpu) { return s->output(cpu.arg(1), wideString(cpu, cpu.arg(0), 0x100000)) ? 0u : kCrtEof; });
-    cdecl("fgetws", [this](Cpu &cpu) -> uint32_t {
+    provideCdecl("fputws", [this](Cpu &cpu) {
+        return s->output(cpu.arg(1), wideString(cpu, cpu.arg(0), 0x100000)) ? 0u : kCrtEof;
+    });
+    provideCdecl("fgetws", [this](Cpu &cpu) -> uint32_t {
         Scratch scratch(p);
         const uint32_t size = cpu.arg(1);
         const uint32_t line = int32_t(size) > 0 ? scratch.block(size) : 0;
@@ -197,11 +200,11 @@ void Crt7::addFiles() {
         writeWide(cpu, cpu.arg(0), s->str(line), size);
         return cpu.arg(0);
     });
-    cdecl("fwprintf", [this](Cpu &cpu) {
+    provideCdecl("fwprintf", [this](Cpu &cpu) {
         const std::string out = formatWideArguments(p, wideString(cpu, cpu.arg(1)), argsAfter(cpu, 2), true);
         return s->output(cpu.arg(0), out) ? uint32_t(out.size()) : kCrtEof;
     });
-    cdecl("wprintf", [this](Cpu &cpu) {
+    provideCdecl("wprintf", [this](Cpu &cpu) {
         const std::string out = formatWideArguments(p, wideString(cpu, cpu.arg(0)), argsAfter(cpu, 1), true);
         s->output(s->iob + kCrtFileSize, out);
         return uint32_t(out.size());
@@ -245,10 +248,11 @@ void Crt7::addFiles() {
         return number({handle, !(flags & kBinary), (flags & kAppend) != 0});
     };
     for (const char *name : {"_open", "_sopen"})
-        cdecl(name, [this, open](Cpu &cpu) { return open(s->str(cpu.arg(0)), cpu.arg(1)); });
-    cdecl("_wopen", [open](Cpu &cpu) { return open(wideString(cpu, cpu.arg(0)), cpu.arg(1)); });
-    cdecl("_creat", [this, open](Cpu &cpu) { return open(s->str(cpu.arg(0)), kCreate | kTruncate | 2 | kBinary); });
-    cdecl("_close", [this](Cpu &cpu) {
+        provideCdecl(name, [this, open](Cpu &cpu) { return open(s->str(cpu.arg(0)), cpu.arg(1)); });
+    provideCdecl("_wopen", [open](Cpu &cpu) { return open(wideString(cpu, cpu.arg(0)), cpu.arg(1)); });
+    provideCdecl("_creat",
+                 [this, open](Cpu &cpu) { return open(s->str(cpu.arg(0)), kCreate | kTruncate | 2 | kBinary); });
+    provideCdecl("_close", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         if (found == descriptors.end()) {
             s->setErrno(kErrnoBadFile);
@@ -258,7 +262,7 @@ void Crt7::addFiles() {
         descriptors.erase(found);
         return 0u;
     });
-    cdecl("_read", [this, hostOf](Cpu &cpu) { // (number, buffer, count)
+    provideCdecl("_read", [this, hostOf](Cpu &cpu) { // (number, buffer, count)
         std::FILE *f = cpu.arg(0) ? hostOf(cpu.arg(0)) : nullptr;
         if (!f || !cpu.valid(cpu.arg(1), cpu.arg(2)))
             return cpu.arg(0) ? kCrtEof : 0u;
@@ -279,7 +283,7 @@ void Crt7::addFiles() {
         }
         return n;
     });
-    cdecl("_write", [this, hostOf](Cpu &cpu) {
+    provideCdecl("_write", [this, hostOf](Cpu &cpu) {
         const uint32_t count = cpu.arg(2);
         if (!cpu.valid(cpu.arg(1), count))
             return kCrtEof;
@@ -303,11 +307,11 @@ void Crt7::addFiles() {
         std::FILE *f = hostOf(cpu.arg(0));
         return f && from < 3 && std::fseek(f, long(to), kFrom[from]) == 0 ? std::ftell(f) : -1;
     };
-    cdecl("_lseek", [seek](Cpu &cpu) { return uint32_t(seek(cpu, int32_t(cpu.arg(1)), cpu.arg(2))); });
+    provideCdecl("_lseek", [seek](Cpu &cpu) { return uint32_t(seek(cpu, int32_t(cpu.arg(1)), cpu.arg(2))); });
     large("_lseeki64", [seek](Cpu &cpu) {
         return uint64_t(seek(cpu, int64_t(uint64_t(cpu.arg(2)) << 32 | cpu.arg(1)), cpu.arg(3)));
     });
-    cdecl("_tell", [seek](Cpu &cpu) { return uint32_t(seek(cpu, 0, 1)); });
+    provideCdecl("_tell", [seek](Cpu &cpu) { return uint32_t(seek(cpu, 0, 1)); });
     large("_telli64", [seek](Cpu &cpu) { return uint64_t(seek(cpu, 0, 1)); });
     const auto length = [hostOf](uint32_t at) -> int64_t {
         std::FILE *f = hostOf(at);
@@ -319,18 +323,18 @@ void Crt7::addFiles() {
         std::fseek(f, place, SEEK_SET);
         return end;
     };
-    cdecl("_filelength", [length](Cpu &cpu) { return uint32_t(length(cpu.arg(0))); });
+    provideCdecl("_filelength", [length](Cpu &cpu) { return uint32_t(length(cpu.arg(0))); });
     large("_filelengthi64", [length](Cpu &cpu) { return uint64_t(length(cpu.arg(0))); });
-    cdecl("_eof", [seek, length](Cpu &cpu) {
+    provideCdecl("_eof", [seek, length](Cpu &cpu) {
         const int64_t end = length(cpu.arg(0));
         return end < 0 ? kCrtEof : seek(cpu, 0, 1) >= end ? 1u : 0u;
     });
-    cdecl("_commit", [hostOf](Cpu &cpu) {
+    provideCdecl("_commit", [hostOf](Cpu &cpu) {
         std::FILE *f = hostOf(cpu.arg(0));
         return f && std::fflush(f) == 0 ? 0u : kCrtEof;
     });
-    cdecl("_isatty", [](Cpu &cpu) { return cpu.arg(0) < 3 ? 0x40u : 0u; });
-    cdecl("_setmode", [this](Cpu &cpu) {
+    provideCdecl("_isatty", [](Cpu &cpu) { return cpu.arg(0) < 3 ? 0x40u : 0u; });
+    provideCdecl("_setmode", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         if (found == descriptors.end())
             return kCrtEof;
@@ -345,7 +349,7 @@ void Crt7::addFiles() {
         return before ? 0x4000u : kBinary;
     });
     // Between the three kinds: a number, a FILE, and the process's handle.
-    cdecl("_fileno", [this, number](Cpu &cpu) {
+    provideCdecl("_fileno", [this, number](Cpu &cpu) {
         const uint32_t file = cpu.arg(0);
         if (s->isStd(file))
             return (file - s->iob) / kCrtFileSize;
@@ -357,14 +361,14 @@ void Crt7::addFiles() {
                 return at;
         return number({handle->second, s->text.count(file) != 0, false});
     });
-    cdecl("_fdopen", [this](Cpu &cpu) {
+    provideCdecl("_fdopen", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         if (found == descriptors.end() || !found->second.handle)
             return 0u;
         const std::string mode = s->str(cpu.arg(1));
         return s->adopt(found->second.handle, mode, mode.find('b') == std::string::npos);
     });
-    cdecl("fclose", [this](Cpu &cpu) {
+    provideCdecl("fclose", [this](Cpu &cpu) {
         // The number of its file goes with it.
         const auto handle = s->handles.find(cpu.arg(0));
         for (auto it = descriptors.begin(); handle != s->handles.end() && it != descriptors.end(); ++it)
@@ -374,12 +378,13 @@ void Crt7::addFiles() {
             }
         return s->close(cpu.arg(0));
     });
-    cdecl("_get_osfhandle", [this](Cpu &cpu) {
+    provideCdecl("_get_osfhandle", [this](Cpu &cpu) {
         const auto found = descriptors.find(cpu.arg(0));
         return found == descriptors.end() ? kCrtEof : found->second.handle;
     });
-    cdecl("_open_osfhandle",
-          [number](Cpu &cpu) { return number({cpu.arg(0), (cpu.arg(1) & 0x4000) != 0, (cpu.arg(1) & kAppend) != 0}); });
+    provideCdecl("_open_osfhandle", [number](Cpu &cpu) {
+        return number({cpu.arg(0), (cpu.arg(1) & 0x4000) != 0, (cpu.arg(1) & kAppend) != 0});
+    });
 
     // Files by name.
     using Stat = CrtState::Stat;
@@ -403,15 +408,16 @@ void Crt7::addFiles() {
     static constexpr std::pair<const char *, Stat> kStats[] = {
         {"", Stat::kPlain}, {"i64", Stat::kSize64}, {"64", Stat::kTime64}};
     for (const auto &[suffix, kind] : kStats) {
-        cdecl(("_stat" + std::string(suffix)).c_str(),
-              [this, stat, of = kind](Cpu &cpu) { return stat(cpu, s->str(cpu.arg(0)), of); });
-        cdecl(("_wstat" + std::string(suffix)).c_str(),
-              [stat, of = kind](Cpu &cpu) { return stat(cpu, wideString(cpu, cpu.arg(0)), of); });
-        cdecl(("_fstat" + std::string(suffix)).c_str(), [statOpen, of = kind](Cpu &cpu) { return statOpen(cpu, of); });
+        provideCdecl(("_stat" + std::string(suffix)).c_str(),
+                     [this, stat, of = kind](Cpu &cpu) { return stat(cpu, s->str(cpu.arg(0)), of); });
+        provideCdecl(("_wstat" + std::string(suffix)).c_str(),
+                     [stat, of = kind](Cpu &cpu) { return stat(cpu, wideString(cpu, cpu.arg(0)), of); });
+        provideCdecl(("_fstat" + std::string(suffix)).c_str(),
+                     [statOpen, of = kind](Cpu &cpu) { return statOpen(cpu, of); });
     }
     // A function of KERNEL32's given one or two paths, which gives 0 if it fails.
     const auto through = [this](const char *name, const char *function, int paths, bool wide) {
-        cdecl(name, [this, function, paths, wide](Cpu &cpu) {
+        provideCdecl(name, [this, function, paths, wide](Cpu &cpu) {
             Scratch scratch(p);
             std::vector<uint32_t> args;
             for (int i = 0; i < paths; ++i)
@@ -431,7 +437,7 @@ void Crt7::addFiles() {
     through("rename", "MoveFileA", 2, false);
     through("_wrename", "MoveFileA", 2, true);
     alias("_unlink", "remove");
-    cdecl("_chmod", [this](Cpu &cpu) {
+    provideCdecl("_chmod", [this](Cpu &cpu) {
         std::error_code ec;
         const auto path = s->host(s->str(cpu.arg(0)), false);
         return path && std::filesystem::exists(*path, ec) ? 0u : kCrtEof;
@@ -446,7 +452,7 @@ void Crt7::addFiles() {
     static constexpr Wide kWide[] = {
         {"_waccess", "_access", 1}, {"_wremove", "remove", 0}, {"_wunlink", "remove", 0}, {"_wchdir", "_chdir", 0}};
     for (const Wide &w : kWide)
-        cdecl(w.name, [this, w](Cpu &cpu) {
+        provideCdecl(w.name, [this, w](Cpu &cpu) {
             Scratch scratch(p);
             std::vector<uint32_t> args{scratch.text(wideString(cpu, cpu.arg(0)))};
             for (int i = 1; i <= w.more; ++i)
@@ -467,9 +473,9 @@ void Crt7::addFiles() {
             cpu.writeString(to, full, size);
         return to;
     };
-    cdecl("_fullpath", [fullPath](Cpu &cpu) { return fullPath(cpu, false); });
-    cdecl("_wfullpath", [fullPath](Cpu &cpu) { return fullPath(cpu, true); });
-    cdecl("_wgetcwd", [this](Cpu &cpu) -> uint32_t {
+    provideCdecl("_fullpath", [fullPath](Cpu &cpu) { return fullPath(cpu, false); });
+    provideCdecl("_wfullpath", [fullPath](Cpu &cpu) { return fullPath(cpu, true); });
+    provideCdecl("_wgetcwd", [this](Cpu &cpu) -> uint32_t {
         std::string folder = p.currentFolder();
         if (folder.size() > 3)
             folder.pop_back();
@@ -480,7 +486,7 @@ void Crt7::addFiles() {
         writeWide(cpu, to, folder, size);
         return to;
     });
-    cdecl("_wsplitpath", [this](Cpu &cpu) {
+    provideCdecl("_wsplitpath", [this](Cpu &cpu) {
         Scratch scratch(p);
         std::vector<uint32_t> args{scratch.text(wideString(cpu, cpu.arg(0)))};
         for (int i = 1; i < 5; ++i)
@@ -493,7 +499,7 @@ void Crt7::addFiles() {
             }
         return 0u;
     });
-    cdecl("_wmakepath", [this](Cpu &cpu) {
+    provideCdecl("_wmakepath", [this](Cpu &cpu) {
         Scratch scratch(p);
         std::vector<uint32_t> args{scratch.block(1024)};
         for (int i = 1; i < 5; ++i)
@@ -503,8 +509,9 @@ void Crt7::addFiles() {
         writeWide(cpu, cpu.arg(0), path, uint32_t(path.size() + 1));
         return 0u;
     });
-    cdecl("_getdrive",
-          [this](Cpu &) { return uint32_t(std::toupper(static_cast<unsigned char>(p.currentFolder()[0])) - 'A' + 1); });
+    provideCdecl("_getdrive", [this](Cpu &) {
+        return uint32_t(std::toupper(static_cast<unsigned char>(p.currentFolder()[0])) - 'A' + 1);
+    });
 
     // Searches: KERNEL32's, their results as io.h's _finddata_t and its
     // like have them.
@@ -539,7 +546,7 @@ void Crt7::addFiles() {
     for (const Find &shape : kFinds)
         for (const bool wide : {false, true}) {
             const std::string start = wide ? "_w" : "_";
-            cdecl((start + "findfirst" + shape.suffix).c_str(), [this, fill, shape, wide](Cpu &cpu) {
+            provideCdecl((start + "findfirst" + shape.suffix).c_str(), [this, fill, shape, wide](Cpu &cpu) {
                 Scratch scratch(p);
                 const uint32_t found = scratch.block(320);
                 const uint32_t pattern = wide ? scratch.text(wideString(cpu, cpu.arg(0))) : cpu.arg(0);
@@ -550,7 +557,7 @@ void Crt7::addFiles() {
                     fill(found, cpu.arg(1), shape, wide);
                 return search;
             });
-            cdecl((start + "findnext" + shape.suffix).c_str(), [this, fill, shape, wide](Cpu &cpu) {
+            provideCdecl((start + "findnext" + shape.suffix).c_str(), [this, fill, shape, wide](Cpu &cpu) {
                 Scratch scratch(p);
                 const uint32_t found = scratch.block(320);
                 if (!system(kKernel, "FindNextFileA", {cpu.arg(0), found}, 0)) {
@@ -561,7 +568,8 @@ void Crt7::addFiles() {
                 return 0u;
             });
         }
-    cdecl("_findclose", [this](Cpu &cpu) { return system(kKernel, "FindClose", {cpu.arg(0)}, 0) ? 0u : kCrtEof; });
+    provideCdecl("_findclose",
+                 [this](Cpu &cpu) { return system(kKernel, "FindClose", {cpu.arg(0)}, 0) ? 0u : kCrtEof; });
 
     // The environment: what the program puts there, over the process's.
     const auto variable = [this](const std::string &name) -> std::optional<std::string> {
@@ -575,21 +583,21 @@ void Crt7::addFiles() {
         const uint32_t size = system(kKernel, "GetEnvironmentVariableA", {scratch.text(name), value, kSize}, 0);
         return size && size < kSize ? std::optional(s->str(value)) : std::nullopt;
     };
-    cdecl("getenv", [this, variable](Cpu &cpu) -> uint32_t {
+    provideCdecl("getenv", [this, variable](Cpu &cpu) -> uint32_t {
         const std::optional<std::string> value = variable(s->str(cpu.arg(0)));
         if (!value)
             return 0;
         cpu.writeString(text, *value, 1024);
         return text;
     });
-    cdecl("_wgetenv", [this, variable](Cpu &cpu) -> uint32_t {
+    provideCdecl("_wgetenv", [this, variable](Cpu &cpu) -> uint32_t {
         const std::optional<std::string> value = variable(wideString(cpu, cpu.arg(0)));
         if (!value)
             return 0;
         writeWide(cpu, wideText, *value, 512);
         return wideText;
     });
-    cdecl("_putenv", [this](Cpu &cpu) { // "NAME=value", or "NAME=" to remove it
+    provideCdecl("_putenv", [this](Cpu &cpu) { // "NAME=value", or "NAME=" to remove it
         const std::string line = s->str(cpu.arg(0));
         const size_t equals = line.find('=');
         if (equals == std::string::npos || !equals)
@@ -615,11 +623,11 @@ void Crt7::addTime() {
     const uint32_t zone = s->alloc(4);
     c.write32(zone, p.fixedDate ? 0 : uint32_t(int32_t(std::difftime(std::mktime(&greenwich), now))));
     data("_timezone", zone);
-    cdecl("__p__timezone", [zone](Cpu &) { return zone; });
-    const uint32_t daylight = s->alloc(4);
-    data("_daylight", daylight);
-    cdecl("__p__daylight", [daylight](Cpu &) { return daylight; });
-    cdecl("_tzset", [](Cpu &) { return 0u; });
+    provideCdecl("__p__timezone", [zone](Cpu &) { return zone; });
+    const uint32_t daylightAt = s->alloc(4);
+    data("_daylight", daylightAt);
+    provideCdecl("__p__daylight", [daylightAt](Cpu &) { return daylightAt; });
+    provideCdecl("_tzset", [](Cpu &) { return 0u; });
 
     large("_time64", [this](Cpu &cpu) {
         const uint64_t t = uint64_t(p.date());
@@ -637,9 +645,9 @@ void Crt7::addTime() {
         s->writeTm(s->tm, local ? p.localTime(t) : *std::gmtime(&t));
         return s->tm;
     };
-    cdecl("gmtime", [broken](Cpu &cpu) { return broken(cpu, false, false); });
-    cdecl("_gmtime64", [broken](Cpu &cpu) { return broken(cpu, true, false); });
-    cdecl("_localtime64", [broken](Cpu &cpu) { return broken(cpu, true, true); });
+    provideCdecl("gmtime", [broken](Cpu &cpu) { return broken(cpu, false, false); });
+    provideCdecl("_gmtime64", [broken](Cpu &cpu) { return broken(cpu, true, false); });
+    provideCdecl("_localtime64", [broken](Cpu &cpu) { return broken(cpu, true, true); });
     const auto make = [this](Cpu &cpu) {
         std::tm tm = tmAt(cpu, cpu.arg(0));
         const std::time_t t = p.fixedDate ? utcOf(p, tm) : std::mktime(&tm);
@@ -647,30 +655,30 @@ void Crt7::addTime() {
             s->writeTm(cpu.arg(0), tm);
         return uint64_t(int64_t(t));
     };
-    cdecl("mktime", [make](Cpu &cpu) { return uint32_t(make(cpu)); });
+    provideCdecl("mktime", [make](Cpu &cpu) { return uint32_t(make(cpu)); });
     large("_mktime64", make);
     const auto written = [this](const std::tm &tm) {
         c.writeString(s->ctimeText, timeText("%a %b %d %H:%M:%S %Y\n", tm), 32);
         return s->ctimeText;
     };
-    cdecl("asctime", [written](Cpu &cpu) { return written(tmAt(cpu, cpu.arg(0))); });
-    cdecl("_ctime64", [this, written](Cpu &cpu) -> uint32_t {
+    provideCdecl("asctime", [written](Cpu &cpu) { return written(tmAt(cpu, cpu.arg(0))); });
+    provideCdecl("_ctime64", [this, written](Cpu &cpu) -> uint32_t {
         const std::time_t t = std::time_t(timeAt(cpu, cpu.arg(0), true));
         return t < 0 ? 0 : written(p.localTime(t));
     });
-    cdecl("strftime", [this](Cpu &cpu) { // (to, size, format, tm)
+    provideCdecl("strftime", [this](Cpu &cpu) { // (to, size, format, tm)
         const std::string out = timeText(s->str(cpu.arg(2)), tmAt(cpu, cpu.arg(3)));
         if (out.size() >= cpu.arg(1))
             return 0u;
         cpu.writeString(cpu.arg(0), out, cpu.arg(1));
         return uint32_t(out.size());
     });
-    cdecl("wcsftime", [](Cpu &cpu) {
+    provideCdecl("wcsftime", [](Cpu &cpu) {
         const std::string out = timeText(wideString(cpu, cpu.arg(2)), tmAt(cpu, cpu.arg(3)));
         return out.size() < cpu.arg(1) && writeWide(cpu, cpu.arg(0), out, cpu.arg(1)) ? uint32_t(out.size()) : 0u;
     });
     for (const auto &[name, format] : {std::pair{"_strdate", "%m/%d/%y"}, {"_strtime", "%H:%M:%S"}})
-        cdecl(name, [this, of = format](Cpu &cpu) {
+        provideCdecl(name, [this, of = format](Cpu &cpu) {
             cpu.writeString(cpu.arg(0), timeText(of, p.localTime(p.date())), 9);
             return cpu.arg(0);
         });
@@ -689,8 +697,8 @@ void Crt7::addTime() {
         cpu.write16(out + timeSize + 4, 0);
         return 0u;
     };
-    cdecl("_ftime", [stamp](Cpu &cpu) { return stamp(cpu, 4); });
-    cdecl("_ftime64", [stamp](Cpu &cpu) { return stamp(cpu, 8); });
+    provideCdecl("_ftime", [stamp](Cpu &cpu) { return stamp(cpu, 4); });
+    provideCdecl("_ftime64", [stamp](Cpu &cpu) { return stamp(cpu, 8); });
 }
 
 } // namespace reluva::x86
