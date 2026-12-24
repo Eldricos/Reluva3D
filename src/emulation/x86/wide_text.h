@@ -21,6 +21,14 @@ std::string wideString(const Cpu &cpu, uint32_t address, size_t max = 4096);
  */
 bool writeWide(Cpu &cpu, uint32_t address, std::string_view text, uint32_t size);
 
+/**
+ * A printf format applied as formatPrintf does, whose arguments may be
+ * UTF-16 text (%ls, %S, %lc...), taken as Windows-1252. In a `wide`
+ * function's format %s and %c are UTF-16 and %S and %C aren't; in a narrow
+ * one's, the other way round.
+ */
+std::string formatWideArguments(Win32Process &process, std::string format, uint32_t args, bool wide);
+
 /** Memory of the process's for the length of one call: freed when this goes. */
 class Scratch {
 public:

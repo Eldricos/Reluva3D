@@ -6,7 +6,6 @@
 // UTF-16 forms, the display's modes and its one monitor, and the keyboard's
 // layout, the US one.
 
-#include "emulation/x86/format.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
 
@@ -550,52 +549,9 @@ void Win32Process::addXpUserCalls() {
         addMissing(u, "CharPrev" + suffix, 2,
                    [unit](Cpu &c) { return c.arg(1) > c.arg(0) ? c.arg(1) - unit : c.arg(0); });
     }
-    // wsprintfW and wvsprintfW: as the narrow ones, the arguments that are
-    // UTF-16 text (%s, %ls, %hS...) narrowed first.
+    // wsprintfW and wvsprintfW.
     const auto formatWide = [this](Cpu &c, uint32_t out, uint32_t format, uint32_t args) {
-        Scratch scratch(*this);
-        std::string narrow = wideString(c, format);
-        std::vector<uint32_t> words;
-        const auto next = [&] { return c.read32(args + 4 * uint32_t(words.size())); };
-        for (size_t i = 0; i < narrow.size(); ++i) {
-            if (narrow[i] != '%')
-                continue;
-            size_t at = i + 1;
-            char size = 0;
-            while (at < narrow.size() && std::strchr("-+ #0123456789.*hlLI", narrow[at])) {
-                if (narrow[at] == '*')
-                    words.push_back(next());
-                if (narrow.compare(at, 3, "I64") == 0) {
-                    size = '6';
-                    at += 3;
-                    continue;
-                }
-                if (std::strchr("hlL", narrow[at]))
-                    size = narrow[at];
-                ++at;
-            }
-            if (at >= narrow.size())
-                break;
-            char &conversion = narrow[at];
-            if (conversion == 's' || conversion == 'S') {
-                const bool wide = size == 'l' || (size != 'h' && conversion == 's');
-                const uint32_t text = next();
-                words.push_back(wide && text ? scratch.text(wideString(c, text)) : text);
-                conversion = 's';
-            } else if (conversion == 'c' || conversion == 'C') {
-                words.push_back(text::toWindows1252(next() & 0xffff));
-                conversion = 'c';
-            } else if (conversion != '%') {
-                words.push_back(next());
-                if (size == '6')
-                    words.push_back(next());
-            }
-            i = at;
-        }
-        const uint32_t list = scratch.block(uint32_t(4 * words.size()));
-        for (size_t i = 0; i < words.size(); ++i)
-            c.write32(list + 4 * uint32_t(i), words[i]);
-        const std::string text = formatPrintf(c, scratch.text(narrow), list);
+        const std::string text = formatWideArguments(*this, wideString(c, format), args, true);
         const uint32_t length = uint32_t(std::min<size_t>(kMaxFormatted - 1, text.size()));
         return writeWide(c, out, text, length + 1) ? length : 0xffffffffu;
     };

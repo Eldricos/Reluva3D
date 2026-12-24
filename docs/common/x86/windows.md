@@ -2,9 +2,9 @@
 
 ## What it is
 
-`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp` and `com.cpp`: a Windows
-process for programs run in the [x86 emulator](README.md), with stand-ins
-for the parts of Windows and the C runtime they call. DirectX, A3D and the
+`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp`, `msvcr7*.cpp`
+and `com.cpp`: a Windows process for programs run in the
+[x86 emulator](README.md), with stand-ins for the parts of Windows and the C runtime they call. DirectX, A3D and the
 C++ library have pages of their own ([directx.md](directx.md),
 [a3d.md](a3d.md), [msvcp60.md](msvcp60.md)).
 
@@ -66,6 +66,8 @@ C++ library have pages of their own ([directx.md](directx.md),
 
   Throwing a C++ exception, or reaching an exception handler, ends the run
   naming the type thrown, since dispatching isn't done yet.
+- **`msvcr7*.cpp`: MSVCR70.dll and MSVCR71.dll**
+  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
@@ -467,6 +469,47 @@ queues, completion ports, the lists of processes, files' version
 information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
 running a file by the shell (`ShellExecute`), and XInput.
 
+### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
+
+Programs built with Visual C++ .NET 2002 and 2003 import their C runtime
+from `MSVCR70.dll` or `MSVCR71.dll`, which came with each program.
+`addMsvcr70` and `addMsvcr71` (`msvcrt.h`) stand in for them; an engine
+asks for the one its program imports, after `addDrive`, `useHostThreads`
+and `provideXpCalls`. No engine asks for either yet.
+
+Both have all of MSVCRT's stand-in, under their own names and with state
+of their own (`rand`'s seed, `errno`, the open files), and the same
+additions, though a few of them are in only one of the real DLLs:
+
+- **Start-up:** the arguments, split as Microsoft documents it, also as
+  UTF-16; the variables (`_osver`, `__argc`...) and the functions that give
+  their addresses; Windows XP's version.
+- **C++:** `dynamic_cast` and `typeid`, by the type information in the
+  program; `type_info`; `bad_cast` and its like; `new[]`. `name()` undoes
+  the decoration of plain classes, structures, unions and enumerations,
+  nested ones too, and gives any other type's as it is.
+- **`setjmp` and `longjmp`** restore the registers and the exception
+  frame, and run no destructor or `__finally` block in between. Leaving a
+  function that Reluva called (`qsort`'s comparison, a window procedure)
+  ends the run, saying so.
+- **Text:** UTF-16's functions, whose cases and classes are ASCII's alone;
+  `%S` and `%ls`, in code page 1252; the multibyte functions, for code
+  page 1252, where a character is one byte. The only locale is "C".
+- **Files:** by number (`_open`, `_read`...), from and to a `FILE`;
+  `fscanf`, which looks at no more than 4096 characters in one call;
+  `_findfirst`; `_stat` and searches with 64-bit sizes and times; the
+  environment, which `_putenv` changes for the runtime alone.
+- **Time:** `_time64` and its like, `strftime`, `mktime`.
+- **Threads:** `_beginthreadex` by `CreateThread` where the engine uses
+  host threads, else in turns with the main thread, as MSVCRT's.
+
+As with MSVCRT's, exceptions aren't dispatched, so `throw`, a failed
+`dynamic_cast` to a reference and `typeid` of nothing end the run. What
+`atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and `_gcvt`,
+starting other programs, pipes, the console's input (it's always at its
+end), and `__try`'s unwinding (`_local_unwind2`). Calling one names it as
+missing.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's published API documentation,
@@ -476,6 +519,13 @@ running a file by the shell (`ShellExecute`), and XInput.
   are from its headers. The keys' names are facts read from the US layout
   in Microsoft's published driver samples (`kbdus.c`, of about 2000);
   Windows XP's own haven't been compared.
+- **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
+  reference. Which names each DLL exports was checked against mingw-w64's
+  lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
+  information's layout is the one clang documents and writes for the same
+  target. The structures of `_stat64` and `_findfirst64` follow the
+  reference's fields in order, each on a multiple of its size
+  *(inferred)*.
 
 - **How it's checked:** the tests (`common.unit.windows`) call the
   stand-ins as a program would.
@@ -542,6 +592,13 @@ running a file by the shell (`ShellExecute`), and XInput.
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; and paths. No program has run on it
   yet.
+- `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
+  C++ .NET's runtimes: each under its own name and with its own state;
+  arguments; `longjmp`, in machine code, and where it can't go; casts to
+  public, private and virtual bases; text; files by number and by `FILE`;
+  numbers and time. A small program compiled by clang for Windows, with
+  the same kinds of casts, files and jumps, was also run on each; no game
+  has.
 
 ## Used by
 

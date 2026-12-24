@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/msvcrt.h"
+#include "emulation/x86/crt.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
@@ -16,55 +17,130 @@
 
 namespace reluva::x86 {
 
-namespace {
+size_t CrtState::length(uint32_t a) const {
+    if (!c.valid(a, 1))
+        return 0;
+    const uint8_t *base = c.memory().data() + a;
+    const void *nul = std::memchr(base, 0, c.memorySize() - a);
+    return nul ? size_t(static_cast<const uint8_t *>(nul) - base) : c.memorySize() - a;
+}
 
-constexpr const char *kDll = "MSVCRT.dll";
-constexpr uint32_t kFileSize = 32; // sizeof(FILE)
-constexpr uint32_t kErrnoNoEntry = 2;
-
-// The C runtime's own state, shared by its functions.
-struct State {
-    explicit State(Win32Process &process) : p(process), c(process.cpu()) {}
-    Win32Process &p;
-    Cpu &c;
-    uint32_t iob = 0;                     // stdin, stdout, stderr: three FILEs
-    std::map<uint32_t, uint32_t> handles; // FILE address -> the process's file handle
-    std::map<uint32_t, int> ungot;        // FILE address -> a character ungetc put back
-    std::set<uint32_t> text;              // FILEs opened in text mode
-    uint32_t holdrand = 1;                // rand's seed, as Visual C++ keeps it
-    uint32_t strtokNext = 0;
-    uint32_t tm = 0;
-    uint32_t ctimeText = 0;
-    uint32_t fmode = 0;
-    uint32_t commode = 0;
-    uint32_t adjustFdiv = 0;
-    uint32_t acmdln = 0;
-    uint32_t errnoAt = 0;
-    uint32_t argv = 0;
-    uint32_t envp = 0;
-    uint32_t exceptionVftable = 0;
-
-    uint32_t alloc(uint32_t n) { return p.memory().alloc(std::max(n, 1u)); }
-    void setErrno(uint32_t e) { c.write32(errnoAt, e); }
-
-    // The length of the NUL-terminated string at `a`, without reading past
-    // memory's end (0 if it isn't in memory).
-    size_t length(uint32_t a) const {
-        if (!c.valid(a, 1))
-            return 0;
-        const uint8_t *base = c.memory().data() + a;
-        const void *nul = std::memchr(base, 0, c.memorySize() - a);
-        return nul ? size_t(static_cast<const uint8_t *>(nul) - base) : c.memorySize() - a;
+uint32_t CrtState::open(const std::string &path, std::string mode) {
+    mode.erase(std::remove_if(mode.begin(), mode.end(), [](char ch) { return ch == 't'; }), mode.end());
+    const bool isText = mode.find('b') == std::string::npos;
+    if (isText)
+        mode += 'b'; // the translation is ours
+    const uint32_t handle = p.openFile(path, mode.c_str());
+    if (!handle) {
+        setErrno(kErrnoNoEntry);
+        return 0u;
     }
-    std::string str(uint32_t a) const {
-        return std::string(reinterpret_cast<const char *>(c.memory().data() + a), length(a));
+    return adopt(handle, mode, isText);
+}
+
+uint32_t CrtState::adopt(uint32_t handle, const std::string &mode, bool isText) {
+    const uint32_t file = alloc(kCrtFileSize);
+    c.write32(file + 16, handle); // _file
+    // _IOREAD, _IOWRT, or _IORW with "+"
+    c.write32(file + 12, mode.find('+') != std::string::npos ? 0x80u : mode[0] == 'r' ? 1u : 2u);
+    handles[file] = handle;
+    if (isText)
+        text.insert(file);
+    return file;
+}
+
+uint32_t CrtState::close(uint32_t file) {
+    auto it = handles.find(file);
+    if (it == handles.end())
+        return isStd(file) ? 0u : kCrtEof;
+    p.closeFile(it->second);
+    handles.erase(it);
+    ungot.erase(file);
+    text.erase(file);
+    p.memory().free(file);
+    return 0u;
+}
+
+bool CrtState::output(uint32_t file, std::string what) {
+    if (isStd(file)) {
+        if (file != iob && p.output)
+            p.output(what);
+        return true;
     }
-    char *ptr(uint32_t a) { return reinterpret_cast<char *>(c.memory().data() + a); }
+    std::FILE *f = hostFile(file);
+    if (text.count(file))
+        for (size_t at = what.find('\n'); at != std::string::npos; at = what.find('\n', at + 2))
+            what.insert(at, 1, '\r');
+    return f && std::fwrite(what.data(), 1, what.size(), f) == what.size();
+}
 
-    bool isStd(uint32_t file) const { return file >= iob && file < iob + 3 * kFileSize; }
-};
+std::FILE *CrtState::hostFile(uint32_t file) {
+    auto it = handles.find(file);
+    if (it == handles.end())
+        return nullptr;
+    Win32Process::OpenFile *f = p.file(it->second);
+    return f ? f->file : nullptr;
+}
 
-// A double argument on the stack, from its first 4-byte slot.
+void CrtState::keepFlags(uint32_t file, std::FILE *f) {
+    const uint32_t flags = c.read32(file + 12) & ~0x30u;
+    c.write32(file + 12, flags | (std::feof(f) ? 0x10u : 0u) | (std::ferror(f) ? 0x20u : 0u));
+}
+
+int CrtState::getChar(uint32_t file, std::FILE *f) {
+    if (auto u = ungot.find(file); u != ungot.end()) {
+        const int ch = u->second;
+        ungot.erase(u);
+        return ch;
+    }
+    int ch = std::fgetc(f);
+    if (ch == '\r' && text.count(file)) {
+        const int next = std::fgetc(f);
+        if (next == '\n')
+            ch = '\n';
+        else if (next != EOF)
+            std::ungetc(next, f);
+    }
+    return ch;
+}
+
+std::optional<std::filesystem::path> CrtState::host(const std::string &name, bool writing) const {
+    return p.mapPath ? p.mapPath(p.fullPath(name), writing) : std::nullopt;
+}
+
+// Visual C++ 6's struct _stat (36 bytes): st_dev, st_ino (16 bits), st_mode
+// (16), st_nlink, st_uid, st_gid (16 each), st_rdev, st_size, st_atime,
+// st_mtime, st_ctime. With a 64-bit size, that starts at 24; 64-bit times
+// follow it.
+void CrtState::writeStat(uint32_t out, const std::filesystem::path &path, const std::string &name, Stat kind) {
+    std::error_code ec;
+    std::memset(ptr(out), 0, kind == Stat::kPlain ? 36 : kind == Stat::kSize64 ? 48 : 56);
+    const bool dir = std::filesystem::is_directory(path, ec);
+    const std::string full = p.fullPath(name);
+    const uint32_t drive = uint32_t(std::toupper(static_cast<unsigned char>(full[0])) - 'A');
+    c.write32(out, drive);
+    c.write16(out + 6, uint16_t((dir ? 0x4000 : 0x8000) | 0x100 | 0x80 | (dir ? 0x40 : 0)));
+    c.write16(out + 8, 1);
+    c.write32(out + 16, drive);
+    const uint32_t size = dir ? 0 : uint32_t(std::filesystem::file_size(path, ec));
+    c.write32(out + (kind == Stat::kPlain ? 20 : 24), size);
+    const auto t = std::filesystem::last_write_time(path, ec);
+    const int64_t unix =
+        std::chrono::duration_cast<std::chrono::seconds>(
+            (t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now()).time_since_epoch())
+            .count();
+    const uint32_t first = kind == Stat::kPlain ? 24 : 32;
+    for (uint32_t i = 0; i < 3; ++i)
+        c.write32(out + first + (kind == Stat::kTime64 ? 8 : 4) * i, uint32_t(std::max<int64_t>(unix, 0)));
+}
+
+void CrtState::writeTm(uint32_t out, const std::tm &from) {
+    const int fields[9] = {from.tm_sec,  from.tm_min,  from.tm_hour, from.tm_mday, from.tm_mon,
+                           from.tm_year, from.tm_wday, from.tm_yday, from.tm_isdst};
+    for (uint32_t i = 0; i < 9; ++i)
+        c.write32(out + 4 * i, uint32_t(fields[i]));
+}
+
 double argDouble(const Cpu &c, int slot) {
     const uint64_t bits = uint64_t(c.arg(slot)) | uint64_t(c.arg(slot + 1)) << 32;
     double d;
@@ -72,14 +148,17 @@ double argDouble(const Cpu &c, int slot) {
     return d;
 }
 
-int lowerAscii(int ch) {
-    return ch >= 'A' && ch <= 'Z' ? ch + 32 : ch;
+void writeDouble(Cpu &c, uint32_t at, double v) {
+    uint64_t bits;
+    std::memcpy(&bits, &v, 8);
+    c.write32(at, uint32_t(bits));
+    c.write32(at + 4, uint32_t(bits >> 32));
 }
 
-} // namespace
-
-int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t args) {
-    size_t i = 0;
+int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t args, size_t *used) {
+    size_t unasked = 0;
+    size_t &i = used ? *used : unasked;
+    i = 0;
     size_t fi = 0;
     int stored = 0;
     int argIndex = 0;
@@ -146,10 +225,10 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
             const std::string field = in.substr(i, limit - i);
             char *end = nullptr;
             const long long v = std::strtoll(field.c_str(), &end, base);
-            const size_t used = size_t(end - field.c_str());
-            if (!used)
+            const size_t taken = size_t(end - field.c_str());
+            if (!taken)
                 break;
-            i += used;
+            i += taken;
             anyInput = true;
             if (!suppress) {
                 const uint32_t to = nextPointer();
@@ -166,10 +245,10 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
             const std::string field = in.substr(i, limit - i);
             char *end = nullptr;
             const double v = std::strtod(field.c_str(), &end);
-            const size_t used = size_t(end - field.c_str());
-            if (!used)
+            const size_t taken = size_t(end - field.c_str());
+            if (!taken)
                 break;
-            i += used;
+            i += taken;
             anyInput = true;
             if (!suppress) {
                 const uint32_t to = nextPointer();
@@ -254,30 +333,34 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
 }
 
 void addMsvcrt(Win32Process &process) {
-    auto s = std::make_shared<State>(process);
-    State &st = *s;
+    addCrt(process, "MSVCRT.dll");
+}
+
+std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) {
+    auto s = std::make_shared<CrtState>(process, dll);
+    CrtState &st = *s;
     Cpu &c = process.cpu();
-    auto provideCdecl = [&process](const char *name, std::function<uint32_t(Cpu &)> fn) {
-        process.provideCdecl(kDll, name, std::move(fn));
+    auto provideCdecl = [&process, &dll](const char *name, std::function<uint32_t(Cpu &)> fn) {
+        process.provideCdecl(dll, name, std::move(fn));
     };
     // A function returning a double, on the FPU stack.
-    auto cdeclDouble = [&process](const char *name, std::function<double(Cpu &)> fn) {
-        process.provide(kDll, name, [fn = std::move(fn)](Cpu &c) {
+    auto cdeclDouble = [&process, &dll](const char *name, std::function<double(Cpu &)> fn) {
+        process.provide(dll, name, [fn = std::move(fn)](Cpu &c) {
             c.fpuPush(fn(c));
             return 0u;
         });
     };
     // A member function: `this` in ECX, the arguments popped by it.
-    auto thiscall = [&process](const char *name, int args, std::function<uint32_t(Cpu &, uint32_t self)> fn) {
+    auto thiscall = [&process, &dll](const char *name, int args, std::function<uint32_t(Cpu &, uint32_t self)> fn) {
         const uint32_t pop = uint32_t(args) * 4;
-        process.provide(kDll, name, [fn = std::move(fn), pop](Cpu &c) {
+        process.provide(dll, name, [fn = std::move(fn), pop](Cpu &c) {
             c.reg[Cpu::EAX] = fn(c, c.reg[Cpu::ECX]);
             return pop;
         });
     };
 
     // Variables.
-    st.iob = st.alloc(3 * kFileSize);
+    st.iob = st.alloc(3 * kCrtFileSize);
     st.tm = st.alloc(36);
     st.ctimeText = st.alloc(32);
     st.fmode = st.alloc(4);
@@ -293,9 +376,9 @@ void addMsvcrt(Win32Process &process) {
     st.argv = st.alloc(8);
     c.write32(st.argv, arg0);
     st.envp = st.alloc(4);
-    process.provideData(kDll, "_iob", st.iob);
-    process.provideData(kDll, "_adjust_fdiv", st.adjustFdiv);
-    process.provideData(kDll, "_acmdln", st.acmdln);
+    process.provideData(dll, "_iob", st.iob);
+    process.provideData(dll, "_adjust_fdiv", st.adjustFdiv);
+    process.provideData(dll, "_acmdln", st.acmdln);
     provideCdecl("__p__fmode", [s](Cpu &) { return s->fmode; });
     provideCdecl("__p__commode", [s](Cpu &) { return s->commode; });
     provideCdecl("_errno", [s](Cpu &) { return s->errnoAt; });
@@ -366,7 +449,7 @@ void addMsvcrt(Win32Process &process) {
     // _CxxThrowException(object, ThrowInfo*): the ThrowInfo's catchable
     // types' first is the object's own type; its TypeDescriptor's name
     // follows two pointers.
-    process.provideStdcall(kDll, "_CxxThrowException", 2, [](Cpu &c) {
+    process.provideStdcall(dll, "_CxxThrowException", 2, [](Cpu &c) {
         const uint32_t info = c.arg(1);
         std::string type = "?";
         if (c.valid(info, 16)) {
@@ -383,7 +466,7 @@ void addMsvcrt(Win32Process &process) {
     // EAX, as Visual C++'s does: pushes -1, the handler and the previous
     // frame (FS:[0]), links the new frame in, keeps EBP where the return
     // address was and points EBP at it, then returns.
-    process.provide(kDll, "_EH_prolog", [](Cpu &c) {
+    process.provide(dll, "_EH_prolog", [](Cpu &c) {
         uint32_t esp = c.reg[Cpu::ESP];
         const uint32_t ret = c.read32(esp);
         esp -= 4;
@@ -404,7 +487,7 @@ void addMsvcrt(Win32Process &process) {
     // class exception, as Visual C++ 6 lays it out: its vftable, the
     // message, and whether the message was copied (to free).
     st.exceptionVftable = st.alloc(8);
-    const uint32_t deleting = c.addNative("MSVCRT.dll!exception::`scalar deleting destructor'", [s](Cpu &c) {
+    const uint32_t deleting = c.addNative(dll + "!exception::`scalar deleting destructor'", [s](Cpu &c) {
         const uint32_t self = c.reg[Cpu::ECX];
         if (c.read32(self + 8))
             s->p.memory().free(c.read32(self + 4));
@@ -413,7 +496,7 @@ void addMsvcrt(Win32Process &process) {
         c.reg[Cpu::EAX] = self;
         return 4u;
     });
-    const uint32_t what = c.addNative("MSVCRT.dll!exception::what", [s](Cpu &c) {
+    const uint32_t what = c.addNative(dll + "!exception::what", [s](Cpu &c) {
         const uint32_t message = c.read32(c.reg[Cpu::ECX] + 4);
         static const char kUnknown[] = "Unknown exception";
         if (!message) {
@@ -427,7 +510,7 @@ void addMsvcrt(Win32Process &process) {
     });
     c.write32(st.exceptionVftable, deleting);
     c.write32(st.exceptionVftable + 4, what);
-    process.provideData(kDll, "??_7exception@@6B@", st.exceptionVftable);
+    process.provideData(dll, "??_7exception@@6B@", st.exceptionVftable);
     auto copyMessage = [s](uint32_t self, uint32_t message) {
         Cpu &c = s->c;
         c.write32(self, s->exceptionVftable);
@@ -460,7 +543,7 @@ void addMsvcrt(Win32Process &process) {
         c.write32(self + 8, 0);
         return 0u;
     });
-    process.provideData(kDll, "?what@exception@@UBEPBDXZ", what);
+    process.provideData(dll, "?what@exception@@UBEPBDXZ", what);
     thiscall("??1type_info@@UAE@XZ", 0, [](Cpu &, uint32_t) { return 0u; });
 
     // Memory.
@@ -805,22 +888,19 @@ void addMsvcrt(Win32Process &process) {
     cdeclDouble("modf", [](Cpu &c) {
         double whole = 0;
         const double fraction = std::modf(argDouble(c, 0), &whole);
-        uint64_t bits;
-        std::memcpy(&bits, &whole, 8);
-        c.write32(c.arg(2), uint32_t(bits));
-        c.write32(c.arg(2) + 4, uint32_t(bits >> 32));
+        writeDouble(c, c.arg(2), whole);
         return fraction;
     });
     // The _CI functions take their operands on the FPU stack (the second
     // operand on top) and leave the result there.
-    auto fpu1 = [&process](const char *name, double (*fn)(double)) {
-        process.provide(kDll, name, [fn](Cpu &c) {
+    auto fpu1 = [&process, &dll](const char *name, double (*fn)(double)) {
+        process.provide(dll, name, [fn](Cpu &c) {
             c.fpuPush(fn(c.fpuPop()));
             return 0u;
         });
     };
-    auto fpu2 = [&process](const char *name, double (*fn)(double, double)) {
-        process.provide(kDll, name, [fn](Cpu &c) {
+    auto fpu2 = [&process, &dll](const char *name, double (*fn)(double, double)) {
+        process.provide(dll, name, [fn](Cpu &c) {
             const double y = c.fpuPop();
             const double x = c.fpuPop();
             c.fpuPush(fn(x, y));
@@ -842,7 +922,7 @@ void addMsvcrt(Win32Process &process) {
     fpu2("_CIatan2", [](double y, double x) { return std::atan2(y, x); });
     // _ftol: the top of the FPU stack, popped, as a 64-bit integer cut
     // towards zero, in EDX:EAX.
-    process.provide(kDll, "_ftol", [](Cpu &c) {
+    process.provide(dll, "_ftol", [](Cpu &c) {
         const double v = std::trunc(c.fpuPop());
         const int64_t i = v >= 9.2e18 || v <= -9.2e18 || std::isnan(v) ? INT64_MIN : int64_t(v);
         c.reg[Cpu::EAX] = uint32_t(uint64_t(i));
@@ -923,96 +1003,15 @@ void addMsvcrt(Win32Process &process) {
     });
 
     // Files (FILE)
-    // A FILE is 32 bytes in the program's memory; the ones it opens are
-    // backed by the process's file handles. stdout and stderr go to the
-    // process's output, stdin is empty. A file opened in text mode (no
-    // 'b') has CR-LF line ends, read as LF and written from LF, as on
-    // Windows; Ctrl-Z isn't taken as the end.
-    auto output = [s](uint32_t file, std::string text) -> bool {
-        if (s->isStd(file)) {
-            if (file != s->iob && s->p.output)
-                s->p.output(text);
-            return true;
-        }
-        auto it = s->handles.find(file);
-        if (it == s->handles.end())
-            return false;
-        Win32Process::OpenFile *f = s->p.file(it->second);
-        if (s->text.count(file))
-            for (size_t at = text.find('\n'); at != std::string::npos; at = text.find('\n', at + 2))
-                text.insert(at, 1, '\r');
-        return f && std::fwrite(text.data(), 1, text.size(), f->file) == text.size();
-    };
-    auto hostFile = [s](uint32_t file) -> std::FILE * {
-        auto it = s->handles.find(file);
-        if (it == s->handles.end())
-            return nullptr;
-        Win32Process::OpenFile *f = s->p.file(it->second);
-        return f ? f->file : nullptr;
-    };
-    // A FILE's _flag (+12) as Visual C++'s stdio.h reads it, for feof and
-    // ferror expanded inline: _IOEOF (0x10) at the end, _IOERR (0x20).
-    auto keepFlags = [](Cpu &c, uint32_t file, std::FILE *f) {
-        const uint32_t flags = c.read32(file + 12) & ~0x30u;
-        c.write32(file + 12, flags | (std::feof(f) ? 0x10u : 0u) | (std::ferror(f) ? 0x20u : 0u));
-    };
-    // The next character of a file the program opened, with what ungetc
-    // put back and text mode's CR-LF read as LF; EOF at the end.
-    auto getChar = [s](uint32_t file, std::FILE *f) -> int {
-        if (auto u = s->ungot.find(file); u != s->ungot.end()) {
-            const int ch = u->second;
-            s->ungot.erase(u);
-            return ch;
-        }
-        int ch = std::fgetc(f);
-        if (ch == '\r' && s->text.count(file)) {
-            const int next = std::fgetc(f);
-            if (next == '\n')
-                ch = '\n';
-            else if (next != EOF)
-                std::ungetc(next, f);
-        }
-        return ch;
-    };
-    provideCdecl("fopen", [s](Cpu &c) -> uint32_t {
-        std::string mode = s->str(c.arg(1));
-        mode.erase(std::remove_if(mode.begin(), mode.end(), [](char ch) { return ch == 't'; }), mode.end());
-        const bool text = mode.find('b') == std::string::npos;
-        if (text)
-            mode += 'b'; // the translation is ours
-        const uint32_t handle = s->p.openFile(s->str(c.arg(0)), mode.c_str());
-        if (!handle) {
-            s->setErrno(kErrnoNoEntry);
-            return 0u;
-        }
-        const uint32_t file = s->alloc(kFileSize);
-        c.write32(file + 16, handle); // _file
-        // _IOREAD, _IOWRT, or _IORW with "+"
-        c.write32(file + 12, mode.find('+') != std::string::npos ? 0x80u : mode[0] == 'r' ? 1u : 2u);
-        s->handles[file] = handle;
-        if (text)
-            s->text.insert(file);
-        return file;
-    });
-    provideCdecl("fclose", [s](Cpu &c) {
-        const uint32_t file = c.arg(0);
-        auto it = s->handles.find(file);
-        if (it == s->handles.end())
-            return s->isStd(file) ? 0u : 0xffffffffu;
-        s->p.closeFile(it->second);
-        s->handles.erase(it);
-        s->ungot.erase(file);
-        s->text.erase(file);
-        s->p.memory().free(file);
-        return 0u;
-    });
-    provideCdecl("fprintf", [output, varargs](Cpu &c) {
+    provideCdecl("fopen", [s](Cpu &c) { return s->open(s->str(c.arg(0)), s->str(c.arg(1))); });
+    provideCdecl("fclose", [s](Cpu &c) { return s->close(c.arg(0)); });
+    provideCdecl("fprintf", [s, varargs](Cpu &c) {
         const std::string text = formatPrintf(c, c.arg(1), varargs(c, 2));
-        return output(c.arg(0), text) ? uint32_t(text.size()) : 0xffffffffu;
+        return s->output(c.arg(0), text) ? uint32_t(text.size()) : 0xffffffffu;
     });
-    provideCdecl("vfprintf", [output](Cpu &c) {
+    provideCdecl("vfprintf", [s](Cpu &c) {
         const std::string text = formatPrintf(c, c.arg(1), c.arg(2));
-        return output(c.arg(0), text) ? uint32_t(text.size()) : 0xffffffffu;
+        return s->output(c.arg(0), text) ? uint32_t(text.size()) : 0xffffffffu;
     });
     provideCdecl("printf", [s, varargs](Cpu &c) {
         const std::string text = formatPrintf(c, c.arg(0), varargs(c, 1));
@@ -1020,27 +1019,27 @@ void addMsvcrt(Win32Process &process) {
             s->p.output(text);
         return uint32_t(text.size());
     });
-    provideCdecl("fputs", [s, output](Cpu &c) { return output(c.arg(1), s->str(c.arg(0))) ? 0u : 0xffffffffu; });
-    provideCdecl("fputc", [output](Cpu &c) {
-        return output(c.arg(1), std::string(1, char(c.arg(0)))) ? c.arg(0) & 0xff : 0xffffffffu;
+    provideCdecl("fputs", [s](Cpu &c) { return s->output(c.arg(1), s->str(c.arg(0))) ? 0u : 0xffffffffu; });
+    provideCdecl("fputc", [s](Cpu &c) {
+        return s->output(c.arg(1), std::string(1, char(c.arg(0)))) ? c.arg(0) & 0xff : 0xffffffffu;
     });
-    provideCdecl("fwrite", [s, output](Cpu &c) {
+    provideCdecl("fwrite", [s](Cpu &c) {
         const uint32_t bytes = c.arg(1) * c.arg(2);
         if (!c.valid(c.arg(0), bytes) || !c.arg(1))
             return 0u;
-        return output(c.arg(3), std::string(s->ptr(c.arg(0)), bytes)) ? c.arg(2) : 0u;
+        return s->output(c.arg(3), std::string(s->ptr(c.arg(0)), bytes)) ? c.arg(2) : 0u;
     });
-    provideCdecl("fread", [s, hostFile, getChar, keepFlags](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(3));
+    provideCdecl("fread", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(3));
         const uint32_t size = c.arg(1);
         const uint32_t bytes = c.arg(1) * c.arg(2);
         if (!f || !size || !c.valid(c.arg(0), bytes))
             return 0u;
         if (s->text.count(c.arg(3))) {
             uint32_t n = 0;
-            for (int ch; n < bytes && (ch = getChar(c.arg(3), f)) != EOF; ++n)
+            for (int ch; n < bytes && (ch = s->getChar(c.arg(3), f)) != EOF; ++n)
                 c.write8(c.arg(0) + n, uint8_t(ch));
-            keepFlags(c, c.arg(3), f);
+            s->keepFlags(c.arg(3), f);
             return n / size;
         }
         uint32_t at = 0;
@@ -1050,15 +1049,15 @@ void addMsvcrt(Win32Process &process) {
             at = 1;
         }
         const size_t n = std::fread(s->ptr(c.arg(0)) + at, 1, bytes - at, f) + at;
-        keepFlags(c, c.arg(3), f);
+        s->keepFlags(c.arg(3), f);
         return uint32_t(n / size);
     });
-    provideCdecl("fgetc", [hostFile, getChar, keepFlags](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(0));
+    provideCdecl("fgetc", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(0));
         if (!f)
             return 0xffffffffu;
-        const int ch = getChar(c.arg(0), f);
-        keepFlags(c, c.arg(0), f);
+        const int ch = s->getChar(c.arg(0), f);
+        s->keepFlags(c.arg(0), f);
         return uint32_t(ch);
     });
     provideCdecl("ungetc", [s](Cpu &c) {
@@ -1067,64 +1066,60 @@ void addMsvcrt(Win32Process &process) {
         s->ungot[c.arg(1)] = int(c.arg(0) & 0xff);
         return c.arg(0) & 0xff;
     });
-    provideCdecl("fgets", [hostFile, getChar, keepFlags](Cpu &c) -> uint32_t {
-        std::FILE *f = hostFile(c.arg(2));
+    provideCdecl("fgets", [s](Cpu &c) -> uint32_t {
+        std::FILE *f = s->hostFile(c.arg(2));
         const int32_t n = int32_t(c.arg(1));
         if (!f || n <= 0 || !c.valid(c.arg(0), uint32_t(n)))
             return 0u;
         int32_t i = 0;
         while (i < n - 1) {
-            const int ch = getChar(c.arg(2), f);
+            const int ch = s->getChar(c.arg(2), f);
             if (ch == EOF)
                 break;
             c.write8(c.arg(0) + uint32_t(i++), uint8_t(ch));
             if (ch == '\n')
                 break;
         }
-        keepFlags(c, c.arg(2), f);
+        s->keepFlags(c.arg(2), f);
         if (!i)
             return 0u;
         c.write8(c.arg(0) + uint32_t(i), 0);
         return c.arg(0);
     });
-    provideCdecl("fseek", [s, hostFile, keepFlags](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(0));
+    provideCdecl("fseek", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(0));
         s->ungot.erase(c.arg(0));
         static const int kWhence[3] = {SEEK_SET, SEEK_CUR, SEEK_END};
         const bool done = f && c.arg(2) <= 2 && std::fseek(f, int32_t(c.arg(1)), kWhence[c.arg(2)]) == 0;
         if (f)
-            keepFlags(c, c.arg(0), f);
+            s->keepFlags(c.arg(0), f);
         return done ? 0u : 0xffffffffu;
     });
-    provideCdecl("ftell", [s, hostFile](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(0));
+    provideCdecl("ftell", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(0));
         if (!f)
             return 0xffffffffu;
         return uint32_t(std::ftell(f) - (s->ungot.count(c.arg(0)) ? 1 : 0));
     });
-    provideCdecl("feof", [s, hostFile](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(0));
+    provideCdecl("feof", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(0));
         return f && !s->ungot.count(c.arg(0)) && std::feof(f) ? 1u : 0u;
     });
-    provideCdecl("ferror", [hostFile](Cpu &c) {
-        std::FILE *f = hostFile(c.arg(0));
+    provideCdecl("ferror", [s](Cpu &c) {
+        std::FILE *f = s->hostFile(c.arg(0));
         return f && std::ferror(f) ? 1u : 0u;
     });
-    provideCdecl("fflush", [hostFile](Cpu &c) {
-        if (std::FILE *f = hostFile(c.arg(0)))
+    provideCdecl("fflush", [s](Cpu &c) {
+        if (std::FILE *f = s->hostFile(c.arg(0)))
             std::fflush(f);
         return 0u;
     });
     provideCdecl("setvbuf", [](Cpu &) { return 0u; });
 
     // Files by name.
-    auto host = [s](uint32_t name, bool writing) {
-        const std::string full = s->p.fullPath(s->str(name));
-        return s->p.mapPath ? s->p.mapPath(full, writing) : std::nullopt;
-    };
     // _access(path, mode): 0 if it's there; mode 2 or 6 asks for writing.
-    provideCdecl("_access", [s, host](Cpu &c) {
-        const auto path = host(c.arg(0), (c.arg(1) & 2) != 0);
+    provideCdecl("_access", [s](Cpu &c) {
+        const auto path = s->host(s->str(c.arg(0)), (c.arg(1) & 2) != 0);
         std::error_code ec;
         if (!path || !std::filesystem::exists(*path, ec)) {
             s->setErrno(kErrnoNoEntry);
@@ -1134,8 +1129,8 @@ void addMsvcrt(Win32Process &process) {
     });
     // remove(path): only a file the program can write (on a drive, its
     // written copy) is deleted.
-    provideCdecl("remove", [s, host](Cpu &c) {
-        const auto path = host(c.arg(0), true);
+    provideCdecl("remove", [s](Cpu &c) {
+        const auto path = s->host(s->str(c.arg(0)), true);
         std::error_code ec;
         if (!path || !std::filesystem::is_regular_file(*path, ec) || !std::filesystem::remove(*path, ec)) {
             s->setErrno(kErrnoNoEntry);
@@ -1143,33 +1138,15 @@ void addMsvcrt(Win32Process &process) {
         }
         return 0u;
     });
-    // _stat(path, struct _stat*): Visual C++ 6's layout (36 bytes):
-    // st_dev, st_ino (16 bits), st_mode (16), st_nlink, st_uid, st_gid
-    // (16 each), st_rdev, st_size, st_atime, st_mtime, st_ctime.
-    provideCdecl("_stat", [s, host](Cpu &c) {
-        const auto path = host(c.arg(0), false);
+    provideCdecl("_stat", [s](Cpu &c) {
+        const std::string name = s->str(c.arg(0));
+        const auto path = s->host(name, false);
         std::error_code ec;
         if (!path || !std::filesystem::exists(*path, ec) || !c.valid(c.arg(1), 36)) {
             s->setErrno(kErrnoNoEntry);
             return 0xffffffffu;
         }
-        const uint32_t out = c.arg(1);
-        std::memset(s->ptr(out), 0, 36);
-        const bool dir = std::filesystem::is_directory(*path, ec);
-        const std::string full = s->p.fullPath(s->str(c.arg(0)));
-        const uint32_t drive = uint32_t(std::toupper(static_cast<unsigned char>(full[0])) - 'A');
-        c.write32(out, drive);
-        c.write16(out + 6, uint16_t((dir ? 0x4000 : 0x8000) | 0x100 | 0x80 | (dir ? 0x40 : 0)));
-        c.write16(out + 8, 1);
-        c.write32(out + 16, drive);
-        c.write32(out + 20, dir ? 0 : uint32_t(std::filesystem::file_size(*path, ec)));
-        const auto t = std::filesystem::last_write_time(*path, ec);
-        const int64_t unix = std::chrono::duration_cast<std::chrono::seconds>(
-                                 (t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now())
-                                     .time_since_epoch())
-                                 .count();
-        for (uint32_t at : {24u, 28u, 32u})
-            c.write32(out + at, uint32_t(std::max<int64_t>(unix, 0)));
+        s->writeStat(c.arg(1), *path, name, CrtState::Stat::kPlain);
         return 0u;
     });
     provideCdecl("_chdir", [s](Cpu &c) {
@@ -1255,10 +1232,7 @@ void addMsvcrt(Win32Process &process) {
         const std::tm *tm = std::localtime(&t);
         if (!tm)
             return 0u;
-        const int fields[9] = {tm->tm_sec,  tm->tm_min,  tm->tm_hour, tm->tm_mday, tm->tm_mon,
-                               tm->tm_year, tm->tm_wday, tm->tm_yday, tm->tm_isdst};
-        for (uint32_t i = 0; i < 9; ++i)
-            c.write32(s->tm + 4 * i, uint32_t(fields[i]));
+        s->writeTm(s->tm, *tm);
         return s->tm;
     });
     provideCdecl("ctime", [s](Cpu &c) -> uint32_t {
@@ -1294,7 +1268,8 @@ void addMsvcrt(Win32Process &process) {
           "strncmp", "_stricmp", "_strnicmp", "toupper",  "tolower",      "_ftol",        "floor",
           "ceil",    "_CIacos",  "_CIasin",   "_CIatan",  "_CIsqrt",      "_CIsin",       "_CIcos",
           "_CItan",  "_CIexp",   "_CIlog",    "_CIlog10", "_CIpow",       "_CIfmod",      "_CIatan2"})
-        c.setWritesTracked(std::string(kDll) + "!" + name);
+        c.setWritesTracked(dll + "!" + name);
+    return s;
 }
 
 } // namespace reluva::x86

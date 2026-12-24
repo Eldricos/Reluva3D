@@ -20,6 +20,9 @@ add_library(reluva_emulation STATIC
     x86/mciwnd.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
+    x86/msvcr7.cpp
+    x86/msvcr7_files.cpp
+    x86/msvcr7_text.cpp
     x86/msvcrt.cpp
     x86/pokes.cpp
     x86/win32.cpp
