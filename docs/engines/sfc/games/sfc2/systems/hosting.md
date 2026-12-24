@@ -4647,6 +4647,31 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     edge behind #1 and #2 at about y 4,600, and the battle ended at
     75,138: "Victory!" at 15:12, 225 prestige, "You saved two of the
     crippled ships", the Impaler undamaged.
+- **The save after Dance** *(confirmed)*: the snapshots held it only in
+  memory, and a restart of the machine lost them. The whole chain was
+  replayed from the campaign save (the same offers, the same Impaler)
+  and SAVED GAMES (712, 38) and SAVE (401, 455) clicked over "Auto
+  Save" after DONE: 28,430 prestige, `Uni_3Tug` named at 400.
+- **Tug of War** (`Uni_3Tug`, written at 1,000) as the Lyrans: won
+  *(confirmed)*.
+  - MISSIONS stayed dimmed after the first move from the loaded save,
+    clicked 800 and 2,800 frames on; the second move, to the hex at
+    (525, 305), offered Tug of War.
+  - Against the Impaler alone, two guards: the Mirak Fiend near (-747,
+    387) and the Gorn GCS Chromaticon near (-743, -701). The freighter
+    (1027, relation 3) at (100, 100), the Impaler at (1,200, 1,200).
+  - The Lyran tractor panel (J): ENGAGE at about (65, 390), HOLD and
+    REPEL below it, BEAM STRENGTH 1 to 5 along y 455 on the left, and
+    ROTATE's left, stop and right at about (131, 456), (155, 456) and
+    (178, 456). The Mirak's ENGAGE, at (68, 392), falls on it, but not
+    its ROTATE (y 432) *(seen, not traced)*.
+  - Flown with the Mirak's panel (`-pilot 21300 -esg 57 290 -mirak
+    -capture "Tiburon Freighter"`), the freighter was held at 29,552
+    and towed south-west, off the map near (-1,449, -1,449) at 45,172:
+    "Victory!" at 12:46, 225 prestige, none lost; "it would have been
+    nice if you had scanned the ship or got a copy of its logs".
+  - Saved by hand after DONE: 28,655 prestige, `Uni_4Playtime` named
+    at 400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
