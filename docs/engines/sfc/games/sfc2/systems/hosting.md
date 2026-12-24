@@ -4601,7 +4601,7 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
   on the third, as the chance in 1,000 allows. An L-NCA (Impaler) was
   bought at the planet hex before that move, and the frigate traded in
   from the fleet's second slot: a ship bought goes first in the list.
-- **Dilithium Dance** (`Uni_2Dance`) as the Lyrans: not won. The layout
+- **Dilithium Dance** (`Uni_2Dance`) as the Lyrans, first tried. The layout
   is the Hydrans' (the player at (-100, 700), the allies at x 300, the
   dilithium in boxes 1030 to 1033), but the Mirak ship, Doom Sight, is
   an enemy (relation 6) from the start. From the battle's start at
@@ -4622,6 +4622,31 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     down to 2.5. Fought by the pilot instead (`-attack "Doom Sight"`),
     the Impaler fell to 0.25 by 73,103 while Doom Sight went only from
     0.99 to 0.95.
+  - With the ESG managed (`-esg 57 290`: the Impaler's one ESG
+    icon, though the weapons list says "2X ESG"), from Ally Ship #3's
+    supply at 70,350: Doom Sight was already 2.6 off, and the Impaler
+    was destroyed at 73,309 on the way to #2 *(confirmed)*.
+- **Dilithium Dance as the Lyrans, won** *(confirmed)*:
+  - Doom Sight moves on a timer, not on the player coming near. With
+    the Impaler left idle at box 1030 from 58,900, Doom Sight sat at
+    (700, -700) till 66,000, set off near 66,500 and was at Ally Ship
+    #3 (300, -100) by 72,000.
+  - So two boxes and the two northern allies: boxes 1030 and 1033
+    aboard by 62,850, as before. Then the pilot hailed Ally Ship #2
+    (`-hail-at '#1026' -reach 3 -hail-slow 60 -esg 57 290`) from
+    63,250, and passed it at speed 18. Targeted at 67,430 (range 5.7),
+    with N, BEAM OUT (50, 430) and ENERGIZE (62, 380) 50 frames apart,
+    #2 was supplied ("they're making repairs and preparing to leave
+    the system").
+  - Ally Ship #1 the same way from 67,900, passed at speed 26.5. The
+    clicks 30 frames apart from 70,160 (range 5.6) didn't supply it:
+    the pilot's T had changed the target. With the pilot held (`-hold
+    70150 70400`) for them, it was, and moving north by 71,500.
+  - Doom Sight destroyed Ally Ship #3 at 73,028. With the pilot
+    escorting #1 (`-escort '#1025'`), the Impaler reached the north
+    edge behind #1 and #2 at about y 4,600, and the battle ended at
+    75,138: "Victory!" at 15:12, 225 prestige, "You saved two of the
+    crippled ships", the Impaler undamaged.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
