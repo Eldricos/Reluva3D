@@ -18,8 +18,11 @@ running original.
   animation: the game's own, or a fault of the emulator's. The same
   screenshot would settle it.
 - **The target display is an empty purple panel** with no target chosen.
-- **White surfaces through Direct3D** with texture detail at its highest
-  ([PLAN.md](PLAN.md#the-gate)).
+- **Direct3D's darker picture**: the hangar's floor averages 78 of 255
+  where the software renderer's averages 104, at the same brightness
+  setting ([systems/hosting.md](systems/hosting.md#drawing)). A screenshot
+  of the original drawing by Direct3D would settle whether it's the
+  game's own.
 
 ## Inferred
 
@@ -28,8 +31,6 @@ running original.
   them settles it.
 - **What's marked so in the pages of [formats/](formats/)**, each with
   what would settle it there or in the program's code that uses it.
-- **Larger textures as the cause of those white surfaces.** Tracing the
-  textures the game makes at each detail would settle it.
 
 ## Guessed
 
@@ -37,4 +38,8 @@ None yet.
 
 ## Settled
 
-None yet.
+- **White surfaces through Direct3D** came from the emulator: a texture
+  set again after a draw without one was left out, once a program had
+  chosen how textures blend. The textures' size had no part in it, as
+  tracing each draw's render states showed
+  ([directx.md](../../../../common/x86/directx.md)).

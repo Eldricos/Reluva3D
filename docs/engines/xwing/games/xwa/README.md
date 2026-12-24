@@ -91,6 +91,9 @@ that to play: its own program reads them.
   ([systems/controls.md](systems/controls.md#changing-the-controls)).
 - **To skip the opening movies:** turn off *Opening Movies* in the game's
   settings, or press Escape as they play.
+- **To draw on the graphics card:** *3D Drawing* in the game's settings,
+  and with it the picture's size, smoothing and *Widescreen*
+  ([systems/hosting.md](systems/hosting.md#on-the-graphics-card)).
 - **`commandline`** in the game's section of `reluva.ini` is what else
   follows the program's name.
 

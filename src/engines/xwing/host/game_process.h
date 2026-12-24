@@ -18,6 +18,7 @@
 #include <filesystem>
 #include <functional>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace reluva::xwing {
@@ -58,6 +59,14 @@ public:
      * flight, on a thread of the program; does nothing but for release 1.0.
      */
     void useDirect3D();
+    /**
+     * Before load(): flight in a wider picture of the same height, `across`
+     * by `down` in shape, seeing more at the sides (widened()). Its screens
+     * stay 640 by 480. Does nothing but for release 1.0.
+     */
+    void useWidescreen(int across, int down);
+    /** The width of a wide picture `height` lines high; 0 if it'd be wider than the game can draw. */
+    static int widened(int height, int across, int down);
     /** The CD in drive D: 1 or 2, 0 if none. */
     int cdInDrive() const { return _cdInDrive; }
     /**
@@ -82,10 +91,10 @@ public:
     ///@}
 
 private:
-    // Calls `call` as the program's routine at `address` starts, if its first
-    // instruction, of 5 bytes, is `start`; false if it isn't.
-    bool hookStart(uint32_t address, const std::array<uint8_t, 5> &start, const char *name,
-                   std::function<void(x86::Cpu &)> call);
+    // Calls `call` as the program gets to `address`, if the instruction
+    // there, of 5 bytes or more and none of them relative to its place, is
+    // `start`; false if it isn't.
+    bool hook(uint32_t address, std::span<const uint8_t> start, const char *name, std::function<void(x86::Cpu &)> call);
     Error loadModule(const char *name, const x86::Win32Process::Module *&module);
 
     std::filesystem::path _install;
@@ -98,6 +107,8 @@ private:
     std::unique_ptr<x86::Joysticks> _joysticks;
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
+    int _across = 0; // the wide picture's shape; 0, none
+    int _down = 0;
     bool _release10 = false;          // its code is where this release's is
     std::atomic<int64_t> _flewAt{-1}; // when flight last read the joystick, in milliseconds of the machine's clock
 };

@@ -27,3 +27,8 @@ None yet.
 - **Every command of flight can be moved** to any key, mouse or
   controller input ([systems/controls.md](systems/controls.md#changing-the-controls));
   the original's keys are fixed.
+- **The 3D on the graphics card**, off unless chosen: drawn up to four
+  times as large, smoothed, and in widescreen
+  ([systems/hosting.md](systems/hosting.md#on-the-graphics-card)). It's
+  drawn half a pixel of the game's further up and left than Direct3D
+  would, so that text stays sharp.

@@ -57,9 +57,11 @@ reluva_add_engine_tests(xwing
         ${tests}/unit/import.cpp
         ${tests}/unit/missions.cpp
         ${tests}/unit/models.cpp
+        ${tests}/unit/widescreen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.flight_controls unit.flight_stick unit.formats unit.import unit.missions unit.models engine)
+        unit.detection unit.flight_controls unit.flight_stick unit.formats unit.import unit.missions unit.models
+        unit.widescreen engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/xwing/gamedata.cmake).

@@ -255,6 +255,11 @@ use.
   the frame's pixels have been through already. Draws into any other
   surface (a texture, an off-screen buffer) are drawn in software as
   before.
+- **Drawing it:** `x86::SceneGpu` (`directx/scene_gpu.h`), shared by the
+  engines that do. A draw whose depth test always passes still writes its
+  depth, as programs reset an area by it. A program whose text and gauges
+  are triangles too has whole numbers taken as the pixels' corners
+  (`useCorners`), so their edges fall between pixels at any size.
 - **The 2D over it:** a kept draw isn't drawn. Instead the pixels its
   triangles span (each triangle's bounds within the viewport) are filled
   with a key colour, the faintest red, green and blue together

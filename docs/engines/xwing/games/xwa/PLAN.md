@@ -62,10 +62,9 @@ What it needed, all of it shared code of use to other games:
   60 Hz clock let it go on.
 - **`_hread`** on a file in one of the emulator's drives, which only
   `_lread` serves so far. Without it, flight stops loading its pictures.
-- **White surfaces through Direct3D**, not solved. They come with the
-  game's texture detail at its highest, a new pilot's setting, and
-  weren't there at its lowest; mipmaps and paletted textures make no
-  difference. Larger textures are the likely cause *(inferred)*.
+- **White surfaces through Direct3D**, with the game's texture detail at
+  its highest, a new pilot's setting. Phase 6 found the cause
+  ([UNCONFIRMED.md](UNCONFIRMED.md#settled)).
 
 **What the trial didn't show**, and the phases have to:
 
@@ -111,12 +110,13 @@ What it needed, all of it shared code of use to other games:
    metadata, icon, controls, saves, options, documents, pause, files
    verified; and the game-files test's runs of the program.
    *Done when* each item is done or explained.
-6. **Direct3D and enhanced graphics** (next): the white surfaces first, then the
-   3D on the graphics card, larger and smoothed, then widescreen and
-   higher frame rates where the game's timing allows.
+6. **Direct3D and enhanced graphics** (built; to be seen on a real
+   graphics card): the white surfaces first, then the 3D on the graphics
+   card, larger and smoothed, then widescreen. The frame rate stays the
+   game's ([systems/hosting.md](systems/hosting.md#its-frame-rate)).
    *Done when* hardware drawing matches software's at 640 by 480, and
    each option has been flown.
-7. **Multiplayer and force feedback:** DirectPlay 4 and its lobby on the
+7. **Multiplayer and force feedback** (next): DirectPlay 4 and its lobby on the
    emulator's DirectPlay, over TCP/IP between copies of Reluva.
    *Done when* two copies have flown a skirmish together to its end.
 8. **A full playthrough** by a person, the prologue to battle 7, against
@@ -136,6 +136,7 @@ hasn't been looked at.
 |---|---|---|
 | December 2026 | Way B, hosting `XWINGALLIANCE.EXE`; readers and a viewer beside it | The trial flew a mission with a handful of small additions to shared code, where A's cost is the whole engine ([The gate](#the-gate)) |
 | December 2026 | Engine id `xwing`, game id `xwa`, the layout for a family of games | The studio's earlier X-Wing games are the natural next ones; moving to that layout later means moving every page |
+| December 2026 | The frame rate stays the game's own, 31 a second at most | Its step of 32 ms is meant, and nothing here can show that turning, the computer pilots and hits stay the same at a shorter one ([systems/hosting.md](systems/hosting.md#its-frame-rate)) |
 | December 2026 | Published write-ups of the formats are used for facts only, each checked on the game's files | Allowed by CONTRIBUTING.md, and done so for Jedi Knight |
 | December 2026 | Decompilations of the game, and the code of mods that patch its program, aren't read, for facts or code | It's a function-for-function account of the program; reading it would make copying hard to rule out. The same choice as Jedi Knight's |
 | December 2026 | Only version 1.0 is supported at first | It's the only one seen. Hosting reaches into the program at fixed addresses, so another version is work of its own |

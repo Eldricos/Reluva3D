@@ -13,6 +13,7 @@
 #include "engines/xwing/detection.h"
 #include "engines/xwing/host/flight_controls.h"
 #include "engines/xwing/host/flight_stick.h"
+#include "engines/xwing/host/game_process.h"
 #include "engines/xwing/host/player.h"
 #include "engines/xwing/import.h"
 #include "engines/xwing/verify.h"
@@ -36,6 +37,7 @@ constexpr const char *kSkipIntro = "skipintro"; // the program's own argument fo
 constexpr const char *kDrawing = "drawing";
 constexpr const char *kRenderScale = "renderscale";
 constexpr const char *kAntialiasing = "antialiasing";
+constexpr const char *kWidescreen = "widescreen";
 
 /**
  * The game running: its program on a thread of its own (Player), its frames
@@ -89,6 +91,14 @@ public:
             ~RendererGone() { scenes.setRenderer(nullptr); }
         } rendererGone{_scenes};
         player.keepScenes(_gpu);
+        int across = 0;
+        int down = 0;
+        // The game's own renderer draws its panels for its own widths only.
+        if (_gpu && std::sscanf(setting(kWidescreen).c_str(), "%2d:%2d", &across, &down) == 2 &&
+            3 * across > 4 * down) {
+            player.setWidescreen(across, down);
+            _screenWidth = GameProcess::widened(480, across, down);
+        }
         // Black while it starts.
         if (_gpu)
             _scenes.draw(nullptr, _screen);
@@ -141,6 +151,8 @@ private:
                     ev.moveX /= float(_scale);
                     ev.moveY /= float(_scale);
                 }
+                if (_left)
+                    ev.mouseX = std::clamp(ev.mouseX - _left, 0, _screen.w - 2 * _left - 1);
                 const bool heldBack = _controls.event(ev, out);
                 take(player, out);
                 if (heldBack)
@@ -191,10 +203,18 @@ private:
         std::shared_ptr<const x86::DirectX::Scene> scene;
         if (!player.frame(_pixels, width, height, scene) || width <= 0 || height <= 0)
             return;
-        if (width != _screen.w || height != _screen.h)
-            resize(width, height);
+        // In widescreen the game's screens, 640 by 480, stay in the middle,
+        // black beside them.
+        const int across = !scene && width == 640 && height == 480 ? std::max(width, _screenWidth) : width;
+        if (across != _screen.w || height != _screen.h)
+            resize(across, height);
+        else if (across != width || _left)
+            std::fill(_screen.pixels.begin(), _screen.pixels.end(), uint8_t(0));
+        _left = (across - width) / 2;
+        // 0xAARRGGBB to R, G, B, A in memory; the alpha is 0 where the scene
+        // shows through.
         for (int y = 0; y < height; ++y) {
-            uint8_t *row = _screen.row(y);
+            uint8_t *row = _screen.row(y) + size_t(_left) * 4;
             const uint32_t *from = &_pixels[size_t(y) * size_t(width)];
             for (int x = 0; x < width; ++x, row += 4) {
                 row[0] = uint8_t(from[x] >> 16);
@@ -256,6 +276,8 @@ private:
     x86::SceneGpu _scenes;
     bool _gpu = false;    // the picture is drawn on the GPU
     int _scale = 1;       // and is this many times the game's size
+    int _screenWidth = 0; // in widescreen, how wide the picture is for the game's screens
+    int _left = 0;        // where the game's frame is in the picture
     Surface _screen;
     std::vector<uint32_t> _pixels;
 };
@@ -349,7 +371,14 @@ public:
         smoothing.tooltip = "With the 3D on the graphics card, the edges of its polygons smoothed by multisampling, "
                             "as far as the card can.";
         smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
-        return {mouse, drawing, size, smoothing};
+        GameOption wide;
+        wide.key = kWidescreen;
+        wide.label = "Widescreen";
+        wide.tooltip =
+            "With the 3D on the graphics card, flight in a wider picture, seeing more at the sides, as tall as it is at 4:3. The game's "
+            "menus, briefings and movies stay 4:3 in the middle.";
+        wide.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
+        return {mouse, drawing, size, smoothing, wide};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

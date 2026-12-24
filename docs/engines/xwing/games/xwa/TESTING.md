@@ -8,6 +8,8 @@
 | `xwing.unit.import` | Imported from copies of the CDs, from their images, from a folder of both images, and from an install; what's made compared file by file |
 | `xwing.unit.flight_stick` | The game's joystick from a controller, the mouse and the arrow keys |
 | `xwing.unit.flight_controls` | The controls changed in the launcher: keys, with Shift and Alt; mouse and controller; steering; nothing taken out of flight |
+| `xwing.unit.widescreen` | How wide each choice of widescreen is, at each of the game's sizes |
+| `common.unit.scene_gpu` | What the graphics card is given to draw: places, depth, and the game's panels |
 | `xwing.unit.formats` | Pictures, fonts, text, subtitles and music's map read from files made in the test, whole and cut short |
 | `xwing.unit.missions`, `xwing.unit.models` | The same for a mission, a skirmish and a model |
 | `xwing.engine` | Made-up CDs' images imported, recognised and complete; the engine started on an install whose program isn't one, and on one without CD 2 |
@@ -41,7 +43,7 @@ where it stands for this game:
 | Saves and backups | All the game writes goes to the save folder |
 | Remapping controls, joystick events | Done ([systems/controls.md](systems/controls.md#changing-the-controls)) |
 | The game's own controls | *Limited*: its *Game Controller Options* set what a joystick's buttons do |
-| Options | *Opening Movies*, *Fly with the Mouse*. The game's own screens set the rest: drawing, detail, sound, difficulty |
+| Options | *Opening Movies*, *Fly with the Mouse*, *3D Drawing* with its size and smoothing, *Widescreen*. The game's own screens set the rest: detail, sound, difficulty |
 | Players and driving devices | One player, no driving devices |
 | Continue Game | Not offered, with the reason: a pilot is chosen in the game's own menu |
 | Manual pause, pause on losing focus | Done: the program and its clock stop |
@@ -77,3 +79,4 @@ None yet. What to look for, in Reluva's window:
 | December 2026 | English 1.0 | Linux, a virtual display, no sound | Reluva's own window, by mouse and keyboard: a pilot's first mission launched, steered and fired in, and the game's menu in flight |
 | December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` with controls changed: the next target, firing, steering and the external camera by other keys, the target's own key then doing nothing, and no opening movies |
 | December 2026 | English 1.0 | Linux, no window | Every file of the kinds in `formats/` read, and a page of each kind in the data viewer looked at |
+| December 2026 | English 1.0 | Linux, a virtual display, the graphics card's work done by the processor (llvmpipe) | `reluva-tool xwing play -gpu`: the menus and the first mission's hangar and launch at one to four times the size, smoothed and not, at 4:3, 16:9, 16:10 and 21:9, and a skirmish at 16:9; with no driver, the game's own renderer |

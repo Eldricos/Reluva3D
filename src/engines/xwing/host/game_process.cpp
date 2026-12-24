@@ -37,6 +37,15 @@ constexpr std::array<uint8_t, 5> kFlightStickStart = {0xa1, 0xc8, 0xd2, 0x76, 0x
 // 1.0's: use_3d_hardware1 and 2, as config.cfg is read (0x51df07, 0x51df2d).
 constexpr std::array<uint32_t, 2> kDirect3D = {0xaf793c, 0xaf793d};
 
+// Where release 1.0 has chosen flight's size, by its options, and goes on
+// with it, by mov edx, [a constant]: the width in eax and in two variables,
+// the height in ecx. How far the view is zoomed and how large its gauges
+// are go by the option, not the width (0x5092e0).
+constexpr uint32_t kSizeChosen = 0x504736;
+constexpr std::array<uint8_t, 6> kSizeChosenStart = {0x8b, 0x15, 0x64, 0x70, 0x59, 0x00};
+constexpr std::array<uint32_t, 2> kWidth = {0x906014, 0x5ecdd0};
+constexpr int kWidest = 1600; // no view is set wider (0x507fc7)
+
 int64_t nowMillis() {
     using namespace std::chrono;
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -95,6 +104,20 @@ bool GameProcess::insertCd(int number) {
     return true;
 }
 
+int GameProcess::widened(int height, int across, int down) {
+    const int width = down > 0 ? (height * across / down + 1) / 2 * 2 : 0;
+    return width <= kWidest ? width : 0;
+}
+
+void GameProcess::useWidescreen(int across, int down) {
+    _across = across;
+    _down = down;
+    const std::vector<x86::DirectX::Mode> own = _directX->modes;
+    for (const x86::DirectX::Mode &mode : own)
+        if (const int width = widened(mode.height, across, down); width && mode.bits == 16)
+            _directX->modes.push_back({width, mode.height, mode.bits});
+}
+
 void GameProcess::useDirect3D() {
     if (!_release10)
         return;
@@ -123,36 +146,44 @@ Error GameProcess::load() {
         return e;
     // At the check, its argument follows the return address the trampoline
     // was reached with.
-    hookStart(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) { insertCd(cpu.arg(1) ? 2 : 1); });
-    _release10 =
-        hookStart(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
+    hook(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) { insertCd(cpu.arg(1) ? 2 : 1); });
+    _release10 = hook(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
+    if (_across)
+        hook(kSizeChosen, kSizeChosenStart, "flight size", [this](x86::Cpu &cpu) {
+            const int width = widened(int(cpu.reg[x86::Cpu::ECX]), _across, _down);
+            if (!width)
+                return;
+            cpu.reg[x86::Cpu::EAX] = uint32_t(width);
+            for (uint32_t at : kWidth)
+                cpu.write32(at, uint32_t(width));
+        });
     return _process->attach(*movies);
 }
 
-// The routine starts by a jump to a trampoline, which makes the call, then
-// runs the instruction the jump replaced and goes on.
-bool GameProcess::hookStart(uint32_t address, const std::array<uint8_t, 5> &start, const char *name,
-                            std::function<void(x86::Cpu &)> call) {
+// A jump there leads to a trampoline, which makes the call, then runs the
+// instruction the jump replaced and goes on.
+bool GameProcess::hook(uint32_t address, std::span<const uint8_t> start, const char *name,
+                       std::function<void(x86::Cpu &)> call) {
     x86::Cpu &c = *_cpu;
-    constexpr uint32_t kSize = 5;
-    for (uint32_t i = 0; i < kSize; ++i)
+    const uint32_t size = uint32_t(start.size());
+    for (uint32_t i = 0; i < size; ++i)
         if (!c.valid(address + i, 1) || c.read8(address + i) != start[i])
             return false;
     const uint32_t native = c.addNative(name, [call = std::move(call)](x86::Cpu &cpu) {
         call(cpu);
         return 0u;
     });
-    const uint32_t trampoline = _process->memory().alloc(16);
+    const uint32_t trampoline = _process->memory().alloc(size + 10);
     if (!native || !trampoline)
         return false;
     c.write8(trampoline, 0xe8); // call the native
     c.write32(trampoline + 1, native - (trampoline + 5));
-    for (uint32_t i = 0; i < kSize; ++i)
+    for (uint32_t i = 0; i < size; ++i)
         c.write8(trampoline + 5 + i, start[i]);
-    c.write8(trampoline + 10, 0xe9); // back to the routine
-    c.write32(trampoline + 11, address + kSize - (trampoline + 15));
+    c.write8(trampoline + 5 + size, 0xe9); // back to the routine
+    c.write32(trampoline + 6 + size, address + size - (trampoline + 10 + size));
     c.write8(address, 0xe9);
-    c.write32(address + 1, trampoline - (address + kSize));
+    c.write32(address + 1, trampoline - (address + 5));
     return true;
 }
 

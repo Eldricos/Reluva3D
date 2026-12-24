@@ -60,6 +60,8 @@ public:
      * own Direct3D option then being turned on.
      */
     void keepScenes(bool keep) { _keepScenes = keep; }
+    /** Before start(): flight in a wide picture, `across` by `down` (GameProcess::useWidescreen). */
+    void setWidescreen(int across, int down) { _across = across, _down = down; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Stops the game where it is, or lets it go on; false if it didn't stop in time. */
@@ -101,6 +103,8 @@ private:
     std::string _commandLine;
     audio::Mixer *_mixer;
     bool _keepScenes = false;
+    int _across = 0;
+    int _down = 0;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own
     GameProcess *_game = nullptr; // the game thread's, while it runs

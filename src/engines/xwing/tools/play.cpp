@@ -131,7 +131,8 @@ public:
             pause();
         if (_played < script.size() && at >= script[_played].at) {
             event = script[_played++].event;
-            event.mouseX *= _scale, event.mouseY *= _scale; // the script's are the game's pixels
+            // The script's are the pixels of the game's screens.
+            event.mouseX = (event.mouseX + _left) * _scale, event.mouseY *= _scale;
             event.moveX *= float(_scale), event.moveY *= float(_scale);
             return true;
         }
@@ -140,6 +141,12 @@ public:
         event = {};
         event.type = reluva::EventType::kQuit;
         return true;
+    }
+
+    reluva::Error initGraphics(int width, int height, reluva::PixelFormat format) override {
+        _scale = 1;
+        _left = height == 480 ? (width - 640) / 2 : 0;
+        return HeadlessSystem::initGraphics(width, height, format);
     }
 
     reluva::Error init3D(int width, int height, reluva::gfx::Renderer3D *&out) override {
@@ -161,6 +168,7 @@ public:
                 keep(*frame);
         };
         _scale = std::max(1, height / 480);
+        _left = (width / _scale - 640) / 2;
         out = &_kept;
         return reluva::Error::success();
     }
@@ -232,6 +240,7 @@ private:
     std::unique_ptr<reluva::SdlSystem> _window;
     KeptRenderer _kept;
     int _scale = 1; // the picture's size to the game's 480 lines
+    int _left = 0;  // where the game's screens are in it, in their pixels
     AudioCallback _audio;
     std::function<bool(bool)> _handshake;
     size_t _played = 0;

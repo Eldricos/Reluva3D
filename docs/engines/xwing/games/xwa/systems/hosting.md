@@ -54,10 +54,33 @@ A new pilot flies with the game's software renderer, at 640 by 480 in
 16-bit colour. Direct3D 1, with execute buffers, is a choice in its
 options (`use_3d_hardware1` in `config.cfg`).
 
-Through the emulator's Direct3D it flies too, but with its texture
-detail at the highest (`textureres1 2`), large surfaces are white; at the
-lowest they aren't. Why isn't known
-([UNCONFIRMED.md](../UNCONFIRMED.md)).
+Through the emulator's Direct3D the same scene has the same shapes in the
+same places, its textures smoothed and its panels see-through, where the
+software renderer's are solid. It's darker too: why isn't known
+([UNCONFIRMED.md](../UNCONFIRMED.md)). It draws its text and gauges as
+triangles, each a whole number of pixels, and resets the depth under a
+panel by drawing it with a depth test that always passes.
+
+`screenres1` picks flight's size (`0x504646`): 640 by 480, 800 by 600 and
+so on to 1600 by 1200. The width then goes three places, and how far the
+view is zoomed and how large its gauges are go by the setting
+(`0x5092e0`), not by the width *(from the code)*. So a wider picture shows
+more at the sides, its gauges at its edges *(confirmed)*, by seeing it.
+Only Direct3D does it whole: the software renderer leaves gaps in its
+panels at a width that isn't one of its own.
+
+### Its frame rate
+
+Each frame of flight waits until 8 units of 4 ms (`0x507710`) have gone
+by since the last one began (`0x509a73`, `0x509a97`), then for the
+display's blank: 31 frames a second at most *(from the code)*. It then
+moves everything by the time that went by.
+
+With that wait patched out for a trial, the ship left the hangar at the
+same speed, 4.48 units of place to one of time either way. But only a few
+frames came faster, as the emulated program takes most of the time
+itself; and turning, the computer pilots and hits at a shorter step
+weren't compared. So Reluva leaves the wait as it is.
 
 ## In Reluva
 
@@ -87,8 +110,22 @@ first mission and a skirmish are flown at 25 to 31 frames a second by the
 software renderer, on a 4-core Linux machine. The mission was started with
 CD 2 in the drive: the check asked for CD 1, and found it.
 
-What Direct3D draws was seen in the trial before this code, not yet by the
-command, which has no choice of renderer.
+`play -gpu` draws on the graphics card, and `-set` sets any of the
+launcher's options.
+
+### On the graphics card
+
+*3D Drawing* in the launcher has the 3D drawn on the graphics card. The
+program is set to use Direct3D as it reads its settings, its triangles
+are kept ([directx.md](../../../../../common/x86/directx.md#scenes-for-the-gpu)),
+and `x86::SceneGpu` draws them, the size of the game's picture or two to
+four times it, smoothed. The program then saves Direct3D as its own
+setting. For release 1.0 only; on another, the game's own setting decides.
+
+*Widescreen* changes the width as the program has chosen it
+(`GameProcess::useWidescreen`): 16:9 is 854 by 480. The front end, 640 by
+480, stays in the middle. With no graphics card, both are left out and
+the game draws by its own settings.
 
 ## Sources and checks
 
@@ -99,7 +136,7 @@ command, which has no choice of renderer.
 
 ## Open questions
 
-- Why Direct3D's large surfaces are white at the highest texture detail.
+- Whether Direct3D's picture is darker than software's in the original too.
 - When it asks for CD 2: only the drive's change to it was checked, not a
   battle that needs it.
 - Whether its timing is the original's: nothing was compared with it.

@@ -147,6 +147,8 @@ void Player::work() {
         _frameReady.notify_all();
         drain();
     };
+    if (_across)
+        game.useWidescreen(_across, _down);
     if (_keepScenes)
         game.directX().sceneCapture = x86::DirectX::SceneCapture::kInstead;
     process.beforeSuspension = [this] { drain(); };
