@@ -7,6 +7,7 @@
 
 #include "audio/sound.h"
 #include "audio/wav.h"
+#include "backends/networking/sockets/socket_net.h"
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
@@ -119,10 +120,24 @@ public:
     double framesEvery = 0;
     std::filesystem::path framesFolder;
     bool controller = false;
+    bool forces = false; // the controller takes forces, and says which
+    bool network = false;
     bool gpu = false; // the 3D drawn by a window's renderer, if there's one
     reluva::audio::Sound heard;
 
     double now() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - _start).count(); }
+
+    reluva::Error openUdp(uint16_t port, std::unique_ptr<reluva::net::UdpSocket> &out) override {
+        std::string error = "no network asked for";
+        out = network ? reluva::net::openSystemUdp(port, error) : nullptr;
+        return out ? reluva::Error::success() : reluva::Error::fail(error);
+    }
+    bool resolveHost(const std::string &host, uint32_t &ip) override {
+        return network && reluva::net::resolveSystemHost(host, ip);
+    }
+    std::vector<uint32_t> ownAddresses() override {
+        return network ? reluva::net::systemOwnAddresses() : std::vector<uint32_t>{};
+    }
 
     bool pollEvent(reluva::Event &event) override {
         listen();
@@ -187,7 +202,14 @@ public:
             return false;
         out = {};
         out.name = "Test pad";
+        out.forceFeedback = forces;
         return true;
+    }
+    void setGamepadForce(const reluva::GamepadForce &f) override {
+        if (forces)
+            std::printf("%.2f s: push %.2f across, %.2f forward; shake %.2f and %.2f, %u ms; centring %.2f%s\n", now(),
+                        double(f.constant), double(f.constantY), double(f.vibration), double(f.vibrationY),
+                        f.vibrationPeriodMs, double(f.spring), f.autoCentre ? ", its own on" : "");
     }
 
     reluva::Error startAudio(AudioCallback callback) override {
@@ -253,9 +275,10 @@ private:
 // The game played by the engine for up to `seconds`.
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr,
-                     "usage: reluva-tool xwing play <install> [-seconds N] [-keys \"s:key,...\"] [-set "
-                     "key=value] [-pad] [-gpu] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
+        std::fprintf(
+            stderr,
+            "usage: reluva-tool xwing play <install> [-seconds N] [-keys \"s:key,...\"] [-set "
+            "key=value] [-pad] [-forces] [-net] [-gpu] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -268,6 +291,10 @@ int cmdPlay(int argc, char **argv) {
         const bool value = i + 1 < argc;
         if (a == "-pad") {
             sys.controller = true;
+        } else if (a == "-forces") {
+            sys.controller = sys.forces = true;
+        } else if (a == "-net") {
+            sys.network = true;
         } else if (a == "-gpu") {
             sys.gpu = true;
             settings["drawing"] = "gpu";
@@ -323,7 +350,8 @@ const Commands kCommands(
     "xwing",
     {
         {"play",
-         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-gpu] [-pause at seconds] [-frames N folder] "
+         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-forces] [-net] [-gpu] [-pause at seconds] "
+         "[-frames N folder] "
          "[-wav file] [-write folder]",
          "play the game by the engine itself, from a script of input", cmdPlay},
     });

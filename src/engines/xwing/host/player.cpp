@@ -18,6 +18,7 @@ constexpr int kFramesPerSecond = 60;
 constexpr uint32_t kWmClose = 0x10;
 constexpr int kWheelDelta = 120; // a notch of the wheel
 constexpr size_t kMostOutput = 1u << 20;
+const char *const kForceJoystick = "Force Feedback Joystick";
 
 } // namespace
 
@@ -55,6 +56,8 @@ bool Player::pause(bool suspend) {
     std::shared_ptr<x86::PauseGate> gate;
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_game && suspend && _game->directPlay().inSession())
+            return false;
         if (_game && !_stopping)
             gate = _game->process().suspensionHandle();
         if (suspend)
@@ -76,6 +79,17 @@ void Player::input(const Event &event) {
 void Player::joystick(const x86::Joysticks::State &state) {
     std::lock_guard<std::mutex> lock(_mutex);
     _joystick = state;
+}
+
+void Player::setForceFeedback(bool given) {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (std::exchange(_forceFeedback, given) != given && _game)
+        _game->directInput().setForceJoystick(given ? kForceJoystick : "");
+}
+
+GamepadForce Player::force() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _game ? _game->directInput().force() : GamepadForce{};
 }
 
 bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height,
@@ -152,10 +166,17 @@ void Player::work() {
     if (_keepScenes)
         game.directX().sceneCapture = x86::DirectX::SceneCapture::kInstead;
     process.beforeSuspension = [this] { drain(); };
-    process.idle = [this] { drain(); };
+    game.directPlay().network = _network;
+    game.directPlay().log = [this](const std::string &line) { write("network: " + line); };
+    process.idle = [this, &game] {
+        drain();
+        game.directPlay().update();
+    };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
+        if (_forceFeedback)
+            game.directInput().setForceJoystick(kForceJoystick);
         if (_stopping) {
             game.cpu().requestStop();
             process.requestExit();

@@ -53,9 +53,6 @@ int64_t nowMillis() {
 
 // What the program asks for that isn't there to be had.
 void addAbsent(x86::Win32Process &process) {
-    // DirectPlayCreate, by its ordinal (called at 0x532c7b): the game wants
-    // IDirectPlay4 of it, which the emulator's DirectPlay hasn't.
-    process.provideStdcall("DPLAYX.dll", "#1", 3, [](x86::Cpu &) { return 0x80004005u; }); // E_FAIL
     // The publisher's web page: no browser is opened.
     process.provideStdcall("SHELL32.dll", "ShellExecuteA", 6, [](x86::Cpu &) { return 31u; }); // SE_ERR_NOASSOC
 }
@@ -88,6 +85,14 @@ GameProcess::GameProcess(const std::filesystem::path &install,
     _directInput = std::make_unique<x86::DirectInput>(p);
     _directSound = std::make_unique<x86::DirectSound>(p);
     _joysticks = std::make_unique<x86::Joysticks>(p);
+    _directPlay = std::make_unique<x86::DirectPlay>(p);
+    // Between the game's own calls to DirectPlay too, as while it loads.
+    p.onSlice = [this](x86::Cpu &) {
+        const int64_t now = nowMillis();
+        int64_t last = _networkAt.load();
+        if (now - last >= 20 && _networkAt.compare_exchange_strong(last, now))
+            _directPlay->update();
+    };
     addAbsent(p);
 }
 

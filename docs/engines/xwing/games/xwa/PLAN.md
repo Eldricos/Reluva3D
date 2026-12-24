@@ -75,8 +75,7 @@ What it needed, all of it shared code of use to other games:
   a pilot.
 - **CD 2:** the change of CD, and battles 1 to 7.
 - **Multiplayer:** the program asks for `IDirectPlay4` and
-  `IDirectPlayLobby3`; the emulator has versions 2 and 3, and the
-  lobby's 1 and 2.
+  `IDirectPlayLobby3`, which weren't there to be had.
 - **Force feedback** through DirectInput, and 3D sound.
 
 ## Phases
@@ -116,10 +115,13 @@ What it needed, all of it shared code of use to other games:
    game's ([systems/hosting.md](systems/hosting.md#its-frame-rate)).
    *Done when* hardware drawing matches software's at 640 by 480, and
    each option has been flown.
-7. **Multiplayer and force feedback** (next): DirectPlay 4 and its lobby on the
-   emulator's DirectPlay, over TCP/IP between copies of Reluva.
+7. **Multiplayer and force feedback** (done; to be tried between two
+   machines, and with a real controller): DirectPlay 4 and its lobby on
+   the emulator's DirectPlay, over TCP/IP between copies of Reluva
+   ([systems/multiplayer.md](systems/multiplayer.md)); the game's forces
+   given to the controller ([systems/controls.md](systems/controls.md#its-forces)).
    *Done when* two copies have flown a skirmish together to its end.
-8. **A full playthrough** by a person, the prologue to battle 7, against
+8. **A full playthrough** (next) by a person, the prologue to battle 7, against
    the original or a recording of it.
    *Done when* what differs is fixed or on
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).

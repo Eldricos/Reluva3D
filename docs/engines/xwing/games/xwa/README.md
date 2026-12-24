@@ -62,8 +62,9 @@ first).
 It's recognised, imported from its CDs and its files verified; it
 plays by its own program in the x86 emulator
 ([systems/hosting.md](systems/hosting.md)): the movies, the menus, the
-campaign's first mission and skirmishes, in scripted runs. Nobody has
-played it through, and no battle that needs CD 2 has been flown.
+campaign's first mission and skirmishes, alone and between two copies
+over the network, in scripted runs. Nobody has played it through, and no
+battle that needs CD 2 has been flown.
 
 Its pictures, models, missions, texts, music, sounds and movies are read,
 and shown in the data viewer (`reluva-viewer`). The game doesn't need
@@ -94,6 +95,9 @@ that to play: its own program reads them.
 - **To draw on the graphics card:** *3D Drawing* in the game's settings,
   and with it the picture's size, smoothing and *Widescreen*
   ([systems/hosting.md](systems/hosting.md#on-the-graphics-card)).
+- **To play with others:** *Multiplayer* in the combat simulator, over
+  TCP/IP, each on a copy of Reluva
+  ([systems/multiplayer.md](systems/multiplayer.md#in-reluva)).
 - **`commandline`** in the game's section of `reluva.ini` is what else
   follows the program's name.
 
@@ -105,6 +109,7 @@ that to play: its own program reads them.
 | [formats/](formats/) | What each kind of file holds |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | Its keys and joystick, from a controller, the mouse or the keyboard, and changing them |
+| [systems/multiplayer.md](systems/multiplayer.md) | How copies find each other and play together |
 | [PLAN.md](PLAN.md) | The goal, native or hosted, the phases, the decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

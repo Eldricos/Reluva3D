@@ -65,6 +65,10 @@ public:
                 sys.setMouseConfinementAllowed(true);
             }
         } windowPolicy{_sys};
+        struct ForcesEnd {
+            System &sys;
+            ~ForcesEnd() { sys.setGamepadForce({}); }
+        } forcesEnd{_sys};
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -77,7 +81,13 @@ public:
             }
         } audioOutput{_sys, !audio::startMixerOutput(_sys, mixer)};
         Player player(_target.path, cds, _target.savePath, audioOutput.on ? &mixer : nullptr, commandLine());
-        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        _sys.setPauseHandshake([this, &player](bool suspend) {
+            if (!player.pause(suspend))
+                return false;
+            if (suspend)
+                push({});
+            return true;
+        });
         _sys.setWindowTitle("Reluva - " + _target.description);
         // The game draws its own pointer, which is free to leave the window.
         _sys.setMouseCursorVisible(false);
@@ -91,6 +101,7 @@ public:
             ~RendererGone() { scenes.setRenderer(nullptr); }
         } rendererGone{_scenes};
         player.keepScenes(_gpu);
+        player.setNetwork(x86::DirectPlay::networkOf(_sys));
         int across = 0;
         int down = 0;
         // The game's own renderer draws its panels for its own widths only.
@@ -195,6 +206,21 @@ private:
         _controls.controller(pad, out);
         take(player, out);
         player.joystick(_stick.sample(&pad, seconds));
+        player.setForceFeedback(pad.forceFeedback);
+        push(pad.forceFeedback && player.flying() ? player.force() : GamepadForce{});
+    }
+
+    // Has the controller give these forces: as they change, no oftener than
+    // a wireless one keeps up with, and now and again while they last, in
+    // case it lost them.
+    void push(const GamepadForce &force) {
+        const uint64_t now = _sys.getMillis();
+        const bool none = force == GamepadForce{};
+        if (force == _force ? none || now - _forceSentMs < 250 : !none && now - _forceSentMs < 16)
+            return;
+        _sys.setGamepadForce(force);
+        _force = force;
+        _forceSentMs = now;
     }
 
     void show(Player &player) {
@@ -272,6 +298,8 @@ private:
     System &_sys;
     GameTarget _target;
     FlightStick _stick;
+    GamepadForce _force; // as last asked of the controller
+    uint64_t _forceSentMs = 0;
     FlightControls _controls;
     x86::SceneGpu _scenes;
     bool _gpu = false;    // the picture is drawn on the GPU
@@ -375,8 +403,8 @@ public:
         wide.key = kWidescreen;
         wide.label = "Widescreen";
         wide.tooltip =
-            "With the 3D on the graphics card, flight in a wider picture, seeing more at the sides, as tall as it is at 4:3. The game's "
-            "menus, briefings and movies stay 4:3 in the middle.";
+            "With the 3D on the graphics card, flight in a wider picture, seeing more at the sides, as tall as it is "
+            "at 4:3. The game's menus, briefings and movies stay 4:3 in the middle.";
         wide.choices = {{"off", "Off (4:3)"}, {"16:9", "16:9"}, {"16:10", "16:10"}, {"21:9", "21:9"}};
         return {mouse, drawing, size, smoothing, wide};
     }
@@ -384,6 +412,7 @@ public:
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.manualPause = true;
+        caps.pauseRestriction = "A multiplayer game can't be paused: the others go on.";
         caps.actionBindings = gameId == kXwa;
         if (caps.actionBindings) {
             caps.joystickEventMode = JoystickEventMode::kRaw;

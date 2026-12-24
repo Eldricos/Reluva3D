@@ -13,7 +13,7 @@
 | `xwing.unit.formats` | Pictures, fonts, text, subtitles and music's map read from files made in the test, whole and cut short |
 | `xwing.unit.missions`, `xwing.unit.models` | The same for a mission, a skirmish and a model |
 | `xwing.engine` | Made-up CDs' images imported, recognised and complete; the engine started on an install whose program isn't one, and on one without CD 2 |
-| `common.unit.drives`, `common.unit.windows` | The calls added to the emulator for the game: `_hread`, `GlobalReAlloc`, `ShowWindowAsync`, `CreateDCA`, `SetTextCharacterExtra`, a timed vertical blank |
+| `common.unit.drives`, `common.unit.windows` | The calls added to the emulator for the game: `_hread`, `GlobalReAlloc`, `ShowWindowAsync`, `CreateDCA`, `SetTextCharacterExtra`, a timed vertical blank, DirectPlay 4 and its lobby (`directplay 4`), DirectInput's forces (`force feedback`) |
 
 With the game's own files, `RELUVA_XWA` naming an import
 ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#engine-tests)):
@@ -44,9 +44,9 @@ where it stands for this game:
 | Remapping controls, joystick events | Done ([systems/controls.md](systems/controls.md#changing-the-controls)) |
 | The game's own controls | *Limited*: its *Game Controller Options* set what a joystick's buttons do |
 | Options | *Opening Movies*, *Fly with the Mouse*, *3D Drawing* with its size and smoothing, *Widescreen*. The game's own screens set the rest: detail, sound, difficulty |
-| Players and driving devices | One player, no driving devices |
+| Players and driving devices | One player to a copy, no driving devices; others join over the network |
 | Continue Game | Not offered, with the reason: a pilot is chosen in the game's own menu |
-| Manual pause, pause on losing focus | Done: the program and its clock stop |
+| Manual pause, pause on losing focus | Done: the program and its clock stop; not in a multiplayer game |
 | Frame rate | Not offered, with the reason: the game paces itself |
 | Display, mouse, sound and screenshots | The window follows the game's modes, the pointer is free outside flight, the master volume applies |
 
@@ -67,6 +67,10 @@ None yet. What to look for, in Reluva's window:
    are kept.
 5. Go on into battle 1: its speech and movies come from CD 2, and the
    game never asks for a disc.
+6. Two machines: one hosts a skirmish, the other joins by its address
+   and by its name; both fly it to its end.
+7. A pad with rumble, *Force Feedback* on in the game's options: being
+   hit, firing and going into hyperspace are felt, and stop when paused.
 
 ## Last checked
 
@@ -80,3 +84,4 @@ None yet. What to look for, in Reluva's window:
 | December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` with controls changed: the next target, firing, steering and the external camera by other keys, the target's own key then doing nothing, and no opening movies |
 | December 2026 | English 1.0 | Linux, no window | Every file of the kinds in `formats/` read, and a page of each kind in the data viewer looked at |
 | December 2026 | English 1.0 | Linux, a virtual display, the graphics card's work done by the processor (llvmpipe) | `reluva-tool xwing play -gpu`: the menus and the first mission's hangar and launch at one to four times the size, smoothed and not, at 4:3, 16:9, 16:10 and 21:9, and a skirmish at 16:9; with no driver, the game's own renderer |
+| December 2026 | English 1.0 | Linux, no window | Two copies by `reluva-tool xwing play -net`: one hosted, the other joined, and both flew a skirmish of a minute to the same scores ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)) |

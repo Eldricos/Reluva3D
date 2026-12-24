@@ -66,6 +66,25 @@ in one of four tables of the codes `JOYSTICK.TXT` lists (`0x4292c0`).
   `JOYSTICK.TXT` leaves out the 1, 3 and 5. That 1 is the left
   *(inferred)*: it's the low end of the rudder's axis.
 
+### Force feedback
+
+As each flight starts, the game looks for a joystick that gives forces,
+if its options have them on (`ff_enabled` in `config.cfg`), and makes ten
+effects on both axes (`0x433780`) *(from the code)*:
+
+| Effect | What it is |
+|---|---|
+| 0 | A spring to the centre, as strong as `ff_center` |
+| 1, 5 | A push from ahead, 150 and 40 ms long |
+| 2 | A push from any side, 150 ms: its direction and strength given each time (`0x435010`) |
+| 4 | A push from any side, a second or longer, dying away (`0x435750`) |
+| 3, 8 | A shake of 50 ms' period for 150 ms, 8 the stronger |
+| 9 | The same for 300 ms |
+| 6 | A shake that grows for two seconds and goes on |
+| 7 | A shake that dies away in a second |
+
+`ff_strength` is the gain of them all.
+
 ## In Reluva
 
 `FlightStick` is one joystick, always there, so the game finds it
@@ -91,6 +110,14 @@ whatever is plugged in later. What moves it:
   (`GameProcess::flying`). In the game's screens, the hangar and its
   menu in flight (Escape), the mouse is the pointer again, which the game
   draws itself.
+
+### Its forces
+
+A controller that can be given forces is the joystick the game finds for
+them; its own options turn them on, and for a new pilot it does so itself
+if there was one. A pad's rumble gives the pushes and shakes, whichever
+way they come from, and not the spring. In flight only: they stop in the
+game's screens and while paused.
 
 ### Changing the controls
 
@@ -129,11 +156,14 @@ Reluva's own.
 - **How it was checked:** `xwing.unit.flight_stick` and
   `xwing.unit.flight_controls`; and by `reluva-tool
   xwing play` and in Reluva's window with a mouse and keyboard, each of
-  steering, firing and rolling seen in the pictures. No controller was
+  steering, firing and rolling seen in the pictures. The forces: by the
+  code, `common.unit.windows` (`force feedback`), and what a scripted
+  flight asked for (`-forces`). No controller was
   used by hand, only its unit test and one at rest.
 
 ## Open questions
 
 - Whether steering by mouse feels right: nobody has flown with it by
   hand.
-- Force feedback, which the game has through DirectInput, isn't given.
+- What each force is for, beyond what's above, and how the forces feel:
+  no controller was used by hand.

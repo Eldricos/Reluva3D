@@ -13,8 +13,8 @@ namespace reluva::xwing {
 
 const char *const kScriptHelp =
     "-keys: \"<seconds>:<what>,...\", <what> being a letter, a digit, esc, enter, space, tab, back, up, down, left, "
-    "right, click<x>x<y> or rclick<x>x<y> (a mouse button), or move<dx>x<dy> (the mouse, in flight); a key or a click "
-    "is held for +<seconds> after it, else for a moment\n";
+    "right, click<x>x<y> or rclick<x>x<y> (a mouse button), drag<x>x<y>x<to x>x<to y> (the left one), or "
+    "move<dx>x<dy> (the mouse, in flight); a key or a button is held for +<seconds> after it, else for a moment\n";
 
 namespace {
 
@@ -49,6 +49,15 @@ bool parseItem(double at, std::string what, std::vector<TimedEvent> &out) {
         event.moveX = float(x);
         event.moveY = float(y);
         out.push_back({at, event});
+        return true;
+    }
+    int toX = 0;
+    int toY = 0;
+    if (std::sscanf(what.c_str(), "drag%dx%dx%dx%d", &x, &y, &toX, &toY) == 4) {
+        out.push_back({at, mouseEvent(EventType::kMouseMove, MouseButton::kNone, x, y)});
+        out.push_back({at + kMoment, mouseEvent(EventType::kMouseDown, MouseButton::kLeft, x, y)});
+        out.push_back({at + 2 * kMoment, mouseEvent(EventType::kMouseMove, MouseButton::kNone, toX, toY)});
+        out.push_back({at + 2 * kMoment + held, mouseEvent(EventType::kMouseUp, MouseButton::kLeft, toX, toY)});
         return true;
     }
     const bool right = std::sscanf(what.c_str(), "rclick%dx%d", &x, &y) == 2;

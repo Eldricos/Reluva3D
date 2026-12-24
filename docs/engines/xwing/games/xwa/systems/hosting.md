@@ -32,7 +32,8 @@ usual KERNEL32, USER32, GDI32, SHELL32, ADVAPI32 and ole32
 | `GetVerticalBlankStatus` | `0x506ab6` | A 60 Hz display by the clock: each frame of flight waits for a blank to begin *(from the code)* |
 | `ShowWindowAsync` | `0x53fc37` | Shows the window: a second copy brings the first forward *(inferred)* |
 | `CreateDCA`, `SetTextCharacterExtra` | `0x53fc85`, `0x53fd11` | The screen's, for a message drawn straight on it |
-| `DirectPlayCreate` | `0x532c7b` | Fails: the game wants `IDirectPlay4`, which the emulator hasn't yet |
+| `DirectPlayCreate`, `IDirectPlay4`, `IDirectPlayLobby3` | `0x532c7b`, `0x532490` | The emulator's DirectPlay, over TCP/IP ([multiplayer.md](multiplayer.md)) |
+| `IDirectInputDevice2`'s effects | `0x433310` | The controller's motors ([controls.md](controls.md#force-feedback)) |
 | `ShellExecuteA` | `0x503e8c` | Fails: no web browser is opened |
 
 Nothing stands in for `mciSendCommandA`, `auxGetNumDevs`,
@@ -96,7 +97,8 @@ weren't compared. So Reluva leaves the wait as it is.
   game is flown: [controls.md](controls.md).
 - **`reluva-tool xwing play`** plays by that engine for some seconds,
   from a script of keys, clicks and mouse movement, keeping pictures and
-  sound; `-pause` pauses it.
+  sound; `-pause` pauses it, `-net` gives it the network, and `-forces`
+  a controller that says what forces it's asked for.
 - **`reluva-tool xwing host`** runs it for some seconds with keys and
   clicks at set times, keeping pictures (`-frames`), the sound (`-wav`)
   and the files it opened (`-files`). `-pad` connects a controller at

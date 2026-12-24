@@ -8,6 +8,7 @@
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
 #include "engines/xwing/detection.h"
@@ -28,8 +29,8 @@ namespace reluva::xwing {
  * (docs/engines/xwing/games/xwa/systems/hosting.md): the install as drive
  * C, what the game writes going to a save folder, a CD's copy as drive D,
  * and the game's TGSMUSH.DLL as it shipped. Windows, DirectDraw,
- * Direct3D, DirectInput, DirectSound and the joysticks are the emulator's
- * stand-ins; the game is told there's no DirectPlay.
+ * Direct3D, DirectInput, DirectSound, DirectPlay and the joysticks are the
+ * emulator's stand-ins.
  */
 class GameProcess {
 public:
@@ -86,8 +87,10 @@ public:
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return *_directX; }
+    x86::DirectInput &directInput() { return *_directInput; }
     x86::DirectSound &directSound() { return *_directSound; }
     x86::Joysticks &joysticks() { return *_joysticks; }
+    x86::DirectPlay &directPlay() { return *_directPlay; }
     ///@}
 
 private:
@@ -105,6 +108,8 @@ private:
     std::unique_ptr<x86::DirectInput> _directInput;
     std::unique_ptr<x86::DirectSound> _directSound;
     std::unique_ptr<x86::Joysticks> _joysticks;
+    std::unique_ptr<x86::DirectPlay> _directPlay;
+    std::atomic<int64_t> _networkAt{0}; // when the network was last answered, in milliseconds of the machine's clock
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
     int _across = 0; // the wide picture's shape; 0, none

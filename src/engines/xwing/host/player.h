@@ -6,6 +6,7 @@
 #include "common/events.h"
 #include "common/frame_pacer.h"
 #include "emulation/x86/directx/directx.h"
+#include "emulation/x86/dplay.h"
 #include "emulation/x86/joystick.h"
 #include "engines/xwing/detection.h"
 
@@ -62,9 +63,14 @@ public:
     void keepScenes(bool keep) { _keepScenes = keep; }
     /** Before start(): flight in a wide picture, `across` by `down` (GameProcess::useWidescreen). */
     void setWidescreen(int across, int down) { _across = across, _down = down; }
+    /** Before start(): the network its multiplayer is played over; without one it has none. */
+    void setNetwork(x86::DirectPlay::Network network) { _network = std::move(network); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
-    /** Stops the game where it is, or lets it go on; false if it didn't stop in time. */
+    /**
+     * Stops the game where it is, or lets it go on; false if it didn't stop
+     * in time, or it's in a multiplayer session, which can't wait for it.
+     */
     bool pause(bool suspend);
     /**
      * Queues an input event for the game: a key, or the mouse at its place in
@@ -74,6 +80,10 @@ public:
     void input(const Event &event);
     /** The game's joystick now (FlightStick); it sees it at its next frame. */
     void joystick(const x86::Joysticks::State &state);
+    /** Whether the player's controller can be given forces: the game looks for one as each flight starts. */
+    void setForceFeedback(bool given);
+    /** The forces the game asks of it now. */
+    GamepadForce force();
     /**
      * The newest frame shown, as 0xAARRGGBB. With keepScenes(), `scene` is
      * the 3D under it, showing through where its alpha is 0; else null.
@@ -105,11 +115,13 @@ private:
     bool _keepScenes = false;
     int _across = 0;
     int _down = 0;
+    x86::DirectPlay::Network _network;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::deque<Event> _events;
     x86::Joysticks::State _joystick;
+    bool _forceFeedback = false;
     std::vector<uint32_t> _frame;
     std::shared_ptr<const x86::DirectX::Scene> _scene;
     int _width = 0;

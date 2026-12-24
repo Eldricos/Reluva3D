@@ -18,9 +18,11 @@ None yet.
 
 ## Not yet as the original
 
-- **No multiplayer:** the program is told there's no DirectPlay
-  ([systems/hosting.md](systems/hosting.md)).
-- **No force feedback.**
+- **Multiplayer over TCP/IP only,** and only between copies of Reluva;
+  not by IPX, modem or serial cable
+  ([systems/multiplayer.md](systems/multiplayer.md)).
+- **No centring spring** from a pad's rumble
+  ([systems/controls.md](systems/controls.md#its-forces)).
 
 ## Additions outside the game
 
