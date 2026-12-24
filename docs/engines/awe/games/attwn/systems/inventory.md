@@ -107,6 +107,11 @@ middle on `interface\fingerprintpaper.tga`. A click puts it away
 (`0x41a010`): after a movie Narracott says `talk narracottgen 184`; the
 item in hand goes back; `journal 2` uses the document up.
 
+The record is turned over by its close-up: as its movie opens, `record`
+is used up and `recordb`, its other side, put in its place
+(`0x419f2f`, `0x419f98`). Nothing else gives `recordb`, which is what the
+gramophone takes ([script.md](script.md#the-machines)).
+
 ### Combine
 
 The button at x + 185 to 225, y 328 to 370 (`0x41a740`): the item in hand

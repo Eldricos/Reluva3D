@@ -777,6 +777,35 @@ void testInventory(const std::filesystem::path &tmp) {
     CHECK(state.findItem("rogersletter", {4}) && inv.tray().empty());
 }
 
+void testRecord(const std::filesystem::path &tmp) {
+    // Its close-up turns the record over: side B comes back, in its place.
+    const std::filesystem::path dir = tmp / "record";
+    putFile(dir / "Inventory" / "record" / "exmrecord.bik", bytes("not a movie"));
+    putFile(dir / "Inventory" / "shaker" / "exmshaker.bik", bytes("not a movie"));
+    attwn::GameFiles files;
+    CHECK(!files.open(dir));
+    GameState state;
+    const image::Image none;
+    OverlayHost host{state,
+                     files,
+                     [&](const std::string &) -> const image::Image & { return none; },
+                     [](const std::string &) {},
+                     [](const std::string &t) { return t; },
+                     [](const std::string &) {}};
+    attwn::Inventory inv(host);
+    addItem(state, "shaker", 2);
+    addItem(state, "record", 2);
+    CHECK(inv.toTray({"shaker"}));
+    inv.examine();
+    inv.closeExamine(0, true);
+    CHECK((inv.tray() == std::vector<std::string>{"shaker"}) && !state.findItem("recordb"));
+    CHECK(inv.toTray({"record"}));
+    inv.examine();
+    CHECK(inv.showing());
+    inv.closeExamine(0, true);
+    CHECK((inv.tray() == std::vector<std::string>{"recordb"}) && state.findItem("record", {4}));
+}
+
 void testDetection(const std::filesystem::path &tmp) {
     // Its files, whatever their contents: the fallback.
     const std::filesystem::path dir = tmp / "detect";
@@ -821,6 +850,7 @@ static const reluva::test::Suite
                                  {"chapters", [](const std::filesystem::path &tmp) { testChapters(tmp); }},
                                  {"journal", [](const std::filesystem::path &tmp) { testJournal(tmp); }},
                                  {"inventory", [](const std::filesystem::path &tmp) { testInventory(tmp); }},
+                                 {"record", [](const std::filesystem::path &tmp) { testRecord(tmp); }},
                                  {"charlist", [](const std::filesystem::path &) { testCharacters(); }},
                                  {"detection", [](const std::filesystem::path &tmp) { testDetection(tmp); }},
                                  {"verify game files", [](const std::filesystem::path &tmp) { testVerify(tmp); }},

@@ -610,6 +610,14 @@ void Inventory::examine() {
             _movie.reset();
         _movieTime = 0;
         _next = 0;
+        // Turning the record over shows its other side: that's what comes
+        // back, in its place (0x419f91). The gramophone takes no other.
+        GameState::Item *record = _examined == "record" ? _host.state.findItem("record", {1, 2}) : nullptr;
+        if (record) {
+            const int slot = record->slot;
+            record->state = 4;
+            addItem(_host.state, "recordb", 2, slot);
+        }
     }
     _showing = true;
 }
