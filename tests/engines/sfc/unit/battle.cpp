@@ -542,6 +542,41 @@ void testEsg() {
     }
 }
 
+// Each ESG is managed by its own place in the weapons display, in mount
+// order: with two online and no enemy near, the first is taken offline
+// first, then the second.
+void testTwoEsgs() {
+    Fixture f;
+    const int whole[6] = {0x480, 0x480, 0x480, 0x480, 0x480, 0x480};
+    f.arm(whole, {17, 17});
+    const uint32_t player = f.cpu.read32(kWorld + 0x30 + 4 * 1024);
+    const uint32_t systems = f.cpu.read32(player + 0xac8);
+    for (uint32_t i = 0; i < 2; ++i) {
+        const uint32_t mount = f.cpu.read32(systems + 0x584 + 4 * (52 + i));
+        f.cpu.write8(mount + 0x100, 2);
+        f.cpu.write8(mount + 0x45, 1);
+    }
+    sfc::Pilot pilot(f.cpu);
+    pilot.esgMount(118, 283);
+    pilot.esgMount(90, 305);
+    std::vector<int> mounts;
+    for (const sfc::Pilot::Action &a : fly(pilot, 500))
+        if (a.key == 0 && a.down && (a.x == 118 || a.x == 90))
+            mounts.push_back(a.x);
+    // The test's memory doesn't take the clicks, so the first is clicked again after its settle.
+    CHECK(mounts.size() >= 2 && mounts[0] == 118);
+    f.cpu.write8(f.cpu.read32(systems + 0x584 + 4 * 52) + 0x45, 0);
+    sfc::Pilot later(f.cpu);
+    later.esgMount(118, 283);
+    later.esgMount(90, 305);
+    mounts.clear();
+    for (const sfc::Pilot::Action &a : fly(later, 500))
+        if (a.key == 0 && a.down && (a.x == 118 || a.x == 90))
+            mounts.push_back(a.x);
+    CHECK(!mounts.empty() && mounts[0] == 90 &&
+          std::none_of(mounts.begin(), mounts.end(), [](int x) { return x == 118; }));
+}
+
 // A boarding follows the ship named and sends the marines from the
 // security officer's panel (CAPTURE, ALL MARINES) once within range 4, not
 // before; with the ship gone, the next named is boarded.
@@ -1092,6 +1127,7 @@ static const reluva::test::Suite
                {"speed cap", [](const std::filesystem::path &) { testSpeedCap(); }},
                {"fire while towing", [](const std::filesystem::path &) { testTowFire(); }},
                {"esg", [](const std::filesystem::path &) { testEsg(); }},
+               {"two esgs", [](const std::filesystem::path &) { testTwoEsgs(); }},
                {"map helm", [](const std::filesystem::path &) { testMapHelm(); }},
                {"clear course", [](const std::filesystem::path &) { testClearCourse(); }},
                {"capture", [](const std::filesystem::path &) { testCapture(); }},

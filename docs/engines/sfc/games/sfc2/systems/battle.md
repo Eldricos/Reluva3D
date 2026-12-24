@@ -583,7 +583,10 @@ Federation, gave a Patrol.
   only weapon selected, so the pilot saves them all as group 1 first
   (Ctrl+1) and presses 1 after each change; the clicks wait 30 frames
   for the panel, which took none sooner *(confirmed)*
-  ([hosting.md](hosting.md), Lyran vs Mirak);
+  ([hosting.md](hosting.md), Lyran vs Mirak). Given once for each ESG,
+  in the order of the ship's mounts, each is managed by its own place,
+  and Z fires when any is in the band: (118, 283) and (90, 305) on the
+  L-DN, the upper mount the first *(confirmed)*;
   `-board <name>`, given once for each ship, to board them in turn,
   with `-unshield <range>` to bring its shield down first ("pilot:
   health 1.00, boarding 1027 "FSPh-122" (relation 6, health 0.83,
@@ -612,7 +615,8 @@ Federation, gave a Patrol.
   capture's tractor
   beam engaged within range 3 and not before, a ship towed fired on
   only with `-tow-fire`, and an ESG taken offline with no enemy near
-  its sphere's edge and brought online for an enemy ship or drone there.
+  its sphere's edge and brought online for an enemy ship or drone there,
+  and two ESGs each taken offline by its own mount's place.
 
 ## Sources and checks
 

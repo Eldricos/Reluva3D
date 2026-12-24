@@ -4546,6 +4546,30 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     the Growler 2.2 to 3.0 away and its drones in the band. The two
     drones out at 20,479 were gone 21 and 40 frames after the first
     sphere. The frigate ended at 0.67.
+- **Desecration** (`Uni_1Desecration`, named at 1,000) as the Lyrans:
+  not won. For the Lyrans the Mirak are enemies (relation 6) from the
+  start, as the briefing says ("You can expect the Mirak to attack you
+  on sight"), not neutral as for the Hydrans. The Mirak side is sized
+  to the player's: Packmaster alone against the frigate, Prey Finder
+  against an L-DN, and Prey Finder, Fiend and Ogre against three ships
+  *(seen, not traced)*. The script's lines also say "We still need to
+  scan the rest of the asteroids", so all four are wanted *(from the
+  code)*.
+
+  | Ships (prestige set to 30,000 for the yard) | Flown | Outcome |
+  | --- | --- | --- |
+  | L-FF Call of the Wild | `-esg 60 291` | Destroyed at 23,129, 4,000 frames in; Packmaster's shields hit twice, its hull untouched |
+  | L-DN Whitefire, the frigate traded in | `-esg 118 283 -esg 90 305` | Destroyed at 27,154; Prey Finder at 0.98 |
+  | L-DN, L-CAP Lightningclaw, L-CC+ Raker | Asteroids 4, 2, 1 and 3 hailed from 8.5, the wingmen fighting | All three destroyed in 3:41, 583 lost, 86 damage done and the Mirak's shields 100% efficient; reached Asteroid 1 |
+  | The same | `-standoff 10 12` and both ESGs | All three destroyed by 40,572; 89 hits on the Mirak ships, their hulls at 0.97 to 0.99 |
+
+  The Mirak's shields took the hits and came back: Prey Finder's front
+  shield went from 2,816 to 1,597 over the last fight, while its hull
+  stayed above 0.99. Most of the damage done to the player came from
+  drones (39 seekers launched) *(seen, not traced)*. The loss gave a
+  new heavy cruiser (Ferocious), the rank of Lieutenant, and -75
+  prestige; the story goes on from it, to Dilithium Dance, as it did
+  for the Hydrans.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each

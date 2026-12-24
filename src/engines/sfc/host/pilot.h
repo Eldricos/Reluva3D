@@ -153,9 +153,10 @@ public:
      * is clicked at this place in the weapons display to bring up its panel
      * ((60, 291) on the L-FF). Clicking it leaves the ESG the only weapon
      * selected, so all of them are first saved as weapon group 1 and
-     * selected again by 1 after.
+     * selected again by 1 after. Given once for each ESG, in the order of
+     * the ship's mounts; one not given is left to Z.
      */
-    void esgMount(int x, int y) { _esgAt = {x, y}; }
+    void esgMount(int x, int y) { _esgAt.emplace_back(x, y); }
     /**
      * Boards the ship of this name, after any named before: closes on it
      * (by the place to pass first, if one is given), sends the marines across to capture it and goes on to the next once
@@ -316,11 +317,11 @@ private:
     int _foe = -1;         ///< the ship last fired on from the orbit
     uint64_t _window = 0;  ///< till when the body is fired on at every chance
     std::string _capture;
-    bool _tractored = false;                   ///< J and ENGAGE pressed on the ship to capture
-    bool _towFire = false;                     ///< fireWhileTowing()
-    std::optional<std::pair<int, int>> _esgAt; ///< esgMount()
-    uint64_t _esgFrom = 0;                     ///< the frame the ESG is first managed, once red alert has settled
-    bool _grouped = false;                     ///< all weapons saved as group 1
+    bool _tractored = false;                 ///< J and ENGAGE pressed on the ship to capture
+    bool _towFire = false;                   ///< fireWhileTowing()
+    std::vector<std::pair<int, int>> _esgAt; ///< esgMount()
+    uint64_t _esgFrom = 0;                   ///< the frame the ESG is first managed, once red alert has settled
+    bool _grouped = false;                   ///< all weapons saved as group 1
     uint64_t _nextEsg = 0;
     uint64_t _towFrom = 0; ///< the frame the tow's turning begins
     int _turning = 0;      ///< ROTATE held: 1 right, -1 left, 0 stopped
