@@ -75,7 +75,8 @@ Each phase ends with something that runs, is tested and is committed.
    the thirteenth, "Mother Goose", 31 life rafts delivered at three
    ports; the fourteenth, "Full of Hot Air", its four power generators
    and its giant zeppelin; the fifteenth, "Nowhere to Run", its six
-   transports; the sixteenth, "Hide and Seek", its cloaking base.
+   transports; the sixteenth, "Hide and Seek", its cloaking base; the
+   seventeenth, "Blackout", its six radar stations.
    Still to do: the rest of the missions
    ([systems/running.md](systems/running.md#how-far-it-gets)).
 8. **Network play**: Classic over TCP/IP, its lobby and chat, through
@@ -83,9 +84,9 @@ Each phase ends with something that runs, is tested and is committed.
 9. **The game-files test** and a playthrough checklist in
    [TESTING.md](TESTING.md) (started, December 2026): the release, the
    archives, the menus in both renderers, a game won against the
-   computer, one in Hotseat, and Arcade's first sixteen missions to their
-   ends, each run repeating to the frame. Still to do: steps for what's added
-   later (the other missions, network play).
+   computer, one in Hotseat, and Arcade's first seventeen missions to
+   their ends, each run repeating to the frame. Still to do: steps for
+   what's added later (the other missions, network play).
 
 ## Decisions
 

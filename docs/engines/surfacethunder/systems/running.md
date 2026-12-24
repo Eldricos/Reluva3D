@@ -1458,6 +1458,75 @@ save the fifteenth left. What follows was seen in those runs
 - The game-files test's `arcade16` step plays it
   ([TESTING.md](../TESTING.md)).
 
+### Arcade's seventeenth mission
+
+"Blackout" (`msn16-00`, objective "Knock out all of the enemy's radar
+stations.") was played to its exit on the run command, from the main
+menu with the save the sixteenth left. What follows was seen in those
+runs ([UNCONFIRMED.md](../UNCONFIRMED.md)). The places are (x, z).
+
+- The ship (object 0) starts at (-79.6, -5.5) with 30000 health and
+  three lives, the lives back after the sixteenth used them all. A
+  line of five `Dalthazar` gates (objects 18, 21, 24, 27 and 30, group
+  10, `GateObject`) at x -6, from z 30 to -34, shuts the west off from
+  the east, and `Gate1` at (70, 6) (object 74, group 900, `TomTest`)
+  the east from the whirlpool at (81.1, 6.1).
+- The six `EnemyRadar`s, 5000 health each, stand in the second table,
+  each on an islet with a turret beside it:
+  - West, group 10: objects 4 at (-21.2, -9), 5 at (-38.2, 3.3) and 6
+    at (-22.6, 9.2), each with a `PopUpTurret` (4000). Their byte +0xd4
+    holds `ANYMSN`'s 0x4 (0x5).
+  - East, group 143: objects 19 at (9.3, -5.5), 17 at (9.8, 9.2) and
+    18 at (26, 2.5), each with a `MimicTurret` (8000). Their +0xd4
+    holds 0x1.
+- The gates' script (`GateObject`) opens each gate when `ANYMSN` finds
+  none left: with the third west radar gone the five gates' open flag
+  (0x8000000) was set, at frame 2760. `TomTest`, the exit gate's,
+  opens it with group 143 dead (`GRPDEAD 143`): at frame 5670, with
+  the last east radar.
+- Three boxes just east of the gates, at (5, 14.5), (5.6, -18.4) and
+  (5.2, -1.6) (objects 69 to 71, `showgroup187`), show group 187:
+  99 mines along the line of gates, and seven crates west of it, rapid
+  fire, health, speed and extra lives. The ship set the middle one
+  off at frame 3630, 7.4 short of it, and its flags went from
+  0x5003 to 0x5001. With the ship already through, the mines did
+  nothing in these runs.
+- The way:
+  - Sailed straight east from the start, the ship ran into the
+    `EnemyDock` at (-58, -5.3) and stopped at (-61.7, -5.4), Up held,
+    from frame 1200 to the run's end. South of it, along z -10.5, it
+    went past, losing 6400 between frames 1100 and 1200, from the
+    dock *(inferred)*.
+  - Each radar was circled, about 4 to 6 off, the guns firing every
+    way: radar 5 fell by frame 1500, radar 4 by 2100. Radar 6 lies
+    just south of the `EnemyShipyard` at (-22, 14): circled, the ship
+    lost about 3000 every 100 frames north of the radar, and in one
+    run ran aground at (-25.6, 13) for good. Passed to and fro on its
+    south side, between z -0.5 and 5, it fell by 2800, the ship at
+    1600.
+  - On the way to the gate at (-6, -2), the `CrateSpeed` at (-14.6,
+    -2.3), there from the start, took the full throttle from 10000 to
+    12500.
+  - Through that gate and east, each east radar circled in
+    turn: 19 by frame 4000, 17 by 4900, 18 by 5700. The mimic turrets
+    fell soon after their radars, the last by 6400. There the ship
+    lost up to 13500 in 100 frames.
+  - It was sunk three times, at about frames 3800 at (9.1, 0.1), 4700
+    at (14.9, 8.1) and 5700 at (30.7, 4.1), coming back each time where
+    it sank with 30000.
+- From radar 18 the ship went east, south of the dock at (42, 6),
+  through the open gate at frame 6700, with 7200 health, and stopped
+  in the whirlpool at (78.2, 5.9) by frame 6780.
+- The steering was let go at 6790, and the results were up by 7001:
+  "SUCCESSFUL MISSION", time 3:21, ships 2, air units 0, turrets 6,
+  structures 7, life rafts "0 out of 16". By the run's end the six
+  radars, three pop-up and three mimic turrets and the shipyard at (22,
+  2), beside radar 18, were gone, and the docks were left with 4500
+  and 7500 of 20000: the turrets are those six, and the structures the
+  radars and the shipyard *(inferred)*.
+- The game-files test's `arcade17` step plays it
+  ([TESTING.md](../TESTING.md)).
+
 ### The run command
 
 `reluva-tool surfacethunder run <game folder>` runs it and reports how
@@ -1639,3 +1708,5 @@ sound hasn't been listened to.
   sight, or draws fewer flames a frame; and why that mission's results
   count 21 ships, two turrets and no structures, with the base, dock
   and shipyard among what was shown.
+- What the seventeenth mission's 99 mines along its line of gates are
+  for, shown only once the ship is through.

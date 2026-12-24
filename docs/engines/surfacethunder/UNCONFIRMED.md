@@ -92,6 +92,14 @@ None yet.
   didn't; the shelter by the gate, by its health held there. The code
   that moves a gate, runs the crates and brings the ship back would
   settle them.
+- Arcade's seventeenth mission
+  ([running.md](systems/running.md#arcades-seventeenth-mission)):
+  `ANYMSN` as finding whether any object marked 0x4 at +0xd4 is left,
+  by the gates opening as the last such radar fell; the dock as what
+  cost the ship 6400 passing south of it, by nothing else near; the
+  mines along the gates doing nothing once the ship was through, by
+  its health. The code that runs `ANYMSN`, a dock's guns and the
+  mines would settle them.
 - Arcade's sixteenth mission
   ([running.md](systems/running.md#arcades-sixteenth-mission)): the
   `ComboTurret`s firing from 20 off, by when each one's flames came;
