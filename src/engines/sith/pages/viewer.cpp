@@ -34,8 +34,8 @@ Error ViewerData::open(const std::filesystem::path &install, const std::map<std:
                 continue;
             colormaps.emplace_back(entry.name, std::move(cmp));
         }
-    std::sort(colormaps.begin(), colormaps.end(),
-              [](const auto &a, const auto &b) { return fs::toLower(a.first) < fs::toLower(b.first); });
+    std::stable_sort(colormaps.begin(), colormaps.end(),
+                     [](const auto &a, const auto &b) { return fs::toLower(a.first) < fs::toLower(b.first); });
 
     palettes.clear();
     const int ui = findColormap("uicolormap.cmp");

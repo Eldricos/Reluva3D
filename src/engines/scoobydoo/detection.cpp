@@ -195,7 +195,7 @@ Parts findParts(const stdfs::path &source) {
     for (const auto &entry : stdfs::directory_iterator(folder, ec))
         if (entry.is_directory(ec))
             children.push_back(entry.path());
-    std::sort(children.begin(), children.end(), [](const stdfs::path &a, const stdfs::path &b) {
+    std::stable_sort(children.begin(), children.end(), [](const stdfs::path &a, const stdfs::path &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     for (const stdfs::path &child : children)

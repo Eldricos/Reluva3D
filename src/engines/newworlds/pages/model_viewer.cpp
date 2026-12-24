@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/maths.h"
 #include "engines/newworlds/soft3d.h"
 #include "engines/newworlds/pages/viewers.h"
 
@@ -197,7 +198,7 @@ void ModelViewer::handleEvent(const Event &ev) {
         }
         return;
     case EventType::kMouseWheel:
-        _zoom = std::clamp(_zoom * std::pow(0.9f, float(ev.wheelY)), 0.05f, 20.0f);
+        _zoom = std::clamp(_zoom * maths::pow(0.9f, float(ev.wheelY)), 0.05f, 20.0f);
         _dirty = true;
         return;
     case EventType::kKeyDown:
@@ -427,7 +428,7 @@ void ModelViewer::render() {
         poses = framePose(_model, _mdl, frames[size_t(_animFrame) % frames.size()]);
     } else if (_turret && _animation == int(_animations.size())) {
         const float t = float(_animFrame) * float(kFrameMs) / 1000;
-        poses = turretPose(_model, _mdl, t * 2 * kPi / 12, 0.436f * (0.5f - 0.5f * std::cos(t * 2 * kPi / 6)));
+        poses = turretPose(_model, _mdl, t * 2 * kPi / 12, 0.436f * (0.5f - 0.5f * maths::cos(t * 2 * kPi / 6)));
     }
     auto toVec = [](const GeoModel::Vec3 &v) { return Vec{v.x, v.y, v.z}; };
     auto posed = [&](uint32_t part, const GeoModel::Vec3 &v) { return toVec(poses[part].apply(v)); };

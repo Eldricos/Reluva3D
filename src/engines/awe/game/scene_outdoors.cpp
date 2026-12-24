@@ -6,6 +6,7 @@
 // breath in the cold (MODL breath: a BRTH particle system at the upper
 // lip, 0x425f50). See docs/engines/awe/games/motoe/systems/characters.md.
 
+#include "common/maths.h"
 #include "engines/awe/game/scene_page.h"
 
 #include "common/fs.h"
@@ -122,7 +123,7 @@ void ScenePage::updateOutdoors(Character &c, float dt, bool walking) {
         c.breath = std::make_unique<ParticleSystem>(breathSettings());
     float lip[3];
     if (bonePosition(c.model->model(), posedNow(), c.placement, "Upper Lip_R", lip)) {
-        const float velocity[3] = {50 * std::sin(c.rotY), 0, 50 * std::cos(c.rotY)};
+        const float velocity[3] = {50 * maths::sin(c.rotY), 0, 50 * maths::cos(c.rotY)};
         c.breath->setEmitter(lip, velocity);
     }
     c.breath->update(dt);

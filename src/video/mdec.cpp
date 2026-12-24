@@ -3,6 +3,7 @@
 
 #include "video/mdec.h"
 
+#include "common/maths.h"
 #include "video/mpeg1.h"
 
 #include <algorithm>
@@ -29,7 +30,7 @@ const std::array<std::array<float, 8>, 8> &basis() {
         for (int x = 0; x < 8; ++x)
             for (int u = 0; u < 8; ++u)
                 b[size_t(x)][size_t(u)] = (u == 0 ? 0.70710678f : 1.0f) * 0.5f *
-                                          static_cast<float>(std::cos((2 * x + 1) * u * 3.14159265358979 / 16));
+                                          static_cast<float>(maths::cos((2 * x + 1) * u * 3.14159265358979 / 16));
         return b;
     }();
     return kBasis;

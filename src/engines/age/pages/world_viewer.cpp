@@ -3,6 +3,7 @@
 
 // The data viewer's World page: a city (CityScene) flown through freely.
 
+#include "common/maths.h"
 #include "engines/age/pages/viewers.h"
 
 #include "graphics/font.h"
@@ -180,8 +181,9 @@ void WorldViewer::update(uint64_t nowMs) {
         return;
     const float dt = _lastMs ? std::min(0.1f, float(nowMs - _lastMs) / 1000) : 0;
     _lastMs = nowMs;
-    const gfx::Vec3 forward{-std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch), -std::cos(_pitch) * std::cos(_yaw)};
-    const gfx::Vec3 right{std::cos(_yaw), 0, -std::sin(_yaw)};
+    const gfx::Vec3 forward{-maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
+                            -maths::cos(_pitch) * maths::cos(_yaw)};
+    const gfx::Vec3 right{maths::cos(_yaw), 0, -maths::sin(_yaw)};
     const float step = kSpeed * (_keys & kMoveFast ? 4 : 1) * dt;
     for (size_t k = 0; k < 3; ++k) {
         _eye[k] += forward[k] * step * (float(bool(_keys & kMoveForward)) - float(bool(_keys & kMoveBack)));

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/maths.h"
 #include "engines/newworlds/ground_textures.h"
 #include "engines/newworlds/soft3d.h"
 #include "engines/newworlds/pages/viewers.h"
@@ -507,8 +508,8 @@ void MapViewer::setBuildings(const std::vector<Building> &buildings) {
         // Row first, as lookAt; the model's middle there (some models' own
         // origin is at a corner: rch, rms), standing on the ground.
         const float angle = float(b.turn) * kPi / 2;
-        const float cs = std::cos(angle);
-        const float sn = std::sin(angle);
+        const float cs = maths::cos(angle);
+        const float sn = maths::sin(angle);
         const float x = float(b.b) / 8 * kBlockSize - (cx * cs - cy * sn);
         const float y = float(b.a) / 8 * kBlockSize - (cx * sn + cy * cs);
         const float ground = groundHeight(float(b.b) / 8 * kBlockSize, float(b.a) / 8 * kBlockSize);
@@ -657,8 +658,8 @@ void MapViewer::zoomAt(int sx, int sy, bool in) {
 bool MapViewer::gameKey(uint32_t k, int mouseX, int mouseY) {
     const float step = std::max(_distance * 0.12f, kTileSize * 0.25f);
     // forward along the ground
-    const float fx = -std::sin(_yaw);
-    const float fy = std::cos(_yaw);
+    const float fx = -maths::sin(_yaw);
+    const float fy = maths::cos(_yaw);
     auto move = [&](float ax, float ay) {
         _locked = false;
         centreOn(_targetX + ax * step, _targetY + ay * step);
@@ -696,11 +697,11 @@ bool MapViewer::gameKey(uint32_t k, int mouseX, int mouseY) {
     case key::kKp0 + 7:
     case key::kKp0 + 1: {
         // Raise or lower the eye, keeping where it stands over the ground.
-        const float ground = _distance * std::cos(_pitch);
-        float height = _distance * std::sin(_pitch) * (k == key::kKp0 + 7 ? 1.2f : 1 / 1.2f);
+        const float ground = _distance * maths::cos(_pitch);
+        float height = _distance * maths::sin(_pitch) * (k == key::kKp0 + 7 ? 1.2f : 1 / 1.2f);
         height = std::clamp(height, kTileSize * 0.05f, 40.0f * kBlockSize);
-        _pitch = std::clamp(std::atan2(height, ground), 0.02f, kMaxPitch);
-        _distance = std::hypot(height, ground);
+        _pitch = std::clamp(maths::atan2(height, ground), 0.02f, kMaxPitch);
+        _distance = maths::hypot(height, ground);
         break;
     }
     case key::kKp0 + 9:
@@ -794,7 +795,7 @@ void MapViewer::handleEvent(const Event &ev) {
         }
         return;
     case EventType::kMouseWheel:
-        _distance = std::clamp(_distance * std::pow(0.85f, float(ev.wheelY)), kTileSize * 0.5f, 1e8f);
+        _distance = std::clamp(_distance * maths::pow(0.85f, float(ev.wheelY)), kTileSize * 0.5f, 1e8f);
         _dirty = true;
         return;
     case EventType::kKeyDown:
@@ -807,8 +808,8 @@ void MapViewer::handleEvent(const Event &ev) {
     // Moving: a tenth of the view distance, relative to the way the camera faces.
     const float step = _distance * 0.1f;
     // forward along the ground
-    const float fx = -std::sin(_yaw);
-    const float fy = std::cos(_yaw);
+    const float fx = -maths::sin(_yaw);
+    const float fy = maths::cos(_yaw);
     switch (ev.key) {
     case 'w':
         _targetX += fx * step, _targetY += fy * step;
@@ -1107,7 +1108,7 @@ void MapViewer::render() {
             if (r < 1.5f || sv.x < -r || sv.x > float(w) + r || sv.y < -r || sv.y > float(h) + r)
                 continue;
             ++_drawnObjects;
-            drawModel(*o.model, at, std::cos(o.angle), std::sin(o.angle), nullptr);
+            drawModel(*o.model, at, maths::cos(o.angle), maths::sin(o.angle), nullptr);
         }
     // The buildings, whatever their size on the screen.
     // Under construction: the apron (the model pressed flat) for the
@@ -1119,7 +1120,7 @@ void MapViewer::render() {
             continue;
         ++_drawnObjects;
         const float rise = o.progress >= 1 ? 1 : std::max(0.02f, (o.progress - kApron) / (1 - kApron));
-        drawModel(*o.model, at, std::cos(o.angle), std::sin(o.angle), nullptr, nullptr, 1, rise);
+        drawModel(*o.model, at, maths::cos(o.angle), maths::sin(o.angle), nullptr, nullptr, 1, rise);
     }
     // While it goes up, construction bees work on the pad (play-tutorials.md:
     // "a dark rectangular pad ... with construction bees on it"): two, at
@@ -1148,9 +1149,9 @@ void MapViewer::render() {
                 pose = framePose(bee.geo, motion.mdl, frames[f % frames.size()]);
             }
             // Facing the middle (the models face along −y; see the units).
-            const float a = std::atan2(by - y, bx - x) + kPi / 2;
+            const float a = maths::atan2(by - y, bx - x) + kPi / 2;
             ++_drawnObjects;
-            drawModel(bee, at, std::cos(a), std::sin(a), nullptr, nullptr, kUnitScale, 1, &pose);
+            drawModel(bee, at, maths::cos(a), maths::sin(a), nullptr, nullptr, kUnitScale, 1, &pose);
         }
     }
     if (_ghost) {
@@ -1179,7 +1180,7 @@ void MapViewer::render() {
         if (u.turretYaw != 0 || u.gunPitch != 0)
             if (const Motion &motion = motionOf(u.model); motion.turret)
                 pose = turretPose(m.geo, motion.mdl, u.turretYaw, u.gunPitch);
-        drawModel(m, at, std::cos(a), std::sin(a), nullptr, nullptr, kUnitScale, 1, &pose);
+        drawModel(m, at, maths::cos(a), maths::sin(a), nullptr, nullptr, kUnitScale, 1, &pose);
     }
     // Walls: where a tile's east or north edge and its neighbour's don't meet,
     // close the gap with flat, unlit quads. The game draws something there

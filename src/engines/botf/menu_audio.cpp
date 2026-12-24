@@ -3,6 +3,8 @@
 
 #include "engines/botf/menu_audio.h"
 
+#include "common/random.h"
+
 #include <array>
 #include <chrono>
 
@@ -48,10 +50,10 @@ int mixerVolume(int volume) {
 
 int nextSegment(int last, std::mt19937 &random) {
     if (last < 0)
-        return std::uniform_int_distribution<int>(0, 1)(random);
+        return random::between(random, 0, 1);
     // 2, 3 or 4, not `last`: two to choose from when it's one of them.
     const bool repeat = last >= 2 && last <= 4;
-    const int n = 2 + std::uniform_int_distribution<int>(0, repeat ? 1 : 2)(random);
+    const int n = 2 + random::between(random, 0, repeat ? 1 : 2);
     return repeat && n >= last ? n + 1 : n;
 }
 
@@ -161,7 +163,7 @@ void MenuAudio::play(UiSound sound) {
         break;
     }
     case UiSound::kVoiceVolume:
-        speech(kVoiceSamples[std::uniform_int_distribution<size_t>(0, kVoiceSamples.size() - 1)(_random)]);
+        speech(random::pick(_random, kVoiceSamples));
         break;
     case UiSound::kVideoVolume:
         // At the video volume; the mixer has no type for movies' sound, so

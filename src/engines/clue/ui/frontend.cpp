@@ -195,7 +195,7 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
                                  .count();
         saves.push_back({id, name.empty() ? "Game " + std::to_string(slot + 1) : name, seconds});
     }
-    std::sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(saves.begin(), saves.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;

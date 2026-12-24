@@ -26,7 +26,7 @@ Error GameFiles::open(const std::filesystem::path &install) {
             if (const std::string ext = fs::toLower(e.path().extension().string());
                 e.is_regular_file(ec) && (ext == ".gob" || ext == ".goo"))
                 gobs.push_back(e.path());
-        std::sort(gobs.begin(), gobs.end(), [](const auto &a, const auto &b) {
+        std::stable_sort(gobs.begin(), gobs.end(), [](const auto &a, const auto &b) {
             return fs::windowsNameLess(a.filename().string(), b.filename().string());
         });
         for (const auto &path : gobs) {

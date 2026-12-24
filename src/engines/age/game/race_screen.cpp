@@ -7,6 +7,7 @@
 // the game's menus (front_end.h; a menu of its own without them). The
 // rules as Reluva plays them are in docs/engines/age/games/mm2/systems/races.md.
 
+#include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
 #include "graphics/font.h"
@@ -1438,7 +1439,7 @@ void RaceScreen::drawArrowTo(const Vec3 &target, bool blitz, bool little) {
     const ModelCache::Model &arrow = _scene->models().get(blitz ? "hudarrow_blitz01" : "hudarrow01", behind ? 1 : 0);
     if (!arrow.ok)
         return;
-    const float yaw = length(to) > 0.1f ? std::atan2(-to[0], -to[2]) : 0;
+    const float yaw = length(to) > 0.1f ? maths::atan2(-to[0], -to[2]) : 0;
     SceneLight bright;
     bright.ambient = {1, 1, 1};
     bright.directed = {0, 0, 0};
@@ -1498,7 +1499,8 @@ void RaceScreen::drawOpponentMarkers() {
         markers.push_back({tip[2], px(tip[0], kFrameW), tipY, topY, (tipY - topY) / (kTop - kTip), int(i + 1)});
     }
     // The farthest first, so the nearer go over them.
-    std::sort(markers.begin(), markers.end(), [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
+    std::stable_sort(markers.begin(), markers.end(),
+                     [](const Marker &a, const Marker &b) { return a.depth > b.depth; });
     for (const Marker &m : markers) {
         if (m.x < -200 || m.x > kFrameW + 200 || m.pixelsPerMetre <= 0)
             continue;
@@ -1907,7 +1909,7 @@ void RaceScreen::update(uint64_t nowMs) {
         // Round the chosen race's start.
         _orbit += dt * 0.15f;
         const Vec3 centre = _race.waypoints.empty() ? _scene->start : _race.waypoints[0].position;
-        eye = centre + Vec3{std::sin(_orbit) * 40, 18, std::cos(_orbit) * 40};
+        eye = centre + Vec3{maths::sin(_orbit) * 40, 18, maths::cos(_orbit) * 40};
         target = centre;
     } else {
         // After the finish the others race on to theirs, for the results

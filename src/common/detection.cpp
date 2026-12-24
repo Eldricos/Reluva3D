@@ -38,8 +38,8 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
         if (it->is_regular_file(ec) && (!take || take(rel)))
             found.emplace_back(rel, it->path());
     }
-    std::sort(found.begin(), found.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
+    std::stable_sort(found.begin(), found.end(),
+                     [](const auto &a, const auto &b) { return fs::windowsNameLess(a.first, b.first); });
     size_t added = 0;
     for (const auto &[rel, path] : found) {
         // The path in the import, one part at a time, each folder as the plan spells it.

@@ -7,6 +7,7 @@
 
 #include "emulation/x86/directx/d3drm.h"
 
+#include "common/maths.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/device.h"
 
@@ -461,8 +462,8 @@ Matrix rotation(Vector axis, float theta) {
     const float x = axis[0];
     const float y = axis[1];
     const float z = axis[2];
-    const float c = std::cos(theta);
-    const float sn = std::sin(theta);
+    const float c = maths::cos(theta);
+    const float sn = maths::sin(theta);
     const float t = 1 - c;
     return {t * x * x + c,
             t * x * y + sn * z,

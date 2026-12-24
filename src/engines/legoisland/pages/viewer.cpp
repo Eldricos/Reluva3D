@@ -41,7 +41,7 @@ std::vector<std::filesystem::path> findSiFiles(const std::filesystem::path &dir)
          !ec && it != std::filesystem::recursive_directory_iterator(); it.increment(ec))
         if (it->is_regular_file(ec) && fs::toLower(it->path().extension().string()) == ".si")
             out.push_back(it->path());
-    std::sort(out.begin(), out.end(), [&](const auto &a, const auto &b) {
+    std::stable_sort(out.begin(), out.end(), [&](const auto &a, const auto &b) {
         return fs::windowsNameLess(a.lexically_relative(dir).generic_string(),
                                    b.lexically_relative(dir).generic_string());
     });

@@ -124,7 +124,7 @@ int cmdOriginal(int argc, char **argv) {
     {
         std::ifstream in(game / "game.exe", std::ios::binary);
         if (!in) {
-            std::fprintf(stderr, "no game.exe in %s\n", game.string().c_str());
+            std::fprintf(stderr, "no game.exe in %s\n", game.generic_string().c_str());
             return 1;
         }
         exeBytes.assign(std::istreambuf_iterator<char>(in), {});

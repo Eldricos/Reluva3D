@@ -166,7 +166,7 @@ int cmdSiExtract(int argc, char **argv) {
         }
         written++;
     }
-    std::printf("%d files written to %s", written, outDir.string().c_str());
+    std::printf("%d files written to %s", written, outDir.generic_string().c_str());
     if (failed)
         std::printf(", %d failed", failed);
     std::printf("\n");

@@ -34,7 +34,9 @@ hardware.
   precision rounds additions, subtractions, multiplications, divisions
   and square roots, not `sin`, `cos`, `tan` and the other transcendental
   instructions (Intel SDM vol. 1, 8.1.5.2), whose results are worked out
-  with the host's maths library (in doubles, where the x87 has 64 bits).
+  by Reluva's own functions, the same on every system
+  ([maths.md](../../../../common/maths.md)), in doubles, where the x87 has
+  64 bits.
 - **Gamma and brightness** are applied to each frame shown, in place of
   the display's gamma ramp.
 - **Display modes:** the game's choice of resolution and colour depth

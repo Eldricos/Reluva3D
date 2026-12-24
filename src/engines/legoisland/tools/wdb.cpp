@@ -276,7 +276,7 @@ int cmdWdbTextures(int argc, char **argv) {
         if (!wdb.readModel(ref, model))
             writeTextures(ref.name, model.textures, out, written, failed);
     }
-    std::printf("%d textures written to %s", written, out.string().c_str());
+    std::printf("%d textures written to %s", written, out.generic_string().c_str());
     if (failed)
         std::printf(", %d failed", failed);
     std::printf("\n");

@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "common/maths.h"
 #include "common/serializer.h"
 #include "engines/stgenerations/game/walker.h"
 
@@ -193,8 +194,8 @@ bool Movers::apply(Mover &mover, int position, Walker &player, std::vector<int> 
             WallPlace w = {p.index, fromFixed(p.x1), fromFixed(p.y1), fromFixed(p.x2), fromFixed(p.y2),
                            p.top,   p.bottom,        p.vStart,        p.vLength,       false};
             auto rotate = [&](double cx, double cy, double angle) {
-                double c = std::cos(angle);
-                double s = std::sin(angle);
+                double c = maths::cos(angle);
+                double s = maths::sin(angle);
                 double x1 = w.x1 - cx;
                 double y1 = w.y1 - cy;
                 double x2 = w.x2 - cx;

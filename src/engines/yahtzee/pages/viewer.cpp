@@ -76,8 +76,9 @@ Error collectAssets(const std::filesystem::path &source, Assets &assets) {
     }
     if (error)
         return Error::fail("Couldn't list game assets: " + error.message());
-    std::sort(files.begin(), files.end(),
-              [](const auto &a, const auto &b) { return fs::windowsNameLess(a.generic_string(), b.generic_string()); });
+    std::stable_sort(files.begin(), files.end(), [](const auto &a, const auto &b) {
+        return fs::windowsNameLess(a.generic_string(), b.generic_string());
+    });
     for (const auto &file : files)
         addAsset(assets, file, file.lexically_relative(game).generic_string());
     const auto disc = game.parent_path();

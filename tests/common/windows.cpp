@@ -11,6 +11,7 @@
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "common/net.h"
 #include "common/stream.h"
 #include "common/types.h"
@@ -33,6 +34,7 @@
 #include "emulation/x86/win32.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
+#include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -42,6 +44,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -392,6 +395,68 @@ static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
           cpu.string(out) == "2:05:09 PM");
     CHECK(!cpu.call(fn("KERNEL32.dll", "GetTimeFormatA"), {0x409, 0, st, text("HH'h'mm"), out, 0}, r) && r == 6);
     CHECK(!cpu.call(fn("KERNEL32.dll", "QueryPerformanceFrequency"), {out}, r) && r == 1 && cpu.read32(out) == 1000000);
+}
+
+// With fixedDate, the program's date, zone and files' dates come of it and
+// its clock alone.
+static void testFixedDate(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "file.txt") << "dated";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::addMsvcrt(process);
+    process.fixedDate = x86::Win32Process::kTestDate;
+    uint32_t clock = 3'723'000; // 01:02:03
+    process.milliseconds = [&] { return clock; };
+    CHECK(process.date() == 878342400 + 3723 && process.localOffset() == 0);
+    CHECK(process.fileDate(tmp / "file.txt") == 878342400 && process.fileDate(tmp / "none") == 878342400);
+    const uint32_t at = process.memory().alloc(172);
+    uint32_t r = 0;
+    const uint16_t expected[8] = {1997, 11, 6, 1, 1, 2, 3, 0}; // a Saturday
+    for (const char *name : {"GetLocalTime", "GetSystemTime"}) {
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", name), {at}, r));
+        for (uint32_t i = 0; i < 8; ++i)
+            CHECK(cpu.read16(at + 2 * i) == expected[i]);
+    }
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetTimeZoneInformation"), {at}, r) && cpu.read32(at) == 0);
+    CHECK(!cpu.call(process.provided("MSVCRT.dll", "time"), {at}, r) && r == 878342400 + 3723);
+    CHECK(!cpu.call(process.provided("MSVCRT.dll", "localtime"), {at}, r) && cpu.read32(r + 8) == 1 &&
+          cpu.read32(r + 20) == 97);
+    // Without it, the host's.
+    process.fixedDate = 0;
+    CHECK(process.date() > 1'700'000'000 && process.fileDate(tmp / "file.txt") > 1'700'000'000);
+    CHECK(process.fileDate(tmp / "none") == 0);
+}
+
+// The x87 gives a negative NaN for an invalid operation, whichever
+// processor the emulator runs on, and hands on one it was given.
+static void testX87NaN() {
+    const auto run = [](std::vector<uint8_t> code, double st1, double st0) {
+        x86::Cpu cpu(8u << 20);
+        x86::Win32Process process(cpu);
+        const uint32_t at = process.memory().alloc(32);
+        code.push_back(0xc3); // ret
+        for (size_t i = 0; i < code.size(); ++i)
+            cpu.write8(at + uint32_t(i), code[i]);
+        cpu.fpuPush(st1);
+        cpu.fpuPush(st0);
+        uint32_t r = 0;
+        CHECK(!cpu.call(at, {}, r));
+        return cpu.fpuPop();
+    };
+    const double inf = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto invalid = [](double v) { return std::isnan(v) && std::signbit(v); };
+    CHECK(invalid(run({0xde, 0xf9}, 0, 0)));      // fdivp: 0 / 0
+    CHECK(invalid(run({0xde, 0xc9}, inf, 0)));    // fmulp
+    CHECK(invalid(run({0xde, 0xc1}, inf, -inf))); // faddp
+    CHECK(invalid(run({0xd9, 0xfa}, 0, -1)));     // fsqrt
+    CHECK(invalid(run({0xd9, 0xfe}, 0, inf)));    // fsin
+    CHECK(invalid(run({0xd9, 0xf1}, 1, -1)));     // fyl2x
+    const double given = run({0xde, 0xc1}, 1, nan);
+    CHECK(std::isnan(given) && !std::signbit(given));
+    // fscale by more than an int holds.
+    CHECK(run({0xd9, 0xfd}, 1e30, 1) == inf && run({0xd9, 0xfd}, -1e30, 1) == 0);
 }
 
 // Reluva's MSVCP60.dll, called as the games call it: strings in Visual C++
@@ -1706,10 +1771,19 @@ static void testDirectX() {
         CHECK(call(device, 10, {0, 0, 3, 0xff202020u, bits(1.0f), 0}) == 0);
         uint32_t seed = 7;
         auto next = [&] { return (seed = seed * 1103515245u + 12345u) >> 8; };
+        auto randomVertices = [&] {
+            for (uint32_t i = 0; i < 3; ++i) {
+                const float v = float(next() % 300) / 100;
+                const float u = float(next() % 300) / 100;
+                const uint32_t colour = next() | 0x40000000u;
+                const float z = float(next() % 1000) / 1000;
+                const float y = float(next() % 700) / 10 - 11;
+                const float x = float(next() % 900) / 10 - 13;
+                vertex(i, x, y, z, colour, u, v);
+            }
+        };
         for (int t = 0; t < 30; ++t) {
-            for (uint32_t i = 0; i < 3; ++i)
-                vertex(i, float(next() % 900) / 10 - 13, float(next() % 700) / 10 - 11, float(next() % 1000) / 1000,
-                       next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
+            randomVertices();
             CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
         }
         // Between draws, a fill and a copy keyed by a colour (the texture's
@@ -1729,9 +1803,7 @@ static void testDirectX() {
         setRect(40, 30, 42, 32);
         CHECK(call(back, 5, {rect, texture, 0, 0x10000, fx}) == 0); // Blt: KEYSRCOVERRIDE
         for (int t = 0; t < 5; ++t) {
-            for (uint32_t i = 0; i < 3; ++i)
-                vertex(i, float(next() % 900) / 10 - 13, float(next() % 700) / 10 - 11, float(next() % 1000) / 1000,
-                       next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
+            randomVertices();
             CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
         }
         CHECK(call(back, 25, {0, desc, 1, 0}) == 0); // Lock
@@ -1744,6 +1816,20 @@ static void testDirectX() {
     const std::vector<uint8_t> one = scene(x86::DirectX::DrawThreads::kOne);
     CHECK(scene(x86::DirectX::DrawThreads::kAlways) == one);
     CHECK(std::adjacent_find(one.begin(), one.end(), std::not_equal_to<>()) != one.end()); // something was drawn
+    // The same on every processor: four pixels at once with SSE2, else one
+    // at a time. Then unfiltered, and see-through.
+    auto drawnAs = [](const std::vector<uint8_t> &image, const char *expected) {
+        const std::string hash = test::Hash().bytes(image).hex();
+        if (hash != expected)
+            test::fail("the triangles' picture is " + hash + ", not " + expected);
+    };
+    drawnAs(one, "beb40e14b84fbed1");
+    CHECK(call(device, 37, {0, 16, 1}) == 0); // MAGFILTER: point
+    drawnAs(scene(x86::DirectX::DrawThreads::kOne), "307908265e479c27");
+    CHECK(call(device, 37, {0, 5, 0}) == 0); // ALPHAARG1: the corners', so blended
+    drawnAs(scene(x86::DirectX::DrawThreads::kOne), "5b701c7ef7109522");
+    CHECK(call(device, 37, {0, 5, 2}) == 0);
+    CHECK(call(device, 37, {0, 16, 2}) == 0);
     // On the GPU (where there's one: else on one thread), the same but for
     // a little rounding: the values' planes are worked out at each pixel,
     // not stepped along the row. 565 pixels, each channel a step at most.
@@ -2028,7 +2114,7 @@ static void testSound3d() {
     s.position[0] = 0.5f;
     s.position[2] = std::sqrt(0.75f);
     r = spatialize(listener, s);
-    CHECK(near(r.right, 1) && near(r.left, std::pow(10.0, -0.5)));
+    CHECK(near(r.right, 1) && near(r.left, maths::pow(10.0, -0.5)));
     // The listener turned to face +x: a source at +x is ahead; one at +z is
     // now to its left.
     listener.front[0] = 1;
@@ -2046,9 +2132,9 @@ static void testSound3d() {
     s.position[0] = -1;
     s.position[2] = 0;
     r = spatialize(listener, s);
-    CHECK(near(r.behind, 1) && near(r.left, std::pow(10.0, -0.15)) && near(r.right, r.left));
+    CHECK(near(r.behind, 1) && near(r.left, maths::pow(10.0, -0.15)) && near(r.right, r.left));
     CHECK(near(rearCutoff(r.behind), 4000) && near(rearCutoff(0), 20000) && near(rearGain(0), 1));
-    CHECK(near(lowPassCoefficient(4000, 44100), 1 - std::exp(-2 * 3.14159265358979 * 4000 / 44100)));
+    CHECK(near(lowPassCoefficient(4000, 44100), 1 - maths::exp(-2 * 3.14159265358979 * 4000 / 44100)));
     // Head-relative: the position is the listener's own, whichever way it
     // faces; disabled: as it is, wherever.
     s.mode = 1;
@@ -3835,6 +3921,8 @@ static const test::Suite
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
+               {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
+               {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
                {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
                {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},

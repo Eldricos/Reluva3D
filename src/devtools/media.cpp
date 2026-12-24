@@ -10,6 +10,7 @@
 #include "audio/wav.h"
 #include "common/bytes.h"
 #include "common/cue.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "video/avi.h"
@@ -36,6 +37,7 @@
 namespace {
 
 using namespace reluva::tool;
+namespace maths = reluva::maths;
 
 // An AVI's streams, and its video decoded from start to end, timed; the
 // frames asked for written as frame_NNNN.tga.
@@ -298,7 +300,7 @@ int cmdCueRip(int argc, char **argv) {
         }
         ++written;
     }
-    std::printf("%d audio track(s) written to %s\n", written, dir.string().c_str());
+    std::printf("%d audio track(s) written to %s\n", written, dir.generic_string().c_str());
     return 0;
 }
 
@@ -363,7 +365,7 @@ int cmdProLogic(int argc, char **argv) {
     }
     if (csv)
         std::fprintf(csv, "ms,mid_db,side_db,L_db,C_db,R_db,S_db,S_passive_db,steering,direction,rear_pct\n");
-    auto db = [](double e, size_t n) { return n ? 10 * std::log10(e / double(n) + 1e-12) : -120.0; };
+    auto db = [](double e, size_t n) { return n ? 10 * maths::log10(e / double(n) + 1e-12) : -120.0; };
     // Energy over the whole file: L, C, R, S, passive S; mid, side.
     double total[7] = {};
     size_t rearFrames = 0;
@@ -394,8 +396,8 @@ int cmdProLogic(int argc, char **argv) {
             e[5] += (l + r) * (l + r) / 2;
             e[6] += (l - r) * (l - r) / 2;
             steer += dec.steering();
-            dirX += dec.steering() * std::cos(dec.direction() * 3.14159265358979 / 90);
-            dirY += dec.steering() * std::sin(dec.direction() * 3.14159265358979 / 90);
+            dirX += dec.steering() * maths::cos(dec.direction() * 3.14159265358979 / 90);
+            dirY += dec.steering() * maths::sin(dec.direction() * 3.14159265358979 / 90);
             if (dec.steering() > 0.5) {
                 ++steeredFrames;
                 if (std::fabs(dec.direction() - 135) < 22.5) {
@@ -412,7 +414,7 @@ int cmdProLogic(int argc, char **argv) {
         ++windows;
         const double ms = double(start) * 1000 / in.rate;
         const double rearPct = 100.0 * double(rear) / double(n);
-        double direction = std::atan2(dirY, dirX) * 90 / 3.14159265358979;
+        double direction = maths::atan2(dirY, dirX) * 90 / 3.14159265358979;
         if (direction < 0)
             direction += 180;
         if (!quiet)
@@ -427,7 +429,7 @@ int cmdProLogic(int argc, char **argv) {
     if (csv)
         std::fclose(csv);
     const double front = total[0] + total[1] + total[2];
-    auto rel = [](double a, double b) { return 10 * std::log10((a + 1e-20) / (b + 1e-20)); };
+    auto rel = [](double a, double b) { return 10 * maths::log10((a + 1e-20) / (b + 1e-20)); };
     std::printf("%s: %.1f s at %d Hz, %s decode, surround delay %.0f ms\n", argv[2], double(frames) / in.rate, in.rate,
                 options.active ? "active" : "passive", options.surroundDelayMs);
     std::printf("side/mid %.1f dB; surround/front %.1f dB (passive %.1f dB); C/(L+R) %.1f dB\n",

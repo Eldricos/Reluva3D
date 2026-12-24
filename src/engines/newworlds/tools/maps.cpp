@@ -771,7 +771,7 @@ int cmdGmfFit(int argc, char **argv) {
                 sidesSeen = std::max(sidesSeen, seen);
                 scores.push_back({seen ? double(met) / seen : 0, g});
             }
-            std::sort(scores.begin(), scores.end(), [](auto &x, auto &y) { return x.first > y.first; });
+            std::stable_sort(scores.begin(), scores.end(), [](auto &x, auto &y) { return x.first > y.first; });
             if (table) {
                 // -t: every candidate, for analysis: map number uses sides model score
                 for (const auto &[sc, g] : scores)

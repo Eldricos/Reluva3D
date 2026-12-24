@@ -8,6 +8,7 @@
 // The host keeps the clock, says when it's over, and runs the gold. See
 // docs/engines/age/games/mm2/systems/multiplayer.md.
 
+#include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
 #include "audio/decode.h"
@@ -46,7 +47,7 @@ std::string clockText(float seconds) {
 
 float yawTowards(const Vec3 &from, const Vec3 &to) {
     const Vec3 d = to - from;
-    return std::fabs(d[0]) + std::fabs(d[2]) > 1e-3f ? std::atan2(-d[0], -d[2]) : 0;
+    return std::fabs(d[0]) + std::fabs(d[2]) > 1e-3f ? maths::atan2(-d[0], -d[2]) : 0;
 }
 
 } // namespace
@@ -135,7 +136,8 @@ void RaceScreen::startNetGame() {
     _unloadable.clear();
     _progress.clear();
     std::vector<NetPlayer> players = session->players();
-    std::sort(players.begin(), players.end(), [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
+    std::stable_sort(players.begin(), players.end(),
+                     [](const NetPlayer &a, const NetPlayer &b) { return a.id < b.id; });
     std::map<uint8_t, int> bySide; // how many already at each base
     auto startOf = [&](const NetPlayer &p, size_t slot, float &yaw) {
         if (racing && !_race.waypoints.empty()) {

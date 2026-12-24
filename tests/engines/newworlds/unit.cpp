@@ -4,6 +4,7 @@
 // Tests for the New Worlds .cat reader against archives built here, following
 // docs/engines/newworlds/cat.md, so no game data is needed.
 
+#include "common/maths.h"
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
 
@@ -1008,7 +1009,8 @@ void testWorld() {
     const Unit &ua = *w.unit(a);
     const Unit &ub = *w.unit(b);
     CHECK(!ua.moving() && !ub.moving());
-    CHECK(std::hypot(ua.x - 3.5f * kTile, ua.y - 5.5f * kTile) < 2000 && std::hypot(ua.x - ub.x, ua.y - ub.y) > 500);
+    CHECK(maths::hypot(ua.x - 3.5f * kTile, ua.y - 5.5f * kTile) < 2000 &&
+          maths::hypot(ua.x - ub.x, ua.y - ub.y) > 500);
     float gx = 0;
     float gy = 0;
     CHECK(w.groupCentre(1, gx, gy) && std::fabs(gx - 3.5f * kTile) < 1500 && !w.groupCentre(3, gx, gy));

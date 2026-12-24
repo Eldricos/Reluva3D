@@ -54,6 +54,10 @@ Laid out as `src/common/` is, a page per component:
   [Apple Video](common/video/rpza.md) and
   [Apple Animation](common/video/qtrle.md); and pictures:
   [Macintosh ones](common/video/pict.md) and [TIFF](common/video/tiff.md).
+- **[maths.md](common/maths.md):** the maths functions, the same to the
+  last bit on every system, and what can still differ between them.
+- **[random.md](common/random.md):** random numbers, the same from one seed
+  on every system.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.

@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/model_pose.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/cat_archive.h"
 
 #include <algorithm>
@@ -205,12 +206,12 @@ bool hasTurret(const MdlModel &mdl) {
 
 Pose turretPose(const GeoModel &geo, const MdlModel &mdl, float yaw, float pitch) {
     Pose pose(geo.parts.size());
-    const float c = std::cos(yaw);
-    const float s = std::sin(yaw);
+    const float c = maths::cos(yaw);
+    const float s = maths::sin(yaw);
     const float rz[9] = {c, -s, 0, s, c, 0, 0, 0, 1};
     // Up for a gun along −y: a turn about x by −pitch.
-    const float cp = std::cos(-pitch);
-    const float sp = std::sin(-pitch);
+    const float cp = maths::cos(-pitch);
+    const float sp = maths::sin(-pitch);
     const float rx[9] = {1, 0, 0, 0, cp, -sp, 0, sp, cp};
     for (size_t pi = 0; pi < geo.parts.size(); ++pi) {
         const uint32_t node = geo.parts[pi].node;

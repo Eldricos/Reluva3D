@@ -91,7 +91,7 @@ bool matchesFilter(const Config &config, const std::string &target, const Filter
 
 void sortTargets(std::vector<std::string> &targets, const Config &config, const std::map<std::string, Cells> &cells,
                  const std::map<std::string, uint64_t> &installSizes, const SortOrder &order) {
-    std::sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
+    std::stable_sort(targets.begin(), targets.end(), [&](const std::string &a, const std::string &b) {
         if (order.favouritesFirst && isFavourite(config, a) != isFavourite(config, b))
             return isFavourite(config, a);
         const auto &av = cells.at(a)[order.column];

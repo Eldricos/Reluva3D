@@ -3,6 +3,7 @@
 
 // Characters: the animator and the actor.
 
+#include "common/maths.h"
 #include "tests/engines/awe/fixtures.h"
 
 #include <filesystem>
@@ -37,7 +38,7 @@ std::shared_ptr<Animation> testTurn(float degrees, float seconds, std::map<std::
         AnimationTrack t;
         t.bone = bone;
         t.orientation.knots = {0};
-        t.orientation.controls = {0, 0, std::sin(h), std::cos(h)};
+        t.orientation.controls = {0, 0, maths::sin(h), maths::cos(h)};
         a->tracks.push_back(t);
     }
     return a;
@@ -48,8 +49,8 @@ float boneTurn(const Pose &p, size_t bone) {
     const Mat4 &w = p.world[bone];
     float parent = 0;
     if (bone > 0)
-        parent = std::atan2(p.world[bone - 1][1], p.world[bone - 1][0]);
-    return std::remainder(std::atan2(w[1], w[0]) - parent, 6.2831853f) * 57.29578f;
+        parent = maths::atan2(p.world[bone - 1][1], p.world[bone - 1][0]);
+    return std::remainder(maths::atan2(w[1], w[0]) - parent, 6.2831853f) * 57.29578f;
 }
 
 void testAnimator() {
@@ -138,7 +139,7 @@ void testAnimator() {
     AnimationTrack jt;
     jt.bone = "Jaw_Bones_Master";
     jt.orientation.knots = {0};
-    jt.orientation.controls = {0, 0, std::sin(0.35f), std::cos(0.35f)};
+    jt.orientation.controls = {0, 0, maths::sin(0.35f), maths::cos(0.35f)};
     jaw->tracks.push_back(jt);
     Animator talking(m);
     talking.play("idle1", idle, Animator::kBody, true, 0, 0);
@@ -189,7 +190,7 @@ void testAnimator() {
     turning.setCarry(aside, 180);
     turning.update(0.5f);
     turning.pose(p);
-    CHECK(std::hypot(p.world[0][12], p.world[0][13]) < 0.5f && std::abs(boneTurn(p, 0)) < 1.0f);
+    CHECK(maths::hypot(p.world[0][12], p.world[0][13]) < 0.5f && std::abs(boneTurn(p, 0)) < 1.0f);
 }
 
 void testActor() {

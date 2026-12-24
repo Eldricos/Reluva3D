@@ -1883,8 +1883,9 @@ std::vector<std::string> expansionFileList(const SearchSet &files, std::string_v
                     key.compare(key.size() - ext.size(), ext.size(), ext) == 0)
                     names.push_back(n.substr(base.size() + 1));
             }
-            std::sort(names.begin(), names.end(),
-                      [](const std::string &a, const std::string &b) { return reluva::fs::windowsNameLess(a, b); });
+            std::stable_sort(names.begin(), names.end(), [](const std::string &a, const std::string &b) {
+                return reluva::fs::windowsNameLess(a, b);
+            });
             for (const std::string &n : names)
                 add(n);
             continue;

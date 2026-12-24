@@ -24,7 +24,7 @@ std::vector<stdfs::path> subfolders(const stdfs::path &dir) {
     for (const auto &e : stdfs::directory_iterator(dir, ec))
         if (e.is_directory(ec))
             out.push_back(e.path());
-    std::sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
+    std::stable_sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     return out;
@@ -179,8 +179,8 @@ std::vector<CutScene> findCutScenes(const GameFolders &folders) {
             if (const std::string ext = fs::toLower(e.path().extension().string());
                 e.is_regular_file(ec) && (ext == ".smk" || ext == ".san"))
                 found.push_back({e.path().filename().string(), i + 1, e.path()});
-        std::sort(found.begin(), found.end(),
-                  [](const CutScene &a, const CutScene &b) { return fs::windowsNameLess(a.name, b.name); });
+        std::stable_sort(found.begin(), found.end(),
+                         [](const CutScene &a, const CutScene &b) { return fs::windowsNameLess(a.name, b.name); });
         out.insert(out.end(), found.begin(), found.end());
     }
     return out;

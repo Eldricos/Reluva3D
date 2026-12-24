@@ -42,8 +42,9 @@ import of the game, or the install and both CDs side by side), steps
 
 The records (`tests/engines/stgenerations/data/gamedata/english/`) were
 made on Linux from an import of the 2 CD English release. They hold only
-checksums, counts and summary lines. The play steps run the game's code,
-3D included: their records may differ in the last bits on other systems
+checksums, counts and summary lines. The play steps' were made before
+Reluva gave the same results on every system, so they may differ on
+another until they're made again
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)); keep a baseline
 of your own there.
 

@@ -3,6 +3,8 @@
 
 #include "engines/newworlds/world.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <queue>
@@ -130,7 +132,7 @@ std::vector<std::pair<float, float>> World::findPath(float x0, float y0, float x
     // all open), so units don't zigzag tile by tile.
     std::vector<std::pair<float, float>> out;
     auto clear = [&](std::pair<float, float> a, std::pair<float, float> b) {
-        const float d = std::hypot(b.first - a.first, b.second - a.second);
+        const float d = maths::hypot(b.first - a.first, b.second - a.second);
         const int n = std::max(1, int(d / (kTile / 4)));
         int px = tileOf(a.first);
         int py = tileOf(a.second);
@@ -253,9 +255,9 @@ bool World::advance(double seconds) {
             const auto [tx, ty] = u.path.front();
             const float dx = tx - u.x;
             const float dy = ty - u.y;
-            const float d = std::hypot(dx, dy);
+            const float d = maths::hypot(dx, dy);
             if (d > 1)
-                u.heading = std::atan2(dy, dx);
+                u.heading = maths::atan2(dy, dx);
             if (d <= left) {
                 u.x = tx, u.y = ty;
                 left -= d;

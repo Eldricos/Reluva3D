@@ -6,6 +6,7 @@
 // and a summary of its lumps and entities, drawn line by line on the 2D
 // screen rather than by the GPU renderer (the World page's).
 
+#include "common/maths.h"
 #include "engines/idtech3/formats/entities.h"
 #include "engines/idtech3/pages/map_viewer.h"
 
@@ -184,14 +185,14 @@ void MapViewer::handleEvent(const Event &ev) {
         _lastY = ev.mouseY;
         _dirty = true;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance = std::max(16.0f, _distance * std::pow(0.9f, float(ev.wheelY)));
+        _distance = std::max(16.0f, _distance * maths::pow(0.9f, float(ev.wheelY)));
         _dirty = true;
     } else if (ev.type == EventType::kKeyDown) {
         const bool shift = ev.mods & keymod::kShift;
         // Moves along the ground, relative to where the camera looks.
         const float step = _distance * 0.05f;
-        const Vec3 fwd{-std::cos(_yaw), -std::sin(_yaw), 0};
-        const Vec3 side{std::sin(_yaw), -std::cos(_yaw), 0};
+        const Vec3 fwd{-maths::cos(_yaw), -maths::sin(_yaw), 0};
+        const Vec3 side{maths::sin(_yaw), -maths::cos(_yaw), 0};
         auto move = [&](const Vec3 &dir, float amount) {
             for (int i = 0; i < 3; ++i)
                 _target[size_t(i)] += dir[size_t(i)] * amount;
@@ -254,7 +255,7 @@ void MapViewer::render() {
 
     Surface &s = _ctx.screen;
     // Z is up in id Tech 3 maps.
-    const Vec3 offset{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
+    const Vec3 offset{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch)};
     for (int i = 0; i < 3; ++i)
         _cam.pos[size_t(i)] = _target[size_t(i)] + offset[size_t(i)] * _distance;
     _cam.forward = normalize(sub(_target, _cam.pos));

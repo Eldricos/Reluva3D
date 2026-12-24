@@ -4,6 +4,7 @@
 #include "engines/idtech3/render/model_cache.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -21,12 +22,12 @@ std::array<Vec3, 3> anglesToAxes(const Vec3 &angles) {
     const float p = angles[0] * kPi / 180;
     const float y = angles[1] * kPi / 180;
     const float r = angles[2] * kPi / 180;
-    const float sp = std::sin(p);
-    const float cp = std::cos(p);
-    const float sy = std::sin(y);
-    const float cy = std::cos(y);
-    const float sr = std::sin(r);
-    const float cr = std::cos(r);
+    const float sp = maths::sin(p);
+    const float cp = maths::cos(p);
+    const float sy = maths::sin(y);
+    const float cy = maths::cos(y);
+    const float sr = maths::sin(r);
+    const float cr = maths::cos(r);
     const Vec3 forward{cp * cy, cp * sy, -sp};
     const Vec3 right{-sr * sp * cy + cr * sy, -sr * sp * sy - cr * cy, -sr * cp};
     const Vec3 up{cr * sp * cy + sr * sy, cr * sp * sy - sr * cy, cr * cp};

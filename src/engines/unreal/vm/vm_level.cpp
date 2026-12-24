@@ -3,6 +3,7 @@
 
 #include "engines/unreal/vm/vm_level.h"
 
+#include "common/random.h"
 #include "engines/unreal/formats/game_save.h"
 
 #include "engines/unreal/formats/mesh.h"
@@ -676,7 +677,7 @@ bool ScriptLevel::sleeping(VmObject *a) {
         *stasis = Value::boolValue(false);
         return false;
     }
-    if (elapsed <= 6 + std::uniform_real_distribution<float>(0, 1)(_sleepRandom))
+    if (elapsed <= 6 + random::unit(_sleepRandom))
         return true;
     if (mayShutDown(a, now, zone)) {
         *drawn = Value::floatValue(now - 5);

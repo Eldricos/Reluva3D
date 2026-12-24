@@ -81,12 +81,12 @@ int cmdClueExtract(int argc, char **argv) {
         std::ofstream f(dir / (e.name + ".tga"), std::ios::binary);
         f.write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
         if (!f) {
-            std::fprintf(stderr, "cannot write %s\n", (dir / (e.name + ".tga")).string().c_str());
+            std::fprintf(stderr, "cannot write %s\n", (dir / (e.name + ".tga")).generic_string().c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("%d image(s) written to %s, %d failed\n", written, dir.string().c_str(), failed);
+    std::printf("%d image(s) written to %s, %d failed\n", written, dir.generic_string().c_str(), failed);
     return failed ? 1 : 0;
 }
 

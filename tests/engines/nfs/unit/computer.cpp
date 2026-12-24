@@ -7,6 +7,7 @@
 //
 //   reluva-tests nfs.unit.computer
 
+#include "common/maths.h"
 #include "tests/engines/nfs/fixtures.h"
 
 #include <algorithm>
@@ -131,11 +132,11 @@ void testComputerAir() {
         AiCar a = make(0, {0, 0, 20});
         a.airTicks = 0;
         AiCar b = a;
-        b.gravityUp = {0, std::cos(0.01f), std::sin(0.01f)};
+        b.gravityUp = {0, maths::cos(0.01f), maths::sin(0.01f)};
         b.gravityUpSet = true;
         aiSteerStep(a, col, 2);
         aiSteerStep(b, col, 2);
-        CHECK(std::fabs((b.vel[2] - a.vel[2]) - (-0.30656251f * std::cos(0.01f) * std::sin(0.01f))) < 2e-5f);
+        CHECK(std::fabs((b.vel[2] - a.vel[2]) - (-0.30656251f * maths::cos(0.01f) * maths::sin(0.01f))) < 2e-5f);
         CHECK(b.gravityUpSet && b.gravityUp == b.roadUp && a.gravityUpSet);
     }
     // aiSetFrame: any forward and up come back from the yaw, roll and pitch.
@@ -180,8 +181,8 @@ void testComputerAir() {
         aiTiltedAxes(col, c, f1, r1, u1);
         const float a = 0.5f * 2 * 3.14159265f / 32;
         auto turnX = [&](const std::array<float, 3> &v) {
-            return std::array<float, 3>{v[0], v[1] * std::cos(a) - v[2] * std::sin(a),
-                                        v[1] * std::sin(a) + v[2] * std::cos(a)};
+            return std::array<float, 3>{v[0], v[1] * maths::cos(a) - v[2] * maths::sin(a),
+                                        v[1] * maths::sin(a) + v[2] * maths::cos(a)};
         };
         const std::array<float, 3> fw = turnX(f0);
         const std::array<float, 3> up = turnX(u0);
@@ -960,17 +961,17 @@ void testCarHits() {
         m.along = 0.5f;
         CHECK(aiMeasuredSide(road, m) == 3); // the slice's right
         const float a = 2 * 3.14159265f / 180;
-        m.roadRight = {std::cos(a), 0, -std::sin(a)};
+        m.roadRight = {maths::cos(a), 0, -maths::sin(a)};
         m.roadRightSet = true;
-        const float want = 3 * std::cos(a) - 0.5f * 4 * std::sin(a);
+        const float want = 3 * maths::cos(a) - 0.5f * 4 * maths::sin(a);
         CHECK(std::fabs(aiMeasuredSide(road, m) - want) < 1e-5f);
         CHECK(std::fabs(aiLateralFor(road, m, want) - 3) < 1e-5f);
         // On the next slice's polygons (+0x1C 21, aiSlice) it is measured
         // from that slice's point.
         CHECK(aiSlice(m) == 20);
         m.roadSlice = 21;
-        CHECK(aiSlice(m) == 21 && std::fabs(aiMeasuredSide(road, m) - (want + 4 * std::sin(a))) < 1e-5f);
-        CHECK(std::fabs(aiLateralFor(road, m, want + 4 * std::sin(a)) - 3) < 1e-5f);
+        CHECK(aiSlice(m) == 21 && std::fabs(aiMeasuredSide(road, m) - (want + 4 * maths::sin(a))) < 1e-5f);
+        CHECK(std::fabs(aiLateralFor(road, m, want + 4 * maths::sin(a)) - 3) < 1e-5f);
     }
     // Measured from the body's centre (0x4a2bc0 takes +0x98), which sits
     // with the box's lowest corner on the road polygon's plane (0x4a0440,
@@ -984,12 +985,12 @@ void testCarHits() {
         m.halfWidth = 1;
         m.halfHeight = 0.5f;
         m.halfLength = 2;
-        m.roadRight = {std::cos(b), std::sin(b), 0};
-        m.roadUp = {-std::sin(b), std::cos(b), 0};
+        m.roadRight = {maths::cos(b), maths::sin(b), 0};
+        m.roadUp = {-maths::sin(b), maths::cos(b), 0};
         m.roadPoint = road.road[20].position;
         m.roadRightSet = m.roadUpSet = true;
         // The body level, along the slice: its reach along the polygon's up.
-        const float reach = std::sin(b) * m.halfWidth + std::cos(b) * m.halfHeight;
+        const float reach = maths::sin(b) * m.halfWidth + maths::cos(b) * m.halfHeight;
         std::array<float, 3> centre{};
         for (size_t k = 0; k < 3; ++k)
             centre[k] = m.roadPoint[k] + 3 * m.roadRight[k] + reach * m.roadUp[k];
@@ -999,7 +1000,8 @@ void testCarHits() {
         CHECK(std::fabs(aiMeasuredSide(road, m) - 3) < 1e-4f);
         CHECK(std::fabs(aiLateralFor(road, m, 3) - m.lateral) < 1e-4f);
         m.roadUpSet = false; // without it, the place's own: 10 cm short
-        CHECK(std::fabs(aiMeasuredSide(road, m) - m.lateral * std::cos(b)) < 1e-4f && aiMeasuredSide(road, m) < 2.91f);
+        CHECK(std::fabs(aiMeasuredSide(road, m) - m.lateral * maths::cos(b)) < 1e-4f &&
+              aiMeasuredSide(road, m) < 2.91f);
     }
     // car_on_road's velocity step (aiContactVelocity): through the rows and
     // back. Unit rows only drop the part into the road (under 0.5 m/s);
@@ -1021,10 +1023,10 @@ void testCarHits() {
         // come back as unit rows, so the rebuild through them keeps the
         // speed.
         const float a = 2 * 3.14159265f / 180;
-        const std::array<float, 9> tipped{1, 0, 0, 0, std::cos(a), std::sin(a), 0, -std::sin(a), std::cos(a)};
+        const std::array<float, 9> tipped{1, 0, 0, 0, maths::cos(a), maths::sin(a), 0, -maths::sin(a), maths::cos(a)};
         const auto h = aiHalfTurn(unit, tipped);
-        CHECK(std::fabs(h[5] - std::sin(a / 2)) < 1e-5f && std::fabs(h[4] - std::cos(a / 2)) < 1e-5f &&
-              std::fabs(h[7] + std::sin(a / 2)) < 1e-5f);
+        CHECK(std::fabs(h[5] - maths::sin(a / 2)) < 1e-5f && std::fabs(h[4] - maths::cos(a / 2)) < 1e-5f &&
+              std::fabs(h[7] + maths::sin(a / 2)) < 1e-5f);
         const auto same = aiHalfTurn(fixed, fixed);
         CHECK(std::fabs(aiContactVelocity(v, same)[2] - 20) < 2e-4f);
     }
@@ -1083,7 +1085,7 @@ void testCarHits() {
         m.heading = 3.14159265f / 2;
         CHECK(std::fabs(aiCarExtent(road, m) - 2.4f) < 1e-5f);
         m.heading = 3.14159265f / 6;
-        CHECK(std::fabs(aiCarExtent(road, m) - (1.2f * std::cos(m.heading) + 2.4f * 0.5f)) < 1e-5f);
+        CHECK(std::fabs(aiCarExtent(road, m) - (1.2f * maths::cos(m.heading) + 2.4f * 0.5f)) < 1e-5f);
         // The race task (0x42ce70) writes it, +0x7B8 and +0x638 for every
         // car on the even steps only.
         m.sideKept = true;
@@ -1133,7 +1135,7 @@ void testCarHits() {
             c->roadRightSet = true;
         }
         const float t = 10 * 3.14159265f / 180;
-        b.roadRight = {std::cos(t), 0, -std::sin(t)};
+        b.roadRight = {maths::cos(t), 0, -maths::sin(t)};
         AiCarData d;
         d.accel.fill(0);
         std::vector<uint8_t> flat(100, 30);
@@ -1145,7 +1147,7 @@ void testCarHits() {
         aiStep(va, 0, road, flat, d, 2, 1, false, AiPhase::kMove);
         aiStep(vb, 0, road, flat, d, 2, 1, false, AiPhase::kMove);
         CHECK(va[0].steer == AiCar::kRails && vb[0].steer == AiCar::kRails && va[0].sideSpeed > 0);
-        CHECK(std::fabs(vb[0].sideSpeed - va[0].sideSpeed * std::cos(t)) < 1e-4f);
+        CHECK(std::fabs(vb[0].sideSpeed - va[0].sideSpeed * maths::cos(t)) < 1e-4f);
     }
     // Put back on the road (0x429100): 5 slices on, at the slice's point,
     // still, a ghost to the hits for 64 ticks; with a car there the next
@@ -1885,8 +1887,8 @@ void testCopCalls() {
     TrackCollision bent = straightRoad(60);
     for (size_t i = 30; i < bent.road.size(); ++i) {
         const float a = 0.05f * static_cast<float>(i - 29);
-        bent.road[i].forward = {std::sin(a), 0, std::cos(a)};
-        bent.road[i].right = {std::cos(a), 0, -std::sin(a)};
+        bent.road[i].forward = {maths::sin(a), 0, maths::cos(a)};
+        bent.road[i].right = {maths::cos(a), 0, -maths::sin(a)};
     }
     // The game keeps the velocity in the world (+0xA4, car_move 0x4a2c60):
     // on to slice 30 it is the same vector, seen along the new right.
@@ -1898,7 +1900,7 @@ void testCopCalls() {
     aiSetWorld(turn, bent, {0, 0, 30}, {0, 0, 1});
     for (int k = 1; k < 64 && turn.slice == 29; k += 2)
         aiSteerStep(turn, bent, k); // odd steps: moved only
-    CHECK(turn.slice == 30 && std::fabs(turn.sideSpeed - 30 * std::sin(-0.05f)) < 1e-3f &&
+    CHECK(turn.slice == 30 && std::fabs(turn.sideSpeed - 30 * maths::sin(-0.05f)) < 1e-3f &&
           std::fabs(turn.heading + 0.05f) < 1e-3f && aiVelocity(bent, turn)[2] == 30);
     // car_move (0x4a2c60): the place moves by the world velocity / 64 each
     // step, whatever the slices; the speed (+0x7C0, 0x42cdd0) is the
@@ -1927,8 +1929,8 @@ void testCopCalls() {
     {
         TrackCollision kink = straightRoad(60);
         for (size_t i = 31; i < kink.road.size(); ++i) {
-            kink.road[i].right = {std::cos(0.1f), 0, std::sin(0.1f)}; // turned left
-            kink.road[i].forward = {-std::sin(0.1f), 0, std::cos(0.1f)};
+            kink.road[i].right = {maths::cos(0.1f), 0, maths::sin(0.1f)}; // turned left
+            kink.road[i].forward = {-maths::sin(0.1f), 0, maths::cos(0.1f)};
         }
         AiCar m;
         m.slice = 30;
@@ -1953,7 +1955,7 @@ void testCopCalls() {
         m.slice = 20;
         m.along = 0;
         m.lateral = m.side = m.offset = 0;
-        aiSetWorld(m, col, {0, 0, 30}, {std::sin(0.002f), 0, std::cos(0.002f)});
+        aiSetWorld(m, col, {0, 0, 30}, {maths::sin(0.002f), 0, maths::cos(0.002f)});
         aiSteerStep(m, col, 0);
         CHECK(m.headingError == 0);
     }

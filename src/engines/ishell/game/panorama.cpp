@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/ishell/game/panorama.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -130,8 +131,8 @@ bool Panorama::idle(double now) {
 }
 
 Panorama::Camera::Camera(const View &view, int width, int height, const Surface &around)
-    : _middleX(width / 2.0), _middleY(height / 2.0), _ahead(_middleY / std::tan(view.fov * kRadian / 2)),
-      _sine(std::sin(view.tilt * kRadian)), _cosine(std::cos(view.tilt * kRadian)), _turn(view.pan / 360),
+    : _middleX(width / 2.0), _middleY(height / 2.0), _ahead(_middleY / maths::tan(view.fov * kRadian / 2)),
+      _sine(maths::sin(view.tilt * kRadian)), _cosine(maths::cos(view.tilt * kRadian)), _turn(view.pan / 360),
       _width(around.w), _height(around.h) {
 }
 
@@ -141,8 +142,8 @@ void Panorama::Camera::look(double x, double y, double &column, double &row) con
     const double up = _middleY - y;
     const double height = up * _cosine + _ahead * _sine;
     const double depth = _ahead * _cosine - up * _sine;
-    const double angle = std::atan2(right, depth) / (2 * std::numbers::pi) - _turn;
-    column = _width / 2.0 - height / std::hypot(right, depth) * _height / (2 * std::numbers::pi);
+    const double angle = maths::atan2(right, depth) / (2 * std::numbers::pi) - _turn;
+    column = _width / 2.0 - height / maths::hypot(right, depth) * _height / (2 * std::numbers::pi);
     row = (1 - (angle - std::floor(angle))) * _height;
 }
 
@@ -238,16 +239,16 @@ bool Panorama::viewOf(int hotSpot, View &out) const {
         for (int x = 0; x < _hotSpots.w; x++)
             if (_hotSpots.row(y)[x] == hotSpot) {
                 const double turn = (y + 0.5) / _hotSpots.h * 2 * std::numbers::pi;
-                sine += std::sin(turn);
-                cosine += std::cos(turn);
+                sine += maths::sin(turn);
+                cosine += maths::cos(turn);
                 columns += x + 0.5;
                 count++;
             }
     if (!count)
         return false;
     const double radius = _hotSpots.h / (2 * std::numbers::pi);
-    out = {wrapped(std::atan2(sine, cosine) / kRadian),
-           std::atan((_hotSpots.w / 2.0 - columns / count) / radius) / kRadian, _view.fov};
+    out = {wrapped(maths::atan2(sine, cosine) / kRadian),
+           maths::atan((_hotSpots.w / 2.0 - columns / count) / radius) / kRadian, _view.fov};
     return true;
 }
 

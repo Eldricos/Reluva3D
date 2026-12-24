@@ -7,6 +7,7 @@
 // switches between the system's pointer and a cursor of the game's own
 // (System::setMouseCursor).
 
+#include "common/maths.h"
 #include "common/save_replace.h"
 #include "engines/testbed/diagnostics.h"
 #include "graphics/cursor.h"
@@ -51,7 +52,7 @@ public:
             for (int i = 0; i < frames; ++i) {
                 int16_t s = 0;
                 if (on) {
-                    s = static_cast<int16_t>(std::sin(_phase) * 6000);
+                    s = static_cast<int16_t>(maths::sin(_phase) * 6000);
                     _phase += 2 * kPi * 440.0 / rate;
                     if (_phase > 2 * kPi)
                         _phase -= 2 * kPi;
@@ -370,8 +371,8 @@ private:
             for (int y = 0; y < kHeight; ++y) {
                 uint8_t *row = _plasma.row(y);
                 for (int x = 0; x < kWidth; ++x) {
-                    double v = std::sin(x / 16.0) + std::sin(y / 8.0) + std::sin((x + y) / 16.0) +
-                               std::sin(std::hypot(x - 160, y - 100) / 8.0);
+                    double v = maths::sin(x / 16.0) + maths::sin(y / 8.0) + maths::sin((x + y) / 16.0) +
+                               maths::sin(maths::hypot(x - 160, y - 100) / 8.0);
                     row[x] = static_cast<uint8_t>((v + 4) / 8 * 254);
                 }
             }
@@ -382,9 +383,9 @@ private:
         const double shift = t / 1000.0;
         for (int i = 0; i < 255; ++i) {
             double a = i / 254.0 * 2 * kPi + shift;
-            pal[i].r = static_cast<uint8_t>(127 + 127 * std::sin(a));
-            pal[i].g = static_cast<uint8_t>(127 + 127 * std::sin(a + 2 * kPi / 3));
-            pal[i].b = static_cast<uint8_t>(127 + 127 * std::sin(a + 4 * kPi / 3));
+            pal[i].r = static_cast<uint8_t>(127 + 127 * maths::sin(a));
+            pal[i].g = static_cast<uint8_t>(127 + 127 * maths::sin(a + 2 * kPi / 3));
+            pal[i].b = static_cast<uint8_t>(127 + 127 * maths::sin(a + 4 * kPi / 3));
         }
         pal[255] = {255, 255, 255};
         _sys.setPalette(pal, 0, 256);
