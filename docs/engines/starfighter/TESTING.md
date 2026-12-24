@@ -7,10 +7,13 @@
 | `starfighter.unit.detection` | An unknown release found by its files' names; other folders left alone |
 | `starfighter.unit.host` | A made-up program and its libraries loaded in order and in their places, and run; leaving by `exit`; the registry's values |
 | `starfighter.unit.import` | A made-up CD, its image and an install imported; a CD preferred to an install; a copy with files missing refused; another game's cabinet left alone |
-| `starfighter.unit.packfile` | A packfile's directory read, and damaged ones refused |
+| `starfighter.unit.models` | Made-up meshes, materials, animations and models, each version; damaged ones refused; a model put together and moved |
+| `starfighter.unit.packfile` | Packfiles of both versions read, from the disk and memory, and damaged ones refused |
+| `starfighter.unit.pages` | A made-up game's files found by name; every page of the data viewer drawn, and given every key |
 | `starfighter.unit.player` | Made-up programs run on the player's thread: ending, failing, paused, stopped; the registry kept between runs |
+| `starfighter.unit.texts` | Class files, missions, settings, catalogs and fonts, and damaged ones refused |
 | `starfighter.engine` | A made-up image imported, recognised and verified; starting it, and an empty folder, says why it can't run |
-| `starfighter.gamedata.*` | With the game's files: the release, every file against the release's MD5s, the three packfiles, and an import |
+| `starfighter.gamedata.*` | With the game's files: the release, every file against the release's MD5s, the three packfiles, every file in them and in `Streams` read to its end, and an import |
 
 The game-files steps take the install's folder from `RELUVA_STARFIGHTER`;
 `import` also needs `RELUVA_STARFIGHTER_CD`, the folder with the CD or its
@@ -18,8 +21,7 @@ image. They skip without them.
 
 The stand-ins the game needed are tested with the emulator
 ([windows.md](../../common/x86/windows.md#sources-and-checks)). Planned,
-with the phases of [PLAN.md](PLAN.md#phases): each format's reader, and the
-retail program run to the menus and through mission 1's start.
+with the phases of [PLAN.md](PLAN.md#phases): the retail program run to the menus and through mission 1's start.
 
 ### What the automated checks don't cover
 
@@ -38,6 +40,12 @@ None yet. For phase 3 ([PLAN.md](PLAN.md#phases)), in Reluva's window:
 - [ ] Save, quit from the game's menu, start again, load, and go on into
   mission 2.
 - [ ] Play at 1024 by 768; note whether it's smooth.
+
+In `reluva-viewer`:
+
+- [ ] Go through every page with Tab; play a sound, a line of speech and a
+  movie, and hear them.
+- [ ] Turn a model and play its animation; it's smooth.
 
 ### Running the program without a window
 
@@ -59,3 +67,4 @@ A second run with the same `-write` folder finds the save.
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | The trial outside the repository ([PLAN.md](PLAN.md#the-gate)) |
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | `reluva-tool starfighter host`: menus, a save and its reload, mission 1's start and flight, leaving ([running.md](systems/running.md#sources-and-checks)) |
 | December 2026 | English (US) 1.0 | Linux, a made-up display, no loudspeaker | Reluva itself, by scripted keys and mouse ([running.md](systems/running.md#sources-and-checks)) |
+| December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | Every file read, and pages of the data viewer drawn and looked at, by `reluva-tool starfighter read` and `page`; its own window opened on a made-up display, no keys pressed |

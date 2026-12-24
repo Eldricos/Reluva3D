@@ -57,8 +57,30 @@ controller: with one connected, the game doesn't steer by the keyboard.
 reluva-tool import <CD, image or folder> <destination>
 reluva-tool starfighter verify <game folder>
 reluva-tool starfighter pak <packfile>...
+reluva-tool starfighter read <game folder>
+reluva-tool starfighter page <game folder> <page> <out.png>
 reluva-tool starfighter host <game folder> -seconds 30 -shots <folder>
 ```
+
+### The data viewer
+
+`reluva-viewer <game folder>` shows what the game's files hold. Tab goes to
+the next page and Esc leaves; Up, Down, Page Up, Page Down, Home and End go
+through a page's list, and typing goes to a name.
+
+| Page | What it shows | Its keys |
+|---|---|---|
+| Models | Each model, with its animation | Left, Right, `[` and `]` turn it, `+` and `-` go nearer and farther, Space plays or stops, Enter is the next level of detail |
+| Pictures | Each picture | Space shows its clear parts too |
+| Fonts | Each font's letters | |
+| Sounds | Effects, music and speech, with the words said | Space plays or stops |
+| Movies | Each movie | Space plays or stops, Right goes on a second |
+| Missions | Each mission from above | Enter lists its objects, Left and Right go through the list, `+` and `-` go nearer and farther |
+| Classes | Each kind of object and weapon | Left and Right go through a long one |
+| Texts | Every text file | The same |
+
+`reluva-tool starfighter page` draws one as a picture, after given keys and
+times.
 
 ## This folder
 
@@ -69,6 +91,10 @@ reluva-tool starfighter host <game folder> -seconds 30 -shots <folder>
 | [systems/game-files.md](systems/game-files.md) | The CD's and the install's files, telling releases apart, importing |
 | [systems/running.md](systems/running.md) | How the retail program is run, its registry, how far it gets |
 | [formats/pak.md](formats/pak.md) | The packfiles, and what's in them |
+| [formats/mdl.md](formats/mdl.md), [msh.md](formats/msh.md), [mtl.md](formats/mtl.md), [ani.md](formats/ani.md) | Models: their parts, meshes, materials and animations |
+| [formats/c3po.md](formats/c3po.md) | The kinds of object and weapon |
+| [formats/wrl.md](formats/wrl.md) | Missions and computer pilots |
+| [formats/text.md](formats/text.md) | Settings, catalogs and fonts |
 | [research/](research/README.md) | Working notes: the first survey |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -84,10 +110,14 @@ In `src/engines/starfighter/`:
 | `starfighter.cpp` | The engine as the launcher sees it |
 | `detection.cpp` | Recognising, importing and verifying the game |
 | `release_files.cpp` | The English 1.0 release's files, with sizes and MD5s |
-| `formats/packfile.cpp` | The packfiles' directory |
+| `formats/packfile.cpp` | The packfiles |
+| `formats/mesh.cpp`, `formats/model.cpp`, `formats/animation.cpp`, `formats/geometry.cpp` | Readers of what a model is made of |
+| `formats/class_file.cpp`, `formats/block_text.cpp`, `formats/tables.cpp` | Readers of classes, missions and texts |
+| `game/game_data.cpp`, `game/model_set.cpp` | The game's files by name; a model put together |
+| `pages/` | The data viewer |
 | `host/player.cpp` | The program on a thread of its own, its input and frames |
 | `host/game_process.cpp`, `host/registry.cpp` | The retail program in the x86 emulator |
-| `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/host.cpp` | The `reluva-tool` commands |
+| `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/data.cpp`, `src/engines/starfighter/tools/host.cpp` | The `reluva-tool` commands |
 
 ## Tests
 

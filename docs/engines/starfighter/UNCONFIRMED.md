@@ -24,7 +24,14 @@ Reluva runs the game, but nobody has played it to the end of a mission.
   play.
 - **Eight-digit numbers in the installer's script are 32-bit registry
   values.** An install on Windows would show their kind.
-
+- **How materials look:** the second picture as a pattern mixed in by its
+  strength, the clamped edges, and the notes such as `scroll`
+  ([formats/mtl.md](formats/mtl.md)). The same model side by side in the
+  game and the viewer would show them.
+- **A `File` node's place** is used instead of the place of what it stands
+  for ([formats/mdl.md](formats/mdl.md)): seen to fit in `base.pmdl`.
+- **A weapon's two lists of settings** are its own and its shot's
+  ([formats/c3po.md](formats/c3po.md)), from the settings' names.
 - **Other releases** (other languages, the later downloads) have the same
   program, libraries and packfile names, so are found as an unknown release.
   None has been seen; a listing of one would settle it.

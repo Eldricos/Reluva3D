@@ -1,6 +1,6 @@
 # Star Wars: Starfighter: packfiles (`.pak`, `.pmdl`)
 
-> **Status:** partial · **Code:** `src/engines/starfighter/formats/packfile.cpp` · **Checked on:** English (US) 1.0, 3 `.pak` and 921 `.pmdl` files · **Confidence:** confirmed on the files unless marked
+> **Status:** decoded · **Code:** `src/engines/starfighter/formats/packfile.cpp` · **Checked on:** English (US) 1.0, 3 `.pak` and 924 `.pmdl` files · **Confidence:** confirmed on the files unless marked
 
 ## Overview
 
@@ -22,7 +22,9 @@ All numbers little-endian.
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 16 | `Europa Packfile` and a NUL |
-| 16 | 5 | `1a 00 04 00 00` in every file; a version *(inferred)* |
+| 16 | 2 | `1a 00` |
+| 18 | 2 | The version, 4 *(inferred)* |
+| 20 | 1 | 0 |
 | 21 | 4 | Where the directory is |
 | 25 | 4 | The directory's size |
 | 29 | 4 | How many files |
@@ -40,32 +42,53 @@ The files' data follows, and the directory after it.
 | 5 + n | 4 | Its size |
 | 9 + n | 4 | When it was made, in seconds since 1970 |
 
+### Version 3
+
+143 of the models are older, from 2000. Two things differ:
+
+- The header has no byte 20, so the directory's place is at 20 and the header
+  is 40 bytes.
+- Each entry has two more bytes, `ff ff`, before its time.
+
 ### What a `.pmdl` holds
 
 | Files | Count | What they are |
 |---|---|---|
-| `.msh` | 11,523 | Meshes, `MESH 2.0` in binary or 1.2 in text |
-| `.mtl` | 8,607 | Materials, text (`MATERIAL 1.3`) |
-| `.mdl` | 1,115 | The model's parts, text (`MODEL 1.6`) |
-| `.ani` | 886 | Animations |
-| `info.txt` | 778 | Not looked at |
+| `.msh` | 12,297 | Meshes ([msh.md](msh.md)) |
+| `.mtl` | 9,418 | Materials ([mtl.md](mtl.md)) |
+| `.mdl` | 1,274 | The model's parts ([mdl.md](mdl.md)) |
+| `.ani` | 980 | Animations ([ani.md](ani.md)) |
+| `info.txt` | 915 | Who made it, from what, and when |
 
-Counted in `resource.pak`'s 921 models.
+### What the `.pak` files hold
+
+| Files | Where they're described |
+|---|---|
+| `.tga` | Ordinary Targa pictures: 24 and 32 bits, grey, and with a palette, some run-length packed |
+| `.wav` | Ordinary PCM, mostly 22,050 Hz and 16 bits |
+| `.pmdl` | Here |
+| `.c3po` | [c3po.md](c3po.md) |
+| `.wrl`, `.ai` | [wrl.md](wrl.md) |
+| `.scene`, `.flt`, `.info`, `.font`, `.catalog`, and the scripts | [text.md](text.md) |
+| `sfui_pc.swf` | The menus, in Flash; no reader |
+| `icon.icon` | A memory card's icon, from the PlayStation 2 version *(inferred)*; no reader |
 
 ## In Reluva
 
-`Packfile` reads the directory, and refuses one that's damaged or names data
-past the file's end. `reluva-tool starfighter pak` lists it. The files in it
-aren't read yet: phase 4 of the [plan](../PLAN.md#phases).
+`Packfile` reads the directory, and a file of it, from the disk or from
+memory; it refuses one that's damaged or names data past its end.
+`reluva-tool starfighter pak` lists it. `GameData` finds a file by its name
+in all three and in `Streams`.
 
 ## Sources and checks
 
 - **Where the facts come from:** the bytes of the three `.pak` files.
 - **How it was checked:** a throwaway script read every directory to its end
   and took out every file; the files that start with a known mark (pictures,
-  sounds, packfiles) had it.
+  sounds, packfiles) had it. `reluva-tool starfighter read` reads every file
+  in them.
 
 ## Open questions
 
-- Bytes 16 to 20, and the eight zeros at 33.
+- Bytes 16, 17 and 20, and the eight zeros after the count.
 - Which file wins when two packfiles have the same name.

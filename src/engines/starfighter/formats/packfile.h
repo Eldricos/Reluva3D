@@ -28,11 +28,20 @@ public:
 
     /** Reads the directory; fails if it's damaged, or a file in it runs past the packfile's end. */
     Error open(const std::filesystem::path &file);
+    /** The same from a packfile in memory (a model in a .pak), which is kept. */
+    Error open(std::vector<uint8_t> data);
+    /** One of its files, whole; from the packfile on the disk, if that's where it was opened. */
+    Error read(const Entry &entry, std::vector<uint8_t> &out) const;
     /** In the directory's order. */
     const std::vector<Entry> &entries() const { return _entries; }
 
 private:
+    // The directory whose bytes these are, in a packfile of `size` bytes.
+    Error readDirectory(const std::vector<uint8_t> &directory, uint64_t size, uint32_t count, bool old);
+
     std::vector<Entry> _entries;
+    std::filesystem::path _file; // empty when it's in memory
+    std::vector<uint8_t> _data;
 };
 
 } // namespace reluva::starfighter

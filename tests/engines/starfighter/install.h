@@ -8,8 +8,10 @@
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
 
+#include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <initializer_list>
 #include <iterator>
 #include <string>
 #include <utility>
@@ -44,6 +46,47 @@ inline std::vector<uint8_t> makePackfile(const std::vector<std::pair<std::string
     std::copy(header.begin(), header.end(), out.begin() + 21);
     out.insert(out.end(), directory.begin(), directory.end());
     return out;
+}
+
+/** Writes a binary file's fields, little-endian. */
+struct Bytes {
+    std::string data;
+    Bytes &text(const std::string &s) {
+        data += s;
+        return *this;
+    }
+    Bytes &nul(const std::string &s) { return text(s).byte(0); }
+    Bytes &byte(int v) {
+        data += char(v);
+        return *this;
+    }
+    Bytes &word(int v) { return byte(v).byte(v >> 8); }
+    Bytes &dword(uint32_t v) { return word(int(v & 0xffff)).word(int(v >> 16)); }
+    Bytes &number(float v) {
+        uint32_t bits;
+        std::memcpy(&bits, &v, sizeof bits);
+        return dword(bits);
+    }
+    Bytes &numbers(std::initializer_list<float> values) {
+        for (const float v : values)
+            number(v);
+        return *this;
+    }
+    std::vector<uint8_t> bytes() const { return {data.begin(), data.end()}; }
+};
+
+/** A square one unit wide, facing up, with `material`; coloured `red` if not negative. */
+inline std::string makeMesh(const std::string &material, int red = -1) {
+    Bytes out;
+    out.text("MESH\r\n2.0\r\n").word(1).text(material + "\r\n");
+    out.word(4).numbers({0, 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0});
+    out.word(red < 0 ? 0 : 4);
+    for (int i = 0; i < 4 && red >= 0; ++i)
+        out.byte(red).byte(0).byte(0).byte(255);
+    out.word(4).numbers({0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1});
+    out.word(1).numbers({0, 0, 1, 0, 1, 1, 0, 1});
+    out.word(2).word(0).word(1).word(2).word(0).word(2).word(3);
+    return out.data;
 }
 
 /** The made-up game's files, by their paths in an install. */

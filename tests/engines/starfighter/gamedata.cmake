@@ -14,6 +14,8 @@
 #   release    what the game is (detect)
 #   files      every file checked, the speech counted (verify)
 #   packfiles  each packfile's directory (pak)
+#   contents   every file in them, and the streamed sound and movies, read
+#              to the end, with what each kind has (read)
 #   import     the game imported from its CD, an image of it or a copy
 #              (import), and every file that comes out checksummed; skipped
 #              without RELUVA_STARFIGHTER_CD, the folder that has it
@@ -44,6 +46,8 @@ elseif(STEP STREQUAL "packfiles")
     foreach(name common english resource)
         record_run(${name} "[0-9]+ files" starfighter pak "${game}/${name}.pak")
     endforeach()
+elseif(STEP STREQUAL "contents")
+    record_run(contents "0 files didn't read" starfighter read "${game_dir}")
 elseif(STEP STREQUAL "import")
     set(cd "$ENV{${GAME_ENV}_CD}")
     if(cd STREQUAL "")

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Star Wars: Starfighter's unit tests: the packfiles' directory.
+// Star Wars: Starfighter's unit tests: the packfiles.
 
 #include "engines/starfighter/formats/packfile.h"
 
@@ -20,8 +20,28 @@ void testRead(const std::filesystem::path &tmp) {
     const starfighter::Packfile::Entry &entry = pak.entries()[0];
     CHECK(entry.name == "cat\\a.catalog" && entry.size == 5 && entry.time == 1000000000);
     CHECK(std::string(bytes.begin() + entry.offset, bytes.begin() + entry.offset + entry.size) == "first");
+    std::vector<uint8_t> data;
+    CHECK(!pak.read(entry, data) && std::string(data.begin(), data.end()) == "first");
+    // The same from memory.
+    starfighter::Packfile inner;
+    CHECK(!inner.open(bytes) && inner.entries().size() == 2);
+    CHECK(!inner.read(inner.entries()[0], data) && std::string(data.begin(), data.end()) == "first");
+    CHECK(inner.open(std::vector<uint8_t>(bytes.begin(), bytes.begin() + 30)) && inner.entries().empty());
     test::writeFile(tmp / "none.pak", test::makePackfile({}));
     CHECK(!pak.open(tmp / "none.pak") && pak.entries().empty());
+}
+
+// Version 3 has no byte after the version, and two of ff before each time.
+void testOld() {
+    test::Bytes out;
+    out.nul("Europa Packfile").byte(0x1a).byte(0).word(3);
+    out.dword(45).dword(18).dword(1).dword(0).dword(0).text("first");
+    out.byte(3).nul("ab").dword(40).dword(5).word(0xffff).dword(960000000).byte(0);
+    starfighter::Packfile pak;
+    CHECK(!pak.open(out.bytes()) && pak.entries().size() == 1);
+    std::vector<uint8_t> data;
+    CHECK(pak.entries().size() == 1 && pak.entries()[0].time == 960000000 && !pak.read(pak.entries()[0], data) &&
+          std::string(data.begin(), data.end()) == "first");
 }
 
 // Damage anywhere it reads fails, however the numbers are wrong.
@@ -54,5 +74,6 @@ void testDamaged(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("starfighter.unit.packfile",
                                         {
                                             {"read", [](const std::filesystem::path &tmp) { testRead(tmp); }},
+                                            {"version 3", [](const std::filesystem::path &) { testOld(); }},
                                             {"damaged", [](const std::filesystem::path &tmp) { testDamaged(tmp); }},
                                         });

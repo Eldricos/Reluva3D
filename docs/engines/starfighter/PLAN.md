@@ -106,11 +106,14 @@ What it needed, most of it shared code of use to other games:
    its keys and buttons, come with phase 6's controls.
    *Done when* a person has flown mission 1 to its end, heard its music,
    effects and speech, saved, quit, and gone on into mission 2.
-4. **Files and the data viewer:** packfiles, pictures, text and sounds,
+4. **Files and the data viewer** (done, December 2026): packfiles, pictures, text and sounds,
    models and their animations, scenes and missions, movies; each with its
    page in `formats/`, read on every retail file. It needs nothing from
    phases 2 and 3, so it can go side by side with them.
-   *Done when* the game-files test reads every file of every kind.
+   *Done when* the game-files test reads every file of every kind. It does
+   ([TESTING.md](TESTING.md)), but for the menus' Flash file and the
+   PlayStation 2's icon, one of each, which have no reader; the game's
+   scripts are shown, not worked out.
 5. **Drawing at speed:** the emulator's GPU drawing
    ([directx.md](../../common/x86/directx.md)) tried with Direct3D 8, which
    no engine has used it with. The menus make pixel shaders, which are
