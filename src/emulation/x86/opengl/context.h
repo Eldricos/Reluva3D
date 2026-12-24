@@ -381,7 +381,9 @@ private:
         uint32_t size = 0; // words
         uint32_t used = 0;
         bool overflowed = false;
-    } _select, _feedback;
+    };
+    Told _select;
+    Told _feedback;
     uint32_t _feedbackType = 0;
     uint32_t _hits = 0;
     std::vector<uint32_t> _names;
