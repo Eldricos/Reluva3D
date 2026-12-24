@@ -2,29 +2,155 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Wars: Starfighter: the engine's MetaEngine (its name, the releases it
-// recognises, importing the game) and its Engine, which can't play the game
-// yet (docs/engines/starfighter/PLAN.md).
+// recognises, importing the game) and its Engine, which plays the game's own
+// program in the x86 emulator (docs/engines/starfighter/systems/running.md).
 
+#include "audio/mixer.h"
+#include "common/fs.h"
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/starfighter/detection.h"
+#include "engines/starfighter/host/player.h"
+
+#include <cstdio>
+#include <memory>
+#include <string>
+#include <vector>
 
 namespace reluva::starfighter {
 
 namespace {
 
-/** The game running: so far, only the reason it can't be. */
+// Reluva's settings for the game (MetaEngine::engineOptions).
+constexpr const char *kResolution = "resolution";
+constexpr const char *kJoystick = "joystick";
+
+DisplaySize displaySize(const std::map<std::string, std::string> &settings) {
+    const auto it = settings.find(kResolution);
+    DisplaySize chosen;
+    if (it != settings.end() && it->second == "800x600")
+        chosen = {800, 600};
+    else if (it != settings.end() && it->second == "1024x768")
+        chosen = {1024, 768};
+    return chosen;
+}
+
+/**
+ * The game running: its program played (Player), its frames shown, the
+ * player's input passed on, until it ends or the player leaves.
+ */
 class StarfighterEngine : public Engine {
 public:
-    explicit StarfighterEngine(const GameTarget &target) : _target(target) {}
+    StarfighterEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
         if (detectGame("", _target.path).empty())
             return Error::fail("Star Wars: Starfighter's files aren't in " + _target.path.string());
-        return Error::fail("Reluva recognises and imports Star Wars: Starfighter, but can't play it yet.");
+        // Without an audio device nothing is heard; the game still plays.
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        struct AudioStop {
+            System &sys;
+            bool on;
+            ~AudioStop() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioStop{_sys, !audio::startMixerOutput(_sys, mixer)};
+        return play(audioStop.on ? &mixer : nullptr);
     }
 
 private:
+    Error play(audio::Mixer *mixer) {
+        const DisplaySize display = displaySize(_target.settings);
+        Player player(_target.path, _target.savePath, display, mixer);
+        const auto joystick = _target.settings.find(kJoystick);
+        const bool offerPad = joystick == _target.settings.end() || joystick->second != "off";
+        const auto passPad = [&] {
+            GamepadState pad;
+            if (offerPad)
+                player.gamepad(_sys.readGamepad(pad) ? &pad : nullptr);
+        };
+        passPad();
+        player.start();
+        // Pausing stops the program and its clock, on their own thread, not
+        // only the frames shown.
+        struct WindowPolicy {
+            System &sys;
+            Player &player;
+            ~WindowPolicy() {
+                sys.setPauseHandshake({});
+                player.pause(false);
+                sys.setRelativeMouse(false);
+            }
+        } windowPolicy{_sys, player};
+        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        resize(display.width, display.height);
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        _sys.updateScreen(_screen); // black while it loads
+        bool mouseHeld = false;
+        while (true) {
+            if (player.mouseHeld() != mouseHeld) {
+                mouseHeld = !mouseHeld;
+                _sys.setRelativeMouse(mouseHeld);
+            }
+            Event event;
+            while (_sys.pollEvent(event)) {
+                const bool toLauncher = event.type == EventType::kReturnToLauncher;
+                if (!toLauncher && event.type != EventType::kQuit)
+                    player.input(event);
+                else if (confirmQuit(toLauncher))
+                    return Error::success();
+            }
+            passPad();
+            show(player);
+            if (const std::string said = player.takeOutput(); !said.empty())
+                std::fputs(said.c_str(), stderr);
+            std::string error;
+            if (player.finished(error))
+                return error.empty() ? Error::success()
+                                     : Error::fail("The game stopped, and what it hadn't saved is lost: " + error);
+            _sys.delayMillis(2);
+        }
+    }
+
+    void resize(int width, int height) {
+        _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+        _screen.create(width, height, PixelFormat::kRGBA32);
+    }
+
+    void show(Player &player) {
+        int width = 0;
+        int height = 0;
+        if (!player.frame(_pixels, width, height))
+            return;
+        if (width != _screen.w || height != _screen.h)
+            resize(width, height);
+        // 0xAARRGGBB to R, G, B, A in memory.
+        for (int y = 0; y < height; ++y) {
+            uint8_t *row = _screen.row(y);
+            for (int x = 0; x < width; ++x, row += 4) {
+                const uint32_t v = _pixels[size_t(y) * size_t(width) + size_t(x)];
+                row[0] = uint8_t(v >> 16);
+                row[1] = uint8_t(v >> 8);
+                row[2] = uint8_t(v);
+                row[3] = 255;
+            }
+        }
+        _sys.updateScreen(_screen);
+    }
+
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(_target.description +
+                                    " is still running. What the game hasn't saved will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
+    System &_sys;
     GameTarget _target;
+    Surface _screen;
+    std::vector<uint32_t> _pixels;
 };
 
 /**
@@ -69,19 +195,34 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
-        const char *const kNotPlayable = "Reluva can't play the game yet.";
-        caps.resumeRestriction = kNotPlayable;
-        caps.pauseRestriction = kNotPlayable;
-        caps.fpsRestriction = kNotPlayable;
+        caps.resumeRestriction = "The game loads its own saved games, from its menu.";
+        caps.pauseRestriction = "Pause with the game's own key, Esc; losing focus pauses it too.";
+        caps.fpsRestriction = "Whether the game plays the same at every frame rate isn't known yet; it's shown at 60 "
+                              "a second at most.";
         return caps;
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption resolution;
+        resolution.key = kResolution;
+        resolution.label = "Resolution";
+        resolution.tooltip = "The size the game draws at. Larger ones need a faster processor, which draws the 3D.";
+        resolution.choices = {{"640x480", "640x480"}, {"800x600", "800x600"}, {"1024x768", "1024x768"}};
+        GameOption joystick;
+        joystick.key = kJoystick;
+        joystick.label = "Game Controller";
+        joystick.tooltip = "Offer the controller connected as the game starts. With one, the game steers by it, and "
+                           "no longer by the keyboard.";
+        joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out, to Steer by the Keyboard"}};
+        return {resolution, joystick};
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return starfighter::planImport(id(), source);
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
-        return std::make_unique<StarfighterEngine>(target);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<StarfighterEngine>(system, target);
     }
 };
 

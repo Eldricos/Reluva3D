@@ -5,6 +5,7 @@
 
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/media_libraries.h"
@@ -31,7 +32,8 @@ public:
      * Sets up the process: the install as its drive C, the registry as the
      * installer leaves it, and what stands in for Windows and DirectX.
      * @param installDir The folder with Game in it.
-     * @param saveDir Where what the game writes goes, and is read back from first.
+     * @param saveDir Where what the game writes goes, and is read back from
+     * first; its registry values too, in registry.txt.
      */
     GameProcess(std::filesystem::path installDir, std::filesystem::path saveDir, DisplaySize display);
 
@@ -48,8 +50,11 @@ public:
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return _media->directX(); }
+    x86::DirectInput &directInput() { return _media->directInput(); }
     x86::DirectSound &directSound() { return *_media->directSound(); }
     ///@}
+    /** Whether the game reads the mouse's movement, with Windows' pointer hidden. */
+    bool mouseHeld() const { return _media->directInput().mouseHeld() || !_process->cursorShown(); }
 
 private:
     Error loadFile(const std::string &name);

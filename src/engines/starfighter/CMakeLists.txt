@@ -11,6 +11,7 @@ reluva_add_engine(starfighter
         release_files.cpp
         formats/packfile.cpp
         host/game_process.cpp
+        host/player.cpp
         host/registry.cpp)
 
 # Its reluva-tool commands (reluva-tool help starfighter lists them).
@@ -29,9 +30,10 @@ reluva_add_engine_tests(starfighter
         ${tests}/unit/host.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/packfile.cpp
+        ${tests}/unit/player.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.host unit.import unit.packfile engine)
+        unit.detection unit.host unit.import unit.packfile unit.player engine)
 
 # With the game's own files: see docs/engines/starfighter/TESTING.md.
 reluva_add_gamedata_test(starfighter

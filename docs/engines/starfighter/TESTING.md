@@ -8,7 +8,8 @@
 | `starfighter.unit.host` | A made-up program and its libraries loaded in order and in their places, and run; leaving by `exit`; the registry's values |
 | `starfighter.unit.import` | A made-up CD, its image and an install imported; a CD preferred to an install; a copy with files missing refused; another game's cabinet left alone |
 | `starfighter.unit.packfile` | A packfile's directory read, and damaged ones refused |
-| `starfighter.engine` | A made-up image imported, recognised and verified |
+| `starfighter.unit.player` | Made-up programs run on the player's thread: ending, failing, paused, stopped; the registry kept between runs |
+| `starfighter.engine` | A made-up image imported, recognised and verified; starting it, and an empty folder, says why it can't run |
 | `starfighter.gamedata.*` | With the game's files: the release, every file against the release's MD5s, the three packfiles, and an import |
 
 The game-files steps take the install's folder from `RELUVA_STARFIGHTER`;
@@ -27,7 +28,16 @@ is right to the ear.
 
 ## A playthrough by hand
 
-None yet: the checklist comes with the game.
+None yet. For phase 3 ([PLAN.md](PLAN.md#phases)), in Reluva's window:
+
+- [ ] Import the CD and start the game; the logos and opening play with sound.
+- [ ] Make a new game; the menus' music and clicks are right to the ear.
+- [ ] Fly mission 1 to its end, by keyboard; then again by controller, and
+  by mouse. Its music, effects and speech are heard.
+- [ ] Lose focus in flight, and come back: the game and its sound go on.
+- [ ] Save, quit from the game's menu, start again, load, and go on into
+  mission 2.
+- [ ] Play at 1024 by 768; note whether it's smooth.
 
 ### Running the program without a window
 
@@ -48,3 +58,4 @@ A second run with the same `-write` folder finds the save.
 | December 2026 | English (US) 1.0 | Linux, no window | The import from the CD's image, recognised and verified, by `reluva-tool` ([game-files.md](systems/game-files.md#sources-and-checks)); not from the launcher's window |
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | The trial outside the repository ([PLAN.md](PLAN.md#the-gate)) |
 | December 2026 | English (US) 1.0 | Linux, no window or loudspeaker | `reluva-tool starfighter host`: menus, a save and its reload, mission 1's start and flight, leaving ([running.md](systems/running.md#sources-and-checks)) |
+| December 2026 | English (US) 1.0 | Linux, a made-up display, no loudspeaker | Reluva itself, by scripted keys and mouse ([running.md](systems/running.md#sources-and-checks)) |

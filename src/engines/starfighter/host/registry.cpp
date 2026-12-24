@@ -6,9 +6,17 @@
 
 #include "engines/starfighter/host/registry.h"
 
+#include "common/fs.h"
 #include "emulation/x86/win32.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <cstdlib>
+#include <fstream>
+#include <iterator>
+#include <memory>
+#include <utility>
+#include <vector>
 
 namespace reluva::starfighter {
 
@@ -16,6 +24,9 @@ namespace {
 
 constexpr const char *kRoot =
     "HKEY_LOCAL_MACHINE\\SOFTWARE\\LucasArts Entertainment Company LLC\\Star Wars Starfighter\\1.0";
+// Where the program keeps values of its own.
+constexpr const char *kPlayerRoot =
+    "HKEY_CURRENT_USER\\SOFTWARE\\LucasArts Entertainment Company LLC\\Star Wars Starfighter\\1.0";
 constexpr uint32_t kDword = 4; // REG_DWORD
 
 struct TextValue {
@@ -125,6 +136,53 @@ void installRegistry(x86::Win32Process &process, const std::string &gameFolder, 
     text("Video", "VideoDirs", streams + "Video");
     number("Renderers\\Direct3D", "DefaultWidth", uint32_t(display.width));
     number("Renderers\\Direct3D", "DefaultHeight", uint32_t(display.height));
+}
+
+// The file: a value a line, its key under kPlayerRoot, name, type and bytes
+// in hex, separated by tabs.
+void keepRegistry(x86::Win32Process &process, const std::filesystem::path &file) {
+    using Names = std::vector<std::pair<std::string, std::string>>; // full key, name
+    const auto names = std::make_shared<Names>();
+    const size_t root = std::string(kPlayerRoot).size();
+    std::ifstream in(file);
+    for (std::string line; std::getline(in, line);) {
+        std::vector<std::string> fields(1);
+        for (const char c : line)
+            if (c == '\t')
+                fields.emplace_back();
+            else
+                fields.back() += c;
+        if (fields.size() != 4)
+            continue;
+        std::vector<uint8_t> data;
+        for (size_t i = 0; i + 1 < fields[3].size(); i += 2)
+            data.push_back(uint8_t(std::strtoul(fields[3].substr(i, 2).c_str(), nullptr, 16)));
+        names->emplace_back(kPlayerRoot + fields[0], fields[1]);
+        process.setRegistryValue(kPlayerRoot + fields[0], fields[1],
+                                 uint32_t(std::strtoul(fields[2].c_str(), nullptr, 10)), std::move(data));
+    }
+    process.registryWritten = [&process, file, names, root](const std::string &key, const std::string &name) {
+        if (fs::toLower(key.substr(0, root)) != fs::toLower(kPlayerRoot) ||
+            (key + name).find_first_of("\t\r\n") != std::string::npos)
+            return;
+        const std::pair<std::string, std::string> value(key, name);
+        const auto same = [&](const auto &known) {
+            return fs::toLower(known.first) == fs::toLower(key) && fs::toLower(known.second) == fs::toLower(name);
+        };
+        if (std::none_of(names->begin(), names->end(), same))
+            names->push_back(value);
+        std::ofstream out(file);
+        for (const auto &[k, n] : *names) {
+            uint32_t type = 0;
+            const auto data = process.registryValue(k, n, &type);
+            if (!data)
+                continue;
+            out << k.substr(root) << '\t' << n << '\t' << type << '\t';
+            for (const uint8_t byte : *data)
+                out << "0123456789abcdef"[byte >> 4] << "0123456789abcdef"[byte & 15];
+            out << '\n';
+        }
+    };
 }
 
 } // namespace reluva::starfighter

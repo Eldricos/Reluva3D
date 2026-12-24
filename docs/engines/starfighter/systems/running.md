@@ -5,9 +5,9 @@
 ## Overview
 
 The retail `Europa.exe` and its libraries run in the x86 emulator, with
-Windows and DirectX stood in for ([PLAN.md](../PLAN.md#decisions)). So far
-only `reluva-tool starfighter host` runs them, with no window; the
-launcher can't yet.
+Windows and DirectX stood in for ([PLAN.md](../PLAN.md#decisions)): from
+the launcher, on a thread of their own, and from `reluva-tool starfighter
+host`, with no window.
 
 ## How it works
 
@@ -43,8 +43,18 @@ already loaded. The size to draw at is the caller's choice; the rest is as
 installed. The OpenGL renderer's values are left out, as nothing chooses it.
 
 The program itself writes under the same path of `HKEY_CURRENT_USER`: its
-console's place and history, and `userbutton1` to `userbutton12`. They
-aren't kept from one run to the next yet.
+console's place and history, `userbutton1` to `userbutton12`, and the
+renderer it used.
+
+### Input
+
+- The program reads the keyboard, the mouse and one controller through
+  DirectInput 8. The keys are in its readme (`Install/readme.txt`), and
+  match `progkey_…`.
+- In flight the mouse steers too, and its left button fires.
+- With a controller connected as it starts, it no longer steers by the
+  keyboard, as its readme says.
+- Esc pauses a mission, with *Continue*, *Restart* and *Quit*.
 
 ### Leaving
 
@@ -61,9 +71,18 @@ without the click.
 | File | What's in it |
 |---|---|
 | `src/engines/starfighter/host/game_process.cpp` | The process: drive, stand-ins, loading, running |
-| `src/engines/starfighter/host/registry.cpp` | The registry as the installer leaves it |
+| `src/engines/starfighter/host/registry.cpp` | The registry as the installer leaves it, and what the program adds to it kept |
+| `src/engines/starfighter/host/player.cpp` | The process on a thread of its own: input to it, frames from it, pausing, stopping |
+| `src/engines/starfighter/starfighter.cpp` | The window, the sound, the settings |
 | `src/engines/starfighter/tools/host.cpp` | The `host` command: timed keys, pictures, sound to a file, speed |
 
+- What the program keeps in the registry goes to `registry.txt` in the save
+  folder, beside `Game/Save Games`. The installer's values are written afresh
+  each time, with the size chosen in Reluva's settings.
+- At most 60 frames a second are shown, as the game waited for the display.
+- Losing focus stops the program's threads and its clock.
+- The first controller is offered to the game, unless *Game Controller* is
+  *Left Out*. One connected later isn't noticed *(inferred)*.
 - The program sees a display of 1024 by 768, or larger if it's to draw
   larger, whatever the player's.
 - The sizes it can draw at are the emulator's: 640 by 480, 800 by 600 and
@@ -85,7 +104,17 @@ without the click.
     time it was made, and loaded;
   - mission 1's briefing, opening scene and flight, its guns fired with
     Space, for 25 seconds, at 38 to 54 frames a second; the menus at 25 to 30;
+  - left and right held from the same moment of flight, in two runs each by
+    keyboard and controller (and by mouse in Reluva's window), turning the
+    ship opposite ways; a controller's A button firing;
   - leaving by the main menu, with exit code 0;
   - sound given out in the logos, menus and flight. Nobody has listened to it.
+- **From the launcher's program**, December 2026, on a made-up X display
+  with real key presses and mouse movement and no sound device: a game made
+  and saved, loaded by a second run, and mission 1 begun; steering and
+  firing with the mouse; the pause menu; the program stopped while focus
+  was away; leaving by the game's menu, and by closing the window.
 - **Tests:** `starfighter.unit.host`, on a made-up program and libraries:
   the order and places they load in, the exit code, the registry.
+  `starfighter.unit.player`: a program that ends, pauses, and is stopped
+  busy, asleep and paused; and what's kept of the registry.

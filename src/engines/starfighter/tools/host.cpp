@@ -30,14 +30,26 @@ using starfighter::GameProcess;
 
 constexpr int kSoundRate = 44100;
 
-// A key held for a while (-keys).
+// A key held for a while (-keys), or with -pad a controller's button or stick.
 struct KeyPress {
     double at = 0; // seconds from the start
     double held = 0.2;
     uint32_t virtualKey = 0;
     uint32_t scanCode = 0;
+    std::string pad; // the controller's, instead of a key: a name of kPadInputs
     bool down = false;
     bool up = false;
+};
+
+struct PadInput {
+    int button = -1; // GamepadButton
+    int axis = -1;   // of GamepadState::axes
+    float value = 0;
+};
+const std::map<std::string, PadInput> kPadInputs = {
+    {"pada", {kPadSouth, -1, 0}}, {"padb", {kPadEast, -1, 0}}, {"padstart", {kPadStart, -1, 0}},
+    {"padleft", {-1, 0, -1}},     {"padright", {-1, 0, 1}},    {"padup", {-1, 1, -1}},
+    {"paddown", {-1, 1, 1}},
 };
 
 // "<seconds>:<key>[:<seconds held>],..."; none if one can't be read.
@@ -54,6 +66,11 @@ std::optional<std::vector<KeyPress>> parseKeys(const std::string &text) {
         char name[16] = {};
         if (std::sscanf(item.c_str(), "%lf:%15[^:]:%lf", &press.at, name, &press.held) < 2)
             return std::nullopt;
+        if (kPadInputs.count(name)) {
+            press.pad = name;
+            out.push_back(press);
+            continue;
+        }
         const auto named = kNames.find(name);
         const uint32_t code = named != kNames.end() ? named->second : name[1] ? 0 : uint32_t(uint8_t(name[0]));
         if (!code || !x86::windowsKey(code, press.virtualKey, press.scanCode))
@@ -84,8 +101,9 @@ int cmdHost(int argc, char **argv) {
     const char *const usage =
         "usage: reluva-tool starfighter host <game folder> [-seconds N] [-size <width>x<height>] "
         "[-keys \"<seconds>:<key>[:<seconds held>],...\"] [-shots folder] [-every seconds] [-wav file] "
-        "[-write folder] [-files] [-registry]\n"
-        "a key is a letter, a digit, esc, enter, space, up, down, left or right\n";
+        "[-write folder] [-pad] [-files] [-registry]\n"
+        "a key is a letter, a digit, esc, enter, space, up, down, left or right; with -pad, a controller connected, "
+        "also pada, padb, padstart, or padup, paddown, padleft, padright for its left stick\n";
     if (argc < 3) {
         std::fputs(usage, stderr);
         return 2;
@@ -101,11 +119,14 @@ int cmdHost(int argc, char **argv) {
     std::filesystem::path writable = std::filesystem::temp_directory_path() / "reluva-starfighter-host";
     bool listFiles = false;
     bool listRegistry = false;
+    bool connectPad = false;
     for (int i = 3; i < argc; ++i) {
         const std::string option = argv[i];
         const bool more = i + 1 < argc;
         if (option == "-files") {
             listFiles = true;
+        } else if (option == "-pad") {
+            connectPad = true;
         } else if (option == "-registry") {
             listRegistry = true;
         } else if (option == "-seconds" && more) {
@@ -145,9 +166,14 @@ int cmdHost(int argc, char **argv) {
             std::printf("[file] %s%s\n", path.c_str(), found ? "" : "  (not found)");
         };
     if (listRegistry)
-        process.registryWritten = [](const std::string &key, const std::string &name) {
+        process.registryWritten = [kept = process.registryWritten](const std::string &key, const std::string &name) {
+            kept(key, name);
             std::printf("[registry] %s\\%s written\n", key.c_str(), name.c_str());
         };
+    GamepadState pad;
+    pad.name = "Test pad";
+    if (connectPad)
+        game.directInput().setGamepad(0, &pad);
     if (const Error err = game.load()) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
@@ -180,6 +206,17 @@ int cmdHost(int argc, char **argv) {
     audio::Sound heard;
     heard.rate = kSoundRate;
     heard.channels = 2;
+    const auto hold = [&](const KeyPress &press, bool down) {
+        if (press.pad.empty())
+            return process.key(press.virtualKey, press.scanCode, down);
+        const PadInput &input = kPadInputs.at(press.pad);
+        if (input.axis >= 0)
+            pad.axes[size_t(input.axis)] = down ? input.value : 0;
+        else
+            pad.buttons = down ? pad.buttons | 1u << input.button : pad.buttons & ~(1u << input.button);
+        if (connectPad)
+            game.directInput().setGamepad(0, &pad);
+    };
     double lastReport = 0;
     uint64_t lastFrames = 0;
     uint64_t lastExecuted = 0;
@@ -198,11 +235,11 @@ int cmdHost(int argc, char **argv) {
         for (KeyPress &press : keys) {
             if (!press.down && now >= press.at) {
                 press.down = true;
-                process.key(press.virtualKey, press.scanCode, true);
+                hold(press, true);
             }
             if (!press.up && now >= press.at + press.held) {
                 press.up = true;
-                process.key(press.virtualKey, press.scanCode, false);
+                hold(press, false);
             }
         }
         if (now - lastReport >= 5) {

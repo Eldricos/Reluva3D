@@ -6,7 +6,6 @@
 #include "common/fs.h"
 #include "common/pe.h"
 #include "common/stream.h"
-#include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/msvcrt.h"
 
 #include <algorithm>
@@ -45,8 +44,10 @@ GameProcess::GameProcess(std::filesystem::path installDir, std::filesystem::path
         std::error_code ec;
         std::filesystem::create_directories(saveDir, ec);
     }
-    p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
     installRegistry(p, kGameFolder, display);
+    if (!saveDir.empty())
+        keepRegistry(p, saveDir / "registry.txt");
+    p.addDrive({'C', _dir, std::move(saveDir), kFixedDrive, "", 0x12345678});
     _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
     _media->directX().provideDirect3D8();
     _media->directInput().provideVersion8();

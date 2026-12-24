@@ -1,16 +1,15 @@
 # The Star Wars: Starfighter engine
 
-Meant to run Star Wars: Starfighter, LucasArts' space and air combat game,
-by hosting its retail program. So far it recognises the game, imports it
-and checks its files, and `reluva-tool` runs the program with no window; it
-can't be played.
+Runs Star Wars: Starfighter, LucasArts' space and air combat game, by
+hosting its retail program. The first mission has been flown for a short
+while; nobody has played a mission to its end yet.
 Engine id `starfighter`, a single-game engine.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Wars: Starfighter | `starfighter` | LucasArts, 2002 | Windows | English (US) 1.0; others as an unknown release | Recognised and imported |
+| Star Wars: Starfighter | `starfighter` | LucasArts, 2002 | Windows | English (US) 1.0; others as an unknown release | Starts, saves and flies; not played through |
 
 The program calls its engine Europa, and its files name the studio
 Secret Level for the Windows version. Its sequel, Jedi Starfighter,
@@ -19,10 +18,11 @@ came out on consoles only, so no second game is planned
 
 ## Where it stands
 
-Nothing can be played: starting the game says so. `reluva-tool
-starfighter host` runs the retail program in the x86 emulator with no
-window, as far as flying the first mission
-([systems/running.md](systems/running.md)). [PLAN.md](PLAN.md#phases) has
+The retail program runs in the x86 emulator, in Reluva's window: its
+movies, menus and saves, and the first mission's start, flown with
+keyboard, mouse or controller
+([systems/running.md](systems/running.md)). Not seen yet: a mission won, any
+mission after the first, and whether the sound is right to the ear. [PLAN.md](PLAN.md#phases) has
 the phases from here.
 
 ### The install and the CD
@@ -49,6 +49,9 @@ More is in [research/first-survey.md](research/first-survey.md).
 *Import Game...* takes the CD, a copy of it, an image of it (a cue sheet or
 an `.iso`), or an install, or a folder holding one of these. An install can
 also be added as it is: the folder with `Game` in it.
+
+Settings has the size the game draws at, and whether it's offered the
+controller: with one connected, the game doesn't steer by the keyboard.
 
 ```bash
 reluva-tool import <CD, image or folder> <destination>
@@ -82,6 +85,7 @@ In `src/engines/starfighter/`:
 | `detection.cpp` | Recognising, importing and verifying the game |
 | `release_files.cpp` | The English 1.0 release's files, with sizes and MD5s |
 | `formats/packfile.cpp` | The packfiles' directory |
+| `host/player.cpp` | The program on a thread of its own, its input and frames |
 | `host/game_process.cpp`, `host/registry.cpp` | The retail program in the x86 emulator |
 | `src/engines/starfighter/tools/files.cpp`, `src/engines/starfighter/tools/host.cpp` | The `reluva-tool` commands |
 

@@ -2,12 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Star Wars: Starfighter as a whole, without the game's files: the basic
-// engine test. A made-up CD's image is imported, recognised and verified,
-// and what happens is compared with
+// engine test. A made-up CD's image is imported, recognised, verified and
+// started (its program isn't one, so that fails), and what happens is compared with
 // tests/engines/starfighter/data/engine-record.txt.
 //
 //   reluva-tests starfighter.engine [--update]
 
+#include "common/headless_system.h"
 #include "engines/registry.h"
 
 #include "tests/engines/starfighter/install.h"
@@ -34,6 +35,20 @@ void engineTest(const std::filesystem::path &tmp) {
     if (const Error err = runImport(plans[0], install, {}))
         return test::fail(err.message);
     rec.add("detect.games", int64_t(engine->detect(install).size()));
+    const auto run = [&](const std::filesystem::path &dir) {
+        HeadlessSystem system;
+        GameTarget target;
+        target.engineId = target.gameId = "starfighter";
+        target.description = "Star Wars: Starfighter";
+        target.path = dir;
+        target.savePath = tmp / "saves";
+        std::string message = engine->create(system, target)->run().message;
+        if (const size_t at = message.find(tmp.string()); at != std::string::npos)
+            message = message.substr(0, at) + "<tmp>";
+        return message;
+    };
+    rec.add("run.empty", run(tmp / "empty"));
+    rec.add("run.install", run(install));
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/starfighter/data/engine-record.txt", "starfighter.engine",
               "tests/engines/starfighter/engine.cpp");
     test::checkVerifyGameFiles("starfighter", "starfighter", install, "Game/LECCore.dll", "Game/english.pak",

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include <filesystem>
 #include <string>
 
 namespace reluva::x86 {
@@ -23,5 +24,11 @@ struct DisplaySize {
  * these the engine has no renderer, sound or input to load.
  */
 void installRegistry(x86::Win32Process &process, const std::string &gameFolder, DisplaySize display);
+
+/**
+ * Keeps what the program itself writes under its key of HKEY_CURRENT_USER
+ * in `file`, as it writes it, and puts back what an earlier run left there.
+ */
+void keepRegistry(x86::Win32Process &process, const std::filesystem::path &file);
 
 } // namespace reluva::starfighter

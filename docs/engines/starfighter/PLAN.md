@@ -99,9 +99,11 @@ What it needed, most of it shared code of use to other games:
    from the repository's code alone
    ([running.md](systems/running.md#sources-and-checks)). Of the player's
    settings, only the size to draw at is in the registry so far.
-3. **The first playable game** (next): Reluva's window and sound, keyboard,
-   mouse and joystick, the save folder, the player's other settings and
-   those the game writes itself.
+3. **The first playable game** (built, December 2026; to be played by a
+   person): Reluva's window and sound, keyboard, mouse and joystick, the
+   save folder, the size to draw at, and the settings the game writes
+   itself ([running.md](systems/running.md)). The installer's other choices,
+   its keys and buttons, come with phase 6's controls.
    *Done when* a person has flown mission 1 to its end, heard its music,
    effects and speech, saved, quit, and gone on into mission 2.
 4. **Files and the data viewer:** packfiles, pictures, text and sounds,

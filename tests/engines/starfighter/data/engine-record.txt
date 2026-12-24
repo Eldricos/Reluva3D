@@ -3,3 +3,5 @@
 import.files: 8
 import.bytes: 324
 detect.games: 1
+run.empty: Star Wars: Starfighter's files aren't in <tmp>
+run.install: The game stopped, and what it hadn't saved is lost: No Game/mss32.dll in <tmp>
