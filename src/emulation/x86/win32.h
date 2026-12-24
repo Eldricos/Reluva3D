@@ -825,6 +825,12 @@ public:
      */
     std::function<void(uint32_t window, const uint32_t *pixels, int width, int height)> windowDrawn;
     /**
+     * Whether the display shows something over the windows, as a DirectDraw
+     * primary surface: a change of its colours then shows no window again.
+     * Unset, it doesn't.
+     */
+    std::function<bool()> windowsCovered;
+    /**
      * What the whole display shows, for a blit from the desktop's device
      * context (GetDC(0)), as a program takes a picture of the screen: its
      * pixels 0x00rrggbb, a row after another, top first, and its size. A

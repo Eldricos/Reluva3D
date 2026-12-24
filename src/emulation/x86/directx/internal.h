@@ -586,6 +586,8 @@ struct DirectX::State {
     ComHost com;
     dx::Interfaces interfaces;
     DirectX::Frame frame;
+    /** Whether that frame is the primary surface's, not a window's or another library's. */
+    bool primaryShown = false;
     // The display: its mode, and whether the program owns it (fullscreen).
     int width = 0;
     int height = 0;

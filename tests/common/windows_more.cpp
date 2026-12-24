@@ -467,6 +467,11 @@ void testSharedPalette() {
     cpu.write32(entry, 0x01ff0000);
     h.call(g, "AnimatePalette", {palette, 1, 1, entry});
     CHECK(h.call(g, "GetPixel", {memory, 0, 0}) == 0xff0000 && shown == 0x0000ff);
+    // With the windows covered, the colours change and none is shown again.
+    process.windowsCovered = [] { return true; };
+    cpu.write32(entry, 0x0100ff00);
+    h.call(g, "AnimatePalette", {palette, 1, 1, entry});
+    CHECK(h.call(g, "GetPixel", {memory, 0, 0}) == 0x00ff00 && shown == 0x0000ff);
 
     CHECK(h.call(g, "GetSystemPaletteUse", {dc}) == 1 && h.call(g, "SetSystemPaletteUse", {dc, 2}) == 1 &&
           h.call(g, "GetSystemPaletteUse", {dc}) == 2);

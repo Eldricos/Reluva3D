@@ -1170,6 +1170,7 @@ void DirectX::State::presentFrameBefore() {
 void DirectX::State::takePicture(const uint32_t *pixels, int width, int height) {
     frame.width = width, frame.height = height;
     frame.x = frame.y = 0;
+    primaryShown = false;
     frame.scene.reset();
     frame.pixels.resize(size_t(width) * size_t(height));
     for (size_t i = 0; i < frame.pixels.size(); ++i)
@@ -1197,6 +1198,7 @@ void DirectX::State::presentShown() {
     auto p = primary.lock();
     if (!p)
         return;
+    primaryShown = true;
     int x0 = 0;
     int y0 = 0;
     int w = p->d.width;

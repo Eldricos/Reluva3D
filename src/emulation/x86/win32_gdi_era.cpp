@@ -115,6 +115,8 @@ void Win32Process::EraGdi::shareColors(GdiBitmapObject &o) const {
 void Win32Process::EraGdi::colorsChanged() {
     std::copy(palette.colors().begin(), palette.colors().end(), colors->begin());
     process._systemPalette = *colors;
+    if (process.windowsCovered && process.windowsCovered())
+        return;
     for (const auto &[window, surface] : process._windowSurfaces)
         if (surface.bitmap.system)
             process.drawnOn(kWindowDeviceContexts | (window & 0xffff));

@@ -332,7 +332,10 @@ C++ library have pages of their own ([directx.md](directx.md),
     fits a palette in and sends WM_PALETTECHANGED, a window is sent
     WM_QUERYNEWPALETTE as it's activated, and `AnimatePalette` shows at
     once. `UpdateColors` changes nothing: a window behind keeps its slots
-    until it draws again. DirectDraw's palettes stay apart.
+    until it draws again. DirectDraw's palettes stay apart, and while its
+    primary surface is what's shown, a change of colours shows no window
+    again (`windowsCovered`): StarCraft realizes a palette at each step of
+    its colour cycling.
 - **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
   class whose procedure is a native function, as
   [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a

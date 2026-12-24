@@ -126,6 +126,13 @@ void testLists() {
     CHECK(d.call(d.dd, "GetGDISurface", {d.out}) == 0x887600ffu); // no primary yet
     const uint32_t primary = d.made(d.description(0, 0x200, 0, 0));
     CHECK(d.call(d.dd, "GetGDISurface", {d.out}) == 0 && d.cpu.read32(d.out) == primary);
+    // What's drawn last is what's shown: the primary, or a window.
+    CHECK(!d.process.windowsCovered());
+    d.fill(primary, 0);
+    CHECK(d.process.windowsCovered());
+    const std::vector<uint32_t> pixels(4);
+    d.process.windowDrawn(0, pixels.data(), 2, 2);
+    CHECK(!d.process.windowsCovered());
 }
 
 void testMemory() {
