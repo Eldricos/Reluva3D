@@ -358,6 +358,7 @@ for Speed III (`nfs3::KeyActions`).
 | Need for Speed II SE | Its *Keyboard* actions are sent as the game's own keys, which Reluva reads but doesn't change (Limited): a key changed in the game's menu counts once the game has been left, as it saves its keys only then. In split screen they are still the one player's, some of them player two's keys there |
 | Star Trek: Deep Space Nine - The Fallen | The left mouse button drags to look in play, so an action bound to it alone does nothing |
 | LEGO Island, Ultimate Yahtzee | No Game Controls: their controls are fixed |
+| SimCoaster | Only the park's keys are actions: the pointer and its buttons are the mouse's, and the front end's clicks and keys go to it unchanged |
 | LEGO Alpha Team | Enter, Escape, Space and Tab are listed, the keys seen to work; the others its code reads (Y, and a camera set nothing in Mission One reaches) go to it unchanged and can't be remapped |
 
 ### The game's own controls

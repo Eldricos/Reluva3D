@@ -19,6 +19,7 @@
 #include "engines/tpw/ui/fly_in.h"
 #include "engines/tpw/ui/globe.h"
 #include "engines/tpw/ui/loading_screen.h"
+#include "engines/tpw/ui/park_controls.h"
 #include "engines/tpw/ui/park_screen.h"
 #include "engines/tpw/ui/main_menu.h"
 #include "engines/tpw/ui/opening.h"
@@ -198,10 +199,12 @@ private:
                     false, &parkScreen.advisor()))
                 return Error::success();
         }
-        const bool left =
-            playPark(_sys, parkScreen, park, [&](const std::function<void(Surface &)> &drawPark, bool challenges) {
+        const bool left = playPark(
+            _sys, parkScreen, park,
+            [&](const std::function<void(Surface &)> &drawPark, bool challenges) {
                 return showBriefing(_sys, briefing, park, player.name, drawPark, challenges, &parkScreen.advisor());
-            });
+            },
+            _target.settings);
         keepPark(player, park, parkScreen);
         if (left && parkScreen.newPlayerRequested())
             next.newPlayer = true;
@@ -370,11 +373,16 @@ public:
             return caps;
         // The game has no controls of its own to set (options.md).
         caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.actionBindings = true;
         caps.resume = true;
         caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; leaving the window "
                                 "pauses it.";
         caps.fpsRestriction = "A shared frame cap hasn't been checked with the game's parks yet.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return findGame(gameId) ? parkActions() : std::vector<InputAction>{};
     }
 
     // The saves Load A Game lists, every player's, by their files' names.

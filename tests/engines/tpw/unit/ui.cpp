@@ -25,6 +25,7 @@
 #include "engines/tpw/ui/front_end_effects.h"
 #include "engines/tpw/ui/front_end_overlay.h"
 #include "engines/tpw/ui/opening.h"
+#include "engines/tpw/ui/park_controls.h"
 #include "engines/tpw/ui/park_hud.h"
 #include "engines/tpw/ui/personnel_file.h"
 #include "engines/tpw/ui/prize_show.h"
@@ -1387,6 +1388,92 @@ void testParkWindows() {
           !summary.isOpen());
 }
 
+// A system giving queued events, and a controller holding its buttons.
+struct QueuedSystem : HeadlessSystem {
+    std::vector<Event> events;
+    uint32_t buttons = 0;
+    bool pollEvent(Event &ev) override {
+        if (events.empty())
+            return false;
+        ev = events.front();
+        events.erase(events.begin());
+        return true;
+    }
+    bool readGamepad(GamepadState &out) override {
+        out = GamepadState{};
+        out.buttons = buttons;
+        return true;
+    }
+};
+
+Event keyEvent(EventType type, uint32_t k) {
+    Event ev;
+    ev.type = type;
+    ev.key = k;
+    return ev;
+}
+
+// What the park gets of one frame's events: its keys and mouse events, as "down Up", "up Up", "mouse".
+std::vector<std::string> parkFrame(tpw::ParkControls &controls, QueuedSystem &sys, std::vector<Event> events) {
+    sys.events = std::move(events);
+    std::vector<std::string> got;
+    Event ev;
+    while (controls.poll(sys, ev)) {
+        if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
+            got.push_back(std::string(ev.type == EventType::kKeyDown ? "down " : "up ") + std::to_string(ev.key));
+        else
+            got.push_back("other");
+    }
+    return got;
+}
+
+// The park's keys come from whatever they're bound to, and the game's
+// own key for an action rebound no longer does it; typing passes keys on.
+void testParkControls() {
+    using Got = std::vector<std::string>;
+    const std::string up = std::to_string(key::kUp);
+    const std::string escape = std::to_string(key::kEscape);
+    const std::string pageUp = std::to_string(key::kPageUp);
+    QueuedSystem sys;
+    {
+        tpw::ParkControls controls({});
+        Event move;
+        move.type = EventType::kMouseMove;
+        CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyDown, key::kUp), move}) ==
+              Got({"down " + up, "other"}));
+        CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyUp, key::kUp)}) == Got({"up " + up}));
+        // The controller's Start, held over two frames, is Esc pressed once.
+        sys.buttons = 1u << 6;
+        CHECK(parkFrame(controls, sys, {}) == Got({"down " + escape}));
+        CHECK(parkFrame(controls, sys, {}).empty());
+        sys.buttons = 0;
+        CHECK(parkFrame(controls, sys, {}) == Got({"up " + escape}));
+        // Naming a save, Backspace and Q are the name's.
+        controls.setTyping(true);
+        CHECK(parkFrame(controls, sys,
+                        {keyEvent(EventType::kKeyDown, key::kBackspace), keyEvent(EventType::kKeyDown, 'q')}) ==
+              Got({"down " + std::to_string(key::kBackspace), "down " + std::to_string('q')}));
+        sys.buttons = 1u << 6;
+        CHECK(parkFrame(controls, sys, {}).empty());
+        sys.buttons = 0;
+    }
+    {
+        tpw::ParkControls controls({{"binding.park.camera_forward", "key:W"}, {"binding.park.zoom_in", "wheel:up"}});
+        CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyDown, key::kUp)}).empty());
+        CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyDown, 'w')}) == Got({"down " + up}));
+        Event wheel;
+        wheel.type = EventType::kMouseWheel;
+        wheel.wheelY = 1;
+        CHECK(parkFrame(controls, sys, {wheel}) == Got({"down " + pageUp}));
+        CHECK(parkFrame(controls, sys, {}) == Got({"up " + pageUp}));
+        wheel.wheelY = -1;
+        CHECK(parkFrame(controls, sys, {wheel}) == Got({"other"}));
+    }
+    std::set<std::string> ids;
+    for (const input::Action &action : tpw::parkActions())
+        CHECK(ids.insert(action.id).second && !action.defaultBindings.empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -1404,6 +1491,7 @@ static const reluva::test::Suite
                               {"front-end-audio", [](const std::filesystem::path &tmp) { testFrontEndAudio(tmp); }},
                               {"briefing", [](const std::filesystem::path &) { testBriefingControls(); }},
                               {"park-hud", [](const std::filesystem::path &) { testParkHud(); }},
+                              {"park-controls", [](const std::filesystem::path &) { testParkControls(); }},
                               {"buy-window", [](const std::filesystem::path &) { testBuyWindow(); }},
                               {"object-names", [](const std::filesystem::path &) { testObjectNames(); }},
                               {"window-tips", [](const std::filesystem::path &tmp) { testWindowTipsAndAlike(tmp); }},

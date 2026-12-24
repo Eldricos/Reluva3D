@@ -33,6 +33,7 @@
 #include <optional>
 #include <set>
 #include <utility>
+#include <string>
 #include <vector>
 
 namespace reluva::tpw {
@@ -522,8 +523,11 @@ using ObjectivesShower = std::function<bool(const std::function<void(Surface &)>
  * @param showObjectives Shows the mission's briefing, for the Park menu's
  *     Objectives, over the park as the function it's given draws it;
  *     returns false if the window was closed meanwhile.
+ * @param settings The game's settings, with the player's bindings for
+ *     the park's keys (ParkControls); without them, the game's own keys.
  * @return False if the window was closed (or the launcher asked for).
  */
-bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShower &showObjectives = {});
+bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShower &showObjectives = {},
+              const std::map<std::string, std::string> &settings = {});
 
 } // namespace reluva::tpw

@@ -272,7 +272,8 @@ loading screen the mission's briefing shows over it
 ([briefing.md](briefing.md)), then `playPark` runs it: the arrow keys
 move the camera, Q and E or the compass's arrows (held) turn it, Page
 Up and Page Down, the compass's magnifiers or the wheel zoom, Home goes
-back, Esc opens the game's menu. A tool is chosen by clicking it: the
+back, Esc opens the game's menu; the player can bind each to another
+input ([controls.md](controls.md)). A tool is chosen by clicking it: the
 path tool lays path ([paths.md](paths.md)); the bulldozer and the
 camcorder are in [park-windows.md](park-windows.md#the-tools). The
 bottom buttons open their menus; of their items Park's Objectives, Park

@@ -13,6 +13,7 @@
 #include "engines/tpw/saves.h"
 #include "engines/tpw/textures.h"
 #include "engines/tpw/ui/opening.h"
+#include "engines/tpw/ui/park_controls.h"
 #include "engines/tpw/ui/text.h"
 #include "engines/tpw/ui/ui_model.h"
 
@@ -2335,7 +2336,14 @@ const LoadedModel *ParkScreen::modelOf(const Park &park, size_t object) const {
     return object < park.objects().size() ? objectModel(park.objects()[object].id) : nullptr;
 }
 
-bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShower &showObjectives) {
+bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShower &showObjectives,
+              const std::map<std::string, std::string> &settings) {
+    ParkControls controls(settings);
+    // Typing a name, the keys are the name's, not the actions'.
+    const auto textInput = [&](bool on) {
+        sys.setTextInput(on);
+        controls.setTyping(on);
+    };
     Surface surface;
     surface.create(kWidth, kHeight, PixelFormat::kRGBA32);
     soft3d::Rasterizer rasterizer;
@@ -2503,7 +2511,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         screen.tipWindow().open(uint32_t(sys.getMillis()));
     for (;;) {
         Event ev;
-        while (sys.pollEvent(ev)) {
+        while (controls.poll(sys, ev)) {
             if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                 return false;
             // F1 shows a tip at any time (TOTD 89), but over the game's menu.
@@ -2556,7 +2564,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     // Saved, the game goes on; loaded, this park's left for the save's.
                     const WindowResult result = screen.saveLoad().handle(ev);
                     screen.deleteChosen();
-                    sys.setTextInput(screen.saveLoad().naming());
+                    textInput(screen.saveLoad().naming());
                     if (result == WindowResult::kChose && screen.saveLoad().mode() == SaveLoadWindow::Mode::kLoad) {
                         screen.takeLoadChosen();
                         return true;
@@ -2564,11 +2572,11 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     if (result == WindowResult::kChose)
                         screen.saveChosen(park);
                     if (!screen.saveLoad().isOpen())
-                        sys.setTextInput(false);
+                        textInput(false);
                 } else if (screen.staffFinance().isOpen() &&
                            (ev.type == EventType::kKeyDown || ev.type == EventType::kTextInput)) {
                     screen.staffFinance().handle(ev, park);
-                    sys.setTextInput(screen.staffFinance().isOpen());
+                    textInput(screen.staffFinance().isOpen());
                 } else if (ev.type == EventType::kKeyDown && ev.key == key::kEscape) {
                     screen.visitorStats().close();
                     screen.visitorWindow().close();
@@ -2604,7 +2612,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     screen.messageWindow().close();
                     if (screen.renameWindow().isOpen()) {
                         screen.renameWindow().close();
-                        sys.setTextInput(false);
+                        textInput(false);
                     }
                 } else if (screen.messageWindow().isOpen()) {
                     screen.messageWindow().handle(ev);
@@ -2674,7 +2682,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             park.rename(screen.renameWindow().object(), screen.renameWindow().typed());
                     }
                     if (!screen.renameWindow().isOpen())
-                        sys.setTextInput(false);
+                        textInput(false);
                 } else if (screen.wageDemand().isOpen()) {
                     screen.wageDemand().handle(ev, park);
                 } else if (screen.buyUpgrade().isOpen()) {
@@ -2752,7 +2760,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.opinionSummary().open(object, screen.nameOf(park, object));
                             else if (item == kEditNameItem || item == kKioskNameItem || item == kInfoNameItem) {
                                 screen.renameWindow().open(object, screen.nameOf(park, object));
-                                sys.setTextInput(true);
+                                textInput(true);
                             } else if (item == kBuyAnotherItem) {
                                 placing = park.attractions().find(park.objects()[object].id);
                                 placingAngle = park.objects()[object].angle;
@@ -2786,7 +2794,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                                 screen.staffWindow().open(m->id, m->wage);
                             } else if (m && item == kStaffNameItem) {
                                 screen.renameWindow().openStaff(m->id, screen.hireWindow().nameOf(*m));
-                                sys.setTextInput(true);
+                                textInput(true);
                             } else if (item == kMoveItem || item == kFollowItem) {
                                 // Their window out of the way of the park (guessed).
                                 screen.staffWindow().close();
@@ -2803,7 +2811,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                             screen.gateWindow().open(screen.parkName(park));
                         } else if (item == kParkNameItem) {
                             screen.renameWindow().openPark(screen.parkName(park));
-                            sys.setTextInput(true);
+                            textInput(true);
                         } else if (item == kOpenParkItem || item == kCloseParkItem) {
                             park.setParkOpen(item == kOpenParkItem);
                         }
@@ -2870,7 +2878,7 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
                     }
                 } else if (screen.staffFinance().isOpen()) {
                     screen.staffFinance().handle(ev, park);
-                    sys.setTextInput(screen.staffFinance().isOpen());
+                    textInput(screen.staffFinance().isOpen());
                 } else if (screen.promoteWindow().isOpen()) {
                     if (screen.promoteWindow().handle(ev) == WindowResult::kChose) {
                         if (screen.kioskWindow().isOpen())

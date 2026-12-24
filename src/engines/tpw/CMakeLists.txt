@@ -59,6 +59,7 @@ reluva_add_engine(tpw
         ui/park_windows.cpp
         ui/info_windows.cpp
         ui/park_screen.cpp
+        ui/park_controls.cpp
         ui/personnel_file.cpp
         ui/world_view.cpp
         formats/animation.cpp
