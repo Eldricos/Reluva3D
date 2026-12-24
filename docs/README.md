@@ -48,11 +48,11 @@ Laid out as `src/common/` is, a page per component:
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
-  [IMA 4:1](common/audio/ima4.md); and [the mixer](common/audio/mixer.md)'s
+  [IMA 4:1](common/audio/ima4.md); [VIMA](common/audio/vima.md); and [the mixer](common/audio/mixer.md)'s
   filters, reverb and muffling.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
   [Smacker](common/video/smacker.md),
-  [SMUSH](common/video/smush.md),
+  [SMUSH](common/video/smush.md) and [its 16-bit kind](common/video/sanm.md),
   [Cinepak](common/video/cinepak.md),
   [Microsoft Video 1](common/video/msvideo1.md), [uncompressed and Microsoft RLE](common/video/dib-video.md),
   [AVI files](common/video/avi.md),

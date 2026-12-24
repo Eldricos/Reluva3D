@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # Copyright (C) 2026 The Reluva contributors
 
-# reluva_video: movie decoders (Bink, Smacker, SMUSH, Cinepak, Microsoft
+# reluva_video: movie decoders (Bink, Smacker, both kinds of SMUSH, Cinepak, Microsoft
 # Video 1, Microsoft RLE, Indeo 5, AVI, QuickTime, 4X, MDEC, and MPEG-1's intra coding tables) and the
 # movie player engines show them with.
 add_library(reluva_video STATIC
@@ -25,6 +25,7 @@ add_library(reluva_video STATIC
     quicktime.cpp
     quicktime_pictures.cpp
     rpza.cpp
+    sanm.cpp
     smacker.cpp
     smc.cpp
     smush.cpp
