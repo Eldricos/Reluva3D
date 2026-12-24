@@ -372,10 +372,10 @@ bool Generations::startCampaignMission(int type) {
 
 void Generations::campaignMissionEnded() {
     bool accomplished = _mission && _mission->isAccomplished();
-    leaveMission(text::format("%s %s", _missions[_missionChoice].name.c_str(),
-                              accomplished ? "accomplished" : "ended, objectives not met"));
     // Any outcome code the mission set is a clue for the story (IfClue).
     bool clue = _mission && !_mission->getOutcomes().empty();
+    leaveMission(text::format("%s %s", _missions[_missionChoice].name.c_str(),
+                              accomplished ? "accomplished" : "ended, objectives not met"));
     _campaign.missionEnded(accomplished, clue);
     runCampaign();
 }
