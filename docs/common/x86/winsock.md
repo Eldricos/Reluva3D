@@ -77,7 +77,8 @@ read, which takes a look at the next byte.
 
 The system tells why a connection failed only once
 (`net::Sockets::Ready::why`), so the socket keeps it: for `SO_ERROR`, for
-`FD_CONNECT`, and for each call after.
+`FD_CONNECT`, and for each call after. Windows tells of a connection that
+is cut off by the call that finds it so, and that is kept as well.
 
 An `OVERLAPPED` holds `STATUS_PENDING` in its first word while its call is
 under way, which `HasOverlappedIoCompleted` reads. After it, the words are

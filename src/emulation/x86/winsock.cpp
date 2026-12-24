@@ -262,6 +262,15 @@ net::Sockets::Ready Winsock::State::poll(Socket &s) const {
     return r;
 }
 
+// Windows tells of a lost connection only by the call that finds it lost,
+// Linux by SO_ERROR, once: kept from either, so later calls answer alike.
+uint32_t Winsock::State::streamError(Socket &s, Result r) {
+    const uint32_t error = winsockError(r);
+    if (!s.failure && (r == Result::kReset || r == Result::kTimedOut))
+        s.failure = s.error = error;
+    return error;
+}
+
 void Winsock::State::report(uint32_t handle, Socket &s, Event e, uint32_t error) {
     if (!(s.wanted & s.armed & bit(e)))
         return;
@@ -306,7 +315,7 @@ void Winsock::State::notify(uint32_t handle, Socket &s) {
     if (r == Result::kOk && done)
         report(handle, s, kRead);
     else if (r != Result::kWouldBlock)
-        report(handle, s, kClose, r == Result::kOk ? s.failure : winsockError(r));
+        report(handle, s, kClose, r == Result::kOk ? s.failure : streamError(s, r));
 }
 
 void Winsock::State::select(Socket &s, uint32_t wanted) {
@@ -595,7 +604,7 @@ void Winsock::State::addSockets() {
 
 // --- Sending and receiving
 
-uint32_t Winsock::State::receive(const Socket &s, Transfer &t) {
+uint32_t Winsock::State::receive(Socket &s, Transfer &t) {
     if (s.noReceive)
         return wsa::kShutdown;
     uint32_t room = 0;
@@ -611,7 +620,7 @@ uint32_t Winsock::State::receive(const Socket &s, Transfer &t) {
         datagram.resize(std::min(room, 1u << 20));
         const Result r = net->receive(s.number, datagram.data(), datagram.size(), done, t.peek);
         if (r != Result::kOk)
-            return winsockError(r);
+            return streamError(s, r);
         if (!done && s.failure)
             return s.failure;
     } else {
@@ -650,7 +659,7 @@ uint32_t Winsock::State::send(Socket &s, Transfer &t) {
             size_t done = 0;
             const Result r = net->send(s.number, t.data.data() + t.sent, t.data.size() - t.sent, done);
             if (r != Result::kOk)
-                return winsockError(r);
+                return streamError(s, r);
             t.sent += done;
             t.bytes = uint32_t(t.sent);
         }

@@ -281,6 +281,7 @@ void testStreams() {
     CHECK(h.call("closesocket", {c}) == 0);
     CHECK((h.ready(d) & 5) == 1 && h.receive(d) == "error 10054" && h.option(d, 0x1007) == kReset);
     CHECK(h.option(d, 0x1007) == 0 && h.fails("send", {d, from, 1, 0}, kReset));
+    CHECK(h.receive(d) == "error 10054"); // not the end of what was sent
 
     CHECK(h.fails("select", {0, 0, 0, 0, 0}, 10022) && h.fails("select", {0, h.words({1, 3}), 0, 0, 0}, 10038));
 }
@@ -310,8 +311,16 @@ void testLongTransfers() {
     h.winsock.waiting = [&] { read(); };
     CHECK(h.call("send", {a, data, kSize, 0}) == kSize);
     h.nonBlocking(a);
-    const uint32_t part = h.call("send", {a, data, kSize, 0});
-    CHECK(part && part < kSize && h.ready(a, 0, 2) == 0);
+    // Windows may take a whole block however large, so till it takes no more.
+    uint32_t part = 0;
+    bool full = false;
+    for (int tries = 0; !full && tries < 16; ++tries) {
+        const uint32_t from = part % kSize;
+        const uint32_t n = h.call("send", {a, data + from, kSize - from, 0});
+        full = n == kError;
+        part += full ? 0 : n;
+    }
+    CHECK(part && full && h.error() == kWouldBlock && h.ready(a, 0, 2) == 0);
     for (int tries = 0; received < kSize + part && tries < 2000; ++tries)
         if (read() == kError)
             std::this_thread::sleep_for(std::chrono::milliseconds(1));

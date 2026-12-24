@@ -185,6 +185,7 @@ struct Winsock::State {
     bool wait(const std::function<bool()> &ready, uint32_t timeoutMs);
     /** What the socket is ready for; a connection made or lost is noted. */
     net::Sockets::Ready poll(Socket &s) const;
+    static uint32_t streamError(Socket &s, net::Sockets::Result r);
     /** Tells the program of what has happened to a socket. */
     void notify(uint32_t handle, Socket &s);
     void report(uint32_t handle, Socket &s, Event e, uint32_t error = 0);
@@ -194,7 +195,7 @@ struct Winsock::State {
     /** One try at a transfer: 0, or the error (kWouldBlock: not yet). */
     ///@{
     uint32_t attempt(Socket &s, Transfer &t);
-    uint32_t receive(const Socket &s, Transfer &t);
+    uint32_t receive(Socket &s, Transfer &t);
     uint32_t send(Socket &s, Transfer &t);
     ///@}
     /** The whole transfer, waiting if the socket does; 0 or the error. */
