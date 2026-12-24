@@ -55,6 +55,7 @@ the COM host does when a method isn't stood in for
 | WINMM MIDI | `midiOut` and `midiStream`, on a synthesizer with instruments of Reluva's own | MIDI in, which has no device |
 | WINMM, the rest | MCI's CD, wave, MIDI and movie devices, by message and in words, `PlaySound`, the mixer functions, joysticks, `mmio` | Nothing known |
 | Audio Compression Manager | PCM, Microsoft and IMA ADPCM, both ways | Other codecs, filters, a program's own drivers |
+| **Video for Windows** | [MCIWnd](common/x86/mciwnd.md); [its codecs and `DrawDib`](common/x86/video-compression.md), for decoding | [`avifil32.dll`](#10-video-for-windows)'s files, compressing, Indeo 3 and 4 |
 | DirectShow (ActiveMovie) | [Films and sound files played](common/x86/directshow.md) through its filter graph | MPEG films, a program's own filters, `amstream.dll` |
 
 Miles, Smacker, Bink, QMixer and the like need no work of their own: they
@@ -230,6 +231,19 @@ through A3D 1 and 2 as through 3.
 Done when: WinG and DCI are tested, and each other library is either in or
 has its reason here.
 
+### 10. Video for Windows
+
+- The codecs of `msvfw32.dll` for programs that decode films' frames
+  themselves, and the whole of `DrawDib`
+  ([video-compression.md](common/x86/video-compression.md)) (done; no
+  game has been tried on it yet).
+- `avifil32.dll`: AVI files read by their streams, and frames got from
+  them.
+- Writing films, by either, only if a game needs it.
+
+Done when: a test reads a film and its sound through `avifil32.dll`, and
+decodes it both by that and by the codecs.
+
 ### Order
 
 ```text
@@ -238,7 +252,8 @@ has its reason here.
    ├─ 4 ─── 8
    ├─ 5 ─── 8
    ├─ 7
-   └─ 9
+   ├─ 9
+   └─ 10
 ```
 
 Phases 2 and 4 come first after the groundwork: DirectX 6 is the only
@@ -263,7 +278,7 @@ MIDI is next, as games with it have no music at all now.
 
 | For | From |
 |---|---|
-| DirectX, WINMM, ACM, WinG, DCI | Microsoft's SDK documentation and headers |
+| DirectX, WINMM, ACM, WinG, DCI, Video for Windows | Microsoft's SDK documentation and headers |
 | OpenGL | The OpenGL 1.1 specification, and the extensions' registry |
 | Glide | 3dfx's manuals and SDK headers ([glide.md](common/graphics/glide.md)); for `glide.dll`, 3dfx's pages at gamers.org. The licence of the 2.1.1 SDK forbids using it here |
 | EAX | Creative's EAX 1.0 and 2.0 guides ([environments.md](common/audio/environments.md)) and 2.0's `eax.h`; 1.0's is still to be found |

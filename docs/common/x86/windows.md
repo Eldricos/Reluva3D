@@ -263,11 +263,6 @@ C++ library have pages of their own ([directx.md](directx.md),
     gives them, and none above, where `GetSystemPaletteUse` says
     SYSPAL_ERROR; at 8 bits it's SYSPAL_STATIC. A palette realized
     doesn't change how a DirectDraw surface's context matches colours.
-- **MSVFW32's `DrawDib`** (`win32_gdi.cpp`): `DrawDibDraw` draws an
-  uncompressed DIB as `StretchDIBits` does, a width or height of -1 being
-  the bitmap's. A compressed one fails, there being no codecs here. The
-  palette `DrawDibSetPalette` gives is kept, not used: a DIB's colours are
-  its own table's.
 - **For other stand-ins** (`win32.h`): `registerWindowClass` registers a
   class whose procedure is a native function, as
   [MCIWnd](mciwnd.md)'s is, and `drawIntoWindow` draws pixels into a
@@ -471,7 +466,7 @@ executable's entry point on the main thread until it ends the process.
     notification sent at once, the thread's windows listed, properties,
     `MapWindowPoints` and the display's mode;
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
-    origin, `GetObjectA`, and `DrawDibDraw` stretching an 8-bit DIB.
+    origin, and `GetObjectA`.
   - [MCIWnd](mciwnd.md) playing a movie.
 
 ## Used by

@@ -1161,53 +1161,6 @@ void Win32Process::addGdiStandIns() {
         std::memcpy(c.memory().data() + out, bytes.data(), n);
         return n;
     });
-
-    // MSVFW32's DrawDib: a DIB drawn as StretchDIBits draws it, with its
-    // own colour table (the palette DrawDibSetPalette gives isn't needed
-    // on a desktop of more than 256 colours, and is kept only). A width or
-    // height of -1 is the bitmap's. Only uncompressed DIBs: there's no
-    // codec to decompress others.
-    const char *v = "MSVFW32.dll";
-    struct DrawDib {
-        uint32_t palette = 0;
-    };
-    auto drawDibs = std::make_shared<std::map<uint32_t, DrawDib>>();
-    stdcall(v, "DrawDibOpen", 0, [this, drawDibs](Cpu &) {
-        const uint32_t handle = _nextGdiObject++;
-        (*drawDibs)[handle] = {};
-        return handle;
-    });
-    stdcall(v, "DrawDibClose", 1, [drawDibs](Cpu &c) { return drawDibs->erase(c.arg(0)) ? 1u : 0u; });
-    stdcall(v, "DrawDibSetPalette", 2, [drawDibs](Cpu &c) {
-        const auto it = drawDibs->find(c.arg(0));
-        if (it == drawDibs->end())
-            return 0u;
-        it->second.palette = c.arg(1);
-        return 1u;
-    });
-    // DrawDibDraw(hdd, dc, x, y, width, height, BITMAPINFOHEADER*, bits,
-    // source x, y, width, height, flags)
-    stdcall(v, "DrawDibDraw", 13, [this, drawDibs](Cpu &c) {
-        const uint32_t info = c.arg(6);
-        if (!drawDibs->count(c.arg(0)) || !c.valid(info, 40) || !c.arg(7))
-            return 0u;
-        if (c.read32(info + 16) != 0 && c.read32(info + 16) != 3) // BI_RGB, BI_BITFIELDS
-            return 0u;
-        const int32_t bitmapWidth = int32_t(c.read32(info + 4));
-        const int32_t bitmapHeight = std::abs(int32_t(c.read32(info + 8)));
-        auto orWhole = [](uint32_t v, int32_t whole) { return int32_t(v) == -1 ? uint32_t(whole) : v; };
-        const uint32_t sourceWidth = orWhole(c.arg(10), bitmapWidth);
-        const uint32_t sourceHeight = orWhole(c.arg(11), bitmapHeight);
-        const uint32_t width = orWhole(c.arg(4), int32_t(sourceWidth));
-        const uint32_t height = orWhole(c.arg(5), int32_t(sourceHeight));
-        uint32_t lines = 0;
-        if (Error e = c.call(standIn("GDI32.dll", "StretchDIBits"),
-                             {c.arg(1), c.arg(2), c.arg(3), width, height, c.arg(8), c.arg(9), sourceWidth,
-                              sourceHeight, c.arg(7), info, 0 /* DIB_RGB_COLORS */, 0xcc0020 /* SRCCOPY */},
-                             lines))
-            c.abort(e.message);
-        return lines ? 1u : 0u;
-    });
 }
 
 } // namespace reluva::x86

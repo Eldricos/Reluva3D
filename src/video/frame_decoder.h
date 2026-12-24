@@ -22,6 +22,8 @@ struct FrameFormat {
     int bits = 0;                                          // a pixel
     std::array<uint32_t, 256> palette{};                   // 0x00rrggbb
     std::array<uint32_t, 3> masks{0x7c00, 0x03e0, 0x001f}; // BI_BITFIELDS' red, green and blue
+
+    bool operator==(const FrameFormat &) const = default;
 };
 
 /**

@@ -3,7 +3,7 @@
 
 // More of the Windows a program sees in the x86 emulator: atoms, INI
 // files and messages; each thread's message queue; window properties and
-// the display's mode; brushes, regions and DrawDib; MCIWnd's movies.
+// the display's mode; brushes and regions; MCIWnd's movies.
 //
 //   reluva-tests common.unit.windows_more
 
@@ -196,7 +196,7 @@ void testUser() {
 }
 
 // Brushes, FillRect and PatBlt in a clipping rectangle and a window
-// origin, GetObjectA, and DrawDib.
+// origin, and GetObjectA.
 void testGdi() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -256,28 +256,6 @@ void testGdi() {
           cpu.read32(object) == 0 && cpu.read32(object + 4) == 0xff0000);
     CHECK(h.call(g, "GetObjectA", {region, 84, object}) == 0);
 
-    // DrawDibDraw: a 2 by 1 DIB of 8 bits, stretched to 4 by 2 (its source
-    // the whole bitmap, by -1).
-    const char *v = "MSVFW32.dll";
-    const uint32_t small = h.process.memory().alloc(40 + 8);
-    cpu.write32(small, 40);
-    cpu.write32(small + 4, 2);
-    cpu.write32(small + 8, 1);
-    cpu.write16(small + 12, 1);
-    cpu.write16(small + 14, 8);
-    cpu.write32(small + 32, 2);
-    cpu.write32(small + 40, 0x0000ff00); // RGBQUADs: green, then blue
-    cpu.write32(small + 44, 0x000000ff);
-    const uint32_t bits = h.process.memory().alloc(4);
-    cpu.write16(bits, 0x0100);
-    const uint32_t hdd = h.call(v, "DrawDibOpen", {});
-    CHECK(hdd != 0 && h.call(v, "DrawDibSetPalette", {hdd, 0}) == 1);
-    CHECK(h.call(v, "DrawDibDraw", {hdd, dc, 0, 0, 4, 2, small, bits, 0, 0, uint32_t(-1), uint32_t(-1), 0}) == 1);
-    CHECK(at(0, 0) == 0x00ff00 && at(1, 1) == 0x00ff00 && at(2, 0) == 0x0000ff && at(3, 1) == 0x0000ff &&
-          at(4, 0) != 0x0000ff);
-    cpu.write32(small + 16, 1); // BI_RLE8: no codec here
-    CHECK(h.call(v, "DrawDibDraw", {hdd, dc, 0, 0, 4, 2, small, bits, 0, 0, 2, 1, 0}) == 0);
-    CHECK(h.call(v, "DrawDibClose", {hdd}) == 1 && h.call(v, "DrawDibClose", {hdd}) == 0);
     CHECK(h.call(g, "GdiSetBatchLimit", {1}) == 20 && h.call(g, "GdiSetBatchLimit", {0}) == 1);
 }
 
