@@ -29,7 +29,7 @@ bool isEaHuffman(const std::vector<uint8_t> &data);
 bool isOtherEaCompression(const std::vector<uint8_t> &data);
 
 /**
- * Decompresses EA Huffman data (refpack.md). Fails if it's damaged or
+ * Decompresses EA Huffman data (docs/common/refpack.md). Fails if it's damaged or
  * doesn't come to exactly the size its header gives.
  */
 Error decompressEaHuffman(const std::vector<uint8_t> &data, std::vector<uint8_t> &out);

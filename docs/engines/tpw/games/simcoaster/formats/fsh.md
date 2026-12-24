@@ -41,8 +41,8 @@ holding a single picture, with directory id `G231`:
 Every bank's size field is its file's. The name block's name is the
 file's name without `.fsh`, for all but 55.
 
-The 24-bit palettes' colours are R, G, B, not the B, G, R of Need for
-Speed III's: read as B, G, R, the Arabian world's picture on the world
+The 24-bit palettes' colours are R, G, B, as NFS II SE's are, not the
+B, G, R of the other palettes and pictures: read as B, G, R, the Arabian world's picture on the world
 menu (`ui/stexture/arab4.fsh`) is ice blue and the Polar world's
 (`water3.fsh`) sand, the ATM desk's wood (`woodentable.fsh`) navy, and
 the cross in `mugshot.fsh` blue where the cancel buttons' is red; as

@@ -54,7 +54,9 @@ Reluva can't read the tracks from the files on the CD, so the player
 rips them once, as ScummVM asks for some games, to `track02.wav` ...
 `track05.wav` (or `.mp3`) in the game's folder. Tracks that aren't there
 are left silent, as the original does without its CD. `reluva-tool
-cue-rip` makes them from a BIN/CUE image of the CD.
+cue-rip` makes them from a BIN/CUE image of the CD. Until one of them
+is there, the launcher's details say so, under *Missing Content*
+(`missingContent`).
 
 ## Sources and checks
 

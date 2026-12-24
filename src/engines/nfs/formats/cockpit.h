@@ -12,6 +12,7 @@ namespace reluva::nfs {
 // NFS III's code names the shared picture reader's types and functions
 // as its own.
 using image::decodeShape;
+using image::isPaletteType;
 using image::parseShapeBank;
 using image::Shape;
 using image::ShapeBank;

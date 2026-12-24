@@ -1,0 +1,235 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# Level 2 of The Mystery of the Mummy played from its start to its end, after
+# level 1, whose end gives it what it starts with:
+#   reluva-tool phoenixvr play <game folder> level1 level1.txt level2.txt
+# A click is on a hot spot of the warp, by its number; "hold" takes an item
+# in the hand through the inventory; "sprite" clicks a warp sprite. See
+# docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+# The library: each book swapped for the next, the last for the key.
+click 2  # the blue book behind the pillar
+click 0  # warpa.vr -> warpb.vr
+click 2  # warpb.vr -> warpg.vr
+click 2  # warpg.vr -> warpi.vr
+click 2  # warpi.vr -> warpj.vr
+click 1  # warpj.vr -> warpl.vr
+hold I_BOOK_BLUE  # the history book for the religion book
+click 2
+click 0  # warpl.vr -> warpj.vr
+click 0  # warpj.vr -> warpi.vr
+click 1  # warpi.vr -> warpo.vr
+click 1  # warpo.vr -> warpp.vr
+hold I_BOOK_GREEN  # for the geography book
+click 1
+click 0  # warpp.vr -> warpo.vr
+click 0  # warpo.vr -> warpi.vr
+click 0  # warpi.vr -> warpg.vr
+click 0  # warpg.vr -> warpf.vr
+click 0  # warpf.vr -> warpe.vr
+click 0  # warpe.vr -> warpd.vr
+hold I_BOOK_RED  # for the philosophy book
+click 2
+click 1  # warpd.vr -> warpe.vr
+click 1  # warpe.vr -> warpf.vr
+hold I_BOOK_WHITE  # for the law book
+click 2
+click 1  # warpf.vr -> warpg.vr
+click 2  # warpg.vr -> warpi.vr
+hold I_BOOK_BLACK  # for the science book
+click 3
+click 0  # warpi.vr -> warpg.vr
+click 0  # warpg.vr -> warpf.vr
+hold I_BOOK_YELLOW  # for the second philosophy book
+click 3
+hold I_BOOK_WHITE2  # for the key in the big book
+click 4
+click 1  # warpf.vr -> warpg.vr
+click 2  # warpg.vr -> warpi.vr
+click 2  # warpi.vr -> warpj.vr
+hold I_KEY_LIBRARY  # the gallery's door
+click 2
+click 2
+
+# Upstairs: the fork, the parlour, the study, the bathroom; the bedroom's door opened by the
+# register, the soap and the pipe cleaner; the painting, the cane and the lion's package; the
+# bedroom's parquet, drawer, mural and fan; the study's safe, by the scarab.
+click 0  # warpbeb.vr -> warpbec.vr
+click 3  # the fork
+click 1  # warpbec.vr -> warpbeb.vr
+click 3  # warpbeb.vr -> warpbda.vr
+click 0  # warpbda.vr -> warpbdb.vr
+click 6  # the pipe cleaner
+click 0  # warpbdb.vr -> warpbda.vr
+click 1  # warpbda.vr -> warpbdd.vr
+click 4  # Elisabeth's note
+click 0  # the letters closed
+click 3  # the curtains
+click 0  # warpbdd.vr -> warpbda.vr
+click 3  # warpbda.vr -> warpbeb.vr
+click 0  # warpbeb.vr -> warpbec.vr
+click 2  # warpbec.vr -> warpboa.vr
+click 3  # the fake register
+click 0  # the letters closed
+click 0  # warpboa.vr -> warpbec.vr
+click 0  # warpbec.vr -> warpbed.vr
+click 1  # warpbed.vr -> warpbca.vr
+click 0  # warpbca.vr -> warpbcb.vr
+click 1  # the soap
+click 0  # warpbcb.vr -> warpbca.vr
+click 2  # warpbca.vr -> warpbed.vr
+click 0  # warpbed.vr -> warpbec.vr
+click 1  # warpbec.vr -> warpbeb.vr
+click 3  # warpbeb.vr -> warpbda.vr
+click 1  # warpbda.vr -> warpbdd.vr
+hold I_REGISTRY_FAKE
+click 5  # under the door
+hold I_SOAP
+click 6  # on the lock
+hold I_PIPECLEANER
+click 6  # the key pushed out
+click 5  # the key
+hold I_KEY_SALON
+click 6  # the door unlocked
+click 0  # warpbdd.vr -> warpbda.vr
+click 3  # warpbda.vr -> warpbeb.vr
+click 0  # warpbeb.vr -> warpbec.vr
+click 2  # warpbec.vr -> warpboa.vr
+click 1  # warpboa.vr -> warpboc.vr
+click 0  # the painting, close up
+hold I_FORK
+click 1  # prised open
+click 0  # the real register
+click 0  # the letters closed
+click 0  # the cane
+click 2  # warpboc.vr -> warpboa.vr
+click 0  # warpboa.vr -> warpbec.vr
+click 1  # warpbec.vr -> warpbeb.vr
+click 3  # warpbeb.vr -> warpbda.vr
+click 0  # warpbda.vr -> warpbdb.vr
+click 1  # warpbdb.vr -> warpbdc.vr
+hold I_STICK
+click 3  # the lion's head
+click 3  # the package
+hold I_PACKAGE
+click 2  # warpbdc.vr -> warpbdd.vr
+click 6  # into the bedroom
+click 0  # warpbrf.vr -> warpbrc.vr
+click 0  # warpbrc.vr -> warpbrb.vr
+click 2  # warpbrb.vr -> warpbrd.vr
+hold I_MOSAIC1
+click 1
+hold I_MOSAIC2
+click 1
+hold I_MOSAIC3
+click 1
+hold I_MOSAIC4
+click 1  # the parquet whole
+click 2  # the drawer opened
+click 2  # the clue
+click 0
+click 2  # the professor's letter
+click 0
+click 2  # Montcalfe's
+click 0
+click 0  # warpbrd.vr -> warpbrb.vr
+click 3
+click 4
+click 5
+click 6  # the mural in the clue's order: the sceptre
+hold I_YELLOW_STICK
+click 9  # the fan
+click 1  # warpbrb.vr -> warpbrc.vr
+click 2  # the scarab
+click 0  # warpbrc.vr -> warpbrb.vr
+click 0  # warpbrb.vr -> warpbra.vr
+click 2  # warpbra.vr -> warpbed.vr
+click 0  # warpbed.vr -> warpbec.vr
+click 2  # warpbec.vr -> warpboa.vr
+click 1  # warpboa.vr -> warpboc.vr
+click 1  # the panel
+hold I_SCARAB
+click 1  # the scarab on its wheel
+click 1
+click 1
+click 1  # a letter
+click 0
+click 1  # another
+click 0
+click 2  # warpboc.vr -> warpboa.vr
+click 4  # the slider
+
+# The slider: its tiles clicked in a shortest order (its jump key, A, would skip it).
+sprite 10 click  # tile 11
+sprite 8 click  # tile 9
+sprite 6 click  # tile 7
+sprite 0 click  # tile 1
+sprite 12 click  # tile 13
+sprite 4 click  # tile 5
+sprite 11 click  # tile 12
+sprite 13 click  # tile 14
+sprite 0 click  # tile 1
+sprite 11 click  # tile 12
+sprite 13 click  # tile 14
+sprite 0 click  # tile 1
+sprite 5 click  # tile 6
+sprite 3 click  # tile 4
+sprite 0 click  # tile 1
+sprite 5 click  # tile 6
+sprite 1 click  # tile 2
+sprite 6 click  # tile 7
+sprite 11 click  # tile 12
+sprite 13 click  # tile 14
+sprite 4 click  # tile 5
+sprite 12 click  # tile 13
+sprite 14 click  # tile 15
+sprite 11 click  # tile 12
+sprite 8 click  # tile 9
+sprite 2 click  # tile 3
+sprite 9 click  # tile 10
+sprite 7 click  # tile 8
+sprite 3 click  # tile 4
+sprite 1 click  # tile 2
+sprite 6 click  # tile 7
+sprite 9 click  # tile 10
+sprite 2 click  # tile 3
+sprite 10 click  # tile 11
+sprite 11 click  # tile 12
+sprite 14 click  # tile 15
+sprite 13 click  # tile 14
+sprite 8 click  # tile 9
+sprite 9 click  # tile 10
+sprite 2 click  # tile 3
+sprite 7 click  # tile 8
+sprite 3 click  # tile 4
+sprite 2 click  # tile 3
+sprite 6 click  # tile 7
+sprite 5 click  # tile 6
+sprite 4 click  # tile 5
+sprite 8 click  # tile 9
+sprite 9 click  # tile 10
+sprite 10 click  # tile 11
+sprite 11 click  # tile 12
+click 0  # the key
+click 0  # back to the study
+
+# The cupboard's fake sceptre; both sceptres on the statue.
+click 0  # warpboa.vr -> warpbec.vr
+click 1  # warpbec.vr -> warpbeb.vr
+click 3  # warpbeb.vr -> warpbda.vr
+click 0  # warpbda.vr -> warpbdb.vr
+click 2  # warpbdb.vr -> warpbdf.vr
+hold I_KEY_CUPBOARD
+click 2  # the cupboard unlocked
+click 2  # opened
+click 2  # the fake sceptre
+click 1  # warpbdf.vr -> warpbdb.vr
+click 0  # warpbdb.vr -> warpbda.vr
+click 3  # warpbda.vr -> warpbeb.vr
+click 1  # warpbeb.vr -> warpbea.vr
+hold I_RED_STICK
+click 1
+hold I_YELLOW_STICK
+click 1
+click 1  # both sceptres: the level ends

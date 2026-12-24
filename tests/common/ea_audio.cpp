@@ -158,6 +158,20 @@ void testStreams() {
     CHECK(s.samples == (std::vector<int16_t>{1, -1, 2, -2}));
     Bytes cut(mus.begin(), mus.end() - 3);
     CHECK(stream.open(cut));
+
+    // NFS II SE's: a segment ending 2 bytes past 4 is padded to it with
+    // zeros before the next. Other bytes there aren't padding.
+    Bytes padded;
+    chunk(padded, "SCHl", ptHeader({{0x82, 2}, {0x85, 0}}));
+    chunk(padded, "SCEl", Bytes((2 + 8 - (padded.size() + 8) % 4) % 4, 0)); // ending 2 past 4
+    CHECK(padded.size() % 4 == 2);
+    padded.insert(padded.end(), {0, 0});
+    const uint32_t third = uint32_t(padded.size());
+    padded.insert(padded.end(), mus.begin() + second, mus.end());
+    CHECK(!stream.open(padded));
+    CHECK(stream.segments().size() == 2 && stream.segmentAt(third) == 1);
+    padded[third - 1] = 1;
+    CHECK(stream.open(padded));
 }
 
 // A PT header: section bytes passed over, values big-endian, defaults for

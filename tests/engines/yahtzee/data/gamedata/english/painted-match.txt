@@ -1,0 +1,1 @@
+play: f23a6206252fbf39 | Painted: verified scoring through 20 turns and saved the displayed high score

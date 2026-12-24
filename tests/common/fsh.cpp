@@ -161,13 +161,9 @@ void testCompressedShape() {
     const Shape &s = bank.shapes[0];
     CHECK(s.compressed && s.type == kShape8Bit && s.pixels == (Bytes{0, 1, 1, 0}));
     CHECK(s.name == "wood" && s.longName == "wood_long" && s.unknown.empty());
+    // A 24-bit palette is R, G, B.
     image::Image img;
     CHECK(!decodeShape(s, img));
-    const uint8_t first[] = {255, 0, 0, 255, 0, 255, 0, 255};
-    CHECK(img.rgba.size() == 16 && std::memcmp(img.rgba.data(), first, 8) == 0);
-    // SimCoaster's own order, R, G, B.
-    CHECK(!parseShapeBank(makeShapeBank({{"wood", shape}}, "G231"), bank, ShapeOptions{true}));
-    CHECK(bank.shapes.size() == 1 && !decodeShape(bank.shapes[0], img));
     const uint8_t rgbFirst[] = {0, 0, 255, 255, 0, 255, 0, 255};
     CHECK(img.rgba.size() == 16 && std::memcmp(img.rgba.data(), rgbFirst, 8) == 0);
 

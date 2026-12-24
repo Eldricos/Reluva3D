@@ -13,7 +13,7 @@ files built in the tests and needing no game files, so they run in CI:
 
 | Suite | What it checks |
 |---|---|
-| `age.unit.detection` | Finding the game: the English release by `mm2core.ar`, any other as an unknown release |
+| `age.unit.detection` | Finding the game: the English release by `mm2core.ar`, any other as an unknown release; importing from the CD (its setup left out, its booklet and Readme taken) and from the install; Missing Content without `mm2audex.ar`; the window title; the *Play Opening Movie* option |
 | `age.unit.formats` | The game's files read: archives and mounting them, textures, models, cities, placed models, tuning text, bounds, races, road maps, AI settings, pedestrians, path sets, tunnels, the dashboard's files |
 | `age.unit.driving` | The cars: collision, the simulation, engine sounds, their files, a game controller, texture quality |
 | `age.unit.city` | The city's life: opponents along their paths, the road graph, traffic, its lights and rules, police sirens, speed limits, boats and bridges, parked cars, trains, props, ambient sounds |
@@ -43,6 +43,10 @@ is caught. CI runs it on Linux and Windows with the rest.
   runs it: **Tab** past the 3D pages (which say they need a renderer) to
   the textures, the next one, then the files: one opened and closed;
   **Tab** round, and **Esc**, which must end it.
+- **Verify Game Files:** the same install, with stand-ins for the other
+  archives and `mmlang.dll`, passes; without `mm2tex.ar`, `mm2aud.ar` or
+  `mmlang.dll` it names the one missing, and an extra archive that
+  can't be read is named too.
 - **The record** (`tests/engines/age/data/engine-record.txt`): what's
   detected, how each run ended, every screen shown (a checksum), the
   window's titles.
@@ -127,6 +131,30 @@ step's message says), and commit them. See
 11. Multiplayer: two copies of Reluva on the local network, a race and
     Cops & Robbers, chat; a password; a computer player.
 12. The Help button opens the game's help file.
+
+### The launcher by hand
+
+The [launcher checklist](../../../../launcher-integration.md#checking-by-hand)'s
+checks, with the game's own files; none recorded yet.
+
+1. Add the install; take a file out (`mm2tex.ar`) and Verify Game Files
+   names it; put it back; Locate Game after moving the folder.
+2. A minimum install, or a typical one without `mm2audex.ar`: Missing
+   Content in the details; Import Game from the CD adds it.
+3. The icon, from `Midtown2.exe` (which the copy protection wraps), and
+   the generated one when it isn't there; the details panel; the window
+   title with and without the version.
+4. Manual and Documents: the booklet, Readme and troubleshooting open in
+   the system's viewers, the help file in Reluva's.
+5. *Play Opening Movie* off: the menus come first.
+6. Focus lost and back in a race, a menu and a replay: the clock, the
+   sound and the frame; in a multiplayer session it doesn't pause.
+7. Each control in Game Controls on the keyboard, a mouse button and a
+   game pad, and the controller monitor's Live Action Preview; the sync
+   with the game's Options both ways.
+8. Pause/Break in a race, and quitting while paused.
+9. The frame cap at 60 and at 120, with VSync on and off.
+10. Play statistics after a session.
 
 ## Last checked
 

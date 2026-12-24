@@ -19,7 +19,7 @@ The code is `src/audio/ea_stream.cpp` (`parseSoundHeader`,
 - EA-XA in mono frames (as in Need for Speed III's banks) and in stereo
   stream blocks. EA's MicroTalk speech coding is decoded too
   (`src/audio/ea_audio.cpp`); Need for Speed III's page describes it
-  ([bnk.md](../../engines/nfs/games/nfs3/formats/bnk.md#microtalk)).
+  ([bnk.md](../../engines/nfs/formats/bnk.md#microtalk)).
 
 ## The format
 
@@ -45,7 +45,7 @@ The code is `src/audio/ea_stream.cpp` (`parseSoundHeader`,
 
 Tags below `0x80` and the rest above it are a game's own: Need for Speed
 III's sound code reads its "patch" from those below `0x26`
-([bnk.md](../../engines/nfs/games/nfs3/formats/bnk.md#pt-headers)).
+([bnk.md](../../engines/nfs/formats/bnk.md#pt-headers)).
 
 ### Streams
 
@@ -103,8 +103,8 @@ than 0.1% of frames); Reluva uses no prediction for them.
   less clipping than the other order. Stereo EA-XA's history order and
   shift by decoding: read so, blocks join seamlessly and nothing clips;
   every other reading jumps at each join. Need for Speed III's
-  [bnk.md](../../engines/nfs/games/nfs3/formats/bnk.md) and
-  [mus.md](../../engines/nfs/games/nfs3/formats/mus.md) have the details.
+  [bnk.md](../../engines/nfs/formats/bnk.md) and
+  [mus.md](../../engines/nfs/formats/mus.md) have the details.
   SimCoaster's movies' stream (`bf.tgq`) has the same chunks, with
   `pIQT` between them.
 - **How it was checked:** all of Need for Speed III's 976 banks (11,775
@@ -117,7 +117,7 @@ than 0.1% of frames); Reluva uses no prediction for them.
 ## Used by
 
 - **`nfs`**: Need for Speed III's sound banks, music and movies
-  ([bnk.md](../../engines/nfs/games/nfs3/formats/bnk.md),
-  [mus.md](../../engines/nfs/games/nfs3/formats/mus.md)).
+  ([bnk.md](../../engines/nfs/formats/bnk.md),
+  [mus.md](../../engines/nfs/formats/mus.md)).
 - **`tpw`**: SimCoaster's logo movie's sound
   ([tgq.md](../../engines/tpw/games/simcoaster/formats/tgq.md)).

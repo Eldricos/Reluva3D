@@ -9,6 +9,8 @@
 #error "RELUVA_DEVELOPER_KEYS isn't set: link reluva_shared"
 #endif
 
+#include <atomic>
+
 namespace reluva {
 
 /**
@@ -20,5 +22,24 @@ namespace reluva {
  * checked, either way.
  */
 inline constexpr bool kDeveloperKeys = RELUVA_DEVELOPER_KEYS != 0;
+
+namespace detail {
+// NOLINTNEXTLINE(cppcoreguidelines-avoid-non-const-global-variables): one switch for the whole program, read by every engine
+inline std::atomic<bool> g_developerMode{true};
+} // namespace detail
+
+/**
+ * Whether the debug keys and "Developer:" settings are on now: built in
+ * (kDeveloperKeys), and not switched off. reluva switches them off unless
+ * the launcher's *Developer mode* is on; the data viewer and the tests
+ * leave them on.
+ */
+inline bool developerMode() {
+    return kDeveloperKeys && detail::g_developerMode.load(std::memory_order_relaxed);
+}
+/** The launcher's *Developer mode*; nothing without kDeveloperKeys. */
+inline void setDeveloperMode(bool on) {
+    detail::g_developerMode.store(on, std::memory_order_relaxed);
+}
 
 } // namespace reluva

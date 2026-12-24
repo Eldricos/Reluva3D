@@ -13,6 +13,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <chrono>
+#include "common/log.h"
 
 namespace reluva::idtech3 {
 
@@ -49,9 +51,32 @@ void Page::setTitle(const std::string &detail) {
 
 namespace {
 constexpr const char *kConfigName = "reluva.cfg";
+
+bool readConfigSnapshot(const std::filesystem::path &path, bool &exists, std::string &bytes) {
+    std::error_code ec;
+    const auto status = std::filesystem::symlink_status(path, ec);
+    if (ec && ec != std::errc::no_such_file_or_directory)
+        return false;
+    exists = std::filesystem::exists(status);
+    bytes.clear();
+    if (!exists)
+        return true;
+    if (!std::filesystem::is_regular_file(status))
+        return false;
+    std::ifstream in(path, std::ios::binary);
+    if (!in)
+        return false;
+    bytes.assign(std::istreambuf_iterator<char>(in), {});
+    return !in.bad();
 }
 
+} // namespace
+
 void loadConfig(PageContext &ctx) {
+    ctx.configSnapshotPath = ctx.savePath / kConfigName;
+    ctx.configSnapshotValid =
+        !ctx.savePath.empty() &&
+        readConfigSnapshot(ctx.configSnapshotPath, ctx.configSnapshotExists, ctx.configSnapshotBytes);
     auto readFile = [&](const std::string &name, std::string &out) {
         // The player's own files first, then the game's.
         if (!ctx.savePath.empty()) {
@@ -110,14 +135,11 @@ void loadConfig(PageContext &ctx) {
     std::vector<uint8_t> data;
     if (!ctx.files.read("default.cfg", data))
         ctx.bindings.execute(std::string(data.begin(), data.end()), ctx.cvars, nullptr, readFile);
-    if (!ctx.savePath.empty()) {
-        std::ifstream in(ctx.savePath / kConfigName, std::ios::binary);
-        if (in) {
-            text.assign(std::istreambuf_iterator<char>(in), {});
-            ctx.bindings.execute(text, ctx.cvars, nullptr, readFile);
-        }
+    if (ctx.configSnapshotValid && ctx.configSnapshotExists) {
+        text = ctx.configSnapshotBytes;
+        ctx.bindings.execute(text, ctx.cvars, nullptr, readFile);
     }
-    if (ctx.bindings.empty()) {
+    if (ctx.bindings.empty() && text.empty()) {
         // No default.cfg: the usual keys, so there's something to play with.
         ctx.bindings.execute("bind w +forward; bind s +back; bind a +moveleft; bind d +moveright;"
                              "bind SPACE +moveup; bind c +movedown; bind MOUSE1 +attack; bind MOUSE2 +altattack;"
@@ -179,19 +201,70 @@ void applyVideoSettings(const VideoSettings &v, ShaderCache &shaders, WorldRende
         models->setLodBias(v.lodBias);
 }
 
-void saveConfig(PageContext &ctx) {
+bool nativeConfigUnchanged(const PageContext &ctx) {
+    bool exists = false;
+    std::string bytes;
+    const auto path = ctx.savePath / kConfigName;
+    return ctx.configSnapshotValid && ctx.configSnapshotPath == path && readConfigSnapshot(path, exists, bytes) &&
+           exists == ctx.configSnapshotExists && bytes == ctx.configSnapshotBytes;
+}
+
+bool saveConfig(PageContext &ctx) {
     if (ctx.savePath.empty())
-        return;
+        return false;
     std::string text = "// Reluva's settings for this game: key bindings and kept settings\n";
     text += ctx.bindings.write();
     for (const CvarStore::Cvar &cv : ctx.cvars.all())
         if (cv.flags & CvarStore::kArchive)
             text += "seta " + cv.name + " \"" + (cv.hasLatched ? cv.latched : cv.value) + "\"\n";
-    std::error_code ec;
-    std::filesystem::create_directories(ctx.savePath, ec);
-    std::ofstream out(ctx.savePath / kConfigName, std::ios::binary);
-    out << text;
+    const auto path = ctx.savePath / kConfigName;
+    if (!ctx.configSnapshotValid || ctx.configSnapshotPath != path ||
+        !saveConfigFile(path, text, ctx.configSnapshotExists, ctx.configSnapshotBytes))
+        return false;
     ctx.bindings.changed = false;
+    return true;
+}
+
+bool saveConfigFile(const std::filesystem::path &path, const std::string &text, bool &expectedExists,
+                    std::string &expectedBytes) {
+    auto unchanged = [&] {
+        bool exists = false;
+        std::string bytes;
+        return readConfigSnapshot(path, exists, bytes) && exists == expectedExists && bytes == expectedBytes;
+    };
+    if (!unchanged()) {
+        log::warning("Native configuration changed externally or could not be read; refusing to overwrite");
+        return false;
+    }
+    std::error_code ec;
+    std::filesystem::create_directories(path.parent_path(), ec);
+    if (ec)
+        return false;
+    const auto staging =
+        path.string() + ".tmp-" + std::to_string(std::chrono::steady_clock::now().time_since_epoch().count());
+    if (!std::filesystem::create_directory(staging, ec))
+        return false;
+    const auto temp = std::filesystem::path(staging) / "config.cfg";
+    std::ofstream out(temp, std::ios::binary | std::ios::trunc);
+    out << text;
+    out.close();
+    if (!out || !unchanged()) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        log::warning("Cannot save id Tech 3 configuration or file changed during save");
+        return false;
+    }
+    std::filesystem::rename(temp, path, ec);
+    if (ec) {
+        std::filesystem::remove(temp, ec);
+        std::filesystem::remove(staging, ec);
+        log::warning("Cannot replace id Tech 3 configuration");
+        return false;
+    }
+    std::filesystem::remove(staging, ec);
+    expectedBytes = text;
+    expectedExists = true;
+    return true;
 }
 
 std::vector<uint32_t> decodeUtf8(const char *s) {

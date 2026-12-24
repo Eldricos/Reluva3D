@@ -1,0 +1,1 @@
+play: ebc0aaf44c6e5e92 | Windows UI: restored the table after Game Settings and switched High Scores without exposing a repaint

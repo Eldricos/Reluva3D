@@ -10,8 +10,8 @@ in code, never the game's own:
 | Suite | What it checks |
 |---|---|
 | `stharbinger.unit.formats` | Archives, scripts and name lists, RLE frames, raw sound detection, a disc's folders, dialogue records, fonts and lip-sync |
-| `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading, the credits and deck map, playing as the original, special functions, animations |
-| `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs |
+| `stharbinger.unit.game` | The script interpreter, conversations, videos and cursors, the action sequences, the game menu with saving and loading and starting from a save (Continue Game), the credits and deck map, playing as the original, special functions, animations |
+| `stharbinger.unit.detection` | Finding the game on a CD, both CDs, an install; CD names with `;1`; importing both CDs; Verify Game Files checking each archive's `.LST` against its `.ALL` on both discs |
 
 The Smacker decoder, DCL and the mixer's streams are tested with the shared
 code (`common.unit.video`, `.archives`, `.audio`).
@@ -106,7 +106,7 @@ Everything under *Still to check* below.
 #### Conveniences
 
 * Everything listed in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) with and
-  without *Play exactly as the original*.
+  without *Play Exactly as the Original*.
 * Reluva's display settings: full screen, Alt+Enter, each window size,
   whole-multiple scaling and smoothing, and the mouse over the borders in
   full screen.
@@ -122,6 +122,28 @@ Everything under *Still to check* below.
   and hotspots in the scene viewer, and a video in its one-video mode; and
   that `reluva` has neither.
 
+#### In the launcher
+
+The checks by hand in
+[launcher-integration.md](../../launcher-integration.md#checking-by-hand):
+
+* Missing and restored game files (Verify Game Files names each), Locate
+  Game, and *Discs Needed* for disc 1 alone, then **Add Disc...**.
+* The generated icon, the details panel, and the window title's options.
+* *Manual and Documents* showing the readme, from a CD added as it is and
+  from an import.
+* Leaving the window and coming back: in a scene, a conversation (the
+  voice and the lip-sync), an action sequence (fire held) and a video.
+* Pause/Break in each of those, and quitting while paused.
+* The frame cap at 50 and 60, with vertical sync on and off: the
+  animations' and the countdown's timing stay the same.
+* Game Controls: each action with the keyboard, the mouse and a
+  controller, the pointer moved from a controller's stick, and the
+  controller monitor's Live Action Preview.
+* Continue Game: each save the list shows starts where it was made.
+* Full screen, resizing, screenshots (F12), and back to the launcher.
+* Play statistics after a session.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -130,6 +152,7 @@ Everything under *Still to check* below.
 | 20–21 October 2026 | The same copy, both CDs | Linux, STDS9H | Played: the list [below](#checked-on-the-real-discs-with-stds9h-before-the-port) |
 | 28 October 2026 | The same copy | Linux, STDS9H | The display options (now Reluva's own settings) |
 | 12 November 2026 | English (DOS), disc 1's `SSE/SSE.ALL` | Linux, Reluva's detection | The release table's entry: `SSE.ALL`'s size and hash match, and so do `SSE.LST`'s and `SSE.CAT`'s, rebuilt from `SSE.ALL`'s 76 entries; the matcher finds the release with them and none with one byte changed ([README.md](README.md#releases)) |
+| 23 December 2026 | English (DOS), both CDs (a copy) | Linux | The release table's entry, on the CD's own `SSE.ALL`, `SSE.LST` and `SSE.CAT`; the CDs' files for the launcher: no icon file, no Windows program, disc 1's two readmes ([README.md](README.md#in-the-launcher)) |
 | 12 November 2026 | The same copy's scripts (disc 1's `SSE` folder) and `DEEP.EXE` | Linux, `reluva-tool stharbinger` | Every scene and dialogue script read and its arguments named; the executable's objects, fixups and strings read |
 
 ### Checked on the real discs (with STDS9H, before the port)

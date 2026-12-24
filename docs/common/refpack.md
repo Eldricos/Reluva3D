@@ -115,4 +115,25 @@ schemes, which Reluva doesn't read.
 - **`tpw`**: SimCoaster's archives
   ([wad.md](../engines/tpw/games/simcoaster/formats/wad.md)).
 - **`nfs`**: Need for Speed III's `.qfs` pictures and its two EA Huffman
-  texture sets ([fsh.md](../engines/nfs/games/nfs3/formats/fsh.md)).
+  texture sets ([fsh.md](../engines/nfs/formats/fsh.md)); NFS II SE's
+  picture banks and `.qda` data, more of them in EA Huffman, below.
+
+### NFS II SE
+
+NFS II SE compresses more of its files, and with EA's Huffman scheme
+more often (a survey script over the CD and the install, November
+2026; the install has the CD's picture banks but the tracks' 32):
+
+| Files | `10 FB` | `30 FB` | `32 FB` |
+|---|---|---|---|
+| Picture banks (`.qfs`), on the CD | 287 | 6 | 1 |
+| The same, in the install | 255 | 6 | 1 |
+| The cars' and simulation's data (`.qda`) | 6 | 30 | |
+| The AI's speed and line tables (`GameData/Tracks/Speeds`: `.qpl`, `.qps`, `.qas`, `.qal`) | 21 | 42 | 1 |
+
+One `.spl` file there starts `09 FB`, a header Reluva doesn't read.
+Where `nfs2sen.exe` decompresses them hasn't been traced. Reluva reads
+every compressed picture bank and every `.qda` on its CD
+(`reluva-tool nfs survey` unpacks them); it has no reader for the AI's
+speed tables, which the hosted game reads itself
+(`nfs.nfs2se.gamedata.formats`).

@@ -5,10 +5,199 @@
 
 #include "common/system.h"
 
+#include <array>
+#include <vector>
+#include <utility>
 #include <map>
 #include <string>
 
 namespace reluva::settings {
+
+/** Shared calibration of normalized controller state; defaults preserve existing input. */
+struct ControllerProfile {
+    float deadZone = 0;
+    float sensitivity = 1;
+    float triggerDeadZone = 0;
+    float analogueSmoothing = 0; ///< Maximum normalized jitter band; zero disables filtering.
+    float vibration = 1;
+    bool invertLeftY = false;
+    bool invertRightY = false;
+    float wheelDeadZone = 0;
+    float wheelSensitivity = 1;
+    float pedalDeadZone = 0;
+    float wheelForce = 1;
+    bool invertSteering = false;
+    int steeringAxis = 0; ///< Physical wheel axis; legacy profiles use axis zero.
+    int acceleratorAxis = -1;
+    int brakeAxis = -1;
+    int clutchAxis = -1;
+    float steeringLeft = -1;
+    float steeringCentre = 0;
+    float steeringRight = 1;
+    float steeringCurve = 1;
+    float pedalCurve = 1;
+    float stickCurve = 1;
+    bool combinedPedals = false;
+    int wheelRotationDegrees = 0; ///< Zero uses the driver's configured physical range.
+    float wheelAutoCentre = 1;    ///< Maximum hardware centring strength.
+    float wheelConstantGain = 1;
+    float wheelSpringGain = 1;
+    float wheelDamperGain = 1;
+    float wheelVibrationGain = 1;
+    bool invertForceFeedback = false; ///< Additional force-direction reversal, independent of steering input.
+    float acceleratorRest = 1;
+    float acceleratorFull = -1;
+    float brakeRest = 1;
+    float brakeFull = -1;
+    float clutchRest = 1;
+    float clutchFull = -1;
+    bool acceleratorCalibrated = false;
+    bool brakeCalibrated = false;
+    bool clutchCalibrated = false;
+};
+/** Detect a replaced primary or auxiliary device in normalized event history. */
+bool controllerSourceChanged(const GamepadState &previous, const GamepadState &current);
+
+/** Time-based smoothing of small changes only; endpoints and large changes bypass it. */
+class AnalogueFilter {
+public:
+    void reset();
+    void update(GamepadState &state, float band, uint64_t now, bool active);
+
+private:
+    std::array<float, 6> _values{};
+    uint64_t _time = 0;
+    uint64_t _primary = 0;
+    uint64_t _pedals = 0;
+    bool _primaryReady = false;
+    bool _pedalsReady = false;
+    bool _valid = false;
+};
+
+/** Calibration of an independent pedal device; disabled axes leave primary controls alone. */
+struct PedalProfile {
+    int axis[3] = {-1, -1, -1}; ///< Accelerator, brake, clutch.
+    float rest[3] = {};
+    float full[3] = {};
+};
+/** Parse the device-specific calibration, rejecting invalid or conflicting axes. */
+PedalProfile pedalProfile(const std::map<std::string, std::string> &values);
+/** Override calibrated primary pedal values, neutralizing unavailable assigned axes. */
+void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &pedals, const ControllerProfile &response);
+/** Read a named profile's settings, with bounded values and neutral defaults. */
+ControllerProfile controllerProfile(const std::map<std::string, std::string> &values);
+/** Transform normalized gamepad state; wheel calibration is separately configurable. */
+void calibrateController(GamepadState &state, const ControllerProfile &profile);
+/** Suppress primary input until calibrated controls are neutral; retain device metadata. */
+void armReconnectedController(GamepadState &state, bool &armed);
+/** Non-mutating checks shared by runtime arming and launcher diagnostics. */
+bool controllerNeutralForArming(const GamepadState &state);
+bool auxiliaryNeutralForArming(const AuxiliaryInputState &state, const PedalProfile *profile);
+/** Require released buttons and calibrated pedal rest before publishing auxiliary input. */
+void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *profile, bool &armed);
+/** Per-channel retry cooldown; stopping is never delayed. */
+class ForceRetry {
+public:
+    bool ready(uint64_t now, bool active) const;
+    void result(uint64_t now, bool success);
+    void reset();
+    unsigned consecutiveFailures() const { return _failures; }
+    uint64_t remaining(uint64_t now) const { return now < _retryAt ? _retryAt - now : 0; }
+
+private:
+    uint64_t _retryAt = 0;
+    unsigned _failures = 0;
+};
+
+/** Scale pad rumble or wheel forces by the selected profile. */
+GamepadForce calibrateForce(GamepadForce force, const ControllerProfile &profile, bool wheel);
+/** Translate only undelivered constant/periodic channels to low/high pad motors. */
+std::pair<float, float> fallbackRumble(const GamepadForce &force, bool constantDelivered, bool periodicDelivered);
+/** Direct gear request from a set of mutually exclusive selectors. */
+struct GearSelection {
+    int gear = 0;       ///< -1 reverse, 0 neutral, 1..8 forward.
+    bool valid = false; ///< False for conflicting or unsupported selections.
+};
+/** Bit zero is reverse; bits 1..8 are forward gears. No buttons means neutral. */
+GearSelection decodeGearSelection(uint32_t selected, int forwardGears);
+constexpr const char *kControllerProfile = "controller_profile";
+constexpr const char *kSecondControllerProfile = "controller_profile_2";
+constexpr const char *kControllerDevice = "controller_device";
+constexpr const char *kSecondControllerDevice = "controller_device_2";
+constexpr const char *kPedalDevice[2] = {"pedal_device", "pedal_device_2"};
+constexpr const char *kShifterDevice[2] = {"shifter_device", "shifter_device_2"};
+constexpr const char *kTransmissionMode[2] = {"transmission_mode", "transmission_mode_2"};
+constexpr const char *kClutchRequired[2] = {"clutch_required", "clutch_required_2"};
+constexpr const char *kClutchThreshold[2] = {"clutch_threshold", "clutch_threshold_2"};
+/** Eight consecutive calibration samples; reject excessive travel or invalid input. */
+class StablePosition {
+public:
+    void reset();
+    void sample(float x, float y);
+    bool average(float tolerance, float &x, float &y) const;
+
+private:
+    std::array<std::array<float, 2>, 8> _samples{};
+    unsigned _count = 0;
+    unsigned _next = 0;
+};
+
+/** Stable calibration window for a complete raw axis layout. */
+class StableAxes {
+public:
+    void reset();
+    void sample(const std::vector<float> &axes);
+    bool average(float tolerance, std::vector<float> &axes) const;
+
+private:
+    std::vector<StablePosition> _axes;
+};
+
+enum class TransmissionMode { kNative, kSequential, kHPattern };
+struct TransmissionProfile {
+    TransmissionMode mode = TransmissionMode::kNative;
+    bool clutchRequired = false;
+    float clutchThreshold = .75f;
+    int gearButton[9] = {-1, -1, -1, -1, -1, -1, -1, -1, -1}; ///< Reverse then gears 1..8.
+    bool axisMode = false;
+    int positionAxis[2] = {-1, -1}; ///< First required, second optional.
+    float position[10][2] = {};     ///< Reverse, 1..8, neutral.
+    bool positionSet[10] = {};
+    float tolerance = .15f;
+    bool valid = true; ///< False for conflicting or malformed assignments.
+};
+TransmissionProfile transmissionProfile(const std::map<std::string, std::string> &values, int player);
+std::string gearButtonKey(int player, int selector);
+std::string shifterPositionKey(int player, int selector);
+std::string shifterAxisKey(int player, int axis);
+std::string shifterAxisModeKey(int player);
+std::string shifterToleranceKey(int player);
+/** Whether a setting is for pedals, a shifter or the transmission. */
+bool drivingSetting(const std::string &key);
+/** Whether a controller setting is the second player's. */
+bool secondPlayerSetting(const std::string &key);
+/** Identity of the assigned hardware and selected axes, saved with each captured position. */
+std::string shifterCalibrationKey(int player, int selector);
+std::string shifterCalibrationIdentity(const std::map<std::string, std::string> &values, int player);
+/** Capture a single button only after a fully released sample; disconnect or ambiguity disarms. */
+int captureGearButton(bool connected, uint32_t buttons, bool &armed);
+/** Decode held selectors from the player's independent shifter; disconnected is invalid. */
+GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
+/** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
+/** NFS opt-in virtual button layout: reverse bit 0, gears 1–8, clutch bit 11. */
+uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch);
+/** Whether a virtual guest button action is owned by the H-pattern profile. */
+bool transmissionReservesButton(const TransmissionProfile &profile, const std::string &action);
+class GearSelector {
+public:
+    void reset();
+    GearSelection update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
+
+private:
+    uint64_t _instance = 0;
+    bool _armed = false;
+    GearSelection _last;
+};
 
 // The settings every engine has, as kept in reluva.ini: for every game
 // ([reluva]), for an engine's games ([engine:<id>]) or for one game (its own
@@ -17,12 +206,23 @@ namespace reluva::settings {
 // Each constant is a key; the comment beside it, its values.
 
 // Display (applied by the frontend, System::setDisplayOptions):
-constexpr const char *kFullscreen = "fullscreen";          // "1": start in full screen (default "0")
-constexpr const char *kWindowScale = "window_scale";       // "" (default): leave the window as it is;
-                                                           // "auto": 2x where it fits, else 1x; "1".."4"
-constexpr const char *kIntegerScaling = "integer_scaling"; // "1": whole multiples only, with borders
-constexpr const char *kSmooth = "smooth";                  // "1": smooth the picture when scaled
-constexpr const char *kVsync = "vsync";                    // "0": don't wait for the display (default "1")
+constexpr const char *kFullscreen = "fullscreen";                // "1": start in full screen (default "0")
+constexpr const char *kWindowScale = "window_scale";             // "" (default): leave the window as it is;
+                                                                 // "auto": 2x where it fits, else 1x; "1".."4"
+constexpr const char *kIntegerScaling = "integer_scaling";       // "1": whole multiples only, with borders
+constexpr const char *kSmooth = "smooth";                        // "1": smooth the picture when scaled
+constexpr const char *kVsync = "vsync";                          // "0": don't wait for the display (default "1")
+constexpr const char *kPauseOnFocusLoss = "pause_on_focus_loss"; // "0": no (default "1")
+constexpr const char *kTitleLanguage = "title_language";
+constexpr const char *kTitleVersion = "title_version";
+constexpr const char *kTitleFps = "title_fps";
+constexpr const char *kFullscreenMode = "fullscreen_mode";
+constexpr const char *kFpsLimit = "fps_limit";
+constexpr const char *kConfineMouse = "confine_mouse";
+constexpr const char *kManualPause = "manual_pause";
+constexpr const char *kAudioDevice = "audio_device";
+constexpr const char *kScreenshotKey = "screenshot_key";
+constexpr const char *kRememberGameWindow = "remember_game_window";
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
 

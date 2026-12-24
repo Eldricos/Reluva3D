@@ -47,18 +47,15 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   may warn that the release isn't supported, and never refuses it for
   that alone. Supporting one means adding it to `kVariants` once it's
   been checked.
-- **Copying from a CD or an installer** (*Import Game...*) is the
-  `MetaEngine`'s `planImport`. See `src/engines/engine.h`.
-- **Settings.** A game's choices that depend on what's in its folder (an
-  expansion, a mod) are the `MetaEngine`'s `options`. Settings for all its
-  games, which each game can also set for itself (the engine's sound
-  volumes, say, or its developer options), are its `engineOptions`: the
-  launcher shows them under **Settings...** and with each game. The engine
-  reads every setting from `GameTarget::settings`, already merged.
-- **The settings every engine has** (`src/common/settings.h`): the display
-  ones are applied for it before `run()`; the master volume it applies to
-  its mixer itself:
-  `mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume))`.
+
+### Launcher integration checklist (every new game)
+
+Go through the [checklist](launcher-integration.md#checklist) in
+launcher-integration.md for each game, including one added to an engine
+that has others. It lists everything the launcher can do for a game, with
+what each needs from the engine, and that page explains each one. Some of
+it can wait until the game runs, but it all has to be done or explained
+before the game is finished.
 
 ## 3. Make it run
 
@@ -69,6 +66,11 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
   `src/audio/`, `src/video/`, `src/graphics/` (drawing, palettes, fonts,
   cursors, 3D), `src/image/`, and `src/emulation/x86/` to run a game's
   own Windows code.
+- **When the game can't go on**, `run()` returns the reason as an
+  `Error`: the launcher shows it in a message box
+  (`System::showError`) and on its status line, in words a player can
+  act on. A game the player left or that ended by itself returns
+  success.
 - **A mouse pointer of the game's own** goes to `System::setMouseCursor`
   (a `Cursor` from `src/graphics/cursor.h`, made from the game's palette
   indices with `cursor::fromIndexed`). The backend shows it as the
@@ -82,6 +84,7 @@ and adds `<name>=enabled` to `engines.cfg`. Build it: it compiles, and
     CMakeLists.txt
     <name>.cpp        the MetaEngine: registration, options, importing
     detection.cpp/.h  recognising the game's folders, if it's more than a table
+    metadata/         one factual INI record per supported game
     formats/          reading (and writing) the game's files
     game/             the game's logic and state: rules, AI, scripts, the world
     render/           drawing: models, scenes, sprites, effects, movies

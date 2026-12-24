@@ -62,7 +62,7 @@ Error loadPicture(const SearchSet &files, const std::string &name, image::Image 
     if (fs::toLower(name.substr(name.size() >= 4 ? name.size() - 4 : 0)) != ".fsh")
         return image::decode(data, out);
     image::ShapeBank bank;
-    if (Error err = image::parseShapeBank(std::move(data), bank, kShapeOptions))
+    if (Error err = image::parseShapeBank(std::move(data), bank))
         return err;
     if (bank.shapes.empty())
         return Error::fail("no shapes in " + name);

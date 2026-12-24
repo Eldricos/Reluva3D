@@ -2,15 +2,20 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, and AVI movies (common/cue.h, video/avi.h).
+// tracks, AVI and QuickTime movies and FLIC animations (common/cue.h,
+// video/avi.h, video/quicktime.h, video/flic.h).
 
 #include "audio/decode.h"
 #include "audio/prologic.h"
 #include "audio/wav.h"
+#include "common/bytes.h"
 #include "common/cue.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "video/avi.h"
+#include "video/flic.h"
+#include "video/pict.h"
+#include "video/quicktime.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -53,7 +58,7 @@ int cmdAviFrames(int argc, char **argv) {
     const double fps = 1e6 / movie.frameMicros();
     std::printf("video: %s %dx%d, %d frames at %.3f a second (%.2f s)%s\n", codec.c_str(), movie.width(),
                 movie.height(), movie.frameCount(), fps, movie.frameCount() / fps,
-                movie.canDecode() ? "" : ", not decoded (only Cinepak is)");
+                movie.canDecode() ? "" : ", not decoded (only Cinepak and Microsoft Video 1 are)");
     if (!movie.hasAudio())
         std::printf("no sound (or not PCM)\n");
     else
@@ -97,6 +102,163 @@ int cmdAviFrames(int argc, char **argv) {
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     std::printf("all %d frames decoded in %.0f ms; %d written\n", movie.frameCount(), ms, written);
+    return 0;
+}
+
+std::string tagName(uint32_t tag) {
+    std::string name;
+    for (int shift = 24; shift >= 0; shift -= 8)
+        name += char(tag >> shift);
+    return name;
+}
+
+// Macintosh pictures, and what else the image reader knows, as TGAs.
+int cmdPicture(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool picture <file.pct> [out.tga]\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    reluva::image::Image image;
+    const bool pict = reluva::pict::isPict(data);
+    if (const reluva::Error e = pict ? reluva::pict::decode(data, image) : reluva::image::decode(data, image)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    std::printf("%dx%d%s\n", image.w, image.h, pict ? ", a Macintosh picture" : "");
+    return argc > 3 && !reluva::writeFile(argv[3], reluva::image::encodeTga(image)) ? 1 : 0;
+}
+
+// A QuickTime movie's tracks, its sounds decoded, and each frame of its
+// pictures; with a folder, those written as TGAs and WAVs, by track.
+int cmdMovFrames(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool mov-frames <file.mov> [output dir]\n");
+        return 2;
+    }
+    using namespace reluva;
+    quicktime::Movie movie;
+    if (const Error e = movie.open(argv[2])) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    const std::filesystem::path dir = argc > 3 ? argv[3] : "";
+    if (!dir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+    }
+    const auto write = [&](const std::string &name, const std::vector<uint8_t> &data) {
+        if (!dir.empty())
+            reluva::writeFile(dir / name, data);
+    };
+    std::printf("%.2f s, %zu tracks\n", double(movie.duration()) / movie.timeScale(), movie.tracks().size());
+    int bad = 0;
+    for (const quicktime::Track &track : movie.tracks()) {
+        std::printf("track %u: %s%s, %zu edits, %zu samples", track.id, tagName(track.type).c_str(),
+                    track.enabled ? "" : " (off)", track.edits.size(), track.samples.size());
+        const std::string prefix = "track" + std::to_string(track.id);
+        if (track.type == tagBE('s', 'o', 'u', 'n')) {
+            audio::Sound sound;
+            const Error e = movie.readSound(track, sound);
+            std::printf(", %d Hz, %d channel(s), %.2f s%s\n", sound.rate, sound.channels,
+                        sound.rate ? double(sound.frames()) / sound.rate : 0, e ? ": not decoded" : "");
+            bad += e ? 1 : 0;
+            write(prefix + ".wav", audio::encodePcmWav(sound));
+            continue;
+        }
+        quicktime::ImageDescription image;
+        if (track.type != tagBE('v', 'i', 'd', 'e') || track.descriptions.empty() ||
+            !image.parse(track.descriptions.front().data(), track.descriptions.front().size())) {
+            std::printf("\n");
+            continue;
+        }
+        const auto decoder = quicktime::PictureDecoder::create(image);
+        int failed = 0;
+        std::vector<uint8_t> data;
+        for (size_t i = 0; decoder && i < track.samples.size(); ++i) {
+            if (movie.read(track.samples[i], data) || !decoder->decode(data.data(), uint32_t(data.size()))) {
+                ++failed;
+                continue;
+            }
+            const Surface &s = decoder->surface();
+            char name[32];
+            std::snprintf(name, sizeof name, "_%04zu.tga", i);
+            if (!dir.empty())
+                write(prefix + name, image::encodeTga(image::Image{s.w, s.h, s.pixels}));
+        }
+        std::printf(", %s %dx%d%s", tagName(image.codec).c_str(), image.width, image.height,
+                    decoder ? "" : ": not decoded");
+        if (failed)
+            std::printf(", %d not whole", failed);
+        std::printf("\n");
+        bad += decoder ? failed : 1;
+    }
+    return bad ? 1 : 0;
+}
+
+// A FLIC's header, and its frames decoded from start to end; those asked
+// for written as frame_NNNN.tga, in the palette they're shown in.
+int cmdFlicFrames(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool flic-frames <file.flc> [output dir] [frame number... | all]\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    reluva::flic::Decoder flic;
+    if (!flic.load(std::make_unique<reluva::MemoryReadStream>(std::move(data)))) {
+        std::fprintf(stderr, "%s: not a FLIC file\n", argv[2]);
+        return 1;
+    }
+    std::printf("%dx%d, %d frames, %.1f ms each\n", flic.width(), flic.height(), flic.frameCount(),
+                flic.frameMicros() / 1000.0);
+    std::set<int> wanted;
+    bool all = false;
+    for (int i = 4; i < argc; ++i) {
+        if (std::strcmp(argv[i], "all") == 0)
+            all = true;
+        else
+            wanted.insert(std::atoi(argv[i]));
+    }
+    const std::filesystem::path dir = argc > 3 ? argv[3] : "";
+    if (!dir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+    }
+    int written = 0;
+    while (flic.decodeNextFrame()) {
+        const int f = flic.currentFrame();
+        if (dir.empty() || !(all || wanted.count(f)))
+            continue;
+        const reluva::Surface &s = flic.surface();
+        reluva::image::Image picture;
+        picture.w = s.w;
+        picture.h = s.h;
+        picture.rgba.resize(size_t(s.w) * size_t(s.h) * 4);
+        for (int y = 0; y < s.h; y++)
+            for (int x = 0; x < s.w; x++) {
+                const uint8_t *c = flic.palette() + 3 * s.row(y)[x];
+                uint8_t *p = &picture.rgba[(size_t(y) * size_t(s.w) + size_t(x)) * 4];
+                p[0] = c[0];
+                p[1] = c[1];
+                p[2] = c[2];
+                p[3] = 255;
+            }
+        char name[32];
+        std::snprintf(name, sizeof name, "frame_%04d.tga", f);
+        const std::vector<uint8_t> tga = reluva::image::encodeTga(picture);
+        std::ofstream(dir / name, std::ios::binary)
+            .write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
+        ++written;
+    }
+    if (flic.currentFrame() + 1 < flic.frameCount()) {
+        std::fprintf(stderr, "%s: frame %d doesn't decode\n", argv[2], flic.currentFrame() + 1);
+        return 1;
+    }
+    std::printf("all %d frames decoded; %d written\n", flic.frameCount(), written);
     return 0;
 }
 
@@ -304,6 +466,13 @@ const Commands kCommands(
     {
         {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
          "an AVI's streams; decode every frame (Cinepak), timed, writing those asked for as TGA files", cmdAviFrames},
+        {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
+         "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
+        {"mov-frames", "<file.mov> [output dir]",
+         "a QuickTime movie's tracks; decode them all, writing the pictures as TGA files and the sounds as WAVs",
+         cmdMovFrames},
+        {"picture", "<file.pct> [out.tga]", "decode a Macintosh PICT, or a picture of a common kind, to a TGA",
+         cmdPicture},
         {"cue-rip", "<file.cue> [output dir]",
          "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
         {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",

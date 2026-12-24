@@ -12,15 +12,18 @@ with RefPack ([refpack.md](../refpack.md)), as Need for Speed III's
 
 ## What Reluva supports
 
-- Pictures of 8 bits (palette indices), 16 bits (5:6:5 and 1:5:5:5), 24
-  bits and 32 bits, decoded to RGBA.
-- Palettes of 16 (1:5:5:5), 24 and 32 bits attached to a picture.
+- Pictures of 4 and 8 bits (palette indices), 16 bits (5:6:5 and
+  1:5:5:5), 24 bits and 32 bits, decoded to RGBA.
+- Palettes of 16 (1:5:5:5 and 5:6:5), 24 and 32 bits attached to a
+  picture, and a palette alone as a bank's entry, lent to its pictures
+  without one.
 - Pictures whose pixels are compressed with RefPack on their own (the
   type's top bit set).
 - Text blocks, kept as text, and name blocks; other attached blocks kept
   as they are, for a game's own code to read.
 - A whole bank compressed with RefPack or EA Huffman.
-- An 8-bit picture without a palette is read, but not decoded.
+- A 4- or 8-bit picture without a palette, its own or its bank's, is
+  read, but not decoded.
 
 ## The format
 
@@ -67,6 +70,7 @@ end.
 
 | Type | Pixels |
 |---|---|
+| `0x7A` | 4-bit palette indices, two to a byte, the low half first; each row starts on a byte |
 | `0x7B` | 8-bit palette indices |
 | `0x7E` | 16-bit, bit 15 alpha, then 5:5:5 R, G, B |
 | `0x78` | 16-bit 5:6:5 R, G, B |
@@ -83,10 +87,15 @@ Attached blocks after the picture:
 | Type | Meaning |
 |---|---|
 | `0x2D` | Palette, 16-bit 1:5:5:5; a 16-byte header like a picture's, its width the number of colours (up to 256) |
-| `0x24` | Palette, 24-bit: B, G, R in Need for Speed III; R, G, B in SimCoaster (the reader's `ShapeOptions` says which) |
+| `0x24` | Palette, 24-bit R, G, B, unlike the others: NFS II SE's and SimCoaster's; Need for Speed III has none |
+| `0x29` | Palette, 16-bit 5:6:5 (NFS II SE) |
 | `0x2A` | Palette, 32-bit B, G, R, A |
 | `0x6F` | Text: a u32 length at offset 4, the text at 8 |
 | `0x70` | The picture's whole name, at offset 4, ending in a 0 and padded with zeros (to 12 or 28 bytes); the directory's is its first 4 characters |
+
+A directory entry may be a palette alone (NFS II SE's `!pal` or
+`0000`): the palette's header, its width the number of colours, then the
+colours. A 4- or 8-bit picture without a palette of its own uses it.
 
 The alpha bit of a 16-bit palette's colours varies from colour to
 colour, so it carries transparency, as in 16-bit pictures. Other block
@@ -114,7 +123,9 @@ one.
 
 ## Used by
 
-- **`nfs`**: Need for Speed III's textures, front-end art and cockpits
-  ([fsh.md](../../engines/nfs/games/nfs3/formats/fsh.md)).
+- **`nfs`**: Need for Speed III's and NFS II SE's textures, front-end art
+  and cockpits ([fsh.md](../../engines/nfs/formats/fsh.md)), where the 4-bit
+  pictures, the bank's palette and the `0x29` and `0x24` palettes were
+  worked out, from `nfs2sen.exe`'s code.
 - **`tpw`**: SimCoaster's textures and front end
   ([fsh.md](../../engines/tpw/games/simcoaster/formats/fsh.md)).

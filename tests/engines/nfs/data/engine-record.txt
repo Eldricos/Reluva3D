@@ -15,7 +15,7 @@ formats.mad: 1 of 1 frames, 16x16 c890b6ee44a974e5
 run.result: ok
 run.size: 640x480
 run.titles: Reluva - Need for Speed III: Hot Pursuit - Info / Reluva - Need for Speed III: Hot Pursuit - Play / Reluva - Need for Speed III: Hot Pursuit - Tracks / Reluva - Need for Speed III: Hot Pursuit - Textures / Reluva - Need for Speed III: Hot Pursuit - Strings / Reluva - Need for Speed III: Hot Pursuit - Sounds / Reluva - Need for Speed III: Hot Pursuit - Music / Reluva - Need for Speed III: Hot Pursuit - Movies
-run.screens Reluva - Need for Speed III: Hot Pursuit - Info: 82 4f01e067a6048b61
+run.screens Reluva - Need for Speed III: Hot Pursuit - Info: 82 2ce5173012081949
 run.screens Reluva - Need for Speed III: Hot Pursuit - Movies: 32 d1031c0fea3555b7
 run.screens Reluva - Need for Speed III: Hot Pursuit - Music: 31 62bc5b2312f07123
 run.screens Reluva - Need for Speed III: Hot Pursuit - Play: 64 b016f2a662c6b025

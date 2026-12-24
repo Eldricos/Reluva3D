@@ -1,0 +1,4 @@
+triple: 4f4c293e1df652d9 | Triple: verified scoring through 39 turns and saved the displayed high score
+painted: f23a6206252fbf39 | Painted: verified scoring through 20 turns and saved the displayed high score
+battle: cc88bc10a67c1cdd | Battle: verified alternating leads and green/red scoring order through 13 rounds and saved both displayed scores
+pyramid: 3885da01af868808 | Pyramid: verified scoring through 11 turns and saved the displayed high score

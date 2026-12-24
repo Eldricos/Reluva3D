@@ -20,6 +20,7 @@ namespace reluva::botf {
 /** The empire selection screen: choosing the empire to play. */
 class EmpireScreen : LayoutScreen {
 public:
+    using LayoutScreen::cancelPointerInput;
     using LayoutScreen::pulsing;
     using LayoutScreen::setSoundHandler;
     using LayoutScreen::setTime;

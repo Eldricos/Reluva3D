@@ -4,6 +4,7 @@
 #include "image/image.h"
 
 #include "common/zip.h"
+#include "image/tiff.h"
 
 #include <algorithm>
 #include <climits>
@@ -49,6 +50,8 @@ Error decode(const std::vector<uint8_t> &data, Image &out) {
     out = Image{};
     if (data.empty() || data.size() > static_cast<size_t>(INT_MAX) - 12)
         return Error::fail("Not an image");
+    if (isTiff(data))
+        return decodeTiff(data, out);
     const std::vector<uint8_t> ended = withPngEnd(data);
     const std::vector<uint8_t> &whole = ended.empty() ? data : ended;
     int w = 0;

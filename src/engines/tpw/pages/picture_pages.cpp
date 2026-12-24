@@ -52,7 +52,7 @@ void PicturePage::selected() {
         return;
     }
     image::ShapeBank bank;
-    if (Error err = image::parseShapeBank(std::move(data), bank, kShapeOptions)) {
+    if (Error err = image::parseShapeBank(std::move(data), bank)) {
         _error = err.message;
         return;
     }

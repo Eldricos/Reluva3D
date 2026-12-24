@@ -3,10 +3,14 @@
 
 #include "common/winhelp.h"
 
+#include "common/text.h"
+
 #include <algorithm>
+#include <charconv>
 #include <cstring>
 #include <functional>
 #include <map>
+#include <span>
 
 namespace reluva::winhelp {
 
@@ -93,6 +97,8 @@ bool forEachLeaf(const uint8_t *tree, size_t size, F &&f) {
     if (size < kTreeHeader || le16(tree) != kTreeMagic)
         return false;
     const uint16_t pageSize = le16(tree + 4);
+    if (pageSize < 8)
+        return false;
     const int16_t root = int16_t(le16(tree + 26));
     const int16_t levels = int16_t(le16(tree + 32));
     const uint8_t *pages = tree + kTreeHeader;
@@ -198,9 +204,9 @@ struct Phrases {
     }
 };
 
-// Windows' own characters as plain ASCII.
-std::string ascii(const std::string &s) {
+std::string decodeText(std::string_view s) {
     std::string out;
+    out.reserve(s.size());
     for (unsigned char c : s) {
         switch (c) {
         case 0x91:
@@ -237,10 +243,10 @@ std::string ascii(const std::string &s) {
             out += "(R)";
             break;
         default:
-            out += c < 0x80 ? char(c) : '?';
+            out += char(c);
         }
     }
-    return out;
+    return text::windows1252ToUtf8(out);
 }
 
 // A paragraph's layout, skipped.
@@ -476,8 +482,95 @@ Error openHelp(const std::vector<uint8_t> &file, HelpFile &help) {
     return Error::success();
 }
 
-Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out) {
+namespace {
+
+uint32_t contextHash(std::string_view name) {
+    uint32_t hash = 0;
+    for (unsigned char c : name) {
+        int code = 0;
+        if (c >= 'A' && c <= 'Z')
+            code = c - 'A' + 17;
+        else if (c >= 'a' && c <= 'z')
+            code = c - 'a' + 17;
+        else if (c >= '1' && c <= '9')
+            code = c - '0';
+        else if (c == '0')
+            code = 10;
+        else if (c == '.')
+            code = 12;
+        else if (c == '_')
+            code = 13;
+        else
+            return 0;
+        hash = hash * 43 + uint32_t(code);
+    }
+    return hash;
+}
+
+void readContents(std::string_view contents, const auto &linkTarget, Navigation &navigation) {
+    while (!contents.empty()) {
+        const size_t end = contents.find('\n');
+        const std::string line = text::trim(contents.substr(0, end));
+        contents.remove_prefix(end == std::string_view::npos ? contents.size() : end + 1);
+        int depth = 0;
+        const auto [after, error] = std::from_chars(line.data(), line.data() + line.size(), depth);
+        if (error != std::errc() || depth < 1 || depth > 9 || after == line.data() + line.size() || *after != ' ')
+            continue;
+        const std::string_view entry(after + 1, line.data() + line.size());
+        const size_t equals = entry.find('=');
+        const std::string label = decodeText(text::trim(entry.substr(0, equals)));
+        if (label.empty())
+            continue;
+        if (equals == std::string_view::npos) {
+            navigation.contents.push_back({depth, label, -1});
+        } else {
+            const std::string name = text::trim(entry.substr(equals + 1));
+            const int topic = linkTarget(contextHash(name));
+            if (topic >= 0)
+                navigation.contents.push_back({depth, label, topic});
+        }
+    }
+}
+
+void readKeywords(const HelpFile &help, const auto &topicAt, Navigation &navigation) {
+    const uint8_t *tree = nullptr;
+    const uint8_t *data = nullptr;
+    size_t treeSize = 0;
+    size_t dataSize = 0;
+    if (!help.get("|KWBTREE", tree, treeSize) || !help.get("|KWDATA", data, dataSize))
+        return;
+    forEachLeaf(tree, treeSize, [&](const uint8_t *p, int count, const uint8_t *end) {
+        for (int i = 0; i < count && p < end; ++i) {
+            const auto *zero = static_cast<const uint8_t *>(std::memchr(p, 0, size_t(end - p)));
+            if (!zero || end - zero < 7)
+                break;
+            Navigation::Keyword keyword;
+            keyword.label = decodeText(std::string_view(reinterpret_cast<const char *>(p), size_t(zero - p)));
+            const size_t matches = le16(zero + 1);
+            const size_t offset = le32(zero + 3);
+            p = zero + 7;
+            if (keyword.label.empty() || offset > dataSize || matches > (dataSize - offset) / 4)
+                continue;
+            for (size_t match = 0; match < matches; ++match) {
+                const uint32_t target = le32(data + offset + match * 4);
+                const int topic = target == 0xffffffff ? -1 : topicAt(target);
+                if (topic >= 0 &&
+                    std::find(keyword.topics.begin(), keyword.topics.end(), topic) == keyword.topics.end())
+                    keyword.topics.push_back(topic);
+            }
+            if (!keyword.topics.empty())
+                navigation.keywords.push_back(std::move(keyword));
+        }
+    });
+}
+
+} // namespace
+
+Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Navigation *navigation,
+               std::string_view contents) {
     out.clear();
+    if (navigation)
+        *navigation = {};
     HelpFile help{file, {}};
     if (Error err = openHelp(file, help))
         return err;
@@ -507,12 +600,13 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out) {
             });
     }
     // The topic a hash names: the last to start at or before its offset.
+    const auto topicAt = [&](uint32_t offset) {
+        const auto after = std::upper_bound(topicOffsets.begin(), topicOffsets.end(), offset);
+        return after == topicOffsets.begin() ? -1 : int(after - topicOffsets.begin()) - 1;
+    };
     const auto linkTarget = [&](uint32_t hash) {
         const auto it = contexts.find(hash);
-        if (it == contexts.end())
-            return -1;
-        const auto after = std::upper_bound(topicOffsets.begin(), topicOffsets.end(), it->second);
-        return after == topicOffsets.begin() ? -1 : int(after - topicOffsets.begin()) - 1;
+        return it == contexts.end() ? -1 : topicAt(it->second);
     };
 
     // |SYSTEM: the version, and whether the topics are compressed.
@@ -535,7 +629,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out) {
     // unpacked block, header counted.
     const uint8_t *topic = nullptr;
     size_t topicSize = 0;
-    if (!help.get("|TOPIC", topic, topicSize))
+    if (!help.get("|TOPIC", topic, topicSize) || topicSize < kBlockHeader)
         return Error::fail("no |TOPIC");
     std::vector<uint8_t> stream;
     std::vector<size_t> starts;
@@ -582,7 +676,7 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out) {
                                     : std::string(reinterpret_cast<const char *>(raw2), std::min<size_t>(n2, length2));
         if (type == kTopicHeader) {
             Topic t;
-            t.title = ascii(ld2.substr(0, ld2.find('\0')));
+            t.title = decodeText(std::string_view(ld2).substr(0, ld2.find('\0')));
             out.push_back(std::move(t));
             const int32_t nonScroll = n1 >= 24 ? int32_t(le32(ld1 + 16)) : -1;
             scrollFrom = nonScroll != -1 && n1 >= 24 ? int32_t(le32(ld1 + 20)) : -1;
@@ -595,7 +689,11 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out) {
         pos = next;
     }
     for (Topic &t : out)
-        t.text = tidy(ascii(t.text));
+        t.text = tidy(decodeText(t.text));
+    if (navigation) {
+        readContents(contents, linkTarget, *navigation);
+        readKeywords(help, topicAt, *navigation);
+    }
     return out.empty() ? Error::fail("no topics") : Error::success();
 }
 
@@ -628,86 +726,34 @@ std::vector<uint8_t> unpackRuns(const uint8_t *data, size_t size) {
     return out;
 }
 
-Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
-    out = Picture{};
-    HelpFile help{file, {}};
-    if (Error err = openHelp(file, help))
-        return err;
-    const uint8_t *data = nullptr;
-    size_t size = 0;
-    const std::string name = "|bm" + std::to_string(number);
-    if (!help.get(name, data, size) || size < 8)
-        return Error::fail("no " + name);
-    // The file: magic ("lP" or "lp"), how many pictures, where each starts;
-    // the first is read.
-    if (le16(data) != 0x506C && le16(data) != 0x706C)
-        return Error::fail(name + " isn't a picture file");
-    const uint8_t *picture = data + le32(data + 4);
-    if (picture + 2 > data + size)
-        return Error::fail(name + " is short");
-    // Each: its type (5 a device's bitmap, 6 a DIB, 8 a metafile, not
-    // read), its packing (0 none, 1 runs, 2 LZ77, 3 both), then compressed
-    // numbers: resolution, planes and bits a pixel, size, colours, the
-    // packed data's size, the hot spots' size; then where the data and hot
-    // spots are (from the picture's start); a DIB's colours follow.
-    const uint8_t type = picture[0];
-    const uint8_t packing = picture[1];
-    if (type != 5 && type != 6)
-        return Error::fail(name + ": a kind of picture that isn't read");
-    Reader r{picture + 2, data + size};
-    r.longWord();
-    r.longWord();
-    const uint32_t planes = r.word();
-    const uint32_t bits = r.word();
-    const uint32_t width = r.longWord();
-    const uint32_t height = r.longWord();
-    const uint32_t colorsUsed = r.longWord();
-    r.longWord(); // colours important
-    const uint32_t packedSize = r.longWord();
-    r.longWord(); // hot spots' size
-    const uint32_t packedAt = r.u32();
-    r.u32(); // the hot spots'
-    if (r.bad || planes != 1 || width == 0 || height == 0 || width > 8192 || height > 8192 ||
-        (bits != 1 && bits != 4 && bits != 8 && bits != 24 && bits != 32))
-        return Error::fail(name + ": not a picture as read");
-    std::vector<uint32_t> palette;
-    if (type == 6 && bits <= 8) {
-        const uint32_t colors = colorsUsed ? colorsUsed : 1u << bits;
-        for (uint32_t i = 0; i < colors && i < 256 && r.has(4); ++i) {
-            const uint32_t bgrx = r.u32();
-            palette.push_back(bgrx);
-        }
-    } else if (bits <= 8) { // a device's bitmap: black and white
-        for (uint32_t i = 0; i < (1u << bits); ++i)
-            palette.push_back(i ? 0xFFFFFF : 0);
-    }
-    if (picture + packedAt + packedSize > data + size)
-        return Error::fail(name + ": its data is past its end");
-    const uint8_t *packed = picture + packedAt;
-    std::vector<uint8_t> pixels;
+namespace {
+
+std::vector<uint8_t> unpackPicture(std::span<const uint8_t> packed, uint8_t packing) {
     switch (packing) {
     case 0:
-        pixels.assign(packed, packed + packedSize);
-        break;
+        return {packed.begin(), packed.end()};
     case 1:
-        pixels = unpackRuns(packed, packedSize);
-        break;
+        return unpackRuns(packed.data(), packed.size());
     case 2:
-        pixels = decompressLz77(packed, packedSize);
-        break;
+        return decompressLz77(packed.data(), packed.size());
     case 3: {
-        const std::vector<uint8_t> once = decompressLz77(packed, packedSize);
-        pixels = unpackRuns(once.data(), once.size());
-        break;
+        const auto once = decompressLz77(packed.data(), packed.size());
+        return unpackRuns(once.data(), once.size());
     }
     default:
-        return Error::fail(name + ": a packing that isn't read");
+        return {};
     }
-    // Rows from the bottom, each to a whole 4 bytes (a DIB) or 2 (a
-    // device's bitmap).
-    const size_t rowBytes = type == 6 ? (width * bits + 31) / 32 * 4 : (width * bits + 15) / 16 * 2;
+}
+
+bool supportedBitmap(uint32_t width, uint32_t height, uint32_t bits) {
+    return width > 0 && height > 0 && width <= 8192 && height <= 8192 &&
+           (bits == 1 || bits == 4 || bits == 8 || bits == 24 || bits == 32);
+}
+
+Error decodePicturePixels(std::span<const uint8_t> pixels, uint32_t width, uint32_t height, uint32_t bits,
+                          size_t rowBytes, const std::vector<uint32_t> &palette, Picture &out) {
     if (pixels.size() < rowBytes * height)
-        return Error::fail(name + ": its data is short");
+        return Error::fail("its bitmap data is short");
     out.width = int(width);
     out.height = int(height);
     out.rgba.resize(size_t(width) * height * 4);
@@ -730,6 +776,151 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
             to[3] = 255;
         }
     }
+    return Error::success();
+}
+
+// Yahtzee's help illustrations wrap a DIB in one full-size META_STRETCHDIB record.
+Error readMetafileBitmap(std::span<const uint8_t> bytes, Picture &out) {
+    constexpr size_t kHeaderSize = 18;
+    if (bytes.size() < kHeaderSize || le16(bytes.data() + 2) != kHeaderSize / 2)
+        return Error::fail("invalid Windows metafile header");
+    const uint32_t fileWords = le32(bytes.data() + 6);
+    if (fileWords < kHeaderSize / 2 || fileWords > bytes.size() / 2)
+        return Error::fail("invalid Windows metafile size");
+    bytes = bytes.first(size_t(fileWords) * 2);
+    constexpr uint16_t kStretchDib = 0x0f43;
+    for (size_t at = kHeaderSize; bytes.size() - at >= 6;) {
+        const uint8_t *record = bytes.data() + at;
+        const uint32_t words = le32(record);
+        if (words < 3 || words > (bytes.size() - at) / 2)
+            return Error::fail("invalid Windows metafile record size");
+        at += size_t(words) * 2;
+        if (le16(record + 4) != kStretchDib)
+            continue;
+        const size_t length = size_t(words) * 2;
+        constexpr size_t kDibOffset = 28;
+        constexpr size_t kDibHeaderSize = 40;
+        if (length < kDibOffset + kDibHeaderSize || le32(record + 6) != 0x00cc0020 || le16(record + 10) != 0 ||
+            le32(record + 16) != 0 || le32(record + 24) != 0)
+            return Error::fail("unsupported Windows metafile bitmap operation");
+        const uint8_t *dib = record + kDibOffset;
+        const uint32_t width = le32(dib + 4);
+        const uint32_t height = le32(dib + 8);
+        const uint16_t bits = le16(dib + 14);
+        if (le32(dib) != kDibHeaderSize || le16(dib + 12) != 1 || le32(dib + 16) != 0 ||
+            !supportedBitmap(width, height, bits) || le16(record + 12) != height || le16(record + 14) != width ||
+            le16(record + 20) != height || le16(record + 22) != width)
+            return Error::fail("unsupported Windows metafile bitmap format");
+        const uint32_t maximum = bits <= 8 ? 1u << bits : 0;
+        const uint32_t used = le32(dib + 32);
+        const uint32_t entries = used ? std::min(used, maximum) : maximum;
+        const size_t pixelOffset = kDibOffset + kDibHeaderSize + entries * 4;
+        if (length < pixelOffset)
+            return Error::fail("short Windows metafile bitmap palette");
+        std::vector<uint32_t> palette;
+        for (uint32_t index = 0; index < entries; ++index)
+            palette.push_back(le32(dib + kDibHeaderSize + index * 4));
+        return decodePicturePixels({record + pixelOffset, length - pixelOffset}, width, height, bits,
+                                   (width * bits + 31) / 32 * 4, palette, out);
+    }
+    return Error::fail("no full bitmap in the Windows metafile");
+}
+
+} // namespace
+
+Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out) {
+    out.clear();
+    HelpFile help{file, {}};
+    if (Error err = openHelp(file, help))
+        return err;
+    for (const auto &[name, extent] : help.files) {
+        if (!name.starts_with("|bm"))
+            continue;
+        int number = 0;
+        const auto end = name.data() + name.size();
+        const auto result = std::from_chars(name.data() + 3, end, number);
+        if (result.ec == std::errc{} && result.ptr == end && number >= 0)
+            out.push_back(number);
+    }
+    std::sort(out.begin(), out.end());
+    out.erase(std::unique(out.begin(), out.end()), out.end());
+    return Error::success();
+}
+
+Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
+    out = Picture{};
+    HelpFile help{file, {}};
+    if (Error err = openHelp(file, help))
+        return err;
+    const uint8_t *data = nullptr;
+    size_t size = 0;
+    const std::string name = "|bm" + std::to_string(number);
+    if (!help.get(name, data, size) || size < 8)
+        return Error::fail("no " + name);
+    // The file: magic ("lP" or "lp"), how many pictures, where each starts;
+    // the first is read.
+    if (le16(data) != 0x506C && le16(data) != 0x706C)
+        return Error::fail(name + " isn't a picture file");
+    const uint32_t start = le32(data + 4);
+    if (start > size - 2)
+        return Error::fail(name + " is short");
+    const std::span picture{data + start, size - start};
+    const uint8_t type = picture[0];
+    const uint8_t packing = picture[1];
+    if (packing > 3)
+        return Error::fail(name + ": a packing that isn't read");
+    Reader r{picture.data() + 2, data + size};
+    if (type == 8) {
+        r.word();  // mapping mode
+        r.skip(4); // x and y extents
+        const uint32_t unpackedSize = r.longWord();
+        const uint32_t packedSize = r.longWord();
+        r.longWord(); // hot spots' size
+        const uint32_t packedAt = r.u32();
+        r.u32(); // the hot spots'
+        if (r.bad || packedAt > picture.size() || packedSize > picture.size() - packedAt)
+            return Error::fail(name + ": its metafile is past its end");
+        const auto metafile = unpackPicture(picture.subspan(packedAt, packedSize), packing);
+        if (metafile.size() != unpackedSize)
+            return Error::fail(name + ": its metafile size doesn't match");
+        if (Error err = readMetafileBitmap(metafile, out))
+            return Error::fail(name + ": " + err.message);
+        return Error::success();
+    }
+    if (type != 5 && type != 6)
+        return Error::fail(name + ": a kind of picture that isn't read");
+    r.longWord();
+    r.longWord();
+    const uint32_t planes = r.word();
+    const uint32_t bits = r.word();
+    const uint32_t width = r.longWord();
+    const uint32_t height = r.longWord();
+    const uint32_t colorsUsed = r.longWord();
+    r.longWord(); // colours important
+    const uint32_t packedSize = r.longWord();
+    r.longWord(); // hot spots' size
+    const uint32_t packedAt = r.u32();
+    r.u32(); // the hot spots'
+    if (r.bad || planes != 1 || !supportedBitmap(width, height, bits))
+        return Error::fail(name + ": not a picture as read");
+    std::vector<uint32_t> palette;
+    if (type == 6 && bits <= 8) {
+        const uint32_t colors = colorsUsed ? colorsUsed : 1u << bits;
+        for (uint32_t i = 0; i < colors && i < 256 && r.has(4); ++i) {
+            const uint32_t bgrx = r.u32();
+            palette.push_back(bgrx);
+        }
+    } else if (bits <= 8) { // a device's bitmap: black and white
+        for (uint32_t i = 0; i < (1u << bits); ++i)
+            palette.push_back(i ? 0xFFFFFF : 0);
+    }
+    if (packedAt > picture.size() || packedSize > picture.size() - packedAt)
+        return Error::fail(name + ": its data is past its end");
+    const auto pixels = unpackPicture(picture.subspan(packedAt, packedSize), packing);
+    // Bitmaps use whole 4-byte rows for a DIB or 2-byte rows for a device bitmap.
+    const size_t rowBytes = type == 6 ? (width * bits + 31) / 32 * 4 : (width * bits + 15) / 16 * 2;
+    if (Error err = decodePicturePixels(pixels, width, height, bits, rowBytes, palette, out))
+        return Error::fail(name + ": " + err.message);
     return Error::success();
 }
 

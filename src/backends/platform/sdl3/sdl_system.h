@@ -2,13 +2,20 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #pragma once
+#include "common/pause_clock.h"
+#include "common/frame_pacer.h"
 
 #include "common/system.h"
+#include "common/settings.h"
 
 #include <SDL3/SDL.h>
 
+#include <atomic>
+#include <mutex>
+#include <filesystem>
 #include <memory>
 #include <optional>
+#include <set>
 #include <vector>
 
 namespace reluva {
@@ -44,6 +51,77 @@ public:
      * window back to the launcher as it was.
      */
     void resetForLauncher();
+    /** Configure shared normalized gamepad calibration for this game session. */
+    void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
+    void setAutomaticDevicePreference(int player, const std::string &key);
+    std::string automaticDevicePreference(int player) const;
+    /** Configure explicit auxiliary devices for a player; empty disables a role. */
+    void setAuxiliaryDevices(int player, std::string pedals, std::string shifter,
+                             const settings::PedalProfile &calibration = {});
+    /** Connected gamepads and wheels, optionally including other raw joysticks for inspection. */
+    static std::vector<std::pair<std::string, std::string>> controllerDevices(bool includeAuxiliary = false);
+    /** Read physical axes/buttons without opening haptics or modifying player assignments. */
+    static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons,
+                                  uint64_t *instance = nullptr);
+    /** Preview a primary device using gameplay calibration, without opening force effects. */
+    struct ControllerPreview {
+        std::string key;
+        SDL_JoystickID instance = 0;
+        int steering = -1;
+        int accelerator = -1;
+        int brake = -1;
+        int clutch = -1;
+        int axisCount = 0;
+        int pedalAxis[2] = {-1, -1};
+        float rest[32] = {};
+        GamepadState uncalibrated;
+    };
+    static bool previewController(const std::string &device, const settings::ControllerProfile &profile,
+                                  GamepadState &out, ControllerPreview &history);
+    struct ForceCapabilities {
+        bool connected = false;
+        bool rumble = false;
+        bool haptic = false;
+        bool constant = false;
+        bool spring = false;
+        bool damper = false;
+        bool sine = false;
+        bool square = false;
+        bool autoCentre = false;
+        bool gain = false;
+        int effectSlots = 0;
+        std::string inspectionError;
+    };
+    /** Query capabilities without creating or running effects. */
+    static ForceCapabilities inspectForceCapabilities(const std::string &device);
+    /** Explicit, bounded diagnostic pulse. Returns a driver error or an empty string on start. */
+    std::string startForceTest(const std::string &device, const settings::ControllerProfile &profile);
+    void stopForceTest();
+    void updateForceTest();
+    bool forceTestActive() const { return bool(_forceTest); }
+    struct ForceReport {
+        uint32_t warnings = 0;
+        std::string testStatus;
+        bool liveHandle = false;
+        bool hapticOpen = false;
+        bool hapticPending = false;
+        bool retrySuspended = false;
+        bool diagnosticHandle = false;
+        bool rumbleStopPending = false;
+        uint64_t hapticRetryMs = 0;
+        uint64_t channelRetryMs[6] = {};
+    };
+    /** Session warning history plus a read-only snapshot of currently owned connected handles. */
+    ForceReport forceReport(const std::string &device) const;
+    void clearForceReport(const std::string &device);
+    /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
+    static std::string identifyController();
+    /** Inspect explicit primary hardware mappings without modifying player assignments. */
+    static std::vector<std::pair<std::string, std::string>>
+    primaryBindingAliases(const std::string &device, int player, const settings::ControllerProfile &profile,
+                          const settings::PedalProfile &auxiliary);
+    /** Enable frame capture in the target's managed screenshot directory; empty disables it. */
+    void setScreenshotDirectory(std::filesystem::path path, SDL_Keycode key);
     /**
      * True once the user closed the window during a game (and didn't take
      * it back when confirmQuit asked).
@@ -55,8 +133,14 @@ public:
     void setPalette(const Color *colors, int start, int count) override;
     void updateScreen(const Surface &surface) override;
     void setWindowTitle(const std::string &title) override;
+    /** Frontend-owned title; engine title calls cannot overwrite it during gameplay. */
+    void setGameWindowTitle(std::string name, std::string expansion, std::string language, std::string version);
     Error init3D(int width, int height, gfx::Renderer3D *&out) override;
     bool pollEvent(Event &event) override;
+    void setRawJoystickEvents(bool raw) override;
+    bool normalizedJoystickEvents() const override { return !_rawJoystickEvents; }
+    bool joystickEventSample(int player, GamepadState &out) const override;
+    void setJoystickEventPlayers(int players) override;
     void setTextInput(bool on) override;
     void setMouseCursorVisible(bool visible) override;
     void setMouseCursor(const Cursor *cursor) override;
@@ -64,12 +148,32 @@ public:
     void minimizeWindow() override;
     bool desktopMode(int &width, int &height, int &bits) override;
     void setRelativeMouse(bool on) override;
+    void setMouseConfinementAllowed(bool allowed) override {
+        _confinementAllowed = allowed;
+        refreshMouseConfinement();
+    }
     bool readGamepad(GamepadState &out) override;
+    bool readGamepad(int index, GamepadState &out) override;
     void setGamepadForce(const GamepadForce &force) override;
+    void setGamepadForce(int index, const GamepadForce &force) override;
+    void setWheelPedals(int index, int accelerator, int brake) override;
     void setWheelPedals(int accelerator, int brake) override;
-    bool confirmQuit(const std::string &text, bool toLauncher) override;
+    bool confirmQuit(const std::string &text, bool toLauncher, const std::string &caption) override;
+    void showError(const std::string &title, const std::string &text) override;
+    /** Recover after a cancelled native modal dialog; also usable by other platform dialogs. */
+    void recoverModalInput();
     void setDisplayOptions(const DisplayOptions &options) override;
+    void setFocusPauseScreen(FocusPauseScreen mode) override { _focusScreen = mode; }
+    void setFocusPauseAllowed(bool allowed) override { _focusPauseAllowed = allowed; }
+    void setFrameLimitAllowed(bool allowed) override {
+        if (_frameLimitAllowed != allowed) {
+            _frameLimitAllowed = allowed;
+            _framePacer.reset();
+        }
+    }
+    void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _pauseHandshake = handshake; }
     uint64_t getMillis() const override;
+    uint64_t focusPausedMillis() const;
     void delayMillis(uint32_t ms) override;
     Error startAudio(AudioCallback callback) override;
     int audioDeviceChannels() const override;
@@ -97,15 +201,87 @@ private:
     void releaseCursor();
     // The software cursor drawn at the mouse, in the picture's coordinates.
     void drawSoftwareCursor();
+    void drawFocusOverlay();
+    void updateGameWindowTitle();
+    void recordPresentedFrame();
+    void captureRequestedFrame();
+    std::filesystem::path _screenshotDirectory;
+    SDL_Keycode _screenshotKey = SDLK_F12;
+    bool _screenshotRequested = false;
+    void refreshMouseConfinement();
+    void applyFullscreen(bool enabled, int width = 0, int height = 0);
+    SDL_AudioDeviceID selectedAudioDevice() const;
+    settings::ControllerProfile _controllerProfile[2];
+    settings::AnalogueFilter _analogueFilter[2];
+    void filterControllerSample(int player, GamepadState &out);
+    std::string _controllerDevice[2];
+    std::string _lastAutomaticDevice[2]; ///< Remember automatic assignments until configuration changes.
+    std::string _auxiliaryDevice[2][2];
+    settings::PedalProfile _pedalProfile[2];
+    SDL_Joystick *_auxiliaryJoystick[2][2] = {};
+    bool _auxiliaryArmed[2][2] = {};
+    bool readAuxiliary(int player, GamepadState &out);
+    void closeAuxiliary();
+    bool _confinementAllowed = true;
+    bool _manualPaused = false;
+    FramePacer _framePacer;
+    bool _frameLimitAllowed = true;
+    void presentPausedFrame();
+    bool waitForFocus(Event &out);
 
     SDL_Window *_window = nullptr;
     // The controller (sdl_controller.cpp): the first pad connected, or else
     // the first wheel, opened when asked for; its forces.
     struct Controller;
     std::unique_ptr<Controller> _controller;
+    std::unique_ptr<Controller> _forceTest;
+    uint64_t _forceTestDeadline = 0;
+    std::map<std::string, ForceReport> _forceReports;
+    void retainForceReport(const Controller &controller);
     void closeController();
-    SDL_Joystick *_joystick = nullptr; // the first connected, whose events are passed on
+    void closePrimary();
+    bool ensurePrimaryController();
+    void suspendControllerInput();
+    bool controllerInputAllowed() const;
+    bool _controllerFocusLost = false;
+    uint16_t deliveredModifiers() const;
+    std::set<SDL_Keycode> _deliveredKeys;
+    std::set<uint8_t> _deliveredMouseButtons;
+    void clearNativeInput() {
+        _deliveredKeys.clear();
+        _deliveredMouseButtons.clear();
+    }
+    static void readState(Controller &c, GamepadState &out,
+                          const settings::ControllerProfile &profile); // a pad's, or a wheel's by its axes
+    // A controller's forces: its haptics or rumble opened, a force given,
+    // the rumble sent again before it runs out; and its devices closed.
+    static void openForces(Controller &c);
+    static void retryHapticOpen(Controller &c);
+    static void applyForce(Controller &c, const GamepadForce &f);
+    static void resendRumble(Controller &c);
+    static void closeDevices(Controller &c);
+    // The second (readGamepad(1)): the next pad connected, or else a wheel,
+    // with forces of its own (setGamepadForce(1, ...)).
+    std::unique_ptr<Controller> _second;
+    int _secondAccelerator = -1; // its pedals as set (setWheelPedals(1, ...)), kept as it comes and goes
+    int _secondBrake = -1;
+    void closeSecond();
+    bool _rawJoystickEvents = true;
+    GamepadState _eventPad[2];
+    bool _eventPadConnected[2] = {};
+    int _joystickEventPlayers = 1;
+    void releaseControllerForces();
+    static void stopForces(Controller &c);
+    std::vector<Event> _controllerEvents;
+    void sampleControllerEvents();
+    void refreshControllerMapping(SDL_JoystickID id);
+    void invalidateNormalizedEvents(int player);
+    void closeRawJoystick();
+    void openRawJoystick();
+    SDL_Joystick *_joystick = nullptr; // selected legacy player-one event source
     SDL_JoystickID _joystickId = 0;
+    bool _rawJoystickArmed = false;
+    void armRawJoystick();
     bool _relativeMouse = false; // held by setRelativeMouse, held again when the window changes
     SDL_Renderer *_renderer = nullptr;
     SDL_GPUDevice *_gpu = nullptr; // set when _renderer runs on SDL's GPU API, which 3D needs
@@ -129,7 +305,28 @@ private:
     float _mouseX = 0;
     float _mouseY = 0;
     uint64_t _lastPresent = 0; // when the 2D picture was last shown (ms)
-    DisplayOptions _display;   // the game's; the launcher's are the defaults
+    FocusPauseScreen _focusScreen = FocusPauseScreen::kDimmed;
+    bool _focusPauseAllowed = true;
+    bool _focusPaused = false;
+    bool _focusLostPending = false;
+    // A cancelled native dialog is an input boundary even on platforms
+    // that do not send window focus notifications for message boxes.
+    int _modalRecovery = 0;
+    mutable std::mutex _pauseClockMutex;
+    PauseClock _pauseClock;
+    std::function<bool(bool)> _pauseHandshake;
+    std::string _titleName;
+    std::string _titleExpansion;
+    std::string _titleLanguage;
+    std::string _titleVersion;
+    std::string _lastWindowTitle;
+    std::string _fallbackGameTitle;
+    uint64_t _pauseFailureUntil = 0;
+    uint64_t _fpsSampleStart = 0;
+    unsigned _fpsFrames = 0;
+    unsigned _titleFps = 0;
+    bool _fpsReady = false;
+    DisplayOptions _display; // the game's; the launcher's are the defaults
     // the window's size before a game resized it
     int _launcherW = 0;
     int _launcherH = 0;

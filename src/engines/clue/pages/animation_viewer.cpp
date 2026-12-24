@@ -41,7 +41,7 @@ void AnimationViewer::select() {
     _name = drive + ":" + d->entries()[size_t(_anim)].name;
     _current = _data.animation(_name);
     _error = _current ? std::string() : _data.lastError();
-    _sys.setWindowTitle(std::string(gameName(_data.language())) + " animations: " + _name);
+    _sys.setWindowTitle(std::string(gameName(_data.language())) + " Animations: " + _name);
 }
 
 void AnimationViewer::handleKey(uint32_t key) {

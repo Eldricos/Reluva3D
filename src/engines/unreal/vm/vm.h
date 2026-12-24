@@ -677,15 +677,64 @@ public:
      * Where settings are written (Reluva's folder for the game, not the
      * game's own); empty: they last only as long as this VM.
      */
-    void setConfigFolder(std::filesystem::path folder) { _configFolder = std::move(folder); }
+    void setConfigFolder(std::filesystem::path folder) {
+        if (folder != _configFolder)
+            _savedInputSources.clear();
+        _configFolder = std::move(folder);
+    }
     /**
      * SaveConfig: `cls`'s config properties, from `values` (an object's or
      * the class's defaults), written to its config file in the config
      * folder, as Core.dll's SaveConfig (0x10150f90).
      */
     void saveConfig(const VmClass &cls, const std::vector<Value> &values);
+    /** Read unambiguous target-local Engine.Input entries without inherited values.
+     * Returns false for stale, unreadable or ambiguous storage; output is unchanged on failure.
+     */
+    bool localInputSettings(std::map<std::string, std::string> &out);
+    /** Effective input entries with their winning source; live values have no file path. */
+    struct InputEntry {
+        std::string value;
+        std::filesystem::path source;
+        bool local = false;
+        bool operator==(const InputEntry &) const = default;
+    };
+    /** The game's shipped [Engine.Input] (DefUser.ini beside the game's .ini), without the player's changes. */
+    bool defaultInputSettings(std::map<std::string, std::string> &out);
+    /** Read effective entries in legacy precedence order, rejecting ambiguous or stale files. */
+    bool effectiveInputSettings(std::map<std::string, InputEntry> &out);
+    /**
+     * Compares the complete effective inventory, then writes the changed keys
+     * to the player's own User.ini in one write. Any key but an alias: one
+     * inherited from the game's own files gets a local entry, the file made
+     * if need be.
+     */
+    bool compareAndWriteInputSettings(const std::map<std::string, InputEntry> &expected,
+                                      const std::map<std::string, std::string> &changes);
+    /** As compareAndWriteInputSettings, reversibly: a pending transaction must be committed or rolled back. */
+    bool beginInputTransaction(const std::map<std::string, InputEntry> &expected,
+                               const std::map<std::string, std::string> &changes);
+    /** Restore exact previous bytes and runtime state if the acknowledged state still matches. */
+    bool rollbackInputTransaction();
+    /** Discard the pending rollback checkpoint after successful coordination. */
+    bool commitInputTransaction();
+    /** A retained checkpoint needs explicit coordination or recovery. */
+    bool inputTransactionPending() const { return _inputTransaction.has_value(); }
+    /** Verify persisted bytes and effective values before acknowledging a transaction. */
+    bool verifyInputTransaction();
+    /**
+     * Which bindings the game's controls page may not change: given a key
+     * and the binding it would get, true to refuse ("SET Input"). None by default.
+     */
+    void lockInputBindings(std::function<bool(const std::string &key, const std::string &binding)> locked) {
+        _inputLocked = std::move(locked);
+    }
+    /** Whether lockInputBindings refuses binding `key` to `binding`. */
+    bool inputBindingLocked(const std::string &key, const std::string &binding) const {
+        return _inputLocked && _inputLocked(key, binding);
+    }
     /** One setting written to the config file `configName` names ("User", "System"). */
-    void saveSetting(const std::string &configName, const std::string &section, const std::string &key,
+    bool saveSetting(const std::string &configName, const std::string &section, const std::string &key,
                      const std::string &value);
     /**
      * A property's value from its text as the .ini files and console
@@ -796,12 +845,35 @@ private:
     std::map<std::pair<const Package *, int>, std::unique_ptr<VmStruct>> _structs;
     using IniFile = std::map<std::string, std::map<std::string, std::string>>; // section, key (lower case): value
     std::map<std::string, IniFile> _iniFiles;
+    struct IniObservation {
+        bool valid = false;
+        bool exists = false;
+        std::string bytes;
+    };
+    struct InputTransaction {
+        std::filesystem::path file;
+        IniObservation before;
+        IniObservation after;
+        std::map<std::string, InputEntry> acknowledged;
+        std::map<std::string, std::string> live;
+        std::map<std::string, std::filesystem::path> sources;
+        bool hadLive = false;
+    };
+    std::optional<InputTransaction> _inputTransaction;
+    std::function<bool(const std::string &, const std::string &)> _inputLocked;
+    std::map<std::string, IniObservation> _iniObservations;
+    /** Replace exact bytes only while the expected file observation still matches. */
+    bool replaceIniBytes(const std::filesystem::path &file, const IniObservation &expected, const std::string &bytes);
+    static IniObservation observeIni(const std::filesystem::path &file);
+    bool inputSettingsAt(const std::filesystem::path &file, std::map<std::string, std::string> &out,
+                         const std::string &section = "engine.input");
+    std::map<std::string, std::filesystem::path> _savedInputSources;
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
     const IniFile &iniFileAt(const std::filesystem::path &file);
     std::filesystem::path configFile(const std::string &configName) const;
     std::string configText(const VmProperty &prop, const Value &v) const;
-    void writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings);
+    bool writeSettings(const std::filesystem::path &file, const std::vector<std::array<std::string, 3>> &settings);
     std::map<std::pair<const Package *, int>, VmProperty *> _properties;
     std::deque<VmProperty> _propertyStore;
     std::deque<std::vector<NameId>> _enumStore;

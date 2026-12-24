@@ -3,6 +3,8 @@
 
 #include "engines/nfs/ui/play_page.h"
 
+#include "common/fs.h"
+#include "common/net.h"
 #include "graphics/glide/pipeline.h"
 #include "image/image.h"
 #include "engines/nfs/host/game_host.h"
@@ -10,6 +12,8 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <fstream>
+#include <iterator>
 #include <cstdlib>
 #include <cstring>
 
@@ -26,6 +30,62 @@ constexpr size_t kMaxQueuedVertices = 150000;
 // A frame with this many vertices is taken to draw the whole screen.
 constexpr size_t kWholeFrameVertices = 1000;
 
+// The virtual buttons 1 to 11, as the pad's buttons the host gives for them.
+constexpr GamepadButton kButtonOrder[] = {kPadSouth,        kPadEast,          kPadWest, kPadNorth,
+                                          kPadLeftShoulder, kPadRightShoulder, kPadBack, kPadStart,
+                                          kPadLeftStick,    kPadRightStick,    kPadGuide};
+
+// Player 2's inputs: pad2:, axis2:, clutch:2 and the like.
+bool secondPlayerToken(const std::string &token) {
+    const auto colon = token.find(':');
+    return colon != std::string::npos && colon > 0 &&
+           (token[colon - 1] == '2' || (token.compare(0, colon, "clutch") == 0 && token.substr(colon + 1) == "2"));
+}
+
+// The controller's outputs given by actions bound in Reluva (`overrides`),
+// over what the controller itself gives: the axes, buttons and hat.
+void applyOverrides(GamepadState &state, const input::Resolver &resolver, const std::set<std::string> &overrides) {
+    auto axis = [&](const char *id, int index, float low) {
+        if (overrides.count(id))
+            state.axes[index] = std::clamp(resolver.value(id), low, 1.0f);
+    };
+    axis("steering", 0, -1.0f);
+    if (overrides.count("steer_left") || overrides.count("steer_right")) {
+        const float left =
+            overrides.count("steer_left") ? std::abs(resolver.value("steer_left")) : std::max(0.0f, -state.axes[0]);
+        const float right =
+            overrides.count("steer_right") ? std::abs(resolver.value("steer_right")) : std::max(0.0f, state.axes[0]);
+        state.axes[0] = std::clamp(right - left, -1.0f, 1.0f);
+    }
+    axis("stick_y", 1, -1.0f);
+    axis("rotation_x", 2, -1.0f);
+    axis("rotation_y", 3, -1.0f);
+    axis("brake", 4, 0.0f);
+    axis("accelerator", 5, 0.0f);
+    for (int b = 0; b < 11; ++b) {
+        const auto id = "button" + std::to_string(b);
+        if (overrides.count(id)) {
+            state.buttons &= ~(1u << kButtonOrder[b]);
+            if (resolver.value(id) != 0)
+                state.buttons |= 1u << kButtonOrder[b];
+        }
+    }
+    for (int d = 0; d < 4; ++d) {
+        const auto id = "hat" + std::to_string(d);
+        if (overrides.count(id)) {
+            state.buttons &= ~(1u << (kPadUp + d));
+            if (resolver.value(id) != 0)
+                state.buttons |= 1u << (kPadUp + d);
+        }
+    }
+}
+
+// Where the game's writes go: the save folder's "game", or, without one,
+// beside the install.
+std::filesystem::path writtenFolder(const GameFolders &folders, const std::filesystem::path &saveFolder) {
+    return saveFolder.empty() ? folders.install / "reluva-save" : saveFolder / "game";
+}
+
 // Reluva's keys as GameHost names them; empty for those the game isn't
 // given.
 std::string keyName(uint32_t k) {
@@ -35,6 +95,8 @@ std::string keyName(uint32_t k) {
         return std::string(1, char(k));
     if (k >= key::kF1 && k < key::kF1 + 10)
         return "f" + std::to_string(k - key::kF1 + 1);
+    if (k >= key::kKp0 && k <= key::kKp0 + 9) // NFS III steers, accelerates and brakes on them
+        return "kp" + std::to_string(k - key::kKp0);
     switch (k) {
     case key::kReturn:
     case key::kKpEnter:
@@ -129,10 +191,24 @@ PlayPage::~PlayPage() {
     stopForces();
     if (_mixer && _sound != audio::kNoSound)
         _mixer->stop(_sound); // the stream reads the host's memory
-    if (_host)
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host) {
+        _host->process().closeSuspension();
         _host->process().requestExit();
+    }
     if (_thread.joinable())
         _thread.join();
+    // NFS III's copy of a race's music off the CD, made again as each race
+    // loads (formats/mus.md, Which stream): up to 15 MB in every backup.
+    if (_program == "nfs3.exe") {
+        const auto overlay = writtenFolder(_folders, _saveFolder);
+        std::error_code ec;
+        if (const auto music = fs::findFile(overlay, "GameData/temp.mus"))
+            std::filesystem::remove(*music, ec);
+    }
 }
 
 void PlayPage::say(const std::string &line) {
@@ -142,13 +218,252 @@ void PlayPage::say(const std::string &line) {
         _lines.pop_front();
 }
 
+std::vector<input::Action> PlayPage::inputActions() {
+    std::vector<input::Action> actions = {{"steering", "Steering (X Axis)", "controller", {"axis:0"}, true},
+                                          {"steer_left", "Steer Left", "steering directions", {}, true},
+                                          {"steer_right", "Steer Right", "steering directions", {}, true},
+                                          {"brake", "Brake", "controller", {"axis:4"}, true},
+                                          {"accelerator", "Accelerator", "controller", {"axis:5"}, true},
+                                          {"stick_y", "Stick Y (Non-wheel)", "controller", {"axis:1"}, true},
+                                          {"rotation_x", "X Rotation", "controller", {"axis:2"}, true},
+                                          {"rotation_y", "Y Rotation", "controller", {"axis:3"}, true}};
+    const char *names[] = {"GamepadFaceDown", "GamepadFaceRight", "GamepadFaceLeft", "GamepadFaceUp",
+                           "GamepadL1",       "GamepadR1",        "GamepadBack",     "GamepadStart",
+                           "GamepadL3",       "GamepadR3",        "GamepadGuide"};
+    for (int b = 0; b < 11; ++b)
+        actions.push_back({"button" + std::to_string(b),
+                           "Virtual Button " + std::to_string(b + 1) + " (Assign in Game)",
+                           "controller",
+                           {std::string("pad:") + names[b]},
+                           false});
+    const char *directions[] = {"Up", "Down", "Left", "Right"};
+    for (int d = 0; d < 4; ++d)
+        actions.push_back({"hat" + std::to_string(d),
+                           std::string("Hat ") + directions[d],
+                           "controller",
+                           {std::string("pad:GamepadDpad") + directions[d]},
+                           false});
+    // The twelfth DirectInput button was advertised but unused. It can
+    // carry a clutch switch or another physical shifter button.
+    actions.push_back({"button11", "Virtual Button 12 (Assign in Game)", "controller", {}, false});
+    for (auto &action : actions) {
+        action.conflictContext = "controller";
+        if (action.id == "steering" || action.id == "steer_left" || action.id == "steer_right")
+            action.conflictGroup = "steering";
+    }
+    return actions;
+}
+
+void PlayPage::configureInput(const std::map<std::string, std::string> &settings) {
+    _transmission = settings::transmissionProfile(settings, 0);
+    _gearSelector.reset();
+    _acceptedGear = {};
+    auto declarations = inputActions();
+    _drivingOverrides.clear();
+    _reservedNativeBindings.clear();
+    _second.overrides.clear();
+    _second.reserved.clear();
+    std::map<std::string, std::string> overrides;
+    std::map<std::string, std::string> secondOverrides;
+    auto secondDeclarations = declarations;
+    for (size_t i = 0; i < declarations.size(); ++i) {
+        auto &a = declarations[i];
+        const auto key = "binding." + a.context + "." + a.id;
+        if (const auto it = settings.find(key); it != settings.end()) {
+            // Each player's inputs drive that player's joystick.
+            std::vector<std::string> first;
+            std::vector<std::string> second;
+            for (const auto &token : input::bindings(it->second))
+                (secondPlayerToken(token) ? second : first).push_back(token);
+            if (!settings::transmissionReservesButton(_transmission, a.id) && (!first.empty() || second.empty())) {
+                _drivingOverrides.insert(a.id);
+                _reservedNativeBindings.insert(_reservedNativeBindings.end(), first.begin(), first.end());
+                overrides["binding.controller." + a.id] = input::encodeBindings(first);
+                a.exclusive = true;
+            }
+            if (!second.empty()) {
+                _second.overrides.insert(a.id);
+                _second.reserved.insert(_second.reserved.end(), second.begin(), second.end());
+                secondOverrides["binding.controller." + a.id] = input::encodeBindings(second);
+                secondDeclarations[i].exclusive = true;
+            }
+        }
+        a.context = "controller";
+        secondDeclarations[i].context = "controller";
+    }
+    _second.input.configure(secondDeclarations, secondOverrides);
+    _second.input.setContext("controller");
+    declarations.erase(
+        std::remove_if(declarations.begin(), declarations.end(),
+                       [&](const auto &a) { return settings::transmissionReservesButton(_transmission, a.id); }),
+        declarations.end());
+    _drivingInput.configure(declarations, overrides);
+    _drivingInput.setContext("controller");
+    std::map<std::string, std::vector<std::string>> keyboard;
+    for (const auto &token :
+         _keyActions.configure(settings, nfs2se() ? nfs2se::keyboardActions() : nfs3::keyboardActions()))
+        // The game's joystick doesn't also get a controller's.
+        (secondPlayerToken(token) ? _second.reserved : _reservedNativeBindings).push_back(token);
+    const auto bound = [&](const char *id) {
+        if (const auto it = settings.find("binding.keyboard." + std::string(id)); it != settings.end())
+            keyboard[id] = input::bindings(it->second);
+    };
+    if (nfs2se())
+        for (const auto &control : nfs2se::keyControls())
+            bound(control.id);
+    else
+        for (const auto &control : nfs3::keyControls())
+            bound(control.id);
+    _keyTranslation.configure(std::move(keyboard));
+    readNativeKeys();
+}
+
+void PlayPage::readNativeKeys() {
+    if (!_keyTranslation.active())
+        return;
+    const auto overlay = writtenFolder(_folders, _saveFolder);
+    std::ifstream in(nfs2se() ? nfs2se::configFile(_folders.install, overlay)
+                              : nfs3::configFile(_folders.install, overlay, false),
+                     std::ios::binary);
+    const std::string bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    std::map<std::string, int> keys;
+    // NFS III's unreadable, the launcher's keys go nowhere and the game's
+    // stay as they are; NFS II SE's gives its defaults, which it then plays with.
+    if (nfs2se())
+        keys = nfs2se::readKeys(bytes);
+    else
+        nfs3::readKeys(bytes, keys);
+    std::map<std::string, std::vector<int>> native;
+    _nativeKeys.clear();
+    for (const auto &[id, scan] : keys)
+        if (scan >= 0) {
+            native[id] = {scan};
+            _nativeKeys[id] = scan;
+        }
+    _keyTranslation.setNative(std::move(native));
+}
+
+void PlayPage::releaseInput() {
+    _gearSelector.reset();
+    _acceptedGear = {};
+    _drivingInput.clear();
+    _inputArmed = false;
+    _second.input.clear();
+    _second.armed = false;
+    if (_host && _running) {
+        for (const auto &name : _heldKeys)
+            _host->queueKey(name, false);
+        if (_leftMouseHeld)
+            _host->queueMouseButton(false);
+        GamepadState neutral;
+        neutral.wheel = _primaryWheel;
+        _host->setJoystick(neutral);
+    }
+    _heldKeys.clear();
+    _keyTranslation.releaseAll();
+    for (const uint8_t scan : _keyActions.releaseAll())
+        if (_host && _running)
+            _host->queueKey(nfs3::scanKeyName(scan), false);
+    _leftMouseHeld = false;
+    _mouseLeftX = _mouseLeftY = 0;
+    stopForces();
+}
+
+GamepadState PlayPage::mappedController(const GamepadState &primary, bool connected) {
+    GamepadState state = primary;
+    state.wheel = _primaryWheel;
+    state.forceFeedback = connected && _primaryForceFeedback;
+    input::BindingAliases eventAliases;
+    if (_sys && _sys->normalizedJoystickEvents()) {
+        for (int player = 0; player < 2; ++player)
+            input::addNormalizedEventAliases(eventAliases, player);
+    }
+    _drivingInput.setBindingAliases(eventAliases);
+    _drivingInput.controller(0, connected ? &primary : nullptr);
+    _drivingInput.controller(1, nullptr); // player 2's are _second's
+    if (!_inputFocused || !connected || !primary.inputReady) {
+        state = {};
+        state.wheel = _primaryWheel;
+        _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
+        _drivingInput.clear();
+        return state;
+    }
+    bool neutral = state.buttons == 0;
+    for (float v : state.axes)
+        neutral &= std::abs(v) < .15f;
+    for (const auto &id : _drivingOverrides)
+        neutral &= std::abs(_drivingInput.value(id)) < .15f;
+    if (!_inputArmed)
+        _inputArmed = neutral;
+    if (!_inputArmed) {
+        state = {};
+        state.wheel = _primaryWheel;
+        return state;
+    }
+    // Mask native outputs only; the resolver and transmission retain the original sample.
+    input::maskReservedController(state, _reservedNativeBindings, eventAliases);
+    applyOverrides(state, _drivingInput, _drivingOverrides);
+    // H-pattern mode explicitly reserves guest buttons 1–9 and 12.
+    // Other buttons and POV keep their native/remapped values. The guest
+    // must bind direct gears; the advertised device layout stays unchanged.
+    state.virtualButtons = _drivingOverrides.count("button11") && _drivingInput.value("button11") != 0 ? 1u << 11 : 0;
+    if (_transmission.mode == settings::TransmissionMode::kHPattern) {
+        auto selection = _gearSelector.update(_transmission, primary.shifter, 8);
+        if (!selection.valid || selection.gear == 0) {
+            _acceptedGear = {};
+        } else if (!_acceptedGear.valid || _acceptedGear.gear != selection.gear) {
+            _acceptedGear = {};
+            if (!_transmission.clutchRequired ||
+                (std::isfinite(primary.clutch) && primary.clutch >= _transmission.clutchThreshold))
+                _acceptedGear = selection;
+        }
+        const uint32_t buttons = settings::transmissionButtons(_transmission, _acceptedGear, primary.clutch);
+        for (int b = 0; b < 9; ++b) {
+            state.buttons &= ~(1u << kButtonOrder[b]);
+            if (buttons & (1u << b))
+                state.buttons |= 1u << kButtonOrder[b];
+        }
+        state.virtualButtons = buttons & (1u << 11);
+    }
+    return state;
+}
+
+GamepadState PlayPage::mappedSecond(const GamepadState &sample, bool connected) {
+    _second.input.controller(0, nullptr);
+    _second.input.controller(1, connected ? &sample : nullptr);
+    GamepadState state = sample;
+    state.forceFeedback = false;
+    if (!_inputFocused || !connected || !sample.inputReady) {
+        _second.armed = false;
+        _second.input.clear();
+        return {};
+    }
+    // As player 1's: nothing until the controller has been seen at rest.
+    bool neutral = state.buttons == 0;
+    for (float v : state.axes)
+        neutral &= std::abs(v) < .15f;
+    for (const auto &id : _second.overrides)
+        neutral &= std::abs(_second.input.value(id)) < .15f;
+    _second.armed = _second.armed || neutral;
+    if (!_second.armed)
+        return {};
+    input::maskReservedController(state, _second.reserved, {}, 0x3f, ~0u, 1);
+    applyOverrides(state, _second.input, _second.overrides);
+    state.virtualButtons = _second.overrides.count("button11") && _second.input.value("button11") != 0 ? 1u << 11 : 0;
+    return state;
+}
+
 void PlayPage::activate(System &sys) {
     _sys = &sys;
+    _inputFocused = true;
+    _inputArmed = false;
     // The GPU if there is one: asked for each time the page is shown (the
     // engine puts the framebuffer back when it's left). Whether the game
     // draws for it is decided once, when it starts.
     const bool starting = !_host && _result.empty(); // started once; a failed start stays reported
-    if ((starting || _gpu) && !_glide) {
+    if ((starting || _gpu) && !_glide && drawsThrash()) {
         gfx::Renderer3D *renderer = nullptr;
         if (!sys.init3D(640 * _renderScale, 480 * _renderScale, renderer) && renderer) {
             _gpu = _gpu || starting;
@@ -159,12 +474,38 @@ void PlayPage::activate(System &sys) {
     }
     if (starting)
         start();
+    sys.setFocusPauseAllowed(false);
+    if (_host && _running) {
+        // Not while racing others over a link: they'd wait on this copy, and
+        // drop it (the game's readme, Multiplayer Drop-Out).
+        sys.setPauseHandshake([this](bool suspend) {
+            if (!_host)
+                return !suspend;
+            if (suspend && _network && _host->linkedPlay())
+                return false;
+            if (suspend) {
+                releaseInput();
+                return _running && _host->process().suspendExecution(std::chrono::milliseconds(500));
+            }
+            _host->process().resumeExecution();
+            return true;
+        });
+        sys.setFocusPauseAllowed(true);
+    }
     // The game draws its own pointer, moved by the mouse's moves: the
     // window holds the mouse while the page is shown.
     sys.setRelativeMouse(true);
 }
 
 void PlayPage::deactivate() {
+    if (_sys) {
+        _sys->setFocusPauseAllowed(false);
+        _sys->setPauseHandshake({});
+    }
+    if (_host)
+        _host->process().resumeExecution();
+    releaseInput();
+    _inputFocused = false;
     _gpuDraw.setRenderer(nullptr);
     stopForces();
     if (_sys)
@@ -177,31 +518,53 @@ void PlayPage::stopForces() {
         _sys->setGamepadForce({});
     _force = {};
     _forceShown = false;
+    _forceSentMs = 0;
 }
 
 void PlayPage::passForces() {
-    if (!_padOffered || !_pad.forceFeedback || !_forceFeedback || !_sys || !_host)
+    if (!_inputFocused || !_inputArmed || !_primaryConnected || !_padOffered || !_primaryForceFeedback ||
+        !_forceFeedback || !_sys || !_host) {
+        stopForces();
         return;
+    }
     if (!_running) {
         stopForces();
         return;
     }
     const GamepadForce f = _host->gamepadForce();
-    if (_forceShown && f == _force)
+    const auto now = _sys->getMillis();
+    // Refresh unchanged requests periodically so a transient driver failure,
+    // remapping or rearming cannot permanently suppress an active effect.
+    if (_forceShown && f == _force && now - _forceSentMs < 250)
         return;
     _sys->setGamepadForce(f);
     _force = f;
     _forceShown = true;
+    _forceSentMs = now;
 }
 
 void PlayPage::start() {
     if (_host)
         return;
+    // NFS III's Voodoo 2 renderer on Glide if asked; NFS II SE's 3dfx
+    // program always, on the Voodoo Graphics it was made for unless
+    // another board is named; its software program never.
+    if (drawsGlide()) {
+        _glide = true;
+        if (_glideBoard.empty())
+            _glideBoard = "voodoo1";
+    } else if (!drawsThrash()) {
+        _glide = false;
+    }
     GameHost::Options options;
-    // The game plays its movies itself (its Madcow player runs in the
+    // The game plays its movies itself (its player runs in the
     // interpreter like the rest).
-    options.commandLine = "nfs3.exe";
-    options.saveFolder = _saveFolder.empty() ? _folders.install / "reluva-save" : _saveFolder / "game";
+    options.program = _program;
+    options.programFile = _programFile;
+    options.commandLine = _program;
+    if (_program.starts_with("nfs2se"))
+        options.driveLabel = "NFS2SE";
+    options.saveFolder = writtenFolder(_folders, _saveFolder);
     options.nativeThrash = true;
     options.pointSampled = !_smoothTextures;
     options.positionalUpdates = _positionalUpdates;
@@ -240,10 +603,30 @@ void PlayPage::start() {
                 " on the Rush (one it could have had)");
     }
     options.gpuAndSoftware = _gpu && !_compareFolder.empty();
+    // A program without THRASH draws through DirectDraw: nothing to stand
+    // in for.
+    if (!drawsThrash()) {
+        options.nativeThrash = false;
+        options.presentedRenderer.clear();
+        options.gpuThrash = false;
+    }
     if (_network && _sys) {
         options.sockets = _sys->sockets();
         options.serial = _serial;
         options.modem = _modem;
+        for (size_t at = 0; at < _broadcast.size();) {
+            size_t end = _broadcast.find(',', at);
+            if (end == std::string::npos)
+                end = _broadcast.size();
+            const std::string host = _broadcast.substr(at, end - at);
+            net::Address address;
+            uint32_t ip = 0;
+            if (net::parseAddress(host, 0, address))
+                options.broadcastTo.push_back(address.ip);
+            else if (!host.empty() && _sys->resolveHost(host, ip))
+                options.broadcastTo.push_back(ip);
+            at = end + 1;
+        }
     }
     // A controller connected now is offered to the game as a joystick (it
     // looks for them once, as it starts).
@@ -259,6 +642,20 @@ void PlayPage::start() {
             options.joystickWheel = _pad.wheel;
             options.forceFeedback = _pad.forceFeedback && _forceFeedback;
             _padOffered = true;
+            _primaryConnected = true;
+            _primaryWheel = _pad.wheel;
+            _primaryForceFeedback = _pad.forceFeedback;
+            _primaryInstance = _pad.deviceInstance;
+            // NFS III: player 2's, if the launcher gives one, as the second
+            // (the game numbers its joysticks as they're enumerated, 0x436980).
+            GamepadState second;
+            if (_program == "nfs3.exe" && _sys->readGamepad(1, second) &&
+                second.deviceInstance != _pad.deviceInstance) {
+                options.joystick2 = second.name.empty() ? (second.wheel ? "Wheel 2" : "Gamepad 2") : second.name;
+                options.joystick2Wheel = second.wheel;
+                _second.pad.wheel = second.wheel;
+                _second.offered = true;
+            }
         }
     }
     _host = std::make_unique<GameHost>(_folders, options);
@@ -281,7 +678,7 @@ void PlayPage::start() {
             _primaryShown = true;
         }
     };
-    _host->onThrashFrame = [this](ThrashFrame &&frame) {
+    _host->onThrashFrame = [this](nfs3::ThrashFrame &&frame) {
         std::lock_guard<std::mutex> lock(_mutex);
         // A flip copies its rectangle to the screen, leaving the rest: what
         // DirectDraw drew stays outside it until a flip covers everything.
@@ -353,16 +750,48 @@ Error PlayPage::failure() const {
 }
 
 void PlayPage::handleEvent(const Event &ev) {
-    if (!_host || !_running)
+    if (ev.type == EventType::kFocusLost) {
+        _inputFocused = false;
+        releaseInput();
         return;
+    }
+    if (ev.type == EventType::kFocusGained) {
+        _inputFocused = true;
+        releaseInput();
+        return;
+    }
+    if (!_host || !_running || !_inputFocused)
+        return;
+    _drivingInput.event(ev);
+    _keyActions.input().event(ev);
     switch (ev.type) {
     case EventType::kKeyDown:
     case EventType::kKeyUp: {
         if (ev.repeat)
             return;
+        const bool down = ev.type == EventType::kKeyDown;
+        std::optional<std::vector<int>> translated;
+        if (_keyTranslation.active())
+            translated = down ? _keyTranslation.press(ev.key, nfs3::keyScan(ev.key)) : _keyTranslation.release(ev.key);
+        if (translated) {
+            for (const int scan : *translated) {
+                const auto sent = nfs2se() ? nfs2se::scanKeyName(uint8_t(scan)) : nfs3::scanKeyName(uint8_t(scan));
+                if (down)
+                    _heldKeys.insert(sent);
+                else
+                    _heldKeys.erase(sent);
+                _host->queueKey(sent, down);
+            }
+            break;
+        }
         const std::string name = keyName(ev.key);
-        if (!name.empty())
+        if (!name.empty()) {
+            if (ev.type == EventType::kKeyDown)
+                _heldKeys.insert(name);
+            else
+                _heldKeys.erase(name);
             _host->queueKey(name, ev.type == EventType::kKeyDown);
+        }
         break;
     }
     case EventType::kMouseMove: {
@@ -381,8 +810,10 @@ void PlayPage::handleEvent(const Event &ev) {
     }
     case EventType::kMouseDown:
     case EventType::kMouseUp:
-        if (ev.button == MouseButton::kLeft)
-            _host->queueMouseButton(ev.type == EventType::kMouseDown);
+        if (ev.button == MouseButton::kLeft) {
+            _leftMouseHeld = ev.type == EventType::kMouseDown;
+            _host->queueMouseButton(_leftMouseHeld);
+        }
         break;
     default:
         break;
@@ -392,16 +823,60 @@ void PlayPage::handleEvent(const Event &ev) {
 void PlayPage::pollGamepad() {
     if (!_padOffered || !_sys || !_host || !_running)
         return;
-    GamepadState state;
-    _sys->readGamepad(state); // disconnected: all at rest
-    if (state.buttons == _pad.buttons && std::equal(state.axes, state.axes + 6, _pad.axes))
+    GamepadState primary;
+    const bool connected = _sys->readGamepad(primary);
+    if (connected != _primaryConnected || primary.deviceInstance != _primaryInstance ||
+        primary.forceFeedback != _primaryForceFeedback || !primary.inputReady) {
+        _primaryConnected = connected;
+        _primaryInstance = primary.deviceInstance;
+        _primaryForceFeedback = connected && primary.forceFeedback;
+        _inputArmed = false;
+        _gearSelector.reset();
+        _acceptedGear = {};
+        stopForces();
+    }
+    _keyActions.input().controller(0, connected && _inputFocused ? &primary : nullptr);
+    const GamepadState state = mappedController(primary, connected);
+    _drivingInput.beginFrame();
+    auto same = [](const GamepadState &a, const GamepadState &b) {
+        return a.buttons == b.buttons && a.virtualButtons == b.virtualButtons && a.wheel == b.wheel &&
+               std::equal(a.axes, a.axes + 6, b.axes);
+    };
+    if (!same(state, _pad)) {
+        _pad = state;
+        _host->setJoystick(state);
+    }
+    if (!_second.offered)
         return;
-    _pad = state;
-    _host->setJoystick(state);
+    GamepadState sample;
+    const bool secondConnected = _sys->readGamepad(1, sample);
+    _keyActions.input().controller(1, secondConnected && _inputFocused ? &sample : nullptr);
+    GamepadState second = mappedSecond(sample, secondConnected);
+    second.wheel = _second.pad.wheel;
+    _second.input.beginFrame();
+    if (!same(second, _second.pad)) {
+        _second.pad = second;
+        _host->setJoystick(second, 0, true);
+    }
+}
+
+// The keys come from config.dat, which the game rewrites (readNativeKeys).
+void PlayPage::pollKeyActions() {
+    if (_keyActions.empty() || !_host || !_running)
+        return;
+    for (const auto &[scan, down] : _keyActions.update(_nativeKeys, _inputFocused))
+        _host->queueKey(nfs2se() ? nfs2se::scanKeyName(scan) : nfs3::scanKeyName(scan), down);
 }
 
 bool PlayPage::tick(uint64_t nowMs) {
+    // The game writes its keys at a race's start and as it exits.
+    if (_keyTranslation.active() && nowMs - _nativeKeysReadMs >= 1000) {
+        _nativeKeysReadMs = nowMs;
+        readNativeKeys();
+    }
     pollGamepad();
+    pollKeyActions();
+    passForces();
     reportSpeed(nowMs);
     std::lock_guard<std::mutex> lock(_mutex);
     // Until the first frame, the log shows how start-up is going.
@@ -429,7 +904,7 @@ void PlayPage::drawStatus(Surface &screen) {
         text(screen, kMargin, y, _result, kWarnColor);
         y += font::kLineHeight * 2;
     } else {
-        text(screen, kMargin, y, "Starting nfs3.exe...", kTextColor);
+        text(screen, kMargin, y, "Starting " + _program + "...", kTextColor);
         y += font::kLineHeight * 2;
     }
     for (const std::string &line : _lines) {
@@ -459,14 +934,21 @@ void PlayPage::reportSpeed(uint64_t nowMs) {
     const uint64_t ownRun = own - std::min(own, _statLastOwn);
     const uint64_t timerRun = timer - std::min(timer, _statLastTimer);
     auto share = [run](uint64_t n) { return run ? 100.0 * double(n) / double(run) : 0.0; };
-    std::printf("Play: the game made %.1f frames a second at %.1f million instructions a second (%.2f million a "
-                "frame: main thread %.0f%%, timer %.0f%%, others %.0f%%); %s drew %.1f a second (%.1f not needed, "
-                "%.1f dropped), shown %.1f times a second\n",
-                double(frames) / seconds, double(run) / seconds / 1e6,
-                frames ? double(run) / double(frames) / 1e6 : 0.0, share(ownRun), share(timerRun),
-                share(run - std::min(run, ownRun + timerRun)), _gpu ? "the GPU" : "software",
-                double(_statDrawn) / seconds, double(_statSkipped) / seconds, double(_statDropped) / seconds,
-                double(_statShown) / seconds);
+    if (!drawsThrash()) {
+        // Its frames are DirectDraw's: each update of the screen, which a
+        // frame may take several of (NFS II SE copies a race's in strips).
+        std::printf("Play: the screen updated %.1f times a second at %.1f million instructions a second\n",
+                    double(frames) / seconds, double(run) / seconds / 1e6);
+    } else {
+        std::printf("Play: the game made %.1f frames a second at %.1f million instructions a second (%.2f million a "
+                    "frame: main thread %.0f%%, timer %.0f%%, others %.0f%%); %s drew %.1f a second (%.1f not needed, "
+                    "%.1f dropped), shown %.1f times a second\n",
+                    double(frames) / seconds, double(run) / seconds / 1e6,
+                    frames ? double(run) / double(frames) / 1e6 : 0.0, share(ownRun), share(timerRun),
+                    share(run - std::min(run, ownRun + timerRun)), _gpu ? "the GPU" : "software",
+                    double(_statDrawn) / seconds, double(_statSkipped) / seconds, double(_statDropped) / seconds,
+                    double(_statShown) / seconds);
+    }
     std::fflush(stdout);
     _statFrom = nowMs;
     _statLastInstructions = instructions;
@@ -478,6 +960,7 @@ void PlayPage::reportSpeed(uint64_t nowMs) {
 
 void PlayPage::update(uint64_t nowMs) {
     pollGamepad();
+    pollKeyActions();
     passForces();
     reportSpeed(nowMs);
     std::deque<Pending> frames;
@@ -507,7 +990,7 @@ void PlayPage::update(uint64_t nowMs) {
     if (frames.empty() || !thrash) {
         for (const Pending &p : frames)
             _gpuDraw.updateTextures(p.frame);
-        _gpuDraw.draw(ThrashFrame{}, over);
+        _gpuDraw.draw(nfs3::ThrashFrame{}, over);
         return;
     }
     // A frame of many vertices draws the whole screen (a menu's, a race's):
@@ -524,7 +1007,7 @@ void PlayPage::update(uint64_t nowMs) {
     _statSkipped += from;
     _statDrawn += frames.size();
     ++_statShown;
-    std::vector<const ThrashFrame *> list;
+    std::vector<const nfs3::ThrashFrame *> list;
     bool compare = false;
     for (const Pending &p : frames) {
         list.push_back(&p.frame);
@@ -558,7 +1041,8 @@ void PlayPage::update(uint64_t nowMs) {
 }
 
 std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::filesystem::path &saveFolder,
-                                       audio::Mixer *mixer, const std::map<std::string, std::string> &settings) {
+                                       audio::Mixer *mixer, const std::map<std::string, std::string> &settings,
+                                       const std::filesystem::path &program) {
     auto setting = [&](const char *key) {
         auto it = settings.find(key);
         return it == settings.end() ? std::string() : it->second;
@@ -571,6 +1055,17 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
         setting("glidedll"), setting("glideboard"));
     play->setPositionalUpdates(setting("positionalupdates") == "on");
+    play->setBroadcast(setting("broadcast"));
+    if (!program.empty()) {
+        // By its name in lower case (the CD's is NFS2SEA.EXE); from where
+        // it is unless that's the install.
+        std::string name = program.filename().string();
+        for (char &ch : name)
+            ch = char(std::tolower(static_cast<unsigned char>(ch)));
+        play->setProgram(name, program.parent_path() == folders.install ? std::filesystem::path() : program);
+    }
+    // After the program: its keys are its game's.
+    play->configureInput(settings);
     return play;
 }
 
