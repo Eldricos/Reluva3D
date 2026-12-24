@@ -17,7 +17,7 @@ Star Wars Battlefront II (2005) is said to use the engine too
 ## Where it stands
 
 Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
+screen. Its files' container can be read. The plan is in [games/swbf/PLAN.md](games/swbf/PLAN.md).
 
 ## Using it
 
@@ -39,6 +39,7 @@ moves up to this folder once another game is found to share it.
 | Path | What |
 |---|---|
 | `zero.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `formats/` | The `ucfb` container and its hashes, and the classes' property names |
 | `tools/` | `reluva-tool zero` commands (`reluva-tool help zero` lists them) |
 
 ## Tests

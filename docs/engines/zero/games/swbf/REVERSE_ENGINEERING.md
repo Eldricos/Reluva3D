@@ -21,7 +21,10 @@ extended. The facts themselves are on their pages, each with its source.
 - **The game's files:** the English 1.0 release's three CD images, and a
   folder installed from them ([files.md](formats/files.md)).
 - **`Battlefront.exe`**, below.
-- **Published:** the engine's name, from the modding community's pages.
+- **Published:** the engine's name, from the modding community's pages,
+  and the properties' names, from
+  [the documentation of Battlefront II's mod tools](https://sites.google.com/site/swbf2modtoolsdocumentation),
+  which Pandemic released with them and the community has added to.
 
 ### The program
 
@@ -53,9 +56,15 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The files** were read with throwaway Python: every `.lvl` and `.bnk`
   walked chunk by chunk, and the chunks inside those that hold others.
-- **The hashed names** were found by hashing likely words and comparing.
+- **The hashed tags** were found by hashing likely words and comparing.
   FNV-1a was tried as a common 32-bit hash; `global` and `name` matched
   first, then the sound files' tags.
+- **The properties' names** were found by hashing every word of the
+  documentation, and parts of them. What was left was tried against
+  combinations of the words in the names found. FNV-1a can be undone from
+  the end: with a known ending taken off, several unknown names came to
+  the same hash, so shared their beginning (`PCMax`, `AimFactorPosture`,
+  `--`). `RoundsPerClip` was guessed from its values.
 - **The CDs' cabinets** were compared with the install by the names and
   sizes in `data1.hdr`.
 
@@ -67,6 +76,10 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool zero files <folder>` | lists every file, with its size |
+| `reluva-tool zero chunks <file> [depth]` | lists a file's chunks, and those in them |
+| `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
+| `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
+| `reluva-tool zero hash <name...>` | prints names' hashes |
 
 ## Working files not included
 

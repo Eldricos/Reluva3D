@@ -44,16 +44,16 @@ cabinets, on disc 1, byte for byte the installed one.
   its data, padded to 4 bytes, and chunks nest. Every `.lvl`, `.bnk` and
   `.mvs` file was walked from its first top-level chunk to its last
   without an error.
-- **Hashed names are FNV-1a**, 32 bits, of the name in lower case. The
+- **Hashed names are FNV-1a**, 32 bits, whatever the capitals. The
   sound files' tags match `SampleBank`, `StreamList`, `Stream`, `Info`,
   `Name`, `NumSamples`, `Frequency`, `Size` and others.
 - **Much of the game is data.** 1,519 classes (soldiers, weapons, shots,
   explosions, vehicles, props) are a base class's name and a list of
   properties. They use 52 base classes, so those are the behaviours to
   write.
-- **The properties' names are hashed and mostly missing.** Of 796
-  different hashes, the program's strings name 19. Their values are plain
-  text.
+- **The properties' names are hashed.** Of 796 different hashes, 789 are
+  named ([classes.md](formats/classes.md#the-properties-names)). Their
+  values are plain text.
 - **The menus and mission rules are Lua 4.0 bytecode:** 151 scripts, all
   with one header, whose numbers are 32-bit floats. The program names
   Lua 4.0.1. The scripts call the program by name: 452 functions start
@@ -126,15 +126,15 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    the family layout with this game as `swbf`; the standard pages; the
    row in the main README's table; the files' facts on
    [their own pages](README.md#this-folder).
-2. **The container and the names** (next): the `ucfb` reader, the name
+2. **The container and the names** (done): the `ucfb` reader, the name
    hash, and `reluva-tool zero` commands that list a file's chunks and
    check every file. A table of property names, each with its source, and
    a command that counts those still unnamed. Gate: every file read, every
    chunk kind counted.
-3. **Detection and import:** `kVariants` for the retail release; import
-   from the three discs or their images; `missingParts` where files are
-   absent; Verify Game Files. Gate: an import from the discs matches the
-   install, file for file.
+3. **Detection and import** (next): `kVariants` for the retail release;
+   import from the three discs or their images; `missingParts` where files
+   are absent; Verify Game Files. Gate: an import from the discs matches
+   the install, file for file.
 4. **Pictures, models and maps in the data viewer:** textures, fonts,
    text, models with their skeletons and animations, terrain, sky and a
    map's objects in place. Gate: every texture, model and map opens.

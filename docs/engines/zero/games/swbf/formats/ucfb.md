@@ -1,6 +1,6 @@
 # Star Wars Battlefront: the container (`.lvl`, `.bnk`, `.mvs`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.0, all 141 files · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/zero/formats/ucfb.cpp` · **Checked on:** English 1.0, all 141 files · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -18,8 +18,19 @@ tag `ucfb`: maps, sides, menus, sounds and films alike.
 | 8 | size | Its data, or more chunks |
 
 The next chunk starts at the next multiple of 4 bytes; the padding isn't
-in the size. A file is one `ucfb` chunk, which ends with the file. A
-chunk doesn't say whether it holds data or chunks: that goes by its tag.
+in the size. A file is one `ucfb` chunk, which ends with the file.
+
+### Which chunks hold chunks
+
+A chunk doesn't say whether it holds data or chunks: that goes by its tag.
+Three tags do either:
+
+- `INFO` holds chunks in a map's `inst`, `regn`, `BARR` and `Hint`.
+- `DATA` holds chunks in a shadow's `CSHD`.
+- An animation's `BIN_` holds one `FFAZ` chunk and then 2 bytes more, if
+  it starts with that tag. They are zero in 24 of the 52 files, and look
+  like leftovers in the others *(inferred)*. The tags inside are spelt
+  backwards (`LEKS`, `EZIS`).
 
 ### Nested levels
 
@@ -34,14 +45,24 @@ starts with 8 bytes before its chunks:
 ### Hashed names
 
 Many names are kept as 32-bit hashes: FNV-1a (start 0x811c9dc5, multiplier
-0x01000193) of the name in lower case. The sound and film files use them
-as tags, and the classes for their properties' names. A name can be
+0x01000193) of the name, with bit 0x20 set in each character, so that
+capitals don't matter. Setting it also turns `_` into 0x7f and `\` into
+`|`. The sound and film files use them as tags, and the classes for their
+[properties' names](classes.md#the-properties-names). A name can be
 checked against its hash but not had back from it.
+
+A hashed tag can look like letters: `Stream`'s is `emo_`. Three tags'
+names aren't known:
+
+| Tag | Where |
+|---|---|
+| 0x5e262256 | Around a `SampleBank`, in `Sound/` and `core.lvl` |
+| 0x2f1f7060, and in it 0xf9f40518 | Around the films in `shell.mvs` |
 
 ### What the chunks hold
 
-At the top level of all the files but the sounds and films; the nested
-levels hold more of the same:
+At the top level of all the files but the sounds and films, not counting
+what the nested levels hold:
 
 | Tag | Count | Holds |
 |---|---|---|
@@ -60,16 +81,19 @@ levels hold more of the same:
 
 ## In Reluva
 
-Not read yet: [phase 2](../PLAN.md#phases).
+`UcfbReader` goes through the chunks of a file or of a chunk that holds
+others, and `holdsChunks` says which do. `reluva-tool zero chunks` lists a
+file's, and `reluva-tool zero check` reads every one.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files.
-- **How it was checked:** each file walked at its top level and in its
-  nested levels, with no chunk running past its parent and each file
-  ending where its `ucfb` chunk does. All 44 of `mission.lvl`'s levels
-  have their script's name for their hash; 49 more have the name of a
-  class they hold.
+- **How it was checked:** `reluva-tool zero check` reads all 141 files,
+  890,423 chunks of 136 kinds, down to the last that holds others, with
+  none cut short or running past its parent. All 44 of `mission.lvl`'s
+  levels have their script's name for their hash; 49 more have the name of
+  a class they hold. The unit tests (`zero.unit.ucfb`) read files built
+  for them, broken ones too.
 
 ## Open questions
 

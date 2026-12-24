@@ -12,15 +12,15 @@
 
 ## Layout
 
-A [`ucfb` file](ucfb.md) of one chunk, with
-[hashed names](ucfb.md#hashed-names) for tags, some of them not known. A
-field is a tag and a 4-byte value.
+A [`ucfb` file](ucfb.md) of one chunk, 0x2f1f7060, holding another,
+0xf9f40518, whose names aren't known; in that are `Info` and `Data`, the
+films. `Info`'s fields are laid out as [a bank's](sounds.md#a-bank):
 
 | Field | Value |
 |---|---|
 | `Name` | Hash of `shell` |
 | `NumSegments` | 55 |
-| `Segment`, one a film | `Name` (hashed), `Length` in bytes, `Padding` |
+| `SegmentInfo`, then `Segment` to `SegmentEnd`, one a film | `Name` (hashed), `Length` in bytes, `Padding` |
 
 The first film starts at 0x800. Each next one starts after the one
 before's length and padding, at a multiple of 0x800. The last one's

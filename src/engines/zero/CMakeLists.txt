@@ -6,11 +6,14 @@
 reluva_add_engine(zero
     ACCESSOR zeroMetaEngine
     SOURCES
+        formats/property_names.cpp
+        formats/ucfb.cpp
         zero.cpp)
 
 # Its reluva-tool commands (reluva-tool help zero lists them).
 reluva_add_engine_tools(zero
     SOURCES
+        tools/chunks.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/zero/), in reluva-tests: the unit tests by
@@ -20,9 +23,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/zero)
 reluva_add_engine_tests(zero
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/names.cpp
+        ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.names unit.ucfb engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

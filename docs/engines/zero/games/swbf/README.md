@@ -11,8 +11,8 @@ its own yet.
 
 ## Where it stands
 
-Not recognised or played yet. Its files have been surveyed, and the plan
-is in [PLAN.md](PLAN.md).
+Not recognised or played yet. Its files' container is read, and nearly all
+its classes' properties are named. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
