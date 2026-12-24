@@ -185,6 +185,28 @@ In order (the frames with no input):
     (`ROOM_P22_Well_In_Maze`), with the yellow ball on the ground. Found,
     it's taken by the jester at once (`YellowBallTaken=Yes`), and he
     leaves the fifth clue (`CluesFound4=EWAN_FILM`).
+20. The rope, used on the well, is tied on by Fred, and the well's
+    rim then leads down into the mermaids' cavern
+    (`ROOM_P21_Mermaids_Cavern`): a ruby on its floor
+    (`OBJ_INV_RUBY`), and the way back up in the light's beam. From
+    the well, the map leads anywhere in the maze. In the throne room,
+    the ruby used on the throne turns it, with Scooby, into a secret
+    passage (`ROOM_P19_Secret_Passage2`): stairs back up, and a tunnel
+    blocked by a gargoyle's wall of fire (`GargoyleFlameActive`).
+21. The fire goes out only once the room's share of Scooby Snacks
+    has been eaten there: two at the easiest level (below), given to
+    Shaggy (Scooby, clicked with the box, took none). The tunnel then
+    leads to the treasury (`ROOM_P16_Treasury`), and the princess. Her
+    scene gives the final clue, the "Pizza Palace Plans"
+    (`FinalClue=Yes`), and the black knight comes; then the suspect
+    board opens to be chosen from (`ROOM_Suspect_Chooser`).
+22. The culprit is in the save from the start (`Whodunit`, this game
+    `EWAN`); four of the five clues are named for him, and the one
+    that isn't starts with `RH_`. A click on his picture played his
+    unmasking (he'd made the dragon with the bellows, to have the
+    castle for a pizza parlour), the princess's thanks, and the
+    credits. The game then went back to the guest book, and the save
+    file was gone.
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -234,6 +256,17 @@ In order (the frames with no input):
   ends, the gang are back in the bedroom. Played by a script that
   read the beat off the stack at 0x41ceae and clicked mid-beat, it
   ran to the end of the music; the snacks went from 6 to 7.
+- **Snacks owed** (from the code): a room can want Scooby Snacks
+  eaten in it before something opens. Each snack eaten counts
+  (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
+  (`+0x24`), which the secret passage sets to the level plus 2
+  (0x416f30); clicked before then, its fire plays a hint scene
+  (`Treasury.360A_`), and after, it goes out (0x416f03).
+- **The ending** (from the code): with the final clue found, a click
+  on a suspect plays the culprit's scene, one of `Treasury.720A_` to
+  `E_` or `730A_` to `E_` by a flag of the board's (0x425eb0), then
+  `ROOM_Credits`. Which of the two sets is for a wrong choice
+  *(inferred)*: only the right one was tried.
 - **To the well** (from the code): the well in the maze
   (`ROOM_P22_Well_In_Maze`) is reached by the maze map's
   `OBJ_MAZEMAP_WELL` (0x42a9fb); no exit in the maze's own rooms leads
@@ -425,7 +458,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     bottle, the grease, the armoury and the rope; the shears sharpened,
     the thorns cut, and the balcony, the library and the princess's
     bedroom; the spell book, the skulls, the wizard's game, the map,
-    the well and the yellow ball;
+    the well and the yellow ball; the rope, the ruby, the throne, the
+    gargoyle's fire, the treasury, the final clue, Ewan accused, and
+    the credits: the game played to its end;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -445,6 +480,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   show it.
 - Why the wizard's game, played to the end, added only one Scooby
   Snack: whether the clicks were judged late.
+- What a wrong accusation plays, and whether it ends the game.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
   pointer moved there first *(seen, not traced)*. Whether the room

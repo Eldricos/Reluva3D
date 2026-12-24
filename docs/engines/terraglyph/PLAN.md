@@ -22,9 +22,10 @@ Each phase ends with something that runs, is tested and is committed.
    thread, its frames shown, the pointer and input, pause, sound
    through the mixer); a run tool and a play tool, which can be played
    by hand as it runs. It signs in, and the first room's puzzle is
-   solved, on through the town into the castle's first rooms, and a
-   save loads. Its sound is recorded, checked against the game's files,
-   and sounds right. Next: playing on through the game.
+   solved, and a save loads. Its sound is recorded, checked against
+   the game's files, and sounds right. One game has been played
+   through to its ending and credits, at the easiest level. Next: the
+   other levels, and a wrong accusation.
 4. **The launcher's checklist**: every item of
    [launcher-integration.md](../../launcher-integration.md#checklist)
    done or explained.

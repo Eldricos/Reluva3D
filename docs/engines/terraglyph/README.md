@@ -35,9 +35,11 @@ questions and Brad's armour done, the Royal Gallery, and through its
 mirror to the magic mirror room's cameras, the red ball, the
 gardener's crest, the hedge maze and its fountain, the blue ball,
 the grease, the rope, the castle balcony, the wizard's skulls and his
-game, the maze map and the yellow ball. A save loads, back to the
-room it was made in ([systems/running.md](systems/running.md)). What's past that hasn't
-been tried. The plan is in [PLAN.md](PLAN.md).
+game, the maze map and the yellow ball, the ruby, the treasury, the
+final clue and the culprit's unmasking: one game played to its end,
+at the easiest level, with the right suspect chosen. A save loads,
+back to the room it was made in ([systems/running.md](systems/running.md)). The
+other levels and a wrong accusation haven't been tried. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
