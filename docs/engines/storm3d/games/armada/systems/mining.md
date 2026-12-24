@@ -117,6 +117,23 @@ The original's rounds, read each second in its memory (its clock at
   It then steered for a point moved on along that way, 10 at a time,
   while within 150 of it (0x42c821 to 0x42c9be): at 19.8 (9065, 9450),
   180 on, so it turned about *(confirmed)*.
+- **Off its dock,** read each 0.1 seconds in A Line in the Sand: empty
+  at 352.43, on its dock order still, it was slid on along the dock
+  line, away from the point it comes in by, along the line's axis
+  (0.635, 0.772), at 51.5 a second, its speed and velocity 0, 73.6 out
+  by 353.92 and 87.5 out at 354.01, given its mining order there, and
+  flown from almost still, at 42.2 by 354.72 *(confirmed)*. Reluva
+  slides it the same, then flies it from 87.5 out. With that and the
+  point it steers for moved along its way ([movement](movement.md)),
+  its rounds there come each 45.9 seconds against the program's 47.1,
+  from 48 before: its unloading starts 4.5, 3.3, 2.0, 0.6 and −0.9
+  seconds after the program's from 201 *(confirmed)*. The 1.2 left
+  each round is mostly the program's wait by its line-up point, about
+  a second at 388. Its first round ends 7 seconds after the program's
+  (106.8): on the same loads at the same times it's about 2 seconds
+  further round the moon, full at (1244, 5813) against (1166, 5803),
+  east of the moon's top, and its way round the north is longer
+  *(confirmed)*.
 - **Its speed** came up over 3 seconds until it first docked, as its
   own `cnstphys.odf`'s `frontBackInertia` over `impulseSpeed` (60 over
   20) gives: to 45 from 24 seconds. After, it was at 44.7 a second after

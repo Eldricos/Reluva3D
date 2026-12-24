@@ -688,6 +688,29 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
     using State = Freighter::State;
     switch (freighter.state) {
     case State::kToMoon:
+        if (ship.undocking) {
+            // Empty, it's slid on out of its dock along the dock line,
+            // away from the point it comes in by, at 51.5 a second, and
+            // 1.5 seconds on it's put 87.5 from the dock, facing out, to
+            // fly from there: read each 0.1 seconds in the program's
+            // memory in A Line in the Sand, still on its dock order
+            // *(confirmed)*.
+            constexpr float kSlide = 51.5f;
+            constexpr double kSliding = 1.5;
+            constexpr float kOut = 87.5f;
+            const float ax = dock[0] - approach[0];
+            const float az = dock[2] - approach[2];
+            const float length = std::max(1e-3f, std::hypot(ax, az));
+            freighter.timer += seconds;
+            const float out = freighter.timer >= kSliding ? kOut : kSlide * float(freighter.timer);
+            ship.at = gfx::Vec3{dock[0] + ax / length * out, ship.at[1], dock[2] + az / length * out};
+            ship.heading = std::atan2(ax, az);
+            if (freighter.timer >= kSliding) {
+                ship.undocking = false;
+                freighter.timer = 0;
+            }
+            break;
+        }
         // In its beam's range (120) on the way, it mines from there:
         // Assimilation's Klingon freighter had its first load 109 from the
         // moon *(confirmed)*.
@@ -790,6 +813,9 @@ void MissionView::work(Freighter &freighter, Movement::Ship &ship, const gfx::Ve
             freighter.carry = 0;
             freighter.cargo = 0;
             freighter.state = State::kToMoon;
+            freighter.timer = 0;
+            ship.goal.reset();
+            ship.route.clear();
             ship.undocking = true;
         }
         break;
@@ -807,6 +833,8 @@ void MissionView::stopWorking(const std::vector<int> &units) {
         if (std::find(units.begin(), units.end(), int(f.unit)) != units.end()) {
             f.state = Freighter::State::kIdle;
             f.timer = 0;
+            if (f.unit < _ships.size())
+                _ships[f.unit].undocking = false;
         }
 }
 

@@ -60,7 +60,7 @@ public:
         std::optional<size_t> leader;    // in a formation, the ship whose speed it keeps to
         std::optional<gfx::Vec3> ledTo;  // the goal it was sent to with it, for as long as it keeps that
         std::optional<gfx::Vec3> facing; // stopped, what it turns to face: its target
-        bool undocking = false;          // leaving a dock: it turns in place to its way first
+        bool undocking = false;          // sliding out of a dock, held from flying
     };
     /** How long a ship sent somewhere waits before it sets off, in seconds. */
     static constexpr float kSetOff = 0.35f;

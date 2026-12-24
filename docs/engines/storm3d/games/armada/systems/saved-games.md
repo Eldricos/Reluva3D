@@ -1047,8 +1047,21 @@ fields, and there was no saved game of the program's to check one on.
   when the wave takes it *(confirmed)*. The program's saves, 44.3
   seconds apart, fall at nearly the same point of each freighter's
   round, which lasts about as long. Saved each 8.5 seconds from 279,
-  its west freighter docks at 296, 347 and 390 *(confirmed)*. With
-  the friend's hunt alone, three of the other 19 missions' reruns part from the run before: Call to
+  its west freighter docks at 296, 347 and 390 *(confirmed)*. With the
+  freighter slid off its dock and ships steering for a point moved
+  along their ways ([mining](mining.md)), Reluva's west freighter
+  unloads within a second of the program's from 343 to 390, and the
+  wave's west three go for the yards as the program's do; but by 541
+  Reluva's Borg have the freighter and `Shipyard1` (4901, 4712) dead,
+  which the program's saves hold to 965 *(confirmed)*. The other
+  missions' reruns with it, cut short at 829 to 1239 seconds where
+  they ran 14 at once on four processors, part from the run before
+  within 30 to 120 seconds, mostly by their freighters; Federation 2
+  loses its scout at 589, Dark Omens a destroyer and its special ship
+  by 952, Unholy Alliances, to its end at 538, one player unit against
+  four, and Call to Power, A Good Day to Die and Assimilation lose
+  fewer computer ships, a few late builds left unbuilt where the logs
+  end. With the friend's hunt alone, three of the other 19 missions' reruns part from the run before: Call to
   Power from 570, the player with one ship more at the end; Unholy
   Alliances from 90, still lost by 534, with six player units left
   against three; Once and Again from 30, with the same units at the

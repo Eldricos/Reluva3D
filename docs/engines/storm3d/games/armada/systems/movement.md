@@ -86,9 +86,9 @@ then turned 81 more, and stopped:
   short for more.
 
 A freighter turned the same would come round its dock and moon 2.2
-seconds sooner than the original's 44.3 a round; turned in place at its
-`yawRotationRate` as it leaves the dock first, it takes 44.1
-*(inferred)*.
+seconds sooner than the original's 44.3 a round *(inferred)*. It
+doesn't turn in place off its dock, but is slid out along the dock
+line first ([mining.md](mining.md#in-reluva)) *(confirmed)*.
 
 A group, as the original sent its two construction ships, 53 apart
 side by side, to a point 300 away (both selected with a box, then the
@@ -148,10 +148,13 @@ program's group move below has it.
   ship steers for, and when it goes on to the next leg. The point is
   moved on along the planned way, 10 units at a time, while it's
   nearer the ship than that (0x42c891, 0x432da0); a leg's end within it
-  is passed (0x42c6ea) *(from the code)*. Reluva passes each point of
-  its way once within `pathLeadDistance` of it and heads for the next,
-  where the point the program steers for lies on towards it
-  *(inferred)*.
+  is passed (0x42c6ea) *(from the code)*. Reluva moves its way's first
+  point on the same, 10 at a time towards the next, round the corners.
+  Heading for the next point once within 150 of one instead, A Line
+  in the Sand's freighter, full by the moon's top, flew at its way's
+  next point across the moon and was held sliding along it for two
+  seconds, where the program's flew round it at 40 a second
+  *(confirmed)*.
   A Line in the Sand shows it: the Borg battleships sent at the
   player's turrets with the Diamond fly a way with a corner at (5100,
   2300). Passed only within 35, Reluva's circled it, too big to turn
@@ -606,7 +609,7 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   approach `fastphys.odf`'s, a freighter's too (its own physics' until
   its first docking is left out, [mining.md](mining.md#in-reluva)); but the turn and the braking as fitted to
   the flights, and no turning circle; `yawRotationRate` for turning in
-  place, as a freighter off its dock. In a fight a ship closes at
+  place. In a fight a ship closes at
   impulse and, in reach, stops and turns to face its target.
 - **The Director's Cut** (`DirectorsCut`), on from the game settings in
   a campaign and the setup's toggle in a skirmish: the centres, their
@@ -710,7 +713,7 @@ script's `SearchAndDestroy`, give a ship order 0x19 *(from the code)*:
   squares are sized by.
 - The program's banking, yaw servo and braking control by
   `fastphys.odf`'s constants worked through, rather than the turn fitted
-  to one flight; whether a freighter does turn in place off its dock.
+  to one flight.
 - Part 8 with the Director's Cut (ships that turn only their turrets),
   and whether a fight's ship flies by its own physics file then.
 - When a ship passing under a move order takes up a target, against

@@ -243,17 +243,39 @@ std::vector<gfx::Vec3> Movement::routeAround(const gfx::Vec3 &from, const gfx::V
 }
 
 void Movement::step(Ship &ship, const Physics &physics, double seconds, const gfx::Vec3 *steer) {
+    // Its owner slides it out of its dock.
+    if (ship.undocking) {
+        ship.speed = 0;
+        ship.turning = 0;
+        return;
+    }
     if (ship.waiting > 0) {
         ship.waiting = std::max(0.0f, ship.waiting - float(seconds));
         return;
     }
     double want = 0;
-    // A point on its way is passed within pathLeadDistance: the program
-    // steers for a point that far on along its way (0x42c891), so a big
-    // ship doesn't circle a corner it can't turn tightly enough to touch.
+    // It steers for a point on its way, moved on along it 10 at a time,
+    // round its corners too, while within pathLeadDistance of it
+    // (0x42c835 to 0x42c9be): the way's first point is that point. So a
+    // big ship doesn't circle a corner it can't turn tightly enough to
+    // touch, and none cuts across what its way goes round.
+    constexpr float kStepOn = 10;
     while (ship.goal && !ship.route.empty() &&
-           std::hypot(ship.route.front()[0] - ship.at[0], ship.route.front()[2] - ship.at[2]) < physics.lead)
-        ship.route.erase(ship.route.begin());
+           std::hypot(ship.route.front()[0] - ship.at[0], ship.route.front()[2] - ship.at[2]) < physics.lead) {
+        float step = kStepOn;
+        while (step > 0 && !ship.route.empty()) {
+            gfx::Vec3 &point = ship.route.front();
+            const gfx::Vec3 &next = ship.route.size() > 1 ? ship.route[1] : *ship.goal;
+            const float d = std::hypot(next[0] - point[0], next[2] - point[2]);
+            if (d > step) {
+                point[0] += (next[0] - point[0]) / d * step;
+                point[2] += (next[2] - point[2]) / d * step;
+                break;
+            }
+            step -= d;
+            ship.route.erase(ship.route.begin());
+        }
+    }
     if (ship.goal) {
         const gfx::Vec3 &next = ship.route.empty() ? *ship.goal : ship.route.front();
         const float dx = next[0] - ship.at[0];
@@ -263,18 +285,6 @@ void Movement::step(Ship &ship, const Physics &physics, double seconds, const gf
         if (!ship.route.empty())
             left = std::max(left, physics.topSpeed * physics.topSpeed / float(2 * kBraking));
         const float off = wrapAngle(std::atan2(dx, dz) - ship.heading);
-        // Off a dock it turns in place at yawRotationRate, the docking
-        // rotation, before it sets off (inferred: it gives a freighter's
-        // rounds the original's 44 seconds).
-        constexpr float kSquare = 0.05f;
-        if (ship.undocking && std::abs(off) > kSquare) {
-            const float most = float(physics.turnRate * seconds);
-            ship.heading = wrapAngle(ship.heading + std::clamp(off, -most, most));
-            ship.turning = 0;
-            ship.speed = 0;
-            return;
-        }
-        ship.undocking = false;
         if (left < kArrived) {
             ship.goal.reset();
         } else if (ship.route.empty() && left < physics.turnFrom) {
