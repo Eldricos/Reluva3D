@@ -378,14 +378,7 @@ private:
         const auto setting = _target.settings.find("network");
         if (setting != _target.settings.end() && setting->second == "off")
             return n;
-        n.open = [this](uint16_t port) {
-            std::unique_ptr<net::UdpSocket> socket;
-            return _sys.openUdp(port, socket) ? nullptr : std::move(socket);
-        };
-        n.search.push_back(net::Address::broadcast(x86::kDirectPlayPort));
-        for (uint32_t ip : _sys.broadcastAddresses())
-            n.search.push_back({ip, x86::kDirectPlayPort});
-        n.search.push_back({0x7f000001, x86::kDirectPlayPort});
+        n = x86::DirectPlay::networkOf(_sys);
         if (const auto join = _target.settings.find("joinaddress"); join != _target.settings.end()) {
             const auto [host, port] = net::splitHostPort(join->second, x86::kDirectPlayPort);
             uint32_t ip = 0;

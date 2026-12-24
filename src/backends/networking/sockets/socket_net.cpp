@@ -531,12 +531,17 @@ bool resolveSystemHost(const std::string &host, uint32_t &ip) {
     return true;
 }
 
-std::vector<uint32_t> systemBroadcastAddresses() {
-    std::vector<uint32_t> out;
-    auto add = [&](uint32_t b) {
-        if (b && b != 0xffffffffu && std::find(out.begin(), out.end(), b) == out.end())
-            out.push_back(b);
-    };
+namespace {
+
+// The networks the machine is on, but itself (127/8): its address on each,
+// and the network's broadcast address.
+struct OnNetwork {
+    uint32_t own;
+    uint32_t broadcast;
+};
+
+std::vector<OnNetwork> networks() {
+    std::vector<OnNetwork> out;
 #ifdef _WIN32
     if (!startSockets())
         return out;
@@ -560,7 +565,7 @@ std::vector<uint32_t> systemBroadcastAddresses() {
                 continue;
             const uint32_t ip = ntohl(reinterpret_cast<const sockaddr_in *>(u->Address.lpSockaddr)->sin_addr.s_addr);
             const uint32_t mask = 0xffffffffu << (32 - u->OnLinkPrefixLength);
-            add(ip | ~mask);
+            out.push_back({ip, ip | ~mask});
         }
     }
 #else
@@ -570,9 +575,31 @@ std::vector<uint32_t> systemBroadcastAddresses() {
     for (ifaddrs *i = list; i; i = i->ifa_next)
         if (i->ifa_addr && i->ifa_addr->sa_family == AF_INET && (i->ifa_flags & IFF_BROADCAST) &&
             (i->ifa_flags & IFF_UP) && i->ifa_broadaddr)
-            add(ntohl(reinterpret_cast<const sockaddr_in *>(i->ifa_broadaddr)->sin_addr.s_addr));
+            out.push_back({ntohl(reinterpret_cast<const sockaddr_in *>(i->ifa_addr)->sin_addr.s_addr),
+                           ntohl(reinterpret_cast<const sockaddr_in *>(i->ifa_broadaddr)->sin_addr.s_addr)});
     freeifaddrs(list);
 #endif
+    return out;
+}
+
+void addOnce(std::vector<uint32_t> &list, uint32_t ip) {
+    if (ip && ip != 0xffffffffu && std::find(list.begin(), list.end(), ip) == list.end())
+        list.push_back(ip);
+}
+
+} // namespace
+
+std::vector<uint32_t> systemBroadcastAddresses() {
+    std::vector<uint32_t> out;
+    for (const OnNetwork &n : networks())
+        addOnce(out, n.broadcast);
+    return out;
+}
+
+std::vector<uint32_t> systemOwnAddresses() {
+    std::vector<uint32_t> out;
+    for (const OnNetwork &n : networks())
+        addOnce(out, n.own);
     return out;
 }
 

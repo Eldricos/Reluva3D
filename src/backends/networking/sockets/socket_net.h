@@ -31,6 +31,8 @@ bool resolveSystemHost(const std::string &host, uint32_t &ip);
  * machine on several (a virtual machine's network as well) asks each.
  */
 std::vector<uint32_t> systemBroadcastAddresses();
+/** The machine's own address on each network it's on, 127.0.0.1 left out. */
+std::vector<uint32_t> systemOwnAddresses();
 /**
  * One HTTP exchange over TCP (a router's UPnP): connects to `to`, sends
  * `request`, and reads until the other end closes, at most `timeoutMs` in

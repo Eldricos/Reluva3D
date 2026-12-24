@@ -1442,6 +1442,10 @@ std::vector<uint32_t> SdlSystem::broadcastAddresses() {
     return net::systemBroadcastAddresses();
 }
 
+std::vector<uint32_t> SdlSystem::ownAddresses() {
+    return net::systemOwnAddresses();
+}
+
 bool SdlSystem::httpExchange(const net::Address &to, const std::string &request, std::string &response,
                              uint32_t &localIp, int timeoutMs) {
     return net::systemHttpExchange(to, request, response, localIp, timeoutMs);

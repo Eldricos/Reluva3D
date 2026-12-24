@@ -193,6 +193,7 @@ public:
     Error openUdp(uint16_t port, std::unique_ptr<net::UdpSocket> &out) override;
     bool resolveHost(const std::string &host, uint32_t &ip) override;
     std::vector<uint32_t> broadcastAddresses() override;
+    std::vector<uint32_t> ownAddresses() override;
     bool httpExchange(const net::Address &to, const std::string &request, std::string &response, uint32_t &localIp,
                       int timeoutMs) override;
     std::vector<uint32_t> gateways() override;

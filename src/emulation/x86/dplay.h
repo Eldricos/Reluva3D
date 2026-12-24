@@ -12,20 +12,26 @@
 #include <string>
 #include <vector>
 
+namespace reluva {
+class System;
+}
+
 namespace reluva::x86 {
 
 /** The UDP port a session's host listens on: DirectPlay's own TCP/IP port. */
 constexpr uint16_t kDirectPlayPort = 47624;
 
 /**
- * DirectPlay 3 (the DirectPlay COM class, through CoCreateInstance), written
- * from the DirectX 5 documentation and SDK headers. It offers one
+ * DirectPlay 4 and the interfaces before it (the DirectPlay COM class,
+ * through CoCreateInstance or DPLAYX.dll's DirectPlayCreate), written from
+ * the DirectX 5 and 6 documentation and SDK headers. It offers one
  * connection, TCP/IP, when it has a network: sessions are found on the
  * local network or at a given host, and played over Reluva's own protocol
  * on UDP (docs/common/x86/dplay.md), between copies of Reluva. Without a
- * network it offers none, as on a machine without one. It provides
- * DPLAYX.dll's DirectPlayLobbyCreateA and W too: a lobby that tells the
- * program no lobby started it, and makes and reads DirectPlay addresses.
+ * network it offers none, as on a machine without one. It provides the
+ * lobby too (its class, and DPLAYX.dll's DirectPlayLobbyCreateA and W): one
+ * that tells the program no lobby started it, and makes and reads
+ * DirectPlay addresses.
  */
 class DirectPlay {
 public:
@@ -43,9 +49,20 @@ public:
         /**
          * Where EnumSessions asks for sessions: a host's address, and the
          * local networks' broadcast addresses (their port kDirectPlayPort).
+         * A connection whose address names a host asks there alone.
          */
         std::vector<net::Address> search;
+        /** The address of a host named in a connection's address, not a.b.c.d; unset, none is found. */
+        std::function<bool(const std::string &host, uint32_t &ip)> resolve;
+        /** This machine's own addresses, as a program shows them for others to join. */
+        std::vector<uint32_t> own;
     };
+    /**
+     * The machine's network: sessions looked for on the local networks and
+     * on this machine. `sys` is called from the program's threads, and must
+     * outlive what's returned.
+     */
+    static Network networkOf(System &sys);
     // Set before the program lists its connections; without `open` there's
     // no connection to offer.
     Network network;
@@ -72,6 +89,8 @@ public:
      * Win32Process::onSlice is), or from a process's one thread.
      */
     void update();
+    /** Whether the program is in a session, by the last update(); from any thread. */
+    bool inSession() const;
 
     struct State;
 

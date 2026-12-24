@@ -3553,6 +3553,134 @@ static void testDirectPlayLobby() {
     CHECK(call(lobby, 2, {}) == 0);
 }
 
+// DirectPlay 4 as XWINGALLIANCE.EXE uses it: DirectPlayCreate for TCP/IP and
+// no other provider, the lobby from its class, a host's address with its
+// port as the connection, sessions asked of that host alone, this machine's
+// own addresses, and SendEx and the queue.
+static void testDirectPlay4() {
+    auto network = net::LoopbackNetwork::create();
+    PlaySide host(network);
+    PlaySide joiner(network);
+    const char *const interface4A = "{0ab1c531-4745-11d1-a7a1-0000f803abfc}";
+    const char *const tcpIp = "{36e95ee0-8577-11cf-960c-0080c7534e82}";
+    auto method = [](PlaySide &side, uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t r = 0xffffffffu;
+        CHECK(!side.cpu.call(side.cpu.read32(side.cpu.read32(object) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    // DirectPlayCreate, then its IDirectPlay4A.
+    auto create = [&](PlaySide &side, const char *provider) {
+        const uint32_t out = side.mem(4);
+        side.cpu.write32(out, 0);
+        uint32_t r = 1;
+        CHECK(!side.cpu.call(side.process.provided("DPLAYX.dll", "#1"), {side.guid(provider), out, 0}, r));
+        if (r)
+            return r;
+        const uint32_t first = side.cpu.read32(out);
+        CHECK(method(side, first, 0, {side.guid(interface4A), out}) == 0);
+        CHECK(method(side, first, 2, {}) == 1);
+        side.dp = side.cpu.read32(out);
+        return r;
+    };
+    CHECK(create(host, "{685bc400-9d2c-11cf-a9cd-00aa006886e3}") == 0x887700fau); // IPX: DPERR_UNAVAILABLE
+    CHECK(create(host, tcpIp) == 0);
+
+    // This machine's addresses, of no player: a string for each, then an empty one.
+    const uint32_t size = host.mem(4);
+    host.cpu.write32(size, 0);
+    CHECK(host.call(18, {0, 0, size}) == 0x887700fau); // GetPlayerAddress: none given
+    host.directPlay.network.own = {0x0a000002, 0xc0a80105};
+    CHECK(host.call(18, {0, 0, size}) == 0x8877001eu); // DPERR_BUFFERTOOSMALL
+    const uint32_t own = host.mem(host.cpu.read32(size));
+    CHECK(host.call(18, {0, own, size}) == 0);
+    const uint32_t firstIp = own + host.cpu.read32(size) - (9 + 12 + 1);
+    CHECK(host.cpu.string(firstIp) == "10.0.0.2" && host.cpu.string(firstIp + 9) == "192.168.1.5" &&
+          host.cpu.read8(firstIp + 21) == 0);
+
+    // The lobby from its class, and the address of a host by name, with a port.
+    const uint32_t out = joiner.mem(4);
+    uint32_t r = 1;
+    CHECK(!joiner.cpu.call(joiner.process.provided("ole32.dll", "CoCreateInstance"),
+                           {joiner.guid("{2fe8f810-b2a5-11d0-a787-0000f803abfc}"), 0, 1,
+                            joiner.guid("{2db72491-652c-11d1-a7a8-0000f803abfc}"), out},
+                           r) &&
+          r == 0);
+    const uint32_t lobby = joiner.cpu.read32(out);
+    CHECK(method(joiner, lobby, 18, {0}) == 0x8877042eu); // WaitForConnectionSettings: DPERR_NOTLOBBIED
+    const uint32_t elements = joiner.mem(72);
+    const uint32_t port = joiner.mem(2);
+    joiner.cpu.write16(port, 6000);
+    const uint32_t element[3][3] = {{joiner.guid(tcpIp), 16, 0}, {joiner.text("falcon"), 7, 0}, {port, 2, 0}};
+    const char *const kinds[3] = {"{07d916c0-e0af-11cf-9c4e-00a0c905425e}", "{c4a54da0-e0af-11cf-9c4e-00a0c905425e}",
+                                  "{e4524541-8ea5-11d1-8a96-006097b01411}"};
+    for (uint32_t i = 0; i < 3; ++i) {
+        x86::ComHost::writeGuid(joiner.cpu, elements + 24 * i, kinds[i]);
+        joiner.cpu.write32(elements + 24 * i + 16, element[i][1]);
+        joiner.cpu.write32(elements + 24 * i + 20, element[i][0]);
+    }
+    const uint32_t addressSize = joiner.mem(4);
+    joiner.cpu.write32(addressSize, 512);
+    const uint32_t address = joiner.mem(512);
+    CHECK(method(joiner, lobby, 14, {elements, 3, address, addressSize}) == 0); // CreateCompoundAddress
+    CHECK(create(joiner, "{00000000-0000-0000-0000-000000000000}") == 0);
+    CHECK(joiner.call(38, {address, 0}) == 0x887700fau); // InitializeConnection: the name isn't found
+    std::string asked;
+    joiner.directPlay.network.resolve = [&](const std::string &name, uint32_t &ip) {
+        asked = name;
+        ip = 0xffffffffu; // the loopback network's every socket
+        return true;
+    };
+    joiner.directPlay.network.search.clear();
+    CHECK(joiner.call(38, {address, 0}) == 0 && asked == "falcon");
+
+    // A host on that port, by an address of the port alone.
+    const uint32_t hostElements = host.mem(48);
+    const uint32_t hostPort = host.mem(2);
+    host.cpu.write16(hostPort, 6000);
+    x86::ComHost::writeGuid(host.cpu, hostElements, kinds[0]);
+    host.cpu.write32(hostElements + 16, 16);
+    host.cpu.write32(hostElements + 20, host.guid(tcpIp));
+    x86::ComHost::writeGuid(host.cpu, hostElements + 24, kinds[2]);
+    host.cpu.write32(hostElements + 40, 2);
+    host.cpu.write32(hostElements + 44, hostPort);
+    CHECK(!host.cpu.call(host.process.provided("ole32.dll", "CoCreateInstance"),
+                         {host.guid("{2fe8f810-b2a5-11d0-a787-0000f803abfc}"), 0, 1,
+                          host.guid("{2db72491-652c-11d1-a7a8-0000f803abfc}"), size},
+                         r) &&
+          r == 0);
+    const uint32_t hostLobby = host.cpu.read32(size);
+    const uint32_t hostAddress = host.mem(512);
+    host.cpu.write32(size, 512);
+    CHECK(method(host, hostLobby, 14, {hostElements, 2, hostAddress, size}) == 0);
+    CHECK(host.call(38, {hostAddress, 0}) == 0x88770005u); // DPERR_ALREADYINITIALIZED, for TCP/IP
+    CHECK(create(host, "{00000000-0000-0000-0000-000000000000}") == 0);
+    CHECK(host.call(38, {hostAddress, 0}) == 0);
+    CHECK(host.call(24, {host.sessionDesc("Family"), 2}) == 0); // Open: create
+    CHECK(!host.directPlay.inSession());
+    host.directPlay.update();
+    CHECK(host.directPlay.inSession());
+    const uint32_t hostPlayer = host.createPlayer("Emkay");
+
+    joiner.directPlay.waiting = [&] { host.directPlay.update(); };
+    joiner.join([&] { host.directPlay.update(); });
+    const uint32_t joinerPlayer = joiner.createPlayer("Ace");
+    host.directPlay.update();
+    host.drain();
+
+    // SendEx, and what waits to be received.
+    CHECK(joiner.call(49, {joinerPlayer, hostPlayer, 0x200, joiner.text("hello"), 5, 0, 0, 0, 0}) == 0x80004001u);
+    CHECK(joiner.call(49, {joinerPlayer, hostPlayer, 0, joiner.text("hello"), 5, 0, 0, 0, 0}) == 0);
+    host.directPlay.update();
+    const uint32_t messages = host.mem(4);
+    const uint32_t bytes = host.mem(4);
+    CHECK(host.call(50, {0, hostPlayer, 2, messages, bytes}) == 0); // GetMessageQueue
+    CHECK(host.cpu.read32(messages) == 1 && host.cpu.read32(bytes) == 5);
+    CHECK(joiner.call(4, {}) == 0 && host.call(4, {}) == 0); // Close
+    host.directPlay.update();
+    CHECK(!host.directPlay.inSession());
+}
+
 // WINMM's joysticks: none plugged in, then a game controller as the first,
 // its caps, axes, buttons and hat as JK.EXE reads them, and a second; the
 // Unicode caps, the registry's settings, thresholds and capture.
@@ -4186,6 +4314,7 @@ static const test::Suite
                {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
                {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
                {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+               {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
                {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
                {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
                {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
