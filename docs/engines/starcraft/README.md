@@ -15,7 +15,8 @@ A folder with other versions of `StarCraft.exe`, `storm.dll` and
 ## Where it stands
 
 It recognises the game's installed folder, and shows an empty screen when
-started. What comes next is in [PLAN.md](PLAN.md).
+started. Its archives, pictures, terrain, maps, tables and texts can be
+read, with `reluva-tool starcraft`. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -27,7 +28,7 @@ needed too, once the game is played, for its campaigns, movies and music.
 | Page | What's in it |
 |---|---|
 | This page | The game, where the engine stands, how to use it |
-| [formats/](formats/) | The game's files: [what is where](formats/files.md) |
+| [formats/](formats/) | The game's files: [what is where](formats/files.md), [pictures of units](formats/grp.md), [other pictures](formats/pcx.md), [terrain](formats/terrain.md), [maps](formats/chk.md), [tables](formats/dat.md), [texts](formats/tbl.md) |
 | [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md) |
 | [PLAN.md](PLAN.md) | The plan and its decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -40,6 +41,7 @@ needed too, once the game is played, for its campaigns, movies and music.
 | Path | What |
 |---|---|
 | `starcraft.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `formats/` | The readers of the game's files |
 | `metadata/` | What the launcher says of the game |
 | `tools/` | `reluva-tool starcraft` commands (`reluva-tool help starcraft` lists them) |
 
@@ -52,7 +54,8 @@ needed too, once the game is played, for its campaigns, movies and music.
 ## Terms
 
 - **MPQ:** Blizzard's archive format, which holds nearly all the game's
-  data.
+  data ([mpq.md](../../common/mpq.md)).
+- **Tileset:** a kind of ground, such as jungle, and the tiles it's made of.
 - **Storm:** `storm.dll`, Blizzard's own library under the game.
 - **Provider:** a `.snp` file, a library for one way of connecting
   players.

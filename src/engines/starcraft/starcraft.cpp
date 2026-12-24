@@ -6,7 +6,9 @@
 // shows an empty screen.
 
 #include "common/fs.h"
+#include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/starcraft/formats/game_files.h"
 
 namespace reluva::starcraft {
 
@@ -16,6 +18,7 @@ const char *const kGameId = "starcraft";
 const char *const kProgram = "StarCraft.exe";
 const char *const kLibrary = "storm.dll";
 const char *const kData = "StarDat.mpq";
+const char *const kPatch = "patch_rt.mpq";
 
 // The releases it recognises. StarDat.mpq is only looked for: the installer puts data made from the player's CD key in
 // it, so its hash says nothing of the release.
@@ -26,8 +29,11 @@ const std::vector<GameVariant> kVariants = {
      "windows",
      {{kProgram, "fc0bfe9279440caae071142a986ec5c1", 1042432},
       {kLibrary, "edd3a87ec229bd60350170fc1a7730a0", 221184},
-      {"patch_rt.mpq", "afaa7fc5e3725cab5861766d6f8a6727", 566212},
+      {kPatch, "afaa7fc5e3725cab5861766d6f8a6727", 566212},
       {kData, "", -1}}},
+};
+const std::vector<GameVariant> kFallback = {
+    {kGameId, "StarCraft (unknown release)", "", "windows", {{kProgram, "", -1}, {kLibrary, "", -1}, {kData, "", -1}}},
 };
 
 /**
@@ -97,6 +103,19 @@ public:
         if (found.empty() && fs::findFile(dir, kProgram) && fs::findFile(dir, kLibrary) && fs::findFile(dir, kData))
             found.push_back({id(), kGameId, "StarCraft (unknown release)", "", "windows"});
         return found;
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        std::vector<FileCheck> checks = releaseChecks(kVariants, kFallback, gameId, dir);
+        for (FileCheck &check : checks)
+            if (check.name == kData || check.name == kPatch)
+                check.test = [release = check.test](const std::filesystem::path &file) {
+                    const std::string fault = release ? release(file) : std::string();
+                    return fault.empty() ? archiveFault(file) : fault;
+                };
+        for (FileCheck &check : filesIn(dir, "maps", {".scm"}, mapFault, true))
+            checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

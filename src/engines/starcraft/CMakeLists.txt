@@ -6,11 +6,17 @@
 reluva_add_engine(starcraft
     ACCESSOR starcraftMetaEngine
     SOURCES
+        formats/data_table.cpp
+        formats/game_files.cpp
+        formats/pictures.cpp
+        formats/scenario.cpp
+        formats/tileset.cpp
         starcraft.cpp)
 
 # Its reluva-tool commands (reluva-tool help starcraft lists them).
 reluva_add_engine_tools(starcraft
     SOURCES
+        tools/data.cpp
         tools/files.cpp)
 
 # Its tests (tests/engines/starcraft/), in reluva-tests: the unit tests by
@@ -20,9 +26,10 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/starcraft)
 reluva_add_engine_tests(starcraft
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection engine)
+        unit.detection unit.formats engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

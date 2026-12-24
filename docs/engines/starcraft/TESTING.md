@@ -11,6 +11,9 @@ files):
 | Suite | What it checks |
 |---|---|
 | `starcraft.unit.detection` | An unknown release is said to be one, and a folder without the game's files isn't the game |
+| `starcraft.unit.formats` | Each reader, on whole and damaged files; the order the archives are looked in; that the CD key's files are known; and Verify Game Files |
+
+The archives themselves are `common.unit.mpq`'s.
 
 ### The basic engine test
 
@@ -36,3 +39,4 @@ To come when the game is played.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | 2026-12-24 | English 1.05 | Linux | Recognised by `reluva-tool detect` |
+| 2026-12-24 | English 1.05, and a US CD | Linux | Verify Game Files passes; every named file of the three archives and every map read; a unit, the title screen, the jungle and The Hunters looked at |

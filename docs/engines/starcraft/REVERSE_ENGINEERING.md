@@ -22,12 +22,19 @@ extended. The facts themselves are on their pages, each with its source.
   `4181d56837585d1e4027073929975368`), disassembled with Capstone, and run
   in Reluva's x86 emulator.
 - **Published:** "The MoPaQ File Format" by Justin Olbrantz, for the
-  archives' layout.
+  archives' layout; the Staredit Network's description of `scenario.chk`,
+  in [StarCraft AI's copy](https://starcraftai.com/wiki/CHK_Format), for
+  the maps'; ZSoft's of PCX.
 
 ## Methods
 
-- The archives were read with a throwaway reader, and names tried from
-  what the program, its tables and its texts mention.
+- The names of the archives' files were found from what the program, its
+  tables and its texts mention, and by trying names like others.
+- The sounds' packing was read in `storm.dll`. Then its own code was run
+  alone, in the Unicorn emulator, on every packed sector of the archives
+  and the maps, and its bytes compared with Reluva's.
+- The layout of the tables was read from the lists the program loads them
+  by, and the columns' meaning from their values, the texts and the maps.
 - The program was run in a throwaway host with a script of keys and
   clicks, its screen saved each second. Where it stopped, the code that
   refused was found from its last calls to Windows.
@@ -40,8 +47,17 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool starcraft files` | Lists a folder's files and their sizes |
+| `reluva-tool starcraft list` | Lists the archives' named files, or one archive's or map's |
+| `reluva-tool starcraft extract` | Copies a file out of an archive |
+| `reluva-tool starcraft picture` | Writes a `.pcx`, or a `.grp`'s frames, as a PNG |
+| `reluva-tool starcraft terrain` | Writes a tileset's tiles as a PNG |
+| `reluva-tool starcraft map` | Prints what a map is, and writes its ground and units as a PNG |
+| `reluva-tool starcraft strings` | Prints a list of texts |
+| `reluva-tool starcraft table` | Prints a table: units, weapons and the rest |
+
+`-disc` and the CD's `INSTALL.EXE` after a command adds the CD's archive.
 
 ## Working files not included
 
 - The extracted archives and the disassembly.
-- The throwaway reader and host, which the engine's own will replace.
+- The throwaway host, which the engine's own will replace.

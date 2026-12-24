@@ -1,6 +1,6 @@
 # StarCraft: what is where on the CD and in an install
 
-> **Status:** partial · **Code:** `src/engines/starcraft/starcraft.cpp` · **Checked on:** an English install patched to 1.05, and the image of a US CD dated 11 March 1999 · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/starcraft/formats/game_files.cpp`, `src/engines/starcraft/starcraft.cpp` · **Checked on:** an English install patched to 1.05, and the image of a US CD dated 11 March 1999 · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -37,39 +37,40 @@ and an Internet provider's software.
 
 | Archive | Files | Read, with their names | Looked in |
 |---|---|---|---|
-| `patch_rt.mpq` | 56 | 31 | first (priority 3000) |
-| `StarDat.mpq` | 2,931 | 2,351 | second (2000) |
-| the CD's `INSTALL.EXE` | 892 | 164 | third (1000) |
+| `patch_rt.mpq` | 56 | all | first (priority 3000) |
+| `StarDat.mpq` | 2,924 | 2,438 | second (2000) |
+| the CD's `INSTALL.EXE` | 890 | 171 | third (1000) |
 
-An archive keeps only hashes of its files' names, so the others are there
-but can't yet be asked for. Some may be one file in several languages: the
-patch's come neutral and in German, Spanish, French, Italian and
-Portuguese (languages 0x407, 0x40a, 0x40c, 0x410 and 0x416).
+[An archive](../../../common/mpq.md) keeps only hashes of its files' names,
+so the others are there but can't yet be asked for. The patch has five of
+its files in German, Spanish, French, Italian and Portuguese too (languages
+0x407, 0x40a, 0x40c, 0x410 and 0x416), and its list of names only in
+Portuguese.
 
 What only the CD has: the campaigns' and the tutorial's maps
 (`campaign\...\staredit\scenario.chk`, 31), 24 Smacker movies (`smk\`,
 341 MB), the music (`music\*.wav`, 19), and the Macintosh release's files.
 
-All three are version 0 of the format, with sectors of 4,096 bytes.
-Files are encrypted or not, and compressed by PKWARE's method, or, for
-sounds, by ADPCM with or without Huffman coding.
+All three are version 0 of the format, with sectors of 4,096 bytes. Sounds
+are packed as sounds; the rest by PKWARE's method or not at all.
 
 ### What `StarDat.mpq` holds
 
-The main kinds, of the files read:
+The main kinds, of the files read, and the page for each:
 
 | Files | Count | What |
 |---|---|---|
 | `.wav` | 943 | Sounds and speech |
-| `.grp` | 642 | Pictures of units, buildings and icons |
-| `.smk` | 410 | Portraits, and the menus' moving pictures |
-| `.pcx` | 97 | Pictures and palettes |
+| `.grp` | 642 | [Pictures of units, buildings and icons](grp.md) |
+| `.smk` | 433 | Portraits, and the menus' moving pictures |
+| `.pcx` | 138 | [Pictures and palettes](pcx.md) |
 | `.bin` | 60 | Dialogs (`rez\`), and the scripts of animations and computer players (`scripts\`) |
 | `.lo?` | 94 | Where one picture sits on another *(inferred)* |
-| `.dat` | 11 | Tables: units, weapons, sprites, orders, upgrades and others |
-| `.tbl` | 10 | Text |
+| `.dat` | 11 | [Tables](dat.md): units, weapons, sprites, orders, upgrades and others |
+| `.tbl` | 10 | [Texts](tbl.md) |
 | `.trg` | 11 | Triggers |
-| `.cv5`, `.vf4`, `.vr4`, `.vx4`, `.wpe` | 8 each | Terrain, a set for each of 8 tilesets |
+| `.cv5`, `.vf4`, `.vr4`, `.vx4`, `.wpe` | 8 each | [Terrain](terrain.md), 8 sets |
+| `.got` | 24 | Kinds of custom game (`Templates\`) *(inferred)* |
 | `.fnt` | 8 | Fonts |
 
 ### The version on the CD
@@ -89,18 +90,24 @@ page. The archive's hash probably differs between installs for it
 
 ## In Reluva
 
-Detection reads the names, sizes and hashes of the first 5,000 bytes. The
-archives aren't read yet.
+- **Detection** reads the names, sizes and hashes of the first 5,000 bytes.
+- **`GameFiles`** opens the archives, in the order the game looks in them,
+  and finds the names of their files: from their own lists, the lists of
+  files in `arr\`, and every text that looks like a file's name in the
+  programs and in the files found so far.
+- **Verify Game Files** reads every named file of the two installed
+  archives, and every map.
+- **`reluva-tool starcraft`** lists and extracts. It refuses to extract or
+  show the player's own data.
+
+Not read yet: dialogs, scripts, triggers, fonts and the `.lo?` files.
 
 ## Sources and checks
 
 - **Where the facts come from:** the files themselves; the priorities are
   the numbers `StarCraft.exe` gives Storm as it opens each archive.
-- The layout of the archives is as described in Justin Olbrantz's
-  "The MoPaQ File Format", checked against these three.
 - **How it was checked:** every file whose name is known was read to its
-  end by a throwaway reader, without one bad sector. Sounds' sectors were
-  found but not decoded.
+  end, and every sound unpacked and read as the WAV file it is.
 
 ## Open questions
 

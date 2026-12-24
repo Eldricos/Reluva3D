@@ -4,7 +4,7 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- The sizes of the tables' columns: [dat.md](formats/dat.md#layout).
 
 ## Seen running, not traced in the code
 
@@ -18,6 +18,11 @@ None yet.
   [files.md](formats/files.md#the-players-own-data).
 - An install without the patch is version 1.00; installing from the CD
   would settle it: [files.md](formats/files.md#the-version-on-the-cd).
+
+- What most of the tables' columns are:
+  [dat.md](formats/dat.md#what-the-columns-are).
+- A file that isn't there in the language asked for is taken from the
+  neutral ones: [mpq.md](../../common/mpq.md#the-table-of-names).
 
 ## Guessed
 

@@ -30,15 +30,14 @@ Each phase ends with something that runs, is tested and is committed.
    hosted games' tests that need their files are still to be run on it, by
    someone who has them: a search in a folder with written files, and the
    size of a CD, now answer differently for every game on drives.
-3. **Archives and a viewer** (next): an MPQ reader in `common/` and the Huffman and
-   ADPCM decoders in `audio/`, each with a page in `docs/common/` and tests
-   on archives made in code. `reluva-tool starcraft` lists and extracts, and
-   shows pictures (`.grp`, `.pcx`), terrain, maps (`scenario.chk`), the unit
-   tables and strings. Done when every named file of the three archives is
-   read, and each format has its page. The launcher uses this for the maps'
-   names and the checks on the files; the rest is what a later native
-   version, and the docs, stand on.
-4. **The game played** from the launcher: the host in the engine, on the
+3. **Archives and their files** (done): an MPQ reader with the sounds'
+   packings, both in `src/common/` ([mpq.md](../../common/mpq.md)), and
+   readers for pictures, terrain, maps, tables and texts, each with its
+   page in [formats/](formats/). `reluva-tool starcraft` lists, extracts and
+   shows them. Every file whose name is known is read, and Verify Game Files
+   uses the readers. The launcher has nowhere to show maps' names, so they
+   wait for phase 5.
+4. **The game played** (next) from the launcher: the host in the engine, on the
    patterns of `sith/host`; picture, palette, pointer, keyboard, sound and
    music; the CD's archive found in the imported image, so that no disc is
    asked for; the registry's settings and the saves kept under the save
