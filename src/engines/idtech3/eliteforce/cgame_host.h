@@ -184,6 +184,11 @@ private:
     VmFiles _vmFiles;
     std::map<int32_t, std::string> _configstrings;
     HandleTable _models;
+    struct Bounds {
+        std::array<float, 3> mins;
+        std::array<float, 3> maxs;
+    };
+    std::map<std::string, Bounds> _bounds; // models' by name, once asked for: some are every frame
     HandleTable _skins;
     HandleTable _shaders;
     HandleTable _sounds;

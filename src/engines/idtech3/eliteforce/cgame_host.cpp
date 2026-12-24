@@ -408,8 +408,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         return 0;
     }
     case kRModelBounds: { // (model, mins[3], maxs[3])
-        std::array<float, 3> mins{};
-        std::array<float, 3> maxs{};
+        Bounds bounds{};
+        auto &[mins, maxs] = bounds;
         const std::string &name = _models.name(a[0]);
         if (!name.empty() && name[0] == '*') { // one of the map's brush models
             const int n = std::atoi(name.c_str() + 1);
@@ -417,6 +417,8 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
                 mins = _map->models[size_t(n)].mins;
                 maxs = _map->models[size_t(n)].maxs;
             }
+        } else if (const auto known = _bounds.find(name); known != _bounds.end()) {
+            bounds = known->second;
         } else if (!name.empty()) { // an MD3's first frame, as the original renderer gives
             std::vector<uint8_t> data;
             Md3Model md3;
@@ -424,6 +426,7 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
                 mins = md3.frames[0].mins;
                 maxs = md3.frames[0].maxs;
             }
+            _bounds.emplace(name, bounds);
         }
         for (int i = 0; i < 3; ++i) {
             vm.writeInt(a[1] + 4 * i, Qvm::fromFloat(mins[size_t(i)]));
