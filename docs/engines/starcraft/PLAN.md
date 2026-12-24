@@ -24,14 +24,13 @@ Each phase ends with something that runs, is tested and is committed.
 1. **The engine's start** (done): the template, in the layout of a one-game
    engine; the standard pages; the facts above on their own pages; and the
    1.05 release recognised.
-2. **The shared emulator's gaps** (next), as a `common/` branch of its own
-   with unit tests on small programs made in code: [what the program
-   needs](systems/program.md#what-it-needs-of-windows). Before starting, see
-   what `common/x86-xp-era-apis`, `common/win9x-graphics-audio` and
-   `engine/legoloco-start` have already added, and take it from them. Every
-   other hosted game's tests run again, as three of the changes alter what
-   all of them see.
-3. **Archives and a viewer:** an MPQ reader in `common/` and the Huffman and
+2. **The shared emulator's gaps** (done, on `common/x86-win98-gaps`, to be
+   merged before phase 4): [what the program
+   needs](systems/program.md#what-it-needs-of-windows), with unit tests. The
+   hosted games' tests that need their files are still to be run on it, by
+   someone who has them: a search in a folder with written files, and the
+   size of a CD, now answer differently for every game on drives.
+3. **Archives and a viewer** (next): an MPQ reader in `common/` and the Huffman and
    ADPCM decoders in `audio/`, each with a page in `docs/common/` and tests
    on archives made in code. `reluva-tool starcraft` lists and extracts, and
    shows pictures (`.grp`, `.pcx`), terrain, maps (`scenario.chk`), the unit

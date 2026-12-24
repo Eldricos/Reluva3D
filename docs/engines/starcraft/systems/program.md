@@ -58,13 +58,16 @@ games in `save\<name>\<game>.sng`.
 
 ### What it needs of Windows
 
+All of it is on the branch `common/x86-win98-gaps`; what only `battle.snp`
+imports isn't, Battle.net being [out of the goal](../PLAN.md#goal).
+
 | What | Why |
 |---|---|
 | `DllMain`'s third argument set for a library loaded through imports | [Starting](#starting), 1 |
 | A CD drive's size as sectors of 2,048 bytes with none free, and a volume's flags as its disc has them | [Starting](#starting), 3 |
 | `FindFirstFileA` listing the installed files of a folder that has written files too | Once `characters\` is written, the providers aren't found, and no game starts |
 | `CRTDLL.dll` | Storm imports 20 functions of it, 16 of which are the same in `MSVCRT.dll` |
-| About 50 functions of `GDI32`, `USER32`, `KERNEL32`, `ADVAPI32`, `VERSION` and others | Imported. In the trial they did nothing, and few were called |
+| 40 functions of `GDI32`, `USER32`, `KERNEL32`, `ADVAPI32`, `VERSION` and others, besides GDI's of `useEraGdi()` and `waveOut` | Imported. In the first trial they did nothing, and few were called; with them done, a custom game started again |
 
 ## In Reluva
 
