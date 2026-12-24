@@ -141,6 +141,16 @@ In order (the frames with no input):
     and from there the hedge maze (`ROOM_Hedge_Maze`), crossed by
     Shaggy on a unicycle with Scooby on his shoulders, one junction at
     a time, with a pointer on each open side.
+15. The maze's centre (`ROOM_P23_Maze_Center`) has rusty shears on a
+    bench (`OBJ_INV_RUSTY_SHEARS`) and a fountain. In the fountain a
+    fish guards four tokens; the cheeseburger, used there, draws it
+    away and the tokens are taken (`OBJ_INV_TOKENS`). From the centre,
+    the "Balcony" sign leads back into the maze, and on through it to
+    below the balcony (`ROOM_P27_Below_Balcony`), a wall of thorny
+    vines with an "Employee Entrance" sign. That leads to a hole in
+    the wall (`ROOM_P27A_Below_Balcony_Door`), with the blue ball on
+    the ground. Found (`BlueBallFound=Yes`), it brings the jester, who
+    takes it when clicked (`BlueBallTaken=Yes`).
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -175,6 +185,13 @@ In order (the frames with no input):
   the puzzle is done (0x41f570) and `BradPuzzle=Yes` is saved. Which
   pieces there are depends on how hard the game is (`EASY`, `MED`,
   `HARD` in the pieces' names, 0x41ea60).
+- **The hedge maze** (from the code): a grid of cells, ten to a
+  column, each a set of open sides: 1 back, 2 right, 4 ahead and 8
+  left (0x42b744). The view never turns, so right is always the next
+  column and ahead the next row (0x42c0f0, 0x42c200); where an exit
+  leads out of the maze depends on the cell and how hard the game is
+  (0x42c530). Its "ahead" pointer is hidden behind Shaggy, so it's
+  found beside him.
 - **Ewan's questions:** twelve, asked a few at a time and in no fixed
   order; the save's `[ROOM_Ewan]` keeps `CurrentQuestion` and which have
   been answered (`Question0` to `Question11`). A wrong answer is
@@ -343,7 +360,9 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     `down`, `move` and `up` lines, and the shield given for the mirror;
     then the mirror put in the gallery's big mirror, and the gang through
     it and the four cameras' films watched; the jester's poem and the
-    red ball; the gardener's crest, and into the hedge maze;
+    red ball; the gardener's crest, the hedge maze (by a script that
+    tried each side's pointer and went depth first) to its centre and
+    below the balcony, the tokens, the shears and the blue ball;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -360,8 +379,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
 - What the jester's poem says: it's only heard, and the shots don't
-  show it; where in their rooms the blue and yellow balls are; and the
-  way through the hedge maze.
+  show it; and where the yellow ball is: at the maze's well, by the
+  walkthrough.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
