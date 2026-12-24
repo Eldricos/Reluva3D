@@ -94,8 +94,9 @@ repeats.
 
 ## In Reluva
 
-The decoder is in `src/audio/wav.cpp`, shared by every engine, and
-so is the mixer that plays them (`src/audio/mixer.cpp`).
+The decoder is in `src/audio/wav.cpp`, with the ADPCM in
+`src/audio/adpcm.cpp`; every engine shares both, and the mixer that plays
+them (`src/audio/mixer.cpp`).
 The data viewer's sounds page (`reluva-viewer`, **Tab**) lists the sounds with their waveform
 (and the game folder's loose `.mp3`/`.wav` files after them, see
 [media.md](media.md));

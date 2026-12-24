@@ -7,10 +7,14 @@
 //
 //   reluva-tests common.unit.mixer
 
+#include "audio/environment.h"
 #include "audio/mixer.h"
 #include "audio/sound.h"
+#include "common/maths.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <filesystem>
@@ -41,6 +45,25 @@ void testSoundQueue() {
         CHECK(out[2 * i] == expected[i] && out[2 * i + 1] == expected[i]);
     CHECK(q.playing() == -1 && q.queued() == 0);
 
+    // Two sounds played three times over between two others, all queued till
+    // they're done; then a loop without end, broken as its second time round ends.
+    SoundQueue looped;
+    looped.push(mono(22050, {1}), 1);
+    looped.push(mono(22050, {2, 3}), 2, {true, false, 3});
+    looped.push(mono(22050, {4}), 3, {false, true, 0});
+    looped.push(mono(22050, {5}), 4, {true, true, 0xffffffff});
+    looped.push(mono(22050, {6}), 5);
+    int16_t round[2 * 16];
+    looped.read(round, 9, 22050);
+    CHECK(looped.queued() == 4 && looped.playing() == 2 && looped.played() == 9);
+    looped.read(round + 18, 3, 22050);
+    looped.breakLoop();
+    looped.read(round + 24, 4, 22050);
+    const int16_t rounds[] = {1, 2, 3, 4, 2, 3, 4, 2, 3, 4, 5, 5, 6, 0, 0, 0};
+    for (int i = 0; i < 16; ++i)
+        CHECK(round[2 * i] == rounds[i]);
+    CHECK(looped.queued() == 0 && looped.played() == 13);
+
     // At half the output rate: each frame twice, halfway between them.
     SoundQueue half;
     half.push(mono(11025, {0, 100}), 1);
@@ -49,6 +72,18 @@ void testSoundQueue() {
     CHECK(out[0] == 0 && out[2] == 50 && out[4] == 100 && half.playing() == 1);
     half.read(out, 3, 22050);
     CHECK(out[0] == 150 && out[2] == 200 && out[4] == 200 && half.playing() == 2);
+
+    // Played again, each time running into the next, until it's told not to.
+    SoundQueue again;
+    again.push(mono(11025, {0, 100}), 1, SoundQueue::Loop{true, true, 101});
+    again.push(mono(11025, {300}), 2);
+    again.read(out, 5, 22050);
+    CHECK(out[4] == 100 && out[6] == 50 && out[8] == 0 && again.played() == 2);
+    again.breakLoop();
+    again.read(out, 5, 22050);
+    CHECK(out[2] == 100 && out[4] == 200 && out[6] == 300 && again.playing() == 2);
+    again.read(out, 1, 22050);
+    CHECK(again.playing() == -1 && again.played() == 5);
 }
 
 std::shared_ptr<audio::Sound> mono(int rate, std::vector<int16_t> samples) {
@@ -200,13 +235,217 @@ void testBalance() {
     CHECK(out[0] == 1000 && out[1] == 1000);
 }
 
+// Decibels, of a sum of squares.
+double decibelsOf(double energy) {
+    return 10 * maths::log10(std::max(energy, 1e-30));
+}
+
+// What a place makes of one click, at 44.1 kHz.
+std::vector<double> reflectedOf(const audio::Environment &place, double seconds) {
+    std::vector<double> in(size_t(seconds * 44100), 0);
+    in[0] = 1;
+    std::vector<double> out(2 * in.size(), 0);
+    audio::EnvironmentReverb reverb;
+    reverb.set(place, 44100);
+    reverb.add(in.data(), out.data(), in.size());
+    return out;
+}
+
+// One speaker's energy between two times.
+double energyOf(const std::vector<double> &out, double from, double to, size_t side = 0) {
+    double sum = 0;
+    for (auto i = size_t(from * 44100); i < size_t(to * 44100) && 2 * i + side < out.size(); ++i)
+        sum += out[2 * i + side] * out[2 * i + side];
+    return sum;
+}
+
+// An environment's levels, delays and decay, as they're asked for, measured
+// from what it makes of a click.
+void testEnvironments() {
+    using namespace reluva::audio;
+    Environment hall = namedEnvironment(7);
+    CHECK(hall.reflections == -1230 && !namedEnvironment(8).limitHighDecay);
+    hall.room = 0;
+    hall.roomHigh = 0;
+    hall.decayHighRatio = 1;
+    hall.limitHighDecay = false;
+    const std::vector<double> all = reflectedOf(hall, 5);
+    CHECK(energyOf(all, 0, 0.0199) == 0); // nothing before the first reflection
+    Environment part = hall;
+    part.reverb = -10000;
+    for (size_t side : {0u, 1u}) {
+        CHECK(std::fabs(decibelsOf(energyOf(reflectedOf(part, 1), 0, 1, side)) + 12.3) < 0.2);
+        CHECK(energyOf(reflectedOf(part, 1), 0.049, 1, side) == 0); // the reverberation's time
+    }
+    // The reverberation: its level whatever its decay, and that decay.
+    part = hall;
+    part.reflections = -10000;
+    for (const float decay : {0.4f, 1.5f, 6.0f}) {
+        part.decayTime = decay;
+        const std::vector<double> late = reflectedOf(part, 2.0 * double(decay) + 0.2);
+        for (size_t side : {0u, 1u}) {
+            CHECK(energyOf(late, 0, 0.0489, side) == 0);
+            CHECK(std::fabs(decibelsOf(energyOf(late, 0, 100, side))) < 2);
+        }
+        const double start = 0.15;
+        const double fell = decibelsOf(energyOf(late, start, start + 0.1 * double(decay))) -
+                            decibelsOf(energyOf(late, start + 0.5 * double(decay), start + 0.6 * double(decay)));
+        CHECK(std::fabs(fell - 30) < 3);
+    }
+    // High frequencies dying sooner, by the ratio or by the air.
+    auto fallOf = [](const Environment &place, double about) {
+        std::vector<double> out = reflectedOf(place, 2);
+        // A band about the frequency: wide enough for many of the
+        // reverberation's own, narrow enough to be one's decay.
+        const double w = 2 * 3.14159265 * about / 44100;
+        const double a = maths::sin(w) / (about < 1000 ? 3 : 16);
+        double x[2] = {};
+        double y[2] = {};
+        for (size_t i = 0; i < out.size(); i += 2) {
+            const double now = (a * (out[i] - x[1]) + 2 * maths::cos(w) * y[0] - (1 - a) * y[1]) / (1 + a);
+            x[1] = x[0];
+            x[0] = out[i];
+            y[1] = y[0];
+            out[i] = y[0] = now;
+        }
+        return decibelsOf(energyOf(out, 0.3, 0.5)) - decibelsOf(energyOf(out, 0.8, 1.0));
+    };
+    part.decayTime = 3;
+    part.decayHighRatio = 0.5f;
+    CHECK(std::fabs(fallOf(part, 200) - 10) < 2 && std::fabs(fallOf(part, 5000) - 20) < 3);
+    part.decayTime = 20;
+    part.decayHighRatio = 1;
+    part.limitHighDecay = true;
+    CHECK(std::fabs(fallOf(part, 200) - 1.5) < 1.5 && std::fabs(fallOf(part, 5000) - 8.6) < 2.5);
+    // Every one of them dies away, those whose high frequencies last longer too.
+    for (int i = 0; i < kEnvironments; ++i) {
+        const std::vector<double> out = reflectedOf(namedEnvironment(i), 4);
+        CHECK(energyOf(out, 0, 1) > 0 && energyOf(out, 3, 4) < energyOf(out, 0, 1) / 2);
+    }
+}
+
+// What each of a source's properties takes from its direct sound and from
+// what's reflected of it.
+void testEnvironmentSources() {
+    using namespace reluva::audio;
+    const auto near = [](double gain, double decibels) {
+        return std::fabs(20 * maths::log10(std::max(gain, 1e-6)) - decibels) < 0.05;
+    };
+    Environment room = namedEnvironment(0);
+    room.decayTime = 1;
+    room.airAbsorptionHigh = 0;
+    SourcePlace place;
+    place.minDistance = 2;
+    // Farther off, less is reflected: 60 dB in the time sound takes over it.
+    EnvironmentSends s = sendsOf(room, {}, &place);
+    CHECK(s.direct == 1 && s.directHigh == 1 && s.room == 1 && s.roomHigh == 1);
+    place.distance = 345;
+    CHECK(near(sendsOf(room, {}, &place).room, -60));
+    place.rolloff = 0;
+    CHECK(near(sendsOf(room, {}, &place).room, 0));
+    place.rolloff = 1;
+    EnvironmentSource source;
+    source.roomAuto = false;
+    CHECK(near(sendsOf(room, source, &place).room, 0));
+    source.roomRolloff = 1;
+    place.distance = 4;
+    CHECK(near(sendsOf(room, source, &place).room, -6.02));
+
+    // The air: 0.05 dB a metre past the minimum distance, times its factor.
+    source = {};
+    source.airAbsorption = 2;
+    room.airAbsorptionHigh = -5;
+    place.distance = 102;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.directHigh, -10) && near(s.roomHigh, -10));
+
+    // Obstruction muffles the direct sound; occlusion what's reflected too,
+    // and more so.
+    source = {};
+    place.distance = 0;
+    source.obstruction = -2000;
+    source.obstructionLowRatio = 0.25f;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, -5) && near(s.directHigh, -15) && s.room == 1 && s.roomHigh == 1);
+    source.occlusion = -1000;
+    source.occlusionLowRatio = 0.5f;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, -10) && near(s.directHigh, -20) && near(s.room, -10) && near(s.roomHigh, -5));
+    s = sendsOf(room, source, nullptr); // nothing's in the way of what isn't in 3D
+    CHECK(s.direct == 1 && s.directHigh == 1 && s.room == 1 && s.roomHigh == 1);
+
+    // Corrections, never past the source's own level.
+    source = {};
+    source.direct = 1000;
+    source.room = 1000;
+    place.attenuation = 0.5;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.direct, 6.02) && near(s.room, 10));
+    room.room = 0;
+    CHECK(sendsOf(room, source, &place).room == 1);
+
+    // A directed source: behind it, less that's high; half the power goes
+    // to the room when nothing goes back.
+    source = {};
+    source.outsideHigh = -1000;
+    place.insideCone = place.outsideCone = 180;
+    place.outsideVolume = -10000;
+    place.outside = 0.5;
+    s = sendsOf(room, source, &place);
+    CHECK(near(s.directHigh, -5) && near(s.room, -3.01) && near(s.roomHigh, 0));
+    place.outsideVolume = 0;
+    CHECK(near(sendsOf(room, source, &place).roomHigh, -2.6));
+    source.directHighAuto = source.roomHighAuto = false;
+    s = sendsOf(room, source, &place);
+    CHECK(s.directHigh == 1 && s.roomHigh == 1);
+
+    // The filter: as much of 5000 Hz as asked for, whatever the rate.
+    for (const int rate : {22050, 44100}) {
+        const double p = highPole(0.1, rate);
+        const double w = 2 * 3.14159265358979 * 5000 / rate;
+        CHECK(near((1 - p) / maths::hypot(1 - p * maths::cos(w), p * maths::sin(w)), -20));
+    }
+}
+
+// An environment's size, and EAX 1.0's way of describing one.
+void testEnvironmentSizes() {
+    using namespace reluva::audio;
+    const Environment hall = namedEnvironment(6);
+    Environment e = resized(hall, hall.size * 2);
+    CHECK(e.decayTime == hall.decayTime * 2 && e.reflectionsDelay == hall.reflectionsDelay * 2);
+    CHECK(e.reverbDelay == hall.reverbDelay * 2);
+    CHECK(std::abs(hall.reflections - e.reflections - 602) <= 1 && std::abs(hall.reverb - e.reverb - 1204) <= 1);
+    SizeScales scales;
+    scales.reflectionsDelay = false; // and with it the reflections
+    scales.decayTime = false;
+    e = resized(hall, hall.size / 2, scales);
+    CHECK(e.decayTime == hall.decayTime && e.reflections == hall.reflections);
+    CHECK(e.reflectionsDelay == hall.reflectionsDelay && std::abs(e.reverb - hall.reverb - 1806) <= 1);
+    e = resized(hall, 1000);
+    CHECK(e.size == 100 && e.decayTime <= 20 && e.reverbDelay <= 0.1f);
+
+    SimpleEnvironment simple = simpleEnvironment(8);
+    CHECK(simple.number == 8 && simple.damping == 1.304f);
+    CHECK(environmentOf(simple).room == namedEnvironment(8).room);
+    simple.volume /= 2;
+    simple.decayTime = 4;
+    CHECK(std::abs(environmentOf(simple).room - namedEnvironment(8).room + 602) <= 1);
+    CHECK(environmentOf(simple).decayTime == 4 && environmentOf(simple).decayHighRatio == 1.304f);
+    simple.volume = 0;
+    CHECK(environmentOf(simple).room == -10000);
+}
+
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("common.unit.mixer", {
-                                    {"sound queue", [](const std::filesystem::path &) { testSoundQueue(); }},
-                                    {"loop and rate", [](const std::filesystem::path &) { testLoopAndRate(); }},
-                                    {"output stream", [](const std::filesystem::path &) { testOutputStream(); }},
-                                    {"filters", [](const std::filesystem::path &) { testFilters(); }},
-                                    {"balance", [](const std::filesystem::path &) { testBalance(); }},
-                                });
+    kSuite("common.unit.mixer",
+           {
+               {"sound queue", [](const std::filesystem::path &) { testSoundQueue(); }},
+               {"loop and rate", [](const std::filesystem::path &) { testLoopAndRate(); }},
+               {"output stream", [](const std::filesystem::path &) { testOutputStream(); }},
+               {"filters", [](const std::filesystem::path &) { testFilters(); }},
+               {"balance", [](const std::filesystem::path &) { testBalance(); }},
+               {"environments", [](const std::filesystem::path &) { testEnvironments(); }},
+               {"environment sources", [](const std::filesystem::path &) { testEnvironmentSources(); }},
+               {"environment sizes", [](const std::filesystem::path &) { testEnvironmentSizes(); }},
+           });

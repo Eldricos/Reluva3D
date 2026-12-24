@@ -966,6 +966,7 @@ struct Node {
     int depth = 0;
     int tier = 0;         // 1: nothing in it is new to its scene (no novelty)
     bool promise = false; // an item can be used there (the cursor would show it)
+    size_t found = 0;     // how many were found before it in the search
     std::string key;
 };
 
@@ -1224,15 +1225,19 @@ int aweCommandSolve(int argc, char **argv) {
         return n;
     };
     // States with something new to their scene first, then those where an
-    // item can be used, then the furthest on, then the nearest the start.
+    // item can be used, then the furthest on, then the nearest the start,
+    // then the first found (a queue leaves equals in an order of its library's).
     auto cmp = [](const Node &a, const Node &b) {
         if (a.tier != b.tier)
             return a.tier > b.tier;
         if (a.promise != b.promise)
             return b.promise;
-        return a.progress != b.progress ? a.progress < b.progress : a.depth > b.depth;
+        if (a.progress != b.progress)
+            return a.progress < b.progress;
+        return a.depth != b.depth ? a.depth > b.depth : a.found > b.found;
     };
     std::priority_queue<Node, std::vector<Node>, decltype(cmp)> frontier(cmp);
+    size_t found = 0;
     std::set<std::string> seenKeys;
     std::set<std::string> seenFeatures;
     std::set<std::string> triedOnce;
@@ -1582,6 +1587,7 @@ int aweCommandSolve(int argc, char **argv) {
                 n.promise |= next.kind == "use";
             if (n.progress > best.progress)
                 best = n;
+            n.found = ++found;
             frontier.push(std::move(n));
         }
         if (expansions % 20 == 0) {

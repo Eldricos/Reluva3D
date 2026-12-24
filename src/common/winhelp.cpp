@@ -24,7 +24,8 @@ constexpr size_t kTreeHeader = 38;
 constexpr size_t kLinkHeader = 21;
 constexpr size_t kBlockHeader = 12;
 constexpr uint32_t kDecompressedBlock = 0x4000; // a compressed topic block, unpacked
-enum : uint8_t { kTopicHeader = 0x02, kDisplay = 0x20, kTable = 0x23 };
+constexpr uint16_t kLastOldMinor = 16;          // |SYSTEM's minor version, of Windows 3.0's help and before
+enum : uint8_t { kOldDisplay = 0x01, kTopicHeader = 0x02, kDisplay = 0x20, kTable = 0x23 };
 
 uint16_t le16(const uint8_t *p) {
     return uint16_t(p[0] | p[1] << 8);
@@ -125,9 +126,34 @@ bool forEachLeaf(const uint8_t *tree, size_t size, F &&f) {
     return true;
 }
 
-// The phrases of Hall compression (|PhrIndex, |PhrImage).
+// The phrases the text is packed with: Hall compression's (|PhrIndex,
+// |PhrImage), or Windows 3.0's (|Phrases).
 struct Phrases {
     std::vector<std::string> list;
+    bool old = false;
+
+    // Windows 3.0's: how many, a word not known (0x100), where each starts
+    // (from the first of these) and where the last ends, then their letters.
+    Error loadOld(const HelpFile &help) {
+        old = true;
+        const uint8_t *data = nullptr;
+        size_t size = 0;
+        if (!help.get("|Phrases", data, size))
+            return Error::success(); // none: the text isn't compressed
+        constexpr size_t kHeader = 4;
+        const size_t entries = size < kHeader ? 0 : le16(data);
+        if (size < kHeader + (entries + 1) * 2)
+            return Error::fail("|Phrases is too short");
+        const uint8_t *offsets = data + kHeader;
+        for (size_t i = 0; i < entries; ++i) {
+            const size_t from = le16(offsets + i * 2);
+            const size_t to = le16(offsets + i * 2 + 2);
+            if (from > to || to > size - kHeader)
+                return Error::fail("|Phrases runs out");
+            list.emplace_back(offsets + from, offsets + to);
+        }
+        return Error::success();
+    }
 
     Error load(const HelpFile &help) {
         const uint8_t *index = nullptr;
@@ -177,7 +203,30 @@ struct Phrases {
         return Error::success();
     }
 
+    // Windows 3.0's: a byte from 1 to 15 starts a phrase's number, doubled,
+    // plus 1 if there's a space after it.
+    std::string expandOld(const uint8_t *p, size_t n) const {
+        std::string out;
+        for (size_t i = 0; i < n; ++i) {
+            const uint8_t c = p[i];
+            if (c < 1 || c > 15) {
+                out += char(c);
+                continue;
+            }
+            if (++i == n)
+                break;
+            const size_t number = size_t(c - 1) * 256 + p[i];
+            if (number / 2 < list.size())
+                out += list[number / 2];
+            if (number & 1)
+                out += ' ';
+        }
+        return out;
+    }
+
     std::string expand(const uint8_t *p, size_t n) const {
+        if (old)
+            return expandOld(p, n);
         std::string out;
         auto phrase = [&](size_t i) {
             if (i < list.size())
@@ -268,13 +317,20 @@ void skipParagraph(Reader &r) {
     }
 }
 
+// The topic a link goes to, or -1.
+struct LinkTargets {
+    std::function<int(uint32_t hash)> byHash;     // of its context's name
+    std::function<int(uint32_t number)> byNumber; // Windows 3.0's
+};
+
 // A text record's words: LinkData2's strings, each followed by the next of
 // LinkData1's commands (a paragraph's end, a tab, a picture...).
 std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::string &ld2,
-                       const std::function<int(uint32_t)> &linkTarget) {
+                       const LinkTargets &targets) {
     Reader r{ld1, ld1 + n1};
     r.longWord(); // the topic's size so far
-    r.word();     // and this record's text's
+    if (type != kOldDisplay)
+        r.word(); // and this record's text's
     if (type == kTable) {
         const uint8_t columns = r.u8();
         const uint8_t tableType = r.u8();
@@ -370,15 +426,14 @@ std::string recordText(uint8_t type, const uint8_t *ld1, size_t n1, const std::s
             case 0xCC:
                 r.skip(r.u16());
                 break; // a macro
-            case 0xE0:
+            case 0xE0: // a pop-up or a jump of Windows 3.0's: the topic's number
             case 0xE1:
-                r.skip(4); // Windows 3.0's
-                break;
             case 0xE2:
             case 0xE3:
             case 0xE6:
-            case 0xE7: { // a jump or a pop-up: the hash of the topic's context name
-                const int target = linkTarget(r.u32());
+            case 0xE7: { // a pop-up or a jump: the hash of the topic's context name
+                const uint32_t to = r.u32();
+                const int target = c <= 0xE1 ? targets.byNumber(to) : targets.byHash(to);
                 if (target >= 0 && !inLink) {
                     out += std::string(1, kLinkMark) + std::to_string(target) + kLinkMark;
                     inLink = true;
@@ -564,6 +619,23 @@ void readKeywords(const HelpFile &help, const auto &topicAt, Navigation &navigat
     });
 }
 
+// |CTXOMAP: how many, then each one's number and its topic's offset.
+void readContexts(const HelpFile &help, const auto &topicAt, Navigation &navigation) {
+    const uint8_t *data = nullptr;
+    size_t size = 0;
+    if (!help.get("|CTXOMAP", data, size))
+        return;
+    Reader r{data, data + size};
+    for (int count = r.u16(); count > 0; --count) {
+        const uint32_t number = r.u32();
+        const int topic = topicAt(r.u32());
+        if (r.bad)
+            return;
+        if (topic >= 0)
+            navigation.contexts[number] = topic;
+    }
+}
+
 } // namespace
 
 Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Navigation *navigation,
@@ -608,6 +680,16 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         const auto it = contexts.find(hash);
         return it == contexts.end() ? -1 : topicAt(it->second);
     };
+    // Windows 3.0's links give a place in |TOMAP, the topics' offsets; 0 isn't a topic's.
+    const auto numberedTopic = [&](uint32_t number) {
+        const uint8_t *map = nullptr;
+        size_t size = 0;
+        if (!help.get("|TOMAP", map, size) || number >= size / 4)
+            return -1;
+        const uint32_t offset = le32(map + size_t(number) * 4);
+        return offset ? topicAt(offset) : -1;
+    };
+    const LinkTargets targets{linkTarget, numberedTopic};
 
     // |SYSTEM: the version, and whether the topics are compressed.
     const uint8_t *system = nullptr;
@@ -616,12 +698,11 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         return Error::fail("no |SYSTEM");
     const uint16_t minor = le16(system + 2);
     const uint16_t flags = le16(system + 10);
-    if (minor <= 16)
-        return Error::fail("Windows 3.0 help files aren't read");
-    const bool compressed = flags == 4 || flags == 8;
-    const size_t blockSize = flags == 8 ? 2048 : 4096;
+    const bool old = minor <= kLastOldMinor;
+    const bool compressed = !old && (flags == 4 || flags == 8);
+    const size_t blockSize = old || flags == 8 ? 2048 : 4096;
     Phrases phrases;
-    if (Error err = phrases.load(help))
+    if (Error err = old ? phrases.loadOld(help) : phrases.load(help))
         return err;
 
     // |TOPIC: blocks, each a header and (compressed) records. A record's
@@ -653,46 +734,63 @@ Error readHelp(const std::vector<uint8_t> &file, std::vector<Topic> &out, Naviga
         return at + kLinkHeader <= stream.size();
     };
 
+    // Each record in turn: f(its place, type, LinkData1, LinkData2 packed, LinkData2's size unpacked).
+    const auto forEachRecord = [&](const auto &f) {
+        uint32_t pos = le32(topic + 4);
+        for (size_t guard = 0; pos != 0xFFFFFFFF && guard < 1000000; ++guard) {
+            size_t at = 0;
+            if (!offsetOf(pos, at))
+                break;
+            const std::span link = std::span(stream).subspan(at);
+            const uint32_t size = le32(link.data());
+            const uint32_t length1 = le32(&link[16]);
+            if (length1 < kLinkHeader || length1 > size || size > link.size())
+                break;
+            f(pos, link[20], link.subspan(kLinkHeader, length1 - kLinkHeader), link.subspan(length1, size - length1),
+              le32(&link[4]));
+            // The next record's place, or in Windows 3.0's how far on it is.
+            const uint32_t next = le32(&link[12]);
+            const uint32_t to = old && next <= topicSize - pos ? pos + next : next;
+            if (to <= pos)
+                break;
+            pos = to;
+        }
+    };
+    if (old) { // its |TTLBTREE leaves out topics without a title
+        topicOffsets.clear();
+        forEachRecord([&](uint32_t pos, uint8_t type, auto &&...) {
+            if (type == kTopicHeader)
+                topicOffsets.push_back(pos);
+        });
+    }
+
     int32_t scrollFrom = -1; // the topic's records before this are its non-scrolling top
-    uint32_t pos = le32(topic + 4);
-    for (size_t guard = 0; pos != 0xFFFFFFFF && guard < 1000000; ++guard) {
-        size_t at = 0;
-        if (!offsetOf(pos, at))
-            break;
-        const uint8_t *link = stream.data() + at;
-        const uint32_t size = le32(link);
-        const uint32_t length2 = le32(link + 4);
-        const uint32_t next = le32(link + 12);
-        const uint32_t length1 = le32(link + 16);
-        const uint8_t type = link[20];
-        if (length1 < kLinkHeader || length1 > size || at + size > stream.size())
-            break;
-        const uint8_t *ld1 = link + kLinkHeader;
-        const size_t n1 = length1 - kLinkHeader;
-        const uint8_t *raw2 = link + length1;
-        const size_t n2 = size - length1;
-        const std::string ld2 = length2 > n2 && !phrases.list.empty()
-                                    ? phrases.expand(raw2, n2)
-                                    : std::string(reinterpret_cast<const char *>(raw2), std::min<size_t>(n2, length2));
+    forEachRecord([&](uint32_t pos, uint8_t type, std::span<const uint8_t> ld1, std::span<const uint8_t> packed,
+                      uint32_t length2) {
+        const std::string ld2 =
+            length2 > packed.size() && !phrases.list.empty()
+                ? phrases.expand(packed.data(), packed.size())
+                : std::string(packed.begin(),
+                              packed.begin() + std::ptrdiff_t(std::min<size_t>(packed.size(), length2)));
         if (type == kTopicHeader) {
             Topic t;
             t.title = decodeText(std::string_view(ld2).substr(0, ld2.find('\0')));
             out.push_back(std::move(t));
-            const int32_t nonScroll = n1 >= 24 ? int32_t(le32(ld1 + 16)) : -1;
-            scrollFrom = nonScroll != -1 && n1 >= 24 ? int32_t(le32(ld1 + 20)) : -1;
-        } else if ((type == kDisplay || type == kTable) && !out.empty()) {
+            const int32_t nonScroll = ld1.size() >= 24 ? int32_t(le32(&ld1[16])) : -1;
+            scrollFrom = nonScroll != -1 ? int32_t(le32(&ld1[20])) : -1;
+        } else if ((type == kDisplay || type == kTable || type == kOldDisplay) && !out.empty()) {
             if (scrollFrom == -1 || int64_t(pos) >= scrollFrom)
-                out.back().text += recordText(type, ld1, n1, ld2, linkTarget);
+                out.back().text += recordText(type, ld1.data(), ld1.size(), ld2, targets);
         }
-        if (next <= pos)
-            break;
-        pos = next;
-    }
+    });
     for (Topic &t : out)
         t.text = tidy(decodeText(t.text));
     if (navigation) {
         readContents(contents, linkTarget, *navigation);
         readKeywords(help, topicAt, *navigation);
+        readContexts(help, topicAt, *navigation);
+        if (old)
+            navigation->contentsTopic = numberedTopic(0);
     }
     return out.empty() ? Error::fail("no topics") : Error::success();
 }
@@ -780,6 +878,20 @@ Error decodePicturePixels(std::span<const uint8_t> pixels, uint32_t width, uint3
 }
 
 // Yahtzee's help illustrations wrap a DIB in one full-size META_STRETCHDIB record.
+// A metafile's extent in pixels, at Windows' usual 96 to the inch; 0 for
+// one that makes no sense.
+int metafilePixels(uint32_t mode, int extent) {
+    constexpr uint32_t kText = 1;
+    constexpr int kMaxPixels = 4096;
+    // Units to the inch, by mapping mode: tenths and hundredths of a
+    // millimetre, hundredths and thousandths of an inch, twips.
+    constexpr int kPerInch[] = {254, 2540, 100, 1000, 1440};
+    int pixels = std::abs(extent);
+    if (mode != kText) // isotropic and anisotropic ones give hundredths of a millimetre
+        pixels = int(int64_t(pixels) * 96 / (mode >= 2 && mode <= 6 ? kPerInch[mode - 2] : 2540));
+    return pixels <= kMaxPixels ? pixels : 0;
+}
+
 Error readMetafileBitmap(std::span<const uint8_t> bytes, Picture &out) {
     constexpr size_t kHeaderSize = 18;
     if (bytes.size() < kHeaderSize || le16(bytes.data() + 2) != kHeaderSize / 2)
@@ -834,11 +946,12 @@ Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out) {
     if (Error err = openHelp(file, help))
         return err;
     for (const auto &[name, extent] : help.files) {
-        if (!name.starts_with("|bm"))
+        const size_t bar = name.starts_with('|') ? 1 : 0;
+        if (!std::string_view(name).substr(bar).starts_with("bm"))
             continue;
         int number = 0;
         const auto end = name.data() + name.size();
-        const auto result = std::from_chars(name.data() + 3, end, number);
+        const auto result = std::from_chars(name.data() + bar + 2, end, number);
         if (result.ec == std::errc{} && result.ptr == end && number >= 0)
             out.push_back(number);
     }
@@ -847,7 +960,7 @@ Error listPictures(const std::vector<uint8_t> &file, std::vector<int> &out) {
     return Error::success();
 }
 
-Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
+Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out, const DrawMetafile &draw) {
     out = Picture{};
     HelpFile help{file, {}};
     if (Error err = openHelp(file, help))
@@ -855,7 +968,8 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
     const uint8_t *data = nullptr;
     size_t size = 0;
     const std::string name = "|bm" + std::to_string(number);
-    if (!help.get(name, data, size) || size < 8)
+    // Windows 3.0's name has no bar.
+    if ((!help.get(name, data, size) && !help.get(name.substr(1), data, size)) || size < 8)
         return Error::fail("no " + name);
     // The file: magic ("lP" or "lp"), how many pictures, where each starts;
     // the first is read.
@@ -871,8 +985,11 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
         return Error::fail(name + ": a packing that isn't read");
     Reader r{picture.data() + 2, data + size};
     if (type == 8) {
-        r.word();  // mapping mode
-        r.skip(4); // x and y extents
+        const uint32_t mode = r.word();
+        const uint8_t *extents = r.p;
+        r.skip(4);
+        const int width = r.bad ? 0 : metafilePixels(mode, int16_t(le16(extents)));
+        const int height = r.bad ? 0 : metafilePixels(mode, int16_t(le16(extents + 2)));
         const uint32_t unpackedSize = r.longWord();
         const uint32_t packedSize = r.longWord();
         r.longWord(); // hot spots' size
@@ -883,8 +1000,18 @@ Error readPicture(const std::vector<uint8_t> &file, int number, Picture &out) {
         const auto metafile = unpackPicture(picture.subspan(packedAt, packedSize), packing);
         if (metafile.size() != unpackedSize)
             return Error::fail(name + ": its metafile size doesn't match");
-        if (Error err = readMetafileBitmap(metafile, out))
+        // A whole bitmap comes out at its own size.
+        Error err = readMetafileBitmap(metafile, out);
+        if (err && draw && width && height) {
+            out.width = width;
+            out.height = height;
+            out.rgba.assign(size_t(width) * size_t(height) * 4, 255);
+            err = draw(metafile, out);
+        }
+        if (err) {
+            out = Picture{};
             return Error::fail(name + ": " + err.message);
+        }
         return Error::success();
     }
     if (type != 5 && type != 6)

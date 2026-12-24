@@ -120,7 +120,7 @@ int cmdLbpInfo(int argc, char **argv) {
     for (unsigned i = 0; i < 256; ++i)
         if (hist[i])
             order.push_back(i);
-    std::sort(order.begin(), order.end(), [&](unsigned x, unsigned y) { return hist[x] > hist[y]; });
+    std::stable_sort(order.begin(), order.end(), [&](unsigned x, unsigned y) { return hist[x] > hist[y]; });
     std::printf("most used indices:\n");
     for (size_t k = 0; k < order.size() && k < 6; ++k)
         std::printf("  index %3u %s  %6u pixels%s\n", order[k],

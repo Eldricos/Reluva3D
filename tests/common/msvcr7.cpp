@@ -359,6 +359,26 @@ void testFiles(const std::filesystem::path &folder) {
     CHECK(h.call("getenv", {h.text("Path to")}) == 0);
 }
 
+// Dated by the process where it has a date of its own, in UTC wherever it's run.
+void testFixedDate() {
+    Harness h;
+    x86::Cpu &cpu = h.cpu;
+    h.process.fixedDate = x86::Win32Process::kTestDate; // 1 November 1997
+    uint32_t ms = 90500;
+    h.process.milliseconds = [&ms] { return ms; };
+    const uint32_t out = h.block(64);
+    CHECK(h.large("_time64", {0}) == uint64_t(x86::Win32Process::kTestDate) + 90);
+    CHECK(cpu.string(h.call("_strdate", {out})) == "11/01/97" && cpu.string(h.call("_strtime", {out})) == "00:01:30");
+    h.call("_ftime64", {out});
+    CHECK(cpu.read32(out) == uint32_t(x86::Win32Process::kTestDate) + 90 && cpu.read16(out + 8) == 500);
+    CHECK(h.large("_mktime64", {h.call("_localtime64", {h.words({uint32_t(x86::Win32Process::kTestDate), 0})})}) ==
+          uint64_t(x86::Win32Process::kTestDate));
+    // Fields past their ranges: the 15th month of 1997, its day -1, and 61 seconds.
+    const uint32_t tm = h.words({61, 59, 23, uint32_t(-1), 14, 97, 0, 0, 0});
+    CHECK(h.large("_mktime64", {tm}) == 888624001); // 28 February 1998, 0:00:01
+    CHECK(cpu.read32(tm) == 1 && cpu.read32(tm + 12) == 28 && cpu.read32(tm + 16) == 1 && cpu.read32(tm + 20) == 98);
+}
+
 void testNumbersAndTime() {
     Harness h;
     x86::Cpu &cpu = h.cpu;
@@ -407,6 +427,7 @@ const test::Suite kSuite("common.unit.msvcr7",
                              {"text", [](const std::filesystem::path &) { testText(); }},
                              {"files", [](const std::filesystem::path &tmp) { testFiles(tmp / "msvcr7"); }},
                              {"numbers", [](const std::filesystem::path &) { testNumbersAndTime(); }},
+                             {"fixed date", [](const std::filesystem::path &) { testFixedDate(); }},
                          });
 
 } // namespace

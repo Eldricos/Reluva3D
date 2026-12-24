@@ -30,8 +30,8 @@ Error mountGameDir(SearchSet &set, const std::filesystem::path &install, std::st
         const std::u8string u8 = p.filename().u8string();
         return std::string(u8.begin(), u8.end());
     };
-    std::sort(paks.begin(), paks.end(),
-              [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
+    std::stable_sort(paks.begin(), paks.end(),
+                     [&](const auto &a, const auto &b) { return fs::windowsNameLess(name(a), name(b)); });
     if (paks.size() >= kPrioritiesPerGameDir)
         return Error::fail("Too many .pk3 files in " + dir->string());
 
@@ -97,7 +97,7 @@ std::vector<ModFolder> listMods(const std::filesystem::path &install, std::strin
         if (it->is_directory(ec) && !name.empty() && name[0] != '.' && fs::toLower(name) != fs::toLower(baseDir))
             folders.push_back(it->path());
     }
-    std::sort(folders.begin(), folders.end(), [&](const auto &a, const auto &b) {
+    std::stable_sort(folders.begin(), folders.end(), [&](const auto &a, const auto &b) {
         return fs::windowsNameLess(utf8(a.filename()), utf8(b.filename()));
     });
     std::vector<ModFolder> out;

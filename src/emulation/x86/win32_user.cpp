@@ -8,13 +8,14 @@
 // PeekMessageA reads and DispatchMessageA hands to the window's procedure.
 // The sizes of frames and captions are Windows 98's at 96 dpi.
 
-#include "emulation/x86/win32.h"
+#include "emulation/x86/win32_gdi_era.h"
 
 #include "common/events.h"
 #include "common/text.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -53,7 +54,8 @@ enum : uint32_t {
     kWmInitDialog = 0x110,
     kWmCommand = 0x111,
     kWmSysCommand = 0x112,
-    kWmTimer = 0x113
+    kWmTimer = 0x113,
+    kWmQueryNewPalette = 0x30f,
 };
 constexpr uint32_t kUserTimerMinimum = 10;
 constexpr uint32_t kUserTimerMaximum = 0x7fffffff;
@@ -541,7 +543,7 @@ void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wPara
 }
 
 void Win32Process::askMessageSources() const {
-    for (const auto &source : messageSources)
+    for (const auto &source : _messageSources)
         source();
 }
 
@@ -591,7 +593,7 @@ std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColo
         return kSysColors[brush - 1];
     if (brush >= kStockObjects && brush < kStockObjects + std::size(kStockBrushes))
         return kStockBrushes[brush - kStockObjects];
-    if (const auto solid = object<SolidBrush>(brush))
+    if (const auto solid = object<SolidBrush>(brush); solid && !object<PatternBrush>(brush))
         return solid->color;
     return std::nullopt;
 }
@@ -1230,6 +1232,8 @@ void Win32Process::addUserStandIns() {
             sendMessage(previous, kWmActivate, 0, handle);
         else
             sendMessage(handle, kWmActivateApp, 1, 0);
+        if (_era && screenBits <= 8)
+            sendMessage(handle, kWmQueryNewPalette, 0, 0);
         sendMessage(handle, kWmActivate, 1, previous); // WA_ACTIVE
         if (_focusWindow == previousFocus)
             focus(handle);
@@ -1711,6 +1715,29 @@ void Win32Process::addUserStandIns() {
             screenHeight = int(height);
         }
         return 0u;
+    });
+    // EnumDisplaySettingsA(device, number, DEVMODEA*): the sizes every card
+    // of the time had, at each depth; -1 is the mode it's in and -2 the
+    // registry's, which here are one.
+    stdcall(u, "EnumDisplaySettingsA", 3, [this](Cpu &c) {
+        constexpr std::array<std::array<int, 2>, 3> kSizes = {{{640, 480}, {800, 600}, {1024, 768}}};
+        constexpr std::array<int, 3> kDepths = {8, 16, 32};
+        constexpr uint32_t kFields = 0x5c0000; // bits, width, height and frequency
+        const uint32_t number = c.arg(1);
+        const uint32_t mode = c.arg(2);
+        const bool current = number >= uint32_t(-2);
+        if (!c.valid(mode, 124) || (!current && number >= kSizes.size() * kDepths.size()))
+            return 0u;
+        const std::array<int, 2> size =
+            current ? std::array{screenWidth, screenHeight} : kSizes[number % kSizes.size()];
+        const int bits = current ? screenBits : kDepths[number / kSizes.size()];
+        c.write32(mode + 40, kFields);
+        c.write32(mode + 104, uint32_t(bits));
+        c.write32(mode + 108, uint32_t(size[0]));
+        c.write32(mode + 112, uint32_t(size[1]));
+        c.write32(mode + 116, 0);
+        c.write32(mode + 120, 60);
+        return 1u;
     });
     stdcall(u, "GetSystemMetrics", 1, [this](Cpu &c) {
         switch (c.arg(0)) {
@@ -2517,6 +2544,7 @@ void Win32Process::addUserStandIns() {
     // Device contexts.
     stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });
     stdcall(u, "ReleaseDC", 2, [](Cpu &) { return 1u; });
+    stdcall(u, "WindowFromDC", 1, [](Cpu &c) { return windowOf(c.arg(0)); });
     // GetDeviceCaps(dc, index): the desktop's.
     stdcall(g, "GetDeviceCaps", 2, [this](Cpu &c) {
         switch (c.arg(1)) {
@@ -2544,7 +2572,7 @@ void Win32Process::addUserStandIns() {
         }
     });
     // GetSystemPaletteEntries: none unless the desktop has a palette, when
-    // they're greys.
+    // they're those realized, and greys past them.
     stdcall(g, "GetSystemPaletteEntries", 4, [this](Cpu &c) {
         const uint32_t start = c.arg(1);
         const uint32_t count = c.arg(2);
@@ -2556,7 +2584,7 @@ void Win32Process::addUserStandIns() {
         uint32_t n = 0;
         for (; n < count && start + n < 256 && c.valid(out + 4 * n, 4); ++n) {
             const uint32_t v = start + n;
-            c.write32(out + 4 * n, v | v << 8 | v << 16);
+            c.write32(out + 4 * n, v < _systemPalette.size() ? _systemPalette[v] & 0xffffff : v | v << 8 | v << 16);
         }
         return n;
     });

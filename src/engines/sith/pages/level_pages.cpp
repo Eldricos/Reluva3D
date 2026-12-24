@@ -4,6 +4,7 @@
 // The viewer's page of the .jkl levels, drawn in 3D.
 
 #include "common/fs.h"
+#include "common/maths.h"
 #include "engines/sith/formats/level.h"
 #include "engines/sith/formats/model.h"
 #include "engines/sith/formats/sprite.h"
@@ -31,7 +32,7 @@ constexpr float kPi = 3.14159265f;
 soft3d::OrbitCamera flyCamera(const Vec3 &eye, float yaw, float pitch, int w, int h) {
     // soft3d's orbit camera looks at its centre from `distance` away; from 1
     // away, looking at the point 1 ahead, it's at the eye.
-    const Vec3 ahead{-std::sin(yaw) * std::cos(pitch), std::cos(yaw) * std::cos(pitch), std::sin(pitch)};
+    const Vec3 ahead{-maths::sin(yaw) * maths::cos(pitch), maths::cos(yaw) * maths::cos(pitch), maths::sin(pitch)};
     soft3d::OrbitCamera cam({eye.x + ahead.x, eye.y + ahead.y, eye.z + ahead.z}, yaw, -pitch, 1.0f, w, h);
     cam.nearZ = 0.005f;
     // The game's 90 degrees across the view (0x4c4deb): half its width over
@@ -72,8 +73,8 @@ public:
             return true;
         }
         const float step = _overview ? 0 : 0.15f;
-        const Vec3 ahead{-std::sin(_yaw), std::cos(_yaw), 0};
-        const Vec3 side{std::cos(_yaw), std::sin(_yaw), 0};
+        const Vec3 ahead{-maths::sin(_yaw), maths::cos(_yaw), 0};
+        const Vec3 side{maths::cos(_yaw), maths::sin(_yaw), 0};
         if (pressed == 'w')
             _eye = {_eye.x + ahead.x * step, _eye.y + ahead.y * step, _eye.z};
         else if (pressed == 's')
@@ -207,7 +208,8 @@ public:
                 ++drawn;
             }
         }
-        std::sort(later.begin(), later.end(), [](const Later &a, const Later &b) { return a.distance > b.distance; });
+        std::stable_sort(later.begin(), later.end(),
+                         [](const Later &a, const Later &b) { return a.distance > b.distance; });
         for (const Later &l : later) {
             draw.polygon(l.corners, l.paint);
             ++drawn;
@@ -449,7 +451,7 @@ private:
         _centre = {(lo.x + hi.x) / 2, (lo.y + hi.y) / 2, (lo.z + hi.z) / 2};
         _hasColour = std::any_of(_level.surfaces.begin(), _level.surfaces.end(),
                                  [](const Level::Surface &surf) { return !surf.colours.empty(); });
-        _radius = std::max(1.0f, std::hypot(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) / 2);
+        _radius = std::max(1.0f, maths::hypot(hi.x - lo.x, hi.y - lo.y, hi.z - lo.z) / 2);
 
         // The player's start: the first thing of type player, its eye a
         // little above it.

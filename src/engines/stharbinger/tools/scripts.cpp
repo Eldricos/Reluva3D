@@ -967,7 +967,7 @@ int cmdScript(int argc, char **argv) {
     writeLines(out / "summary.txt", summary);
     for (size_t i = 0; i < summary.size() && i < 36; i++)
         std::printf("%s\n", summary[i].c_str());
-    std::printf("... full summary in %s\n", (out / "summary.txt").string().c_str());
+    std::printf("... full summary in %s\n", (out / "summary.txt").generic_string().c_str());
     return 0;
 }
 

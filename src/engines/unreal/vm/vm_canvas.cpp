@@ -9,6 +9,7 @@
 // too, one a letter, from its font's pages (font.h). See
 // docs/engines/unreal/games/ds9fallen/systems/hud.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/font.h"
@@ -519,7 +520,7 @@ void registerCanvasNatives(Vm &vm) {
         const float ahead = dot(0);
         if (ahead <= 1)
             return;
-        const float focal = float(v.width) / 2 / std::tan(v.fov * 3.14159265f / 360);
+        const float focal = float(v.width) / 2 / maths::tan(v.fov * 3.14159265f / 360);
         c.args[1] = Value::intValue(int(float(v.width) / 2 + dot(1) / ahead * focal));
         c.args[2] = Value::intValue(int(float(v.height) / 2 - dot(2) / ahead * focal));
         c.args[3] = Value::floatValue(focal / ahead);

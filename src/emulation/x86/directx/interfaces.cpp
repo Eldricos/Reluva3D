@@ -23,18 +23,23 @@ const char *const kIidClipper = "{6c14db85-a733-11ce-a521-0020af0be560}";
 const char *const kIidGammaControl = "{69c11c3e-b46b-11d1-ad7a-00c04fc29b4e}";
 const char *const kIidDirect3D = "{3bba0080-2421-11cf-a31a-00aa00b93356}";
 const char *const kIidDirect3D2 = "{6aae1ec1-662a-11d0-889d-00aa00bbb76a}";
+const char *const kIidDirect3D3 = "{bb223240-e72b-11d0-a9b4-00aa00c0993e}";
 const char *const kIidDevice1 = "{64108800-957d-11d0-89ab-00a0c9054129}";
 const char *const kIidExecuteBuffer = "{4417c145-33ad-11cf-816f-0000c020156e}";
 const char *const kIidViewport = "{4417c146-33ad-11cf-816f-0000c020156e}";
 const char *const kIidViewport2 = "{93281500-8cf8-11d0-89ab-00a0c9054129}";
+const char *const kIidViewport3 = "{b0ab3b61-33d7-11d1-a981-00c04fd7b174}";
 const char *const kIidMaterial = "{4417c144-33ad-11cf-816f-0000c020156e}";
 const char *const kIidMaterial2 = "{93281503-8cf8-11d0-89ab-00a0c9054129}";
+const char *const kIidMaterial3 = "{ca9c46f4-d3c5-11d1-b75a-00600852b312}";
 const char *const kIidLight = "{4417c142-33ad-11cf-816f-0000c020156e}";
 const char *const kIidTexture = "{2cdcd9e0-25a0-11cf-a31a-00aa00b93356}";
 const char *const kIidRampDevice = "{f2086b20-259f-11cf-a31a-00aa00b93356}";
 const char *const kIidDirect3D7 = "{f5049e77-4861-11d2-a407-00a0c90629a8}";
 const char *const kIidDevice2 = "{93281501-8cf8-11d0-89ab-00a0c9054129}";
+const char *const kIidDevice3 = "{b0ab3b60-33d7-11d1-a981-00c04fd7b174}";
 const char *const kIidDevice7 = "{f5049e79-4861-11d2-a407-00a0c90629a8}";
+const char *const kIidVertexBuffer = "{7a503555-4a83-11d1-a5db-00a0c90367f8}";
 const char *const kIidVertexBuffer7 = "{f5049e7d-4861-11d2-a407-00a0c90629a8}";
 const char *const kIidHalDevice = "{84e63de0-46aa-11cf-816f-0000c020156e}";
 const char *const kIidTnLHalDevice = "{f5049e78-4861-11d2-a407-00a0c90629a8}";
@@ -173,6 +178,16 @@ Interfaces::Interfaces() {
                        {"CreateViewport", 2},
                        {"FindDevice", 2},
                        {"CreateDevice", 3}})};
+    direct3d3 = {"IDirect3D3", kIidDirect3D3,
+                 with({{"EnumDevices", 2},
+                       {"CreateLight", 2},
+                       {"CreateMaterial", 2},
+                       {"CreateViewport", 2},
+                       {"FindDevice", 2},
+                       {"CreateDevice", 4},
+                       {"CreateVertexBuffer", 4},
+                       {"EnumZBufferFormats", 3},
+                       {"EvictManagedTextures", 0}})};
     device1 = {"IDirect3DDevice", kIidDevice1,
                with({{"Initialize", 3},
                      {"GetCaps", 2},
@@ -215,9 +230,13 @@ Interfaces::Interfaces() {
                                                                     {"DeleteLight", 1},
                                                                     {"NextLight", 3},
                                                                     {"GetViewport2", 1}, // IDirect3DViewport2
-                                                                    {"SetViewport2", 1}});
+                                                                    {"SetViewport2", 1},
+                                                                    {"SetBackgroundDepth2", 1}, // IDirect3DViewport3
+                                                                    {"GetBackgroundDepth2", 2},
+                                                                    {"Clear2", 6}});
     viewport = {"IDirect3DViewport", kIidViewport, first(viewportMethods, 16)};
-    viewport2 = {"IDirect3DViewport2", kIidViewport2, viewportMethods};
+    viewport2 = {"IDirect3DViewport2", kIidViewport2, first(viewportMethods, 18)};
+    viewport3 = {"IDirect3DViewport3", kIidViewport3, viewportMethods};
     material = {"IDirect3DMaterial", kIidMaterial,
                 with({{"Initialize", 1},
                       {"SetMaterial", 1},
@@ -226,6 +245,7 @@ Interfaces::Interfaces() {
                       {"Reserve", 0},
                       {"Unreserve", 0}})};
     material2 = {"IDirect3DMaterial2", kIidMaterial2, with({{"SetMaterial", 1}, {"GetMaterial", 1}, {"GetHandle", 2}})};
+    material3 = {"IDirect3DMaterial3", kIidMaterial3, material2.methods};
     light = {"IDirect3DLight", kIidLight, with({{"Initialize", 1}, {"SetLight", 1}, {"GetLight", 1}})};
     texture = {"IDirect3DTexture", kIidTexture,
                with({{"Initialize", 2}, {"GetHandle", 2}, {"PaletteChanged", 2}, {"Load", 1}, {"Unload", 0}})};
@@ -267,6 +287,46 @@ Interfaces::Interfaces() {
                      {"DrawIndexedPrimitive", 7},
                      {"SetClipStatus", 1},
                      {"GetClipStatus", 1}})};
+    device3 = {"IDirect3DDevice3", kIidDevice3,
+               with({{"GetCaps", 2},
+                     {"GetStats", 1},
+                     {"AddViewport", 1},
+                     {"DeleteViewport", 1},
+                     {"NextViewport", 3},
+                     {"EnumTextureFormats", 2},
+                     {"BeginScene", 0},
+                     {"EndScene", 0},
+                     {"GetDirect3D", 1},
+                     {"SetCurrentViewport", 1},
+                     {"GetCurrentViewport", 1},
+                     {"SetRenderTarget", 2},
+                     {"GetRenderTarget", 1},
+                     {"Begin", 3},
+                     {"BeginIndexed", 5},
+                     {"Vertex", 1},
+                     {"Index", 1},
+                     {"End", 1},
+                     {"GetRenderState", 2},
+                     {"SetRenderState", 2},
+                     {"GetLightState", 2},
+                     {"SetLightState", 2},
+                     {"SetTransform", 2},
+                     {"GetTransform", 2},
+                     {"MultiplyTransform", 2},
+                     {"DrawPrimitive", 5},
+                     {"DrawIndexedPrimitive", 7},
+                     {"SetClipStatus", 1},
+                     {"GetClipStatus", 1},
+                     {"DrawPrimitiveStrided", 5},
+                     {"DrawIndexedPrimitiveStrided", 7},
+                     {"DrawPrimitiveVB", 5},
+                     {"DrawIndexedPrimitiveVB", 5},
+                     {"ComputeSphereVisibility", 5},
+                     {"GetTexture", 2},
+                     {"SetTexture", 2},
+                     {"GetTextureStageState", 3},
+                     {"SetTextureStageState", 3},
+                     {"ValidateDevice", 1}})};
     device7 = {"IDirect3DDevice7", kIidDevice7,
                with({{"GetCaps", 1},
                      {"EnumTextureFormats", 2},
@@ -314,6 +374,9 @@ Interfaces::Interfaces() {
                      {"SetClipPlane", 2},
                      {"GetClipPlane", 2},
                      {"GetInfo", 3}})};
+    vertexBuffer = {
+        "IDirect3DVertexBuffer", kIidVertexBuffer,
+        with({{"Lock", 3}, {"Unlock", 0}, {"ProcessVertices", 7}, {"GetVertexBufferDesc", 1}, {"Optimize", 2}})};
     vertexBuffer7 = {"IDirect3DVertexBuffer7", kIidVertexBuffer7,
                      with({{"Lock", 3},
                            {"Unlock", 0},

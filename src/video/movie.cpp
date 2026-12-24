@@ -23,7 +23,7 @@ Error playMovie(System &sys, audio::Mixer *mixer, const std::filesystem::path &f
         return Error::fail(file.filename().string() + ": not an AVI with video");
     const bool indeo = avi.videoCodec() == avi::fourcc("IV50") || avi.videoCodec() == avi::fourcc("iv50");
     if (!indeo && !avi.canDecode())
-        return Error::fail(file.filename().string() + ": not Indeo 5 or Cinepak video");
+        return Error::fail(file.filename().string() + ": video in a codec that isn't read");
     if (avi.width() <= 0 || avi.height() <= 0 || avi.frameMicros() == 0)
         return Error::fail(file.filename().string() + ": no picture size or rate");
     const double framesPerSecond = 1e6 / double(avi.frameMicros());
@@ -51,15 +51,21 @@ Error playMovie(System &sys, audio::Mixer *mixer, const std::filesystem::path &f
     // the clock.
     audio::SoundHandle sound = audio::kNoSound;
     std::shared_ptr<const audio::Sound> pcm;
-    if (mixer && avi.hasAudio() && avi.audioBits() == 16 && avi.audioChannels() >= 1 && avi.audioChannels() <= 2) {
-        // The PCM soundtrack, 16-bit little-endian, whole frames.
+    if (mixer && avi.hasAudio() && (avi.audioBits() == 16 || avi.audioBits() == 8) && avi.audioChannels() >= 1 &&
+        avi.audioChannels() <= 2) {
+        // The soundtrack, 16-bit little-endian or 8-bit unsigned, whole frames.
         auto track = std::make_shared<audio::Sound>();
         track->rate = avi.audioRate();
         track->channels = avi.audioChannels();
         track->format = 1;
         const std::vector<uint8_t> &bytes = avi.audio();
-        track->samples.resize(bytes.size() / 2 / size_t(track->channels) * size_t(track->channels));
-        std::memcpy(track->samples.data(), bytes.data(), track->samples.size() * 2);
+        const size_t width = size_t(avi.audioBits()) / 8;
+        track->samples.resize(bytes.size() / width / size_t(track->channels) * size_t(track->channels));
+        if (width == 2)
+            std::memcpy(track->samples.data(), bytes.data(), track->samples.size() * 2);
+        else
+            for (size_t i = 0; i < track->samples.size(); ++i)
+                track->samples[i] = int16_t((bytes[i] - 128) * 256);
         pcm = std::move(track);
     } else if (mixer && options.soundtrack && options.soundtrack->rate > 0) {
         pcm = options.soundtrack;
@@ -111,7 +117,7 @@ Error playMovie(System &sys, audio::Mixer *mixer, const std::filesystem::path &f
         while (next < due) {
             if (!indeo) {
                 ++next;
-                shown = avi.decodeNextFrame() || shown; // Cinepak: the decoder keeps the picture
+                shown = avi.decodeNextFrame() || shown; // the reader's decoder keeps the picture
                 continue;
             }
             if (!avi.readFrame(int(next++), frame) || frame.empty())

@@ -593,7 +593,8 @@ NameId ScriptLevel::newSkinChannel(VmObject *a) {
 
 namespace {
 
-ScriptLevel::SkinChannel *channelOf(std::map<VmObject *, ScriptLevel::SkinChannels> &skins, VmObject *a, NameId tag) {
+ScriptLevel::SkinChannel *channelOf(std::map<VmObject *, ScriptLevel::SkinChannels, MadeFirst> &skins, VmObject *a,
+                                    NameId tag) {
     auto it = skins.find(a);
     if (it == skins.end())
         return nullptr;

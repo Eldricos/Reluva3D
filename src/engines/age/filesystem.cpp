@@ -19,7 +19,7 @@ Error mountGame(SearchSet &set, const std::filesystem::path &install, std::vecto
             archives.push_back(it->path());
     if (archives.empty())
         return Error::fail("No .ar archives in " + install.string());
-    std::sort(archives.begin(), archives.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(archives.begin(), archives.end(), [](const auto &a, const auto &b) {
         return fs::toLower(a.filename().string()) < fs::toLower(b.filename().string());
     });
 

@@ -28,7 +28,6 @@
 #include "tests/support/verify.h"
 
 #include <algorithm>
-#include <cmath>
 #include <filesystem>
 #include <string>
 #include <vector>
@@ -40,9 +39,7 @@ using test::Hash;
 namespace {
 
 // A 3D renderer that draws nothing but keeps checksums of what it's given:
-// the textures, the meshes, and each frame's draw calls. Positions and
-// matrices go in rounded to a thousandth, so the last bit's differences
-// between compilers' maths don't change the record.
+// the textures, the meshes, and each frame's draw calls.
 class RecordingRenderer : public gfx::Renderer3D {
 public:
     Hash textures;
@@ -115,17 +112,16 @@ public:
 
 private:
     uint32_t _next = 0;
-    static int32_t rounded(float v) { return int32_t(std::lround(double(v) * 1000)); }
     void matrix(const gfx::Mat4 &m) {
         for (float v : m)
-            draws.i32(rounded(v));
+            draws.f32(v);
     }
     void mesh(const std::vector<gfx::Vertex> &vertices) {
         for (const gfx::Vertex &v : vertices) {
             for (float f : v.pos)
-                meshes.i32(rounded(f));
+                meshes.f32(f);
             for (float f : v.uv)
-                meshes.i32(rounded(f));
+                meshes.f32(f);
             meshes.bytes(v.color, 4);
         }
     }

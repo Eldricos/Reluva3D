@@ -3,6 +3,7 @@
 
 #include "engines/unreal/vm/vm.h"
 
+#include "common/maths.h"
 #include "engines/unreal/vm/script.h"
 
 #include "common/fs.h"
@@ -1221,6 +1222,12 @@ void Vm::scanNatives() {
     }
 }
 
+VmObject *Vm::keep(std::unique_ptr<VmObject> object) {
+    _objects.push_back(std::move(object));
+    _objects.back()->serial = uint32_t(_objects.size());
+    return _objects.back().get();
+}
+
 VmObject *Vm::classObject(VmClass *cls) {
     if (cls->object)
         return cls->object;
@@ -1229,8 +1236,7 @@ VmObject *Vm::classObject(VmClass *cls) {
     o->name = cls->nameId;
     o->package = cls->package;
     o->exportIndex = cls->exportIndex;
-    cls->object = o.get();
-    _objects.push_back(std::move(o));
+    cls->object = keep(std::move(o));
     return cls->object;
 }
 
@@ -1260,8 +1266,7 @@ VmObject *Vm::objectAt(const Package &package, int32_t ref) {
     o->name = name(r.package->objectName(r.exportIndex + 1));
     o->package = r.package;
     o->exportIndex = r.exportIndex;
-    VmObject *out = o.get();
-    _objects.push_back(std::move(o));
+    VmObject *out = keep(std::move(o));
     _exportObjects[key] = out;
     // Its outer, if that's an object of its package (a saved game's
     // effect pools are their actors').
@@ -1302,8 +1307,7 @@ VmObject *Vm::create(VmClass *cls, NameId objName, VmObject *outer) {
     for (const VmClass *c = cls; c; c = c->parent())
         if (lower(c->name) == "actor")
             o->isActor = true;
-    VmObject *out = o.get();
-    _objects.push_back(std::move(o));
+    VmObject *out = keep(std::move(o));
     return out;
 }
 
@@ -2213,7 +2217,7 @@ private:
             const auto r = Vm::rotatorOf(v);
             const float p = float(r[0]) * 2 * kPi / 65536;
             const float y = float(r[1]) * 2 * kPi / 65536;
-            return _vm.vectorValue(std::cos(p) * std::cos(y), std::cos(p) * std::sin(y), std::sin(p));
+            return _vm.vectorValue(maths::cos(p) * maths::cos(y), maths::cos(p) * maths::sin(y), maths::sin(p));
         }
         case 0x3a:
         case 0x41:
@@ -2258,8 +2262,8 @@ private:
         }
         case 0x50: { // vector to rotator: pointing along it
             const auto a = Vm::vectorOf(v);
-            const float yaw = std::atan2(a[1], a[0]);
-            const float pitch = std::atan2(a[2], std::sqrt(a[0] * a[0] + a[1] * a[1]));
+            const float yaw = maths::atan2(a[1], a[0]);
+            const float pitch = maths::atan2(a[2], std::sqrt(a[0] * a[0] + a[1] * a[1]));
             return _vm.rotatorValue(int32_t(pitch * 32768 / kPi) & 0xffff, int32_t(yaw * 32768 / kPi) & 0xffff, 0);
         }
         case 0x51: {

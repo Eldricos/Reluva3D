@@ -4,6 +4,7 @@
 // reluva-tool's commands for Unreal Engine 1 games (Star Trek: Deep Space
 // Nine - The Fallen): see docs/engines/unreal/README.md.
 
+#include "common/maths.h"
 #include "devtools/tool.h"
 
 //                                                  as the file it holds
@@ -52,6 +53,8 @@
 #include <sstream>
 #include <string>
 #include <vector>
+
+namespace maths = reluva::maths;
 
 namespace {
 
@@ -812,7 +815,7 @@ int cmdUeScript(int argc, char **argv) {
         std::fprintf(stderr, "No class, struct, function or state %s\n", argv[3]);
         return 1;
     }
-    std::printf("// %s, in %s\n%s", found->path(index + 1).c_str(), found->file().string().c_str(),
+    std::printf("// %s, in %s\n%s", found->path(index + 1).c_str(), found->file().generic_string().c_str(),
                 scriptText(*found, index, natives).c_str());
     return 0;
 }
@@ -863,7 +866,7 @@ int cmdUeProbe(int argc, char **argv) {
         return 1;
     }
     const Package &pkg = *found;
-    std::printf("In %s\n", pkg.file().string().c_str());
+    std::printf("In %s\n", pkg.file().generic_string().c_str());
     std::vector<uint8_t> data;
     if (reluva::Error err = pkg.readExport(index, data)) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
@@ -1321,7 +1324,7 @@ int cmdUeLedges(int argc, char **argv) {
         const float feet = foot[2] - H;
         for (int d = 0; d < 8 && found < most; ++d) {
             const float yaw = float(d) * 3.14159265f / 4;
-            const Vec3f dir{std::cos(yaw), std::sin(yaw), 0};
+            const Vec3f dir{maths::cos(yaw), maths::sin(yaw), 0};
             const Vec3f far{foot[0] + dir[0] * 80, foot[1] + dir[1] * 80, foot[2]};
             const auto wall = col.trace(foot, far, stand);
             // A low gap: the ducked box from the feet goes on where the
@@ -1430,14 +1433,14 @@ int cmdUeBindings(int argc, char **argv) {
     std::map<std::string, std::string> aliases;
     const auto defUser = set.iniFile().parent_path() / "DefUser.ini";
     if (!std::filesystem::exists(defUser)) {
-        std::fprintf(stderr, "No %s\n", defUser.string().c_str());
+        std::fprintf(stderr, "No %s\n", defUser.generic_string().c_str());
         return 1;
     }
     if (!vm.defaultInputSettings(input)) {
         // The strict reader gives no reason: find what it refuses.
         std::ifstream in(defUser, std::ios::binary);
         const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-        std::fprintf(stderr, "%s's [Engine.Input] can't be read:\n", defUser.string().c_str());
+        std::fprintf(stderr, "%s's [Engine.Input] can't be read:\n", defUser.generic_string().c_str());
         if (text.find('\0') != std::string::npos)
             std::fprintf(stderr, "  the file holds NUL bytes\n");
         int sections = 0;
@@ -1632,7 +1635,7 @@ int cmdUeExtract(int argc, char **argv) {
         if (f.isPlaceholder()) {
             const auto mp3 = streamedFile(set, *pkg, index);
             std::printf("%s holds no sound: it's a placeholder for %s\n", base.c_str(),
-                        mp3 ? mp3->string().c_str() : ("mp3/" + base + ".mp3, which isn't there").c_str());
+                        mp3 ? mp3->generic_string().c_str() : ("mp3/" + base + ".mp3, which isn't there").c_str());
             return 0;
         }
         const std::string name = base + "." + reluva::fs::toLower(f.format);
@@ -1667,7 +1670,8 @@ int cmdUeCheck(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    std::printf("Search paths from %s:\n", set.iniFile().empty() ? "(defaults)" : set.iniFile().string().c_str());
+    std::printf("Search paths from %s:\n",
+                set.iniFile().empty() ? "(defaults)" : set.iniFile().generic_string().c_str());
     for (const std::string &p : set.searchPaths())
         std::printf("  %s\n", p.c_str());
     for (const std::string &w : warnings)

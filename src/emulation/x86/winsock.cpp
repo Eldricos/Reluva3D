@@ -114,8 +114,8 @@ Winsock::Winsock(Win32Process &process, std::shared_ptr<net::Sockets> network)
         if (const auto state = weak.lock())
             state->update();
     };
-    process.eventSources.emplace_back(update);
-    process.messageSources.emplace_back(update);
+    process.addEventSource(update);
+    process.addMessageSource(update);
 }
 
 Winsock::~Winsock() {

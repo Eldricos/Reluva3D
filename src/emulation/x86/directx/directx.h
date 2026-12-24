@@ -140,6 +140,21 @@ public:
     // Called each time a new frame is shown.
     std::function<void(const Frame &)> presented;
 
+    /**
+     * Shows a picture (0x00rrggbb, rows top first) over the whole screen, as
+     * a card with a video output of its own does: DirectDraw's surfaces and
+     * gamma ramp have no part in it.
+     */
+    void showScreen(const uint32_t *pixels, int width, int height);
+
+    /**
+     * The texture and Z buffer formats offered: every one there is here, or
+     * (kPlain) only RGB textures and Z buffers without stencil. A program
+     * chooses among them by its own rules, so one checked with the plain
+     * ones may draw differently with the rest.
+     */
+    enum class Formats { kAll, kPlain } formats = Formats::kAll;
+
     /** A display mode offered: its size, and bits per pixel. */
     struct Mode {
         int width;
@@ -150,13 +165,16 @@ public:
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
     /**
-     * Whether Direct3D 7 offers stencil bits in a Z buffer, and its devices
-     * say they do the texture operations past BLENDCURRENTALPHA. Programs
-     * choose how they draw by these, so an engine sets it before its
-     * program looks, and the others' go on as they did. What's asked for
-     * is drawn either way.
+     * Whether Direct3D 1 and 2 list the Ramp device, lit in one colour's
+     * shades (it's made when asked for either way).
      */
-    bool offerStencil = false;
+    bool rampDevice = false;
+    /**
+     * Offers what a game of 8-bit colour looks for: the display modes of 8
+     * bits, before the others, and the Ramp device. Not to every game, as one
+     * with a choice may take them.
+     */
+    void offerPalettized();
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;

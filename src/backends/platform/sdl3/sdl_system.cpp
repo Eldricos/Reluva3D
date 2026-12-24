@@ -885,6 +885,7 @@ bool SdlSystem::pollEvent(Event &out) {
                 bool fs = SDL_GetWindowFlags(_window) & SDL_WINDOW_FULLSCREEN;
                 applyFullscreen(!fs, _gameW, _gameH);
                 updateGameWindowTitle();
+                _altInShortcut = true;
                 continue;
             }
             if (ev.type == SDL_EVENT_KEY_DOWN) {
@@ -899,6 +900,12 @@ bool SdlSystem::pollEvent(Event &out) {
             out.key = translateKey(ev.key.key);
             out.mods = deliveredModifiers();
             out.repeat = ev.key.repeat;
+            if (ev.key.key == SDLK_LALT || ev.key.key == SDLK_RALT) {
+                // SDL lets go of the keys before it says the focus went, as on Alt+Tab.
+                const bool away = _window && !(SDL_GetWindowFlags(_window) & SDL_WINDOW_INPUT_FOCUS);
+                const bool used = std::exchange(_altInShortcut, false) || away;
+                out.inShortcut = used && ev.type == SDL_EVENT_KEY_UP;
+            }
             return true;
         }
         case SDL_EVENT_MOUSE_MOTION:

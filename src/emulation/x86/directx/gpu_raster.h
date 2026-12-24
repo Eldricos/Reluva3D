@@ -42,8 +42,8 @@ public:
 
     /**
      * Whether it can draw `d`'s pixels: a 16-bit 565 or 32-bit X888 target,
-     * a depth buffer of 2 or 4 bytes a pixel, if any, and nothing only
-     * Direct3D 8 has (PixelConfig::beyond7).
+     * a depth buffer of 2 or 4 bytes a pixel, if any; no logic operation or
+     * polygon stipple, and nothing only Direct3D 8 has (PixelConfig::beyond7).
      */
     static bool canDraw(const Draw &d);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */
@@ -56,8 +56,8 @@ public:
     void add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
-     * `color` (in its format) and of the depth buffer's `depthMask` bits
-     * to `depthValue` (either surface null for none).
+     * `color` (in its format) and of the depth buffer to `depthValue`, in
+     * `depthMask`'s bits alone (either surface null for none).
      * @return False, having done nothing, for a depth buffer alone that
      *         isn't the waiting batch's: the caller clears it, after sync().
      */

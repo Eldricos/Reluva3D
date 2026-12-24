@@ -4,6 +4,7 @@
 // The data viewer's Meshes page: one Mesh or LodMesh at a time, turning
 // in front of the camera, with its animations.
 
+#include "common/maths.h"
 #include "engines/unreal/pages/viewers.h"
 
 #include "engines/unreal/formats/texture.h"
@@ -257,9 +258,9 @@ void MeshViewer::update(uint64_t nowMs) {
         _time += dt;
     // Orbiting the mesh's middle, in the renderer's axes (Y negated).
     const gfx::Vec3 target{_gpu.center[0], -_gpu.center[1], _gpu.center[2]};
-    const gfx::Vec3 eye{target[0] + _distance * std::cos(_pitch) * std::cos(_yaw),
-                        target[1] + _distance * std::cos(_pitch) * std::sin(_yaw),
-                        target[2] + _distance * std::sin(_pitch)};
+    const gfx::Vec3 eye{target[0] + _distance * maths::cos(_pitch) * maths::cos(_yaw),
+                        target[1] + _distance * maths::cos(_pitch) * maths::sin(_yaw),
+                        target[2] + _distance * maths::sin(_pitch)};
     const gfx::Vec3 forward{target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]};
     const float aspect = float(kFrameW) / float(kFrameH);
     const gfx::Mat4 viewProj =

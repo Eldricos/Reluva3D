@@ -3,6 +3,7 @@
 
 #include "engines/scoobydoo/game/progress.h"
 
+#include "common/random.h"
 #include "common/stream.h"
 
 #include <algorithm>
@@ -39,7 +40,7 @@ public:
         if (_left.empty()) {
             for (uint32_t i = 0; i < _size; ++i)
                 _left.push_back(i);
-            std::shuffle(_left.begin(), _left.end(), _random);
+            random::shuffle(_random, _left);
         }
         const uint32_t n = _left.back();
         _left.pop_back();
@@ -196,7 +197,8 @@ std::vector<SavedPlayer> savedPlayers(const std::filesystem::path &folder) {
         const int32_t place = size_t(kScene) < save.variables.size() ? save.variables[kScene] : 0;
         out.push_back({save.name, uint32_t(std::max(place, 0))});
     }
-    std::sort(out.begin(), out.end(), [](const SavedPlayer &a, const SavedPlayer &b) { return a.name < b.name; });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const SavedPlayer &a, const SavedPlayer &b) { return a.name < b.name; });
     return out;
 }
 

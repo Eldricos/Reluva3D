@@ -5,11 +5,10 @@
 
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
-#include "emulation/x86/directx/d3drm.h"
-#include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/joystick.h"
+#include "emulation/x86/media_libraries.h"
 #include "emulation/x86/win32.h"
 
 #include <cstdint>
@@ -81,10 +80,10 @@ public:
     ///@{
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
-    x86::DirectX &directX() { return *_directX; }
-    x86::DirectSound &directSound() { return *_directSound; }
+    x86::DirectX &directX() { return _media->directX(); }
+    x86::DirectSound &directSound() { return *_media->directSound(); }
     /** WINMM's joysticks: none until the player connects one. */
-    x86::Joysticks &joysticks() { return *_joysticks; }
+    x86::Joysticks &joysticks() { return _media->joysticks(); }
     /** Plugs a joystick in as the first (two axes, four buttons, a hat), or out. */
     void setJoystick(bool present);
     bool joystick() const { return _joystick; }
@@ -97,12 +96,8 @@ private:
     std::filesystem::path _saveDir;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
-    std::unique_ptr<x86::DirectX> _directX;
-    std::unique_ptr<x86::DirectSound> _directSound;
-    std::unique_ptr<x86::Joysticks> _joysticks;
+    std::unique_ptr<x86::MediaLibraries> _media;
     bool _joystick = false;
-    std::unique_ptr<x86::Direct3DRM> _retainedMode;
-    std::unique_ptr<x86::DirectInput> _directInput;
     const x86::Win32Process::Module *_dll = nullptr;
     const x86::Win32Process::Module *_exe = nullptr;
     bool _turningByTime = true;

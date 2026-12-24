@@ -430,7 +430,7 @@ std::vector<WdbPartRef> WdbFile::allParts() const {
         for (const WdbPartRef &p : w.parts)
             if (seen.insert(p.offset).second)
                 out.push_back(p);
-    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.offset < b.offset; });
+    std::stable_sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.offset < b.offset; });
     return out;
 }
 
@@ -441,7 +441,7 @@ std::vector<WdbModelRef> WdbFile::allModels() const {
         for (const WdbModelRef &m : w.models)
             if (seen.insert(m.offset).second)
                 out.push_back(m);
-    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.offset < b.offset; });
+    std::stable_sort(out.begin(), out.end(), [](const auto &a, const auto &b) { return a.offset < b.offset; });
     return out;
 }
 

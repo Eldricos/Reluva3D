@@ -61,7 +61,14 @@ bool controllerSourceChanged(const GamepadState &previous, const GamepadState &c
 /** Time-based smoothing of small changes only; endpoints and large changes bypass it. */
 class AnalogueFilter {
 public:
+    /** Forgets the axes' values, so that the next are taken as they are. */
     void reset();
+    /**
+     * Smooths `state`'s axes in place.
+     * @param band the largest change smoothed.
+     * @param now in milliseconds.
+     * @param active false resets it, leaving `state` alone.
+     */
     void update(GamepadState &state, float band, uint64_t now, bool active);
 
 private:
@@ -98,10 +105,15 @@ void armReconnectedAuxiliary(AuxiliaryInputState &state, const PedalProfile *pro
 /** Per-channel retry cooldown; stopping is never delayed. */
 class ForceRetry {
 public:
+    /** Whether to send a force now (`now` in milliseconds); stopping one (not `active`) always is. */
     bool ready(uint64_t now, bool active) const;
+    /** Tells it how sending went; each failure doubles the wait, from 100 ms to 1600. */
     void result(uint64_t now, bool success);
+    /** Forgets the failures. */
     void reset();
+    /** Failures since the last success, counted to 5. */
     unsigned consecutiveFailures() const { return _failures; }
+    /** Milliseconds until it's ready. */
     uint64_t remaining(uint64_t now) const { return now < _retryAt ? _retryAt - now : 0; }
 
 private:
@@ -132,8 +144,11 @@ constexpr const char *kClutchThreshold[2] = {"clutch_threshold", "clutch_thresho
 /** Eight consecutive calibration samples; reject excessive travel or invalid input. */
 class StablePosition {
 public:
+    /** Forgets the samples. */
     void reset();
+    /** Adds a sample; an invalid one starts again. */
     void sample(float x, float y);
+    /** The samples' mean; false until there are eight, none further apart than `tolerance`. */
     bool average(float tolerance, float &x, float &y) const;
 
 private:
@@ -145,8 +160,11 @@ private:
 /** Stable calibration window for a complete raw axis layout. */
 class StableAxes {
 public:
+    /** Forgets the samples. */
     void reset();
+    /** Adds a sample of every axis; an invalid one, or another number of axes, starts again. */
     void sample(const std::vector<float> &axes);
+    /** Each axis's mean; false until all are stable, as StablePosition has it. */
     bool average(float tolerance, std::vector<float> &axes) const;
 
 private:
@@ -154,6 +172,7 @@ private:
 };
 
 enum class TransmissionMode { kNative, kSequential, kHPattern };
+/** A player's choice of transmission, and their shifter's calibration. */
 struct TransmissionProfile {
     TransmissionMode mode = TransmissionMode::kNative;
     bool clutchRequired = false;
@@ -183,14 +202,16 @@ std::string shifterCalibrationIdentity(const std::map<std::string, std::string> 
 int captureGearButton(bool connected, uint32_t buttons, bool &armed);
 /** Decode held selectors from the player's independent shifter; disconnected is invalid. */
 GearSelection selectedGear(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
-/** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
 /** NFS opt-in virtual button layout: reverse bit 0, gears 1–8, clutch bit 11. */
 uint32_t transmissionButtons(const TransmissionProfile &profile, GearSelection selection, float clutch);
 /** Whether a virtual guest button action is owned by the H-pattern profile. */
 bool transmissionReservesButton(const TransmissionProfile &profile, const std::string &action);
+/** Runtime selector history. Disconnection or replacement requires a new neutral sample. */
 class GearSelector {
 public:
+    /** Forgets the shifter, until it's in neutral again. */
     void reset();
+    /** The gear the shifter asks for; invalid until it has been in neutral. */
     GearSelection update(const TransmissionProfile &profile, const AuxiliaryInputState &shifter, int forwardGears);
 
 private:
@@ -225,6 +246,9 @@ constexpr const char *kScreenshotKey = "screenshot_key";
 constexpr const char *kRememberGameWindow = "remember_game_window";
 // Sound (applied by each engine to its Mixer):
 constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (default 100)
+// A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
+// have it as an option; "" (default): the FM synthesizer.
+constexpr const char *kMidiInstruments = "midi_instruments";
 
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);

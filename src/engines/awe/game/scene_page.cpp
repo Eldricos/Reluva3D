@@ -3,6 +3,7 @@
 
 #include "engines/awe/game/scene_page.h"
 
+#include "common/maths.h"
 #include "engines/awe/attwn/puzzles.h"
 #include "engines/awe/motoe/puzzles.h"
 
@@ -1315,8 +1316,8 @@ void ScenePage::draw() {
             // Moved and turned by a puzzle: about its centre, tinted if
             // picked.
             const PictureOverride &p = ov->second;
-            const float c = std::cos(p.roll);
-            const float sn = std::sin(p.roll);
+            const float c = maths::cos(p.roll);
+            const float sn = maths::sin(p.roll);
             t.roll = p.roll;
             t.x = p.x + p.cx - (p.cx * c - p.cy * sn);
             t.y = p.y + p.cy - (p.cx * sn + p.cy * c);
@@ -1875,7 +1876,7 @@ void ScenePage::update(uint64_t nowMs) {
             // Straight ahead along its heading; any overshoot backed off,
             // then idle1 eased in over half a second (0x4422c0, 0x442690).
             const float step = std::min(c.walkIn, c.walkSpeed * dt);
-            c.x += std::sin(c.rotY) * step, c.z += std::cos(c.rotY) * step;
+            c.x += maths::sin(c.rotY) * step, c.z += maths::cos(c.rotY) * step;
             c.walkIn -= step;
             if (c.walkIn <= 0) {
                 c.walkIn = 0;
@@ -2399,12 +2400,12 @@ void ScenePage::beginWalk(Character &c, bool run) {
 void ScenePage::stepWalk(Character &c, float dt) {
     constexpr float kTwoPi = 6.2831853f;
     constexpr float kDegrees = 57.29578f;
-    auto headingTo = [&](const std::pair<float, float> &p) { return std::atan2(p.first - c.x, p.second - c.z); };
+    auto headingTo = [&](const std::pair<float, float> &p) { return maths::atan2(p.first - c.x, p.second - c.z); };
     if (c.leg < 0) {
         // A leg starts (0x442780): as long as the way to its point, if
         // that's 10 or more (a shorter one is passed over).
         while (!c.path.empty()) {
-            c.leg = std::hypot(c.path.front().first - c.x, c.path.front().second - c.z);
+            c.leg = maths::hypot(c.path.front().first - c.x, c.path.front().second - c.z);
             if (c.leg >= 10)
                 break;
             c.path.erase(c.path.begin());
@@ -2432,10 +2433,10 @@ void ScenePage::stepWalk(Character &c, float dt) {
     // leg shortened by as much; past its end, back by the overshoot
     // (0x425a70), and the next leg (0x442690).
     const float step = c.walkSpeed * dt;
-    c.x += std::sin(c.rotY) * step, c.z += std::cos(c.rotY) * step;
+    c.x += maths::sin(c.rotY) * step, c.z += maths::cos(c.rotY) * step;
     c.leg -= step;
     if (c.leg <= 0) {
-        c.x += std::sin(c.rotY) * c.leg, c.z += std::cos(c.rotY) * c.leg;
+        c.x += maths::sin(c.rotY) * c.leg, c.z += maths::cos(c.rotY) * c.leg;
         c.path.erase(c.path.begin());
         c.leg = -1;
         if (c.path.empty())
@@ -2502,7 +2503,7 @@ void ScenePage::follow(Character &f) {
     float gx;
     float gz;
     _grid.centre(_leadGoal, gx, gz);
-    auto dist = [](float ax, float az, float bx, float bz) { return std::hypot(ax - bx, az - bz); };
+    auto dist = [](float ax, float az, float bx, float bz) { return maths::hypot(ax - bx, az - bz); };
     if (dist(p->x, p->z, f.x, f.z) < 250 || dist(p->x, p->z, gx, gz) >= dist(f.x, f.z, gx, gz))
         return;
     const std::vector<WalkGrid::Cell> keep = _path;
@@ -3002,7 +3003,7 @@ bool ScenePage::startCharacterVerb(ScriptRunner &runner, Character &c, const Scr
     const std::string a3 = lower(e.arg(3));
     const float body = normalizeDegrees(c.rotY * 57.29578f);
     // The heading from the character to a point (0x425b10): 0 faces +Z.
-    auto headingTo = [&](float x, float z) { return normalizeDegrees(std::atan2(x - c.x, z - c.z) * 57.29578f); };
+    auto headingTo = [&](float x, float z) { return normalizeDegrees(maths::atan2(x - c.x, z - c.z) * 57.29578f); };
     auto cellHeading = [&](const std::string &a, const std::string &b) {
         float x;
         float z;

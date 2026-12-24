@@ -1,0 +1,8 @@
+# The tutorial's first pages.
+9000 click 320 300
+11000 click 320 300
+14000 click 183 228
+18000 shot start
+20000 click 320 300
+23000 shot second
+24000 quit

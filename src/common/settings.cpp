@@ -4,6 +4,7 @@
 #include "common/settings.h"
 
 #include "audio/mixer.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -140,8 +141,9 @@ void calibrateAuxiliaryPedals(GamepadState &state, const PedalProfile &p, const 
         if (state.pedals.connected && p.axis[i] < state.pedals.axisCount && p.axis[i] < 32 &&
             std::abs(p.full[i] - p.rest[i]) >= .05f)
             value = std::clamp((state.pedals.axes[p.axis[i]] - p.rest[i]) / (p.full[i] - p.rest[i]), 0.0f, 1.0f);
-        *outputs[i] = std::pow(std::clamp((value - response.pedalDeadZone) / (1 - response.pedalDeadZone), 0.0f, 1.0f),
-                               response.pedalCurve);
+        *outputs[i] =
+            maths::pow(std::clamp((value - response.pedalDeadZone) / (1 - response.pedalDeadZone), 0.0f, 1.0f),
+                       response.pedalCurve);
     }
 }
 
@@ -220,7 +222,7 @@ void AnalogueFilter::update(GamepadState &state, float band, uint64_t now, bool 
     }
     const bool fresh = !_valid || _primary != primary || _pedals != pedals || _primaryReady != primaryReady ||
                        _pedalsReady != pedalsReady || now < _time || now - _time > 100;
-    const float weight = fresh ? 1.0f : 1.0f - std::exp(-static_cast<float>(now - _time) / 12.0f);
+    const float weight = fresh ? 1.0f : 1.0f - maths::exp(-static_cast<float>(now - _time) / 12.0f);
     for (int i = 0; i < 6; ++i) {
         float &value = state.axes[i];
         if (!std::isfinite(value))
@@ -251,21 +253,21 @@ void calibrateController(GamepadState &state, const ControllerProfile &p) {
         state.axes[0] = std::copysign(
             std::clamp((std::abs(axis) - p.wheelDeadZone) / (1 - p.wheelDeadZone) * p.wheelSensitivity, 0.0f, 1.0f),
             axis);
-        state.axes[0] = std::copysign(std::pow(std::abs(state.axes[0]), p.steeringCurve), state.axes[0]);
+        state.axes[0] = std::copysign(maths::pow(std::abs(state.axes[0]), p.steeringCurve), state.axes[0]);
         if (p.invertSteering)
             state.axes[0] = -state.axes[0];
         for (int i = 4; i < 6; ++i)
-            state.axes[i] = std::pow(std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f),
-                                     p.pedalCurve);
+            state.axes[i] = maths::pow(
+                std::clamp((state.axes[i] - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
         state.clutch =
-            std::pow(std::clamp((state.clutch - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
+            maths::pow(std::clamp((state.clutch - p.pedalDeadZone) / (1 - p.pedalDeadZone), 0.0f, 1.0f), p.pedalCurve);
         return;
     }
     for (int i = 0; i < 4; ++i) {
         const float axis = std::clamp(state.axes[i], -1.0f, 1.0f);
         const float magnitude =
             std::clamp((std::abs(axis) - p.deadZone) / (1 - p.deadZone) * p.sensitivity, 0.0f, 1.0f);
-        state.axes[i] = std::copysign(std::pow(magnitude, p.stickCurve), axis);
+        state.axes[i] = std::copysign(maths::pow(magnitude, p.stickCurve), axis);
     }
     if (p.invertLeftY)
         state.axes[1] = -state.axes[1];

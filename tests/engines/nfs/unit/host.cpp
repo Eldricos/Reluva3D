@@ -2,12 +2,13 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // What the games' programs are given in the x86 emulator: force feedback,
-// DirectSound 3D's model, THRASH's DLLs told apart, THRASH's fog, Direct3D look and blending (NFS
+// the sound, THRASH's DLLs told apart, THRASH's fog, Direct3D look and blending (NFS
 // III's), and the keyboard hook, drawing into a flipping pair's front and
 // the joystick count NFS II SE's program needs.
 //
 //   reluva-tests nfs.unit.host
 
+#include "common/maths.h"
 #include "engines/nfs/host/game_host.h"
 #include "tests/engines/nfs/fixtures.h"
 
@@ -24,7 +25,7 @@ namespace {
 void testThrashFog() {
     CHECK(glideFog(0, 5) == 0);
     CHECK(std::fabs(glideFog(52428.8f, 5) - 1) < 1e-4f);
-    CHECK(std::fabs(glideFog(1, 5) - (1 - std::exp(-0.2f))) < 1e-4f);
+    CHECK(std::fabs(glideFog(1, 5) - (1 - maths::exp(-0.2f))) < 1e-4f);
     CHECK(glideFog(100, 500) < glideFog(1000, 500));
     CHECK(glideFog(1000, 0) == 0);
 
@@ -545,6 +546,134 @@ void testGuestTransmission(const stdfs::path &tmp) {
         CHECK(cpu.read8(state + 48 + b) == 0);
 }
 
+// The sound as NFS III's eacsnd.dll makes it: its mix streamed into a
+// looping buffer, 3D sounds in hardware buffers of their own, and silence
+// where the game fell behind.
+void testSound(const stdfs::path &tmp) {
+    using namespace reluva;
+    nfs::GameFolders folders;
+    folders.install = tmp;
+    nfs::GameHost::Options options;
+    options.saveFolder = tmp / "saves";
+    nfs::GameHost host(folders, options);
+    auto &cpu = host.cpu();
+    auto &process = host.process();
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    const uint32_t out = process.memory().alloc(32);
+    auto method = [&](uint32_t object, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), object);
+        uint32_t value = 0;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(object) + 4 * uint32_t(index)), args, value));
+        return value;
+    };
+    uint32_t result = 1;
+    CHECK(!cpu.call(process.provided("DSOUND.dll", "DirectSoundCreate"), {0, out, 0}, result) && result == 0);
+    const uint32_t device = cpu.read32(out);
+    CHECK(method(device, 6, {0, 2}) == 0); // SetCooperativeLevel
+    const uint32_t caps = process.memory().alloc(96);
+    cpu.write32(caps, 96);
+    CHECK(method(device, 4, {caps}) == 0 && cpu.read32(caps + 0x2c) != 0); // 3D buffers in hardware
+
+    // Of 16 bits at 22050 Hz: `channels`, 0 for the primary buffer.
+    const uint32_t desc = process.memory().alloc(20);
+    const uint32_t format = process.memory().alloc(18);
+    auto buffer = [&](uint32_t flags, uint32_t bytes, uint16_t channels) {
+        cpu.write32(desc, 20);
+        cpu.write32(desc + 4, flags);
+        cpu.write32(desc + 8, bytes);
+        cpu.write32(desc + 16, channels ? format : 0);
+        cpu.write16(format, 1);
+        cpu.write16(format + 2, channels);
+        cpu.write32(format + 4, 22050);
+        cpu.write32(format + 8, 44100u * channels);
+        cpu.write16(format + 12, uint16_t(2 * channels));
+        cpu.write16(format + 14, 16);
+        CHECK(method(device, 3, {desc, out, 0}) == 0);
+        return cpu.read32(out);
+    };
+    auto query = [&](uint32_t object, uint32_t iid) {
+        const uint32_t id = process.memory().alloc(16);
+        cpu.write32(id, iid);
+        cpu.write32(id + 4, 0x11ce4981);
+        cpu.write32(id + 8, 0x200021a5);
+        cpu.write32(id + 12, 0x60e50baf);
+        CHECK(method(object, 0, {id, out}) == 0);
+        return cpu.read32(out);
+    };
+    auto write = [&](uint32_t object, uint32_t offset, uint32_t bytes, const std::function<int16_t(uint32_t)> &sample) {
+        CHECK(method(object, 11, {offset, bytes, out, out + 4, out + 8, out + 12, 0}) == 0); // Lock
+        const uint32_t parts[] = {cpu.read32(out), cpu.read32(out + 4), cpu.read32(out + 8), cpu.read32(out + 12)};
+        for (uint32_t i = 0; i < bytes / 2; ++i)
+            cpu.write16(2 * i < parts[1] ? parts[0] + 2 * i : parts[2] + 2 * i - parts[1], uint16_t(sample(i)));
+        CHECK(method(object, 19, {parts[0], parts[1], parts[2], parts[3]}) == 0); // Unlock
+    };
+    auto hear = [&](int frames = 2205) { // a tenth of a second
+        std::vector<int16_t> heard(size_t(frames) * 2);
+        host.soundStream()->read(heard.data(), frames, 22050);
+        clock += uint32_t(frames * 10 / 220.5);
+        return heard;
+    };
+
+    const uint32_t primary = buffer(0x11, 0, 0); // PRIMARYBUFFER, CTRL3D
+    CHECK(query(primary, 0x279afa84) != 0);      // the listener
+    CHECK(method(primary, 12, {0, 0, 1}) == 0);
+
+    // 0.4 seconds, a quarter written each tenth of a second behind the
+    // play cursor: heard as it's written, frame for frame.
+    constexpr uint32_t kQuarter = 2205 * 4;
+    const uint32_t mix = buffer(0xe0, 4 * kQuarter, 2); // CTRLFREQUENCY, CTRLPAN, CTRLVOLUME
+    uint32_t written = 0;
+    auto next = [&](uint32_t bytes) {
+        write(mix, written % (4 * kQuarter), bytes,
+              [&](uint32_t i) { return int16_t(100 + (written / 2 + i) % 20000); });
+        written += bytes;
+    };
+    next(4 * kQuarter);
+    CHECK(method(mix, 12, {0, 0, 1}) == 0); // Play, looping
+    uint32_t played = 0;
+    bool same = true;
+    for (int tenth = 0; tenth < 12; ++tenth) {
+        for (const int16_t v : hear())
+            same = same && v == int16_t(100 + played++ % 20000);
+        next(kQuarter);
+    }
+    CHECK(same && host.soundStats().stale == 0 && host.soundStats().blocks > 400);
+    // The game stalls: what it wrote ahead plays, then silence.
+    for (int tenth = 0; tenth < 4; ++tenth)
+        hear();
+    const std::vector<int16_t> stalled = hear();
+    CHECK(std::all_of(stalled.begin(), stalled.end(), [](int16_t v) { return v == 0; }));
+    CHECK(host.soundStats().staleAudible > 0);
+    CHECK(method(mix, 18, {}) == 0); // Stop
+
+    // A 3D sound as iSNDdirectplay3d plays it, again while it's playing.
+    const uint32_t sound = buffer(0xb4, 22050, 1); // LOCHARDWARE, CTRL3D, CTRLFREQUENCY, CTRLVOLUME
+    write(sound, 0, 22050, [](uint32_t) { return int16_t(8000); });
+    CHECK(method(device, 5, {sound, out}) == 0); // DuplicateSoundBuffer
+    const uint32_t again = cpu.read32(out);
+    auto place = [&](uint32_t object, float x, uint32_t volume) {
+        const uint32_t where = query(object, 0x279afa86);
+        uint32_t at = 0;
+        std::memcpy(&at, &x, 4);
+        CHECK(method(object, 17, {22050}) == 0 && method(where, 19, {at, 0, 0, 0}) == 0);
+        CHECK(method(object, 15, {volume}) == 0 && method(object, 12, {0, 0, 0}) == 0);
+        method(where, 2, {});
+    };
+    auto near = [](int a, int b) { return std::abs(a - b) <= 2; };
+    place(sound, 1, 0);
+    std::vector<int16_t> heard = hear();
+    CHECK(near(heard[200], 800) && near(heard[201], 8000)); // to the right
+    place(again, -1, uint32_t(-602));
+    heard = hear();
+    CHECK(near(heard[200], 800 + 4000) && near(heard[201], 8000 + 400));
+    method(again, 2, {});
+    CHECK(near(hear()[200], 800));
+    for (int tenth = 0; tenth < 3; ++tenth)
+        heard = hear();
+    CHECK(heard.back() == 0 && method(sound, 9, {out}) == 0 && cpu.read32(out) == 0); // it's ended
+}
+
 // A renderer is told from the game's other DLLs by its exports: NFS III's
 // softtria.dll decorates THRASH's names, so matching only the plain ones
 // would miss its renderer.
@@ -572,5 +701,6 @@ static const reluva::test::Suite
                                 {"thrash blend", [](const stdfs::path &) { testThrashBlend(); }},
                                 {"thrash detection", [](const stdfs::path &) { testThrashDetection(); }},
                                 {"windows", [](const stdfs::path &tmp) { testHostWindows(tmp); }},
+                                {"sound", [](const stdfs::path &tmp) { testSound(tmp); }},
                                 {"guest transmission", [](const stdfs::path &tmp) { testGuestTransmission(tmp); }},
                             });

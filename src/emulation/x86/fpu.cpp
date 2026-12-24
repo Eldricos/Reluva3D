@@ -6,8 +6,10 @@
 // which its results are a double's (the 80-bit format is converted on the
 // few instructions that load or store it).
 
+#include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -172,26 +174,26 @@ void Cpu::x87(uint8_t op) {
         // dst = x op y for the eight arithmetic forms (2, 3 compare x, y)
         switch (kind) {
         case 0:
-            dst = fpuRound(x + y);
+            dst = fpuRound(x87Sum(x + y, x, y));
             break;
         case 1:
-            dst = fpuRound(x * y);
+            dst = fpuRound(x87Sum(x * y, x, y));
             break;
         case 2:
         case 3:
             fpuCompare(x, y, false, false);
             break;
         case 4:
-            dst = fpuRound(x - y);
+            dst = fpuRound(x87Sum(x - y, x, y));
             break;
         case 5:
-            dst = fpuRound(y - x);
+            dst = fpuRound(x87Sum(y - x, x, y));
             break;
         case 6:
-            dst = fpuRound(x / y);
+            dst = fpuRound(x87Sum(x / y, x, y));
             break;
         case 7:
-            dst = fpuRound(y / x);
+            dst = fpuRound(x87Sum(y / x, x, y));
             break;
         }
     };
@@ -548,23 +550,23 @@ void Cpu::x87(uint8_t op) {
             fpuPush(0.0);
             return;
         case 0xf0:
-            st(0) = std::exp2(st(0)) - 1.0;
+            st(0) = x87Result(maths::exp2(st(0)) - 1.0, st(0));
             return;
         case 0xf1: { // FYL2X
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log2(x);
+            st(0) = x87Result(st(0) * maths::log2(x), x, st(0));
             return;
         }
         case 0xf2: // FPTAN
-            st(0) = std::tan(st(0));
+            st(0) = x87Result(maths::tan(st(0)), st(0));
             fpuPush(1.0);
             setC(0);
             return;
         case 0xf3: { // FPATAN
             const double x = st(0);
             fpuPop();
-            st(0) = std::atan2(st(0), x);
+            st(0) = maths::atan2(st(0), x);
             return;
         }
         case 0xf4: { // FXTRACT
@@ -580,8 +582,8 @@ void Cpu::x87(uint8_t op) {
             const double x = st(0);
             const double y = st(1);
             const double q = modrm == 0xf8 ? std::trunc(x / y) : std::nearbyint(x / y);
-            st(0) = modrm == 0xf8 ? std::fmod(x, y) : std::remainder(x, y);
-            const uint64_t qi = std::isfinite(q) ? uint64_t(std::fabs(q)) : 0;
+            st(0) = x87Result(modrm == 0xf8 ? std::fmod(x, y) : std::remainder(x, y), x, y);
+            const uint64_t qi = std::fabs(q) < 0x1p63 ? uint64_t(std::fabs(q)) : 0;
             setC(uint16_t(((qi & 4) ? kC0 : 0) | ((qi & 2) ? kC3 : 0) | ((qi & 1) ? kC1 : 0)));
             return;
         }
@@ -594,16 +596,16 @@ void Cpu::x87(uint8_t op) {
         case 0xf9: { // FYL2XP1
             const double x = st(0);
             fpuPop();
-            st(0) = st(0) * std::log1p(x) / std::log(2.0);
+            st(0) = x87Result(st(0) * maths::log1p(x) / maths::log(2.0), x, st(0));
             return;
         }
         case 0xfa:
-            st(0) = fpuRound(std::sqrt(st(0)));
+            st(0) = fpuRound(x87Sum(std::sqrt(st(0)), st(0)));
             return;
         case 0xfb: { // FSINCOS
             const double v = st(0);
-            st(0) = std::sin(v);
-            fpuPush(std::cos(v));
+            st(0) = x87Result(maths::sin(v), v);
+            fpuPush(x87Result(maths::cos(v), v));
             setC(0);
             return;
         }
@@ -611,14 +613,18 @@ void Cpu::x87(uint8_t op) {
             st(0) = roundByMode(st(0), fpu.control);
             return;
         case 0xfd:
-            st(0) = fpuRound(std::ldexp(st(0), int(std::trunc(st(1)))));
+            // Past any double's exponent either way, more changes nothing.
+            if (!std::isnan(st(1)))
+                st(0) = fpuRound(std::ldexp(st(0), int(std::clamp(std::trunc(st(1)), -5000.0, 5000.0))));
+            else if (!std::isnan(st(0)))
+                st(0) = st(1);
             return;
         case 0xfe:
-            st(0) = std::sin(st(0));
+            st(0) = x87Result(maths::sin(st(0)), st(0));
             setC(0);
             return;
         case 0xff:
-            st(0) = std::cos(st(0));
+            st(0) = x87Result(maths::cos(st(0)), st(0));
             setC(0);
             return;
         }

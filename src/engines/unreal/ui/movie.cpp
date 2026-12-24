@@ -88,7 +88,7 @@ void MoviePlayer::play(size_t index) {
         return;
     }
     if (!movie->canDecode()) {
-        _status = "its video isn't Cinepak";
+        _status = "its video is in a codec that isn't read";
         draw();
         return;
     }

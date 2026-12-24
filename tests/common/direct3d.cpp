@@ -70,8 +70,8 @@ struct Harness {
     uint32_t d3d = 0;
     uint32_t device = 0;
 
-    explicit Harness(x86::DirectX::DrawThreads threads, bool offerStencil = true) {
-        dx.offerStencil = offerStencil;
+    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true) {
+        dx.formats = offered ? x86::DirectX::Formats::kAll : x86::DirectX::Formats::kPlain;
         dx.drawThreads = threads;
         uint32_t r = 0;
         CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreateEx"),
@@ -182,7 +182,7 @@ void testOffered() {
         CHECK(stencilBits == (offered ? std::vector<uint32_t>{0, 0, 0, 8} : std::vector<uint32_t>{0, 0, 0}));
         CHECK(h.call(h.device, 3, {h.desc}) == 0); // GetCaps
         CHECK(cpu.read32(h.desc + 172) == (offered ? 0xffu : 0u));
-        CHECK(cpu.read32(h.desc + 180) == (offered ? 0x9effffu : 0xffffu));
+        CHECK(cpu.read32(h.desc + 180) == (offered ? 0xfeffffu : 0xffffu));
     }
 }
 

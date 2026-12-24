@@ -65,7 +65,7 @@ threads run meanwhile; without host threads, the threads that take turns
 get theirs every millisecond.
 
 Messages, events and overlapped calls are seen to when the program waits
-or looks for messages (`Win32Process::eventSources` and `messageSources`).
+or looks for messages (`Win32Process::addEventSource` and `addMessageSource`).
 Until then nothing changes in its memory.
 
 A socket keeps two sets of the events that the program asked for: all of

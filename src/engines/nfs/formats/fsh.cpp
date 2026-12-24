@@ -3,6 +3,7 @@
 
 #include "engines/nfs/formats/fsh.h"
 
+#include "common/maths.h"
 #include "engines/nfs/formats/refpack.h"
 
 #include <algorithm>
@@ -318,7 +319,7 @@ bool readCockpit(const Shape &shape, Cockpit &out) {
 Needle needle(const Gauge &g, float width, float reading) {
     // The two ends' directions in turns, each in [0, 1).
     auto turns = [](float dx, float dy) {
-        const float a = std::atan2(dy, dx) / 6.28318531f;
+        const float a = maths::atan2(dy, dx) / 6.28318531f;
         return a < 0 ? a + 1 : a;
     };
     float a0 = turns(g.p0x - g.centerX, g.p0y - g.centerY);
@@ -332,9 +333,9 @@ Needle needle(const Gauge &g, float width, float reading) {
     const float scale = g.high != g.low ? (a1 - a0) / (g.high - g.low) : 0.0f;
     const float a = (reading * scale + (a1 - g.high * scale)) * 6.28318531f;
     const float length =
-        (std::hypot(g.p0x - g.centerX, g.p0y - g.centerY) + std::hypot(g.p1x - g.centerX, g.p1y - g.centerY)) / 2;
-    const float ux = std::cos(a);
-    const float uy = std::sin(a);
+        (maths::hypot(g.p0x - g.centerX, g.p0y - g.centerY) + maths::hypot(g.p1x - g.centerX, g.p1y - g.centerY)) / 2;
+    const float ux = maths::cos(a);
+    const float uy = maths::sin(a);
     const float nx = -uy;
     const float ny = ux;
     const float bx = g.centerX + ux * g.hub;

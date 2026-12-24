@@ -5,6 +5,7 @@
 
 // Small vector and 3x3 matrix helpers for the simulation and collisions.
 
+#include "common/maths.h"
 #include "engines/age/formats/pkg.h"
 
 #include <cmath>
@@ -66,14 +67,14 @@ struct Mat3 {
 
     /** Turned by `angle` (radians) about Y: positive turns +Z towards +X. */
     static Mat3 rotationY(float angle) {
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        const float c = maths::cos(angle);
+        const float s = maths::sin(angle);
         return {{c, 0, -s}, {0, 1, 0}, {s, 0, c}};
     }
     /** Turned by `angle` (radians) about the unit `axis`. */
     static Mat3 rotation(const Vec3 &axis, float angle) {
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        const float c = maths::cos(angle);
+        const float s = maths::sin(angle);
         const float t = 1 - c;
         const float x = axis[0];
         const float y = axis[1];

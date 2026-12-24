@@ -4,6 +4,7 @@
 // What Visual C++ .NET 2002's and 2003's runtimes have beyond MSVCRT.dll's
 // stand-in: the process, C++'s classes and type information, and maths.
 
+#include "common/maths.h"
 #include "emulation/x86/crt7.h"
 #include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/msvcrt.h"
@@ -548,18 +549,18 @@ void Crt7::addMaths() {
     const auto of1 = [this](const char *name, double (*fn)(double)) {
         real(name, [fn](Cpu &cpu) { return fn(argDouble(cpu, 0)); });
     };
-    of1("acos", [](double x) { return std::acos(x); });
-    of1("asin", [](double x) { return std::asin(x); });
-    of1("cosh", [](double x) { return std::cosh(x); });
-    of1("sinh", [](double x) { return std::sinh(x); });
-    of1("tanh", [](double x) { return std::tanh(x); });
-    of1("log10", [](double x) { return std::log10(x); });
+    of1("acos", [](double x) { return maths::acos(x); });
+    of1("asin", [](double x) { return maths::asin(x); });
+    of1("cosh", [](double x) { return maths::cosh(x); });
+    of1("sinh", [](double x) { return maths::sinh(x); });
+    of1("tanh", [](double x) { return maths::tanh(x); });
+    of1("log10", [](double x) { return maths::log10(x); });
     of1("_logb", [](double x) { return std::logb(x); });
     of1("_chgsign", [](double x) { return -x; });
     const auto of2 = [this](const char *name, double (*fn)(double, double)) {
         real(name, [fn](Cpu &cpu) { return fn(argDouble(cpu, 0), argDouble(cpu, 2)); });
     };
-    of2("_hypot", [](double x, double y) { return std::hypot(x, y); });
+    of2("_hypot", [](double x, double y) { return maths::hypot(x, y); });
     of2("_copysign", [](double x, double y) { return std::copysign(x, y); });
     of2("_nextafter", [](double x, double y) { return std::nextafter(x, y); });
     // On the FPU stack.
@@ -569,9 +570,9 @@ void Crt7::addMaths() {
             return 0u;
         });
     };
-    onStack("_CIcosh", [](double x) { return std::cosh(x); });
-    onStack("_CIsinh", [](double x) { return std::sinh(x); });
-    onStack("_CItanh", [](double x) { return std::tanh(x); });
+    onStack("_CIcosh", [](double x) { return maths::cosh(x); });
+    onStack("_CIsinh", [](double x) { return maths::sinh(x); });
+    onStack("_CItanh", [](double x) { return maths::tanh(x); });
     real("ldexp", [](Cpu &cpu) { return std::ldexp(argDouble(cpu, 0), int32_t(cpu.arg(2))); });
     alias("_scalb", "ldexp");
     real("frexp", [](Cpu &cpu) {

@@ -3,6 +3,8 @@
 
 #include "engines/awe/render/sprite.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -10,8 +12,8 @@ namespace reluva::awe {
 
 void SpriteTransform::apply(float u, float v, float &outX, float &outY) const {
     // D3DX's row vectors: p * Scale * RotationZ(roll) + position.
-    const float c = std::cos(roll);
-    const float s = std::sin(roll);
+    const float c = maths::cos(roll);
+    const float s = maths::sin(roll);
     const float px = u * scaleX;
     const float py = v * scaleY;
     outX = px * c - py * s + x;
@@ -37,8 +39,8 @@ void drawSprite(Surface &dst, const image::Image &img, const SpriteTransform &t,
     const int x1 = std::min(dst.w, int(std::ceil(maxX)));
     const int y0 = std::max(0, int(std::floor(minY)));
     const int y1 = std::min(dst.h, int(std::ceil(maxY)));
-    const float c = std::cos(t.roll);
-    const float s = std::sin(t.roll);
+    const float c = maths::cos(t.roll);
+    const float s = maths::sin(t.roll);
     for (int y = y0; y < y1; y++) {
         uint8_t *row = dst.row(y);
         for (int x = x0; x < x1; x++) {

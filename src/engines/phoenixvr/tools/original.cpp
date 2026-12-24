@@ -124,7 +124,7 @@ int cmdOriginal(int argc, char **argv) {
     {
         std::ifstream in(game / "game.exe", std::ios::binary);
         if (!in) {
-            std::fprintf(stderr, "no game.exe in %s\n", game.string().c_str());
+            std::fprintf(stderr, "no game.exe in %s\n", game.generic_string().c_str());
             return 1;
         }
         exeBytes.assign(std::istreambuf_iterator<char>(in), {});
@@ -171,6 +171,8 @@ int cmdOriginal(int argc, char **argv) {
 
     x86::addMsvcrt(process);
     x86::DirectX directX(process);
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX.formats = x86::DirectX::Formats::kPlain;
     directX.modes = {{640, 480, 16}};
     x86::DirectSound sound(process);
     // A picture of the screen (a save's, 0x40b910) is of the display, the game's last frame,

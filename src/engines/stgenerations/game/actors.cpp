@@ -7,6 +7,7 @@
 #include <cmath>
 #include <cstdlib>
 
+#include "common/maths.h"
 #include "engines/stgenerations/debug.h"
 #include "common/serializer.h"
 
@@ -255,7 +256,7 @@ uint32_t Actors::random() {
 }
 
 uint16_t Actors::headingTowards(double dx, double dy) {
-    return (uint16_t)(int32_t)std::lround(std::atan2(-dx, dy) * 32768 / kPi);
+    return (uint16_t)(int32_t)std::lround(maths::atan2(-dx, dy) * 32768 / kPi);
 }
 
 bool Actors::isActor(uint16_t id) const {
@@ -338,7 +339,7 @@ void Actors::setClimbAngle(uint16_t id, int degrees) {
     // 0x456E9C: +0x80 = cos(|degrees|) in 16.16 (the runtime's cos at
     // 0x502F3A): the share of the speed going across.
     for (int index : findAll(id))
-        _actors[index]->across = std::cos(std::abs(degrees) * kPi / 180);
+        _actors[index]->across = maths::cos(std::abs(degrees) * kPi / 180);
 }
 
 bool Actors::getPosition(uint16_t id, double &x, double &y, double &z, uint16_t &heading) const {
@@ -554,8 +555,8 @@ Actors::Shot Actors::aim(const Actor &actor, const Walker &player) const {
     // 0x4C4460: from the muzzle, turned with the actor, at the target: the
     // player's eyes, or halfway up another actor.
     double angle = actor.heading * 2 * kPi / 65536;
-    double s = std::sin(angle);
-    double c = std::cos(angle);
+    double s = maths::sin(angle);
+    double c = maths::cos(angle);
     double ox = fromFixed(actor.data.muzzleX);
     double oy = fromFixed(actor.data.muzzleY);
     Shot shot;
@@ -575,8 +576,8 @@ Actors::Shot Actors::aim(const Actor &actor, const Walker &player) const {
     }
     double dx = tx - shot.x;
     double dy = ty - shot.y;
-    shot.yaw = std::atan2(dy, dx);
-    shot.pitch = std::atan2(tz - shot.z, std::sqrt(dx * dx + dy * dy));
+    shot.yaw = maths::atan2(dy, dx);
+    shot.pitch = maths::atan2(tz - shot.z, std::sqrt(dx * dx + dy * dy));
     return shot;
 }
 
@@ -614,7 +615,7 @@ void Actors::moveForward(Actor &actor, double distance, uint32_t ms) {
     double angle = actor.heading * 2 * kPi / 65536;
     double oldX = actor.x;
     double oldY = actor.y;
-    actor.walker.move(-std::sin(angle) * distance, std::cos(angle) * distance, ms / 1000.0);
+    actor.walker.move(-maths::sin(angle) * distance, maths::cos(angle) * distance, ms / 1000.0);
     actor.x = actor.walker.getX();
     actor.y = actor.walker.getY();
     if (!(actor.data.flags & kFlagFlyer) && actor.walker.getFloor() >= 0)
@@ -866,7 +867,8 @@ void Actors::getSprites(double cameraX, double cameraY, uint64_t visibleZones, s
             continue;
         const std::vector<uint8_t> &frames = sequences[sequence];
 
-        uint16_t seen = (uint16_t)(int32_t)std::lround(std::atan2(actor.x - cameraX, actor.y - cameraY) * 32768 / kPi);
+        uint16_t seen =
+            (uint16_t)(int32_t)std::lround(maths::atan2(actor.x - cameraX, actor.y - cameraY) * 32768 / kPi);
         int octant = (uint16_t)(-seen - actor.heading + 0x1000) >> 13;
         int direction = octant * anim.directions >> 3;
         bool mirrored = false;

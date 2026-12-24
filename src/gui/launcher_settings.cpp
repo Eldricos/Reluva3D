@@ -706,10 +706,21 @@ bool Launcher::drawSetting(const std::string &section, const std::string &engine
         std::array<char, 512> line{};
         (set ? value : std::string()).copy(line.data(), line.size() - 1);
         const std::string hint = inherited.empty() ? "Not set" : inherited + " (" + from + ")";
-        ImGui::SetNextItemWidth(-1);
+        const char *browse = "Browse...";
+        const ImGuiStyle &style = ImGui::GetStyle();
+        ImGui::SetNextItemWidth(
+            o.fileTypes.empty() ? -1
+                                : -(ImGui::CalcTextSize(browse).x + 2 * style.FramePadding.x + style.ItemSpacing.x));
         if (ImGui::InputTextWithHint(("##" + section + o.key).c_str(), hint.c_str(), line.data(), line.size()) &&
             ImGui::IsItemEdited())
             saveSetting(section, o.key, line[0] ? std::optional<std::string>(line.data()) : std::nullopt);
+        if (!o.fileTypes.empty()) {
+            ImGui::SameLine();
+            ImGui::BeginDisabled(_pickState->pending);
+            if (ImGui::Button((std::string(browse) + "##" + section + o.key).c_str()))
+                pickSettingFile(section, o);
+            ImGui::EndDisabled();
+        }
         return false;
     }
     if (labelRow(o.label.c_str()))

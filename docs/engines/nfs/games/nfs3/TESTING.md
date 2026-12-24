@@ -52,9 +52,10 @@ game, one step each:
 
 The records, in `tests/engines/nfs/data/gamedata/<release>/`, hold only
 counts and checksums. They were made on Linux with the US Classics CD's
-install (`classics`); the hosted steps' records depend on the system's
-maths library (docs/DEVELOPMENT.md, Engine tests), and they matched on
-Windows 10 too ([Last checked](#last-checked), 28 November 2026).
+install (`classics`), with its maths library, and matched on Windows 10
+too ([Last checked](#last-checked), 28 November 2026). The hosted steps are
+still to be run with Reluva's own maths functions, used since December
+2026 ([maths.md](../../../../common/maths.md)).
 
 **A baseline of your own in `reluva-viewer`'s Tests window**
 ([DEVELOPMENT.md](../../../../DEVELOPMENT.md#the-tests-window)) is kept in a folder
@@ -127,7 +128,9 @@ asks to be seen working, and what has been
 |---|---|---|
 | The icon (`nfs3.exe`'s) in the list | Yes | The launcher's list, its entry |
 | The details panel | Yes | Developer, publisher, year, genre and theme as `nfs3.ini` has them |
-| The window title | Yes | "Need for Speed III: Hot Pursuit", and "- Paused" with its reason while paused |
+| The window title | Yes | "Need for Speed III: Hot Pursuit", and "- Paused" with its reason while paused; with `title_version`, "- Version 27, 2.0" |
+| Verify Game Files | Yes, in code | `nfs.engine`: an install, and an import with a damaged music file and movie, each named. On the import, every music file (19) and movie (4) read by `mus-info` and `mad-info` |
+| A downloaded car offered to Add Expansion | Yes, in code | `nfs.unit.detection`: refused, `addons` says no expansion |
 | Missing files, then restored | Yes | The install moved away: the entry dimmed, *Locate Game* in *Start*'s place; moved back, as before |
 | Locate Game's folder picker | No | Its dialog wasn't driven |
 | Added without its CD | Yes, in code | `missingParts`, by `nfs.engine`; the game itself refused to start (REVERSE_ENGINEERING.md, CD check) |
@@ -148,6 +151,7 @@ asks to be seen working, and what has been
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 23 December 2026 | Classics (`27, 2.0`) | Linux | The window title's version, in `reluva`; Verify Game Files' music and movies; a downloaded car refused by Add Expansion |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | The launcher by hand (above); the CD check; the imports; all the automated checks |
 | 23 December 2026 | Classics (`27, 2.0`) | Linux | `nfs.unit`, `nfs.engine` and `gui.unit` passed. In `reluva-tool nfs host`, a split-screen race with two joysticks: player 2's car steered by the second alone. In `reluva` on a virtual display with Network Play on: Pause/Break paused the game and resumed it. `nfs.gamedata.release` passed; `survey`, `formats`, `host` and `host_glide` differed from the Windows records (`survey` and `host` differ the same way without this change) |
 | 28 November 2026 | Classics (`27, 2.0`) | Windows 10 | `nfs.gamedata` passed, after the host's changes for NFS II SE (input delivered before the main thread's functions; a hook for file reads' time, not set for NFS III; the DirectX key, NFS II SE's only) |

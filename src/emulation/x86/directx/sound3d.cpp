@@ -3,6 +3,8 @@
 
 #include "emulation/x86/directx/sound3d.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -38,7 +40,7 @@ V unit(V a, V otherwise) {
     return l > 1e-9 ? V{a.x / l, a.y / l, a.z / l} : otherwise;
 }
 double fromDecibels(double hundredths) {
-    return std::pow(10.0, std::min(hundredths, 0.0) / 2000.0);
+    return maths::pow(10.0, std::min(hundredths, 0.0) / 2000.0);
 }
 
 } // namespace
@@ -65,30 +67,32 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
     double gain = 1;
     const double minD = std::max<double>(source.minDistance, 1e-6);
     const double maxD = std::max<double>(source.maxDistance, minD);
+    r.distance = d;
+    r.beyond = d > maxD;
     const double at = std::min(d, maxD);
     const double factor = std::max<double>(listener.rolloffFactor, 0);
     if (at > minD)
-        gain = rolloff == Rolloff::kPower ? std::pow(minD / at, factor) : minD / (minD + factor * (at - minD));
+        gain = rolloff == Rolloff::kPower ? maths::pow(minD / at, factor) : minD / (minD + factor * (at - minD));
 
     // The cone, by the angle between where it points and the listener.
     if (source.outsideCone < 360 && d > 1e-9) {
         const V toListener =
             source.mode == 1 ? V{-local.x, -local.y, -local.z} : of(listener.position) - of(source.position);
         const double c = dot(unit(of(source.coneOrientation), {0, 0, 1}), unit(toListener, {0, 0, 1}));
-        const double angle = std::acos(std::clamp(c, -1.0, 1.0)) * 180 / kPi * 2; // the cone's full angle
+        const double angle = maths::acos(std::clamp(c, -1.0, 1.0)) * 180 / kPi * 2; // the cone's full angle
         const double inside = std::min<double>(source.insideCone, source.outsideCone);
         const double outside = source.outsideCone;
-        double hundredths = 0;
         if (angle >= outside)
-            hundredths = source.coneOutsideVolume;
+            r.outside = 1;
         else if (angle > inside)
-            hundredths = source.coneOutsideVolume * (angle - inside) / (outside - inside);
-        gain *= fromDecibels(hundredths);
+            r.outside = (angle - inside) / (outside - inside);
+        gain *= fromDecibels(source.coneOutsideVolume * r.outside);
     }
+    r.attenuation = gain;
 
     // Pan: the farther speaker down by up to 20 dB.
     const double side = d > 1e-9 ? std::clamp(local.x / d, -1.0, 1.0) : 0.0;
-    const double far = std::pow(10.0, -std::fabs(side));
+    const double far = maths::pow(10.0, -std::fabs(side));
     r.behind = d > 1e-9 ? std::clamp(-local.z / d, 0.0, 1.0) : 0.0;
     gain *= rearGain(r.behind);
     r.left = gain * (side > 0 ? far : 1.0);
@@ -110,7 +114,7 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
 }
 
 double rearGain(double behind) {
-    return std::pow(10.0, -3.0 * std::clamp(behind, 0.0, 1.0) / 20);
+    return maths::pow(10.0, -3.0 * std::clamp(behind, 0.0, 1.0) / 20);
 }
 
 double rearCutoff(double behind) {
@@ -118,7 +122,7 @@ double rearCutoff(double behind) {
 }
 
 double lowPassCoefficient(double cutoff, double rate) {
-    return rate > 0 ? 1 - std::exp(-2 * kPi * cutoff / rate) : 1.0;
+    return rate > 0 ? 1 - maths::exp(-2 * kPi * cutoff / rate) : 1.0;
 }
 
 } // namespace reluva::x86

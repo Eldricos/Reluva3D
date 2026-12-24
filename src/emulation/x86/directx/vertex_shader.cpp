@@ -4,6 +4,7 @@
 // Shaders' tokens, and vertex shaders: what each instruction does is as
 // Microsoft's shader reference has it, but for the address register.
 
+#include "common/maths.h"
 #include "emulation/x86/directx/shader.h"
 
 #include <algorithm>
@@ -116,13 +117,13 @@ float dot(const ShaderValue &a, const ShaderValue &b, int n) {
 }
 
 float log2Of(float v) {
-    return v != 0 ? std::log2(std::fabs(v)) : -kMost;
+    return v != 0 ? maths::log2(std::fabs(v)) : -kMost;
 }
 
 ShaderValue lit(const ShaderValue &v) {
     constexpr float kMostPower = 127.9961f; // in 8.8 fixed point
     const float power = std::clamp(v[3], -kMostPower, kMostPower);
-    return {1, v[0] > 0 ? v[0] : 0, v[0] > 0 && v[1] > 0 ? std::pow(v[1], power) : 0, 1};
+    return {1, v[0] > 0 ? v[0] : 0, v[0] > 0 && v[1] > 0 ? maths::pow(v[1], power) : 0, 1};
 }
 
 } // namespace
@@ -323,11 +324,11 @@ void VertexShader::run(const std::array<ShaderValue, kInputs> &inputs, const Con
             each([&](size_t i) { return a[i] >= b[i] ? 1.0f : 0.0f; });
             break;
         case kExp:
-            r.fill(std::exp2(a[0]));
+            r.fill(maths::exp2(a[0]));
             break;
         case kExpP: { // the whole and the fraction apart, for a program's own approximation
             const float whole = std::floor(a[0]);
-            r = {std::exp2(whole), a[0] - whole, std::exp2(a[0]), 1};
+            r = {maths::exp2(whole), a[0] - whole, maths::exp2(a[0]), 1};
             break;
         }
         case kLog:

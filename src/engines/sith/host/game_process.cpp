@@ -78,13 +78,12 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
     };
     // The program's and Smacker's threads each on a thread of this machine.
     p.useHostThreads();
-    _directX = std::make_unique<x86::DirectX>(p);
+    _media = std::make_unique<x86::MediaLibraries>(p, x86::MediaLibraries::Machine{});
+    // Checked with these alone; what it would choose among them all isn't known.
+    directX().formats = x86::DirectX::Formats::kPlain;
     // The menus and the software renderer draw in 8-bit colour.
-    _directX->modes.insert(_directX->modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});
-    _directInput = std::make_unique<x86::DirectInput>(p);
-    _directPlay = std::make_unique<x86::DirectPlay>(p);
-    // No joystick until the player's controller is connected (Player).
-    _joysticks = std::make_unique<x86::Joysticks>(p);
+    std::vector<x86::DirectX::Mode> &modes = directX().modes;
+    modes.insert(modes.begin(), {{640, 480, 8}, {800, 600, 8}, {1024, 768, 8}});
     // The network answered between the game's own calls to DirectPlay too,
     // so players can join a host whose menus aren't asking; and a captured
     // joystick's messages posted, though the game captures none.
@@ -94,15 +93,13 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
                 .count();
         int64_t last = _networkAt.load();
         if (now - last >= 20 && _networkAt.compare_exchange_strong(last, now)) {
-            _directPlay->update();
-            _joysticks->update(uint32_t(now));
+            directPlay().update();
+            joysticks().update(uint32_t(now));
         }
     };
-    _directSound = std::make_unique<x86::DirectSound>(p);
     // The music of the CD in drive D: its audio tracks, from a cue sheet and
     // its image, or ripped, beside its files.
-    _cdAudio = std::make_unique<x86::CdAudio>(p);
-    _cdAudio->disc = [this] {
+    cdAudio().disc = [this] {
         return _cdInDrive ? x86::CdAudio::discIn(_folders.cds[size_t(_cdInDrive - 1)]) : x86::CdAudio::Disc();
     };
     addAbsentDevices(p);
@@ -193,8 +190,8 @@ bool GameProcess::insertCd(int number) {
                         _game.cdLabels[size_t(number - 1)],
                         0x0ced0u + uint32_t(number)});
     _cdInDrive = number;
-    if (_cdAudio)
-        _cdAudio->discChanged();
+    if (_media)
+        cdAudio().discChanged();
     return true;
 }
 
@@ -326,7 +323,7 @@ bool GameProcess::useWidescreen(int width, bool direct3D) {
     direct3D = direct3D || (accel && !accel->empty() && (*accel)[0] != 0);
     // In 16-bit colour for Direct3D, in 8 for the game's own renderer;
     // both offered, as a mode list of the time would have them.
-    auto &modes = _directX->modes;
+    auto &modes = directX().modes;
     modes.push_back({width, 480, 8});
     modes.push_back({width, 480, 16});
     // The game sorts the modes by their bits a pixel, then width, then

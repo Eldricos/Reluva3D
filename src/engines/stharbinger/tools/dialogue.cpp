@@ -246,7 +246,7 @@ int cmdDialogue(int argc, char **argv) {
         f << joined << '\n';
     }
     std::printf("%u lines, %u conversations -> %s\n", unsigned(rows), unsigned(conversations.size()),
-                out.string().c_str());
+                out.generic_string().c_str());
     std::stable_sort(speakers.begin(), speakers.end(),
                      [](const auto &a, const auto &b) { return a.second > b.second; });
     std::string per;

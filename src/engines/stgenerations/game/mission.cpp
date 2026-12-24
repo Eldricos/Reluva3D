@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "common/maths.h"
 #include "engines/stgenerations/debug.h"
 #include "common/serializer.h"
 #include "engines/stgenerations/formats/opcodes.h"
@@ -635,14 +636,14 @@ Mission::FireResult Mission::fireWeapon(const Camera &camera, const LevelRendere
     double ty;
     double tz;
     LevelRenderer::unproject(camera, w, h, x, y, depth, tx, ty, tz);
-    double c = std::cos(camera.yaw);
-    double s = std::sin(camera.yaw);
+    double c = maths::cos(camera.yaw);
+    double s = maths::sin(camera.yaw);
     double ox = camera.x + c * ahead - s * left;
     double oy = camera.y + s * ahead + c * left;
     double oz = camera.z + up;
     double dx = tx - ox;
     double dy = ty - oy;
-    fire(item.c, ox, oy, oz, std::atan2(dy, dx), std::atan2(tz - oz, std::sqrt(dx * dx + dy * dy)),
+    fire(item.c, ox, oy, oz, maths::atan2(dy, dx), maths::atan2(tz - oz, std::sqrt(dx * dx + dy * dy)),
          Projectiles::kShooterPlayer);
     return kFired;
 }
@@ -2088,8 +2089,8 @@ void Mission::callNative(ScriptVM &vm, ScriptInstance &self, uint16_t op) {
         if (getPosition(target, to) && type >= 0 && type < _projectiles->getTypeCount()) {
             double dx = to.x - fromX;
             double dy = to.y - fromY;
-            fire(type, fromX, fromY, fromZ, std::atan2(dy, dx), std::atan2(to.z - fromZ, std::sqrt(dx * dx + dy * dy)),
-                 Projectiles::kShooterNone);
+            fire(type, fromX, fromY, fromZ, maths::atan2(dy, dx),
+                 maths::atan2(to.z - fromZ, std::sqrt(dx * dx + dy * dy)), Projectiles::kShooterNone);
         }
         break;
     }
@@ -2296,8 +2297,8 @@ void Mission::callNative(ScriptVM &vm, ScriptInstance &self, uint16_t op) {
         double dx = toX - fromX;
         double dy = toY - fromY;
         if (type >= 0 && type < _projectiles->getTypeCount())
-            fire(type, fromX, fromY, fromZ, std::atan2(dy, dx), std::atan2(toZ - fromZ, std::sqrt(dx * dx + dy * dy)),
-                 Projectiles::kShooterNone);
+            fire(type, fromX, fromY, fromZ, maths::atan2(dy, dx),
+                 maths::atan2(toZ - fromZ, std::sqrt(dx * dx + dy * dy)), Projectiles::kShooterNone);
         break;
     }
     case 0xF4: { // SET_BILLBOARD_UNPICKABLE

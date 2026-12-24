@@ -5,9 +5,11 @@
 // palettes, as Microsoft's API documentation describes them. Text is drawn
 // in Reluva's built-in bitmap font, scaled to the font's height: the shapes
 // aren't the font's. Bitmaps are of 8, 16, 24 or 32 bits; a window's device
-// context draws nowhere, and reads as black.
+// context draws nowhere, and reads as black. What useEraGdi() adds is in
+// win32_gdi_era.cpp.
 
 #include "emulation/x86/win32.h"
+#include "emulation/x86/win32_gdi_era.h"
 
 #include "graphics/font.h"
 
@@ -26,12 +28,12 @@
 
 namespace reluva::x86 {
 
+using namespace gdi;
+
 namespace {
 
 constexpr uint32_t kTransparent = 1; // SetBkMode's
-constexpr uint32_t kBiRgb = 0;
 constexpr uint32_t kBiBitFields = 3;
-constexpr uint32_t kDibPalColors = 1; // a colour table of indices into the palette selected
 constexpr uint32_t kPcReserved = 0x01;
 constexpr uint32_t kClrInvalid = 0xffffffffu;
 // GetStockObject(DEFAULT_PALETTE), as win32_user.cpp hands stock objects out.
@@ -41,16 +43,23 @@ constexpr uint32_t kDefaultPalette = 0x28000 + 15;
 constexpr uint32_t kDefaultBitmap = 0x2ff00;
 // GetStockObject(WHITE_BRUSH) (win32_user.cpp): a context's brush at first.
 constexpr uint32_t kWhiteBrush = 0x28000;
+// The stock pens: WHITE_PEN, BLACK_PEN, NULL_PEN.
+constexpr uint32_t kWhitePen = 0x28006;
+constexpr uint32_t kBlackPen = 0x28007;
+constexpr uint32_t kNullPen = 0x28008;
 
 // The built-in font's scale for a font whose cell is `height` pixels high.
 int scaleFor(int height) {
     return std::max(1, (height + font::kLineHeight / 2) / font::kLineHeight);
 }
 
-// The bytes of a row of a DIB: whole DWORDs.
-int strideOf(int width, int bits) {
+} // namespace
+
+int gdi::strideOf(int width, int bits) {
     return (width * bits + 31) / 32 * 4;
 }
+
+namespace {
 
 // A COLORREF's channels (red, green, blue) packed by masks, each scaled to
 // its mask's width; and unpacked.
@@ -100,7 +109,13 @@ uint32_t nearest(const std::vector<uint32_t> &colors, uint32_t ref) {
     return best;
 }
 
-uint32_t readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y) {
+} // namespace
+
+uint32_t gdi::readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y) {
+    if (b.bits < 8) {
+        const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
+        return uint32_t(c.read8(at)) >> (8 - b.bits - x * b.bits % 8) & ((1u << b.bits) - 1);
+    }
     const uint32_t bytes = uint32_t(b.bits / 8);
     const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
     uint32_t v = 0;
@@ -109,23 +124,34 @@ uint32_t readPixel(const Cpu &c, const Win32Process::GdiBitmap &b, int x, int y)
     return v;
 }
 
-void writePixel(Cpu &c, const Win32Process::GdiBitmap &b, int x, int y, uint32_t v) {
+void gdi::writePixel(Cpu &c, const Win32Process::GdiBitmap &b, int x, int y, uint32_t v) {
+    if (b.bits < 8) {
+        const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x * b.bits / 8);
+        const int shift = 8 - b.bits - x * b.bits % 8;
+        const uint32_t mask = ((1u << b.bits) - 1) << shift;
+        c.write8(at, uint8_t((c.read8(at) & ~mask) | (v << shift & mask)));
+        return;
+    }
     const uint32_t bytes = uint32_t(b.bits / 8);
     const uint32_t at = b.memory + uint32_t(y * b.pitch) + uint32_t(x) * bytes;
     for (uint32_t i = 0; i < bytes; ++i)
         c.write8(at + i, uint8_t(v >> (8 * i)));
 }
 
+namespace {
+
 // Whether pixels can be copied from one bitmap to the other as they are:
 // the same depth, and the same colours for the values tried.
 bool sameFormat(const Win32Process::GdiBitmap &from, const Win32Process::GdiBitmap &to) {
     if (from.bits != to.bits)
         return false;
+    if (from.system && to.system)
+        return true;
     if (!from.colorOf || !to.pixelOf)
         return true;
     std::vector<uint32_t> tried;
-    if (from.bits == 8) {
-        for (uint32_t i = 0; i < 256; ++i)
+    if (from.bits <= 8) {
+        for (uint32_t i = 0; i < 1u << from.bits; ++i)
             tried.push_back(i);
     } else {
         tried = {0, 0x1f, 0x3e0, 0x7c00, 0x7e0, 0xf800, 0xff, 0xff00, 0xff0000, 0xffffff};
@@ -139,7 +165,7 @@ bool sameFormat(const Win32Process::GdiBitmap &from, const Win32Process::GdiBitm
 
 // Ternary raster operations (the second byte of a ROP code: a truth table
 // indexed by pattern 4, source 2, destination 1) that don't use the
-// pattern, there being no brushes.
+// pattern.
 bool usesPattern(uint8_t op) {
     return (op >> 4) != (op & 0xf);
 }
@@ -152,14 +178,14 @@ uint32_t rasterOp(uint8_t op, uint32_t source, uint32_t destination) {
     return r;
 }
 
-// Copies the source rectangle (sx, sy, sw, sh) to the destination's,
-// scaled to it by the nearest pixel, and mirrored where the signs of the
-// widths or of the heights differ, as StretchBlt does; no source reads as
-// black. False for an operation that needs a pattern.
-bool blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int dh,
-          const Win32Process::GdiBitmap *from, int sx, int sy, int sw, int sh, uint32_t rop) {
+} // namespace
+
+bool gdi::blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int dh,
+               const Win32Process::GdiBitmap *from, int sx, int sy, int sw, int sh, uint32_t rop,
+               const BlitOptions &options) {
     const uint8_t op = uint8_t(rop >> 16);
-    if (usesPattern(op))
+    const bool patterned = usesPattern(op);
+    if (patterned && !options.pattern)
         return false;
     bool flipX = false;
     bool flipY = false;
@@ -188,7 +214,8 @@ bool blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int
     const uint32_t mask = to.bits == 32 ? 0xffffffffu : (1u << to.bits) - 1;
     const uint32_t black = to.pixelOf ? to.pixelOf(0) : 0;
     const uint32_t white = to.pixelOf ? to.pixelOf(0xffffff) : mask;
-    const bool raw = from && sameFormat(*from, to);
+    const std::array<int, 4> clip = options.clip.value_or(std::array<int, 4>{0, 0, to.width, to.height});
+    const bool raw = !options.convert && from && sameFormat(*from, to);
     std::unordered_map<uint32_t, uint32_t> converted;
     // A bitmap copied onto itself is read whole before it's written.
     std::vector<uint32_t> before;
@@ -203,21 +230,24 @@ bool blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int
             return black;
         const uint32_t v =
             before.empty() ? readPixel(c, *from, x, y) : before[size_t(y) * size_t(from->width) + size_t(x)];
-        if (raw || !from->colorOf || !to.pixelOf)
+        if (raw || (!options.convert && (!from->colorOf || !to.pixelOf)))
             return v;
         auto [it, added] = converted.try_emplace(v, 0);
         if (added)
-            it->second = to.pixelOf(from->colorOf(v));
+            it->second = options.convert ? options.convert(v) : to.pixelOf(from->colorOf(v));
         return it->second;
     };
     for (int j = 0; j < dh; ++j) {
         const int ty = dy + j;
-        if (ty < 0 || ty >= to.height)
+        if (ty < std::max(clip[1], 0) || ty >= std::min(clip[3], to.height))
             continue;
         const int y = sy + int(int64_t(flipY ? dh - 1 - j : j) * sh / dh);
         for (int i = 0; i < dw; ++i) {
             const int tx = dx + i;
-            if (tx < 0 || tx >= to.width)
+            if (tx < std::max(clip[0], 0) || tx >= std::min(clip[2], to.width))
+                continue;
+            const std::optional<uint32_t> pattern = patterned ? options.pattern(tx, ty) : 0u;
+            if (!pattern)
                 continue;
             uint32_t v;
             if (op == 0x00) {
@@ -227,7 +257,12 @@ bool blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int
             } else {
                 const int x = sx + int(int64_t(flipX ? dw - 1 - i : i) * sw / dw);
                 const uint32_t s = sw && sh ? sourceValue(x, y) : black;
-                v = op == 0xcc ? s : rasterOp(op, s, readPixel(c, to, tx, ty)) & mask;
+                if (op == 0xcc)
+                    v = s;
+                else if (patterned)
+                    v = shapes::rasterOp3(op, *pattern, s, readPixel(c, to, tx, ty)) & mask;
+                else
+                    v = rasterOp(op, s, readPixel(c, to, tx, ty)) & mask;
             }
             writePixel(c, to, tx, ty, v);
         }
@@ -235,17 +270,7 @@ bool blit(Cpu &c, const Win32Process::GdiBitmap &to, int dx, int dy, int dw, int
     return true;
 }
 
-// A BITMAPINFOHEADER's fields that say how its pixels are laid out.
-struct DibHeader {
-    uint32_t size = 0;
-    int width = 0;
-    int height = 0; // negative: top down
-    int bits = 0;
-    uint32_t compression = 0;
-    uint32_t colorsUsed = 0;
-};
-
-DibHeader readDibHeader(const Cpu &c, uint32_t p) {
+DibHeader gdi::readDibHeader(const Cpu &c, uint32_t p) {
     DibHeader h;
     h.size = c.read32(p);
     h.width = int32_t(c.read32(p + 4));
@@ -258,7 +283,7 @@ DibHeader readDibHeader(const Cpu &c, uint32_t p) {
 
 // A DIB's masks: BI_BITFIELDS's, after a BITMAPINFOHEADER (or in a later
 // header, at the same place); otherwise 5-5-5 for 16 bits, 8-8-8 above.
-std::array<uint32_t, 3> dibMasks(const Cpu &c, uint32_t info, const DibHeader &h) {
+std::array<uint32_t, 3> gdi::dibMasks(const Cpu &c, uint32_t info, const DibHeader &h) {
     if (h.compression == kBiBitFields)
         return {c.read32(info + 40), c.read32(info + 44), c.read32(info + 48)};
     if (h.bits == 16)
@@ -266,13 +291,12 @@ std::array<uint32_t, 3> dibMasks(const Cpu &c, uint32_t info, const DibHeader &h
     return {0xff0000, 0xff00, 0xff};
 }
 
-bool supportedDib(const DibHeader &h) {
-    const bool depth = h.bits == 8 || h.bits == 16 || h.bits == 24 || h.bits == 32;
-    const bool layout = h.compression == kBiRgb || (h.compression == kBiBitFields && h.bits != 8 && h.bits != 24);
+bool gdi::supportedDib(const DibHeader &h, bool era) {
+    const bool depth =
+        (era && (h.bits == 1 || h.bits == 4)) || h.bits == 8 || h.bits == 16 || h.bits == 24 || h.bits == 32;
+    const bool layout = h.compression == kBiRgb || (h.compression == kBiBitFields && h.bits > 8 && h.bits != 24);
     return depth && layout && h.width > 0 && h.height != 0 && h.width <= 0x8000 && std::abs(h.height) <= 0x8000;
 }
-
-} // namespace
 
 Win32Process::GdiBitmapObject Win32Process::makeBitmap(int width, int height, int bits, bool bottomUp,
                                                        std::array<uint32_t, 3> masks, std::vector<uint32_t> colors,
@@ -289,11 +313,11 @@ Win32Process::GdiBitmapObject Win32Process::makeBitmap(int width, int height, in
     b.height = height;
     b.pitch = bottomUp ? -stride : stride;
     b.bits = bits;
-    if (bits == 8) {
-        colors.resize(256);
+    if (bits <= 8) {
+        colors.resize(size_t(1) << bits);
         o.colors = std::make_shared<std::vector<uint32_t>>(std::move(colors));
         b.pixelOf = [table = o.colors](uint32_t ref) { return nearest(*table, ref); };
-        b.colorOf = [table = o.colors](uint32_t v) { return (*table)[v & 0xff] & 0xffffff; };
+        b.colorOf = [table = o.colors](uint32_t v) { return (*table)[v & (table->size() - 1)] & 0xffffff; };
     } else {
         b.pixelOf = [masks](uint32_t ref) { return pack(masks, ref); };
         b.colorOf = [masks](uint32_t v) { return unpack(masks, v); };
@@ -316,10 +340,13 @@ Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
             if (it != _windowSurfaces.end())
                 _arena->free(it->second.block);
             it = _windowSurfaces
-                     .insert_or_assign(window,
-                                       makeBitmap((*area)[2], (*area)[3], 32, false, {0xff0000, 0xff00, 0xff}, {}))
+                     .insert_or_assign(window, makeBitmap((*area)[2], (*area)[3], _era && _era->palettized() ? 8 : 32,
+                                                          false, {0xff0000, 0xff00, 0xff}, {}))
                      .first;
-            std::memset(_cpu.memory().data() + it->second.block, 0, size_t((*area)[2]) * size_t((*area)[3]) * 4);
+            GdiBitmap &made = it->second.bitmap;
+            std::memset(_cpu.memory().data() + it->second.block, 0, size_t(made.pitch) * size_t(made.height));
+            if (made.bits == 8)
+                _era->shareColors(it->second);
         }
         d.target = it->second.bitmap;
     }
@@ -334,6 +361,17 @@ void Win32Process::drawnOn(uint32_t dc) {
     if (it == _windowSurfaces.end())
         return;
     const GdiBitmap &b = it->second.bitmap;
+    if (b.bits == 8) {
+        std::vector<uint32_t> pixels;
+        pixels.reserve(size_t(b.width) * size_t(b.height));
+        for (int y = 0; y < b.height; ++y)
+            for (int x = 0; x < b.width; ++x) {
+                const uint32_t ref = b.colorOf(readPixel(_cpu, b, x, y));
+                pixels.push_back((ref & 0xff) << 16 | (ref & 0xff00) | ref >> 16);
+            }
+        windowDrawn(window, pixels.data(), b.width, b.height);
+        return;
+    }
     windowDrawn(window, reinterpret_cast<const uint32_t *>(_cpu.memory().data() + b.memory), b.width, b.height);
 }
 
@@ -342,16 +380,41 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     const DeviceContext &d = deviceContext(dc);
     if (!d.target)
         return false;
-    // A window's surface is 32 bits a pixel, 0x00rrggbb (deviceContext).
+    // A window's surface is 32 bits a pixel, 0x00rrggbb, or 8 on a display
+    // with a palette (deviceContext).
     const GdiBitmap &b = *d.target;
     const int left = std::max(0, x);
     const int right = std::min(b.width, x + width);
     for (int row = std::max(0, y); row < std::min(b.height, y + height) && left < right; ++row) {
+        if (b.bits == 8) {
+            for (int at = left; at < right; ++at) {
+                const uint32_t rgb = pixels[size_t(row - y) * size_t(width) + size_t(at - x)];
+                writePixel(_cpu, b, at, row, b.pixelOf((rgb & 0xff) << 16 | (rgb & 0xff00) | (rgb >> 16 & 0xff)));
+            }
+            continue;
+        }
         uint8_t *to = _cpu.memory().data() + b.memory + size_t(row) * size_t(b.pitch) + size_t(left) * 4;
         std::memcpy(to, pixels + size_t(row - y) * size_t(width) + size_t(left - x), size_t(right - left) * 4);
     }
     drawnOn(dc);
     return true;
+}
+
+Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {
+    const auto it = _fonts.find(deviceContext(dc).font);
+    const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
+    Glyph g;
+    g.width = font::kAdvance * scale;
+    g.height = font::kLineHeight * scale;
+    g.descent = (font::kLineHeight - font::kCapHeight) * scale;
+    Surface cell;
+    cell.create(g.width, g.height, PixelFormat::kRGBA32);
+    const char text = char(character);
+    font::drawText(cell, 0, 0, {&text, 1}, {255, 255, 255}, scale);
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x)
+            g.set.push_back(cell.pixels[size_t(y * g.width + x) * 4 + 3] != 0);
+    return g;
 }
 
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
@@ -364,8 +427,21 @@ void Win32Process::deleteDeviceContext(uint32_t dc) {
     _deviceContexts.erase(dc);
 }
 
+uint32_t Win32Process::patternBrush(const GdiBitmap &from) {
+    constexpr int kSide = 8; // as Windows 95 has them, whatever the bitmap's size
+    auto brush = std::make_shared<PatternBrush>(3 /* BS_PATTERN */, 0);
+    brush->width = std::min(from.width, kSide);
+    brush->height = std::min(from.height, kSide);
+    if (!from.colorOf || brush->width <= 0 || brush->height <= 0)
+        return 0;
+    for (int y = 0; y < brush->height; ++y)
+        for (int x = 0; x < brush->width; ++x)
+            brush->pixels.push_back(from.colorOf(readPixel(_cpu, from, x, y)));
+    return addHandle(std::move(brush));
+}
+
 bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom,
-                            std::optional<uint32_t> color) {
+                            std::optional<uint32_t> color, const PatternBrush *pattern) {
     const DeviceContext &d = deviceContext(dc);
     if (!d.target)
         return true; // the desktop's, or a window without a client area: drawn nowhere
@@ -375,14 +451,21 @@ bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, i
     const int y0 = std::max({top - d.originY, area[1], 0});
     const int x1 = std::min({right - d.originX, area[2], b.width});
     const int y1 = std::min({bottom - d.originY, area[3], b.height});
-    if (color && !b.pixelOf)
+    if (!b.pixelOf || (!color && !pattern && !b.colorOf))
         return false;
-    if (!color && (!b.pixelOf || !b.colorOf))
-        return false;
+    std::vector<uint32_t> cells; // the pattern's pixels
+    if (pattern)
+        for (const uint32_t each : pattern->pixels)
+            cells.push_back(b.pixelOf(each));
     const uint32_t fill = color ? b.pixelOf(*color) : 0;
+    const auto pixel = [&](int x, int y) {
+        if (pattern)
+            return cells[size_t(y % pattern->height * pattern->width + x % pattern->width)];
+        return color ? fill : b.pixelOf(~b.colorOf(readPixel(c, b, x, y)) & 0xffffff);
+    };
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x)
-            writePixel(c, b, x, y, color ? fill : b.pixelOf(~b.colorOf(readPixel(c, b, x, y)) & 0xffffff));
+            writePixel(c, b, x, y, pixel(x, y));
     if (x0 < x1 && y0 < y1)
         drawnOn(dc);
     return true;
@@ -432,6 +515,11 @@ void Win32Process::addGdiStandIns() {
         if (isBrush(object)) {
             const uint32_t was = dc.brush ? dc.brush : kWhiteBrush;
             dc.brush = object;
+            return was;
+        }
+        if (_era && (this->object<Pen>(object) || (object >= kWhitePen && object <= kNullPen))) {
+            const uint32_t was = dc.pen ? dc.pen : kBlackPen;
+            dc.pen = object;
             return was;
         }
         return object;
@@ -492,15 +580,23 @@ void Win32Process::addGdiStandIns() {
         const GdiBitmap &b = *dc.target;
         clip = {std::max(clip[0], 0), std::max(clip[1], 0), std::min(clip[2], b.width), std::min(clip[3], b.height)};
         const int scale = fontScale(dc);
+        if (_era) {
+            const Point at = EraGdi::placeText(dc, x0, y0, int(count) * font::kAdvance * scale,
+                                               font::kLineHeight * scale, font::kCapHeight * scale);
+            x0 = at.x;
+            y0 = at.y;
+            const Rect area = EraGdi::area(dc);
+            clip = {std::max(clip[0], area.left), std::max(clip[1], area.top), std::min(clip[2], area.right),
+                    std::min(clip[3], area.bottom)};
+        }
         std::string chars(count, '\0');
         std::memcpy(chars.data(), c.memory().data() + text, count);
         Surface glyphs;
         glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
                       PixelFormat::kRGBA32);
         font::drawText(glyphs, 0, 0, chars, {255, 255, 255}, scale);
-        const uint32_t ink = b.pixelOf(dc.textColor);
-        const uint32_t paper = b.pixelOf(dc.backColor);
-        const int bytes = b.bits / 8;
+        const uint32_t ink = _era ? _era->pixelFor(dc, b, dc.textColor) : b.pixelOf(dc.textColor);
+        const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
         for (int y = 0; y < glyphs.h; ++y) {
             const int ty = y0 + y;
             if (ty < clip[1] || ty >= clip[3])
@@ -512,8 +608,8 @@ void Win32Process::addGdiStandIns() {
                 const bool set = glyphs.row(y)[x * 4 + 3] != 0;
                 if (!set && dc.backMode == kTransparent)
                     continue;
-                const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * bytes);
-                if (c.valid(at, uint32_t(bytes)))
+                const uint32_t at = b.memory + uint32_t(ty * b.pitch + tx * b.bits / 8);
+                if (c.valid(at, uint32_t(std::max(1, b.bits / 8))))
                     writePixel(c, b, tx, ty, set ? ink : paper);
             }
         }
@@ -522,6 +618,8 @@ void Win32Process::addGdiStandIns() {
     // TextOutA(dc, x, y, text, count)
     stdcall(g, "TextOutA", 5, [this, drawText, kAnywhere](Cpu &c) {
         drawText(c, deviceContext(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(3), c.arg(4), kAnywhere);
+        if (_era)
+            drawnOn(c.arg(0));
         return 1u;
     });
     // ExtTextOutA(dc, x, y, options, RECT*, text, count, spacing): the
@@ -535,17 +633,23 @@ void Win32Process::addGdiStandIns() {
             std::array<int, 4> rect{};
             for (uint32_t i = 0; i < 4; ++i)
                 rect[i] = int32_t(c.read32(c.arg(4) + 4 * i));
+            if (_era)
+                rect = {EraGdi::toX(dc, rect[0]), EraGdi::toY(dc, rect[1]), EraGdi::toX(dc, rect[2]),
+                        EraGdi::toY(dc, rect[3])};
             if ((options & 0x2) && dc.target) {
                 const GdiBitmap &b = *dc.target;
-                const uint32_t paper = b.pixelOf(dc.backColor);
-                for (int y = std::max(rect[1], 0); y < std::min(rect[3], b.height); ++y)
-                    for (int x = std::max(rect[0], 0); x < std::min(rect[2], b.width); ++x)
+                const uint32_t paper = _era ? _era->pixelFor(dc, b, dc.backColor) : b.pixelOf(dc.backColor);
+                const Rect area = _era ? EraGdi::area(dc) : Rect(0, 0, b.width, b.height);
+                for (int y = std::max(rect[1], area.top); y < std::min(rect[3], area.bottom); ++y)
+                    for (int x = std::max(rect[0], area.left); x < std::min(rect[2], area.right); ++x)
                         writePixel(c, b, x, y, paper);
             }
             if (options & 0x4)
                 clip = rect;
         }
         drawText(c, dc, int32_t(c.arg(1)), int32_t(c.arg(2)), c.arg(5), c.arg(6), clip);
+        if (_era)
+            drawnOn(c.arg(0));
         return 1u;
     });
 
@@ -578,9 +682,10 @@ void Win32Process::addGdiStandIns() {
     // or with DIB_PAL_COLORS 16-bit indices into the context's palette.
     auto dibColors = [paletteOf](Cpu &c, uint32_t info, const DibHeader &h, uint32_t usage, uint32_t dc) {
         std::vector<uint32_t> colors;
-        if (h.bits != 8)
+        if (h.bits > 8)
             return colors;
-        const uint32_t count = h.colorsUsed && h.colorsUsed < 256 ? h.colorsUsed : 256;
+        const uint32_t most = 1u << h.bits;
+        const uint32_t count = h.colorsUsed && h.colorsUsed < most ? h.colorsUsed : most;
         const uint32_t table = info + h.size;
         const std::vector<uint32_t> *palette = paletteOf(dc);
         for (uint32_t i = 0; i < count; ++i) {
@@ -599,7 +704,6 @@ void Win32Process::addGdiStandIns() {
         _bitmaps[handle] = std::move(o);
         return handle;
     };
-    constexpr int64_t kLargestBitmap = 64 << 20; // bytes
 
     // CreateCompatibleDC(dc): a memory device context, drawing into the
     // bitmap selected into it.
@@ -618,16 +722,23 @@ void Win32Process::addGdiStandIns() {
         const int width = std::max(1, int(int32_t(c.arg(1))));
         const int height = std::max(1, int(int32_t(c.arg(2))));
         int bits = dc.target ? dc.target->bits : screenBits;
-        if (bits != 8 && bits != 16 && bits != 24)
+        if (_era && dc.memory && !dc.target)
+            bits = 1; // as the bitmap Windows starts such a context with
+        else if (bits != 8 && bits != 16 && bits != 24 && !(_era && bits < 8))
             bits = 32;
         if (int64_t(strideOf(width, bits)) * height > kLargestBitmap)
             return 0u;
         const std::array<uint32_t, 3> masks = bits == 16 ? std::array<uint32_t, 3>{0xf800, 0x07e0, 0x001f}
                                                          : std::array<uint32_t, 3>{0xff0000, 0xff00, 0xff};
-        GdiBitmapObject o = makeBitmap(width, height, bits, false, masks, deviceColors(c.arg(0)));
+        GdiBitmapObject o = makeBitmap(width, height, bits, false, masks,
+                                       bits == 1 ? std::vector<uint32_t>{0, 0xffffff} : deviceColors(c.arg(0)));
         if (!o.block)
             return 0u;
-        if (bits != 8 && dc.target && dc.target->pixelOf && dc.target->colorOf) {
+        if (bits == 1)
+            o.bitmap.monochrome = true;
+        else if (bits == 8 && _era && _era->palettized() && (!dc.target || dc.target->system))
+            _era->shareColors(o);
+        if (bits > 8 && dc.target && dc.target->pixelOf && dc.target->colorOf) {
             o.bitmap.pixelOf = dc.target->pixelOf;
             o.bitmap.colorOf = dc.target->colorOf;
         }
@@ -646,7 +757,7 @@ void Win32Process::addGdiStandIns() {
             return 0u;
         const DibHeader h = readDibHeader(c, info);
         const int height = std::abs(h.height);
-        if (!supportedDib(h) || int64_t(strideOf(h.width, h.bits)) * height > kLargestBitmap)
+        if (!supportedDib(h, _era != nullptr) || int64_t(strideOf(h.width, h.bits)) * height > kLargestBitmap)
             return 0u;
         GdiBitmapObject o = makeBitmap(h.width, height, h.bits, h.height > 0, dibMasks(c, info, h),
                                        dibColors(c, info, h, c.arg(2), c.arg(0)));
@@ -699,7 +810,7 @@ void Win32Process::addGdiStandIns() {
             return 1u;
         }
         h.width = b.width;
-        if (!supportedDib(h) || (h.bits == 8 && b.bits != 8))
+        if (!supportedDib(h, false) || (h.bits == 8 && b.bits != 8))
             return 0u;
         if (!out) {
             c.write32(info + 20, uint32_t(strideOf(b.width, h.bits) * b.height));
@@ -755,28 +866,55 @@ void Win32Process::addGdiStandIns() {
         const DeviceContext &d = deviceContext(dc);
         return d.target ? &*d.target : nullptr;
     };
+    // Where a blit goes and comes from, its source context the argument
+    // `source` with the place after it; origins and the rest of the context
+    // count only for useEraGdi()'s drawing.
+    struct BlitPlaces {
+        int x;
+        int y;
+        int fromX;
+        int fromY;
+        BlitOptions options;
+    };
+    auto placesFor = [this](Cpu &c, int source) {
+        BlitPlaces at{int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(source + 1)), int32_t(c.arg(source + 2)), {}};
+        if (_era) {
+            const DeviceContext &to = deviceContext(c.arg(0));
+            const auto found = _deviceContexts.find(c.arg(source));
+            const DeviceContext *from = found == _deviceContexts.end() ? nullptr : &found->second;
+            at.x = EraGdi::toX(to, at.x);
+            at.y = EraGdi::toY(to, at.y);
+            if (from) {
+                at.fromX = EraGdi::toX(*from, at.fromX);
+                at.fromY = EraGdi::toY(*from, at.fromY);
+            }
+            at.options = _era->optionsFor(to, from);
+        }
+        return at;
+    };
     // BitBlt(dc, x, y, width, height, source dc, source x, source y, rop)
-    stdcall(g, "BitBlt", 9, [this, sourceOf](Cpu &c) {
+    stdcall(g, "BitBlt", 9, [this, sourceOf, placesFor](Cpu &c) {
         const DeviceContext &dc = deviceContext(c.arg(0));
         const uint32_t rop = c.arg(8);
         if (!dc.target)
-            return usesPattern(uint8_t(rop >> 16)) ? 0u : 1u;
+            return usesPattern(uint8_t(rop >> 16)) && !_era ? 0u : 1u;
         const int w = int32_t(c.arg(3));
         const int h = int32_t(c.arg(4));
-        if (!blit(c, *dc.target, int32_t(c.arg(1)), int32_t(c.arg(2)), w, h, sourceOf(c.arg(5)), int32_t(c.arg(6)),
-                  int32_t(c.arg(7)), w, h, rop))
+        const BlitPlaces at = placesFor(c, 5);
+        if (!blit(c, *dc.target, at.x, at.y, w, h, sourceOf(c.arg(5)), at.fromX, at.fromY, w, h, rop, at.options))
             return 0u;
         drawnOn(c.arg(0));
         return 1u;
     });
     // StretchBlt(dc, x, y, width, height, source dc, x, y, width, height, rop)
-    stdcall(g, "StretchBlt", 11, [this, sourceOf](Cpu &c) {
+    stdcall(g, "StretchBlt", 11, [this, sourceOf, placesFor](Cpu &c) {
         const DeviceContext &dc = deviceContext(c.arg(0));
         const uint32_t rop = c.arg(10);
         if (!dc.target)
-            return usesPattern(uint8_t(rop >> 16)) ? 0u : 1u;
-        if (!blit(c, *dc.target, int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(3)), int32_t(c.arg(4)),
-                  sourceOf(c.arg(5)), int32_t(c.arg(6)), int32_t(c.arg(7)), int32_t(c.arg(8)), int32_t(c.arg(9)), rop))
+            return usesPattern(uint8_t(rop >> 16)) && !_era ? 0u : 1u;
+        const BlitPlaces at = placesFor(c, 5);
+        if (!blit(c, *dc.target, at.x, at.y, int32_t(c.arg(3)), int32_t(c.arg(4)), sourceOf(c.arg(5)), at.fromX,
+                  at.fromY, int32_t(c.arg(8)), int32_t(c.arg(9)), rop, at.options))
             return 0u;
         drawnOn(c.arg(0));
         return 1u;
@@ -791,7 +929,7 @@ void Win32Process::addGdiStandIns() {
             return 0u;
         const DibHeader h = readDibHeader(c, info);
         const int height = std::abs(h.height);
-        if (!supportedDib(h) || !c.valid(pixels, uint32_t(strideOf(h.width, h.bits) * height)))
+        if (!supportedDib(h, _era != nullptr) || !c.valid(pixels, uint32_t(strideOf(h.width, h.bits) * height)))
             return 0u;
         const GdiBitmapObject source = makeBitmap(h.width, height, h.bits, h.height > 0, dibMasks(c, info, h),
                                                   dibColors(c, info, h, c.arg(11), c.arg(0)), pixels);
@@ -801,11 +939,19 @@ void Win32Process::addGdiStandIns() {
             sy = height - sy - sh;
         const DeviceContext &dc = deviceContext(c.arg(0));
         if (dc.target) {
-            if (!blit(c, *dc.target, int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(3)), int32_t(c.arg(4)),
-                      &source.bitmap, int32_t(c.arg(5)), sy, int32_t(c.arg(7)), sh, c.arg(12)))
+            BlitOptions options;
+            if (_era) {
+                options = _era->optionsFor(dc, nullptr);
+                if (c.arg(11) == kDibPalColors && dc.target->system)
+                    options.convert = _era->paletteSlots(c, dc, info, h);
+            }
+            const int x = _era ? EraGdi::toX(dc, int32_t(c.arg(1))) : int32_t(c.arg(1));
+            const int y = _era ? EraGdi::toY(dc, int32_t(c.arg(2))) : int32_t(c.arg(2));
+            if (!blit(c, *dc.target, x, y, int32_t(c.arg(3)), int32_t(c.arg(4)), &source.bitmap, int32_t(c.arg(5)), sy,
+                      int32_t(c.arg(7)), sh, c.arg(12), options))
                 return 0u;
             drawnOn(c.arg(0));
-        } else if (usesPattern(uint8_t(c.arg(12) >> 16))) {
+        } else if (!_era && usesPattern(uint8_t(c.arg(12) >> 16))) {
             return 0u;
         }
         return uint32_t(std::abs(sh));
@@ -847,7 +993,11 @@ void Win32Process::addGdiStandIns() {
     // of them on a desktop with a palette, none on one without.
     stdcall(g, "RealizePalette", 1, [this, paletteOf](Cpu &c) {
         const std::vector<uint32_t> *palette = paletteOf(c.arg(0));
-        return screenBits <= 8 && palette ? uint32_t(palette->size()) : 0u;
+        if (screenBits > 8 || !palette)
+            return 0u;
+        _systemPalette = *palette;
+        _realizedPalette = deviceContext(c.arg(0)).palette;
+        return uint32_t(palette->size());
     });
     // GetNearestPaletteIndex(palette, colour)
     stdcall(g, "GetNearestPaletteIndex", 2, [this](Cpu &c) {
@@ -867,7 +1017,68 @@ void Win32Process::addGdiStandIns() {
         for (uint32_t i = 0; i < c.arg(2) && c.arg(1) + i < entries.size(); ++i)
             if (entries[c.arg(1) + i] >> 24 & kPcReserved)
                 entries[c.arg(1) + i] = c.read32(c.arg(3) + 4 * i);
+        // One that's been realized changes on the screen at once.
+        if (c.arg(0) == _realizedPalette)
+            _systemPalette = entries;
         return 1u;
+    });
+    // GetPaletteEntries(palette, first, count, out), SetPaletteEntries of
+    // the same: the entries copied, or with no `out` how many it has. Those
+    // set are on the screen once the palette's realized again.
+    stdcall(g, "GetPaletteEntries", 4, [this](Cpu &c) {
+        const auto it = _palettes.find(c.arg(0));
+        if (it == _palettes.end())
+            return 0u;
+        if (!c.arg(3))
+            return uint32_t(it->second.size());
+        uint32_t n = 0;
+        for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < it->second.size() && c.valid(c.arg(3) + 4 * n, 4); ++n)
+            c.write32(c.arg(3) + 4 * n, it->second[c.arg(1) + n]);
+        return n;
+    });
+    stdcall(g, "SetPaletteEntries", 4, [this](Cpu &c) {
+        const auto it = _palettes.find(c.arg(0));
+        uint32_t n = 0;
+        if (it != _palettes.end())
+            for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < it->second.size() && c.valid(c.arg(3) + 4 * n, 4); ++n)
+                it->second[c.arg(1) + n] = c.read32(c.arg(3) + 4 * n);
+        return n;
+    });
+    // GetDIBColorTable(dc, first, count, RGBQUADs): SetDIBColorTable's reverse.
+    stdcall(g, "GetDIBColorTable", 4, [this](Cpu &c) {
+        const auto dc = _deviceContexts.find(c.arg(0));
+        const auto it = dc == _deviceContexts.end() ? _bitmaps.end() : _bitmaps.find(dc->second.bitmap);
+        if (it == _bitmaps.end() || !it->second.dibSection || !it->second.colors || it->second.bitmap.bits != 8)
+            return 0u;
+        const std::vector<uint32_t> &colors = *it->second.colors;
+        uint32_t n = 0;
+        for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < colors.size() && c.valid(c.arg(3) + 4 * n, 4); ++n) {
+            const uint32_t ref = colors[c.arg(1) + n];
+            c.write32(c.arg(3) + 4 * n, (ref >> 16 & 0xff) | (ref & 0xff00) | (ref & 0xff) << 16);
+        }
+        return n;
+    });
+    // CreatePatternBrush(bitmap); CreateDIBPatternBrushPt(packed DIB,
+    // usage), its colours only RGBQUADs (DIB_RGB_COLORS).
+    stdcall(g, "CreatePatternBrush", 1, [this](Cpu &c) {
+        const auto it = _bitmaps.find(c.arg(0));
+        return it == _bitmaps.end() ? 0u : patternBrush(it->second.bitmap);
+    });
+    stdcall(g, "CreateDIBPatternBrushPt", 2, [this, dibColors](Cpu &c) {
+        const uint32_t info = c.arg(0);
+        if (!c.valid(info, 40) || c.arg(1) != 0)
+            return 0u;
+        const DibHeader h = readDibHeader(c, info);
+        const int height = std::abs(h.height);
+        if (!supportedDib(h, false))
+            return 0u;
+        const std::vector<uint32_t> colors = dibColors(c, info, h, 0, 0);
+        const uint32_t masks = c.read32(info + 16) == kBiBitFields && h.size == 40 ? 12 : 0;
+        const uint32_t pixels = info + h.size + 4 * uint32_t(colors.size()) + masks;
+        if (!c.valid(pixels, uint32_t(strideOf(h.width, h.bits) * height)))
+            return 0u;
+        return patternBrush(
+            makeBitmap(h.width, height, h.bits, h.height > 0, dibMasks(c, info, h), colors, pixels).bitmap);
     });
     // SetDIBColorTable(dc, first, count, RGBQUADs): the colours of the
     // 8-bit DIB section selected into the context; the entries set.
@@ -947,7 +1158,10 @@ void Win32Process::addGdiStandIns() {
         const uint32_t dc = c.arg(0);
         switch (c.arg(5)) {
         case 0xf00021: { // PATCOPY
-            const auto color = brushColor(deviceContext(dc).brush, false);
+            const uint32_t brush = deviceContext(dc).brush;
+            if (const auto pattern = object<PatternBrush>(brush))
+                return fillRect(c, dc, left, top, r, b, std::nullopt, &*pattern) ? 1u : 0u;
+            const auto color = brushColor(brush, false);
             return !color || fillRect(c, dc, left, top, r, b, color) ? 1u : 0u;
         }
         case 0x5a0049: { // PATINVERT
@@ -971,10 +1185,11 @@ void Win32Process::addGdiStandIns() {
     stdcall("USER32.dll", "FillRect", 3, [this](Cpu &c) {
         const uint32_t rect = c.arg(1);
         const auto color = brushColor(c.arg(2), true);
-        if (!c.valid(rect, 16) || !color)
+        const auto pattern = object<PatternBrush>(c.arg(2));
+        if (!c.valid(rect, 16) || (!color && !pattern))
             return 0u;
         return fillRect(c, c.arg(0), int32_t(c.read32(rect)), int32_t(c.read32(rect + 4)), int32_t(c.read32(rect + 8)),
-                        int32_t(c.read32(rect + 12)), color)
+                        int32_t(c.read32(rect + 12)), color, pattern ? &*pattern : nullptr)
                    ? 1u
                    : 0u;
     });
@@ -1033,6 +1248,10 @@ void Win32Process::addGdiStandIns() {
             std::string face = font->second.face.substr(0, 31);
             face.resize(32, '\0');
             bytes.insert(bytes.end(), face.begin(), face.end());
+        } else if (const auto pattern = object<PatternBrush>(handle)) {
+            put32(pattern->style);
+            put32(pattern->color);
+            put32(0);
         } else if (isBrush(handle)) {
             const auto color = brushColor(handle, false);
             put32(color ? 0u : 1u); // BS_SOLID, BS_NULL
@@ -1053,53 +1272,6 @@ void Win32Process::addGdiStandIns() {
             return 0u;
         std::memcpy(c.memory().data() + out, bytes.data(), n);
         return n;
-    });
-
-    // MSVFW32's DrawDib: a DIB drawn as StretchDIBits draws it, with its
-    // own colour table (the palette DrawDibSetPalette gives isn't needed
-    // on a desktop of more than 256 colours, and is kept only). A width or
-    // height of -1 is the bitmap's. Only uncompressed DIBs: there's no
-    // codec to decompress others.
-    const char *v = "MSVFW32.dll";
-    struct DrawDib {
-        uint32_t palette = 0;
-    };
-    auto drawDibs = std::make_shared<std::map<uint32_t, DrawDib>>();
-    stdcall(v, "DrawDibOpen", 0, [this, drawDibs](Cpu &) {
-        const uint32_t handle = _nextGdiObject++;
-        (*drawDibs)[handle] = {};
-        return handle;
-    });
-    stdcall(v, "DrawDibClose", 1, [drawDibs](Cpu &c) { return drawDibs->erase(c.arg(0)) ? 1u : 0u; });
-    stdcall(v, "DrawDibSetPalette", 2, [drawDibs](Cpu &c) {
-        const auto it = drawDibs->find(c.arg(0));
-        if (it == drawDibs->end())
-            return 0u;
-        it->second.palette = c.arg(1);
-        return 1u;
-    });
-    // DrawDibDraw(hdd, dc, x, y, width, height, BITMAPINFOHEADER*, bits,
-    // source x, y, width, height, flags)
-    stdcall(v, "DrawDibDraw", 13, [this, drawDibs](Cpu &c) {
-        const uint32_t info = c.arg(6);
-        if (!drawDibs->count(c.arg(0)) || !c.valid(info, 40) || !c.arg(7))
-            return 0u;
-        if (c.read32(info + 16) != 0 && c.read32(info + 16) != 3) // BI_RGB, BI_BITFIELDS
-            return 0u;
-        const int32_t bitmapWidth = int32_t(c.read32(info + 4));
-        const int32_t bitmapHeight = std::abs(int32_t(c.read32(info + 8)));
-        auto orWhole = [](uint32_t v, int32_t whole) { return int32_t(v) == -1 ? uint32_t(whole) : v; };
-        const uint32_t sourceWidth = orWhole(c.arg(10), bitmapWidth);
-        const uint32_t sourceHeight = orWhole(c.arg(11), bitmapHeight);
-        const uint32_t width = orWhole(c.arg(4), int32_t(sourceWidth));
-        const uint32_t height = orWhole(c.arg(5), int32_t(sourceHeight));
-        uint32_t lines = 0;
-        if (Error e = c.call(standIn("GDI32.dll", "StretchDIBits"),
-                             {c.arg(1), c.arg(2), c.arg(3), width, height, c.arg(8), c.arg(9), sourceWidth,
-                              sourceHeight, c.arg(7), info, 0 /* DIB_RGB_COLORS */, 0xcc0020 /* SRCCOPY */},
-                             lines))
-            c.abort(e.message);
-        return lines ? 1u : 0u;
     });
 }
 

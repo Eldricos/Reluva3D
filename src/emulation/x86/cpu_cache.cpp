@@ -399,19 +399,19 @@ struct CachedOps {
     template<int R>
     RELUVA_FORCE_INLINE static void arith(Cpu &c, double &dst, double x, double y) {
         if constexpr (R == 0)
-            dst = c.fpuRound(x + y);
+            dst = c.fpuRound(x87Sum(x + y, x, y));
         else if constexpr (R == 1)
-            dst = c.fpuRound(x * y);
+            dst = c.fpuRound(x87Sum(x * y, x, y));
         else if constexpr (R == 2 || R == 3)
             c.fpuCompare(x, y, false, false);
         else if constexpr (R == 4)
-            dst = c.fpuRound(x - y);
+            dst = c.fpuRound(x87Sum(x - y, x, y));
         else if constexpr (R == 5)
-            dst = c.fpuRound(y - x);
+            dst = c.fpuRound(x87Sum(y - x, x, y));
         else if constexpr (R == 6)
-            dst = c.fpuRound(x / y);
+            dst = c.fpuRound(x87Sum(x / y, x, y));
         else
-            dst = c.fpuRound(y / x);
+            dst = c.fpuRound(x87Sum(y / x, x, y));
     }
     template<int R, bool Wide>
     static void fArithMem(Cpu &c, const Cached &e) { // D8 /r, DC /r

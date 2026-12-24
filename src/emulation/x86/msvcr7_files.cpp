@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <array>
 #include <cctype>
+#include <chrono>
 #include <cstdlib>
 #include <cstring>
 #include <ctime>
@@ -41,6 +42,19 @@ std::tm tmAt(const Cpu &c, uint32_t at) {
     for (uint32_t i = 0; i < 9; ++i)
         *fields[i] = int32_t(c.read32(at + 4 * i));
     return tm;
+}
+
+// mktime in UTC, a fixed date's zone (Win32Process::fixedDate): fields out
+// of their ranges carry over, and are put within them.
+std::time_t utcOf(const Win32Process &p, std::tm &tm) {
+    using namespace std::chrono;
+    const int years = tm.tm_mon >= 0 ? tm.tm_mon / 12 : -((11 - tm.tm_mon) / 12);
+    const auto first = year(1900 + tm.tm_year + years) / month(unsigned(tm.tm_mon - 12 * years) + 1) / 1;
+    const auto at =
+        sys_days(first) + days(tm.tm_mday - 1) + hours(tm.tm_hour) + minutes(tm.tm_min) + seconds(tm.tm_sec);
+    const std::time_t t = std::time_t(at.time_since_epoch().count());
+    tm = p.localTime(t);
+    return t;
 }
 
 // strftime, whose '#' flag of Visual C++'s is left out.
@@ -599,7 +613,7 @@ void Crt7::addTime() {
     std::tm greenwich = *std::gmtime(&now);
     greenwich.tm_isdst = 0;
     const uint32_t zone = s->alloc(4);
-    c.write32(zone, uint32_t(int32_t(std::difftime(std::mktime(&greenwich), now))));
+    c.write32(zone, p.fixedDate ? 0 : uint32_t(int32_t(std::difftime(std::mktime(&greenwich), now))));
     data("_timezone", zone);
     cdecl("__p__timezone", [zone](Cpu &) { return zone; });
     const uint32_t daylight = s->alloc(4);
@@ -607,8 +621,8 @@ void Crt7::addTime() {
     cdecl("__p__daylight", [daylight](Cpu &) { return daylight; });
     cdecl("_tzset", [](Cpu &) { return 0u; });
 
-    large("_time64", [](Cpu &cpu) {
-        const uint64_t t = uint64_t(std::time(nullptr));
+    large("_time64", [this](Cpu &cpu) {
+        const uint64_t t = uint64_t(p.date());
         if (cpu.arg(0)) {
             cpu.write32(cpu.arg(0), uint32_t(t));
             cpu.write32(cpu.arg(0) + 4, uint32_t(t >> 32));
@@ -618,10 +632,9 @@ void Crt7::addTime() {
     real("difftime", [](Cpu &cpu) { return double(int32_t(cpu.arg(0))) - double(int32_t(cpu.arg(1))); });
     const auto broken = [this](Cpu &cpu, bool wide, bool local) -> uint32_t {
         const std::time_t t = std::time_t(timeAt(cpu, cpu.arg(0), wide));
-        const std::tm *tm = t < 0 ? nullptr : local ? std::localtime(&t) : std::gmtime(&t);
-        if (!tm)
+        if (t < 0)
             return 0;
-        s->writeTm(s->tm, *tm);
+        s->writeTm(s->tm, local ? p.localTime(t) : *std::gmtime(&t));
         return s->tm;
     };
     cdecl("gmtime", [broken](Cpu &cpu) { return broken(cpu, false, false); });
@@ -629,7 +642,7 @@ void Crt7::addTime() {
     cdecl("_localtime64", [broken](Cpu &cpu) { return broken(cpu, true, true); });
     const auto make = [this](Cpu &cpu) {
         std::tm tm = tmAt(cpu, cpu.arg(0));
-        const std::time_t t = std::mktime(&tm);
+        const std::time_t t = p.fixedDate ? utcOf(p, tm) : std::mktime(&tm);
         if (t != -1)
             s->writeTm(cpu.arg(0), tm);
         return uint64_t(int64_t(t));
@@ -641,10 +654,9 @@ void Crt7::addTime() {
         return s->ctimeText;
     };
     cdecl("asctime", [written](Cpu &cpu) { return written(tmAt(cpu, cpu.arg(0))); });
-    cdecl("_ctime64", [written](Cpu &cpu) -> uint32_t {
+    cdecl("_ctime64", [this, written](Cpu &cpu) -> uint32_t {
         const std::time_t t = std::time_t(timeAt(cpu, cpu.arg(0), true));
-        const std::tm *tm = t < 0 ? nullptr : std::localtime(&t);
-        return tm ? written(*tm) : 0;
+        return t < 0 ? 0 : written(p.localTime(t));
     });
     cdecl("strftime", [this](Cpu &cpu) { // (to, size, format, tm)
         const std::string out = timeText(s->str(cpu.arg(2)), tmAt(cpu, cpu.arg(3)));
@@ -658,15 +670,16 @@ void Crt7::addTime() {
         return out.size() < cpu.arg(1) && writeWide(cpu, cpu.arg(0), out, cpu.arg(1)) ? uint32_t(out.size()) : 0u;
     });
     for (const auto &[name, format] : {std::pair{"_strdate", "%m/%d/%y"}, {"_strtime", "%H:%M:%S"}})
-        cdecl(name, [of = format](Cpu &cpu) {
-            const std::time_t t = std::time(nullptr);
-            cpu.writeString(cpu.arg(0), timeText(of, *std::localtime(&t)), 9);
+        cdecl(name, [this, of = format](Cpu &cpu) {
+            cpu.writeString(cpu.arg(0), timeText(of, p.localTime(p.date())), 9);
             return cpu.arg(0);
         });
     // struct _timeb: the time, milliseconds, minutes west, whether summer time.
-    const auto stamp = [zone](Cpu &cpu, uint32_t timeSize) {
+    const auto stamp = [this, zone](Cpu &cpu, uint32_t timeSize) {
         const auto since = std::chrono::system_clock::now().time_since_epoch();
-        const uint64_t ms = uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(since).count());
+        const uint64_t ms = p.fixedDate
+                                ? uint64_t(p.fixedDate) * 1000 + p.milliseconds()
+                                : uint64_t(std::chrono::duration_cast<std::chrono::milliseconds>(since).count());
         const uint32_t out = cpu.arg(0);
         cpu.write32(out, uint32_t(ms / 1000));
         if (timeSize == 8)

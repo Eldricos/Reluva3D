@@ -138,39 +138,6 @@ std::array<uint32_t, 8> blockAlphas(uint32_t a0, uint32_t a1) {
 
 } // namespace
 
-std::vector<uint32_t> decodeBlocks(uint32_t fourCC, const uint8_t *blocks, int width, int height) {
-    std::vector<uint32_t> out(size_t(width) * size_t(height));
-    const uint32_t kind = (fourCC >> 24) - '0'; // DXT's number
-    for (int by = 0; by < height; by += 4)
-        for (int bx = 0; bx < width; bx += 4) {
-            uint64_t alpha = 0;
-            if (kind != 1) {
-                std::memcpy(&alpha, blocks, 8);
-                blocks += 8;
-            }
-            uint16_t ends[2];
-            uint32_t chosen;
-            std::memcpy(ends, blocks, 4);
-            std::memcpy(&chosen, blocks + 4, 4);
-            blocks += 8;
-            const auto colors = blockColors(ends[0], ends[1], kind == 1);
-            const auto alphas = blockAlphas(uint32_t(alpha & 0xff), uint32_t(alpha >> 8 & 0xff));
-            for (int i = 0; i < 16; ++i) {
-                const int x = bx + i % 4;
-                const int y = by + i / 4;
-                if (x >= width || y >= height)
-                    continue;
-                uint32_t argb = colors[chosen >> (2 * i) & 3];
-                if (kind == 2 || kind == 3)
-                    argb = (argb & 0xffffff) | uint32_t(alpha >> (4 * i) & 15) * 17 << 24;
-                else if (kind != 1)
-                    argb = (argb & 0xffffff) | alphas[alpha >> (16 + 3 * i) & 7] << 24;
-                out[size_t(y) * size_t(width) + size_t(x)] = argb;
-            }
-        }
-    return out;
-}
-
 std::optional<uint32_t> Resource8::invoke(std::string_view m, DirectX::State &s, Cpu &c) {
     if (m == "GetDevice") {
         const std::shared_ptr<Device8> d = device.lock();
@@ -237,14 +204,7 @@ uint32_t levelsOf(const Surface &top) {
 // A D3DSURFACE_DESC.
 void writeDesc(Cpu &c, uint32_t p, const Surface &of) {
     const Resource8 &r = *of.resource;
-    const uint32_t v[8] = {r.format,
-                           1,
-                           r.usage,
-                           r.pool,
-                           uint32_t(of.d.pitch * of.d.rows()),
-                           0,
-                           uint32_t(of.d.width),
-                           uint32_t(of.d.height)};
+    const uint32_t v[8] = {r.format, 1, r.usage, r.pool, of.d.size(), 0, uint32_t(of.d.width), uint32_t(of.d.height)};
     for (uint32_t i = 0; i < 8; ++i)
         c.write32(p + 4 * i, v[i]);
 }
@@ -260,9 +220,7 @@ uint32_t lock(Cpu &c, Surface &of, uint32_t out, uint32_t rect) {
         if (r.left < 0 || r.top < 0 || r.right > of.d.width || r.bottom > of.d.height || r.left > r.right ||
             r.top > r.bottom)
             return kD3DErrInvalidCall;
-        const uint32_t block = of.d.format.blockBytes();
-        at += block ? uint32_t(r.top / 4 * of.d.pitch) + uint32_t(r.left / 4) * block
-                    : uint32_t(r.top * of.d.pitch) + uint32_t(r.left) * of.d.format.bytes();
+        at += of.d.format.offset(r.left, r.top, of.d.pitch);
     }
     if (of.resource->usage & (kUsageRenderTarget | kUsageDepthStencil))
         of.s->finishDrawsFor(&of, nullptr);

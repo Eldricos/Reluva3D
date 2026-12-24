@@ -8,12 +8,16 @@
 
 #include <cstddef>
 #include <memory>
+#include <vector>
 
 namespace reluva::audio {
+struct Environment;
 class OutputStream;
-}
+} // namespace reluva::audio
 
 namespace reluva::x86 {
+
+class SoundLines;
 
 /**
  * DirectSound (DSOUND.dll's DirectSoundCreate and DirectSoundEnumerateA,
@@ -34,9 +38,10 @@ public:
     /**
      * Provides DSOUND.dll's functions to `process`. Their stand-ins point
      * into this object, so it has to outlive the program's use of them;
-     * output() goes silent once it's gone.
+     * output() goes silent once it's gone. The card's wave volume is
+     * `lines`'s, or its own without.
      */
-    explicit DirectSound(Win32Process &process);
+    explicit DirectSound(Win32Process &process, std::shared_ptr<SoundLines> lines = nullptr);
     ~DirectSound();
 
     /**
@@ -58,6 +63,40 @@ public:
     std::shared_ptr<audio::OutputStream> output();
     /** How 3D buffers fall off with distance (Rolloff::kInverse unless set). */
     void setRolloff(Rolloff rolloff);
+    /**
+     * A card that mixes and places `buffers` of the program's buffers
+     * itself (none unless set), for programs that use 3D sound only on
+     * one. They are heard as the others are, and give the interfaces of
+     * the card's own property sets.
+     */
+    void offerHardware(uint32_t buffers);
+    /**
+     * A card with Aureal's A3D 1: its class makes a DirectSound object,
+     * which has A3D's interfaces too and is heard as any other.
+     */
+    void offerA3d();
+    /**
+     * What a program streaming into its buffers has kept up with, by blocks
+     * of 256 bytes: those played, those played again without having been
+     * written since, and of these the ones with something in them, and when
+     * (by the process's clock, the first thousand). 3D buffers aren't
+     * counted, as each holds a sound to be played again.
+     */
+    struct Freshness {
+        uint64_t blocks = 0;
+        uint64_t stale = 0;
+        uint64_t staleAudible = 0;
+        std::vector<uint64_t> staleAudibleMs;
+    };
+    /**
+     * Counts blocks' freshness from here on, and plays a streamed buffer's
+     * stale ones (one written past its size) as silence. A card plays them
+     * as they are, heard as a stutter when the program stalls.
+     */
+    void silenceStale();
+    Freshness freshness() const;
+    /** Where the listener is: what 3D buffers' sounds are reflected by (null, nothing). */
+    void setEnvironment(const audio::Environment *environment);
     /** Buffers made so far (duplicates too), and those playing now. */
     ///@{
     size_t buffersMade() const;

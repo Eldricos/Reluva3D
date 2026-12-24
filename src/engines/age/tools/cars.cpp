@@ -145,7 +145,7 @@ int cmdCars(int argc, char **argv) {
         r.power = setup.mass > 0 ? setup.maxHorsePower / setup.mass : 0;
         runs.push_back(r);
     }
-    std::sort(runs.begin(), runs.end(), [](const Run &a, const Run &b) { return a.car < b.car; });
+    std::stable_sort(runs.begin(), runs.end(), [](const Run &a, const Run &b) { return a.car < b.car; });
     std::printf("%-12s %5s %5s %6s %6s %6s %6s %6s %6s\n", "car", "hp", "top", "hp/kg", "0-60", "0-100", "1/4mi", "mph",
                 "60-0m");
     std::vector<float> topBar;

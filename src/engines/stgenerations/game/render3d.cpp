@@ -7,6 +7,7 @@
 #include <climits>
 #include <cmath>
 
+#include "common/maths.h"
 #include "common/serializer.h"
 
 namespace reluva::stgenerations {
@@ -224,8 +225,8 @@ void LevelRenderer::unproject(const Camera &camera, int w, int h, double x, doub
     double focal = w / 2.0;
     double right = (x - (w - 1) / 2.0) * depth / focal;
     double up = ((h - 1) / 2.0 + camera.pitch * focal - y) * depth / focal;
-    double c = std::cos(camera.yaw);
-    double s = std::sin(camera.yaw);
+    double c = maths::cos(camera.yaw);
+    double s = maths::sin(camera.yaw);
     // The inverse of toCamera: ahead is (c, s), right is (s, -c).
     worldX = camera.x + c * depth + s * right;
     worldY = camera.y + s * depth - c * right;
@@ -233,8 +234,8 @@ void LevelRenderer::unproject(const Camera &camera, int w, int h, double x, doub
 }
 
 void LevelRenderer::render(const Camera &camera, Canvas &dst, uint32_t time) {
-    _cos = std::cos(camera.yaw);
-    _sin = std::sin(camera.yaw);
+    _cos = maths::cos(camera.yaw);
+    _sin = maths::sin(camera.yaw);
     _camX = camera.x;
     _camY = camera.y;
     _camZ = camera.z;
@@ -324,8 +325,8 @@ void LevelRenderer::drawFlats(Canvas &dst, uint32_t time) {
         double s = 0;
         if (flat.rotation) {
             double angle = flat.rotation * 2 * kPi / 65536.0;
-            c = std::cos(angle);
-            s = std::sin(angle);
+            c = maths::cos(angle);
+            s = maths::sin(angle);
         }
 
         // Texture coordinates are in 128ths of the texture, whatever its size.

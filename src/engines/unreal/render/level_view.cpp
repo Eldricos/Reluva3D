@@ -10,6 +10,7 @@
 
 #include "common/developer.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/class_defaults.h"
 #include "engines/unreal/game/native_bindings.h"
@@ -836,8 +837,8 @@ bool LevelView::watchActor(const std::string &name) {
                         look.location[2] + back * 0.3f};
         _pos = toWorld(eye);
         const gfx::Vec3 d{look.location[0] - eye[0], -(look.location[1] - eye[1]), look.location[2] - eye[2]};
-        _yaw = std::atan2(d[1], d[0]);
-        _pitch = std::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
+        _yaw = maths::atan2(d[1], d[0]);
+        _pitch = maths::atan2(d[2], std::sqrt(d[0] * d[0] + d[1] * d[1]));
         _freeCam = true;
         return true;
     }
@@ -1778,8 +1779,9 @@ void LevelView::update(uint64_t nowMs) {
     if (!_play || _freeCam) { // flying: not playing, or playing with the camera let loose (V)
         if (!_play)
             _fov = 90; // Unreal's default field of view, across
-        const gfx::Vec3 f{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
-        const gfx::Vec3 r{std::sin(_yaw), -std::cos(_yaw), 0};
+        const gfx::Vec3 f{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                          maths::sin(_pitch)};
+        const gfx::Vec3 r{maths::sin(_yaw), -maths::cos(_yaw), 0};
         const float step = kSpeed * (_held[kFast] ? 3.0f : 1.0f) * dt;
         for (size_t k = 0; k < 3; ++k) {
             _pos[k] += f[k] * step * float(_held[kForward] - _held[kBack]);
@@ -1787,11 +1789,12 @@ void LevelView::update(uint64_t nowMs) {
         }
         _pos[2] += step * float(_held[kUp] - _held[kDown]);
     }
-    const gfx::Vec3 forward{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
-    const gfx::Vec3 right{std::sin(_yaw), -std::cos(_yaw), 0};
+    const gfx::Vec3 forward{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                            maths::sin(_pitch)};
+    const gfx::Vec3 right{maths::sin(_yaw), -maths::cos(_yaw), 0};
 
     const float aspect = float(kFrameW) / float(kFrameH);
-    const float fovY = 2 * std::atan(std::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360) / aspect);
+    const float fovY = 2 * maths::atan(maths::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360) / aspect);
     gfx::Mat4 viewProj =
         gfx::multiply(gfx::perspective(fovY, aspect, 4, 65536), gfx::lookAlong(_pos, forward, {0, 0, 1}));
     // Movers between keyframes, at their own pace.
@@ -1923,7 +1926,7 @@ void LevelView::drawGameHud() {
             const gfx::Vec3 up = toWorld(axes[2]);
             const gfx::Vec3 side{-toWorld(axes[1])[0], -toWorld(axes[1])[1], -toWorld(axes[1])[2]};
             const float aspect = float(v.width) / float(std::max(1, v.height));
-            const float fovY = 2 * std::atan(std::tan(std::clamp(v.fov, 1.0f, 170.0f) * kPi / 360) / aspect);
+            const float fovY = 2 * maths::atan(maths::tan(std::clamp(v.fov, 1.0f, 170.0f) * kPi / 360) / aspect);
             _renderer->setViewport(v.x, v.y, v.width, v.height);
             _renderer->setView(gfx::multiply(gfx::perspective(fovY, aspect, 1, 65536), gfx::lookAlong(eye, ahead, up)),
                                eye);
@@ -2499,7 +2502,7 @@ void LevelView::drawVolumes(const gfx::Vec3 &eye) {
         const float dz = l->position[2] - e[2];
         near.push_back({std::sqrt(dx * dx + dy * dy + dz * dz) - l->volumeRadius, l});
     }
-    std::sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    std::stable_sort(near.begin(), near.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
     std::vector<gfx::DynamicLight> lights;
     for (size_t i = 0; i < near.size() && i < size_t(gfx::kMaxDynamicLights); ++i) {
         const LightSource &l = *near[i].second;
@@ -2574,8 +2577,8 @@ void LevelView::gatherDynamicLights(const gfx::Vec3 &eye) {
         return dx * dx + dy * dy + dz * dz;
     };
     if (_dynamic.size() > size_t(gfx::kMaxDynamicLights)) {
-        std::partial_sort(_dynamic.begin(), _dynamic.begin() + gfx::kMaxDynamicLights, _dynamic.end(),
-                          [&](const LightSource &a, const LightSource &b) { return dist2(a) < dist2(b); });
+        std::stable_sort(_dynamic.begin(), _dynamic.end(),
+                         [&](const LightSource &a, const LightSource &b) { return dist2(a) < dist2(b); });
         _dynamic.resize(size_t(gfx::kMaxDynamicLights));
     }
     std::vector<gfx::DynamicLight> lights;
@@ -2819,8 +2822,8 @@ std::array<float, 2> LevelView::surfacePan(const Batch &b) const {
     if (b.polyFlags & polyflag::kAutoVPan)
         out[1] = pan(speed[1]);
     if (b.polyFlags & polyflag::kWavy) {
-        out[0] += 4 * std::cos(2.3f * t) + 8 * std::sin(t);
-        out[1] += 4 * std::sin(2.3f * t) + 8 * std::cos(t);
+        out[0] += 4 * maths::cos(2.3f * t) + 8 * maths::sin(t);
+        out[1] += 4 * maths::sin(2.3f * t) + 8 * maths::cos(t);
     }
     return out;
 }
@@ -3237,7 +3240,7 @@ void LevelView::actorLights(const Vec3f &at, const LevelPlay::Look &look, MeshLi
     const Vec3f zoneAmbient =
         zone >= 0 && size_t(zone) < _lights.zoneActorAmbient.size() ? _lights.zoneActorAmbient[size_t(zone)] : Vec3f{};
     const float glow =
-        look.ambientGlow == 255 ? 0.25f + 0.2f * std::sin(8 * _lightTime) : float(look.ambientGlow) / 255;
+        look.ambientGlow == 255 ? 0.25f + 0.2f * maths::sin(8 * _lightTime) : float(look.ambientGlow) / 255;
     // bUnlit: no lights, half of them all round instead (1.4 x ScaleGlow
     // x 0.5).
     const float unlit = look.unlit ? 0.7f * look.scaleGlow : 0;
@@ -3516,8 +3519,8 @@ void LevelView::updatePlay(float dt) {
     // past straight up when it's ahead of the player (CTVE_Camera), which
     // taken as yaw and pitch alone looks straight down.
     const Vec3f f = rotationAxes(_view.rotation)[0];
-    _yaw = std::atan2(-f[1], f[0]); // negated with Y
-    _pitch = std::clamp(std::asin(std::clamp(f[2], -1.0f, 1.0f)), -1.55f, 1.55f);
+    _yaw = maths::atan2(-f[1], f[0]); // negated with Y
+    _pitch = std::clamp(maths::asin(std::clamp(f[2], -1.0f, 1.0f)), -1.55f, 1.55f);
     _fov = _view.fov;
 }
 
@@ -3593,7 +3596,7 @@ void LevelView::drawScreenFlash(const gfx::Vec3 &forward, const gfx::Vec3 &right
     const gfx::Vec3 up{right[1] * forward[2] - right[2] * forward[1], right[2] * forward[0] - right[0] * forward[2],
                        right[0] * forward[1] - right[1] * forward[0]};
     const float d = 16;
-    const float size = 2 * d * std::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360) * 1.5f;
+    const float size = 2 * d * maths::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360) * 1.5f;
     gfx::DrawCall call;
     call.mesh = _spriteQuad;
     call.indexCount = 6;
@@ -3640,7 +3643,7 @@ void LevelView::drawScreenFlash(const gfx::Vec3 &forward, const gfx::Vec3 &right
 void LevelView::addCoronas(std::vector<SpriteDraw> &sprites, const gfx::Vec3 &forward, float dt) {
     _play->coronas(_coronaScratch);
     const Vec3f eye{_pos[0], -_pos[1], _pos[2]};
-    const float tanHalf = std::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360);
+    const float tanHalf = maths::tan(std::clamp(_fov, 1.0f, 170.0f) * kPi / 360);
     // The level's lights reaching the camera's leaf.
     std::set<int32_t> permeating;
     if (const int leaf = _zones.leafAt(eye);
@@ -3757,7 +3760,8 @@ void LevelView::drawShadow(VmObject *a, const Vec3f &at) {
     if ((hit[0] - eye[0]) * normal[0] + (hit[1] - eye[1]) * normal[1] + (hit[2] - eye[2]) * normal[2] > 0)
         return;
     // Fainter far off: 900 / its depth in the view, at most 3.5.
-    const gfx::Vec3 forward{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
+    const gfx::Vec3 forward{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                            maths::sin(_pitch)};
     const gfx::Vec3 hw = toWorld(Vec3f{hit[0], hit[1], hit[2]});
     const float depth =
         (hw[0] - _pos[0]) * forward[0] + (hw[1] - _pos[1]) * forward[1] + (hw[2] - _pos[2]) * forward[2];

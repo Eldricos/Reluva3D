@@ -402,6 +402,12 @@ public:
                                                   {kRxAxis, "X Rotation"},
                                                   {kRyAxis, "Y Rotation"}};
         std::vector<Item> list;
+        if (pad < 0 && !mouse) {
+            for (int k = 0; k < 256; ++k)
+                list.push_back({Object::Kind::kKey, k, kKey, uint32_t(k), kTypePushButton | uint32_t(k) << 8,
+                                "Key " + std::to_string(k)});
+            return list;
+        }
         const uint32_t axisType = pad >= 0 ? kTypeAbsoluteAxis : kTypeRelativeAxis;
         for (int a = 0; a < (pad >= 0 ? kPadAxes : 3); ++a) {
             const Axis &axis = pad >= 0 ? kStickAxes[a] : kMouseAxes[a];
@@ -675,8 +681,74 @@ public:
         return kOk;
     }
 
+    // EnumObjects(callback(DIDEVICEOBJECTINSTANCE*, context), context, flags)
+    uint32_t enumObjects(Cpu &c, bool wide) const {
+        const uint32_t callback = c.arg(1);
+        const uint32_t context = c.arg(2);
+        const uint32_t flags = c.arg(3);
+        if (!callback)
+            return kErrInvalidParam;
+        const uint32_t size = objectSize(~0u, wide);
+        const uint32_t desc = s->process.memory().alloc(size);
+        if (!desc)
+            return kEOutOfMemory;
+        for (const Item &i : items()) {
+            if (!asked(i.type, flags))
+                continue;
+            c.write32(desc, size);
+            writeObject(c, desc, i, wide);
+            uint32_t keepGoing = 0;
+            if (Error e = c.call(callback, {desc, context}, keepGoing))
+                break;
+            if (!keepGoing) // DIENUM_STOP
+                break;
+        }
+        s->process.memory().free(desc);
+        return kOk;
+    }
+    // GetObjectInfo(DIDEVICEOBJECTINSTANCE*, object, how it's named)
+    uint32_t objectInfo(Cpu &c, bool wide) const {
+        const uint32_t p = c.arg(1);
+        const uint32_t how = c.arg(3);
+        if (!c.valid(p, 4) || c.read32(p) != objectSize(c.read32(p), wide) || !c.valid(p, c.read32(p)) ||
+            (how != kByOffset && how != kById))
+            return kErrInvalidParam;
+        const std::optional<Item> i = item(c.arg(2), how);
+        if (!i)
+            return kErrNotFound;
+        writeObject(c, p, *i, wide);
+        return kOk;
+    }
+    // No device gives forces: no effects to list or make, and no state
+    // of theirs.
+    static std::optional<uint32_t> forces(std::string_view m, Cpu &c) {
+        if (m == "CreateEffect") { // (effect, DIEFFECT*, out, outer)
+            if (c.valid(c.arg(3), 4))
+                c.write32(c.arg(3), 0);
+            return kErrDeviceNotReg;
+        }
+        if (m == "GetEffectInfo")
+            return kErrDeviceNotReg;
+        if (m == "EnumEffects" || m == "EnumCreatedEffectObjects")
+            return kOk;
+        if (m == "SendDeviceData" && c.valid(c.arg(3), 4))
+            c.write32(c.arg(3), 0); // none of it sent
+        if (m == "GetForceFeedbackState" || m == "SendForceFeedbackCommand" || m == "Escape" || m == "SendDeviceData" ||
+            m == "EnumEffectsInFile" || m == "WriteEffectToFile")
+            return kErrUnsupported;
+        return std::nullopt;
+    }
+
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override {
         const std::string_view m = iface.methods[size_t(index)].name;
+        if (m == "EnumObjects")
+            return enumObjects(c, &iface == &s->device8W);
+        if (m == "GetObjectInfo")
+            return objectInfo(c, &iface == &s->device8W);
+        if (m == "RunControlPanel")
+            return kOk; // none is shown
+        if (std::optional<uint32_t> r = forces(m, c))
+            return r;
         if (m == "SetDataFormat")
             return setFormat(c, c.arg(1));
         if (m == "SetCooperativeLevel") { // (window, flags)
@@ -703,6 +775,8 @@ public:
         if (m == "GetCapabilities") {             // DIDEVCAPS: size, flags, type, axes, buttons, POVs
             const uint32_t p = c.arg(1);
             const uint32_t size = std::min<uint32_t>(c.read32(p), 44);
+            if (size < 24 || !c.valid(p, size))
+                return kErrInvalidParam;
             std::memset(c.memory().data() + p + 4, 0, size - 4);
             c.write32(p + 4, 1); // DIDC_ATTACHED
             c.write32(p + 8, deviceType());
@@ -723,43 +797,6 @@ public:
             if (!c.valid(p, 4) || !c.valid(p, instanceSize(c.read32(p), wide)))
                 return kErrInvalidParam;
             writeInstance(c, p, wide);
-            return kOk;
-        }
-        // EnumObjects(callback(DIDEVICEOBJECTINSTANCE*, context), context,
-        // flags) and GetObjectInfo(out, object, how). Not the keyboard's:
-        // its keys' names, all a program would ask for, aren't known here.
-        if (m == "EnumObjects" && (mouse || pad >= 0)) {
-            const bool wide = &iface == &s->device8W;
-            const uint32_t callback = c.arg(1);
-            const uint32_t context = c.arg(2);
-            const uint32_t flags = c.arg(3);
-            const uint32_t size = objectSize(~0u, wide);
-            const uint32_t desc = s->process.memory().alloc(size);
-            if (!desc)
-                return kEOutOfMemory;
-            for (const Item &i : items()) {
-                if (!asked(i.type, flags))
-                    continue;
-                c.write32(desc, size);
-                writeObject(c, desc, i, wide);
-                uint32_t keepGoing = 0;
-                if (Error e = c.call(callback, {desc, context}, keepGoing))
-                    break;
-                if (!keepGoing) // DIENUM_STOP
-                    break;
-            }
-            s->process.memory().free(desc);
-            return kOk;
-        }
-        if (m == "GetObjectInfo" && (mouse || pad >= 0)) {
-            const bool wide = &iface == &s->device8W;
-            const uint32_t p = c.arg(1);
-            if (!c.valid(p, 4) || !c.valid(p, objectSize(c.read32(p), wide)))
-                return kErrInvalidParam;
-            const std::optional<Item> i = item(c.arg(2), c.arg(3));
-            if (!i)
-                return kErrNotFound;
-            writeObject(c, p, *i, wide);
             return kOk;
         }
         // GetDeviceState(size, data): the objects' state at their offsets;
@@ -990,6 +1027,8 @@ public:
                 return s->pad(pad).connected ? kOk : kNotAttached;
             return guid == kSysMouse || guid == kSysKeyboard ? kOk : kErrNotFound;
         }
+        if (m == "FindDevice") // (class, name, out): a plug and play device's name, and there are none
+            return kErrDeviceNotReg;
         if (m == "Initialize" || m == "RunControlPanel")
             return kOk;
         return std::nullopt;

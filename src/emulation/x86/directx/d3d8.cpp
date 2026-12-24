@@ -142,16 +142,12 @@ std::optional<uint32_t> verticesOf(uint32_t primitive, uint32_t count) {
 
 // A copy with no conversion, in whole blocks if the format has them.
 void copySame(const Surface &from, const Rect &r, Surface &to, int x, int y) {
-    const uint32_t block = from.d.format.blockBytes();
-    const int side = block ? 4 : 1;
-    const uint32_t unit = block ? block : from.d.format.bytes();
-    const size_t bytes = size_t((r.width() + side - 1) / side) * unit;
+    const PixelFormat &f = from.d.format;
     uint8_t *mem = from.s->cpu.memory().data();
-    for (int row = 0; row < (r.height() + side - 1) / side; ++row)
-        std::memmove(mem + to.d.memory + uint32_t((y / side + row) * to.d.pitch) + uint32_t(x / side) * unit,
-                     mem + from.d.memory + uint32_t((r.top / side + row) * from.d.pitch) +
-                         uint32_t(r.left / side) * unit,
-                     bytes);
+    for (int row = 0; row < f.rows(r.height()); ++row)
+        std::memmove(mem + to.d.memory + f.offset(x, y, to.d.pitch) + uint32_t(row * to.d.pitch),
+                     mem + from.d.memory + f.offset(r.left, r.top, from.d.pitch) + uint32_t(row * from.d.pitch),
+                     f.rowBytes(r.width()));
 }
 
 const Surface *nextLevel(const Surface *at) {
@@ -477,7 +473,7 @@ uint32_t Device8::createTexture(Cpu &c, bool cube) {
     levels = levels ? levels : most;
     if (!f || isDepth(*f) || !width || !height || std::max(width, height) > kMaxTexture || levels > most ||
         (usage & kUsageDepthStencil) || ((usage & kUsageRenderTarget) && (!isTarget(format) || pool != kPoolDefault)) ||
-        (f->blockBytes() && ((width | height) & 3)))
+        (f->compressed() && ((width | height) & 3)))
         return kD3DErrInvalidCall;
     const std::shared_ptr<Surface> top = makeLevels(width, height, levels, usage, format, pool);
     if (!top)
