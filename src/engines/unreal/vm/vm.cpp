@@ -15,6 +15,8 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <memory>
+#include <utility>
 
 namespace reluva::unreal {
 
@@ -23,30 +25,40 @@ namespace {
 // Field lists let go of, kept for the next struct value (most are a
 // vector's or rotator's three); at most so many.
 constexpr size_t kKeptFieldLists = 4096;
-std::vector<std::vector<Value> *> &keptFieldLists() {
-    thread_local std::vector<std::vector<Value> *> lists;
-    return lists;
+// Whether the thread's kept lists are gone: what's let go of after them isn't kept.
+bool &keptFieldListsOver() {
+    thread_local bool over = false;
+    return over;
+}
+struct KeptFieldLists {
+    std::vector<std::unique_ptr<std::vector<Value>>> lists;
+    ~KeptFieldLists() { keptFieldListsOver() = true; }
+};
+KeptFieldLists &keptFieldLists() {
+    thread_local KeptFieldLists kept;
+    return kept;
 }
 
 } // namespace
 
 std::vector<Value> *Fields::take() {
-    std::vector<std::vector<Value> *> &kept = keptFieldLists();
-    if (kept.empty())
+    if (keptFieldListsOver())
         return new std::vector<Value>();
-    std::vector<Value> *v = kept.back();
-    kept.pop_back();
+    auto &lists = keptFieldLists().lists;
+    if (lists.empty())
+        return new std::vector<Value>();
+    std::vector<Value> *v = lists.back().release();
+    lists.pop_back();
     return v;
 }
 
 void Fields::release() {
     _v->clear();
-    std::vector<std::vector<Value> *> &kept = keptFieldLists();
-    if (kept.size() < kKeptFieldLists && _v->capacity() <= 16)
-        kept.push_back(_v);
-    else
-        delete _v;
-    _v = nullptr;
+    std::unique_ptr<std::vector<Value>> list(std::exchange(_v, nullptr));
+    if (keptFieldListsOver() || list->capacity() > 16)
+        return;
+    if (auto &lists = keptFieldLists().lists; lists.size() < kKeptFieldLists)
+        lists.push_back(std::move(list));
 }
 
 namespace {
