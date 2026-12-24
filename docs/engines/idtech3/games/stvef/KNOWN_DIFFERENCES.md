@@ -113,7 +113,7 @@ confirmed are in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **The game's code runs in an x86 interpreter,** not natively:
   - the processor reports itself as a Pentium, and Windows as XP;
   - a null pointer is caught;
-  - Windows' structured exceptions end the run;
+  - a fault of its own ends the run, even where it would handle it;
   - there's no MMX or SSE, which the game doesn't use.
 
   See [x86.md](../../../../common/x86/README.md).

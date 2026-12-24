@@ -40,6 +40,11 @@ uint32_t ComHost::pointer(const std::shared_ptr<ComObject> &object, const ComInt
     return p;
 }
 
+uint32_t ComHost::hand(const std::shared_ptr<ComObject> &object, const ComInterface &iface) {
+    object->refs = _byObject.count(object.get()) ? object->refs + 1 : 1;
+    return pointer(object, iface);
+}
+
 ComObject *ComHost::object(uint32_t pointer) const {
     auto it = _pointers.find(pointer);
     return it == _pointers.end() ? nullptr : it->second.object.get();

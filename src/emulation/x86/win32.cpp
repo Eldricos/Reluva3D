@@ -429,6 +429,10 @@ uint32_t Win32Process::provide(const std::string &dll, const std::string &functi
     return _provided[key] = _cpu.addNative(dll + "!" + function, std::move(fn));
 }
 
+void Win32Process::provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn) {
+    _whenImported[dllKey(dll) + "!" + function] = std::move(fn);
+}
+
 void Win32Process::setCommandLine(const std::string &line) {
     uint32_t size = _arena->size(_commandLine);
     if (line.size() + 1 > size) {
@@ -507,6 +511,8 @@ uint32_t Win32Process::bind(const std::string &dll, const std::string &function,
         for (const PeImage::Export &e : m->image.exports)
             if ((function.empty() ? e.ordinal == ordinal : e.name == function) && e.forwarder.empty())
                 return m->base + e.rva;
+    if (auto it = _whenImported.find(key); it != _whenImported.end())
+        return provide(dll, name, it->second);
     _missing.push_back(dll + "!" + name);
     const std::string message = "call to " + dll + "!" + name + ", which isn't stood in for";
     const uint32_t address = _cpu.addNative(dll + "!" + name, [message](Cpu &c) {
@@ -961,7 +967,21 @@ void Win32Process::addStandIns() {
         _exceptionFilter = c.arg(0);
         return old;
     });
-    stdcall(k, "UnhandledExceptionFilter", 1, [](Cpu &) { return 1u; }); // EXCEPTION_EXECUTE_HANDLER
+    // Called by a C runtime's start-up for what the program didn't handle:
+    // the program's own filter may say to go on, else it's the end.
+    stdcall(k, "UnhandledExceptionFilter", 1, [this](Cpu &c) {
+        constexpr uint32_t kGoOn = 0xffffffffu; // EXCEPTION_CONTINUE_EXECUTION
+        const uint32_t pointers = c.arg(0);
+        const uint32_t record = c.read32(pointers);
+        Exception e{c.read32(record), c.read32(record + 4), {}};
+        for (uint32_t i = 0; i < std::min(c.read32(record + 16), 15u); ++i)
+            e.parameters.push_back(c.read32(record + 20 + 4 * i));
+        uint32_t answer = 0;
+        if (_exceptionFilter && !c.call(_exceptionFilter, {pointers}, answer) && answer == kGoOn)
+            return kGoOn;
+        c.abort(describeException(e) + ", which it doesn't handle");
+        return 1u; // EXCEPTION_EXECUTE_HANDLER
+    });
     stdcall(k, "SetConsoleCtrlHandler", 2, [](Cpu &) { return 1u; });
     stdcall(k, "ExitProcess", 1, [this](Cpu &c) {
         exited = c.arg(0);
@@ -973,15 +993,19 @@ void Win32Process::addStandIns() {
         c.abort("the program ended the process (exit code " + std::to_string(c.arg(1)) + ")");
         return 0u;
     });
-    stdcall(k, "RaiseException", 4, [](Cpu &c) {
-        char buf[16];
-        std::snprintf(buf, sizeof buf, "0x%08x", c.arg(0));
-        c.abort(std::string("the program raised exception ") + buf);
-        return 0u;
+    provide(k, "RaiseException", [this](Cpu &c) { // (code, flags, how many parameters, them)
+        Exception e{c.arg(0), c.arg(1) & 1, {}};
+        for (uint32_t i = 0; c.arg(3) && i < std::min(c.arg(2), 15u); ++i)
+            e.parameters.push_back(c.read32(c.arg(3) + 4 * i));
+        return raiseFromNative(e, 16);
     });
-    stdcall(k, "RtlUnwind", 4, [](Cpu &c) {
-        c.abort("exception unwinding (RtlUnwind) isn't stood in for");
-        return 0u;
+    stdcall(k, "RtlUnwind", 4, [this](Cpu &c) { // (frame, unused, record, result)
+        const uint32_t frame = c.arg(0);
+        const uint32_t result = c.arg(3);
+        unwindTo(frame, c.arg(2));
+        if (frame)
+            c.leaveTo(frame);
+        return result;
     });
     stdcall(k, "OutputDebugStringA", 1, [say](Cpu &c) {
         say(c.string(c.arg(0)));

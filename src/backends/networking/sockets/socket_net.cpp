@@ -312,6 +312,7 @@ public:
         SocketHandle s;
         if (!find(n, s)) {
             r.failed = true;
+            r.why = kInvalid;
             return r;
         }
         fd_set read;
@@ -338,6 +339,9 @@ public:
             pendingError) {
             r.failed = true;
             r.write = false;
+            r.why = result(pendingError);
+        } else if (r.failed) {
+            r.why = kFailed;
         }
         return r;
     }
@@ -409,7 +413,16 @@ private:
     // The last call's error, as a Result.
     static Result error() {
 #ifdef _WIN32
-        switch (WSAGetLastError()) {
+        return result(WSAGetLastError());
+#else
+        return result(errno);
+#endif
+    }
+
+    // One of the system's error numbers, as a Result.
+    static Result result(int code) {
+#ifdef _WIN32
+        switch (code) {
         case WSAEWOULDBLOCK:
             return kWouldBlock;
         case WSAEINPROGRESS:
@@ -430,6 +443,8 @@ private:
         case WSAENETUNREACH:
         case WSAEHOSTUNREACH:
             return kUnreachable;
+        case WSAETIMEDOUT:
+            return kTimedOut;
         case WSAEINVAL:
         case WSAENOTSOCK:
         case WSAEISCONN:
@@ -438,7 +453,7 @@ private:
             return kFailed;
         }
 #else
-        switch (errno) {
+        switch (code) {
         case EAGAIN:
 #if EWOULDBLOCK != EAGAIN
         case EWOULDBLOCK:
@@ -462,6 +477,8 @@ private:
         case ENETUNREACH:
         case EHOSTUNREACH:
             return kUnreachable;
+        case ETIMEDOUT:
+            return kTimedOut;
         case EINVAL:
         case ENOTSOCK:
         case EISCONN:

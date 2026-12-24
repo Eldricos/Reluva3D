@@ -143,6 +143,7 @@ void testSameEverywhere() {
     one("asin", [](auto x) { return maths::asin(x); }, 0x6f0a93d222ff6e66, 0x5006727e385c7cf3);
     one("atan", [](auto x) { return maths::atan(x); }, 0x13729c4b1c7434c7, 0x14cfc9ac990c83b3);
     one("cos", [](auto x) { return maths::cos(x); }, 0x8770e1c8dbc36c4f, 0x3d950892b5ef93d6);
+    one("cosh", [](auto x) { return maths::cosh(x); }, 0x2cc3755735f2e336, 0x70faaa285269f938);
     one("exp", [](auto x) { return maths::exp(x); }, 0x52c30b4131fa90e4, 0xf69eae40da60eee0);
     one("exp2", [](auto x) { return maths::exp2(x); }, 0x17b7800f43b55eea, 0xe6aae34277a16054);
     one("log", [](auto x) { return maths::log(x); }, 0xd97fee74e6cecbcf, 0xe0550832435a1ad0);
@@ -150,7 +151,9 @@ void testSameEverywhere() {
     one("log1p", [](auto x) { return maths::log1p(x); }, 0x38deb00bba7dc6ea, 0x2bd2137131e01fd8);
     one("log2", [](auto x) { return maths::log2(x); }, 0x745e9d59fae931b1, 0x92a48f243e63e7d5);
     one("sin", [](auto x) { return maths::sin(x); }, 0xc71402a867a12cff, 0x4a278eda37bed719);
+    one("sinh", [](auto x) { return maths::sinh(x); }, 0xc8fdc3b630cc3093, 0xef12d2ccf837d453);
     one("tan", [](auto x) { return maths::tan(x); }, 0x8eaecd43e6bc25fa, 0x38f74929f5f2e890);
+    one("tanh", [](auto x) { return maths::tanh(x); }, 0x2dcea24a28579f3f, 0x421649bb86893aec);
     two("atan2", [](auto x, auto y) { return maths::atan2(x, y); }, 0x29875a7f3aeedab0, 0x88d91c8951a581a3);
     two("hypot", [](auto x, auto y) { return maths::hypot(x, y); }, 0x2aa5fa4ed4fdfb02, 0x544b178fa5d59fb6);
     two("pow", [](auto x, auto y) { return maths::pow(x, y); }, 0x2a5ff63eeef16149, 0x85b13fb8dbe69ccf);
@@ -200,6 +203,7 @@ void testAccuracy() {
         both([](auto x) { return maths::asin(x); }, [](double x) { return std::asin(x); }, unit);
         both([](auto x) { return maths::atan(x); }, [](double x) { return std::atan(x); }, any);
         both([](auto x) { return maths::cos(x); }, [](double x) { return std::cos(x); }, any);
+        both([](auto x) { return maths::cosh(x); }, [](double x) { return std::cosh(x); }, any);
         both([](auto x) { return maths::exp(x); }, [](double x) { return std::exp(x); }, any);
         both([](auto x) { return maths::exp2(x); }, [](double x) { return std::exp2(x); }, any);
         both([](auto x) { return maths::log(x); }, [](double x) { return std::log(x); }, positive);
@@ -207,7 +211,9 @@ void testAccuracy() {
         both([](auto x) { return maths::log1p(x); }, [](double x) { return std::log1p(x); }, positive);
         both([](auto x) { return maths::log2(x); }, [](double x) { return std::log2(x); }, positive);
         both([](auto x) { return maths::sin(x); }, [](double x) { return std::sin(x); }, any);
+        both([](auto x) { return maths::sinh(x); }, [](double x) { return std::sinh(x); }, any);
         both([](auto x) { return maths::tan(x); }, [](double x) { return std::tan(x); }, any);
+        both([](auto x) { return maths::tanh(x); }, [](double x) { return std::tanh(x); }, any);
         near(maths::atan2(any, unit), std::atan2(any, unit));
         near(maths::hypot(any, unit), std::hypot(any, unit));
         near(maths::pow(positive, unit), std::pow(positive, unit));

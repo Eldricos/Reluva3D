@@ -3,7 +3,7 @@
 ## What it is
 
 `src/emulation/x86/directx/dsound.cpp`: DirectSound, up to DirectX 5's
-interfaces, for programs run in the [x86 emulator](README.md), played
+interfaces and DirectSound 8's, for programs run in the [x86 emulator](README.md), played
 through Reluva's mixer. `directx/sound3d.cpp` is DirectSound 3D's model of
 where a sound is heard, shared with Need for Speed III's own stand-in.
 
@@ -92,6 +92,43 @@ where a sound is heard, shared with Need for Speed III's own stand-in.
     beside to 4 kHz straight behind): Reluva's own, as DirectSound leaves
     front and back to the card.
 
+- **DirectSound 8**, for an engine that asks for it
+  (`DirectSound::provideVersion8`): it isn't always there, as its
+  interfaces take room in the program's memory, which would move what the
+  programs hosted without it have in their tests' records.
+  - `DirectSoundCreate8`, or its class through `CoCreateInstance` (then
+    to be initialized, `DSERR_UNINITIALIZED` until it is), gives an
+    `IDirectSound8`; the older class is there too. DSOUND's functions are
+    provided by number as well as by name, as the SDK's import library
+    binds them (`DirectSoundCreate8` is 11). `VerifyCertification` says
+    the driver isn't certified, Reluva's choice.
+  - A secondary buffer of its has `IDirectSoundBuffer8`, the primary one
+    hasn't. Its format can be a `WAVEFORMATEXTENSIBLE` of PCM.
+  - Refused, as the documentation has it: `DSBCAPS_LOCHARDWARE`
+    (`DSERR_CONTROLUNAVAIL`), `DSBCAPS_CTRLFX` under 150 ms
+    (`DSERR_BUFFERTOOSMALL`) or duplicated (`DSERR_INVALIDCALL`), and
+    `DSBCAPS_CTRL3D` in stereo or with `DSBCAPS_CTRLPAN`
+    (`DSERR_INVALIDPARAM` *(inferred)*: which error isn't said).
+  - A 3D algorithm by a head's response is answered with
+    `DS_NO_VIRTUALIZATION`: the speakers are panned instead.
+  - `DSBCAPS_LOCDEFER` buffers get a software voice as they play or by
+    `AcquireResources`; others can't be given `Play`'s voice flags or a
+    priority. A hardware voice asked of `Play` answers
+    `DSERR_INVALIDCALL` *(inferred)*.
+  - Notifications can't be set on a buffer while it plays, as the
+    documentation has it (`DSERR_INVALIDPARAM` *(inferred)*); with the
+    older versions they can.
+- **Not stood in for** with DirectSound 8:
+  - Effects: `SetFX` finds none (`DSERR_FXUNAVAILABLE`, each
+    `DSFXR_UNKNOWN`), and the buffer plays without. Its
+    buffers haven't the card's property sets (`IKsPropertySet`,
+    `E_NOINTERFACE`), as none is the card's.
+  - Recording: no device is listed, and `DirectSoundCaptureCreate`,
+    `DirectSoundCaptureCreate8` and `DirectSoundFullDuplexCreate` answer
+    `DSERR_NODRIVER`.
+  - Sound in more than two channels, 24 bits or floating point
+    (`DSERR_BADFORMAT`), and `GetDeviceID`, which ends the run by name.
+
 ## How it works
 
 The card's output (`DirectSound::output`) is an `audio::OutputStream` the
@@ -102,11 +139,18 @@ that it jumps to the position. The buffers' state is shared with the
 program's thread under a lock. Once the `DirectSound` object is gone the
 output is silent.
 
+Notifications are found wherever the play position is worked out, the
+mixer's thread included, but their events are only set on the program's
+threads, as one of them waits (`Win32Process::addEventSource`).
+
 ## Sources and checks
 
 - **Where the facts come from:** the DirectX 5 documentation and SDK
   headers (`dsound.h`): the interfaces' methods in order, their
-  arguments, flags, structures and errors. EAX 2.0's identifiers,
+  arguments, flags, structures and errors. For DirectSound 8,
+  Microsoft's published reference (`IDirectSound8`,
+  `IDirectSoundBuffer8`, `DSBCAPS`) and the Windows SDK's `dsound.h`; the
+  functions' numbers from its x86 `dsound.lib`. EAX 2.0's identifiers,
   structures, ranges and flags are from Creative's `eax.h` of 8 July 1999,
   as [EAXManagerEAL](https://github.com/senneschall/EAXManagerEAL) keeps
   it; the rules are [environments.md](../audio/environments.md)'s. That a buffer reaching its end
@@ -119,6 +163,11 @@ output is silent.
   setting committed, to its left, and checks each speaker's level.
   `testSound3d` checks the model: distance, pan, cone, the listener's
   turn, head-relative and disabled modes, Doppler and the rear.
+  `testDirectSound8` checks DirectSound 8's: every way to make it, what
+  it refuses, effects not found, deferred voices, notifications (passed,
+  round the loop, stopped, ended, replaced) and the mute past the maximum
+  distance; `testDirectSoundNotifyWait` that they wake a waiting thread at
+  the right moment. No game has run on it yet.
 - `common.unit.directsound` checks notifications as the clock moves, and a
   program streaming by waiting on two of them in turn; the primary buffer
   written by the program; the maximum distance; hardware buffers and what
