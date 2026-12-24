@@ -63,9 +63,9 @@ first).
 It's recognised, imported from its CDs and its files verified; it
 plays by its own program in the x86 emulator
 ([systems/hosting.md](systems/hosting.md)): the movies, the menus, the
-campaign's first mission and skirmishes, alone and between two copies
-over the network, in scripted runs. Nobody has played it through, and no
-battle that needs CD 2 has been flown.
+start of each of the campaign's 53 missions and skirmishes, alone and
+between two copies over the network, in scripted runs. Nobody has played
+it through ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 
 Its pictures, models, missions, texts, music, sounds and movies are read,
 and shown in the data viewer (`reluva-viewer`). The game doesn't need

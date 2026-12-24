@@ -38,6 +38,9 @@ extended. The facts themselves are on their pages, each with its source.
   tried on all of them, and a kind held to be known only once every file
   read to its last byte. For the missions, the program's readers and its
   writer were read in disassembly, and for the movies, `TGSMUSH.DLL`.
+- The campaign tried a mission at a time: a pilot made to stand at each,
+  and flown from there; and with copies of the missions, their goals
+  changed so that they count as won at once, for what comes after them.
 - No write-up of the missions' format was found, or used.
 
 ## The tools

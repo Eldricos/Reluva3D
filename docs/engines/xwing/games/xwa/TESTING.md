@@ -12,6 +12,7 @@
 | `common.unit.scene_gpu` | What the graphics card is given to draw: places, depth, and the game's panels |
 | `xwing.unit.formats` | Pictures, fonts, text, subtitles and music's map read from files made in the test, whole and cut short |
 | `xwing.unit.missions`, `xwing.unit.models` | The same for a mission, a skirmish and a model |
+| `xwing.unit.pilot` | A pilot's place in the campaign read and changed |
 | `xwing.engine` | Made-up CDs' images imported, recognised and complete; the engine started on an install whose program isn't one, and on one without CD 2 |
 | `common.unit.drives`, `common.unit.windows` | The calls added to the emulator for the game: `_hread`, `GlobalReAlloc`, `ShowWindowAsync`, `CreateDCA`, `SetTextCharacterExtra`, a timed vertical blank, DirectPlay 4 and its lobby (`directplay 4`), DirectInput's forces (`force feedback`) |
 
@@ -24,9 +25,10 @@ With the game's own files, `RELUVA_XWA` naming an import
 | `xwing.gamedata.formats` | Every file of the kinds Reluva reads, in the install and on the CDs, decoded: how many, and a checksum of each kind |
 | `xwing.gamedata.movies` | Every frame and all the sound of the 24 movies decoded, a checksum each |
 | `xwing.gamedata.mission` | The game's own program run for 40 seconds: a pilot made, and the campaign's first mission launched and flown; the files it loaded for it |
+| `xwing.gamedata.campaign` | The same for battle 1's first mission, by a pilot standing there (`reluva-tool xwing pilot`), with its speech from CD 2 |
 | `xwing.gamedata.skirmish` | The same for a skirmish |
 
-The last two go by the machine's clock, each click at its second, so a
+The last three go by the machine's clock, each click at its second, so a
 machine too slow to be at the right screen by then fails them.
 
 ### The launcher's checklist
@@ -55,7 +57,8 @@ sound by hand, and play statistics after a session.
 
 ## A playthrough by hand
 
-None yet. What to look for, in Reluva's window:
+None yet. Fly the campaign from the prologue to battle 7, against the
+original or a recording of it. What to look for, in Reluva's window:
 
 1. *Import Game...* with both CDs or their images, then *Play*: the
    opening movies, seen and heard.
@@ -72,6 +75,35 @@ None yet. What to look for, in Reluva's window:
 7. A pad with rumble, *Force Feedback* on in the game's options: being
    hit, firing and going into hyperspace are felt, and stop when paused.
 
+### Starting at a later mission
+
+A mission can be tried without flying all before it. With the game
+closed, make a copy of a pilot that stands there, in the pilot's place in
+the save folder (*Open Save Folder* in the launcher opens it), keeping
+the first elsewhere:
+
+```bash
+reluva-tool xwing pilot r0.plt 16 copy.plt
+```
+
+The battles' first missions are 0, 9, 16, 22, 29, 35, 42 and 49;
+`MISSIONS/MISSION.LST` in the install numbers them all. A Rebel mission
+starts at the *Briefing Room*, the middle door of the concourse; a
+family one in the *Family Transport*, bottom left, at the droid.
+
+### What to write down
+
+For each mission: won, lost or left; and what looked, sounded or played
+otherwise than in the original, with the time and a screenshot. What
+scripted flights can't show, and so matters most:
+
+- goals met and messages said in the order they should be, to the end of
+  a mission won by flying it;
+- the computer pilots, how hard a mission is, and its time limits;
+- speech, music and effects by ear;
+- the movies between battles, and the medals and ranks earned;
+- the last mission, inside the Death Star.
+
 ## Last checked
 
 | Date | Release | Platform | What was checked |
@@ -85,3 +117,4 @@ None yet. What to look for, in Reluva's window:
 | December 2026 | English 1.0 | Linux, no window | Every file of the kinds in `formats/` read, and a page of each kind in the data viewer looked at |
 | December 2026 | English 1.0 | Linux, a virtual display, the graphics card's work done by the processor (llvmpipe) | `reluva-tool xwing play -gpu`: the menus and the first mission's hangar and launch at one to four times the size, smoothed and not, at 4:3, 16:9, 16:10 and 21:9, and a skirmish at 16:9; with no driver, the game's own renderer |
 | December 2026 | English 1.0 | Linux, no window | Two copies by `reluva-tool xwing play -net`: one hosted, the other joined, and both flew a skirmish of a minute to the same scores ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)) |
+| December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` at each of the campaign's 53 missions, by a pilot made to stand there: every one launched and flew for about half a minute, and its pictures were looked at |
