@@ -1348,7 +1348,8 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-New Worlds is viewer-only and the testbed diagnostic: neither has a group.
+New Worlds is viewer-only, the testbed diagnostic, and Star Wars
+Battlefront not played yet: none of them has a group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not

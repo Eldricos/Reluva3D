@@ -1,6 +1,6 @@
 # Star Wars Battlefront: the CDs and the install
 
-> **Status:** partial · **Code:** none yet · **Checked on:** English 1.0, three CD images and an installed folder · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `swbf/detection.cpp`, `swbf/files.cpp` · **Checked on:** English 1.0, three CD images and an installed folder · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -19,10 +19,17 @@ The install has the program and its data in `GameData/`, the launcher
 | 3 | `BF_3` | `GameData/data4.cab`, `data5.cab` |
 
 The [cabinets](../../../../../common/installshield.md) are InstallShield
-7's. Their header names 223 files, 190 of which are in the install at the
-same size; the rest are the setup's own and GameSpy Arcade's installer.
-`Battlefront.exe` isn't in them: disc 1's is byte for byte the installed
-one.
+7's. The install is two of their file groups, with six files that lie
+loose on disc 1:
+
+| From | Files | What |
+|---|---|---|
+| The group `Launcher Files` | 42 | `LaunchBF.exe` and most of `Install/` |
+| The group `Game Files` | 145 | The data, `binkw32.dll`, `eax.dll`, `unicows.dll` |
+| Disc 1's `GameData/GameData/Battlefront.exe` | 1 | The program, installed in `GameData/` |
+| Disc 1's `Install/docs/english/` | 5 | The readme, the troubleshooting guide, the licence |
+
+The other groups are the setup's own files.
 
 ### The game's data
 
@@ -49,16 +56,22 @@ Two of the `_h` maps are byte for byte another map: `TAT/tat1h.lvl` is
 
 ## In Reluva
 
-Nothing reads the install yet, but `reluva-tool zero files`, which lists
-any folder's.
+- **Recognised** by the program and `mission.lvl`. A copy without every
+  data file isn't added.
+- **Imported** from an install, or from the CDs or their images as the
+  table above says (`planImport`).
+- **Verified** by `swbf/files.cpp`: the 142 data files' names, sizes and
+  MD5s, from the install. Another release's files are instead read to the
+  end of their chunks, but for the films, whose size alone is checked.
 
 ## Sources and checks
 
 - **Where the facts come from:** the CD images' and the install's own
   files.
-- **How it was checked:** the cabinets' files by name and size only; none
-  has been unpacked and compared yet. `Battlefront.exe` and the maps alike
-  by their SHA-256.
+- **How it was checked:** the game imported from the three images is the
+  install, all 193 files byte for byte (`zero.gamedata.import`). Two of
+  the documents' names differ in capitals. The maps alike were compared by
+  their SHA-256.
 
 ## Open questions
 

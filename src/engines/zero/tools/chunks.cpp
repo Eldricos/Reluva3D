@@ -70,11 +70,22 @@ std::vector<std::filesystem::path> ucfbFiles(const char *path) {
     return files;
 }
 
+// Whether it's text to its NUL: printable, and nothing after.
+bool isText(const UcfbChunk &chunk) {
+    const std::string text = chunk.text();
+    return text.size() + 1 == chunk.size &&
+           std::all_of(text.begin(), text.end(), [](char c) { return c >= ' ' && c <= '~'; });
+}
+
 void printChunks(UcfbReader reader, uint32_t parent, int depth, int most) {
     UcfbChunk chunk;
     while (reader.next(chunk)) {
         std::string note;
-        if (tagText(chunk.tag) == "NAME" || tagText(chunk.tag) == "TYPE" || tagText(chunk.tag) == "BASE")
+        // A sound's or an effect's name is a hash, its own only field.
+        const bool hashed = chunk.tag == tagLE('N', 'A', 'M', 'E') && chunk.size == 4 && !isText(chunk);
+        if (hashed)
+            note = "  " + tagText(chunk.u32(0));
+        else if (tagText(chunk.tag) == "NAME" || tagText(chunk.tag) == "TYPE" || tagText(chunk.tag) == "BASE")
             note = "  " + chunk.text();
         std::printf("%*s%s %zu%s\n", depth * 2, "", tagText(chunk.tag).c_str(), chunk.size, note.c_str());
         if (depth + 1 < most && holdsChunks(chunk, parent))

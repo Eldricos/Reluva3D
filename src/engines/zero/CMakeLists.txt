@@ -8,6 +8,8 @@ reluva_add_engine(zero
     SOURCES
         formats/property_names.cpp
         formats/ucfb.cpp
+        swbf/detection.cpp
+        swbf/files.cpp
         zero.cpp)
 
 # Its reluva-tool commands (reluva-tool help zero lists them).
@@ -23,16 +25,18 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/zero)
 reluva_add_engine_tests(zero
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
         ${tests}/unit/names.cpp
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.names unit.ucfb engine)
+        unit.detection unit.import unit.names unit.ucfb engine)
 
-# Its engine test with the game's own files, when it has one (see
-# docs/DEVELOPMENT.md, Engine tests):
-# reluva_add_gamedata_test(zero
-#     GAME swbf
-#     ENV RELUVA_SWBF
-#     SCRIPT ${tests}/gamedata.cmake
-#     STEPS release ...)
+# Its test with the game's own files (tests/engines/zero/gamedata.cmake):
+# RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
+# (Engine tests).
+reluva_add_gamedata_test(zero
+    GAME swbf
+    ENV RELUVA_SWBF
+    SCRIPT ${tests}/gamedata.cmake
+    STEPS release files import)

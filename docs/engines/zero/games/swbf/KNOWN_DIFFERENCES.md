@@ -13,10 +13,11 @@ None yet.
 
 ## Not yet as the original
 
-- **The game isn't played yet.** Reluva doesn't recognise it, and the
-  engine shows an empty screen. What comes when is in
+- **The game isn't played yet.** The engine shows an empty screen. What comes when is in
   [PLAN.md](PLAN.md#phases).
 
 ## Additions outside the game
 
-None yet.
+- **Import without setup.** Reluva takes the files off the CDs as the
+  game's setup would install them, without running it. It writes nothing
+  to the registry, and asks for no CD key.

@@ -283,7 +283,8 @@ void testMetadata(const fs::path &) {
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
-                                                            {"yahtzee", "yahtzee"}}) {
+                                                            {"yahtzee", "yahtzee"},
+                                                            {"zero", "swbf"}}) {
         const auto record = metadata::lookup(engine, game);
         const auto page = record.find("known_issues");
         CHECK(page != record.end() && fs::is_regular_file(fs::path(RELUVA_SOURCE_DIR) / page->second));
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"zero", "swbf", "Star Wars Battlefront"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,7 @@ void testNativeControlsGroups(const fs::path &) {
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        {"zero", "swbf", Group::kUnreviewed},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -477,7 +480,8 @@ void testDocuments(const fs::path &tmp) {
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
-                                                            {"yahtzee", "yahtzee"}}) {
+                                                            {"yahtzee", "yahtzee"},
+                                                            {"zero", "swbf"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
             continue;

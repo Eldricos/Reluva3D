@@ -1,0 +1,2 @@
+verify: 5d2a041aee856929 | every file the game needs is there, and whole
+chunks: 010f4bdf2b2a6a72 | 141 files, 890423 chunks of 136 kinds, 0 problems

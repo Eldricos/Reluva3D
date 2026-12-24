@@ -32,11 +32,9 @@ is one container format, `ucfb`.
 | `device.def` | Text: video cards and the settings each starts with |
 
 The CDs hold an InstallShield 7 setup, the version
-[installshield.md](../../../../common/installshield.md) covers:
-`data1.hdr`, `data1.cab` and `data2.cab` on disc 1, `data3.cab` on disc 2,
-`data4.cab` and `data5.cab` on disc 3. The header names 190 of the
-install's files at the same sizes. `Battlefront.exe` is outside the
-cabinets, on disc 1, byte for byte the installed one.
+[installshield.md](../../../../common/installshield.md) covers, and
+`Battlefront.exe` and the documents loose on disc 1
+([files.md](formats/files.md#the-cds)).
 
 ### What the survey found
 
@@ -110,7 +108,7 @@ SecuROM's `CmdLineExt` library inside.
 
 | Need | There now | To add |
 |---|---|---|
-| CD import | ISO 9660, InstallShield 7 | Three discs in one plan, tried on this setup |
+| CD import | ISO 9660, InstallShield 7, three discs in one plan | Nothing |
 | Films | Bink | Reading them out of `shell.mvs` |
 | 3D drawing | `gfx3d.h`: textures, blending, stencil, lights, fixed draw states | Bone weights and tangents in a vertex, and shading for the 26 kinds; the backend's shaders are compiled beforehand, so the game's bytecode can't be handed to it |
 | Scripts | Nothing for Lua | Lua 4.0 with 32-bit float numbers |
@@ -131,11 +129,11 @@ committed. `nab1` is the map to begin with: it has the fewest models.
    check every file. A table of property names, each with its source, and
    a command that counts those still unnamed. Gate: every file read, every
    chunk kind counted.
-3. **Detection and import** (next): `kVariants` for the retail release;
+3. **Detection and import** (done): the retail release recognised;
    import from the three discs or their images; `missingParts` where files
    are absent; Verify Game Files. Gate: an import from the discs matches
    the install, file for file.
-4. **Pictures, models and maps in the data viewer:** textures, fonts,
+4. **Pictures, models and maps in the data viewer** (next): textures, fonts,
    text, models with their skeletons and animations, terrain, sky and a
    map's objects in place. Gate: every texture, model and map opens.
 5. **Drawing as the game does:** the additions to `gfx3d.h` as a

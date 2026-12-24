@@ -23,7 +23,8 @@ in any mix. A file can be had whole or a piece at a time, as an import
 writes it, so its size doesn't matter. Only version 7's header is read
 (InstallShield 7's; the only one seen yet). An engine's import says which
 groups are the game's, and takes them as setup would install them:
-Murder on the Orient Express's and And Then There Were None's (`awe`).
+Murder on the Orient Express's and And Then There Were None's (`awe`),
+and Star Wars Battlefront's (`zero`).
 `reluva-tool import <first CD> <dest> -patch <other CD>` shows and does it.
 
 ## The format
@@ -97,7 +98,9 @@ the chunks don't start again where it's cut.
 
 Not read: the rest of a group's descriptor and the components, which say
 which groups setup offers; the link entries' other fields (+80, the next
-file sharing the data); flag 2 (never set here).
+file sharing the data); flag 2, which entries of Star Wars Battlefront's
+header have, alone and with flag 1. Taking no notice of it, every file
+comes out whole.
 
 ## Sources and checks
 
@@ -128,6 +131,11 @@ file sharing the data); flag 2 (never set here).
   `unshield` writes with `_` for the `Ä` (0xc4 in Windows-1252) the
   header has, as the install has it
   (`Text/Dialogue/Events/gen_solutionexit_0_Ä3b.txt`).
+- **Checked on** Star Wars Battlefront's three English CDs too, as images:
+  `data1.hdr` (31,613 bytes, version 7, 226 entries), and five volumes,
+  1 and 2 on the first CD, 3 on the second, 4 and 5 on the third, with
+  files split across both changes of CD. The files of its two groups are
+  the installed game's (`zero.gamedata.import`).
 - **Confidence:** confirmed (worked out on these CDs, version 7's
   header) unless marked.
 
@@ -136,3 +144,5 @@ file sharing the data); flag 2 (never set here).
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
+- **`zero`**: Star Wars Battlefront's CDs
+  ([files.md](../engines/zero/games/swbf/formats/files.md)).

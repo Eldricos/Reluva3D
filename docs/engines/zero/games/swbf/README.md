@@ -1,22 +1,31 @@
 # Star Wars Battlefront
 
-Game id `swbf`, on the [Zero engine](../../README.md). It has no code of
-its own yet.
+Game id `swbf`, on the [Zero engine](../../README.md). Its own code is in
+`src/engines/zero/swbf/`.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English 1.0, Windows, three CDs (LucasArts, 2004) | Nothing yet | The release these pages were worked out from |
+| English 1.0, Windows, three CDs (LucasArts, 2004) | `GameData/Battlefront.exe`, 5,128,192 bytes, by its start's MD5, with `mission.lvl` there | The release these pages were worked out from |
+| Any other | `GameData/Battlefront.exe` and `mission.lvl` | "Unknown release": added, but none has been tried |
 
 ## Where it stands
 
-Not recognised or played yet. Its files' container is read, and nearly all
-its classes' properties are named. The plan is in [PLAN.md](PLAN.md).
+It can't be played yet: started, it shows an empty screen. It's
+recognised, imported from its CDs, and its files checked. Their container
+is read, and nearly all its classes' properties are named. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-It can't be added to the launcher yet.
+Add the installed game's folder (the one with `LaunchBF.exe` and
+`GameData`) in the launcher, or import the game from its three CDs: a
+folder with their images or copies of all three, or the first CD, then
+*Add CD...* for each other. `reluva-tool import <folder> <destination>`
+does the same. It takes 2.7 GB.
+
+*Verify Game Files* compares every data file with the original's. A copy
+that lacks any of them isn't added, and the launcher says which.
 
 ## This folder
 

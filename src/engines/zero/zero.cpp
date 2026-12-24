@@ -2,23 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Zero: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises nothing and shows an empty
+// making an Engine to run one) and its Engine, which so far shows an empty
 // screen.
 
 #include "engines/engine.h"
+#include "engines/zero/swbf/detection.h"
 
 namespace reluva::zero {
 
 namespace {
-
-// The releases it recognises: files that must be there, with the MD5 of
-// their start and their size, as `reluva --hash <files...>` prints them.
-// A folder matching every file of a variant is that release.
-const std::vector<GameVariant> kVariants = {
-    // {"<game id>", "<Game name> (<release>)", "en", "windows",
-    //  {{"<file>", "<md5>", <size>}, {"<other file>", "", -1}}},
-};
 
 /**
  * The game running: for now an empty screen until the player quits.
@@ -62,13 +54,62 @@ public:
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
-        return detectFromTable(id(), kVariants, dir);
+        return swbf::detectGame(id(), dir);
     }
 
-    // Before adding a game to kVariants, follow the launcher integration
-    // checklist in docs/launcher-integration.md: metadata/<game-id>.ini,
-    // iconCandidates, addons/addToImport and titleInfo as applicable.
-    // Use the shared System clock and focus-pause policy in gameplay.
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> &) const override {
+        return gameId == swbf::kGameId ? swbf::missingParts(dir) : std::string();
+    }
+
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return swbf::planImport(id(), source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return swbf::addToImport(plan, source, message);
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return swbf::verifyGameFiles(gameId, dir);
+    }
+
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == swbf::kGameId ? std::vector<std::string>{"GameData/Battlefront.exe", "LaunchBF.exe"}
+                                       : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameTitleInfo title;
+        if (gameId != swbf::kGameId)
+            return title;
+        title.name = swbf::kName;
+        if (!detectFromTable(id(), swbf::variants(), dir).empty()) {
+            title.version = "1.0";
+            title.language = "English";
+        }
+        return title;
+    }
+
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != swbf::kGameId)
+            return {};
+        return {{"Install/docs/english/readme.txt", "Readme", ""},
+                {"Install/docs/english/trouble.rtf", "Troubleshooting Guide", ""},
+                {"Install/docs/english/license.txt", "License", ""}};
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != swbf::kGameId)
+            return caps;
+        const std::string unplayable = std::string(swbf::kName) + " can't be played yet.";
+        caps.resumeRestriction = unplayable;
+        caps.pauseRestriction = unplayable;
+        caps.fpsRestriction = unplayable;
+        return caps;
+    }
+
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
         return std::make_unique<ZeroEngine>(system, target);
     }

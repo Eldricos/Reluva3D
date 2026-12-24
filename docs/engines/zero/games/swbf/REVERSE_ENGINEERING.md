@@ -66,7 +66,9 @@ extended. The facts themselves are on their pages, each with its source.
   the same hash, so shared their beginning (`PCMax`, `AimFactorPosture`,
   `--`). `RoundsPerClip` was guessed from its values.
 - **The CDs' cabinets** were compared with the install by the names and
-  sizes in `data1.hdr`.
+  sizes in `data1.hdr`, then by importing the game from them and comparing
+  every file. The two groups setup installs were told from its own by
+  their names and files.
 
 ## The tools
 
@@ -76,6 +78,7 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool zero files <folder>` | lists every file, with its size |
+| `reluva-tool zero verify <folder>` | checks the files as the launcher's Verify Game Files does |
 | `reluva-tool zero chunks <file> [depth]` | lists a file's chunks, and those in them |
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
