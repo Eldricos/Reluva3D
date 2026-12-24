@@ -21,6 +21,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 | `unreal.unit.meshes` | Meshes, the imported-model block, animation sets and poses, class defaults and mesh actors |
 | `unreal.unit.script` | Compiled script read and written as text, the VM, settings written to the `.ini` files, and native binding sync (keys, keypad, mouse and joystick buttons) |
 | `unreal.unit.content` | Mod profiles: a mod's folders over the game's packages, settings, text and music, choices, the layout, the start and its settings, scripts, config and save names a package can't lead out of their folders; the release's files for captured mods |
+| `unreal.unit.translation` | Translations: the `.int` files' and dialogue tables' lines and keys, what a pack writes over them (quotes, Windows-1252, a section written twice), the game's text as the scripts' UTF-8 and the string natives counting letters, a font's letters built of its own, a pack's font in place of the game's, a pack written into a layer the game reads |
 
 ### The basic engine test
 
@@ -50,6 +51,8 @@ either the steps are skipped.
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
 | `content` | Mod profiles over the game: the files it finds with none, an empty profile and a test mod (`System/Default.ini` with a line more, a script's file), a rival's left out by choices, the game run with each, safe mode; the install and mods unchanged (`unreal content-check`) |
 | `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`), movement and command actions: 56 of 56 |
+| `translation` | The game's text exported as a pack, its tables checksummed, exported again over it, and checked; the English as its own translation checked: 4,808 lines, no problem (`translation-export`, `translation-check`) |
+| `translation-play` | A made-up pack and the English as a pack, played on M04_KiraL1 with the rifle drawn: the HUD's labels the made-up pack's, a screen other than the game's; with the English, the game's own screen, and no file written (`unreal play ... translation`) |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in
@@ -106,6 +109,16 @@ often added fields).
   Its output changed when those buttons became tokens, so the `bindings`
   record waits for a run with the game (`RELUVA_GAMEDATA_UPDATE=1`).
 
+- **`unreal fonts <game folder>`** lists each font of the game's
+  packages and the codes of the letters it draws; `unreal fonts <game
+  folder> <font> <letters> <out.ppm>` draws a font's letters (`E`,
+  `È`...), its own or built of them, four times their size, and says
+  which.
+- **`unreal play <game folder> <map> translation <pack> ...`** plays
+  with a translation pack, its files written to a folder of the run's
+  own and read over the game's, as the engine's start lays them; it
+  prints the files it wrote.
+
 ### What the automated checks don't cover
 
 Everything that needs The Fallen's own files: the unit and engine tests
@@ -150,3 +163,4 @@ In the order a player meets it:
 | October 2026 | Windows, English | — | `unreal check` over the retail data: all 175 packages, every palette, texture, sound, mesh and script, all 74 maps; `unreal run -all` |
 | October 2026 | Windows, English | — | Against a play-through recorded from the original (5 h 40 m, 960x720), shot for shot in cut scenes ([lighting.md](systems/lighting.md)) |
 | November 2026 | Windows, English | — | Against a full playthrough's recording (all three characters, 9 h 27 min) ([research/playthrough.md](research/playthrough.md)) |
+| 2026-12-24 | Windows, English | Linux | The game-files test: `release`, `points`, `scripts`, `levels`, `play`, `content`, `translation` and `translation-play` pass. `packages` and `bindings` differ from their records with the commit before T12 as well, its output the same byte for byte: their records are older than changes since, waiting for a review of a run with `RELUVA_GAMEDATA_UPDATE=1` |

@@ -1,0 +1,15 @@
+export: cb025a8025dd6cfe | translation: 4808 lines in 5 tables, 4808 of them new
+dialogue.tsv: d8b4ef283dcf5188
+documents.tsv: 0231a7bef269cd0b
+interface.tsv: ed68d82c73443727
+items.tsv: 6d4f3b0021da9dd7
+maps.tsv: 007b2a3c100fc24b
+again: 33b2944bcd79f259 | translation: 4808 lines in 5 tables, 0 of them new
+check: 0b3ca5c6e7f4ab06 | translation check: 0 problem(s)
+check: translated: 4808 of the game's 4808 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 0
+check: too long for where it's drawn: 0
+check: translation check: 0 problem(s)

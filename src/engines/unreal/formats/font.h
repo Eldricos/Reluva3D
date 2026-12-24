@@ -8,11 +8,21 @@
 
 #include "common/types.h"
 #include "engines/unreal/formats/package_set.h"
+#include "graphics/bitmap_letters.h"
+#include "image/image.h"
 
+#include <array>
 #include <cstdint>
+#include <memory>
 #include <vector>
 
 namespace reluva::unreal {
+
+/**
+ * The package a translation pack's fonts are in (Textures/TranslationFonts.utx):
+ * a Font of its drawn in place of the game's of that name.
+ */
+inline constexpr const char *kTranslationFontPackage = "TranslationFonts";
 
 /** A character's rectangle on its page's texture, in texels. */
 struct FontCharacter {
@@ -44,5 +54,23 @@ struct Font {
  * Fails on more than 256 pages, or data that runs past the end.
  */
 Error readFont(const PackageSet &packages, const Package &package, int exportIndex, Font &out);
+
+/**
+ * A font's letters, its own and those it lacks built of them (T12): letter
+ * c's own is its character c, for the Latin-1 letters a page of 256 holds,
+ * where that has a size. Its glyphs are indices into `colours`, 0 clear
+ * (the page textures' colour 0), each as tall as the font's tallest with
+ * `raised` clear rows above: room for an accent over a capital, which the
+ * HUD's small fonts draw from their glyphs' top row.
+ */
+struct FontLetters {
+    std::shared_ptr<const BitmapLetters> letters;
+    std::vector<std::array<uint8_t, 4>> colours;
+    int raised = 0; // drawn this many rows higher than the font's own
+};
+/** Reads them from the font's pages; none if a page doesn't decode or has over 255 colours. */
+FontLetters fontLetters(const PackageSet &packages, const Font &font);
+/** A built glyph as an image, in its font's colours. */
+image::Image glyphImage(const FontLetters &letters, const BitmapGlyph &glyph);
 
 } // namespace reluva::unreal

@@ -56,6 +56,16 @@ size_t utf8PrefixBytes(std::string_view s, size_t characters);
 
 /** Lowercases ASCII and Western European letters in a UTF-8 string. */
 std::string toLowerWesternUtf8(std::string_view s);
+/**
+ * Uppercases ASCII and Western European letters (Latin-1's, and Windows-1252's
+ * œ š ž ÿ) in a UTF-8 string; ß, which has no capital of one letter, is
+ * kept, as are bytes that aren't UTF-8.
+ */
+std::string toUpperWesternUtf8(std::string_view s);
+/** One letter's capital, as toUpperWesternUtf8 makes it. */
+uint32_t toUpperWestern(uint32_t codePoint);
+/** A code point as UTF-8. */
+std::string utf8Of(uint32_t codePoint);
 
 /**
  * A code point as Latin-1 (U+0000-U+00FF) for drawing in fonts limited to

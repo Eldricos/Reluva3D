@@ -1,0 +1,11 @@
+export: 8424b37d8700b776 | made up: 4808 lines
+check: translated: 4808 of the game's 4808 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 4602
+check: too long for where it's drawn: 1948
+check: translation check: 6550 problem(s)
+game:  screen 3534ebfdd9273cdc
+made-up: translated: 88 files screen bff3a3eebd843645
+english: translated: 0 files screen 3534ebfdd9273cdc

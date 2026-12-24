@@ -31,6 +31,14 @@
 #            line more, a script's file), a rival's files left out, safe
 #            mode, runs of the game; the install and the mods unchanged
 #            (content-check)
+#   translation  the game's text exported as a translation pack, its tables
+#            checksummed; exported again over it; the check of the pack and
+#            of the English as its translation (translation-export,
+#            translation-check)
+#   translation-play  a made-up pack (translation-export -made-up) and the
+#            English as a pack played: the level of the play step with the
+#            HUD's labels shown, its screen the game's own with the English
+#            and another with the made-up text (play translation)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/unreal/data/gamedata/<release>/<step>.txt. The step passes
@@ -93,6 +101,84 @@ elseif(STEP STREQUAL "play")
     record_run(settings "prop DS9" unreal play "${game_dir}" M04_KiraL1 config "${dir}"
         play wait 1 console "set Engine.PlayerPawn MouseSensitivity 5" travel M01_SiskoL1A wait 1
         prop DS9_SiskoEVA0 MouseSensitivity)
+elseif(STEP STREQUAL "translation" OR STEP STREQUAL "translation-play")
+    set(pack "${OUTPUT}/${STEP}/pack")
+    file(REMOVE_RECURSE "${pack}" "${pack}-english")
+    if(STEP STREQUAL "translation")
+        record_run(export "translation:" translation-export "${game_dir}" "${pack}" -language fr)
+        file(GLOB tables RELATIVE "${pack}" "${pack}/*.tsv")
+        list(SORT tables)
+        foreach(name IN LISTS tables)
+            file(SHA256 "${pack}/${name}" sum)
+            string(SUBSTRING "${sum}" 0 16 sum)
+            string(APPEND record "${name}: ${sum}\n")
+        endforeach()
+        record_run(again "translation:" translation-export "${game_dir}" "${pack}")
+        record_run(check "translation check:" translation-check "${game_dir}" "${pack}")
+    else()
+        record_run(export "made up:" translation-export "${game_dir}" "${pack}" -language qps -made-up)
+    endif()
+    # The English as its translation: each line's translation cell its
+    # English, in a copy of the pack.
+    file(GLOB tables RELATIVE "${pack}" "${pack}/*")
+    foreach(name IN LISTS tables)
+        file(READ "${pack}/${name}" table)
+        if(name MATCHES "\\.tsv$")
+            string(REGEX REPLACE "\n([^\t\n]*\t[^\t\n]*\t[^\t\n]*\t([^\t\n]*))\t[^\n]*" "\n\\1\t\\2"
+                table "${table}")
+        endif()
+        file(WRITE "${pack}-english/${name}" "${table}")
+    endforeach()
+    # The check's counts: a made-up pack has letters Windows-1252 hasn't
+    # got, and its spoken lines begin with '[', by design, so its exit
+    # isn't the step's.
+    if(STEP STREQUAL "translation")
+        set(checked "${pack}-english")
+    else()
+        set(checked "${pack}")
+    endif()
+    execute_process(COMMAND "${TOOL}" translation-check "${game_dir}" "${checked}"
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+    if(NOT rc EQUAL 0 AND NOT rc EQUAL 1)
+        message(FATAL_ERROR "reluva-tool translation-check failed (${rc}):\n${out}")
+    endif()
+    string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+    foreach(line IN LISTS counts)
+        string(STRIP "${line}" line)
+        string(APPEND record "check: ${line}\n")
+    endforeach()
+    if(STEP STREQUAL "translation-play")
+        # The rifle drawn, its label and the medical kit's on the HUD; the
+        # info lines (their timings) hidden.
+        set(screens "")
+        foreach(run game made-up english)
+            set(shot "${OUTPUT}/${STEP}/${run}.ppm")
+            if(run STREQUAL "game")
+                set(over "")
+            elseif(run STREQUAL "made-up")
+                set(over translation "${pack}")
+            else()
+                set(over translation "${pack}-english")
+            endif()
+            run_tool(out unreal play "${game_dir}" M04_KiraL1 ${over} play press i wait 6 press 2 wait 3
+                shot "${shot}")
+            string(REGEX MATCH "translated: [0-9]+ files" translated "${out}")
+            file(SHA256 "${shot}" shown)
+            string(SUBSTRING "${shown}" 0 16 shown)
+            list(APPEND screens "${shown}")
+            string(APPEND record "${run}: ${translated} screen ${shown}\n")
+        endforeach()
+        list(GET screens 0 game)
+        list(GET screens 1 made)
+        list(GET screens 2 english)
+        if(game STREQUAL made)
+            message(FATAL_ERROR "The made-up translation showed the game's own screen")
+        endif()
+        if(NOT game STREQUAL english)
+            message(FATAL_ERROR "The English as its translation showed another screen: ${english}, not ${game}")
+        endif()
+    endif()
+    file(REMOVE_RECURSE "${pack}" "${pack}-english")
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" unreal content-check "${game_dir}" "${OUTPUT}/content-scratch")
 elseif(STEP STREQUAL "bindings")

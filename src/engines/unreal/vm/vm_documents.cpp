@@ -38,7 +38,8 @@ std::string ScriptLevel::intFolder() const {
 }
 
 // A section of an .int file (found ignoring case): its keys and values in
-// order, as they're written ("Text=..." many times over). Sections are
+// order, as they're written ("Text=..." many times over), the values UTF-8
+// (gameText). Sections are
 // "[Name]" lines; other lines without "=" (the rows of asterisks some
 // files start with) are left out. Read once a file.
 const std::vector<std::pair<std::string, std::string>> *ScriptLevel::intSection(const std::string &file,
@@ -64,7 +65,7 @@ const std::vector<std::pair<std::string, std::string>> *ScriptLevel::intSection(
                 }
                 const size_t eq = line.find('=');
                 if (current && eq != std::string::npos)
-                    current->push_back({trimmed(line.substr(0, eq)), trimmed(line.substr(eq + 1))});
+                    current->push_back({trimmed(line.substr(0, eq)), gameText(trimmed(line.substr(eq + 1)))});
             }
         }
         it = _intFiles.emplace(fileKey, std::move(parsed)).first;

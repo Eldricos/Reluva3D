@@ -297,6 +297,10 @@ static void testWindows1252() {
     CHECK(text::windows1252ToUtf8("\x81") == "\xef\xbf\xbd");
     CHECK(text::toLatin1(0x2022) == 0xb7);
     CHECK(text::toLowerWesternUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
+    CHECK(text::toUpperWesternUtf8("été grüße œuvre ÿ ß ÷ þ") == "ÉTÉ GRÜßE ŒUVRE Ÿ ß ÷ Þ");
+    CHECK(text::toUpperWesternUtf8("a\x97"
+                                   "b") == "A\x97"
+                                           "B"); // not UTF-8: kept
 }
 
 // A translation's text in a game's code page (T8): what it has, a byte

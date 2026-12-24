@@ -13,31 +13,6 @@ namespace reluva::unreal {
 
 namespace {
 
-// The files are Windows-1252: its quotes, dashes and ellipsis as plain
-// ASCII, the rest of the upper half as Latin-1 in UTF-8.
-std::string fromWindows1252(const std::string &s) {
-    std::string out;
-    out.reserve(s.size());
-    for (const char ch : s) {
-        const auto c = uint8_t(ch);
-        if (c < 0x80) {
-            out += ch;
-        } else if (c == 0x91 || c == 0x92) {
-            out += '\'';
-        } else if (c == 0x93 || c == 0x94) {
-            out += '"';
-        } else if (c == 0x96 || c == 0x97) {
-            out += '-';
-        } else if (c == 0x85) {
-            out += "...";
-        } else if (c >= 0xa0) {
-            out += char(0xc0 | (c >> 6));
-            out += char(0x80 | (c & 0x3f));
-        }
-    }
-    return out;
-}
-
 std::string trimmed(std::string s) {
     while (!s.empty() && (s.back() == ' ' || s.back() == '\r'))
         s.pop_back();
@@ -82,7 +57,7 @@ void parseDialogTable(const std::string &text, const std::string &table, std::ve
         size_t from = 0;
         while (true) {
             const size_t tab = row.find('\t', from);
-            raw.push_back(fromWindows1252(row.substr(from, tab == std::string::npos ? std::string::npos : tab - from)));
+            raw.push_back(gameText(row.substr(from, tab == std::string::npos ? std::string::npos : tab - from)));
             c.push_back(unquoted(raw.back()));
             if (tab == std::string::npos)
                 break;

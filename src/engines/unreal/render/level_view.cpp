@@ -204,6 +204,7 @@ void LevelView::unload() {
     _lightmapPages.clear();
     _textureCache.clear();
     _seeThroughTextures.clear();
+    _hudImages.clear();
     _hudFlis.clear();
     _lights = {};
     _shadows.clear();
@@ -1944,8 +1945,9 @@ void LevelView::drawGameHud() {
             flat = true;
         }
         const ScriptLevel::HudTile &t = hud.tiles[i];
-        const auto [id, size] =
-            t.frame > 0 ? hudFliTexture(t.texture, t.frame, t.seeThrough) : hudTexture(t.texture, t.seeThrough);
+        const auto [id, size] = t.image       ? hudImage(t.image)
+                                : t.frame > 0 ? hudFliTexture(t.texture, t.frame, t.seeThrough)
+                                              : hudTexture(t.texture, t.seeThrough);
         if (!id)
             continue;
         gfx::DrawCall call;
@@ -2013,6 +2015,24 @@ std::pair<gfx::TextureId, std::array<int, 2>> LevelView::hudFliTexture(const Obj
     }
     f.frame = frame;
     return {f.id, {std::max(1, f.anim->image().w), std::max(1, f.anim->image().h)}};
+}
+
+// A picture the HUD drew in place of a texture (a built letter), kept while
+// the level is.
+std::pair<gfx::TextureId, std::array<int, 2>> LevelView::hudImage(const std::shared_ptr<const image::Image> &img) {
+    auto it = _hudImages.find(img.get());
+    if (it == _hudImages.end()) {
+        gfx::TextureId id = 0;
+        gfx::TextureParams params;
+        params.nearest = true;
+        params.mipmaps = false;
+        if (!_renderer->createTexture(img->w, img->h, img->rgba.data(), params, id))
+            _textures.push_back(id);
+        else
+            id = 0;
+        it = _hudImages.emplace(img.get(), HudImage{img, id}).first;
+    }
+    return {it->second.id, {std::max(1, img->w), std::max(1, img->h)}};
 }
 
 // A texture for the HUD, with its colour 0 see-through if asked (letters,

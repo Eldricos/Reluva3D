@@ -11,10 +11,19 @@
 
 #include <filesystem>
 #include <optional>
+#include <string>
 #include <string_view>
 #include <vector>
 
 namespace reluva::unreal {
+
+/**
+ * The game's text files' text (its .int files and dialogue tables are
+ * Windows-1252) as UTF-8, as the scripts get it: the typographic quotes,
+ * dashes and ellipsis as ASCII, which the game's fonts have, and every other
+ * letter as itself.
+ */
+std::string gameText(std::string_view windows1252);
 
 /** A game folder, and the folders read over it (see the top of this file). */
 class GameFiles {

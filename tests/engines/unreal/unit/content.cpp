@@ -207,8 +207,9 @@ void testChoices(const stdfs::path &tmp) {
     CHECK(found(modded.packages.files(), "Maps/Alpha.dsm") == "alpha map");
 }
 
-// The game has no mods of its own to switch between: a profile with a
-// native mod doesn't start as the engine says what it supports.
+// The game has no mods of its own to switch between (its translations are
+// written over its files): a profile with a native mod doesn't start as
+// the engine says what it supports.
 void testNativeRefused(const stdfs::path &tmp) {
     ContentFixture fixture = makeFixture(tmp);
     makeInstall(fixture);
@@ -218,7 +219,7 @@ void testNativeRefused(const stdfs::path &tmp) {
     CHECK(meta != nullptr);
     if (!meta)
         return;
-    CHECK((meta->contentSupport() == ContentSupport{true, false}));
+    CHECK((meta->contentSupport() == ContentSupport{true, false, true}));
     CHECK(!fixture.start(meta->contentSupport()));
     CHECK(succeeded(fixture.manager.setEnabled(fixture.profile, fixture.campaign, false)));
     CHECK(fixture.start(meta->contentSupport()) != nullptr);

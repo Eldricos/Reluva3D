@@ -23,6 +23,9 @@
 #include "engines/unreal/vm/script.h"
 #include "engines/unreal/vm/script_text.h"
 #include "engines/unreal/vm/vm.h"
+#include "engines/unreal/translation.h"
+#include "graphics/bitmap_letters.h"
+#include "common/text.h"
 #include "engines/unreal/vm/vm_level.h"
 #include "engines/unreal/pages/viewers.h"
 #include "engines/unreal/tools/soft_renderer.h"
@@ -31,6 +34,7 @@
 #include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/game/zones.h"
 #include "engines/unreal/formats/model.h"
+#include "engines/unreal/formats/font.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/formats/properties.h"
 #include "engines/unreal/formats/sound.h"
@@ -49,6 +53,7 @@
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <random>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -507,14 +512,40 @@ int cmdUePlay(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool unreal play <game folder> <map> [play | wait <s> | hold <key> <s> | "
+            "usage: reluva-tool unreal play <game folder> <map> [translation <pack>] [play | wait <s> | hold <key> <s> | "
             "teleport <actor> <dx> <dy> <dz> <yaw> | camera <x> <y> <z> <yaw> <pitch> | places <class> | where | view | lines | actor <name> | prop <actor> <property> | call <actor> <function> | console <command> | down <key> | up <key> | press <key> | travel <url> [items] | saves <dir> | config <dir> | watch <actor> | "
             "drag <dx> <dy> | click <x> <y> | shot <file.ppm>]...\n");
         return 2;
     }
     using namespace reluva::unreal;
+    // A translation pack's files first, in a folder of the run's own, read
+    // over the game's as the engine's start lays them.
+    std::vector<reluva::ContentFolderLayer> layers;
+    int first = 4;
+    if (argc > 5 && std::string(argv[4]) == "translation") {
+        const std::filesystem::path folder = std::filesystem::temp_directory_path() /
+                                             ("reluva-unreal-play-" + std::to_string(std::random_device{}())) /
+                                             "translation";
+        std::vector<std::string> told;
+        if (reluva::Error err = translateFiles(GameFiles(argv[2]), nullptr, argv[5], folder, layers, &told)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        std::vector<std::string> names;
+        std::error_code ec;
+        if (!layers.empty())
+            for (const auto &e : std::filesystem::recursive_directory_iterator(folder, ec))
+                if (e.is_regular_file())
+                    names.push_back(e.path().lexically_relative(folder).generic_string());
+        std::sort(names.begin(), names.end());
+        std::printf("translated: %zu files", names.size());
+        for (const std::string &name : names)
+            std::printf(" %s", name.c_str());
+        std::printf("\n");
+        first = 6;
+    }
     PackageSet set;
-    if (reluva::Error err = set.open(argv[2], "DS9.ini")) {
+    if (reluva::Error err = set.open(GameFiles(argv[2], layers), "DS9.ini")) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
@@ -569,7 +600,7 @@ int cmdUePlay(int argc, char **argv) {
         page.handleEvent(ev);
     };
     frame();
-    for (int i = 4; i < argc; ++i) {
+    for (int i = first; i < argc; ++i) {
         const std::string step = argv[i];
         const auto t0 = std::chrono::steady_clock::now();
         if (step == "play") {
@@ -1980,6 +2011,110 @@ int cmdUeCheck(int argc, char **argv) {
     return 0;
 }
 
+// Each Font of the game's packages and the letters it draws: the codes of
+// its characters that have a size.
+// The letters (UTF-8) of a font in a row, its own or built of them
+// (fontLetters), each on black between grey columns, four times its size.
+int drawFontLetters(const reluva::unreal::PackageSet &set, const std::string &wanted, const std::string &text,
+                    const char *file) {
+    using namespace reluva::unreal;
+    for (const std::string &name : set.names()) {
+        const Package *package = set.get(name);
+        const int index = package ? package->findExport(wanted, "Font") : -1;
+        if (index < 0)
+            continue;
+        Font font;
+        if (reluva::Error err = readFont(set, *package, index, font)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        const FontLetters letters = fontLetters(set, font);
+        if (!letters.letters) {
+            std::fprintf(stderr, "%s's pages don't read\n", wanted.c_str());
+            return 1;
+        }
+        std::vector<reluva::image::Image> row;
+        for (size_t at = 0; at < text.size();) {
+            const uint32_t c = reluva::text::nextUtf8(text, at);
+            const reluva::BitmapGlyph *glyph = letters.letters->glyph(c);
+            const char *how = !glyph ? "not drawn" : letters.letters->builds(c) ? "built" : "its own";
+            std::printf("U+%04X: %s\n", c, how);
+            if (glyph)
+                row.push_back(glyphImage(letters, *glyph));
+        }
+        constexpr int kScale = 4;
+        int w = 1;
+        int h = 1;
+        for (const auto &img : row) {
+            w += img.w + 1;
+            h = std::max(h, img.h);
+        }
+        std::FILE *out = std::fopen(file, "wb");
+        if (!out) {
+            std::fprintf(stderr, "can't write %s\n", file);
+            return 1;
+        }
+        std::fprintf(out, "P6\n%d %d\n255\n", w * kScale, h * kScale);
+        const uint8_t black[3] = {0, 0, 0};
+        const uint8_t grey[3] = {64, 64, 64};
+        auto put = [&](const uint8_t *p) {
+            for (int k = 0; k < kScale; ++k)
+                std::fwrite(p, 1, 3, out);
+        };
+        for (int y = 0; y < h * kScale; ++y) {
+            put(grey);
+            for (const auto &img : row) {
+                for (int x = 0; x < img.w; ++x)
+                    put(y / kScale < img.h ? img.pixel(x, y / kScale) : black);
+                put(grey);
+            }
+        }
+        std::fclose(out);
+        return 0;
+    }
+    std::fprintf(stderr, "No font %s\n", wanted.c_str());
+    return 1;
+}
+
+int cmdUeFonts(int argc, char **argv) {
+    if (argc != 3 && argc != 6) {
+        std::fprintf(stderr, "usage: reluva-tool unreal fonts <game folder> [<font> <letters> <out.ppm>]\n");
+        return 2;
+    }
+    using namespace reluva::unreal;
+    PackageSet set;
+    if (reluva::Error err = set.open(argv[2], "DS9.ini")) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    if (argc == 6)
+        return drawFontLetters(set, argv[3], argv[4], argv[5]);
+    for (const std::string &name : set.names()) {
+        const Package *package = set.get(name);
+        if (!package)
+            continue;
+        for (const int index : package->exportsOfClass("Font")) {
+            Font font;
+            if (reluva::Error err = readFont(set, *package, index, font)) {
+                std::printf("%s.%s: %s\n", name.c_str(), package->objectName(index + 1).c_str(), err.message.c_str());
+                continue;
+            }
+            std::string letters;
+            int count = 0;
+            for (uint32_t c = 0; c < 256; ++c)
+                if (const FontCharacter *fc = font.character(c); fc && fc->width > 0 && fc->height > 0) {
+                    ++count;
+                    char hex[8];
+                    std::snprintf(hex, sizeof hex, " %02x", c);
+                    letters += hex;
+                }
+            std::printf("%s.%s: %d letters:%s\n", name.c_str(), package->objectName(index + 1).c_str(), count,
+                        letters.c_str());
+        }
+    }
+    return 0;
+}
+
 } // namespace
 
 const reluva::tool::Commands kCommands(
@@ -1998,6 +2133,10 @@ const reluva::tool::Commands kCommands(
          cmdUeExtract},
         {"points", "<game folder>", "every mesh's attachment points checked against its bones", cmdUePoints},
         {"bindings", "<game folder>", "the game's default key bindings beside the launcher's defaults", cmdUeBindings},
+        {"fonts", "<game folder> [<font> <letters> <out.ppm>]",
+         "each font of the game's packages and the codes of the letters it draws; or a font's letters drawn, its own "
+         "or built",
+         cmdUeFonts},
         {"probe", "<package | game folder> <export> [-all | -at <offset> <bytes>]",
          "an export's data read as each layout it might have", cmdUeProbe},
         {"script", "<game folder> <class | Class.Function | -all <dir>>",

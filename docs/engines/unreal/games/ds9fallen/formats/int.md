@@ -65,7 +65,13 @@ sections; those are read with the class defaults, not from here.
 
 The documents and the maps' objectives and titles are read by
 `vm/vm_documents.cpp` ([systems/documents.md](../systems/documents.md)),
-the actors' strings by `Vm::applyLocalizedActor` (`vm/vm.cpp`).
+the actors' strings by `Vm::applyLocalizedActor` (`vm/vm.cpp`). The
+files are Windows-1252 (the English is ASCII but for its curly quotes
+and dashes, read as ASCII's, `gameText` in `formats/game_files.h`), the
+scripts' strings UTF-8. A translation pack's lines are written over
+their values, keyed by section and key, a key written again counted on
+(`translation.h`,
+[translation.md](../../../../../common/translation.md#the-fallen)).
 
 ## Sources and checks
 

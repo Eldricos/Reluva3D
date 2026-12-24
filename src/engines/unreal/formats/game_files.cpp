@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_names.h"
 #include "common/fs.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <map>
@@ -31,6 +32,28 @@ bool layerGives(const ContentFolderLayer &layer, const std::string &key) {
 }
 
 } // namespace
+
+std::string gameText(std::string_view windows1252) {
+    std::string out;
+    out.reserve(windows1252.size());
+    for (const char ch : windows1252) {
+        const auto c = uint8_t(ch);
+        if (c < 0x80) {
+            out += ch;
+        } else if (c == 0x91 || c == 0x92) {
+            out += '\'';
+        } else if (c == 0x93 || c == 0x94) {
+            out += '"';
+        } else if (c == 0x96 || c == 0x97) {
+            out += '-';
+        } else if (c == 0x85) {
+            out += "...";
+        } else if (text::windows1252CodePoint(c) != 0xfffd) { // not one of its five unassigned
+            out += text::windows1252ToUtf8(std::string_view(&ch, 1));
+        }
+    }
+    return out;
+}
 
 GameFiles::GameFiles(std::filesystem::path game, std::vector<ContentFolderLayer> layers)
     : _game(std::move(game)), _layers(std::move(layers)) {

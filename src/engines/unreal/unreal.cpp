@@ -22,6 +22,7 @@
 #include "engines/unreal/game/native_bindings.h"
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
+#include "engines/unreal/translation.h"
 #include "engines/unreal/ui/movie.h"
 #include "engines/unreal/vm/vm_level.h"
 
@@ -73,6 +74,22 @@ public:
             log::warning("Mod profile: %s", line.c_str());
         for (const std::string &line : printed)
             log::warning("Mod script, %s", line.c_str());
+        // A translation's files, written where the profile keeps its own,
+        // read over the mods'. Without a profile's, the tools name a pack.
+        const auto pack = _target.settings.find("translation-pack");
+        if (_target.content || pack != _target.settings.end()) {
+            std::vector<std::string> told;
+            const std::filesystem::path folder =
+                (_target.savePath.empty() ? std::filesystem::temp_directory_path() / "reluva-unreal"
+                                          : _target.savePath / ".reluva-cache") /
+                "translation";
+            const std::filesystem::path packFolder = pack == _target.settings.end() ? "" : pack->second;
+            if (Error err = unreal::translateFiles(GameFiles(_target.path, layers), _target.content.get(), packFolder,
+                                                   folder, layers, &told))
+                return err;
+            for (const std::string &line : told)
+                log::warning("%s", line.c_str());
+        }
         std::vector<std::string> warnings;
         if (Error err = _packages.open(GameFiles(_target.path, std::move(layers)), _game.iniName, &warnings))
             return err;
@@ -214,8 +231,19 @@ public:
     }
 
     // Mods are folders of files read over the game's: it has no mods of its
-    // own to switch between, and no program of its own runs.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // own to switch between, and no program of its own runs. Translations
+    // are written over its text files (T12).
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        if (target.gameId != "ds9fallen")
+            return Error::fail("This game can't show a translation yet");
+        if (Error e = unreal::releaseFiles(target.path, over, files))
+            return e;
+        adapter = unreal::translationAdapter();
+        return Error::success();
+    }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return unreal::officialFiles(gameId);
     }

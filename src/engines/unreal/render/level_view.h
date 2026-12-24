@@ -581,7 +581,13 @@ private:
     };
     std::map<std::tuple<const Package *, int, bool>, HudFli> _hudFlis;
     std::pair<gfx::TextureId, std::array<int, 2>> hudTexture(const ObjectRef &texture, bool seeThrough);
+    std::pair<gfx::TextureId, std::array<int, 2>> hudImage(const std::shared_ptr<const image::Image> &image);
     std::map<std::pair<const Package *, int>, std::pair<gfx::TextureId, std::array<int, 2>>> _seeThroughTextures;
+    struct HudImage {
+        std::shared_ptr<const image::Image> image; // kept, so its address names no other
+        gfx::TextureId id = 0;
+    };
+    std::map<const image::Image *, HudImage> _hudImages;
     // A mesh for live actors (by the mesh object), with the animation
     // they play borrowed from the shared sets if it's not its own: an
     // index into _meshes / _gpuMeshes, -1 if it doesn't read.

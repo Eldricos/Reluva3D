@@ -134,6 +134,15 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   own saves and settings, its first start taking the game's. A copy of
   the game changed outside Reluva is imported with what it changed
   kept as a mod, against the release's files.
+- **Translations.** A profile's language is a translation pack, its
+  lines written over the game's English where the game reads it: the
+  spoken lines' subtitles, the documents, the objectives, the items and
+  tricorder scans, the HUD's labels, the menus and messages, in
+  Windows-1252, with letters the HUD's fonts lack built of their own,
+  or the pack's fonts in their place
+  ([translation.md](../../../../common/translation.md#the-fallen)).
+  `reluva-tool unreal play <game> <map> translation <pack>` plays with
+  one outside the launcher.
 
 ## This folder
 

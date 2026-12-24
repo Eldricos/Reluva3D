@@ -953,7 +953,8 @@ const std::string *Vm::configSetting(const std::string &section, const std::stri
 // A localized text: `key` of [`section`] in `package`.int, else in
 // Classes.int (where The Fallen keeps its classes'), each looked for in the
 // int folder beside System, then in System (the engine's own: Engine.int,
-// SoftDrv.int). Surrounding quotes are dropped. Null if it's nowhere.
+// SoftDrv.int). Surrounding quotes are dropped, and the text is UTF-8 as
+// the dialogue tables' is (gameText). Null if it's nowhere.
 std::optional<std::string> Vm::localized(const std::string &package, const std::string &section, const std::string &key,
                                          bool classesToo) {
     std::vector<std::string> files{package + ".int"};
@@ -974,7 +975,7 @@ std::optional<std::string> Vm::localized(const std::string &package, const std::
             std::string v = value->second;
             if (v.size() >= 2 && v.front() == '"' && v.back() == '"')
                 v = v.substr(1, v.size() - 2);
-            return v;
+            return gameText(v);
         }
     return std::nullopt;
 }

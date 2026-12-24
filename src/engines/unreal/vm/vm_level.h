@@ -379,6 +379,7 @@ public:
         uint8_t style = 1;       // Actor's ERenderStyle: 1 normal, 2 masked, 3 translucent, 4 modulated
         bool seeThrough = false; // its texture's colour 0 see-through (letters, masked tiles)
         int frame = 0;           // an FliTexture's frame showing (from 1); 0 for any other texture
+        std::shared_ptr<const image::Image> image; // drawn in place of a texture: a built letter
     };
     /** An actor drawn over the world, in a view. */
     struct HudActor {
@@ -424,8 +425,19 @@ public:
     Hud &hud() { return _hud; }
     const HudView &hudView() const { return _hudView; }
     ///@}
-    /** A Font object's pages and characters, read once; nullptr if it isn't a package's or doesn't read. */
+    /**
+     * A Font object's pages and characters, read once: a translation pack's
+     * of its name (kTranslationFontPackage) where there's one; nullptr if
+     * it isn't a package's or doesn't read.
+     */
     const Font *fontOf(VmObject *font);
+    /** A letter built of a font's own: drawn `raised` rows above where the font's own are. */
+    struct BuiltLetter {
+        std::shared_ptr<const image::Image> image; // null if it can't be built
+        int raised = 0;
+    };
+    /** A letter `font` hasn't got, built of its own (fontLetters). */
+    BuiltLetter builtLetter(const Font *font, uint32_t letter);
     /** The HUD's Canvas, made when first asked for (null if there's no Canvas class). */
     VmObject *canvas();
 
@@ -1345,6 +1357,11 @@ private:
     std::map<VmObject *, Fli> _flis;
     VmObject *_canvas = nullptr;
     std::map<std::pair<const Package *, int>, std::shared_ptr<Font>> _fonts;
+    struct BuiltLetters {
+        FontLetters letters;
+        std::map<uint32_t, std::shared_ptr<const image::Image>> images; // null: not buildable
+    };
+    std::map<const Font *, BuiltLetters> _builtLetters;
     using IntFile = std::map<std::string, std::vector<std::pair<std::string, std::string>>>; // by section, lower case
     std::map<std::string, IntFile> _intFiles;                                                // by file name, lower case
     // A line being said (or waiting for its speaker), as the engine's

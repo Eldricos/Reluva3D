@@ -9,6 +9,7 @@
 #include "engines/unreal/vm/vm.h"
 
 #include "common/fs.h"
+#include "common/text.h"
 
 #include <algorithm>
 #include <cmath>
@@ -75,6 +76,13 @@ int32_t unwind(int32_t a) {
 
 std::string lower(const std::string &s) {
     return fs::toLower(s);
+}
+
+size_t letterCount(std::string_view s) {
+    size_t n = 0;
+    for (size_t i = 0; i < s.size(); ++n)
+        text::nextUtf8(s, i);
+    return n;
 }
 
 } // namespace
@@ -376,35 +384,44 @@ void registerCoreNatives(Vm &vm) {
     reg("EqualEqual_StrStr", [=](NativeCall &c) { c.result = B(c.s(0) == c.s(1)); });
     reg("NotEqual_StrStr", [=](NativeCall &c) { c.result = B(c.s(0) != c.s(1)); });
     reg("ComplementEqual_StrStr", [=](NativeCall &c) { c.result = B(lower(c.s(0)) == lower(c.s(1))); });
-    reg("Len", [=](NativeCall &c) { c.result = I(int32_t(c.s(0).size())); });
+    // The scripts' strings are UTF-8 (gameText): lengths and places count
+    // letters, as the game's own strings of one character a letter do.
+    reg("Len", [=](NativeCall &c) { c.result = I(int32_t(letterCount(c.s(0)))); });
     reg("InStr", [=](NativeCall &c) {
         const size_t at = c.s(0).find(c.s(1));
-        c.result = I(at == std::string::npos ? -1 : int32_t(at));
+        c.result = I(at == std::string::npos ? -1 : int32_t(letterCount(c.s(0).substr(0, at))));
     });
     reg("Mid", [=](NativeCall &c) {
         const std::string &s = c.s(0);
-        int32_t from = std::max(0, c.i(1));
+        const size_t from = text::utf8PrefixBytes(s, size_t(std::max(0, c.i(1))));
         const int32_t count = c.given.size() > 2 && c.given[2] ? c.i(2) : int32_t(s.size());
-        if (size_t(from) >= s.size() || count <= 0) {
+        if (from >= s.size() || count <= 0) {
             c.result = S("");
             return;
         }
-        c.result = S(s.substr(size_t(from), size_t(count)));
+        const std::string rest = s.substr(from);
+        c.result = S(rest.substr(0, text::utf8PrefixBytes(rest, size_t(count))));
     });
-    reg("Left", [=](NativeCall &c) { c.result = S(c.s(0).substr(0, size_t(std::max(0, c.i(1))))); });
+    reg("Left", [=](NativeCall &c) {
+        const std::string &s = c.s(0);
+        c.result = S(s.substr(0, text::utf8PrefixBytes(s, size_t(std::max(0, c.i(1))))));
+    });
     reg("Right", [=](NativeCall &c) {
         const std::string &s = c.s(0);
-        const size_t n = std::min(s.size(), size_t(std::max(0, c.i(1))));
-        c.result = S(s.substr(s.size() - n));
+        const size_t letters = letterCount(s);
+        const size_t n = std::min(letters, size_t(std::max(0, c.i(1))));
+        c.result = S(s.substr(text::utf8PrefixBytes(s, letters - n)));
     });
-    reg("Caps", [=](NativeCall &c) {
-        std::string s = c.s(0);
-        for (char &ch : s)
-            ch = char(std::toupper(static_cast<unsigned char>(ch)));
-        c.result = S(s);
+    reg("Caps", [=](NativeCall &c) { c.result = S(text::toUpperWesternUtf8(c.s(0))); });
+    reg("Chr", [=](NativeCall &c) {
+        const int32_t code = c.i(0);
+        c.result = S(code > 0x7f ? text::utf8Of(uint32_t(code)) : std::string(1, char(code)));
     });
-    reg("Chr", [=](NativeCall &c) { c.result = S(std::string(1, char(c.i(0)))); });
-    reg("Asc", [=](NativeCall &c) { c.result = I(c.s(0).empty() ? 0 : static_cast<unsigned char>(c.s(0)[0])); });
+    reg("Asc", [=](NativeCall &c) {
+        const std::string &s = c.s(0);
+        size_t i = 0;
+        c.result = I(s.empty() ? 0 : int32_t(text::nextUtf8(s, i)));
+    });
 
     // objects and names
     reg("EqualEqual_ObjectObject", [=](NativeCall &c) { c.result = B(c.o(0) == c.o(1)); });

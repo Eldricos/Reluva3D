@@ -36,6 +36,7 @@ reluva_add_engine(unreal
         render/procedural.cpp
         render/view.cpp
         ui/movie.cpp
+        translation.cpp
         unreal.cpp
         vm/script.cpp
         vm/script_text.cpp
@@ -88,9 +89,10 @@ reluva_add_engine_tests(unreal
         ${tests}/unit/meshes.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script unit.content engine)
+        unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/unreal/gamedata.cmake):
 # RELUVA_DS9FALLEN=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -99,4 +101,4 @@ reluva_add_gamedata_test(unreal
     GAME ds9fallen
     ENV RELUVA_DS9FALLEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release packages points scripts levels play bindings content)
+    STEPS release packages points scripts levels play bindings content translation translation-play)

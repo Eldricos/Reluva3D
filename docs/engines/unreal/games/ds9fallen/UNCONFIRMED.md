@@ -56,6 +56,25 @@ full playthrough's recording has been
   Console enum has it. Playing, the keypad reaches the console as
   Windows' virtual keys (0x60-0x6F), as the enum's other keys do; not
   yet seen running.
+- **A translation's letters in the original.** What the original does
+  with a letter past ASCII, a font's missing letter, or a string's
+  length in letters isn't traced: Reluva's scripts' strings are UTF-8,
+  `Len` and `Mid` count letters, `Caps` makes an accented letter its
+  capital, and a letter a font hasn't got is built of its own
+  ([translation.md](../../../../common/translation.md#the-fallen)).
+  The game's English is ASCII once its curly quotes and dashes are
+  ASCII, so it reads and draws as it did; a translated save's text,
+  written back in the original's save format, isn't checked.
+- **Which fonts draw a translation's text.** Its letters are checked in
+  the HUD's blue fonts (subtitles, messages, scans) and its documents'
+  coloured ones, at every size the HUD picks, from `DS9_Hud`'s
+  `SetFont`, `ResizeFont` and `DrawSubtitle`; the large capitals-only
+  fonts draw titles and figures, by the scripts, and aren't checked.
+  The menus' and console's fonts (`System/*.int`) aren't checked.
+- **A spoken line in brackets is a note.** Reluva shows no subtitle for
+  a line that begins with `[` (*[SCREAMS IN AGONY]*), as its dialogue
+  reading does; the original's rule isn't traced, and such lines
+  aren't translation lines.
 
 ## Guessed
 

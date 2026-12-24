@@ -36,12 +36,37 @@ const Font *ScriptLevel::fontOf(VmObject *font) {
     const auto key = std::make_pair(font->package, font->exportIndex);
     auto it = _fonts.find(key);
     if (it == _fonts.end()) {
+        const Package *package = font->package;
+        int index = font->exportIndex;
+        if (const Package *pack = _vm.packages().get(kTranslationFontPackage); pack && pack != package)
+            if (const int own = pack->findExport(package->objectName(index + 1), "Font"); own >= 0) {
+                package = pack;
+                index = own;
+            }
         auto f = std::make_shared<Font>();
-        if (readFont(_vm.packages(), *font->package, font->exportIndex, *f))
+        if (readFont(_vm.packages(), *package, index, *f))
             f.reset();
         it = _fonts.emplace(key, std::move(f)).first;
     }
     return it->second.get();
+}
+
+ScriptLevel::BuiltLetter ScriptLevel::builtLetter(const Font *font, uint32_t letter) {
+    if (!font)
+        return {};
+    auto it = _builtLetters.find(font);
+    if (it == _builtLetters.end())
+        it = _builtLetters.emplace(font, BuiltLetters{fontLetters(_vm.packages(), *font), {}}).first;
+    BuiltLetters &built = it->second;
+    auto image = built.images.find(letter);
+    if (image == built.images.end()) {
+        std::shared_ptr<const image::Image> made;
+        if (built.letters.letters && built.letters.letters->builds(letter))
+            if (const BitmapGlyph *glyph = built.letters.letters->glyph(letter))
+                made = std::make_shared<const image::Image>(glyphImage(built.letters, *glyph));
+        image = built.images.emplace(letter, std::move(made)).first;
+    }
+    return {image->second, built.letters.raised};
 }
 
 VmObject *ScriptLevel::canvas() {
@@ -229,8 +254,8 @@ void registerCanvasNatives(Vm &vm) {
     // it); with `clip`, cut to the canvas's clip (from its origin) too, the
     // texture's rectangle cut with it.
     auto tile = [](NativeCall &c, const Pen &p, VmObject *tex, float x, float y, float xl, float yl, float u, float v,
-                   float ul, float vl, bool clip, bool text) {
-        if (!c.vm.level || !tex || !tex->package || p.style == kStyleNone || xl <= 0 || yl <= 0)
+                   float ul, float vl, bool clip, bool text, std::shared_ptr<const image::Image> image = nullptr) {
+        if (!c.vm.level || (!image && (!tex || !tex->package)) || p.style == kStyleNone || xl <= 0 || yl <= 0)
             return;
         auto cut = [](float &at, float &size, float &tu, float &tul, float lo, float hi) {
             if (at < lo) {
@@ -262,7 +287,9 @@ void registerCanvasNatives(Vm &vm) {
         x += float(frame.x);
         y += float(frame.y);
         ScriptLevel::HudTile t;
-        t.texture = {tex->package, tex->exportIndex};
+        if (tex)
+            t.texture = {tex->package, tex->exportIndex};
+        t.image = std::move(image);
         t.x = x;
         t.y = y;
         t.w = xl;
@@ -274,22 +301,35 @@ void registerCanvasNatives(Vm &vm) {
         t.color = p.color;
         t.style = p.style;
         t.seeThrough = text || p.style == kStyleMasked;
-        if (c.vm.isA(tex, "FliTexture")) {
+        if (tex && c.vm.isA(tex, "FliTexture")) {
             c.vm.level->fliDrawn(tex);
             const Value *n = tex->find(c.vm, "FrameNum");
             t.frame = std::max(1, n ? n->asInt() : 1);
         }
         c.vm.level->hud().tiles.push_back(t);
     };
+    // A letter the font hasn't got of its own, beyond ASCII, built of its own
+    // (an accent on its letter, as a translation's are): null if it can't be.
+    auto built = [](NativeCall &c, const Font *font, uint32_t ch) -> ScriptLevel::BuiltLetter {
+        if (ch < 0x80)
+            return {};
+        if (const FontCharacter *fc = font->character(ch); fc && fc->width > 0 && fc->height > 0)
+            return {};
+        return c.vm.level->builtLetter(font, ch);
+    };
     // A line of text's size in its font (each letter's width and SpaceX;
     // the tallest letter and SpaceY), times `scale`.
-    auto measure = [](NativeCall &c, const Pen &p, const std::vector<uint32_t> &text, float scale, float &w, float &h) {
+    auto measure = [=](NativeCall &c, const Pen &p, const std::vector<uint32_t> &text, float scale, float &w,
+                       float &h) {
         w = h = 0;
         const Font *font = c.vm.level ? c.vm.level->fontOf(p.font) : nullptr;
         if (!font)
             return;
         for (const uint32_t ch : text)
-            if (const FontCharacter *fc = font->character(ch)) {
+            if (const auto letter = built(c, font, ch); letter.image) {
+                w += (float(letter.image->w) + p.spaceX) * scale;
+                h = std::max(h, (float(letter.image->h - letter.raised) + p.spaceY) * scale);
+            } else if (const FontCharacter *fc = font->character(ch)) {
                 w += (float(fc->width) + p.spaceX) * scale;
                 h = std::max(h, (float(fc->height) + p.spaceY) * scale);
             }
@@ -303,6 +343,14 @@ void registerCanvasNatives(Vm &vm) {
         if (!font)
             return;
         for (const uint32_t ch : text) {
+            if (auto letter = built(c, font, ch); letter.image) {
+                const float w = float(letter.image->w);
+                const float h = float(letter.image->h);
+                tile(c, p, nullptr, x, y - float(letter.raised) * scale, w * scale, h * scale, 0, 0, w, h, clip, true,
+                     std::move(letter.image));
+                x += (w + p.spaceX) * scale;
+                continue;
+            }
             const FontPage *page = nullptr;
             const FontCharacter *fc = font->character(ch, &page);
             if (!fc)

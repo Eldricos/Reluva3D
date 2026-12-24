@@ -37,7 +37,8 @@ every engine's, each engine saying where its game's text is
 ([For every engine](#for-every-engine)). And Then There Were None's
 text since T9 ([below](#and-then-there-were-none)), Star Trek
 Generations' since T10 ([below](#star-trek-generations)), Clue's since
-T11 ([below](#clue)). Every other game
+T11 ([below](#clue)), The Fallen's since T12 ([below](#the-fallen)).
+Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start.
 
@@ -307,6 +308,88 @@ none), only the files it changes, and that folder is the top layer
 the game reads. Not translated: the pictures (the cards, the logo),
 the players' names and chat, and the launcher's list of saved games.
 
+### The Fallen
+
+The Fallen keeps its English in Unreal's `.int` files, read by section
+and key (`localized` variables, the levels' objectives and scans, the
+documents), and in its dialogue tables, one spoken line a row, which
+the HUD shows as subtitles. A pack's line is written over the English
+in its file, in Windows-1252, where the game reads it, and the files it
+changes are read over the game's and its mods' (`unreal/translation.h`):
+
+| Text | File | Key | Table | Fonts |
+|---|---|---|---|---|
+| Spoken lines | `int/*_Dialogue.txt`, the `LINE` column | the record (`SIS001`, ` #2` for one again) | `dialogue.tsv` | the HUD's blue |
+| Documents | `int/Document.int` | `<section> / <key>` (` #n` for a key again) | `documents.tsv` | the documents' |
+| Items, tricorder scans, the HUD's labels | `int/Classes.int` | `<section> / <key>` | `items.tsv` | the HUD's blue |
+| Levels: objectives, scans, messages, saved games' names | the other `int/*.int` | `<section> / <key>` | `maps.tsv` | the documents' for an objective's title and lines, the blue for the rest |
+| Menus, messages, the console | `System/<package>.int` of a script package, not `Editor`'s, its `[Public]` left out | `<section> / <key>` | `interface.tsv` | not known: not checked |
+
+A value is taken as the game reads it: from past the `=` to the line's
+end, less spaces, and less the quotes it is written in. A key written
+twice in a section (`Text=`, the lines of an objective) is counted on,
+in a section written twice as well, as the game reads them all. Keys
+that set how a thing looks, not what it says (`Color`, `Image`,
+`BadImage`), and values that are a number or a truth (`bCritical`,
+`bActive`, `MissionLevel`), aren't lines. A spoken line that begins with `[` is a note of what's heard
+(*[SCREAMS IN AGONY]*), which the game doesn't show: not a line, and a
+pack's line that begins with `[` is named by the check, as the game
+would hide it. A pack's line is written back as its file has it: in
+the quotes the English had, its own quotes doubled in a dialogue table,
+in quotes where reading it would take off quotes it begins and ends
+with; a tab or line break as a space.
+
+The scripts' strings are UTF-8 since T12: what the files hold is read
+as Windows-1252, its curly quotes, dashes and `…` as the ASCII the
+fonts draw (`gameText`), the rest as its letters. `Len`, `InStr`,
+`Mid`, `Left` and `Right` count letters, `Caps` makes an accented
+letter its capital, `Chr` and `Asc` take a letter's code. English is
+ASCII after that, so the game's own text reads and draws as it did.
+
+With the English release (2026-12-24) that is 4,808 lines, no key
+twice: 1,948 spoken lines, 109 of the documents, 1,524 of the items
+and HUD, 1,019 of the levels and 206 of the menus and messages. Held
+up to the game with the English as its own translation: no problem;
+played so, every file written is the game's own byte for byte, and the
+screen is the game's own. Played with a made-up translation (`unreal
+play <game> <map> translation <pack>`, 2026-12-24): the HUD's labels,
+the level's name and the messages the pack's; its spoken lines, which
+begin with `[`, hidden as notes.
+
+*Too long* is only that note: the HUD wraps its messages, subtitles
+and documents to its panels, so no length is measured.
+
+The fonts are Unreal's, a page of 256 letters each, its letters drawn
+in the page's colours and tinted by the HUD (`formats/font.md`). The
+HUD draws all its text in capitals (`Caps`): a letter is checked as
+its capital, which every font of its group has to draw. A letter a
+font hasn't got is built of its own letter and accent
+([Letters the font lacks](#letters-the-font-lacks)), drawn with room
+above it, raised so its letter stands where the font's own do: the
+HUD's small fonts draw their capitals from their glyphs' top row. What
+each group can't draw of Latin-1, built letters counted:
+
+| Fonts | Drawn in | Can't draw |
+|---|---|---|
+| The HUD's blue (`Hud_Font_Tiny`, `Small` and `Med_Light_Blue` and `_Dark_Blue`) | spoken lines, messages, scans, reports | `À È Ì Ò Ù` (its Small and Med fonts have no `` ` ``), `Ã Õ Ñ Å Æ Ø Ð Þ ß Œ`, `¡ ¿ « »`, and the signs |
+| The documents' (`Hud_Font_*_Orange`, `_Gold`, `_Purple`) | documents, objectives | `Ã Õ Ñ Å Æ Ø Ð Þ ß Œ`, `¡ ¿ « »`, and the signs |
+
+So French and German draw but for `œ`, `ß` and their quotation marks,
+and their graves in the blue fonts; Spanish lacks `ñ ¡ ¿`. A pack's
+fonts take the game's place: a package `Textures/TranslationFonts.utx`
+in the pack, its Fonts named as the game's (`Hud_Font_Small_Dark_Blue_Import`),
+is read with the game's, and the canvas draws a Font of its by that
+name in place of the game's; the check counts its letters. `reluva-tool
+unreal fonts <game>` lists every font's letters, and `unreal fonts
+<game> <font> <letters> <out.ppm>` draws them, their own or built.
+
+At the start a profile's pack is written into its save folder's
+`.reluva-cache/translation` (the temporary folder's where there is
+none), only the files it changes, and that folder is the top layer the
+game reads. Not translated: the textures with words in them (the
+menus' buttons), the movies, the speech, and Unreal's own `Language=`
+setting, which Reluva doesn't follow (`.int` only).
+
 ### A translation pack
 
 A folder, added to the library as a mod is, whose `reluva.mod.ini` says
@@ -540,11 +623,12 @@ cedilla nor comma), stays missing.
 
 Generations draws built letters since T10, in its four fonts
 ([Star Trek Generations](#star-trek-generations)), Clue since T11 in its
-seven ([Clue](#clue)); The Fallen and Harbinger take them up in their
-rounds. They are tested with fonts made in the tests
+seven ([Clue](#clue)), The Fallen since T12 in its HUD's, given room
+above the letter ([The Fallen](#the-fallen)); Harbinger takes them up
+in its round. They are tested with fonts made in the tests
 (`common.unit.letters`, `stgenerations.unit.translation`,
-`clue.unit.translation`), glyph by glyph, and seen in the games' own
-fonts in their games.
+`clue.unit.translation`, `unreal.unit.translation`), glyph by glyph,
+and seen in the games' own fonts in their games.
 
 ### Played with a made-up translation
 
@@ -692,8 +776,8 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8, T9, T10 and T11
-done 2026-12-24.
+Reluva draws, still in Latin-script languages. T8, T9, T10, T11 and
+T12 done 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -740,9 +824,10 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
     Reluva's own English as a table of its own. Each ticker line
     translated as written (no sentences built from parts, which the game
     doesn't do); the check names the US or UK set.
-12. **T12, The Fallen.** `.int` strings by file, section and key; the
-    dialogue tables by line. Its letters built from its fonts' own, or
-    a pack's font package in place of the game's.
+12. **T12, The Fallen** (done: [The Fallen](#the-fallen)). `.int`
+    strings by file, section and key; the dialogue tables by line. Its
+    letters built from its fonts' own, or a pack's font package in
+    place of the game's; the scripts' strings UTF-8.
 13. **T13, Harbinger.** Its menu labels by dialogue and choice, cut at
     24 bytes as the game cuts them; letters as T12. Its spoken lines
     wait for subtitles over the game.
@@ -788,6 +873,11 @@ menus) translatable as a table of its own.
 | 2026-12-24 | Reluva's own lines in Clue's ticker font written without an apostrophe or brackets | The font has neither, nor anything to build them of: *Please Enter the Address of the Host*, *Den: 2/4* |
 | 2026-12-24 | A Clue label too long only past its box and its English | Some of the game's own are over their boxes; the English is what its boxes were made to hold |
 | 2026-12-24 | The translator's tools take `-game` | Clue's CD holds the US set and the UK set, whose English differs; a pack is the set's |
+| 2026-12-24 | The Fallen's scripts' strings UTF-8, their natives counting letters | A translation's letters are past ASCII; the game's English is ASCII once its curly quotes and dashes are the fonts' own, so it reads as it did |
+| 2026-12-24 | The Fallen's letters checked as capitals, in every font of a group | The HUD draws all its text through `Caps`, in the size its screen picks |
+| 2026-12-24 | A Fallen spoken line that begins with `[` isn't a line | The game shows no such line: they are notes of what's heard |
+| 2026-12-24 | The Fallen's built letters drawn with room above, raised | Its small fonts' capitals start at their glyphs' top row: an accent drawn there would cover the letter |
+| 2026-12-24 | A pack's Unreal fonts in a package of their own, by the game's names | A font is an object in `Engine.u`; a package beside it, read with the game's, replaces one without the game's package changed |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
@@ -865,4 +955,7 @@ its start (`awe/translation.h`) and the shared tools
 (`stgenerations/translation.h`) and `play --translation`. The `clue`
 engine's [Clue](../engines/clue/README.md): its start
 (`clue/translation.h`), Reluva's own English (`clue/own_text.h`) and
-`game-run -translation`.
+`game-run -translation`. The `unreal` engine's
+[The Fallen](../engines/unreal/games/ds9fallen/README.md): its start
+(`unreal/translation.h`), its canvas's letters (`formats/font.h`) and
+`unreal play ... translation`.
