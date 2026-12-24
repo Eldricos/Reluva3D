@@ -4,6 +4,7 @@
 #include "image/image.h"
 
 #include "common/zip.h"
+#include "image/pcx.h"
 #include "image/tiff.h"
 
 #include <algorithm>
@@ -25,6 +26,8 @@ Error decode(const std::vector<uint8_t> &data, Image &out) {
         return Error::fail("Not an image");
     if (isTiff(data))
         return decodeTiff(data, out);
+    if (isPcx(data.data(), data.size()))
+        return decodePcx(data.data(), data.size(), out);
     int w = 0;
     int h = 0;
     int channels = 0;

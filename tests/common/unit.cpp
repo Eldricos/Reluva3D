@@ -34,6 +34,7 @@
 #include "common/headless_system.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
+#include "image/pcx.h"
 #include "common/installshield_z.h"
 #include "common/md4.h"
 #include "common/md5.h"
@@ -2107,6 +2108,44 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testPcx() {
+    // Three pixels across in rows of four bytes, two rows: a run over the first, single bytes.
+    std::vector<uint8_t> file(128);
+    file[0] = 10;
+    file[1] = 5;
+    file[2] = 1;
+    file[3] = 8;
+    writeLE16(&file[8], 2);
+    writeLE16(&file[10], 1);
+    file[65] = 1;
+    writeLE16(&file[66], 4);
+    file.insert(file.end(), {0xc4, 1, 2, 0xc1, 0xff, 1, 0, 12});
+    file.resize(file.size() + 768);
+    uint8_t *palette = file.data() + file.size() - 768;
+    palette[1 * 3] = 200;
+    palette[2 * 3 + 1] = 100;
+    palette[255 * 3 + 2] = 50;
+    image::Image picture;
+    std::vector<uint8_t> indices;
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices));
+    CHECK((indices == std::vector<uint8_t>{1, 1, 1, 2, 255, 1}));
+    CHECK(!image::decode(file, picture) && picture.w == 3 && picture.h == 2);
+    CHECK(picture.pixel(2, 0)[0] == 200 && picture.pixel(0, 1)[1] == 100 && picture.pixel(1, 1)[2] == 50);
+    CHECK(picture.pixel(1, 1)[3] == 255);
+    file[file.size() - 769] = 0; // no palette
+    CHECK(image::decodePcx(file.data(), file.size(), picture));
+
+    // Red, green and blue rows of a picture of one row.
+    file[65] = 3;
+    writeLE16(&file[10], 0);
+    file.resize(128);
+    file.insert(file.end(), {1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0});
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices) && indices.empty());
+    CHECK(picture.pixel(1, 0)[0] == 2 && picture.pixel(1, 0)[1] == 5 && picture.pixel(1, 0)[2] == 8);
+    file.pop_back();
+    CHECK(image::decodePcx(file.data(), file.size(), picture));
+}
+
 static void testTiff() {
     // Little-endian: two pixels across, two strips of one row.
     std::vector<uint8_t> file(200);
@@ -2147,6 +2186,7 @@ static const reluva::test::Suite
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
                     {"tiff", [](const std::filesystem::path &) { testTiff(); }},
+                    {"pcx", [](const std::filesystem::path &) { testPcx(); }},
                 });
 
 // Cinepak frames and an AVI holding them, built here: an 8 x 4 picture
