@@ -131,7 +131,7 @@ void testRegistry(const std::filesystem::path &tmp) {
 // The program isn't let onto the Internet, where battle.snp would look for Battle.net.
 void testNetwork(const std::filesystem::path &tmp) {
     makeInstall(tmp / "install");
-    x86::Winsock::Options network;
+    Network network;
     network.sockets = net::systemSockets();
     GameProcess game(tmp / "install", {}, tmp / "save", nullptr, network);
     x86::Cpu &cpu = game.cpu();

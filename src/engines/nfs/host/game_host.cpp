@@ -429,49 +429,6 @@ void GameHost::applyInput() {
     }
 }
 
-void GameHost::logTraffic(bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
-                          bool dropped) {
-    if (!_netLog || !size)
-        return;
-    const uint32_t ms = _process->milliseconds ? _process->milliseconds() : 0;
-    std::fprintf(_netLog, "%u %c %u %s %zu ", ms,
-                 dropped ? 'x'
-                 : sent  ? '>'
-                         : '<',
-                 handle, peer.toString().c_str(), size);
-    for (size_t i = 0; i < size; ++i)
-        std::fprintf(_netLog, "%02x", data[i]);
-    std::fprintf(_netLog, "\n");
-    std::fflush(_netLog);
-}
-
-bool GameHost::dropOutgoing() {
-    const uint32_t ms = _process->milliseconds ? _process->milliseconds() : 0;
-    if (!_options.netDrop || ms < _options.netDropFrom || (_options.netDropTo && ms >= _options.netDropTo))
-        return false;
-    return ++_netSent % _options.netDrop == 0;
-}
-
-void GameHost::addNetwork() {
-    if (!_options.netLog.empty() && !_netLog)
-        _netLog = std::fopen(_options.netLog.c_str(), "w");
-    x86::Winsock::Options options;
-    options.sockets = _options.sockets;
-    options.address = _options.netAddress;
-    options.broadcastTo = _options.broadcastTo;
-    if (_options.callLog)
-        options.log = [this](const std::string &line) { say("  winsock: " + line); };
-    if (_netLog)
-        options.traffic = [this](bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
-                                 bool dropped) { logTraffic(sent, handle, peer, data, size, dropped); };
-    options.drop = [this] { return dropOutgoing(); };
-    _winsock = std::make_unique<x86::Winsock>(
-        *_process, std::move(options),
-        [this](const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn) {
-            provide(dll, name, args, std::move(fn));
-        });
-}
-
 void GameHost::provide(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)> fn) {
     const uint32_t pop = uint32_t(args) * 4;
     const uint32_t address = _process->provide(dll, name, [fn = std::move(fn), pop](Cpu &c) {

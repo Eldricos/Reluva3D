@@ -32,6 +32,14 @@ public:
     ~DirectX();
 
     /**
+     * Provides D3D8.dll too (dx::Direct3D8), for a program of DirectX 8;
+     * call it once, before the program is loaded. It's asked for, not
+     * always there, as its interfaces take room in the process's memory:
+     * the programs without it keep the addresses their tests' records have.
+     */
+    void provideDirect3D8();
+
+    /**
      * A Direct3D scene kept for the engine to draw itself (sceneCapture):
      * what the program drew into a buffer of the display's flipping chain,
      * in order, after projection.

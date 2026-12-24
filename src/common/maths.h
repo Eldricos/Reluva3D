@@ -63,6 +63,15 @@ inline Result<T> cos(T x) {
         return reluva_musl_cos(double(x));
 }
 
+/** The hyperbolic cosine of `x`. */
+template<typename T>
+inline Result<T> cosh(T x) {
+    if constexpr (std::is_same_v<T, float>)
+        return reluva_musl_coshf(x);
+    else
+        return reluva_musl_cosh(double(x));
+}
+
 /** e to the power `x`. */
 template<typename T>
 inline Result<T> exp(T x) {
@@ -126,6 +135,15 @@ inline Result<T> sin(T x) {
         return reluva_musl_sin(double(x));
 }
 
+/** The hyperbolic sine of `x`. */
+template<typename T>
+inline Result<T> sinh(T x) {
+    if constexpr (std::is_same_v<T, float>)
+        return reluva_musl_sinhf(x);
+    else
+        return reluva_musl_sinh(double(x));
+}
+
 /** The tangent of `x`, in radians. */
 template<typename T>
 inline Result<T> tan(T x) {
@@ -133,6 +151,15 @@ inline Result<T> tan(T x) {
         return reluva_musl_tanf(x);
     else
         return reluva_musl_tan(double(x));
+}
+
+/** The hyperbolic tangent of `x`. */
+template<typename T>
+inline Result<T> tanh(T x) {
+    if constexpr (std::is_same_v<T, float>)
+        return reluva_musl_tanhf(x);
+    else
+        return reluva_musl_tanh(double(x));
 }
 
 /** The angle of the point (`x`, `y`), -pi to pi. */

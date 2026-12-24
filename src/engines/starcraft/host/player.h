@@ -5,7 +5,7 @@
 
 #include "common/events.h"
 #include "emulation/x86/pause_gate.h"
-#include "emulation/x86/winsock.h"
+#include "engines/starcraft/host/game_process.h"
 
 #include <array>
 #include <chrono>
@@ -27,8 +27,6 @@ class Mixer;
 
 namespace reluva::starcraft {
 
-class GameProcess;
-
 /**
  * The game played: its program (GameProcess) run on a thread of its own,
  * since its main loop never hands back control. Every call here is for the
@@ -38,7 +36,7 @@ class Player {
 public:
     /** `mixer` plays the sound; may be null, and outlives the player. The folders and the network are GameProcess's. */
     Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
-           audio::Mixer *mixer, x86::Winsock::Options network = {});
+           audio::Mixer *mixer, Network network = {});
     /** Closes the game's window and waits for it to end; stops it if it hasn't in a few seconds. */
     ~Player();
 
@@ -78,7 +76,7 @@ private:
     std::filesystem::path _cd;
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
-    x86::Winsock::Options _network;
+    Network _network;
     std::function<void(GameProcess &)> _setup;
     std::thread _thread;
     // The game thread's own.

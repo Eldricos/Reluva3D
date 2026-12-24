@@ -11,7 +11,6 @@
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
-#include "emulation/x86/winsock.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/host/force_effects.h"
 #include "emulation/x86/directx/dsound.h"
@@ -390,7 +389,7 @@ private:
     void addNativeExport(const char *dll, const char *name, uint32_t address);
     void addSystem();  // KERNEL32 left over, GDI32, ADVAPI32, VERSION, SHELL32, ole32
     void addUser();    // USER32: windows and messages
-    void addNetwork(); // WSOCK32, on Options::sockets
+    void addNetwork(); // WSOCK32, on Options::sockets (winsock.cpp)
     void addSerial();  // COM ports over TCP, on Options::serial (serial.cpp)
     void addModem();   // TAPI32 for a modem, on Options::modem (serial.cpp)
     // TAPI's events, delivered when the thread that started it next asks
@@ -502,13 +501,26 @@ private:
     bool _actuatorsOff = false;
     uint32_t _effectVtable = 0;
 
-    std::unique_ptr<x86::Winsock> _winsock;
+    // The game's sockets (winsock.cpp): Winsock's handle -> ours, and how
+    // the game has it.
+    struct WsSocket {
+        int socket = -1;
+        bool stream = false;
+        bool nonBlocking = false;
+        bool bound = false;
+        bool ipx = false; // an IPX datagram socket, carried over UDP (winsock.cpp)
+    };
+    std::map<uint32_t, WsSocket> _wsSockets;
+    uint32_t _nextWsSocket = 0x100;
+    std::map<uint32_t, uint32_t> _wsLastError; // by thread
+    bool _wsStarted = false;
     std::FILE *_netLog = nullptr;
     void logTraffic(bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
                     bool dropped = false);
     // Whether this packet sent is one Options::netDrop loses.
     bool dropOutgoing();
-    uint64_t _netSent = 0; // packets sent since netDropFrom
+    uint64_t _netSent = 0;  // packets sent since netDropFrom
+    uint32_t _wsBuffer = 0; // inet_ntoa's and gethostbyname's results
     int _mouseDx = 0;
     int _mouseDy = 0;
     bool _mouseButton = false;

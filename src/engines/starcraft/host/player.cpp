@@ -4,7 +4,6 @@
 #include "engines/starcraft/host/player.h"
 
 #include "audio/mixer.h"
-#include "engines/starcraft/host/game_process.h"
 
 namespace reluva::starcraft {
 
@@ -23,7 +22,7 @@ int buttonNumber(MouseButton button) {
 } // namespace
 
 Player::Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
-               audio::Mixer *mixer, x86::Winsock::Options network)
+               audio::Mixer *mixer, Network network)
     : _install(std::move(install)), _cd(std::move(cd)), _saveFolder(std::move(saveFolder)), _mixer(mixer),
       _network(std::move(network)) {
 }

@@ -144,8 +144,10 @@ VertexLayout::VertexLayout(uint32_t fvf) {
         at += 12;
     }
     reserved = fvf & 0x20;
-    if (reserved)
+    if (reserved) {
+        pointSizeAt = at;
         at += 4;
+    }
     diffuse = fvf & 0x40;
     if (diffuse) {
         diffuseAt = at;
@@ -167,16 +169,6 @@ VertexLayout::VertexLayout(uint32_t fvf) {
 }
 
 // IDirect3D7 (on the DirectDraw object)
-
-// Direct3D 7 puts the calling thread's FPU in single precision (24 bits),
-// when it makes a device and when it's called, unless the program asked it
-// to keep the FPU as it was (DDSCL_FPUPRESERVE). A program made with it
-// does its sums that way, and some of its choices, such as which camera
-// base LEGO Alpha Team's camera takes, depend on them.
-static void singlePrecision(const DirectX::State &s, Cpu &c) {
-    if (!s.fpuPreserve)
-        c.fpu.control &= ~0x300;
-}
 
 std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
@@ -227,7 +219,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
             kind != kIidTnLHalDevice)
             return kDDErrInvalidParams;
         auto device = std::make_shared<Device>(s, target);
-        singlePrecision(*s, c);
+        s->singlePrecision(c);
         c.write32(out, s->com.pointer(device, s->interfaces.device7));
         return kDDOk;
     }
@@ -319,7 +311,11 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     for (const auto &a : target->attached)
         if (a->d.caps[0] & kCapsZBuffer)
             depth = a;
-    // Direct3D 7's defaults.
+    setDefaults();
+}
+
+void Device::setDefaults() {
+    renderStates = {};
     renderStates[7] = depth ? 1 : 0; // ZENABLE
     renderStates[8] = 3;             // FILLMODE: solid
     renderStates[9] = 2;             // SHADEMODE: Gouraud
@@ -346,6 +342,7 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     renderStates[146] = 2;           // SPECULARMATERIALSOURCE: vertex colour 2
     for (uint32_t i = 0; i < 8; ++i) {
         auto &st = stageStates[i];
+        st = {};
         st[1] = i == 0 ? 4 : 1; // COLOROP: modulate on the first stage
         st[2] = 2;              // COLORARG1: texture
         st[3] = 1;              // COLORARG2: current
@@ -357,10 +354,15 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
         st[16] = st[17] = 1;          // MAG/MINFILTER: point
         st[18] = 1;                   // MIPFILTER: none
     }
+    textures = {};
+    lights.clear();
+    material = {};
+    transforms.clear();
     for (uint32_t t : {1u, 2u, 3u})
         transforms[t] = identity();
     for (uint32_t t = 16; t < 24; ++t)
         transforms[t] = identity();
+    viewport = {};
     viewport.width = target->d.width;
     viewport.height = target->d.height;
 }
@@ -404,7 +406,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         return kDDOk;
     }
     if (m == "BeginScene") {
-        singlePrecision(*s, c);
+        s->singlePrecision(c);
         return kDDOk;
     }
     if (m == "EndScene")
@@ -438,16 +440,17 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
     }
     if (m == "SetTransform" || m == "MultiplyTransform") {
         const Matrix given = readMatrix(c, c.arg(2));
-        auto it = transforms.find(c.arg(1));
+        const uint32_t which = transformIndex(c.arg(1));
+        auto it = transforms.find(which);
         const Matrix current = it == transforms.end() ? identity() : it->second;
-        Matrix &t = transforms[c.arg(1)];
+        Matrix &t = transforms[which];
         t = m == "SetTransform" ? given : multiply(given, current);
         if (recording)
-            recording->transforms[c.arg(1)] = t;
+            recording->transforms[which] = t;
         return kDDOk;
     }
     if (m == "GetTransform") {
-        auto it = transforms.find(c.arg(1));
+        auto it = transforms.find(transformIndex(c.arg(1)));
         writeMatrix(c, c.arg(2), it == transforms.end() ? identity() : it->second);
         return kDDOk;
     }

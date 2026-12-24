@@ -729,6 +729,7 @@ void Win32Process::addThreadStandIns() {
         bool message = false;
         int which = -1;
         auto ready = [&] {
+            askMessageSources();
             message = newMessageQueued(self, wakeMask);
             if (message)
                 return true;

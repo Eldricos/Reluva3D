@@ -37,19 +37,18 @@ constexpr State kStates[] = {
     {0x633ebc, 0x46cb82, 0x633364, 0x4abe6d, 0x67fed8, 0x4aa66c}, // 1.00
 };
 
-// Without it battle.snp would call on the addresses Battle.net had in 1998.
-x86::Winsock::Options ipxAlone(x86::Winsock::Options network) {
-    network.ipxOnly = true;
-    return network;
-}
-
 } // namespace
 
 GameProcess::GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
-                         const std::filesystem::path &saveFolder, audio::Mixer *mixer, x86::Winsock::Options network)
+                         const std::filesystem::path &saveFolder, audio::Mixer *mixer, const Network &network)
     : _install(install), _registryFile(saveFolder / "registry.txt"), _cpu(256u << 20),
       _process(_cpu, kProgram, true, true), _directX(_process), _directInput(_process), _directSound(_process),
-      _joysticks(_process), _waveOut(_process, mixer), _winsock(_process, ipxAlone(std::move(network))) {
+      _joysticks(_process), _waveOut(_process, mixer), _winsock(_process, network.sockets) {
+    // Otherwise battle.snp would call on the addresses Battle.net had in 1998.
+    _winsock.ipxOnly = true;
+    _winsock.address = network.address;
+    _winsock.broadcastTo = network.broadcastTo;
+    _winsock.log = network.log;
     std::error_code ec;
     std::filesystem::create_directories(saveFolder, ec);
     x86::Win32Process &p = _process;

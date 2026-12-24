@@ -144,11 +144,11 @@ void Cpu::mmx(uint8_t op) {
         return;
     }
     if (_d.opSize16 || _d.rep || _d.repne) // the SSE forms
-        fault("instruction " +
-              std::string(_d.opSize16 ? "66"
-                          : _d.rep    ? "f3"
-                                      : "f2") +
-              " 0f " + std::to_string(op) + " (SSE) not implemented");
+        undefined("instruction " +
+                  std::string(_d.opSize16 ? "66"
+                              : _d.rep    ? "f3"
+                                          : "f2") +
+                  " 0f " + std::to_string(op) + " (SSE) not implemented");
     decodeModrm();
     fpu.top = 0;
     fpu.tags = 0;
@@ -236,11 +236,11 @@ void Cpu::mmx(uint8_t op) {
     case 0x72:   // PSRLD/PSRAD/PSLLD mm, imm8
     case 0x73: { // PSRLQ/PSLLQ mm, imm8
         if (_d.memoryOperand)
-            fault("undefined instruction 0f " + std::to_string(op) + " with a memory operand");
+            undefined("undefined instruction 0f " + std::to_string(op) + " with a memory operand");
         const uint64_t count = fetch8();
         const int kind = r == 6 ? 0 : r == 2 ? 1 : r == 4 && op != 0x73 ? 2 : -1;
         if (kind < 0)
-            fault("undefined instruction 0f " + std::to_string(op) + " /" + std::to_string(r));
+            undefined("undefined instruction 0f " + std::to_string(op) + " /" + std::to_string(r));
         mmWrite(_d.rm, shiftBy(mmRead(_d.rm), count, op == 0x71 ? 16 : op == 0x72 ? 32 : 64, kind));
         return;
     }
@@ -345,7 +345,8 @@ void Cpu::mmx(uint8_t op) {
                            [](uint64_t a, uint64_t b) { return uint64_t(clampTo(int64_t(a) - int64_t(b), 0, 65535)); });
         break; // PSUBUSW
     default:
-        fault("instruction 0f " + std::to_string(op) + " not implemented (not an MMX instruction of the Pentium MMX)");
+        undefined("instruction 0f " + std::to_string(op) +
+                  " not implemented (not an MMX instruction of the Pentium MMX)");
     }
     mmWrite(r, result);
 }

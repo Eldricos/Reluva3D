@@ -9,6 +9,7 @@
 #pragma once
 
 #include "emulation/x86/directx/internal.h"
+#include "emulation/x86/directx/shader.h"
 
 #include <array>
 #if defined(__SSE2__) || defined(_M_X64)
@@ -82,7 +83,9 @@ struct ClipVertex {
     // 0..1; specular's alpha is the fog factor
     Color diffuse;
     Color specular;
-    float tex[8][2];
+    // Each texture stage's u and v; with a pixel shader, what
+    // PixelShader::pack makes of the coordinates.
+    float tex[10][2];
 };
 
 /**
@@ -98,6 +101,11 @@ struct DecodedTexture {
         std::vector<uint8_t> keyed; // 1 where the colour key matches
     };
     std::vector<Level> levels;
+    /** 6 for a cube, whose faces' levels follow one another; else 1. */
+    size_t faces = 1;
+    // The channels that are signed (PixelFormat::signedChannels), -1 to 1
+    // as 1 to 255.
+    uint32_t signedChannels = 0;
     std::vector<uint64_t> versions; // each level's surface's, when decoded
     std::weak_ptr<Surface> owner;
     // The top level as scenes kept for the engine take it, made once (by
@@ -177,13 +185,19 @@ struct Draw {
         uint8_t source[4];
         bool usesTexture;
         // OpenGL's (OpenGL's environments blend three arguments): the third
-        // argument, a constant of the stage's own (argument 6), and what the
+        // argument (Direct3D 8's too), a constant of the stage's own (argument 6), and what the
         // results are multiplied by.
         uint32_t colorArg0 = 1;
         uint32_t alphaArg0 = 1;
         Color constant;
         float colorScale = 1;
         float alphaScale = 1;
+        // Direct3D 8's: whether the result goes to the temporary register
+        // instead of the current colour.
+        bool toTemp = false;
+        // Where a cube's third coordinate is among a pixel's attributes; 0
+        // for a flat texture.
+        int third = 0;
     };
     /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
@@ -211,6 +225,12 @@ struct Draw {
         // Every stage SELECTARG1, SELECTARG2 or MODULATE (alpha also
         // DISABLE) of plain arguments: they're combined the quick way.
         bool simpleStages = false;
+        // Direct3D 8's: how source and destination are combined
+        // (D3DBLENDOP). `beyond7` says that the draw uses this, a pixel
+        // shader or a stage's, which only the pixel-by-pixel path draws.
+        uint32_t blendOp = 1;
+        bool beyond7 = false;
+        int thirds = 0; // the stages with a third coordinate, after the stages' pairs in ClipVertex::tex
         /** The target's format, where a quick path knows it: 565, X888, or any other. */
         enum class Target { kGeneric, kRgb565, kRgb888 } target = Target::kGeneric;
         double zMax = 0;
@@ -228,7 +248,8 @@ struct Draw {
         uint32_t stencilRef = 0;
         uint32_t stencilRead = 0;
         uint32_t stencilWrite = 0;
-        // OpenGL's: the target's bits left as they are (its colour mask), its
+        // OpenGL's: the target's bits left as they are (its colour mask, and
+        // Direct3D 8's), its
         // logic operation (GL_CLEAR's 0 to GL_SET's 15; -1 for none), and its
         // polygon stipple, 32 rows from the top of the target.
         uint32_t keep = 0;
@@ -266,6 +287,7 @@ struct Draw {
         uint32_t addressU = 0;
         uint32_t addressV = 0;
         uint32_t border = 0;
+        size_t level = 0; // the mip level, of a cube's faces
     };
     /**
      * What a thread drawing needs of its own: the triangle's mip levels
@@ -282,6 +304,7 @@ struct Draw {
     PixelConfig cfg;
     int stages = 0; // texture stages in use
     const DecodedTexture *bound[8]{};
+    std::shared_ptr<const PixelProgram> program; // in place of the texture stages
     Viewport viewport;
     std::shared_ptr<Surface> target;
     std::shared_ptr<Surface> depth;
@@ -296,13 +319,17 @@ struct Draw {
      */
     void rasterize(Raster &r, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c) const;
     /**
-     * One pixel: depth test, texture stages, alpha test, fog, blending.
-     * `attributes` are the vertex attributes there (diffuse, specular, then
-     * each stage's u and v).
+     * One pixel: stencil and depth tests, texture stages, alpha test, fog,
+     * blending.
+     * `attributes` are the vertex attributes there (attributesOf).
      */
     void pixel(Raster &r, int x, int y, float z, float eyeW, const float *attributes) const;
     /** Sets `r`'s samplers for its mip levels (Raster::lod). */
     void prepareSamplers(Raster &r) const;
+    /** The pairs of ClipVertex::tex the pixels take. */
+    int pairs() const { return program ? int(program->shader->packed() / 2) : stages + (cfg.thirds + 1) / 2; }
+    /** A vertex's attributes in the order pixels take them: diffuse, specular, then its pairs. */
+    void attributesOf(const ClipVertex &v, float *attributes) const;
 
 private:
     // A pixel's place in the depth buffer, and what goes there if it's drawn.
@@ -314,16 +341,27 @@ private:
         bool hidden = false;
     };
     bool depthTest(int x, int y, float z, Depth &out) const;
+    // Whether a pixel goes on to be shaded: by its depth and stencil
+    // tests, or, where the shader gives its depth, before them.
+    bool passes(int x, int y, float z, Depth &out) const;
     void shade(const Raster &r, int x, int y, float z, float eyeW, const float *attributes,
                const Depth &depthHere) const;
     void finish(int x, int y, float z, float eyeW, const float *attributes, Color current,
                 const Depth &depthHere) const;
+    // shade, by the pixel shader.
+    void shadeByProgram(const Raster &r, int x, int y, float z, float eyeW, const float *attributes,
+                        Depth depthHere) const;
+    // A stage's mip level for a triangle covering `area` twice over: texels per pixel.
+    float lodOf(int stage, const ClipVertex &a, const ClipVertex &b, const ClipVertex &c, double area) const;
     // A texel of a stage's texture at u, v (0xffffffff without one); with
     // `keyed`, whether it's keyed out by the colour key.
     uint32_t sample(const Raster &r, int stage, float u, float v, bool *keyed) const;
+    static uint32_t sampleFrom(const Sampler &sampler, float u, float v, bool *keyed);
+    // A cube's texel in a direction.
+    uint32_t sampleCube(const Raster &r, int stage, float x, float y, float z) const;
     // Whether span4 can draw this draw's pixels: quick stages, no colour
-    // key, a 16- or 32-bit RGB target, the usual blend or none, linear or
-    // vertex fog or none.
+    // key, no stencil, a 16- or 32-bit RGB target, the usual blend or none,
+    // linear or vertex fog or none.
     bool span4Fits() const;
     // Pixels x on of row y four at a time, while four fit up to `last`,
     // exactly as one at a time: `row` (z, 1/w, the attributes over w) is
@@ -385,6 +423,13 @@ public:
      * them; so lights adding up past white don't wash a colour out.
      */
     bool lightsAtMostWhite = false;
+    /** Every state as a new device has it, its viewport the whole target. */
+    void setDefaults();
+    /**
+     * A Direct3D 8 device: its render and texture stage states are read as
+     * Direct3D 8 numbers them, with those Direct3D 7 hasn't got.
+     */
+    bool version8 = false;
     /**
      * The Ramp device's (the monochromatic lighting model): lights are grey,
      * a vertex has a shade, 0 to 1, and its material's ramp a colour for
@@ -520,7 +565,34 @@ public:
     /** The Z buffer filled with `value` (Blt's depth fill), in the scene kept if there is one. */
     void depthFilled(uint32_t value);
 
+protected:
+    /** Before a draw's vertices: takes its states, and its textures. `projected` if they come transformed. */
+    void beginVertices(bool projected);
+    /**
+     * Draws vertices in clip space (or on the screen, as beginVertices was told), lit.
+     * @param indices Into them; nullptr for all in turn.
+     * @param sizes Direct3D 8's points', in pixels, one a vertex; only for points.
+     */
+    void drawClipVertices(uint32_t primitive, std::vector<ClipVertex> vertices, const std::vector<uint32_t> *indices,
+                          const std::vector<float> &sizes);
+    /**
+     * Writes a vertex's coordinates, a set for each texture stage, as the
+     * stages take them: divided by the fourth where they're projected.
+     */
+    void placeCoordinates(const std::array<ShaderValue, 8> &coordinates, ClipVertex &out) const;
+    /** Direct3D 8's pixel shader for the draws that follow; none for the texture stages. */
+    std::shared_ptr<const PixelProgram> _pixelProgram;
+
 private:
+    // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world
+    // matrices are from 256 on.
+    uint32_t transformIndex(uint32_t type) const { return version8 && type == 256 ? 1 : type; }
+    // Points as Direct3D 8 draws them: squares of their size on the screen.
+    void drawPoints(const std::vector<ClipVertex> &points, const std::vector<uint32_t> &order,
+                    const std::vector<float> &sizes);
+    // Each vertex's size as a point, by its own or the state, and scaled by its distance.
+    std::vector<float> pointSizes(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
+                                  uint32_t count) const;
     // Begin's to End's vertices (Direct3D 2 and 3).
     struct Begun {
         uint32_t primitive = 0;
@@ -592,7 +664,11 @@ private:
     // Whether the ramp's last quarter is the highlight's.
     bool rampSpecular() const;
     void configure();
+    void configure8(); // what Direct3D 8's states add to it
 };
+
+/** The largest point Direct3D 8 draws, in pixels across (D3DCAPS8's MaxPointSize). */
+constexpr float kMaxPointSize = 64;
 
 /** Where a vertex's parts are, by its D3DFVF code; offsets in bytes, -1 for none. */
 struct VertexLayout {
@@ -605,6 +681,7 @@ struct VertexLayout {
     int texSets = 0;
     int texSize[8]{};
     int normalAt = -1;
+    int pointSizeAt = -1; // Direct3D 8's PSIZE, where Direct3D 7 has RESERVED1
     int diffuseAt = -1;
     int specularAt = -1;
     int texAt[8]{};

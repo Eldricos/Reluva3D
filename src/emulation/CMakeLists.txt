@@ -11,7 +11,6 @@ add_library(reluva_emulation STATIC
     x86/dib.cpp
     x86/video_compression.cpp
     x86/wing.cpp
-    x86/winsock.cpp
     x86/a3d_echoes.cpp
     x86/a3d_geometry.cpp
     x86/a3d_interfaces.cpp
@@ -56,6 +55,10 @@ add_library(reluva_emulation STATIC
     x86/midi_out.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
+    x86/crt_exceptions.cpp
+    x86/msvcr7.cpp
+    x86/msvcr7_files.cpp
+    x86/msvcr7_text.cpp
     x86/msvcrt.cpp
     x86/multimedia_device.cpp
     x86/pokes.cpp
@@ -64,6 +67,7 @@ add_library(reluva_emulation STATIC
     x86/win32_resources.cpp
     x86/win32_desktop.cpp
     x86/win32_dialog.cpp
+    x86/win32_exceptions.cpp
     x86/win32_files.cpp
     x86/win32_gdi.cpp
     x86/win32_gdi_era.cpp
@@ -75,6 +79,11 @@ add_library(reluva_emulation STATIC
     x86/win32_version.cpp
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
+    x86/win32_xp.cpp
+    x86/win32_xp_user.cpp
+    x86/wide_text.cpp
+    x86/winsock.cpp
+    x86/winsock_names.cpp
     x86/mixer_device.cpp
     x86/play_sound.cpp
     x86/wave_out.cpp
@@ -82,6 +91,8 @@ add_library(reluva_emulation STATIC
     x86/directx/d3d5.cpp
     x86/directx/d3d6.cpp
     x86/directx/d3d7.cpp
+    x86/directx/d3d8.cpp
+    x86/directx/d3d8_resource.cpp
     x86/directx/d3drm.cpp
     x86/directx/dd_kept.cpp
     x86/directx/ddraw.cpp
@@ -99,9 +110,11 @@ add_library(reluva_emulation STATIC
     x86/directx/interfaces.cpp
     x86/directx/formats.cpp
     x86/directx/gpu_raster.cpp
+    x86/directx/pixel_shader.cpp
     x86/directx/legacy.cpp
     x86/directx/palettes.cpp
     x86/directx/raster.cpp
+    x86/directx/vertex_shader.cpp
     x86/directx/sound3d.cpp
     x86/directx/retained_animation.cpp
     x86/directx/retained_frame.cpp

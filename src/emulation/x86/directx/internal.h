@@ -97,6 +97,13 @@ struct PixelFormat {
     bool isZ() const { return flags & kPfZBuffer; }
     /** A Z buffer's stencil mask; 0 without stencil. */
     uint32_t stencilMask() const { return (flags & kPfStencilBuffer) ? b : 0; }
+    /**
+     * Which of a bump map's channels are signed, a bit each for red,
+     * green, blue and alpha (its u, v, w and q); 0 for any other format.
+     */
+    uint32_t signedChannels() const {
+        return !(flags & kPfBumpDuDv) ? 0 : 3u | (b && !(flags & kPfBumpLuminance) ? 4u : 0) | (a ? 8u : 0);
+    }
     /** Whether it's one of DXT1 to DXT5, stored as blocks of 4x4 pixels. */
     bool compressed() const;
     /** Bytes per pixel; 0 if it's compressed. */
@@ -240,6 +247,7 @@ class GpuRaster;
 class Surface;
 class Palette;
 class Clipper;
+struct Resource8;
 
 /** Where a surface's pixels are, and how they're laid out. */
 struct SurfaceData {
@@ -287,6 +295,14 @@ public:
     ~Surface() override;
     std::shared_ptr<ComObject> legacyDevice; // the Direct3D 1 device on it, once asked for
     uint32_t textureHandle = 0;              // its D3DTEXTUREHANDLE, once asked for
+
+    /** What it is to Direct3D 8, if that made it: an IDirect3DSurface8 or IDirect3DTexture8 then, and no other. */
+    std::shared_ptr<Resource8> resource;
+    /** Those interfaces' methods and their finding (d3d8_resource.cpp). */
+    ///@{
+    std::optional<uint32_t> invoke8(const ComInterface &iface, int index, Cpu &c);
+    const ComInterface *query8(const std::string &iid) const;
+    ///@}
 
     /**
      * A pixel's value as stored, and one stored; unchecked against the
@@ -506,6 +522,13 @@ struct Interfaces {
     ComInterface device7;
     ComInterface vertexBuffer;
     ComInterface vertexBuffer7;
+    ComInterface direct3d8;
+    ComInterface device8;
+    ComInterface surface8;
+    ComInterface texture8;
+    ComInterface cubeTexture8;
+    ComInterface vertexBuffer8;
+    ComInterface indexBuffer8;
     Interfaces();
 };
 
@@ -664,6 +687,23 @@ struct DirectX::State {
     void presentFrameBefore();
     /** A Z buffer filled with `value` (Blt's depth fill): the scenes kept that use it clear their depth. */
     void depthFilled(dx::Surface &z, uint32_t value);
+
+    /**
+     * Sets the display's mode, the program's window covering it if it owns
+     * the display.
+     * @return False, having done nothing, if the mode isn't offered.
+     */
+    bool setMode(int modeWidth, int modeHeight, int modeBits);
+    /** Puts the desktop's mode back. */
+    void restoreMode();
+    /**
+     * Puts the calling thread's FPU in single precision (24 bits), as
+     * Direct3D does when it makes a device and when it's called, unless
+     * the program asked to keep the FPU as it was. A program made with it
+     * does its sums that way, and some of its choices, such as which
+     * camera base LEGO Alpha Team's camera takes, depend on them.
+     */
+    void singlePrecision(Cpu &c) const;
 
     /** Makes a surface's memory, setting its pitch; 0 if there's no room. */
     uint32_t allocate(dx::SurfaceData &d);

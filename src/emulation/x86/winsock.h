@@ -4,8 +4,8 @@
 #pragma once
 
 #include "common/net.h"
+#include "emulation/x86/win32.h"
 
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -14,51 +14,54 @@
 
 namespace reluva::x86 {
 
-class Cpu;
-class Win32Process;
-
-/** WSOCK32: Windows Sockets 1.1, IPX's datagrams carried over UDP (docs/common/x86/winsock.md). */
+/**
+ * Windows Sockets, 1.1 (WSOCK32.dll) and 2.2 (WS2_32.dll), for programs
+ * that use the network themselves: TCP and UDP over IPv4, and IPX's
+ * datagrams carried over UDP, on the sockets it's given
+ * (docs/common/x86/winsock.md). Only what the program asks for
+ * goes over the network.
+ */
 class Winsock {
 public:
-    /** The network, and what's done with what goes over it. */
-    struct Options {
-        /** The network the program's sockets use; without one, WSAStartup fails. */
-        std::shared_ptr<net::Sockets> sockets;
-        /**
-         * The address its sockets are given wherever it asks for any (0: as
-         * asked), for copies on one machine to have one each.
-         */
-        uint32_t address = 0;
-        /** Where its broadcasts go instead of 255.255.255.255 (empty: there). */
-        std::vector<uint32_t> broadcastTo;
-        /** IPX alone: no TCP or UDP of the program's own, and no names looked up. */
-        bool ipxOnly = false;
-        /** Told each call of note, in words. */
-        std::function<void(const std::string &line)> log;
-        /** Told of each message sent or received; `dropped` if `drop` lost it. */
-        std::function<void(bool sent, uint32_t handle, const net::Address &peer, const uint8_t *data, size_t size,
-                           bool dropped)>
-            traffic;
-        /** Whether to lose the message about to be sent, as a bad network would. */
-        std::function<bool()> drop;
-    };
-    /** How a function is supplied to the program: it returns EAX, `args` 32-bit arguments popped. */
-    using Provide = std::function<void(const char *dll, const char *name, int args, std::function<uint32_t(Cpu &)>)>;
+    /**
+     * Stands in for both DLLs in `process`. Without a `network`, WSAStartup
+     * says that there's none, as on a machine without one.
+     */
+    Winsock(Win32Process &process, std::shared_ptr<net::Sockets> network);
+    ~Winsock();
+
+    // This machine's address as the program is told it; 0: the one the
+    // network says it's reached by. IPX's sockets are bound to it, for
+    // copies on one machine to have one each.
+    uint32_t address = 0;
+    // Where a datagram to 255.255.255.255 goes instead: each network's
+    // broadcast address, on a machine with several (empty: there).
+    std::vector<uint32_t> broadcastTo;
+    // IPX alone: no TCP or UDP of the program's own, and no other machine's
+    // name looked up.
+    bool ipxOnly = false;
+    // Called while a call waits and the process has no host threads: for a
+    // test to be the other end. Each call counts as a millisecond. Unset,
+    // the thread sleeps a little.
+    std::function<void()> waiting;
+    // Told of sockets made, bound and connected, names looked up, and what
+    // was asked for that isn't there, as a line; for tools.
+    std::function<void(const std::string &line)> log;
 
     /**
-     * Supplies the functions to `process`, by ordinal ("#23").
-     * @param provide Supplies each instead of Win32Process::provide.
+     * Posts the messages, sets the events and finishes the overlapped calls
+     * whose time has come. The process does it whenever the program waits or
+     * looks for messages.
      */
-    Winsock(Win32Process &process, Options options, const Provide &provide = {});
-    /** Closes the sockets the program left open. */
-    ~Winsock();
+    void update();
 
     /** Whether the program has any socket open. On the program's thread. */
     bool inUse() const;
 
-private:
     struct State;
-    std::unique_ptr<State> _s;
+
+private:
+    std::shared_ptr<State> _s;
 };
 
 } // namespace reluva::x86

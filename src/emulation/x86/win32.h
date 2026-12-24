@@ -207,6 +207,21 @@ public:
      * variable's, in the process's memory) instead of a function's.
      */
     void provideData(const std::string &dll, const std::string &name, uint32_t address);
+    /**
+     * Stands in for more calls, which programs of Windows XP's early years
+     * make: the UTF-16 forms of those there, 64-bit sizes, monitors, the
+     * keyboard's layout and the like (docs/common/x86/windows.md). What's
+     * supplied already is kept, and the forms go by it, so it's for after
+     * addDrive(), useHostThreads() and the engine's own, and before the
+     * program is loaded.
+     */
+    void provideXpCalls();
+    /**
+     * As provide(), but only once a program imports it: it takes no address
+     * till then, so what an engine's tests know of addresses holds when
+     * more is stood in for. provides() doesn't know of it.
+     */
+    void provideWhenImported(const std::string &dll, const std::string &function, Cpu::Native fn);
     /** Supplies everything supplied for `dll` so far under another DLL's name too. */
     void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
@@ -272,6 +287,12 @@ public:
      * notifications), to set those now due with setEvent. It must not wait.
      */
     void addEventSource(std::function<void()> source) { _eventSources.push_back(std::move(source)); }
+    /**
+     * Calls `source` before the message queue is looked at, and while a
+     * thread waits for a message, on whichever thread looks: for stand-ins
+     * to post those whose time has come (Winsock's). It must not wait.
+     */
+    void addMessageSource(std::function<void()> source) { _messageSources.push_back(std::move(source)); }
 
     /** The top of the main thread's stack, which grows down from it. */
     uint32_t stackTop() const { return _stackTop; }
@@ -417,6 +438,46 @@ public:
      * isn't there).
      */
     std::filesystem::path hostPath(const std::string &windowsPath, bool forWriting) const;
+    // Exceptions (win32_exceptions.cpp).
+
+    /** An exception as Windows describes one (EXCEPTION_RECORD). */
+    struct Exception {
+        uint32_t code = 0;
+        uint32_t flags = 0; // 1: the program can't go on from it
+        std::vector<uint32_t> parameters;
+    };
+    /**
+     * Raises an exception where the program is at `at`: its handlers are
+     * asked, from the innermost, along the chain at FS:[0]. One that takes
+     * it unwinds the stack to itself, so this doesn't return (Cpu::leaveTo).
+     * @return True if a handler said to go on: the processor is then as the
+     * handlers left it, eip included, which a native has to see to
+     * (goOn()). False if none took it, with `why` saying what it was.
+     */
+    bool raiseException(const Exception &e, const Cpu::Context &at, std::string &why);
+    /** From a native: raises an exception as from its caller, `popBytes` of arguments popped. */
+    uint32_t raiseFromNative(const Exception &e, uint32_t popBytes);
+    /**
+     * Unwinds the stack to the handler frame at `frame` (0: all of it), as
+     * RtlUnwind does: each handler before it is told, and taken off the
+     * chain. `record` is the exception's in memory, 0 for none. General
+     * registers are kept. Follow it with Cpu::leaveTo(frame).
+     */
+    void unwindTo(uint32_t frame, uint32_t record);
+    /**
+     * Has the program's own faults (memory out of bounds, division by zero,
+     * undefined instructions, breakpoints) raised as exceptions too, for it
+     * to handle, as on Windows. Without this they end the run: a fault may
+     * be a mistake of Reluva's, which a handler would hide. An instruction
+     * Reluva doesn't have counts as undefined.
+     */
+    void raiseFaults();
+    // Each exception raised, whether or not it's handled: what it was, for
+    // logs.
+    std::function<void(const std::string &what)> exceptionRaised;
+    /** What an exception was, for messages: a C++ one by its type, others by their code. */
+    std::string describeException(const Exception &e) const;
+
     // Each file the program opens, and whether it was there.
     std::function<void(const std::string &windowsPath, bool found)> fileOpened;
     // A device the program opens by name: "COM1" to "COM9" (also as
@@ -867,6 +928,7 @@ private:
     // "dll!function" (lower-case dll) -> native address
     std::map<std::string, uint32_t> _provided;
     std::vector<std::string> _missing;
+    std::map<std::string, Cpu::Native> _whenImported; // by key, as _provided
     uint32_t _stackTop = 0;
     uint32_t _tib = 0;
     uint32_t _peb = 0;
@@ -890,10 +952,34 @@ private:
     uint32_t _lastError = 0;
     uint32_t _heapHandle = 0x7ffe0000; // HeapCreate's handles: never dereferenced
     uint32_t _exceptionFilter = 0;
+    uint32_t _searchGuard = 0; // win32_exceptions.cpp's natives, once there's been an exception
+    uint32_t _unwindGuard = 0;
     uint64_t _startMs = 0;
     PauseClock _guestClock;
     std::shared_ptr<PauseGate> _pauseGate = std::make_shared<PauseGate>();
     void addStandIns();
+    // provideXpCalls' parts (win32_xp.cpp, win32_xp_user.cpp, win32_registry.cpp).
+    void addXpProcessCalls();
+    void addXpTextCalls();
+    void addXpFileCalls();
+    void addXpUserCalls();
+    void addXpKeyboardCalls();
+    void addXpDisplayCalls();
+    void addXpRegistryCalls();
+    void addXpLibraryCalls();
+    // A stand-in, unless one is there already.
+    void addMissing(const std::string &dll, const std::string &name, int args, std::function<uint32_t(Cpu &)> fn);
+    // `name` as another name for the stand-in `as`, where that's there and `name` isn't.
+    void addSame(const std::string &dll, const std::string &name, const std::string &as);
+    // The UTF-16 twin (base + "W") of a call with narrow text (base + "A"),
+    // where that's there. `shape` has a letter for each argument: 's' text
+    // in, 'o' text out ('l' a list of strings), 'n' the room for it in
+    // characters, '-' anything else.
+    void addWide(const std::string &dll, const std::string &base, const std::string &shape);
+    void askMessageSources() const;
+    // Calls the program's function, or a stand-in by name; a failure ends the run.
+    uint32_t callGuest(uint32_t address, const std::vector<uint32_t> &args);
+    uint32_t callStandIn(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args);
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
@@ -1111,7 +1197,8 @@ private:
         bool tracked = false;
     };
     std::map<uint32_t, Event> _events;
-    std::vector<std::function<void()>> _eventSources; // addEventSource's
+    std::vector<std::function<void()>> _eventSources;   // addEventSource's
+    std::vector<std::function<void()>> _messageSources; // addMessageSource's
     void setDueEvents() const {
         for (const auto &source : _eventSources)
             source();

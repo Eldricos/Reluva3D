@@ -138,7 +138,7 @@ int cmdPlay(int argc, char **argv) {
     std::string wavFile;
     double seconds = 60;
     std::map<std::string, std::string> settings;
-    x86::Winsock::Options network;
+    Network network;
     bool log = false;
     bool usage = argc < 3;
     for (int a = 3; a < argc; ++a) {

@@ -117,8 +117,8 @@ private:
     }
 
     /** The machine's network, or none if it's off: every network it's on, and the computers named, asked for games. */
-    x86::Winsock::Options network() {
-        x86::Winsock::Options options;
+    Network network() {
+        Network options;
         if (setting(kNetwork) == "off")
             return options;
         options.sockets = _sys.sockets();

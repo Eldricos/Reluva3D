@@ -2,9 +2,9 @@
 
 ## What it is
 
-`src/emulation/x86/win32*.cpp`, `msvcrt.cpp` and `com.cpp`: a Windows
-process for programs run in the [x86 emulator](README.md), with stand-ins
-for the parts of Windows and the C runtime they call. DirectX, A3D and the
+`src/emulation/x86/win32*.cpp`, `wide_text.cpp`, `msvcrt.cpp`, `msvcr7*.cpp`
+and `com.cpp`: a Windows process for programs run in the
+[x86 emulator](README.md), with stand-ins for the parts of Windows and the C runtime they call. DirectX, A3D and the
 C++ library have pages of their own ([directx.md](directx.md),
 [a3d.md](a3d.md), [msvcp60.md](msvcp60.md)).
 
@@ -71,8 +71,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   runtime, to a program that imports from it: StarCraft's `storm.dll`
   does.
 
-  Throwing a C++ exception, or reaching an exception handler, ends the run
-  naming the type thrown, since dispatching isn't done yet.
+  Exceptions, and `longjmp`, are in [exceptions.md](exceptions.md).
+- **`msvcr7*.cpp`: MSVCR70.dll and MSVCR71.dll**
+  ([below](#visual-c-nets-runtimes-msvcr70-and-msvcr71)).
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
@@ -362,7 +363,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   and its values as Windows NT does, not one with keys under it
   (`ERROR_ACCESS_DENIED`), and `RegDeleteValueA` a value; the engine
   isn't told of a deletion. `RegFlushKey` needs nothing. The user
-  (`GetUserNameA`) is "Player".
+  (`GetUserNameA`) is "User".
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
   class is registered.
 - **`com.h`, `com.cpp`: COM objects.** An interface is a table of method
@@ -497,10 +498,122 @@ executable's entry point on the main thread until it ends the process.
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
 
+### Windows XP's calls (`provideXpCalls`)
+
+Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
+call more than the above. `Win32Process::provideXpCalls` adds what they
+commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
+`win32_registry.cpp`). An engine asks for it, after `addDrive`,
+`useHostThreads` and stand-ins of its own, and before it loads the
+program. Unasked, an import still says it's missing, and the addresses
+the engine tests' records hold stay as they are. No engine asks for it yet.
+
+- **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
+  text in code page 1252 ('?' for what that lacks), so both do the same.
+  A form whose twin isn't there isn't added: without drives there's no
+  `GetFullPathNameW`.
+- **The C runtime's start-up:** `GetStartupInfoW`, `GetCommandLineW`,
+  `HeapSetInformation`, `InitializeCriticalSectionAndSpinCount`,
+  `InterlockedCompareExchange` and the singly linked lists,
+  `EncodePointer` (which changes nothing), `IsProcessorFeaturePresent` (as
+  `CPUID` says: no SSE), `GetSystemTimeAsFileTime`. `FlsAlloc` isn't
+  there, as Windows XP hasn't got it (it came with Vista); a runtime asks
+  for it by name and uses `TlsAlloc` instead, which needs host threads.
+- **The system:** `GetVersionExW` and `VerifyVersionInfo` (Windows XP
+  with no service pack), `GlobalMemoryStatusEx`, affinity masks for the
+  one processor, a priority class that's only kept, English (United
+  States) as every default language, and the user's name, `User`.
+- **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
+  `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
+  `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
+  `WritePrivateProfileString`, which writes the INI file at once.
+  `SetFileTime` and `LockFile` are accepted and do nothing.
+- **Windows:** classes unregistered and their fields read and set,
+  `SetWindowPlacement`, `EnumWindows`, `SendMessageTimeout` (which never
+  times out), `MsgWaitForMultipleObjectsEx`, `wsprintfW`. The text of
+  `WM_SETTEXT` and `WM_GETTEXT` is turned from and to UTF-16 by
+  `SendMessageW`; a window procedure of the program's sees it, and the
+  names in `WM_CREATE`'s structure, as code page 1252. No other message's
+  text is turned (a list box's strings, say).
+- **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
+  never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
+  `LoadCursorA` do; for bitmaps and files it fails, saying so to
+  `output`.
+- **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
+  windows. `EnumDisplaySettings` lists 640x480, 800x600, 1024x768,
+  1280x1024 and 1600x1200, at 8, 16 and 32 bits and 60 Hz: Reluva's own
+  choice, as is the display's description, `Reluva`.
+- **The keyboard:** the US layout, whatever the host's: `MapVirtualKey`,
+  `GetKeyNameText`, `ToAscii`, `ToUnicode`, `VkKeyScan`. Of the keys
+  typed with Ctrl, only letters give a character. A keypad's scan code
+  gives `MapVirtualKey` the key it is without Num Lock *(inferred)*.
+- **The registry:** keys enumerated and described (`RegEnumKeyEx`,
+  `RegQueryInfoKey`), in the order of their names, and values deleted.
+  Text is kept as code page 1252 whichever form wrote it. The engine
+  isn't told of a deletion.
+- **Other libraries:** SHLWAPI's paths, SHELL32's folders, ole32's
+  memory (`CoTaskMemAlloc`) and GUIDs as text, and IMM32 answering that
+  there's no input method.
+
+Not there yet: raw input, the clipboard, waitable timers and timer
+queues, completion ports, the lists of processes, files' version
+information, CryptoAPI, tokens and security, `VARIANT`s and `BSTR`s,
+running a file by the shell (`ShellExecute`), and XInput.
+
+### Visual C++ .NET's runtimes (MSVCR70 and MSVCR71)
+
+Programs built with Visual C++ .NET 2002 and 2003 import their C runtime
+from `MSVCR70.dll` or `MSVCR71.dll`, which came with each program.
+`addMsvcr70` and `addMsvcr71` (`msvcrt.h`) stand in for them; an engine
+asks for the one its program imports, after `addDrive`, `useHostThreads`
+and `provideXpCalls`. No engine asks for either yet.
+
+Both have all of MSVCRT's stand-in, under their own names and with state
+of their own (`rand`'s seed, `errno`, the open files), and the same
+additions, though a few of them are in only one of the real DLLs:
+
+- **Start-up:** the arguments, split as Microsoft documents it, also as
+  UTF-16; the variables (`_osver`, `__argc`...) and the functions that give
+  their addresses; Windows XP's version.
+- **C++:** `dynamic_cast` and `typeid`, by the type information in the
+  program; `type_info`; `bad_cast` and its like; `new[]`. `name()` undoes
+  the decoration of plain classes, structures, unions and enumerations,
+  nested ones too, and gives any other type's as it is.
+- **Text:** UTF-16's functions, whose cases and classes are ASCII's alone;
+  `%S` and `%ls`, in code page 1252; the multibyte functions, for code
+  page 1252, where a character is one byte. The only locale is "C".
+- **Files:** by number (`_open`, `_read`...), from and to a `FILE`;
+  `fscanf`, which looks at no more than 4096 characters in one call;
+  `_findfirst`; `_stat` and searches with 64-bit sizes and times; the
+  environment, which `_putenv` changes for the runtime alone.
+- **Time:** `_time64` and its like, `strftime`, `mktime`.
+- **Threads:** `_beginthreadex` by `CreateThread` where the engine uses
+  host threads, else in turns with the main thread, as MSVCRT's.
+
+Exceptions and `longjmp` are as MSVCRT's ([exceptions.md](exceptions.md)).
+A failed `dynamic_cast` to a reference throws `bad_cast`, and `typeid` of
+nothing `bad_typeid`; their messages are Reluva's own words.
+
+What `atexit` was given isn't run. Not there: `swscanf`, `_ecvt` and
+`_gcvt`, starting other programs, pipes, and the console's input (it's
+always at its end). Calling one names it as missing.
+
 ## Sources and checks
 
 - **Where the facts come from:** Microsoft's published API documentation,
-  each function as it's documented.
+  each function as it's documented. For Windows XP's calls, the numbers
+  of arguments were checked against the Windows SDK's x86 import
+  libraries (`_Name@bytes`), and the structures' layouts and constants
+  are from its headers. The keys' names are facts read from the US layout
+  in Microsoft's published driver samples (`kbdus.c`, of about 2000);
+  Windows XP's own haven't been compared.
+- **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
+  reference. Which names each DLL exports was checked against mingw-w64's
+  lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
+  information's layout is the one clang documents and writes for the same
+  target. The structures of `_stat64` and `_findfirst64` follow the
+  reference's fields in order, each on a multiple of its size
+  *(inferred)*.
 
 - **How it's checked:** the tests (`common.unit.windows`) call the
   stand-ins as a program would.
@@ -574,6 +687,19 @@ executable's entry point on the main thread until it ends the process.
   - `FillRect` and `PatBlt` within a clipping rectangle and by a window
     origin, and `GetObjectA`.
   - [MCIWnd](mciwnd.md) and [MCI](mci.md) playing a movie.
+- `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
+  `provideXpCalls`: that it replaces nothing and adds nothing unasked;
+  the version and its comparison; text; files, INI files and times, with
+  and without drives; the registry's two forms; windows, the display's
+  modes and monitor; the keyboard; and paths. No program has run on it
+  yet.
+- `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
+  C++ .NET's runtimes: each under its own name and with its own state;
+  arguments; `longjmp`, in machine code; casts to
+  public, private and virtual bases; text; files by number and by `FILE`;
+  numbers and time. A small program compiled by clang for Windows, with
+  the same kinds of casts, files and jumps, was also run on each; no game
+  has.
 
 ## Used by
 

@@ -13,7 +13,9 @@
 #include "emulation/x86/win32.h"
 #include "emulation/x86/winsock.h"
 
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 #include <utility>
@@ -24,6 +26,15 @@ class Mixer;
 }
 
 namespace reluva::starcraft {
+
+/** The network the game's IPX goes over; as x86::Winsock's members of the same names. */
+struct Network {
+    /** Null for none. */
+    std::shared_ptr<net::Sockets> sockets;
+    uint32_t address = 0;
+    std::vector<uint32_t> broadcastTo;
+    std::function<void(const std::string &line)> log;
+};
 
 /**
  * StarCraft.exe run in the x86 emulator (docs/engines/starcraft/systems/program.md):
@@ -42,7 +53,7 @@ public:
      * @param network What IPX goes over; nothing else is let through.
      */
     GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
-                const std::filesystem::path &saveFolder, audio::Mixer *mixer, x86::Winsock::Options network = {});
+                const std::filesystem::path &saveFolder, audio::Mixer *mixer, const Network &network = {});
     ~GameProcess();
 
     /** Loads the program and its libraries from the install, and runs the libraries' start-up. */

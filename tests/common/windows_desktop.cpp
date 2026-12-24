@@ -280,8 +280,8 @@ void testKernel(const std::filesystem::path &tmp) {
     CHECK(h.call(a, "RegDeleteValueA", {0x999, h.text("Speed")}) == 6);
     CHECK(h.call(a, "RegFlushKey", {cpu.read32(key)}) == 0);
     const uint32_t size = h.numbers({3});
-    CHECK(h.call(a, "GetUserNameA", {name, size}) == 0 && h.process.lastError() == 122 && h.holds(size, {7}));
-    CHECK(h.call(a, "GetUserNameA", {name, size}) == 1 && cpu.string(name) == "Player");
+    CHECK(h.call(a, "GetUserNameA", {name, size}) == 0 && h.process.lastError() == 122 && h.holds(size, {5}));
+    CHECK(h.call(a, "GetUserNameA", {name, size}) == 1 && cpu.string(name) == "User");
 
     std::vector<uint32_t> told;
     x86::Win32Process::Module dll;

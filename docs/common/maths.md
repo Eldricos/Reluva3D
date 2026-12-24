@@ -4,8 +4,8 @@
 
 `src/common/maths.h` (`reluva::maths`) has the maths functions whose results
 C++ leaves to each system's library: `acos`, `asin`, `atan`, `atan2`, `cos`,
-`exp`, `exp2`, `hypot`, `log`, `log10`, `log1p`, `log2`, `pow`, `sin` and
-`tan`. They are musl's, built into Reluva
+`cosh`, `exp`, `exp2`, `hypot`, `log`, `log10`, `log1p`, `log2`, `pow`,
+`sin`, `sinh`, `tan` and `tanh`. They are musl's, built into Reluva
 ([third_party/musl](../../third_party/musl/README.md)).
 
 ## Why
@@ -26,7 +26,7 @@ and the same everywhere.
   on the system's. Float and double work as in `<cmath>`.
 - `std::sqrt`, `fabs`, `floor`, `fmod`, `remainder`, `nearbyint`, `ldexp` and
   such are exact by IEEE 754 or C, and stay `<cmath>`'s.
-- A function not there (`sinh`, `cbrt`...) is added from musl 1.2.5: its
+- A function not there (`asinh`, `cbrt`...) is added from musl 1.2.5: its
   files to `third_party/musl/math/`, its names to `libm.h` and
   `musl_maths.h`, and it to `maths.h` and the test.
 - Shaders use the graphics card's functions, which this doesn't reach.

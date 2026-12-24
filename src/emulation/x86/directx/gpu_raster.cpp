@@ -128,7 +128,7 @@ std::unique_ptr<GpuRaster> GpuRaster::create(std::string &error) {
 
 bool GpuRaster::canDraw(const Draw &d) {
     using Target = Draw::PixelConfig::Target;
-    if (!d.target || d.cfg.logicOp >= 0 || d.cfg.stipple ||
+    if (!d.target || d.cfg.beyond7 || d.cfg.logicOp >= 0 || d.cfg.stipple ||
         (d.cfg.target != Target::kRgb565 && d.cfg.target != Target::kRgb888))
         return false;
     return (!d.cfg.zTest && !d.cfg.stencil) || d.cfg.zBytes == 2 || d.cfg.zBytes == 4;

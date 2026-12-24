@@ -453,7 +453,7 @@ void Cpu::x87(uint8_t op) {
             }
             break;
         }
-        fault("x87 instruction " + std::to_string(op) + " /" + std::to_string(r) + " (memory) not implemented");
+        undefined("x87 instruction " + std::to_string(op) + " /" + std::to_string(r) + " (memory) not implemented");
     }
 
     const int i = _d.rm;
@@ -730,7 +730,7 @@ void Cpu::x87(uint8_t op) {
     }
     char buf[16];
     std::snprintf(buf, sizeof buf, "%02x %02x", op, modrm);
-    fault(std::string("x87 instruction ") + buf + " not implemented");
+    undefined(std::string("x87 instruction ") + buf + " not implemented");
 }
 
 } // namespace reluva::x86

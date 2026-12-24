@@ -5,8 +5,9 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's and 6's for their Direct3D
-(`d3d5.cpp`, `d3d6.cpp`, `legacy.cpp`). Interfaces, method orders and IIDs
+DirectX 7 documentation, DirectX 5's and 6's for their Direct3D
+(`d3d5.cpp`, `d3d6.cpp`, `legacy.cpp`) and DirectX 8's for Direct3D 8
+(`d3d8.cpp`, `d3d8_resource.cpp`). Interfaces, method orders and IIDs
 are the SDK headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
@@ -149,6 +150,8 @@ are the SDK headers' (`directx/interfaces.cpp`).
   - A compressed surface is copied to another of its format by whole
     blocks, and read by any blit. One that would compress is refused, and
     so is any other FourCC.
+- **`D3D8.dll`**, Direct3D 8, for an engine that asks for
+  it (`DirectX::provideDirect3D8`), [below](#direct3d-8).
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
@@ -159,13 +162,62 @@ are the SDK headers' (`directx/interfaces.cpp`).
     0x48 extended, is `DIK_UP`, 0xc8), as DirectInput numbers them.
   - Their axes, buttons and keys are listed and described (`EnumObjects`,
     `GetObjectInfo`), under English names of Reluva's own.
-  - Neither gives forces: no effects are listed or made, and the rest of
+  - No device gives forces, a controller neither: no effects are listed or made, and the rest of
     force feedback answers `DIERR_UNSUPPORTED` *(inferred)*. A device is
     never found by name (`FindDevice`).
   - `DirectInput::mouseHeld` tells the engine when the program has the
     mouse acquired exclusively: it reads the mouse's movement then, and
     Windows' pointer is hidden, so the engine holds the mouse in its
     window for it.
+- **`DINPUT8.dll`**, DirectInput 8, in the same file, for an engine that
+  asks for it (`DirectInput::provideVersion8`): it isn't always there, as
+  its interfaces take room in the program's memory, which would move what
+  the programs hosted without it have in their tests' records.
+  - `DirectInput8Create`, or its class through `CoCreateInstance`, gives
+    an `IDirectInput8A` or `W`, and that `IDirectInputDevice8A` or `W`.
+    None of them can be had from the older objects, nor the older
+    interfaces from them.
+  - A version other than 0x0800 is refused: a later one with
+    `DIERR_OLDDIRECTINPUTVERSION`, an earlier one with
+    `DIERR_BETADIRECTINPUTVERSION` *(inferred)*: the documentation names
+    both errors but not which versions give them.
+  - The mouse and the keyboard are DirectInput 7's, with version 8's
+    types: a traditional mouse (0x0212) and an enhanced PC keyboard
+    (0x0413). `EnumDevices` lists them by class (all, pointers,
+    keyboards) or type, and none with force feedback.
+  - `GetDeviceData`'s 20-byte records have an action (`uAppData`) of 0,
+    as no action map is ever set.
+- **Game controllers**, in both `DINPUT.dll` and `DINPUT8.dll`: up to two,
+  as the engine gives them (`DirectInput::setGamepad`); without that call
+  none is listed.
+  - Each has the axes, buttons and hat WINMM's joysticks have
+    ([joystick.md](joystick.md)): X and Y, Z the triggers, X and Y
+    rotation the right stick, ten buttons, and a hat, -1 when centred.
+  - A pad is a traditional joystick to DirectInput 7, Reluva's choice, as
+    Need for Speed III reads what calls itself a gamepad as on or off, and
+    a standard gamepad (0x0215) to DirectInput 8; a wheel is a wheel, with
+    combined pedals (0x0216) in version 8.
+  - `EnumObjects` and `GetObjectInfo` tell of its objects. An object's own offset is where `DIJOYSTATE` or
+    `DIMOUSESTATE` has it, Reluva's choice.
+  - Data formats are matched by GUID, kind and instance
+    (`c_dfDIJoystick`, `c_dfDIJoystick2` or the program's own). Velocities,
+    accelerations and forces aren't there and read as 0; a hat the
+    controller lacks reads as centred *(inferred)*.
+  - Each axis has its range (0 to 65535 until set), dead zone and
+    saturation; without them set, none and all of it, Reluva's choice.
+  - They are polled devices (`DIDC_POLLEDDEVICE`): `Poll`,
+    `GetDeviceState` and `GetDeviceData` read the controller, and the
+    buffer gets what changed since the last of them. An event given to
+    `SetEventNotification` is never signalled, which `DI_POLLEDDEVICE`
+    tells the program.
+  - Unplugged, a read answers `DIERR_INPUTLOST` and `Acquire`
+    `DIERR_UNPLUGGED` *(inferred)*, until it's back.
+- **Not stood in for,** in either version: force feedback (no device says
+  it has it), raw calibration mode (taken and ignored), the vendor's and
+  product's IDs (`DIPROP_VIDPID`, `DIERR_UNSUPPORTED`). DirectInput 8's
+  action mapping (`EnumDevicesBySemantics`,
+  `ConfigureDevices`, `BuildActionMap`, `SetActionMap`, `GetImageInfo`)
+  end the run, naming the method.
 
 ## How it works
 
@@ -214,6 +266,114 @@ How it's kept quick, each change giving the same pixels:
   operations in the same order, so the same bits (no fused
   multiply-adds either way). Anything else falls back to one pixel at
   a time within the group.
+
+### Direct3D 8
+
+`Direct3DCreate8` gives an `IDirect3D8`, whatever SDK version it's
+called with. It isn't always there, as its interfaces take room in the
+program's memory, which would move what the programs hosted without it
+have in their tests' records. No engine asks for it yet.
+
+- **Its device is Direct3D 7's** (`dx::Device8` from `dx::Device`), so
+  both draw by the same code. Its textures and surfaces are DirectDraw's
+  (`dx::Surface`) with Direct3D 8's interfaces: a texture's first level is
+  the same object as the texture, with one reference count for both.
+- **What it says it does:** one adapter, with the 16- and 32-bit modes of
+  `DirectX::modes`, and one hardware device that transforms and lights,
+  with 8 texture stages and 8 streams. It has vertex shaders of version
+  1.1 with 96 constants, and pixel shaders of version 1.4 with registers
+  that hold -8 to 8.
+- **Showing frames:** `CreateDevice` and `Reset` set the mode full screen,
+  and the device's end puts the desktop's back. `Present` flips the
+  buffers, or copies with the two COPY effects. In a window, it stretches
+  the back buffer over the client area.
+- **`Reset`** can always be done, whatever the program still holds, and
+  the device is never lost: Reluva's own choices.
+- **Formats:** the RGB ones to 32 bits, A8 (black), P8 through the
+  device's palettes, L8, A8L8, A4L4, DXT1 to DXT5, and depth of 16, 24 and
+  32 bits, with stencil in D24S8. DXT2 and DXT4 are read as DXT3 and DXT5:
+  their colours come multiplied by alpha already, as the program expects.
+  The bump maps V8U8, L6V5U5, X8L8V8U8 and Q8W8V8U8 are for pixel shaders:
+  the device doesn't say that its texture stages do bump mapping. A channel a bump map
+  hasn't got is 1 *(inferred)*.
+- **Vertices** come from stream 0 by an FVF, from several streams by a
+  layout made with `CreateVertexShader`, or from the program's own memory
+  (`DrawPrimitiveUP`), which leaves stream 0 empty. Only the vertices a
+  draw's indices use are transformed, whatever range the program gives.
+- **Vertex shaders** (`dx::VertexShader`) run on the processor, the GPU
+  drawing too, an instruction at a time for each vertex. Real Direct3D 8
+  ran them in software on any card, so a program may count on them being
+  there.
+  - A shader that does what version 1.1 can't isn't made. One that breaks
+    a rule Reluva doesn't need, such as never writing its position, is.
+  - Constants are the device's: those a declaration brings
+    (`D3DVSD_CONST`) and a function's own (`def`) are written over them
+    when the shader is set *(inferred)*. The function's own also hold
+    over what the program sets later.
+  - The address register is rounded down, as NVIDIA's `ARL` instruction
+    for the same processors is. Microsoft's reference says to nearest,
+    which it also says of later versions *(inferred)*.
+  - What a shader doesn't write is undefined in Direct3D. Here the colour
+    is white, the specular black, there's no fog, and points are of
+    `POINTSIZE`; distance doesn't scale points *(inferred)*.
+  - Each stage takes the coordinates of its own number, whatever its
+    `TEXCOORDINDEX`; with `D3DTTFF_PROJECTED`, they're divided by the
+    fourth at each vertex, not at each pixel.
+- **Pixel shaders** (`dx::PixelShader`) of versions 1.0 to 1.4 take the
+  place of the texture stages and of the specular colour's adding
+  *(inferred)*; the alpha test, fog and blending follow as before. They
+  run on the processor, an instruction at a time for each pixel, with the
+  GPU too, so they're slow: what the GPU drew before is brought back
+  first.
+  - Colours and texture coordinates reach them from a vertex shader or
+    the fixed pipeline, at all their four parts and divided at each pixel.
+  - The matrix instructions meant for cube textures take a flat texture
+    too, by the first two of the three coordinates.
+  - One mip level is taken for a triangle, by the coordinates a texture is
+    looked up with. Where the shader works those out, it's the largest.
+  - A stage without a texture gives black, and registers never written
+    are 0. The limits on how many instructions, or registers of a kind in
+    one, aren't checked. With flat shading, the specular alpha is still
+    interpolated. These are Reluva's own choices.
+  - `texm3x2depth` and `texdepth` set the depth, and the depth and stencil
+    tests then come after the shader.
+- **Cube textures** are sampled by a direction: a texture stage's three
+  coordinates, given or generated, or those a shader has. They are drawn
+  on the processor, one pixel at a time, with the GPU too.
+  - The face is that of the longest coordinate; of equal ones, Z comes
+    before Y and Y before X. That is Direct3D 11's rule, as is
+    the way from the direction to the texel; Direct3D 8's reference
+    leaves it open *(inferred)*. Which way up each face is comes from
+    OpenGL's `ARB_texture_cube_map`, taken to be the same *(inferred)*.
+  - Each face is filtered by itself, so a seam can show between two.
+    `ADDRESSU` and `ADDRESSV` make no difference.
+  - One mip level is taken for a triangle, by the part of the sphere its
+    three directions span.
+  - With all eight stages in use, only the first four cubes have their
+    third coordinate: Reluva's own limit.
+- **Drawn beyond Direct3D 7:** `COLORWRITEENABLE`, `BLENDOP` (least and
+  most leave the blend factors out *(inferred)*), the MULTIPLYADD and LERP
+  operations with their third argument, the temporary register, `ZBIAS`,
+  and points of a size, as sprites or scaled by distance, up to 64 pixels.
+  `BLENDOP` and the temporary register are drawn one pixel at a time on
+  the CPU, with the GPU too.
+- **`ZBIAS`** moves a triangle or a point nearer by 1/65536 of the depth
+  range for each step: Reluva's own choice, as the reference gives only
+  the order.
+- **State blocks:** what's set between `BeginStateBlock` and
+  `EndStateBlock` is recorded and not set *(inferred)*. The pixels' and the
+  vertices' states are Direct3D 9's lists of them; `FOGENABLE`, which is
+  in neither, is taken as both's *(inferred)*.
+- **`GetInfo`** answers `S_FALSE`, as the retail DirectX does.
+  `GetRasterStatus` is in the vertical blank every other time it's asked,
+  so that a program waiting for either goes on: Reluva's own choice.
+- **Refused**, with `D3DERR_INVALIDCALL`: volume textures, multisampling,
+  and vertices with blending weights.
+- **Taken and not done:** clip planes, the hardware cursor, the level of
+  detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
+  capabilities don't have them.
+- **Not stood in for:** `ProcessVertices`, `CreateAdditionalSwapChain` and
+  the curved surfaces' methods end the run, naming the method.
 
 ### Software first
 
@@ -329,8 +489,10 @@ use.
 - **Stencil:** `(reference & mask) function (stored & mask)`, before the
   depth test. The operation is the failing test's, or the passing one's,
   written through the write mask. A pixel left out by the colour key or the
-  alpha test changes nothing. Without `STENCILENABLE` a drawn pixel keeps
-  its stencil.
+  alpha test changes nothing *(inferred)*. Without `STENCILENABLE` a drawn
+  pixel keeps its stencil. With the depth test off, the stencil test still
+  runs, and the depth test counts as passed. Scenes kept for the GPU
+  don't keep the stencil states.
 - **Bump mapping** (`BUMPENVMAP`): the stage's du and dv, -1 to 1, go
   through its matrix and are added to the next stage's coordinates:
   u + du·M00 + dv·M10, v + du·M01 + dv·M11. `BUMPENVMAPLUMINANCE` also
@@ -372,13 +534,54 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
 
 ## Sources and checks
 
+- **The stencil buffer and the texture operations** are from Microsoft's
+  published Direct3D 9 reference (*Stencil Buffer Techniques*,
+  `D3DSTENCILOP`, `D3DTEXTUREOP`) and the Windows SDK's `d3dtypes.h`,
+  `d3dcaps.h` and `ddraw.h`. The two disagree on whether DOTPRODUCT3 as a
+  colour operation sets alpha too: Reluva sets it, as the headers say
+  *(inferred)*.
+- `tests/common/direct3d.cpp` (`common.unit.direct3d`) checks them, on one
+  thread and on the GPU: what's offered; each stencil operation on each
+  outcome; the masks, the alpha test and the clears; the texture
+  operations' results; and random triangles counted in the stencil, the
+  same on one thread, several and the GPU. No program has used them yet.
+- **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
+  `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
+  and Microsoft's published references: Direct3D 8's in Windows CE .NET
+  4.2's documentation (methods, render states, texture stage states and
+  their defaults), and Direct3D 9's (*Point Sprites*, `D3DBLENDOP`, the
+  compressed formats' blocks, the state blocks' lists, and the *Vertex
+  Shader* and *Pixel Shader References*, with what each instruction of
+  versions 1.1 to 1.4 does). The address
+  register's rounding is from the published specification of
+  `NV_vertex_program`, OpenGL's extension for the same processors. A
+  cube texture's faces are from `D3DCUBEMAP_FACES`, the specification of
+  `ARB_texture_cube_map` and Microsoft's *Direct3D 11.3 Functional
+  Specification* (7.18.7). The Windows CE and Direct3D 9 references
+  disagree on the default of `AMBIENTMATERIALSOURCE`: Reluva has Direct3D
+  9's, the material *(inferred)*. The places of `SetTransform` and
+  `SetRenderState` are also as
+  [Murder on the Orient Express](../../engines/awe/games/motoe/REVERSE_ENGINEERING.md)
+  calls them.
+- `tests/common/direct3d8.cpp` (`common.unit.direct3d8`) checks it, on one
+  thread and with the GPU: what's offered and refused; frames shown full
+  screen and in a window; references; each kind of format; mip levels;
+  buffers, streams and layouts; vertex and pixel shaders, by each
+  instruction's result as a colour drawn; cube textures, each quarter of
+  each face; the states Direct3D 7 hasn't got; points; render targets and
+  copies; state blocks and lights. No game has run on
+  it yet.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`). For
   Direct3D 3, stencil, the texture operations and bump mapping, the SDK's
   `d3d.h`, `d3dtypes.h` and `d3dcaps.h`. For compressed blocks, Microsoft's
   Direct3D 9 pages "Opaque and 1-Bit Alpha Textures" and "Compressed
-  Texture Formats".
+  Texture Formats". For DirectInput 8, Microsoft's published reference
+  (`DirectInput8Create`, `IDirectInput8`, `DIDEVICEOBJECTDATA`; for
+  controllers `SetProperty`, `EnumObjects`, `Poll`, `DIJOYSTATE`) and the
+  Windows SDK's `dinput.h` for its method orders, GUIDs, types and
+  structures.
 
 - `common.unit.directx6` (`tests/common/directx6.cpp`) draws through
   `IDirect3D3`: stencilled rectangles, each new texture operation, the
@@ -420,7 +623,13 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
 
 - `testInputObjects` checks the objects listed, and what neither device has.
 - `testInput` checks DirectInput's mouse (its state, its movement since
-  the last read, its buffer) and keyboard.
+  the last read, its buffer) and keyboard. `testInput8` checks
+  DirectInput 8's: both ways to make it, the versions and interfaces
+  refused, the devices listed by class and type, the Unicode names, a
+  buffer of 20-byte records and a key. `testInputGamepads` checks the
+  controllers: listed in both versions, their objects, a data format with
+  objects they lack, ranges, dead zones and saturation, the buffer, and
+  one unplugged. No game has run on DirectInput 8 or the controllers yet.
 - **Confidence:** published unless marked. Inferred, with no game or
   original run to check them against:
   - attenuation before Direct3D 7, from Microsoft's note in its

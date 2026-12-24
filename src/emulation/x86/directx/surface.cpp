@@ -330,6 +330,8 @@ uint32_t Surface::argb(int x, int y) const {
 }
 
 const ComInterface *Surface::query(const std::string &iid) {
+    if (resource)
+        return query8(iid);
     Interfaces &i = s->interfaces;
     for (ComInterface *f : {&i.surface7, &i.surface4, &i.surface3, &i.surface2, &i.surface, &i.gammaControl})
         if (iid == f->iid)
@@ -378,6 +380,8 @@ void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
 }
 
 std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cpu &c) {
+    if (resource)
+        return invoke8(iface, index, c);
     if (&iface == &s->interfaces.texture || &iface == &s->interfaces.texture2)
         return invokeTexture(iface, index, c);
     const std::string_view m = iface.methods[size_t(index)].name;
