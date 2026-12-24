@@ -38,7 +38,7 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-Six games have achievements so far, first sets, and have been checked for
+Seven games have achievements so far, first sets, and have been checked for
 fair play: Harbinger (`ds9harbinger`,
 [its page](../engines/stharbinger/systems/achievements.md)), Need for
 Speed III (`nfs3`, [its page](../engines/nfs/games/nfs3/systems/achievements.md)),
@@ -47,9 +47,11 @@ Need for Speed II SE (`nfs2se`,
 Murder on the Orient Express (`motoe`,
 [its page](../engines/awe/games/motoe/systems/achievements.md)), And Then
 There Were None (`attwn`,
-[its page](../engines/awe/games/attwn/systems/achievements.md)) and The
+[its page](../engines/awe/games/attwn/systems/achievements.md)), The
 Mystery of the Mummy (`shmummy`,
-[its page](../engines/phoenixvr/games/shmummy/systems/achievements.md)).
+[its page](../engines/phoenixvr/games/shmummy/systems/achievements.md)) and
+Star Trek: Generations (`stgenerations`,
+[its page](../engines/stgenerations/systems/achievements.md)).
 The testbed has a made-up set and a cheat, to try them with.
 
 ## The format
@@ -171,5 +173,6 @@ choice of fair play. Fair play needs a build without developer features
 ## Used by
 
 The testbed, Harbinger, Need for Speed III, Need for Speed II SE, Murder on
-the Orient Express, And Then There Were None and The Mystery of the Mummy.
+the Orient Express, And Then There Were None, The Mystery of the Mummy and
+Star Trek: Generations.
 Every other game says in the launcher why it has none.

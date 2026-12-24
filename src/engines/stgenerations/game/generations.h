@@ -30,6 +30,10 @@
 #include "engines/stgenerations/formats/sprite.h"
 #include "engines/stgenerations/game/walker.h"
 
+namespace reluva::achievements {
+class Session;
+}
+
 namespace reluva::stgenerations {
 
 /** A saved game's first four bytes. */
@@ -39,9 +43,9 @@ const uint32_t kSaveMagic = tagBE('S', 'T', 'G', 'S');
  * adds a mission in progress; 3: doors, lifts, lights and the rest the
  * other missions need; 4: the date saved and the campaign; 5: the bridge;
  * 6: low gravity, safe flats and the walker's step-down; 7: actors' guard
- * targets. Missions saved by an older version than 3 can't be read.
+ * targets; 8: the easiest difficulty played at. Missions saved by an older version than 3 can't be read.
  */
-const uint32_t kSaveVersion = 7;
+const uint32_t kSaveVersion = 8;
 /** The first versions that hold a mission, the date and the bridge. */
 ///@{
 const uint32_t kFirstMissionSaveVersion = 3;
@@ -64,6 +68,8 @@ struct Options {
     // space combat n.
     std::string story;
     int combat = 0;
+    /** What judges the game's achievements (progress.h), or null; not owned, and outlives the game. */
+    achievements::Session *achievements = nullptr;
     std::string resumeSave; ///< Local launcher save identifier; not a developer start.
     // The settings' defaults, when the game's own settings file has none
     // (its menu keeps them there): 0..256 volumes, difficulty 0..2.
@@ -110,6 +116,8 @@ public:
      */
     Error saveGameState(int slot, const std::string &description);
 
+    /** The away mission loaded, or null; for the tools. */
+    Mission *getMission() { return _mission.get(); }
     /** The game's random numbers. */
     RandomSource &getRandom() { return _random; }
     /** Whether the player has quit, and quitting. */
@@ -288,6 +296,8 @@ protected:
     void loadSettings();
     /** Keeps the settings and applies the volumes. */
     void saveSettings();
+    /** Has the achievements judged by the game as it is now. */
+    void judge();
     /** Runs the story until a mission, combat or the bridge takes over, or the game ends. */
     void runCampaign();
     /** Starts the away mission of a game class (Location::type); false if it isn't installed. */

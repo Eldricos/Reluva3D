@@ -93,6 +93,7 @@ void Campaign::start(const std::string &section) {
     _combat = 0;
     _replayCombat = false;
     _clue = false;
+    _easiestDifficulty = -1;
     _onTransport.clear();
     _onTactical.clear();
     _deadline = 0;
@@ -183,8 +184,8 @@ void Campaign::combatEnded(CombatResult result) {
     int fleet = _combat;
     _combat = 0;
     // Combats are kept apart from away missions in the results.
-    _played.insert(100 + fleet);
-    (result == kCombatWon ? _won : _lost).insert(100 + fleet);
+    _played.insert(kFirstCombat + fleet);
+    (result == kCombatWon ? _won : _lost).insert(kFirstCombat + fleet);
     if (result == kEnterpriseDestroyed) {
         jump("EnterpriseDestroyed");
         return;
@@ -411,6 +412,10 @@ void Campaign::sync(Serializer &s) {
     s.syncString(_onTransport);
     s.syncString(_onTactical);
     s.syncAsDouble(_deadline);
+    if (s.version() == 0 || s.version() >= kDifficultySaveVersion)
+        s.syncAsInt(_easiestDifficulty);
+    else if (s.isLoading())
+        _easiestDifficulty = 2; // it may have been
     if (s.isLoading() && _running && !_sections.count(_section))
         s.fail();
 }

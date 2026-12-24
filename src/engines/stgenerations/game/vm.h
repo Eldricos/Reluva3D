@@ -78,6 +78,7 @@ public:
     ///@{
     int getInstanceCount() const { return (int)_instances.size(); }
     ScriptInstance &getInstance(int index) { return _instances[index]; }
+    const ScriptInstance &getInstance(int index) const { return _instances[index]; }
     ///@}
     /** Index of the instance with the given object id, or -1. */
     int findInstance(uint16_t id) const;

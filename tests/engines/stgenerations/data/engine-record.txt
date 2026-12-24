@@ -25,8 +25,8 @@ screen.17000: loaded: a06da2fdfd3614a5
 cursor.menu: 15x15 8a7befd674c19a35
 cursor.after: the system's
 run.until: 18586
-save.stg.s00: c1ac3041ac244ef1 (1032 bytes)
-save.stg.s09: 623607d007c2e9ff (1042 bytes)
+save.stg.s00: 2a0efb2a72c1f64e (1036 bytes)
+save.stg.s09: 27842f1cfd0c2338 (1046 bytes)
 settings: e02bf16a64002ed9 (383 bytes)
 viewer: ok
 viewer.volumes: 128 music, 64 speech, 192 effects

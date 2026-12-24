@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include <algorithm>
+#include <cstdint>
 #include <functional>
 #include <map>
 #include <set>
@@ -81,6 +83,8 @@ public:
         Type type = kNone;
         int number = 0;
     };
+    /** A space combat's number in getWon() and getLost() is this and its own; an away mission's is its type. */
+    static constexpr int kFirstCombat = 100;
     /** Space combat results (0x418F7A). */
     enum CombatResult { kCombatLost = 0, kCombatWon = 1, kEnterpriseDestroyed = 2 };
 
@@ -135,6 +139,21 @@ public:
     void setFlag(int flag, bool value);
     ///@}
 
+    /** What was won and lost, away missions and space combats (kFirstCombat). */
+    ///@{
+    const std::set<int> &getWon() const { return _won; }
+    const std::set<int> &getLost() const { return _lost; }
+    ///@}
+    /** The stars lost to Soran. */
+    const std::set<std::string> &getDestroyed() const { return _destroyed; }
+    /** Whether the last away mission left the story a clue (IfClue). */
+    bool hasClue() const { return _clue; }
+
+    /** An away mission or a space combat is being played at a difficulty: 0 Captain, the hardest, to 2 Ensign. */
+    void noteDifficulty(int difficulty) { _easiestDifficulty = std::max(_easiestDifficulty, difficulty); }
+    /** The easiest difficulty played at since the story started, or -1 before anything was. */
+    int getEasiestDifficulty() const { return _easiestDifficulty; }
+
     /** Random choices (JumpRandom); returns 0..count-1. Defaults to the first. */
     void setRandom(std::function<int(int count)> random) { _random = std::move(random); }
 
@@ -142,6 +161,9 @@ public:
     void sync(Serializer &s);
 
 private:
+    // The first saved games that say how hard the story was played.
+    static const uint32_t kDifficultySaveVersion = 8;
+
     enum Result {
         kNext,    // go on to the next line
         kAction,  // the line asks the engine for something
@@ -174,6 +196,7 @@ private:
     // Set by restartSection() in a combat: next() starts it again.
     bool _replayCombat = false;
     bool _clue = false;
+    int _easiestDifficulty = -1;
     // The states the bridge's context button leads to.
     std::string _onTransport;
     std::string _onTactical;

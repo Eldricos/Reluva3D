@@ -116,6 +116,7 @@ public:
     /** The script interpreter, and the mission's sounds. */
     ///@{
     ScriptVM &getVM() { return *_vm; }
+    const ScriptVM &getVM() const { return *_vm; }
     MissionSound &getSound() { return *_sound; }
     ///@}
 

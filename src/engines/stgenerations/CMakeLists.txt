@@ -13,6 +13,7 @@ reluva_add_engine(stgenerations
         canvas.cpp
         debug.cpp
         platform.cpp
+        play_files.cpp
         formats/bitmap.cpp
         formats/combatdata.cpp
         formats/disasm.cpp
@@ -43,6 +44,7 @@ reluva_add_engine(stgenerations
         game/mission.cpp
         game/movers.cpp
         game/optionsmenu.cpp
+        game/progress.cpp
         game/projectiles.cpp
         game/random.cpp
         game/render3d.cpp
@@ -64,7 +66,8 @@ reluva_add_engine_tools(stgenerations
     SOURCES
         tools/files.cpp
         tools/data.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/progress.cpp)
 
 # Its tests (tests/engines/stgenerations/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -79,12 +82,13 @@ reluva_add_engine_tests(stgenerations
         ${tests}/unit/hud.cpp
         ${tests}/unit/combat.cpp
         ${tests}/unit/campaign.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/unit/sound.cpp
         ${tests}/unit/canvas.cpp
         ${tests}/unit/audio.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.sound unit.canvas unit.audio engine)
+        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.progress unit.sound unit.canvas unit.audio engine)
 
 # Its engine test with the game's own files (tests/engines/stgenerations/
 # gamedata.cmake): RELUVA_STGENERATIONS=<the game's folder> ctest -L
@@ -93,4 +97,4 @@ reluva_add_gamedata_test(stgenerations
     GAME stgenerations
     ENV RELUVA_STGENERATIONS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives pictures levels sounds movies front_end mission combat)
+    STEPS release play-files progress archives pictures levels sounds movies front_end mission combat)

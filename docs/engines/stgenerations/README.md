@@ -49,6 +49,8 @@ leaving a mission for the list. Moving it out means taking the level,
 mission and 3D-walk core out of `Generations` into a class of its own
 that the game and `ResourceViewer` both use.
 
+**Achievements:** a first set of 25 ([systems/achievements.md](systems/achievements.md)).
+
 ## Using it
 
 ### Adding the game
@@ -200,6 +202,7 @@ reads nor writes them: their format isn't this engine's
 | [TESTING.md](TESTING.md) | The tests, and what has been checked on the game's own files |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How the formats and behaviour were worked out, and the tools for it |
 | [formats/](formats/README.md) | The game's file formats, a page each |
+| [systems/achievements.md](systems/achievements.md) | What achievements are judged by, and fair play |
 | [research/](research/README.md) | The working notes from reading `sgens.exe` that the engine was built from |
 
 ## Code

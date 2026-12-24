@@ -13,6 +13,7 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | `stgenerations.unit.hud` | The HUD: inventory, panels, effects, dragging items, the item held up, unprojecting, the dissolves |
 | `stgenerations.unit.combat` | Space combat's data (textures, models, ship classes, missions), its projection, the story driving the bridge |
 | `stgenerations.unit.campaign` | The story's script; the captain's menu |
+| `stgenerations.unit.progress` | What achievements are judged by: the story's facts and endings, saved games old and new, a mission's facts; a small game played to an ending with Picard aboard and one with him away; the files fair play checks, and each change to them found |
 | `stgenerations.unit.sound` | The missions' sounds: file names, subtitles, cues, positions, events |
 | `stgenerations.unit.formats` | Fonts, subtitles, overlays, sprite sets, script files |
 | `stgenerations.unit.canvas` | The game's drawing surface, BMPs, palettes |
@@ -31,6 +32,8 @@ import of the game, or the install and both CDs side by side), steps
 | Step | What it runs |
 |---|---|
 | `release` | What the game is, its parts, its files' signatures |
+| `play-files` | The files fair play checks, a digest of each kind and the release they are (`play-files`) |
+| `progress` | The achievements earned: by the story's script gone through three ways, the results given (`progress`), and in three missions, their objects sent the events that decide it (`play --progress --signal`): over a minute |
 | `archives` | Every archive's every file read |
 | `pictures` | Every bitmap, overlay, sprite set and font |
 | `levels` | Every away mission's level, textures, sky and script |
@@ -41,7 +44,10 @@ import of the game, or the install and both CDs side by side), steps
 | `combat` | The first space combat: the briefing, PROCEED, the helm's orders, phasers, a torpedo |
 
 The records (`tests/engines/stgenerations/data/gamedata/english/`) were
-made on Linux from an import of the 2 CD English release. They hold only
+made on Linux from an import of the 2 CD English release. With the install and
+its CDs side by side, `release` differs by where the parts are, and `archives`
+and `sounds` by two sounds damaged on disc 1
+([below](#checked-on-the-games-own-files)). They hold only
 checksums, counts and summary lines. The play steps run the game's code,
 3D included: their records may differ in the last bits on other systems
 (see [DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests)); keep a baseline
@@ -120,6 +126,7 @@ with **Make my baseline**, before making the changes it's to check.
 |---|---|---|---|
 | Not recorded | The 2 CD English release, an import | Linux | The game-files test's records made ([With the game's files](#with-the-games-files)) |
 | Not recorded | The 2 CD English release, installed, and both CDs | Not recorded | Its files read, imported and played ([below](#checked-on-the-games-own-files)) |
+| 2026-12-24 | The same copy, downloaded again | Linux; Xvfb | For achievements ([systems/achievements.md](systems/achievements.md#sources-and-checks)): the game-files test with its new `play-files` and `progress` steps, all passed but `combat`, as [below](#the-launchers-parts-without-a-window); a space combat won; both endings aboard the Enterprise |
 | 2026-12-23 | The same copy, installed, and both CDs; and its import | Linux, without a window | The launcher's parts that need no window ([below](#the-launchers-parts-without-a-window)) |
 
 ### Checked on the game's own files

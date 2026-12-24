@@ -4,6 +4,7 @@
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/game/controls.h"
 #include "common/developer.h"
+#include "common/achievements.h"
 #include "common/bytes.h"
 
 #include <algorithm>
@@ -103,6 +104,7 @@ Error Generations::run() {
 
         if (!isPaused())
             drawFrame(delta);
+        judge();
 
         uint32_t elapsed = _system->getMillis() - now;
         if (elapsed < kFrameMillis)
@@ -1648,6 +1650,8 @@ Error Generations::saveGameState(int slot, const std::string &description) {
 }
 
 Error Generations::loadGameState(int slot) {
+    if (_options.achievements)
+        _options.achievements->interrupt();
     std::unique_ptr<SeekableReadStream> in = _system->openForLoading(getSaveFileName(slot));
     if (!in)
         return Error::fail("no saved game in slot " + std::to_string(slot));
@@ -1732,6 +1736,7 @@ Error Generations::loadGameState(int slot) {
         if (_hudScreen && leftMode >= HudScreen::kLeftOff && leftMode <= HudScreen::kLeftObject)
             _hudScreen->setLeftMode((HudScreen::LeftMode)leftMode);
         _playingMission = true;
+        _campaign.noteDifficulty(_settings.difficulty);
         showLevelPage(kLevelPage3D);
         log::debug(1, "Loaded slot %d: %s (%s)", slot, description.c_str(), name.c_str());
         return Error::success();

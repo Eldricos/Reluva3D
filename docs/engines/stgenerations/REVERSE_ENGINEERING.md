@@ -97,7 +97,9 @@ them):
 | `extract <archive> <folder> [pattern]` | Files taken out of one of the game's archives (e.g. `FONTS/*`) |
 | `script <GAME.BIN>` | A mission script's objects, states and resources, and its disassembly |
 | `archives`, `pictures`, `levels`, `sounds`, `movies` | Every one of the game's archives, pictures, levels, sounds or movies read or decoded, with checksums |
-| `play <game folder> [options]` | The game run without a window: keys and clicks at given times, pictures of the screen, each frame's checksum |
+| `play <game folder> [options]` | The game run without a window: keys and clicks at given times, pictures of the screen, each frame's checksum; a mission's objects sent events, and the achievements earned ([systems/achievements.md](systems/achievements.md)) |
+| `play-files <game folder>` | A digest of the files that decide how the game plays, and the release they are |
+| `progress <game folder>` | The story gone through by its script a few ways, with the results given, and the achievements each earns |
 
 ## Working files not included
 

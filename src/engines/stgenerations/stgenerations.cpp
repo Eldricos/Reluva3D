@@ -22,7 +22,9 @@
 #include "engines/stgenerations/formats/resources.h"
 #include "engines/stgenerations/game/controls.h"
 #include "engines/stgenerations/game/generations.h"
+#include "engines/stgenerations/game/progress.h"
 #include "engines/stgenerations/platform.h"
+#include "engines/stgenerations/play_files.h"
 #include "engines/stgenerations/stgenerations.h"
 
 #include <algorithm>
@@ -108,6 +110,7 @@ Options optionsFor(const GameTarget &target) {
     o.story = setting(target, kStory);
     o.combat = std::atoi(setting(target, kCombat).c_str());
     o.resumeSave = target.resumeSave;
+    o.achievements = target.achievements;
     o.fixedSaveDate = setting(target, kFixedSaveDate);
     // Percent to the game's 0..256 volumes.
     o.musicVolume = percent(target, kMusicVolume, 75) * 256 / 100;
@@ -295,9 +298,19 @@ public:
             caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.fpsRestriction = "Generations paces itself at 60 frames a second, and its punch moves on at most one "
                               "picture a frame, so a lower cap would slow it.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        caps.achievementFacts = progressFacts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return MetaEngine::fairPlayProblems(target);
+        std::vector<std::string> problems =
+            alteredPlayFiles(playFiles(target.path, setting(target, kCd1), setting(target, kCd2)), playReleases());
+        // Read from reluva.ini whatever the build.
+        if (!setting(target, kStory).empty() || std::atoi(setting(target, kCombat).c_str()) > 0)
+            problems.push_back("Its story or combat setting is set, in reluva.ini.");
+        return problems;
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

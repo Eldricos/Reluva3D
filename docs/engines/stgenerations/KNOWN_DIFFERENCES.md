@@ -52,6 +52,7 @@ from, see [PORTING.md](PORTING.md).)
   ([PORTING.md](PORTING.md#the-resource-viewer)).
 - The saves and the menu's settings live in the game's own folder of
   Reluva's (`games/<entry>/`) instead of the game's install folder.
+- Achievements ([systems/achievements.md](systems/achievements.md)).
 - No CD is needed in a drive, and none is swapped: both CDs' files are
   used at once, from an import or the folders given.
 

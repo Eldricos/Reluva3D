@@ -9,9 +9,11 @@
 #include <algorithm>
 #include <ctime>
 
+#include "common/achievements.h"
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/formats/locations.h"
+#include "engines/stgenerations/game/progress.h"
 
 namespace reluva::stgenerations {
 
@@ -205,8 +207,22 @@ void Generations::syncSoundSettings() {
     _mixer->setVolumeForSoundType(Mixer::kPlainSoundType, Mixer::kMaxMixerVolume);
 }
 
+void Generations::judge() {
+    if (!_options.achievements || !_campaign.isLoaded())
+        return;
+    Progress progress{_campaign, nullptr, {}, nullptr};
+    if (_playingMission && _mission && !_awaitingProceed) {
+        progress.mission = _mission.get();
+        progress.folder = _missions[_missionChoice].name;
+    }
+    progress.combat = _combat.get();
+    _options.achievements->tick([&](const std::string &name) { return progressFact(progress, name); });
+}
+
 void Generations::runCampaign() {
     while (_frontEnd && !shouldQuit()) {
+        // Judged before what comes next: the game quits after its last movie, and the message would never be seen.
+        judge();
         Campaign::Action action = _campaign.next();
         if (action.type == Campaign::Action::kBridge) {
             // The main loop runs the bridge, a command a frame.
@@ -314,6 +330,7 @@ bool Generations::playSpaceCombat(int number) {
     }
     _combat->setSubtitles(_settings.subtitles);
     _combat->setDifficulty(_settings.difficulty);
+    _campaign.noteDifficulty(_settings.difficulty);
     _combat->setKeyMap(playStarshipKeys());
     setTrueColour(true);
     setCursor(false);
@@ -360,6 +377,7 @@ bool Generations::startCampaignMission(int type) {
         for (int i = 0; i < (int)_missions.size(); i++) {
             if (_missions[i].name == location.folder) {
                 playMission(i);
+                _campaign.noteDifficulty(_settings.difficulty);
                 return _playingMission;
             }
         }

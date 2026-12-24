@@ -13,6 +13,11 @@
 #
 # Each step runs reluva-tool's stgenerations commands on the game:
 #   release   what the game is (detect), its parts, and its files (files)
+#   play-files  the files fair play checks, and the release they are
+#             (play-files)
+#   progress  the achievements earned: by the story's own script, gone
+#             through a few ways (progress), and in three missions played
+#             with their objects sent the events that decide it (play)
 #   archives  every archive's every file read (archives)
 #   pictures  every bitmap, overlay, sprite set and font (pictures)
 #   levels    every away mission's level, textures and script (levels)
@@ -76,6 +81,40 @@ if(STEP STREQUAL "release")
     string(REPLACE "\n" ", " shown "${shown}")
     set(record "${record}parts: ${shown}\n")
     record_run(files "" stgenerations files "${install}")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" stgenerations play-files "${install}" ${cds})
+elseif(STEP STREQUAL "progress")
+    record_run(story "achievements:" stgenerations progress "${install}" ${cds})
+    # What each mission earns, from its section of the story and the events
+    # sent to its objects.
+    macro(record_earned name section until)
+        set(saves "${OUTPUT}/${STEP}/${name}")
+        file(REMOVE_RECURSE "${saves}")
+        run_tool(out stgenerations play "${install}" ${cds} --saves "${saves}" --progress --story ${section}
+                 --until ${until} --key 5000:space ${ARGN})
+        string(REGEX MATCHALL "earned: [^\n]*" earned "${out}")
+        string(REPLACE "earned: " "" earned "${earned}")
+        string(REPLACE ";" ", " earned "${earned}")
+        set(record "${record}${name}: ${earned}\n")
+    endmacro()
+    # The seven survivors counted.
+    set(survivors "")
+    foreach(at RANGE 8000 8600 100)
+        list(APPEND survivors --signal ${at}:e004,4,1)
+    endforeach()
+    record_earned(survivors amargosa1play 10000 ${survivors})
+    # The launcher's bay, power and display, its target stepped round to none, and the launch.
+    set(probe --signal 9000:4072,14 --signal 9500:e072,4,1 --signal 64000:4072,47,200 --signal 64200:4072,47,203)
+    foreach(at RANGE 64500 65700 300)
+        list(APPEND probe --signal ${at}:4072,47,204)
+    endforeach()
+    record_earned(probe amargosa1play 76000 ${probe})
+    # Soran's four stores of trilithium shot.
+    record_earned(trilithium antiliosplay 13000 --signal 9000:2090,16,9,9,9 --signal 9100:2091,16,9,9,9
+                  --signal 9200:2092,16,9,9,9 --signal 9300:2093,16,9,9,9)
+    # The Enterprise's objective done, then its end: got away, or not.
+    record_earned(away enterpriseplay 20000 --signal 9000:e2c1,4,1 --signal 11000:e003,4,1)
+    record_earned(alone enterpriseplay 20000 --signal 9000:e2c1,4,1 --signal 11000:e004,4,1)
 elseif(STEP STREQUAL "archives")
     record_run(archives "archives, " stgenerations archives "${install}" ${cds})
 elseif(STEP STREQUAL "pictures")

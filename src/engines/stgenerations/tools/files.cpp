@@ -15,6 +15,7 @@
 #include "common/zip.h"
 #include "engines/stgenerations/formats/disasm.h"
 #include "engines/stgenerations/formats/script.h"
+#include "engines/stgenerations/play_files.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -523,10 +524,32 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
+// The files fair play checks, for the table of releases (playReleases).
+int cmdPlayFiles(int argc, char **argv) {
+    std::filesystem::path cds[2];
+    for (int i = 3; i + 1 < argc; i += 2)
+        if (const std::string option = argv[i]; option == "--cd1" || option == "--cd2")
+            cds[option == "--cd2"] = argv[i + 1];
+        else
+            argc = 0;
+    if (argc < 3 || argc % 2 == 0) {
+        std::fprintf(stderr, "usage: reluva-tool stgenerations play-files <game folder> [--cd1 <dir>] [--cd2 <dir>]\n");
+        return 2;
+    }
+    const std::vector<PlayFiles> files = playFiles(argv[2], cds[0], cds[1]);
+    for (const PlayFiles &f : files)
+        std::printf("%-14s %4zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const PlayRelease *release = playRelease(files, playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 const tool::Commands kCommands(
     "stgenerations",
     {
         {"files", "<game folder>", "every file in a game's folder, with its size and detection signature", cmdFiles},
+        {"play-files", "<game folder> [--cd1 <dir>] [--cd2 <dir>]",
+         "the files fair play checks, by group, and the release they are", cmdPlayFiles},
         {"probe", "<file or folder> [bytes]",
          "what each file holds: archives and their members, pictures, sounds, movies, scripts; a hex dump of the rest",
          cmdProbe},

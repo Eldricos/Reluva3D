@@ -97,6 +97,8 @@ public:
     bool isFinished() const { return _finished; }
     /** How it ended; kRunning until it has. */
     Result getResult() const { return _result; }
+    /** How many of the Enterprise's systems are damaged or destroyed, as its panel shows; not its shields. */
+    int getDamagedSystems() const;
 
     /** Stops every sound (when the menu opens, say). */
     void silence();

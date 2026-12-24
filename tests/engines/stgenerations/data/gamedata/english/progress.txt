@@ -1,0 +1,6 @@
+story: ca42267d40484d2e | 3 stories, achievements: 19 of 25
+survivors: All Hands Accounted For (all-hands)
+probe: Into the Void (into-the-void), Picture of Health (picture-of-health)
+trilithium: Strong Medicine (strong-medicine)
+away: Picture of Health (picture-of-health), Brought Down Gently (brought-down-gently), Every Star Still Shining (every-star-shining), Undefeated (undefeated)
+alone: Picture of Health (picture-of-health), A Captain's Duty (a-captains-duty)

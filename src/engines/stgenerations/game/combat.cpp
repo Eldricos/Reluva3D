@@ -1584,6 +1584,14 @@ int SpaceCombat::systemLook(const Ship &ship, int system) const {
     return ship.damage[system] > 0 ? 1 : 0;
 }
 
+int SpaceCombat::getDamagedSystems() const {
+    int damaged = 0;
+    // The panel's systems past the four shields.
+    for (int system = ShipClass::kWeapons; system <= 12 && !_ships.empty() && _ships[0].cls; system++)
+        damaged += _ships[0].cls->systems[system].max > 0 && systemLook(_ships[0], system) != 0;
+    return damaged;
+}
+
 void SpaceCombat::drawSchematic(Canvas &screen, const Ship &ship, int x, int y) {
     // 0x49EAF6: S???_STR numbers each pixel with its system, 1-12; those
     // take S???_0, _1 or _2 by that system's look, the rest S???_1.

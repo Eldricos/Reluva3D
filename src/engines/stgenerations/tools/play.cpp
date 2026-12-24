@@ -16,16 +16,19 @@
 #include "engines/stgenerations/game/random.h"
 #include "engines/stgenerations/pages/resource_viewer.h"
 #include "engines/stgenerations/platform.h"
+#include "engines/stgenerations/tools/progress.h"
 #include "engines/stgenerations/tools/scripted_system.h"
 #include "devtools/tool.h"
 
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <map>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace {
 
@@ -60,6 +63,25 @@ bool timeAndRest(const char *arg, uint64_t &at, std::string &rest) {
     return true;
 }
 
+// An event for one of the mission's script objects, as the game would send it.
+struct Signal {
+    uint64_t at;
+    uint16_t object;
+    uint16_t event;
+    std::vector<int16_t> args;
+};
+
+void send(Generations &game, const Signal &signal) {
+    Mission *mission = game.getMission();
+    const int index = mission ? mission->getVM().findInstance(signal.object) : -1;
+    if (index < 0) {
+        std::printf("no object %x to signal\n", signal.object);
+        return;
+    }
+    ScriptVM &vm = mission->getVM();
+    vm.sendEvent(vm.getInstance(index), signal.event, signal.args);
+}
+
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
@@ -67,6 +89,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool stgenerations play <game folder> [--cd1 <dir>] [--cd2 <dir>] [--viewer]\n"
             "       [--story <section>] [--combat <n>] [--seed <n>] [--saves <dir>] [--until <ms>]\n"
             "       [--key <ms>:<name>] [--click <ms>:<x>,<y>] [--rclick <ms>:<x>,<y>] [--type <ms>:<text>]\n"
+            "       [--signal <ms>:<object>,<event>[,<value>...]] [--progress]\n"
             "       [--shot <ms>:<file.png>] [--frames] [--debug <level>] [--channels resources,scripts,sound]\n");
         return 2;
     }
@@ -82,6 +105,9 @@ int cmdPlay(int argc, char **argv) {
     ScriptedSystem sys;
     bool viewer = false;
     std::map<uint64_t, std::string> shots;
+    std::deque<Signal> signals;
+    std::unique_ptr<ProgressReport> progress;
+    std::unique_ptr<Generations> game;
     for (int i = 3; i < argc; i++) {
         const std::string a = argv[i];
         const char *v = i + 1 < argc ? argv[i + 1] : "";
@@ -129,6 +155,19 @@ int cmdPlay(int argc, char **argv) {
         } else if (a == "--type" && timeAndRest(v, at, rest)) {
             sys.type(at, rest);
             ++i;
+        } else if (a == "--signal" && timeAndRest(v, at, rest)) {
+            const std::vector<std::string> parts = text::split(rest, ',');
+            if (parts.size() < 2)
+                return 2;
+            Signal signal{
+                at, uint16_t(std::strtoul(parts[0].c_str(), nullptr, 16)), uint16_t(std::atoi(parts[1].c_str())), {}};
+            for (size_t n = 2; n < parts.size(); n++)
+                signal.args.push_back(int16_t(std::atoi(parts[n].c_str())));
+            signals.push_back(signal);
+            ++i;
+        } else if (a == "--progress") {
+            progress = std::make_unique<ProgressReport>();
+            options.achievements = &progress->session();
         } else if (a == "--shot" && timeAndRest(v, at, rest)) {
             shots[at] = rest;
             ++i;
@@ -154,6 +193,10 @@ int cmdPlay(int argc, char **argv) {
             std::printf("%8llu ms  %s\n", static_cast<unsigned long long>(ms), sum.c_str());
         last = sum;
         lastAt = ms;
+        while (!signals.empty() && signals.front().at <= ms) {
+            send(*game, signals.front());
+            signals.pop_front();
+        }
         while (!shots.empty() && shots.begin()->first <= ms) {
             image::Image img;
             img.w = rgba.w, img.h = rgba.h;
@@ -169,9 +212,10 @@ int cmdPlay(int argc, char **argv) {
     Platform platform(sys, &mixer, saves);
     Error err;
     {
-        std::unique_ptr<Generations> game = viewer ? std::make_unique<ResourceViewer>(&platform, options)
-                                                   : std::make_unique<Generations>(&platform, options);
+        game = viewer ? std::make_unique<ResourceViewer>(&platform, options)
+                      : std::make_unique<Generations>(&platform, options);
         err = game->run();
+        game.reset();
     }
     std::printf("%d frames shown, until %llu ms; the last %s\n", frames, static_cast<unsigned long long>(lastAt),
                 last.c_str());
@@ -187,7 +231,9 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> [options]",
          "run the game without a window: keys and clicks at given times (--key 2000:esc, --click 3000:120,40), "
-         "pictures of the screen (--shot 5000:title.png), each frame's checksum (--frames); --until <ms> ends it",
+         "pictures of the screen (--shot 5000:title.png), each frame's checksum (--frames); --until <ms> ends it; "
+         "--signal sends a mission's script object an event (--signal 9000:e004,4,1); --progress prints the "
+         "achievements earned",
          cmdPlay},
     });
 
