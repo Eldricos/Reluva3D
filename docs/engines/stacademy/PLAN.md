@@ -59,10 +59,11 @@ written, and is committed.
    A `reluva-tool` command, `run`, for scripted runs. *Gate: from the launcher
    to the end of the first mission, by hand, with sound.*
    ([systems/running.md](systems/running.md))
-4. **The Direct3D program**: find why ships are drawn without their
-   textures, and fix it in the shared Direct3D stand-in, with a test there.
-   Then choose which program is the default, the other an option, and draw
-   its scenes on the GPU (`DirectX::sceneCapture`), as Jedi Knight's are.
+4. **The Direct3D program** (done): ships were drawn without their
+   textures because the shared Direct3D 1 stand-in forgot the blend after a
+   draw with none; fixed, with a test there. `sfa.exe` stays the default and
+   `sfad3d.exe` is an option. Drawing its scenes on the GPU was left out
+   ([Decisions](#decisions)).
 5. **Readers and the data viewer**, a page in `formats/` for each:
    - the archive (`data.dat`, `music.dat`), as an `Archive`;
    - the sounds (`SFAD`), a block codec to work out from the program;
@@ -99,4 +100,5 @@ widescreen, and native parts. Each needs a copy to study.
 | December 2026 | Host the retail program, with native readers | [Two ways to play the game](#two-ways-to-play-the-game), and the trial's results |
 | December 2026 | Discs kept apart in the import, not merged | The program checks the disc's label (`SFACD_1` to `SFACD_5`) in the drive its movies come from; changing the drive under it is all it needs, as with Jedi Knight's CDs |
 | December 2026 | Published descriptions used for facts only | The archive, the scripts and MVE are documented by fans of Interplay's other games. No code is copied. Rebuilt or decompiled sources of those games aren't read at all: their licence and origin don't fit [CONTRIBUTING.md](../../../CONTRIBUTING.md) |
-| December 2026 | `sfa.exe` is the program run | It draws as the game means it to; `sfad3d.exe` draws ships without their textures until phase 4 |
+| December 2026 | `sfa.exe` is the default, `sfad3d.exe` an option (*3D Drawing*) | They play the same. `sfa.exe` is the lighter, and the one tried furthest, to the first mission's end; `sfad3d.exe` shades more smoothly |
+| December 2026 | The Direct3D scenes aren't kept for the GPU (`DirectX::sceneCapture`) | That takes what's drawn in 2D after a scene's clear to be on top of it. This program clears only the 16 by 16 pieces that changed, then writes to the screen's memory, then draws its 3D, so its stars would show through the ships. In software it's quicker than it needs to be |

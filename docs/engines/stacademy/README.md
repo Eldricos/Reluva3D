@@ -30,7 +30,9 @@ folder holding all of these; **Add Another CD…** adds the others. It needs
 2.6 GB. **Add Game…** takes only a folder that has the CDs' files too
 ([systems/game-files.md](systems/game-files.md)).
 
-**Start** plays it. The game's own Settings menu has its keys (Keyboard)
+**Start** plays it. *3D Drawing*, in the game's settings in the launcher,
+chooses between its two programs: the one that draws its 3D itself (the
+default), and the one that uses Direct3D, shaded more smoothly. The game's own Settings menu has its keys (Keyboard)
 and turns on a controller (Controls: *Use Joystick*, then the stick to the
 corners and centre as it asks, a button pressed at each). Pause/Break
 pauses, if Manual Pause is on in the game's settings in the launcher.

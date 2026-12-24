@@ -302,6 +302,7 @@ int cmdRun(int argc, char **argv) {
         return 2;
     }
     std::setvbuf(stdout, nullptr, _IOLBF, 1 << 16);
+    std::string program = kProgram;
     std::string saveDir;
     std::string shots = ".";
     std::string wavFile;
@@ -317,6 +318,8 @@ int cmdRun(int argc, char **argv) {
         } else if (a + 1 == argc) {
             std::fputs(kUsage, stderr);
             return 2;
+        } else if (arg == "-program") {
+            program = argv[++a];
         } else if (arg == "-save") {
             saveDir = argv[++a];
         } else if (arg == "-shots") {
@@ -347,6 +350,7 @@ int cmdRun(int argc, char **argv) {
     GameProcess *game = nullptr;
     Player player(argv[2], saveDir, &mixer);
     Script script(scriptName == "-" ? std::cin : file, player, shots);
+    player.setProgram(program);
     player.setFixedClock(speed);
     std::atomic<uint32_t> programMs{0};
     player.setSetup([&](GameProcess &g) {
@@ -398,7 +402,7 @@ const reluva::tool::Commands
               {
                   {"run",
                    "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
-                   "[-files] [-pad] [-speed instructions-per-ms]",
+                   "[-files] [-pad] [-speed instructions-per-ms] [-program sfad3d.exe]",
                    "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
                    "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
                    "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "

@@ -70,7 +70,7 @@ int takeWhole(float &amount) {
 } // namespace
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
-    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
+    : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _program(kProgram), _mixer(mixer) {
 }
 
 Player::~Player() {
@@ -208,7 +208,7 @@ bool Player::finished(bool &ended, std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir);
+    GameProcess game(_dir, _saveDir, _program);
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);

@@ -9,6 +9,7 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/stacademy/detection.h"
+#include "engines/stacademy/host/game_process.h"
 #include "engines/stacademy/host/player.h"
 
 #include <chrono>
@@ -23,6 +24,10 @@ namespace {
 // The size of its pictures.
 constexpr int kWidth = 640;
 constexpr int kHeight = 480;
+
+// The setting for which of the game's two programs is played.
+constexpr const char *kDrawing = "drawing";
+constexpr const char *kDirect3D = "direct3d";
 
 /**
  * The game running: its program played (Player), its picture shown and
@@ -64,6 +69,9 @@ public:
 private:
     Error play(audio::Mixer *mixer) {
         Player player(_target.path, _target.savePath, mixer);
+        if (const auto drawing = _target.settings.find(kDrawing);
+            drawing != _target.settings.end() && drawing->second == kDirect3D)
+            player.setProgram(kDirect3DProgram);
         passPads(player);
         player.start();
         // The launcher's pause holds the program too, its clock and films
@@ -192,6 +200,17 @@ public:
         if (gameId != kGameId)
             return {};
         return {{"readme.txt", "Readme", ""}, {"netproft.txt", "Net Profit Guide", ""}};
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        GameOption drawing;
+        drawing.key = kDrawing;
+        drawing.label = "3D Drawing";
+        drawing.tooltip = "Which of the game's two programs is played: the one that draws its 3D itself, in 256 "
+                          "colours, or the one that draws it with Direct3D, shaded more smoothly. Saved games "
+                          "are shared.";
+        drawing.choices = {{"software", "The Game's Own"}, {kDirect3D, "Direct3D"}};
+        return {drawing};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {

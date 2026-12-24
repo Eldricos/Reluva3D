@@ -35,4 +35,4 @@ reluva_add_gamedata_test(stacademy
     GAME stacademy
     ENV RELUVA_STACADEMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release run)
+    STEPS release run direct3d)

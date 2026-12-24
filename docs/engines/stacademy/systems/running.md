@@ -1,11 +1,13 @@
 # Star Trek: Starfleet Academy: running the game's own program
 
-> **Status:** partial · **Code:** `src/engines/stacademy/host/`, `src/engines/stacademy/stacademy.cpp`, `src/engines/stacademy/tools/run.cpp` · **Checked against:** runs of `sfa.exe` (1.00) in the x86 emulator, and its code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/stacademy/host/`, `src/engines/stacademy/stacademy.cpp`, `src/engines/stacademy/tools/run.cpp` · **Checked against:** runs of `sfa.exe` and `sfad3d.exe` (1.00) in the x86 emulator, and their code · **Confidence:** confirmed unless marked
 
 ## Overview
 
-The game is its own program, `sfa.exe`, run in Reluva's
+The game is its own program, run in Reluva's
 [x86 emulator](../../../common/x86/README.md) with Windows stood in for.
+There are two of it: `sfa.exe` draws its 3D itself, `sfad3d.exe` with
+Direct3D. What follows is `sfa.exe`'s unless it says otherwise.
 This page says what the program expects of the computer, and what Reluva
 gives it.
 
@@ -51,6 +53,16 @@ it looks for Windows messages. Nothing in it waits for the display, so a
 mission runs at whatever rate the computer can draw; films are held to
 their own 15 a second.
 
+`sfad3d.exe` runs in 16-bit colour. Its films and menus reach the screen as
+above. A mission's frame is drawn in the back buffer and shown by a flip:
+the 2D that changed is copied in by a Lock; the 16 by 16 pieces of the
+picture that changed are cleared, colour and depth, a call for each run of
+them; more is written by another Lock; then everything in 3D is drawn by one
+execute buffer of transformed, lit vertices, and the pointer last. The stars
+aren't in the buffer, so they are inferred to be what the second Lock writes.
+Textures are 565, chosen from those offered (`errlog.txt`, which only this
+program writes, lists them).
+
 ### Input
 
 - **The mouse** is read through DirectInput, as movement and as the
@@ -79,6 +91,10 @@ the next film (`G02WE003`, on CD 2). If the ship is destroyed, `GRSIN011` and
 ## In Reluva
 
 ### Running it
+
+The setting *3D Drawing* chooses the program: `sfa.exe` unless it's
+`direct3d`, which is `sfad3d.exe`. A game saved by the first loads in the
+second.
 
 `GameProcess` sets the program up: the game's folder is drive C:, what
 it writes goes to the player's save folder and is read back from there
@@ -120,13 +136,18 @@ clock goes by the instructions run (100,000 a millisecond unless `-speed` says
 otherwise), so a script does the same on any computer: three runs of
 `tests/engines/stacademy/data/new-game.txt`'s steps gave the same files at
 the same times and the same pictures. `reluva-tool help stacademy run`
-lists the commands.
+lists the commands. `-program sfad3d.exe` plays the Direct3D program.
 
 ## Sources and checks
 
 - `sfa.exe`'s disassembly at the addresses given, and `sfad3d.exe`'s for
   the CD request.
 - Scripted runs with the files opened and the functions called written out.
+- `sfad3d.exe` beside `sfa.exe`: the same script given to both, to the first
+  mission's minefield. The starbase, ships, sun, nebula, phasers, text and
+  radar were as each other's, at slightly different moments as the two load
+  at different speeds. Twenty seconds of a mission took 6 seconds to run with
+  `sfa.exe` and 10 with `sfad3d.exe`, on four processors.
 - The CD change: a saved game altered as above, with all five CDs and
   with CD 5 left out, when the program's own *Insert CD 5* came up.
 - The frame rate: a turn and an acceleration of the same length at 60,000

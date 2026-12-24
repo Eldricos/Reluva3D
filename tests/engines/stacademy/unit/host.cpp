@@ -168,6 +168,11 @@ void testEngine(const std::filesystem::path &tmp) {
     CHECK(engine->create(sys, target)->run());
     CHECK(writeFile(tmp / "game" / "sfa.exe", program(1, 4)));
     CHECK(!engine->create(sys, target)->run());
+    // The Direct3D program instead, which isn't one yet, by the setting.
+    target.settings["drawing"] = "direct3d";
+    CHECK(engine->create(sys, target)->run());
+    CHECK(writeFile(tmp / "game" / kDirect3DProgram, program(1, 4)));
+    CHECK(!engine->create(sys, target)->run());
 }
 
 } // namespace

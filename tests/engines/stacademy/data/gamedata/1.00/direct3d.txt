@@ -1,0 +1,2 @@
+mission: 0dc5e4118c9e131e
+ship: 9eb62c616bc23f5c

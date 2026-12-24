@@ -12,7 +12,7 @@ files):
 |---|---|
 | `stacademy.unit.detection` | Recognising the game, which CDs are missing, and Verify Game Files naming what's missing or damaged |
 | `stacademy.unit.import` | Importing it from images side by side, copies added one at a time, an install with the CDs copied together, and an import |
-| `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, and the engine started and ended as the launcher does |
+| `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, and the engine started and ended as the launcher does, with either program by its setting |
 
 ### The basic engine test
 
@@ -34,6 +34,10 @@ Its steps, on an import made from the five CDs:
   the opening films, the main menu, a new game's first film and the Save
   Game menu. The files opened, when, and three pictures have to be the
   same each time.
+
+- `direct3d` plays `data/direct3d.txt` with `sfad3d.exe`: a new game to the
+  first mission's bridge, the starbase ahead with its textures. The files
+  opened, when, and that picture have to be the same each time.
 
 Other scripts can be played the same way
 ([running.md](systems/running.md#scripted-runs)).
@@ -65,7 +69,9 @@ From the launcher, with sound. Tick what was seen in
    fifth mission is on CD 2) plays without a CD being asked for.
 7. **A controller.** Settings, Controls: *Use Joystick*, calibrated, then
    flown with.
-8. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
+8. **Direct3D.** *3D Drawing* set to *Direct3D* in the launcher: the menus,
+   a game saved without it loaded, and a mission, its ships textured.
+9. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
    ask first.
 
 ## Last checked
@@ -75,3 +81,4 @@ From the launcher, with sound. Tick what was seen in
 | December 2026 | English 1.00 | Linux | The five images imported with `reluva-tool import`; every file compared with the images', and with an install's. Not tried in the launcher |
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`: the opening films, every menu, a new game to the first mission's bridge, warp, red alert, turning, firing, damage; Exit Mission; saving and loading; films from CDs 2, 3 and 5 reached by an altered save; a joystick calibrated and flown with. In Reluva's window on a virtual display, by simulated mouse and keyboard, in real time: from the launcher's Start to the first mission's bridge and turning there; Pause/Break; Ctrl+F5, and the game's own Quit, back to the launcher. No mission's end, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`, with the mines and their controllers brought in front of the ship by altering the program's memory: the first mission won, every objective, its debriefing, the Save Game menu and the start of the next film, from CD 2; and, in another run, lost with the ship, back to the same menu. Not in the window, and nothing heard by a person |
+| December 2026 | English 1.00 | Linux | By script, `sfad3d.exe`: the opening films, menus, Settings, loading a game `sfa.exe` saved, and the first mission to its minefield: warp, turning, red alert and phasers, compared with `sfa.exe`. In Reluva's window on a virtual display, by the setting, to the first mission's bridge. No mission's end with it, and nothing heard by a person |

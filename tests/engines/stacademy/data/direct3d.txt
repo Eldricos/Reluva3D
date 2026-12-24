@@ -1,0 +1,10 @@
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 click 525 118
+2 key escape
+3 click 525 278
+2 key escape
+3 click 260 368
+3 key escape
+11 shot ship

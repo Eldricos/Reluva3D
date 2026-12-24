@@ -100,6 +100,6 @@ program with the install as drive C: and disc 1 as D:.
   second in the battle, `sfad3d.exe` 100. Neither waits between frames.
 - **Wrong:** `sfad3d.exe` draws the enemy lit but without its textures,
   which `sfa.exe` shows. `errlog.txt` says it chose the 565 texture format
-  and loaded its textures.
+  and loaded its textures. (Since found, and put right: [PLAN.md](../PLAN.md#phases).)
 - **Not tried:** sound (nothing listened to), a campaign mission, saving
   and loading, a change of disc, joysticks, the network.

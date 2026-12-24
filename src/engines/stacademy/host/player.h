@@ -71,6 +71,8 @@ public:
      * false to stop the game. Before start().
      */
     void setOnTurn(std::function<bool(uint32_t ms, const Picture &picture)> onTurn) { _onTurn = std::move(onTurn); }
+    /** The program played (GameProcess), kProgram unless set. Before start(). */
+    void setProgram(std::string program) { _program = std::move(program); }
     /** At most `framesPerSecond` frames a second, 60 unless set. Before start(). */
     void setFrameRate(int framesPerSecond) { _framesPerSecond = framesPerSecond; }
     /** Starts the game's thread, which loads and runs the program; call once. */
@@ -132,6 +134,7 @@ private:
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
+    std::string _program;
     audio::Mixer *_mixer;
     std::function<void(GameProcess &)> _setup;
     std::function<bool(uint32_t, const Picture &)> _onTurn;

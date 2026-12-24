@@ -18,8 +18,10 @@
 
 namespace reluva::stacademy {
 
-/** The program that draws in software; the game's other is sfad3d.exe. */
+/** The program that draws in software. */
 inline constexpr const char *kProgram = "sfa.exe";
+/** The same game drawing its 3D with Direct3D. */
+inline constexpr const char *kDirect3DProgram = "sfad3d.exe";
 
 /**
  * The game's own program run in the x86 emulator
