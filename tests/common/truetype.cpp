@@ -80,13 +80,17 @@ std::vector<uint8_t> characterMap(const std::vector<uint32_t> &codes) {
 // codes[i] glyph i + 1 where there are codes.
 std::vector<uint8_t> testFont(const std::vector<TestGlyph> &glyphs, const std::vector<int> &cvt,
                               const std::vector<uint8_t> &fpgm, const std::vector<uint8_t> &prep,
-                              const std::vector<uint32_t> &codes = {}) {
+                              const std::vector<uint32_t> &codes = {}, int ascender = 0, int descender = 0) {
     std::vector<std::pair<std::string, std::vector<uint8_t>>> tables;
     std::vector<uint8_t> head(54, 0);
     head[18] = 1024 >> 8; // unitsPerEm
     head[19] = 1024 & 255;
     tables.push_back({"head", head});
     std::vector<uint8_t> hhea(36, 0);
+    hhea[4] = uint8_t((ascender >> 8) & 255);
+    hhea[5] = uint8_t(ascender & 255);
+    hhea[6] = uint8_t((descender >> 8) & 255);
+    hhea[7] = uint8_t(descender & 255);
     hhea[34] = uint8_t((glyphs.size() + 1) >> 8);
     hhea[35] = uint8_t((glyphs.size() + 1) & 255);
     tables.push_back({"hhea", hhea});
@@ -104,15 +108,23 @@ std::vector<uint8_t> testFont(const std::vector<TestGlyph> &glyphs, const std::v
     put16(loca, 0);
     for (const TestGlyph &g : glyphs) {
         int xMin = 1 << 30;
-        for (const auto &p : g.points)
+        int yMin = 1 << 30;
+        int xMax = -(1 << 30);
+        int yMax = -(1 << 30);
+        for (const auto &p : g.points) {
             xMin = std::min(xMin, p.first);
+            yMin = std::min(yMin, p.second);
+            xMax = std::max(xMax, p.first);
+            yMax = std::max(yMax, p.second);
+        }
         put16(hmtx, g.advance);
         put16(hmtx, xMin); // its left side bearing: the origin at x 0
         put16(glyf, int(g.contourEnds.size()));
+        // Its box, which stb_truetype sizes a bitmap by.
         put16(glyf, xMin);
-        put16(glyf, 0);
-        put16(glyf, 0);
-        put16(glyf, 0);
+        put16(glyf, yMin);
+        put16(glyf, xMax);
+        put16(glyf, yMax);
         for (int e : g.contourEnds)
             put16(glyf, e);
         put16(glyf, int(g.instructions.size()));
@@ -259,10 +271,78 @@ void testLetters() {
     CHECK(!font.hasLetter('B') && !font.hasLetter(0x142) && !font.hasLetter(0x1f600));
 }
 
+// A filled box, in font units.
+TestGlyph box(int x0, int y0, int x1, int y1, int advance) {
+    return {{{x0, y0}, {x0, y1}, {x1, y1}, {x1, y0}}, {3}, {}, advance};
+}
+
+// Whether any of the pixels in the box has ink.
+bool inked(const Surface &s, int x0, int y0, int x1, int y1) {
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+            if (s.pixels[size_t(y) * size_t(s.pitch) + size_t(x) * 4 + 3])
+                return true;
+    return false;
+}
+
+// A letter the font lacks made of its own letter and accent; else drawn
+// from its fallback, at the same em.
+void testComposed() {
+    // 1024 units an em, 1000 from the ascent to the descent: at 100 pixels,
+    // 0.1 pixels a unit, the baseline 80 below the line's top.
+    // In the character map's order, which is the codes'.
+    const std::vector<TestGlyph> glyphs = {
+        box(0, 0, 400, 700, 500),     // Z
+        box(0, 0, 200, 500, 300),     // e
+        box(0, 0, 400, 500, 500),     // x
+        box(0, 0, 400, 500, 500),     // z
+        box(0, 750, 1000, 800, 1000), // ¯, an overline's height and a whole em wide
+        box(150, 600, 250, 700, 400), // ´
+        box(150, 600, 250, 700, 400), // ˙, over a small letter
+    };
+    ttf::Font font;
+    CHECK(!font.load(testFont(glyphs, {}, {}, {}, {'Z', 'e', 'x', 'z', 0xaf, 0xb4, 0x2d9}, 800, -200)));
+    CHECK(font.hasLetter('z') && !font.hasLetter(0x17c));
+    CHECK(!font.composes(0x17c));
+    font.setComposedLetters(true);
+    CHECK(font.composes(0x17c) && font.composes(0x17b) && font.composes(0x113));
+    // No base or accent for it: not composed.
+    CHECK(!font.composes(0x142) && !font.composes(0x10d));
+    CHECK(font.width("\u017c", 100) == font.width("z", 100));
+
+    Surface s;
+    s.create(100, 120, PixelFormat::kRGBA32);
+    // ż: the dot as drawn, rows 10 to 20, over the z, rows 30 to 80.
+    font.draw(s, 0, 0, "\u017c", 100, {255, 255, 255});
+    CHECK(inked(s, 15, 11, 25, 19) && inked(s, 5, 35, 35, 75));
+    CHECK(!inked(s, 0, 21, 100, 29));
+    // Ż: the dot raised by as much as Z is over the x, 200 units, clear of it.
+    s.create(100, 120, PixelFormat::kRGBA32);
+    font.draw(s, 0, 20, "\u017b", 100, {255, 255, 255});
+    CHECK(inked(s, 15, 11, 25, 19) && !inked(s, 0, 21, 100, 29));
+    // ē: the bar at the acute's middle, 650 units, and cut to the e's 200.
+    s.create(100, 120, PixelFormat::kRGBA32);
+    font.draw(s, 0, 0, "\u0113", 100, {255, 255, 255});
+    CHECK(inked(s, 2, 14, 18, 17) && !inked(s, 21, 0, 100, 30) && !inked(s, 0, 0, 100, 11));
+
+    // A fallback with ł (and ż, which is composed first); none of this one's own from it.
+    ttf::Font other;
+    CHECK(!other.load(testFont({box(0, 0, 500, 700, 600), box(0, 0, 100, 100, 600), box(0, 0, 100, 100, 900)}, {}, {},
+                               {}, {'z', 0x142, 0x17c}, 800, -200)));
+    CHECK(!font.fromFallback(0x142));
+    font.setFallback(&other);
+    CHECK(font.fromFallback(0x142) && !font.fromFallback(0x17c) && !font.fromFallback('z'));
+    CHECK(font.width("\u0142", 100) == 60 && font.width("z", 100) == 50);
+    // Not its own fallback.
+    other.setFallback(&other);
+    CHECK(!other.fromFallback(0x17b));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.truetype",
                                         {
                                             {"hinting", [](const std::filesystem::path &) { testHinting(); }},
                                             {"letters", [](const std::filesystem::path &) { testLetters(); }},
+                                            {"composed", [](const std::filesystem::path &) { testComposed(); }},
                                         });

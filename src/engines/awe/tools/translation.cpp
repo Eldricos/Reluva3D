@@ -49,9 +49,9 @@ bool openGame(const stdfs::path &folder, const GameInfo *&game, std::unique_ptr<
     return true;
 }
 
-// The pack's lines, none if it has no tables yet.
-bool readPack(const stdfs::path &folder, bool mustExist, std::vector<TranslationLine> &out) {
-    out.clear();
+// The pack, with no lines if it has no tables yet.
+bool readPack(const stdfs::path &folder, bool mustExist, TranslationPack &out) {
+    out = {};
     std::error_code ec;
     if (!stdfs::is_directory(folder, ec)) {
         if (mustExist)
@@ -68,7 +68,7 @@ bool readPack(const stdfs::path &folder, bool mustExist, std::vector<Translation
         tables |= normalizeArchiveName(name).ends_with(kTranslationTableSuffix);
     if (!tables && !mustExist)
         return true;
-    if (Error e = readTranslationPack(pack, out)) {
+    if (Error e = readTranslationFolder(folder, out)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return false;
     }
@@ -99,9 +99,10 @@ int cmdTranslationExport(int argc, char **argv) {
     std::unique_ptr<Archive> files;
     if (!openGame(args[0], game, files))
         return 1;
-    std::vector<TranslationLine> pack;
-    if (!readPack(folder, false, pack))
+    TranslationPack read;
+    if (!readPack(folder, false, read))
         return 1;
+    const std::vector<TranslationLine> &pack = read.lines;
     std::error_code ec;
     const bool manifest = stdfs::exists(folder / "reluva.mod.ini", ec);
     std::string lowered = language;
@@ -186,14 +187,20 @@ int cmdTranslationCheck(int argc, char **argv) {
     std::unique_ptr<Archive> files;
     if (!openGame(args[0], game, files))
         return 1;
-    std::vector<TranslationLine> pack;
-    if (!readPack(args[1], true, pack))
+    TranslationPack read;
+    if (!readPack(args[1], true, read))
         return 1;
+    const std::vector<TranslationLine> &pack = read.lines;
+    for (const std::string &font : packFonts(*read.files, *files))
+        std::printf("font: the pack's %s in place of the game's\n", font.c_str());
+    files = translatedFiles(std::move(files), {}, read.files);
     GameFonts fonts;
     if (Error e = fonts.load(*files))
         std::printf("fonts: %s; letters and lengths not checked\n", e.message.c_str());
     const auto text = translatableText(*files);
     const TranslationCheck check = checkTranslation(pack, text, translationFonts(fonts));
+    // Drawn, but in Arial: its letters beside the font's own may not look right.
+    const TranslationCheck own = checkTranslation(pack, text, translationFonts(fonts, false));
     const auto overflow = overlongTranslations(text, check.applied, translationMeasure(fonts, game->dialogue.wrap));
     std::printf("translated: %zu of the game's %zu lines\n", check.applied.size(), text.size());
     std::vector<std::string> items;
@@ -216,6 +223,18 @@ int cmdTranslationCheck(int argc, char **argv) {
         items.push_back(describe(key) + ": " + shown);
     }
     list("letters its font can't draw", items, all);
+    items.clear();
+    std::map<TranslationKey, std::u32string> undrawn(check.missingLetters.begin(), check.missingLetters.end());
+    for (const auto &[key, letters] : own.missingLetters) {
+        std::string shown;
+        const auto it = undrawn.find(key);
+        for (char32_t c : letters)
+            if (it == undrawn.end() || it->second.find(c) == std::u32string::npos)
+                shown += utf8(c);
+        if (!shown.empty())
+            items.push_back(describe(key) + ": " + shown);
+    }
+    list("letters drawn in Arial, as their font lacks them (not a problem)", items, all);
     items.clear();
     for (const auto &line : overflow)
         items.push_back(describe(line.key) + ": " + line.detail);

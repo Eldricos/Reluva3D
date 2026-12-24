@@ -68,8 +68,13 @@ std::string translationTable(std::string_view file);
 std::vector<TranslationLine> exportTranslation(const std::vector<TranslatableText> &game,
                                                const std::vector<TranslationLine> &pack);
 
-/** The game's fonts by their uses, for checkTranslation's letters. */
-TranslationFonts translationFonts(const GameFonts &fonts);
+/**
+ * The game's fonts by their uses, for checkTranslation's letters.
+ * @param fallback Whether a letter drawn from the font's fallback
+ *     (GameFonts::load) counts as drawn; without, only the font's own
+ *     and those made of its own letters and accents.
+ */
+TranslationFonts translationFonts(const GameFonts &fonts, bool fallback = true);
 
 /** A translated line too long for where the game draws it, and by how much. */
 struct TranslationOverflow {
@@ -109,8 +114,29 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
                        const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
                        size_t *filled = nullptr);
 
-/** `files`, each table `applied` has lines for read with them filled in (fillTranslations). */
-std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files, std::map<TranslationKey, std::string> applied);
+/**
+ * `files`, each table `applied` has lines for read with them filled in
+ * (fillTranslations), and `pack`'s fonts read in place of the game's
+ * (packFonts).
+ */
+std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files, std::map<TranslationKey, std::string> applied,
+                                         std::shared_ptr<const Archive> pack = nullptr);
+
+/**
+ * The font files of `pack` read in the game's place (translatedFiles): those
+ * under Interface/Fonts/ that `game` has by the same name, normalized. A
+ * font the game hasn't got isn't one its fonts.txt can name.
+ */
+std::vector<std::string> packFonts(const Archive &pack, const Archive &game);
+
+/** A pack read from its folder: its lines, and its files, for its fonts. */
+struct TranslationPack {
+    std::vector<TranslationLine> lines;
+    std::shared_ptr<const Archive> files;
+};
+
+/** Reads the pack in `folder`. */
+Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack &out);
 
 /**
  * The session's translation over `files`, the game's files as its mods

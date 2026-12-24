@@ -261,6 +261,34 @@ void testLength(const stdfs::path &) {
     CHECK(overlongTranslations(game, applied, {}).empty());
 }
 
+// A pack's font read in place of the game's of the same name, and only
+// those: a font the game hasn't got is one no row of fonts.txt names.
+void testFonts(const stdfs::path &tmp) {
+    writeFile(tmp / "game" / "Interface" / "Fonts" / "calist.ttf", "the game's");
+    writeFile(tmp / "game" / "Interface" / "Fonts" / "arial.ttf", "the game's");
+    writeFile(tmp / "pack" / "reluva.mod.ini", "[mod]\nschema=1\n");
+    writeFile(tmp / "pack" / "items.tsv", "file\tkey\tcolumn\tenglish\ttranslation\n");
+    writeFile(tmp / "pack" / "Interface" / "Fonts" / "Calist.ttf", "the pack's");
+    writeFile(tmp / "pack" / "Interface" / "Fonts" / "new.ttf", "the pack's");
+    writeFile(tmp / "pack" / "calist.ttf", "the pack's");
+    auto files = std::make_unique<DirectoryArchive>();
+    CHECK(!files->open(tmp / "game"));
+    TranslationPack pack;
+    CHECK(succeeded(readTranslationFolder(tmp / "pack", pack)));
+    if (!pack.files)
+        return;
+    CHECK((packFonts(*pack.files, *files) == std::vector<std::string>{"interface/fonts/calist.ttf"}));
+    const auto translated = translatedFiles(std::move(files), {}, pack.files);
+    const auto read = [&](const std::string &name) {
+        std::vector<uint8_t> data;
+        CHECK(succeeded(translated->read(name, data)));
+        return std::string(data.begin(), data.end());
+    };
+    CHECK(read("Interface/Fonts/CALIST.TTF") == "the pack's");
+    CHECK(read("interface/fonts/arial.ttf") == "the game's");
+    CHECK(!translated->has("interface/fonts/new.ttf"));
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("awe.unit.translation", {
@@ -269,4 +297,5 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"session", testSession},
                                                                     {"export", testExport},
                                                                     {"length", testLength},
+                                                                    {"fonts", testFonts},
                                                                 });

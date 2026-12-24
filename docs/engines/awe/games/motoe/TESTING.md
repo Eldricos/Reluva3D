@@ -230,6 +230,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English 1.0 | Linux | Letters the font lacks (T6, [translation.md](../../../../common/translation.md#letters-the-font-lacks)): no English line has one; Polish, Czech and Hungarian lines drawn in the dialogue's font and looked at, composed in Calisto MT's own accents but for `ł` and `ŀ` in Arial; `translation-check` lists the Arial ones; the `translation` step re-recorded for that line, its exports unchanged; the `content` step passed |
 | 23 December 2026 | English 1.0 | Linux | The translator's tools (T4): the `translation` step made and passed; a pack with a line of each problem checked by hand, each found; And Then There Were None refused |
 | 23 December 2026 | English 1.0 | Linux | A translation's lines (T3, [translation.md](../../../../common/translation.md#orient-express)): all 4,621 of the game's lines keyed with no key twice, each filled with a marked translation and read back from its own cell; the `content` step again, unchanged |
 | 23 December 2026 | English 1.0, Patch 1 | Linux | Patch 1 from its setup program: kept as a layer (`patch` step, its six files the patch's) and started from it; imported from the two CDs with it, `motoe.exe`, `acts.txt` and the two scenes the patch's, the folder found as "(Patch 1)" and started |

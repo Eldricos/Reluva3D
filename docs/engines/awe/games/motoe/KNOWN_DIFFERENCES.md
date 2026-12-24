@@ -136,6 +136,12 @@ and what differs goes here. Its detection signature is made with
 
 None of these changes what the game does.
 
+- **Letters the font lacks.** A translation's letter the font hasn't
+  got is made of its own letter and accent, or drawn in the game's
+  Arial; a translation's font takes the game's place
+  ([translation.md](../../../../common/translation.md#letters-the-font-lacks)).
+  None of the game's own lines has such a letter. What the original
+  draws for one isn't known.
 - **Data viewer.** `reluva-viewer`, not the game, has pages for looking
   at the install: the Scenes page (the scenes' files browsed, a game
   started with N), Models (textured and animated, the mouse to turn and

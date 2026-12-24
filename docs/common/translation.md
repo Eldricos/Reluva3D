@@ -179,6 +179,61 @@ Polish letters Calisto MT lacks (its `ó` is there), a dialogue line of
 game-files test does the export, the second export and the check
 ([motoe's TESTING.md](../engines/awe/games/motoe/TESTING.md)).
 
+### Letters the font lacks
+
+Calisto MT, the font of nearly all the game's text, has 6 of Latin
+Extended-A's 128 letters ([Sources and checks](#sources-and-checks)).
+For the rest (T6), in this order:
+
+1. **The pack's own font.** A font file in the pack under
+   `Interface/Fonts/`, named as one of the game's (`calist.ttf`,
+   `arial.ttf`, `arialn.ttf`), is read in the game's place
+   (`packFonts`, `translatedFiles`), and drawn wherever `Text/fonts.txt`
+   names that font. One the game hasn't got is left out: no row could
+   name it. The start's log names each one used. Its letters are the
+   translator's choice, and so are its sizes: a font made to other
+   measurements sets and wraps the text otherwise.
+2. **Made of the font's own letter and accent.** A Latin Extended-A
+   letter the font lacks, but whose base letter and spacing accent it
+   has, is drawn from those two (`Font::setComposedLetters` in
+   `graphics/truetype.h`): `ż` of `z` and `˙`, `Č` of `C` and `ˇ`, `ő` of
+   `o` and `˝`. Calisto MT has every spacing accent (`´ ¸ ¨ ˆ ˇ ˘ ˙ ˚ ˛ ˜
+   ˝ ¯`) and a dotless `ı`, so all but a few of Extended-A's letters
+   are drawn in its own style:
+   - an accent above sits over the base's middle, raised over a
+     capital or a tall letter by as much as its top is above the
+     x-height;
+   - a macron at the acute's height and cut to its letter's width, as
+     Calisto MT's `¯` is a bar the width of a letter's whole advance,
+     at an overline's height;
+   - a cedilla under the middle, an ogonek at the right edge;
+   - the caron of `ď`, `ľ`, `ť` and `Ľ` as an apostrophe after the
+     letter.
+3. **Arial.** A letter that can't be made so is drawn in the game's own
+   Arial (`Font::setFallback`), which has all of Latin-1 and Extended-A,
+   at Calisto MT's em size, on its baseline: the stroked letters `ł`,
+   `đ`, `ħ`, `ŧ`, and `ĳ`, `ĸ`, `ŀ`, `ŉ`, `ŋ`, `ſ`, `ĵ`, `ģ`, Latin-1's
+   `·`.
+
+None of this touches the game's own text: no English line has a letter
+its font lacks (checked with the English 1.0 install, every line in the
+font its use names), and the composing and the fallback only draw
+letters the font hasn't got. The fonts of other engines don't compose
+or fall back. A letter none of them has (an emoji, Cyrillic) is still a
+*missing letter*.
+
+`translation-check` counts a composed letter as the font's own, and
+lists the lines with letters drawn in Arial apart (*letters drawn in
+Arial, as their font lacks them*), as they may look out of place beside
+the font's own: not a problem.
+
+Seen with the English 1.0 install (2026-12-24), drawn by
+`GameFonts` in the dialogue's style: *Zażółć gęślą jaźń*, *Příliš
+žluťoučký kůň úpěl ďábelské ódy*, *Árvíztűrő tükörfúrógép* and every
+composed capital and small letter, magnified. The accents are Calisto
+MT's and sit clear of their letters; `ł` in Arial is a little lighter
+than Calisto MT's strokes. No player has read it yet.
+
 ### A profile's language
 
 A profile plays in at most one translation, chosen apart from its mods
@@ -251,11 +306,10 @@ real game:
    the font lacks.
 5. **T5, the launcher** (done: [In the launcher](#in-the-launcher), [Shared profiles](#shared-profiles)): a language list in the Mods window, the pack's
    progress shown with it, and a pack added as a mod is.
-6. **T6, Central European letters** (next): a font in the pack, named by
-   `Text/fonts.txt`'s rows (a mod's change to that table), drawn in
-   Calisto MT's place; or Reluva drawing a missing letter from a
-   fallback font, if that looks right.
-7. **T7, acceptance with the real game**: a made-up translation
+6. **T6, Central European letters** (done: [Letters the font lacks](#letters-the-font-lacks)): a font in the pack drawn in
+   Calisto MT's place; else a missing letter made of the font's own
+   letter and accent, or drawn in Arial.
+7. **T7, acceptance with the real game** (next): a made-up translation
    generated from the player's own install, accented and lengthened
    (*[Ëñglïsh téxt~~~]*), played until it is seen on screen, as P9.4's
    mods were. Patch 1, which changes `Text/acts.txt` and two scenes,
@@ -275,6 +329,8 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | A pack's tables are tab-separated UTF-8 with the English beside each line | A spreadsheet or text editor opens them; the English shows the translator what to translate and the check what changed |
 | 2026-12-23 | An out-of-date line isn't shown | Its English changed, so what it says may be wrong; the game's English is the safer thing to show until the translator looks |
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
+| 2026-12-24 | A pack's font is one of the game's by file name, not a new row of `fonts.txt` | Every row names Calisto MT, Arial or Arial Narrow: a file of that name takes the font's place everywhere it's used, with no table changed |
+| 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
@@ -335,8 +391,10 @@ little, Times New Roman for the clippings:
 
 So French, German, Spanish, Italian, Portuguese, Dutch and the Nordic
 languages need nothing more. Polish, Czech, Hungarian, Romanian,
-Croatian and Turkish need a font with those letters in Calisto MT's
-place.
+Croatian and Turkish need the rest, which Reluva makes of Calisto MT's
+own letters and accents, or draws in Arial, unless the pack brings a
+font ([Letters the font lacks](#letters-the-font-lacks)). The one
+Latin-1 letter Calisto MT lacks is `·`, which no English line has.
 
 ## Used by
 

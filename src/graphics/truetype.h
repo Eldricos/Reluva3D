@@ -16,6 +16,9 @@ namespace reluva::ttf {
 
 class Hinter;
 
+/** How a letter the font lacks is made of two it has (truetype.cpp). */
+struct Composition;
+
 /**
  * A TrueType font (a game's own .ttf), drawn anti-aliased into RGBA32
  * surfaces. Uses stb_truetype (third_party/stb) for the outlines and their
@@ -41,6 +44,23 @@ public:
 
     /** Whether the font has a glyph for the code point, not its missing-glyph box. */
     bool hasLetter(uint32_t codepoint) const;
+    /**
+     * A font to measure and draw the letters this one lacks from, at the
+     * same em size, on this one's baseline; null for none. Not owned: it
+     * must outlive this font's drawing. One level only: the fallback's own
+     * fallback isn't asked.
+     */
+    void setFallback(Font *fallback);
+    /**
+     * Whether a Latin Extended-A letter the font lacks is drawn from its own
+     * base letter and spacing accent (z and U+02D9 for ż), where it has
+     * both, before the fallback is asked. Off by default.
+     */
+    void setComposedLetters(bool on);
+    /** Whether the letter is drawn composed (setComposedLetters). */
+    bool composes(uint32_t codepoint) const;
+    /** Whether the letter is drawn from the fallback: neither this font's own nor composed, and the fallback's. */
+    bool fromFallback(uint32_t codepoint) const;
 
     /** From one line to the next, the font's line gap included: whole pixels, rounded up. */
     int lineHeight(float pixels) const;
@@ -89,6 +109,9 @@ private:
     struct Info;
     std::unique_ptr<Info> _info;
     std::unique_ptr<Hinter> _hinter; // null: the font isn't hinted
+    Font *_fallback = nullptr;
+    bool _composing = false;
+    void composedGlyph(const Composition &how, float pixels, Glyph &out);
     int _ascent = 0;
     int _descent = 0;
     int _lineGap = 0;
