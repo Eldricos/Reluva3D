@@ -121,8 +121,11 @@ What it needed, all of it shared code of use to other games:
    ([systems/multiplayer.md](systems/multiplayer.md)); the game's forces
    given to the controller ([systems/controls.md](systems/controls.md#its-forces)).
    *Done when* two copies have flown a skirmish together to its end.
-8. **A full playthrough** (next) by a person, the prologue to battle 7, against
-   the original or a recording of it.
+8. **A full playthrough** (next, and ready for) by a person, the prologue
+   to battle 7, against the original or a recording of it:
+   [how it's done](TESTING.md#a-playthrough-by-hand). Scripts have flown
+   the start of every mission, and gone through the campaign with the
+   missions changed to be won at once.
    *Done when* what differs is fixed or on
    [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
 

@@ -64,7 +64,8 @@ It's recognised, imported from its CDs and its files verified; it
 plays by its own program in the x86 emulator
 ([systems/hosting.md](systems/hosting.md)): the movies, the menus, the
 start of each of the campaign's 53 missions and skirmishes, alone and
-between two copies over the network, in scripted runs. Nobody has played
+between two copies over the network, in scripted runs. With missions
+changed to be won at once, the campaign goes on to its end. Nobody has played
 it through ([TESTING.md](TESTING.md#a-playthrough-by-hand)).
 
 Its pictures, models, missions, texts, music, sounds and movies are read,

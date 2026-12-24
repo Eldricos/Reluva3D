@@ -91,6 +91,10 @@ The battles' first missions are 0, 9, 16, 22, 29, 35, 42 and 49;
 starts at the *Briefing Room*, the middle door of the concourse; a
 family one in the *Family Transport*, bottom left, at the droid.
 
+Leaving a mission while more enemies than friends are near costs a
+penalty, and the mission counts as failed even with its goals met: the
+game's own rule (`0x503960`), and it warns first.
+
 ### What to write down
 
 For each mission: won, lost or left; and what looked, sounded or played
@@ -118,3 +122,4 @@ scripted flights can't show, and so matters most:
 | December 2026 | English 1.0 | Linux, a virtual display, the graphics card's work done by the processor (llvmpipe) | `reluva-tool xwing play -gpu`: the menus and the first mission's hangar and launch at one to four times the size, smoothed and not, at 4:3, 16:9, 16:10 and 21:9, and a skirmish at 16:9; with no driver, the game's own renderer |
 | December 2026 | English 1.0 | Linux, no window | Two copies by `reluva-tool xwing play -net`: one hosted, the other joined, and both flew a skirmish of a minute to the same scores ([systems/multiplayer.md](systems/multiplayer.md#sources-and-checks)) |
 | December 2026 | English 1.0 | Linux, no window | `reluva-tool xwing play` at each of the campaign's 53 missions, by a pilot made to stand there: every one launched and flew for about half a minute, and its pictures were looked at |
+| December 2026 | English 1.0 | Linux, no window | The same, with copies of the missions changed so that their goals are met at once: each of the 53 won, debriefed, and followed by the next, with the movies and medals between battles, to the end of the campaign. Mission 20's enemies were made friends too, to leave it without a penalty. Not checked: the real goals met by flying |
