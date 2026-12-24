@@ -184,6 +184,11 @@ void testFlatDraws() {
     if (r.draws.size() == 2) {
         CHECK(r.draws[0].state.depthTest && r.draws[0].state.depthAlways && r.draws[0].state.depthWrite);
         CHECK(!r.draws[1].state.depthTest && !r.draws[1].state.depthWrite);
+        // Whole numbers as the pixels' corners, for a program that asks for it.
+        gpu.useCorners();
+        gpu.draw(&scene, overlay);
+        const auto corner = r.place(r.vertices[0]);
+        CHECK(std::abs(corner[0] - 10) < 1e-3f && std::abs(corner[1] - 20) < 1e-3f);
     }
     gpu.setRenderer(nullptr);
 }

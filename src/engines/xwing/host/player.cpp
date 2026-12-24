@@ -78,7 +78,8 @@ void Player::joystick(const x86::Joysticks::State &state) {
     _joystick = state;
 }
 
-bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
+bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height,
+                   std::shared_ptr<const x86::DirectX::Scene> &scene) {
     std::lock_guard<std::mutex> lock(_mutex);
     if (!_frameWaiting)
         return false;
@@ -86,6 +87,7 @@ bool Player::frame(std::vector<uint32_t> &pixels, int &width, int &height) {
     pixels.swap(_frame);
     width = _width;
     height = _height;
+    scene = std::move(_scene);
     return true;
 }
 
@@ -137,6 +139,7 @@ void Player::work() {
         {
             std::lock_guard<std::mutex> lock(_mutex);
             _frame = f.pixels;
+            _scene = f.scene;
             _width = f.width;
             _height = f.height;
             _frameWaiting = true;
@@ -144,6 +147,8 @@ void Player::work() {
         _frameReady.notify_all();
         drain();
     };
+    if (_keepScenes)
+        game.directX().sceneCapture = x86::DirectX::SceneCapture::kInstead;
     process.beforeSuspension = [this] { drain(); };
     process.idle = [this] { drain(); };
     {
@@ -190,6 +195,9 @@ void Player::drain() {
     if (close)
         game->process().postMessage(game->process().mainWindow(), kWmClose, 0, 0);
     game->joysticks().set(0, joystick);
+    // Again and again: a pilot made or loaded brings its own choice.
+    if (_keepScenes && !game->flying())
+        game->useDirect3D();
     for (const Event &event : events)
         apply(event);
 }

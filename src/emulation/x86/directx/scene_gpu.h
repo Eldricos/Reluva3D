@@ -28,6 +28,14 @@ public:
      */
     void setRenderer(gfx::Renderer3D *renderer);
     /**
+     * For a program that draws its text and gauges as triangles too: whole
+     * numbers are the pixels' corners rather than, as Direct3D has them,
+     * their centres. What's drawn to the pixel then keeps its edges on the
+     * picture's pixels at any size, and with multisampling; the rest is
+     * half a pixel of the program's up and to the left.
+     */
+    void useCorners() { _toPixels = 0; }
+    /**
      * Draws `scene` (none: the overlay alone) and shows it, with `overlay`
      * (RGBA32, the game's picture's size) over it, blended by its alpha.
      * The game's picture fills the renderer's frame, whatever its size:
@@ -63,6 +71,9 @@ private:
     bool upload(const DirectX::Scene &scene);
 
     gfx::Renderer3D *_renderer = nullptr;
+    // From the program's pixels to the GPU's, whose centres are halfway
+    // between whole numbers.
+    float _toPixels = 0.5f;
     gfx::MeshId _mesh = 0;
     size_t _indexCapacity = 0; // indices 0, 1, 2... set this far
     std::vector<gfx::Vertex> _vertices;

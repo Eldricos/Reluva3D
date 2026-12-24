@@ -7,6 +7,7 @@
 
 #include "audio/sound.h"
 #include "audio/wav.h"
+#include "backends/platform/sdl3/sdl_system.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
@@ -22,6 +23,7 @@
 #include <cstdlib>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -30,6 +32,81 @@ namespace {
 
 using namespace reluva::tool;
 namespace xwing = reluva::xwing;
+
+// A window's renderer, which also says each time a frame is finished
+// (`shown`), giving it with its overlay over it where `wanted` says so,
+// else null.
+class KeptRenderer : public reluva::gfx::Renderer3D {
+public:
+    std::function<bool()> wanted;
+    std::function<void(const reluva::Surface *)> shown;
+    Renderer3D *to = nullptr;
+
+    reluva::Error createTexture(int width, int height, const uint8_t *rgba, const reluva::gfx::TextureParams &params,
+                                reluva::gfx::TextureId &out) override {
+        return to->createTexture(width, height, rgba, params, out);
+    }
+    void destroyTexture(reluva::gfx::TextureId id) override { to->destroyTexture(id); }
+    reluva::Error createMesh(const std::vector<reluva::gfx::Vertex> &vertices, const std::vector<uint32_t> &indices,
+                             reluva::gfx::MeshId &out) override {
+        return to->createMesh(vertices, indices, out);
+    }
+    reluva::Error createIndexedMesh(reluva::gfx::MeshId vertices, const std::vector<uint32_t> &indices,
+                                    reluva::gfx::MeshId &out) override {
+        return to->createIndexedMesh(vertices, indices, out);
+    }
+    reluva::Error setMeshIndices(reluva::gfx::MeshId id, const std::vector<uint32_t> &indices) override {
+        return to->setMeshIndices(id, indices);
+    }
+    reluva::Error setMeshVertices(reluva::gfx::MeshId id, const std::vector<reluva::gfx::Vertex> &vertices) override {
+        return to->setMeshVertices(id, vertices);
+    }
+    void destroyMesh(reluva::gfx::MeshId id) override { to->destroyMesh(id); }
+    int width() const override { return to->width(); }
+    int height() const override { return to->height(); }
+    std::string deviceName() const override { return to->deviceName(); }
+    void beginFrame(const reluva::gfx::Mat4 &viewProj, const reluva::gfx::Vec3 &eye, reluva::Color clear) override {
+        to->beginFrame(viewProj, eye, clear);
+    }
+    void draw(const reluva::gfx::DrawCall &call) override { to->draw(call); }
+    void setView(const reluva::gfx::Mat4 &viewProj, const reluva::gfx::Vec3 &eye) override {
+        to->setView(viewProj, eye);
+    }
+    void setDynamicLights(const std::vector<reluva::gfx::DynamicLight> &lights) override {
+        to->setDynamicLights(lights);
+    }
+    void setViewport(int x, int y, int w, int h) override { to->setViewport(x, y, w, h); }
+    void setDepthRange(float maxDepth) override { to->setDepthRange(maxDepth); }
+    void clearDepth() override { to->clearDepth(); }
+    bool hasStencil() const override { return to->hasStencil(); }
+    void setStencilMode(StencilMode mode) override { to->setStencilMode(mode); }
+    void setMirrored(bool mirrored) override { to->setMirrored(mirrored); }
+    void setGamma(float gamma) override { to->setGamma(gamma); }
+    int setMultisampling(int samples) override { return to->setMultisampling(samples); }
+    void captureNextFrame() override { to->captureNextFrame(); }
+    bool takeCapture(std::vector<uint8_t> &rgba) override { return to->takeCapture(rgba); }
+    void endFrame(const reluva::Surface *overlay) override {
+        const bool keep = wanted();
+        if (keep)
+            to->captureNextFrame();
+        to->endFrame(overlay);
+        if (!keep)
+            return shown(nullptr);
+        std::vector<uint8_t> rgba;
+        reluva::Surface frame;
+        frame.create(width(), height(), reluva::PixelFormat::kRGBA32);
+        if (to->takeCapture(rgba) && rgba.size() == size_t(frame.w) * size_t(frame.h) * 4) {
+            for (int y = 0; y < frame.h; ++y) {
+                const uint8_t *under = &rgba[size_t(y) * size_t(frame.w) * 4];
+                const uint8_t *over = overlay ? overlay->row(y) : nullptr;
+                uint8_t *row = frame.row(y);
+                for (int i = 0; i < frame.w * 4; ++i)
+                    row[i] = over && over[i | 3] ? over[i] : under[i];
+            }
+        }
+        shown(&frame);
+    }
+};
 
 // The window, the mouse, the keyboard and the loudspeakers, by the clock of
 // this machine: the game runs by it.
@@ -42,6 +119,7 @@ public:
     double framesEvery = 0;
     std::filesystem::path framesFolder;
     bool controller = false;
+    bool gpu = false; // the 3D drawn by a window's renderer, if there's one
     reluva::audio::Sound heard;
 
     double now() const { return std::chrono::duration<double>(std::chrono::steady_clock::now() - _start).count(); }
@@ -53,6 +131,8 @@ public:
             pause();
         if (_played < script.size() && at >= script[_played].at) {
             event = script[_played++].event;
+            event.mouseX *= _scale, event.mouseY *= _scale; // the script's are the game's pixels
+            event.moveX *= float(_scale), event.moveY *= float(_scale);
             return true;
         }
         if (at < seconds)
@@ -62,25 +142,33 @@ public:
         return true;
     }
 
+    reluva::Error init3D(int width, int height, reluva::gfx::Renderer3D *&out) override {
+        out = nullptr;
+        if (!gpu)
+            return HeadlessSystem::init3D(width, height, out);
+        if (!_window) {
+            _window = std::make_unique<reluva::SdlSystem>();
+            if (reluva::Error err = _window->init())
+                return err;
+        }
+        if (reluva::Error err = _window->init3D(width, height, _kept.to))
+            return err;
+        std::printf("%.1f s: %dx%d on %s\n", now(), width, height, _kept.to->deviceName().c_str());
+        _kept.wanted = [this] { return due(); };
+        _kept.shown = [this](const reluva::Surface *frame) {
+            HeadlessSystem::updateScreen({});
+            if (frame)
+                keep(*frame);
+        };
+        _scale = std::max(1, height / 480);
+        out = &_kept;
+        return reluva::Error::success();
+    }
+
     void updateScreen(const reluva::Surface &surface) override {
         HeadlessSystem::updateScreen(surface);
-        const double at = now();
-        if (framesEvery <= 0 || at < _nextSaved)
-            return;
-        reluva::image::Image img;
-        img.w = surface.w;
-        img.h = surface.h;
-        for (int y = 0; y < surface.h; ++y)
-            img.rgba.insert(img.rgba.end(), surface.row(y), surface.row(y) + size_t(surface.w) * 4);
-        char name[32];
-        std::snprintf(name, sizeof name, "%05.1f.png", at);
-        reluva::writeFile(framesFolder / name, reluva::image::encodePng(img));
-        std::printf("%s: %dx%d, %.1f frames a second%s\n", name, surface.w, surface.h,
-                    double(frames() - _framesSaid) / std::max(0.001, at - _said),
-                    _relative ? ", the mouse steers" : "");
-        _framesSaid = frames();
-        _said = at;
-        _nextSaved = at + framesEvery;
+        if (due())
+            keep(surface);
     }
 
     void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _handshake = handshake; }
@@ -103,6 +191,27 @@ public:
     void stopAudio() override { _audio = nullptr; }
 
 private:
+    bool due() const { return framesEvery > 0 && now() >= _nextSaved; }
+
+    // Writes a picture of the window.
+    void keep(const reluva::Surface &surface) {
+        const double at = now();
+        reluva::image::Image img;
+        img.w = surface.w;
+        img.h = surface.h;
+        for (int y = 0; y < surface.h; ++y)
+            img.rgba.insert(img.rgba.end(), surface.row(y), surface.row(y) + size_t(surface.w) * 4);
+        char name[32];
+        std::snprintf(name, sizeof name, "%05.1f.png", at);
+        reluva::writeFile(framesFolder / name, reluva::image::encodePng(img));
+        std::printf("%s: %dx%d, %.1f frames a second%s\n", name, surface.w, surface.h,
+                    double(frames() - _framesSaid) / std::max(0.001, at - _said),
+                    _relative ? ", the mouse steers" : "");
+        _framesSaid = frames();
+        _said = at;
+        _nextSaved = at + framesEvery;
+    }
+
     void pause() {
         std::printf("%.1f s: %s\n", now(), _handshake(true) ? "paused" : "it didn't pause");
         std::this_thread::sleep_for(std::chrono::duration<double>(pauseFor));
@@ -120,6 +229,9 @@ private:
     }
 
     std::chrono::steady_clock::time_point _start = std::chrono::steady_clock::now();
+    std::unique_ptr<reluva::SdlSystem> _window;
+    KeptRenderer _kept;
+    int _scale = 1; // the picture's size to the game's 480 lines
     AudioCallback _audio;
     std::function<bool(bool)> _handshake;
     size_t _played = 0;
@@ -132,8 +244,9 @@ private:
 // The game played by the engine for up to `seconds`.
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool xwing play <install> [-seconds N] [-keys \"s:key,...\"] [-set "
-                             "key=value] [-pad] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool xwing play <install> [-seconds N] [-keys \"s:key,...\"] [-set "
+                     "key=value] [-pad] [-gpu] [-pause at seconds] [-frames N folder] [-wav file] [-write folder]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -146,6 +259,9 @@ int cmdPlay(int argc, char **argv) {
         const bool value = i + 1 < argc;
         if (a == "-pad") {
             sys.controller = true;
+        } else if (a == "-gpu") {
+            sys.gpu = true;
+            settings["drawing"] = "gpu";
         } else if (a == "-seconds" && value) {
             sys.seconds = std::atof(argv[++i]);
         } else if (a == "-wav" && value) {
@@ -198,7 +314,7 @@ const Commands kCommands(
     "xwing",
     {
         {"play",
-         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-pause at seconds] [-frames N folder] "
+         "<install> [-seconds N] [-keys \"s:key,...\"] [-set key=value] [-pad] [-gpu] [-pause at seconds] [-frames N folder] "
          "[-wav file] [-write folder]",
          "play the game by the engine itself, from a script of input", cmdPlay},
     });

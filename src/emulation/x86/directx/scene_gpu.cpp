@@ -151,9 +151,8 @@ bool SceneGpu::upload(const Scene &scene) {
     for (const Scene::Vertex &v : scene.vertices) {
         const float w = v.rhw > 0 ? 1 / v.rhw : 1;
         gfx::Vertex o{};
-        // Direct3D's pixel centres are on whole numbers, the GPU's halfway.
-        o.pos[0] = (v.x + 0.5f) * w;
-        o.pos[1] = (v.y + 0.5f) * w;
+        o.pos[0] = (v.x + _toPixels) * w;
+        o.pos[1] = (v.y + _toPixels) * w;
         o.pos[2] = w;
         o.uv[0] = v.u;
         o.uv[1] = v.v;

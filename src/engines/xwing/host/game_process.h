@@ -52,6 +52,12 @@ public:
     Error load();
     /** Puts CD `number` (1 or 2) in drive D; false if it wasn't found. */
     bool insertCd(int number);
+    /**
+     * Turns the game's own Direct3D option on (3D acceleration), alone and
+     * in multiplayer, as its options screen does; the game saves it. Out of
+     * flight, on a thread of the program; does nothing but for release 1.0.
+     */
+    void useDirect3D();
     /** The CD in drive D: 1 or 2, 0 if none. */
     int cdInDrive() const { return _cdInDrive; }
     /**
@@ -92,6 +98,7 @@ private:
     std::unique_ptr<x86::Joysticks> _joysticks;
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
+    bool _release10 = false;          // its code is where this release's is
     std::atomic<int64_t> _flewAt{-1}; // when flight last read the joystick, in milliseconds of the machine's clock
 };
 

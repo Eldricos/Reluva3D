@@ -33,6 +33,10 @@ constexpr std::array<uint8_t, 5> kCdCheckStart = {0xa0, 0x77, 0xee, 0xa9, 0x00};
 constexpr uint32_t kFlightStick = 0x507820;
 constexpr std::array<uint8_t, 5> kFlightStickStart = {0xa1, 0xc8, 0xd2, 0x76, 0x00};
 
+// Whether the game draws with Direct3D, alone and in multiplayer, release
+// 1.0's: use_3d_hardware1 and 2, as config.cfg is read (0x51df07, 0x51df2d).
+constexpr std::array<uint32_t, 2> kDirect3D = {0xaf793c, 0xaf793d};
+
 int64_t nowMillis() {
     using namespace std::chrono;
     return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
@@ -91,6 +95,14 @@ bool GameProcess::insertCd(int number) {
     return true;
 }
 
+void GameProcess::useDirect3D() {
+    if (!_release10)
+        return;
+    for (uint32_t at : kDirect3D)
+        if (!_cpu->read8(at))
+            _cpu->write8(at, 1);
+}
+
 Error GameProcess::loadModule(const char *name, const x86::Win32Process::Module *&module) {
     const auto path = fs::findFile(_install, name);
     if (!path)
@@ -112,7 +124,8 @@ Error GameProcess::load() {
     // At the check, its argument follows the return address the trampoline
     // was reached with.
     hookStart(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) { insertCd(cpu.arg(1) ? 2 : 1); });
-    hookStart(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
+    _release10 =
+        hookStart(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
     return _process->attach(*movies);
 }
 

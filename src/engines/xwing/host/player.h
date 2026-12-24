@@ -5,6 +5,7 @@
 
 #include "common/events.h"
 #include "common/frame_pacer.h"
+#include "emulation/x86/directx/directx.h"
 #include "emulation/x86/joystick.h"
 #include "engines/xwing/detection.h"
 
@@ -15,6 +16,7 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -52,6 +54,12 @@ public:
      */
     ~Player();
 
+    /**
+     * Before start(): whether the game's Direct3D scenes are kept for the
+     * engine to draw on the GPU (x86::DirectX::SceneCapture::kInstead), its
+     * own Direct3D option then being turned on.
+     */
+    void keepScenes(bool keep) { _keepScenes = keep; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Stops the game where it is, or lets it go on; false if it didn't stop in time. */
@@ -65,10 +73,12 @@ public:
     /** The game's joystick now (FlightStick); it sees it at its next frame. */
     void joystick(const x86::Joysticks::State &state);
     /**
-     * The newest frame shown, as 0xAARRGGBB.
+     * The newest frame shown, as 0xAARRGGBB. With keepScenes(), `scene` is
+     * the 3D under it, showing through where its alpha is 0; else null.
      * @return False, leaving the arguments alone, if none was shown since the last asked for.
      */
-    bool frame(std::vector<uint32_t> &pixels, int &width, int &height);
+    bool frame(std::vector<uint32_t> &pixels, int &width, int &height,
+               std::shared_ptr<const x86::DirectX::Scene> &scene);
     /** Waits for a frame not yet taken (frame()) or the game's end, for at most `most`. */
     void waitForFrame(std::chrono::milliseconds most);
     /** Whether the player is flying, not in the game's screens (GameProcess::flying). */
@@ -90,12 +100,14 @@ private:
     std::filesystem::path _saveFolder;
     std::string _commandLine;
     audio::Mixer *_mixer;
+    bool _keepScenes = false;
     std::thread _thread;
     std::mutex _mutex;            // guards what follows, up to the game thread's own
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::deque<Event> _events;
     x86::Joysticks::State _joystick;
     std::vector<uint32_t> _frame;
+    std::shared_ptr<const x86::DirectX::Scene> _scene;
     int _width = 0;
     int _height = 0;
     bool _frameWaiting = false;

@@ -35,7 +35,7 @@ reluva_add_engine_viewers(xwing
         pages/viewer.cpp)
 
 # Its reluva-tool commands (reluva-tool help xwing lists them).
-reluva_add_engine_tools(xwing
+reluva_add_engine_tools(xwing WITH_SDL
     SOURCES
         tools/files.cpp
         tools/formats.cpp

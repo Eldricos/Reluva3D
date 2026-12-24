@@ -8,6 +8,7 @@
 #include "audio/mixer.h"
 #include "common/settings.h"
 #include "common/verify.h"
+#include "emulation/x86/directx/scene_gpu.h"
 #include "engines/engine.h"
 #include "engines/xwing/detection.h"
 #include "engines/xwing/host/flight_controls.h"
@@ -20,6 +21,7 @@
 #include <chrono>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 #include <string>
 #include <utility>
@@ -31,6 +33,9 @@ namespace {
 
 constexpr const char *kOpeningMovies = "openingmovies";
 constexpr const char *kSkipIntro = "skipintro"; // the program's own argument for leaving them out
+constexpr const char *kDrawing = "drawing";
+constexpr const char *kRenderScale = "renderscale";
+constexpr const char *kAntialiasing = "antialiasing";
 
 /**
  * The game running: its program on a thread of its own (Player), its frames
@@ -75,8 +80,20 @@ public:
         // The game draws its own pointer, which is free to leave the window.
         _sys.setMouseCursorVisible(false);
         _sys.setMouseConfinementAllowed(false);
+        // Asked for once: the game can't change how it's drawn as it goes.
+        _gpu = setting(kDrawing) == "gpu";
+        _scenes.useCorners(); // its text and gauges are Direct3D's too
         resize(640, 480);
-        _sys.updateScreen(_screen); // black while it starts
+        struct RendererGone {
+            x86::SceneGpu &scenes;
+            ~RendererGone() { scenes.setRenderer(nullptr); }
+        } rendererGone{_scenes};
+        player.keepScenes(_gpu);
+        // Black while it starts.
+        if (_gpu)
+            _scenes.draw(nullptr, _screen);
+        else
+            _sys.updateScreen(_screen);
         const Error err = play(player);
         // Before the player goes: the handshake calls it.
         _sys.setPauseHandshake({});
@@ -115,6 +132,14 @@ private:
                 if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
                     focused = ev.type == EventType::kFocusGained;
                     _stick.release();
+                }
+                // In the GPU's frame, larger than the game's: back in the
+                // game's pixels, its movement too.
+                if (_gpu) {
+                    ev.mouseX /= _scale;
+                    ev.mouseY /= _scale;
+                    ev.moveX /= float(_scale);
+                    ev.moveY /= float(_scale);
                 }
                 const bool heldBack = _controls.event(ev, out);
                 take(player, out);
@@ -163,11 +188,11 @@ private:
     void show(Player &player) {
         int width = 0;
         int height = 0;
-        if (!player.frame(_pixels, width, height) || width <= 0 || height <= 0)
+        std::shared_ptr<const x86::DirectX::Scene> scene;
+        if (!player.frame(_pixels, width, height, scene) || width <= 0 || height <= 0)
             return;
         if (width != _screen.w || height != _screen.h)
             resize(width, height);
-        // 0xAARRGGBB to R, G, B, A in memory.
         for (int y = 0; y < height; ++y) {
             uint8_t *row = _screen.row(y);
             const uint32_t *from = &_pixels[size_t(y) * size_t(width)];
@@ -175,14 +200,32 @@ private:
                 row[0] = uint8_t(from[x] >> 16);
                 row[1] = uint8_t(from[x] >> 8);
                 row[2] = uint8_t(from[x]);
-                row[3] = 255;
+                row[3] = scene ? uint8_t(from[x] >> 24) : 255;
             }
         }
-        _sys.updateScreen(_screen);
+        if (_gpu)
+            _scenes.draw(scene.get(), _screen);
+        else
+            _sys.updateScreen(_screen);
     }
 
+    // The window's picture for the game's at this size: on the GPU, where
+    // that's asked for and there's one, `renderscale` times as large.
     void resize(int width, int height) {
-        _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+        _scenes.setRenderer(nullptr);
+        gfx::Renderer3D *renderer = nullptr;
+        if (_gpu) {
+            const std::string scale = setting(kRenderScale);
+            _scale = scale.empty() ? 2 : std::clamp(std::atoi(scale.c_str()), 1, 4);
+            const std::string samples = setting(kAntialiasing);
+            if (!_sys.init3D(width * _scale, height * _scale, renderer) && renderer) {
+                renderer->setMultisampling(samples == "off" ? 1 : samples == "2" ? 2 : 4);
+                _scenes.setRenderer(renderer);
+            }
+        }
+        _gpu = renderer != nullptr;
+        if (!_gpu)
+            _sys.initGraphics(width, height, PixelFormat::kRGBA32);
         _screen.create(width, height, PixelFormat::kRGBA32);
     }
 
@@ -210,6 +253,9 @@ private:
     GameTarget _target;
     FlightStick _stick;
     FlightControls _controls;
+    x86::SceneGpu _scenes;
+    bool _gpu = false;    // the picture is drawn on the GPU
+    int _scale = 1;       // and is this many times the game's size
     Surface _screen;
     std::vector<uint32_t> _pixels;
 };
@@ -284,7 +330,26 @@ public:
         mouse.tooltip = "The mouse as the flight stick: moved to steer, its left button to fire and its right to roll. "
                         "Where it doesn't steer, it's the game's own, for looking around the cockpit (Scroll Lock).";
         mouse.choices = {{"auto", "Without a Controller"}, {"always", "Always"}, {"never", "Never"}};
-        return {mouse};
+        GameOption drawing;
+        drawing.key = kDrawing;
+        drawing.label = "3D Drawing";
+        drawing.tooltip = "As the game draws it: by its own renderer, or by Direct3D if its options have 3D "
+                          "acceleration on. On the graphics card, that option is turned on, and stays on.";
+        drawing.choices = {{"software", "As the Game's Options Say"}, {"gpu", "On the Graphics Card"}};
+        GameOption size;
+        size.key = kRenderScale;
+        size.label = "Picture Size";
+        size.tooltip = "With the 3D on the graphics card, the game's picture drawn at this many times its size: the "
+                       "same view with finer 3D. Text and gauges the game draws itself are enlarged as they are.";
+        size.choices = {
+            {"2", "2x (1280x960)"}, {"1", "1x (640x480)"}, {"3", "3x (1920x1440)"}, {"4", "4x (2560x1920)"}};
+        GameOption smoothing;
+        smoothing.key = kAntialiasing;
+        smoothing.label = "Anti-aliasing";
+        smoothing.tooltip = "With the 3D on the graphics card, the edges of its polygons smoothed by multisampling, "
+                            "as far as the card can.";
+        smoothing.choices = {{"4", "4x"}, {"2", "2x"}, {"off", "Off"}};
+        return {mouse, drawing, size, smoothing};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
