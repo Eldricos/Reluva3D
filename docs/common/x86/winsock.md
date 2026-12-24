@@ -42,9 +42,13 @@ go to real sockets of the machine's (`net::Sockets`).
 - Two copies of each Need for Speed raced each other on it, by IPX and TCP
   ([net.md](../../engines/nfs/games/nfs3/systems/net.md)), before a socket's
   own address was found as above.
+- Copies of Starfleet Academy played each other since, on one machine and
+  across a virtual network
+  ([network.md](../../engines/stacademy/systems/network.md)).
 - **Confidence:** confirmed for IPX and TCP as those games use them,
   published for the other calls.
 
 ## Used by
 
 - [Need for Speed III and II SE](../../engines/nfs/README.md)
+- [Starfleet Academy](../../engines/stacademy/README.md)

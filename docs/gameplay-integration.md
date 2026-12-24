@@ -1782,7 +1782,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Starfleet Academy | Yes | Everywhere | 30–100 |
+| Starfleet Academy | Yes | Outside network games | 30–100 |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

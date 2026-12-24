@@ -8,6 +8,7 @@
 #include "engines/stacademy/host/game_process.h"
 #include "engines/stacademy/host/player.h"
 
+#include "backends/networking/sockets/socket_net.h"
 #include "common/headless_system.h"
 #include "common/stream.h"
 #include "tests/engines/stacademy/fixtures.h"
@@ -99,6 +100,30 @@ void testPlayer(const std::filesystem::path &tmp) {
     player.resume();
 }
 
+// It's in a network game while it has a socket open, and has none without a network.
+void testNetworked(const std::filesystem::path &tmp) {
+    made::writeWholeGame(tmp / "game");
+    const auto call = [](GameProcess &game, int ordinal, const std::vector<uint32_t> &arguments) {
+        uint32_t result = 0;
+        CHECK(
+            !game.cpu().call(game.process().provided("WSOCK32.dll", "#" + std::to_string(ordinal)), arguments, result));
+        return result;
+    };
+    constexpr int kStartup = 115;
+    constexpr int kSocket = 23;
+    constexpr int kClose = 3;
+    const std::vector<uint32_t> ipx{6, 2, 1000};
+    GameProcess alone(tmp / "game");
+    CHECK(call(alone, kStartup, {0x101, 0}) != 0 && !alone.networked());
+    x86::Winsock::Options network;
+    network.sockets = net::systemSockets();
+    GameProcess game(tmp / "game", {}, kProgram, network);
+    CHECK(call(game, kStartup, {0x101, 0}) == 0 && !game.networked());
+    const uint32_t socket = call(game, kSocket, ipx);
+    CHECK(game.networked());
+    CHECK(call(game, kClose, {socket}) == 0 && !game.networked());
+}
+
 // As the launcher runs it: until the program exits, or saying why it can't.
 void testEngine(const std::filesystem::path &tmp) {
     const MetaEngine *engine = findEngine("stacademy");
@@ -128,4 +153,5 @@ static const reluva::test::Suite kSuite("stacademy.unit.host", {{"discs", testDi
                                                                 {"settings", testSettings},
                                                                 {"unknown programs", testUnknownPrograms},
                                                                 {"player", testPlayer},
+                                                                {"networked", testNetworked},
                                                                 {"engine", testEngine}});

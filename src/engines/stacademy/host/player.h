@@ -7,6 +7,7 @@
 #include "common/frame_pacer.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/pause_gate.h"
+#include "emulation/x86/winsock.h"
 
 #include <array>
 #include <atomic>
@@ -82,6 +83,8 @@ public:
     void setResumeSlot(int slot) { _resumeSlot = slot; }
     /** The commands (game/controls.h) the game's own keys no longer give. Before start(). */
     void setTakenCommands(std::set<int> commands) { _taken = std::move(commands); }
+    /** The network for the game's play over one; none unless set. Before start(). */
+    void setNetwork(x86::Winsock::Options network) { _network = std::move(network); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /** Queues an input event: keys, the mouse's movement and its buttons. */
@@ -105,12 +108,15 @@ public:
      * joystick; nullptr when none is connected.
      */
     void gamepad(int index, const GamepadState *pad);
+    /** Whether the game is in a network game, or looking for one. */
+    bool networked();
     /**
      * Holds the game where it is, for the launcher's pause: the program's
      * threads stop at their next change-over, and its clock with them. The
      * keys and buttons held are let go first, as their releases during the
      * pause never come.
-     * @return False if it didn't stop within `timeout`, or isn't running.
+     * @return False if it didn't stop within `timeout`, isn't running, or is
+     *         networked(): the others' game would go on without it.
      */
     bool suspend(std::chrono::milliseconds timeout);
     /** Lets the game go on after suspend(). */
@@ -164,6 +170,7 @@ private:
     uint64_t _instructionsPerMs = 0;
     int _framesPerSecond = 60;
     int _resumeSlot = -1;
+    x86::Winsock::Options _network;
     std::set<int> _taken;
     GameProcess *_game = nullptr; // the game thread's, while it runs
     std::thread _thread;

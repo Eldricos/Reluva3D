@@ -1,0 +1,5 @@
+alone: dff7bd68c4adfdb1
+alone.net: ffc18ad661432610
+lobby.png: 5c831454183a4901
+message.png: 952dffe0b8f8dc05
+two copies: each heard of the other's ship

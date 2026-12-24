@@ -77,9 +77,8 @@ The commands its keys give are in [controls.md](controls.md).
 
 ### Network
 
-It imports WSOCK32 by ordinal for IPX, and says *Unknown error* when that
-can't start, *No valid transport device detected* for a modem or a
-direct connection. The rest of the game doesn't need it.
+Games over IPX are in [network.md](network.md). A modem or a direct
+connection says *No valid transport device detected*.
 
 ### A mission's end
 

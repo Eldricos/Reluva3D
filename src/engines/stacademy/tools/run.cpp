@@ -8,6 +8,7 @@
 // (docs/engines/stacademy/systems/running.md).
 
 #include "audio/mixer.h"
+#include "backends/networking/sockets/socket_net.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "engines/stacademy/host/command_keys.h"
@@ -25,6 +26,7 @@
 #include <iostream>
 #include <map>
 #include <memory>
+#include <mutex>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -138,12 +140,54 @@ Event moveEvent(float x, float y) {
     return ev;
 }
 
+// The script's lines, read as they're asked for; or, `live`, by a thread of
+// their own, so that the game goes on while the next is waited for.
+class Lines {
+public:
+    enum class Next { kLine, kNoneYet, kEnd };
+
+    Lines(std::istream &in, bool live) : _in(in), _live(live) {
+        if (!live)
+            return;
+        // Left to end with the tool: it may be waiting for a line then.
+        std::thread([queue = _queue, &in] {
+            std::string line;
+            while (std::getline(in, line)) {
+                std::lock_guard<std::mutex> lock(queue->mutex);
+                queue->lines.push_back(line);
+            }
+            std::lock_guard<std::mutex> lock(queue->mutex);
+            queue->ended = true;
+        }).detach();
+    }
+    Next next(std::string &line) {
+        if (!_live)
+            return std::getline(_in, line) ? Next::kLine : Next::kEnd;
+        std::lock_guard<std::mutex> lock(_queue->mutex);
+        if (_queue->lines.empty())
+            return _queue->ended ? Next::kEnd : Next::kNoneYet;
+        line = std::move(_queue->lines.front());
+        _queue->lines.pop_front();
+        return Next::kLine;
+    }
+
+private:
+    struct Queue {
+        std::mutex mutex;
+        std::deque<std::string> lines;
+        bool ended = false;
+    };
+    std::istream &_in;
+    bool _live;
+    std::shared_ptr<Queue> _queue = std::make_shared<Queue>();
+};
+
 // A script played: each line is a wait in the program's seconds, then what
 // to do. A line is read when its turn comes, so what to do next can be
 // chosen from the pictures when the script is typed or piped.
 class Script {
 public:
-    Script(std::istream &in, Player &player, CommandKeys &keys, std::string shots)
+    Script(Lines &in, Player &player, CommandKeys &keys, std::string shots)
         : _in(in), _player(player), _keys(keys), _shots(std::move(shots)) {}
 
     // Does what's due at the program's `ms`. False once the script is over.
@@ -161,6 +205,8 @@ public:
                 return !_failed;
             if (_failed || !readLine(ms))
                 return false;
+            if (_actions.empty())
+                return true;
         }
     }
     bool failed() const { return _failed; }
@@ -196,7 +242,12 @@ private:
         std::string line;
         std::vector<std::string> words;
         while (words.empty()) {
-            if (!std::getline(_in, line))
+            const Lines::Next next = _in.next(line);
+            if (next == Lines::Next::kNoneYet) {
+                _end = ms;
+                return true;
+            }
+            if (next == Lines::Next::kEnd)
                 return false;
             std::istringstream in(line.substr(0, line.find('#')));
             for (std::string w; in >> w;)
@@ -301,7 +352,7 @@ private:
         }
     }
 
-    std::istream &_in;
+    Lines &_in;
     Player &_player;
     CommandKeys &_keys;
     std::string _shots;
@@ -326,6 +377,7 @@ int cmdRun(int argc, char **argv) {
     uint64_t speed = kInstructionsPerMs;
     int framesPerSecond = 60;
     int resumeSlot = -1;
+    x86::Winsock::Options network;
     std::map<std::string, std::string> settings;
     for (int a = 4; a < argc; ++a) {
         const std::string arg = argv[a];
@@ -333,6 +385,10 @@ int cmdRun(int argc, char **argv) {
             files = true;
         } else if (arg == "-pad") {
             pad = true;
+        } else if (arg == "-net") {
+            network.sockets = net::systemSockets();
+        } else if (arg == "-realtime") {
+            speed = 0;
         } else if (a + 1 == argc) {
             std::fputs(kUsage, stderr);
             return 2;
@@ -356,6 +412,23 @@ int cmdRun(int argc, char **argv) {
                 return 2;
             }
             settings["binding.bridge." + binding.substr(0, equals)] = binding.substr(equals + 1);
+        } else if (arg == "-netlog") {
+            network.log = argv[++a];
+        } else if (arg == "-netdrop") {
+            char *end = nullptr;
+            network.drop = uint32_t(std::strtoul(argv[++a], &end, 10));
+            if (*end == ':')
+                network.dropFrom = uint32_t(std::strtoul(end + 1, nullptr, 10));
+        } else if (arg == "-netaddr" || arg == "-broadcast") {
+            net::Address address;
+            if (!net::parseAddress(argv[++a], 0, address)) {
+                std::fprintf(stderr, "not an address: %s\n", argv[a]);
+                return 2;
+            }
+            if (arg == "-netaddr")
+                network.address = address.ip;
+            else
+                network.broadcastTo.push_back(address.ip);
         } else if (arg == "-speed") {
             speed = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         } else {
@@ -380,13 +453,16 @@ int cmdRun(int argc, char **argv) {
     GameProcess *game = nullptr;
     Player player(argv[2], saveDir, &mixer);
     CommandKeys keys(settings);
-    Script script(scriptName == "-" ? std::cin : file, player, keys, shots);
+    Lines lines(scriptName == "-" ? std::cin : file, speed == 0);
+    Script script(lines, player, keys, shots);
     player.setProgram(program);
     player.setTakenCommands(keys.taken());
     player.setFrameRate(framesPerSecond);
     if (resumeSlot >= 0)
         player.setResumeSlot(resumeSlot);
-    player.setFixedClock(speed);
+    if (speed)
+        player.setFixedClock(speed);
+    player.setNetwork(network);
     std::atomic<uint32_t> programMs{0};
     player.setSetup([&](GameProcess &g) {
         game = &g;
@@ -438,7 +514,8 @@ const reluva::tool::Commands
                   {"run",
                    "<game folder> <script, or - for standard input> [-save folder] [-shots folder] [-wav file] "
                    "[-files] [-pad] [-speed instructions-per-ms] [-fps frames] [-program sfad3d.exe] "
-                   "[-bind action=input]... [-continue slot]",
+                   "[-bind action=input]... [-continue slot] [-realtime] [-net] [-netaddr address] "
+                   "[-broadcast address]... [-netlog file] [-netdrop every-nth[:from-ms]]",
                    "play the game by a script, with no window, saving pictures and sound: each line is a wait in "
                    "seconds, then click x y, rightclick x y, move x y, by dx dy, press, release, key name, down name, "
                    "up name, type text, shot name, pad x y [buttons in hex], peek address count, calls count [name], "

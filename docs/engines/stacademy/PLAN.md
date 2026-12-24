@@ -87,11 +87,12 @@ written, and is committed.
    ([systems/controls.md](systems/controls.md)), Continue Game
    ([systems/running.md](systems/running.md#continuing-a-saved-game)), pause
    and the frame limit.
-7. **Network play**: WSOCK32 is written inside `nfs`
-   (`src/engines/nfs/host/winsock.cpp`). Moving it to
-   `src/emulation/x86/` is a commit of its own, checked by `nfs`'s tests;
-   then the game's three kinds: Neo-Anarchy, Galactic War, Net Profit.
-   Serial and modem play last, if at all.
+7. **Network play.** *Done over IPX, December 2026:* `nfs`'s WSOCK32 became
+   [shared code](../../common/x86/winsock.md), and all six of the menu's
+   kinds of game start and are joined
+   ([systems/network.md](systems/network.md)). None was played to its end,
+   or between two real machines. Modem and direct play were left out: a
+   local network, or a VPN, does what they did.
 8. **A full playthrough** by a person, against
    [TESTING.md](TESTING.md)'s checklist, and a game-files test of scripted
    runs. Only then is the game called complete.

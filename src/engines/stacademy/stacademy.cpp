@@ -36,6 +36,11 @@ constexpr int kHeight = 480;
 // The setting for which of the game's two programs is played.
 constexpr const char *kDrawing = "drawing";
 constexpr const char *kDirect3D = "direct3d";
+// Whether the game has the machine's network, and the machines its
+// broadcasts go to in place of the local network's.
+constexpr const char *kNetwork = "network";
+constexpr const char *kNetworkOff = "off";
+constexpr const char *kBroadcast = "broadcast";
 
 // The rates its missions were seen to go the same at
 // (docs/engines/stacademy/systems/running.md), and the one it plays at
@@ -129,12 +134,23 @@ private:
                 return Error::fail("The saved game to continue isn't there any more, or can't be read.");
             player.setResumeSlot(save->slot);
         }
+        if (const auto network = _target.settings.find(kNetwork);
+            network == _target.settings.end() || network->second != kNetworkOff) {
+            x86::Winsock::Options options;
+            options.sockets = _sys.sockets();
+            const auto machines = _target.settings.find(kBroadcast);
+            if (options.sockets && machines != _target.settings.end())
+                options.broadcastTo = x86::machineAddresses(*options.sockets, machines->second);
+            player.setNetwork(std::move(options));
+        }
         passPads(player, keys);
         player.start();
         // The launcher's pause holds the program too, its clock and films
         // with it. Cleared before the player goes.
         _sys.setPauseHandshake([&player, &keys](bool suspend) {
             if (suspend) {
+                if (player.networked())
+                    return false;
                 keys.clear();
                 return player.suspend(std::chrono::milliseconds(500));
             }
@@ -274,7 +290,19 @@ public:
                           "colours, or the one that draws it with Direct3D, shaded more smoothly. Saved games "
                           "are shared.";
         drawing.choices = {{"software", "The Game's Own"}, {kDirect3D, "Direct3D"}};
-        return {drawing};
+        GameOption network;
+        network.key = kNetwork;
+        network.label = "Network Play";
+        network.tooltip = "The game's IPX network play, over the machine's network: the others play on Reluva too, "
+                          "on the same local network. A network game can't be paused.";
+        network.choices = {{"on", "On"}, {kNetworkOff, "Off"}};
+        GameOption machines;
+        machines.key = kBroadcast;
+        machines.label = "Other Players' Addresses";
+        machines.tooltip = "Only for playing beyond the local network: the other players' addresses, with commas "
+                           "between, each player giving all of the others'. Empty, the local network is searched.";
+        machines.text = true;
+        return {drawing, network, machines};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {

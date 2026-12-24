@@ -152,6 +152,11 @@ bool Player::inPlay() {
     return _inPlay;
 }
 
+bool Player::networked() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _game && _game->networked();
+}
+
 bool Player::submenuOpen() {
     std::lock_guard<std::mutex> lock(_mutex);
     return _inPlay && _submenu;
@@ -186,7 +191,7 @@ bool Player::suspend(std::chrono::milliseconds timeout) {
     std::shared_ptr<x86::PauseGate> pause;
     {
         std::lock_guard<std::mutex> lock(_mutex);
-        if (!_game || !_pause)
+        if (!_game || !_pause || _game->networked())
             return false;
         pause = _pause;
         for (const auto &[virtualKey, scan] : _keysHeld) {
@@ -245,7 +250,7 @@ bool Player::finished(bool &ended, std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_dir, _saveDir, _program);
+    GameProcess game(_dir, _saveDir, _program, _network);
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard<std::mutex> lock(_mutex);

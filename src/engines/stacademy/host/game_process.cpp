@@ -22,7 +22,6 @@ namespace {
 constexpr uint32_t kFixedDrive = 3; // DRIVE_FIXED
 constexpr uint32_t kCdDrive = 5;    // DRIVE_CDROM
 constexpr uint32_t kMemory = 256u << 20;
-constexpr uint32_t kNetworkDown = 10091; // WSASYSNOTREADY
 
 // What the installer writes in the game's folder: its films and voices are
 // on the CD.
@@ -79,15 +78,10 @@ constexpr uint8_t kNumberArgument = 3;
 constexpr uint32_t kEax = 0;
 constexpr uint32_t kEcx = 1;
 
-// WSOCK32's functions the program imports, by ordinal, and how many
-// arguments each takes: there's no network yet, so each fails.
-constexpr std::pair<int, int> kWinsock[] = {{2, 3},  {3, 1},  {6, 3},  {9, 1},   {12, 1},  {17, 6},
-                                            {20, 6}, {21, 5}, {23, 3}, {111, 0}, {115, 2}, {116, 0}};
-constexpr int kWsaStartup = 115;
-
 } // namespace
 
-GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, std::string program)
+GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, std::string program,
+                         x86::Winsock::Options network)
     : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _program(std::move(program)) {
     _cpu = std::make_unique<x86::Cpu>(kMemory);
     _process = std::make_unique<x86::Win32Process>(*_cpu, _program, true, true);
@@ -105,11 +99,7 @@ GameProcess::GameProcess(std::filesystem::path gameDir, std::filesystem::path sa
     _directInput = std::make_unique<x86::DirectInput>(*_process);
     _joysticks = std::make_unique<x86::Joysticks>(*_process);
     _directSound = std::make_unique<x86::DirectSound>(*_process);
-    for (const auto &[ordinal, arguments] : kWinsock) {
-        const uint32_t result = ordinal == kWsaStartup ? kNetworkDown : 0xffffffffu;
-        _process->provideStdcall("WSOCK32.dll", "#" + std::to_string(ordinal), arguments,
-                                 [result](x86::Cpu &) { return result; });
-    }
+    _winsock = std::make_unique<x86::Winsock>(*_process, std::move(network));
 }
 
 bool GameProcess::insertDisc(int disc) {

@@ -10,6 +10,7 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/joystick.h"
 #include "emulation/x86/win32.h"
+#include "emulation/x86/winsock.h"
 
 #include <cstdint>
 #include <deque>
@@ -46,9 +47,10 @@ public:
      * nothing is loaded until load().
      * @param saveDir Where what the program writes goes, and is read back
      *        from first; empty, it can write nothing.
+     * @param network The network its sockets use; none by default.
      */
     explicit GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir = {},
-                         std::string program = kProgram);
+                         std::string program = kProgram, x86::Winsock::Options network = {});
 
     /** Reads and loads the program, and writes the settings it needs if there are none. */
     Error load();
@@ -90,6 +92,9 @@ public:
     /** Whether the program was one whose commands were found. */
     bool hasCommands() const { return _commandsHooked; }
 
+    /** Whether the program is in a network game, or looking for one: it has a socket open only then. */
+    bool networked() const { return _winsock->inUse(); }
+
     x86::Cpu &cpu() { return *_cpu; }
     x86::Win32Process &process() { return *_process; }
     x86::DirectX &directX() { return *_directX; }
@@ -110,6 +115,7 @@ private:
     std::string _program;
     int _disc = 0;
     std::unique_ptr<x86::Cpu> _cpu;
+    std::unique_ptr<x86::Winsock> _winsock; // before the process, whose threads use it
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;
     std::unique_ptr<x86::DirectInput> _directInput;

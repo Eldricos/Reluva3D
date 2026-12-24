@@ -1,0 +1,13 @@
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 click 525 242
+1.5 click 332 298
+1.5 click 80 146
+.8 click 332 298
+2.5 type kirk
+.5 click 332 298
+3 click 332 298
+16 shot host
+.1 click 332 298
+7 wait

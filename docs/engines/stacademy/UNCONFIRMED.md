@@ -8,6 +8,11 @@ What Reluva does that hasn't been checked against the running original.
   ([interplay-mve.md](../../common/video/interplay-mve.md)): its pictures
   were compared with the program's own, its sound only read from its code.
 
+- **How many can play over a network.** The program's table of players has
+  nine places (`0x5e3350`, from the code), and
+  [Wikipedia](https://en.wikipedia.org/wiki/Star_Trek:_Starfleet_Academy_(1997_video_game))
+  says 32. Three were tried ([network.md](systems/network.md)).
+
 ## Seen running, not traced in the code
 
 - **The game goes by time, not by frames.** Turning and speeding up for the

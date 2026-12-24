@@ -5,7 +5,7 @@
 # recognised, every file in it whole and read by its reader, the data
 # viewer's pages drawn, and the programs run by scripts: to a new game's
 # first menu, with Direct3D to the first mission, with its commands on other
-# inputs, and continuing a saved game. See docs/engines/stacademy/TESTING.md.
+# inputs, continuing a saved game, and a network game between two copies. See docs/engines/stacademy/TESTING.md.
 include("${HELPERS}")
 gamedata_begin("an import of the game, holding sfa.exe and the folders cd1 to cd5")
 
@@ -90,6 +90,45 @@ elseif(STEP STREQUAL "continue")
     file(SHA256 "${out}/continued.png" sum)
     string(SUBSTRING "${sum}" 0 16 sum)
     set(record "${record}continued: ${sum}\n")
+elseif(STEP STREQUAL "network")
+    # A Neo Anarchy game hosted with nobody else there, which repeats: its
+    # packets, the players' list, and a message on the bridge.
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}")
+    file(MAKE_DIRECTORY "${out}/alone" "${out}/host" "${out}/join")
+    set(record "")
+    record_run(alone "" stacademy run "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/network-alone.txt"
+        -save "${out}/alone" -shots "${out}" -net -netaddr 127.0.0.21 -broadcast 127.0.0.22
+        -netlog "${out}/alone.net")
+    foreach(file IN ITEMS alone.net lobby.png message.png)
+        file(SHA256 "${out}/${file}" sum)
+        string(SUBSTRING "${sum}" 0 16 sum)
+        set(record "${record}${file}: ${sum}\n")
+    endforeach()
+    # Then two copies in real time, side by side (CMake runs both at once):
+    # one hosts, the other joins, and each has to hear of the other's ship.
+    set(play "${TOOL}" stacademy run "${game_dir}")
+    set(net -realtime -net -broadcast 127.0.0.23 -broadcast 127.0.0.24)
+    execute_process(
+        COMMAND ${play} "${CMAKE_CURRENT_LIST_DIR}/data/network-host.txt" ${net} -netaddr 127.0.0.23
+            -save "${out}/host" -shots "${out}" -netlog "${out}/host.net"
+        COMMAND ${play} "${CMAKE_CURRENT_LIST_DIR}/data/network-join.txt" ${net} -netaddr 127.0.0.24
+            -save "${out}/join" -shots "${out}" -netlog "${out}/join.net"
+        RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE output)
+    if(NOT results STREQUAL "0;0")
+        message(FATAL_ERROR "Two copies together: ${results}\n${output}")
+    endif()
+    foreach(copy IN ITEMS "host 127.0.0.24" "join 127.0.0.23")
+        separate_arguments(copy)
+        list(GET copy 0 name)
+        list(GET copy 1 other)
+        file(STRINGS "${out}/${name}.net" ships REGEX "^[0-9]+ < [0-9]+ ${other}:25670 85 ")
+        list(LENGTH ships count)
+        if(count LESS 50)
+            message(FATAL_ERROR "The ${name}'s copy heard of the other's ship ${count} times: see ${out}")
+        endif()
+    endforeach()
+    set(record "${record}two copies: each heard of the other's ship\n")
 endif()
 
 gamedata_end("${release}" "1.00")

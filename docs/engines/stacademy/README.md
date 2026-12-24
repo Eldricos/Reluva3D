@@ -8,7 +8,7 @@ Engine id `stacademy`, in `src/engines/stacademy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; the first mission won only with its mines moved by altering memory, none by hand yet |
+| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; the first mission won only with its mines moved by altering memory, none by hand yet; network play started and fought by script |
 
 Another release is taken as *unknown release*, by its files' names.
 
@@ -21,9 +21,9 @@ fighting, with sound. The CDs change by themselves. That much was seen in
 scripted runs. Its commands can be put on other keys, the mouse and
 controllers in Game Controls, and Continue Game goes to a saved game. One run got to the end of the first mission and the film after it,
 but by [altering the program's memory](systems/running.md#sources-and-checks)
-to bring the mines to the ship; nobody has played a mission by hand yet, and
-there is no network play. Reluva reads the
-game's files by itself too, which its data viewer shows. The plan is in
+to bring the mines to the ship; nobody has played a mission by hand yet.
+Copies on Reluva play each other over a local network, tried by script.
+Reluva reads the game's files by itself too, which its data viewer shows. The plan is in
 [PLAN.md](PLAN.md).
 
 ## Using it
@@ -45,6 +45,11 @@ joystick (Controls: *Use Joystick*, then the stick to the
 corners and centre as it asks, a button pressed at each). Pause/Break
 pauses, if Manual Pause is on in the game's settings in the launcher.
 
+**Network play:** Network in the game's main menu, then *IPX Network*. The
+others play on Reluva too, on the same local network; for any other, give
+their addresses in the game's settings in the launcher
+([systems/network.md](systems/network.md)). A network game can't be paused.
+
 **Looking at its files:** `reluva-viewer` shows the ships and objects in
 3D, the films, pictures, fonts, sounds, and the scripts and other text. Tab
 goes from one kind to the next, the arrow keys, Page Up, Page Down, Home and
@@ -59,6 +64,7 @@ End from file to file; each page says its other keys. Esc leaves.
 | [systems/game-files.md](systems/game-files.md) | The files on the CDs and installed; recognising, importing and checking them |
 | [systems/running.md](systems/running.md) | Running the program: its frames, input, sound, CDs, settings and saves |
 | [systems/controls.md](systems/controls.md) | The bridge's commands and keys, and Game Controls |
+| [systems/network.md](systems/network.md) | Network play: the kinds of game, what's sent, and playing on Reluva |
 | [formats/](formats/dat.md) | The files: [archives](formats/dat.md), [sounds](formats/sounds.md), [masks of films](formats/mra.md), [models](formats/lwo.md), [scenes](formats/lws.md), [palettes](formats/palettes.md), [fonts](formats/fonts.md), [strings](formats/sdb.md), [star systems](formats/sys.md), [scripts](formats/int.md), [keys](formats/kbf.md), [saved games](formats/saves.md), and [ships and screens](formats/definitions.md) |
 | [research/](research/README.md) | Working notes: the first survey of the discs and programs |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
@@ -89,5 +95,7 @@ End from file to file; each page says its other keys. Esc leaves.
 
 ## Terms
 
+- **Channel** (*Subspace* 0 to 9 on the menu, the readme's *sub-space
+  frequency*): which of ten IPX sockets a network game is on.
 - **Create Mission:** the game's own battles between chosen ships, outside
   the campaign.

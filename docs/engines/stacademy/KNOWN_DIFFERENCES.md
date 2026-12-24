@@ -12,6 +12,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **At most 60 frames a second,** or the launcher's limit, from 30 to 100.
   The original draws as fast as the computer can.
 
+- **IPX goes over UDP**, between copies on Reluva only, and a network game
+  can't be paused ([network.md](systems/network.md#in-reluva)).
+
 ## Bugs fixed
 
 None yet.
@@ -20,8 +23,8 @@ None yet.
 
 - **No mission has been played by hand** yet, and none after the first
   has been tried ([PLAN.md](PLAN.md)).
-- **No network play**: the Network menu opens, and each of its kinds says
-  there's no device or an unknown error.
+- **No modem or direct connection**: the Network page says there's no
+  device. IPX is there ([network.md](systems/network.md)).
 - **Saved games** in an install being imported are left where they are.
 
 - **In the data viewer,** parts of a ship go in a straight line between

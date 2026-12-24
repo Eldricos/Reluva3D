@@ -15,7 +15,7 @@ files):
 | `stacademy.unit.detection` | Recognising the game, which CDs are missing, and Verify Game Files naming what's missing or damaged |
 | `stacademy.unit.formats` | Each reader on files made there, whole and cut short, and an object put together from its scene, model and picture |
 | `stacademy.unit.import` | Importing it from images side by side, copies added one at a time, an install with the CDs copied together, and an import |
-| `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, and the engine started and ended as the launcher does, with either program by its setting |
+| `stacademy.unit.host` | A made-up program run: the CD it asks for put in, one that's missing asked for, the settings file made once, a program that isn't the game's refused, a network game known by its open socket, and the engine started and ended as the launcher does, with either program by its setting |
 | `stacademy.unit.saves` | A saved game whole and cut short, and which are listed |
 
 The sounds' and films' decoders are shared: `common.unit.interplay`.
@@ -55,6 +55,12 @@ Its steps, on an import made from the five CDs:
   the mouse. Four pictures have to be the same each time.
 - `continue` plays `data/new-save.txt`, a new game that saves itself, puts
   that save in slot 1 and continues it past the films and the main menu.
+- `network` hosts a Neo Anarchy game with nobody else there: its packets, the
+  players' list and a message typed on the bridge have to be the same each
+  time. Then two copies play for a few seconds in real time, one hosting and
+  the other joining, and each has to hear of the other's ship. It takes about
+  a minute, and uses the addresses 127.0.0.21 to 127.0.0.24, which macOS
+  doesn't have unless they're added.
 
 Other scripts can be played the same way
 ([running.md](systems/running.md#scripted-runs)).
@@ -93,7 +99,11 @@ From the launcher, with sound. Tick what was seen in
    after leaving.
 10. **Continue Game.** The Save Game page with the last save loaded; its
     *Continue* goes on with the story.
-11. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
+11. **Network play,** between two computers on one local network: a Neo
+    Anarchy game started on one is listed on the other; both ships are seen,
+    move smoothly and can be destroyed; messages (Enter) arrive; Pause/Break
+    does nothing; one leaves and the other is told.
+12. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
    ask first.
 
 ## Last checked
@@ -105,3 +115,4 @@ From the launcher, with sound. Tick what was seen in
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`, with the mines and their controllers brought in front of the ship by altering the program's memory: the first mission won, every objective, its debriefing, the Save Game menu and the start of the next film, from CD 2; and, in another run, lost with the ship, back to the same menu. Not in the window, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, `sfad3d.exe`: the opening films, menus, Settings, loading a game `sfa.exe` saved, and the first mission to its minefield: warp, turning, red alert and phasers, compared with `sfa.exe`. In Reluva's window on a virtual display, by the setting, to the first mission's bridge. No mission's end with it, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, both programs: the first mission's bridge with commands on other keys, a controller and the mouse. In Reluva's window on a virtual display, by simulated mouse and keyboard: keys changed in the launcher seen on the game's Keyboard page and used; one changed there brought back; pausing with a key held; **Continue Game** from the launcher to the Save Game page. Nothing by a person |
+| December 2026 | English 1.00 | Linux | By script, two and three copies on one machine, both programs: every kind of network game started and joined, a fight to a ship's destruction, messages, leaving; one copy in the window on a virtual display, the two as machines of their own on a virtual network ([network.md](systems/network.md#sources-and-checks)). Not between two real computers, and nothing by a person |

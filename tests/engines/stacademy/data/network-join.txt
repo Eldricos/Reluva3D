@@ -1,0 +1,12 @@
+13 key escape
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 click 525 242
+1.5 click 332 322
+4 click 332 298
+2 type spock
+.5 click 332 298
+2 click 332 298
+2 shot joined
+10 wait
