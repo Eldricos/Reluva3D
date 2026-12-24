@@ -597,7 +597,7 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         if (done)
             c.write32(done, 0);
-        const char *data = reinterpret_cast<const char *>(c.memory().data() + buffer);
+        const char *data = reinterpret_cast<const char *>(c.bytes() + buffer);
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2) {
             if (output)
                 output(std::string(data, size));
@@ -1071,7 +1071,7 @@ void Win32Process::addDriveStandIns() {
     auto writeBack = [](Cpu &c, uint32_t at, const MappedView &v) {
         if (!v.write || !v.bytes)
             return;
-        std::memcpy(v.mapping->data.data() + v.offset, c.memory().data() + at, v.bytes);
+        std::memcpy(v.mapping->data.data() + v.offset, c.bytes() + at, v.bytes);
         std::FILE *file = v.mapping->file->file;
         const long was = std::ftell(file);
         std::fseek(file, long(v.offset), SEEK_SET);
@@ -1381,7 +1381,7 @@ void Win32Process::addFileStandIns() {
         OpenFile *f = file(c.arg(0));
         if (!f || !c.valid(c.arg(1), c.arg(2)))
             return 0xffffffffu;
-        return uint32_t(std::fwrite(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+        return uint32_t(std::fwrite(c.bytes() + c.arg(1), 1, c.arg(2), f->file));
     });
     // _llseek(file, offset, from: 0 the start, 1 here, 2 the end): where it
     // is then.

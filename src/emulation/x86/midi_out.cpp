@@ -262,7 +262,9 @@ struct MidiOut::State {
         d.synth->send(message, when);
     }
     static void sendExclusive(Cpu &cpu, MidiDevice &d, uint32_t address, uint32_t length, double when) {
-        const uint8_t *bytes = cpu.memory().data() + address;
+        if (!cpu.valid(address, length))
+            return;
+        const uint8_t *bytes = cpu.bytes() + address;
         d.synth->sendExclusive({bytes, bytes + length}, when);
     }
 

@@ -152,7 +152,7 @@ std::optional<uint32_t> Surface::invokePrivateData(std::string_view m, Cpu &c) {
         } else if (!size || !c.valid(from, size)) {
             return kDDErrInvalidParams;
         } else {
-            data.bytes.assign(c.memory().data() + from, c.memory().data() + from + size);
+            data.bytes.assign(c.bytes() + from, c.bytes() + from + size);
         }
         if (it != privateData.end())
             dropPrivateData(it->second);

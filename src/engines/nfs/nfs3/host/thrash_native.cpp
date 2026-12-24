@@ -137,11 +137,11 @@ uint32_t NativeThrash::tupdate(uint32_t handle, uint32_t pixels, uint32_t palett
         // 8-bit indices into a palette of 256 0x00RRGGBB colours, either
         // given on its own; index 255 is left out.
         if (pixels && _cpu.valid(pixels, uint32_t(n))) {
-            const uint8_t *p = _cpu.memory().data() + pixels;
+            const uint8_t *p = _cpu.bytes() + pixels;
             t.indices.assign(p, p + n);
         }
         if (palette && _cpu.valid(palette, 1024)) {
-            const uint8_t *p = _cpu.memory().data() + palette;
+            const uint8_t *p = _cpu.bytes() + palette;
             for (int i = 0; i < 256; ++i)
                 t.palette[size_t(i)] = 0xff000000u | uint32_t(p[4 * i] | p[4 * i + 1] << 8 | p[4 * i + 2] << 16);
         }
@@ -161,7 +161,7 @@ uint32_t NativeThrash::tupdate(uint32_t handle, uint32_t pixels, uint32_t palett
     // where opaque), 4 5:6:5 (opaque), 7 4:4:4:4.
     if (!_cpu.valid(pixels, uint32_t(n * 2)))
         return handle;
-    const uint8_t *p = _cpu.memory().data() + pixels;
+    const uint8_t *p = _cpu.bytes() + pixels;
     t.transparent = false;
     for (size_t i = 0; i < n; ++i) {
         const uint16_t v = uint16_t(p[2 * i] | p[2 * i + 1] << 8);
@@ -295,12 +295,12 @@ void NativeThrash::clip(int x0, int y0, int x1, int y1) {
 NativeThrash::Vertex NativeThrash::vertex(uint32_t address) const {
     Vertex v{};
     if (_cpu.valid(address, 32))
-        std::memcpy(&v, _cpu.memory().data() + address, 32);
+        std::memcpy(&v, _cpu.bytes() + address, 32);
     return v;
 }
 
 void NativeThrash::plot(int x, int y, uint32_t argb) {
-    put(_cpu.memory().data() + _target + size_t(y) * size_t(_pitch) + size_t(x) * 2, argb, x, y);
+    put(_cpu.pixels() + _target + size_t(y) * size_t(_pitch) + size_t(x) * 2, argb, x, y);
 }
 
 void NativeThrash::put(uint8_t *p, uint32_t argb, int x, int y) {
@@ -415,7 +415,7 @@ void NativeThrash::rasterize(const Vertex &a, const Vertex &b, const Vertex &c) 
     const float fth = float(th);
     const bool bilinear = _bilinear;
     const float l2dx = -l0dx - l1dx;
-    uint8_t *const memory = _cpu.memory().data();
+    uint8_t *const memory = _cpu.pixels();
     for (int y = y0; y < y1; ++y) {
         const float rowOff = float(y - y0);
         const float r0 = l0 + l0dy * rowOff;

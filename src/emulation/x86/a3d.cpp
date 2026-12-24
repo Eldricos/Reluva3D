@@ -473,7 +473,7 @@ public:
     void push(uint32_t from, uint32_t end) {
         if (formatTag != 1 || !s->cpu.valid(data + from, end - from))
             return;
-        const uint8_t *p = s->cpu.memory().data() + data + from;
+        const uint8_t *p = s->cpu.bytes() + data + from;
         std::vector<int16_t> out;
         if (bitsPerSample == 8) {
             out.resize(end - from);
@@ -1402,11 +1402,6 @@ A3d::A3d(Win32Process &process, std::shared_ptr<SoundLines> lines)
     for (ComInterface *f : {&s->listener, &s->list, &s->material, s->geometries.data(), &s->geometries[1],
                             s->sourceKinds.data(), &s->sourceKinds[1]})
         s->com.define(*f);
-    // Called for each sound every frame, and writing no memory: the
-    // instruction cache needn't check its code after each (Cpu::setWritesTracked).
-    for (const char *m : {"SetPosition3f", "SetVelocity3f", "SetOrientation6f", "SetGain", "SetPitch"})
-        for (const ComInterface &f : s->sourceKinds)
-            process.cpu().setWritesTracked(f.name + "::" + m);
     auto earlier = process.createComObject;
     process.createComObject = [s, this, earlier](const std::string &clsid, const std::string &iid, uint32_t out) {
         if (clsid != kClsidA3dApi)

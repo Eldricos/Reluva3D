@@ -134,10 +134,13 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
                                         "guFbWriteRegion", "grSstIdle",   "grFinish",         "grFlush",
                                         "grSstIsBusy",     "grSstStatus", "grSstVRetraceOn",  "grSstVideoLine"};
     const bool ends = std::find(std::begin(kEnds), std::end(kEnds), name) != std::end(kEnds);
-    Cpu::Native native = [this, name, fn = std::move(fn), pop, mode, modeArg, ends](Cpu &c) {
-        ++_calls[name];
-        if (mode)
-            ++_modes[name][c.arg(modeArg)];
+    // (Their counts stay where they are as others are added.)
+    uint64_t *calls = &_calls[name];
+    auto *modes = mode ? &_modes[name] : nullptr;
+    Cpu::Native native = [this, calls, modes, fn = std::move(fn), pop, modeArg, ends](Cpu &c) {
+        ++*calls;
+        if (modes)
+            ++(*modes)[c.arg(modeArg)];
         c.reg[Cpu::EAX] = fn(c);
         if (ends && onFrontChanged && _core->takeFrontChanged())
             onFrontChanged();
@@ -150,8 +153,8 @@ void GlideDll::add(const std::string &name, int argBytes, Fn fn) {
 uint32_t GlideDll::addProc(const std::string &name, int argBytes, Fn fn) {
     const uint32_t pop = uint32_t(argBytes);
     return _cpu.addNative(_dllName.substr(0, _dllName.find('.')) + " " + name,
-                          [this, name, fn = std::move(fn), pop](Cpu &c) {
-                              ++_calls[name];
+                          [calls = &_calls[name], fn = std::move(fn), pop](Cpu &c) {
+                              ++*calls;
                               c.reg[Cpu::EAX] = fn(c);
                               return pop;
                           });
@@ -165,8 +168,8 @@ void GlideDll::stub(const std::string &name, int argBytes, uint32_t result) {
     });
 }
 
-const uint8_t *GlideDll::guest(uint32_t address, uint32_t size) const {
-    return address && _cpu.valid(address, std::max<uint32_t>(size, 1)) ? _cpu.memory().data() + address : nullptr;
+const uint8_t *GlideDll::guest(uint32_t address, uint64_t size) const {
+    return address && _cpu.valid(address, std::max<uint64_t>(size, 1)) ? _cpu.bytes() + address : nullptr;
 }
 
 bool GlideDll::makeMirror(Mirror &m, const Glide2LfbLock &lock) {
@@ -189,7 +192,7 @@ void GlideDll::fillMirror(Mirror &m) {
     const Pipeline &p = _core->pipeline();
     const int w = p.width();
     const int h = p.height();
-    uint8_t *g = _cpu.memory().data() + m.address;
+    uint8_t *g = _cpu.pixels() + m.address;
     for (int y = 0; y < h; ++y)
         for (int x = 0; x < w; ++x) {
             const uint16_t v = _core->lfbRead(m.lock.buffer, x, y, m.lock.originLowerLeft);
@@ -227,7 +230,7 @@ void GlideDll::flushMirror(Mirror &m) {
     const Pipeline &p = _core->pipeline();
     const int w = p.width();
     const int h = p.height();
-    const uint8_t *g = _cpu.memory().data() + m.address;
+    const uint8_t *g = _cpu.bytes() + m.address;
     const int bpp = m.lock.bytesPerPixel;
     // grLfbWriteColorSwizzle works on the 32-bit words written: for the
     // 16-bit modes, two pixels at a time.

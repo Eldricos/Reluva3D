@@ -35,7 +35,7 @@ std::optional<std::vector<uint8_t>> Direct3DRM::State::readFile(const std::strin
 std::optional<std::vector<uint8_t>> Direct3DRM::State::readMemory(uint32_t address, uint32_t size) const {
     if (!address || !cpu.valid(address, size))
         return std::nullopt;
-    const uint8_t *from = cpu.memory().data() + address;
+    const uint8_t *from = cpu.bytes() + address;
     return std::vector<uint8_t>(from, from + size);
 }
 

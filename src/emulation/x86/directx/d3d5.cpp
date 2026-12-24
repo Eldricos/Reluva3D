@@ -196,7 +196,7 @@ void LegacyDevice::pick(Cpu &c, const ExecuteBuffer &b, const Picking &where, ui
     for (uint32_t i = 0; i < count; ++i) {
         const uint32_t p = at + i * stride;
         const std::array<uint32_t, 3> corners{c.read16(p), c.read16(p + 2), c.read16(p + 4)};
-        if (const auto z = device->depthAt(poolFvf, c.memory().data() + pool, kVertexSize, corners, where.x, where.y))
+        if (const auto z = device->depthAt(poolFvf, c.bytes() + pool, kVertexSize, corners, where.x, where.y))
             picked.push_back({p - b.memory, *z});
     }
 }

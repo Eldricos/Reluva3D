@@ -384,7 +384,7 @@ struct VideoCompression::State {
         const uint32_t size = frame.flags & kNullFrame ? 0 : in.sizeImage;
         if (size && !c.valid(frame.data, size))
             return kBadParam;
-        const bool whole = instance.decoder->decode(size ? c.memory().data() + frame.data : nullptr, uint32_t(size));
+        const bool whole = instance.decoder->decode(size ? c.bytes() + frame.data : nullptr, uint32_t(size));
         // One that's only needed for those after it isn't shown.
         if (!(frame.flags & kHurryUp) && (!out || !show(c, instance, in, *out, frame.pixels, from, to)))
             return kBadParam;
@@ -565,7 +565,7 @@ struct VideoCompression::State {
         const uint32_t size = in.compression == 0 || in.compression == 3 ? in.imageSize() : in.sizeImage;
         if (!d.decoder || (size && !c.valid(data, size)))
             return false;
-        d.decoder->decode(size ? c.memory().data() + data : nullptr,
+        d.decoder->decode(size ? c.bytes() + data : nullptr,
                           uint32_t(size)); // a damaged one shows as far as it goes
         const Dib out = Dib::uncompressed(in.width, in.height, 32);
         const uint32_t needed = out.headerSize() + out.imageSize();

@@ -1060,7 +1060,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         bitmap->bits = uint16_t(depth);
         bitmap->pixels.create(width, height, PixelFormat::kRGBA32);
         for (int y = 0; y < height; ++y) {
-            const uint8_t *src = bits ? cpu.memory().data() + bits + uint32_t(y) * pitch : nullptr;
+            const uint8_t *src = bits ? cpu.bytes() + bits + uint32_t(y) * pitch : nullptr;
             uint8_t *row = bitmap->pixels.row(y);
             for (int x = 0; x < width; ++x) {
                 const uint8_t index = src && depth == 8 ? src[x] : 0;
@@ -1083,7 +1083,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
             !cpu.valid(address, size))
             return 0u;
         image::Bitmap decoded;
-        if (image::decodeDib(cpu.memory().data() + address, size, decoded))
+        if (image::decodeDib(cpu.bytes() + address, size, decoded))
             return 0u;
         auto bitmap = std::make_shared<Bitmap>();
         bitmap->bits = uint16_t(process.screenBits);
@@ -1174,7 +1174,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
             return 0u;
         int width = 0;
         if (count) {
-            const auto *bytes = reinterpret_cast<const char *>(cpu.memory().data() + cpu.arg(1));
+            const auto *bytes = reinterpret_cast<const char *>(cpu.bytes() + cpu.arg(1));
             width = font->raster.measure(text::windows1252ToUtf8(std::string_view(bytes, count)));
         }
         cpu.write32(out, uint32_t(width));
@@ -1226,7 +1226,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const uint32_t count = std::min(uint32_t(requested), capacity);
         if (!cpu.valid(dest, count))
             return 0u;
-        uint8_t *out = cpu.memory().data() + dest;
+        uint8_t *out = cpu.pixels() + dest;
         for (uint32_t i = 0; i < count; i += 2) {
             const uint8_t *pixel = bitmap->pixels.row(int(i / pitch)) + (i % pitch) * 2;
             const uint16_t value = uint16_t((pixel[0] >> 3) << 11 | (pixel[1] >> 2) << 5 | (pixel[2] >> 3));
@@ -1279,7 +1279,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
                 return 0u;
             const auto sourceBitmap = process.object<Bitmap>(sourceDc->bitmap);
             if (sourceBitmap)
-                refreshBitmap(cpu.memory().data(), *sourceBitmap);
+                refreshBitmap(cpu.bytes(), *sourceBitmap);
             const Surface *source = sourceDc->display ? display.get() : sourceBitmap ? &sourceBitmap->pixels : nullptr;
             if (!source)
                 return 0u;
@@ -1383,7 +1383,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         const uint32_t address = cpu.arg(3);
         if (!dc || !address || !cpu.valid(address, count))
             return 0u;
-        const std::string_view label(reinterpret_cast<const char *>(cpu.memory().data() + address), count);
+        const std::string_view label(reinterpret_cast<const char *>(cpu.bytes() + address), count);
         const auto selectedFont = process.object<Font>(dc->font ? dc->font : defaultFont);
         if (!selectedFont)
             return 0u;
@@ -1527,7 +1527,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
                     const int64_t column = sx + (x - left) * sourceWidth / destWidth;
                     if (column < 0 || column >= dib->width)
                         continue;
-                    const auto *src = cpu.memory().data() + bits + row * dib->pitch;
+                    const auto *src = cpu.bytes() + bits + row * dib->pitch;
                     const auto color = pixelColor(*dib, src, uint32_t(column));
                     std::copy(color.begin(), color.end(), dest->row(y) + x * 4);
                 }
@@ -1567,7 +1567,7 @@ addGdiSupport(Win32Process &process, std::function<void(const Surface &)> presen
         for (uint32_t row = 0; row < count; ++row) {
             const int destRow = dib->topDown ? int(first + row) : int(dib->height - first - row - 1);
             uint8_t *dest = bitmap->pixels.row(destRow);
-            const uint8_t *src = cpu.memory().data() + bits + row * dib->pitch;
+            const uint8_t *src = cpu.bytes() + bits + row * dib->pitch;
             for (uint32_t x = 0; x < dib->width; ++x) {
                 const auto color = pixelColor(*dib, src, x);
                 std::copy(color.begin(), color.end(), dest + x * 4);

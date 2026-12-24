@@ -66,10 +66,6 @@ void OpenGl::State::add(const std::string &name, int words, Function function, b
         Context *x = context();
         return x ? function(*x, Arguments(c)) : 0u;
     });
-    // Called many times over each frame, and writing the program's memory
-    // only as the instruction cache is told of (Cpu::setWritesTracked).
-    if (const std::string *native = cpu.nativeName(process.provided(dll, name)))
-        cpu.setWritesTracked(*native);
 }
 
 void OpenGl::State::alias(const std::string &extension, const std::string &core) {

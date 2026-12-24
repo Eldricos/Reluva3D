@@ -576,7 +576,7 @@ void Win32Process::addSystemStandIns() {
         if (!c.valid(c.arg(1), count))
             return 0u;
         if (output)
-            output(std::string(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)), count));
+            output(std::string(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), count));
         if (c.arg(3) && c.valid(c.arg(3), 4))
             c.write32(c.arg(3), count);
         return 1u;

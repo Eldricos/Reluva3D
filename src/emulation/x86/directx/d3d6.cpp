@@ -235,7 +235,7 @@ bool Device::readStrided(Cpu &c, uint32_t fvf, uint32_t data, uint32_t count, st
         for (uint32_t i = 0; i < count; ++i) {
             if (!c.valid(from + stride * i, uint32_t(part.size)))
                 return false;
-            std::memcpy(out.data() + size_t(layout.size) * i + part.at, c.memory().data() + from + stride * i,
+            std::memcpy(out.data() + size_t(layout.size) * i + part.at, c.bytes() + from + stride * i,
                         size_t(part.size));
         }
     }
@@ -331,7 +331,7 @@ uint32_t Device::processVertices(VertexBuffer &to, uint32_t first, uint32_t coun
         return ch(k.a) << 24 | ch(k.r) << 16 | ch(k.g) << 8 | ch(k.b);
     };
     for (uint32_t i = 0; i < count; ++i) {
-        uint8_t *p = s->cpu.memory().data() + to.memory + size_t(out.size) * (first + i);
+        uint8_t *p = s->cpu.pixels() + to.memory + size_t(out.size) * (first + i);
         const ClipVertex on = v[i].w != 0 ? project(v[i]) : v[i];
         const float place[4] = {on.x, on.y, on.z, on.w};
         std::memcpy(p, place, 16);
@@ -365,7 +365,7 @@ std::optional<uint32_t> Device::invokeImmediate(std::string_view m, bool third, 
             const uint32_t bytes = size * c.arg(4);
             if (!c.valid(c.arg(3), bytes))
                 return kDDErrInvalidParams;
-            const uint8_t *from = c.memory().data() + c.arg(3);
+            const uint8_t *from = c.bytes() + c.arg(3);
             b.vertices.assign(from, from + bytes);
         }
         _begun = std::move(b);
@@ -379,7 +379,7 @@ std::optional<uint32_t> Device::invokeImmediate(std::string_view m, bool third, 
     if (m == "Vertex") {
         if (!c.valid(c.arg(1), size))
             return kDDErrInvalidParams;
-        const uint8_t *from = c.memory().data() + c.arg(1);
+        const uint8_t *from = c.bytes() + c.arg(1);
         _begun->vertices.insert(_begun->vertices.end(), from, from + size);
     } else if (m == "Index") {
         _begun->indices.push_back(c.arg(1) & 0xffff);

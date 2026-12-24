@@ -789,8 +789,8 @@ void GameHost::addSystem() {
     provide(k, "PeekConsoleInputA", 4, noInput);
     provide(k, "ReadConsoleInputA", 4, noInput);
     provide(k, "WriteConsoleA", 5, [this](Cpu &c) {
-        say("[console] " + std::string(reinterpret_cast<const char *>(c.memory().data() + c.arg(1)),
-                                       std::min<uint32_t>(c.arg(2), 4096)));
+        say("[console] " +
+            std::string(reinterpret_cast<const char *>(c.bytes() + c.arg(1)), std::min<uint32_t>(c.arg(2), 4096)));
         if (c.arg(3))
             c.write32(c.arg(3), c.arg(2));
         return 1u;

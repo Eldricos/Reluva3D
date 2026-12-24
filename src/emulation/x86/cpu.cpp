@@ -128,12 +128,6 @@ bool Cpu::writeString(uint32_t address, std::string_view text, uint32_t size) {
     return true;
 }
 
-void Cpu::setWritesTracked(const std::string &nativeName) {
-    for (NativeEntry &n : _natives)
-        if (n.name == nativeName)
-            n.writesTracked = true;
-}
-
 void Cpu::noteWrite(uint32_t address, uint32_t size) {
     if (size == 0 || !valid(address, size))
         return;
@@ -198,7 +192,11 @@ bool Cpu::events() {
     bool sliced = false;
     if (_sliceLength && _executed + 1 >= _nextSlice) {
         _nextSlice = _executed + 1 + _sliceLength;
-        if (!_slice(*this))
+        Taking taking(*this);
+        const bool goesOn = _slice(*this);
+        if (taking.end())
+            ++_codeEpoch;
+        if (!goesOn)
             fault(stopMessage);
         _instructionStart = eip;
         sliced = true;
@@ -1269,11 +1267,15 @@ void Cpu::callNative(uint32_t address) {
     if (i >= _natives.size())
         fault("call to an unused native slot");
     ++_natives[i].calls;
-    if (nativeTrace)
-        nativeTrace(*this, _natives[i].name);
-    const uint32_t popBytes = _natives[i].fn(*this);
-    if (!_natives[i].writesTracked)
-        ++_codeEpoch; // it may have written code: blocks check theirs again
+    uint32_t popBytes;
+    {
+        Taking taking(*this);
+        if (nativeTrace)
+            nativeTrace(*this, _natives[i].name);
+        popBytes = _natives[i].fn(*this);
+        if (taking.end())
+            ++_codeEpoch; // it may have written code: blocks check theirs again
+    }
     if (!_abort.empty()) {
         std::string message = std::move(_abort);
         _abort.clear();
@@ -1304,7 +1306,12 @@ void Cpu::leaveTo(uint32_t stackAddress) {
 // traces or watches them.
 void Cpu::runUntil(uint32_t returnAddress) {
     const uint32_t nativeStart = _nativeBase - kNativeStride * kReturnSlots;
-    ++_codeEpoch; // the host may have written memory since the last run
+    // The host may have written memory since the last run; a native calling
+    // back in, only if it took it.
+    if (_depth <= 1)
+        _memoryTaken.store(false, std::memory_order_relaxed);
+    if (_depth <= 1 || _memoryTaken.load(std::memory_order_relaxed))
+        ++_codeEpoch;
     // A thread that yields (a native asked, by Cpu::yield) stops here, with
     // eip where it goes on from: resume() runs it again later.
     while (eip != returnAddress && !_yield) {
@@ -1410,6 +1417,7 @@ Cpu::Context Cpu::saveContext() const {
     c.runs = _runs;
     c.limitAt = _limitAt;
     c.instructionStart = _instructionStart;
+    c.memoryTaken = _memoryTaken.load(std::memory_order_relaxed);
     c.abort = _abort;
     c.yield = _yield;
     c.run.returnAddress = _run.returnAddress;
@@ -1429,6 +1437,9 @@ void Cpu::loadContext(const Context &c) {
     _runs = static_cast<const Run *>(c.runs);
     _limitAt = c.limitAt;
     _instructionStart = c.instructionStart;
+    if (_memoryTaken.load(std::memory_order_relaxed))
+        ++_codeEpoch; // taken by what the thread before was in: this one runs before that ends
+    _memoryTaken.store(c.memoryTaken, std::memory_order_relaxed);
     _abort = c.abort;
     _yield = c.yield;
     _run.returnAddress = c.run.returnAddress;

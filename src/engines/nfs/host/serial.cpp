@@ -148,7 +148,7 @@ public:
                 return true;
             }
             if (r == Result::kOk && n) {
-                _host.logTraffic(false, 0, _target, c.memory().data() + buffer + done, n);
+                _host.logTraffic(false, 0, _target, c.bytes() + buffer + done, n);
                 done += uint32_t(n);
             }
             return done >= size;
@@ -167,15 +167,15 @@ public:
             return true;
         }
         if (size && _host.dropOutgoing()) { // lost on the line
-            _host.logTraffic(true, 0, _target, c.memory().data() + buffer, size, true);
+            _host.logTraffic(true, 0, _target, c.bytes() + buffer, size, true);
             done = size;
             return true;
         }
         while (done < size) {
             size_t n = 0;
-            const Result r = _net.send(_stream, c.memory().data() + buffer + done, size - done, n);
+            const Result r = _net.send(_stream, c.bytes() + buffer + done, size - done, n);
             if (r == Result::kOk) {
-                _host.logTraffic(true, 0, _target, c.memory().data() + buffer + done, n);
+                _host.logTraffic(true, 0, _target, c.bytes() + buffer + done, n);
                 done += uint32_t(n);
                 continue;
             }

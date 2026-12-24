@@ -234,10 +234,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
     }
     if (m == "GetDisplayMode") {
         const uint32_t p = c.arg(1);
-        if (!c.valid(p, 108))
-            return kDDErrInvalidParams;
         const uint32_t size = c.read32(p) == 124 ? 124 : 108;
-        std::memset(c.memory().data() + p + 4, 0, size - 4);
+        if (!c.valid(p, size))
+            return kDDErrInvalidParams;
+        std::memset(c.toWrite(p + 4, size - 4), 0, size - 4);
         c.write32(p, size);
         const int w = s->width ? s->width : s->process.screenWidth;
         const int h = s->height ? s->height : s->process.screenHeight;
@@ -394,15 +394,6 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();
-    // Called every frame, many times over, and writing the process's memory
-    // only through Cpu::write32 or not at all (the draws fill surfaces later,
-    // on the drawing threads), so the instruction cache needn't check its
-    // code after each (Cpu::setWritesTracked).
-    for (const char *m : {"SetRenderState", "SetTextureStageState", "SetTexture", "SetTransform", "MultiplyTransform",
-                          "SetViewport", "SetMaterial", "SetLight", "LightEnable", "BeginScene", "EndScene",
-                          "DrawPrimitive", "DrawIndexedPrimitive", "DrawPrimitiveVB", "DrawIndexedPrimitiveVB"})
-        c.setWritesTracked(i.device7.name + "::" + m);
-    c.setWritesTracked(i.surface7.name + "::IsLost");
     auto text = [&](const std::string &t) {
         const uint32_t a = process.memory().alloc(uint32_t(t.size() + 1));
         c.writeString(a, t, uint32_t(t.size() + 1));

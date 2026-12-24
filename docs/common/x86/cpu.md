@@ -134,21 +134,26 @@ A block keeps its instructions' bytes and is made again when they're not
 what they were. That's checked when it runs, a few 64-bit compares, but
 only if code may have changed since its last check (`Cpu::_codeEpoch`
 moved on): an instruction wrote to a page holding a cached block (pages
-are marked as blocks are made); a native ran that may write memory
-directly; or the interpreter was entered again, as the host may have
-written memory between runs. Natives' writes through `Cpu::write8/16/32`
-and `writeString` are noted as instructions' are, and so are the heap's
-(`Arena` zeroing what it gives out); memcpy, memmove and memset note
-what they write. The natives called most that write only that way, or
-nothing at all, are marked so (`Cpu::setWritesTracked`): those three,
-malloc, free, operator new and delete, `_EH_prolog`, and Direct3D's and
-A3D's per-frame setters and draws (a draw fills its surface later on the
-drawing threads, which never hold code). On Visual Studio's build,
-checking every run takes about a sixth of the game's thread (a profile
-of LEGO Alpha Team). Without the marks, one block run in four checks,
-nearly all after operator new, free and Direct3D's calls; with them
-hardly any do, and the game's thread takes a tenth less time, on GCC's
-build too.
+are marked as blocks are made); a native ran that asked for the memory
+itself, to write (`Cpu::memory`); or the host called in, having done so.
+On Visual Studio's build, checking every run takes about a sixth of the
+game's thread (a profile of LEGO Alpha Team), so natives ask for it only
+to write what isn't known beforehand:
+
+- `Cpu::write8/16/32` and `writeString` note what they write, as the
+  program's instructions do, and so does the heap (`Arena` zeroing what
+  it gives out).
+- `Cpu::toWrite(address, size)` gives the bytes to write to and notes
+  them: memcpy, a file's read, a structure's.
+- `Cpu::bytes` is the memory to read from only.
+- `Cpu::pixels` is the memory to draw into, noted nowhere: a program's
+  surfaces and pictures never hold code, and the drawing threads fill
+  them while the program runs.
+
+Whether `memory()` was asked for is seen for each native by itself, calls
+back into the program within it, and exceptions out of it, included
+(`Cpu::Taking`); `common.unit.jit` rewrites a function every one of those
+ways and calls it at once.
 
 The epoch is a 32-bit count, and blocks and the Jit's links are stamped
 with it: come round again, a stamp from before would pass for current,

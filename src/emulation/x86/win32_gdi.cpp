@@ -372,7 +372,7 @@ void Win32Process::drawnOn(uint32_t dc) {
         windowDrawn(window, pixels.data(), b.width, b.height);
         return;
     }
-    windowDrawn(window, reinterpret_cast<const uint32_t *>(_cpu.memory().data() + b.memory), b.width, b.height);
+    windowDrawn(window, reinterpret_cast<const uint32_t *>(_cpu.bytes() + b.memory), b.width, b.height);
 }
 
 bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int height, const uint32_t *pixels) {
@@ -393,7 +393,7 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
             }
             continue;
         }
-        uint8_t *to = _cpu.memory().data() + b.memory + size_t(row) * size_t(b.pitch) + size_t(left) * 4;
+        uint8_t *to = _cpu.pixels() + b.memory + size_t(row) * size_t(b.pitch) + size_t(left) * 4;
         std::memcpy(to, pixels + size_t(row - y) * size_t(width) + size_t(left - x), size_t(right - left) * 4);
     }
     drawnOn(dc);
@@ -590,7 +590,7 @@ void Win32Process::addGdiStandIns() {
                     std::min(clip[3], area.bottom)};
         }
         std::string chars(count, '\0');
-        std::memcpy(chars.data(), c.memory().data() + text, count);
+        std::memcpy(chars.data(), c.bytes() + text, count);
         Surface glyphs;
         glyphs.create(std::max(1, int(count) * font::kAdvance * scale), font::kLineHeight * scale,
                       PixelFormat::kRGBA32);

@@ -260,7 +260,7 @@ uint32_t Surface::pixel(int x, int y) const {
         if (!s->cpu.valid(block, d.format.rowBytes(4)))
             return 0;
         uint32_t decoded[16];
-        decodeBlock(d.format.fourCC, s->cpu.memory().data() + block, decoded);
+        decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
         return decoded[size_t(y % 4 * 4 + x % 4)];
     }
     const uint32_t at = d.memory + uint32_t(y * d.pitch) + uint32_t(x) * d.format.bytes();
@@ -313,7 +313,7 @@ std::vector<uint32_t> Surface::pixels() const {
             const uint32_t block = d.memory + d.format.offset(bx, by, d.pitch);
             uint32_t decoded[16]{};
             if (s->cpu.valid(block, d.format.rowBytes(4)))
-                decodeBlock(d.format.fourCC, s->cpu.memory().data() + block, decoded);
+                decodeBlock(d.format.fourCC, s->cpu.bytes() + block, decoded);
             for (int y = by; y < std::min(by + 4, d.height); ++y)
                 for (int x = bx; x < std::min(bx + 4, d.width); ++x)
                     all[size_t(y) * width + size_t(x)] = decoded[size_t((y - by) * 4 + x - bx)];
@@ -354,7 +354,9 @@ bool isDesc2(Cpu &c, uint32_t p) {
 
 void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
     const uint32_t size = isDesc2(c, p) ? 124 : 108;
-    std::memset(c.memory().data() + p + 4, 0, size - 4);
+    if (!c.valid(p, size))
+        return;
+    std::memset(c.toWrite(p + 4, size - 4), 0, size - 4);
     c.write32(p, size);
     // A compressed surface has its size there instead of its pitch.
     const bool compressed = s.d.format.compressed();
@@ -707,7 +709,7 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         const int height = std::min({from.height(), d.height - to.top, src.d.height - from.top});
         if (width <= 0 || height <= 0 || from.left < 0 || from.top < 0 || to.left < 0 || to.top < 0)
             return;
-        uint8_t *mem = s->cpu.memory().data();
+        uint8_t *mem = s->cpu.pixels();
         for (int y = 0; y < height; y += 4)
             std::memmove(mem + d.memory + d.format.offset(to.left, to.top + y, d.pitch),
                          mem + src.d.memory + d.format.offset(from.left, from.top + y, src.d.pitch),
@@ -719,7 +721,7 @@ void Surface::copy(const Surface &src, Rect from, Rect to, bool keyed, uint32_t 
         return;
     const bool same = src.d.format == d.format && !keyed && from.width() == to.width() &&
                       from.height() == to.height() && !(d.format.flags & kPfPaletteIndexed8 && src.palette != palette);
-    uint8_t *mem = s->cpu.memory().data();
+    uint8_t *mem = s->cpu.pixels();
     const uint32_t bytes = d.format.bytes();
     // Clipped to both surfaces, keeping the scale.
     const double sx = double(from.width()) / to.width();
@@ -898,7 +900,7 @@ bool Surface::bltLate(Surface *src, uint32_t srcRect, const Rect &to, uint32_t f
     const int y0 = std::max({to.top, 0, -dy});
     const int y1 = std::min({to.bottom, d.height, src->d.height - dy});
     if (x0 < x1 && y0 < y1) {
-        uint8_t *mem = s->cpu.memory().data();
+        uint8_t *mem = s->cpu.pixels();
         uint8_t *dst = mem + d.memory;
         const uint8_t *from0 = mem + src->d.memory;
         const int pitch = d.pitch;
@@ -1222,7 +1224,7 @@ void DirectX::State::presentShown() {
         const uint32_t at = p->d.memory + uint32_t((y0 + y) * p->d.pitch) + uint32_t(x0 + from) * bytes;
         if (!cpu.valid(at, uint32_t(to - from) * bytes))
             continue;
-        convert.row(cpu.memory().data() + at, to - from, frame.pixels.data() + size_t(y) * size_t(w) + size_t(from));
+        convert.row(cpu.bytes() + at, to - from, frame.pixels.data() + size_t(y) * size_t(w) + size_t(from));
     }
     // The scene drawn into this buffer, if one was kept: shown through
     // where the buffer still has the colour it was covered with.

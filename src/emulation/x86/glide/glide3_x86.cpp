@@ -22,7 +22,7 @@ const uint8_t *Glide3Dll::vertex(uint32_t address) const {
     const uint32_t first = address + uint32_t(lo);
     if (!guest(first, uint32_t(hi - lo)))
         return nullptr;
-    return _cpu.memory().data() + address;
+    return _cpu.bytes() + address;
 }
 
 Glide3TexInfo Glide3Dll::texInfo(uint32_t address) const {
@@ -488,9 +488,7 @@ void Glide3Dll::addAll() {
         const uint32_t stride = c.arg(5);
         if (!height || !guest(c.arg(6), stride * (height - 1) + width * 2))
             return 0u;
-        return c2.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.memory().data() + c.arg(6))
-                   ? 1u
-                   : 0u;
+        return c2.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.pixels() + c.arg(6)) ? 1u : 0u;
     });
     add("grLfbWriteColorFormat", 4, [&c2](Cpu &c) {
         c2.lfbWriteColorFormat(int(c.arg(0)));

@@ -290,7 +290,7 @@ std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int inde
             return kDDErrInvalidParams;
         const uint32_t stride = uint32_t(VertexLayout(from->fvf).size);
         return device->processVertices(*this, c.arg(2), vertices, from->fvf,
-                                       c.memory().data() + from->memory + c.arg(5) * stride, stride, c.arg(1));
+                                       c.bytes() + from->memory + c.arg(5) * stride, stride, c.arg(1));
     }
     if (m == "GetVertexBufferDesc") {
         const uint32_t p = c.arg(1);

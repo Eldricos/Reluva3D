@@ -525,9 +525,7 @@ void Glide2Dll::addAll() {
         const uint32_t stride = c.arg(5);
         if (!height || !guest(c.arg(6), stride * (height - 1) + width * 2))
             return 0u;
-        return g.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.memory().data() + c.arg(6))
-                   ? 1u
-                   : 0u;
+        return g.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.pixels() + c.arg(6)) ? 1u : 0u;
     });
     add("grLfbWriteColorFormat", 4, [&g](Cpu &c) {
         g.lfbWriteColorFormat(int(c.arg(0)));

@@ -20,6 +20,7 @@
 #include <cstdio>
 #include <cstring>
 #include <random>
+#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -526,6 +527,69 @@ static void testCodeEpochRenewal(bool jit) {
     CHECK(most <= 41); // renewed each time it got there
 }
 
+// Code that a native function rewrites, each way it can: through memory()
+// or toWrite(); at its start, or in a call back into the program from
+// another native; and left by an exception. The new code runs at once, in
+// the block that called the native too.
+static void testNativesWritingCode(bool jit) {
+    x86::Cpu cpu(16u << 20);
+    cpu.jitOn = jit;
+    cpu.setStack(0x100000);
+    const uint32_t function = 0x3000; // mov eax, n; ret
+    uint8_t next = 0;
+    enum class Way { kMemory, kToWrite, kNested, kThrows } way = Way::kMemory;
+    const auto write = [&](uint8_t *code) {
+        const uint8_t bytes[] = {0xb8, ++next, 0, 0, 0, 0xc3};
+        std::copy(std::begin(bytes), std::end(bytes), code);
+    };
+    const uint32_t rewrite = cpu.addNative("rewrite", [&](x86::Cpu &c) {
+        write(way == Way::kToWrite ? c.toWrite(function, 6) : c.memory().data() + function);
+        if (way == Way::kThrows)
+            throw std::runtime_error("left");
+        return 0u;
+    });
+    const uint32_t around = cpu.addNative("around", [&](x86::Cpu &c) {
+        uint32_t ignored = 0;
+        CHECK(!c.call(rewrite, {}, ignored));
+        return 0u;
+    });
+    // call [0x3100]; call 0x3000; ret
+    const uint8_t caller[] = {0xff, 0x15, 0, 0x31, 0, 0, 0xe8, 0xf5, 0x0f, 0, 0, 0xc3};
+    std::copy(std::begin(caller), std::end(caller), cpu.memory().begin() + 0x2000);
+    write(cpu.memory().data() + function);
+    bool right = true;
+    for (int i = 0; i < 200; ++i) {
+        way = Way(i / 7 % 4);
+        cpu.write32(0x3100, way == Way::kNested ? around : rewrite);
+        uint32_t result = 0;
+        if (way == Way::kThrows) {
+            try {
+                static_cast<void>(cpu.call(0x2000, {}, result));
+                right = false;
+            } catch (const std::runtime_error &) {}
+            right = right && !cpu.call(function, {}, result) && result == next;
+        } else {
+            right = right && !cpu.call(0x2000, {}, result) && result == next;
+        }
+    }
+    CHECK(right);
+    // One that only reads has no block checked again.
+    const uint32_t reads = cpu.addNative("reads", [&](x86::Cpu &c) {
+        c.reg[x86::Cpu::EAX] = c.bytes()[function + 1];
+        return 0u;
+    });
+    cpu.write32(0x3100, reads);
+    uint32_t result = 0;
+    CHECK(!cpu.call(0x2000, {}, result) && result == next);
+    // jmp to itself by way of the native: 1000 calls of it in one run.
+    // mov ecx, 1000; push ecx; call [0x3100]; pop ecx; dec ecx; jnz -11; ret
+    const uint8_t loop[] = {0xb9, 0xe8, 3, 0, 0, 0x51, 0xff, 0x15, 0, 0x31, 0, 0, 0x59, 0x49, 0x75, 0xf5, 0xc3};
+    std::copy(std::begin(loop), std::end(loop), cpu.memory().begin() + 0x2100);
+    CHECK(!cpu.call(0x2100, {}, result));
+    const uint32_t before = cpu.codeEpoch();
+    CHECK(!cpu.call(0x2100, {}, result) && cpu.codeEpoch() - before < 10);
+}
+
 static const test::Suite kSuite(
     "common.unit.jit",
     {
@@ -539,6 +603,9 @@ static const test::Suite kSuite(
              testTransferTrace(false);
          }},
         {"cache and interpreter agree", [](const std::filesystem::path &) { testX86CacheAgreement(); }},
+        {"natives writing code, cached and native",
+         [](const std::filesystem::path &) { testNativesWritingCode(true); }},
+        {"natives writing code, cached", [](const std::filesystem::path &) { testNativesWritingCode(false); }},
         {"code epoch renewed, cached and native", [](const std::filesystem::path &) { testCodeEpochRenewal(true); }},
         {"code epoch renewed, cached", [](const std::filesystem::path &) { testCodeEpochRenewal(false); }},
     });

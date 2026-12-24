@@ -82,7 +82,7 @@ Error GrannyDll::decompress(uint32_t format, const std::vector<uint8_t> &in, uin
     if (!e && !(ok & 0xff))
         e = Error::fail("GrannyDecompressData failed");
     if (!e)
-        std::memcpy(out.data(), _cpu->memory().data() + dst, out.size());
+        std::memcpy(out.data(), _cpu->bytes() + dst, out.size());
     mem.free(src);
     mem.free(dst);
     return e;

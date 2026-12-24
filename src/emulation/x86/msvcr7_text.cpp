@@ -202,15 +202,18 @@ void Crt7::addText() {
     });
     provideCdecl("_strrev", [this](Cpu &cpu) {
         const size_t n = s->length(cpu.arg(0));
-        std::reverse(s->ptr(cpu.arg(0)), s->ptr(cpu.arg(0)) + n);
+        char *text = s->writing(cpu.arg(0), n);
+        std::reverse(text, text + n);
         return cpu.arg(0);
     });
     provideCdecl("_strset", [this](Cpu &cpu) {
-        std::memset(s->ptr(cpu.arg(0)), int(cpu.arg(1) & 0xff), s->length(cpu.arg(0)));
+        const size_t n = s->length(cpu.arg(0));
+        std::memset(s->writing(cpu.arg(0), n), int(cpu.arg(1) & 0xff), n);
         return cpu.arg(0);
     });
     provideCdecl("_strnset", [this](Cpu &cpu) {
-        std::memset(s->ptr(cpu.arg(0)), int(cpu.arg(1) & 0xff), std::min<size_t>(s->length(cpu.arg(0)), cpu.arg(2)));
+        const size_t n = std::min<size_t>(s->length(cpu.arg(0)), cpu.arg(2));
+        std::memset(s->writing(cpu.arg(0), n), int(cpu.arg(1) & 0xff), n);
         return cpu.arg(0);
     });
     provideCdecl("_memicmp", [](Cpu &cpu) {

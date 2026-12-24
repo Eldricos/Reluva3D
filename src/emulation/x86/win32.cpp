@@ -128,8 +128,7 @@ uint32_t Arena::alloc(uint32_t size, uint32_t align) {
         if (aligned - start + size < length)
             addFree(aligned + size, length - (aligned - start) - size);
         _used[aligned] = size;
-        std::memset(_cpu.memory().data() + aligned, 0, size);
-        _cpu.noteWrite(aligned, size);
+        std::memset(_cpu.toWrite(aligned, size), 0, size);
         return aligned;
     }
     return 0;
@@ -151,8 +150,7 @@ bool Arena::claim(uint32_t address, uint32_t size) {
     if (address + size < start + length)
         addFree(address + size, start + length - address - size);
     _used[address] = size;
-    std::memset(_cpu.memory().data() + address, 0, size);
-    _cpu.noteWrite(address, size);
+    std::memset(_cpu.toWrite(address, size), 0, size);
     return true;
 }
 
@@ -692,7 +690,7 @@ void Win32Process::addStandIns() {
         const uint32_t p = _arena->alloc(size);
         if (!p)
             return 0u;
-        std::memmove(c.memory().data() + p, c.memory().data() + old, oldSize);
+        std::memmove(c.toWrite(p, oldSize), c.bytes() + old, oldSize);
         _arena->free(old);
         return p;
     });
@@ -728,7 +726,7 @@ void Win32Process::addStandIns() {
         }
         const uint32_t replacement = _arena->alloc(size);
         if (replacement) {
-            std::memcpy(c.memory().data() + replacement, c.memory().data() + address, oldSize);
+            std::memcpy(c.toWrite(replacement, oldSize), c.bytes() + address, oldSize);
             _arena->free(address);
         }
         return replacement;
@@ -1036,9 +1034,9 @@ void Win32Process::addStandIns() {
         if (!c.valid(buffer, size))
             return 0u;
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2)
-            say(std::string(reinterpret_cast<const char *>(c.memory().data() + buffer), size));
+            say(std::string(reinterpret_cast<const char *>(c.bytes() + buffer), size));
         else if (OpenFile *f = file(handle))
-            if (std::fwrite(c.memory().data() + buffer, 1, size, f->file) != size)
+            if (std::fwrite(c.bytes() + buffer, 1, size, f->file) != size)
                 return 0u;
         if (written)
             c.write32(written, size);

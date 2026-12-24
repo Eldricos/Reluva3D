@@ -88,7 +88,7 @@ void appendPixels(std::vector<uint32_t> &words, Cpu &cpu, const PixelStore &stor
     words.resize(header + 1 + (size + 3) / 4);
     words[header] = uint32_t(size);
     auto *to = reinterpret_cast<uint8_t *>(&words[header + 1]);
-    const uint8_t *memory = cpu.memory().data();
+    const uint8_t *memory = cpu.bytes();
     const uint32_t each = elementBytes(p.layout, type);
     for (int y = 0; y < height; ++y, to += p.layout.rowBytes) {
         const uint8_t *from = memory + p.start + size_t(y) * p.stride;
@@ -120,7 +120,7 @@ void storePixels(Cpu &cpu, const PixelStore &store, uint32_t format, uint32_t ty
     const uint32_t reach = p.stride * uint32_t(height - 1) + p.layout.rowBytes;
     if (!cpu.valid(p.start, reach))
         return;
-    uint8_t *memory = cpu.memory().data();
+    uint8_t *memory = cpu.pixels();
     const uint8_t *from = pixels.data();
     const uint32_t each = elementBytes(p.layout, type);
     for (int y = 0; y < height; ++y, from += p.layout.rowBytes) {

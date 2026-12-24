@@ -143,7 +143,7 @@ std::optional<uint32_t> verticesOf(uint32_t primitive, uint32_t count) {
 // A copy with no conversion, in whole blocks if the format has them.
 void copySame(const Surface &from, const Rect &r, Surface &to, int x, int y) {
     const PixelFormat &f = from.d.format;
-    uint8_t *mem = from.s->cpu.memory().data();
+    uint8_t *mem = from.s->cpu.pixels();
     for (int row = 0; row < f.rows(r.height()); ++row)
         std::memmove(mem + to.d.memory + f.offset(x, y, to.d.pitch) + uint32_t(row * to.d.pitch),
                      mem + from.d.memory + f.offset(r.left, r.top, from.d.pitch) + uint32_t(row * from.d.pitch),
@@ -1198,7 +1198,7 @@ const uint8_t *Device8::vertexPart(const Source &from, uint32_t first, uint32_t 
     if (!from.memory || start + bytes > std::numeric_limits<uint32_t>::max() ||
         !s->cpu.valid(uint32_t(start), uint32_t(bytes)))
         return nullptr;
-    return s->cpu.memory().data() + start;
+    return s->cpu.bytes() + start;
 }
 
 uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
@@ -1504,30 +1504,6 @@ void DirectX::provideDirect3D8() {
     for (ComInterface *f :
          {&i.direct3d8, &i.device8, &i.surface8, &i.texture8, &i.cubeTexture8, &i.vertexBuffer8, &i.indexBuffer8})
         s->com.define(*f);
-    // As the constructor has Direct3D 7's: these write the process's memory
-    // only through Cpu::write32, or not at all.
-    for (const char *m : {"SetRenderState",
-                          "SetTextureStageState",
-                          "SetTexture",
-                          "SetTransform",
-                          "MultiplyTransform",
-                          "SetViewport",
-                          "SetMaterial",
-                          "SetLight",
-                          "LightEnable",
-                          "SetVertexShader",
-                          "SetVertexShaderConstant",
-                          "SetPixelShader",
-                          "SetPixelShaderConstant",
-                          "SetStreamSource",
-                          "SetIndices",
-                          "BeginScene",
-                          "EndScene",
-                          "DrawPrimitive",
-                          "DrawIndexedPrimitive",
-                          "DrawPrimitiveUP",
-                          "DrawIndexedPrimitiveUP"})
-        s->cpu.setWritesTracked(i.device8.name + "::" + m);
     // Direct3DCreate8(SDK version): any version, DirectX 8.0's or 8.1's.
     s->process.provideStdcall("D3D8.dll", "Direct3DCreate8", 1, [s](Cpu &) {
         auto d3d = std::make_shared<dx::Direct3D8>();

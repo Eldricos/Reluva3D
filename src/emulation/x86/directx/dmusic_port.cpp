@@ -135,7 +135,7 @@ std::optional<uint32_t> MusicBuffer::invoke(const ComInterface &iface, int index
         const uint32_t length = c.arg(4);
         if (!length || !c.valid(c.arg(5), length))
             return kEPointer;
-        const uint8_t *from = c.memory().data() + c.arg(5);
+        const uint8_t *from = c.bytes() + c.arg(5);
         const uint32_t result = pack(wide(1), c.arg(3), std::vector<uint8_t>(from, from + length));
         if (result == kSOk)
             c.write32(bytes + used - paddedSize(length) + 16, 0);
