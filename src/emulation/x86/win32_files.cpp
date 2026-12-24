@@ -15,6 +15,7 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -26,6 +27,7 @@ namespace reluva::x86 {
 
 namespace {
 
+constexpr uint32_t kMaxPath = 260;
 constexpr uint32_t kInvalidHandle = 0xffffffffu;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorPathNotFound = 3;
@@ -746,7 +748,11 @@ void Win32Process::addDriveStandIns() {
         // The writable copies first, then the drive's, each name once.
         std::vector<stdfs::path> dirs;
         const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
+        // Not hostPath(.., false), which is the copy once the folder has one.
+        stdfs::path own;
+        for (const Drive &d : _drives)
+            if (d.letter == full[0])
+                own = resolve(d.root, parts(folder + "\\"));
         for (const stdfs::path &d : {copy, own})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
@@ -990,21 +996,23 @@ void Win32Process::addDriveStandIns() {
         if (c.arg(4))
             c.write32(c.arg(4), 255);
         if (c.arg(5))
-            c.write32(c.arg(5), d->type == 5 ? 0x4 : 0x6); // case preserving, Unicode on disk
+            c.write32(c.arg(5), d->type != 5 ? 0x6 : d->unicodeNames ? 0x4 : 0); // case preserving, Unicode on disk
         if (c.arg(6))
             c.writeString(c.arg(6), d->type == 5 ? "CDFS" : "FAT32", c.arg(7));
         return 1u;
     });
     // GetDiskFreeSpaceA(root, sectorsPerCluster*, bytesPerSector*, free*, total*): a
-    // gigabyte free of two (what a program of the time could count).
+    // gigabyte free of two (what a program of the time could count); a
+    // CD-ROM is a full one of 640 MB, in its 2048-byte sectors.
     stdcall(k, "GetDiskFreeSpaceA", 5, [rootDrive](Cpu &c) {
         const Drive *d = rootDrive(c, c.arg(0));
         if (!d)
             return 0u;
-        const uint32_t values[] = {8, 512, d->type == 5 ? 0u : 0x40000u, 0x80000};
+        const std::array<uint32_t, 4> values = d->type == 5 ? std::array<uint32_t, 4>{1, 2048, 0, 0x50000}
+                                                            : std::array<uint32_t, 4>{8, 512, 0x40000, 0x80000};
         for (int i = 0; i < 4; ++i)
             if (c.arg(i + 1))
-                c.write32(c.arg(i + 1), values[i]);
+                c.write32(c.arg(i + 1), values[size_t(i)]);
         return 1u;
     });
 
@@ -1290,6 +1298,49 @@ void Win32Process::addFileStandIns() {
         }
         return 1u;
     });
+    // GetTempFileNameA(folder, prefix, number, name): folder\preNNNN.TMP,
+    // the number in hexadecimal. For 0, the first that isn't there, from
+    // the clock's on, and its file is made.
+    stdcall(k, "GetTempFileNameA", 4, [this](Cpu &c) {
+        std::string start = c.string(c.arg(0));
+        if (!start.empty() && start.back() != '\\')
+            start += '\\';
+        start += c.string(c.arg(1)).substr(0, 3);
+        const uint32_t name = c.arg(3);
+        if (!c.valid(name, kMaxPath) || start.size() + 9 > kMaxPath) // "FFFF.TMP" and the terminator
+            return 0u;
+        const auto write = [&](uint32_t number) {
+            char tail[16];
+            std::snprintf(tail, sizeof tail, "%X.TMP", number);
+            c.writeString(name, start + tail, kMaxPath);
+        };
+        const uint32_t given = c.arg(2) & 0xffff;
+        if (given) {
+            write(given);
+            return given;
+        }
+        const auto run = [&](const char *function, const std::vector<uint32_t> &args) {
+            uint32_t result = 0;
+            if (Error error = c.call(provided("KERNEL32.dll", function), args, result))
+                c.abort(error.message);
+            return result;
+        };
+        const uint32_t clock = milliseconds ? milliseconds() : 0;
+        for (uint32_t tries = 0; tries < 0xffff; ++tries) {
+            const uint32_t number = (clock + tries) % 0xffff + 1;
+            write(number);
+            if (run("GetFileAttributesA", {name}) != 0xffffffffu)
+                continue;
+            const uint32_t file = run("CreateFileA", {name, 0x40000000u, 0, 0, 1, 0, 0}); // GENERIC_WRITE, CREATE_NEW
+            if (file == 0xffffffffu)
+                return 0u;
+            run("CloseHandle", {file});
+            return number;
+        }
+        return 0u;
+    });
+    // SetFileTime(file, created*, read*, written*): taken, not kept.
+    stdcall(k, "SetFileTime", 4, [](Cpu &) { return 1u; });
     // MoveFileA(from, to): fails if `from` isn't there or `to` is. A file
     // where writes go is renamed; one only where they don't (the game's
     // own) is copied, as it can't be taken away.

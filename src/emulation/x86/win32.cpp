@@ -595,11 +595,12 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     return Error::success();
 }
 
-Error Win32Process::attach(const Module &m) {
+Error Win32Process::attach(const Module &m, LoadedBy by) {
     if (!m.entry)
         return Error::success();
     uint32_t result = 0;
-    if (Error e = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, 0}, result); e)
+    const uint32_t reserved = by == LoadedBy::kImports ? 1 : 0;
+    if (Error e = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, reserved}, result); e)
         return Error::fail(m.name + "'s start-up failed: " + e.message);
     if (!result)
         return Error::fail(m.name + "'s start-up refused to load");
@@ -810,6 +811,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "VirtualQueryEx", 4, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(1), c.arg(2), c.arg(3)); });
     // Every page stays in memory anyway.
     stdcall(k, "VirtualLock", 2, [](Cpu &) { return 1u; });
+    stdcall(k, "VirtualUnlock", 2, [](Cpu &) { return 1u; });
     // Page protection isn't kept (every page is readable and writable).
     stdcall(k, "VirtualProtect", 4, [](Cpu &c) {
         if (c.arg(3))
@@ -1014,6 +1016,9 @@ void Win32Process::addStandIns() {
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
+    addRegionStandIns();
+    addDesktopStandIns();
+    addVersionStandIns();
     addMidiStandIns();
     addMmioStandIns();
 

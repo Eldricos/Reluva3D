@@ -1061,12 +1061,10 @@ void Win32Process::addUserStandIns() {
         return paintOnShow ? sendMessage(c.arg(0), kWmSetText, 0, c.arg(1))
                            : callDialogStandIn(c, setWindowText, {c.arg(0), c.arg(1)});
     });
-    stdcall(u, "EnumChildWindows", 3, [this](Cpu &c) {
-        const uint32_t root = c.arg(0);
-        const uint32_t callback = c.arg(1);
-        const uint32_t data = c.arg(2);
+    // Whether every window was listed: false if the callback stopped it, or there's no such parent.
+    const auto enumerate = [this](Cpu &c, uint32_t root, uint32_t callback, uint32_t data) {
         if (!callback || (root && root != kDesktopWindow && !window(root)))
-            return 0u;
+            return false;
         std::vector<uint32_t> children;
         for (const auto &[handle, win] : _windows) {
             if (!root || root == kDesktopWindow) {
@@ -1089,13 +1087,19 @@ void Win32Process::addUserStandIns() {
             uint32_t more = 0;
             if (Error error = c.call(callback, {handle, data}, more)) {
                 c.abort(error.message);
-                return 0u;
+                return false;
             }
             if (!more)
-                break;
+                return false;
         }
+        return true;
+    };
+    // EnumChildWindows(parent, callback, data): what it returns isn't for use.
+    stdcall(u, "EnumChildWindows", 3, [enumerate](Cpu &c) {
+        enumerate(c, c.arg(0), c.arg(1), c.arg(2));
         return 1u;
     });
+    stdcall(u, "EnumWindows", 2, [enumerate](Cpu &c) { return enumerate(c, 0, c.arg(0), c.arg(1)) ? 1u : 0u; });
     const auto windowLong = [this](uint32_t handle, int32_t index) -> uint32_t * {
         const auto found = _windows.find(handle);
         if (found == _windows.end())
@@ -1369,6 +1373,20 @@ void Win32Process::addUserStandIns() {
             }
         }
         return region != paints->end() ? 1u : 0u;
+    });
+    // GetUpdateRgn(window, region, erase): the region made what's to be
+    // painted, a rectangle; NULLREGION (1) or SIMPLEREGION (2). No
+    // background is erased, whatever `erase` says.
+    stdcall(u, "GetUpdateRgn", 3, [this, paints](Cpu &c) {
+        const auto region = _regions.find(c.arg(1));
+        if (!window(c.arg(0)) || region == _regions.end())
+            return 0u;
+        region->second.clear();
+        const auto paint = paints->find(c.arg(0));
+        if (paint == paints->end())
+            return 1u;
+        region->second.push_back(paint->second.bounds);
+        return 2u;
     });
     stdcall(u, "InvalidateRect", 3, [this, paints](Cpu &c) {
         const uint32_t hwnd = c.arg(0);
@@ -1966,6 +1984,8 @@ void Win32Process::addUserStandIns() {
         }
         return 0u;
     });
+    stdcall(u, "DestroyAcceleratorTable", 1,
+            [this](Cpu &c) { return object<Accelerators>(c.arg(0)) && closeHandle(c.arg(0)) ? 1u : 0u; });
     stdcall(u, "TranslateAcceleratorA", 3, [this](Cpu &c) {
         const auto table = object<Accelerators>(c.arg(1));
         const uint32_t message = c.arg(2);

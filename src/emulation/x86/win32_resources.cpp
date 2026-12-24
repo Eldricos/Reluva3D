@@ -52,7 +52,7 @@ struct ResourceSection {
 
 } // namespace
 
-uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, uint32_t name) const {
+uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, uint32_t name, uint32_t language) const {
     const uint32_t rva = module.image.resourceRva;
     const uint32_t size = module.image.resourceSize;
     if (!rva || rva > module.size || size > module.size - rva)
@@ -68,9 +68,16 @@ uint32_t Win32Process::findModuleResource(const Module &module, uint32_t type, u
     if (!(nameDirectory & kDirectoryFlag))
         return 0;
     const uint32_t languageDirectory = nameDirectory & ~kDirectoryFlag;
-    uint32_t leaf = resources.find(languageDirectory, 0x0409, "");
-    if (!leaf)
-        leaf = resources.find(languageDirectory, 0, "", true);
+    uint32_t leaf = 0;
+    if (language) {
+        for (const uint32_t id : {language, language & 0x3ffu, 0u}) // the low 10 bits: the primary language
+            if (!leaf)
+                leaf = resources.find(languageDirectory, id, "");
+    } else {
+        leaf = resources.find(languageDirectory, 0x0409, "");
+        if (!leaf)
+            leaf = resources.find(languageDirectory, 0, "", true);
+    }
     if (!leaf || !resources.contains(leaf, kResourceHeaderSize))
         return 0;
     return resources.base + leaf;
@@ -97,6 +104,14 @@ void Win32Process::addResourceStandIns() {
     stdcall("KERNEL32.dll", "FindResourceA", 3, [this, resourceModule](Cpu &c) {
         const Module *module = resourceModule(c.arg(0));
         const uint32_t resource = module ? findModuleResource(*module, c.arg(2), c.arg(1)) : 0u;
+        if (!resource)
+            _lastError = 1814; // ERROR_RESOURCE_NAME_NOT_FOUND
+        return resource;
+    });
+    // FindResourceExA(module, type, name, language)
+    stdcall("KERNEL32.dll", "FindResourceExA", 4, [this, resourceModule](Cpu &c) {
+        const Module *module = resourceModule(c.arg(0));
+        const uint32_t resource = module ? findModuleResource(*module, c.arg(1), c.arg(2), c.arg(3) & 0xffff) : 0u;
         if (!resource)
             _lastError = 1814; // ERROR_RESOURCE_NAME_NOT_FOUND
         return resource;

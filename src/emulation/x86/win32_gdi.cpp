@@ -533,6 +533,50 @@ void Win32Process::addGdiStandIns() {
     };
     stdcall(g, "GetTextExtentPoint32A", 4, extent);
     stdcall(g, "GetTextExtentPointA", 4, extent);
+    // GetTextExtentExPointA(dc, text, count, room, int* fit, int* ends,
+    // SIZE*): how many characters fit in `room`, and where each of those
+    // ends; the size is the whole text's.
+    stdcall(g, "GetTextExtentExPointA", 7, [this, fontScale](Cpu &c) {
+        const uint32_t advance = uint32_t(font::kAdvance * fontScale(deviceContext(c.arg(0))));
+        const uint32_t lineHeight = uint32_t(font::kLineHeight * fontScale(deviceContext(c.arg(0))));
+        const uint32_t count = c.arg(2);
+        if (!c.valid(c.arg(6), 8) || !c.valid(c.arg(1), count))
+            return 0u;
+        // Without somewhere to say how many fit, the room isn't looked at.
+        const uint32_t room = uint32_t(std::max(int32_t(c.arg(3)), 0));
+        const uint32_t fit = c.arg(4) ? std::min(count, room / advance) : count;
+        if (c.arg(5) && !c.valid(c.arg(5), fit * 4))
+            return 0u;
+        for (uint32_t i = 0; c.arg(5) && i < fit; ++i)
+            c.write32(c.arg(5) + i * 4, (i + 1) * advance);
+        if (c.arg(4))
+            c.write32(c.arg(4), fit);
+        c.write32(c.arg(6), count * advance);
+        c.write32(c.arg(6) + 4, lineHeight);
+        return 1u;
+    });
+    // GetCurrentObject(dc, type): what's selected, the stock objects a new
+    // context has where nothing is.
+    stdcall(g, "GetCurrentObject", 2, [this](Cpu &c) {
+        constexpr uint32_t kWhiteBrush = 0x28000;
+        constexpr uint32_t kSystemFont = 0x2800d;
+        constexpr uint32_t kDefaultPalette = 0x2800f;
+        const DeviceContext &dc = deviceContext(c.arg(0));
+        switch (c.arg(1)) {
+        case 1: // OBJ_PEN
+            return dc.pen ? dc.pen : kBlackPen;
+        case 2: // OBJ_BRUSH
+            return dc.brush ? dc.brush : kWhiteBrush;
+        case 5: // OBJ_PAL
+            return dc.palette ? dc.palette : kDefaultPalette;
+        case 6: // OBJ_FONT
+            return dc.font ? dc.font : kSystemFont;
+        case 7: // OBJ_BITMAP
+            return dc.bitmap;
+        default:
+            return 0u;
+        }
+    });
     // Text at (x, y) on a device context, within `clip` (left, top, right,
     // bottom): with the opaque background mode, on the background colour.
     auto drawText = [this, fontScale](Cpu &c, DeviceContext &dc, int x0, int y0, uint32_t text, uint32_t count,
@@ -1015,30 +1059,6 @@ void Win32Process::addGdiStandIns() {
         dc.originX = int32_t(c.arg(1));
         dc.originY = int32_t(c.arg(2));
         return 1u;
-    });
-
-    // Regions are rectangles only (CreateRectRgn's). A context's clipping
-    // rectangle bounds FillRect and PatBlt; blits and text aren't clipped
-    // by it yet.
-    stdcall(g, "CreateRectRgn", 4, [this](Cpu &c) {
-        const uint32_t handle = _nextGdiObject++;
-        _regions[handle] = {int32_t(c.arg(0)), int32_t(c.arg(1)), int32_t(c.arg(2)), int32_t(c.arg(3))};
-        return handle;
-    });
-    // SelectClipRgn(dc, region): a copy of the region becomes the
-    // context's clipping rectangle (none for 0); NULLREGION (1) if it's
-    // empty, else SIMPLEREGION (2); ERROR (0) for what isn't a region.
-    stdcall(g, "SelectClipRgn", 2, [this](Cpu &c) {
-        DeviceContext &dc = deviceContext(c.arg(0));
-        if (!c.arg(1)) {
-            dc.clip.reset();
-            return 2u;
-        }
-        const auto it = _regions.find(c.arg(1));
-        if (it == _regions.end())
-            return 0u;
-        dc.clip = it->second;
-        return it->second[0] >= it->second[2] || it->second[1] >= it->second[3] ? 1u : 2u;
     });
 
     // PatBlt(dc, x, y, width, height, rop) with the context's brush:

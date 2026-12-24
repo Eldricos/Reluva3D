@@ -22,6 +22,8 @@ namespace {
 constexpr const char *kDll = "MSVCRT.dll";
 constexpr uint32_t kFileSize = 32; // sizeof(FILE)
 constexpr uint32_t kErrnoNoEntry = 2;
+constexpr uint32_t kErrnoRange = 34;
+constexpr uint32_t kErrnoIllegalSequence = 42;
 
 // The C runtime's own state, shared by its functions.
 struct State {
@@ -64,6 +66,24 @@ struct State {
 
     bool isStd(uint32_t file) const { return file >= iob && file < iob + 3 * kFileSize; }
 };
+
+// A full path with its "." and ".." parts taken out.
+std::string resolveDots(const std::string &full) {
+    std::vector<std::string> kept;
+    for (size_t at = 0; at <= full.size();) {
+        const size_t next = std::min(full.find('\\', at), full.size());
+        const std::string part = full.substr(at, next - at);
+        if (part == ".." && kept.size() > 1)
+            kept.pop_back();
+        else if (part != "." && part != "..")
+            kept.push_back(part);
+        at = next + 1;
+    }
+    std::string path;
+    for (const std::string &part : kept)
+        path += (path.empty() ? "" : "\\") + part;
+    return kept.size() == 1 ? path + "\\" : path;
+}
 
 // A double argument on the stack, from its first 4-byte slot.
 double argDouble(const Cpu &c, int slot) {
@@ -1263,6 +1283,60 @@ void addMsvcrt(Win32Process &process) {
         return s->ctimeText;
     });
 
+    // _fullpath(buffer, path, size): made full, "." and ".." resolved; with
+    // no buffer, in a block of its own.
+    provideCdecl("_fullpath", [s](Cpu &c) -> uint32_t {
+        const std::string path = s->str(c.arg(1));
+        std::string full = resolveDots(s->p.fullPath(path));
+        if (path.empty() && full.size() > 3)
+            full.pop_back(); // the current folder's last backslash
+        const uint32_t size = uint32_t(full.size() + 1);
+        if (c.arg(0) && c.arg(2) < size) {
+            s->setErrno(kErrnoRange);
+            return 0u;
+        }
+        const uint32_t to = c.arg(0) ? c.arg(0) : s->alloc(size);
+        return c.writeString(to, full, size) ? to : 0u;
+    });
+
+    // Wide characters, and the only locale, "C".
+    const auto wideLength = [](Cpu &c, uint32_t at) {
+        uint32_t n = 0;
+        while (c.valid(at + 2 * n, 2) && c.read16(at + 2 * n))
+            ++n;
+        return n;
+    };
+    provideCdecl("wcslen", [wideLength](Cpu &c) { return wideLength(c, c.arg(0)); });
+    // wcstombs(to, from, room): in the "C" locale a character is its low
+    // byte, and one above 255 is an error. With no `to`, the length.
+    provideCdecl("wcstombs", [s, wideLength](Cpu &c) {
+        const uint32_t length = wideLength(c, c.arg(1));
+        const uint32_t n = c.arg(0) ? std::min(length, c.arg(2)) : length;
+        for (uint32_t i = 0; i < n; ++i) {
+            const uint16_t unit = c.read16(c.arg(1) + 2 * i);
+            if (unit > 255) {
+                s->setErrno(kErrnoIllegalSequence);
+                return 0xffffffffu;
+            }
+            if (c.arg(0))
+                c.write8(c.arg(0) + i, uint8_t(unit));
+        }
+        if (c.arg(0) && n < c.arg(2))
+            c.write8(c.arg(0) + n, 0);
+        return n;
+    });
+    // setlocale(category, name): the locale's name; 0 for another.
+    provideCdecl("setlocale", [s, name = uint32_t(0)](Cpu &c) mutable {
+        const std::string asked = c.arg(1) ? s->str(c.arg(1)) : std::string();
+        if (!asked.empty() && asked != "C")
+            return 0u;
+        if (!name) {
+            name = s->alloc(2);
+            c.writeString(name, "C", 2);
+        }
+        return name;
+    });
+
     // Threads.
     // _beginthread(start, stack size, arg): run in turns with the main
     // thread (Win32Process::startThread).
@@ -1286,6 +1360,13 @@ void addMsvcrt(Win32Process &process) {
           "ceil",    "_CIacos",  "_CIasin",   "_CIatan",  "_CIsqrt",      "_CIsin",       "_CIcos",
           "_CItan",  "_CIexp",   "_CIlog",    "_CIlog10", "_CIpow",       "_CIfmod",      "_CIatan2"})
         c.setWritesTracked(std::string(kDll) + "!" + name);
+}
+
+void addCrtdll(Win32Process &process) {
+    for (const char *name : {"_CIpow",     "_ftol",   "_fullpath", "_purecall", "_stricmp", "_strnicmp", "_strupr",
+                             "_vsnprintf", "memmove", "qsort",     "setlocale", "strncmp",  "strpbrk",   "strstr",
+                             "strtol",     "strtoul", "toupper",   "vsprintf",  "wcslen",   "wcstombs"})
+        process.provideData("CRTDLL.dll", name, process.provided(kDll, name));
 }
 
 } // namespace reluva::x86

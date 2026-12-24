@@ -890,14 +890,6 @@ void Win32Process::EraGdi::addContexts() {
         writeRect(c, c.arg(1), {r.left - toX(dc, 0), r.top - toY(dc, 0), r.right - toX(dc, 0), r.bottom - toY(dc, 0)});
         return r.isEmpty() ? 1u : 2u;
     });
-    p.stdcall(kGdi, "CreateRectRgnIndirect", 1, [this](Cpu &c) {
-        const auto r = readRect(c, c.arg(0));
-        if (!r)
-            return 0u;
-        const uint32_t handle = process._nextGdiObject++;
-        process._regions[handle] = {r->left, r->top, r->right, r->bottom};
-        return handle;
-    });
 
     const auto modes = [this](const char *set, const char *get, auto read, auto write) {
         process.stdcall(kGdi, set, 2, [this, read, write](Cpu &c) {
@@ -1132,6 +1124,20 @@ void Win32Process::EraGdi::addText() {
             return 0u;
         for (uint32_t i = 0; i <= c.arg(2) - c.arg(1); ++i)
             c.write32(c.arg(3) + i * 4, uint32_t(font::kAdvance * scaleOf(c.arg(0))));
+        return 1u;
+    });
+
+    // GetCharABCWidthsA(dc, first, last, ABC*): a letter's cell is all its
+    // own, with no space added before or after it.
+    p.stdcall(kGdi, "GetCharABCWidthsA", 4, [scaleOf](Cpu &c) {
+        if (c.arg(2) < c.arg(1) || c.arg(2) > 255 || !c.valid(c.arg(3), (c.arg(2) - c.arg(1) + 1) * 12))
+            return 0u;
+        for (uint32_t i = 0; i <= c.arg(2) - c.arg(1); ++i) {
+            const uint32_t abc = c.arg(3) + i * 12;
+            c.write32(abc, 0);
+            c.write32(abc + 4, uint32_t(font::kAdvance * scaleOf(c.arg(0))));
+            c.write32(abc + 8, 0);
+        }
         return 1u;
     });
 
