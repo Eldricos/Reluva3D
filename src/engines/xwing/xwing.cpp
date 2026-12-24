@@ -29,6 +29,9 @@ namespace reluva::xwing {
 
 namespace {
 
+constexpr const char *kOpeningMovies = "openingmovies";
+constexpr const char *kSkipIntro = "skipintro"; // the program's own argument for leaving them out
+
 /**
  * The game running: its program on a thread of its own (Player), its frames
  * shown in the window and the player's input passed on, until it ends or
@@ -66,7 +69,7 @@ public:
                     sys.stopAudio();
             }
         } audioOutput{_sys, !audio::startMixerOutput(_sys, mixer)};
-        Player player(_target.path, cds, _target.savePath, audioOutput.on ? &mixer : nullptr, setting("commandline"));
+        Player player(_target.path, cds, _target.savePath, audioOutput.on ? &mixer : nullptr, commandLine());
         _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
         _sys.setWindowTitle("Reluva - " + _target.description);
         // The game draws its own pointer, which is free to leave the window.
@@ -191,6 +194,13 @@ private:
                                 toLauncher);
     }
 
+    std::string commandLine() const {
+        const std::string given = setting("commandline");
+        if (setting(kOpeningMovies) != "0")
+            return given;
+        return given.empty() ? kSkipIntro : given + " " + kSkipIntro;
+    }
+
     std::string setting(const char *key) const {
         const auto it = _target.settings.find(key);
         return it == _target.settings.end() ? std::string() : it->second;
@@ -255,6 +265,16 @@ public:
 
     bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
         return xwing::addToImport(plan, source, message);
+    }
+
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path &) const override {
+        if (gameId != kXwa)
+            return {};
+        GameOption movies;
+        movies.key = kOpeningMovies;
+        movies.label = "Opening Movies";
+        movies.tooltip = "Play the logos and the opening movie as the game starts. Escape skips each of them.";
+        return {movies};
     }
 
     std::vector<GameOption> engineOptions() const override {

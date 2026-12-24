@@ -86,9 +86,13 @@ that to play: its own program reads them.
   its `JOYSTICK.TXT` (*Documents*). Escape in flight opens its menu.
 - **Pilots and settings** go in the game's save folder, the install left
   as it is. A mission under way isn't saved.
-- **`commandline`** in the game's section of `reluva.ini` is what follows
-  the program's name: `commandline=skipintro` leaves out the opening
-  movies, which Escape skips too.
+- **To change the controls:** *Game Controls*; every command and
+  steering can be any key, mouse or controller input
+  ([systems/controls.md](systems/controls.md#changing-the-controls)).
+- **To skip the opening movies:** turn off *Opening Movies* in the game's
+  settings, or press Escape as they play.
+- **`commandline`** in the game's section of `reluva.ini` is what else
+  follows the program's name.
 
 ## This folder
 
@@ -97,7 +101,7 @@ that to play: its own program reads them.
 | This page | The release, the CDs and the files |
 | [formats/](formats/) | What each kind of file holds |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
-| [systems/controls.md](systems/controls.md) | Its joystick, from a controller, the mouse or the keys |
+| [systems/controls.md](systems/controls.md) | Its keys and joystick, from a controller, the mouse or the keyboard, and changing them |
 | [PLAN.md](PLAN.md) | The goal, native or hosted, the phases, the decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
