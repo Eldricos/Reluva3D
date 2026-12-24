@@ -55,6 +55,20 @@ bool toInt(const std::string &s, int &out) {
     return true;
 }
 
+// The most a "name*count" asks for: the scripts' own go to 9.
+constexpr int kMostCounted = 99;
+
+// The count in "name*count": 1 without a star, 0 if it isn't a whole
+// number from 1 to kMostCounted. (Read the same on every system: atoi's
+// answer for an out-of-range number depends on how wide a long is.)
+int starCount(const std::string &alt) {
+    const size_t star = alt.find('*');
+    if (star == std::string::npos)
+        return 1;
+    int n = 0;
+    return toInt(alt.substr(star + 1), n) && n >= 1 && n <= kMostCounted ? n : 0;
+}
+
 using bytes::sameName;
 
 // "colony-hub" -> "Colony hub"
@@ -149,6 +163,14 @@ std::string badEvent(const ScriptEvent &e) {
         return "wrong number of arguments for " + e.kind;
     if (e.kind == "count" && e.args[1] != "==" && e.args[1] != "<=" && e.args[1] != ">=")
         return "expected: count <what> <=|>=|== <n>";
+    // A "name*count": each of built-all's alternatives, or signal's name.
+    for (size_t i = 0; i < e.args.size() && (e.kind == "built-all" || e.kind == "signal"); ++i)
+        for (size_t from = 0; from <= e.args[i].size();) {
+            const size_t bar = std::min(e.args[i].find('|', from), e.args[i].size());
+            if (starCount(e.args[i].substr(from, bar - from)) == 0)
+                return "expected: <name>*<count>, the count from 1 to " + std::to_string(kMostCounted);
+            from = bar + 1;
+        }
     return {};
 }
 
@@ -434,7 +456,7 @@ bool MissionRun::requirementsMet(const ScriptEvent &want) const {
             const std::string alt = req.substr(from, bar - from);
             const size_t star = alt.find('*');
             const std::string name = alt.substr(0, star);
-            const int count = star == std::string::npos ? 1 : std::atoi(alt.c_str() + star + 1);
+            const int count = starCount(alt);
             const auto it = _built.find(name);
             any = it != _built.end() && it->second >= count;
             from = bar + 1;
@@ -504,7 +526,7 @@ bool MissionRun::matches(const ScriptEvent &want, const ScriptEvent &got) const 
         const size_t star = want.args[0].find('*');
         if (want.args[0].substr(0, star) != got.args[0])
             return false;
-        const int n = star == std::string::npos ? 1 : std::atoi(want.args[0].c_str() + star + 1);
+        const int n = starCount(want.args[0]);
         const auto it = _signals.find(got.args[0]);
         return star == std::string::npos ? true : it != _signals.end() && it->second == n;
     }
@@ -859,7 +881,7 @@ std::vector<ScriptEvent> MissionRun::walkthrough() const {
             for (const std::string &req : e.args) {
                 const std::string alt = req.substr(0, req.find('|'));
                 const size_t star = alt.find('*');
-                const int n = star == std::string::npos ? 1 : std::atoi(alt.c_str() + star + 1);
+                const int n = starCount(alt);
                 for (int i = 0; i < n; ++i)
                     out.push_back({"built", {alt.substr(0, star)}});
             }

@@ -163,6 +163,13 @@ void testMissionScripts() {
           "scripts/t.nws:4: expected: complete <objective id>");
     CHECK(parseMissionScripts("mission T F\non start\n  frobnicate\n", s).message ==
           "mission script:3: unknown action frobnicate");
+    // A count past what any script asks for, or not a number, is refused:
+    // (a walkthrough has an event for each one counted.)
+    for (const char *bad : {"yard*99999999999999999999", "yard*0", "yard*-1", "yard*x", "yard*", "gen|yard*100"})
+        CHECK(parseMissionScripts(std::string("mission T F\non built-all ") + bad + "\n  win\n", s).message ==
+              "mission script:2: expected: <name>*<count>, the count from 1 to 99");
+    CHECK(parseMissionScripts("mission T F\non signal go*99999999999\n  win\n", s));
+    CHECK(!parseMissionScripts("mission T F\non built-all yard*99 gen|adv*2\n  win\n", s));
     CHECK(!parseMissionScripts("mission T F\non start\n  win\n", s, "scripts/t.nws") && s[0].file == "scripts/t.nws" &&
           s[0].handlers[0].line == 2 && s[0].handlers[0].actions[0].line == 3);
 
