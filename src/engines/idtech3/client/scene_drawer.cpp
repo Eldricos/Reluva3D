@@ -4,6 +4,7 @@
 #include "engines/idtech3/client/scene_drawer.h"
 
 #include "common/fs.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <cmath>
@@ -174,8 +175,8 @@ void SceneDrawer::drawPictures(const std::vector<Picture> &pictures, size_t firs
             // Turned about the top-right corner: the corners' offsets from
             // it, rotated.
             const float a = p.angle * 3.14159265358979f / 180.0f;
-            const float c = std::cos(a);
-            const float s = std::sin(a);
+            const float c = maths::cos(a);
+            const float s = maths::sin(a);
             const float px = p.x + p.w;
             const float py = p.y;
             for (int i = 0; i < 4; ++i) {
@@ -391,8 +392,8 @@ V3 add3(const V3 &a, const V3 &b) {
 // `v` turned `degrees` about the unit axis `axis`.
 V3 rotateAbout(const V3 &v, const V3 &axis, float degrees) {
     const float r = degrees * kPi / 180;
-    const float c = std::cos(r);
-    const float s = std::sin(r);
+    const float c = maths::cos(r);
+    const float s = maths::sin(r);
     return add3(add3(scale3(v, c), scale3(cross3(axis, v), s)), scale3(axis, dot3(axis, v) * (1 - c)));
 }
 
@@ -487,7 +488,7 @@ void SceneDrawer::drawPortalView(WorldRenderer &world, const std::array<uint8_t,
         float turn = 0;
         if (entity->oldFrame)
             turn = entity->frame ? time * float(entity->frame)
-                                 : float(entity->skinNum) + std::sin(time * 1000 * 0.003f) * 4;
+                                 : float(entity->skinNum) + maths::sin(time * 1000 * 0.003f) * 4;
         else
             turn = float(entity->skinNum);
         if (turn != 0) {
@@ -652,8 +653,8 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
             l = readVec(e, _layout.axes + 12);
             u = readVec(e, _layout.axes + 24);
         } else if (const float deg = readFloat(e, _layout.rotation); deg != 0) {
-            const float c = std::cos(deg * kPi / 180);
-            const float sn = std::sin(deg * kPi / 180);
+            const float c = maths::cos(deg * kPi / 180);
+            const float sn = maths::sin(deg * kPi / 180);
             for (size_t i = 0; i < 3; ++i) {
                 l[i] = left[i] * c + up[i] * sn;
                 u[i] = up[i] * c - left[i] * sn;
@@ -682,8 +683,8 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         uint32_t prevB = 0;
         for (int i = 0; i <= kSides; ++i) {
             const float ang = 2 * kPi * float(i % kSides) / kSides;
-            const V radial =
-                add(V{perp[0] * std::cos(ang), perp[1] * std::cos(ang), perp[2] * std::cos(ang)}, perp2, std::sin(ang));
+            const V radial = add(V{perp[0] * maths::cos(ang), perp[1] * maths::cos(ang), perp[2] * maths::cos(ang)},
+                                 perp2, maths::sin(ang));
             const uint32_t a = vertex(add(origin, radial, 4), 0, 0);
             const uint32_t b = vertex(add(end, radial, 4), 0, 0);
             if (i)
@@ -753,7 +754,7 @@ void SceneDrawer::addEffect(const std::vector<uint8_t> &e, const gfx::Vec3 &left
         for (int i = 0; i <= kSides; ++i) {
             const float ang = 2 * kPi * float(i) / kSides;
             const V radial =
-                add(V{a1[0] * std::cos(ang), a1[1] * std::cos(ang), a1[2] * std::cos(ang)}, a2, std::sin(ang));
+                add(V{a1[0] * maths::cos(ang), a1[1] * maths::cos(ang), a1[2] * maths::cos(ang)}, a2, maths::sin(ang));
             const float s = around * float(i) / kSides;
             const uint32_t a = vertex(add(origin, radial, r0), s, 1);
             const uint32_t b = vertex(add(top, radial, r1), s, 0);
@@ -829,7 +830,7 @@ void SceneDrawer::placeEntities(const Scene &scene, const View &view, const Ligh
     const gfx::Vec3 left = readVec(view.refdef, 48);
     const gfx::Vec3 up = readVec(view.refdef, 60);
     _forward = readVec(view.refdef, 36);
-    _focal = 1 / std::tan(std::clamp(readFloat(view.refdef, 20), 1.0f, 170.0f) * kPi / 360.0f);
+    _focal = 1 / maths::tan(std::clamp(readFloat(view.refdef, 20), 1.0f, 170.0f) * kPi / 360.0f);
     // Polygons (marks: scorches, holes, shadows): each vertex a position,
     // texture coordinates and a colour (Quake III's polyVert_t, 24 bytes),
     // drawn as a fan.

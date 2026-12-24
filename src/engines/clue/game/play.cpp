@@ -9,6 +9,7 @@
 #include "engines/clue/game/play.h"
 
 #include "audio/decode.h"
+#include "common/maths.h"
 
 #include <algorithm>
 #include <climits>
@@ -1322,17 +1323,54 @@ void Play::openLoser() {
 
 // Clicks
 
+namespace {
+
+// The moves, as the original's arrows (Shift+ too: it moves faster, below);
+// on a controller the right stick and the pad, as the left moves the pointer.
+std::vector<input::Action> cameraMoves() {
+    return {{"camera_left",
+             "Camera Left",
+             "board",
+             {"key:LeftArrow", "key:Shift+LeftArrow", "axis:2-", "pad:GamepadDpadLeft"},
+             false},
+            {"camera_right",
+             "Camera Right",
+             "board",
+             {"key:RightArrow", "key:Shift+RightArrow", "axis:2+", "pad:GamepadDpadRight"},
+             false},
+            {"camera_up",
+             "Camera Up",
+             "board",
+             {"key:UpArrow", "key:Shift+UpArrow", "axis:3-", "pad:GamepadDpadUp"},
+             false},
+            {"camera_down",
+             "Camera Down",
+             "board",
+             {"key:DownArrow", "key:Shift+DownArrow", "axis:3+", "pad:GamepadDpadDown"},
+             false}};
+}
+
+// Held with a move, four times the step, as Shift is in the original.
+input::Action cameraFaster() {
+    return {"camera_fast", "Camera Faster", "board", {"key:LeftShift", "key:RightShift", "pad:GamepadR1"}, false};
+}
+
+} // namespace
+
 std::vector<input::Action> Play::inputActions() {
-    return {{"camera_left", "Camera Left", "board", {"key:LeftArrow", "key:Shift+LeftArrow", "axis:0-"}, false},
-            {"camera_right", "Camera Right", "board", {"key:RightArrow", "key:Shift+RightArrow", "axis:0+"}, false},
-            {"camera_up", "Camera Up", "board", {"key:UpArrow", "key:Shift+UpArrow", "axis:1-"}, false},
-            {"camera_down", "Camera Down", "board", {"key:DownArrow", "key:Shift+DownArrow", "axis:1+"}, false}};
+    auto actions = cameraMoves();
+    actions.push_back(cameraFaster());
+    return actions;
 }
 
 void Play::configureInput(const std::map<std::string, std::string> &settings) {
-    auto actions = inputActions();
+    // The moves in resolvers cleared for each event, faster in one of its
+    // own that keeps what's held.
+    auto actions = cameraMoves();
     for (auto &action : actions)
         action.exclusive = true;
+    _cameraFast.configure({cameraFaster()}, settings);
+    _cameraFast.setContext("board");
     _cameraInput.configure(actions, settings);
     _cameraEvents.configure(actions, settings);
     _cameraHeldEvents.configure(actions, settings);
@@ -1346,6 +1384,7 @@ void Play::configureInput(const std::map<std::string, std::string> &settings) {
 void Play::clearInput() {
     _cameraInput.clear();
     _cameraEvents.clear();
+    _cameraFast.clear();
     _cameraNextPad = 0;
     _cameraPadGate.disarm();
     _cameraEventGate.disarm();
@@ -1390,8 +1429,10 @@ void Play::handleEvent(const Event &ev) {
             _cameraNextPad = 0;
             _cameraInput.clear();
         }
-        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
     }
+    if (_cameraConfigured && _cameraFocused)
+        _cameraFast.event(ev);
     const bool cameraActive =
         _cameraConfigured && _cameraActive && _cameraFocused && _editing < 0 && _window == Window::kNone;
     if (!cameraActive) {
@@ -1419,7 +1460,7 @@ void Play::handleEvent(const Event &ev) {
         if (ev.type == EventType::kKeyDown || ev.type == EventType::kMouseDown || ev.type == EventType::kMouseWheel ||
             ev.type == EventType::kMouseMove || ev.type == EventType::kJoyButtonDown || ev.type == EventType::kJoyHat ||
             ev.type == EventType::kJoyAxis) {
-            const int step = (ev.mods & keymod::kShift) ? 128 : 32;
+            const int step = cameraFast() ? 128 : 32;
             if (!joystickEvent || (_cameraEventGate.armed() && _cameraPadGate.armed()))
                 moveCamera(_cameraEvents, step);
         }
@@ -1909,13 +1950,15 @@ void Play::update(uint64_t nowMs) {
         _cameraInput.setContext("board");
         for (int player = 0; player < 2; ++player) {
             GamepadState pad;
-            _cameraInput.controller(player, _sys.readGamepad(player, pad) ? &pad : nullptr);
+            const bool connected = _sys.readGamepad(player, pad);
+            _cameraInput.controller(player, connected ? &pad : nullptr);
+            _cameraFast.controller(player, connected ? &pad : nullptr);
         }
-        _cameraEventGate.observe(_cameraHeldEvents, inputActions());
-        _cameraPadGate.observe(_cameraInput, inputActions());
+        _cameraEventGate.observe(_cameraHeldEvents, cameraMoves());
+        _cameraPadGate.observe(_cameraInput, cameraMoves());
         const bool armed = _cameraEventGate.armed() && _cameraPadGate.armed();
         if (armed && nowMs >= _cameraNextPad) {
-            moveCamera(_cameraInput, 32);
+            moveCamera(_cameraInput, cameraFast() ? 128 : 32);
             _cameraNextPad = nowMs + 100;
         }
         _cameraEventGate.rearmTogether(_cameraPadGate);
@@ -1936,7 +1979,7 @@ void Play::update(uint64_t nowMs) {
             const auto [tx, ty] = w.route.front();
             const double dx = tx - w.fx;
             const double dy = ty - w.fy;
-            const double d = std::hypot(dx, dy);
+            const double d = maths::hypot(dx, dy);
             if (const int f = facingOf(tx - int(std::lround(w.fx)), ty - int(std::lround(w.fy))); f >= 0)
                 w.facing = f;
             if (d <= left) {

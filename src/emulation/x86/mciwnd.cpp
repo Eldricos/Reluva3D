@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "emulation/x86/avi_movie.h"
+#include "emulation/x86/mci_device.h"
 #include "emulation/x86/sound_lines.h"
 
 #include <algorithm>
@@ -43,9 +44,6 @@ enum : uint32_t {
     kModePause = 529,
 };
 
-// The errors MCIWNDM_OPEN gives: MCIERR_FILE_NOT_FOUND, MCIERR_INVALID_FILE.
-constexpr uint32_t kFileNotFound = 275;
-constexpr uint32_t kInvalidFile = 304;
 // MCIWNDF_NOAUTOSIZEWINDOW: the window keeps its size for a movie.
 constexpr uint32_t kNoAutoSize = 0x1;
 // MCIWND_START and MCIWND_END, as MCI_SEEK's position.
@@ -133,10 +131,10 @@ struct MciWnd::State {
         close(window);
         std::vector<uint8_t> bytes;
         if (!readProgramFile(process, name, bytes))
-            return kFileNotFound;
+            return mci::kErrFileNotFound;
         Movie m;
         if (!m.movie.open(std::move(bytes)))
-            return kInvalidFile;
+            return mci::kErrInvalidFile;
         // The window takes the movie's size unless its style says not to;
         // a child made at CW_USEDEFAULT goes to its parent's corner.
         if (const Win32Process::Window *w = process.window(window); w && !(w->style & kNoAutoSize)) {
@@ -189,7 +187,7 @@ struct MciWnd::State {
 
         switch (message) {
         case kMciwndmOpen:
-            return lParam && lParam != 0xffffffff ? open(window, c.string(lParam)) : kFileNotFound;
+            return lParam && lParam != 0xffffffff ? open(window, c.string(lParam)) : mci::kErrFileNotFound;
         case kMciClose:
             close(window);
             return 0;

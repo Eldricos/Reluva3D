@@ -8,6 +8,7 @@
 
 #include "audio/adpcm.h"
 #include "audio/wav.h"
+#include "common/maths.h"
 #include "emulation/x86/media_libraries.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
@@ -28,7 +29,7 @@ std::vector<int16_t> tones(size_t frames, int channels) {
     std::vector<int16_t> out;
     for (size_t i = 0; i < frames; ++i)
         for (int c = 0; c < channels; ++c)
-            out.push_back(int16_t((c ? 4000 : 9000) * std::sin(double(i) * (c ? 0.09 : 0.05))));
+            out.push_back(int16_t((c ? 4000 : 9000) * maths::sin(double(i) * (c ? 0.09 : 0.05))));
     return out;
 }
 
@@ -37,8 +38,8 @@ double noise(const std::vector<int16_t> &wanted, const std::vector<int16_t> &got
     double off = 0;
     double all = 0;
     for (size_t i = 0; i < std::min(wanted.size(), got.size()); ++i) {
-        off += std::pow(double(wanted[i]) - got[i], 2);
-        all += std::pow(double(wanted[i]), 2);
+        off += maths::pow(double(wanted[i]) - got[i], 2);
+        all += maths::pow(double(wanted[i]), 2);
     }
     return std::sqrt(off / all);
 }

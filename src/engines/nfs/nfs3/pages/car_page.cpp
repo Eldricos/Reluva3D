@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/pages/car_page.h"
 
+#include "common/maths.h"
 #include "graphics/font.h"
 #include "common/fs.h"
 
@@ -139,7 +140,7 @@ void CarPage::load(int index) {
         _error = err.message;
         return;
     }
-    _radius = std::max(0.5f, std::hypot(_model.halfSize[0], _model.halfSize[1], _model.halfSize[2]));
+    _radius = std::max(0.5f, maths::hypot(_model.halfSize[0], _model.halfSize[1], _model.halfSize[2]));
     resetView();
 
     // A Render/pc model's pages: its .art, a picture for each page
@@ -346,7 +347,7 @@ void CarPage::handleEvent(const Event &ev) {
         _lastX = ev.mouseX;
         _lastY = ev.mouseY;
     } else if (ev.type == EventType::kMouseWheel) {
-        _distance = std::max(_radius * 0.6f, _distance * std::pow(0.9f, static_cast<float>(ev.wheelY)));
+        _distance = std::max(_radius * 0.6f, _distance * maths::pow(0.9f, static_cast<float>(ev.wheelY)));
     }
 }
 
@@ -364,7 +365,8 @@ void CarPage::update(uint64_t nowMs) {
         _yaw += static_cast<float>(std::min<uint64_t>(nowMs - _lastMs, 100)) * 0.0006f;
     _lastMs = nowMs;
 
-    const gfx::Vec3 offset{std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch), std::cos(_pitch) * std::cos(_yaw)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::sin(_yaw), maths::sin(_pitch),
+                           maths::cos(_pitch) * maths::cos(_yaw)};
     const gfx::Vec3 eye{offset[0] * _distance, offset[1] * _distance, offset[2] * _distance};
     const gfx::Mat4 viewProj = gfx::multiply(gfx::perspective(0.8f, float(kFrameW) / float(kFrameH), 0.05f, 500.0f),
                                              gfx::lookAlong(eye, {-offset[0], -offset[1], -offset[2]}, {0, 1, 0}));
@@ -404,7 +406,7 @@ void CarPage::update(uint64_t nowMs) {
         if (_envMesh && _sky < static_cast<int>(_skies.size())) {
             const gfx::Vec3 ahead{-offset[0], -offset[1], -offset[2]};
             gfx::Vec3 right{-ahead[2], 0, ahead[0]}; // ahead x up
-            const float rl = std::hypot(right[0], right[2]);
+            const float rl = maths::hypot(right[0], right[2]);
             right = {right[0] / rl, 0, right[2] / rl};
             // down = ahead x right
             const gfx::Vec3 dn{ahead[1] * right[2] - ahead[2] * right[1], ahead[2] * right[0] - ahead[0] * right[2],

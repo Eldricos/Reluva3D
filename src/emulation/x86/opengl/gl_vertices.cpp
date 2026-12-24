@@ -4,6 +4,7 @@
 // Vertices: transformed, lit, and given their texture coordinates, by the
 // equations of the OpenGL 1.1 specification's chapter 2.
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/context.h"
 #include "emulation/x86/opengl/gl_memory.h"
 #include "emulation/x86/opengl/gl_words.h"
@@ -79,9 +80,9 @@ void Context::light(const Vector &eye, const Vector &normal, int face, Color &co
         to = unit(to);
         if (s.cutoff != 180) {
             const float along = -dot3(to, unit(s.direction));
-            if (along < std::cos(s.cutoff * std::numbers::pi_v<float> / 180))
+            if (along < maths::cos(s.cutoff * std::numbers::pi_v<float> / 180))
                 continue;
-            strength *= std::pow(std::max(along, 0.0f), s.exponent);
+            strength *= maths::pow(std::max(along, 0.0f), s.exponent);
         }
         add(sum, m.ambient, s.ambient, strength);
         const float facing = dot3(normal, to);
@@ -91,7 +92,7 @@ void Context::light(const Vector &eye, const Vector &normal, int face, Color &co
         const Vector viewer = l.localViewer ? unit({-position[0], -position[1], -position[2], 0}) : Vector{0, 0, 1, 0};
         const Vector half = unit({to[0] + viewer[0], to[1] + viewer[1], to[2] + viewer[2], 0});
         const float glint = std::max(dot3(normal, half), 0.0f);
-        const float amount = m.shininess == 0 ? 1 : std::pow(glint, m.shininess);
+        const float amount = m.shininess == 0 ? 1 : maths::pow(glint, m.shininess);
         add(l.separateSpecular ? shine : sum, m.specular, s.specular, strength * amount);
     }
     sum.a = m.diffuse.a;

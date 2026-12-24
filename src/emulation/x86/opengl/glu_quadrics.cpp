@@ -5,6 +5,7 @@
 // columns go round from the y axis towards the x axis, as their texture
 // coordinates do.
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/gl_words.h"
 #include "emulation/x86/opengl/glu_constants.h"
 #include "emulation/x86/opengl/library.h"
@@ -147,7 +148,7 @@ private:
 // A circle's point, the last column's exactly the first's.
 Vector3 round(double column, int columns) {
     const double angle = column >= columns ? 0 : 2 * kPi * column / columns;
-    return {std::sin(angle), std::cos(angle), 0};
+    return {maths::sin(angle), maths::cos(angle), 0};
 }
 
 } // namespace
@@ -226,9 +227,9 @@ void OpenGl::State::provideQuadrics() {
             return std::nullopt;
         const auto normal = [slices, stacks](double row, double column) {
             const double angle = kPi * row / stacks;
-            const double across = row <= 0 || row >= stacks ? 0 : std::sin(angle);
+            const double across = row <= 0 || row >= stacks ? 0 : maths::sin(angle);
             const Vector3 r = round(column, slices);
-            return Vector3{r.x * across, r.y * across, -std::cos(angle)};
+            return Vector3{r.x * across, r.y * across, -maths::cos(angle)};
         };
         Shape s;
         s.rows = stacks;
@@ -250,7 +251,7 @@ void OpenGl::State::provideQuadrics() {
         const int stacks = a.i(8);
         if (base < 0 || top < 0 || height < 0 || slices < 2 || stacks < 1)
             return std::nullopt;
-        const double slope = std::hypot(height, base - top);
+        const double slope = maths::hypot(height, base - top);
         Shape s;
         s.rows = stacks;
         s.columns = slices;
@@ -293,7 +294,7 @@ void OpenGl::State::provideQuadrics() {
                     // A sweep the other way has its columns the other way, to face the same.
                     const double from = sweep < 0 ? start + sweep : start;
                     const double angle = from + std::fabs(sweep) * column / slices;
-                    r = {std::sin(angle), std::cos(angle), 0};
+                    r = {maths::sin(angle), maths::cos(angle), 0};
                 }
                 const double by = radius / outer / 2;
                 return Corner{{r.x * radius, r.y * radius, 0}, 0.5 + r.x * by, 0.5 + r.y * by};

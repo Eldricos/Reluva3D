@@ -105,12 +105,12 @@ int cmdPacExtract(int argc, char **argv) {
         std::ofstream f(out, std::ios::binary);
         f.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
         if (!f) {
-            std::fprintf(stderr, "cannot write %s\n", out.string().c_str());
+            std::fprintf(stderr, "cannot write %s\n", out.generic_string().c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("extracted %u files to %s\n", written, outDir.string().c_str());
+    std::printf("extracted %u files to %s\n", written, outDir.generic_string().c_str());
     return 0;
 }
 

@@ -33,11 +33,13 @@ struct PlaySound::State {
     audio::Mixer *mixer;
     std::shared_ptr<SoundLines> lines;
     audio::SoundHandle sound = audio::kNoSound;
+    bool on = false; // one is playing, heard or not, until `endsAt`
     bool loops = false;
-    uint32_t endsAt = 0; // on the process's clock
+    uint32_t endsAt = 0;  // on the process's clock
+    uint32_t started = 0; // how many have been
 
     uint32_t now() const { return process.milliseconds ? uint32_t(process.milliseconds()) : 0; }
-    bool playing() const { return sound != audio::kNoSound && (loops || int32_t(endsAt - now()) > 0); }
+    bool playing() const { return on && (loops || int32_t(endsAt - now()) > 0); }
 
     void applyVolume() const {
         if (sound != audio::kNoSound)
@@ -48,6 +50,7 @@ struct PlaySound::State {
         if (sound != audio::kNoSound)
             mixer->stop(sound);
         sound = audio::kNoSound;
+        on = false;
     }
 
     uint32_t call(Cpu &c, const char *name, const std::vector<uint32_t> &arguments) const {
@@ -79,8 +82,6 @@ struct PlaySound::State {
 
     // PlaySoundA(name, module, flags): whether it played.
     bool play(Cpu &c, uint32_t name, uint32_t module, uint32_t flags) {
-        if (!mixer)
-            return false;
         if (name && flags & kNoStop && playing())
             return false;
         stop();
@@ -101,15 +102,21 @@ struct PlaySound::State {
         }
         auto wave = std::make_shared<audio::Sound>();
         // Not even Windows's default sound is here to play instead.
-        if (file.empty() || audio::decodeSound(file, *wave) || wave->rate <= 0)
+        if (file.empty() || audio::decodeSound(file, *wave) || wave->rate <= 0 || !wave->frames())
             return false;
+        // The whole of it is repeated, whatever loop the file has.
+        wave->loopStart = 0;
+        wave->loopEnd = 0;
         loops = (flags & kLoop) && (flags & kAsync);
         endsAt = now() + uint32_t(wave->frames() * 1000 / size_t(wave->rate));
-        sound = mixer->play(std::move(wave), audio::SoundType::kEffects, audio::kMaxVolume, 0, loops);
+        on = true;
+        ++started;
+        if (mixer)
+            sound = mixer->play(std::move(wave), audio::SoundType::kEffects, audio::kMaxVolume, 0, loops);
         applyVolume();
         if (!(flags & kAsync) && process.currentThread()) {
-            const audio::SoundHandle mine = sound;
-            if (!process.wait([this, mine] { return sound != mine || !playing(); }, 0xffffffff))
+            const uint32_t mine = started;
+            if (!process.wait([this, mine] { return started != mine || !playing(); }, 0xffffffff))
                 c.abort("ended while PlaySound played");
         }
         return true;

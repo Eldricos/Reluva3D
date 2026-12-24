@@ -9,6 +9,7 @@
 // latent movement. Reluva's own model of UE1's movement, from what the
 // scripts set and expect: see docs/engines/unreal/games/ds9fallen/systems/movement.md.
 
+#include "common/maths.h"
 #include "engines/unreal/vm/vm_level.h"
 
 #include "engines/unreal/formats/actors.h"
@@ -67,19 +68,19 @@ std::array<Vec, 3> axes(const std::array<int32_t, 3> &r) {
     const float p = float(r[0]) * 2 * kPi / 65536;
     const float y = float(r[1]) * 2 * kPi / 65536;
     const float rl = float(r[2]) * 2 * kPi / 65536;
-    const float sp = std::sin(p);
-    const float cp = std::cos(p);
-    const float sy = std::sin(y);
-    const float cy = std::cos(y);
-    const float sr = std::sin(rl);
-    const float cr = std::cos(rl);
+    const float sp = maths::sin(p);
+    const float cp = maths::cos(p);
+    const float sy = maths::sin(y);
+    const float cy = maths::cos(y);
+    const float sr = maths::sin(rl);
+    const float cr = maths::cos(rl);
     return {Vec{cp * cy, cp * sy, sp}, Vec{sr * sp * cy - cr * sy, sr * sp * sy + cr * cy, -sr * cp},
             Vec{-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp}};
 }
 
 // The yaw facing along a direction, in rotator units.
 int32_t yawOf(const Vec &d) {
-    return int32_t(std::lround(std::atan2(d[1], d[0]) * 32768 / kPi)) & 0xffff;
+    return int32_t(std::lround(maths::atan2(d[1], d[0]) * 32768 / kPi)) & 0xffff;
 }
 
 // The difference between two angles, the short way round (-32768-32767).
@@ -1445,7 +1446,7 @@ void ScriptLevel::simpleWalk(VmObject *a, float dt) {
     const auto r = rot ? Vm::rotatorOf(*rot) : std::array<int32_t, 3>{};
     const float yaw = float(r[1]) * 3.14159265f / 32768;
     const float pitch = float(r[0]) * 3.14159265f / 32768;
-    v = mul(Vec{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)}, speed);
+    v = mul(Vec{maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch)}, speed);
     if (Value *old = prop(a, "OldLocation")) {
         const Vec l = vecOf(prop(a, "Location"));
         _vm.setVector(*old, l[0], l[1], l[2]);
@@ -1531,7 +1532,7 @@ void ScriptLevel::pawnRotation(VmObject *a, float dt, const Vec &velocityBefore)
             const float yaw = float(r[1]) * 3.14159265f / 32768;
             const float pt = float(int16_t(r[0])) * 3.14159265f / 32768;
             // The side axis of its new facing (roll level).
-            const Vec side{-std::sin(yaw), std::cos(yaw), 0};
+            const Vec side{-maths::sin(yaw), maths::cos(yaw), 0};
             (void)pt;
             const float maxRoll = walking ? 4096 : 28000;
             float target = dot(change, side) * maxRoll / std::max(1.0f, floatOf(prop(a, "AccelRate"), 500));
@@ -1640,9 +1641,9 @@ void ScriptLevel::swimPawn(VmObject *a, float dt, bool fish) {
         v = mul(normalOf(v), most);
     _vm.setVector(*vel, v[0], v[1], v[2]);
     if (Value *r = prop(a, "Rotation"); r && length(v) > 1e-3f)
-        *r = _vm.rotatorValue(int32_t(std::lround(std::atan2(v[2], std::hypot(v[0], v[1])) * 32768 / 3.14159265f)) &
+        *r = _vm.rotatorValue(int32_t(std::lround(maths::atan2(v[2], maths::hypot(v[0], v[1])) * 32768 / 3.14159265f)) &
                                   0xffff,
-                              int32_t(std::lround(std::atan2(v[1], v[0]) * 32768 / 3.14159265f)) & 0xffff, 0);
+                              int32_t(std::lround(maths::atan2(v[1], v[0]) * 32768 / 3.14159265f)) & 0xffff, 0);
 }
 
 namespace {
@@ -1954,7 +1955,7 @@ void ScriptLevel::walkPlayer(VmObject *a, float dt, int iterations) {
             const float dx = at[0] - start[0];
             const float dy = at[1] - start[1];
             const Vec push = mul(accel, dt);
-            if (length(push) <= 0 || std::hypot(dx, dy) <= 0.1f || dx * push[0] + dy * push[1] <= 0)
+            if (length(push) <= 0 || maths::hypot(dx, dy) <= 0.1f || dx * push[0] + dy * push[1] <= 0)
                 continue;
             const Value *r = prop(t, "Rotation");
             const auto rot = r ? Vm::rotatorOf(*r) : std::array<int32_t, 3>{};
@@ -2039,8 +2040,8 @@ void ScriptLevel::walkPlayer(VmObject *a, float dt, int iterations) {
         delta = sub(delta, mul(hit.normal, into * len));
         if (onAssist)
             continue;
-        const float flatSpeed = std::hypot(v[0], v[1]);
-        const float slid = std::hypot(delta[0], delta[1]) * remaining / dt;
+        const float flatSpeed = maths::hypot(v[0], v[1]);
+        const float slid = maths::hypot(delta[0], delta[1]) * remaining / dt;
         _vm.callEvent(a, "HitWall", {_vm.vectorValue(into, flatSpeed, slid), Value::objectValue(hit.actor)});
         if (a->deleted)
             return;

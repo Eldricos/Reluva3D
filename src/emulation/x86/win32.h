@@ -13,7 +13,9 @@
 #include <array>
 #include <atomic>
 #include <condition_variable>
+#include <cstdint>
 #include <cstdio>
+#include <ctime>
 #include <filesystem>
 #include <functional>
 #include <map>
@@ -276,6 +278,13 @@ public:
      */
     void setProgram(const std::string &exeName, const std::string &folder);
     /**
+     * Where the program will be loaded, from its header, when its DLLs are
+     * loaded before it: a DLL that asks for part of that place is moved, as
+     * Windows, loading the program first, would. Without it, the place kept
+     * is 0x400000 and the 12 MB after it.
+     */
+    void setProgramArea(uint32_t base, uint32_t size);
+    /**
      * Has RDTSC read a 1 GHz processor's count by the process's clock
      * (milliseconds), not the instructions run (Cpu::timeStamp's default).
      */
@@ -506,9 +515,23 @@ public:
     void signalEventWhen(uint32_t handle, std::function<bool()> condition);
     // Instructions between thread changes.
     uint32_t slice = 20000;
-    // Nonzero: the time every file gives (a FILETIME), rather than the
-    // host's, for runs that must be the same each time.
-    uint64_t fixedFileTime = 0;
+    /**
+     * Nonzero: the date (Unix time) the process starts at, for runs that
+     * must be the same each time and on every system. Every file is dated
+     * so, and the date moves on with milliseconds(), in UTC; else they are
+     * the host's, in its time zone.
+     */
+    int64_t fixedDate = 0;
+    /** A date for fixedDate: 1 November 1997, midnight UTC. */
+    static constexpr int64_t kTestDate = 878342400;
+    /** The date now, as Unix time: the host's, or fixedDate moved on. */
+    int64_t date() const;
+    /** A Unix time in the process's time zone: the host's, or UTC with fixedDate. */
+    std::tm localTime(int64_t unixTime) const;
+    /** Local time less UTC now, in seconds. */
+    int64_t localOffset() const;
+    /** When a host file was last written, as Unix time; fixedDate if set, 0 if it can't be read. */
+    int64_t fileDate(const std::filesystem::path &file) const;
     // Called at each thread change, on the thread that ran (for checks by
     // the clock, such as memory written at a moment).
     std::function<void(Cpu &cpu)> onSlice;
@@ -635,6 +658,7 @@ public:
         int descent = 0; // rows below the baseline
         std::vector<bool> set;
     };
+    /** The one of a character. */
     Glyph glyph(uint32_t dc, uint32_t character);
     /** Whether a window paint or a queued repaint still needs to finish. */
     bool windowPaintPending() const;
@@ -762,7 +786,9 @@ public:
         int width = 0;
         int height = 0;
         int pitch = 0;
-        int bits = 0; // 8, 16, 24 or 32 per pixel
+        int bits = 0;            // 8, 16, 24 or 32 per pixel; 1 and 4 too with useEraGdi()
+        bool monochrome = false; // 1 bit whose colours are the context's text and background ones
+        bool system = false;     // 8 bits that are slots of the display's palette
         /** A COLORREF (0x00bbggrr) as a pixel's value in the bitmap. */
         std::function<uint32_t(uint32_t colorRef)> pixelOf;
         /** A pixel's value as a COLORREF; without it, blits copy only between bitmaps of the same depth. */
@@ -798,6 +824,17 @@ public:
      */
     std::function<bool(std::vector<uint32_t> &pixels, int &width, int &height)> desktopPixels;
 
+    /**
+     * GDI as games of Windows 3.1's time use it: lines and shapes, pens,
+     * hatched and pattern brushes in every raster operation, bitmaps of 1
+     * and 4 bits, clipping and origins for all drawing, saved contexts, and
+     * on a desktop of 8 bits its shared palette. To be called before the
+     * program runs; without it these calls aren't there, or do less, as
+     * games made to run before it came rely on
+     * (docs/common/x86/windows.md).
+     */
+    void useEraGdi();
+
     // COM (ole32).
 
     // Makes the object CoCreateInstance asks for (its class and interface as
@@ -829,6 +866,8 @@ private:
     uint32_t _threadReturn = 0; // where a thread's function returns to: a native that ends it
     std::string _exeName;
     bool _loadsExe = false;
+    uint32_t _programArea = 0x400000;
+    uint32_t _programAreaSize = 0xc00000;
     std::string _programFolder = "C:\\STVEF\\";
     uint32_t _commandLine = 0;
     uint32_t _environment = 0;
@@ -887,12 +926,23 @@ private:
         int originY = 0;
         // SelectClipRgn's rectangle, in the bitmap's pixels: left, top, right, bottom; none: all of it.
         std::optional<std::array<int, 4>> clip;
+        // What only useEraGdi()'s calls set.
+        uint32_t pen = 0; // SelectObject's; 0: the black stock pen
+        int penX = 0;     // MoveToEx's and LineTo's
+        int penY = 0;
+        uint32_t rop2 = 13;   // R2_COPYPEN
+        bool winding = false; // SetPolyFillMode's
+        int brushX = 0;       // SetBrushOrgEx's, in the bitmap's pixels
+        int brushY = 0;
+        int viewportX = 0; // SetViewportOrgEx's
+        int viewportY = 0;
+        bool palettesBehind = false; // SelectPalette's last argument
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
         GdiBitmap bitmap;
         uint32_t block = 0; // its pixels' memory, freed with it
-        // An 8-bit one's colours (COLORREFs), shared with its pixelOf and colorOf.
+        // One of up to 8 bits' colours (COLORREFs), shared with its pixelOf and colorOf.
         std::shared_ptr<std::vector<uint32_t>> colors;
         bool dibSection = false;
     };
@@ -900,16 +950,11 @@ private:
     struct SolidBrush : KernelObject {
         explicit SolidBrush(uint32_t rgb) : color(rgb) {}
         uint32_t color;
+        uint32_t style = 0; // LOGBRUSH's: BS_SOLID, or a PatternBrush's
     };
-    // CreatePatternBrush's and CreateDIBPatternBrushPt's: up to 8 by 8
-    // COLORREFs, a row after another, top first, repeated from the corner of
-    // what's drawn into.
-    struct PatternBrush : KernelObject {
-        int width = 0;
-        int height = 0;
-        std::vector<uint32_t> colors;
-    };
-    // A bitmap's top left corner as a brush, or 0.
+    struct PatternBrush; // win32_gdi_era.h
+    // CreatePatternBrush's and CreateDIBPatternBrushPt's without
+    // useEraGdi(): a bitmap's top left corner, up to 8 by 8, or 0.
     uint32_t patternBrush(const GdiBitmap &from);
     struct Pen : KernelObject {
         Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
@@ -924,11 +969,14 @@ private:
     // none for the null brush, a pattern's or what isn't a brush.
     std::optional<uint32_t> brushColor(uint32_t brush, bool systemColors) const;
     // Fills a rectangle of a device context's bitmap (left, top, right,
-    // bottom, in logical units) with a pattern, or else a COLORREF, or
-    // inverts it (neither), within its clipping rectangle; then tells
-    // windowDrawn.
+    // bottom, in logical units) with a pattern, repeated from the corner of
+    // the bitmap, or else a COLORREF, or inverts it (neither), within its
+    // clipping rectangle; then tells windowDrawn.
     bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color,
                   const PatternBrush *pattern = nullptr);
+    // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
+    struct EraGdi;
+    std::shared_ptr<EraGdi> _era;
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
@@ -943,7 +991,7 @@ private:
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
     std::vector<uint32_t> _systemPalette; // systemPalette()'s
     uint32_t _realizedPalette = 0;        // the palette it's from
-    // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
+    // A bitmap of 1, 4, 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);
     uint32_t _nextGdiObject = 0x48000;

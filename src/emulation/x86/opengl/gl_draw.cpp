@@ -6,6 +6,7 @@
 // numbers, rows from the top: half a pixel, and the other way up, from
 // OpenGL's.
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/context.h"
 #include "emulation/x86/opengl/gl_words.h"
 
@@ -82,9 +83,9 @@ float Context::fogAt(float distance) const {
     if (f.mode == kLinear)
         left = f.end != f.start ? (f.end - distance) / (f.end - f.start) : 1;
     else if (f.mode == kExp)
-        left = std::exp(-f.density * distance);
+        left = maths::exp(-f.density * distance);
     else
-        left = std::exp(-f.density * distance * f.density * distance);
+        left = maths::exp(-f.density * distance * f.density * distance);
     return std::clamp(left, 0.0f, 1.0f);
 }
 

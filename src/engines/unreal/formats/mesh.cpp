@@ -3,6 +3,7 @@
 
 #include "engines/unreal/formats/mesh.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/package_set.h"
 
 #include "common/fs.h"
@@ -499,7 +500,7 @@ struct BoneReader {
         std::vector<size_t> order(out.size());
         for (size_t i = 0; i < order.size(); ++i)
             order[i] = i;
-        std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return out[a].start < out[b].start; });
+        std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return out[a].start < out[b].start; });
         std::vector<int> newIndex(out.size());
         for (size_t i = 0; i < order.size(); ++i)
             newIndex[order[i]] = int(i);
@@ -587,10 +588,10 @@ std::array<float, 4> slerp(std::array<float, 4> a, std::array<float, 4> b, float
     float wa = 1 - t;
     float wb = t;
     if (dot < 0.9995f) {
-        const float th = std::acos(std::min(dot, 1.0f));
-        const float s = std::sin(th);
-        wa = std::sin((1 - t) * th) / s;
-        wb = std::sin(t * th) / s;
+        const float th = maths::acos(std::min(dot, 1.0f));
+        const float s = maths::sin(th);
+        wa = maths::sin((1 - t) * th) / s;
+        wb = maths::sin(t * th) / s;
     }
     return {a[0] * wa + b[0] * wb, a[1] * wa + b[1] * wb, a[2] * wa + b[2] * wb, a[3] * wa + b[3] * wb};
 }
@@ -1731,8 +1732,8 @@ Mat43 inverseOf(const Mat43 &m) {
 // A turn by `radians` about `axis` (a unit vector), as a row-vector matrix:
 // p * it is p turned (right-handed about the axis).
 Mat43 turnAbout(const Vec3f &axis, float radians) {
-    const float c = std::cos(radians);
-    const float s = std::sin(radians);
+    const float c = maths::cos(radians);
+    const float s = maths::sin(radians);
     const float t = 1 - c;
     const float x = axis[0];
     const float y = axis[1];
@@ -1768,7 +1769,7 @@ Mat43 turnFromTo(const Vec3f &u, const Vec3f &v) {
             across = vcross(a, Vec3f{0, 1, 0});
         return turnAbout(vunit(across), 3.14159265f);
     }
-    return turnAbout(vmul(axis, 1 / sine), std::atan2(sine, cosine));
+    return turnAbout(vmul(axis, 1 / sine), maths::atan2(sine, cosine));
 }
 
 // Axes `from` moved `t` of the way to `to`, kept square to each other.
@@ -2387,21 +2388,21 @@ void LayeredPoser::Impl::adjusted(std::vector<Mat43> &local, const Adjust &adjus
             Mat43 rot = world[b];
             rot[9] = rot[10] = rot[11] = 0;
             const Mat43 x = then(inverse, rot);
-            float pitch = std::asin(std::clamp(-x[7], -1.0f, 1.0f));
+            float pitch = maths::asin(std::clamp(-x[7], -1.0f, 1.0f));
             // Engine.dll's: no yaw when the X row is (nearly) straight up
             // or down; the roll as the angle between the yawed X axis and
             // the turned one, none under a cosine of 0.9999 (about 0.8
             // degrees), signed by which side of the Z row it falls.
             const float level = std::sqrt(x[6] * x[6] + x[8] * x[8]);
-            float yaw = level < 0.0001f ? 0 : std::atan2(x[6], x[8]);
-            const float v[3] = {std::cos(yaw), 0, -std::sin(yaw)};
+            float yaw = level < 0.0001f ? 0 : maths::atan2(x[6], x[8]);
+            const float v[3] = {maths::cos(yaw), 0, -maths::sin(yaw)};
             const float d = v[0] * x[0] + v[1] * x[1] + v[2] * x[2];
             float roll = 0;
             if (d < 0.9999f) {
                 const float cross[3] = {v[1] * x[2] - v[2] * x[1], v[2] * x[0] - v[0] * x[2],
                                         v[0] * x[1] - v[1] * x[0]};
                 const float side = cross[0] * x[6] + cross[1] * x[7] + cross[2] * x[8];
-                roll = std::acos(std::clamp(d, -1.0f, 1.0f)) * (side < 0 ? -1.0f : 1.0f);
+                roll = maths::acos(std::clamp(d, -1.0f, 1.0f)) * (side < 0 ? -1.0f : 1.0f);
             }
             if (op.remove[0])
                 pitch = 0;
@@ -2529,8 +2530,8 @@ namespace {
 // Turns about one axis as Engine.dll's C3D code makes them (row vectors):
 // k 0 about Y, 1 about X, 2 about Z.
 Mat43 axisTurn(int k, float a) {
-    const float c = std::cos(a);
-    const float s = std::sin(a);
+    const float c = maths::cos(a);
+    const float s = maths::sin(a);
     if (k == 0)
         return {c, 0, -s, 0, 1, 0, s, 0, c, 0, 0, 0};
     if (k == 1)
@@ -2539,8 +2540,8 @@ Mat43 axisTurn(int k, float a) {
 }
 // Its Euler angles (about Y, X, Z) for E = Rz(c) Rx(b) Ry(a), and back.
 std::array<float, 3> eulerOf(const Mat43 &m) {
-    const float b = std::asin(std::clamp(-m[7], -1.0f, 1.0f));
-    return {std::atan2(m[6], m[8]), b, std::atan2(m[1], m[4])};
+    const float b = maths::asin(std::clamp(-m[7], -1.0f, 1.0f));
+    return {maths::atan2(m[6], m[8]), b, maths::atan2(m[1], m[4])};
 }
 Mat43 fromEuler(const std::array<float, 3> &e) {
     return then(then(axisTurn(2, e[2]), axisTurn(1, e[1])), axisTurn(0, e[0]));
@@ -2651,8 +2652,8 @@ void LayeredPoser::Impl::solveChains(std::vector<Mat43> &local, const Adjust::Re
                 // In the plane square to the axis: the angle from x to y.
                 const size_t i0 = k == 0 ? 2 : k == 1 ? 1 : 0;
                 const size_t i1 = k == 0 ? 0 : k == 1 ? 2 : 1;
-                const float ax = std::atan2(x[i1], x[i0]);
-                const float ay = std::atan2(y[i1], y[i0]);
+                const float ax = maths::atan2(x[i1], x[i0]);
+                const float ay = maths::atan2(y[i1], y[i0]);
                 float angle = ay - ax;
                 // The sign as axisTurn turns: try both, keep the closer.
                 auto miss = [&](float a) {

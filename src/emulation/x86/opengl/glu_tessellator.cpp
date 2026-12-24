@@ -4,6 +4,7 @@
 // GLU's tessellator: a program's polygon laid on a plane, cut up there
 // (polygon_regions.h), and told to its callbacks.
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/gl_memory.h"
 #include "emulation/x86/opengl/gl_words.h"
 #include "emulation/x86/opengl/glu_constants.h"
@@ -156,7 +157,7 @@ private:
             double most = 0;
             for (const std::vector<uint32_t> &c : _contours) {
                 const Vector3 area = areaOf(_places, c);
-                const double size = std::hypot(area[0], area[1], area[2]);
+                const double size = maths::hypot(area[0], area[1], area[2]);
                 if (size > most)
                     most = size, along = area;
                 for (size_t k = 0; k < 3; ++k)

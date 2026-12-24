@@ -3,6 +3,7 @@
 
 // The Sounds, Music and Movies pages.
 
+#include "common/maths.h"
 #include "engines/nfs/pages/viewers.h"
 
 #include "engines/nfs/ui/page_draw.h"
@@ -131,10 +132,10 @@ static int keyFor(const SoundHeader &h, bool car) {
 
 double SoundPage::rate() const {
     if (!engine())
-        return std::pow(2.0, _semitones / 12.0);
+        return maths::pow(2.0, _semitones / 12.0);
     const SoundHeader &h = *_loaded.slots[size_t(_sounds[size_t(_sound)])];
     const int bend = _redline ? engineBend(_rpm, _redline) : _bend;
-    return std::pow(2.0, patchCents(h, keyFor(h, _redline != 0), bend) / 1200.0);
+    return maths::pow(2.0, patchCents(h, keyFor(h, _redline != 0), bend) / 1200.0);
 }
 
 std::string SoundPage::engineText() const {

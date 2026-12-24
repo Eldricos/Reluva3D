@@ -52,8 +52,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         instruments = audio::generalMidi();
     if (machine.midiMixer)
         _midiOut = std::make_unique<MidiOut>(process, *machine.midiMixer, instruments, _lines);
-    _mci = std::make_unique<Mci>(
-        process, Mci::Machine{_cdAudio.get(), machine.waveMixer, machine.midiMixer, instruments}, _lines);
+    _mci = std::make_unique<Mci>(process, Mci::Options{machine.waveMixer, nullptr, _cdAudio.get(), machine.midiMixer,
+                                                       instruments, _lines, machine.waveMixer != nullptr,
+                                                       machine.midiMixer != nullptr});
     _playSound = std::make_unique<PlaySound>(process, machine.waveMixer, _lines);
     // DirectSound's card has its volumes too.
     const bool wave =

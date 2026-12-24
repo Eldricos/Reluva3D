@@ -8,6 +8,7 @@
 //
 //   reluva-tests nfs.unit.formats
 
+#include "common/maths.h"
 #include "tests/engines/nfs/fixtures.h"
 
 #include <algorithm>
@@ -639,9 +640,9 @@ void testHorizon() {
         // A quarter slot to the right: the row a quarter step to the left
         // (the right of +z is +x), the view's centre a quarter into slot 12.
         const float a = 6.2831853f / 64;
-        const SkyRow turned = skyRow(flat, {std::sin(a), 0, std::cos(a)}, 0, 1);
-        const float across = turned.bottom[4][0] * std::cos(a) - turned.bottom[4][2] * std::sin(a);
-        const float ahead = turned.bottom[4][0] * std::sin(a) + turned.bottom[4][2] * std::cos(a);
+        const SkyRow turned = skyRow(flat, {maths::sin(a), 0, maths::cos(a)}, 0, 1);
+        const float across = turned.bottom[4][0] * maths::cos(a) - turned.bottom[4][2] * maths::sin(a);
+        const float ahead = turned.bottom[4][0] * maths::sin(a) + turned.bottom[4][2] * maths::cos(a);
         CHECK(turned.firstSlot == 8 && std::fabs(across + step / 4) < 1e-2f && std::fabs(ahead - 1500) < 1e-2f);
         // Along -x: heading 0.75, slot 16 x 0.25 = 4; with the rotation
         // 90, 16 x frac(1.5) = 8; nearer the next slot, rounded up.
@@ -650,9 +651,9 @@ void testHorizon() {
         CHECK(skyRow(flat, {-2, 0, 0}, 0, 1).firstSlot == 8);
         flat.rotation = 0;
         const float b = 6.2831853f * 0.7f / 16;
-        const SkyRow late = skyRow(flat, {std::sin(b), 0, std::cos(b)}, 0, 1);
+        const SkyRow late = skyRow(flat, {maths::sin(b), 0, maths::cos(b)}, 0, 1);
         CHECK(late.firstSlot == 9);
-        CHECK(std::fabs(late.bottom[4][0] * std::cos(b) - late.bottom[4][2] * std::sin(b) - 0.3f * step) < 1e-2f);
+        CHECK(std::fabs(late.bottom[4][0] * maths::cos(b) - late.bottom[4][2] * maths::sin(b) - 0.3f * step) < 1e-2f);
         CHECK(skyRow(flat, {0, 1, 0}, 0, 1).firstSlot == 8); // straight up: along +z
         // The horizon picture's tiles (0x478bb0): twice round, the second
         // time mirrored with the mirror flag.
@@ -748,8 +749,8 @@ void testHorizon() {
     for (size_t i = 1; i < bolt.points.size(); ++i) {
         const auto &p = bolt.points[i];
         const auto &q = bolt.points[size_t(p.parent)];
-        onDome = onDome && std::fabs(p.at[1] - cloudHeight(hometown, std::hypot(p.at[0], p.at[2]))) < 0.5f;
-        apart = apart && std::fabs(std::hypot(p.at[0] - q.at[0], p.at[2] - q.at[2]) - 40) < 0.01f;
+        onDome = onDome && std::fabs(p.at[1] - cloudHeight(hometown, maths::hypot(p.at[0], p.at[2]))) < 0.5f;
+        apart = apart && std::fabs(maths::hypot(p.at[0] - q.at[0], p.at[2] - q.at[2]) - 40) < 0.01f;
     }
     CHECK(onDome && apart);
     LightningBolt ticking = bolt;

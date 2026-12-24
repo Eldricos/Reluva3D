@@ -83,7 +83,7 @@ struct Codec {
 constexpr Codec kCodecs[] = {
     {fourcc("cvid"), fourcc("cvid"), "Cinepak", "Reluva Cinepak Codec"},
     {fourcc("msvc"), fourcc("cram"), "MS-CRAM", "Reluva Microsoft Video 1 Codec"},
-    {fourcc("mrle"), 1, "MS-RLE", "Reluva Microsoft RLE Codec"},
+    {fourcc("mrle"), video::kRle8, "MS-RLE", "Reluva Microsoft RLE Codec"},
     {fourcc("iv50"), fourcc("iv50"), "Indeo 5", "Reluva Indeo Video 5 Codec"},
 };
 
@@ -95,6 +95,8 @@ uint32_t lower(uint32_t code) {
 }
 
 const Codec *codecOf(uint32_t code) {
+    if (code == video::kRle4)
+        code = video::kRle8;
     for (const Codec &codec : kCodecs)
         if (lower(code) == codec.handler || lower(code) == codec.alias)
             return &codec;
@@ -285,7 +287,7 @@ struct VideoCompression::State {
     }
     static bool takes(const Instance &instance, const Dib &in) {
         return codecOf(in.compression) == instance.codec &&
-               video::FrameDecoder::make(in.frameFormat(instance.codec->handler));
+               video::makeWindowsDecoder(in.frameFormat(instance.codec->handler));
     }
     // Ready for frames of `in`; one that is already goes on, so that a
     // program may begin again in the middle of a film.
@@ -293,7 +295,7 @@ struct VideoCompression::State {
         const video::FrameFormat format = in.frameFormat(instance.codec->handler);
         if (instance.decoder && instance.format == format)
             return true;
-        instance.decoder = codecOf(in.compression) == instance.codec ? video::FrameDecoder::make(format) : nullptr;
+        instance.decoder = codecOf(in.compression) == instance.codec ? video::makeWindowsDecoder(format) : nullptr;
         instance.format = format;
         return instance.decoder != nullptr;
     }
@@ -382,12 +384,28 @@ struct VideoCompression::State {
         const uint32_t size = frame.flags & kNullFrame ? 0 : in.sizeImage;
         if (size && !c.valid(frame.data, size))
             return kBadParam;
-        const bool whole = instance.decoder->decode(size ? c.memory().data() + frame.data : nullptr, size);
+        const bool whole = instance.decoder->decode(size ? c.memory().data() + frame.data : nullptr, uint32_t(size));
         // One that's only needed for those after it isn't shown.
-        if (!(frame.flags & kHurryUp) &&
-            (!out || !out->writePixels(c, frame.pixels, instance.decoder->picture(), from, to)))
+        if (!(frame.flags & kHurryUp) && (!out || !show(c, instance, in, *out, frame.pixels, from, to)))
             return kBadParam;
         return whole ? kOk : kError;
+    }
+    static bool show(Cpu &c, Instance &instance, const Dib &in, const Dib &out, uint32_t pixels, const Dib::Rect &from,
+                     const Dib::Rect &to) {
+        video::FrameDecoder &decoder = *instance.decoder;
+        // A film's own colour numbers stay, when they are the picture's or
+        // its table was left empty. Cinepak's frames have none.
+        const bool numbers = in.bits <= 8 && out.bits == 8 && instance.codec->handler != fourcc("cvid") &&
+                             (out.palette == in.palette || out.palette == video::MoviePalette{});
+        if (!numbers)
+            return out.writePixels(c, pixels, decoder.surface(), from, to);
+        video::MoviePalette counted{};
+        for (uint32_t i = 0; i < counted.size(); ++i)
+            counted[i] = i;
+        decoder.setPalette(counted);
+        const bool written = out.writePixels(c, pixels, decoder.surface(), from, to, true);
+        decoder.setPalette(in.palette);
+        return written;
     }
 
     uint32_t imageDecompress(Cpu &c, uint32_t handle, uint32_t in, uint32_t bits, uint32_t out) {
@@ -541,13 +559,14 @@ struct VideoCompression::State {
     bool decode(Cpu &c, Drawing &d, const Dib &in, uint32_t data) const {
         const video::FrameFormat format = in.frameFormat(0);
         if (!d.decoder || !(d.decoded == format)) {
-            d.decoder = video::FrameDecoder::make(format);
+            d.decoder = video::makeWindowsDecoder(format);
             d.decoded = format;
         }
         const uint32_t size = in.compression == 0 || in.compression == 3 ? in.imageSize() : in.sizeImage;
         if (!d.decoder || (size && !c.valid(data, size)))
             return false;
-        d.decoder->decode(size ? c.memory().data() + data : nullptr, size); // a damaged one shows as far as it goes
+        d.decoder->decode(size ? c.memory().data() + data : nullptr,
+                          uint32_t(size)); // a damaged one shows as far as it goes
         const Dib out = Dib::uncompressed(in.width, in.height, 32);
         const uint32_t needed = out.headerSize() + out.imageSize();
         if (d.bufferSize != needed) {
@@ -560,7 +579,7 @@ struct VideoCompression::State {
             return false;
         out.write(c, d.buffer);
         const Dib::Rect whole{0, 0, in.width, in.height};
-        return out.writePixels(c, d.buffer + out.headerSize(), d.decoder->picture(), whole, whole);
+        return out.writePixels(c, d.buffer + out.headerSize(), d.decoder->surface(), whole, whole);
     }
     // Shows a part, measured from the top left, of an uncompressed picture.
     bool show(Cpu &c, uint32_t dc, const Drawing &d, uint32_t info, const Dib &format, uint32_t pixels) const {
@@ -631,7 +650,7 @@ struct VideoCompression::State {
         provide("DrawDibBegin", 8, [this](Cpu &c) {
             Drawing *d = drawing(c.arg(0));
             const std::optional<Dib> in = Dib::read(c, c.arg(4));
-            if (!d || !in || !(in->writable() || video::FrameDecoder::make(in->frameFormat(0))))
+            if (!d || !in || !(in->writable() || video::makeWindowsDecoder(in->frameFormat(0))))
                 return 0u;
             measure(*d, c.arg(4), *in, {int32_t(c.arg(2)), int32_t(c.arg(3)), int32_t(c.arg(5)), int32_t(c.arg(6))});
             return 1u;

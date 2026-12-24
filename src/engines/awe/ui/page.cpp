@@ -144,8 +144,8 @@ std::vector<std::string> listFiles(const Archive &files, std::initializer_list<c
         if (inFolder && hasExtension(n, exts))
             out.push_back(n);
     }
-    std::sort(out.begin(), out.end(),
-              [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const std::string &a, const std::string &b) { return fs::toLower(a) < fs::toLower(b); });
     return out;
 }
 

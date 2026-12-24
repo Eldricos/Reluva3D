@@ -8,6 +8,7 @@
 
 #include "engines/idtech3/render/shader_cache.h"
 
+#include "common/maths.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -89,8 +90,8 @@ Affine tcModMatrix(const ShaderStage::TcMod &m, float time) {
     case T::kRotate: {
         // Around the texture's centre; positive degrees turn it clockwise.
         const float rad = -m.v[0] * time * kPi / 180;
-        const float c = std::cos(rad);
-        const float s = std::sin(rad);
+        const float c = maths::cos(rad);
+        const float s = maths::sin(rad);
         a.r0 = {c, -s, 0.5f - 0.5f * c + 0.5f * s};
         a.r1 = {s, c, 0.5f - 0.5f * s - 0.5f * c};
         break;

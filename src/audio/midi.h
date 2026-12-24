@@ -25,7 +25,7 @@ namespace reluva::audio {
  * happens to ask for sound. Thread-safe.
  * See docs/common/audio/general-midi.md.
  */
-class MidiSynth : public OutputStream {
+class GeneralMidiSynth : public OutputStream {
 public:
     /** Milliseconds, asked on the audio thread. */
     using Clock = std::function<double()>;
@@ -33,7 +33,7 @@ public:
      * Plays on `instruments`. Without a clock, messages take effect at the
      * start of the next read().
      */
-    explicit MidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock = nullptr);
+    explicit GeneralMidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock = nullptr);
 
     /**
      * A message to be played at `ms` on the clock: its status byte in bits
@@ -107,7 +107,7 @@ struct MidiSequence {
     struct Event {
         uint32_t tick = 0;
         double ms = 0;                  // from the start
-        uint32_t message = 0;           // as MidiSynth::send takes it; 0 for the others
+        uint32_t message = 0;           // as GeneralMidiSynth::send takes it; 0 for the others
         uint32_t tempo = 0;             // microseconds a quarter note, if that's what it is
         std::vector<uint8_t> exclusive; // from its 0xf0
     };
@@ -133,20 +133,29 @@ struct MidiSequence {
 Error readMidiFile(const std::vector<uint8_t> &data, MidiSequence &out);
 
 /**
+ * Whether it holds its music twice, as files made for Windows 3.1's MIDI
+ * Mapper do: for "extended" synthesizers on channels 1 to 10, for
+ * "base-level" ones on 13 to 16, and none on 11 and 12.
+ */
+bool hasTwoParts(const MidiSequence &sequence);
+/** Takes out the base-level part's channels. */
+void keepExtendedPart(MidiSequence &sequence);
+
+/**
  * A MIDI file playing from one time to another. Notes sounding at the start
  * aren't heard, but programs and controllers are as the file has left them.
  */
 class MidiSong : public OutputStream {
 public:
+    /** @param speed Times as fast as written; `fromMs` and `toMs` are as written. */
     MidiSong(std::shared_ptr<const MidiSequence> sequence, std::shared_ptr<const MidiInstruments> instruments,
-             double fromMs, double toMs);
+             double fromMs, double toMs, double speed = 1);
     void read(int16_t *out, int frames, int rate) override;
 
 private:
     std::shared_ptr<const MidiSequence> _sequence;
     double _ms;
-    size_t _next = 0;
-    MidiSynth _synth;
+    GeneralMidiSynth _synth;
 };
 
 } // namespace reluva::audio

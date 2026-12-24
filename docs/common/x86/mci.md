@@ -2,74 +2,89 @@
 
 ## What it is
 
-`src/emulation/x86/mci.cpp` and `mci_string.cpp`: Windows' Media Control
-Interface, by which a program plays a file or a disc without knowing how:
-it opens a device, and tells it to play, by a message (`mciSendCommandA`)
-or in words (`mciSendStringA`, "play intro.avi wait"). For programs run in
-the [x86 emulator](README.md).
+`src/emulation/x86/mci.cpp` (`x86::Mci`): Windows' Media Control
+Interface, for programs in the [x86 emulator](README.md): devices opened
+and played by commands, as numbers (`mciSendCommandA`) or as words
+(`mciSendStringA`: "play intro.avi wait").
 
 ## What Reluva supports
 
-- **Devices:**
-  - `cdaudio`: the CD's tracks, played by [cdaudio.md](cdaudio.md)'s
-    drive.
-  - `waveaudio`: a sound file of any kind `src/audio/decode.h`
-    reads, through the host's wave mixer.
-  - `sequencer`: Standard MIDI Files on the synthesizer of
-    [general-midi.md](../audio/general-midi.md), through the host's MIDI
-    mixer; its division type and its tempo there and then.
-  - `avivideo` (also by the name of its kind, `digitalvideo`): the movies
-    of [avi.md](../video/avi.md), with their sound, in a window it makes
-    or one the program gives, whole or stretched to a place in it.
-- **Opening:** by a kind's name or number, by a file (its extension
-  chooses: `.wav`, `.mid`, `.rmi`, `.avi`), or both (`waveaudio!a.wav`),
-  with an alias. The CD may be open more than once at the same time; a
-  file, once.
-- **Commands:** open, close, play (from, to, repeat for a movie), stop,
-  pause, resume, seek, set (time format, sound on and off), status,
-  capability, info, sysinfo, cue; and for a movie window, put, where,
-  step, update, realize and setaudio (its volume). All devices at once can be
-  closed, stopped, paused and resumed.
-- **Time formats:** milliseconds for all, and samples and bytes (waves),
-  frames (movies), song pointer and SMPTE (MIDI), MSF and TMSF (CD).
-- **In words:** the same commands, with quoted names; a file or a kind
-  that isn't open is opened for the one command (play, status, capability
-  and info), for as long as it plays.
-- **Being told:** `notify` posts `MM_MCINOTIFY` to the program's window
-  when a play has ended by itself, was stopped or replaced, or had its
-  place taken by another; for other commands, at once. `wait` returns
-  when the play has ended.
-- **Other functions:** `mciGetDeviceIDA`, `mciGetErrorStringA` (in
-  Reluva's words) and `mciExecute`.
-- **Not supported:** recording, and `waveaudio` without a file; playing
-  backwards; part of a movie's picture (`put source`); a play waited for
-  where the process has no host threads (it returns at once); one
-  channel turned off alone (both stay as they are); other devices.
+| Device | Plays | Time formats |
+|---|---|---|
+| `waveaudio` | Sound files of any kind `src/audio/decode.h` reads (`.wav`) | Milliseconds, HMS, MSF, bytes, samples |
+| `sequencer` | MIDI files (`.mid`, `.rmi`), on [General MIDI instruments](../audio/general-midi.md) the host gives, else on a [synthesizer](../audio/midi.md) it makes, else the [FM one](../audio/fm.md) | Song pointers (sixteenth notes, the first set), SMPTE time, milliseconds, HMS, MSF |
+| `avivideo`, `digitalvideo` | [AVI files](../video/avi.md) (`.avi`) | Frames (the first set), milliseconds, HMS, MSF |
+| `cdaudio` | The engine's [CD audio](cdaudio.md), if it gives one | As there |
+
+- **Commands for all:** open, close, play (from, to), stop, pause,
+  resume, seek, set, status, capability, info and sysinfo. A device is
+  opened by its kind, or by the file's extension, and named by an alias.
+  "all" closes, stops, pauses, resumes or plays every one.
+- **`avivideo`'s own:** window (another window, how it's shown, its
+  title), put and where (source and destination), step, setaudio's
+  volume, update, a speed, and playing over and over. Its own window is a
+  pop-up the movie's size unless a style is given, shown as it first
+  plays.
+- **`sequencer`'s own:** the tempo, set and asked. A file written twice
+  over for the MIDI Mapper plays its part for extended synthesizers.
+- **Playing without opening:** "play tone.wav" opens the file and closes
+  it at its end; status, capability and info open one for as long as they
+  take. Other commands need it open.
+- **Volume:** besides setaudio's, the wave, MIDI and CD lines' of the
+  [mixer functions](mixer-device.md) hold.
+- **Other functions:** `mciGetDeviceIDA`, `mciGetErrorStringA` and
+  `mciExecute`, which shows a message box for an error.
+- **Notify:** MM_MCINOTIFY is posted when a play ends (successful), is
+  stopped, sought or closed (aborted), or gives way to another
+  (superseded); at once for other commands. **Wait:** a play returns at
+  its end.
+- **Errors** have MCI's numbers. The texts of `mciGetErrorStringA` are
+  Reluva's own words.
+- **Not supported:** recording and saving; playing in full screen, which
+  plays in the window; movies played backwards; palettes (realize does
+  nothing); one channel turned off alone; `mciSetYieldProc`.
 
 ## How it works
 
-Where a device is follows the process's clock, heard or not. A thread of
-the process ([midi-out.md](midi-out.md)'s kind) draws a movie's frames
-as they come due and ends plays on time, so the program needn't ask.
+Each device is at the place the process's clock has reached, as
+[CD audio](cdaudio.md) is, and the mixer plays along: a program that waits
+for an end sees it on time, heard or not. With host threads, a thread of
+the process's own draws a movie's frames as they fall due and posts what's
+to be told. Without, the engine calls `Mci::update` for that, each frame,
+and "wait" doesn't wait. A movie's window is drawn again when it's
+uncovered.
+
+`mciSendStringA` turns its words into the numbers and parameters
+`mciSendCommandA` takes, by a table of each command's words
+(`src/emulation/x86/mci_command.cpp`), and the answer into words.
+
+The core knows a program only through `mci::Host`
+(`src/emulation/x86/mci_device.h`): its memory, clock, windows and files.
+`src/emulation/x86/mci_win32.cpp` is that for 32-bit programs, and
+[MMSYSTEM](win16-multimedia.md) for 16-bit ones.
 
 ## Sources and checks
 
-- **Where the facts come from:** Microsoft's documentation of MCI (the
-  commands, their strings, `MM_MCINOTIFY` and its reasons), and the
-  numbers in the Windows SDK's `mciapi.h` and `digitalv.h`.
-- What the documentation leaves open, and is chosen here: that
-  `waveaudio` starts in milliseconds *(inferred)*, a movie in frames
-  *(inferred)*, that a movie that has ended plays again from its start
-  *(inferred)*, and that its volume is out of 1000 *(inferred)*.
+- **Where the facts come from:** Microsoft's multimedia documentation: the
+  command strings, structures and messages; the numbers from its
+  `windows-sys` bindings.
+- `testMci` (`common.unit.windows_more`) opens, plays, pauses, seeks and
+  asks about a sound, a song, a CD and a movie by a clock it sets, checking
+  what's heard, the pictures drawn and what a window is told; and what's
+  wrong with bad commands. `testMciThreads` waits, and is told, by threads.
+- That a play from the end ends at once, and a pause keeps what's to be
+  told, is *(inferred)*; so is that a movie played again after its end
+  starts over.
 - `common.unit.mci` opens each kind of device and plays it on a clock of
-  its own: what's heard, the frames drawn and when, each reason to
-  notify, positions in every time format, and the errors.
-  `common.unit.windows` drives the CD as Jedi Knight does.
-- No game that uses more than the CD has been tried.
+  its own: each reason to notify, positions in every time format, and the
+  errors. `common.unit.windows` drives the CD as Jedi Knight does.
+- No 32-bit game that uses more than the CD has been tried.
 - **Confidence:** published unless marked.
 
 ## Used by
 
-- Every program given
-  [the media libraries](media-libraries.md); the sequencer only where
-  the host has turned MIDI on, which none does yet.
+- Every program given [the media libraries](media-libraries.md); the
+  sequencer only where the host has turned MIDI on, which none does yet.
+- [Sound for 16-bit programs](win16-multimedia.md).
+- **`simant`**: SimAnt's music, through
+  [MMSYSTEM](win16-multimedia.md).

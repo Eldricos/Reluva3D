@@ -8,6 +8,7 @@
 
 #include "video/bink.h"
 
+#include "common/maths.h"
 #include "video/bink_tables.h"
 
 #include <algorithm>
@@ -102,7 +103,7 @@ void inverseFft(std::vector<std::complex<double>> &a) {
     }
     for (size_t len = 2; len <= n; len <<= 1) {
         const double ang = 2 * kPi / double(len);
-        const std::complex<double> w(std::cos(ang), std::sin(ang));
+        const std::complex<double> w(maths::cos(ang), maths::sin(ang));
         for (size_t i = 0; i < n; i += len) {
             std::complex<double> wn(1, 0);
             for (size_t k = 0; k < len / 2; ++k, wn *= w) {
@@ -118,9 +119,10 @@ void inverseFft(std::vector<std::complex<double>> &a) {
 // DCT-III of n values in place: x[m] = X[0] / 2 + sum X[k] cos(pi k (m + 1/2) / n).
 void dct3(float *x, int n) {
     std::vector<std::complex<double>> z(size_t(2 * n));
-    for (int k = 0; k < n; ++k)
-        // (Not std::polar: its magnitude must not be negative.)
-        z[size_t(k)] = double(k == 0 ? x[0] * 0.5f : x[k]) * std::exp(std::complex<double>(0, kPi * k / (2.0 * n)));
+    for (int k = 0; k < n; ++k) {
+        const double angle = kPi * k / (2.0 * n);
+        z[size_t(k)] = double(k == 0 ? x[0] * 0.5f : x[k]) * std::complex<double>(maths::cos(angle), maths::sin(angle));
+    }
     inverseFft(z);
     for (int m = 0; m < n; ++m)
         x[m] = float(z[size_t(m)].real());
@@ -963,7 +965,7 @@ void Movie::readAudioCoefficients(Audio &a, Bits &b, float *coeffs) {
     coeffs[1] = getFloat() * a.root;
     float quant[25];
     for (int i = 0; i < a.bandCount; ++i)
-        quant[i] = std::exp(float(std::min<uint32_t>(b.get(8), 95)) * 0.15289164787221953823f) * a.root;
+        quant[i] = maths::exp(float(std::min<uint32_t>(b.get(8), 95)) * 0.15289164787221953823f) * a.root;
     static const int kRunLengths[16] = {2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 13, 14, 15, 16, 32, 64};
     float q = 0;
     int k = 0;

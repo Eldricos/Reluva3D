@@ -52,10 +52,6 @@ std::string describe(const Cpu &c, uint32_t v) {
     return printable ? out + " \"" + text + "\"" : out;
 }
 
-// What a run on an instruction clock takes for today: 1 November 1997,
-// midnight UTC (Unix time).
-constexpr std::time_t kDeterministicDate = 878342400;
-
 } // namespace
 
 GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(folders)), _options(std::move(options)) {
@@ -85,9 +81,7 @@ GameHost::GameHost(GameFolders folders, Options options) : _folders(std::move(fo
                 _idleMs += _diskBytes / rate;
                 _diskBytes %= rate;
             };
-        // The date too: files dated, and the clock starting, at
-        // kDeterministicDate (FILETIME's units: 100 ns since 1601).
-        _process->fixedFileTime = (uint64_t(kDeterministicDate) + 11644473600ull) * 10000000ull;
+        _process->fixedDate = x86::Win32Process::kTestDate;
     } else if (_options.timeScale != 1.0) {
         const auto start = _process->elapsedGuestMillis();
         const double scale = _options.timeScale;
@@ -732,25 +726,9 @@ void GameHost::addSystem() {
             c.write32(p + 4 * i, v[i]);
         return 0u;
     });
-    // The time now; on an instruction clock, kDeterministicDate (UTC) as it
-    // started, moved on by the clock.
+    // The time now, or Win32Process::fixedDate's.
     provide(k, "GetLocalTime", 1, [this](Cpu &c) {
-        std::tm tm{};
-        if (_options.instructionsPerMs) {
-            const std::time_t t = kDeterministicDate + std::time_t(_process->now() / 1000);
-#ifdef _WIN32
-            gmtime_s(&tm, &t);
-#else
-            gmtime_r(&t, &tm);
-#endif
-        } else {
-            const std::time_t t = std::time(nullptr);
-#ifdef _WIN32
-            localtime_s(&tm, &t);
-#else
-            localtime_r(&t, &tm);
-#endif
-        }
+        const std::tm tm = _process->localTime(_process->date());
         const uint16_t v[] = {
             uint16_t(tm.tm_year + 1900), uint16_t(tm.tm_mon + 1), uint16_t(tm.tm_wday), uint16_t(tm.tm_mday),
             uint16_t(tm.tm_hour),        uint16_t(tm.tm_min),     uint16_t(tm.tm_sec),  0};

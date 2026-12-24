@@ -4,6 +4,7 @@
 #include "engines/sith/folders.h"
 
 #include "common/fs.h"
+#include "emulation/x86/cdaudio.h"
 
 #include <algorithm>
 #include <cstdint>
@@ -23,7 +24,7 @@ std::vector<stdfs::path> subfolders(const stdfs::path &dir) {
     for (const auto &e : stdfs::directory_iterator(dir, ec))
         if (e.is_directory(ec))
             out.push_back(e.path());
-    std::sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
+    std::stable_sort(out.begin(), out.end(), [](const stdfs::path &a, const stdfs::path &b) {
         return fs::windowsNameLess(a.filename().string(), b.filename().string());
     });
     return out;
@@ -107,6 +108,63 @@ GameFolders findFolders(const stdfs::path &install, const std::map<std::string, 
     return out;
 }
 
+namespace {
+
+bool isMots(const GameFolders &folders) {
+    return folders.game && std::string(folders.game->gameId) == "mots";
+}
+
+// "a", "a and b".
+std::string joined(const std::vector<std::string> &parts) {
+    std::string out;
+    for (size_t i = 0; i < parts.size(); ++i)
+        out += (i == 0 ? "" : i + 1 == parts.size() ? " and " : ", ") + parts[i];
+    return out;
+}
+
+} // namespace
+
+// Jedi Knight checks for a CD before its opening and each step of its
+// episode, and asks for it until it's in (formats/jk-cd.md); Mysteries of
+// the Sith checks for its own the same way, and for Jedi Knight's CD 2 on
+// its first start (games/mots/README.md).
+std::string missingDiscs(const GameFolders &folders) {
+    const bool mots = isMots(folders);
+    std::vector<std::string> missing;
+    if (folders.cds[0].empty())
+        missing.push_back(mots ? "its own CD" : "CD 1");
+    if (folders.cds[1].empty())
+        missing.push_back(mots ? "Jedi Knight's CD 2" : "CD 2");
+    if (missing.empty())
+        return {};
+    const std::string what = (missing.size() == 1 ? "A copy of " : "Copies of ") + joined(missing) +
+                             (missing.size() == 1 ? " isn't" : " aren't") + " in this folder or beside it.";
+    if (mots)
+        return "Mysteries of the Sith reads its cut scenes from its CD as it plays, and asks once for Jedi Knight's "
+               "CD 2 to show you have Jedi Knight. " +
+               what;
+    return "Jedi Knight asks for its CDs as it plays: CD 1 for levels 1 to 8, CD 2 for 9 to 21, each with its cut "
+           "scenes. " +
+           what;
+}
+
+// Mysteries of the Sith plays its own CD's tracks only; Jedi Knight each
+// CD's while it's in (systems/hosting.md, the CD's music).
+std::string missingMusic(const GameFolders &folders) {
+    const bool mots = isMots(folders);
+    std::vector<std::string> silent;
+    for (int i = 0; i < (mots ? 1 : kCdCount); ++i)
+        // Track 1 is the data track: a disc of 2 or more has music.
+        if (!folders.cds[size_t(i)].empty() && x86::CdAudio::discIn(folders.cds[size_t(i)]).tracks < 2)
+            silent.push_back(mots ? "its CD" : "CD " + std::to_string(i + 1));
+    if (silent.empty())
+        return {};
+    return "Its music is the audio tracks of its CDs, and the copy of " + joined(silent) +
+           (silent.size() == 1 ? " has" : " have") +
+           " none, so it plays without music. Import the game again from an image of the CD (its cue sheet and "
+           "tracks), or put the tracks ripped as track02.wav and on (or .mp3, .ogg, .flac) beside the CD's files.";
+}
+
 std::vector<CutScene> findCutScenes(const GameFolders &folders) {
     std::vector<CutScene> out;
     for (int i = 0; i < kCdCount; ++i) {
@@ -121,8 +179,8 @@ std::vector<CutScene> findCutScenes(const GameFolders &folders) {
             if (const std::string ext = fs::toLower(e.path().extension().string());
                 e.is_regular_file(ec) && (ext == ".smk" || ext == ".san"))
                 found.push_back({e.path().filename().string(), i + 1, e.path()});
-        std::sort(found.begin(), found.end(),
-                  [](const CutScene &a, const CutScene &b) { return fs::windowsNameLess(a.name, b.name); });
+        std::stable_sort(found.begin(), found.end(),
+                         [](const CutScene &a, const CutScene &b) { return fs::windowsNameLess(a.name, b.name); });
         out.insert(out.end(), found.begin(), found.end());
     }
     return out;

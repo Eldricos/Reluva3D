@@ -53,7 +53,9 @@ public:
     void resetForLauncher();
     /** Configure shared normalized gamepad calibration for this game session. */
     void setControllerProfile(int player, const settings::ControllerProfile &profile, std::string device);
+    /** The device a player's automatic choice takes first, by its key; ignored with a device chosen. */
     void setAutomaticDevicePreference(int player, const std::string &key);
+    /** The device the automatic choice last took, by its key; empty with a device chosen. */
     std::string automaticDevicePreference(int player) const;
     /** Configure explicit auxiliary devices for a player; empty disables a role. */
     void setAuxiliaryDevices(int player, std::string pedals, std::string shifter,
@@ -63,7 +65,7 @@ public:
     /** Read physical axes/buttons without opening haptics or modifying player assignments. */
     static bool inspectController(const std::string &device, std::vector<float> &axes, uint32_t &buttons,
                                   uint64_t *instance = nullptr);
-    /** Preview a primary device using gameplay calibration, without opening force effects. */
+    /** What previewController keeps of a device from one sample to the next. */
     struct ControllerPreview {
         std::string key;
         SDL_JoystickID instance = 0;
@@ -76,8 +78,10 @@ public:
         float rest[32] = {};
         GamepadState uncalibrated;
     };
+    /** Preview a primary device using gameplay calibration, without opening force effects. */
     static bool previewController(const std::string &device, const settings::ControllerProfile &profile,
                                   GamepadState &out, ControllerPreview &history);
+    /** What forces a device says it can give. */
     struct ForceCapabilities {
         bool connected = false;
         bool rumble = false;
@@ -96,9 +100,13 @@ public:
     static ForceCapabilities inspectForceCapabilities(const std::string &device);
     /** Explicit, bounded diagnostic pulse. Returns a driver error or an empty string on start. */
     std::string startForceTest(const std::string &device, const settings::ControllerProfile &profile);
+    /** Ends the diagnostic pulse, if there's one. */
     void stopForceTest();
+    /** Ends the pulse when its time is up, its device has gone or the window lost the focus; call it each frame. */
     void updateForceTest();
+    /** Whether a diagnostic pulse is running. */
     bool forceTestActive() const { return bool(_forceTest); }
+    /** A device's force warnings, its last test, and how its handles stand. */
     struct ForceReport {
         uint32_t warnings = 0;
         std::string testStatus;
@@ -113,6 +121,7 @@ public:
     };
     /** Session warning history plus a read-only snapshot of currently owned connected handles. */
     ForceReport forceReport(const std::string &device) const;
+    /** Forgets a device's warnings and test. */
     void clearForceReport(const std::string &device);
     /** Report a connected device with a pressed button, excluding ambiguous simultaneous presses. */
     static std::string identifyController();
@@ -173,6 +182,7 @@ public:
     }
     void setPauseHandshake(const std::function<bool(bool)> &handshake) override { _pauseHandshake = handshake; }
     uint64_t getMillis() const override;
+    /** How long games have been paused in all, which getMillis() leaves out. */
     uint64_t focusPausedMillis() const;
     void delayMillis(uint32_t ms) override;
     Error startAudio(AudioCallback callback) override;
@@ -246,9 +256,11 @@ private:
     bool _controllerFocusLost = false;
     uint16_t deliveredModifiers() const;
     std::set<SDL_Keycode> _deliveredKeys;
+    bool _altInShortcut = false; // the Alt held was used for Alt+Enter
     std::set<uint8_t> _deliveredMouseButtons;
     void clearNativeInput() {
         _deliveredKeys.clear();
+        _altInShortcut = false;
         _deliveredMouseButtons.clear();
     }
     static void readState(Controller &c, GamepadState &out,

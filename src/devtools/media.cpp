@@ -2,18 +2,27 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, MIDI files, AVI movies and FLIC animations (common/cue.h,
-// audio/midi.h, video/avi.h, video/flic.h).
+// tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures and
+// MIDI files (common/cue.h, video/avi.h, video/quicktime.h, video/flic.h,
+// video/pict.h, audio/midi.h).
 
 #include "audio/decode.h"
+#include "audio/fm_synth.h"
 #include "audio/midi.h"
+#include "audio/midi_file.h"
+#include "audio/midi_player.h"
 #include "audio/prologic.h"
+#include "audio/sample_synth.h"
 #include "audio/wav.h"
+#include "common/bytes.h"
 #include "common/cue.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "video/avi.h"
 #include "video/flic.h"
+#include "video/pict.h"
+#include "video/quicktime.h"
 #include "devtools/tool.h"
 
 #include <algorithm>
@@ -35,6 +44,37 @@
 namespace {
 
 using namespace reluva::tool;
+namespace maths = reluva::maths;
+
+// The frames asked for, by number or as "all", from one argument on.
+struct FrameChoice {
+    std::set<int> numbers;
+    bool all = false;
+
+    FrameChoice(int argc, char **argv, int from) {
+        for (int i = from; i < argc; ++i) {
+            if (std::strcmp(argv[i], "all") == 0)
+                all = true;
+            else
+                numbers.insert(std::atoi(argv[i]));
+        }
+    }
+    bool has(int frame) const { return all || numbers.count(frame) > 0; }
+};
+
+void writeFrame(const std::filesystem::path &dir, int number, const reluva::Surface &s) {
+    reluva::image::Image picture;
+    picture.w = s.w;
+    picture.h = s.h;
+    picture.rgba.resize(size_t(s.w) * size_t(s.h) * 4);
+    for (int y = 0; y < s.h; y++)
+        std::memcpy(&picture.rgba[size_t(y) * size_t(s.w) * 4], s.row(y), size_t(s.w) * 4);
+    char name[32];
+    std::snprintf(name, sizeof name, "frame_%04d.tga", number);
+    const std::vector<uint8_t> tga = reluva::image::encodeTga(picture);
+    std::ofstream(dir / name, std::ios::binary)
+        .write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
+}
 
 // An AVI's streams, and its video decoded from start to end, timed; the
 // frames asked for written as frame_NNNN.tga.
@@ -57,23 +97,16 @@ int cmdAviFrames(int argc, char **argv) {
     const double fps = 1e6 / movie.frameMicros();
     std::printf("video: %s %dx%d, %d frames at %.3f a second (%.2f s)%s\n", codec.c_str(), movie.width(),
                 movie.height(), movie.frameCount(), fps, movie.frameCount() / fps,
-                movie.canDecode() ? "" : ", not decoded (only Cinepak and Microsoft Video 1 are)");
+                movie.canDecode() ? "" : ", in a codec not decoded here");
     if (!movie.hasAudio())
-        std::printf("no sound (or not PCM)\n");
+        std::printf("no sound (or in a format not read)\n");
     else
         std::printf("sound: %d Hz, %d channel(s), %d-bit, %.2f s\n", movie.audioRate(), movie.audioChannels(),
                     movie.audioBits(),
                     double(movie.audio().size()) / (movie.audioRate() * movie.audioChannels() * movie.audioBits() / 8));
     if (!movie.canDecode())
         return 0;
-    std::set<int> wanted;
-    bool all = false;
-    for (int i = 4; i < argc; ++i) {
-        if (std::strcmp(argv[i], "all") == 0)
-            all = true;
-        else
-            wanted.insert(std::atoi(argv[i]));
-    }
+    const FrameChoice wanted(argc, argv, 4);
     const std::filesystem::path dir = argc > 3 ? argv[3] : "";
     if (!dir.empty()) {
         std::error_code ec;
@@ -83,25 +116,107 @@ int cmdAviFrames(int argc, char **argv) {
     int written = 0;
     while (movie.decodeNextFrame()) {
         const int f = movie.currentFrame();
-        if (dir.empty() || !(all || wanted.count(f)))
+        if (dir.empty() || !wanted.has(f))
             continue;
-        const reluva::Surface &s = movie.surface();
-        reluva::image::Image picture;
-        picture.w = s.w;
-        picture.h = s.h;
-        picture.rgba.resize(size_t(s.w) * size_t(s.h) * 4);
-        for (int y = 0; y < s.h; y++)
-            std::memcpy(&picture.rgba[size_t(y) * size_t(s.w) * 4], s.row(y), size_t(s.w) * 4);
-        char name[32];
-        std::snprintf(name, sizeof name, "frame_%04d.tga", f);
-        const std::vector<uint8_t> tga = reluva::image::encodeTga(picture);
-        std::ofstream(dir / name, std::ios::binary)
-            .write(reinterpret_cast<const char *>(tga.data()), std::streamsize(tga.size()));
+        writeFrame(dir, f, movie.surface());
         ++written;
     }
     const double ms = std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
     std::printf("all %d frames decoded in %.0f ms; %d written\n", movie.frameCount(), ms, written);
     return 0;
+}
+
+std::string tagName(uint32_t tag) {
+    std::string name;
+    for (int shift = 24; shift >= 0; shift -= 8)
+        name += char(tag >> shift);
+    return name;
+}
+
+// Macintosh pictures, and what else the image reader knows, as TGAs.
+int cmdPicture(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool picture <file.pct> [out.tga]\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    reluva::image::Image image;
+    const bool pict = reluva::pict::isPict(data);
+    if (const reluva::Error e = pict ? reluva::pict::decode(data, image) : reluva::image::decode(data, image)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    std::printf("%dx%d%s\n", image.w, image.h, pict ? ", a Macintosh picture" : "");
+    return argc > 3 && !reluva::writeFile(argv[3], reluva::image::encodeTga(image)) ? 1 : 0;
+}
+
+// A QuickTime movie's tracks, its sounds decoded, and each frame of its
+// pictures; with a folder, those written as TGAs and WAVs, by track.
+int cmdMovFrames(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool mov-frames <file.mov> [output dir]\n");
+        return 2;
+    }
+    using namespace reluva;
+    quicktime::Movie movie;
+    if (const Error e = movie.open(argv[2])) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
+    }
+    const std::filesystem::path dir = argc > 3 ? argv[3] : "";
+    if (!dir.empty()) {
+        std::error_code ec;
+        std::filesystem::create_directories(dir, ec);
+    }
+    const auto write = [&](const std::string &name, const std::vector<uint8_t> &data) {
+        if (!dir.empty())
+            reluva::writeFile(dir / name, data);
+    };
+    std::printf("%.2f s, %zu tracks\n", double(movie.duration()) / movie.timeScale(), movie.tracks().size());
+    int bad = 0;
+    for (const quicktime::Track &track : movie.tracks()) {
+        std::printf("track %u: %s%s, %zu edits, %zu samples", track.id, tagName(track.type).c_str(),
+                    track.enabled ? "" : " (off)", track.edits.size(), track.samples.size());
+        const std::string prefix = "track" + std::to_string(track.id);
+        if (track.type == tagBE('s', 'o', 'u', 'n')) {
+            audio::Sound sound;
+            const Error e = movie.readSound(track, sound);
+            std::printf(", %d Hz, %d channel(s), %.2f s%s\n", sound.rate, sound.channels,
+                        sound.rate ? double(sound.frames()) / sound.rate : 0, e ? ": not decoded" : "");
+            bad += e ? 1 : 0;
+            write(prefix + ".wav", audio::encodePcmWav(sound));
+            continue;
+        }
+        quicktime::ImageDescription image;
+        if (track.type != tagBE('v', 'i', 'd', 'e') || track.descriptions.empty() ||
+            !image.parse(track.descriptions.front().data(), track.descriptions.front().size())) {
+            std::printf("\n");
+            continue;
+        }
+        const auto decoder = quicktime::PictureDecoder::create(image);
+        int failed = 0;
+        std::vector<uint8_t> data;
+        for (size_t i = 0; decoder && i < track.samples.size(); ++i) {
+            if (movie.read(track.samples[i], data) || !decoder->decode(data.data(), uint32_t(data.size()))) {
+                ++failed;
+                continue;
+            }
+            const Surface &s = decoder->surface();
+            char name[32];
+            std::snprintf(name, sizeof name, "_%04zu.tga", i);
+            if (!dir.empty())
+                write(prefix + name, image::encodeTga(image::Image{s.w, s.h, s.pixels}));
+        }
+        std::printf(", %s %dx%d%s", tagName(image.codec).c_str(), image.width, image.height,
+                    decoder ? "" : ": not decoded");
+        if (failed)
+            std::printf(", %d not whole", failed);
+        std::printf("\n");
+        bad += decoder ? failed : 1;
+    }
+    return bad ? 1 : 0;
 }
 
 // A FLIC's header, and its frames decoded from start to end; those asked
@@ -204,7 +319,7 @@ int cmdCueRip(int argc, char **argv) {
         }
         ++written;
     }
-    std::printf("%d audio track(s) written to %s\n", written, dir.string().c_str());
+    std::printf("%d audio track(s) written to %s\n", written, dir.generic_string().c_str());
     return 0;
 }
 
@@ -269,7 +384,7 @@ int cmdProLogic(int argc, char **argv) {
     }
     if (csv)
         std::fprintf(csv, "ms,mid_db,side_db,L_db,C_db,R_db,S_db,S_passive_db,steering,direction,rear_pct\n");
-    auto db = [](double e, size_t n) { return n ? 10 * std::log10(e / double(n) + 1e-12) : -120.0; };
+    auto db = [](double e, size_t n) { return n ? 10 * maths::log10(e / double(n) + 1e-12) : -120.0; };
     // Energy over the whole file: L, C, R, S, passive S; mid, side.
     double total[7] = {};
     size_t rearFrames = 0;
@@ -300,8 +415,8 @@ int cmdProLogic(int argc, char **argv) {
             e[5] += (l + r) * (l + r) / 2;
             e[6] += (l - r) * (l - r) / 2;
             steer += dec.steering();
-            dirX += dec.steering() * std::cos(dec.direction() * 3.14159265358979 / 90);
-            dirY += dec.steering() * std::sin(dec.direction() * 3.14159265358979 / 90);
+            dirX += dec.steering() * maths::cos(dec.direction() * 3.14159265358979 / 90);
+            dirY += dec.steering() * maths::sin(dec.direction() * 3.14159265358979 / 90);
             if (dec.steering() > 0.5) {
                 ++steeredFrames;
                 if (std::fabs(dec.direction() - 135) < 22.5) {
@@ -318,7 +433,7 @@ int cmdProLogic(int argc, char **argv) {
         ++windows;
         const double ms = double(start) * 1000 / in.rate;
         const double rearPct = 100.0 * double(rear) / double(n);
-        double direction = std::atan2(dirY, dirX) * 90 / 3.14159265358979;
+        double direction = maths::atan2(dirY, dirX) * 90 / 3.14159265358979;
         if (direction < 0)
             direction += 180;
         if (!quiet)
@@ -333,7 +448,7 @@ int cmdProLogic(int argc, char **argv) {
     if (csv)
         std::fclose(csv);
     const double front = total[0] + total[1] + total[2];
-    auto rel = [](double a, double b) { return 10 * std::log10((a + 1e-20) / (b + 1e-20)); };
+    auto rel = [](double a, double b) { return 10 * maths::log10((a + 1e-20) / (b + 1e-20)); };
     std::printf("%s: %.1f s at %d Hz, %s decode, surround delay %.0f ms\n", argv[2], double(frames) / in.rate, in.rate,
                 options.active ? "active" : "passive", options.surroundDelayMs);
     std::printf("side/mid %.1f dB; surround/front %.1f dB (passive %.1f dB); C/(L+R) %.1f dB\n",
@@ -367,67 +482,94 @@ int cmdProLogic(int argc, char **argv) {
     return 0;
 }
 
-// A MIDI file as Reluva plays it, on its own instruments or a DLS
-// collection's.
+// A MIDI file as Reluva plays it: on its own instruments, those of a file, or the FM synthesizer.
 int cmdMidiRender(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.dls]\n");
+        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls|fm]\n");
         return 2;
     }
+    using namespace reluva::audio;
     Bytes data;
     if (!readFile(argv[2], data))
         return 1;
-    auto sequence = std::make_shared<reluva::audio::MidiSequence>();
-    if (reluva::Error error = reluva::audio::readMidiFile(data, *sequence)) {
-        std::fprintf(stderr, "%s: %s\n", argv[2], error.message.c_str());
+    const auto failed = [](const char *file, const reluva::Error &e) {
+        std::fprintf(stderr, "%s: %s\n", file, e.message.c_str());
         return 1;
-    }
-    std::shared_ptr<const reluva::audio::MidiInstruments> instruments = reluva::audio::generalMidi();
-    if (argc > 4) {
-        reluva::audio::DlsCollection collection;
-        if (!readFile(argv[4], data))
-            return 1;
-        if (reluva::Error error = reluva::audio::readDls(data, collection)) {
-            std::fprintf(stderr, "%s: %s\n", argv[4], error.message.c_str());
-            return 1;
+    };
+    std::shared_ptr<OutputStream> player;
+    double seconds = 0;
+    size_t events = 0;
+    bool twoParts = false;
+    if (argc > 4 && std::strcmp(argv[4], "fm") == 0) {
+        auto file = std::make_shared<MidiFile>();
+        if (const reluva::Error e = readMidi(data, *file))
+            return failed(argv[2], e);
+        seconds = file->seconds;
+        events = file->events.size();
+        twoParts = hasTwoParts(*file);
+        if (twoParts)
+            keepPart(*file, MidiPart::kExtended);
+        player = std::make_shared<MidiPlayer>(file, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    } else {
+        auto sequence = std::make_shared<MidiSequence>();
+        if (const reluva::Error e = readMidiFile(data, *sequence))
+            return failed(argv[2], e);
+        std::shared_ptr<const MidiInstruments> instruments = generalMidi();
+        if (argc > 4) {
+            DlsCollection collection;
+            if (!readFile(argv[4], data))
+                return 1;
+            if (const reluva::Error e = readInstruments(data, collection))
+                return failed(argv[4], e);
+            instruments = dlsInstruments(std::move(collection));
         }
-        instruments = reluva::audio::dlsInstruments(std::move(collection));
+        seconds = sequence->lengthMs / 1000;
+        events = sequence->events.size();
+        twoParts = hasTwoParts(*sequence);
+        if (twoParts)
+            keepExtendedPart(*sequence);
+        player = std::make_shared<MidiSong>(sequence, instruments, 0, sequence->lengthMs);
     }
-    std::printf("%zu events, %.2f s\n", sequence->events.size(), sequence->lengthMs / 1000);
-    reluva::audio::Sound out;
-    out.rate = 44100;
-    out.channels = 2;
+    std::printf("%.2f s, %zu events%s\n", seconds, events, twoParts ? ", two parts: the extended one is played" : "");
+    Sound sound;
+    sound.rate = 44100;
+    sound.channels = 2;
     constexpr double kTail = 2; // seconds for the last notes to die away
-    const size_t frames = size_t((sequence->lengthMs / 1000 + kTail) * out.rate);
-    out.samples.resize(frames * 2);
-    reluva::audio::MidiSong song(sequence, instruments, 0, sequence->lengthMs);
+    const auto frames = size_t((seconds + kTail) * sound.rate);
+    sound.samples.resize(frames * 2);
     constexpr size_t kRead = 1024;
     for (size_t at = 0; at < frames; at += kRead)
-        song.read(out.samples.data() + at * 2, int(std::min(kRead, frames - at)), out.rate);
-    const std::vector<uint8_t> bytes = reluva::audio::encodePcmWav(out);
+        player->read(sound.samples.data() + at * 2, int(std::min(kRead, frames - at)), sound.rate);
+    const std::vector<uint8_t> bytes = encodePcmWav(sound);
     std::ofstream f(argv[3], std::ios::binary);
     f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
     if (!f) {
-        std::fprintf(stderr, "cannot write %s\n", argv[3]);
+        std::fprintf(stderr, "can't write %s\n", argv[3]);
         return 1;
     }
     return 0;
 }
 
 const Commands kCommands(
-    "",
-    {
-        {"midi-render", "<file.mid> <out.wav> [instruments.dls]",
-         "a MIDI file played on Reluva's own instruments, or a DLS collection's (Windows' gm.dls)", cmdMidiRender},
-        {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
-         "an AVI's streams; decode every frame (Cinepak), timed, writing those asked for as TGA files", cmdAviFrames},
-        {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
-         "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
-        {"cue-rip", "<file.cue> [output dir]",
-         "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
-        {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
-         "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
-         cmdProLogic},
-    });
+    "", {
+            {"avi-frames", "<file.avi> [output dir] [frame number... | all]",
+             "an AVI's streams; decode every frame, timed, writing those asked for as TGA files", cmdAviFrames},
+            {"mov-frames", "<file.mov> [output dir]",
+             "a QuickTime movie's tracks; decode them all, writing the pictures as TGA files and the sounds as WAVs",
+             cmdMovFrames},
+            {"picture", "<file.pct> [out.tga]", "decode a Macintosh PICT, or a picture of a common kind, to a TGA",
+             cmdPicture},
+            {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
+             "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
+            {"cue-rip", "<file.cue> [output dir]",
+             "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
+            {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls|fm]",
+             "play a MIDI file into a WAV, on Reluva's own instruments, a SoundFont's or DLS file's, or the FM "
+             "synthesizer",
+             cmdMidiRender},
+            {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
+             "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",
+             cmdProLogic},
+        });
 
 } // namespace

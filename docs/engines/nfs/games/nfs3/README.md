@@ -38,7 +38,9 @@ Need for Speed III is found from its install folder or a copy of its CD. It read
 the music and movies from the CD's files: in the install if they were copied there,
 in a copy of the CD beside the install (a folder with `nfs3.exe` and
 `GameData/Audio/pc`), or wherever `cdpath=` in the game's section of `reluva.ini`
-says. *Import Game...* copies the install and the CD (but for its setup)
+says. The game won't start without its CD, so Add Game won't take an install
+whose CD's files aren't found: *Discs Needed* offers to import it with them.
+*Import Game...* copies the install and the CD (but for its setup)
 into one folder, or the CD alone; not the install alone. *Manual and Documents* offers its `readme.txt`, and, in an import, the CD's `Patch/README.txt`. It starts straight into the game: the retail `nfs3.exe` in the x86
 interpreter. The keyboard and mouse go to the game, **Esc** included; **Ctrl+F5**
 goes back to the launcher. If the game can't start, or stops, the launcher says why.
@@ -68,6 +70,16 @@ the game drawing its own pointer. The black lines the game leaves between a movi
 are filled in (`movielines=keep` keeps them). Exit Game goes back to the launcher. The game's force feedback goes to a wheel's motor or a
 pad's rumble (`forcefeedback=off` leaves it out); `wheelpedals=2,3` names a wheel's
 accelerator and brake axes if they aren't found.
+
+The window title can show the version, `27, 2.0`: the file version in
+`nfs3.exe`'s version resource. Verify Game Files checks the release's files and
+the install's `.viv` archives; in an import, or the CD, it reads every music file
+and movie too. The cars and tracks once offered as downloads for the game aren't
+offered as an expansion: they were single cars and tracks, not a release Reluva
+can recognise, and *Add Expansion...* says a car's folder isn't one it knows. The
+game reads every car folder in `GameData/CarModel` itself
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md), Added cars), but a car added
+there hasn't been tried in Reluva.
 
 ### H-pattern shifters and clutch
 
@@ -136,10 +148,11 @@ says for the intensity, which
 linear order. For movies, **Up/Down** pick one, **Space** pauses, **Left/Right** jump 5
 seconds and **PageUp/PageDown** step a frame.
 
-The settings with a few choices (`renderer`, `renderscale`,
-`texturefilter`, `surround`, `joystick`, `forcefeedback`, `network`,
-`positionalupdates`, `movielines`) are in the launcher, under
-**Settings...** for all Need for Speed games and with the game; the ones
+The settings with a few choices (`renderer`, `texturefilter`,
+`surround`, `joystick`, `forcefeedback`, `network`, `movielines`) are in
+the launcher, under **Settings...** for all Need for Speed games and with
+the game; `renderscale` and `positionalupdates`, which NFS II SE has no
+use for, with the game alone; the ones
 naming something of the machine's (`cdpath`, `serial`, `modem`,
 `wheelpedals`, `glidedll`, `glideboard`) go in the game's section of
 `reluva.ini`. The master volume is the launcher's, as every engine's.

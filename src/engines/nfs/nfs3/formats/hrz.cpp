@@ -3,6 +3,7 @@
 
 #include "engines/nfs/nfs3/formats/hrz.h"
 
+#include "common/maths.h"
 #include "engines/nfs/formats/commented_text.h"
 
 #include <algorithm>
@@ -177,7 +178,7 @@ SkyRow skyRow(const Horizon &h, const std::array<float, 3> &forward, float botto
         fx = 0;
         fz = 1;
     }
-    double heading = std::atan2(fx, fz) / kTau + 0.5 + horizonTurn(h);
+    double heading = maths::atan2(fx, fz) / kTau + 0.5 + horizonTurn(h);
     heading -= std::floor(heading);
     const double slots = heading * 16;
     const double first = std::nearbyint(slots);
@@ -215,7 +216,7 @@ float cloudHeight(const Horizon &h, float r, int brightness) {
     constexpr float kTau = 6.28318530718f;
     const float arch = 3.0f * static_cast<float>(h.cloudDomeOffset[1]);
     const float nimbus = static_cast<float>(std::max(h.nimbus, 0) / 100);
-    return static_cast<float>(h.cloudDomeOffset[0]) + arch * std::cos(r * 0.25f / 3000.0f * kTau) -
+    return static_cast<float>(h.cloudDomeOffset[0]) + arch * maths::cos(r * 0.25f / 3000.0f * kTau) -
            static_cast<float>(brightness) / 255.0f * arch * 0.5f * nimbus;
 }
 
@@ -324,7 +325,7 @@ std::array<float, 2> cloudDrift(const Horizon &h) {
     constexpr float kTau = 6.28318530718f;
     const float turn = static_cast<float>(h.windDirection) / 360.0f * kTau;
     const float speed = static_cast<float>(h.windSpeed) * 3e-5f;
-    return {std::cos(turn) * speed, std::sin(turn) * speed};
+    return {maths::cos(turn) * speed, maths::sin(turn) * speed};
 }
 
 // 0x47b5f9: on ticks that are a multiple of the second value, rand() %
@@ -348,9 +349,9 @@ void growBolt(const Horizon &h, LightningBolt &bolt, int parent, int n, int fork
     LightningBolt::Point p;
     p.parent = parent;
     p.angle = from.angle + spread / 360.0f * static_cast<float>(random.next() % 5 - 2);
-    p.at[0] = from.at[0] + std::cos(p.angle * kTau) * 40;
-    p.at[2] = from.at[2] + std::sin(p.angle * kTau) * 40;
-    p.at[1] = cloudHeight(h, std::hypot(p.at[0], p.at[2]));
+    p.at[0] = from.at[0] + maths::cos(p.angle * kTau) * 40;
+    p.at[2] = from.at[2] + maths::sin(p.angle * kTau) * 40;
+    p.at[1] = cloudHeight(h, maths::hypot(p.at[0], p.at[2]));
     p.jitter = (1 - static_cast<float>(n) / 40) * 3;
     bolt.points.push_back(p);
     const int here = static_cast<int>(bolt.points.size()) - 1;
@@ -372,8 +373,8 @@ LightningBolt makeBolt(const Horizon &h, SkyRandom &random) {
     LightningBolt::Point first;
     first.at[0] = static_cast<float>(random.next() % 1500 - 750);
     first.at[2] = static_cast<float>(random.next() % 1500 - 750);
-    first.at[1] = cloudHeight(h, std::hypot(first.at[0], first.at[2]));
-    first.angle = std::atan2(first.at[2], first.at[0]) / kTau;
+    first.at[1] = cloudHeight(h, maths::hypot(first.at[0], first.at[2]));
+    first.angle = maths::atan2(first.at[2], first.at[0]) / kTau;
     bolt.points.push_back(first);
     growBolt(h, bolt, 0, 40, 30, 9, random);
     return bolt;

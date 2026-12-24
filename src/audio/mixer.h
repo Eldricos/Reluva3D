@@ -114,7 +114,7 @@ public:
     void push(std::shared_ptr<const Sound> sound, int tag) { push(std::move(sound), tag, Loop()); }
     void push(std::shared_ptr<const Sound> sound, int tag, const Loop &loop);
     ///@}
-    /** Ends a loop that's playing once its end next comes. */
+    /** Ends a loop that's playing, or is just about to, once its end next comes. */
     void breakLoop();
     /** Frames played since it was made, each sound's its own. */
     uint64_t played() const;

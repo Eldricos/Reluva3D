@@ -344,6 +344,16 @@ struct CdAudio::State {
         sound = owner.mixer->play(std::make_shared<Span>(std::move(sounds), skip, count), audio::SoundType::kMusic);
         applyVolume();
     }
+    void openDrive() {
+        disc = owner.disc ? owner.disc() : Disc();
+        open = true;
+        timeFormat = kMsf;
+        stoppedMs = 0;
+    }
+    uint32_t mode() {
+        position(); // a track played to its end stops
+        return !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
+    }
     void stop() {
         stoppedMs = position();
         playing = false;
@@ -421,8 +431,7 @@ uint32_t CdAudio::State::command(Cpu &c, uint32_t message, uint32_t flags, uint3
             result = uint32_t(disc.tracks);
             break;
         case kItemMode:
-            position(); // a track played to its end stops
-            result = !disc.tracks ? kModeNotReady : playing ? kModePlay : paused ? kModePause : kModeStop;
+            result = mode();
             break;
         case kItemMediaPresent:
         case kItemReady:
@@ -489,19 +498,8 @@ CdAudio::~CdAudio() {
     _s->silence();
 }
 
-void CdAudio::discChanged() {
-    _s->stop();
-    _s->paused = false;
-    _s->stoppedMs = 0;
-    if (_s->open)
-        _s->disc = disc ? disc() : Disc();
-}
-
 void CdAudio::open() {
-    _s->disc = disc ? disc() : Disc();
-    _s->open = true;
-    _s->timeFormat = kMsf;
-    _s->stoppedMs = 0;
+    _s->openDrive();
 }
 
 void CdAudio::close() {
@@ -509,13 +507,20 @@ void CdAudio::close() {
     _s->open = false;
 }
 
-uint32_t CdAudio::command(Cpu &cpu, uint32_t message, uint32_t flags, uint32_t parms) {
-    return _s->command(cpu, message, flags, parms);
+uint32_t CdAudio::command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters) {
+    return _s->command(c, message, flags, parameters);
 }
 
-bool CdAudio::playing() const {
-    _s->position(); // a track played to its end stops
-    return _s->playing;
+uint32_t CdAudio::mode() const {
+    return _s->mode();
+}
+
+void CdAudio::discChanged() {
+    _s->stop();
+    _s->paused = false;
+    _s->stoppedMs = 0;
+    if (_s->open)
+        _s->disc = disc ? disc() : Disc();
 }
 
 int CdAudio::trackPlaying() const {

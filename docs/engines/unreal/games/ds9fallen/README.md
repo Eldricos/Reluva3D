@@ -8,8 +8,22 @@ with the engine's.
 
 | Release | Recognised by | State |
 |---|---|---|
-| Windows, English (packages of versions 71-73) | The hashes of `System/DS9.exe` and `System/Engine.u` | Playable: every level runs; being checked against a recording of the original |
-| Other releases (other patch levels, languages, Mac) | Their file names: `System/DS9.ini` or `System/DS9.exe`, with `System/Core.u` and `System/Engine.u`; shown as "unknown release" | Not tried |
+| Windows, English, 1.0 (packages of versions 71-73) | The hashes of `System/DS9.exe` and `System/Engine.u` | Playable: every level runs; being checked against a recording of the original |
+| Other releases (the patches, German, Mac) | Their file names: `System/DS9.ini` or `System/DS9.exe`, with `System/Core.u` and `System/Engine.u`; shown as "unknown release" | Not tried |
+
+The version, 1.0, is the one this release's setup records for the game
+(`setup.inx` on the CD). Two official patches followed, v1.12100 for the
+US and European releases and the mini-patch v1.21300, and the German
+release came with the first already in it (the patches' pages on
+ModDB); none of their files have been to hand.
+
+**Install types.** Setup offers a full install and a compact one
+("165Mbytes local disk space (for minimum install)", the release notes).
+The compact install's size is that of `System`, `mp3` and `movies`, so
+it leaves `Maps`, `Textures` and `Sounds` on the CD, which holds them as
+plain folders beside its InstallShield 6 cabinet. Reluva plays a full
+install; a compact one is recognised but can't start a level, and
+neither Discs Needed nor importing from the CD is written yet.
 
 ## Where it stands
 
@@ -125,6 +139,32 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   V lets the camera loose and gives it back, P turns the scripts off to
   show the level as saved), Meshes, Textures, Sounds, Movies and
   Packages.
+
+## In the launcher
+
+- **Verify Game Files** checks the release's files as detection knows
+  them; every package in the folders `[Core.System] Paths` names, opened
+  as far as its tables; `System/Default.ini` and `System/DefUser.ini`;
+  the intro movie; each mission's dialogue table (some copies lack
+  mission 11's and the training room's,
+  [dialogue-tables.md](formats/dialogue-tables.md)); and that each MP3
+  in `mp3/` starts as one. A missing MP3 isn't named: some placeholder
+  Sounds have no track, so one that's gone can't be told from one there
+  never was.
+- **Documents:** the release notes, `Help/help.htm`, which setup
+  installs and puts on the Start menu.
+- **Saves:** Reluva keeps its saved games in `Saves` and the game's
+  settings in `Config`, in its own folder for the game, which Backup and
+  Restore takes. The original keeps its saves in the install's `Save`
+  folder (`SavePath=..\Save`, [save.md](formats/save.md)) and writes
+  `ds9.log`, `User.ini`, `Running.ini` and `Detected.ini` in `System`
+  and `autoplay.dsm` in `Maps` (setup's list of what to remove). Reluva
+  writes none of these, and doesn't list or load the original's own
+  saves for Continue Game; copied into `Saves`, they load.
+- **The game's controls:** the launcher's and the game's own are kept in
+  step when the player turns that on ([playing.md](systems/playing.md)).
+  The left mouse button drags to look, so an action bound to it alone
+  does nothing ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)).
 
 ## This folder
 

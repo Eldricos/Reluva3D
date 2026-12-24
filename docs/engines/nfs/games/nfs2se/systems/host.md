@@ -70,6 +70,34 @@ polling the link, which never pauses
   the menu. The main thread's loop calls DirectInput (0x422d71) before
   the first read.
 
+### Controls and what it saves
+
+*Options*, *controls*, *setup* sets ten controls for one player, each a
+key or a controller's input. Their defaults are in
+`GameData/Prefs/pc/KEYBOARD.TXT`, a text file of the game's own
+(`C1_LEFT = key,SC_LEFT` ...): steer left Left, steer right Right,
+accelerate Up, brake Down, handbrake Space, shift up A, shift down Z,
+camera view C, look behind B, horn H. `2PLAYER.TXT` beside it has split
+screen's: player one on the arrows, Home, Insert, Delete, Page Up, Page
+Down and End, player two on E, S, D, F, W, Q, A, R, Z and T.
+
+The game writes them to `FeData/pc/config/config.dat` as it exits, and
+nowhere before: the install's holds only `nfs2` and a line's end until
+then. The one written (684 bytes, seen once, December 2026) has, from
+byte 108, a 4-byte record a control: 4 (a key's, the only kind seen),
+the key's DirectInput scan code, 0, and the character it types (`B`,
+space; 0 for the arrows). Their order isn't the menu's: steer left,
+steer right, accelerate, brake, look behind, camera view, handbrake,
+horn, shift up, shift down, by the defaults, and shift up's record was
+the one that changed when its key was changed in the menu, from A
+(`1e`) to Q (`10`). Up is recorded as `48`, the keypad 8's code, as NFS
+III records it. Split screen's twenty follow from byte 148, the two
+players' alternating. What the rest of the file holds isn't known.
+
+*Options*, *load/save* saves, loads and deletes tournaments, and saves,
+plays and deletes replays; where a tournament goes hasn't been looked at
+(`FeData/pc/save`, empty in the install, presumably).
+
 ### Force feedback
 
 With a wheel offered, force feedback plays once the wheel is the game's
@@ -125,6 +153,12 @@ window (`src/engines/nfs/tools/host.cpp`).
   real label not known *(guessed)*. The game's writes (`config.dat`,
   `TmpTrk/`, `replay.rpy`, `HUDCON.DAT`) go to Reluva's save folder for
   the game; the install is left untouched.
+- **The keys set in Reluva** (Game Controls, its *Keyboard* actions)
+  are sent as the keys the game has for them, read from the
+  `config.dat` it reads (the save folder's, else the install's) as it
+  starts and every second, or its defaults while that has no records
+  (`nfs2se/controls.h`). A key changed in the game's menu counts once the
+  game has exited and written it.
 - **Presenting** (`GameHost::presentPendingFront`,
   `src/engines/nfs/host/directx.cpp`): drawing into a primary surface
   is shown at its Unlock, back buffer or not, as on Windows. A picture

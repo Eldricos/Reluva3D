@@ -32,8 +32,8 @@ ImageViewer::ImageViewer(System &sys, Surface &screen, const std::vector<const A
     : _sys(sys), _screen(screen) {
     for (const Archive *a : archives) {
         std::vector<std::string> names = a->list();
-        std::sort(names.begin(), names.end(),
-                  [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
+        std::stable_sort(names.begin(), names.end(),
+                         [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
         for (std::string &n : names)
             if (fs::toLower(n).ends_with(".tga"))
                 _images.push_back({a, std::move(n)});

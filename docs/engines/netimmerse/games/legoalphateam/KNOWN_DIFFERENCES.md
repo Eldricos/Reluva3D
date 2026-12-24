@@ -34,7 +34,9 @@ hardware.
   precision rounds additions, subtractions, multiplications, divisions
   and square roots, not `sin`, `cos`, `tan` and the other transcendental
   instructions (Intel SDM vol. 1, 8.1.5.2), whose results are worked out
-  with the host's maths library (in doubles, where the x87 has 64 bits).
+  by Reluva's own functions, the same on every system
+  ([maths.md](../../../../common/maths.md)), in doubles, where the x87 has
+  64 bits.
 - **Gamma and brightness** are applied to each frame shown, in place of
   the display's gamma ramp.
 - **Display modes:** the game's choice of resolution and colour depth
@@ -55,8 +57,9 @@ hardware.
 
 - **The intro movie** (`lmiintro.avi`) only plays if it has been copied
   from the CD into the install folder (the installer leaves it on the
-  CD). A key or click skips it, as in the original; its very last frame
-  isn't shown.
+  CD). Without it, the launcher shows it as *Missing Content* in the
+  game's details, with how to add it. A key or click skips it, as in the
+  original; its very last frame isn't shown.
 - **Quitting Reluva** while the game runs (closing the window, Ctrl+F5)
   asks first, and doesn't save: the game itself saves only through Exit
   Game and as an Adventure moves on, as it does on Windows.

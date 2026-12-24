@@ -3,6 +3,8 @@
 
 #include "emulation/x86/a3d_echoes.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -20,12 +22,12 @@ constexpr double kDelaySeconds = 0.1;
 constexpr double kSilent = 1e-4;
 
 double following(double seconds, int rate) {
-    return 1 - std::exp(-1 / (seconds * rate));
+    return 1 - maths::exp(-1 / (seconds * rate));
 }
 
 } // namespace
 
-A3dTone::A3dTone(int rate) : _follow(1 - std::exp(-kTwoPi * kHighHz / rate)) {
+A3dTone::A3dTone(int rate) : _follow(1 - maths::exp(-kTwoPi * kHighHz / rate)) {
 }
 
 double A3dTone::pass(double sample, double high) {

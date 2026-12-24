@@ -6,6 +6,7 @@
 //
 //   reluva-tests common.unit.retained_mode
 
+#include "common/maths.h"
 #include "emulation/x86/directx/d3drm.h"
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/media_libraries.h"
@@ -753,7 +754,7 @@ void testWraps() {
     };
     CHECK(near(wrapped(0, 0.5f, 2, 1), {3.5f, 0, 0}));
     CHECK(near(wrapped(1, 0, 1, 0.5f), {0.25f, 1, 0})); // a quarter round from y, and 2 along
-    CHECK(near(wrapped(2, 0, 1, 1), {0.25f, std::atan(std::sqrt(0.5f)) / 3.1415927f, 0}));
+    CHECK(near(wrapped(2, 0, 1, 1), {0.25f, maths::atan(std::sqrt(0.5f)) / 3.1415927f, 0}));
 
     // From 0.9 round to 1.1 is a fifth of it: the left of the texture.
     const uint32_t square = builderSquare(s);
@@ -1048,7 +1049,7 @@ void testInterpolators() {
         CHECK(s.call(frames, "Interpolate", {bits(index), object, options}) == 0);
         return s.position(frame, s.scene)[0];
     };
-    CHECK(near(play(5, frame, 5), 5) && near(s.facing(frame)[0], std::sin(0.7853982f)));
+    CHECK(near(play(5, frame, 5), 5) && near(s.facing(frame)[0], maths::sin(0.7853982f)));
     CHECK(s.call(frame, "GetColor", {}) == 0xff404040);
     CHECK(near(play(4, frame, 0x101), 0) && near(play(6, frame, 0x101), 10)); // the nearest key's
     CHECK(near(play(25, frame, 5), 0) && near(play(25, frame, 6), 5));        // open, then round again

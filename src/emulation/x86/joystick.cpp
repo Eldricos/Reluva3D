@@ -7,6 +7,8 @@
 
 #include "emulation/x86/joystick.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -367,7 +369,7 @@ Joysticks::State Joysticks::stateOf(const GamepadState &pad) {
     const int dy = (down ? 1 : 0) - (up ? 1 : 0);
     if (dx || dy) {
         // Clockwise from ahead, in hundredths of a degree.
-        const double degrees = std::atan2(double(dx), double(-dy)) * 180.0 / 3.14159265358979;
+        const double degrees = maths::atan2(double(dx), double(-dy)) * 180.0 / 3.14159265358979;
         s.pov = uint32_t(std::lround(std::fmod(degrees + 360.0, 360.0) * 100)) % 36000;
     }
     return s;

@@ -8,7 +8,7 @@
 // PeekMessageA reads and DispatchMessageA hands to the window's procedure.
 // The sizes of frames and captions are Windows 98's at 96 dpi.
 
-#include "emulation/x86/win32.h"
+#include "emulation/x86/win32_gdi_era.h"
 
 #include "common/events.h"
 #include "common/text.h"
@@ -54,7 +54,8 @@ enum : uint32_t {
     kWmInitDialog = 0x110,
     kWmCommand = 0x111,
     kWmSysCommand = 0x112,
-    kWmTimer = 0x113
+    kWmTimer = 0x113,
+    kWmQueryNewPalette = 0x30f,
 };
 constexpr uint32_t kUserTimerMinimum = 10;
 constexpr uint32_t kUserTimerMaximum = 0x7fffffff;
@@ -575,8 +576,7 @@ bool Win32Process::windowPaintPending() const {
 }
 
 bool Win32Process::isBrush(uint32_t handle) const {
-    return (handle >= kStockObjects && handle <= kStockObjects + kNullBrush) || object<SolidBrush>(handle) ||
-           object<PatternBrush>(handle);
+    return (handle >= kStockObjects && handle <= kStockObjects + kNullBrush) || object<SolidBrush>(handle);
 }
 
 std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColors) const {
@@ -588,7 +588,7 @@ std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColo
         return kSysColors[brush - 1];
     if (brush >= kStockObjects && brush < kStockObjects + std::size(kStockBrushes))
         return kStockBrushes[brush - kStockObjects];
-    if (const auto solid = object<SolidBrush>(brush))
+    if (const auto solid = object<SolidBrush>(brush); solid && !object<PatternBrush>(brush))
         return solid->color;
     return std::nullopt;
 }
@@ -1222,6 +1222,8 @@ void Win32Process::addUserStandIns() {
             sendMessage(previous, kWmActivate, 0, handle);
         else
             sendMessage(handle, kWmActivateApp, 1, 0);
+        if (_era && screenBits <= 8)
+            sendMessage(handle, kWmQueryNewPalette, 0, 0);
         sendMessage(handle, kWmActivate, 1, previous); // WA_ACTIVE
         if (_focusWindow == previousFocus)
             focus(handle);
@@ -2575,8 +2577,7 @@ void Win32Process::addUserStandIns() {
             [this](Cpu &c) { return addHandle(std::make_shared<Pen>(c.arg(0), c.arg(1), c.arg(2) & 0x00ffffffu)); });
     stdcall(g, "DeleteObject", 1, [this](Cpu &c) {
         const uint32_t handle = c.arg(0);
-        return (object<SolidBrush>(handle) || object<PatternBrush>(handle) || object<Pen>(handle)) &&
-               closeHandle(handle);
+        return (object<SolidBrush>(handle) || object<Pen>(handle)) && closeHandle(handle);
     });
     stdcall(u, "GetSysColor", 1, [](Cpu &c) { return c.arg(0) < std::size(kSysColors) ? kSysColors[c.arg(0)] : 0u; });
     stdcall(g, "GetStockObject", 1, [](Cpu &c) { return kStockObjects + c.arg(0); });

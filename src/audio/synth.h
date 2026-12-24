@@ -48,17 +48,19 @@ public:
 
     /**
      * Starts a note: a voice from the first of the instrument's regions
-     * that takes the key and velocity, if one does. A velocity of 0 starts
-     * nothing.
+     * that takes the key and velocity, if one does; from all that do, for a
+     * layered instrument. A velocity of 0 starts nothing.
      */
     void noteOn(int channel, int key, int velocity);
     /** Lets a channel's notes of that key go, each fading by its release. */
     void noteOff(int channel, int key);
-    /** Every voice, or a channel's, cut at once. */
+    /** Lets go of all of a channel's notes, as noteOff() does, or cuts them. */
     ///@{
-    void allNotesOff();
-    void allNotesOff(int channel);
+    void releaseNotes(int channel);
+    void cutNotes(int channel);
     ///@}
+    /** Every voice, cut at once. */
+    void allNotesOff();
     /** Lets every note go, or a channel's, each fading by its release, the sustain pedals let up. */
     ///@{
     void releaseAll();

@@ -7,6 +7,15 @@ would confirm it. Known differences are in
 
 ## Read from the code, not seen running
 
+- **Keys:** besides Tab, Space and Escape, which were seen working in a
+  mission, the interface behaviour reads Enter and Escape in its menus,
+  Y once, and keeps a set of camera keys held (the arrows, Page Up and
+  Page Down, A, Z, Q, W, S, X, Alt, Ctrl, Shift, and F and R), which
+  nothing in Mission One reaches ([systems/input.md](systems/input.md#the-keys)).
+  Only Enter, Escape, Space and Tab are in Game Controls. To confirm:
+  each key in the menus, the briefings and a mission's run, and whether
+  any state turns the camera keys on.
+
 - **Options:** screen resolution, brightness, gamma and the three volumes
   were checked. Mouse sensitivity and the advanced options (textures,
   lightmaps, backdrop, environment animation, shadows) are the game's own
@@ -88,7 +97,8 @@ Fields the format documents still mark as guesses:
   `Launcher.exe` is guessed to be the CD's `AutoPlay.exe` menu (same
   size; neither is in the copy studied, so they haven't been compared);
   other languages presumably ship `Locale_<xx>.pac`. Only the English
-  version has been seen. (`BaseClassComp.dll` and `BehaviorComp.dll`'s
+  version has been seen. The window title's language rests on this for
+  any other: it's the code in the install's one `Locale_<xx>.pac` name. (`BaseClassComp.dll` and `BehaviorComp.dll`'s
   roles are known from their exports.)
 
 ## Settled

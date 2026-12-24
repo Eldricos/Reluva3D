@@ -546,7 +546,7 @@ std::optional<std::string> chooseGameFile(System &system, const Surface &display
             filename.find_first_of(kInvalidCharacters) == std::string::npos)
             files.push_back(filename);
     }
-    std::sort(files.begin(), files.end(), fs::windowsNameLess);
+    std::stable_sort(files.begin(), files.end(), fs::windowsNameLess);
     const int count = int(files.size());
     constexpr int kRows = 6;
     constexpr int kRowHeight = 18;

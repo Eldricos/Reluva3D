@@ -367,16 +367,17 @@ struct AviFile::State {
                 int32_t next = shown + 1;
                 if (index < shown || key > shown) {
                     next = key;
-                    decoder = video::FrameDecoder::make(in.frameFormat(data->handler));
+                    decoder = video::makeWindowsDecoder(in.frameFormat(data->handler));
                 }
                 for (; next <= index; ++next) {
                     const AviStream::Chunk &chunk = data->chunks[size_t(next)];
-                    decoder->decode(data->file->data() + chunk.at, chunk.size); // a damaged one shows as far as it goes
+                    decoder->decode(data->file->data() + chunk.at,
+                                    uint32_t(chunk.size)); // a damaged one shows as far as it goes
                 }
                 shown = index;
                 drawn = false;
             }
-            const Surface &picture = decoder->picture();
+            const Surface &picture = decoder->surface();
             if (!drawn && !out.writePixels(c, buffer + out.headerSize(), picture, {0, 0, picture.w, picture.h},
                                            {0, 0, out.width, out.height}))
                 return 0;
@@ -445,7 +446,7 @@ struct AviFile::State {
         if (!from || from->data->type != fourcc("vids"))
             return 0;
         const std::optional<Dib> in = Dib::read(from->data->format.data(), from->data->format.size());
-        if (!in || !video::FrameDecoder::make(in->frameFormat(from->data->handler)))
+        if (!in || !video::makeWindowsDecoder(in->frameFormat(from->data->handler)))
             return 0;
         const auto made = std::make_shared<FrameObject>(*this, from->data, *in);
         return made->setFormat(c, c.arg(1)) ? host.pointer(made, getFrame) : 0;

@@ -17,7 +17,8 @@ programs run in the [x86 emulator](README.md).
 - **Not supported:** the system's sounds (`SND_ALIAS`), and the default
   one Windows plays for a sound that isn't there: nothing plays and the
   function says it failed, as Windows does where it has no default sound.
-  Where the process has no host threads, nothing is waited for.
+  Where the process has no host threads, nothing is waited for. Without a
+  mixer, sounds are played in silence, as long as they'd take.
 
 ## Sources and checks
 
@@ -25,8 +26,10 @@ programs run in the [x86 emulator](README.md).
   and `sndPlaySound`; the flags' values are the Windows SDK's
   `playsoundapi.h`.
 - `common.unit.mci`'s "play sound" case plays a file to its end, leaves
-  one playing, is refused another, loops one from memory and stops it. A
-  resource isn't tested, and no game that uses it has been tried.
+  one playing, is refused another, loops one from memory and stops it. `testPlaySound` and `testPlaySoundWaits`
+  (`common.unit.windows_more`) add a resource, a sound whose size is wrong,
+  and one waited for in silence. No game that uses it has been tried.
+  That `.wav` is added to a name isn't in the documentation *(inferred)*.
 - **Confidence:** published.
 
 ## Used by

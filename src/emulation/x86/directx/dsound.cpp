@@ -10,9 +10,10 @@
 
 #include "audio/environment.h"
 #include "audio/mixer.h"
-#include "emulation/x86/sound_lines.h"
 #include "common/log.h"
+#include "common/maths.h"
 #include "emulation/x86/a3d_interfaces.h"
+#include "emulation/x86/sound_lines.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/eax.h"
@@ -176,7 +177,7 @@ uint32_t asBits(float f) {
 }
 // Hundredths of a decibel (0 down to -10000) as a gain.
 double decibels(int32_t hundredths) {
-    return hundredths <= -10000 ? 0.0 : std::pow(10.0, double(hundredths) / 2000.0);
+    return hundredths <= -10000 ? 0.0 : maths::pow(10.0, double(hundredths) / 2000.0);
 }
 
 // A PCM format, as WAVEFORMATEX gives it.

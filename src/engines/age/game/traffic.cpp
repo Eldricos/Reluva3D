@@ -7,6 +7,8 @@
 
 #include "engines/age/game/traffic.h"
 
+#include "common/maths.h"
+#include "common/random.h"
 #include "engines/age/render/car_actor.h"
 #include "engines/age/formats/pkg.h"
 #include "engines/age/formats/tune.h"
@@ -45,7 +47,7 @@ std::vector<float> distances(const std::vector<Vec3> &points) {
 }
 
 float yawOf(const Vec3 &heading) {
-    return std::atan2(-heading[0], -heading[2]);
+    return maths::atan2(-heading[0], -heading[2]);
 }
 
 } // namespace
@@ -299,7 +301,7 @@ void Traffic::park(const SearchSet &files, const std::vector<PathsetPath> &lines
 }
 
 int Traffic::pickKind() {
-    const float r = std::uniform_real_distribution<float>(0, 1)(_rng);
+    const float r = random::unit(_rng);
     for (size_t i = 0; i < _ambient; ++i)
         if (r < _kinds[i].upTo)
             return int(i);
@@ -323,7 +325,7 @@ int Traffic::pickNext(int lane) {
     const std::vector<uint32_t> ways = _network.waysOn(lane);
     if (ways.empty())
         return -1;
-    return int(ways[std::uniform_int_distribution<size_t>(0, ways.size() - 1)(_rng)]);
+    return int(random::pick(_rng, ways));
 }
 
 void Traffic::startOn(Car &c, int lane, float s) {
@@ -365,7 +367,7 @@ void Traffic::enterJunction(Car &c) {
         curve.push_back(p0 * (2 * t3 - 3 * t2 + 1) + d0 * ((t3 - 2 * t2 + t) * span) + p1 * (-2 * t3 + 3 * t2) +
                         d1 * ((t3 - t2) * span));
     }
-    const float turn = std::acos(std::clamp(d0[0] * d1[0] + d0[2] * d1[2], -1.0f, 1.0f));
+    const float turn = maths::acos(std::clamp(d0[0] * d1[0] + d0[2] * d1[2], -1.0f, 1.0f));
     c.crossing = true;
     c.path = std::move(curve);
     c.at = distances(c.path);
@@ -484,12 +486,12 @@ void Traffic::update(float dt, const Vec3 &focus, const std::vector<RoadUser> &o
             upTo.push_back(sum += _pieces[i].weight);
     }
     for (int tries = fill ? 4000 : 200; tries > 0 && count() < wanted && !upTo.empty() && upTo.back() > 0; --tries) {
-        const float pick = std::uniform_real_distribution<float>(0, upTo.back())(_rng);
+        const float pick = random::between(_rng, 0.0f, upTo.back());
         const Piece &piece =
             _pieces[_near[size_t(std::upper_bound(upTo.begin(), upTo.end(), pick) - upTo.begin()) % _near.size()]];
         const size_t li = piece.lane;
         const TrafficLane &l = lanes[li];
-        const float s = std::uniform_real_distribution<float>(piece.from, piece.to)(_rng);
+        const float s = random::between(_rng, piece.from, piece.to);
         const Vec3 p = pointAlong(l.points, l.at, s);
         const float d = flat(p - focus);
         if (d > kSpawnFar || d < (fill ? 25 : kSpawnNear))
@@ -505,7 +507,7 @@ void Traffic::update(float dt, const Vec3 &focus, const std::vector<RoadUser> &o
         c.kind = pickKind();
         c.paintJob = uint32_t(_rng() % 8);
         const float heavy = _kinds[size_t(c.kind)].mass > 3000 ? 0.75f : 1;
-        c.pace = std::uniform_real_distribution<float>(0.85f, 1.05f)(_rng) * heavy;
+        c.pace = random::between(_rng, 0.85f, 1.05f) * heavy;
         startOn(c, int(li), s);
         c.speed = c.maxSpeed * 0.8f;
         place(c);

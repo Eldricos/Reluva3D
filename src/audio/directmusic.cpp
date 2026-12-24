@@ -3,6 +3,8 @@
 
 #include "audio/directmusic.h"
 
+#include "common/maths.h"
+#include "common/random.h"
 #include "common/riff.h"
 
 #include <algorithm>
@@ -120,7 +122,7 @@ float curveShape(int shape, float x) {
     case kShapeLog:
         return std::sqrt(x);
     case kShapeSine:
-        return 0.5f - 0.5f * std::cos(3.14159265f * x);
+        return 0.5f - 0.5f * maths::cos(3.14159265f * x);
     default:
         return x;
     }
@@ -390,9 +392,10 @@ Error readDmSegment(const std::vector<uint8_t> &data, DmSegment &out) {
             }
         }
     }
-    std::sort(out.commands.begin(), out.commands.end(),
-              [](const DmCommand &a, const DmCommand &b) { return a.time < b.time; });
-    std::sort(out.bands.begin(), out.bands.end(), [](const DmBand &a, const DmBand &b) { return a.time < b.time; });
+    std::stable_sort(out.commands.begin(), out.commands.end(),
+                     [](const DmCommand &a, const DmCommand &b) { return a.time < b.time; });
+    std::stable_sort(out.bands.begin(), out.bands.end(),
+                     [](const DmBand &a, const DmBand &b) { return a.time < b.time; });
     return Error::success();
 }
 
@@ -1127,8 +1130,7 @@ void DmPerformance::choosePattern(Playing &p, int measure) {
         if (command->groove > 0) {
             const int range = command->grooveRange & ~1;
             p.groove =
-                command->groove + (range ? std::uniform_int_distribution<int>(-range / 2, range / 2)(_random) : 0);
-            p.groove = std::clamp(p.groove, 1, 100);
+                std::clamp(command->groove + (range ? random::between(_random, -range / 2, range / 2) : 0), 1, 100);
         }
         switch (command->command) {
         case kCommandFill:
@@ -1176,7 +1178,7 @@ void DmPerformance::choosePattern(Playing &p, int measure) {
         }
     if (best.empty())
         return;
-    p.pattern = best[std::uniform_int_distribution<size_t>(0, best.size() - 1)(_random)];
+    p.pattern = random::pick(_random, best);
     p.measuresLeft = p.pattern->measures;
 }
 
@@ -1234,9 +1236,7 @@ int DmPerformance::chooseVariation(const DmPattern &pattern, size_t partRef, boo
     } else {
         const auto last = _variationState.find(key);
         const int previous = last != _variationState.end() ? last->second : -1;
-        const auto pick = [&] {
-            return choices[std::uniform_int_distribution<size_t>(0, choices.size() - 1)(_random)];
-        };
+        const auto pick = [&] { return random::pick(_random, choices); };
         switch (ref.randomVariation) {
         case 0:   // in order
         case 2: { // in order from a random start
@@ -1286,16 +1286,16 @@ void DmPerformance::addPattern(Playing &p, int measureInPattern, double start, d
             double tick = grid + n.offset;
             if (n.timeRange) {
                 const int range = actualRange(n.timeRange) / 2;
-                tick += std::uniform_int_distribution<int>(-range, range)(_random);
+                tick += random::between(_random, -range, range);
             }
             int duration = n.duration;
             if (n.durationRange) {
                 const int range = actualRange(n.durationRange) / 2;
-                duration += std::uniform_int_distribution<int>(-range, range)(_random);
+                duration += random::between(_random, -range, range);
             }
             int velocity = n.velocity;
             if (n.velocityRange)
-                velocity += std::uniform_int_distribution<int>(-n.velocityRange / 2, n.velocityRange / 2)(_random);
+                velocity += random::between(_random, -n.velocityRange / 2, n.velocityRange / 2);
             const int mode = n.playMode == kPartsMode ? part.playMode : n.playMode;
             const int key = dmMusicToMidi(n.musicValue, mode, chordFor(p, grid));
             if (key >= 0)
@@ -1484,7 +1484,7 @@ void DmPerformance::control(int channel, int controller, int value) {
         c.parameter = (c.parameter & 0x7f) | value << 7;
         break;
     case 120:
-        _synth.allNotesOff(channel);
+        _synth.cutNotes(channel);
         break;
     case kResetControllers:
         c.parameter = 0x3fff;

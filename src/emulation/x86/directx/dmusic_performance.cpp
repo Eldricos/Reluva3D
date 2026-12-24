@@ -4,6 +4,7 @@
 // DirectMusic's performance: segments started and stopped, messages, its
 // times, and its notifications.
 
+#include "common/maths.h"
 #include "emulation/x86/directx/dmusic_state.h"
 
 #include <algorithm>
@@ -539,7 +540,7 @@ void Performance::setGlobal(const std::string &type, const std::vector<uint8_t> 
     } else if (type == kMasterVolume && data.size() >= 4) {
         int32_t hundredths; // of a decibel
         std::memcpy(&hundredths, data.data(), 4);
-        output->volume = float(std::pow(10.0, std::clamp(hundredths, -20000, 2000) / 2000.0));
+        output->volume = float(maths::pow(10.0, std::clamp(hundredths, -20000, 2000) / 2000.0));
         output->applyVolume();
     } else if (type == kMasterGroove && !data.empty()) {
         output->player->setMasterGroove(int8_t(data[0]));

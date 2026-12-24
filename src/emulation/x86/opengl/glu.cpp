@@ -3,6 +3,7 @@
 
 // GLU's matrices, pictures and strings (docs/common/x86/opengl.md#glu).
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/gl_memory.h"
 #include "emulation/x86/opengl/gl_words.h"
 #include "emulation/x86/opengl/glu_constants.h"
@@ -251,9 +252,9 @@ void OpenGl::State::provideUtilities() {
         const double half = a.g(0) * kPi / 360;
         const double near = a.g(4);
         const double far = a.g(6);
-        if (std::sin(half) == 0 || a.g(2) == 0 || near == far)
+        if (maths::sin(half) == 0 || a.g(2) == 0 || near == far)
             return 0u;
-        const double f = std::cos(half) / std::sin(half);
+        const double f = maths::cos(half) / maths::sin(half);
         multiply(x, {f / a.g(2), 0, 0, 0, 0, f, 0, 0, 0, 0, (far + near) / (near - far), -1, 0, 0,
                      2 * far * near / (near - far), 0});
         return 0u;
@@ -261,7 +262,7 @@ void OpenGl::State::provideUtilities() {
     drawing("gluLookAt", 18, [](Context &x, const Arguments &a) {
         using Vector = std::array<double, 3>;
         const auto unit = [](Vector v) {
-            const double length = std::hypot(v[0], v[1], v[2]);
+            const double length = maths::hypot(v[0], v[1], v[2]);
             for (double &c : v)
                 c = length > 0 ? c / length : c;
             return v;

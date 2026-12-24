@@ -19,6 +19,10 @@ Run by `ctest` (and CI) with everything else, or alone with
 - **`netimmerse.unit.import`** (`tests/engines/netimmerse/unit/import.cpp`):
   the install, then the CD's movie, readme and licence added; both in one
   folder, and the CD alone, which is incomplete.
+- **`netimmerse.unit.launcher`** (`tests/engines/netimmerse/unit/launcher.cpp`):
+  the window title's language from the locale archive (one, none, two,
+  and a folder that's gone), and the intro movie reported as missing
+  content until it's beside the program.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared
@@ -82,11 +86,20 @@ frame kept. A step passes when its record is the one committed.
 - **The routes are the reference** for changes to the emulator, the JIT
   and the drawing: those must leave `mission-one` and `mission-one-1024`
   as recorded (frames to the byte, the same instruction count) unless
-  the change is meant to alter what the game does.
+  the change is meant to alter what the game does. Code added for other
+  games can move where the game's memory is (each COM interface and
+  Windows function the emulator offers takes some at start-up), and the
+  runs then go a little differently with nothing broken: four such
+  changes, from Jedi Knight's, Yahtzee's and LEGO Island's engines, are
+  why the records were made again in December 2026.
+- **The records are of a new install:** the folder as the installer
+  leaves it, with an empty `Config.txt` and without `lmiintro.avi`. The
+  `Config.txt` the game writes when run, or the movie copied in, change
+  the runs: test a copy without them.
 - **On Windows and macOS** the records may differ with nothing broken:
-  the game's code calls the x87's `sin`, `cos` and the like, which Reluva
-  works out with the system's maths library, and the last bit of those
-  can differ between systems. The committed records were made on Linux.
+  the committed ones were made on Linux with its maths library, before
+  Reluva had functions of its own that are the same on every system
+  ([maths.md](../../../../common/maths.md)). New ones are still to be made.
   Keep a baseline of your own before making changes:
 
   ```sh
@@ -213,6 +226,26 @@ before M3010, M0040 before M3060.
 - [ ] M0010 (Alpha Team Training Area, at the Adventure's start) ·
       [ ] M0020 · [ ] M0030 · [ ] M0040
 
+### In the launcher
+
+The launcher's own checks for this game
+([launcher-integration.md](../../../../launcher-integration.md#checking-by-hand)):
+
+- [ ] Add Game on an install without `lmiintro.avi`: *Missing Content*
+      names the movie; with it copied in, it goes.
+- [ ] A file removed from the install, then put back; Locate Game after
+      the folder moves; Verify Game Files names the file at fault.
+- [ ] The icon (`LEGOATeam.exe`'s), the details panel, and the window
+      title's options (name, language).
+- [ ] Pause/Break while playing, and the window losing focus: the
+      game, its sounds and music stop, and go on where they were;
+      quitting while paused. Held keys and buttons are let go.
+- [ ] Game Controls: each action from a key, the mouse and a
+      controller, and the controller monitor's Live Action Preview.
+- [ ] Fullscreen, resizing, a screenshot (F12), and back to the
+      launcher (Ctrl+F5).
+- [ ] Play statistics after a session.
+
 ### In Reluva, around the game
 
 - [ ] The window's title shows the frames a second.
@@ -226,6 +259,7 @@ before M3010, M0040 before M3060.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | November 2026 | English retail CD, installed | Windows (Visual Studio 2022) | `reluva-tests` all pass; the game-files test passes against a baseline of its own (`RELUVA_GAMEDATA_RECORDS`) |
+| 2026-12-23 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's `start`, `mission-one` and `mission-one-1024` records made again, after the loader's fix (`NiDirect3d.dll` at its own address again), each run repeating exactly and Mission One running its solution at both sizes |
 | 2026-11-07 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's records made, and its six steps repeat exactly; M1010, M1020, M2010 and M3010 solved by `at-sweep -solved` |
 | Not recorded | English retail CD, installed | Windows | Mission One played through by hand ([The missions](#the-missions)) |
 | Not recorded | English retail CD, installed | Linux | Every mission run past Go, and every Adventure mission solved by its solved layout, by `at-sweep` |

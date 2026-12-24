@@ -66,8 +66,10 @@ struct Dib {
      * Writes a part of `picture` over a part of the pixels at `at`,
      * stretched to fit, in the nearest colours of 8 bits' table. False if
      * the memory isn't there or a part is outside.
+     * @param numbers For 8 bits: the picture's blues are the pixels' values, whatever the table.
      */
-    bool writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &from, const Rect &to) const;
+    bool writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &from, const Rect &to,
+                     bool numbers = false) const;
 };
 
 } // namespace reluva::x86

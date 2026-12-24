@@ -7,10 +7,12 @@
 
 #include <array>
 #include <atomic>
+#include <cmath>
 #include <cstddef>
 #include <cstring>
 #include <cstdint>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <new>
 #include <string>
@@ -698,6 +700,24 @@ RELUVA_FORCE_INLINE double Cpu::fpuRound(double v) const {
     // forms) and FSQRT; the transcendental instructions' results don't
     // follow it (Intel SDM vol. 1, 8.1.5.2).
     return (fpu.control & 0x300) == 0 ? double(float(v)) : v;
+}
+
+/**
+ * `result` of an x87 operation on `x` and `y`: if it's a NaN that neither
+ * was (an invalid operation's), the x87's, which is negative. The host's
+ * depends on its processor (an ARM's is positive) and its library.
+ */
+inline double x87Result(double result, double x, double y = 0) {
+    return std::isnan(result) && !std::isnan(x) && !std::isnan(y) ? -std::numeric_limits<double>::quiet_NaN() : result;
+}
+
+/** The same for +, -, *, / and the square root, which an x86 host works out as the x87 does. */
+RELUVA_FORCE_INLINE double x87Sum(double result, [[maybe_unused]] double x, [[maybe_unused]] double y = 0) {
+#if defined(__x86_64__) || defined(__i386__) || defined(_M_X64) || defined(_M_IX86)
+    return result;
+#else
+    return x87Result(result, x, y);
+#endif
 }
 
 inline uint32_t Cpu::fetch8() {

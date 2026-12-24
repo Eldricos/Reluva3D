@@ -10,6 +10,7 @@
 
 #include "audio/mixer.h"
 #include "common/log.h"
+#include "common/maths.h"
 #include "common/riff.h"
 #include "emulation/x86/a3d_echoes.h"
 #include "emulation/x86/a3d_geometry.h"
@@ -163,11 +164,11 @@ private:
         const double p = double(by[1]) * kDegree;
         const double r = double(by[2]) * kDegree;
         const double ahead = leftHanded ? 1 : -1; // along z
-        front = {float(ahead * std::cos(p) * std::sin(h)), float(-ahead * std::sin(p)),
-                 float(ahead * std::cos(p) * std::cos(h))};
-        top = {float(std::cos(r) * std::sin(p) * std::sin(h) - std::sin(r) * std::cos(h)),
-               float(std::cos(r) * std::cos(p)),
-               float(std::cos(r) * std::sin(p) * std::cos(h) + std::sin(r) * std::sin(h))};
+        front = {float(ahead * maths::cos(p) * maths::sin(h)), float(-ahead * maths::sin(p)),
+                 float(ahead * maths::cos(p) * maths::cos(h))};
+        top = {float(maths::cos(r) * maths::sin(p) * maths::sin(h) - maths::sin(r) * maths::cos(h)),
+               float(maths::cos(r) * maths::cos(p)),
+               float(maths::cos(r) * maths::sin(p) * maths::cos(h) + maths::sin(r) * maths::sin(h))};
     }
     std::array<float, 3> angles(bool leftHanded) const {
         const double ahead = leftHanded ? 1 : -1;
@@ -175,8 +176,8 @@ private:
         const double y = ahead * double(front[1]);
         const double z = ahead * double(front[2]);
         const double rightY = double(top[2]) * x - double(top[0]) * z;
-        return {float(std::atan2(x, z) / kDegree), float(std::asin(std::clamp(-y, -1.0, 1.0)) / kDegree),
-                float(std::atan2(rightY, double(top[1])) / kDegree)};
+        return {float(maths::atan2(x, z) / kDegree), float(maths::asin(std::clamp(-y, -1.0, 1.0)) / kDegree),
+                float(maths::atan2(rightY, double(top[1])) / kDegree)};
     }
 };
 
@@ -613,7 +614,7 @@ public:
         if (coneOuter <= 0 || coneGain == 1 || distance <= 0 || length <= 0)
             return 1;
         constexpr double kDegrees = 180 / 3.14159265358979323846;
-        const double angle = std::acos(std::clamp(dot(from.front, to) / (distance * length), -1.0, 1.0)) * kDegrees;
+        const double angle = maths::acos(std::clamp(dot(from.front, to) / (distance * length), -1.0, 1.0)) * kDegrees;
         if (angle <= double(coneInner))
             return 1;
         if (angle >= double(coneOuter))

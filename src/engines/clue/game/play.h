@@ -120,7 +120,7 @@ public:
     void setInputActive(bool active);
     /** Whether a note is receiving text input. */
     bool editingNote() const { return _editing >= 0; }
-    /** Action declarations used by the launcher and the board. */
+    /** The view's actions, for the launcher and the board: its four moves, and faster. */
     static std::vector<input::Action> inputActions();
     /** Moves the game on to `nowMs`: walks, videos, the computer players' turns, the network's actions. */
     void update(uint64_t nowMs);
@@ -279,6 +279,8 @@ private:
     void moveCamera(const input::Resolver &resolver, int step);
     uint64_t _cameraNextPad = 0;
     input::ActionEdges _cameraPadGate;
+    input::Resolver _cameraFast; ///< "camera_fast" alone, kept held across events and ticks.
+    bool cameraFast() const { return _cameraFast.value("camera_fast") != 0; }
     int _camX = 0;
     int _camY = 0;
     int _mouseX = 320;

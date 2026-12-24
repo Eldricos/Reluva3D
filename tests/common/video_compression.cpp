@@ -172,6 +172,34 @@ void testFormats() {
 }
 
 // A codec the program brings: told of its life, and sent each message.
+// Films of numbered colours: the numbers stay as they are, in 4 bits too.
+void testNumbers() {
+    Program p;
+    const uint32_t pixels = p.memory(64);
+    // Two rows of four, of number 5 and of 6.
+    const uint32_t data = p.bytes({4, 5, 0, 0, 4, 6, 0, 0, 0, 1});
+    const uint32_t in = p.format(4, 2, 8, 1, 10);
+    p.cpu.write32(in + 40 + 4 * 7, 0x050505); // the same colour twice
+    const uint32_t codec = p.vfw("ICLocate", {kVideo, fourcc("MRLE"), in, 0, kDecompressMode});
+    CHECK(codec != 0 && p.vfw("ICSendMessage", {codec, kGetFormat, in, 0}) == 1064);
+    const uint32_t blank = p.format(4, 2, 8);
+    for (uint32_t i = 0; i < 256; ++i)
+        p.cpu.write32(blank + 40 + 4 * i, 0);
+    CHECK(p.vfw("ICDecompress", {codec, 0, in, data, blank, pixels, 0}) == 0);
+    CHECK(p.cpu.read32(pixels) == 0x05050505 && p.cpu.read32(pixels + 4) == 0x06060606);
+    CHECK(p.vfw("ICDecompress", {codec, 0, in, data, p.format(4, 2, 24), pixels, 0}) == 0);
+    CHECK(p.cpu.read32(pixels) == 0x05050505 && p.cpu.read32(pixels + 12) == 0x06060606);
+
+    const uint32_t half = p.format(4, 2, 4, 2, 10); // BI_RLE4
+    p.cpu.write32(half + 40 + 4 * 6, 0x112233);
+    const uint32_t nibbles = p.bytes({4, 0x56, 0, 0, 4, 0x65, 0, 0, 0, 1});
+    CHECK(p.vfw("ICSendMessage", {codec, kGetFormat, half, 0}) == 1064);
+    CHECK(p.vfw("ICDecompress", {codec, 0, half, nibbles, blank, pixels, 0}) == 0);
+    CHECK(p.cpu.read32(pixels) == 0x06050605 && p.cpu.read32(pixels + 4) == 0x05060506);
+    CHECK(p.vfw("ICDecompress", {codec, 0, half, nibbles, p.format(4, -2, 32), pixels, 0}) == 0);
+    CHECK(p.cpu.read32(pixels) == 0x112233 && p.cpu.read32(pixels + 20) == 0x112233);
+}
+
 void testInstalled() {
     Program p;
     std::vector<uint32_t> heard;
@@ -244,6 +272,7 @@ void testDrawDib() {
 const test::Suite kSuite("common.unit.video_compression",
                          {{"frames", [](const std::filesystem::path &) { testFrames(); }},
                           {"formats", [](const std::filesystem::path &) { testFormats(); }},
+                          {"numbers", [](const std::filesystem::path &) { testNumbers(); }},
                           {"installed", [](const std::filesystem::path &) { testInstalled(); }},
                           {"drawdib", [](const std::filesystem::path &) { testDrawDib(); }}});
 

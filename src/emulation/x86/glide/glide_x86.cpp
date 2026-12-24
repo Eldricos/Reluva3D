@@ -3,6 +3,7 @@
 
 #include "emulation/x86/glide/glide_x86.h"
 
+#include "common/maths.h"
 #include "graphics/glide/glide_utils.h"
 
 #include <algorithm>
@@ -18,7 +19,7 @@ namespace {
 // GR_FOG_TABLE_SIZE entries' eye-space w (Reference Manual,
 // guFogTableIndexToW).
 double fogIndexToW(int i) {
-    return std::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
+    return maths::pow(2.0, 3.0 + double(i >> 2)) / double(8 - (i & 3));
 }
 
 } // namespace
@@ -40,14 +41,15 @@ void GlideDll::addFogUtilities() {
     // Normalized so the last entry is the most fog (Reference Manual).
     add("guFogGenerateExp", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
-        const double last = 1 - std::exp(-d * fogIndexToW(63));
-        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - std::exp(-d * w)) / last : 0.0; });
+        const double last = 1 - maths::exp(-d * fogIndexToW(63));
+        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - maths::exp(-d * w)) / last : 0.0; });
     });
     add("guFogGenerateExp2", 8, [fogTable](Cpu &c) {
         const double d = argFloat(c, 1);
         const double l = d * fogIndexToW(63);
-        const double last = 1 - std::exp(-l * l);
-        return fogTable(c, [d, last](double w) { return last > 0 ? (1 - std::exp(-(d * w) * (d * w))) / last : 0.0; });
+        const double last = 1 - maths::exp(-l * l);
+        return fogTable(c,
+                        [d, last](double w) { return last > 0 ? (1 - maths::exp(-(d * w) * (d * w))) / last : 0.0; });
     });
     add("guFogGenerateLinear", 12, [fogTable](Cpu &c) {
         const double nearW = argFloat(c, 1);

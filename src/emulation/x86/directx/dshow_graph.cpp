@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "audio/decode.h"
+#include "common/maths.h"
 #include "common/text.h"
 #include "emulation/x86/com_values.h"
 #include "emulation/x86/directx/dshow_state.h"
@@ -446,7 +447,7 @@ void Graph::silence() {
 }
 
 void Graph::applyVolume() const {
-    const auto share = [](int hundredths) { return hundredths <= -10000 ? 0 : std::pow(10, hundredths / 2000.0); };
+    const auto share = [](int hundredths) { return hundredths <= -10000 ? 0 : maths::pow(10, hundredths / 2000.0); };
     auto [left, right] = _s->lines->gains(SoundLines::kWave);
     left *= share(std::min(0, -_balance));
     right *= share(std::min(0, _balance));

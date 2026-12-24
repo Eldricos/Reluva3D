@@ -3,6 +3,7 @@
 
 // Wraps: texture coordinates worked out from where each vertex is.
 
+#include "common/maths.h"
 #include "emulation/x86/directx/retained.h"
 
 #include <cmath>
@@ -54,11 +55,11 @@ std::array<float, 2> Wrap::coordinates(const Vector &position, const Vector &nor
     float u = x;
     float v = y;
     if (type != kWrapFlat) {
-        u = std::atan2(x, y) / (2 * kPi);
+        u = maths::atan2(x, y) / (2 * kPi);
         v = z;
         if (type != kWrapCylinder) {
             const float length = std::sqrt(x * x + y * y + z * z);
-            v = length > 0 ? std::atan(z / length) / kPi : 0;
+            v = length > 0 ? maths::atan(z / length) / kPi : 0;
         }
     }
     return {u * textureScale[0] - textureOrigin[0], v * textureScale[1] - textureOrigin[1]};

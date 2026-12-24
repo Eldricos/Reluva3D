@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "emulation/x86/msvcrt.h"
+#include "common/maths.h"
 #include "emulation/x86/format.h"
 
 #include <algorithm>
@@ -792,14 +793,14 @@ void addMsvcrt(Win32Process &process) {
     cdeclDouble("ceil", [](Cpu &c) { return std::ceil(argDouble(c, 0)); });
     cdeclDouble("fabs", [](Cpu &c) { return std::fabs(argDouble(c, 0)); });
     cdeclDouble("sqrt", [](Cpu &c) { return std::sqrt(argDouble(c, 0)); });
-    cdeclDouble("sin", [](Cpu &c) { return std::sin(argDouble(c, 0)); });
-    cdeclDouble("cos", [](Cpu &c) { return std::cos(argDouble(c, 0)); });
-    cdeclDouble("tan", [](Cpu &c) { return std::tan(argDouble(c, 0)); });
-    cdeclDouble("atan", [](Cpu &c) { return std::atan(argDouble(c, 0)); });
-    cdeclDouble("atan2", [](Cpu &c) { return std::atan2(argDouble(c, 0), argDouble(c, 2)); });
-    cdeclDouble("exp", [](Cpu &c) { return std::exp(argDouble(c, 0)); });
-    cdeclDouble("log", [](Cpu &c) { return std::log(argDouble(c, 0)); });
-    cdeclDouble("pow", [](Cpu &c) { return std::pow(argDouble(c, 0), argDouble(c, 2)); });
+    cdeclDouble("sin", [](Cpu &c) { return maths::sin(argDouble(c, 0)); });
+    cdeclDouble("cos", [](Cpu &c) { return maths::cos(argDouble(c, 0)); });
+    cdeclDouble("tan", [](Cpu &c) { return maths::tan(argDouble(c, 0)); });
+    cdeclDouble("atan", [](Cpu &c) { return maths::atan(argDouble(c, 0)); });
+    cdeclDouble("atan2", [](Cpu &c) { return maths::atan2(argDouble(c, 0), argDouble(c, 2)); });
+    cdeclDouble("exp", [](Cpu &c) { return maths::exp(argDouble(c, 0)); });
+    cdeclDouble("log", [](Cpu &c) { return maths::log(argDouble(c, 0)); });
+    cdeclDouble("pow", [](Cpu &c) { return maths::pow(argDouble(c, 0), argDouble(c, 2)); });
     cdeclDouble("fmod", [](Cpu &c) { return std::fmod(argDouble(c, 0), argDouble(c, 2)); });
     // modf(x, &whole): the fraction, the whole part stored.
     cdeclDouble("modf", [](Cpu &c) {
@@ -827,19 +828,19 @@ void addMsvcrt(Win32Process &process) {
             return 0u;
         });
     };
-    fpu1("_CIacos", [](double x) { return std::acos(x); });
-    fpu1("_CIasin", [](double x) { return std::asin(x); });
-    fpu1("_CIatan", [](double x) { return std::atan(x); });
+    fpu1("_CIacos", [](double x) { return maths::acos(x); });
+    fpu1("_CIasin", [](double x) { return maths::asin(x); });
+    fpu1("_CIatan", [](double x) { return maths::atan(x); });
     fpu1("_CIsqrt", [](double x) { return std::sqrt(x); });
-    fpu1("_CIsin", [](double x) { return std::sin(x); });
-    fpu1("_CIcos", [](double x) { return std::cos(x); });
-    fpu1("_CItan", [](double x) { return std::tan(x); });
-    fpu1("_CIexp", [](double x) { return std::exp(x); });
-    fpu1("_CIlog", [](double x) { return std::log(x); });
-    fpu1("_CIlog10", [](double x) { return std::log10(x); });
-    fpu2("_CIpow", [](double x, double y) { return std::pow(x, y); });
+    fpu1("_CIsin", [](double x) { return maths::sin(x); });
+    fpu1("_CIcos", [](double x) { return maths::cos(x); });
+    fpu1("_CItan", [](double x) { return maths::tan(x); });
+    fpu1("_CIexp", [](double x) { return maths::exp(x); });
+    fpu1("_CIlog", [](double x) { return maths::log(x); });
+    fpu1("_CIlog10", [](double x) { return maths::log10(x); });
+    fpu2("_CIpow", [](double x, double y) { return maths::pow(x, y); });
     fpu2("_CIfmod", [](double x, double y) { return std::fmod(x, y); });
-    fpu2("_CIatan2", [](double y, double x) { return std::atan2(y, x); });
+    fpu2("_CIatan2", [](double y, double x) { return maths::atan2(y, x); });
     // _ftol: the top of the FPU stack, popped, as a 64-bit integer cut
     // towards zero, in EDX:EAX.
     process.provide(kDll, "_ftol", [](Cpu &c) {
@@ -1163,13 +1164,9 @@ void addMsvcrt(Win32Process &process) {
         c.write16(out + 8, 1);
         c.write32(out + 16, drive);
         c.write32(out + 20, dir ? 0 : uint32_t(std::filesystem::file_size(*path, ec)));
-        const auto t = std::filesystem::last_write_time(*path, ec);
-        const int64_t unix = std::chrono::duration_cast<std::chrono::seconds>(
-                                 (t - std::filesystem::file_time_type::clock::now() + std::chrono::system_clock::now())
-                                     .time_since_epoch())
-                                 .count();
+        const uint32_t written = uint32_t(s->p.fileDate(*path));
         for (uint32_t at : {24u, 28u, 32u})
-            c.write32(out + at, uint32_t(std::max<int64_t>(unix, 0)));
+            c.write32(out + at, written);
         return 0u;
     });
     provideCdecl("_chdir", [s](Cpu &c) {
@@ -1241,8 +1238,8 @@ void addMsvcrt(Win32Process &process) {
     });
 
     // Time.
-    provideCdecl("time", [](Cpu &c) {
-        const uint32_t now = uint32_t(std::time(nullptr));
+    provideCdecl("time", [s](Cpu &c) {
+        const uint32_t now = uint32_t(s->p.date());
         if (c.arg(0))
             c.write32(c.arg(0), now);
         return now;
@@ -1251,23 +1248,17 @@ void addMsvcrt(Win32Process &process) {
                  [s](Cpu &) { return s->p.milliseconds ? s->p.milliseconds() : 0u; }); // CLOCKS_PER_SEC is 1000
     // localtime(time_t*): a struct tm (nine ints) kept here.
     provideCdecl("localtime", [s](Cpu &c) -> uint32_t {
-        const std::time_t t = std::time_t(c.read32(c.arg(0)));
-        const std::tm *tm = std::localtime(&t);
-        if (!tm)
-            return 0u;
-        const int fields[9] = {tm->tm_sec,  tm->tm_min,  tm->tm_hour, tm->tm_mday, tm->tm_mon,
-                               tm->tm_year, tm->tm_wday, tm->tm_yday, tm->tm_isdst};
+        const std::tm tm = s->p.localTime(c.read32(c.arg(0)));
+        const int fields[9] = {tm.tm_sec,  tm.tm_min,  tm.tm_hour, tm.tm_mday, tm.tm_mon,
+                               tm.tm_year, tm.tm_wday, tm.tm_yday, tm.tm_isdst};
         for (uint32_t i = 0; i < 9; ++i)
             c.write32(s->tm + 4 * i, uint32_t(fields[i]));
         return s->tm;
     });
     provideCdecl("ctime", [s](Cpu &c) -> uint32_t {
-        const std::time_t t = std::time_t(c.read32(c.arg(0)));
-        const std::tm *tm = std::localtime(&t);
-        if (!tm)
-            return 0u;
+        const std::tm tm = s->p.localTime(c.read32(c.arg(0)));
         char buf[32];
-        std::strftime(buf, sizeof buf, "%a %b %d %H:%M:%S %Y\n", tm);
+        std::strftime(buf, sizeof buf, "%a %b %d %H:%M:%S %Y\n", &tm);
         c.writeString(s->ctimeText, buf, 32);
         return s->ctimeText;
     });

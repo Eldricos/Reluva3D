@@ -6,6 +6,7 @@
 // colours, materials and alpha; animated by the game's keys (nodes, skins,
 // morphs, materials, flip-book textures), with its glows.
 
+#include "common/maths.h"
 #include "engines/netimmerse/pages/viewers.h"
 #include "engines/netimmerse/formats/data.h"
 
@@ -57,12 +58,12 @@ std::array<float, 9> rotationOf(const std::array<float, 4> &q) {
 // Angles about X, Y and Z as one rotation, row by row: Z × Y × X, as the
 // game turns the Hand Cart Worker's head (checked in its memory).
 std::array<float, 9> rotationOf(float ax, float ay, float az) {
-    const float cx = std::cos(ax);
-    const float sx = std::sin(ax);
-    const float cy = std::cos(ay);
-    const float sy = std::sin(ay);
-    const float cz = std::cos(az);
-    const float sz = std::sin(az);
+    const float cx = maths::cos(ax);
+    const float sx = maths::sin(ax);
+    const float cy = maths::cos(ay);
+    const float sy = maths::sin(ay);
+    const float cz = maths::cos(az);
+    const float sz = maths::sin(az);
     return {cz * cy,
             cz * sy * sx - sz * cx,
             cz * sy * cx + sz * sx,
@@ -87,10 +88,10 @@ std::array<float, 4> slerp(const std::array<float, 4> &a, std::array<float, 4> b
     float wa = 1 - f;
     float wb = f;
     if (dot < 0.9995f) {
-        const float angle = std::acos(dot);
-        const float sinAngle = std::sin(angle);
-        wa = std::sin((1 - f) * angle) / sinAngle;
-        wb = std::sin(f * angle) / sinAngle;
+        const float angle = maths::acos(dot);
+        const float sinAngle = maths::sin(angle);
+        wa = maths::sin((1 - f) * angle) / sinAngle;
+        wb = maths::sin(f * angle) / sinAngle;
     }
     std::array<float, 4> q{};
     float len = 0;
@@ -1089,8 +1090,8 @@ void ModelPage::handleEvent(const Event &ev) {
             // Move the centre along the view's directions, a tenth of the
             // distance a press.
             const float step = _distance * 0.1f;
-            const gfx::Vec3 fwd{-std::cos(_yaw), -std::sin(_yaw), 0};
-            const gfx::Vec3 right{std::sin(_yaw), -std::cos(_yaw), 0};
+            const gfx::Vec3 fwd{-maths::cos(_yaw), -maths::sin(_yaw), 0};
+            const gfx::Vec3 right{maths::sin(_yaw), -maths::cos(_yaw), 0};
             const float f = ev.key == 'w' ? step : ev.key == 's' ? -step : 0;
             const float r = ev.key == 'd' ? step : ev.key == 'a' ? -step : 0;
             const float u = ev.key == 'e' ? step : ev.key == 'q' ? -step : 0;
@@ -1139,7 +1140,8 @@ void ModelPage::update(uint64_t nowMs) {
         pose(ticks);
     clipSound();
 
-    const gfx::Vec3 offset{std::cos(_pitch) * std::cos(_yaw), std::cos(_pitch) * std::sin(_yaw), std::sin(_pitch)};
+    const gfx::Vec3 offset{maths::cos(_pitch) * maths::cos(_yaw), maths::cos(_pitch) * maths::sin(_yaw),
+                           maths::sin(_pitch)};
     const gfx::Vec3 eye{_centre[0] + offset[0] * _distance, _centre[1] + offset[1] * _distance,
                         _centre[2] + offset[2] * _distance};
     const float zNear = std::max(0.5f, _distance / 1000);
@@ -1228,9 +1230,9 @@ void ModelPage::update(uint64_t nowMs) {
             sl.directional = l.type == FinLight::kDirectional;
             if (l.type == FinLight::kSpot) {
                 const float angle = l.spotAngle * 3.14159265f / 180;
-                sl.spot = std::cos(angle) > 0; // wider than a half-space: as a point light
-                sl.cos2 = std::cos(angle) * std::cos(angle);
-                sl.sin2 = std::sin(angle) * std::sin(angle);
+                sl.spot = maths::cos(angle) > 0; // wider than a half-space: as a point light
+                sl.cos2 = maths::cos(angle) * maths::cos(angle);
+                sl.sin2 = maths::sin(angle) * maths::sin(angle);
             }
             gfx::Vec3 d{};
             for (size_t r = 0; r < 3; ++r)

@@ -461,6 +461,7 @@ struct VmObject {
     // a sound, a mesh): where it is.
     const Package *package = nullptr;
     int exportIndex = -1;
+    uint32_t serial = 0; // the VM's objects are numbered from 1 as they're made
     bool deleted = false;
     bool isActor = false;
 
@@ -488,6 +489,17 @@ struct VmObject {
     }
     /** find() for a string literal: `property` must stay where it is for the VM's life. */
     Value *findLiteral(Vm &vm, const char *property, size_t length);
+};
+
+/**
+ * Objects in the order they were made: for the sets and maps of them that
+ * are gone through, whose order by address would differ from run to run and
+ * system to system. The objects have to be there still (the VM keeps its
+ * own as long as it lasts).
+ */
+struct MadeFirst {
+    /** Whether `a` was made before `b`; null comes before any. */
+    bool operator()(const VmObject *a, const VmObject *b) const { return (a ? a->serial : 0) < (b ? b->serial : 0); }
 };
 
 inline VmObject *Value::asObject() const {
@@ -879,6 +891,7 @@ private:
     std::deque<std::vector<NameId>> _enumStore;
     std::map<std::pair<const Package *, int>, VmObject *> _exportObjects;
     std::vector<std::unique_ptr<VmObject>> _objects;
+    VmObject *keep(std::unique_ptr<VmObject> object); // in _objects, numbered
 
     std::map<std::string, NativeFn> _natives;
     int _nativeGeneration = 0;

@@ -3,6 +3,8 @@
 
 #include "audio/general_midi.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <array>
 #include <cmath>
@@ -15,6 +17,10 @@
 namespace reluva::audio {
 
 namespace {
+
+std::complex<double> polar(double length, double angle) {
+    return {length * maths::cos(angle), length * maths::sin(angle)};
+}
 
 constexpr double kTau = 6.283185307179586;
 
@@ -687,20 +693,20 @@ std::vector<Partial> partialsOf(const Recipe &r, double hz) {
             if (r.tone == Tone::kOdd && n % 2 == 0)
                 continue;
             if (r.tone == Tone::kPulse || r.tone == Tone::kPlucked)
-                level = std::abs(std::sin(kTau / 2 * double(n) * r.shape));
+                level = std::abs(maths::sin(kTau / 2 * double(n) * r.shape));
             if (r.tone == Tone::kVoice)
                 level = formants(double(n) * hz, r.shape);
             ratios.emplace_back(double(n), level);
         }
     }
     std::vector<Partial> partials;
-    const double detune = std::pow(2, r.detune / 1200) - 1;
+    const double detune = maths::pow(2, r.detune / 1200) - 1;
     for (const auto &[ratio, share] : ratios) {
         const double f = ratio * hz;
         if (f >= kHighest && ratio > 1)
             continue;
         const double over = f / r.cutoff;
-        const double level = share * std::pow(ratio, -r.slope) / (1 + over * over);
+        const double level = share * maths::pow(ratio, -r.slope) / (1 + over * over);
         const int cycles = int(std::lround(f * kLongLoop / kRate));
         partials.push_back({cycles, level, ratio});
         if (r.detune > 0) {
@@ -720,9 +726,9 @@ std::vector<double> bandNoise(size_t length, double hz, double rate, std::mt1993
     for (double &v : noise)
         v = double(random()) / 2147483648.0 - 1;
     const double w = kTau * std::min(hz, rate * 0.45) / rate;
-    const double alpha = std::sin(w) / 1.4;
+    const double alpha = maths::sin(w) / 1.4;
     const double b = alpha / (1 + alpha);
-    const double a1 = -2 * std::cos(w) / (1 + alpha);
+    const double a1 = -2 * maths::cos(w) / (1 + alpha);
     const double a2 = (1 - alpha) / (1 + alpha);
     std::vector<double> out(length);
     double x1 = 0;
@@ -777,7 +783,7 @@ void sumWaves(std::vector<std::complex<double>> &v) {
     }
     std::vector<std::complex<double>> turns(size / 2);
     for (size_t i = 0; i < turns.size(); ++i)
-        turns[i] = std::polar(1.0, kTau * double(i) / double(size));
+        turns[i] = polar(1.0, kTau * double(i) / double(size));
     for (size_t half = 1; half < size; half *= 2)
         for (size_t at = 0; at < size; at += 2 * half)
             for (size_t i = 0; i < half; ++i) {
@@ -794,7 +800,7 @@ void sumWaves(std::vector<std::complex<double>> &v) {
 // One of a program's waves: a C, its start (where it's brightening or
 // darkening) and then its loop.
 DlsWave renderWave(const Recipe &r, int root, double fall) {
-    const double hz = kMiddleC * std::pow(2, (root - 60) / 12.0);
+    const double hz = kMiddleC * maths::pow(2, (root - 60) / 12.0);
     const std::vector<Partial> partials = partialsOf(r, hz);
     const bool held = r.fall <= 0;
     // Harmonics alone repeat every period: a few of those are enough.
@@ -812,7 +818,7 @@ DlsWave renderWave(const Recipe &r, int root, double fall) {
             return at < comes ? at / comes : 1;
         }
         // The first partial falls by the note's envelope, the rest beyond it.
-        return std::exp(-rate * r.darken * std::max(p.order - 1, 0.0) / kRate * at);
+        return maths::exp(-rate * r.darken * std::max(p.order - 1, 0.0) / kRate * at);
     };
     // The loop as it is at some moments of the start, and between them a
     // blend of the two.
@@ -830,7 +836,7 @@ DlsWave renderWave(const Recipe &r, int root, double fall) {
             const Partial &p = partials[i];
             // The two moments' as one's real part and the other's: half of
             // each at the cycles and half at their mirror, conjugated.
-            const std::complex<double> turn = std::polar(p.level / 2, phases[i]);
+            const std::complex<double> turn = polar(p.level / 2, phases[i]);
             const std::complex<double> both(levelAt(p, kMoments[pair] * double(start)),
                                             levelAt(p, kMoments[pair + 1] * double(start)));
             const size_t cycles = size_t(p.cycles) / (size_t(kLongLoop) / loop);
@@ -856,17 +862,17 @@ DlsWave renderWave(const Recipe &r, int root, double fall) {
         const std::vector<double> noise = bandNoise(length, r.breathHz, kRate, random);
         const double level = r.breath * (partials.empty() ? 1 : std::sqrt(toneLevel) * 2);
         for (size_t i = 0; i < (blow ? std::min(length, wave.size()) : wave.size()); ++i)
-            wave[i] += noise[i % length] * level * (blow ? std::exp(-double(i) / (0.012 * kRate)) : 1);
+            wave[i] += noise[i % length] * level * (blow ? maths::exp(-double(i) / (0.012 * kRate)) : 1);
     }
     if (r.drive > 0) {
         const double scale = r.drive / std::sqrt(std::max(toneLevel, 1e-9));
         for (double &v : wave)
-            v = std::tanh(v * scale);
+            v = 1 - 2 / (maths::exp(2 * std::min(v * scale, 20.0)) + 1); // tanh
     }
     if (r.flutter > 0) {
         const double cycles = std::round(r.flutter * kLongLoop / kRate);
         for (size_t i = 0; i < wave.size(); ++i)
-            wave[i] *= 0.55 + 0.45 * std::cos(kTau * cycles * (double(i) - double(start)) / kLongLoop);
+            wave[i] *= 0.55 + 0.45 * maths::cos(kTau * cycles * (double(i) - double(start)) / kLongLoop);
     }
     DlsWave out;
     out.rate = kRate;
@@ -894,7 +900,7 @@ DlsConnection connect(uint16_t destination, double units, uint16_t source = 0, u
     return {source, control, destination, 0, int32_t(units * 65536)};
 }
 double timeCents(double seconds) {
-    return 1200 * std::log2(std::max(seconds, 0.001));
+    return 1200 * maths::log2(std::max(seconds, 0.001));
 }
 // DLS's envelopes fall 96 dB in the times they're given, the recipes' 60.
 constexpr double kDlsFall = 96.0 / 60;
@@ -908,7 +914,7 @@ std::unique_ptr<DlsCollection> makeProgram(uint32_t program) {
     constexpr int kTop = 108;
     for (int root = kLowest; root <= kTop; root += 12) {
         // Strings and bars ring twice as long two octaves down.
-        const double fall = r.fall * std::pow(2, (60 - root) / 24.0);
+        const double fall = r.fall * maths::pow(2, (60 - root) / 24.0);
         DlsRegion region;
         region.keyLow = root == kLowest ? 0 : root - 6;
         region.keyHigh = root == kTop ? 127 : root + 5;
@@ -933,13 +939,13 @@ DlsWave renderDrum(const Drum &d) {
     const double between = 0.01 * kDrumRate;
     std::vector<double> wave(size_t(longest * kDrumRate + between * (d.bursts - 1)));
     std::mt19937 random(uint32_t(d.key));
-    const auto fallen = [](double samples, double fall) { return std::exp(-6.9078 * samples / (fall * kDrumRate)); };
+    const auto fallen = [](double samples, double fall) { return maths::exp(-6.9078 * samples / (fall * kDrumRate)); };
     if (d.tone > 0) {
         double phase = 0;
         for (size_t i = 0; i < wave.size(); ++i) {
-            const double drop = std::exp(-double(i) / (0.03 * kDrumRate));
+            const double drop = maths::exp(-double(i) / (0.03 * kDrumRate));
             phase += kTau * (d.to + (d.from - d.to) * drop) / kDrumRate;
-            wave[i] += d.tone * 1.4 * std::sin(phase) * fallen(double(i), d.toneFall);
+            wave[i] += d.tone * 1.4 * maths::sin(phase) * fallen(double(i), d.toneFall);
         }
     }
     if (d.noise > 0) {
@@ -957,9 +963,8 @@ DlsWave renderDrum(const Drum &d) {
             if (hz > kDrumRate * 0.45)
                 break;
             // Turned a sample at a time, falling as it goes.
-            const std::complex<double> turn =
-                std::polar(fallen(1, d.metalFall / std::sqrt(ratio)), kTau * hz / kDrumRate);
-            std::complex<double> at = std::polar(d.metal * 0.6, kTau * double(random()) / 4294967296.0);
+            const std::complex<double> turn = polar(fallen(1, d.metalFall / std::sqrt(ratio)), kTau * hz / kDrumRate);
+            std::complex<double> at = polar(d.metal * 0.6, kTau * double(random()) / 4294967296.0);
             for (double &v : wave) {
                 v += at.imag();
                 at = {at.real() * turn.real() - at.imag() * turn.imag(),

@@ -15,7 +15,7 @@ may give it a mixer for the films' sound.
   `MCIWndRegisterClass`, its procedure a native one. Messages it doesn't
   answer go to `DefWindowProcA`.
 - **Opening:** `MCIWNDM_OPEN` (0x499) with a file's name, found through
-  `mapPath`. It answers 0, or MCI's error 275 (file not found) or 304
+  `mapPath`. It answers 0, or MCI's error 275 (file not found) or 296
   (a file that isn't a movie decoded here). The movie has to be an AVI
   file in a codec [the frame decoder](../video/frame-decoder.md) has. Unless the window's style has
   `MCIWNDF_NOAUTOSIZEWINDOW`, the window takes the movie's size; one made

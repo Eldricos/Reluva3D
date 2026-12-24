@@ -14,6 +14,7 @@
 #include "emulation/x86/media_libraries.h"
 #include "graphics/help_viewer.h"
 #include "image/image.h"
+#include "image/metafile.h"
 
 #include <algorithm>
 #include <array>
@@ -246,7 +247,8 @@ std::string printableTopic(const winhelp::Topic &topic, const std::vector<uint8_
         int number = 0;
         const auto [end, error] = std::from_chars(body.data() + mark + 1, body.data() + close, number);
         winhelp::Picture picture;
-        if (error == std::errc() && end == body.data() + close && !winhelp::readPicture(help, number, picture)) {
+        if (error == std::errc() && end == body.data() + close &&
+            !winhelp::readPicture(help, number, picture, image::drawHelpMetafile)) {
             appendPng(html, image::encodePng({picture.width, picture.height, std::move(picture.rgba)}));
         } else {
             html += "<p>";
@@ -489,6 +491,7 @@ Error runRetail(const HostOptions &options) {
         return host.empty() ? std::nullopt : std::optional(host);
     };
     HelpViewer help;
+    help.setDrawMetafile(image::drawHelpMetafile);
     process.provideStdcall("USER32.dll", "WinHelpA", 4, [&](x86::Cpu &thread) {
         constexpr uint32_t kHelpQuit = 2;
         constexpr uint32_t kHelpFinder = 0x0b;

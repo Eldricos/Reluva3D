@@ -3,7 +3,7 @@
 
 #include "emulation/x86/dib.h"
 
-#include "emulation/x86/wing.h"
+#include "graphics/halftone.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -77,22 +77,22 @@ Dib Dib::uncompressed(int width, int height, int bits) {
 }
 
 Dib Dib::decoded(int wanted) const {
-    const int usual = bits == 8 ? 8 : 24;
+    const int usual = bits > 0 && bits <= 8 ? 8 : 24;
     Dib out = uncompressed(width, height, wanted <= 0 ? usual : std::clamp((wanted + 7) / 8 * 8, 8, 32));
     if (out.bits != 8)
         return out;
-    if (bits == 8) {
+    if (usual == 8) {
         out.palette = palette;
         return out;
     }
-    out.palette = WinG::halftonePalette();
+    out.palette = halftonePalette();
     for (uint32_t &each : out.palette) // a PALETTEENTRY's red is where an RGBQUAD's blue is
         each = (each & 0xff) << 16 | (each & 0xff00) | (each >> 16 & 0xff);
     return out;
 }
 
 bool Dib::writable() const {
-    constexpr int kLargest = 8192; // pixels a side, as FrameDecoder's
+    constexpr int kLargest = 4096; // pixels a side, as frame_decoder.h's
     if (width <= 0 || height <= 0 || width > kLargest || height > kLargest)
         return false;
     if (compression == kBitFields)
@@ -133,7 +133,8 @@ video::FrameFormat Dib::frameFormat(uint32_t handler) const {
     return f;
 }
 
-bool Dib::writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &from, const Rect &to) const {
+bool Dib::writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &from, const Rect &to,
+                      bool numbers) const {
     if (!writable() || !at || !c.valid(at, imageSize()) || !inside(from, picture.w, picture.h) ||
         !inside(to, width, height))
         return false;
@@ -164,7 +165,7 @@ bool Dib::writePixels(Cpu &c, uint32_t at, const Surface &picture, const Rect &f
         if (bits == 24)
             return rgb;
         if (bits == 8)
-            return indexOf(rgb);
+            return numbers ? p[2] : indexOf(rgb);
         uint32_t value = 0;
         for (size_t i = 0; i < 3; ++i) {
             const uint32_t low = masks[i] & (~masks[i] + 1);

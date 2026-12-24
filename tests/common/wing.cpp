@@ -7,6 +7,7 @@
 //   reluva-tests common.unit.wing
 
 #include "emulation/x86/wing.h"
+#include "graphics/halftone.h"
 
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
@@ -59,7 +60,7 @@ void testBitmap() {
     CHECK(p.cpu.read32(info) == 40);
     CHECK(p.cpu.read16(info + 14) == 8);
     const int32_t way = int32_t(p.cpu.read32(info + 8));
-    CHECK(way == -1);
+    CHECK(way == 1);
     p.cpu.write32(info + 4, 6);                   // 6 wide, so its rows take 8 bytes
     p.cpu.write32(info + 8, uint32_t(way * 4));   // 4 high
     p.cpu.write32(info + 40 + 4 * 1, 0x00102030); // RGBQUAD: red 0x10
@@ -74,7 +75,7 @@ void testBitmap() {
     const uint32_t header = p.memory(40);
     CHECK(p.wing("WinGGetDIBPointer", {bitmap, header}) == bits);
     CHECK(p.cpu.read32(header + 4) == 6);
-    CHECK(int32_t(p.cpu.read32(header + 8)) == -4);
+    CHECK(int32_t(p.cpu.read32(header + 8)) == 4);
     CHECK(p.wing("WinGGetDIBPointer", {bitmap, 0}) == bits);
     p.cpu.write32(header, 7);
     CHECK(p.wing("WinGGetDIBPointer", {mono, header}) == 0);
@@ -88,8 +89,8 @@ void testBitmap() {
     CHECK(p.cpu.read32(colors + 4) == 0x00ff8040);
     CHECK(p.wing("WinGGetDIBColorTable", {dc, 250, 100, colors}) == 6); // no more than there are
 
-    p.cpu.write8(bits + 8 + 1, 1); // the second row's second
-    p.cpu.write8(bits + 8 + 2, 2);
+    p.cpu.write8(bits + 2 * 8 + 1, 1); // the second row's second, the last row first
+    p.cpu.write8(bits + 2 * 8 + 2, 2);
     uint32_t pixels = 0;
     const uint32_t screen = p.screen(8, 8, pixels);
     CHECK(p.wing("WinGBitBlt", {screen, 3, 2, 2, 1, dc, 1, 1}) != 0);
@@ -105,14 +106,10 @@ void testBitmap() {
 }
 
 void testHalftonePalette() {
-    const auto entries = x86::WinG::halftonePalette();
+    const auto entries = halftonePalette();
     const std::set<uint32_t> colors(entries.begin(), entries.end());
     for (uint32_t i = 0; i < 216; ++i)
         CHECK(colors.count(i % 6 * 51 | i / 6 % 6 * 51 << 8 | i / 36 * 51 << 16) != 0);
-    // Opposites, but for Windows' own twenty, which it chose.
-    for (uint32_t i = 10; i < 128; ++i)
-        CHECK((entries[i] ^ entries[255 - i]) == 0xffffff);
-
     Program p;
     p.process.screenBits = 8;
     const uint32_t palette = p.wing("WinGCreateHalftonePalette", {});

@@ -3,6 +3,7 @@
 
 #include "engines/unreal/render/lighting.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/class_defaults.h"
 #include "engines/unreal/formats/properties.h"
 #include "engines/unreal/formats/texture.h"
@@ -130,7 +131,7 @@ bool readLight(const PackageSet &packages, const Package &package, int32_t ref, 
         props.rotator("Rotation", rot);
         const float pitch = float(rot.pitch) * 2 * kPi / 65536;
         const float yaw = float(rot.yaw) * 2 * kPi / 65536;
-        l.direction = {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
+        l.direction = {maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch)};
         // LightCone (0-255): the cosine of its edge is 1 - LightCone / 256
         // (as Render.dll's spot lighting has it).
         l.cosCone = 1 - float(props.byte("LightCone", 128)) / 256.0f;
@@ -307,8 +308,8 @@ PatternPoint patternPoint(const Vec3f &o) {
     PatternPoint p;
     p.offset = o;
     const float flat = std::sqrt(o[0] * o[0] + o[1] * o[1]);
-    p.yaw = std::atan2(o[1], o[0]);
-    p.pitch = std::atan2(o[2], flat);
+    p.yaw = maths::atan2(o[1], o[0]);
+    p.pitch = maths::atan2(o[2], flat);
     p.distance = std::sqrt(flat * flat + o[2] * o[2]);
     return p;
 }
@@ -329,7 +330,7 @@ namespace {
 
 // sin of an angle in 65536ths of a turn, as the engine's table.
 float sinTurns(float units) {
-    return std::sin(units * 2 * kPi / 65536);
+    return maths::sin(units * 2 * kPi / 65536);
 }
 
 uint32_t texelSeed(const PatternPoint &p) {
@@ -362,23 +363,23 @@ float lightPattern(const LightSource &l, const PatternNow &now, const PatternPoi
         const float a = std::fmod(4 * p.yaw + now.turn, 8 * kPi);
         if (a < kPi || a > 3 * kPi)
             return 0;
-        return 0.5f * (1 + std::sin(-a)) * std::min(1.0f, flat2 * 6e-5f);
+        return 0.5f * (1 + maths::sin(-a)) * std::min(1.0f, flat2 * 6e-5f);
     }
     // Six beams turning, even near its axis.
     case kEffectRotor: {
-        const float s = 0.5f * (1 + std::sin(-(6 * p.yaw + 3.5f * now.time)));
+        const float s = 0.5f * (1 + maths::sin(-(6 * p.yaw + 3.5f * now.time)));
         const float k = std::min(1.0f, flat2 * 1e-4f);
         return s * k + (1 - k);
     }
     // Spots by yaw and by height, darkening where they are.
     case kEffectDisco: {
-        const float a = 0.5f * (1 + std::sin(-(11 * p.yaw + 5 * now.time)));
-        const float b = 0.5f * (1 + std::cos(-(11 * std::atan2(o[2], flat2) + 5 * now.time)));
+        const float a = 0.5f * (1 + maths::sin(-(11 * p.yaw + 5 * now.time)));
+        const float b = 0.5f * (1 + maths::cos(-(11 * maths::atan2(o[2], flat2) + 5 * now.time)));
         return 1 - (a + b - a * b) * std::min(1.0f, flat2 * 5e-5f);
     }
     // Bands by height, rolling.
     case kEffectInterference:
-        return 0.5f * (1 + std::sin(-(11 * std::atan2(o[2], flat2) + 5 * now.time)));
+        return 0.5f * (1 + maths::sin(-(11 * maths::atan2(o[2], flat2) + 5 * now.time)));
     // Three fine ripples.
     case kEffectShock: {
         const float d = std::round(p.distance * 8);
@@ -401,9 +402,9 @@ float lightLevel(const LightSource &l, uint8_t type, const LightClock &clock, bo
         const uint32_t seed = lightSeed(l);
         switch (type) {
         case kLightPulse:
-            return 0.6f + 0.39f * std::sin(2 * kPi * at);
+            return 0.6f + 0.39f * maths::sin(2 * kPi * at);
         case kLightSubtlePulse:
-            return 0.9f + 0.09f * std::sin(2 * kPi * at);
+            return 0.9f + 0.09f * maths::sin(2 * kPi * at);
         // Out when its phase in 65536ths of a LightPeriod + 1 ticks' turn,
         // whole, is odd (0x10b06e60): a new state almost every frame, but
         // held while the game is paused.
@@ -628,7 +629,7 @@ LightmapAtlas buildLightmaps(const Model &model, const LevelLights &lights, int 
     std::vector<size_t> order(grids.size());
     for (size_t i = 0; i < order.size(); ++i)
         order[i] = i;
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return grids[a].h > grids[b].h; });
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return grids[a].h > grids[b].h; });
     std::vector<std::array<int, 3>> placed(grids.size()); // page, x, y of sample (0, 0)
     int page = -1;
     int cx = 0;

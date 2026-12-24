@@ -3,6 +3,8 @@
 
 #include "audio/synth.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -44,11 +46,11 @@ constexpr float kShortest = 0.004f; // seconds: no envelope stage shorter (no cl
 float seconds(int32_t timeCents) {
     if (timeCents == kNoTime)
         return 0;
-    return std::pow(2.0f, float(timeCents) / 65536.0f / 1200.0f);
+    return maths::pow(2.0f, float(timeCents) / 65536.0f / 1200.0f);
 }
 
 float dbToGain(float db) {
-    return db <= kSilentDb ? 0 : std::pow(10.0f, db / 20);
+    return db <= kSilentDb ? 0 : maths::pow(10.0f, db / 20);
 }
 
 } // namespace
@@ -72,7 +74,7 @@ DlsSynth::Articulation DlsSynth::articulate(const std::vector<DlsConnection> &in
                     a.tuneCents = v;
                     break;
                 case kDstLfoFrequency:
-                    a.lfoFrequency = 440 * std::pow(2.0f, (v - 6900) / 1200);
+                    a.lfoFrequency = 440 * maths::pow(2.0f, (v - 6900) / 1200);
                     break;
                 case kDstLfoDelay:
                     a.lfoDelay = seconds(c.scale);
@@ -129,7 +131,7 @@ float DlsSynth::envelopeLevel(const Envelope &e, float t, float releasedAt, floa
         if (span <= 0)
             return 0.0f;
         if (decibels) {
-            const float db = (from > 0 ? 20 * std::log10(from) : kSilentDb) + kSilentDb * elapsed / span;
+            const float db = (from > 0 ? 20 * maths::log10(from) : kSilentDb) + kSilentDb * elapsed / span;
             return dbToGain(db);
         }
         return std::max(0.0f, from - elapsed / span);
@@ -230,7 +232,8 @@ void DlsSynth::noteOn(int channel, int key, int velocity) {
         if (_voiceLimit && _voices.size() >= _voiceLimit)
             _voices.erase(_voices.begin());
         _voices.push_back(v);
-        break;
+        if (!ch.instrument->layered)
+            break;
     }
 }
 
@@ -264,13 +267,17 @@ void DlsSynth::setSustain(int channel, bool down) {
         }
 }
 
-void DlsSynth::allNotesOff() {
-    _voices.clear();
+void DlsSynth::releaseNotes(int channel) {
+    for (int key = 0; key < 128; ++key)
+        noteOff(channel, key);
 }
 
-void DlsSynth::allNotesOff(int channel) {
-    _voices.erase(std::remove_if(_voices.begin(), _voices.end(), [&](const Voice &v) { return v.channel == channel; }),
-                  _voices.end());
+void DlsSynth::cutNotes(int channel) {
+    std::erase_if(_voices, [channel](const Voice &v) { return v.channel == channel; });
+}
+
+void DlsSynth::allNotesOff() {
+    _voices.clear();
 }
 
 void DlsSynth::releaseAll(int channel) {
@@ -323,15 +330,15 @@ void DlsSynth::render(float *out, size_t frames, float gain) {
                      envelopeLevel(v.art.pitch, v.time, v.releasedAt, v.releasedAt >= 0 ? 1.0f : 0.0f, false);
             float lfoGain = 1;
             if (v.time > v.art.lfoDelay) {
-                const float lfo = std::sin(6.2831853f * v.art.lfoFrequency * (v.time - v.art.lfoDelay));
+                const float lfo = maths::sin(6.2831853f * v.art.lfoFrequency * (v.time - v.art.lfoDelay));
                 cents += lfo * (v.art.lfoPitchCents + v.art.lfoModPitchCents * ch.modWheel);
                 lfoGain = dbToGain(lfo * v.art.lfoGainDb);
             }
-            const double step = double(v.wave->rate) / double(_rate) * std::pow(2.0, double(cents) / 1200.0);
+            const double step = double(v.wave->rate) / double(_rate) * maths::pow(2.0, double(cents) / 1200.0);
             const float amp = level * lfoGain * v.velocityGain * ch.volume * ch.volume * ch.expression * gain;
             const float pan = std::clamp(ch.pan + v.art.pan, 0.0f, 1.0f);
-            const float left = amp * std::cos(pan * 1.5707963f);
-            const float right = amp * std::sin(pan * 1.5707963f);
+            const float left = amp * maths::cos(pan * 1.5707963f);
+            const float right = amp * maths::sin(pan * 1.5707963f);
             for (size_t i = 0; i < n; ++i) {
                 if (loops)
                     while (v.position >= loopEnd)

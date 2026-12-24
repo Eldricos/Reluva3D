@@ -234,17 +234,16 @@ bool hasCd(const ImportPlan &plan, int number) {
                        [&](const ImportPlan::File &f) { return f.to.rfind(prefix, 0) == 0; });
 }
 
-constexpr const char *kNoCd2 = "CD 2 has the cut scenes of levels 9 to 21: add it with \"Add Other Disc...\", or "
-                               "keep a copy of it beside the game";
-constexpr const char *kNoJkCd2 = "The game asks once for Jedi Knight's CD 2, to show you have Jedi Knight: add that "
-                                 "CD (or a copy or image of it) with \"Add Other Disc...\"";
+constexpr const char *kNoCd2 = "The game asks for CD 2 for levels 9 to 21 and their cut scenes: add it with \"Add "
+                               "Other Disc...\" (the CD, a copy of it or its image).";
+constexpr const char *kNoJkCd2 = "The game asks once for Jedi Knight's CD 2, to show you have Jedi Knight, and can't "
+                                 "go on without it: add that CD with \"Add Other Disc...\" (the CD, a copy of it or "
+                                 "its image).";
 
-// The note asking for CD 2, while it isn't in the plan; the others stay.
-void setNotes(ImportPlan &plan) {
-    const char *note = isMots(plan) ? kNoJkCd2 : kNoCd2;
-    plan.notes.erase(std::remove(plan.notes.begin(), plan.notes.end(), note), plan.notes.end());
-    if (!hasCd(plan, 2))
-        plan.notes.push_back(note);
+// The game can't be finished, or for Mysteries of the Sith started,
+// without CD 2: the import waits for it.
+void setIncomplete(ImportPlan &plan) {
+    plan.incomplete = hasCd(plan, 2) ? "" : (isMots(plan) ? kNoJkCd2 : kNoCd2);
 }
 
 } // namespace
@@ -277,7 +276,7 @@ std::vector<ImportPlan> planImport(const stdfs::path &source) {
     addCdFiles(plan, cd, 1);
     if (!missing.empty())
         plan.notes.push_back("Not on this copy of the CD, so the game won't run: " + missing);
-    setNotes(plan);
+    setIncomplete(plan);
     plan.addPatchLabel.clear();
     plan.addFolderLabel = "Add Other Disc...";
     plan.addFolderTooltip = mots ? "Jedi Knight's CD 2, a copy of it or its image: the game asks for it once"
@@ -299,7 +298,7 @@ bool addToImport(ImportPlan &plan, const stdfs::path &folder, std::string &messa
         return false;
     }
     addCdFiles(plan, cd, number);
-    setNotes(plan);
+    setIncomplete(plan);
     return true;
 }
 

@@ -3,6 +3,7 @@
 
 #include "graphics/glide/pipeline.h"
 
+#include "common/maths.h"
 #include "graphics/glide/raster_setup.h"
 
 #include <algorithm>
@@ -641,7 +642,7 @@ void Pipeline::loadGammaTable(int n, const uint32_t *r, const uint32_t *g, const
             t.resize(size_t(size));
             const double gv = _state.gamma[ch] > 0 ? _state.gamma[ch] : 1.0;
             for (int i = 0; i < size; ++i)
-                t[size_t(i)] = uint8_t(std::lround(std::pow(double(i) / (size - 1), 1.0 / gv) * 255.0));
+                t[size_t(i)] = uint8_t(std::lround(maths::pow(double(i) / (size - 1), 1.0 / gv) * 255.0));
         }
         // "If nEntries is less than the size of the hardware-dependent gamma
         // table, the first part of the table will be overwritten ... If
@@ -664,7 +665,7 @@ void Pipeline::present(Surface &out) {
     for (size_t ch = 0; ch < 3; ++ch) {
         const double g = _state.gamma[ch] > 0 ? _state.gamma[ch] : 1.0;
         for (int i = 0; i < 256; ++i)
-            gamma[ch][size_t(i)] = uint8_t(std::clamp(std::lround(std::pow(i / 255.0, 1.0 / g) * 255.0), 0L, 255L));
+            gamma[ch][size_t(i)] = uint8_t(std::clamp(std::lround(maths::pow(i / 255.0, 1.0 / g) * 255.0), 0L, 255L));
         if (_gammaLoaded) {
             const std::vector<uint8_t> &t = _gammaTable[ch];
             const int n = int(t.size());

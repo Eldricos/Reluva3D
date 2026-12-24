@@ -7,6 +7,8 @@
 
 #include "audio/environment.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -90,11 +92,11 @@ const SimpleEnvironment kSimple[kEnvironments] = {
 };
 
 double fromLevel(double hundredths) {
-    return hundredths <= -10000 ? 0.0 : std::pow(10.0, hundredths / 2000);
+    return hundredths <= -10000 ? 0.0 : maths::pow(10.0, hundredths / 2000);
 }
 
 double toLevel(double gain) {
-    return gain <= 1e-5 ? -10000.0 : 2000 * std::log10(gain);
+    return gain <= 1e-5 ? -10000.0 : 2000 * maths::log10(gain);
 }
 
 // How far past its minimum distance a source is, as its rolloff has it.
@@ -117,7 +119,7 @@ double givenAllRound(const SourcePlace &place, double outside) {
                             : angle >= place.outsideCone ? 1
                                                          : (angle - inner) / (place.outsideCone - inner);
         const double gain = fromLevel(outside * part);
-        power += gain * gain * std::sin(off) * kPi / kSteps / 2;
+        power += gain * gain * maths::sin(off) * kPi / kSteps / 2;
     }
     return std::sqrt(power);
 }
@@ -129,7 +131,7 @@ double highPole(double ratio, int rate) {
     const double g = std::max(ratio, 1e-5) * std::max(ratio, 1e-5);
     if (std::fabs(g - 1) < 1e-9)
         return 0;
-    const double c = std::cos(2 * kPi * std::min(kHigh, rate * 0.45) / rate);
+    const double c = maths::cos(2 * kPi * std::min(kHigh, rate * 0.45) / rate);
     const double half = (1 - g * c) / (1 - g);
     if (g > 1 && half > -1)
         return -0.99; // more than one pole can lift it: as much as it can
@@ -248,8 +250,8 @@ void EnvironmentReverb::set(const Environment &e, int rate) {
     double kept = 0;
     for (Line &line : _lines) {
         const double seconds = double(line.frames.size()) / rate;
-        const double gain = std::pow(10.0, -3 * seconds / decay);
-        const double high = std::pow(10.0, -3 * seconds / highDecay);
+        const double gain = maths::pow(10.0, -3 * seconds / decay);
+        const double high = maths::pow(10.0, -3 * seconds / highDecay);
         line.damping.gain = gain;
         // However much longer the high lasts, nothing may grow as it goes round.
         const double most = 0.9999;

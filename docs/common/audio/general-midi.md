@@ -4,10 +4,12 @@
 
 MIDI messages and Standard MIDI Files (`.mid`, `.rmi`) played as sound.
 `src/audio/midi.{h,cpp}` has the synthesizer that takes messages
-(`MidiSynth`), the files (`readMidiFile`) and a file being played
+(`GeneralMidiSynth`), the files (`readMidiFile`) and a file being played
 (`MidiSong`). `src/audio/general_midi.{h,cpp}` has the instruments: General
 MIDI's 128 programs and its drums, made by Reluva. Both use the DLS
-synthesizer ([dls.md](dls.md)).
+synthesizer ([dls.md](dls.md)). Another reader and player, for engines'
+own music and Windows 3.1's games, has a synthesizer in FM and takes
+SoundFonts: [midi.md](midi.md).
 
 ## What Reluva supports
 
@@ -21,15 +23,18 @@ synthesizer ([dls.md](dls.md)).
   sostenuto and soft pedals, and makers' own messages (Roland's GS,
   Yamaha's XG), so a file written for those plays as General MIDI.
 - **Files:** formats 0, 1 and 2, timed by tempo or by SMPTE frames, alone or
-  in a RIFF `RMID` file. One cut short plays up to the cut.
+  in a RIFF `RMID` file. One cut short plays up to the cut. One written
+  twice over for Windows' MIDI Mapper is found by `hasTwoParts`, and
+  `keepExtendedPart` leaves the part for extended synthesizers.
 - **Voices:** 64 at once; a note beyond them cuts the oldest.
 - **Instruments:** Reluva's own set, or any DLS level 1 collection
   (`dlsInstruments`), such as the `gm.dls` that Windows has in
   `System32\drivers`, for the sound its players had. Reluva has no copy of
   that file, and doesn't look for one.
 
-`reluva-tool midi-render <file.mid> <out.wav> [instruments.dls]` writes what
-a file sounds like.
+`reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls]` writes
+what a file sounds like; `fm` for the instruments plays it on the
+[FM synthesizer](fm.md).
 
 ## How it works
 
@@ -72,7 +77,7 @@ moves with the sound.
 - **The sound of each instrument is Reluva's own choice** *(inferred)*: what
   the table's numbers should be, nobody publishes. They've been measured, for
   pitch and loudness, more than listened to.
-- **How it was checked:** `common.unit.midi`: every eighth program's keys
+- **How it was checked:** `common.unit.general_midi`: every eighth program's keys
   and loops, notes' pitch with the bend and tuning, the controllers, a
   message heard at its time to the sample, files whole, cut short and wrong.
 - **Not checked:** a real `gm.dls`, or a game's own music.

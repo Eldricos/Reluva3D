@@ -9,6 +9,7 @@
 #include "audio/wav.h"
 #include "common/events.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "image/image.h"
 #include "emulation/x86/pokes.h"
 #include "engines/nfs/formats/bnk.h"
@@ -56,6 +57,7 @@ using reluva::Error;
 using reluva::nfs::ShapeBank;
 using reluva::nfs::VivArchive;
 using namespace reluva::nfs::tools;
+namespace maths = reluva::maths;
 namespace stdfs = std::filesystem;
 
 // Runs the retail nfs3.exe, or NFS II SE's nfs2sen.exe in an install
@@ -348,8 +350,9 @@ int cmdNfsHost(int argc, char **argv) {
     if (nfs2se && options.saveFolder == stdfs::temp_directory_path() / "reluva_nfs3_save")
         options.saveFolder = stdfs::temp_directory_path() / "reluva_nfs2se_save";
     const auto folders = reluva::nfs::findFolders(argv[2], {}, options.program.c_str());
-    std::printf("install %s, CD %s, writes to %s\n", folders.install.string().c_str(),
-                folders.cd.empty() ? "(none)" : folders.cd.string().c_str(), options.saveFolder.string().c_str());
+    std::printf("install %s, CD %s, writes to %s\n", folders.install.generic_string().c_str(),
+                folders.cd.empty() ? "(none)" : folders.cd.generic_string().c_str(),
+                options.saveFolder.generic_string().c_str());
     reluva::nfs::GameHost host(folders, options);
     host.log = [](const std::string &line) { std::printf("%s\n", line.c_str()); };
     // Frames shown: every so many written as pictures.
@@ -556,7 +559,7 @@ int cmdNfsHost(int argc, char **argv) {
                     const float dz = tz - f(d.car + 0xa0);
                     const float across = dx * f(d.car + 0x190) + dz * f(d.car + 0x198);
                     const float along = dx * f(d.car + 0x1a8) + dz * f(d.car + 0x1b0);
-                    const float angle = std::atan2(across, along);
+                    const float angle = maths::atan2(across, along);
                     const float dist = std::sqrt(dx * dx + dz * dz);
                     auto speed = [&](uint32_t car) {
                         const float x = f(car + 0xa4);
@@ -577,7 +580,7 @@ int cmdNfsHost(int argc, char **argv) {
                         for (uint32_t j = 1; j <= ahead && n; ++j) {
                             const uint32_t q = roadPoints + 36 * ((slice + j) % n);
                             const float dot = fwd0[0] * s8(q + 20) + fwd0[1] * s8(q + 21) + fwd0[2] * s8(q + 22);
-                            bend = std::max(bend, std::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
+                            bend = std::max(bend, maths::acos(std::clamp(dot / (128.0f * 128.0f), -1.0f, 1.0f)));
                         }
                         const float wanted = std::clamp(60.0f - 45.0f * (bend - 0.2f), 16.0f, 60.0f);
                         gas = v < wanted ? 255 : 0;
@@ -1452,7 +1455,8 @@ int cmdNfsMmxCheck(int argc, char **argv) {
             for (int k = 0; k < count; ++k) {
                 const uint32_t step = random() % 4 == 0 ? 0x10000 : 0x4000 + uint32_t(random() % 0x1c000);
                 const bool stereo = random() % 3 == 0;
-                std::vector<int16_t> s = realSamples(random(), random() % 20000, need(step) * (stereo ? 2 : 1));
+                const auto offset = random() % 20000;
+                std::vector<int16_t> s = realSamples(random(), offset, need(step) * (stereo ? 2 : 1));
                 Voice v = pcm(s, stereo ? 2 : 1, false);
                 const int volume = int(random() % 128);
                 const int pan = int(random() % 128);

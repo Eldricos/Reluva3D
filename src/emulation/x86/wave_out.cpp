@@ -4,13 +4,12 @@
 #include "emulation/x86/wave_out.h"
 
 #include "audio/mixer.h"
-#include "common/bytes.h"
 #include "emulation/x86/multimedia_device.h"
 #include "emulation/x86/sound_lines.h"
+#include "emulation/x86/wave_playback.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
-#include <deque>
 #include <map>
 #include <utility>
 
@@ -32,29 +31,17 @@ constexpr uint32_t kHeaderFlags = 16;
 constexpr uint32_t kHeaderLoops = 20;
 constexpr uint32_t kDone = 1;
 constexpr uint32_t kPrepared = 2;
-constexpr uint32_t kBeginLoop = 4;
-constexpr uint32_t kEndLoop = 8;
 constexpr uint32_t kInQueue = 16;
 constexpr uint32_t kMapper = 0xffffffff;
-
-// MMTIME's kinds.
-constexpr uint32_t kTimeMs = 1;
-constexpr uint32_t kTimeSamples = 2;
-constexpr uint32_t kTimeBytes = 4;
 
 constexpr uint32_t kOpenMessage = 0x3bb;
 constexpr uint32_t kCloseMessage = 0x3bc;
 constexpr uint32_t kDoneMessage = 0x3bd;
 
 struct WaveDevice : KernelObject {
-    std::shared_ptr<audio::SoundQueue> queue;
-    std::deque<uint32_t> pending;
-    audio::SoundHandle output = audio::kNoSound;
+    std::unique_ptr<WavePlayback> playback; // null once closed: handles may keep the rest
     uint32_t handle = 0;
     DeviceCallback callback;
-    int rate = 0;
-    int channels = 0;
-    int bits = 0;
 };
 
 bool validHeader(Cpu &cpu) {
@@ -79,7 +66,7 @@ struct WaveOut::State {
         : process(process), mixer(mixer), messages(process, "waveOut callbacks"), lines(std::move(l)) {
         lines->onChange([this](SoundLines::Line, bool) {
             for (const auto &[handle, dev] : devices)
-                setVolume(*dev);
+                dev->playback->setVolume(volume());
         });
         messages.due = [this] { return bufferDone(); };
         messages.work = [this](Cpu &cpu) { finishBuffers(cpu); };
@@ -90,12 +77,10 @@ struct WaveOut::State {
         return found != devices.end() ? found->second : nullptr;
     }
 
-    void setVolume(const WaveDevice &dev) const { lines->apply(*mixer, dev.output, SoundLines::kWave); }
-
-    void start(WaveDevice &dev) const {
-        dev.queue = std::make_shared<audio::SoundQueue>();
-        dev.output = mixer->playOutput(dev.queue, audio::SoundType::kEffects);
-        setVolume(dev);
+    // The wave line's, as WINMM has volumes.
+    uint32_t volume() const {
+        const auto [left, right] = lines->gains(SoundLines::kWave);
+        return uint32_t(left * 0xffff + 1e-6) | uint32_t(right * 0xffff + 1e-6) << 16;
     }
 
     // Volume and capabilities may be asked of the device's number too.
@@ -104,19 +89,14 @@ struct WaveOut::State {
     }
 
     bool bufferDone() const {
-        return std::any_of(devices.begin(), devices.end(), [](const auto &entry) {
-            const auto &dev = *entry.second;
-            return !dev.pending.empty() && dev.pending.size() > dev.queue->queued();
-        });
+        return std::any_of(devices.begin(), devices.end(),
+                           [](const auto &entry) { return entry.second->playback->hasFinished(); });
     }
 
     void finishBuffers(Cpu &cpu) {
         // The output thread only sees host PCM. Guest headers and callbacks belong to the emulated process.
         for (const auto &[handle, dev] : devices) {
-            const size_t queued = dev->queue->queued();
-            while (dev->pending.size() > queued) {
-                const uint32_t header = dev->pending.front();
-                dev->pending.pop_front();
+            for (const uint32_t header : dev->playback->finished()) {
                 markDone(cpu, header);
                 messages.post(cpu, dev->callback, handle, kDoneMessage, header);
             }
@@ -139,11 +119,9 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const uint32_t format = cpu.arg(2);
         if (!format || !cpu.valid(format, 16))
             return kInvalidParameter;
-        const int channels = cpu.read16(format + 2);
-        const uint32_t rate = cpu.read32(format + 4);
-        const int bits = cpu.read16(format + 14);
-        if (cpu.read16(format) != 1 || channels < 1 || channels > 2 || (bits != 8 && bits != 16) || !rate ||
-            rate > 192000 || cpu.read16(format + 12) != channels * (bits / 8))
+        const WavePlayback::Format wanted = {cpu.read16(format), cpu.read16(format + 2), cpu.read32(format + 4),
+                                             cpu.read16(format + 12), cpu.read16(format + 14)};
+        if (!wanted.playable())
             return kBadFormat;
         const uint32_t flags = cpu.arg(5);
         if (flags & kFormatQuery)
@@ -154,10 +132,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         auto dev = std::make_shared<WaveDevice>();
         if (!out || !cpu.valid(out, 4) || !dev->callback.set(flags, cpu.arg(3), cpu.arg(4)))
             return kInvalidParameter;
-        dev->rate = int(rate);
-        dev->channels = channels;
-        dev->bits = bits;
-        _state->start(*dev);
+        dev->playback = std::make_unique<WavePlayback>(*_state->mixer, wanted, _state->volume());
         dev->handle = _state->process.addHandle(dev);
         _state->devices.emplace(dev->handle, dev);
         cpu.write32(out, dev->handle);
@@ -223,29 +198,11 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
             return kStillPlaying;
         const uint32_t address = cpu.read32(header);
         const uint32_t length = cpu.read32(header + 4);
-        const uint32_t bytesPerSample = uint32_t(dev->bits / 8);
-        if (!length || length % (bytesPerSample * uint32_t(dev->channels)) || !address || !cpu.valid(address, length))
+        if (!length || !address || !cpu.valid(address, length) ||
+            !dev->playback->write(header, {cpu.memory().data() + address, length}, flags,
+                                  cpu.read32(header + kHeaderLoops)))
             return kInvalidParameter;
-        auto sound = std::make_shared<audio::Sound>();
-        sound->rate = dev->rate;
-        sound->channels = dev->channels;
-        sound->sourceBits = dev->bits;
-        sound->samples.resize(length / bytesPerSample);
-        const uint8_t *data = cpu.memory().data() + address;
-        if (dev->bits == 16) {
-            for (size_t i = 0; i < sound->samples.size(); ++i)
-                sound->samples[i] = int16_t(readLE16(data + i * 2));
-        } else {
-            for (size_t i = 0; i < sound->samples.size(); ++i)
-                sound->samples[i] = int16_t((int(data[i]) - 128) * 256);
-        }
         cpu.write32(header + kHeaderFlags, (flags & ~kDone) | kInQueue);
-        dev->pending.push_back(header);
-        audio::SoundQueue::Loop loop;
-        loop.begins = flags & kBeginLoop;
-        loop.ends = flags & kEndLoop;
-        loop.times = cpu.read32(header + kHeaderLoops);
-        dev->queue->push(std::move(sound), 0, loop);
         return 0u;
     });
     add("waveOutSetVolume", 2, [this](Cpu &cpu) {
@@ -267,14 +224,14 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
             const auto dev = _state->device(cpu.arg(0));
             if (!dev)
                 return kInvalidHandle;
-            _state->mixer->setPaused(dev->output, pause);
+            dev->playback->setPaused(pause);
             return 0u;
         });
     add("waveOutBreakLoop", 1, [this](Cpu &cpu) {
         const auto dev = _state->device(cpu.arg(0));
         if (!dev)
             return kInvalidHandle;
-        dev->queue->breakLoop();
+        dev->playback->breakLoop();
         return 0u;
     });
     add("waveOutGetPosition", 3, [this](Cpu &cpu) {
@@ -285,17 +242,11 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const uint32_t out = cpu.arg(1);
         if (!out || cpu.arg(2) < 8 || !cpu.valid(out, 8))
             return kInvalidParameter;
-        const uint64_t frames = dev->queue->played();
-        const uint32_t kind = cpu.read32(out);
-        if (kind == kTimeMs) {
-            cpu.write32(out + 4, uint32_t(frames * 1000 / uint32_t(dev->rate)));
-        } else if (kind == kTimeSamples) {
-            cpu.write32(out + 4, uint32_t(frames));
-        } else {
-            // A kind it doesn't keep becomes one it does.
-            cpu.write32(out, kTimeBytes);
-            cpu.write32(out + 4, uint32_t(frames) * uint32_t(dev->channels * dev->bits / 8));
-        }
+        // A kind it doesn't keep becomes one it does.
+        uint32_t kind = cpu.read32(out);
+        const uint32_t position = dev->playback->position(kind);
+        cpu.write32(out, kind);
+        cpu.write32(out + 4, position);
         return 0u;
     });
     for (const char *name : {"waveOutGetPitch", "waveOutSetPitch", "waveOutGetPlaybackRate", "waveOutSetPlaybackRate"})
@@ -305,11 +256,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const auto dev = _state->device(cpu.arg(0));
         if (!dev)
             return kInvalidHandle;
-        _state->mixer->stop(dev->output);
-        _state->start(*dev);
-        std::deque<uint32_t> pending;
-        pending.swap(dev->pending);
-        for (uint32_t header : pending) {
+        for (const uint32_t header : dev->playback->reset()) {
             markDone(cpu, header);
             _state->messages.post(cpu, dev->callback, dev->handle, kDoneMessage, header);
         }
@@ -319,9 +266,9 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
         const auto dev = _state->device(cpu.arg(0));
         if (!dev)
             return kInvalidHandle;
-        if (!dev->pending.empty())
+        if (dev->playback->isBusy())
             return kStillPlaying;
-        _state->mixer->stop(dev->output);
+        dev->playback.reset();
         _state->devices.erase(dev->handle);
         _state->messages.post(cpu, dev->callback, dev->handle, kCloseMessage);
         _state->process.closeHandle(dev->handle);
@@ -341,7 +288,7 @@ WaveOut::WaveOut(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<Sou
 
 WaveOut::~WaveOut() {
     for (const auto &[handle, dev] : _state->devices)
-        _state->mixer->stop(dev->output);
+        dev->playback.reset();
 }
 
 } // namespace reluva::x86

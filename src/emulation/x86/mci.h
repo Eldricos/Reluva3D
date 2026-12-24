@@ -3,10 +3,11 @@
 
 #pragma once
 
+#include "audio/midi_player.h"
+
 #include <memory>
 
 namespace reluva::audio {
-class Mixer;
 class MidiInstruments;
 } // namespace reluva::audio
 
@@ -16,36 +17,47 @@ class CdAudio;
 class SoundLines;
 class Win32Process;
 
+namespace mci {
+class State;
+} // namespace mci
+
 /**
- * WINMM's Media Control Interface: `cdaudio`, `waveaudio`, `sequencer`
- * (MIDI files) and `avivideo` devices, driven by messages
- * (mciSendCommandA) or by text ("play intro.avi wait", mciSendStringA).
- * See docs/common/x86/mci.md.
+ * WINMM's Media Control Interface: devices a program opens and plays by
+ * commands, as numbers (mciSendCommandA) or words (mciSendStringA). They
+ * are `waveaudio` (WAV files), `sequencer` (MIDI files), `avivideo` (AVI
+ * movies, in a window) and, over a CdAudio, `cdaudio`
+ * (docs/common/x86/mci.md).
+ *
+ * With host threads, a thread of the process's own shows a movie's frames
+ * and tells of what has ended, and commands can wait. Without, the engine
+ * calls update(), and no command waits.
  */
 class Mci {
 public:
-    /** What the PC has to play on. */
-    struct Machine {
-        CdAudio *cd = nullptr; // null, and there's no cdaudio device
-        // Where waves go; none, and there's no waveaudio device. Movies'
-        // sound goes there too, but they play without it.
-        audio::Mixer *waveMixer = nullptr;
-        // Where MIDI files go, and what they're played on; none, and there's
-        // no sequencer.
-        audio::Mixer *midiMixer = nullptr;
-        std::shared_ptr<const audio::MidiInstruments> instruments;
+    /** What it plays with; all of it optional. */
+    struct Options {
+        audio::Mixer *mixer = nullptr;          // none: silence, in the same time
+        audio::MidiPlayer::MakeSynth makeSynth; // none: the FM one
+        CdAudio *cdAudio = nullptr;             // made before, for the same process; none: no such device
+        audio::Mixer *midiMixer = nullptr;      // where MIDI files go; none: `mixer`
+        // What they're played on, in makeSynth's place, if given.
+        std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
+        std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: its own
+        // Whether the PC has anything to play them on: without, there's no such device.
+        bool waveAudio = true;
+        bool sequencer = true;
     };
-    /**
-     * Provides the functions to `process`. What `machine` points to
-     * outlives this. Volumes are `lines`'s, or its own without.
-     */
-    Mci(Win32Process &process, Machine machine, std::shared_ptr<SoundLines> lines = nullptr);
+    /** Provides the functions to `process`; it and what the options name have to outlive their use. */
+    Mci(Win32Process &process, Options options);
     ~Mci();
 
-    struct State;
+    /** Brings the movies' windows up to the clock, and tells of what has ended. */
+    void update();
 
 private:
-    std::unique_ptr<State> _s;
+    class Host;
+    std::unique_ptr<Host> _host;
+    std::unique_ptr<mci::State> _state;
 };
 
 } // namespace reluva::x86

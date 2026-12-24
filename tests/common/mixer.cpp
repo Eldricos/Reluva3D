@@ -10,6 +10,7 @@
 #include "audio/environment.h"
 #include "audio/mixer.h"
 #include "audio/sound.h"
+#include "common/maths.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -71,6 +72,18 @@ void testSoundQueue() {
     CHECK(out[0] == 0 && out[2] == 50 && out[4] == 100 && half.playing() == 1);
     half.read(out, 3, 22050);
     CHECK(out[0] == 150 && out[2] == 200 && out[4] == 200 && half.playing() == 2);
+
+    // Played again, each time running into the next, until it's told not to.
+    SoundQueue again;
+    again.push(mono(11025, {0, 100}), 1, SoundQueue::Loop{true, true, 101});
+    again.push(mono(11025, {300}), 2);
+    again.read(out, 5, 22050);
+    CHECK(out[4] == 100 && out[6] == 50 && out[8] == 0 && again.played() == 2);
+    again.breakLoop();
+    again.read(out, 5, 22050);
+    CHECK(out[2] == 100 && out[4] == 200 && out[6] == 300 && again.playing() == 2);
+    again.read(out, 1, 22050);
+    CHECK(again.playing() == -1 && again.played() == 5);
 }
 
 std::shared_ptr<audio::Sound> mono(int rate, std::vector<int16_t> samples) {
@@ -224,7 +237,7 @@ void testBalance() {
 
 // Decibels, of a sum of squares.
 double decibelsOf(double energy) {
-    return 10 * std::log10(std::max(energy, 1e-30));
+    return 10 * maths::log10(std::max(energy, 1e-30));
 }
 
 // What a place makes of one click, at 44.1 kHz.
@@ -285,11 +298,11 @@ void testEnvironments() {
         // A band about the frequency: wide enough for many of the
         // reverberation's own, narrow enough to be one's decay.
         const double w = 2 * 3.14159265 * about / 44100;
-        const double a = std::sin(w) / (about < 1000 ? 3 : 16);
+        const double a = maths::sin(w) / (about < 1000 ? 3 : 16);
         double x[2] = {};
         double y[2] = {};
         for (size_t i = 0; i < out.size(); i += 2) {
-            const double now = (a * (out[i] - x[1]) + 2 * std::cos(w) * y[0] - (1 - a) * y[1]) / (1 + a);
+            const double now = (a * (out[i] - x[1]) + 2 * maths::cos(w) * y[0] - (1 - a) * y[1]) / (1 + a);
             x[1] = x[0];
             x[0] = out[i];
             y[1] = y[0];
@@ -316,7 +329,7 @@ void testEnvironments() {
 void testEnvironmentSources() {
     using namespace reluva::audio;
     const auto near = [](double gain, double decibels) {
-        return std::fabs(20 * std::log10(std::max(gain, 1e-6)) - decibels) < 0.05;
+        return std::fabs(20 * maths::log10(std::max(gain, 1e-6)) - decibels) < 0.05;
     };
     Environment room = namedEnvironment(0);
     room.decayTime = 1;
@@ -390,7 +403,7 @@ void testEnvironmentSources() {
     for (const int rate : {22050, 44100}) {
         const double p = highPole(0.1, rate);
         const double w = 2 * 3.14159265358979 * 5000 / rate;
-        CHECK(near((1 - p) / std::hypot(1 - p * std::cos(w), p * std::sin(w)), -20));
+        CHECK(near((1 - p) / maths::hypot(1 - p * maths::cos(w), p * maths::sin(w)), -20));
     }
 }
 

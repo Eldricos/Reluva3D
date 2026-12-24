@@ -51,7 +51,10 @@ wave output.
 
 - **Where the facts come from:** Microsoft's documentation of the functions,
   and the structures and constants in `mmeapi.h` (Windows SDK 10.0.22621).
-- **How it was checked:** `common.unit.midi_out`, on a clock the test
+- **How it was checked:** `testMidiOut` (`common.unit.windows`) on host
+  threads: a stream with a change of tempo, the order the program is told
+  in, a buffer cut short, and one handed back by a stop. And
+  `common.unit.midi_out`, on a clock the test
   moves: notes sent one at a time heard at once, at the volume set; a
   stream's notes and callbacks within two milliseconds of their times,
   through a pause; buffers given back by a stop; and a PC with no device.
@@ -59,4 +62,5 @@ wave output.
 
 ## Used by
 
-No engine yet.
+- [MCI's](mci.md) `sequencer` plays MIDI files by itself, not through this.
+- No engine yet.

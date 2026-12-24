@@ -147,6 +147,12 @@ Error GameProcess::load() {
         _modules.push_back(m);
         return Error::success();
     };
+    // The program is loaded after its DLLs, so the loader is told its place
+    // (NiDirect3d.dll asks for 0x6f0000, clear of LEGOATeam.exe's).
+    PeImage program;
+    if (Error e = parsePe(found.at(fs::toLower(kProgram)).file, program))
+        return e;
+    _process->setProgramArea(uint32_t(program.imageBase), program.imageSize);
     if (Error e = place(fs::toLower(kProgram), 0))
         return e;
     // DDCycleCounter (DDPackedDirFileLib) times the program's work with

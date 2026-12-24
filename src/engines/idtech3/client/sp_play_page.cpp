@@ -149,7 +149,7 @@ std::vector<SavedGameInfo> SpPlayPage::localSavesIn(const std::filesystem::path 
                                                               std::chrono::system_clock::now().time_since_epoch())
                  .count()});
     }
-    std::sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
+    std::stable_sort(out.begin(), out.end(), [](const auto &a, const auto &b) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return out;

@@ -9,6 +9,8 @@
 
 #include "emulation/x86/opengl/polygon_regions.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <map>
@@ -99,8 +101,8 @@ void bridge(const std::vector<PlanePoint> &p, std::vector<uint32_t> &loop, const
     std::vector<size_t> order(loop.size());
     for (size_t i = 0; i < order.size(); ++i)
         order[i] = i;
-    const auto distance = [&](size_t i) { return std::hypot(p[loop[i]].x - p[from].x, p[loop[i]].y - p[from].y); };
-    std::sort(order.begin(), order.end(), [&](size_t a, size_t b) { return distance(a) < distance(b); });
+    const auto distance = [&](size_t i) { return maths::hypot(p[loop[i]].x - p[from].x, p[loop[i]].y - p[from].y); };
+    std::stable_sort(order.begin(), order.end(), [&](size_t a, size_t b) { return distance(a) < distance(b); });
     const auto blocked = [&](uint32_t to, const std::vector<uint32_t> &by) {
         for (size_t i = 0; i < by.size(); ++i)
             if (cross(p, from, to, by[i], by[(i + 1) % by.size()]))
@@ -199,7 +201,7 @@ bool PolygonRegions::split(const Crossing &crossing) {
     const auto on = [&](const Edge &e, uint32_t point) {
         const PlanePoint &a = _points[e.from];
         const PlanePoint &b = _points[e.to];
-        return between(e, point) && std::fabs(area(a, b, _points[point])) <= close * std::hypot(b.x - a.x, b.y - a.y);
+        return between(e, point) && std::fabs(area(a, b, _points[point])) <= close * maths::hypot(b.x - a.x, b.y - a.y);
     };
     // Cuts edge i at a point; the new half goes last.
     const auto cut = [&](size_t i, uint32_t point) {
@@ -231,7 +233,7 @@ bool PolygonRegions::split(const Crossing &crossing) {
             // rounding would make ever more of them.
             // The edges' own ends first: cut there an edge is no shorter.
             const auto isNear = [&](uint32_t k) {
-                return std::hypot(_points[k].x - at.x, _points[k].y - at.y) <= 4 * close;
+                return maths::hypot(_points[k].x - at.x, _points[k].y - at.y) <= 4 * close;
             };
             uint32_t point = 0;
             const uint32_t ends[] = {a.from, a.to, b.from, b.to};
@@ -325,10 +327,10 @@ void PolygonRegions::trace(const std::function<bool(int)> &inside) {
             if (begin == end)
                 break;
             const PlanePoint &at = _points[to];
-            const double back = std::atan2(_points[from].y - at.y, _points[from].x - at.x);
+            const double back = maths::atan2(_points[from].y - at.y, _points[from].x - at.x);
             double best = 10;
             for (auto it = begin; it != end; ++it) {
-                double turn = back - std::atan2(_points[it->second].y - at.y, _points[it->second].x - at.x);
+                double turn = back - maths::atan2(_points[it->second].y - at.y, _points[it->second].x - at.x);
                 while (turn <= 0)
                     turn += 2 * 3.14159265358979323846;
                 if (turn < best)
@@ -376,7 +378,7 @@ std::vector<PolygonRegions::Triangle> PolygonRegions::triangles() const {
             return most;
         };
         std::vector<std::vector<uint32_t>> &left = within[o];
-        std::sort(left.begin(), left.end(), [&](const auto &a, const auto &b) { return reach(a) < reach(b); });
+        std::stable_sort(left.begin(), left.end(), [&](const auto &a, const auto &b) { return reach(a) < reach(b); });
         while (!left.empty()) {
             const auto touching = std::find_if(left.begin(), left.end(), [&](const std::vector<uint32_t> &hole) {
                 return joinTouching(_points, loop, hole);

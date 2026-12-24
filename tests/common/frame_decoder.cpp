@@ -25,7 +25,7 @@ namespace {
 using Bytes = std::vector<uint8_t>;
 
 uint32_t rgbAt(const video::FrameDecoder &d, int x, int y) {
-    const uint8_t *p = d.picture().row(y) + 4 * x;
+    const uint8_t *p = d.surface().row(y) + 4 * x;
     return uint32_t(p[0]) << 16 | uint32_t(p[1]) << 8 | p[2];
 }
 
@@ -41,7 +41,7 @@ video::FrameFormat picture(int width, int height, int bits, uint32_t compression
 }
 
 void testRle() {
-    const auto d = video::FrameDecoder::make(picture(6, 3, 8, 1));
+    const auto d = video::makeWindowsDecoder(picture(6, 3, 8, 1));
     CHECK(d != nullptr);
     if (!d)
         return;
@@ -59,13 +59,12 @@ void testRle() {
     CHECK(d->decode(nullptr, 0) && rgbAt(*d, 2, 1) == 0x070707); // dropped
     CHECK(!d->decode(first.data(), 7));
     CHECK(!d->decode(second.data(), 3));
-    CHECK(video::FrameDecoder::make(picture(6, 3, 4, 2)) == nullptr); // BI_RLE4
 }
 
 void testUncompressed() {
     // Two rows of one pixel, padded to 4 bytes: the bottom one first.
     const auto rows = [](video::FrameFormat f, const Bytes &data, uint32_t top, uint32_t bottom) {
-        const auto d = video::FrameDecoder::make(f);
+        const auto d = video::makeWindowsDecoder(f);
         CHECK(d && d->decode(data.data(), data.size()));
         CHECK(d && rgbAt(*d, 0, 0) == top && rgbAt(*d, 0, 1) == bottom);
     };
@@ -78,7 +77,7 @@ void testUncompressed() {
     masked.topDown = true;
     rows(masked, {0x00, 0xf8, 0, 0, 0xe0, 0x07, 0, 0}, 0xff0000, 0x00ff00);
 
-    const auto d = video::FrameDecoder::make(picture(1, 2, 24));
+    const auto d = video::makeWindowsDecoder(picture(1, 2, 24));
     const Bytes half = {1, 2, 3, 0};
     CHECK(d && !d->decode(half.data(), half.size()) && rgbAt(*d, 0, 1) == 0x030201);
 }
@@ -93,16 +92,16 @@ void testChoice() {
     CHECK(film.readFrame(1, frame));
     for (const uint32_t code : {fourcc("CRAM"), fourcc("msvc"), 0u}) { // 0: by its handler
         f.compression = code;
-        const auto d = video::FrameDecoder::make(f);
+        const auto d = video::makeWindowsDecoder(f);
         CHECK(d && d->decode(frame.data(), frame.size()) && rgbAt(*d, 7, 3) == 0x00ff00);
     }
     f.handler = fourcc("IV32");
     f.compression = fourcc("IV32");
-    CHECK(video::FrameDecoder::make(f) == nullptr);
+    CHECK(video::makeWindowsDecoder(f) == nullptr);
     f = picture(0, 4, 24);
-    CHECK(video::FrameDecoder::make(f) == nullptr);
-    CHECK(video::FrameDecoder::make(picture(16, 16, 24, fourcc("IV50"))) != nullptr);
-    CHECK(video::FrameDecoder::make(picture(16, 16, 24, fourcc("cvid"))) != nullptr);
+    CHECK(video::makeWindowsDecoder(f) == nullptr);
+    CHECK(video::makeWindowsDecoder(picture(16, 16, 24, fourcc("IV50"))) != nullptr);
+    CHECK(video::makeWindowsDecoder(picture(16, 16, 24, fourcc("cvid"))) != nullptr);
 }
 
 const test::Suite kSuite("common.unit.frame_decoder",

@@ -6,6 +6,7 @@
 
 #include "devtools/tool.h"
 
+#include "common/ne.h"
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
@@ -20,6 +21,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -314,11 +316,102 @@ int cmdMediaNeeds(int argc, char **argv) {
     return 0;
 }
 
+std::string describe(const reluva::NeImage::Id &id) {
+    return id.name.empty() ? std::to_string(id.number) : id.name;
+}
+
+int cmdNeInfo(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool ne-info <file>\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::NeImage ne;
+    if (reluva::Error err = reluva::parseNe(d, ne)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    std::printf("%s \"%s\" (%s), for Windows %u.%u, flags 0x%04x\n", ne.isLibrary() ? "library" : "program",
+                ne.name.c_str(), ne.description.c_str(), ne.windowsVersion >> 8, ne.windowsVersion & 0xffu, ne.flags);
+    std::printf("imports from:");
+    for (const std::string &module : ne.modules)
+        std::printf(" %s", module.c_str());
+    std::printf("\n\nsegments:\n");
+    for (size_t i = 0; i < ne.segments.size(); ++i) {
+        const auto &s = ne.segments[i];
+        std::printf("  %3zu %s file 0x%06x+0x%05x, 0x%05x in memory, flags 0x%04x\n", i + 1,
+                    (s.flags & 1) ? "data" : "code", s.offset, s.size, s.memorySize, s.flags);
+    }
+    // What it uses, to see what running it would take.
+    std::set<std::string> imports;
+    for (size_t i = 1; i <= ne.segments.size(); ++i) {
+        std::vector<reluva::NeRelocation> relocations;
+        if (reluva::Error err = reluva::readNeRelocations(d, ne, uint16_t(i), relocations)) {
+            std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+            return 1;
+        }
+        for (const reluva::NeRelocation &r : relocations)
+            if (!r.module.empty())
+                imports.insert(r.module + "." + (r.name.empty() ? std::to_string(r.ordinal) : r.name));
+    }
+    std::printf("\nimports (by ordinal or name):\n");
+    for (const std::string &import : imports)
+        std::printf("  %s\n", import.c_str());
+    std::printf("\nexports:\n");
+    for (const auto &[name, ordinal] : ne.exportedAs)
+        if (const reluva::NeImage::Entry *e = ne.entry(ordinal))
+            std::printf("  %5u %u:%04x %s\n", ordinal, e->segment, e->offset, name.c_str());
+    std::printf("\nresources (type, name):\n");
+    for (const auto &r : ne.resources)
+        std::printf("  %-12s %-16s file 0x%06x+0x%05x\n", describe(r.type).c_str(), describe(r.id).c_str(), r.offset,
+                    r.size);
+    return 0;
+}
+
+// Instructions of one of a 16-bit file's segments, from an offset in it.
+int cmdNeDisasm(int argc, char **argv) {
+    if (argc < 5) {
+        std::fprintf(stderr, "usage: reluva-tool ne-disasm <file> <segment> <offset> [count]\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::NeImage ne;
+    if (reluva::Error err = reluva::parseNe(d, ne)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    const size_t number = std::strtoul(argv[3], nullptr, 0);
+    if (!number || number > ne.segments.size()) {
+        std::fprintf(stderr, "%s has segments 1 to %zu\n", argv[2], ne.segments.size());
+        return 1;
+    }
+    const reluva::NeImage::Segment &segment = ne.segments[number - 1];
+    auto offset = uint32_t(std::strtoul(argv[4], nullptr, 0));
+    const int count = argc > 5 ? std::atoi(argv[5]) : 32;
+    for (int n = 0; n < count && offset < segment.size && segment.offset + offset < d.size(); ++n) {
+        const size_t at = segment.offset + offset;
+        const size_t left = std::min<size_t>(d.size() - at, segment.size - offset);
+        const reluva::x86::Instruction i = reluva::x86::disassemble(d.data() + at, left, offset, 16);
+        std::printf("%zu:%04x  %-6s %s\n", number, offset, i.valid ? i.mnemonic.c_str() : "db", i.operands.c_str());
+        offset += uint32_t(std::max(i.size, 1));
+    }
+    return 0;
+}
+
 const Commands kCommands(
     "",
     {
         {"pe-info", "<file.dll|file.exe>",
          "what a Windows executable or DLL holds and needs: its sections, exports, imports and relocations", cmdPeInfo},
+        {"ne-info", "<file>",
+         "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports, exports and resources",
+         cmdNeInfo},
+        {"ne-disasm", "<file> <segment> <offset> [count]",
+         "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
         {"media-needs", "<game folder|file.exe|file.dll> [-all]",

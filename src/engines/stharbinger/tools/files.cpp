@@ -10,6 +10,7 @@
 
 #include "common/headless_system.h"
 #include "common/log.h"
+#include "common/random.h"
 #include "engines/stharbinger/detection.h"
 #include "engines/stharbinger/formats/dialogue.h"
 #include "engines/stharbinger/game/game.h"
@@ -21,6 +22,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
+#include <random>
 #include <string>
 #include <vector>
 
@@ -73,7 +75,7 @@ int cmdFiles(int argc, char **argv) {
         return 1;
     }
     for (const GamePart &p : parts)
-        std::printf("part: %s (%s%s%s%s)\n", p.folder.string().c_str(),
+        std::printf("part: %s (%s%s%s%s)\n", p.folder.generic_string().c_str(),
                     p.disc >= 0 ? ("disc " + std::to_string(p.disc + 1)).c_str() : "no CD",
                     p.scripts ? ", scripts" : "", p.data ? ", data" : "", p.exe ? ", DEEP.EXE" : "");
     // As the engine searches them, without needing the scene scripts.
@@ -115,7 +117,7 @@ int cmdConversations(int argc, char **argv) {
         int stuck = 0;
         int menus = 0;
         for (int seed = 1; seed <= runs; seed++) {
-            std::srand(unsigned(seed));
+            std::mt19937 random{uint32_t(seed)};
             Game game(&engine);
             for (int d = 0; d < kNumDialogues; d++) {
                 if (!game.debugTalk(getDialogueName(d)))
@@ -128,7 +130,7 @@ int cmdConversations(int argc, char **argv) {
                     if (!menu.empty()) {
                         menus++;
                         lastMenu = steps;
-                        game.pickMenuEntry(std::rand() % int(menu.size()));
+                        game.pickMenuEntry(int(random::below(random, uint32_t(menu.size()))));
                     }
                     game.runSteps(1);
                     steps++;

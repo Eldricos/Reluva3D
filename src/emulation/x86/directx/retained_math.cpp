@@ -3,6 +3,7 @@
 
 #include "emulation/x86/directx/retained_math.h"
 
+#include "common/maths.h"
 #include "emulation/x86/cpu.h"
 
 #include <algorithm>
@@ -135,8 +136,8 @@ Matrix rotation(Vector axis, float theta) {
     const float x = axis[0];
     const float y = axis[1];
     const float z = axis[2];
-    const float c = std::cos(theta);
-    const float sn = std::sin(theta);
+    const float c = maths::cos(theta);
+    const float sn = maths::sin(theta);
     const float t = 1 - c;
     return {t * x * x + c,
             t * x * y + sn * z,
@@ -184,8 +185,8 @@ float dot(const Vector &a, const Vector &b) {
 
 Quaternion quaternionOf(const Vector &axis, float theta) {
     const Vector v = normalized(axis);
-    const float half = std::sin(theta / 2);
-    return {std::cos(theta / 2), {v[0] * half, v[1] * half, v[2] * half}};
+    const float half = maths::sin(theta / 2);
+    return {maths::cos(theta / 2), {v[0] * half, v[1] * half, v[2] * half}};
 }
 
 Quaternion quaternionOf(const Matrix &m) {
@@ -253,9 +254,9 @@ Quaternion slerp(const Quaternion &a, Quaternion b, float alpha) {
     float from = 1 - alpha;
     float to = alpha;
     if (cosine < 0.9999f) { // else so near that the straight way is the same
-        const float angle = std::acos(cosine);
-        from = std::sin(angle * from) / std::sin(angle);
-        to = std::sin(angle * to) / std::sin(angle);
+        const float angle = maths::acos(cosine);
+        from = maths::sin(angle * from) / maths::sin(angle);
+        to = maths::sin(angle * to) / maths::sin(angle);
     }
     Quaternion q;
     q.s = a.s * from + b.s * to;

@@ -8,15 +8,18 @@
 //   reluva-tests common.unit.windows
 
 #include "backends/graphics/sdl3/sdl_compute.h"
+#include "audio/midi.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/fs.h"
+#include "common/maths.h"
 #include "common/net.h"
 #include "common/stream.h"
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
 #include "emulation/x86/mci.h"
+#include "emulation/x86/midi_out.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "emulation/x86/dplay.h"
@@ -35,6 +38,7 @@
 #include "tests/common/com_program.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
+#include "tests/support/record.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -44,6 +48,7 @@
 #include <filesystem>
 #include <fstream>
 #include <functional>
+#include <limits>
 #include <memory>
 #include <string>
 #include <vector>
@@ -136,6 +141,149 @@ static void testWaveOut() {
     uint32_t exitCode = 0;
     CHECK(!process.run(exe, exitCode));
     CHECK((messages == std::vector<uint32_t>{0x3bb, 0x3bd, 0x3bd, 0x3bc}));
+}
+
+// The rest of waveOut: paused, looped, asked where it is, turned down by number.
+static void testWaveOutAll() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(8000);
+    x86::WaveOut wave(process, &mixer);
+    const uint32_t format = process.memory().alloc(18);
+    cpu.write16(format, 1);
+    cpu.write16(format + 2, 1);
+    cpu.write32(format + 4, 8000);
+    cpu.write16(format + 12, 1);
+    cpu.write16(format + 14, 8);
+    const uint32_t out = process.memory().alloc(16);
+    // Two buffers of 4 samples, played three times over as one loop.
+    const uint32_t headers = process.memory().alloc(64);
+    const uint32_t pcm = process.memory().alloc(8);
+    cpu.write32(pcm, 0xc0c0c0c0);
+    cpu.write32(pcm + 4, 0xa0a0a0a0);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        CHECK(call("waveOutOpen", {out, 0xffffffff, format, 0, 0, 0}) == 0);
+        const uint32_t device = cpu.read32(out);
+        const auto write = [&](uint32_t which, uint32_t flags, uint32_t loops) {
+            const uint32_t header = headers + which * 32;
+            cpu.write32(header, pcm + which * 4);
+            cpu.write32(header + 4, 4);
+            cpu.write32(header + 16, 2 | flags);
+            cpu.write32(header + 20, loops);
+            return call("waveOutWrite", {device, header, 32});
+        };
+        const auto position = [&](uint32_t kind) {
+            cpu.write32(out, kind);
+            CHECK(call("waveOutGetPosition", {device, out, 12}) == 0 && cpu.read32(out) == kind);
+            return cpu.read32(out + 4);
+        };
+        CHECK(call("waveOutPause", {device}) == 0 && write(0, 4, 3) == 0 && write(1, 8, 0) == 0);
+        std::vector<int16_t> samples(80);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0 && position(2) == 0 && call("waveOutRestart", {device}) == 0);
+        mixer.mix(samples.data(), 40);
+        CHECK(samples[0] == 0x4000 && samples[2 * 6] == 0x2000 && samples[2 * 8] == 0x4000 &&
+              samples[2 * 22] == 0x2000 && samples[2 * 25] == 0);
+        CHECK(position(4) == 24 && position(1) == 3);
+        CHECK(process.wait([&] { return cpu.read32(headers + 16) == 7 && cpu.read32(headers + 48) == 11; }, 500));
+        // Told to leave the loop, it ends with the turn it's on; a loop not closed yet is handed back.
+        CHECK(write(0, 4 | 8, 1000000) == 0 && call("waveOutBreakLoop", {device}) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0x4000 && samples[2 * 5] == 0);
+        CHECK(process.wait([&] { return (cpu.read32(headers + 16) & 1) != 0; }, 500));
+        CHECK(write(0, 4, 2) == 0 && call("waveOutClose", {device}) == 33 && call("waveOutReset", {device}) == 0 &&
+              (cpu.read32(headers + 16) & 17) == 1);
+        // Half as loud, by the device's number.
+        CHECK(call("waveOutSetVolume", {0, 0x7fff7fff}) == 0 && call("waveOutGetVolume", {device, out}) == 0 &&
+              cpu.read32(out) == 0x7fff7fff);
+        CHECK(write(0, 0, 0) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] > 0x1f00 && samples[0] < 0x2100);
+        CHECK(call("waveOutReset", {device}) == 0 && call("waveOutClose", {device}) == 0 &&
+              call("waveOutPause", {device}) == 5);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+}
+
+// MIDI out: messages, and a stream played in time.
+static void testMidiOut() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(1000);
+    x86::MidiOut midi(process, mixer, audio::generalMidi());
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    const uint32_t out = process.memory().alloc(64);
+    const uint32_t header = process.memory().alloc(64);
+    const uint32_t data = process.memory().alloc(128);
+    std::vector<uint32_t> told;
+    process.provideStdcall("TEST.dll", "MidiCallback", 5, [&](x86::Cpu &c) {
+        told.push_back(c.arg(1));
+        if (c.arg(1) == 0x3ca)
+            told.push_back(cpu.read32(header + 28));
+        return 0u;
+    });
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        CHECK(call("midiOutGetNumDevs", {}) == 1 && call("midiOutGetDevCapsA", {0xffffffff, out, 52}) == 0 &&
+              cpu.read16(out + 40) == 5);
+        CHECK(call("midiOutOpen", {out, 1, 0, 0, 0}) == 2 && call("midiOutOpen", {out, 0xffffffff, 0, 0, 0}) == 0);
+        const uint32_t device = cpu.read32(out);
+        CHECK(call("midiOutShortMsg", {device, 0x403c90}) == 0);
+        CHECK(call("midiOutReset", {device}) == 0);
+        CHECK(call("midiStreamRestart", {device}) == 5 && call("midiOutClose", {device}) == 0 &&
+              call("midiOutShortMsg", {device, 0x403c90}) == 5);
+
+        // A stream of 100 ticks a quarter note: a note, a faster tempo, the
+        // note let go 100 ticks on with a callback.
+        cpu.write32(data, 0);
+        CHECK(call("midiStreamOpen", {out, data, 1, process.provided("TEST.dll", "MidiCallback"), 7, 0x30000}) == 0);
+        const uint32_t stream = cpu.read32(out);
+        cpu.write32(out, 8);
+        cpu.write32(out + 4, 100);
+        CHECK(call("midiStreamProperty", {stream, out, 0x80000001}) == 0 &&
+              call("midiStreamProperty", {stream, out, 0x40000002}) == 0 && cpu.read32(out + 4) == 500000);
+        const uint32_t events[] = {20,         0, 0x00403c90, 0,          0, 0x01000000 | 250000, 100, 0,
+                                   0x40003c80, 0, 0,          0x80000002, 0};
+        for (uint32_t i = 0; i < std::size(events); ++i)
+            cpu.write32(data + i * 4, events[i]);
+        cpu.write32(header, data);
+        cpu.write32(header + 4, 128);
+        cpu.write32(header + 8, 52);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 64); // not prepared
+        CHECK(call("midiOutPrepareHeader", {stream, header, 64}) == 0 &&
+              call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamOut", {stream, header, 64}) == 65);
+        CHECK(told.size() <= 1); // it starts paused, so nothing but its opening is told
+        CHECK(call("midiStreamRestart", {stream}) == 0);
+        CHECK(process.wait([&] { return told.size() >= 4; }, 5000));
+        CHECK((told == std::vector<uint32_t>{0x3c7, 0x3ca, 24, 0x3c9}) && cpu.read32(header + 16) == 11);
+        // A buffer cut off is refused; one not played is handed back by a stop.
+        cpu.write32(header + 8, 50);
+        cpu.write32(data + 44, 0x80000010);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 11);
+        cpu.write32(header + 8, 12);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamStop", {stream}) == 0);
+        CHECK(process.wait([&] { return told.size() >= 5; }, 500) && call("midiStreamClose", {stream}) == 0);
+        CHECK(process.wait([&] { return told.size() >= 6; }, 500) && told.back() == 0x3c8);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
 }
 
 static void testMessageWaitPumpsIdle() {
@@ -394,6 +542,68 @@ static void testMsvcrtAndFiles(const std::filesystem::path &tmp) {
           cpu.string(out) == "2:05:09 PM");
     CHECK(!cpu.call(fn("KERNEL32.dll", "GetTimeFormatA"), {0x409, 0, st, text("HH'h'mm"), out, 0}, r) && r == 6);
     CHECK(!cpu.call(fn("KERNEL32.dll", "QueryPerformanceFrequency"), {out}, r) && r == 1 && cpu.read32(out) == 1000000);
+}
+
+// With fixedDate, the program's date, zone and files' dates come of it and
+// its clock alone.
+static void testFixedDate(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "file.txt") << "dated";
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::addMsvcrt(process);
+    process.fixedDate = x86::Win32Process::kTestDate;
+    uint32_t clock = 3'723'000; // 01:02:03
+    process.milliseconds = [&] { return clock; };
+    CHECK(process.date() == 878342400 + 3723 && process.localOffset() == 0);
+    CHECK(process.fileDate(tmp / "file.txt") == 878342400 && process.fileDate(tmp / "none") == 878342400);
+    const uint32_t at = process.memory().alloc(172);
+    uint32_t r = 0;
+    const uint16_t expected[8] = {1997, 11, 6, 1, 1, 2, 3, 0}; // a Saturday
+    for (const char *name : {"GetLocalTime", "GetSystemTime"}) {
+        CHECK(!cpu.call(process.provided("KERNEL32.dll", name), {at}, r));
+        for (uint32_t i = 0; i < 8; ++i)
+            CHECK(cpu.read16(at + 2 * i) == expected[i]);
+    }
+    CHECK(!cpu.call(process.provided("KERNEL32.dll", "GetTimeZoneInformation"), {at}, r) && cpu.read32(at) == 0);
+    CHECK(!cpu.call(process.provided("MSVCRT.dll", "time"), {at}, r) && r == 878342400 + 3723);
+    CHECK(!cpu.call(process.provided("MSVCRT.dll", "localtime"), {at}, r) && cpu.read32(r + 8) == 1 &&
+          cpu.read32(r + 20) == 97);
+    // Without it, the host's.
+    process.fixedDate = 0;
+    CHECK(process.date() > 1'700'000'000 && process.fileDate(tmp / "file.txt") > 1'700'000'000);
+    CHECK(process.fileDate(tmp / "none") == 0);
+}
+
+// The x87 gives a negative NaN for an invalid operation, whichever
+// processor the emulator runs on, and hands on one it was given.
+static void testX87NaN() {
+    const auto run = [](std::vector<uint8_t> code, double st1, double st0) {
+        x86::Cpu cpu(8u << 20);
+        x86::Win32Process process(cpu);
+        const uint32_t at = process.memory().alloc(32);
+        code.push_back(0xc3); // ret
+        for (size_t i = 0; i < code.size(); ++i)
+            cpu.write8(at + uint32_t(i), code[i]);
+        cpu.fpuPush(st1);
+        cpu.fpuPush(st0);
+        uint32_t r = 0;
+        CHECK(!cpu.call(at, {}, r));
+        return cpu.fpuPop();
+    };
+    const double inf = std::numeric_limits<double>::infinity();
+    const double nan = std::numeric_limits<double>::quiet_NaN();
+    const auto invalid = [](double v) { return std::isnan(v) && std::signbit(v); };
+    CHECK(invalid(run({0xde, 0xf9}, 0, 0)));      // fdivp: 0 / 0
+    CHECK(invalid(run({0xde, 0xc9}, inf, 0)));    // fmulp
+    CHECK(invalid(run({0xde, 0xc1}, inf, -inf))); // faddp
+    CHECK(invalid(run({0xd9, 0xfa}, 0, -1)));     // fsqrt
+    CHECK(invalid(run({0xd9, 0xfe}, 0, inf)));    // fsin
+    CHECK(invalid(run({0xd9, 0xf1}, 1, -1)));     // fyl2x
+    const double given = run({0xde, 0xc1}, 1, nan);
+    CHECK(std::isnan(given) && !std::signbit(given));
+    // fscale by more than an int holds.
+    CHECK(run({0xd9, 0xfd}, 1e30, 1) == inf && run({0xd9, 0xfd}, -1e30, 1) == 0);
 }
 
 // Reluva's MSVCP60.dll, called as the games call it: strings in Visual C++
@@ -1708,10 +1918,19 @@ static void testDirectX() {
         CHECK(call(device, 10, {0, 0, 3, 0xff202020u, bits(1.0f), 0}) == 0);
         uint32_t seed = 7;
         auto next = [&] { return (seed = seed * 1103515245u + 12345u) >> 8; };
+        auto randomVertices = [&] {
+            for (uint32_t i = 0; i < 3; ++i) {
+                const float v = float(next() % 300) / 100;
+                const float u = float(next() % 300) / 100;
+                const uint32_t colour = next() | 0x40000000u;
+                const float z = float(next() % 1000) / 1000;
+                const float y = float(next() % 700) / 10 - 11;
+                const float x = float(next() % 900) / 10 - 13;
+                vertex(i, x, y, z, colour, u, v);
+            }
+        };
         for (int t = 0; t < 30; ++t) {
-            for (uint32_t i = 0; i < 3; ++i)
-                vertex(i, float(next() % 900) / 10 - 13, float(next() % 700) / 10 - 11, float(next() % 1000) / 1000,
-                       next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
+            randomVertices();
             CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
         }
         // Between draws, a fill and a copy keyed by a colour (the texture's
@@ -1731,9 +1950,7 @@ static void testDirectX() {
         setRect(40, 30, 42, 32);
         CHECK(call(back, 5, {rect, texture, 0, 0x10000, fx}) == 0); // Blt: KEYSRCOVERRIDE
         for (int t = 0; t < 5; ++t) {
-            for (uint32_t i = 0; i < 3; ++i)
-                vertex(i, float(next() % 900) / 10 - 13, float(next() % 700) / 10 - 11, float(next() % 1000) / 1000,
-                       next() | 0x40000000u, float(next() % 300) / 100, float(next() % 300) / 100);
+            randomVertices();
             CHECK(call(device, 25, {4, fvf, verts, 3, 0}) == 0);
         }
         CHECK(call(back, 25, {0, desc, 1, 0}) == 0); // Lock
@@ -1746,6 +1963,20 @@ static void testDirectX() {
     const std::vector<uint8_t> one = scene(x86::DirectX::DrawThreads::kOne);
     CHECK(scene(x86::DirectX::DrawThreads::kAlways) == one);
     CHECK(std::adjacent_find(one.begin(), one.end(), std::not_equal_to<>()) != one.end()); // something was drawn
+    // The same on every processor: four pixels at once with SSE2, else one
+    // at a time. Then unfiltered, and see-through.
+    auto drawnAs = [](const std::vector<uint8_t> &image, const char *expected) {
+        const std::string hash = test::Hash().bytes(image).hex();
+        if (hash != expected)
+            test::fail("the triangles' picture is " + hash + ", not " + expected);
+    };
+    drawnAs(one, "beb40e14b84fbed1");
+    CHECK(call(device, 37, {0, 16, 1}) == 0); // MAGFILTER: point
+    drawnAs(scene(x86::DirectX::DrawThreads::kOne), "307908265e479c27");
+    CHECK(call(device, 37, {0, 5, 0}) == 0); // ALPHAARG1: the corners', so blended
+    drawnAs(scene(x86::DirectX::DrawThreads::kOne), "5b701c7ef7109522");
+    CHECK(call(device, 37, {0, 5, 2}) == 0);
+    CHECK(call(device, 37, {0, 16, 2}) == 0);
     // On the GPU (where there's one: else on one thread), the same but for
     // a little rounding: the values' planes are worked out at each pixel,
     // not stepped along the row. 565 pixels, each channel a step at most.
@@ -2030,7 +2261,7 @@ static void testSound3d() {
     s.position[0] = 0.5f;
     s.position[2] = std::sqrt(0.75f);
     r = spatialize(listener, s);
-    CHECK(near(r.right, 1) && near(r.left, std::pow(10.0, -0.5)));
+    CHECK(near(r.right, 1) && near(r.left, maths::pow(10.0, -0.5)));
     // The listener turned to face +x: a source at +x is ahead; one at +z is
     // now to its left.
     listener.front[0] = 1;
@@ -2048,9 +2279,9 @@ static void testSound3d() {
     s.position[0] = -1;
     s.position[2] = 0;
     r = spatialize(listener, s);
-    CHECK(near(r.behind, 1) && near(r.left, std::pow(10.0, -0.15)) && near(r.right, r.left));
+    CHECK(near(r.behind, 1) && near(r.left, maths::pow(10.0, -0.15)) && near(r.right, r.left));
     CHECK(near(rearCutoff(r.behind), 4000) && near(rearCutoff(0), 20000) && near(rearGain(0), 1));
-    CHECK(near(lowPassCoefficient(4000, 44100), 1 - std::exp(-2 * 3.14159265358979 * 4000 / 44100)));
+    CHECK(near(lowPassCoefficient(4000, 44100), 1 - maths::exp(-2 * 3.14159265358979 * 4000 / 44100)));
     // Head-relative: the position is the listener's own, whichever way it
     // faces; disabled: as it is, wherever.
     s.mode = 1;
@@ -2253,7 +2484,7 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     cd.disc = [&] { return x86::CdAudio::discIn(second ? tmp / "second" : tmp); };
     audio::Mixer mixer(44100);
     cd.mixer = &mixer;
-    x86::Mci commands(process, {&cd, nullptr, nullptr, nullptr});
+    x86::Mci commands(process, {nullptr, nullptr, &cd});
     uint32_t r = 0;
     auto mci = [&](uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
         CHECK(!cpu.call(process.provided("WINMM.dll", "mciSendCommandA"), {device, message, flags, parms}, r));
@@ -3912,9 +4143,13 @@ static const test::Suite
            {
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
+               {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},
+               {"WinMM MIDI output", [](const std::filesystem::path &) { testMidiOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
+               {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
+               {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
                {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
                {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
                {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},

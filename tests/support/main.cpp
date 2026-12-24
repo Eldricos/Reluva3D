@@ -72,7 +72,7 @@ int main(int argc, char **argv) {
             filters.push_back(a);
     }
     auto &all = suites();
-    std::sort(all.begin(), all.end(), [](const SuiteInfo &a, const SuiteInfo &b) { return a.name < b.name; });
+    std::stable_sort(all.begin(), all.end(), [](const SuiteInfo &a, const SuiteInfo &b) { return a.name < b.name; });
 
     if (coveredBy) {
         int missing = 0;

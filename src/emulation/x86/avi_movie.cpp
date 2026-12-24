@@ -21,7 +21,7 @@ bool AviMovie::open(std::vector<uint8_t> file) {
     _file = std::make_unique<avi::Decoder>();
     if (!_file->load(std::make_unique<MemoryReadStream>(bytes, 0, uint32_t(bytes->size()))) || _file->frameCount() == 0)
         return false;
-    _decoder = video::FrameDecoder::make(_file->frameFormat());
+    _decoder = video::makeWindowsDecoder(_file->frameFormat());
     _shown = -1;
     if (!_decoder)
         return false;
@@ -49,15 +49,21 @@ bool AviMovie::show(int frame) {
         return false;
     // An earlier one is decoded again from the start.
     if (frame < _shown) {
-        _decoder = video::FrameDecoder::make(_file->frameFormat());
+        _decoder = video::makeWindowsDecoder(_file->frameFormat());
         _shown = -1;
     }
     std::vector<uint8_t> data;
     bool changed = false;
-    while (_shown < frame)
-        // The picture stays for a dropped frame, and for a damaged one until the next key frame mends it.
-        if (_file->readFrame(++_shown, data) && !data.empty() && _decoder->decode(data.data(), data.size()))
+    while (_shown < frame) {
+        ++_shown;
+        if (const auto palette = _file->newPalette(_shown)) {
+            _decoder->setPalette(*palette);
             changed = true;
+        }
+        // The picture stays for a dropped frame, and for a damaged one until the next key frame mends it.
+        if (_file->readFrame(_shown, data) && !data.empty() && _decoder->decode(data.data(), uint32_t(data.size())))
+            changed = true;
+    }
     return changed;
 }
 

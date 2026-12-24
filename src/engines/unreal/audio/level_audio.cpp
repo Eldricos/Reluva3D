@@ -3,10 +3,12 @@
 
 #include "engines/unreal/audio/level_audio.h"
 
+#include "common/maths.h"
 #include "engines/unreal/formats/sound.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstddef>
 
 namespace reluva::unreal {
 
@@ -83,7 +85,7 @@ int LevelAudio::positionalPan(const Vec3f &at) const {
     if (len * 0.01905f > 0.0001f) {
         const float d = std::clamp(p[0] / len, -1.0f, 1.0f);
         const int i = int(std::lround((d + 1) * 1024));
-        const double a = std::acos(double(i) / 1024 - 1);
+        const double a = maths::acos(double(i) / 1024 - 1);
         pan = std::clamp(127 - int(std::ceil(a * 127 / 3.14159265358979)), 0, 127);
     }
     auto t = [](int i) { return i <= 62 ? 2 * i : 128; };
@@ -214,7 +216,7 @@ int LevelAudio::panOf(const Vec3f &at, float radius) const {
     float x = dot(d, _right);
     if (_reverse)
         x = -x;
-    float angle = std::atan2(x, std::fabs(dot(d, _forward)));
+    float angle = maths::atan2(x, std::fabs(dot(d, _forward)));
     const float distance = std::sqrt(dot(d, d));
     if (radius > 0 && distance < radius * 0.1f)
         angle *= distance / (radius * 0.1f);
@@ -235,21 +237,23 @@ bool LevelAudio::makeRoom(float wanted) {
     // The least important one-off or ambient sound, if no more important.
     float least = wanted;
     Playing *lowest = nullptr;
-    VmObject *lowestAmbient = nullptr;
+    size_t lowestAmbient = _ambient.size();
     for (Playing &p : _playing)
         if (const float q = p.everywhere ? p.volume : priority(p.at, p.radius, p.volume); q <= least)
-            least = q, lowest = &p, lowestAmbient = nullptr;
-    for (auto &[actor, a] : _ambient)
+            least = q, lowest = &p;
+    for (size_t i = 0; i < _ambient.size(); ++i) {
+        const Ambient &a = _ambient[i].second;
         if (const float q = a.music ? a.volume : priority(a.at, a.radius, a.volume); q <= least)
-            least = q, lowest = nullptr, lowestAmbient = actor;
+            least = q, lowest = nullptr, lowestAmbient = i;
+    }
     if (lowest) {
         _mixer.stop(lowest->handle);
         _playing.erase(_playing.begin() + (lowest - _playing.data()));
         return true;
     }
-    if (lowestAmbient) {
-        _mixer.stop(_ambient[lowestAmbient].handle);
-        _ambient.erase(lowestAmbient);
+    if (lowestAmbient < _ambient.size()) {
+        _mixer.stop(_ambient[lowestAmbient].second.handle);
+        _ambient.erase(_ambient.begin() + std::ptrdiff_t(lowestAmbient));
         return true;
     }
     return false;
@@ -265,9 +269,9 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
     _listener = listener;
     const float yaw = float(facing.yaw) * 6.2831853f / 65536;
     const float pitch = float(facing.pitch) * 6.2831853f / 65536;
-    _right = {-std::sin(yaw), std::cos(yaw), 0};
-    _forward = {std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
-    _up = {-std::sin(pitch) * std::cos(yaw), -std::sin(pitch) * std::sin(yaw), std::cos(pitch)};
+    _right = {-maths::sin(yaw), maths::cos(yaw), 0};
+    _forward = {maths::cos(pitch) * maths::cos(yaw), maths::cos(pitch) * maths::sin(yaw), maths::sin(pitch)};
+    _up = {-maths::sin(pitch) * maths::cos(yaw), -maths::sin(pitch) * maths::sin(yaw), maths::cos(pitch)};
     auto flag = [&](const char *key, bool otherwise) {
         const std::string v = play.audioSetting(key);
         return v.empty() ? otherwise : (v == "1" || v == "True" || v == "true" || v == "TRUE");
@@ -437,7 +441,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
     }
     const bool musicOn = _music != audio::kNoSound || !_fading.empty();
     for (const LevelPlay::Ambient &a : _ambientNow) {
-        auto it = _ambient.find(a.actor);
+        auto it = std::find_if(_ambient.begin(), _ambient.end(), [&](const auto &s) { return s.first == a.actor; });
         if (it == _ambient.end()) {
             if (!inRange(a.at, a.radius) || (a.music && musicOn))
                 continue;
@@ -454,7 +458,7 @@ void LevelAudio::update(LevelPlay &play, const Vec3f &listener, const Rotator &f
                 _mixer.play(sound, a.streamed ? audio::SoundType::kMusic : audio::SoundType::kEffects, 0, 0, true);
             if (am.handle == audio::kNoSound)
                 continue;
-            it = _ambient.emplace(a.actor, am).first;
+            it = _ambient.emplace(_ambient.end(), a.actor, am);
         }
         Ambient &am = it->second;
         am.volume = a.volume;

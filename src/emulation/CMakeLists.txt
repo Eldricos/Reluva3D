@@ -22,7 +22,23 @@ add_library(reluva_emulation STATIC
     x86/joystick.cpp
     x86/com.cpp
     x86/com_values.cpp
+    x86/coprocessor.cpp
     x86/cpu.cpp
+    x86/cpu16.cpp
+    x86/ne_loader.cpp
+    x86/segment_memory.cpp
+    x86/win16.cpp
+    x86/win16_controls.cpp
+    x86/win16_dialog.cpp
+    x86/win16_files.cpp
+    x86/win16_frame.cpp
+    x86/win16_gdi.cpp
+    x86/win16_input.cpp
+    x86/win16_memory.cpp
+    x86/win16_menu.cpp
+    x86/win16_multimedia.cpp
+    x86/win16_user.cpp
+    x86/win16_windows.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp
@@ -30,7 +46,9 @@ add_library(reluva_emulation STATIC
     x86/fpu.cpp
     x86/jit.cpp
     x86/mci.cpp
-    x86/mci_string.cpp
+    x86/mci_command.cpp
+    x86/mci_media.cpp
+    x86/mci_win32.cpp
     x86/mciwnd.cpp
     x86/media_libraries.cpp
     x86/media_needs.cpp
@@ -40,11 +58,13 @@ add_library(reluva_emulation STATIC
     x86/msvcrt.cpp
     x86/multimedia_device.cpp
     x86/pokes.cpp
+    x86/wing.cpp
     x86/win32.cpp
     x86/win32_resources.cpp
     x86/win32_dialog.cpp
     x86/win32_files.cpp
     x86/win32_gdi.cpp
+    x86/win32_gdi_era.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
@@ -54,6 +74,7 @@ add_library(reluva_emulation STATIC
     x86/mixer_device.cpp
     x86/play_sound.cpp
     x86/wave_out.cpp
+    x86/wave_playback.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d6.cpp
     x86/directx/d3d7.cpp

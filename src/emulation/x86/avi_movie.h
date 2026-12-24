@@ -41,7 +41,7 @@ public:
     /** The frame shown; -1 before the first. */
     int shown() const { return _shown; }
     /** The frame shown, as RGBA. */
-    const Surface &picture() const { return _decoder->picture(); }
+    const Surface &picture() const { return _decoder->surface(); }
     /** Draws the frame shown into a window: as it is, or stretched to left, top, width and height. */
     ///@{
     void draw(Win32Process &process, uint32_t window) const { draw(process, window, {0, 0, width(), height()}); }

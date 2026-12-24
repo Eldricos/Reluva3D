@@ -14,6 +14,7 @@
 // DirectSound is the shared one (emulation/x86/directx/dsound.h), set up
 // here for the sound DLL.
 
+#include "common/maths.h"
 #include "engines/nfs/host/game_host.h"
 
 #include <algorithm>
@@ -1103,7 +1104,7 @@ void GameHost::joystickState(Cpu &c, uint32_t to, uint32_t size, bool second) {
         const int dx = int(right) - int(left);
         const int dy = int(down) - int(up);
         pov = uint32_t(
-            std::lround(std::fmod(std::atan2(double(dx), double(-dy)) * 18000 / 3.14159265358979 + 36000, 36000)));
+            std::lround(std::fmod(maths::atan2(double(dx), double(-dy)) * 18000 / 3.14159265358979 + 36000, 36000)));
     }
     for (uint32_t i = 0; i < 4; ++i)
         c.write32(to + kPovOffset + 4 * i, i == 0 ? pov : 0xffffffffu);

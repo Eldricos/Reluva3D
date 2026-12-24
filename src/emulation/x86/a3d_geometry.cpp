@@ -3,6 +3,8 @@
 
 #include "emulation/x86/a3d_geometry.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <optional>
@@ -107,8 +109,8 @@ void A3dGeometry::rotate(double degrees, const Vector &axis) {
     if (size <= 0)
         return;
     const double angle = degrees * 3.14159265358979323846 / 180;
-    const double c = std::cos(angle);
-    const double s = std::sin(angle);
+    const double c = maths::cos(angle);
+    const double s = maths::sin(angle);
     const double x = axis[0] / size;
     const double y = axis[1] / size;
     const double z = axis[2] / size;
@@ -270,7 +272,8 @@ std::vector<A3dGeometry::Reflection> A3dGeometry::reflections(const Vector &from
         r.distance = length(minus(to, r.from));
         out.push_back(r);
     }
-    std::sort(out.begin(), out.end(), [](const Reflection &a, const Reflection &b) { return a.distance < b.distance; });
+    std::stable_sort(out.begin(), out.end(),
+                     [](const Reflection &a, const Reflection &b) { return a.distance < b.distance; });
     if (out.size() > kMostReflections)
         out.resize(kMostReflections);
     return out;

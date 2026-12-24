@@ -58,18 +58,6 @@ public:
     // Where the music goes; none, and it plays in silence (its position
     // still moves).
     audio::Mixer *mixer = nullptr;
-    /**
-     * For Mci: the device opened (its disc read, its time format MSF) and
-     * closed, and a command of any other kind done.
-     * @return MCI's error, 0 for none.
-     */
-    ///@{
-    void open();
-    void close();
-    uint32_t command(Cpu &cpu, uint32_t message, uint32_t flags, uint32_t parms);
-    ///@}
-    /** Whether it's playing: a play's end on the process's clock not come. */
-    bool playing() const;
     /** The track playing now, 0 if none. */
     int trackPlaying() const;
     /**
@@ -77,6 +65,16 @@ public:
      * device has the disc disc() gives now.
      */
     void discChanged();
+
+    /** The device by itself, for Mci: opened (its disc read, its time format MSF), closed, and told what to do. */
+    ///@{
+    void open();
+    void close();
+    /** Any other MCI command, as mciSendCommandA has it; an MCI error, or 0. */
+    uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters);
+    /** Whether it plays, as MCI_STATUS_MODE says. */
+    uint32_t mode() const;
+    ///@}
 
     struct State;
 

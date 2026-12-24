@@ -3,6 +3,7 @@
 
 #include "emulation/x86/directx/d3drm.h"
 
+#include "common/maths.h"
 #include "emulation/x86/com.h"
 #include "emulation/x86/directx/retained.h"
 

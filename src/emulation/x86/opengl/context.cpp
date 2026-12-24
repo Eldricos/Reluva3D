@@ -6,6 +6,7 @@
 
 #include "emulation/x86/opengl/context.h"
 
+#include "common/maths.h"
 #include "emulation/x86/opengl/gl_words.h"
 
 #include <algorithm>
@@ -458,8 +459,8 @@ void Context::run(Op op, std::span<const uint32_t> w) {
         const float y = f(2) / length;
         const float z = f(3) / length;
         const float angle = f(0) * std::numbers::pi_v<float> / 180;
-        const float c = std::cos(angle);
-        const float s = std::sin(angle);
+        const float c = maths::cos(angle);
+        const float s = maths::sin(angle);
         const float r = 1 - c;
         Matrix m;
         m.m = {x * x * r + c,

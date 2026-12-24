@@ -9,6 +9,7 @@
 
 #include "audio/mixer.h"
 #include "emulation/x86/a3d.h"
+#include "common/maths.h"
 #include "tests/common/com_program.h"
 #include "tests/support/test.h"
 
@@ -238,7 +239,7 @@ void testCone() {
     s.set(s.source, "SetOrientation6f", {0, 0, -1, 0, 1, 0});
     CHECK(near(s.hear().second, 0.2, 0.02));
     // Halfway between its angles, so halfway between its gains.
-    const float turn = std::sin(float(M_PI) / 3);
+    const float turn = maths::sin(float(M_PI) / 3);
     s.set(s.source, "SetOrientation6f", {turn, 0, 0.5f, 0, 1, 0});
     CHECK(near(s.hear().second, 0.6, 0.02));
     // The same by its heading: from -z round to the listener, and 60 degrees more.
@@ -405,7 +406,7 @@ void testReflections() {
         const size_t echo = loudestFrom(heard, direct / 2 + 100);
         CHECK(near(heard[direct], kLevel, 100));
         // 68.7 m by the wall and 10 m straight, at 340 m/s; half as loud, and from the right.
-        const double behind = (std::hypot(68.0, 10.0) - 10) / 340 * kRate;
+        const double behind = (maths::hypot(68.0, 10.0) - 10) / 340 * kRate;
         CHECK(near(double(echo) / 2 - double(direct) / 2, behind, 25)); // the click's own length
         CHECK(near(heard[echo], kLevel / 2.0, 100) && echo % 2 == 1 && heard[echo] > 2 * heard[echo - 1]);
         // Its scales, and the longest it may be behind.

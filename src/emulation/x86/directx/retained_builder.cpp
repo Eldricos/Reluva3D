@@ -3,6 +3,7 @@
 
 // Mesh builders and their faces.
 
+#include "common/maths.h"
 #include "emulation/x86/directx/retained.h"
 
 #include <algorithm>
@@ -322,7 +323,7 @@ void MeshBuilder::generateNormals(std::optional<float> crease) {
                     const auto na = neighbours(around[a]);
                     const auto nb = neighbours(around[b]);
                     const bool edge = na[0] == nb[0] || na[0] == nb[1] || na[1] == nb[0] || na[1] == nb[1];
-                    const float angle = std::acos(std::clamp(dot(around[a].normal, around[b].normal), -1.0f, 1.0f));
+                    const float angle = maths::acos(std::clamp(dot(around[a].normal, around[b].normal), -1.0f, 1.0f));
                     if (!edge || angle >= *crease)
                         continue;
                 }

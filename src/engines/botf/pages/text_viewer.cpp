@@ -22,8 +22,8 @@ std::vector<std::string> sortedNames(const Archive &archive, const char *ext) {
     for (std::string &n : archive.list())
         if (fs::toLower(n).ends_with(ext))
             names.push_back(std::move(n));
-    std::sort(names.begin(), names.end(),
-              [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
+    std::stable_sort(names.begin(), names.end(),
+                     [](const std::string &x, const std::string &y) { return fs::toLower(x) < fs::toLower(y); });
     return names;
 }
 

@@ -103,22 +103,22 @@ uint32_t readTrack(Track t, uint32_t tick, std::vector<MidiSequence::Event> &out
 
 } // namespace
 
-void MidiSynth::selectBank(Channel &c, bool coarse, uint32_t value) {
+void GeneralMidiSynth::selectBank(Channel &c, bool coarse, uint32_t value) {
     c.bank = coarse ? (c.bank & 0x7f) | value << 8 : (c.bank & 0x7f00) | value;
 }
 
-MidiSynth::MidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock)
+GeneralMidiSynth::GeneralMidiSynth(std::shared_ptr<const MidiInstruments> instruments, Clock clock)
     : _instruments(std::move(instruments)), _clock(std::move(clock)) {
 }
 
-void MidiSynth::add(Event event) {
+void GeneralMidiSynth::add(Event event) {
     std::lock_guard<std::mutex> lock(_mutex);
     if (!_events.empty())
         event.ms = std::max(event.ms, _events.back().ms);
     _events.push_back(std::move(event));
 }
 
-void MidiSynth::send(uint32_t message, double ms) {
+void GeneralMidiSynth::send(uint32_t message, double ms) {
     // The instruments a note will need are made here, not as it's played.
     const int channel = int(message & 15);
     const uint32_t data = message >> 8 & 0x7f;
@@ -141,11 +141,11 @@ void MidiSynth::send(uint32_t message, double ms) {
         add({ms, message, {}});
 }
 
-void MidiSynth::sendExclusive(std::vector<uint8_t> message, double ms) {
+void GeneralMidiSynth::sendExclusive(std::vector<uint8_t> message, double ms) {
     add({ms, 0, std::move(message)});
 }
 
-void MidiSynth::reset() {
+void GeneralMidiSynth::reset() {
     std::lock_guard<std::mutex> lock(_mutex);
     _events.clear();
     _sent = {};
@@ -153,7 +153,7 @@ void MidiSynth::reset() {
     start();
 }
 
-void MidiSynth::clear(double ms) {
+void GeneralMidiSynth::clear(double ms) {
     std::lock_guard<std::mutex> lock(_mutex);
     std::erase_if(_events, [](const Event &e) { return (e.message & 0xe0) == 0x80; });
     for (Event &e : _events)
@@ -164,7 +164,7 @@ void MidiSynth::clear(double ms) {
     }
 }
 
-void MidiSynth::start() {
+void GeneralMidiSynth::start() {
     _channels = {};
     if (!_synth)
         return;
@@ -172,29 +172,29 @@ void MidiSynth::start() {
     _synth->setVoiceLimit(kMostVoices);
 }
 
-void MidiSynth::setVolume(double left, double right) {
+void GeneralMidiSynth::setVolume(double left, double right) {
     std::lock_guard<std::mutex> lock(_mutex);
     _left = left;
     _right = right;
 }
 
-size_t MidiSynth::voices() const {
+size_t GeneralMidiSynth::voices() const {
     std::lock_guard<std::mutex> lock(_mutex);
     return _synth ? _synth->voices() : 0;
 }
 
-MidiInstruments::Patch MidiSynth::patchOf(int channel, const Channel &c) const {
+MidiInstruments::Patch GeneralMidiSynth::patchOf(int channel, const Channel &c) const {
     return _instruments->patch(c.playBank | (channel == 9 ? DlsInstrument::kDrums : 0), c.program);
 }
 
-void MidiSynth::setPitch(int channel) {
+void GeneralMidiSynth::setPitch(int channel) {
     const Channel &c = _channels[size_t(channel)];
     _synth->setPitchBend(channel, float(c.bend / 8192.0 * c.bendRange + c.coarse + c.fine));
 }
 
 // "Reset All Controllers", as MIDI's Recommended Practice 15 has it: the
 // volume, the pan and the program stay.
-void MidiSynth::resetControllers(int channel) {
+void GeneralMidiSynth::resetControllers(int channel) {
     Channel &c = _channels[size_t(channel)];
     c.bend = 0;
     c.parameter = 0x3fff;
@@ -204,7 +204,7 @@ void MidiSynth::resetControllers(int channel) {
     _synth->setSustain(channel, false);
 }
 
-void MidiSynth::control(int channel, int controller, int value) {
+void GeneralMidiSynth::control(int channel, int controller, int value) {
     Channel &c = _channels[size_t(channel)];
     switch (controller) {
     case 0:
@@ -252,7 +252,7 @@ void MidiSynth::control(int channel, int controller, int value) {
         break;
     }
     case 120:
-        _synth->allNotesOff(channel);
+        _synth->cutNotes(channel);
         break;
     case 121:
         resetControllers(channel);
@@ -264,7 +264,7 @@ void MidiSynth::control(int channel, int controller, int value) {
     }
 }
 
-void MidiSynth::play(const Event &event) {
+void GeneralMidiSynth::play(const Event &event) {
     if (!event.exclusive.empty()) {
         // Universal messages, to every device (0x7f) or one: GM System On
         // and Master Volume.
@@ -311,7 +311,7 @@ void MidiSynth::play(const Event &event) {
     }
 }
 
-void MidiSynth::read(int16_t *out, int frames, int rate) {
+void GeneralMidiSynth::read(int16_t *out, int frames, int rate) {
     std::lock_guard<std::mutex> lock(_mutex);
     std::fill_n(out, size_t(frames) * 2, int16_t(0));
     if (frames <= 0 || rate <= 0)
@@ -453,9 +453,26 @@ Error readMidiFile(const std::vector<uint8_t> &data, MidiSequence &out) {
     return Error::success();
 }
 
+bool hasTwoParts(const MidiSequence &sequence) {
+    uint32_t sounding = 0; // a bit for each channel with notes
+    for (const MidiSequence::Event &e : sequence.events)
+        if ((e.message & 0xf0) == 0x90 && e.message >> 16 & 0x7f)
+            sounding |= 1u << (e.message & 15);
+    return sounding & 0x3ff && !(sounding & 0xc00) && sounding & 0xf000;
+}
+
+void keepExtendedPart(MidiSequence &sequence) {
+    std::erase_if(sequence.events, [](const MidiSequence::Event &e) {
+        const uint32_t status = e.message & 0xff;
+        return status >= 0x80 && status < 0xf0 && (status & 15) > 9;
+    });
+}
+
 MidiSong::MidiSong(std::shared_ptr<const MidiSequence> sequence, std::shared_ptr<const MidiInstruments> instruments,
-                   double fromMs, double toMs)
+                   double fromMs, double toMs, double speed)
     : _sequence(std::move(sequence)), _ms(fromMs), _synth(std::move(instruments), [this] { return _ms; }) {
+    // The times to play at: the speed is had by bringing them nearer.
+    const auto played = [&](double ms) { return fromMs + (std::max(ms, 0.0) - fromMs) / speed; };
     for (const MidiSequence::Event &e : _sequence->events) {
         if (e.ms >= toMs)
             break;
@@ -463,12 +480,12 @@ MidiSong::MidiSong(std::shared_ptr<const MidiSequence> sequence, std::shared_ptr
         if (e.ms < fromMs && (kind == 0x80 || kind == 0x90))
             continue;
         if (!e.exclusive.empty())
-            _synth.sendExclusive(e.exclusive, e.ms);
+            _synth.sendExclusive(e.exclusive, played(e.ms));
         else if (e.message)
-            _synth.send(e.message, e.ms);
+            _synth.send(e.message, played(e.ms));
     }
     for (uint32_t channel = 0; channel < 16; ++channel)
-        _synth.send(0x7bb0 | channel, toMs); // All Notes Off
+        _synth.send(0x7bb0 | channel, played(toMs)); // All Notes Off
 }
 
 void MidiSong::read(int16_t *out, int frames, int rate) {

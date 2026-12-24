@@ -1,0 +1,18 @@
+# A quick game: its windows, its sounds, and the pointer by the arrow keys.
+# Times in ms; the commands are reluva-tool simant play's.
+9000 click 320 300 # past the title
+11000 click 320 300
+12000 shot select-a-game
+14000 click 342 228 # Quick Game
+18000 shot quick-game
+18100 sound
+18200 key 0
+19000 shot alarm
+19500 key Ctrl+M
+21000 shot map
+21500 key Right
+21600 key Right
+22000 shot drawn-pointer
+22500 move 200 200
+23000 shot moved-pointer
+24000 quit

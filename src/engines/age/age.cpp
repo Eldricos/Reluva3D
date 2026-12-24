@@ -35,6 +35,18 @@ namespace {
 
 using namespace age;
 
+// The engine's setting for the opening movie: "0" leaves it out.
+constexpr const char *kOpeningMovie = "opening_movie";
+// The English release's Midtown2.exe, by its version resource.
+constexpr const char *kEnglishVersion = "1.00.3200";
+
+bool knownRelease(const std::string &gameId, const std::filesystem::path &dir) {
+    for (const auto &found : detectFromTable("age", detectionTable(), dir))
+        if (found.gameId == gameId)
+            return true;
+    return false;
+}
+
 // The game folder's file of that name, in any letter case; empty if none.
 std::filesystem::path findInFolder(const std::filesystem::path &dir, const std::string &name) {
     std::error_code ec;
@@ -76,7 +88,10 @@ public:
         // skips it. Where it can't be played the splash picture stands in,
         // as the game's own "No Movie" shortcut leaves it out.
         bool opening = false;
-        if (const auto movie = findInFolder(_target.path, "logos.avi"); !movie.empty()) {
+        const auto openingSetting = _target.settings.find(kOpeningMovie);
+        const bool openingWanted = openingSetting == _target.settings.end() || openingSetting->second != "0";
+        if (const auto movie = openingWanted ? findInFolder(_target.path, "logos.avi") : std::filesystem::path();
+            !movie.empty()) {
             bool quit = false;
             opening = !video::playMovie(_sys, audioOut ? &mixer : nullptr, movie, quit);
             if (quit)
@@ -241,8 +256,28 @@ public:
         return found.empty() ? detectFromTable(id(), fallbackTable(), dir) : found;
     }
 
-    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
-        return {gameId == "mm2" ? "Midtown Madness 2" : "", "", "", ""};
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "mm2")
+            return {};
+        return {"Midtown Madness 2", "", knownRelease(gameId, dir) ? kEnglishVersion : "", ""};
+    }
+
+    // The minimum install leaves mm2audex.ar on the CD; races play on
+    // without it, with one of each city's announcers (of 5 and 6).
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "mm2" || detect(dir).empty() || fs::findFile(dir, "mm2audex.ar"))
+            return {};
+        return "The races' other announcers (mm2audex.ar) are on the CD: the game's minimum install leaves them "
+               "there, and races have one announcer for each city without them. Import the game from its CD "
+               "(Import Game...) to add them.";
+    }
+
+    std::vector<GameOption> engineOptions() const override {
+        return {{kOpeningMovie,
+                 "Play Opening Movie",
+                 "The logos the game opens with. Off, as the game's own No Movie shortcut starts it.",
+                 true,
+                 {}}};
     }
 
     // The CD's GAME folder holds the install's files, the same bytes in
@@ -262,25 +297,46 @@ public:
         ImportPlan plan;
         plan.game = found.front();
         addFolderToImport(plan, game);
-        plan.notes.push_back(game == source ? "The game's folder, copied whole: everything the game needs."
-                                            : "The CD's GAME folder, copied whole: everything the game needs.");
+        // The manual and readme, which the install has beside the game
+        // and the CD at its top, not in its GAME folder.
+        if (game != source)
+            for (const auto &[onCd, installed] :
+                 {std::pair{"BOOKLET.PDF", "Booklet.pdf"}, std::pair{"README.RTF", "Readme.rtf"}})
+                if (const auto file = fs::findFile(source, onCd)) {
+                    std::error_code ec;
+                    plan.files.emplace_back(*file, installed, std::filesystem::file_size(*file, ec));
+                }
+        plan.notes.push_back(
+            game == source
+                ? "The game's folder, copied whole: everything the game needs."
+                : "The CD's GAME folder, copied whole, with the manual and readme: everything the game needs.");
         plan.addPatchLabel.clear(); // no patch is known
         plan.addFolderLabel.clear();
         return {plan};
     }
 
     // Its Windows help file, which Help on the game's menus shows
-    // (docs/engines/age/games/mm2/systems/menus.md).
+    // (docs/engines/age/games/mm2/systems/menus.md), and the files the
+    // setup puts beside it (docs/engines/age/games/mm2/README.md).
     std::vector<GameDocument> documents(const std::string &gameId) const override {
         if (gameId != "mm2")
             return {};
-        return {{"MM2HELP.HLP", "Help file", "the Help button on the game's menus"}};
+        return {{"Booklet.pdf", "Manual (PDF)", ""},
+                {"MM2HELP.HLP", "Help file", "the Help button on the game's menus"},
+                {"Readme.rtf", "Readme", ""},
+                {"TROUBLE.RTF", "Troubleshooting", ""}};
     }
 
-    // The release's files, and every archive mountGame mounts from the
-    // install's own folder.
+    // Every file the release needs, and every archive mountGame mounts
+    // from the install's own folder; what the CD alone may hold only where
+    // it's there.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
-        auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+        const bool known = knownRelease(gameId, dir);
+        auto checks = releaseChecks(known ? requiredFiles() : requiredFilesFallback(), gameId, dir);
+        if (known)
+            for (auto &check : releaseChecks(cdOnlyFiles(), gameId, dir))
+                if (fs::findFile(dir, check.name))
+                    checks.push_back(std::move(check));
         for (auto &check : filesIn(dir, "", {".ar"}, archiveTest<ArArchive>()))
             checks.push_back(std::move(check));
         return verifyFiles(dir, checks);

@@ -71,7 +71,7 @@ constexpr uint32_t kTimeMidi = 0x10;
 constexpr uint32_t kTimeTicks = 0x20;
 
 struct MidiDevice : KernelObject {
-    std::shared_ptr<audio::MidiSynth> synth;
+    std::shared_ptr<audio::GeneralMidiSynth> synth;
     audio::SoundHandle output = audio::kNoSound;
     uint32_t handle = 0;
     DeviceCallback callback;
@@ -148,7 +148,7 @@ struct MidiOut::State {
         if (stream && (!process.hostThreads() || !process.currentThread()))
             return kNoDriver;
         d->stream = stream;
-        d->synth = std::make_shared<audio::MidiSynth>(instruments, [this] { return now(); });
+        d->synth = std::make_shared<audio::GeneralMidiSynth>(instruments, [this] { return now(); });
         applyVolume(*d);
         d->output = mixer.playOutput(d->synth, audio::SoundType::kMusic);
         d->handle = process.addHandle(d);
@@ -297,6 +297,7 @@ void MidiOut::State::provide(Win32Process &p) {
         // MIDIOUTCAPSA: maker, product, version, name, technology, voices,
         // notes, channels, support.
         constexpr uint32_t kSize = 52;
+        constexpr uint16_t kMapper = 5;
         constexpr uint16_t kSoftwareSynth = 7;
         constexpr uint32_t kSupport = 0x1 | 0x2 | 0x8; // volume, left and right, streams
         if (!isDevice(c.arg(0)))
@@ -308,7 +309,7 @@ void MidiOut::State::provide(Win32Process &p) {
         const uint32_t whole = process.memory().alloc(kSize);
         c.write32(whole + 4, 0x0100);
         c.writeString(whole + 8, "Reluva MIDI synthesizer", 32);
-        c.write16(whole + 40, kSoftwareSynth);
+        c.write16(whole + 40, c.arg(0) == 0xffffffff ? kMapper : kSoftwareSynth);
         c.write16(whole + 42, 64);
         c.write16(whole + 44, 64);
         c.write16(whole + 46, 0xffff);

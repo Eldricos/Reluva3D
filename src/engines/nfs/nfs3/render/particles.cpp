@@ -3,6 +3,8 @@
 
 #include "engines/nfs/nfs3/render/particles.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -217,8 +219,8 @@ void ParticleSystem::step(uint32_t tick, ParticleRandom &random, int horizon) {
             const float drag = t->drag;
             const float part = static_cast<float>(p.lifeMax - p.life) / static_cast<float>(p.lifeMax);
             if (p.wobbleTurn != 0) {
-                p.velocity[0] += std::sin(p.wobbleAngle * kTurn) * p.wobble;
-                p.velocity[2] += std::cos(p.wobbleAngle * kTurn) * p.wobble;
+                p.velocity[0] += maths::sin(p.wobbleAngle * kTurn) * p.wobble;
+                p.velocity[2] += maths::cos(p.wobbleAngle * kTurn) * p.wobble;
                 p.wobbleGrowth *= drag;
                 p.wobbleTurn *= drag;
                 p.wobble += p.wobbleGrowth;
@@ -488,8 +490,8 @@ std::array<ParticleVec, 4> pictureCorners(const Particle &p, const ParticleVec &
     // and C = cos x it by the x scale (sx, 320). Taken back to the world
     // the sine's part is the other way round to the screen's y, and
     // `aspect` (|sy| / sx) longer across and shorter up and down.
-    const float s = std::sin(p.angle * kTurn) * half;
-    const float c = std::cos(p.angle * kTurn) * half;
+    const float s = maths::sin(p.angle * kTurn) * half;
+    const float c = maths::cos(p.angle * kTurn) * half;
     return {offset(p.position, right, up, s * aspect, c / aspect), offset(p.position, right, up, c, -s),
             offset(p.position, right, up, -s * aspect, -c / aspect), offset(p.position, right, up, -c, s)};
 }
@@ -525,7 +527,7 @@ int sineTable(int k) {
     static const std::array<int, 257> kTable = [] {
         std::array<int, 257> t{};
         for (int i = 0; i <= 256; ++i)
-            t[size_t(i)] = static_cast<int>(std::lround(65536.0 * std::sin(i * 6.283185307179586 / 1024.0)));
+            t[size_t(i)] = static_cast<int>(std::lround(65536.0 * maths::sin(i * 6.283185307179586 / 1024.0)));
         return t;
     }();
     return kTable[size_t(k)];
@@ -591,8 +593,8 @@ WeatherSetup weatherSetup(int type, int startSlice, int endSlice, int fade, int 
     // the fall on y.
     const float heading = static_cast<float>(static_cast<double>((k->windDegrees << 16) / 360) * kFixed);
     const float wind = static_cast<float>(static_cast<double>((k->windTenths << 16) / 10) * kFixed);
-    s.velocity = {static_cast<float>(std::sin(heading * kTurn)) * wind, 0,
-                  static_cast<float>(std::cos(heading * kTurn)) * wind};
+    s.velocity = {static_cast<float>(maths::sin(heading * kTurn)) * wind, 0,
+                  static_cast<float>(maths::cos(heading * kTurn)) * wind};
     s.velocity[1] = -static_cast<float>(static_cast<double>(k->fall / 10) * kFixed);
     s.flake = k->flake;
     s.colour = grey4(k->grey);
@@ -876,8 +878,8 @@ void Weather::draw(const WeatherView &view, int active, bool splashes, ParticleR
         float size = s.size;
         if (rain)
             size = static_cast<float>(s.life) * size / static_cast<float>(_setup.splashLife);
-        const float c = static_cast<float>(std::cos(s.angle * kTurn)) * size;
-        const float n = static_cast<float>(std::sin(s.angle * kTurn)) * size;
+        const float c = static_cast<float>(maths::cos(s.angle * kTurn)) * size;
+        const float n = static_cast<float>(maths::sin(s.angle * kTurn)) * size;
         WeatherPoly poly;
         poly.corners = 4;
         poly.splash = true;
@@ -948,8 +950,8 @@ bool SplatScreen::hit(int kind, float x, float y, float z, bool inCar, ParticleR
         free->life = t->life - static_cast<int>(random.next() % static_cast<uint32_t>(t->life >> 1));
         const float size = t->size - t->size * 0.5f * random.unit();
         const float turn = random.unit() * 2.0f * 3.14159265358979f;
-        const float s = std::sin(turn) * size;
-        const float c = std::cos(turn) * size;
+        const float s = maths::sin(turn) * size;
+        const float c = maths::cos(turn) * size;
         free->x = sx;
         free->y = sy;
         free->size = size;

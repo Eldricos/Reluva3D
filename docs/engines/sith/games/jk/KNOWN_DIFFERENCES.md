@@ -83,11 +83,18 @@ None yet.
   level 21 save, didn't. Not found, and not seen with the game's own
   frame rate ([TESTING.md](TESTING.md#last-checked)).
 
-- **Remapped controls:** Game Controls' *Keyboard* actions work from keys
-  only, so far. With sync off, one bound to a mouse or controller input
-  alone does nothing in play, and the game's own keys for it are off too.
-  A controller is bound under the joysticks' actions instead, and given
-  its use in the game's *Setup*.
+- **Remapped controls:** Game Controls' *Keyboard* actions can be bound to
+  keys, the mouse's buttons, wheel and movement, and a controller's
+  buttons, sticks and triggers. The game's player file holds only keys,
+  so in play Reluva presses the game's own key for an action while its
+  mouse or controller input is held (`sith::ActionKeys`): a wheel's turn
+  for one frame, a stick or trigger past half way. That input then
+  doesn't reach the game as itself, so a button bound to *Jump* doesn't
+  also fire. In the menus the mouse and controller are the game's. Sync
+  with the player's file takes keys only: with it on, a change that binds
+  an action to anything else is refused, as the file can't hold it
+  (`PlayerBindingAdapter::prepare`) *(inferred)*. Tested by
+  sith.unit.action_keys; not yet tried in play.
 - **Copies of the CDs:** the original reads its cut scenes from the CD in
   the drive; Reluva finds copies of both CDs' files in or beside the
   install, or where the `cd1path` and `cd2path` settings say
