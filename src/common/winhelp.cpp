@@ -579,7 +579,9 @@ void readContents(std::string_view contents, const auto &linkTarget, Navigation 
         if (equals == std::string_view::npos) {
             navigation.contents.push_back({depth, label, -1});
         } else {
-            const std::string name = text::trim(entry.substr(equals + 1));
+            // After a '>', the window it's shown in.
+            const std::string_view target = entry.substr(equals + 1);
+            const std::string name = text::trim(target.substr(0, target.find('>')));
             const int topic = linkTarget(contextHash(name));
             if (topic >= 0)
                 navigation.contents.push_back({depth, label, topic});

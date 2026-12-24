@@ -152,7 +152,8 @@ its number.
 ### Contents and keyword index
 
 A companion CNT lists headings and topics as `depth label` or
-`depth label=context`, with depth starting at 1. Local context names
+`depth label=context`, with depth starting at 1; the context can end with
+`>` and the name of the window to show it in, which the reader leaves out. Local context names
 are folded to the same case and hashed with a multiplier of 43.
 Letters A through Z map to 17 through 42, digits 1 through 9 to their
 value, zero to 10, period to 12, and underscore to 13. The resulting
@@ -267,5 +268,9 @@ be the record before it (they all are). Those things are:
 ## Used by
 
 - **`age`**: Midtown Madness 2's `MM2HELP.HLP` (2.7 MB: 183 topics, 135 with titles, and 24 pictures), shown by the menus' Help button ([menus.md](../engines/age/games/mm2/systems/menus.md#the-navigation-bar-and-quit)).
+- **The launcher's *Documents***: a help file opens as one web page made of
+  it (`image::writeHelpHtml`), for a browser to show: its contents, then
+  each topic, links and pictures in place. StarCraft's readme (29 topics)
+  and map editor's help (129), and LEGO Island's readme.
 - **`simant`**: `SIMANT.HLP` (Windows 3.0's: 344 topics, 66 pictures), when the game [asks for it](../engines/simant/systems/help.md).
 - **`yahtzee`** uses the English `YAHTZEE.HLP` for the game's [Help menu](../engines/yahtzee/systems/help.md).

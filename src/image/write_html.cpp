@@ -4,11 +4,13 @@
 #include "image/write_html.h"
 
 #include "common/text.h"
+#include "common/winhelp.h"
 #include "image/bmp.h"
 #include "image/image.h"
 #include "image/metafile.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -170,7 +172,71 @@ std::string paragraphHtml(const Document &document, const Paragraph &p) {
     return out + "</p>\n";
 }
 
+std::string pngHtml(int width, int height, std::vector<uint8_t> rgba) {
+    return "<img src=\"data:image/png;base64," + base64(encodePng({width, height, std::move(rgba)})) + "\" alt=\"\">";
+}
+
+// A topic's text with its marks (winhelp.h) as links to the topics on the page, and pictures.
+std::string topicHtml(const std::vector<uint8_t> &file, const std::string &text) {
+    std::string out;
+    size_t at = 0;
+    while (at < text.size()) {
+        const size_t mark = text.find_first_of("\x01\x02\x03", at);
+        out += escaped(text.substr(at, mark - at));
+        if (mark == std::string::npos)
+            break;
+        at = mark + 1;
+        if (text[mark] == winhelp::kLinkEnd) {
+            out += "</a>";
+            continue;
+        }
+        const size_t close = text.find(text[mark], at);
+        if (close == std::string::npos)
+            break;
+        const int number = std::atoi(text.substr(at, close - at).c_str());
+        at = close + 1;
+        winhelp::Picture picture;
+        if (text[mark] == winhelp::kLinkMark)
+            out += "<a href=\"#topic" + std::to_string(number) + "\">";
+        else if (!winhelp::readPicture(file, number, picture, drawHelpMetafile))
+            out += pngHtml(picture.width, picture.height, std::move(picture.rgba));
+    }
+    return out;
+}
+
 } // namespace
+
+Error writeHelpHtml(const std::vector<uint8_t> &file, std::string_view contents, const std::string &title,
+                    std::string &out) {
+    std::vector<winhelp::Topic> topics;
+    winhelp::Navigation navigation;
+    if (Error err = winhelp::readHelp(file, topics, &navigation, contents))
+        return err;
+    out = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" + escaped(title) +
+          "</title>\n<style>\nbody { color: black; background: white; font: 12pt/1.4 sans-serif; margin: 2em auto; "
+          "padding: 0 1em; max-width: 48em; }\n"
+          "div { white-space: pre-wrap; tab-size: 8; }\n"
+          "img { max-width: 100%; vertical-align: middle; }\n"
+          "h2 { border-top: 1px solid gray; padding-top: 1em; break-after: avoid; }\n"
+          "</style>\n</head>\n<body>\n<h1>" +
+          escaped(title) + "</h1>\n";
+    for (const winhelp::Navigation::Entry &entry : navigation.contents) {
+        const std::string label = escaped(entry.label);
+        out += "<p style=\"margin: 0 0 0 " + std::to_string(2 * std::max(entry.depth - 1, 0)) + "em\">" +
+               (entry.topic < 0 ? "<b>" + label + "</b>"
+                                : "<a href=\"#topic" + std::to_string(entry.topic) + "\">" + label + "</a>") +
+               "</p>\n";
+    }
+    for (size_t i = 0; i < topics.size(); ++i) {
+        const winhelp::Topic &topic = topics[i];
+        if (topic.title.empty() && topic.text.empty())
+            continue;
+        out += "<h2 id=\"topic" + std::to_string(i) + "\">" + escaped(topic.title) + "</h2>\n<div>" +
+               topicHtml(file, topic.text) + "</div>\n";
+    }
+    out += "</body>\n</html>\n";
+    return Error::success();
+}
 
 std::string writeDocumentHtml(const Document &document, const std::string &title) {
     std::string out = "<!DOCTYPE html>\n<html>\n<head>\n<meta charset=\"utf-8\">\n<title>" + escaped(title) +

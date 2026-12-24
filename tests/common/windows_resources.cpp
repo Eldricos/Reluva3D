@@ -13,6 +13,7 @@
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/win32.h"
 #include "graphics/help_viewer.h"
+#include "image/write_html.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -468,6 +469,11 @@ void testWinHelp() {
         CHECK(topics[0].text == "Hello world's résumé für Grüße");
     }
     CHECK(navigation.contents.size() == 1 && navigation.contents.front().label == "Résumé");
+    std::string html;
+    CHECK(!image::writeHelpHtml(f, "1 R\xe9sum\xe9\r\n", "Help & more", html));
+    CHECK(html.find("<h1>Help &amp; more</h1>") != std::string::npos);
+    CHECK(html.find("Résumé</h2>\n<div>Hello world's résumé für Grüße</div>") != std::string::npos);
+    CHECK(image::writeHelpHtml({1, 2, 3}, "", "Help", html));
     // The picture: the bottom row first, so (0, 0) is the second row's.
     winhelp::Picture picture;
     std::vector<int> pictureNumbers;

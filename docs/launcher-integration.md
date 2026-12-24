@@ -179,7 +179,7 @@ would fail later, and leads them to a copy that works.
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
 - **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
-  Mysteries of the Sith and Need for Speed II SE. The rules
+  Mysteries of the Sith, Need for Speed II SE and StarCraft. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 
@@ -254,14 +254,15 @@ docs or reported from a real install. `reader` is empty for the platform's
 viewer, or says where the game shows the document itself. Tested by
 *game documents*.
 
-- A Windows Write one (`.wri`) opens as a web page made of it
-  ([winwrite.md](common/winwrite.md)).
+- A Windows Write one (`.wri`) or a Windows Help one (`.hlp`) opens as a
+  web page made of it ([winwrite.md](common/winwrite.md),
+  [winhelp.md](common/winhelp.md)).
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
-  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
+  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, StarCraft, Star Trek:
   Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
   games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).

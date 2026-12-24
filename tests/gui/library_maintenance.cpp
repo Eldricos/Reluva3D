@@ -531,6 +531,7 @@ void testDocuments(const fs::path &tmp) {
     };
     CHECK(opened("READ.WRI", write) == pages / "READ.html" && fs::file_size(pages / "READ.html") > 100);
     CHECK(opened("read.txt", write) == tmp / "read.txt" && opened("TEXT.WRI", "text") == tmp / "TEXT.WRI");
+    CHECK(opened("BAD.HLP", "not help").empty());
     CHECK(opened("CUT.WRI", write.substr(0, 400)).empty() && !fs::exists(pages / "CUT.html"));
 }
 

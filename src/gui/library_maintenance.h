@@ -99,8 +99,8 @@ Error openFolder(const std::filesystem::path &path);
 Error openFile(const std::filesystem::path &path);
 /**
  * The file to open to read a game's document: itself, or for a Windows
- * Write one, which few computers have a program for, a web page made of it
- * in the folder `pages`.
+ * Write one or a Windows Help file, which few computers have a program
+ * for, a web page made of it in the folder `pages`.
  */
 Error documentToOpen(const std::filesystem::path &document, const std::string &title,
                      const std::filesystem::path &pages, std::filesystem::path &out);

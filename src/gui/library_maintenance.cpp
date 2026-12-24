@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "gui/library_maintenance.h"
+#include "common/fs.h"
 #include "common/stream.h"
 #include "common/text.h"
 #include "common/winwrite.h"
@@ -467,14 +468,24 @@ Error openFile(const fs::path &path) {
 Error documentToOpen(const fs::path &document, const std::string &title, const fs::path &pages, fs::path &out) {
     out = document;
     std::vector<uint8_t> data;
-    if (!text::hasSuffixIgnoreCase(document.extension().string(), ".wri") || !readFile(document, data) ||
-        !winwrite::isWriteFile(data))
-        return Error::success();
-    winwrite::Document read;
-    if (Error err = winwrite::readDocument(data, read))
-        return err;
-    const std::string html = image::writeDocumentHtml(read, title);
+    std::string html;
     std::error_code ec;
+    const std::string ending = text::toLower(document.extension().string());
+    if (ending == ".hlp" && readFile(document, data)) {
+        std::vector<uint8_t> contents;
+        if (const auto beside = reluva::fs::findFile(document.parent_path(), document.stem().string() + ".cnt"))
+            readFile(*beside, contents);
+        if (Error err = image::writeHelpHtml(data, {reinterpret_cast<const char *>(contents.data()), contents.size()},
+                                             title, html))
+            return err;
+    } else if (ending == ".wri" && readFile(document, data) && winwrite::isWriteFile(data)) {
+        winwrite::Document read;
+        if (Error err = winwrite::readDocument(data, read))
+            return err;
+        html = image::writeDocumentHtml(read, title);
+    } else {
+        return Error::success();
+    }
     fs::create_directories(pages, ec);
     fs::path page = pages / document.stem();
     page += ".html";

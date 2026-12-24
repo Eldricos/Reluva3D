@@ -36,6 +36,13 @@ std::vector<std::string> boundWith(const Action &action, const std::string &toke
 bool actionsConflict(const Action &a, const Action &b);
 /** Decode alternatives separated by semicolons; an empty override is unbound. */
 std::vector<std::string> bindings(const std::string &value);
+/** A key and the modifiers held with it (keymod bits). */
+struct KeyChord {
+    uint32_t key = key::kUnknown;
+    uint16_t mods = 0;
+};
+/** The key a `key:` token names; key::kUnknown for any other token. */
+KeyChord keyChord(const std::string &token);
 /** Encode alternative input tokens for an INI value. */
 std::string encodeBindings(const std::vector<std::string> &values);
 /** Reject unknown or malformed input tokens before saving or using them. */
