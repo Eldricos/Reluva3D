@@ -1,0 +1,74 @@
+# Star Wars Battlefront: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- **The program is read only as it lies in its file.** It isn't unpacked,
+  patched or run past its copy protection, and no copy with the
+  protection removed is used.
+- **The code of the modding community's tools and libraries isn't read,**
+  whatever its licence.
+- See [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) for what may and may not
+  be used.
+
+## Sources
+
+- **The game's files:** the English 1.0 release's three CD images, and a
+  folder installed from them ([files.md](formats/files.md)).
+- **`Battlefront.exe`**, below.
+- **Published:** the engine's name, from the modding community's pages.
+
+### The program
+
+`Battlefront.exe` (5,128,192 bytes, linked 29 August 2004 by Visual C++
+.NET 2003's linker, 7.10; image base 0x400000) is wrapped by SecuROM
+*(inferred)*:
+
+| Section | Address | What |
+|---|---|---|
+| `.text` | 0x401000 | The game's code: 2.6 MB, readable |
+| `.rdata`, `.data` | 0x685000, 0x6d3000 | Its data, readable |
+| `.kmxjwk` | 0x1f25000 | The protection's, with the program's entry point (0x1fe3782); its first 384 KB is random-looking bytes |
+| `.ipff` | 0x1fef000 | The protection's |
+
+- **`.text` isn't encrypted.** Its entropy is ordinary code's, 6.1 to 6.7
+  bits a byte in nearly every 64 KB, and it disassembles from its first
+  function.
+- **SecuROM** is told by the two sections with random names, and by its
+  `CmdLineExt` shell library inside.
+- **Some calls go through the protection:** about 250 through a table in
+  `.ipff` (0x1ff8c08 on), and about 100 straight into the two sections.
+  The counts are of a scan for call and jump bytes, which may take a few
+  other bytes for them.
+- **It imports** Direct3D 9, DirectSound, DirectInput 8, Winsock and Bink,
+  and holds texts of Lua 4.0.1, zlib 1.1.4, the Independent JPEG Group's
+  library and GameSpy's.
+
+## Methods
+
+- **The files** were read with throwaway Python: every `.lvl` and `.bnk`
+  walked chunk by chunk, and the chunks inside those that hold others.
+- **The hashed names** were found by hashing likely words and comparing.
+  FNV-1a was tried as a common 32-bit hash; `global` and `name` matched
+  first, then the sound files' tags.
+- **The CDs' cabinets** were compared with the install by the names and
+  sizes in `data1.hdr`.
+
+## The tools
+
+`reluva-tool help zero` lists the engine's commands
+(`src/engines/zero/tools/`).
+
+| Command | What it does |
+|---|---|
+| `reluva-tool zero files <folder>` | lists every file, with its size |
+
+## Working files not included
+
+- The survey's scripts: what they did is above, and each page says what
+  was counted.

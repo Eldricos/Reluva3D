@@ -59,8 +59,8 @@ cabinets, on disc 1, byte for byte the installed one.
   Lua 4.0.1. The scripts call the program by name: 452 functions start
   with `ScriptCB_`, and the missions' have plain names (`AddUnitClass`,
   `SetReinforcementCount`).
-- **Textures** are in Direct3D's own formats: DXT1, DXT3, A8R8G8B8,
-  R5G6B5, A1R5G5B5, A4R4G4B4, L8 and A8L8 in the files looked at.
+- **Textures** are in nine of Direct3D's own formats
+  ([textures.md](formats/textures.md)).
 - **Shaders** are Direct3D 9 bytecode in `core.lvl`, by 26 kinds: normal,
   bump, specmap, detail, scroll, refraction, terrain, foliage, water,
   ocean, sky, particles, shield and others. The models use seven.
@@ -77,7 +77,7 @@ cabinets, on disc 1, byte for byte the installed one.
 ### The program and its copy protection
 
 `Battlefront.exe` is wrapped by SecuROM *(inferred)*: two sections with
-random names (`.kmxjwk`, `.ipff`), the entry point in the second, and
+random names (`.kmxjwk`, `.ipff`), the entry point in the first, and
 SecuROM's `CmdLineExt` library inside.
 
 - **The game's own code is readable as it is in the file.** `.text` has
@@ -122,14 +122,15 @@ SecuROM's `CmdLineExt` library inside.
 Each phase ends with something that runs, is tested, documented and
 committed. `nab1` is the map to begin with: it has the fewest models.
 
-1. **The engine's start** (next): the template (engine `zero`, "Zero"), in
+1. **The engine's start** (done): the template (engine `zero`, "Zero"), in
    the family layout with this game as `swbf`; the standard pages; the
-   rows in the READMEs' tables; the facts above on their own pages.
-2. **The container and the names:** the `ucfb` reader, the name hash, and
-   `reluva-tool zero` commands that list a file's chunks and check every
-   file. A table of property names, each with its source, and a command
-   that counts those still unnamed. Gate: every file read, every chunk
-   kind counted.
+   row in the main README's table; the files' facts on
+   [their own pages](README.md#this-folder).
+2. **The container and the names** (next): the `ucfb` reader, the name
+   hash, and `reluva-tool zero` commands that list a file's chunks and
+   check every file. A table of property names, each with its source, and
+   a command that counts those still unnamed. Gate: every file read, every
+   chunk kind counted.
 3. **Detection and import:** `kVariants` for the retail release; import
    from the three discs or their images; `missingParts` where files are
    absent; Verify Game Files. Gate: an import from the discs matches the

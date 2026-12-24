@@ -542,7 +542,7 @@ void testVerifyEmpty(const fs::path &tmp) {
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
     const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+                                           "nfs", "phoenixvr", "sith",    "unreal", "zero"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

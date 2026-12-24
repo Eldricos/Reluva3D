@@ -1,0 +1,3 @@
+# The record of zero.engine (tests/engines/zero/engine.cpp).
+# Written by `reluva-tests zero.engine --update`; review its diff before committing.
+detect.games: 0
