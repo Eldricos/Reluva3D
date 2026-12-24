@@ -71,6 +71,12 @@ None: where the original misbehaves, Reluva does the same.
 
 ## Not yet as the original
 
+### The thicket's picture
+
+When the goats eat the thicket, `eatthicket` runs `play brush01`: the
+thicket's animated picture (`2DAN`) played through. Reluva has no `play`
+yet, and goes on at once. The rest of the script runs as it should.
+
 ### Only one release checked
 
 Everything was worked out and checked on the English retail release on
