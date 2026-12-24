@@ -94,17 +94,20 @@ CD: the tests can't hold the game's files. Checked by hand.
    Arabian sunset, a pale blue, a deep blue; a sound plays with Space; the logo and the training
    video play on the Movies page.
 
-### In the launcher, still to check
+### In the launcher
 
-The launcher's checklist ([launcher-integration.md](../../../../launcher-integration.md#checking-by-hand))
-by hand, not done yet: the icon from `Game.exe` (its resources are in the
-clear, but whether they hold one hasn't been looked at); Verify Game
-Files on the install with a file taken away; Continue Game from a save;
-each of the park's actions in Game Controls from a key, a mouse button
-and a controller, and in the controller monitor's Live Action Preview;
-leaving the window and coming back in a park, its clock, sound and
-camera; screenshots, fullscreen and resizing; play statistics after a
-session.
+Checked on the install, through the launcher's own code but without its
+window: `Game.exe` holds a 32 × 32 icon, the same picture as `TP.ico`,
+the shortcut's; Verify Game Files finds the install whole in 0.2 s, and
+names a removed `Data/ui.wad` and a cut-short archive; Continue Game
+lists a park saved over a new one and opens it straight away, at its
+date and cash.
+
+Still to check by hand, in the launcher's window: each of the park's
+actions in Game Controls from a key, a mouse button and a controller,
+and in the controller monitor's Live Action Preview; leaving the window
+and coming back in a park, its clock, sound and camera; screenshots,
+fullscreen and resizing; play statistics after a session.
 
 ## Last checked
 
@@ -115,3 +118,7 @@ session.
 | November 2026 | US | Linux | The game-files test on the install and on the CD imported: 303 archives, 16,225 files read |
 | November 2026 | US | Linux | The game-files test's six steps on the install and on the CD imported: 10,344 pictures decoded |
 | November 2026 | US | Linux | The game-files test's eight steps on both: the logo decoded, the opening run (83 screens, 8.3 s) |
+| December 2026 | US | Linux | The game-files test's 21 steps on the install, after main was merged in |
+| December 2026 | US | Linux | `Game.exe`'s icon, by the launcher's code: 32 × 32, as `TP.ico`'s |
+| December 2026 | US | Linux | Verify Game Files: whole; with `Data/ui.wad` gone and an archive cut short, both named |
+| December 2026 | US | Linux | Continue Game from a park saved over a new one, run headless 20 s: opens the park, as saved |
