@@ -57,6 +57,7 @@ constexpr uint32_t kD3DErrInBegin = 0x88760302u;
 constexpr uint32_t kD3DErrNotInBegin = 0x88760303u;
 constexpr uint32_t kD3DErrViewportHasNoDevice = 0x88760306u;
 constexpr uint32_t kD3DErrNoCurrentViewport = 0x88760307u;
+constexpr uint32_t kDDErrCannotDetachSurface = 0x88760014u;
 constexpr uint32_t kDDErrInvalidPixelFormat = 0x88760091u;
 constexpr uint32_t kDDErrUnsupportedFormat = 0x887601feu;
 ///@}
@@ -283,6 +284,9 @@ public:
     // Surfaces attached to this one: a flipping chain's next buffer, its Z
     // buffer, the next smaller mip level.
     std::vector<std::shared_ptr<Surface>> attached;
+    // Made with the surface it's attached to (a back buffer, a mip level),
+    // so not to be detached.
+    bool madeAttached = false;
     // A flipping chain's front buffer lists the chain: itself, then its back
     // buffers in order.
     std::vector<Surface *> chain;
@@ -299,8 +303,9 @@ public:
     /** IDirect3DTexture's and IDirect3DTexture2's methods on the surface (d3d5.cpp). */
     std::optional<uint32_t> invokeTexture(const ComInterface &iface, int index, Cpu &c);
     ~Surface() override;
-    std::shared_ptr<ComObject> legacyDevice; // the Direct3D 1 device on it, once asked for
-    uint32_t textureHandle = 0;              // its D3DTEXTUREHANDLE, once asked for
+    // The Direct3D 1 device on it, while the program holds one (which holds this).
+    std::weak_ptr<ComObject> legacyDevice;
+    uint32_t textureHandle = 0; // its D3DTEXTUREHANDLE, once asked for
 
     /** What it is to Direct3D 8, if that made it: an IDirect3DSurface8 or IDirect3DTexture8 then, and no other. */
     std::shared_ptr<Resource8> resource;

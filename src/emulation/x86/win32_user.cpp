@@ -878,6 +878,7 @@ void Win32Process::addUserStandIns() {
         sendMessage(handle, kWmNcDestroy, 0, 0);
         _windows.erase(handle);
         _dialogs.erase(handle);
+        dropWindowSurface(handle);
         std::erase_if(*timers, [handle](const auto &entry) { return entry.first.first == handle; });
         if (_captureWindow == handle)
             _captureWindow = 0;

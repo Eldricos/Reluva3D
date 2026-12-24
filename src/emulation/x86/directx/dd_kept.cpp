@@ -78,9 +78,13 @@ Surface::~Surface() {
     if (dc) // its device context drew into it
         s->process.deleteDeviceContext(dc);
     std::erase(s->surfaces, this);
-    if (!s->closing) // the program is there to be told
+    if (!s->closing) { // the program is there to be told
         for (const auto &[guid, data] : privateData)
             dropPrivateData(data);
+        for (const auto &a : attached) // AddAttachedSurface's references
+            if (!a->madeAttached)
+                s->com.unreference(*a);
+    }
     if (!d.memory || !ownsMemory)
         return;
     s->process.memory().free(d.memory);

@@ -437,6 +437,16 @@ Win32Process::DeviceContext &Win32Process::deviceContext(uint32_t dc) {
     return d;
 }
 
+void Win32Process::dropWindowSurface(uint32_t window) {
+    const auto it = _windowSurfaces.find(window);
+    if (it == _windowSurfaces.end())
+        return;
+    _arena->free(it->second.block);
+    _windowSurfaces.erase(it);
+    if (const auto dc = _deviceContexts.find(kWindowDeviceContexts | (window & 0xffff)); dc != _deviceContexts.end())
+        dc->second.target = {};
+}
+
 void Win32Process::drawnOn(uint32_t dc) {
     if (!windowDrawn || dc <= kWindowDeviceContexts || dc > kWindowDeviceContexts + 0xffff)
         return;

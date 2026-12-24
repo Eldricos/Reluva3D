@@ -586,9 +586,17 @@ std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cp
     }
     if (m == "DeleteAttachedSurface") {
         auto *other = com.as<Surface>(c.arg(2));
-        attached.erase(
-            std::remove_if(attached.begin(), attached.end(), [&](const auto &a) { return !other || a.get() == other; }),
-            attached.end());
+        if (other && other->madeAttached)
+            return kDDErrCannotDetachSurface;
+        std::vector<std::shared_ptr<Surface>> gone;
+        std::erase_if(attached, [&](const auto &a) {
+            const bool goes = !a->madeAttached && (!other || a.get() == other);
+            if (goes)
+                gone.push_back(a);
+            return goes;
+        });
+        for (const auto &a : gone) // AddAttachedSurface's references
+            s->com.unreference(*a);
         return kDDOk;
     }
     if (m == "SetColorKey") {
@@ -1046,10 +1054,10 @@ uint32_t Surface::flip(Cpu &, const ComInterface &) {
         s->finishDraws();
     else if (s->latePending)
         s->presentFrameBefore();
-    const uint32_t first = chain[0]->d.memory;
-    for (size_t i = 0; i + 1 < chain.size(); ++i)
-        chain[i]->d.memory = chain[i + 1]->d.memory;
-    chain.back()->d.memory = first;
+    for (size_t i = 0; i + 1 < chain.size(); ++i) {
+        std::swap(chain[i]->d.memory, chain[i + 1]->d.memory);
+        std::swap(chain[i]->ownsMemory, chain[i + 1]->ownsMemory);
+    }
     for (Surface *b : chain)
         b->touched();
     if (late) {

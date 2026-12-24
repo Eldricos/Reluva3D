@@ -464,7 +464,8 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
     const bool palettized = (d.format.flags & kPfPaletteIndexed8) && iid != kIidHalDevice;
     if (!palettized && (!(d.format.flags & kPfRgb) || (d.format.bits != 16 && d.format.bits != 32)))
         return nullptr;
-    if (!legacyDevice) {
+    std::shared_ptr<ComObject> made = legacyDevice.lock();
+    if (!made) {
         auto l = std::make_shared<LegacyDevice>();
         l->s = s;
         l->kind = iid;
@@ -476,9 +477,10 @@ std::shared_ptr<ComObject> Surface::aggregate(const std::string &iid, const ComI
             return nullptr;
         l->refs = 0; // QueryInterface counts the program's
         legacyDevice = l;
+        made = l;
     }
     iface = &s->interfaces.device1;
-    return legacyDevice;
+    return made;
 }
 
 std::optional<uint32_t> Surface::invokeTexture(const ComInterface &iface, int index, Cpu &c) {

@@ -169,6 +169,7 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p
             auto back = s->makeSurface(width, height, format, backCaps);
             if (!back)
                 return kDDErrOutOfMemory;
+            back->madeAttached = true;
             previous->attached.push_back(back);
             surface->chain.push_back(back.get());
             previous = back.get();
@@ -194,6 +195,7 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p
             auto level = s->makeSurface(std::max(1, width >> l), std::max(1, height >> l), format, levelCaps);
             if (!level)
                 return kDDErrOutOfMemory;
+            level->madeAttached = true;
             previous->attached.push_back(level);
             previous = level.get();
         }

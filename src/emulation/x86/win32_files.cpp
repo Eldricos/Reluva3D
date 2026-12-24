@@ -1162,6 +1162,12 @@ void Win32Process::setCurrentFolder(const std::string &folder) {
         _currentFolder += '\\';
 }
 
+Win32Process::~Win32Process() {
+    for (const auto &[handle, f] : _files) // those the program left open
+        if (f.file)
+            std::fclose(f.file);
+}
+
 uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode) {
     const std::string full = fullPath(windowsPath);
     const bool writing = std::strpbrk(mode, "wa+") != nullptr;

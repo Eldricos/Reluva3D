@@ -63,8 +63,15 @@ void ComHost::release(ComObject *object) {
     std::sort(gone.begin(), gone.end());
     for (uint32_t p : gone) {
         _process.memory().free(p);
-        _pointers.erase(p); // last, as it may drop the object's last reference
+        // Last, and out of the map first: it may drop the object's last
+        // reference, and that object others'.
+        const auto last = _pointers.extract(p);
     }
+}
+
+void ComHost::unreference(ComObject &object) {
+    if (object.refs > 0 && --object.refs == 0)
+        release(&object);
 }
 
 uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {

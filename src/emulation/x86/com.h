@@ -90,6 +90,8 @@ public:
     }
     /** Lets go of an object: the last Release of it, or one made to be shown and dropped. */
     void release(ComObject *object);
+    /** Release, by another object that held a reference (a ++refs) to `object`. */
+    void unreference(ComObject &object);
     /** The object behind a pointer, shared; nullptr if it isn't a T. */
     template<class T>
     std::shared_ptr<T> shared(uint32_t pointer) const {
