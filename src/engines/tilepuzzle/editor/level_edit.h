@@ -15,6 +15,7 @@ struct Brush {
     bool isThing = false;
     Ground ground = Ground::kWall;
     Thing thing;
+    int linkColor = 0; // of linked ground
     /** Equal when they paint the same. */
     bool operator==(const Brush &) const = default;
 };
@@ -23,8 +24,7 @@ struct Brush {
 struct Clip {
     int width = 0;
     int height = 0;
-    std::vector<Ground> ground;
-    std::vector<Thing> things;
+    Level cells{kMinLevelSize, kMinLevelSize}; // of the clip's size at least: a level has a smallest one
 };
 
 /**
@@ -67,6 +67,8 @@ public:
     void fill(int x, int y, const Brush &brush);
     /** Turns the creature in a cell to face the next way. */
     void turn(int x, int y);
+    /** Writes a sign's own message. */
+    void setMessage(int x, int y, const std::string &message);
     /** The cells of a rectangle, and putting them down with the top left at a cell. */
     ///@{
     Clip copy(Point from, Point to) const;

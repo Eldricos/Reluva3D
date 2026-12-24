@@ -14,37 +14,48 @@ Text, in UTF-8. Empty lines and lines that start with `//` are skipped, but
 not inside the two grids. The editor doesn't keep those lines when it saves.
 
 ```text
-tilepuzzle level 1
+tilepuzzle level 2
 title: A Small Room
 hint: Mind the spider.
 gems: all
 time: 0
-size: 8 4
+size: 8 5
 ground:
 ########
 #...?.X#
-#......#
 ########
+#.s..|.#
+########
+colors:
+........
+........
+........
+..b..b..
+........
 things:
 ........
 .@..*...
 ........
 ........
-spider 5 2 left
+........
+spider 1 3 right
+sign 4 1 Hurry, before it gets out!
 solution: R50
 ```
 
 | Line | What |
 |---|---|
-| `tilepuzzle level 1` | Has to be the first line |
+| `tilepuzzle level 2` | Has to be the first line |
 | `title:` | Shown as the level starts, and in the list |
-| `hint:` | What the level's signs say |
+| `hint:` | What the level's signs say, but for those with a message of their own |
 | `gems:` | How many gems open the exit, or `all` |
 | `time:` | The time limit in seconds; 0 for none |
 | `size:` | The width and height in cells, 3 to 128 each; before the grids |
 | `ground:` | The next lines, one for each row, are the ground |
+| `colors:` | The next lines are the link colours, after the ground; may be left out |
 | `things:` | The next lines are what lies on it |
-| `spider 5 2 left` | A creature: its kind, column, row (from 0), and the way it faces |
+| `spider 1 3 right` | A creature: its kind, column, row (from 0), and the way it faces |
+| `sign 4 1 Hurry...` | What the sign in that column and row says, to the end of the line |
 | `solution:` | The recorded moves; long ones go on in more such lines |
 
 ### The ground's codes
@@ -60,6 +71,13 @@ solution: R50
 | `~` | Water | `?` | Sign |
 | `o` | Stepping stone | `X` | Exit |
 | `,` | Sand | `=` | Ice |
+
+### The link colours
+
+Gates, switches and plates have a [link colour](../systems/rules.md#link-colours).
+The `colors:` grid has its first letter in their cells: `r` red, `b` blue, `g`
+green, `y` yellow, `p` purple or `c` cyan. Every other cell has a `.`; so may
+a linked one, which is then red. A level with nothing linked has no such grid.
 
 ### The things' codes
 
@@ -80,6 +98,13 @@ then `up`, `right`, `down` or `left`. A snake faces only left or right.
 What the player holds, and for how many [ticks](../systems/rules.md#time):
 `R50U10W30` is right for 50 ticks, up for 10, then nothing for 30. The
 letters are `U`, `R`, `D`, `L` and `W` (wait).
+
+### Version 1
+
+Files that start with `tilepuzzle level 1` have no `colors:` grid and no
+`sign` lines. They are read all the same: everything linked is red, so that
+one switch works every gate, and every sign says the hint, as they did. The
+editor saves them as version 2.
 
 ## Behaviour
 

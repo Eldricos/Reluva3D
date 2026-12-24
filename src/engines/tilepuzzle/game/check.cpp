@@ -43,6 +43,9 @@ std::vector<bool> reachable(const Level &level) {
 std::vector<Problem> checkLevel(const Level &level) {
     std::vector<Problem> problems;
     std::array<int, size_t(Ground::kCount)> grounds{};
+    std::array<bool, kLinkColors> gates{};
+    std::array<bool, kLinkColors> controls{};
+    bool silent = false; // a sign with nothing to say
     const std::vector<bool> reach = reachable(level);
     int gemsInReach = 0;
     int gemsOut = 0;
@@ -54,6 +57,11 @@ std::vector<Problem> checkLevel(const Level &level) {
             const ThingKind kind = level.thing(x, y).kind;
             const bool in = reach[size_t(y) * size_t(level.width()) + size_t(x)];
             ++grounds[size_t(g)];
+            if (g == Ground::kGateShut || g == Ground::kGateOpen)
+                gates[size_t(level.linkColor(x, y))] = true;
+            else if (g == Ground::kSwitch || g == Ground::kPlate)
+                controls[size_t(level.linkColor(x, y))] = true;
+            silent |= g == Ground::kSign && level.signText(x, y).empty();
             exitInReach |= in && g == Ground::kExit;
             if (kind == ThingKind::kGem)
                 ++(in ? gemsInReach : gemsOut);
@@ -87,14 +95,15 @@ std::vector<Problem> checkLevel(const Level &level) {
         else if (keys > 0 && !has(door))
             problems.push_back({std::string(info(key).name) + ": there's no door for it."});
     }
-    const bool gates = has(Ground::kGateShut) || has(Ground::kGateOpen);
-    const bool controls = has(Ground::kSwitch) || has(Ground::kPlate);
-    if (gates && !controls)
-        problems.push_back({"There are gates, but no switch or plate."});
-    if (controls && !gates)
-        problems.push_back({"There's a switch or a plate, but no gate."});
-    if (has(Ground::kSign) && level.hint.empty())
-        problems.push_back({"There's a sign, but the level has no hint."});
+    for (size_t c = 0; c < size_t(kLinkColors); ++c) {
+        const std::string color = kLinkNames[c];
+        if (gates[c] && !controls[c])
+            problems.push_back({color + " gate: no switch or plate has its colour."});
+        else if (controls[c] && !gates[c])
+            problems.push_back({color + " switch or plate: no gate has its colour."});
+    }
+    if (silent)
+        problems.push_back({"A sign has no message, and the level has no hint."});
     if (!has(Ground::kSign) && !level.hint.empty())
         problems.push_back({"The level has a hint, but no sign to read it on."});
     std::stable_sort(problems.begin(), problems.end(),

@@ -25,11 +25,14 @@ its ground.
 | I | Pick up the tile under the mouse |
 | C, V | Copy a piece of the level; paste it |
 | T | Turn the creature being painted |
+| 1 to 6 | The [link colour](rules.md#link-colours) of gates, switches and plates |
 | G | Show the grid |
 | Ctrl+Z, Ctrl+Y | Undo, redo |
 | Ctrl+arrows | Move the whole level by a cell; what leaves one side comes in at the other |
 
 - Painting a creature on the same kind of creature turns it.
+- Pointing at a gate, a switch or a plate frames everything of its colour.
+- A click with the sign tile, on floor or on a sign, asks what the sign says.
 - A level has one player: painting another moves it.
 - A wall clears what was in its cell, and a thing put on a wall clears the
   wall.
@@ -59,8 +62,8 @@ After each change the level is looked over, and its solution is played again:
 - no player, or no exit;
 - the exit, or gems it needs, walled off from the player;
 - doors without a key, keys without a door;
-- gates without a switch or plate, and the other way round;
-- a sign without a hint, and the other way round;
+- gates without a switch or plate of their colour, and the other way round;
+- a sign with nothing to say, and a hint without a sign;
 - things inside a wall.
 
 Those in red make the level impossible: the first two. The rest may

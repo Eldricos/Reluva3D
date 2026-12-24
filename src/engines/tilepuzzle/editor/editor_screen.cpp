@@ -32,7 +32,8 @@ constexpr int kGroundsTop = kBarHeight + 14;
 constexpr int kGroundRows = (int(Ground::kCount) + kPaletteColumns - 1) / kPaletteColumns;
 constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 14;
 constexpr int kThingRows = (int(ThingKind::kCount) + kPaletteColumns - 1) / kPaletteColumns;
-constexpr int kToolsTop = kThingsTop + kThingRows * kCell + 5;
+constexpr int kColorsTop = kThingsTop + kThingRows * kCell + 4;
+constexpr int kToolsTop = kColorsTop + 19;
 constexpr int kToolColumns = 4;
 constexpr int kHelpTop = kToolsTop + 2 * 15 + 4;
 constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's room: a pixel for each cell at most
@@ -53,6 +54,11 @@ Rect paletteCell(int top, int i) {
     const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
     const int y = top + i / kPaletteColumns * kCell;
     return {x, y, x + kCell, y + kCell};
+}
+
+Rect colorArea(int i) {
+    const int x = kPanelLeft + 8 + i * 21;
+    return {x, kColorsTop, x + 20, kColorsTop + 14};
 }
 
 Rect toolArea(int i) {
@@ -248,6 +254,7 @@ private:
     void pressMap(Context &ctx, const Event &ev) {
         const Point c = cellAt(_mouse);
         _from = _last = c;
+        _dragged = false;
         if (ev.button == MouseButton::kMiddle) {
             _stroke = Stroke::kPan;
             _grab = {_mouse.x + _scroll.x, _mouse.y + _scroll.y};
@@ -290,10 +297,15 @@ private:
     void pressPanel() {
         for (int i = 0; i < int(Ground::kCount); ++i)
             if (paletteCell(kGroundsTop, i).contains(_mouse))
-                return setBrush({false, Ground(i), {}});
+                return setBrush({false, Ground(i), {}, _brush.linkColor});
         for (int i = 0; i < int(ThingKind::kCount); ++i)
             if (paletteCell(kThingsTop, i).contains(_mouse))
                 return setBrush({true, {}, defaultThing(ThingKind(i))});
+        for (int i = 0; i < kLinkColors; ++i)
+            if (colorArea(i).contains(_mouse)) {
+                _brush.linkColor = i;
+                return;
+            }
         for (int i = 0; i < int(Tool::kCount); ++i)
             if (toolArea(i).contains(_mouse))
                 return setTool(Tool(i));
@@ -318,6 +330,7 @@ private:
         case Stroke::kPaint:
             if (c == _last)
                 break;
+            _dragged = true;
             if (_stroke == Stroke::kErase || _tool == Tool::kDraw) {
                 _edit.line(_last, c, _stroke == Stroke::kErase ? _eraser : _brush);
             } else {
@@ -344,6 +357,10 @@ private:
         if (done == Stroke::kPaint || done == Stroke::kErase) {
             _edit.commit();
             keep(ctx);
+            // A click with the sign, on a new one or one that's there: what does it say?
+            if (done == Stroke::kPaint && _tool == Tool::kDraw && !_brush.isThing && _brush.ground == Ground::kSign &&
+                _from == _last && !_dragged)
+                ctx.push(signForm(_from));
         } else if (done == Stroke::kSelect) {
             _clip = _edit.copy(_from, _last);
             _tool = Tool::kPaste;
@@ -354,8 +371,11 @@ private:
 
     // Tools
 
+    // The link colour stays as it was, unless the brush has one of its own.
     void setBrush(const Brush &brush) {
+        const int color = !brush.isThing && isLinked(brush.ground) ? brush.linkColor : _brush.linkColor;
         _brush = brush;
+        _brush.linkColor = color;
         if (_tool == Tool::kPick || _tool == Tool::kCopy || _tool == Tool::kPaste)
             _tool = Tool::kDraw;
     }
@@ -368,7 +388,8 @@ private:
 
     void pickUp(Point c) {
         const Thing t = level().thing(c.x, c.y);
-        setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t} : Brush{false, level().ground(c.x, c.y), {}});
+        setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t}
+                                            : Brush{false, level().ground(c.x, c.y), {}, level().linkColor(c.x, c.y)});
     }
 
     // Keys and buttons
@@ -425,6 +446,8 @@ private:
             _brush.thing = turnedThing(_brush.thing);
             return;
         default:
+            if (ev.key >= '1' && ev.key < uint32_t('1' + kLinkColors))
+                _brush.linkColor = int(ev.key - '1');
             for (size_t i = 0; i < std::size(kTools); ++i)
                 if (kTools[i].key == ev.key)
                     setTool(Tool(i));
@@ -504,11 +527,20 @@ private:
         ctx.push(makeTestScreen(played, [this](const std::string &solution) { _solution = solution; }));
     }
 
+    std::unique_ptr<Screen> signForm(Point at) {
+        std::vector<Field> fields = {
+            {"This sign says", level().message(at.x, at.y), "Empty: the level's hint, which F2 has."}};
+        return makeForm("Sign", std::move(fields), [this, at](Context &c, const std::vector<Field> &f) -> std::string {
+            change(c, [&](LevelEdit &edit) { edit.setMessage(at.x, at.y, f[0].text); });
+            return {};
+        });
+    }
+
     std::unique_ptr<Screen> setupForm(const Context &ctx) {
         const Level &l = level();
         std::vector<Field> fields = {
             {"Level's title", l.title, "Shown as the level starts."},
-            {"Hint", l.hint, "What a sign in the level says."},
+            {"Hint", l.hint, "What the level's signs say, but for those with a message of their own."},
             {"Gems to open", l.gemsNeeded < 0 ? "" : std::to_string(l.gemsNeeded),
              "How many gems open the exit. Empty: every one in the level.", true},
             {"Time limit", l.timeLimit == 0 ? "" : std::to_string(l.timeLimit), "In seconds. Empty: none.", true},
@@ -555,6 +587,8 @@ private:
             return;
         // What a click would touch.
         Point a = cellAt(_mouse);
+        if (level().inside(a.x, a.y) && isLinked(level().ground(a.x, a.y)))
+            drawLinks(out, level().linkColor(a.x, a.y));
         Point b = a;
         if (_stroke == Stroke::kSelect)
             a = _from;
@@ -565,6 +599,18 @@ private:
                      (std::max(a.y, b.y) + 1) * kTileSize + v.origin.y);
         draw::frameRect(out, r.left - 1, r.top - 1, r.width() + 2, r.height() + 2, ega::kBlack);
         draw::frameRect(out, r.left, r.top, r.width(), r.height(), ega::kWhite);
+    }
+
+    // Frames everything of a link colour that's in view.
+    void drawLinks(Surface &out, int color) const {
+        const Point origin = view().origin;
+        for (int y = 0; y < level().height(); ++y)
+            for (int x = 0; x < level().width(); ++x) {
+                const Rect r(origin.x + x * kTileSize, origin.y + y * kTileSize, origin.x + (x + 1) * kTileSize,
+                             origin.y + (y + 1) * kTileSize);
+                if (isLinked(level().ground(x, y)) && level().linkColor(x, y) == color && kMap.contains(r.left, r.top))
+                    draw::frameRect(out, r.left, r.top, r.width(), r.height(), linkBright(color));
+            }
     }
 
     // Pixels to a cell on the small map: as many as fit.
@@ -593,7 +639,10 @@ private:
         for (int i = 0; i < int(Ground::kCount); ++i) {
             const Rect r = paletteCell(kGroundsTop, i);
             cell(r, !_brush.isThing && _brush.ground == Ground(i));
-            ctx.art.draw(out, Art::groundTile(Ground(i)), r.left + 1, r.top + 1);
+            if (isLinked(Ground(i)))
+                ctx.art.drawLinked(out, Art::groundTile(Ground(i)), _brush.linkColor, r.left + 1, r.top + 1);
+            else
+                ctx.art.draw(out, Art::groundTile(Ground(i)), r.left + 1, r.top + 1);
             if (r.contains(_mouse))
                 about = &info(Ground(i));
         }
@@ -608,6 +657,13 @@ private:
                              r.top + 1);
             if (r.contains(_mouse))
                 about = &info(ThingKind(i));
+        }
+        for (int i = 0; i < kLinkColors; ++i) {
+            const Rect r = colorArea(i);
+            const bool chosen = _brush.linkColor == i;
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kWhite : ega::kBlack);
+            draw::fillRect(out, r.left + 2, r.top + 2, r.width() - 4, r.height() - 4, linkDark(i));
+            text::draw(out, r.left + 7, r.top + 3, std::to_string(i + 1), chosen ? ega::kWhite : linkBright(i));
         }
         for (int i = 0; i < int(Tool::kCount); ++i) {
             const Rect r = toolArea(i);
@@ -658,7 +714,11 @@ private:
         if (overCell()) {
             const Point c = cellAt(_mouse);
             const Thing t = level().thing(c.x, c.y);
-            where = std::to_string(c.x) + "," + std::to_string(c.y) + " " + info(level().ground(c.x, c.y)).name;
+            const Ground g = level().ground(c.x, c.y);
+            where = std::to_string(c.x) + "," + std::to_string(c.y) + " ";
+            if (isLinked(g))
+                where += std::string(kLinkNames[size_t(level().linkColor(c.x, c.y))]) + " ";
+            where += info(g).name;
             if (t.kind != ThingKind::kNone)
                 where += std::string(", ") + info(t.kind).name;
         }
@@ -666,6 +726,11 @@ private:
         const int room = out.w - 20 - text::width(where);
         std::string text = _message;
         uint8_t color = ega::kBlue;
+        if (text.empty() && overCell()) {
+            const Point c = cellAt(_mouse);
+            if (level().ground(c.x, c.y) == Ground::kSign)
+                text = "The sign says: " + level().signText(c.x, c.y);
+        }
         if (text.empty() && !_problems.empty()) {
             text = _problems.front().text;
             if (_problems.size() > 1)
@@ -697,7 +762,8 @@ private:
     Point _mouse{-1, -1};
     Point _from; // the cell a stroke started in, and the last it came to
     Point _last;
-    Point _grab; // the point of the level under the mouse, while the view is dragged
+    bool _dragged = false; // since the stroke started
+    Point _grab;           // the point of the level under the mouse, while the view is dragged
     Point _scroll;
     bool _grid = false;
 };

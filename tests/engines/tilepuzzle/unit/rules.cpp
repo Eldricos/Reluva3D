@@ -154,6 +154,22 @@ void testGates() {
     CHECK(atStart.happened() == 0);
 }
 
+void testLinkColors() {
+    Level level = levelOf({"########", "#@sOp.|#", "#....||#", "########"});
+    level.setGround(2, 1, Ground::kSwitch, 1);
+    level.setGround(4, 1, Ground::kPlate, 5);
+    level.setGround(6, 1, Ground::kGateShut, 1);
+    level.setGround(5, 2, Ground::kGateShut, 5);
+    World world(level); // the gate at (6, 2) is red, and nothing works it
+    CHECK(world.linkColor(2, 1) == 1 && world.linkColor(1, 1) == 0);
+    walk(world, kRight);
+    CHECK(world.gateOpen(6, 1) && !world.gateOpen(5, 2) && !world.gateOpen(6, 2));
+    walk(world, kRight);
+    CHECK(world.gateOpen(6, 1) && world.gateOpen(5, 2) && !world.gateOpen(6, 2));
+    walk(world, kLeft);
+    CHECK(!world.gateOpen(6, 1) && world.gateOpen(5, 2) && !world.gateOpen(6, 2));
+}
+
 void testSign() {
     World world(levelOf({"#####", "#@O?#", "#.?.#", "#####"}));
     walk(world, kRight);
@@ -278,6 +294,7 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"ice", [](const auto &) { testIce(); }},
                                             {"rollers", [](const auto &) { testRollers(); }},
                                             {"gates", [](const auto &) { testGates(); }},
+                                            {"link colours", [](const auto &) { testLinkColors(); }},
                                             {"sign", [](const auto &) { testSign(); }},
                                             {"time limit", [](const auto &) { testTimeLimit(); }},
                                             {"creatures", [](const auto &) { testCreatures(); }},

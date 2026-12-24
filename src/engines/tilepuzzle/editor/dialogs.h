@@ -12,10 +12,10 @@
 
 namespace reluva::tilepuzzle {
 
-/** The size of the editor's screens, in pixels: twice the game's each way, to see more of a level. */
+/** The size of the editor's screens, in pixels: more than the game's, to see more of a level. */
 ///@{
 constexpr int kEditorWidth = 640;
-constexpr int kEditorHeight = 400;
+constexpr int kEditorHeight = 480;
 ///@}
 
 /** A line of a form: its name, what's typed in it, and what it's for. */

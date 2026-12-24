@@ -108,7 +108,11 @@ public:
     ThingKind item(int x, int y) const { return _items[index(x, y)]; }
     ///@}
     /** Whether the gate in that cell is open now. */
-    bool gateOpen(int x, int y) const { return (ground(x, y) == Ground::kGateOpen) != _swapped; }
+    bool gateOpen(int x, int y) const {
+        return (ground(x, y) == Ground::kGateOpen) != ((_swapped >> linkColor(x, y) & 1) != 0);
+    }
+    /** The link colour of a cell's ground (Level::linkColor). */
+    int linkColor(int x, int y) const { return _colors[index(x, y)]; }
     /** Whether something rests on that cell, holding a plate down. */
     bool pressed(int x, int y) const;
     /** Whether the player has the gems the exit asks for. */
@@ -150,12 +154,15 @@ private:
     void moveCreature(Mover &creature);
     void watch(Mover &snake);
     void moveVenom();
+    // Something has stepped on a switch.
+    void toggle(size_t cell) { _toggled ^= uint8_t(1 << _colors[cell]); }
     void updateGates();
     void die(Death death);
 
     int _width;
     int _height;
     std::vector<Ground> _ground;
+    std::vector<uint8_t> _colors;
     std::vector<ThingKind> _items;
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
@@ -166,8 +173,8 @@ private:
     int _gemsLeft = 0;
     int _limit = 0;
     int _ticks = 0;
-    bool _toggled = false; // by the switches
-    bool _swapped = false; // by the switches and the plates together
+    uint8_t _toggled = 0; // by the switches, a bit for each link colour
+    uint8_t _swapped = 0; // by the switches and the plates together
     Status _status = Status::kPlaying;
     Death _death = Death::kNone;
     uint32_t _happened = 0;

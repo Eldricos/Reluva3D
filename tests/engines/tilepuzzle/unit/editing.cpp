@@ -138,13 +138,39 @@ void testCopyAndShift() {
     CHECK(other.level().thing(5, 4) == defaultThing(ThingKind::kSpider));
     other.paste(8, 8, clip); // half of it outside
     CHECK(other.level().count(ThingKind::kPlayer) == 1 && other.level().thing(8, 8).kind == ThingKind::kPlayer);
-    CHECK(edit.copy({-3, -3}, {-1, -1}).ground.empty());
+    CHECK(edit.copy({-3, -3}, {-1, -1}).width == 0);
 
     edit.shift(Direction::kRight);
     CHECK(edit.level().thing(2, 1).kind == ThingKind::kPlayer);
     for (int i = 0; i < 4; ++i)
         edit.shift(Direction::kRight);
     CHECK(edit.level() == level);
+}
+
+// What a cell has besides its ground goes with it.
+void testLinksAndSigns() {
+    LevelEdit edit(Level(8, 6));
+    edit.paint(2, 2, {false, Ground::kGateShut, {}, 4});
+    edit.paint(3, 2, {false, Ground::kGateShut, {}, 1});
+    edit.paint(4, 2, {false, Ground::kSign, {}});
+    edit.setMessage(4, 2, "This way");
+    edit.setMessage(-1, 2, "Nowhere");
+    edit.paint(4, 2, {false, Ground::kSign, {}});
+    CHECK(edit.level().message(4, 2) == "This way");
+    const auto there = [](const Level &level, int x, int y) {
+        return level.linkColor(x, y) == 4 && level.linkColor(x + 1, y) == 1 && level.message(x + 2, y) == "This way";
+    };
+    CHECK(there(edit.level(), 2, 2));
+    const Clip clip = edit.copy({2, 2}, {4, 2});
+    edit.paste(1, 4, clip);
+    CHECK(there(edit.level(), 1, 4) && there(edit.level(), 2, 2));
+    edit.shift(Direction::kUp);
+    CHECK(there(edit.level(), 1, 3) && there(edit.level(), 2, 1));
+    edit.resize(20, 20);
+    CHECK(there(edit.level(), 1, 3) && there(edit.level(), 2, 1));
+    // Filling stops where the colour changes.
+    edit.fill(2, 1, {false, Ground::kGateOpen, {}, 0});
+    CHECK(edit.level().ground(2, 1) == Ground::kGateOpen && edit.level().ground(3, 1) == Ground::kGateShut);
 }
 
 bool finds(const Level &level, const std::string &text, bool fatal) {
@@ -165,9 +191,16 @@ void testChecks() {
     CHECK(finds(some, "Some gems are walled off", false));
     CHECK(finds(levelOf({"#####", "#@rX#", "#####"}), "Red Door: there's no key", false));
     CHECK(finds(levelOf({"#####", "#@BX#", "#####"}), "Blue Key: there's no door", false));
-    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "no switch or plate", false));
-    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "no gate", false));
-    CHECK(finds(levelOf({"#####", "#@?X#", "#####"}), "no hint", false));
+    CHECK(finds(levelOf({"#####", "#@|X#", "#####"}), "Red gate: no switch or plate", false));
+    CHECK(finds(levelOf({"#####", "#@sX#", "#####"}), "Red switch or plate: no gate", false));
+    Level colors = levelOf({"######", "#@s|X#", "######"});
+    CHECK(checkLevel(colors).empty());
+    colors.setGround(3, 1, Ground::kGateShut, 1);
+    CHECK(finds(colors, "Blue gate", false) && finds(colors, "Red switch", false));
+    Level sign = levelOf({"#####", "#@?X#", "#####"});
+    CHECK(finds(sign, "no hint", false));
+    sign.setMessage(2, 1, "Go on");
+    CHECK(checkLevel(sign).empty());
     Level buried = levelOf({"#####", "#@.X#", "#####"});
     buried.setThing(0, 0, defaultThing(ThingKind::kGem));
     buried.gemsNeeded = 0;
@@ -186,5 +219,6 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.editing",
                                             {"undo", [](const auto &) { testUndo(); }},
                                             {"resize", [](const auto &) { testResize(); }},
                                             {"copy and shift", [](const auto &) { testCopyAndShift(); }},
+                                            {"links and signs", [](const auto &) { testLinksAndSigns(); }},
                                             {"checks", [](const auto &) { testChecks(); }},
                                         });

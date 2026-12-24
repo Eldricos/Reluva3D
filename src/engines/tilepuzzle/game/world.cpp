@@ -19,14 +19,16 @@ uint64_t mixed(uint64_t h, uint64_t v) {
 } // namespace
 
 World::World(const Level &level)
-    : _width(level.width()), _height(level.height()), _ground(size_t(_width) * size_t(_height)), _items(_ground.size()),
-      _occupants(_ground.size()), _gemsLeft(level.gemsToOpen()), _limit(level.timeLimit * kTicksPerSecond) {
+    : _width(level.width()), _height(level.height()), _ground(size_t(_width) * size_t(_height)),
+      _colors(_ground.size()), _items(_ground.size()), _occupants(_ground.size()), _gemsLeft(level.gemsToOpen()),
+      _limit(level.timeLimit * kTicksPerSecond) {
     _player.kind = ThingKind::kPlayer;
     _player.facing = Direction::kDown;
     for (int y = 0; y < _height; ++y)
         for (int x = 0; x < _width; ++x) {
             const size_t i = index(x, y);
             _ground[i] = level.ground(x, y);
+            _colors[i] = uint8_t(level.linkColor(x, y));
             if (_ground[i] == Ground::kPlate)
                 _plates.push_back(i);
             const Thing t = level.thing(x, y);
@@ -232,7 +234,7 @@ void World::playerArrives() {
         _happened |= happening::kSplash;
         die(Death::kDrowned);
     } else if (_ground[i] == Ground::kSwitch) {
-        _toggled = !_toggled;
+        toggle(i);
     } else if (_ground[i] == Ground::kExit) {
         _status = Status::kWon;
         _happened |= happening::kWon;
@@ -259,7 +261,7 @@ void World::moveBoulder(Mover &boulder) {
         boulder.gone = true;
         _happened |= happening::kSplash;
     } else if (_ground[i] == Ground::kSwitch) {
-        _toggled = !_toggled;
+        toggle(i);
     }
     if (_ground[i] != Ground::kIce)
         boulder.facing = Direction::kNone;
@@ -295,7 +297,7 @@ void World::moveCreature(Mover &creature) {
             die(Death::kCaught);
     }
     if (--creature.left == 0 && ground(creature.x, creature.y) == Ground::kSwitch)
-        _toggled = !_toggled;
+        toggle(index(creature.x, creature.y));
 }
 
 void World::watch(Mover &snake) {
@@ -338,12 +340,14 @@ void World::moveVenom() {
 }
 
 void World::updateGates() {
-    const bool held = std::any_of(_plates.begin(), _plates.end(), [this](size_t i) {
-        return pressed(int(i % size_t(_width)), int(i / size_t(_width)));
-    });
-    if (_swapped == (_toggled != held))
+    uint8_t held = 0;
+    for (const size_t i : _plates)
+        if (pressed(int(i % size_t(_width)), int(i / size_t(_width))))
+            held |= uint8_t(1 << _colors[i]);
+    const uint8_t swapped = _toggled ^ held;
+    if (_swapped == swapped)
         return;
-    _swapped = !_swapped;
+    _swapped = swapped;
     _happened |= happening::kGates;
 }
 
@@ -367,7 +371,7 @@ uint64_t World::hash() const {
     h = mixed(h, one(_player, ground(_player.x, _player.y) == Ground::kIce));
     for (int k : _keys)
         h = mixed(h, uint64_t(k));
-    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 1 | uint64_t(_toggled));
+    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 8 | uint64_t(_toggled));
 }
 
 } // namespace reluva::tilepuzzle

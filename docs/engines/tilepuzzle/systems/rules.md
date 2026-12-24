@@ -48,11 +48,20 @@ level's top left to its bottom right, then venom, then the gates.
   any way that's free.
 - **Rollers** carry the player even against what's held. If their end is
   blocked, the player can walk off to a side.
-- **A switch** swaps every gate, open ones shut and shut ones open, each time
-  the player, a boulder or a creature steps on it.
-- **A plate** swaps every gate for as long as something rests on it. Two held
-  plates are the same as one.
+- **A sign** shows its own message, or the level's hint if it has none.
 - **A gate** that shuts on something in it does it no harm: it can leave.
+
+### Link colours
+
+Gates, switches and plates each have one of six colours: red, blue, green,
+yellow, purple or cyan. They work only what has the same colour.
+
+- **A switch** swaps the gates of its colour, open ones shut and shut ones
+  open, each time the player, a boulder or a creature steps on it.
+- **A plate** swaps them for as long as something rests on it. Two held plates
+  of a colour are the same as one.
+
+Keys and doors have colours of their own, which link nothing.
 
 ### Things
 

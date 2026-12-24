@@ -30,6 +30,13 @@ bool second(int clock, int ticks) {
     return clock / ticks % 2 != 0;
 }
 
+void drawGroundTile(Surface &out, const Art &art, Ground ground, Tile tile, int linkColor, int px, int py) {
+    if (isLinked(ground))
+        art.drawLinked(out, tile, linkColor, px, py);
+    else
+        art.draw(out, tile, px, py);
+}
+
 void drawGround(Surface &out, const Art &art, const World &world, int x, int y, int px, int py, int clock) {
     const Ground g = world.ground(x, y);
     if (const Direction way = rollerDirection(g); way != Direction::kNone) {
@@ -47,7 +54,7 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = Tile::kPlateDown;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
-    art.draw(out, tile, px, py);
+    drawGroundTile(out, art, g, tile, world.linkColor(x, y), px, py);
 }
 
 Tile playerTile(const World &world) {
@@ -113,7 +120,8 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
 
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {
     eachCell(view, level.width(), level.height(), [&](int x, int y, int px, int py) {
-        art.draw(out, Art::groundTile(level.ground(x, y)), px, py);
+        const Ground g = level.ground(x, y);
+        drawGroundTile(out, art, g, Art::groundTile(g), level.linkColor(x, y), px, py);
         if (const Thing t = level.thing(x, y); t.kind != ThingKind::kNone)
             art.draw(out, Art::thingTile(t), px, py);
     });

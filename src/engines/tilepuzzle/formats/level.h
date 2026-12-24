@@ -6,6 +6,8 @@
 #include "common/types.h"
 #include "engines/tilepuzzle/game/tiles.h"
 
+#include <cstdint>
+#include <map>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -40,10 +42,20 @@ public:
     /** A cell's two layers; the cell has to be inside. */
     ///@{
     Ground ground(int x, int y) const { return _ground[index(x, y)]; }
-    void setGround(int x, int y, Ground ground) { _ground[index(x, y)] = ground; }
+    void setGround(int x, int y, Ground ground, int linkColor = 0);
     Thing thing(int x, int y) const { return _things[index(x, y)]; }
     void setThing(int x, int y, Thing thing) { _things[index(x, y)] = thing; }
     ///@}
+    /** The link colour (0 to kLinkColors - 1) of a cell's ground; 0 if it isn't a linked one. */
+    int linkColor(int x, int y) const { return _colors[index(x, y)]; }
+    /** A sign's own message, empty if it has none; and what it says, which is then the hint. */
+    ///@{
+    std::string message(int x, int y) const;
+    void setMessage(int x, int y, const std::string &message);
+    std::string signText(int x, int y) const;
+    ///@}
+    /** Copies a cell of a level (this one, too) to a cell of this one, all that's in it. */
+    void copyCell(int x, int y, const Level &from, int fromX, int fromY);
     /** The same cells moved by (dx, dy) onto a level of another size, with floor where there were none. */
     void rearrange(int newWidth, int newHeight, int dx, int dy);
     /** How many of a thing it has. */
@@ -54,7 +66,7 @@ public:
     bool operator==(const Level &) const = default;
 
     std::string title = "Untitled";
-    std::string hint;     // what a sign says
+    std::string hint;     // what a sign without a message of its own says
     int gemsNeeded = -1;  // -1: all of them
     int timeLimit = 0;    // seconds; 0 for none
     std::string solution; // the moves that beat it (game/solution.h), empty if nobody has
@@ -65,7 +77,9 @@ private:
     int _width;
     int _height;
     std::vector<Ground> _ground;
+    std::vector<uint8_t> _colors; // 0 but for linked ground, so that levels that look the same are equal
     std::vector<Thing> _things;
+    std::map<size_t, std::string> _messages; // by cell, signs only
 };
 
 /** Reads a level file's text; an error gives the line it's on. */

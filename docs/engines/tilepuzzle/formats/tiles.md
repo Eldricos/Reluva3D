@@ -20,6 +20,9 @@ which is that of the picture the command writes.
 
 - A pixel more than half see-through shows what's under it: the floor under a
   key, say.
+- In gates, switches and plates, magenta (`#AA00AA`) becomes the dark shade of
+  their [link colour](../systems/rules.md#link-colours), and pink (`#FF55FF`)
+  the bright one.
 - Creatures have a picture for each way they face, or for each foot.
 - The last places aren't used.
 

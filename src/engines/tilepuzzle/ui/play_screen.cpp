@@ -89,7 +89,7 @@ public:
         drawStatus(ctx, out);
         const Mover &p = _world.player();
         if (_state == State::kPlaying && p.left == 0 && _world.ground(p.x, p.y) == Ground::kSign)
-            drawHint(out, view.origin.y + at.y < area.height() / 2);
+            drawSign(out, view.origin.y + at.y < area.height() / 2);
         else if (_state != State::kPlaying)
             drawCard(out);
     }
@@ -208,9 +208,9 @@ private:
     }
 
     // At the bottom if the player is near the top, so as not to cover them.
-    void drawHint(Surface &out, bool low) const {
-        const std::vector<std::string> lines =
-            text::wrapped(_level.hint.empty() ? "The sign is blank." : _level.hint, 46);
+    void drawSign(Surface &out, bool low) const {
+        const std::string message = _level.signText(_world.player().x, _world.player().y);
+        const std::vector<std::string> lines = text::wrapped(message.empty() ? "The sign is blank." : message, 46);
         const int height = int(lines.size()) * text::kLineHeight + 14;
         const int top = low ? out.h - kStatusHeight - 6 - height : 6;
         const Rect r(12, top, out.w - 12, top + height);

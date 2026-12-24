@@ -32,6 +32,12 @@ void testLevelRoundTrip() {
         level.setGround(1 + i, 1, Ground(i));
     for (int i = 0; i < int(ThingKind::kCount); ++i)
         level.setThing(1 + i, 2, defaultThing(ThingKind(i)));
+    for (int c = 0; c < kLinkColors; ++c)
+        level.setGround(40 + c, 1, Ground::kPlate, c);
+    level.setGround(50, 1, Ground::kSign);
+    level.setGround(51, 1, Ground::kSign);
+    level.setMessage(50, 1, "  gems: 3 of them, // and more ");
+    CHECK(level.signText(50, 1) == "gems: 3 of them, // and more" && level.signText(51, 1) == "gems: 3");
     for (Direction d : kDirections)
         level.setThing(1 + int(d), 3, {ThingKind::kSpider, d});
     level.setThing(6, 3, {ThingKind::kSnake, Direction::kLeft});
@@ -47,6 +53,35 @@ void testLevelRoundTrip() {
     CHECK(!parseLevel(crlf, read) && read == level);
 }
 
+// A cell keeps only what its ground can have, so that levels that look the
+// same are the same.
+void testCells() {
+    Level level(6, 5);
+    level.setGround(2, 2, Ground::kFloor, 3);
+    CHECK(level == Level(6, 5));
+    level.setMessage(2, 2, "nowhere to be read");
+    CHECK(level == Level(6, 5));
+    level.setGround(2, 2, Ground::kSign);
+    level.setMessage(2, 2, "   ");
+    CHECK(level.message(2, 2).empty());
+    level.setMessage(2, 2, "Beware");
+    level.rearrange(9, 9, 3, 1);
+    CHECK(level.message(5, 3) == "Beware" && level.message(2, 2).empty());
+    level.setGround(5, 3, Ground::kFloor);
+    level.setGround(5, 3, Ground::kSign);
+    CHECK(level.message(5, 3).empty());
+}
+
+// Levels from before gates had colours: one switch works them all.
+void testOldLevels() {
+    Level level;
+    CHECK(!parseLevel("tilepuzzle level 1\nhint: Hello\nsize: 5 3\nground:\n#####\n#s?|#\n#####\n"
+                      "things:\n.....\n.@...\n.....\n",
+                      level));
+    CHECK(level.linkColor(1, 1) == 0 && level.linkColor(3, 1) == 0 && level.signText(2, 1) == "Hello");
+    CHECK(writeLevel(level).starts_with("tilepuzzle level 2\n"));
+}
+
 std::string levelError(const std::string &text) {
     Level level;
     const Error err = parseLevel(text, level);
@@ -54,12 +89,12 @@ std::string levelError(const std::string &text) {
 }
 
 void testLevelErrors() {
-    const std::string start = "tilepuzzle level 1\n";
+    const std::string start = "tilepuzzle level 2\n";
     const std::string whole = start + "size: 3 3\nground:\n###\n#.#\n###\nthings:\n...\n...\n...\n";
     CHECK(levelError(whole).empty());
     CHECK(levelError(whole + "\n// a note\nspider 1 1 up\n").empty());
-    CHECK(levelError("") == "line 0: a level file starts with \"tilepuzzle level 1\"");
-    CHECK(levelError("tilepuzzle level 2\n").starts_with("line 1:"));
+    CHECK(levelError("") == "line 0: a level file starts with \"tilepuzzle level 2\"");
+    CHECK(levelError("tilepuzzle level 3\n").starts_with("line 1:"));
     CHECK(levelError(start + "size: 3 129\n").starts_with("line 2: \"size:\""));
     CHECK(levelError(start + "size: 2 3\n").starts_with("line 2: \"size:\""));
     CHECK(levelError(start + "ground:\n").starts_with("line 2: \"size:\" has to come"));
@@ -74,11 +109,24 @@ void testLevelErrors() {
     CHECK(levelError(whole + "spider 1 1 up\nbeetle 1 1 up\n").ends_with("on another thing"));
     CHECK(levelError(whole + "snake 1 1 up\n").ends_with("a snake looks left or right"));
     CHECK(levelError(whole + "spider 1 1\n").starts_with("line 11: a creature is written"));
+
+    const std::string linked = start + "size: 4 3\nground:\n####\n#s?#\n####\n";
+    const std::string rest = "things:\n....\n....\n....\n";
+    CHECK(levelError(linked + "colors:\n....\n.c..\n....\n" + rest).empty());
+    CHECK(levelError(linked + rest + "   \nsign 2 1 Hello: you\n").empty());
+    CHECK(levelError(linked + "colors:\n....\n.x..\n....\n" + rest).ends_with("unknown code 'x' at column 1"));
+    CHECK(levelError(linked + "colors:\n....\n..r.\n....\n" + rest).ends_with("unknown code 'r' at column 2"));
+    CHECK(levelError(start + "size: 4 3\ncolors:\n").ends_with("has to come before \"colors:\""));
+    CHECK(levelError(linked + rest + "sign 1 1 Hello\n").ends_with("there's no sign in that cell"));
+    CHECK(levelError(linked + rest + "sign 9 1 Hello\n").ends_with("there's no sign in that cell"));
+    CHECK(levelError(linked + rest + "sign 2 1 Hello\nsign 2 1 Bye\n").ends_with("has a message already"));
+    CHECK(levelError(linked + rest + "sign 2 1\n").ends_with("sign <column> <row> <message>"));
 }
 
 // Whatever a file holds, reading it ends in a level or an error.
 void testDamagedLevels() {
-    Level level = test::levelOf({"#######", "#@.S*X#", "#######"});
+    Level level = test::levelOf({"########", "#@.S*X?#", "#s|/p...#", "########"});
+    level.setMessage(6, 1, "Beware of the spider.");
     level.solution = "R40";
     const std::string text = writeLevel(level);
     std::mt19937 random(1);
@@ -196,6 +244,8 @@ void testProgress(const fs::path &tmp) {
 static const reluva::test::Suite kSuite("tilepuzzle.unit.formats",
                                         {
                                             {"level", [](const auto &) { testLevelRoundTrip(); }},
+                                            {"cells", [](const auto &) { testCells(); }},
+                                            {"old levels", [](const auto &) { testOldLevels(); }},
                                             {"level errors", [](const auto &) { testLevelErrors(); }},
                                             {"damaged levels", [](const auto &) { testDamagedLevels(); }},
                                             {"pack", [](const auto &tmp) { testPack(tmp); }},

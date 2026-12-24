@@ -62,7 +62,9 @@ void LevelEdit::paint(int x, int y, const Brush &brush) {
     if (!_level.inside(x, y))
         return;
     if (!brush.isThing) {
-        _level.setGround(x, y, brush.ground);
+        // A sign painted over itself keeps what it says.
+        if (brush.ground != Ground::kSign || _level.ground(x, y) != Ground::kSign)
+            _level.setGround(x, y, brush.ground, brush.linkColor);
         if (isWall(brush.ground))
             _level.setThing(x, y, {});
         return;
@@ -109,6 +111,7 @@ void LevelEdit::fill(int x, int y, const Brush &brush) {
     if (!_level.inside(x, y))
         return;
     const Ground ground = _level.ground(x, y);
+    const int linkColor = _level.linkColor(x, y);
     const Thing thing = _level.thing(x, y);
     std::vector<bool> seen(size_t(_level.width()) * size_t(_level.height()));
     std::vector<Point> open{{x, y}};
@@ -118,7 +121,8 @@ void LevelEdit::fill(int x, int y, const Brush &brush) {
         if (!_level.inside(p.x, p.y))
             continue;
         const size_t i = size_t(p.y) * size_t(_level.width()) + size_t(p.x);
-        if (seen[i] || _level.ground(p.x, p.y) != ground || (brush.isThing && _level.thing(p.x, p.y) != thing))
+        if (seen[i] || _level.ground(p.x, p.y) != ground || _level.linkColor(p.x, p.y) != linkColor ||
+            (brush.isThing && _level.thing(p.x, p.y) != thing))
             continue;
         seen[i] = true;
         for (Direction d : kDirections)
@@ -134,26 +138,34 @@ void LevelEdit::turn(int x, int y) {
         _level.setThing(x, y, turnedThing(_level.thing(x, y)));
 }
 
+void LevelEdit::setMessage(int x, int y, const std::string &message) {
+    if (_level.inside(x, y))
+        _level.setMessage(x, y, message);
+}
+
 Clip LevelEdit::copy(Point from, Point to) const {
     Rect r = between(from, to);
     r.clip({0, 0, _level.width(), _level.height()});
-    Clip clip{r.width(), r.height(), {}, {}};
+    Clip clip{r.width(), r.height()};
+    if (r.width() <= 0 || r.height() <= 0)
+        return {};
+    clip.cells = Level(std::max(r.width(), kMinLevelSize), std::max(r.height(), kMinLevelSize));
     for (int y = r.top; y < r.bottom; ++y)
-        for (int x = r.left; x < r.right; ++x) {
-            clip.ground.push_back(_level.ground(x, y));
-            clip.things.push_back(_level.thing(x, y));
-        }
+        for (int x = r.left; x < r.right; ++x)
+            clip.cells.copyCell(x - r.left, y - r.top, _level, x, y);
     return clip;
 }
 
 void LevelEdit::paste(int x, int y, const Clip &clip) {
     for (int v = 0; v < clip.height; ++v)
         for (int u = 0; u < clip.width; ++u) {
-            const size_t i = size_t(v) * size_t(clip.width) + size_t(u);
-            paint(x + u, y + v, {true, {}, {}});
-            paint(x + u, y + v, {false, clip.ground[i], {}});
-            if (clip.things[i].kind != ThingKind::kNone)
-                paint(x + u, y + v, {true, {}, clip.things[i]});
+            if (!_level.inside(x + u, y + v))
+                continue;
+            const Thing thing = clip.cells.thing(u, v);
+            // Painted, so that the player it had goes when the clip has one.
+            if (thing.kind == ThingKind::kPlayer)
+                paint(x + u, y + v, {true, {}, thing});
+            _level.copyCell(x + u, y + v, clip.cells, u, v);
         }
 }
 
@@ -189,15 +201,17 @@ void LevelEdit::resize(int width, int height) {
         for (int x = 0; x < w; ++x) {
             const int fromX = source(x, w, lastX, walledRight);
             const int fromY = source(y, h, lastY, walledBottom);
+            if (fromX >= 0 && fromY >= 0) {
+                _level.copyCell(x, y, from, fromX, fromY);
+                continue;
+            }
             Ground ground = Ground::kFloor;
-            if (fromX >= 0 && fromY >= 0)
-                ground = from.ground(fromX, fromY);
-            else if (fromX < 0 && fromY >= 0 && row(fromY))
+            if (fromX < 0 && fromY >= 0 && row(fromY))
                 ground = from.ground(lastX, fromY);
             else if (fromX >= 0 && fromY < 0 && column(fromX))
                 ground = from.ground(fromX, lastY);
             _level.setGround(x, y, ground);
-            _level.setThing(x, y, fromX >= 0 && fromY >= 0 ? from.thing(fromX, fromY) : Thing{});
+            _level.setThing(x, y, {});
         }
 }
 
@@ -206,12 +220,8 @@ void LevelEdit::shift(Direction d) {
     const int w = from.width();
     const int h = from.height();
     for (int y = 0; y < h; ++y)
-        for (int x = 0; x < w; ++x) {
-            const int toX = (x + stepX(d) + w) % w;
-            const int toY = (y + stepY(d) + h) % h;
-            _level.setGround(toX, toY, from.ground(x, y));
-            _level.setThing(toX, toY, from.thing(x, y));
-        }
+        for (int x = 0; x < w; ++x)
+            _level.copyCell((x + stepX(d) + w) % w, (y + stepY(d) + h) % h, from, x, y);
 }
 
 void LevelEdit::setDetails(const std::string &title, const std::string &hint, int gemsNeeded, int timeLimit) {

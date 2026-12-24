@@ -102,6 +102,15 @@ const std::array<Color, 16> &palette() {
     return kColors;
 }
 
+uint8_t linkDark(int linkColor) {
+    constexpr uint8_t kDark[kLinkColors] = {ega::kRed, ega::kBlue, ega::kGreen, ega::kBrown, ega::kMagenta, ega::kCyan};
+    return kDark[linkColor];
+}
+
+uint8_t linkBright(int linkColor) {
+    return uint8_t(linkDark(linkColor) + 8); // the palette's second half is its first, brighter
+}
+
 uint8_t nearestColor(uint8_t r, uint8_t g, uint8_t b) {
     const auto away = [=](const Color &c) {
         const int dr = c.r - r;
@@ -242,6 +251,18 @@ void Art::draw(Surface &out, Tile tile, int x, int y) const {
         for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u)
             if (const uint8_t c = p[size_t(v * kTileSize + u)]; c != kClear)
                 out.row(y + v)[x + u] = c;
+}
+
+void Art::drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(tile)];
+    for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u) {
+            const uint8_t c = p[size_t(v * kTileSize + u)];
+            if (c != kClear)
+                out.row(y + v)[x + u] = c == ega::kMagenta ? linkDark(linkColor)
+                                        : c == ega::kPink  ? linkBright(linkColor)
+                                                           : c;
+        }
 }
 
 void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) const {

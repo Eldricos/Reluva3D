@@ -27,11 +27,11 @@ constexpr TileInfo kGrounds[] = {
     {'b', nullptr, "Blue Door", "Opens with a blue key, and uses it up."},
     {'g', nullptr, "Green Door", "Opens with a green key, and uses it up."},
     {'y', nullptr, "Yellow Door", "Opens with a yellow key, and uses it up."},
-    {'|', nullptr, "Gate, Shut", "Opens and shuts with switches and plates."},
-    {'/', nullptr, "Gate, Open", "Starts open. Switches and plates shut it."},
-    {'s', nullptr, "Switch", "Swaps every gate each time something steps on it."},
-    {'p', nullptr, "Pressure Plate", "Swaps every gate while something rests on it."},
-    {'?', nullptr, "Sign", "Shows the level's hint while you stand on it."},
+    {'|', nullptr, "Gate, Shut", "Opens and shuts with the switches and plates of its colour."},
+    {'/', nullptr, "Gate, Open", "Starts open. The switches and plates of its colour shut it."},
+    {'s', nullptr, "Switch", "Swaps the gates of its colour each time something steps on it."},
+    {'p', nullptr, "Pressure Plate", "Swaps the gates of its colour while something rests on it."},
+    {'?', nullptr, "Sign", "Shows its message while you stand on it: the level's hint, if it has none."},
     {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
 };
 static_assert(std::size(kGrounds) == size_t(Ground::kCount));
@@ -55,6 +55,9 @@ constexpr TileInfo kThings[] = {
 static_assert(std::size(kThings) == size_t(ThingKind::kCount));
 
 } // namespace
+
+const std::array<const char *, kLinkColors> kLinkWords = {"red", "blue", "green", "yellow", "purple", "cyan"};
+const std::array<const char *, kLinkColors> kLinkNames = {"Red", "Blue", "Green", "Yellow", "Purple", "Cyan"};
 
 const TileInfo &info(Ground ground) {
     return kGrounds[size_t(ground)];

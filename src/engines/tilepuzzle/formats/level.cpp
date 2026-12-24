@@ -11,7 +11,9 @@ namespace reluva::tilepuzzle {
 
 namespace {
 
-constexpr std::string_view kFirstLine = "tilepuzzle level 1";
+constexpr std::string_view kFirstLine = "tilepuzzle level 2";
+// Without colours or signs' messages: one switch worked every gate.
+constexpr std::string_view kOldFirstLine = "tilepuzzle level 1";
 constexpr std::string_view kDirectionWords[] = {"up", "right", "down", "left"};
 constexpr size_t kSolutionLine = 100; // characters, so that a diff stays readable
 
@@ -24,8 +26,30 @@ bool directionFromWord(std::string_view word, Direction &out) {
     return false;
 }
 
-Error readCreature(const LineReader &in, Level &level) {
-    const std::vector<std::string_view> words = splitWords(in.line());
+bool colorFromLetter(char letter, int &out) {
+    for (int c = 0; c < kLinkColors; ++c)
+        if (kLinkWords[size_t(c)][0] == letter) {
+            out = c;
+            return true;
+        }
+    return false;
+}
+
+// "sign <column> <row> <message>", the message to the line's end.
+Error readSign(const LineReader &in, const std::vector<std::string_view> &words, Level &level) {
+    int x = 0;
+    int y = 0;
+    if (words.size() < 4 || !parseNumber(words[1], x) || !parseNumber(words[2], y))
+        return in.fail("a sign's message is written as sign <column> <row> <message>");
+    if (!level.inside(x, y) || level.ground(x, y) != Ground::kSign)
+        return in.fail("there's no sign in that cell");
+    if (!level.message(x, y).empty())
+        return in.fail("this sign has a message already");
+    level.setMessage(x, y, std::string(in.line().substr(size_t(words[3].data() - in.line().data()))));
+    return Error::success();
+}
+
+Error readCreature(const LineReader &in, const std::vector<std::string_view> &words, Level &level) {
     ThingKind kind;
     if (!creatureFromWord(words[0], kind))
         return in.fail("unknown creature \"" + std::string(words[0]) + "\"");
@@ -48,29 +72,61 @@ Error readCreature(const LineReader &in, Level &level) {
 } // namespace
 
 Level::Level(int width, int height)
-    : _width(width), _height(height), _ground(size_t(width) * size_t(height), Ground::kFloor),
-      _things(size_t(width) * size_t(height)) {
+    : _width(width), _height(height), _ground(size_t(width) * size_t(height), Ground::kFloor), _colors(_ground.size()),
+      _things(_ground.size()) {
     for (int y = 0; y < height; ++y)
         for (int x = 0; x < width; ++x)
             if (x == 0 || y == 0 || x == width - 1 || y == height - 1)
                 setGround(x, y, Ground::kWall);
 }
 
+void Level::setGround(int x, int y, Ground ground, int linkColor) {
+    const size_t i = index(x, y);
+    _ground[i] = ground;
+    _colors[i] = isLinked(ground) ? uint8_t(linkColor) : uint8_t(0);
+    if (ground != Ground::kSign)
+        _messages.erase(i);
+}
+
+std::string Level::message(int x, int y) const {
+    const auto at = _messages.find(index(x, y));
+    return at == _messages.end() ? std::string() : at->second;
+}
+
+void Level::setMessage(int x, int y, const std::string &message) {
+    // Without spaces around it, as its file has it.
+    const size_t first = message.find_first_not_of(' ');
+    if (first == std::string::npos || ground(x, y) != Ground::kSign)
+        _messages.erase(index(x, y));
+    else
+        _messages[index(x, y)] = message.substr(first, message.find_last_not_of(' ') + 1 - first);
+}
+
+std::string Level::signText(int x, int y) const {
+    const std::string own = message(x, y);
+    return own.empty() ? hint : own;
+}
+
+void Level::copyCell(int x, int y, const Level &from, int fromX, int fromY) {
+    const std::string text = from.message(fromX, fromY);
+    const Thing t = from.thing(fromX, fromY);
+    setGround(x, y, from.ground(fromX, fromY), from.linkColor(fromX, fromY));
+    setMessage(x, y, text);
+    setThing(x, y, t);
+}
+
 void Level::rearrange(int newWidth, int newHeight, int dx, int dy) {
-    std::vector<Ground> ground(size_t(newWidth) * size_t(newHeight), Ground::kFloor);
-    std::vector<Thing> things(ground.size());
-    for (int y = 0; y < newHeight; ++y)
-        for (int x = 0; x < newWidth; ++x) {
-            if (!inside(x - dx, y - dy))
-                continue;
-            const size_t to = size_t(y) * size_t(newWidth) + size_t(x);
-            ground[to] = this->ground(x - dx, y - dy);
-            things[to] = thing(x - dx, y - dy);
-        }
+    const Level from = *this;
     _width = newWidth;
     _height = newHeight;
-    _ground = std::move(ground);
-    _things = std::move(things);
+    _ground.assign(size_t(newWidth) * size_t(newHeight), Ground::kFloor);
+    _colors.assign(_ground.size(), 0);
+    _things.assign(_ground.size(), {});
+    _messages.clear();
+    for (int y = 0; y < newHeight; ++y)
+        for (int x = 0; x < newWidth; ++x)
+            if (from.inside(x - dx, y - dy))
+                copyCell(x, y, from, x - dx, y - dy);
 }
 
 int Level::count(ThingKind kind) const {
@@ -79,7 +135,7 @@ int Level::count(ThingKind kind) const {
 
 Error parseLevel(std::string_view text, Level &out) {
     LineReader in(text);
-    if (!in.next() || in.line() != kFirstLine)
+    if (!in.next() || (in.line() != kFirstLine && in.line() != kOldFirstLine))
         return in.fail("a level file starts with \"" + std::string(kFirstLine) + "\"");
 
     Level level;
@@ -109,7 +165,10 @@ Error parseLevel(std::string_view text, Level &out) {
         if (!splitKey(in.line(), key, value)) {
             if (!things)
                 return in.fail("expected \"<name>: <value>\"");
-            if (Error err = readCreature(in, level))
+            const std::vector<std::string_view> words = splitWords(in.line());
+            if (words.empty())
+                continue;
+            if (Error err = words[0] == "sign" ? readSign(in, words, level) : readCreature(in, words, level))
                 return err;
         } else if (key == "title") {
             level.title = value;
@@ -146,6 +205,19 @@ Error parseLevel(std::string_view text, Level &out) {
             if (err)
                 return err;
             ground = true;
+        } else if (key == "colors") {
+            if (!ground)
+                return in.fail("\"ground:\" has to come before \"colors:\"");
+            const Error err = readGrid("colors", [&level](int x, int y, char code) {
+                int color = 0;
+                const Ground g = level.ground(x, y);
+                if (code != '.' && (!isLinked(g) || !colorFromLetter(code, color)))
+                    return false;
+                level.setGround(x, y, g, color);
+                return true;
+            });
+            if (err)
+                return err;
         } else if (key == "things") {
             const Error err = readGrid("things", [&level](int x, int y, char code) {
                 ThingKind kind;
@@ -177,11 +249,19 @@ std::string writeLevel(const Level &level) {
     out += "\ntime: " + std::to_string(level.timeLimit);
     out += "\nsize: " + std::to_string(level.width()) + " " + std::to_string(level.height());
     out += "\nground:\n";
+    std::string colors;
     std::string things;
     std::string creatures;
+    std::string signs;
+    bool linked = false;
     for (int y = 0; y < level.height(); ++y) {
         for (int x = 0; x < level.width(); ++x) {
-            out += info(level.ground(x, y)).code;
+            const Ground g = level.ground(x, y);
+            out += info(g).code;
+            linked |= isLinked(g);
+            colors += isLinked(g) ? kLinkWords[size_t(level.linkColor(x, y))][0] : '.';
+            if (const std::string message = level.message(x, y); !message.empty())
+                signs += "sign " + std::to_string(x) + " " + std::to_string(y) + " " + message + "\n";
             const Thing t = level.thing(x, y);
             things += info(isCreature(t.kind) ? ThingKind::kNone : t.kind).code;
             if (isCreature(t.kind))
@@ -189,9 +269,12 @@ std::string writeLevel(const Level &level) {
                              std::string(kDirectionWords[size_t(t.facing)]) + "\n";
         }
         out += '\n';
+        colors += '\n';
         things += '\n';
     }
-    out += "things:\n" + things + creatures;
+    if (linked)
+        out += "colors:\n" + colors;
+    out += "things:\n" + things + creatures + signs;
     for (size_t at = 0; at < level.solution.size(); at += kSolutionLine)
         out += "solution: " + level.solution.substr(at, kSolutionLine) + "\n";
     return out;

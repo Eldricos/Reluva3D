@@ -38,6 +38,11 @@ constexpr uint8_t kWhite = 15;
 
 /** The 16 colours, for System::setPalette. */
 const std::array<Color, 16> &palette();
+/** A link colour (tiles.h), as dark and as bright as the palette has it. */
+///@{
+uint8_t linkDark(int linkColor);
+uint8_t linkBright(int linkColor);
+///@}
 /** The palette's nearest colour. */
 uint8_t nearestColor(uint8_t r, uint8_t g, uint8_t b);
 
@@ -125,6 +130,8 @@ public:
 
     /** Draws a tile with its top left at (x, y), clipped to the surface. */
     void draw(Surface &out, Tile tile, int x, int y) const;
+    /** Draws a tile of a link colour (tiles.h): its magenta in that colour, its pink in the bright one. */
+    void drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const;
     /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
     void drawRolling(Surface &out, Direction way, int shift, int x, int y) const;
 

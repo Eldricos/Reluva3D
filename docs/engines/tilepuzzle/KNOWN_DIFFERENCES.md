@@ -25,8 +25,6 @@ What the engine doesn't do yet:
 - A game can bring its own pictures for the tiles, but not new kinds of tile
   or creature, nor its own colours: all it draws is in the 16 of
   [the palette](formats/tiles.md#the-palette).
-- All of a level's switches and plates work all of its gates, and all its
-  signs say the same hint.
 - There's no saving in the middle of a level.
 - A new game's folder is made with `reluva-tool`, not from the launcher.
 

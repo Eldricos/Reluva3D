@@ -65,9 +65,9 @@ public:
             if (here)
                 draw::fillRect(out, r.left + 5 + text::width(shown), r.top + 3, 2, 11, ega::kYellow);
         }
-        text::draw(out, 44, 326, _problem.empty() ? _fields[_at].help : _problem,
+        text::draw(out, 44, out.h - 74, _problem.empty() ? _fields[_at].help : _problem,
                    _problem.empty() ? ega::kGrey : ega::kLightRed);
-        text::draw(out, 44, 350, "Enter: keep     Tab or arrows: next     Esc: back without changing",
+        text::draw(out, 44, out.h - 50, "Enter: keep     Tab or arrows: next     Esc: back without changing",
                    ega::kLightGreen);
     }
 
@@ -205,13 +205,15 @@ public:
             text::draw(out, r.left + 286, r.top + 2, size, dim);
             text::draw(out, r.left + 356, r.top + 2, text::fitted(e.file, 180), dim);
         }
-        text::draw(out, 44, 334, "Enter: edit   N: new   D: duplicate   Ctrl+Up/Down: move   Del: take off the list",
+        text::draw(out, 44, out.h - 66,
+                   "Enter: edit   N: new   D: duplicate   Ctrl+Up/Down: move   Del: take off the list",
                    ega::kLightGreen);
-        text::draw(out, 44, 350, "Taking a level off the list leaves its file in the folder.   Esc: back", ega::kGrey);
+        text::draw(out, 44, out.h - 50, "Taking a level off the list leaves its file in the folder.   Esc: back",
+                   ega::kGrey);
     }
 
 private:
-    static constexpr size_t kRows = 16;
+    static constexpr size_t kRows = 20;
 
     Rect row(size_t i) const {
         const int top = 72 + int(i - _first) * 16;
@@ -273,6 +275,8 @@ public:
             {"F  I", "fill an area; pick up the tile under the mouse"},
             {"C  V", "copy: drag over a piece of the level; paste: click where it goes"},
             {"T  G", "turn the creature you paint with; show the grid"},
+            {"1 to 6", "the colour that links gates to their switches and plates"},
+            {"Click a sign", "with the sign tile picked: write what it says"},
             {"Ctrl+arrows", "move the whole level by a cell"},
             {"Ctrl+Z  Ctrl+Y", "undo, redo"},
             {"F5", "play the level; winning keeps your moves as its solution"},
@@ -291,7 +295,7 @@ public:
             text::draw(out, 144, y, what, ega::kLightCyan);
             y += 17;
         }
-        text::draw(out, 44, 354, "Any key: back", ega::kLightGreen);
+        text::draw(out, 44, out.h - 46, "Any key: back", ega::kLightGreen);
     }
 };
 

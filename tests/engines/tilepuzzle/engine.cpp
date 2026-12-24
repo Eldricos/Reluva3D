@@ -133,7 +133,7 @@ void engineTest(const std::filesystem::path &tmp) {
     if (createPack(target.path, "Test Game"))
         return test::fail("the game can't be made");
 
-    // The editor: a small level with a gem and a wall across it, saved.
+    // The editor: a small level with a gem, a wall across it and a sign, saved.
     {
         Player player(rec);
         player.look("title");
@@ -165,6 +165,12 @@ void engineTest(const std::filesystem::path &tmp) {
         player.mouse(EventType::kMouseMove, cell(6, 4).x, cell(6, 4).y);
         player.mouse(EventType::kMouseMove, cell(9, 4).x, cell(9, 4).y);
         player.mouse(EventType::kMouseUp, cell(9, 4).x, cell(9, 4).y);
+        // A sign, which asks what it says.
+        player.click(505 + 18 + 8, 94);
+        player.press('b');
+        player.click(cell(3, 6).x, cell(3, 6).y);
+        player.type("To the right!");
+        player.press(key::kReturn);
         player.look("drawn");
         // Beaten by walking right, which becomes its solution.
         player.press(key::kF1 + 4);
@@ -187,6 +193,7 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("level.title", level.title);
     rec.add("level.size", std::to_string(level.width()) + "x" + std::to_string(level.height()));
     rec.add("level.file", test::Hash().text(writeLevel(level)).hex());
+    rec.add("level.sign", level.signText(3, 6));
     rec.add("level.solution", level.solution);
     rec.add("level.solved", prove(level).solved ? "yes" : "no");
 

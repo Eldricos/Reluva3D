@@ -83,6 +83,14 @@ enum class ThingKind : uint8_t {
 /** How many colours of key and door there are. */
 constexpr int kKeyColors = 4;
 
+/** How many colours link a gate to the switches and plates that work it: the keys' four, purple and cyan. */
+constexpr int kLinkColors = 6;
+/** A link colour as level files (its first letter in their grid) and the editor name it. */
+///@{
+extern const std::array<const char *, kLinkColors> kLinkWords;
+extern const std::array<const char *, kLinkColors> kLinkNames;
+///@}
+
 /** A thing in its cell; only creatures use the facing. */
 struct Thing {
     ThingKind kind = ThingKind::kNone;
@@ -128,6 +136,10 @@ constexpr Direction rollerDirection(Ground ground) {
     return ground >= Ground::kRollerUp && ground <= Ground::kRollerLeft
                ? Direction(int(ground) - int(Ground::kRollerUp))
                : Direction::kNone;
+}
+/** Whether it works, or is worked by, what has the same link colour. */
+constexpr bool isLinked(Ground ground) {
+    return ground >= Ground::kGateShut && ground <= Ground::kPlate;
 }
 /** The colour (0 to kKeyColors - 1) of a door or a key; -1 for anything else. */
 ///@{
