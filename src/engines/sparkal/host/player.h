@@ -12,6 +12,7 @@
 #include "graphics/cursor.h"
 
 #include <array>
+#include <atomic>
 #include <chrono>
 #include <condition_variable>
 #include <cstdint>
@@ -99,6 +100,12 @@ public:
     bool waitForFrame(std::chrono::milliseconds most);
     /** How many frames the game has shown so far. */
     uint64_t framesShown();
+    /**
+     * Whether the player is driving: the game asked for a key's state in
+     * the last half second, as only a drive does (GetKeyState; its menus
+     * take keys as messages).
+     */
+    bool driving() const;
     /** Whether the game shows the mouse pointer (ShowCursor's count, SetCursor's cursor). */
     bool pointerShown();
     /**
@@ -176,6 +183,7 @@ private:
     bool _stopping = false;
     bool _finished = false;
     bool _ended = false;
+    std::atomic<int64_t> _keysAsked{-1}; // when the game last called GetKeyState, steady milliseconds
     std::string _error;
     std::string _output;
     std::optional<x86::Win32Process::FileDialog> _dialog; // waiting to be given to the engine

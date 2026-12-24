@@ -1,0 +1,2 @@
+keys: e34cfaf104d5e9c5
+fire: key:F key:Q

@@ -15,6 +15,15 @@
 
 namespace reluva::sparkal {
 
+namespace {
+
+int64_t steadyMillis() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
+
+} // namespace
+
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, audio::Mixer *mixer, Renderer renderer,
                x86::DirectPlay::Network network, bool glideOnGpu)
     : _gameDir(std::move(gameDir)), _saveFolder(std::move(saveFolder)), _mixer(mixer), _renderer(renderer),
@@ -74,6 +83,11 @@ void Player::input(const Event &event) {
         _buttonsDown[event.button] = event;
     else if (event.type == EventType::kMouseUp)
         _buttonsDown.erase(event.button);
+}
+
+bool Player::driving() const {
+    const int64_t asked = _keysAsked;
+    return asked >= 0 && steadyMillis() - asked < 500;
 }
 
 bool Player::suspend(bool hold) {
@@ -281,6 +295,10 @@ void Player::work() {
         game.directPlay().update();
     };
     process.beforeSuspension = [this] { drain(); };
+    game.cpu().nativeTrace = [this](x86::Cpu &, const std::string &name) {
+        if (name.ends_with("!GetKeyState"))
+            _keysAsked = steadyMillis();
+    };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;

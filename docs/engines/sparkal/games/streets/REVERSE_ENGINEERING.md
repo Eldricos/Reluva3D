@@ -66,6 +66,7 @@ extended. The facts themselves are on their pages, each with its source.
 |---|---|
 | `reluva-tool sparkal files <game folder>` | Every file in a game's folder, with its size |
 | `reluva-tool sparkal verify <game folder>` | Verify Game Files, as the launcher runs it: each file checked whole, or each at fault |
+| `reluva-tool sparkal keys <save folder> <game folder> [action=key:A+key:B]...` | The Controls page's keys in the game's `input.cfg`, as sync reads them; and setting them as sync does ([formats/input-cfg.md](formats/input-cfg.md)) |
 | `reluva-tool sparkal city <file.sc2>` | A city's chunks, heights, water and labels; given a folder, every city in it, and whether each reads |
 | `reluva-tool sparkal host <game folder> [-seconds N] [-files] [-calls] [-trace count] [-shots folder] [-every frames] [-args "..."] [-save folder] [-input "s:what,..."] [-after frames] [-choose name]... [-wav file] [-hold seconds]...` | Runs `Streets.exe` in the emulator: the modules, what nothing stands in for, where it stopped and why; the files it opens, the stand-ins it calls, its frames as PNGs; keys and clicks at their times, the file dialogs' answers, and its sound recorded; held for 2 seconds at each `-hold`, as by the launcher's pause, with the frames shown meanwhile ([systems/playing.md](systems/playing.md#in-reluva)) |
 | `reluva-tool sparkal font <file.DEF>` | A bitmap font's keys and its characters' rectangles |

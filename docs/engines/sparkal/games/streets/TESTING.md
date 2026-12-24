@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `sparkal.unit.controls` | The controls: the commands as launcher actions, with the game's keys; virtual keys and the launcher's names; `input.cfg` written and read as the game does, the records its reader keeps; the file in the save folder before the install's; sync: the defaults with no file, a change written as the page writes it (keys moving between commands, the joysticks' records kept), and what the page refuses |
 | `sparkal.unit.detection` | Recognising the game's releases: an unknown release by its program's name, in any case; the program without the CD's data needing its CD (Discs Needed) until the models and movie are there; Verify Game Files on a made-up install: whole, a file missing, a model damaged |
 | `sparkal.unit.sc2` | The cities, from one built in the test: its name, labels, heights, water and buildings; runs of each kind unpacked; damaged files refused (a wrong header or length, a chunk cut short or of the wrong size, a run of 0, a needed chunk missing), and a chunk it doesn't know kept |
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
@@ -57,6 +58,7 @@ commands on the game, one step each:
 | `career` | New Game, a name, a career, its garage, a drive, Leave City and Yes (80 seconds): the files opened up to the drive, as a checksum, and the career written |
 | `glide` | The drive of `drive` with the 3dfx renderer (`-glide`): its files, and the Glide functions it called, as a checksum and a count |
 | `opengl` | The drive of `drive` with the OpenGL renderer (`-opengl`): its files, and the OpenGL, GLU and pixel-format functions it called, as a checksum and a count |
+| `controls` | Fire Active Weapon set to F by sync's adapter (`reluva-tool sparkal keys`), then in a drive's settings panel, Controls, Q added and OK: the page's keys as the game wrote them, Fire's F and Q |
 
 The game runs on the machine's clock, so the hosted steps keep only what
 the run decides itself: each file opened once, in the order first
@@ -180,3 +182,4 @@ day.
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe with the GPU's waits timed: 6.2 read-backs a frame waiting 25.5 ms for the work before them, the copies 1.4 ms, a wait for nothing 0.08 ms |
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe, the same drive, with an unlock's pixels set up with their shared values loaded once: the unlocks 7.4 ms a frame against 11.1, 315 Glide frames in 70 seconds against 281 |
 | 2026-12-24 | English 1.0 | Linux | `reluva-tool sparkal verify` on the import: its 870 files there and whole; the game-data steps all passing after main's launcher checklist and shared mmio were merged in; `-hold` at 6 s (the menus) and 45 s (a drive): held each time, no frame shown meanwhile |
+| 2026-12-24 | English 1.0 | Linux | The Controls page: the game wrote `input.cfg` with Q added to Fire Active Weapon, and opened its page with an `input.cfg` Reluva wrote, Fire on F alone, F green; `GetKeyState` called in a drive (238 times in seven seconds), not in the menus nor the settings panel |

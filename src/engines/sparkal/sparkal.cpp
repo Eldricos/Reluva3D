@@ -6,9 +6,14 @@
 // game's own program in the x86 emulator (host/player.h).
 
 #include "audio/mixer.h"
+#include "common/config.h"
+#include "common/native_action_keys.h"
+#include "common/native_binding_sync.h"
+#include "common/native_key_translation.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "engines/engine.h"
+#include "engines/sparkal/controls.h"
 #include "engines/sparkal/detection.h"
 #include "engines/sparkal/file_chooser.h"
 #include "engines/sparkal/host/player.h"
@@ -21,6 +26,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <vector>
 
@@ -39,6 +45,76 @@ public:
     SparkalEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // The Controls page's keys, kept in step with input.cfg if the
+        // target opts in: as play starts, then once it's over.
+        auto settings = _target.settings;
+        bool blocked = false;
+        synchronizeKeys(true, blocked, settings);
+        std::map<std::string, std::vector<std::string>> keyboard;
+        for (const GameCommand &command : gameCommands())
+            if (const auto it = settings.find("binding.keyboard." + std::string(command.id)); it != settings.end())
+                keyboard[command.id] = input::bindings(it->second);
+        _keys.configure(std::move(keyboard));
+        _actionKeys.configure(keyboardActions(), settings);
+        if (_keys.active() || _actionKeys.active())
+            readNativeKeys();
+        const Error err = play();
+        if (!err)
+            synchronizeKeys(false, blocked, settings);
+        return err;
+    }
+
+private:
+    static constexpr int kHelpWidth = 640;
+    static constexpr int kHelpHeight = 480;
+
+    // Entering, the keys both sides then hold leave `settings`: they're the game's.
+    void synchronizeKeys(bool entering, bool &blocked, std::map<std::string, std::string> &settings) const {
+        if (blocked || !_target.bindingConfig || _target.savePath.empty() ||
+            _target.bindingConfig->get(_target.target, "native_binding_sync") != "1")
+            return;
+        const auto actions = pageActions();
+        Config &config = *_target.bindingConfig;
+        input::ConfigBindingAdapter launcher(config, _target.target, actions);
+        InputConfigBindingAdapter native(_target.savePath, _target.path);
+        native.preferOrder(launcher.readBindings());
+        if (!input::synchronizeNativeBindings(config, _target.target, actions, native, entering, blocked) || !entering)
+            return;
+        settings = config.settingsFor(_target.target);
+        std::set<std::string> invalid;
+        input::useAcknowledgedNativeBindings(settings, launcher.readBaseline(invalid), native.readBindings());
+    }
+
+    // The game's keys as it last wrote them, for the launcher's keys moved
+    // onto them.
+    void readNativeKeys() {
+        auto keys = commandKeys(readGameRecords(_target.savePath, _target.path));
+        _actionKeys.setNative(keys);
+        _keys.setNative(std::move(keys));
+    }
+
+    // A key, through the launcher's keys moved onto the game's; in the
+    // menus only a key let go of, so their arrows and Enter are the game's.
+    void passKey(Player &player, const Event &ev, bool gameplay) {
+        const bool down = ev.type == EventType::kKeyDown;
+        if (ev.repeat && _keys.holds(ev.key))
+            return;
+        std::optional<std::vector<int>> translated;
+        if (_keys.active() && (gameplay || !down))
+            translated = down ? _keys.press(ev.key, keyVirtualKey(ev.key)) : _keys.release(ev.key);
+        if (!translated) {
+            player.input(ev);
+            return;
+        }
+        for (const int vk : *translated) {
+            Event sent = ev;
+            sent.key = virtualKeyKey(vk);
+            if (sent.key)
+                player.input(sent);
+        }
+    }
+
+    Error play() {
         // Without an audio device the game still has its sound card, unheard.
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -66,10 +142,29 @@ public:
         Player player(_target.path, _target.savePath, audioOut ? &mixer : nullptr, renderer, network(), glideOnGpu);
         const auto joystickSetting = _target.settings.find("joystick");
         const bool joystick = joystickSetting == _target.settings.end() || joystickSetting->second != "off";
+        // The game's key for a keyboard command bound to a mouse or
+        // controller input.
+        const input::NativeActionKeys::Send press = [&player](int vk, bool down) {
+            Event key;
+            key.type = down ? EventType::kKeyDown : EventType::kKeyUp;
+            key.key = virtualKeyKey(vk);
+            if (key.key)
+                player.input(key);
+        };
         GamepadState pad;
         auto pollPads = [&] {
-            for (int i = 0; i < x86::Joysticks::kConnectable; ++i)
-                player.gamepad(i, joystick && _sys.readGamepad(i, pad) ? &pad : nullptr);
+            for (int i = 0; i < x86::Joysticks::kConnectable; ++i) {
+                const bool connected = joystick && _sys.readGamepad(i, pad);
+                if (_actionKeys.active()) {
+                    _actionKeys.controller(i, connected ? &pad : nullptr);
+                    // A controller's input bound to a command isn't the game's joystick's too.
+                    if (connected)
+                        input::maskReservedController(pad, _actionKeys.reserved(), {}, 0x3f, ~0u, i);
+                }
+                player.gamepad(i, connected ? &pad : nullptr);
+            }
+            if (_actionKeys.active())
+                _actionKeys.update(press);
         };
         pollPads();
         int width = 640;
@@ -97,6 +192,7 @@ public:
         // the game shows it. The system's over Reluva's file box and help,
         // which stand for Windows' own.
         bool pointer = true;
+        bool driving = false;
         _sys.setMouseCursorVisible(true);
         uint64_t pictureChanges = 0;
         bool pictureShown = false; // the game's, not the system's
@@ -151,6 +247,11 @@ public:
                 pointer = shown;
                 _sys.setMouseCursorVisible(pointer);
             }
+            // The launcher's bindings are for driving; the menus have the keys as they are.
+            if (const bool now = player.driving(); now != driving) {
+                driving = now;
+                _actionKeys.setGameplay(driving, press);
+            }
             {
                 uint64_t changes = 0;
                 Cursor picture = player.pointerPicture(changes);
@@ -198,7 +299,19 @@ public:
                 } else if (chooser) {
                     chooser->input(ev);
                 } else {
-                    player.input(ev);
+                    _actionKeys.event(ev, press);
+                    if (ev.type == EventType::kKeyDown || ev.type == EventType::kKeyUp)
+                        passKey(player, ev, driving);
+                    else if (!_actionKeys.withhold(ev))
+                        player.input(ev);
+                }
+            }
+            // The game writes input.cfg as its Controls page's OK is pressed.
+            if (_keys.active() || _actionKeys.active()) {
+                const auto now = std::chrono::steady_clock::now();
+                if (now - _keysRead >= std::chrono::seconds(1)) {
+                    _keysRead = now;
+                    readNativeKeys();
                 }
             }
             if (chooser) {
@@ -247,10 +360,6 @@ public:
             player.waitForFrame(std::chrono::milliseconds(5));
         }
     }
-
-private:
-    static constexpr int kHelpWidth = 640;
-    static constexpr int kHelpHeight = 480;
 
     // The help file into `help`, unless it's the one already `loaded`: its
     // Contents (the topics, as there's no .CNT beside it), Index and Find.
@@ -309,6 +418,9 @@ private:
     System &_sys;
     GameTarget _target;
     Surface _screen;
+    input::NativeKeyTranslation _keys;
+    input::NativeActionKeys _actionKeys;
+    std::chrono::steady_clock::time_point _keysRead{};
 };
 
 /**
@@ -369,9 +481,17 @@ public:
         // Pause/Break holds the game's program, but not in a network session,
         // where the others would wait on it (Player::suspend).
         caps.manualPause = true;
+        // Its Controls page's keys are input.cfg's (controls.h); its
+        // joystick settings and fixed keys aren't synced.
+        caps.actionBindings = true;
+        caps.nativeControls = NativeControls::kSynced;
         caps.fpsRestriction = "The game times itself by the clock and draws on its own thread; Reluva shows at "
                               "most 60 of its frames a second.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kStreetsId ? keyboardActions() : std::vector<InputAction>{};
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {

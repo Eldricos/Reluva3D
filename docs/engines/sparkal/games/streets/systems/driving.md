@@ -111,7 +111,8 @@ driver near.
 
 Esc opens a panel over the drive, with Graphics, Sound, Controls,
 Leave City and Continue. Each of the first three opens its own page:
-Controls lists the keys and lets them be changed, drawn with GDI's
+Controls lists the keys and lets them be changed
+([formats/input-cfg.md](../formats/input-cfg.md)), drawn with GDI's
 lines and rectangles. Leave City asks "Are you sure you want to leave
 this city?" in a box with Yes and No, its text wrapped by `DrawTextA`;
 Yes goes back to the main menu.
@@ -123,7 +124,9 @@ starts. Its Exit button in the main menu writes `streets.cfg` (280
 bytes) and ends the program with 0; the next start reads it back.
 Closing the window asks "Are you sure you want to quit?" first, and
 Yes saves them too ([playing.md](playing.md#input)).
-`input.cfg`, the keys, isn't written while they're left as they are.
+`input.cfg`, the keys, isn't written while they're left as they are:
+the Controls page's OK writes it once one has changed
+([formats/input-cfg.md](../formats/input-cfg.md)).
 
 ### Careers saved and loaded
 

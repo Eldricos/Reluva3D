@@ -22,6 +22,17 @@ systems (a CD check, a mode the hardware no longer has). -->
   viewer over the game, in its own fonts, and the game stands still
   until it's closed, a drive's clock too
   ([systems/driving.md](systems/driving.md#the-help)).
+- **Remapped controls:** *Game Controls* binds the game's keyboard
+  commands to other keys, the mouse's buttons and wheel, and a
+  controller's buttons, sticks and triggers. The game's Controls page
+  holds keys and joystick inputs, so in a drive Reluva sends the game's
+  own key for a command while its input is held: a stick or trigger
+  past half way, a wheel's turn for one frame. A controller input bound
+  so doesn't reach the game's joystick. The menus and the settings
+  panel get the keys as they are. Sync with `input.cfg` takes the
+  page's keyboard keys only ([formats/input-cfg.md](formats/input-cfg.md#in-reluva)).
+  Tested by `sparkal.unit.controls` and the game-data `controls` step;
+  the remapping in a drive isn't yet tried by hand.
 
 ## Bugs fixed
 

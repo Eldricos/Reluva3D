@@ -394,8 +394,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
-        // Its Controls page and input.cfg haven't been looked at yet.
-        {"sparkal", "streets", Group::kUnreviewed},
+        {"sparkal", "streets", Group::kSynced},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},

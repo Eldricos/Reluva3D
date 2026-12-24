@@ -64,7 +64,10 @@ slowly than in software. Its OpenGL
 choice runs the game's OpenGL renderer, which draws its drives without
 fog. Pause/Break, or the window losing focus, holds the game where it
 is, its clock too, except in a network game, where the others would
-wait on it. What the game writes (`streets.cfg`, `input.cfg`, careers, cars)
+wait on it. The launcher's *Game Controls* changes the game's keys for
+a drive, and binds them to the mouse's buttons or a controller too;
+with *Native Controls* on, the keys are kept in step with the game's
+own Controls page ([formats/input-cfg.md](formats/input-cfg.md)). What the game writes (`streets.cfg`, `input.cfg`, careers, cars)
 goes to the save folder, which Backup and Restore takes with the game;
 the original keeps them in its install folder.
 
@@ -108,7 +111,7 @@ to page.
 |---|---|
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
-| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
+| [formats/](formats/) | The game's own files: [sc2.md](formats/sc2.md) (SimCity 2000's cities), [max.md](formats/max.md) (the 3D models), [textures.md](formats/textures.md) (the texture files), [fonts.md](formats/fonts.md) (the bitmap fonts), [tiles.md](formats/tiles.md) (SCURK's tiles), [miff.md](formats/miff.md) (the scenarios and cars), [input-cfg.md](formats/input-cfg.md) (the controls); and, not the game's, [menu-files.md](formats/menu-files.md) (the CD menus' pictures and sounds) |
 | [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [hosting.md](systems/hosting.md) (its own program run in the emulator), [playing.md](systems/playing.md) (played in Reluva's window: menus, input, dialogs, sound), [radio.md](systems/radio.md) (the car's radio: its stations, when it plays, its settings), [driving.md](systems/driving.md) (a drive: its keys, the other drivers, the settings panel, settings and careers kept), [glide.md](systems/glide.md) (its 3dfx renderer on the Glide stand-in), [opengl.md](systems/opengl.md) (its OpenGL renderer on the OpenGL stand-in), [network.md](systems/network.md) (network play over DirectPlay) |
 | `research/` | Working notes |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |

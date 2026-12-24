@@ -6,6 +6,7 @@
 reluva_add_engine(sparkal
     ACCESSOR sparkalMetaEngine
     SOURCES
+        controls.cpp
         detection.cpp
         release_files.cpp
         file_chooser.cpp
@@ -39,6 +40,7 @@ reluva_add_engine_viewers(sparkal
 reluva_add_engine_tools(sparkal WITH_SDL
     SOURCES
         tools/cities.cpp
+        tools/controls.cpp
         tools/files.cpp
         tools/glide_bench.cpp
         tools/host.cpp
@@ -54,6 +56,7 @@ reluva_add_engine_tools(sparkal WITH_SDL
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/sparkal)
 reluva_add_engine_tests(sparkal
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/file_chooser.cpp
         ${tests}/unit/font.cpp
@@ -66,7 +69,7 @@ reluva_add_engine_tests(sparkal
         ${tests}/unit/tiles.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.chooser unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
+        unit.chooser unit.controls unit.detection unit.font unit.host unit.import unit.max unit.miff unit.sc2 unit.textures unit.tiles engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/sparkal/gamedata.cmake).
@@ -74,4 +77,4 @@ reluva_add_gamedata_test(sparkal
     GAME streets
     ENV RELUVA_STREETS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release cities models textures fonts tiles scenarios start drive career glide opengl)
+    STEPS release cities models textures fonts tiles scenarios start drive career glide opengl controls)

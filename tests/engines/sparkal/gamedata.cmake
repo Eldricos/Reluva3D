@@ -31,6 +31,9 @@
 #              then Leave City: the files opened, and the career written
 #   glide      the drive of `drive` with the 3dfx renderer (-glide)
 #   opengl     the drive of `drive` with the OpenGL renderer (-opengl)
+#   controls   Fire Active Weapon's key set to F as sync sets it (sparkal
+#              keys), then Q added on the game's Controls page: the keys
+#              the game wrote, as sync reads them
 # The game runs on the machine's clock, so the host steps record the files
 # it opens only up to a point it reaches on any machine fast enough to play
 # it, and the input comes at set seconds.
@@ -269,6 +272,23 @@ elseif(STEP STREQUAL "opengl")
     if(NOT names MATCHES "(^| )SwapBuffers( |$)")
         message(FATAL_ERROR "The drive didn't show an OpenGL frame")
     endif()
+elseif(STEP STREQUAL "controls")
+    # Fire Active Weapon set to F as sync sets it; then in a drive's
+    # settings panel, Controls, Q added to it (Fire is the one chosen as
+    # the page opens) and OK: the game took F, and wrote what sync reads.
+    set(save "${OUTPUT}/${STEP}/save")
+    file(REMOVE_RECURSE "${save}")
+    file(MAKE_DIRECTORY "${save}")
+    run_tool(set sparkal keys "${save}" "${game_dir}" fire=key:F)
+    set(page "${choice},40:esc,43:move:200:241,44:click:200:241,46:move:118:153,47:click:118:153")
+    run_tool(log sparkal host "${game_dir}" -seconds 54 -save "${save}" -choose Arena.sc2
+             -input "${page},49:move:410:411,50:click:410:411")
+    record_run(keys "" sparkal keys "${save}" "${game_dir}")
+    file(READ "${OUTPUT}/${STEP}/keys.txt" keys)
+    if(NOT keys MATCHES "binding.keyboard.fire: key:F key:Q\n")
+        message(FATAL_ERROR "The game's Controls page didn't keep F and add Q:\n${keys}")
+    endif()
+    set(record "${record}fire: key:F key:Q\n")
 else()
     message(FATAL_ERROR "Unknown step: ${STEP}")
 endif()
