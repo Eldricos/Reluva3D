@@ -363,9 +363,12 @@ Error Game::endTurn() {
     if (_phase != Phase::kSuggested && _phase != Phase::kMoved && !canEndTurn())
         return Error::fail("the turn can't end yet");
     _broughtIn[size_t(_turn)] = false;
-    do
+    // (A saved game can have nobody left to go on to.)
+    for (int n = 0; n < kSuspectCount; ++n) {
         _turn = (_turn + 1) % kSuspectCount;
-    while (!_seats[size_t(_turn)].playing || _seats[size_t(_turn)].out);
+        if (_seats[size_t(_turn)].playing && !_seats[size_t(_turn)].out)
+            break;
+    }
     beginTurn();
     return Error::success();
 }

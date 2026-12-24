@@ -218,7 +218,6 @@ private:
     uint32_t _seed = 0;
     // The host: each machine that joined, by its number; a player: the host's, as 0.
     std::map<int, Channel> _peers;
-    int _nextPeer = 1;
     net::Address _hostAddress;
     uint64_t _now = 0;
     uint64_t _askedAt = 0;
