@@ -3,6 +3,8 @@
 
 #include "engines/newworlds/game/placement.h"
 
+#include "common/maths.h"
+
 #include <cmath>
 #include <map>
 
@@ -125,7 +127,7 @@ std::pair<int, int> laagerBlock(const World &world, float x, float y, int slot) 
         // its count the tiles crossed + 2, about; none found, or too long,
         // the block is passed over).
         const auto path = world.findPathFor(slot, mx, my, x, y);
-        if (path.empty() || std::hypot(path.back().first - x, path.back().second - y) > 2 * kTile)
+        if (path.empty() || maths::hypot(path.back().first - x, path.back().second - y) > 2 * kTile)
             return false;
         int crossed = 0;
         int tx = int(std::floor(mx / kTile));

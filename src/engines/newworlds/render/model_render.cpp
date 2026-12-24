@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/render/model_render.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/formats/mdl.h"
 #include "engines/newworlds/render/view3d.h"
 
@@ -87,12 +88,13 @@ bool drawModelOrbit(Surface &target, Rasterizer &raster, const TexturedModel &m,
     // half turn. Scored against the J6 Romulan step 9 recording's anomaly
     // device widths and heights, with t at the 1.25 rate below.
     const float r = std::max(1.0f, m.geo.radius);
-    const float ex = -3 * k * r * std::cos(turn);
-    const float ey = -(r + 3 * k * r * std::sin(turn));
-    const float ez = r * (0.5f * k * (std::cos(turn) + 0.8f) + 0.5f);
-    const float across = std::hypot(ex, ey);
+    const float ex = -3 * k * r * maths::cos(turn);
+    const float ey = -(r + 3 * k * r * maths::sin(turn));
+    const float ez = r * (0.5f * k * (maths::cos(turn) + 0.8f) + 0.5f);
+    const float across = maths::hypot(ex, ey);
     // (OrbitCamera's eye at yaw y is off along (sin y, -cos y).)
-    return drawModelView(target, raster, m, std::atan2(ex, -ey), std::atan2(ez, across), style, std::hypot(across, ez));
+    return drawModelView(target, raster, m, maths::atan2(ex, -ey), maths::atan2(ez, across), style,
+                         maths::hypot(across, ez));
 }
 
 bool drawModelView(Surface &target, Rasterizer &raster, const TexturedModel &m, float yaw, float pitch,

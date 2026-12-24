@@ -3,6 +3,8 @@
 
 #include "engines/newworlds/game/script_effects.h"
 
+#include "common/maths.h"
+
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
@@ -118,8 +120,9 @@ void ScriptEffects::apply(const std::string &verb, const std::string &args) {
         for (int n = 0; n < count; ++n) {
             const float angle = float(n) * 1.3f;
             const float r = n ? 2500.0f : 0.0f;
-            const auto [sx, sy] =
-                type->building ? std::pair{x, y} : _world.openSpot(x + std::cos(angle) * r, y + std::sin(angle) * r);
+            const auto [sx, sy] = type->building
+                                      ? std::pair{x, y}
+                                      : _world.openSpot(x + maths::cos(angle) * r, y + maths::sin(angle) * r);
             spawnObject(_world, slot, race == '?' ? type->race : race, *type, sx, sy, a.size() > 5 ? a[5] : "", {},
                         slot == _player);
             _sparks.push_back({sx, sy, 2});
@@ -210,7 +213,7 @@ void ScriptEffects::tick(std::vector<ScriptEvent> &out) {
         const Unit *hit = nullptr;
         float best = 1e30f;
         for (const Unit &u : _world.units()) {
-            const float d = std::hypot(u.x - sp.x, u.y - sp.y);
+            const float d = maths::hypot(u.x - sp.x, u.y - sp.y);
             if (u.hp > 0 && d < _world.radiusOf(u) && d < best) // (its size: its model's bounds radius)
                 best = d, hit = &u;
         }
@@ -230,7 +233,7 @@ void ScriptEffects::tick(std::vector<ScriptEvent> &out) {
         Route &r = it->second;
         if (!u->moving() && !u->firing) {
             const auto [px, py] = r.points[r.next];
-            if (std::hypot(u->x - px, u->y - py) < kBlock) {
+            if (maths::hypot(u->x - px, u->y - py) < kBlock) {
                 if (++r.next >= r.points.size()) {
                     if (!r.loop) {
                         it = _routes.erase(it);

@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/formats/mdl.h"
+#include "common/maths.h"
 #include "engines/newworlds/game/briefing_data.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/ui/mission_surface.h"
@@ -111,14 +112,14 @@ void Mission::liftEye(float ax, float ay, float az, float &ex, float &ey, float 
     wx /= wl, wy /= wl, wz /= wl;
     constexpr float kUnit = 6.2831853f / 65536;
     constexpr float kHalfField = 3640 * kUnit;
-    const float a = std::acos(std::clamp(vx * wx + vy * wy + vz * wz, -1.0f, 1.0f));
+    const float a = maths::acos(std::clamp(vx * wx + vy * wy + vz * wz, -1.0f, 1.0f));
     if (a <= kHalfField)
         return;
     // (Turned by the excess, in their plane.)
     const float step = a - kHalfField;
-    const float sa = std::sin(a);
-    const float f0 = std::sin(a - step) / sa;
-    const float f1 = std::sin(step) / sa;
+    const float sa = maths::sin(a);
+    const float f0 = maths::sin(a - step) / sa;
+    const float f1 = maths::sin(step) / sa;
     vx = vx * f0 + wx * f1, vy = vy * f0 + wy * f1, vz = vz * f0 + wz * f1;
     const float l = std::sqrt(vx * vx + vy * vy + vz * vz);
     vx /= l, vy /= l, vz /= l;
@@ -138,7 +139,7 @@ namespace {
 void easeTurn(float &vx, float &vy, float &vz, float tx, float ty, float tz, float &sx, float &sy, float &sz, float ox,
               float oy, float oz) {
     constexpr float kUnit = 6.2831853f / 65536;
-    const float angle = std::acos(std::clamp(vx * tx + vy * ty + vz * tz, -1.0f, 1.0f)) / kUnit;
+    const float angle = maths::acos(std::clamp(vx * tx + vy * ty + vz * tz, -1.0f, 1.0f)) / kUnit;
     float kx = vy * tz - vz * ty;
     float ky = vz * tx - vx * tz;
     float kz = vx * ty - vy * tx;
@@ -168,8 +169,8 @@ void easeTurn(float &vx, float &vy, float &vz, float tx, float ty, float tz, flo
     const float uy = sy / w;
     const float uz = sz / w;
     // (Rodrigues: the vector turned about the spin's axis.)
-    const float c = std::cos(turn);
-    const float sn = std::sin(turn);
+    const float c = maths::cos(turn);
+    const float sn = maths::sin(turn);
     const float dot = ux * vx + uy * vy + uz * vz;
     const float rx = vx * c + (uy * vz - uz * vy) * sn + ux * dot * (1 - c);
     const float ry = vy * c + (uz * vx - ux * vz) * sn + uy * dot * (1 - c);
@@ -226,7 +227,7 @@ float Mission::lagRoll() const {
     const float fz = _lagDirZ;
     float rx = fy;
     float ry = -fx; // (forward x world up)
-    const float rl = std::hypot(rx, ry);
+    const float rl = maths::hypot(rx, ry);
     if (rl < 1e-4f)
         return 0;
     rx /= rl, ry /= rl;
@@ -237,7 +238,7 @@ float Mission::lagRoll() const {
     const float ux = _lagUpX - along * fx;
     const float uy = _lagUpY - along * fy;
     const float uz = _lagUpZ - along * fz;
-    return std::atan2(ux * rx + uy * ry, ux * upx + uy * upy + uz * upz);
+    return maths::atan2(ux * rx + uy * ry, ux * upx + uy * upy + uz * upz);
 }
 
 void Mission::placeEye(float tx, float ty, float tz, float ex, float ey, float ez, uint64_t nowMs) {
@@ -331,9 +332,9 @@ void Mission::orbitCamera(uint64_t nowMs) {
     const float t = (float(nowMs - _orbitStartMs) / 12800.0f + _orbitPhase) * 6.2831853f;
     const float r = _orbitR;
     const float k = _orbitK;
-    const float ex = _orbitX + r * _orbitDirX + 3 * k * r * std::cos(t);
-    const float ey = _orbitY + r * _orbitDirY + 3 * k * r * std::sin(t);
-    const float ez = _orbitZ + r * (0.5f * k * (std::cos(t) + 0.8f) + 0.5f);
+    const float ex = _orbitX + r * _orbitDirX + 3 * k * r * maths::cos(t);
+    const float ey = _orbitY + r * _orbitDirY + 3 * k * r * maths::sin(t);
+    const float ez = _orbitZ + r * (0.5f * k * (maths::cos(t) + 0.8f) + 0.5f);
     placeEye(_orbitX, _orbitY, _orbitZ, ex, ey, ez, nowMs);
 }
 
@@ -421,9 +422,9 @@ void Mission::circlingEye(const BriefingCamera &cam, float r, float &x, float &y
     // 0.00125, 0x516380, the cosine the same angle's.)
     const float k = cam.d * 0.00125f;
     const float t = cam.spin * 6.2831853f;
-    x = k * cam.across * r * std::cos(t);
-    y = k * cam.across * r * std::sin(t);
-    z = k * (cam.up * r + cam.height) * (std::cos(t) + 3.0f) / 4.0f;
+    x = k * cam.across * r * maths::cos(t);
+    y = k * cam.across * r * maths::sin(t);
+    z = k * (cam.up * r + cam.height) * (maths::cos(t) + 3.0f) / 4.0f;
 }
 
 void Mission::stopBriefing() {
@@ -502,8 +503,8 @@ void Mission::flyScene(int index, uint64_t nowMs) {
         for (size_t i = 0; i < legs; ++i)
             T[i] = i + 1 == legs
                        ? 100.0
-                       : std::max(10.0, std::round(std::hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y,
-                                                              pts[i + 1].z - pts[i].z) /
+                       : std::max(10.0, std::round(maths::hypot(pts[i + 1].x - pts[i].x, pts[i + 1].y - pts[i].y,
+                                                                pts[i + 1].z - pts[i].z) /
                                                    100.0));
         double t = double(nowMs - _sceneStartMs) / 50.0; // ticks
         P v0{0, 0, 0};
@@ -534,8 +535,8 @@ void Mission::flyScene(int index, uint64_t nowMs) {
             t -= L, v0 = v1, a0 = {0, 0, 0};
         }
         _sceneX = float(pos.x), _sceneY = float(pos.y), _sceneZ = float(pos.z);
-        if (std::hypot(vel.x, vel.y) > 0.01)
-            _sceneHeading = float(std::atan2(vel.y, vel.x));
+        if (maths::hypot(vel.x, vel.y) > 0.01)
+            _sceneHeading = float(maths::atan2(vel.y, vel.x));
     }
     // A ground unit in the briefing's world: where it is there.
     const auto worldUnit = _sceneUnits.find(index);
@@ -558,9 +559,9 @@ void Mission::flyScene(int index, uint64_t nowMs) {
         const auto [wx, wy] = at(sc->way[_sceneLeg][0], sc->way[_sceneLeg][1]);
         const float dx = wx - _sceneX;
         const float dy = wy - _sceneY;
-        const float d = std::hypot(dx, dy);
+        const float d = maths::hypot(dx, dy);
         if (d > 1)
-            heading = std::atan2(dy, dx);
+            heading = maths::atan2(dy, dx);
         if (d <= left) {
             _sceneX = wx, _sceneY = wy, left -= d, ++_sceneLeg;
         } else {
@@ -615,12 +616,12 @@ void Mission::flyScene(int index, uint64_t nowMs) {
         // (Else a ground unit looks the way its patrol ends.)
         std::tie(gx, gy) = sc->ways > 0
                                ? at(sc->way[sc->ways - 1][0], sc->way[sc->ways - 1][1])
-                               : std::pair{_sceneX + std::cos(_sceneHeading), _sceneY + std::sin(_sceneHeading)};
+                               : std::pair{_sceneX + maths::cos(_sceneHeading), _sceneY + maths::sin(_sceneHeading)};
         toward = true;
     }
     if (!toward) {
         _orbitX = _sceneX, _orbitY = _sceneY, _orbitZ = ground + d.lift, _orbitR = r;
-        _orbitDirX = std::cos(_sceneHeading), _orbitDirY = std::sin(_sceneHeading);
+        _orbitDirX = maths::cos(_sceneHeading), _orbitDirY = maths::sin(_sceneHeading);
         // (A ground view's d, 2000; a relief's camera's 1000.)
         _orbitK = st && st->view != BriefingView::kGround ? 1.25f : 2.5f;
         orbitCamera(nowMs);
@@ -715,7 +716,7 @@ void Mission::startStep(int step) {
                 if (_briefingWorld)
                     for (const Unit &u : _briefingWorld->world().units())
                         if (!u.kind.model.empty())
-                            if (const float d = std::hypot(u.x - px, u.y - py); d < bestD)
+                            if (const float d = maths::hypot(u.x - px, u.y - py); d < bestD)
                                 bestD = d, best = &u;
                 float lift = 0;
                 if (best) {
@@ -752,7 +753,7 @@ void Mission::startStep(int step) {
                 first = objectAt(float(s.siteB) / 8 * kBlockUnits, float(s.siteA) / 8 * kBlockUnits);
             _orbitX = first.x, _orbitY = first.y, _orbitZ = first.z, _orbitR = first.r;
             _cameraUnit = first.id;
-            _orbitDirX = std::cos(first.heading), _orbitDirY = std::sin(first.heading);
+            _orbitDirX = maths::cos(first.heading), _orbitDirY = maths::sin(first.heading);
             // The camera's distance d (0x5d2230; every step's code keeps the
             // camera's, 0x4d808f): a ground view forces 2000; else a camera
             // already made on the object for an earlier step keeps its d
@@ -804,7 +805,7 @@ void Mission::startStep(int step) {
                 _wantX = a.x + 3 * a.r * dx / len, _wantY = a.y + 3 * a.r * dy / len, _wantZ = az + 3 * a.r * dz / len;
                 _orbitX = a.x, _orbitY = a.y, _orbitZ = a.z, _orbitR = a.r;
                 _cameraUnit = 0; // (the shoulder view stays as set)
-                _orbitDirX = std::cos(a.heading), _orbitDirY = std::sin(a.heading);
+                _orbitDirX = maths::cos(a.heading), _orbitDirY = maths::sin(a.heading);
             }
             // A lagged step's new camera (0x5d1cb0) starts 3 R ahead of its
             // object along its facing and 0.8 R up, then eases to its place
@@ -1081,7 +1082,7 @@ bool Mission::briefingSun(std::array<float, 3> &sun) const {
     // (sunTick: due south at 0, turning 4 of 65536 a tick, one turn in
     // 819 s).
     const float turn = kSunAtZero + float(double(_sunTicks & 0x3fff) * 4.0 / 65536.0 * 6.283185307);
-    sun = {0.70710678f * std::cos(turn), 0.70710678f * std::sin(turn), 0.70710678f};
+    sun = {0.70710678f * maths::cos(turn), 0.70710678f * maths::sin(turn), 0.70710678f};
     return true;
 }
 
@@ -1118,13 +1119,13 @@ bool Mission::drawStarSystem() {
     float ey = 0;
     float up = 0;
     circlingEye(bc, r, ex, ey, up);
-    const float across = std::hypot(ex, ey);
+    const float across = maths::hypot(ex, ey);
     // (OrbitCamera's eye is off along (sin yaw, -cos yaw): yaw t + pi/2
     // puts it along (cos t, sin t).)
     // (The model is drawn half a turn round, as every model is: its
     // matrix's columns -right, -forward, up, 0x5d7060 / 0x516d80, the
     // actor at heading 0; as for the galaxy, the eye half a turn on.)
-    const OrbitCamera cam({0, 0, 0}, t + 1.5707963f + 3.1415927f, std::atan2(up, across), std::hypot(across, up),
+    const OrbitCamera cam({0, 0, 0}, t + 1.5707963f + 3.1415927f, maths::atan2(up, across), maths::hypot(across, up),
                           _screen.w, _screen.h);
     _raster.begin(_screen);
     // The sun in the model's own axes (the model half a turn round), and
@@ -1262,10 +1263,10 @@ bool Mission::drawGalaxy() {
     float ey = 0;
     float up = 0;
     circlingEye(bc, r, ex, ey, up);
-    const float across = std::hypot(ex, ey);
+    const float across = maths::hypot(ex, ey);
     // (Recordings of J2, F12 and J3 put the eye on the other side, half a
     // turn on from the trace's reading, at its highest at the start.)
-    const OrbitCamera cam({0, 0, 0}, t + 1.5707963f + 3.1415927f, std::atan2(up, across), std::hypot(across, up),
+    const OrbitCamera cam({0, 0, 0}, t + 1.5707963f + 3.1415927f, maths::atan2(up, across), maths::hypot(across, up),
                           _screen.w, _screen.h);
     _raster.begin(_screen);
     struct Layer {
@@ -1283,7 +1284,7 @@ bool Mission::drawGalaxy() {
                 depth += cam.toView({verts[c.vertex].x, verts[c.vertex].y, verts[c.vertex].z}).z;
         layers.push_back({&face, depth});
     }
-    std::sort(layers.begin(), layers.end(), [](const Layer &a, const Layer &b) { return a.depth > b.depth; });
+    std::stable_sort(layers.begin(), layers.end(), [](const Layer &a, const Layer &b) { return a.depth > b.depth; });
     for (const Layer &layer : layers) {
         const GeoModel::Face &face = *layer.face;
         const uint32_t ti = face.corners.back().extra[4];
@@ -1417,9 +1418,9 @@ bool Mission::drawModel(const std::string &name, char race, bool solid) {
         float ez = 0;
         circlingEye(cam, std::max(1.0f, m.model.geo.radius), ex, ey, ez);
         ex = -ex, ey = -ey;
-        const float across = std::hypot(ex, ey);
-        return drawModelView(_screen, _raster, m.model, std::atan2(ex, -ey), std::atan2(ez, across), style,
-                             std::hypot(across, ez));
+        const float across = maths::hypot(ex, ey);
+        return drawModelView(_screen, _raster, m.model, maths::atan2(ex, -ey), maths::atan2(ez, across), style,
+                             maths::hypot(across, ez));
     }
     return drawModelOrbit(_screen, _raster, m.model, cam.turns * 6.2831853f, style, cam.d * 0.00125f);
 }
@@ -1445,8 +1446,8 @@ void Mission::drawBackdrop(BriefingView view) {
             // A flattened disc of stars with a red and a blue arm.
             const float t = float(rnd() % 1000) / 1000.0f * 6.283f;
             const float rr = float(rnd() % 1000) / 1000.0f;
-            const int x = w / 2 + int(std::cos(t) * rr * float(w) * 0.32f);
-            const int y = h / 2 + int(std::sin(t) * rr * float(h) * 0.16f);
+            const int x = w / 2 + int(maths::cos(t) * rr * float(w) * 0.32f);
+            const int y = h / 2 + int(maths::sin(t) * rr * float(h) * 0.16f);
             const uint8_t v = uint8_t(120 + rnd() % 136);
             plot(_screen, x, y, v, v, v);
         }

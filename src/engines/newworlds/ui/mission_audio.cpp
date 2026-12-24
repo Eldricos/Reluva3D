@@ -2,6 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/ui/mission_ui.h"
+#include "common/maths.h"
+#include "common/random.h"
 #include "engines/newworlds/ui/mission.h"
 
 #include "audio/decode.h"
@@ -127,7 +129,7 @@ audio::SoundHandle Mission::playAt(const std::string &archive, const std::string
     _view.cameraTarget(cx, cy);
     const float dx = x - cx;
     const float dy = y - cy;
-    const float d = std::hypot(dx, dy);
+    const float d = maths::hypot(dx, dy);
     const int volume = std::clamp(int((65536 - d / gain) * 127 / 65536), 0, 127);
     if (volume < 1)
         return audio::kNoSound;
@@ -143,7 +145,7 @@ audio::SoundHandle Mission::playAt(const std::string &archive, const std::string
             return audio::kNoSound;
         cache = std::move(sound);
     }
-    const float side = d > 0 ? (dx * std::cos(_view.yaw()) + dy * std::sin(_view.yaw())) / d : 0;
+    const float side = d > 0 ? (dx * maths::cos(_view.yaw()) + dy * maths::sin(_view.yaw())) / d : 0;
     return _mixer->play(cache, audio::SoundType::kEffects, volume * 2, int(std::lround(side * audio::kMaxPan)));
 }
 
@@ -157,18 +159,17 @@ void Mission::ambientTick() {
     const PlanetInfo *planet = _view.planet();
     if (!_mixer || !planet || !*planet->soundArchive)
         return;
-    std::uniform_real_distribution<float> random(0, 1);
-    if (random(_ambientRng) >= 0.01f)
+    if (random::unit(_ambientRng) >= 0.01f)
         return;
-    const size_t slot = std::min<size_t>(3, size_t(random(_ambientRng) * 4));
+    const size_t slot = std::min<size_t>(3, size_t(random::unit(_ambientRng) * 4));
     const char *stem = planet->sounds[slot];
     if (!stem || _mixer->isPlaying(_ambientHandles[slot]))
         return;
     float cx = 0;
     float cy = 0;
     _view.cameraTarget(cx, cy);
-    const float x = cx + (random(_ambientRng) - 0.5f) * 32000;
-    const float y = cy + (random(_ambientRng) - 0.5f) * 32000;
+    const float x = cx + (random::unit(_ambientRng) - 0.5f) * 32000;
+    const float y = cy + (random::unit(_ambientRng) - 0.5f) * 32000;
     _ambientHandles[slot] = playAt(planet->soundArchive, stem, x, y, 1);
 }
 

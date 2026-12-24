@@ -5,6 +5,7 @@
 // the game's (docs/engines/newworlds/systems/camera.md#cameras).
 
 #include "common/events.h"
+#include "common/maths.h"
 #include "engines/newworlds/render/view3d.h"
 #include "engines/newworlds/render/world_view.h"
 
@@ -52,8 +53,8 @@ void WorldView::lookAt(int a, int b, bool ground) {
 }
 
 void WorldView::pan(float right, float forward) {
-    const float fx = -std::sin(_yaw);
-    const float fy = std::cos(_yaw);
+    const float fx = -maths::sin(_yaw);
+    const float fy = maths::cos(_yaw);
     _locked = _following = false;
     centreOn(_targetX + fx * forward + fy * right, _targetY + fy * forward - fx * right);
 }
@@ -107,10 +108,10 @@ void WorldView::jumpTo(float x, float y, float eyeZ) {
         return;
     }
     if (std::isnan(eyeZ))
-        eyeZ = _targetZ + _distance * std::sin(_pitch);
-    const float fx = -std::sin(_yaw);
-    const float fy = std::cos(_yaw);
-    const float slope = std::tan(_pitch);
+        eyeZ = _targetZ + _distance * maths::sin(_pitch);
+    const float fx = -maths::sin(_yaw);
+    const float fy = maths::cos(_yaw);
+    const float slope = maths::tan(_pitch);
     const float ex = x - kBack * fx;
     const float ey = y - kBack * fy;
     // Where the middle of the screen meets the ground (twice round: the
@@ -122,7 +123,7 @@ void WorldView::jumpTo(float x, float y, float eyeZ) {
     }
     const float run = std::max(1.0f, eyeZ - g) / slope;
     centreOn(ex + fx * run, ey + fy * run);
-    _distance = std::max(1.0f, eyeZ - _targetZ) / std::sin(_pitch);
+    _distance = std::max(1.0f, eyeZ - _targetZ) / maths::sin(_pitch);
     _dirty = true;
 }
 
@@ -225,7 +226,7 @@ void WorldView::turnTowards(Vec want) {
     const OrbitCamera cam = mainCamera(std::max(1, _screen.w), std::max(1, _screen.h));
     Vec look = cam.forward;
     want = normalize(want);
-    const float angle = std::acos(std::clamp(dot(look, want), -1.0f, 1.0f)) / kUnit;
+    const float angle = maths::acos(std::clamp(dot(look, want), -1.0f, 1.0f)) / kUnit;
     Vec axis = cross(look, want);
     if (angle <= 64) {
         look = want, _aimOmega = axis;
@@ -246,13 +247,15 @@ void WorldView::turnTowards(Vec want) {
         const float step = (spin >= 64 ? spin - 64 : spin) * kUnit;
         const Vec k = normalize(_aimOmega);
         // (Rodrigues: the look turned by step about k.)
-        look = look * std::cos(step) + cross(k, look) * std::sin(step) + k * (dot(k, look) * (1 - std::cos(step)));
+        look =
+            look * maths::cos(step) + cross(k, look) * maths::sin(step) + k * (dot(k, look) * (1 - maths::cos(step)));
         look = normalize(look);
     }
     const Vec eye = cam.eye;
-    _pitch = std::clamp(std::asin(std::clamp(-look.z, -1.0f, 1.0f)), -kMaxPitch, kMaxPitch);
-    _yaw = std::atan2(-look.x, look.y), _roll = 0;
-    const Vec toCamera{std::cos(_pitch) * std::sin(_yaw), -std::cos(_pitch) * std::cos(_yaw), std::sin(_pitch)};
+    _pitch = std::clamp(maths::asin(std::clamp(-look.z, -1.0f, 1.0f)), -kMaxPitch, kMaxPitch);
+    _yaw = maths::atan2(-look.x, look.y), _roll = 0;
+    const Vec toCamera{maths::cos(_pitch) * maths::sin(_yaw), -maths::cos(_pitch) * maths::cos(_yaw),
+                       maths::sin(_pitch)};
     const Vec target = eye - toCamera * _distance;
     _targetX = target.x, _targetY = target.y, _targetZ = target.z;
     _locked = false, _dirty = true;
@@ -335,8 +338,8 @@ void WorldView::tickCamera() {
         _yaw += step, _aboutFace -= step, moved = true;
     }
     if (_moveRate != 0 || _strafeRate != 0) {
-        const float fx = -std::sin(_yaw);
-        const float fy = std::cos(_yaw);
+        const float fx = -maths::sin(_yaw);
+        const float fy = maths::cos(_yaw);
         _locked = false;
         centreOn(_targetX + fx * _moveRate + fy * _strafeRate, _targetY + fy * _moveRate - fx * _strafeRate);
         moved = true;
@@ -363,9 +366,9 @@ void WorldView::constrainCamera() {
     if (_map.width <= 0)
         return;
     // In play, F2 and F3 hold the eye at their own height in the world.
-    if (_playCamera && !_following && !_locked && _view != View::kFirstPerson && std::sin(_pitch) > 0.1f) {
+    if (_playCamera && !_following && !_locked && _view != View::kFirstPerson && maths::sin(_pitch) > 0.1f) {
         const float height = _view == View::kClose ? 15000.0f : 28000.0f;
-        _distance = std::max(1.0f, height - _targetZ) / std::sin(_pitch);
+        _distance = std::max(1.0f, height - _targetZ) / maths::sin(_pitch);
     }
     OrbitCamera cam = mainCamera(std::max(1, _screen.w), std::max(1, _screen.h));
     Vec eye = cam.eye;
@@ -547,7 +550,7 @@ bool WorldView::screenToGround(int sx, int sy, float &x, float &y) {
 }
 
 void WorldView::wheelZoom(int clicks) {
-    _distance = std::clamp(_distance * std::pow(0.85f, float(clicks)), kTileSize * 0.5f, 1e8f);
+    _distance = std::clamp(_distance * maths::pow(0.85f, float(clicks)), kTileSize * 0.5f, 1e8f);
     _dirty = true;
 }
 

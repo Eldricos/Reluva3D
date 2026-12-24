@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/game/field_work.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/game/ai_sides.h"
 
 #include <algorithm>
@@ -141,10 +142,10 @@ int FieldWork::board(int vehicle) {
     float best = 1e30f;
     for (const Unit &u : _world.units())
         if (u.building && u.slot == _player &&
-            std::hypot(u.x - v->x, u.y - v->y) <= kOfficerReach + _world.radiusOf(u) &&
-            std::hypot(u.x - v->x, u.y - v->y) <= best &&
+            maths::hypot(u.x - v->x, u.y - v->y) <= kOfficerReach + _world.radiusOf(u) &&
+            maths::hypot(u.x - v->x, u.y - v->y) <= best &&
             std::any_of(_officers.begin(), _officers.end(), [&](const OfficerAt &o) { return o.in == u.id; }))
-            best = std::hypot(u.x - v->x, u.y - v->y), from = &u;
+            best = maths::hypot(u.x - v->x, u.y - v->y), from = &u;
     if (!from)
         return 0;
     int moved = 0;
@@ -177,9 +178,9 @@ int FieldWork::disembark(int vehicle) {
     float best = 1e30f;
     for (const Unit &u : _world.units())
         if (u.building && u.slot == _player &&
-            std::hypot(u.x - v->x, u.y - v->y) <= kOfficerReach + _world.radiusOf(u) &&
-            std::hypot(u.x - v->x, u.y - v->y) <= best)
-            best = std::hypot(u.x - v->x, u.y - v->y), into = &u;
+            maths::hypot(u.x - v->x, u.y - v->y) <= kOfficerReach + _world.radiusOf(u) &&
+            maths::hypot(u.x - v->x, u.y - v->y) <= best)
+            best = maths::hypot(u.x - v->x, u.y - v->y), into = &u;
     if (!into)
         return 0;
     int moved = 0;
@@ -230,7 +231,7 @@ bool FieldWork::inScanRange(const Unit &u, const Unit &t) const {
     // (In range by the 3-D distance, strictly under the reach, from where
     // the scanner stands, each tick: 0x5c3580, 0x5ff360.)
     const auto &height = _world.terrain().heightAt;
-    return std::hypot(t.x - u.x, t.y - u.y, height ? height(t.x, t.y) - height(u.x, u.y) : 0.0f) < reach(u, t);
+    return maths::hypot(t.x - u.x, t.y - u.y, height ? height(t.x, t.y) - height(u.x, u.y) : 0.0f) < reach(u, t);
 }
 
 bool FieldWork::capture(int unit, int target) {
@@ -343,13 +344,13 @@ std::vector<std::string> FieldWork::namesOf(const Unit &u) const {
     for (const auto &[site, at] : _sites) {
         const float sx = float(at.second) / 8 * kBlock;
         const float sy = float(at.first) / 8 * kBlock;
-        const float d = std::hypot(u.x - sx, u.y - sy);
+        const float d = maths::hypot(u.x - sx, u.y - sy);
         if (d > kSiteNear || std::find(out.begin(), out.end(), site) != out.end())
             continue;
         // Only the object nearest the site goes by its name (J3's workshops
         // stand round its core building's site).
         if (std::none_of(_world.units().begin(), _world.units().end(), [&](const Unit &v) {
-                return v.id != u.id && v.building == u.building && std::hypot(v.x - sx, v.y - sy) < d;
+                return v.id != u.id && v.building == u.building && maths::hypot(v.x - sx, v.y - sy) < d;
             }))
             out.push_back(site);
     }
@@ -549,7 +550,7 @@ void FieldWork::tick(std::vector<ScriptEvent> &out, const std::function<bool(con
         float ex = t->x;
         float ey = t->y;
         const bool docked = _entry && _entry(*t, ex, ey);
-        const float d = std::hypot(ex - u->x, ey - u->y);
+        const float d = maths::hypot(ex - u->x, ey - u->y);
         if (c.state == 0) {
             if (t->hp > t->maxHp * 0.8f) {
                 if (u->target != t->id)

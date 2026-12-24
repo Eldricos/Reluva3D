@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/formats/paths.h"
+#include "common/maths.h"
 #include "engines/newworlds/game/ground.h"
 #include "engines/newworlds/render/ground_textures.h"
 #include "engines/newworlds/formats/mdl.h"
@@ -96,7 +97,7 @@ inline void sampleBilinear(const Texture &t, float u, float v, float out[3], flo
 inline const Texture &mipFor(const Texture &t, float texelsPerPixel) {
     if (t.mips.empty() || !(texelsPerPixel > 2.0f))
         return t;
-    const int level = int(std::floor(0.5f * std::log2(texelsPerPixel) + 0.5f));
+    const int level = int(std::floor(0.5f * maths::log2(texelsPerPixel) + 0.5f));
     return level <= 0 ? t : t.mips[size_t(std::min<int>(level, int(t.mips.size()))) - 1];
 }
 
@@ -469,8 +470,8 @@ Relief WorldView::tricorderRelief(int x, int y, int w, int h, int tiles, int vie
     // The sheets round the ground under the main camera's eye (STNW.exe
     // 0x531f40: the camera's +0x2c, its eye; the Tricorder takes nothing
     // else from it but its heading, 0x52f930), not round what it looks at.
-    const float reach = _distance * std::cos(_pitch);
-    r.cx = _targetX + std::sin(_yaw) * reach, r.cy = _targetY - std::cos(_yaw) * reach;
+    const float reach = _distance * maths::cos(_pitch);
+    r.cx = _targetX + maths::sin(_yaw) * reach, r.cy = _targetY - maths::cos(_yaw) * reach;
     // (A zoom's sheet shows one tile fewer than its bitmap holds, centred
     // on the eye: the material's window runs (N - 1) / N of it from the
     // eye's place in its tile, 0x531f40, 0x514cc0; the spare tile lets it
@@ -524,9 +525,9 @@ Relief WorldView::tricorderRelief(int x, int y, int w, int h, int tiles, int vie
         const float radius = kScanner[1].radius;
         const float out = 1.6f * radius * sc.relief;
         const float up = view == 1 ? (0.4f * radius + sheetH) * sc.relief
-                                   : sc.relief * (0.4f * radius + sheetH) / 4 * (3 + std::cos(angle));
-        r.pitch = std::atan2(up, out);
-        r.distance = std::hypot(up, out) * k;
+                                   : sc.relief * (0.4f * radius + sheetH) / 4 * (3 + maths::cos(angle));
+        r.pitch = maths::atan2(up, out);
+        r.distance = maths::hypot(up, out) * k;
     }
     return r;
 }
@@ -1376,8 +1377,8 @@ void WorldView::setBuildings(const std::vector<Building> &buildings) {
         // building so, as the recordings of R8 show its hub and the rest,
         // seen from the side the models' own -y faces.)
         const float angle = float(b.turn + 2) * kPi / 2;
-        const float cs = std::cos(angle);
-        const float sn = std::sin(angle);
+        const float cs = maths::cos(angle);
+        const float sn = maths::sin(angle);
         const float x = float(b.b) / 8 * kBlockSize;
         const float y = float(b.a) / 8 * kBlockSize;
         // (Raised by as much as its model reaches below its origin, its
@@ -1508,11 +1509,11 @@ float WorldView::unitPitch(const UnitDraw &u, const TileModel &m) {
     if (u.layer < 0 || u.lift > 0)
         return 0;
     const float reach = std::max(256.0f, m.geo.radius * u.scale * 0.5f);
-    const float hx = std::cos(u.heading) * reach;
-    const float hy = std::sin(u.heading) * reach;
+    const float hx = maths::cos(u.heading) * reach;
+    const float hy = maths::sin(u.heading) * reach;
     const int mask = 1 << (u.layer + 1);
     const float rise = groundHeight(u.x + hx, u.y + hy, mask) - groundHeight(u.x - hx, u.y - hy, mask);
-    return std::clamp(std::atan2(rise, 2 * reach), -kPi / 4, kPi / 4);
+    return std::clamp(maths::atan2(rise, 2 * reach), -kPi / 4, kPi / 4);
 }
 
 // A type's bank factor (its mover's +0x4c, the 8th argument its factory
@@ -1571,9 +1572,9 @@ void WorldView::updateTilts() {
         const bool airborne = u.airborne;
         if (airborne && ticks > 0) {
             const float z = groundHeight(u.x, u.y) + u.lift;
-            const float run = std::hypot(u.x - t.x, u.y - t.y);
+            const float run = maths::hypot(u.x - t.x, u.y - t.y);
             const float climb = z - t.z;
-            target = run + std::fabs(climb) > 1 ? std::atan2(climb, run) : t.pitch;
+            target = run + std::fabs(climb) > 1 ? maths::atan2(climb, run) : t.pitch;
             const float most = 128 * kUnit * float(ticks);
             t.pitch += std::clamp(target - t.pitch, -most, most);
         }
@@ -1610,10 +1611,10 @@ void WorldView::updateTilts() {
                 const float ay = (vy - t.vy) / float(ticks);
                 const float az = (vz - t.vz) / float(ticks);
                 const float k = bankFactor(u.type);
-                const float ch = std::cos(u.heading);
-                const float sh = std::sin(u.heading);
-                const float cp = std::cos(t.pitch);
-                const float sp = std::sin(t.pitch);
+                const float ch = maths::cos(u.heading);
+                const float sh = maths::sin(u.heading);
+                const float cp = maths::cos(t.pitch);
+                const float sp = maths::sin(t.pitch);
                 // (Left: up x the way, level; the way's up: the way x left.)
                 const float leftX = -sh;
                 const float leftY = ch;
@@ -1623,7 +1624,7 @@ void WorldView::updateTilts() {
                 const float fx = k * ax;
                 const float fy = k * ay;
                 const float fz = k * az + 30.0f;
-                const float target = -std::atan2(fx * leftX + fy * leftY, fx * upX + fy * upY + fz * upZ);
+                const float target = -maths::atan2(fx * leftX + fy * leftY, fx * upX + fy * upY + fz * upZ);
                 t.z = z, t.vx = vx, t.vy = vy, t.vz = vz;
                 for (int n = 0; n < ticks; ++n) {
                     const float diff = (target - t.roll) / kUnit;
@@ -1756,7 +1757,7 @@ void WorldView::render() {
     // own point inward, hence the minus) against the sun, 45 degrees up
     // and circling (sunTurn_), one-sided. Without a planet, Reluva's
     // light over the camera's shoulder, both sides alike.
-    const Vec sun{0.70710678f * std::cos(_sunTurn), 0.70710678f * std::sin(_sunTurn), 0.70710678f};
+    const Vec sun{0.70710678f * maths::cos(_sunTurn), 0.70710678f * maths::sin(_sunTurn), 0.70710678f};
     auto lightLevel = [&](float x, float y, float z) {
         if (!_planet)
             return std::fabs(dot(cam.directionToView(Vec{x, y, z}), light));
@@ -1800,15 +1801,15 @@ void WorldView::render() {
             if (!body.error.empty() || !sh.error.empty() || sh.geo.parts.empty())
                 continue;
             const float a = u.heading + kPi / 2;
-            const float c = std::cos(a);
-            const float sn = std::sin(a);
+            const float c = maths::cos(a);
+            const float sn = maths::sin(a);
             const Tilt *tilt = tiltOf(u);
             const float pitchUp = tilt ? tilt->pitch : unitPitch(u, body);
             Vec bx{c, sn, 0};
             Vec by{-sn, c, 0};
             Vec bz{0, 0, 1};
             if (pitchUp != 0) {
-                const Vec forward = by * (-std::cos(pitchUp)) + Vec{0, 0, 1} * std::sin(pitchUp);
+                const Vec forward = by * (-maths::cos(pitchUp)) + Vec{0, 0, 1} * maths::sin(pitchUp);
                 by = forward * -1.0f, bz = cross(bx, by);
             }
             for (const auto &face : sh.geo.faces) {
@@ -1935,13 +1936,13 @@ void WorldView::render() {
         } else if (pitchUp != 0) {
             // Nose up by pitchUp about the side axis (a unit's models face
             // along -y): its forward, -by, raised; up square to it.
-            const Vec forward = by * (-std::cos(pitchUp)) + Vec{0, 0, 1} * std::sin(pitchUp);
+            const Vec forward = by * (-maths::cos(pitchUp)) + Vec{0, 0, 1} * maths::sin(pitchUp);
             by = forward * -1.0f, bz = cross(bx, by);
         }
         if (roll != 0) {
             // Banked about its forward axis (-by): its side and up turned.
-            const float cr = std::cos(roll);
-            const float sr = std::sin(roll);
+            const float cr = maths::cos(roll);
+            const float sr = maths::sin(roll);
             const Vec side = bx;
             const Vec up = bz;
             bx = side * cr + up * sr, bz = up * cr - side * sr;
@@ -1989,7 +1990,7 @@ void WorldView::render() {
                 if (shimmer > 0) {
                     auto wave = [&](float coord) {
                         const uint32_t k = uint32_t(int32_t(coord * 50)) + _shimmerPhase;
-                        return shimmer * std::sin(float(k & 0xffffu) * 6.2831853f / 65536);
+                        return shimmer * maths::sin(float(k & 0xffffu) * 6.2831853f / 65536);
                     };
                     const float wx = origin.x + x;
                     const float wy = origin.y + y;
@@ -2028,8 +2029,8 @@ void WorldView::render() {
                         // game shows none: its water near the camera is
                         // the map's own colour.)
                         const Vec el{dot(bx, e), dot(by, e), dot(bz, e)};
-                        const float cz = std::cos(_envTurn);
-                        const float sz = std::sin(_envTurn);
+                        const float cz = maths::cos(_envTurn);
+                        const float sz = maths::sin(_envTurn);
                         reflections.push_back({cz * el.x - sz * el.y, sz * el.x + cz * el.y, -el.z});
                     } else {
                         reflections.push_back(e - nw * (2 * dot(nw, e)));
@@ -2553,8 +2554,8 @@ void WorldView::render() {
                 continue;
             }
             ++_drawnObjects;
-            drawModel(*o.model, at, std::cos(o.angle), std::sin(o.angle), nullptr, nullptr, o.scale, 1, nullptr, 1, 0,
-                      o.onSlope ? &up : nullptr);
+            drawModel(*o.model, at, maths::cos(o.angle), maths::sin(o.angle), nullptr, nullptr, o.scale, 1, nullptr, 1,
+                      0, o.onSlope ? &up : nullptr);
         }
     // The buildings, whatever their size on the screen.
     // Under construction, as a recording of the game shows it: its
@@ -2591,13 +2592,13 @@ void WorldView::render() {
                     start += float(cost);
                 }
             }
-            drawModel(*o.site, at, std::cos(o.angle), std::sin(o.angle), nullptr, nullptr, o.scale, 1, nullptr, 1, 0,
-                      nullptr, &faceModes, &cellsDone);
+            drawModel(*o.site, at, maths::cos(o.angle), maths::sin(o.angle), nullptr, nullptr, o.scale, 1, nullptr, 1,
+                      0, nullptr, &faceModes, &cellsDone);
             continue;
         }
         const float rise = o.progress >= 1 ? 1 : std::max(0.02f, (o.progress - kApron) / (1 - kApron));
         _sheetFrame = o.sheetFrame;
-        drawModel(*o.model, at, std::cos(o.angle), std::sin(o.angle), nullptr, nullptr, o.scale, rise);
+        drawModel(*o.model, at, maths::cos(o.angle), maths::sin(o.angle), nullptr, nullptr, o.scale, rise);
         _sheetFrame = 0;
     }
     // While it goes up, its bees at work on it (STNW.exe's piece task,
@@ -2618,8 +2619,8 @@ void WorldView::render() {
             continue;
         if (o.site) {
             const GeoModel &g = o.site->geo;
-            const float c = std::cos(o.angle);
-            const float sn = std::sin(o.angle);
+            const float c = maths::cos(o.angle);
+            const float sn = maths::sin(o.angle);
             // The model's middle, for which side of a wall is outside.
             float cx = 0;
             float cy = 0;
@@ -2721,22 +2722,22 @@ void WorldView::render() {
                     continue;
                 // Its -y along the face, inward (-n): headed by n's level
                 // part, nosed down by its height.
-                const float level = std::hypot(wnx, wny);
+                const float level = maths::hypot(wnx, wny);
                 // (On a level face, nose down, its top along the cell's own
                 // up, the face's normal x its first edge (0x504d90, 0x516d80),
                 // turned with the building; Reluva had taken the building's
                 // angle.)
                 float a = o.angle;
                 if (level > 1e-3f)
-                    a = std::atan2(-wnx, wny);
+                    a = maths::atan2(-wnx, wny);
                 else if (!cells.empty()) {
                     const FaceGrid fg = faceGrid(g, cells.back().first);
                     const float ux = c * float(fg.up[0]) - sn * float(fg.up[1]);
                     const float uy = sn * float(fg.up[0]) + c * float(fg.up[1]);
-                    if (std::hypot(ux, uy) > 1e-3f)
-                        a = std::atan2(ux, -uy);
+                    if (maths::hypot(ux, uy) > 1e-3f)
+                        a = maths::atan2(ux, -uy);
                 }
-                const float pitchUp = std::asin(std::clamp(-wnz, -1.0f, 1.0f));
+                const float pitchUp = maths::asin(std::clamp(-wnz, -1.0f, 1.0f));
                 Pose pose;
                 if (!motion.animations.empty()) {
                     const auto &frames = motion.animations[0].frames;
@@ -2748,7 +2749,7 @@ void WorldView::render() {
                     pose = framePose(bee.geo, motion.mdl, frames[std::min(f, frames.size() - 1)]);
                 }
                 ++_drawnObjects;
-                drawModel(bee, pos, std::cos(a), std::sin(a), nullptr, nullptr, kBeeScale, 1, &pose, 1, 0, nullptr,
+                drawModel(bee, pos, maths::cos(a), maths::sin(a), nullptr, nullptr, kBeeScale, 1, &pose, 1, 0, nullptr,
                           nullptr, nullptr, pitchUp);
             }
             continue;
@@ -2769,9 +2770,9 @@ void WorldView::render() {
                 pose = framePose(bee.geo, motion.mdl, frames[f % frames.size()]);
             }
             // Facing the middle (the models face along −y; see the units).
-            const float a = std::atan2(by - y, bx - x) + kPi / 2;
+            const float a = maths::atan2(by - y, bx - x) + kPi / 2;
             ++_drawnObjects;
-            drawModel(bee, at, std::cos(a), std::sin(a), nullptr, nullptr, kBeeScale, 1, &pose);
+            drawModel(bee, at, maths::cos(a), maths::sin(a), nullptr, nullptr, kBeeScale, 1, &pose);
         }
     }
     if (_ghost) {
@@ -2834,8 +2835,8 @@ void WorldView::render() {
         const float pitchUp = tilt ? tilt->pitch : unitPitch(u, m);
         const float roll = tilt ? tilt->roll : 0;
         _sheetFrame = u.sheetFrame;
-        drawModel(m, at, std::cos(a), std::sin(a), nullptr, nullptr, u.scale, 1, &pose, u.opacity, u.shimmer, nullptr,
-                  nullptr, nullptr, pitchUp, roll);
+        drawModel(m, at, maths::cos(a), maths::sin(a), nullptr, nullptr, u.scale, 1, &pose, u.opacity, u.shimmer,
+                  nullptr, nullptr, nullptr, pitchUp, roll);
         _sheetFrame = 0;
     }
     _raster.setDeferred(false);

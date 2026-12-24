@@ -281,7 +281,7 @@ bool ColonyLayout::startWith(const std::vector<ColonyBuilding> &buildings) {
                 heights.push_back(h);
     _heightSet = !heights.empty();
     if (_heightSet) {
-        std::nth_element(heights.begin(), heights.begin() + std::ptrdiff_t(heights.size() / 2), heights.end());
+        std::stable_sort(heights.begin(), heights.end());
         _hubHeight = heights[heights.size() / 2];
     }
     return true;

@@ -6,6 +6,7 @@
 //   reluva-tests newworlds.unit.ai
 
 #include "engines/newworlds/game/ai_sides.h"
+#include "common/maths.h"
 #include "engines/newworlds/formats/arf.h"
 #include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/briefing_data.h"
@@ -101,7 +102,7 @@ void testAiSides() {
     const float wayY = 396.0f / 8 * 16384;
     int there = 0;
     for (const Unit &u : w.units())
-        there += u.slot == 1 && u.type == 10 && std::hypot(u.x - wayX, u.y - wayY) < 4000;
+        there += u.slot == 1 && u.type == 10 && maths::hypot(u.x - wayX, u.y - wayY) < 4000;
     CHECK(there == 2);
     // An assault doesn't read its message: an abort is a trigger too.
     CHECK(ai.order("klingon", "abort initial-assault-one"));

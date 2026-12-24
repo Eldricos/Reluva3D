@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/game/ai_sides.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/game/colony.h"
 #include "engines/newworlds/formats/levels.h"
 #include "engines/newworlds/game/placement.h"
@@ -95,7 +96,7 @@ std::optional<std::pair<float, float>> StartClaims::take(int type) {
             const int n = ++c.taken;
             const float angle = float(n) * 2.4f;
             const float off = n > 1 ? 1800 * std::sqrt(float(n)) : 0.0f;
-            return std::pair{c.x + std::cos(angle) * off, c.y + std::sin(angle) * off};
+            return std::pair{c.x + maths::cos(angle) * off, c.y + maths::sin(angle) * off};
         }
     return std::nullopt;
 }
@@ -394,7 +395,7 @@ int AiSides::captureDoors(int building, bool in) {
     if (!d.known || d.vertical)
         return 0;
     auto across = [](const std::array<float, 3> &p, const std::array<float, 3> &q) {
-        return std::hypot(q[0] - p[0], q[1] - p[1]);
+        return maths::hypot(q[0] - p[0], q[1] - p[1]);
     };
     auto ticks = [&](const std::array<float, 3> &p, const std::array<float, 3> &q) {
         return std::max(1, int(across(p, q) / 19));
@@ -566,7 +567,7 @@ void AiSides::fire(Running &r) {
         const char race = raceOf(o.slot);
         for (int n = 0; n < o.count; ++n) {
             const float angle = float(n) * 1.1f;
-            const auto [sx, sy] = openSpot(x + std::cos(angle) * kSpacing, y + std::sin(angle) * kSpacing);
+            const auto [sx, sy] = openSpot(x + maths::cos(angle) * kSpacing, y + maths::sin(angle) * kSpacing);
             r.units.push_back(spawnObject(_world, o.slot, race == '?' ? t->race : race, *t, sx, sy, o.name));
             if (o.ways > 0) {
                 const auto [wx, wy] = wayPoint(o, 0);
@@ -595,7 +596,7 @@ void AiSides::gather(Running &r) {
     for (const Unit &u : _world.units())
         if (u.slot == o.slot && u.type == o.type && !u.building && !busy.count(u.id) &&
             !(_letGoUntil.count(u.id) && _letGoUntil[u.id] > _clock))
-            idle.push_back({wx < 0 ? 0 : std::hypot(u.x - wx, u.y - wy), u.id});
+            idle.push_back({wx < 0 ? 0 : maths::hypot(u.x - wx, u.y - wy), u.id});
     std::sort(idle.begin(), idle.end());
     // Each unit sets off on the first leg as soon as it's the group's; the
     // later legs wait for all of them. In modes 3, 5 and 6 (a patrol's,
@@ -624,7 +625,7 @@ void AiSides::gather(Running &r) {
         for (size_t n = 1; n <= r.units.size(); ++n) {
             const float angle = float(n) * 2.4f;
             const float off = n > 1 ? 1800 * std::sqrt(float(n)) : 0.0f; // (as spread() below)
-            moveLate(r, r.units[n - 1], wx + std::cos(angle) * off, wy + std::sin(angle) * off);
+            moveLate(r, r.units[n - 1], wx + maths::cos(angle) * off, wy + maths::sin(angle) * off);
         }
     // Units already being made that no group is waiting for (a group gone
     // meanwhile) are this one's first; then new ones are asked for: of an
@@ -783,7 +784,7 @@ bool AiSides::deliver(int slot, int type, int id) {
                     for (size_t n = 1; n <= r.units.size(); ++n) {
                         const float angle = float(n) * 2.4f;
                         const float off = n > 1 ? 1800 * std::sqrt(float(n)) : 0.0f;
-                        moveLate(r, r.units[n - 1], wx + std::cos(angle) * off, wy + std::sin(angle) * off);
+                        moveLate(r, r.units[n - 1], wx + maths::cos(angle) * off, wy + maths::sin(angle) * off);
                     }
                 }
             }
@@ -830,8 +831,8 @@ void AiSides::factories(double seconds) {
         if (const Economy::DockPoints dock = dockOf(f->kind.model); dock.known && _room && it->roomPassed < 2) {
             const float speed = dockSpeed(it->type);
             const int out = Economy::rollOutTicks(dock, speed);
-            const float across = std::hypot(dock.release[0] - dock.lock[0], dock.release[1] - dock.lock[1]);
-            const float slowLen = dock.vertical ? std::hypot(across, dock.release[2] - dock.lock[2]) : across;
+            const float across = maths::hypot(dock.release[0] - dock.lock[0], dock.release[1] - dock.lock[1]);
+            const float slowLen = dock.vertical ? maths::hypot(across, dock.release[2] - dock.lock[2]) : across;
             const int to = 2 + 3 * std::max(10, int(slowLen / speed));
             const int next = out - int(std::lround(it->left * kTicksPerSecond)) + 1;
             if (next == (it->roomPassed == 0 ? 2 : to)) {
@@ -891,7 +892,7 @@ void AiSides::factories(double seconds) {
             const int out = Economy::rollOutTicks(dock, speed);
             const int slow =
                 3 *
-                std::max(10, int(std::hypot(dock.release[0] - dock.lock[0], dock.release[1] - dock.lock[1]) / speed));
+                std::max(10, int(maths::hypot(dock.release[0] - dock.lock[0], dock.release[1] - dock.lock[1]) / speed));
             const int start = int(std::lround(busy * kTicksPerSecond)) - out;
             _doorPulses.push_back({f.id, start + 2, slow});
         }
@@ -1056,7 +1057,7 @@ void AiSides::steer(Running &r) {
     auto spread = [&](int n, float x, float y) {
         const float angle = float(n) * 2.4f;
         const float off = n > 1 ? 1800 * std::sqrt(float(n)) : 0.0f;
-        return std::pair{x + std::cos(angle) * off, y + std::sin(angle) * off};
+        return std::pair{x + maths::cos(angle) * off, y + maths::sin(angle) * off};
     };
     // A guard holds its spot: mode 4 protecting every object of its side
     // (after their live attackers, anywhere), modes 2 and 3 firing at what
@@ -1211,7 +1212,7 @@ void AiSides::steer(Running &r) {
         float bestN = 1e30f;
         float bestC = 1e30f;
         for (const Unit *v : prey) {
-            const float d = std::hypot(v->x - u.x, v->y - u.y);
+            const float d = maths::hypot(v->x - u.x, v->y - u.y);
             if (d < bestN)
                 bestN = d, nearest = v;
             if (u.weapon.range > 0 && d < bestC && d <= u.weapon.range + _world.radiusOf(*v) && _world.lineClear(u, *v))
@@ -1237,7 +1238,7 @@ void AiSides::steer(Running &r) {
             if (u.weapon.range <= 0) {
                 if (!u.moving()) {
                     const auto [sx, sy] = _world.approachSpot(u, *target, 60000.0f, false);
-                    if (std::hypot(u.x - sx, u.y - sy) > kSpacing)
+                    if (maths::hypot(u.x - sx, u.y - sy) > kSpacing)
                         _world.moveTo(id, sx, sy);
                 }
                 continue;
@@ -1255,7 +1256,7 @@ void AiSides::steer(Running &r) {
         if (u.moving())
             continue;
         const auto [tx, ty] = spread(n, wx, wy);
-        if (std::hypot(u.x - tx, u.y - ty) > kSpacing) {
+        if (maths::hypot(u.x - tx, u.y - ty) > kSpacing) {
             // No way there from here last time: none now either (the path
             // would come back empty again, the ground the same), so only
             // what moveTo() does besides.

@@ -6,6 +6,7 @@
 //   reluva-tests newworlds.unit.world
 
 #include "engines/newworlds/game/ai_sides.h"
+#include "common/maths.h"
 #include "engines/newworlds/formats/arf.h"
 #include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/briefing_data.h"
@@ -105,7 +106,8 @@ void testWorld() {
     const Unit &ua = *w.unit(a);
     const Unit &ub = *w.unit(b);
     CHECK(!ua.moving() && !ub.moving());
-    CHECK(std::hypot(ua.x - 3.5f * kTile, ua.y - 5.5f * kTile) < 2000 && std::hypot(ua.x - ub.x, ua.y - ub.y) > 500);
+    CHECK(maths::hypot(ua.x - 3.5f * kTile, ua.y - 5.5f * kTile) < 2000 &&
+          maths::hypot(ua.x - ub.x, ua.y - ub.y) > 500);
     float gx = 0;
     float gy = 0;
     CHECK(w.groupCentre(1, gx, gy) && std::fabs(gx - 3.5f * kTile) < 1500 && !w.groupCentre(3, gx, gy));
@@ -160,7 +162,7 @@ void testBuildingPaths() {
     // A path to the building itself goes into it (the route's goal).
     w.unit(hub)->hp = 100;
     const auto to = w.findPath(*w.unit(car), 3.5f * block, 3.5f * block);
-    CHECK(!to.empty() && std::hypot(to.back().first - 3.5f * block, to.back().second - 3.5f * block) < 1);
+    CHECK(!to.empty() && maths::hypot(to.back().first - 3.5f * block, to.back().second - 3.5f * block) < 1);
     // A path from no unit, or a flier's, ignores them.
     CHECK(through(w.findPath(2.2f * block, 3.5f * block, 4.8f * block, 3.5f * block), false));
 }
@@ -304,14 +306,14 @@ void testBackToPlaces() {
     CHECK(w.unit(id)->moving());
     for (int i = 0; i < 4000 && w.unit(id)->moving(); ++i)
         w.advance(0.05);
-    CHECK(std::hypot(w.unit(id)->x - px, w.unit(id)->y - py) <= 4096);
+    CHECK(maths::hypot(w.unit(id)->x - px, w.unit(id)->y - py) <= 4096);
     // Sent elsewhere: it stays there.
     w.moveTo(id, 80.5f * kCell, 80.5f * kCell);
     for (int i = 0; i < 4000 && w.unit(id)->moving(); ++i)
         w.advance(0.05);
     for (int i = 0; i < 100; ++i)
         w.advance(0.05);
-    CHECK(!w.unit(id)->moving() && std::hypot(w.unit(id)->x - 80.5f * kCell, w.unit(id)->y - 80.5f * kCell) < kCell);
+    CHECK(!w.unit(id)->moving() && maths::hypot(w.unit(id)->x - 80.5f * kCell, w.unit(id)->y - 80.5f * kCell) < kCell);
 }
 
 void testCombat() {
@@ -619,12 +621,12 @@ void testOrders() {
         for (int i = 0; i < 4000 && w.unit(raider); ++i) {
             w.advance(0.05);
             w.takeEvents();
-            left = left || std::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) > 40000;
+            left = left || maths::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) > 40000;
         }
         CHECK(left && !w.unit(raider) && w.unit(hub));
-        for (int i = 0; i < 4000 && std::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) > 9000; ++i)
+        for (int i = 0; i < 4000 && maths::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) > 9000; ++i)
             w.advance(0.05);
-        CHECK(std::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) <= 9000);
+        CHECK(maths::hypot(w.unit(guard)->x - 100000, w.unit(guard)->y - 100000) <= 9000);
     }
     // The parking groups (STNW.exe's laagers, 0x5e6c80, 0x4f8800): 16
     // places, rows of four 4096 apart from 2560 inside the block's low

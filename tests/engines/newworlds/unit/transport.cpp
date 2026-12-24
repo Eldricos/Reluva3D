@@ -6,6 +6,7 @@
 //   reluva-tests newworlds.unit.transport
 
 #include "engines/newworlds/game/ai_sides.h"
+#include "common/maths.h"
 #include "engines/newworlds/formats/arf.h"
 #include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/briefing_data.h"
@@ -125,10 +126,10 @@ void testBees() {
             return false;
         const Economy::BeeLeg &up = b.way[0];
         const Economy::BeeLeg &level = b.way[1];
-        const float out = std::hypot(level.p1[0] - e.hub()->x, level.p1[1] - e.hub()->y);
+        const float out = maths::hypot(level.p1[0] - e.hub()->x, level.p1[1] - e.hub()->y);
         const float ahead =
             (up.p1[0] - up.p0[0]) * (level.p1[0] - up.p0[0]) + (up.p1[1] - up.p0[1]) * (level.p1[1] - up.p0[1]);
-        return up.p1[2] >= 9000 && up.v1[2] == 0 && std::hypot(up.v1[0], up.v1[1]) > 1 && level.v0 == up.v1 &&
+        return up.p1[2] >= 9000 && up.v1[2] == 0 && maths::hypot(up.v1[0], up.v1[1]) > 1 && level.v0 == up.v1 &&
                ahead > 0 && level.p1[2] == up.p1[2] && level.v1 == std::array<float, 3>{} && out > 2000;
     }));
     built(e, 14); // home, in through the hub's dock one at a time
@@ -169,9 +170,9 @@ void testBees() {
             for (const Economy::Bee &b : d.bees()) {
                 if (b.home || b.hidden)
                     continue;
-                low = low || b.z < 400 + 194 - 1 || (std::hypot(b.x, b.y) < 100 && b.z < 400 + 100);
+                low = low || b.z < 400 + 194 - 1 || (maths::hypot(b.x, b.y) < 100 && b.z < 400 + 100);
                 lane = lane || b.z >= 9000;
-                hovered = hovered || (b.docking && b.dock > 20 && std::hypot(b.x + 52, b.y - 6514) < 1 &&
+                hovered = hovered || (b.docking && b.dock > 20 && maths::hypot(b.x + 52, b.y - 6514) < 1 &&
                                       std::abs(b.z - 5712) < 1);
                 if (b.working && b.site == site) {
                     int ticks = 0;
@@ -569,7 +570,7 @@ void testCargoTrip() {
                 continue;
             most = std::max(most, b.pods.size());
             if (std::abs(b.z - 1166.9f) < 1)
-                low = true, east = east && std::abs(std::sin(b.heading)) < 0.01f;
+                low = true, east = east && std::abs(maths::sin(b.heading)) < 0.01f;
             high = high || b.z >= 9000 - 1;
         }
         setDown = int(std::count_if(m.pods().begin(), m.pods().end(), [&](const Economy::Pod &p) {

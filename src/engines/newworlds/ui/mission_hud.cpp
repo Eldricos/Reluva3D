@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/game/briefing_data.h"
+#include "common/maths.h"
 #include "engines/newworlds/game/fog.h"
 #include "engines/newworlds/ui/mission_ui.h"
 #include "engines/newworlds/ui/mission_surface.h"
@@ -1071,7 +1072,7 @@ void Mission::drawPlay() {
             float x1 = cx;
             float y1 = cy;
             _view.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
-            line = tricorderReadoutAt(cx, cy, std::max(std::hypot(x1 - cx, y1 - cy), 1500.0f));
+            line = tricorderReadoutAt(cx, cy, std::max(maths::hypot(x1 - cx, y1 - cy), 1500.0f));
         } else {
             _view.cameraTarget(cx, cy);
             line = tricorderReadoutAt(cx, cy, 1500.0f);
@@ -2085,7 +2086,7 @@ std::string Mission::tricorderReadout(const Relief &relief) const {
     float x1 = wx;
     float y1 = wy;
     _view.reliefToWorld(relief, _mouseX + 2, _mouseY, x1, y1);
-    return tricorderReadoutAt(wx, wy, std::max(std::hypot(x1 - wx, y1 - wy), 1500.0f));
+    return tricorderReadoutAt(wx, wy, std::max(maths::hypot(x1 - wx, y1 - wy), 1500.0f));
 }
 
 // The main camera's view made small in a panel's place (the scene as last
@@ -2119,7 +2120,7 @@ void Mission::drawSceneInset(const Rect &at, const std::vector<uint8_t> &scene) 
 std::string Mission::tricorderReadoutAt(float wx, float wy, float reach) const {
     if (_world)
         for (const Unit &u : _world->units())
-            if (visible(u) && std::hypot(u.x - wx, u.y - wy) < reach) {
+            if (visible(u) && maths::hypot(u.x - wx, u.y - wy) < reach) {
                 const int st = u.slot == _playerSlot ? 1 : _world->stance(_playerSlot, u.slot);
                 const CombatType *t = combatType(u.type);
                 const char *kind = t && (t->mask & 0x10) ? " DEFENSES" : u.building ? " STRUCTURE" : " UNIT";

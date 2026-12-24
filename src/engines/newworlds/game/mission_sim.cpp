@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/game/mission_sim.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/game/colony.h"
 #include "engines/newworlds/formats/geo.h"
 #include "engines/newworlds/formats/mdl.h"
@@ -982,7 +983,8 @@ void MissionSim::useModels(const Archives &archives) {
         const float dx = d.lock[0] - d.capture[0];
         const float dy = d.lock[1] - d.capture[1];
         const float dz = d.lock[2] - d.capture[2];
-        d.vertical = d.known && std::abs(dz) >= std::cos(10 * 3.14159265f / 180) * std::hypot(std::hypot(dx, dy), dz);
+        d.vertical =
+            d.known && std::abs(dz) >= maths::cos(10 * 3.14159265f / 180) * maths::hypot(maths::hypot(dx, dy), dz);
         return d;
     };
     auto dockOf = [&dockAt, side = _side](const std::string &type) { return dockAt(buildingModel(type, side)); };
@@ -1044,18 +1046,18 @@ void MissionSim::useModels(const Archives &archives) {
             const float wny = -n[1];
             const float wnz = n[2];
             float a = 3.14159265f;
-            if (std::hypot(wnx, wny) > 1e-3f) {
-                a = std::atan2(-wnx, wny);
+            if (maths::hypot(wnx, wny) > 1e-3f) {
+                a = maths::atan2(-wnx, wny);
             } else {
                 const auto faces = constructionFaces(site);
                 const FaceGrid fg = faceGrid(site, faces[k].back().first);
                 const float ux = -float(fg.up[0]);
                 const float uy = -float(fg.up[1]);
-                if (std::hypot(ux, uy) > 1e-3f)
-                    a = std::atan2(ux, -uy);
+                if (maths::hypot(ux, uy) > 1e-3f)
+                    a = maths::atan2(ux, -uy);
             }
             p.heading = std::remainder(a - 3.14159265f / 2, 2 * 3.14159265f);
-            p.pitch = std::asin(std::clamp(-wnz, -1.0f, 1.0f));
+            p.pitch = maths::asin(std::clamp(-wnz, -1.0f, 1.0f));
         }
         return out;
     };
@@ -1304,7 +1306,7 @@ void MissionSim::runTransports(double dt) {
         const Economy::DockPoints &d = _economy->docksOf(c);
         const float lx = c.x + (d.known ? d.lock[0] : 0);
         const float ly = c.y + (d.known ? d.lock[1] : 0);
-        return std::hypot(x - lx, y - ly) / kWalkSpeed;
+        return maths::hypot(x - lx, y - ly) / kWalkSpeed;
     };
     auto stop = [&](int id, const Shuttle &sh, bool taking, double &walk) {
         walk = 0;
@@ -1343,7 +1345,7 @@ void MissionSim::runTransports(double dt) {
         if (!d.known || d.vertical)
             return;
         auto ticks = [](const std::array<float, 3> &a, const std::array<float, 3> &b) {
-            return std::max(1, int(std::hypot(b[0] - a[0], b[1] - a[1]) / 19));
+            return std::max(1, int(maths::hypot(b[0] - a[0], b[1] - a[1]) / 19));
         };
         for (int k = 0; k < std::max(1, people); ++k)
             if (out)
@@ -1390,7 +1392,7 @@ void MissionSim::runTransports(double dt) {
                 r = _world->radiusOf(u);
         const float dx = fromX - x;
         const float dy = fromY - y;
-        const float d = std::hypot(dx, dy);
+        const float d = maths::hypot(dx, dy);
         return d < 1 ? _world->openSpot(x, y - 2 * r) : _world->openSpot(x + dx / d * 2 * r, y + dy / d * 2 * r);
     };
     auto structureAt = [&](int id, float &x, float &y) {
@@ -1425,7 +1427,7 @@ void MissionSim::runTransports(double dt) {
     auto flightSpeed = [](const Unit &u) { return u.type == 55 ? 500.0f : 100.0f; };
     // A leg's ticks (0x5f7dd0): its length over the speed, ten at least.
     auto legTicks = [&](const Unit &u, const std::array<float, 3> &a, const std::array<float, 3> &b) {
-        return std::max(10, int(std::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / flightSpeed(u)));
+        return std::max(10, int(maths::hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) / flightSpeed(u)));
     };
     // A height lane (0x5f4090, the side's eight): kept if held, else the
     // one fewest hold (the lowest of those); given back at the end of its
@@ -1480,7 +1482,7 @@ void MissionSim::runTransports(double dt) {
         if (!sh.vert)
             sh.over[2] = _world->groundAt(sh.tx, sh.ty) + over;
         // (Far, it flies; near a vertical dock, it rises and goes in.)
-        const bool far = u && (u->flies || std::hypot(u->x - x, u->y - y) > 2 * r);
+        const bool far = u && (u->flies || maths::hypot(u->x - x, u->y - y) > 2 * r);
         if (far || sh.vert) {
             sh.then = far ? 2 : 13;
             _world->setPath(sh.unit, {});
@@ -1548,7 +1550,7 @@ void MissionSim::runTransports(double dt) {
         const int lockTicks = 3 * legTicks(u, sh.capture, sh.lock);
         const std::array<float, 3> intoLock = pace(sh.capture, sh.lock, lockTicks);
         const bool viaCapture =
-            std::hypot(sh.capture[0] - sh.over[0], sh.capture[1] - sh.over[1], sh.capture[2] - sh.over[2]) > 1000;
+            maths::hypot(sh.capture[0] - sh.over[0], sh.capture[1] - sh.over[1], sh.capture[2] - sh.over[2]) > 1000;
         const int captureTicks = legTicks(u, sh.over, sh.capture);
         const std::array<float, 3> atOver = viaCapture ? pace(sh.over, sh.capture, captureTicks) : intoLock;
         sh.fdur = 0;
@@ -1556,7 +1558,7 @@ void MissionSim::runTransports(double dt) {
         case 8: {
             const float dx = sh.over[0] - here[0];
             const float dy = sh.over[1] - here[1];
-            const float d = std::hypot(dx, dy);
+            const float d = maths::hypot(dx, dy);
             if (d > 10000) {
                 const std::array<float, 3> near{sh.over[0] - dx / d * 2500, sh.over[1] - dy / d * 2500, sh.over[2]};
                 segment(sh, u, near, {}, 0);
@@ -1619,7 +1621,7 @@ void MissionSim::runTransports(double dt) {
         case 2: { // room to rise, then up
             const float dx = sh.bx - u.x;
             const float dy = sh.by - u.y;
-            const float d = std::max(1.0f, std::hypot(dx, dy));
+            const float d = std::max(1.0f, maths::hypot(dx, dy));
             const float qx = sh.bx - dx / d * 2 * sh.br;
             const float qy = sh.by - dy / d * 2 * sh.br;
             if (!u.flies && !roomAt(sh, u, {qx, qy, _world->groundAt(sh.bx, sh.by)}))
@@ -1630,7 +1632,7 @@ void MissionSim::runTransports(double dt) {
             const std::array<float, 3> end{qx, qy, height};
             sh.fdur = 0;
             segment(sh, u, top, pace(top, end, legTicks(u, top, end)), 50);
-            sh.h0 = u.heading, sh.h1 = std::atan2(dy, dx);
+            sh.h0 = u.heading, sh.h1 = maths::atan2(dy, dx);
             sh.flight = 3;
             return true;
         }
@@ -1648,7 +1650,7 @@ void MissionSim::runTransports(double dt) {
             if (done) {
                 const float dx = sh.bx - u.x;
                 const float dy = sh.by - u.y;
-                const float d = std::max(1.0f, std::hypot(dx, dy));
+                const float d = std::max(1.0f, maths::hypot(dx, dy));
                 const float qx = sh.bx - dx / d * 2 * sh.br;
                 const float qy = sh.by - dy / d * 2 * sh.br;
                 const std::array<float, 3> end{qx, qy, 9000 + 500 * float(sh.lane)};
@@ -1674,7 +1676,7 @@ void MissionSim::runTransports(double dt) {
                 const float gz = _world->groundAt(sh.tx, sh.ty);
                 const float z = _world->groundAt(u.x, u.y) + u.alt;
                 sh.fdur = 0;
-                if (std::hypot(sh.tx - u.x, sh.ty - u.y) < 3000 && std::abs(z - gz) <= 500) {
+                if (maths::hypot(sh.tx - u.x, sh.ty - u.y) < 3000 && std::abs(z - gz) <= 500) {
                     segment(sh, u, {sh.tx, sh.ty, gz}, {}, 0);
                     sh.flight = 7;
                 } else {
@@ -1713,7 +1715,7 @@ void MissionSim::runTransports(double dt) {
                     return true;
                 }
             const float z = _world->groundAt(u.x, u.y) + u.alt;
-            if (std::hypot(sh.over[0] - u.x, sh.over[1] - u.y) >= 3000) {
+            if (maths::hypot(sh.over[0] - u.x, sh.over[1] - u.y) >= 3000) {
                 // (Far from ARRIVAL: in a lane again for the way in,
                 // climbing to it straight up first if it's above.)
                 const float height = takeLane(sh);
@@ -1823,7 +1825,7 @@ void MissionSim::runTransports(double dt) {
                 for (Shuttle &o : _shuttles)
                     if (o.leg == 5 || o.leg == 6) // (not one left stranded, 7)
                         if (const Unit *u = _world->unit(o.unit); u && u->hp > 0)
-                            if (const float d = std::hypot(u->x - fx, u->y - fy); !best || d < bestD)
+                            if (const float d = maths::hypot(u->x - fx, u->y - fy); !best || d < bestD)
                                 best = &o, bestD = d;
             if (best) {
                 best->leg = 0, best->ride = r.id;
@@ -1934,7 +1936,7 @@ void MissionSim::runTransports(double dt) {
             continue;
         }
         // (There within 100 of its stop, else sent to it again: 0x5eeb87, 0x61c494.)
-        const bool there = !u->moving() && std::hypot(u->x - sh.tx, u->y - sh.ty) < 100;
+        const bool there = !u->moving() && maths::hypot(u->x - sh.tx, u->y - sh.ty) < 100;
         if (!u->moving() && !there && sh.leg % 2 == 0 && ++sh.tries < 3)
             _world->moveTo(sh.unit, sh.tx, sh.ty); // sent off its way: back to it
         const bool arrived = !u->moving() && (there || sh.tries >= 3);
@@ -1990,7 +1992,7 @@ void MissionSim::sightings(std::vector<ScriptEvent> &happened) {
         if (_fog->has(bx, by, Fog::kScanned, _player) && _scannedSites.insert(site).second)
             happened.push_back({"cell-scanned", {site}, at.first, at.second});
         for (const Unit &u : _world->units()) {
-            if (u.building || std::hypot(u.x - sx, u.y - sy) >= kNear)
+            if (u.building || maths::hypot(u.x - sx, u.y - sy) >= kNear)
                 continue;
             const std::string who = u.slot == _player ? u.name : raceName(u.side);
             if (!who.empty() && _approached.insert({who, site}).second)
@@ -2069,7 +2071,7 @@ void MissionSim::watchUnits() {
         if (u.building || !u.moving() || u.firing)
             continue;
         const auto [ex, ey] = u.path.back();
-        if (std::hypot(ex - u.x, ey - u.y) < kBlock / 2)
+        if (maths::hypot(ex - u.x, ey - u.y) < kBlock / 2)
             continue;
         // How far it has still to go along its path (a detour round a
         // cliff can take it away from where it's going a good while).
@@ -2077,10 +2079,10 @@ void MissionSim::watchUnits() {
         float px = u.x;
         float py = u.y;
         for (const auto &[wx, wy] : u.path)
-            left += std::hypot(wx - px, wy - py), px = wx, py = wy;
+            left += maths::hypot(wx - px, wy - py), px = wx, py = wy;
         auto it = _tracks.find(u.id);
         // Kept: the same destination, and no nearer than a block closer.
-        if (it == _tracks.end() || std::hypot(ex - it->second.x, ey - it->second.y) > kBlock / 2 ||
+        if (it == _tracks.end() || maths::hypot(ex - it->second.x, ey - it->second.y) > kBlock / 2 ||
             left < it->second.left - kBlock) {
             next[u.id] = {ex, ey, left, _clock};
             _stuck.erase(u.id); // (going again: stuck no longer)

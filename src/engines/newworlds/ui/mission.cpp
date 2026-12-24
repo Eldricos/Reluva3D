@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/ui/mission_ui.h"
+#include "common/maths.h"
 #include "engines/newworlds/ui/mission_surface.h"
 #include "engines/newworlds/game/start_data.h"
 #include "engines/newworlds/ui/mission.h"
@@ -186,7 +187,7 @@ void Mission::loadSide() {
     for (const auto &[stem, path] : _mediaFiles)
         if (fs::toLower(fs::toUtf8(path.extension())) == ".mp3" && isMissionClip(stem, level.shortName, side))
             _clips.push_back(stem);
-    std::sort(_clips.begin(), _clips.end(), clipBefore);
+    std::stable_sort(_clips.begin(), _clips.end(), clipBefore);
     _script = briefingScript(level.shortName, side, _table, _clips);
     // Clips a step names from elsewhere in the game folder (the tutorials'
     // own, in MISC) join the mission's.
@@ -545,7 +546,7 @@ void Mission::update(uint64_t nowMs) {
                     const float wy = float(sc->way[at][0]) / 8 * kBlockUnits;
                     if (unit.second == 0)
                         unit.second = 1; // (set off: its first point next)
-                    else if (std::hypot(u->x - wx, u->y - wy) < 400)
+                    else if (maths::hypot(u->x - wx, u->y - wy) < 400)
                         ++unit.second;
                     else if (!u->moving())
                         _briefingWorld->world().moveTo(unit.first, wx, wy);
@@ -566,7 +567,7 @@ void Mission::update(uint64_t nowMs) {
                 if (dx * dx + dy * dy > 1) {
                     _orbitZ += _view.heightAt(u->x, u->y) - _view.heightAt(_orbitX, _orbitY);
                     _orbitX = u->x, _orbitY = u->y;
-                    const float l = std::hypot(dx, dy);
+                    const float l = maths::hypot(dx, dy);
                     _orbitDirX = dx / l, _orbitDirY = dy / l; // (its way, as it moves)
                 }
             }

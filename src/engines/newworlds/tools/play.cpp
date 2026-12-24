@@ -7,6 +7,7 @@
 
 #include "audio/decode.h"
 #include "audio/wav.h"
+#include "common/maths.h"
 #include "common/system.h"
 #include "engines/newworlds/game/ai_data.h"
 #include "engines/newworlds/game/ai_sides.h"
@@ -56,6 +57,7 @@
 namespace {
 
 using namespace reluva::tool;
+namespace maths = reluva::maths;
 using reluva::newworlds::bytes::asFloat;
 
 // Plays missions without a screen (mission_sim.h) on their real maps for
@@ -101,8 +103,8 @@ static void traineeStep(reluva::newworlds::MissionSim &s, const reluva::newworld
                     int a = 0;
                     int b = 0;
                     bool fits = false;
-                    if (s.placementSpot(name, hub->x + std::cos(angle) * 8192 * float(r),
-                                        hub->y + std::sin(angle) * 8192 * float(r), a, b, fits) &&
+                    if (s.placementSpot(name, hub->x + maths::cos(angle) * 8192 * float(r),
+                                        hub->y + maths::sin(angle) * 8192 * float(r), a, b, fits) &&
                         fits) {
                         s.placeBuilding(name, nw::buildingModel(name, s.side()), a, b);
                         return;
@@ -132,7 +134,7 @@ static void traineeStep(reluva::newworlds::MissionSim &s, const reluva::newworld
         const nw::Unit *prey = nullptr;
         for (const nw::Unit &u : w.units())
             if (hub && u.slot != s.playerSlot() && u.hp > 0 && !u.building &&
-                std::hypot(u.x - hub->x, u.y - hub->y) <= 8 * 16384 &&
+                maths::hypot(u.x - hub->x, u.y - hub->y) <= 8 * 16384 &&
                 std::string(nw::raceName(u.side)) + "-" + u.name == e.args[0]) {
                 prey = &u;
                 break;
@@ -430,7 +432,7 @@ int cmdPlayCheck(int argc, char **argv) {
                                 if (u.building || u.slot != s.playerSlot() || u.name != e.args[0])
                                     continue;
                                 there |= u.x >= r[0] && u.x <= r[2] && u.y >= r[1] && u.y <= r[3];
-                                const float d = std::hypot(u.x - cx, u.y - cy);
+                                const float d = maths::hypot(u.x - cx, u.y - cy);
                                 if (!best || d < bestD)
                                     best = &u, bestD = d;
                             }

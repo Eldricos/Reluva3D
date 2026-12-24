@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/maths.h"
 #include "engines/newworlds/render/rasterizer.h"
 
 #include <algorithm>
@@ -71,14 +72,15 @@ struct OrbitCamera {
         // surfaces set it, 0x616480, at the zoom the game starts at: 64
         // degrees across.)
         : focal(float(w) * 0.8f), nearZ(distance * 0.01f), halfW(float(w) / 2), halfH(float(h) / 2) {
-        const Vec toCamera{std::cos(pitch) * std::sin(yaw), -std::cos(pitch) * std::cos(yaw), std::sin(pitch)};
+        const Vec toCamera{maths::cos(pitch) * maths::sin(yaw), -maths::cos(pitch) * maths::cos(yaw),
+                           maths::sin(pitch)};
         eye = centre + toCamera * distance;
         forward = toCamera * -1.0f;
         right = normalize(cross(forward, Vec{0, 0, 1}));
         up = cross(right, forward);
         if (roll != 0) {
-            const float c = std::cos(roll);
-            const float s = std::sin(roll);
+            const float c = maths::cos(roll);
+            const float s = maths::sin(roll);
             const Vec r = right * c - up * s;
             const Vec u = right * s + up * c;
             right = r, up = u;

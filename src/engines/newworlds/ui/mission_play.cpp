@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/ui/mission_ui.h"
+#include "common/maths.h"
 #include "engines/newworlds/ui/mission_surface.h"
 #include "engines/newworlds/ui/mission.h"
 #include "engines/newworlds/formats/geo.h"
@@ -303,8 +304,9 @@ void Mission::drawCombat() {
         int cx = 0;
         int cy = 0;
         if (!_view.worldToScreen(x, y + length, z, cx, cy))
-            return int(std::hypot(float(bx - ax), float(by - ay)));
-        return int(std::max(std::hypot(float(bx - ax), float(by - ay)), std::hypot(float(cx - ax), float(cy - ay))));
+            return int(maths::hypot(float(bx - ax), float(by - ay)));
+        return int(
+            std::max(maths::hypot(float(bx - ax), float(by - ay)), maths::hypot(float(cx - ax), float(cy - ay))));
     };
     // A flare (STNW.exe 0x52d0d0 -> 0x50bff0): drawn over the world, added,
     // half 10000 x its size / sqrt(its depth) pixels across, whatever the
@@ -528,7 +530,7 @@ void Mission::drawCombat() {
         if (len2 < 1)
             return;
         const float len = std::sqrt(len2);
-        const float worldLen = std::hypot(std::hypot(bx - ax, by - ay), bz - az);
+        const float worldLen = maths::hypot(maths::hypot(bx - ax, by - ay), bz - az);
         const float pad = std::max(ha, hb) + 1;
         const int x0 = std::max(0, int(std::min(sax, sbx) - pad));
         const int x1 = std::min(_screen.w - 1, int(std::max(sax, sbx) + pad));
@@ -743,8 +745,8 @@ void Mission::drawCombat() {
             const Texture &t = fxTexture(tex);
             const Pose at = drawnAt(*u);
             const float h = (u->building ? 0 : at.heading) + at.turretYaw + 1.5707963f;
-            const float c = std::cos(h);
-            const float sn = std::sin(h);
+            const float c = maths::cos(h);
+            const float sn = maths::sin(h);
             const int fw = t.width / 4;
             const int fh = t.height / 4;
             const int fx = (tick % 4) * fw;
@@ -825,10 +827,10 @@ void Mission::drawCombat() {
             const float dy = f.y0 - f.y1;
             const float ox = _view.groundAtWorld(hit->x, hit->y) + _world->liftOf(*hit);
             const float fromZ = f.weapon == WeaponKind::kArtillery
-                                    ? ox + std::hypot(dx, dy)
+                                    ? ox + maths::hypot(dx, dy)
                                     : _view.groundAtWorld(f.x0, f.y0) + _world->liftOf(*hit);
-            if (std::hypot(dx, dy) > 1)
-                dish(*hit, tick, dx, dy, f.weapon == WeaponKind::kArtillery ? std::hypot(dx, dy) : fromZ - ox);
+            if (maths::hypot(dx, dy) > 1)
+                dish(*hit, tick, dx, dy, f.weapon == WeaponKind::kArtillery ? maths::hypot(dx, dy) : fromZ - ox);
             else
                 dish(*hit, tick, -300, -400, 500);
         } else if (!_meteorSprites[3].rgba.empty()) {
@@ -869,7 +871,7 @@ void Mission::drawCombat() {
                 const float s2x = float(e2x - ox);
                 const float s2y = float(e2y - oy);
                 const float det = s1x * s2y - s2x * s1y;
-                const int reach = int(std::ceil(std::hypot(s1x, s1y) + std::hypot(s2x, s2y)));
+                const int reach = int(std::ceil(maths::hypot(s1x, s1y) + maths::hypot(s2x, s2y)));
                 const Texture &tex = _shockRing;
                 const int fw = tex.width / 4;
                 const int fh = tex.height / 4;
@@ -887,7 +889,7 @@ void Mission::drawCombat() {
                             // Round it in 12 segments of 30 degrees, each the
                             // frame across; from the inner edge (the frame's
                             // top) to the white rim (its bottom).
-                            const float ang = std::atan2(c, a) / 0.5235988f;
+                            const float ang = maths::atan2(c, a) / 0.5235988f;
                             const float u = ang - std::floor(ang);
                             const float v = (rho - in) / (1 - in);
                             const int tx = fx + std::clamp(int(u * float(fw)), 0, fw - 1);
@@ -920,7 +922,7 @@ void Mission::drawCombat() {
                         const float d = rnd() * b.r;
                         const float up = rnd() * b.r;
                         balls.push_back(
-                            {b.x + d * std::cos(ang), b.y + d * std::sin(ang), ground + up, b.r * 0.002f * 100, t});
+                            {b.x + d * maths::cos(ang), b.y + d * maths::sin(ang), ground + up, b.r * 0.002f * 100, t});
                     }
             } else {
                 // A vehicle's (docs/engines/newworlds/systems/combat.md#weapon-effects; the emitter's
@@ -1176,11 +1178,11 @@ void Mission::drawCombat() {
                         const int age = tick - n;
                         if (age >= 32)
                             continue;
-                        float px = sp.x + 50 * std::cos(angle);
-                        float py = sp.y + 50 * std::sin(angle);
+                        float px = sp.x + 50 * maths::cos(angle);
+                        float py = sp.y + 50 * maths::sin(angle);
                         float pz = ground + 20;
-                        float vx = speed * 0.70710678f * std::cos(angle);
-                        float vy = speed * 0.70710678f * std::sin(angle);
+                        float vx = speed * 0.70710678f * maths::cos(angle);
+                        float vy = speed * 0.70710678f * maths::sin(angle);
                         float vz = speed * 0.70710678f;
                         for (int k = 0; k < age; ++k) {
                             const float v = std::sqrt(vx * vx + vy * vy + vz * vz);
@@ -1193,7 +1195,7 @@ void Mission::drawCombat() {
                     }
                 } else if (!hit && t < 0.6f && _meteorSprites[2].rgba.empty() && toScreen(sp.x, sp.y, 0, gx, gy) &&
                            toScreen(sp.x + 700, sp.y, 0, tx, ty)) {
-                    disc(gx, gy, std::max(2, int(std::hypot(float(tx - gx), float(ty - gy)))), 255, 245, 200,
+                    disc(gx, gy, std::max(2, int(maths::hypot(float(tx - gx), float(ty - gy)))), 255, 245, 200,
                          1 - t / 0.6f);
                 }
                 continue;
@@ -1311,7 +1313,7 @@ void Mission::showUnits() {
                 float opacity = u.cloaked ? cloakedOpacity : 1.0f;
                 if (u.fading > 0) {
                     const float towards = float(u.cloaking ? 63 - u.fading : u.fading) / 63;
-                    shimmer = u.slot == _playerSlot ? 97 * std::sin(3.14159265f * towards) : 98 * towards;
+                    shimmer = u.slot == _playerSlot ? 97 * maths::sin(3.14159265f * towards) : 98 * towards;
                     opacity = 1 - towards * (1 - cloakedOpacity);
                 }
                 const Pose at = drawnAt(u);
@@ -1361,7 +1363,7 @@ void Mission::showUnits() {
             float lift = beeHeight(b);
             float pitch = b.pitch;
             if (const auto it = _play.beesBefore.find(key | b.id);
-                it != _play.beesBefore.end() && std::hypot(x - it->second[0], y - it->second[1]) < 2500) {
+                it != _play.beesBefore.end() && maths::hypot(x - it->second[0], y - it->second[1]) < 2500) {
                 const auto [x0, y0, heading0, lift0, pitch0] = it->second;
                 x = x0 + (x - x0) * share, y = y0 + (y - y0) * share;
                 heading = heading0 + std::remainder(heading - heading0, 2 * 3.14159265f) * share;

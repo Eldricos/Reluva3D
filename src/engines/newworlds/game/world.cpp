@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/game/world.h"
+#include "common/maths.h"
 #include "engines/newworlds/game/placement.h"
 
 #include <algorithm>
@@ -1035,7 +1036,7 @@ std::vector<std::pair<float, float>> World::findPath(float x0, float y0, float x
         // (Every node the line crosses, as a unit driving it in small steps
         // enters them: half a node apart, a sample could skip the corner
         // node of a diagonal and the unit be held up there.)
-        const float d = std::hypot(b.first - a.first, b.second - a.second);
+        const float d = maths::hypot(b.first - a.first, b.second - a.second);
         const int n = std::max(1, int(d / (kCell / 16)));
         int st = sa;
         float cost = 0;
@@ -1068,7 +1069,7 @@ std::vector<std::pair<float, float>> World::findPath(float x0, float y0, float x
     // could cut a corner into a node by another's.)
     if (!path.empty() && !clear(at, atState, path[0], pathStates[0])) {
         const std::pair<float, float> middle{(float(sx) + 0.5f) * kCell, (float(sy) + 0.5f) * kCell};
-        if (std::hypot(middle.first - x0, middle.second - y0) > 1)
+        if (maths::hypot(middle.first - x0, middle.second - y0) > 1)
             out.push_back(middle);
         at = middle;
     }
@@ -1083,7 +1084,7 @@ std::vector<std::pair<float, float>> World::findPath(float x0, float y0, float x
         }
         size_t far = k;
         while (far + 1 < path.size() &&
-               std::hypot(path[far + 1].first - at.first, path[far + 1].second - at.second) <= kLookAhead &&
+               maths::hypot(path[far + 1].first - at.first, path[far + 1].second - at.second) <= kLookAhead &&
                clear(at, atState, path[far + 1], pathStates[far + 1]))
             ++far;
         out.push_back(path[far]);
@@ -1335,7 +1336,7 @@ void World::backToPlaces() {
             if (!u || u->hp <= 0 || u->order != UnitOrder::kRally || u->moving() || u->target)
                 continue;
             const auto [px, py] = l.spot(i);
-            if (std::hypot(u->x - px, u->y - py) > 4096 && !ordersHeld(id))
+            if (maths::hypot(u->x - px, u->y - py) > 4096 && !ordersHeld(id))
                 setPathNow(id, findPath(*u, px, py));
         }
 }
@@ -1457,8 +1458,8 @@ void World::placeNear(int id, float x, float y) {
         bool found = false;
         for (float r = 2000; r <= 50000 && !found; r *= 1.25f)
             for (int k = 0; k < 37 && !found; ++k) {
-                const float cx = x + r * std::cos(step * float(k));
-                const float cy = y + r * std::sin(step * float(k));
+                const float cx = x + r * maths::cos(step * float(k));
+                const float cy = y + r * maths::sin(step * float(k));
                 if (freeAt(cx, cy))
                     px = cx, py = cy, found = true;
             }
@@ -1667,7 +1668,7 @@ void World::moveOne(Unit &u) {
             const auto [tx, ty] = u.path.front();
             const float dx = tx - u.x;
             const float dy = ty - u.y;
-            const float d = std::hypot(dx, dy);
+            const float d = maths::hypot(dx, dy);
             const float go = std::min(left, d);
             u.x = d <= go ? tx : u.x + dx / d * go, u.y = d <= go ? ty : u.y + dy / d * go;
             left -= go;
@@ -1735,7 +1736,7 @@ void World::splineBrake(Unit &u) {
     // second output: the curve's slope at s, x the pace).
     const double pace = double(u.kind.speed / kPaceSpeed);
     const auto [wx, wy] = wayOf(u);
-    const float speed = std::hypot(wx, wy);
+    const float speed = maths::hypot(wx, wy);
     // (The mover's +0x120: its last step's s at 1 - pace or on, the next
     // span not begun.)
     const bool spanEnd = double(u.spanTicks + 1) * pace >= double(u.spans) + 1;
@@ -2061,17 +2062,17 @@ void World::faceWay(Unit &u, float vx, float vy) {
     // tick (0x4ed380), and the facing turned by the spin cut to a whole,
     // less 64 once it's 64 or more, past the way if it's that much. (Its
     // pitch, eased from the same way, is the screen's: WorldView.)
-    if (std::hypot(vx, vy) <= 1e-4f)
+    if (maths::hypot(vx, vy) <= 1e-4f)
         return;
     constexpr float kTurn = 6.28318531f;
     constexpr float kUnit = kTurn / 65536;
-    const float want = std::atan2(vy, vx);
+    const float want = maths::atan2(vy, vx);
     const float diff = std::remainder(want - u.heading, kTurn) / kUnit;
     const float angle = std::trunc(std::fabs(diff));
     const float sign = diff < 0 ? -1.0f : 1.0f;
     if (angle <= 64) {
         u.heading = want;
-        u.spin = sign * std::sin(std::fabs(diff) * kUnit);
+        u.spin = sign * maths::sin(std::fabs(diff) * kUnit);
         return;
     }
     u.spin += std::clamp(sign * std::sqrt(256 * angle) - u.spin, -128.0f, 128.0f);
@@ -2185,7 +2186,7 @@ void World::splineBoundary(Unit &u) {
         const auto [fx, fy] = u.path.front();
         auto round = findPath(fx, fy, gx, gy, u.layer, u.slot, u.id, &u.shut, true);
         if (round.empty() ||
-            (round.size() < 2 && std::hypot(round.back().first - fx, round.back().second - fy) < kCell)) {
+            (round.size() < 2 && maths::hypot(round.back().first - fx, round.back().second - fy) < kCell)) {
             end();
             return;
         }
@@ -2300,7 +2301,7 @@ void World::combatTick() {
     };
     // (Nor props, class 0x800000: the Explorer's wreck, the Metar SAD.)
     auto pickable = [&](const Unit &v) { return (classOf(v) & (kNotHit | 0x800000)) == 0; };
-    auto distance = [](const Unit &a, const Unit &b) { return std::hypot(b.x - a.x, b.y - a.y); };
+    auto distance = [](const Unit &a, const Unit &b) { return maths::hypot(b.x - a.x, b.y - a.y); };
     // Within the turret's arc (docs/engines/newworlds/systems/combat.md#sides-and-combat: some turn only so
     // far each way from straight ahead).
     auto inArc = [&](const Unit &u, const Unit &t) {
@@ -2368,7 +2369,7 @@ void World::combatTick() {
     // its pivots, gunAngles), both on it. (Not followed: the aim's lead,
     // the target's way a tick times its distance over the shot's speed.)
     auto aimAt = [&](Unit &u, const Unit &t) {
-        float yaw = std::atan2(t.y - u.y, t.x - u.x) - (u.building ? 0 : u.heading);
+        float yaw = maths::atan2(t.y - u.y, t.x - u.x) - (u.building ? 0 : u.heading);
         float pitch = gunWant(u, t);
         if (gunArcs(u.type).empty())
             gunAngles(u, -1, t, yaw, pitch);
@@ -2482,7 +2483,7 @@ void World::combatTick() {
                                 best = distance(u, v), u.tracking = v.id;
                 }
                 const Unit *k = u.tracking ? unit(u.tracking) : nullptr;
-                turnTurret(u, k ? std::atan2(k->y - u.y, k->x - u.x) - (u.building ? 0 : u.heading) : 0);
+                turnTurret(u, k ? maths::atan2(k->y - u.y, k->x - u.x) - (u.building ? 0 : u.heading) : 0);
                 if (u.weapon.kind != WeaponKind::kArtillery)
                     turnGun(u, k ? gunWant(u, *k) : 0);
                 continue;
@@ -2541,13 +2542,13 @@ void World::combatTick() {
                 // watchdog's third case is its group orders', kind 9).
                 // (Still: the mover's way, its curve's slope, 0.0001 or less,
                 // 0x5c9f80 -> 0x4ecf50; a unit held up creeping on is moving.)
-                if (const auto [wx, wy] = wayOf(u); std::hypot(wx, wy) <= 1e-4f)
+                if (const auto [wx, wy] = wayOf(u); maths::hypot(wx, wy) <= 1e-4f)
                     ++u.standing;
                 const bool moveDone = u.approaching && !u.moving();
                 if (moveDone || u.standing > 5) {
                     u.standing = 0, u.planTick = _tick, u.approaching = false;
                     const auto [sx, sy] = approachSpot(u, *t, u.weapon.range, false);
-                    if (std::hypot(sx - u.x, sy - u.y) >= kCell / 2) {
+                    if (maths::hypot(sx - u.x, sy - u.y) >= kCell / 2) {
                         setPathNow(u.id, pathFor(u, sx, sy));
                         u.approaching = true;
                     }
@@ -2572,15 +2573,15 @@ void World::combatTick() {
             // comes into the arc the order stands it (above). The game doesn't
             // turn on the spot.
             if (!inArc(u, *t)) {
-                turnTurret(u, std::atan2(t->y - u.y, t->x - u.x) - (u.building ? 0 : u.heading));
+                turnTurret(u, maths::atan2(t->y - u.y, t->x - u.x) - (u.building ? 0 : u.heading));
                 if (!u.building) {
-                    if (const auto [wx, wy] = wayOf(u); std::hypot(wx, wy) <= 1e-4f)
+                    if (const auto [wx, wy] = wayOf(u); maths::hypot(wx, wy) <= 1e-4f)
                         ++u.standing;
                     const bool moveDone = u.approaching && !u.moving();
                     if ((!u.approaching && !u.moving()) || moveDone || u.standing > 5) {
                         u.standing = 0, u.planTick = _tick, u.approaching = false;
                         const auto [sx, sy] = approachSpot(u, *t, u.weapon.range, false);
-                        if (std::hypot(sx - u.x, sy - u.y) >= kCell / 2) {
+                        if (maths::hypot(sx - u.x, sy - u.y) >= kCell / 2) {
                             setPathNow(u.id, pathFor(u, sx, sy));
                             u.approaching = true;
                         }
@@ -2762,7 +2763,7 @@ void World::protectTick(Unit &u) {
     if (Unit *c = u.chasing ? unit(u.chasing) : nullptr;
         c && c->hp > 0 && !c->cloaked && stance(u.slot, c->slot) == 3) {
         if (u.weapon.kind == WeaponKind::kNone &&
-            (u.path.empty() || std::hypot(u.path.back().first - c->x, u.path.back().second - c->y) > kTile))
+            (u.path.empty() || maths::hypot(u.path.back().first - c->x, u.path.back().second - c->y) > kTile))
             takePath(u, findPath(u, c->x, c->y)); // a shield generator brings its field along
         return;
     }
@@ -2776,7 +2777,7 @@ void World::protectTick(Unit &u) {
             std::find(u.protects.begin(), u.protects.end(), v.id) == u.protects.end())
             continue;
         if (const Unit *a = liveAttacker(v))
-            if (const float d = std::hypot(a->x - u.x, a->y - u.y); d < best)
+            if (const float d = maths::hypot(a->x - u.x, a->y - u.y); d < best)
                 best = d, nearest = a;
     }
     if (nearest) {
@@ -2789,7 +2790,7 @@ void World::protectTick(Unit &u) {
         }
         return;
     }
-    if (!u.moving() && !u.firing && std::hypot(u.x - u.holdX, u.y - u.holdY) > 256) {
+    if (!u.moving() && !u.firing && maths::hypot(u.x - u.holdX, u.y - u.holdY) > 256) {
         u.target = 0, u.ordered = false;
         setPathNow(u.id, findPath(u, u.holdX, u.holdY));
     }
@@ -2881,7 +2882,7 @@ bool World::turnGun(Unit &u, float want) {
 
 float World::gunWant(const Unit &u, const Unit &t) const {
     const float dz = groundAt(t.x, t.y) + liftOf(t) - groundAt(u.x, u.y) - liftOf(u);
-    return std::atan2(dz, std::max(1.0f, std::hypot(t.x - u.x, t.y - u.y)));
+    return maths::atan2(dz, std::max(1.0f, maths::hypot(t.x - u.x, t.y - u.y)));
 }
 
 // Each shot: its damage times the shooter's security skill + 1
@@ -2926,13 +2927,13 @@ void World::fire(Unit &u, Unit &t) {
                                                                 : kBeamLength;
     const float uz = groundAt(u.x, u.y);
     const float tz = groundAt(t.x, t.y);
-    const float ticks = std::hypot(std::hypot(t.x - u.x, t.y - u.y), tz - uz) / speed;
+    const float ticks = maths::hypot(maths::hypot(t.x - u.x, t.y - u.y), tz - uz) / speed;
     const float ax = t.x + t.vx * ticks;
     const float ay = t.y + t.vy * ticks;
     Projectile p;
     p.from = u.id, p.fromSlot = u.slot, p.kind = u.weapon.kind, p.damage = damage;
     p.x = p.px = p.ox = u.x, p.y = p.py = p.oy = u.y;
-    const float d = std::max(1.0f, std::hypot(ax - u.x, ay - u.y));
+    const float d = std::max(1.0f, maths::hypot(ax - u.x, ay - u.y));
     p.dx = (ax - u.x) / d, p.dy = (ay - u.y) / d;
     if (u.weapon.kind == WeaponKind::kArtillery) {
         // The game's solve: the shell's speed fixed, its angle found for the
@@ -2950,7 +2951,7 @@ void World::fire(Unit &u, Unit &t) {
         const float flight = std::sqrt(std::max(t2, 1.0f));
         float vh = d / flight;
         float vz = dz / flight + g * flight / 2;
-        const float t0 = std::hypot(t.x - u.x, t.y - u.y) / vh;
+        const float t0 = maths::hypot(t.x - u.x, t.y - u.y) / vh;
         if (t0 * vz - dz > 0) {
             const float k = t0 / std::sqrt(2 * (t0 * vz - dz) / g);
             vh *= k, vz *= k;
@@ -2976,7 +2977,7 @@ void World::fire(Unit &u, Unit &t) {
     // The target records its attacker: a new one replaces the one it has
     // only if nearer (or that one is no longer live).
     if (const Unit *now = liveAttacker(t);
-        !now || std::hypot(u.x - t.x, u.y - t.y) < std::hypot(now->x - t.x, now->y - t.y))
+        !now || maths::hypot(u.x - t.x, u.y - t.y) < maths::hypot(now->x - t.x, now->y - t.y))
         t.lastAttacker = u.id;
     WorldEvent e;
     e.kind = WorldEvent::kShot;
@@ -3027,8 +3028,8 @@ std::pair<float, float> World::approachSpot(const Unit &u, const Unit &t, float 
         vx /= len, vy /= len, vz /= len;
     vx *= start, vy *= start, vz *= start;
     const float turn = 1820.0f / 65536.0f * 2 * 3.14159265f;
-    const float c = std::cos(turn);
-    const float sn = std::sin(turn);
+    const float c = maths::cos(turn);
+    const float sn = maths::sin(turn);
     for (;;) {
         for (int i = 0; i < 37; ++i) {
             const float px = t.x + vx;
@@ -3052,7 +3053,7 @@ std::pair<float, float> World::approachSpot(const Unit &u, const Unit &t, float 
                 continue;
             if (reachable) {
                 const auto path = plainPath(u, px, py);
-                if (path.empty() || std::hypot(path.back().first - px, path.back().second - py) > kCell)
+                if (path.empty() || maths::hypot(path.back().first - px, path.back().second - py) > kCell)
                     continue;
             }
             return {px, py};
@@ -3110,8 +3111,8 @@ void World::bodyFrame(const Unit &u, float f[3], float l[3], float up[3]) const 
     // tilted to the ground's slope, its up the ground's normal, as its
     // settling leaves it, 0x5f6880: its forward and left along the slope.)
     const float heading = u.building ? 0.0f : u.heading;
-    const float ch = std::cos(heading);
-    const float sh = std::sin(heading);
+    const float ch = maths::cos(heading);
+    const float sh = maths::sin(heading);
     float fx = ch;
     float fy = sh;
     float fz = 0;
@@ -3164,15 +3165,15 @@ void World::gunAngles(const Unit &u, int gun, const Unit &t, float &yaw, float &
     float a[3];
     world(have ? p[0] : 0, have ? p[1] : 0, have ? p[2] : 0, a);
     float d[3] = {target[0] - a[0], target[1] - a[1], target[2] - a[2]};
-    yaw = std::atan2(d[0] * l[0] + d[1] * l[1] + d[2] * l[2], d[0] * f[0] + d[1] * f[1] + d[2] * f[2]);
+    yaw = maths::atan2(d[0] * l[0] + d[1] * l[1] + d[2] * l[2], d[0] * f[0] + d[1] * f[1] + d[2] * f[2]);
     // The elevation point, turned about the turret's axis by that yaw (a
     // turn left: the model's -y towards +x).
     float ex = have ? p[3] : 0;
     float ey = have ? p[4] : 0;
     const float ez = have ? p[5] : 0;
     if (have) {
-        const float c = std::cos(u.turretYaw);
-        const float s = std::sin(u.turretYaw);
+        const float c = maths::cos(u.turretYaw);
+        const float s = maths::sin(u.turretYaw);
         const float dx = ex - p[0];
         const float dy = ey - p[1];
         ex = p[0] + c * dx - s * dy, ey = p[1] + s * dx + c * dy;
@@ -3183,13 +3184,13 @@ void World::gunAngles(const Unit &u, int gun, const Unit &t, float &yaw, float &
         d[i] = target[i] - e[i];
     const float along = d[0] * f[0] + d[1] * f[1] + d[2] * f[2];
     const float side = d[0] * l[0] + d[1] * l[1] + d[2] * l[2];
-    pitch = std::atan2(d[0] * up[0] + d[1] * up[1] + d[2] * up[2], std::max(1.0f, std::hypot(along, side)));
+    pitch = maths::atan2(d[0] * up[0] + d[1] * up[1] + d[2] * up[2], std::max(1.0f, maths::hypot(along, side)));
 }
 
 bool World::lineClearFrom(const Unit &u, const Unit &t, float x0, float y0, float zStart) {
     const float sx = t.x - x0;
     const float sy = t.y - y0;
-    const float len = std::hypot(sx, sy);
+    const float len = maths::hypot(sx, sy);
     if (len <= 0)
         return true;
     // The ground: from the shooter's origin to the target's (STNW.exe's

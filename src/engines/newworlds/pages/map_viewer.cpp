@@ -2,6 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 #include "engines/newworlds/formats/paths.h"
+#include "common/maths.h"
 #include "engines/newworlds/pages/viewers.h"
 
 #include <algorithm>
@@ -90,8 +91,8 @@ void MapViewer::handleEvent(const Event &ev) {
     float distance = _view.distance();
     // Moving: a tenth of the view distance, relative to the way the camera faces.
     const float step = distance * 0.1f;
-    const float fx = -std::sin(yaw);
-    const float fy = std::cos(yaw); // forward along the ground
+    const float fx = -maths::sin(yaw);
+    const float fy = maths::cos(yaw); // forward along the ground
     switch (ev.key) {
     case 'w':
         tx += fx * step, ty += fy * step;

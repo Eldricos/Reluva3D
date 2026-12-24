@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/game/economy.h"
 
+#include "common/maths.h"
 #include "engines/newworlds/game/ai_data.h"
 
 #include <algorithm>
@@ -181,7 +182,7 @@ constexpr double kLifePerPower = 16.384;
 constexpr double kFarmLife = 2048;
 constexpr double kCrewSpeed = 380;
 double walkSeconds(const ColonyStructure &from, const ColonyStructure &to) {
-    return std::hypot(double(to.x - from.x), double(to.y - from.y)) / kCrewSpeed;
+    return maths::hypot(double(to.x - from.x), double(to.y - from.y)) / kCrewSpeed;
 }
 // The least a razed building stands evacuating (Reluva's: the game's is
 // a few ticks, its parts let go in turn).
@@ -1639,8 +1640,8 @@ void Economy::produce(std::vector<ScriptEvent> &out) {
         // at once and then every 17th tick, the vehicle waiting meanwhile.
         if (const DockPoints &d = dockOf(*s); d.known && j.roomPassed < 2) {
             const float speed = dockSpeed(j.type);
-            const float across = std::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
-            const float slowLen = d.vertical ? std::hypot(across, d.release[2] - d.lock[2]) : across;
+            const float across = maths::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
+            const float slowLen = d.vertical ? maths::hypot(across, d.release[2] - d.lock[2]) : across;
             const int to = 2 + kSlowLeg * std::max(kShortestLeg, int(slowLen / speed));
             const int next = rollOutTicks(d, speed) - int(std::lround(j.rollout * kTicksPerSecond)) + 1;
             if (next == (j.roomPassed == 0 ? 2 : to)) {
@@ -1662,8 +1663,8 @@ void Economy::produce(std::vector<ScriptEvent> &out) {
         if (const DockPoints &d = dockOf(*s); d.known) {
             const float speed = dockSpeed(j.type);
             const int total = rollOutTicks(d, speed);
-            const float across = std::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
-            const float slowLen = d.vertical ? std::hypot(across, d.release[2] - d.lock[2]) : across;
+            const float across = maths::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
+            const float slowLen = d.vertical ? maths::hypot(across, d.release[2] - d.lock[2]) : across;
             const int from = 2;
             const int to = from + kSlowLeg * std::max(kShortestLeg, int(slowLen / speed));
             const int at = total - int(std::lround(j.rollout * kTicksPerSecond));
@@ -2319,8 +2320,8 @@ const Economy::DockPoints &Economy::dockOf(const ColonyStructure &s) const {
 namespace {
 // A dock leg's ticks: its length over the speed, at least 10.
 int leg(const std::array<float, 3> &a, const std::array<float, 3> &b, float speed, bool level) {
-    const float d =
-        level ? std::hypot(b[0] - a[0], b[1] - a[1]) : std::hypot(std::hypot(b[0] - a[0], b[1] - a[1]), b[2] - a[2]);
+    const float d = level ? maths::hypot(b[0] - a[0], b[1] - a[1])
+                          : maths::hypot(maths::hypot(b[0] - a[0], b[1] - a[1]), b[2] - a[2]);
     return std::max(kShortestLeg, int(d / speed));
 }
 } // namespace
@@ -2349,10 +2350,10 @@ int Economy::rollOutTicks(float lockToRelease, float releaseToDeparture, float s
 int Economy::rollOutTicks(const DockPoints &d, float speed) {
     // (At a level dock the vehicle keeps to the ground, 50 above LOCK's
     // height, until the last leg.)
-    const float across = std::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
+    const float across = maths::hypot(d.release[0] - d.lock[0], d.release[1] - d.lock[1]);
     const float dz = d.departure[2] - (d.vertical ? d.release[2] : d.lock[2] + 50);
-    const float up = std::hypot(std::hypot(d.departure[0] - d.release[0], d.departure[1] - d.release[1]), dz);
-    return rollOutTicks(d.vertical ? std::hypot(across, d.release[2] - d.lock[2]) : across, up, speed);
+    const float up = maths::hypot(maths::hypot(d.departure[0] - d.release[0], d.departure[1] - d.release[1]), dz);
+    return rollOutTicks(d.vertical ? maths::hypot(across, d.release[2] - d.lock[2]) : across, up, speed);
 }
 
 std::pair<float, float> Economy::rollOutSpot(const DockPoints &d, float x, float y) {
@@ -2472,7 +2473,7 @@ std::pair<float, float> Economy::padPlace(const ColonyStructure &s, int slot) co
 namespace {
 // Whether a bee is at a spot.
 bool beeAt(const Economy::Bee &b, float x, float y) {
-    return std::hypot(b.x - x, b.y - y) < 1;
+    return maths::hypot(b.x - x, b.y - y) < 1;
 }
 // A building's yard: its places taken (by pods standing there or being set
 // down there, or kept for one a cargo bee brings: 0x5ec9c0 takes them as
@@ -2880,7 +2881,7 @@ struct Stop {
     bool hidden = false;
 };
 float dist3(const std::array<float, 3> &a, const std::array<float, 3> &b) {
-    return std::hypot(std::hypot(b[0] - a[0], b[1] - a[1]), b[2] - a[2]);
+    return maths::hypot(maths::hypot(b[0] - a[0], b[1] - a[1]), b[2] - a[2]);
 }
 // A leg's average pace (0x5f7e10): its length over its ticks.
 std::array<float, 3> paceOf(const std::array<float, 3> &a, const std::array<float, 3> &b, int ticks) {
@@ -2982,14 +2983,14 @@ void Economy::wayTick(Bee &b) {
             // held, a cargo bee rising from a pod or a yard, 0x5f64f0.)
         } else if (l.face == BeeLeg::kTurnTo) {
             turnTo(l.faceTo); // (a cargo bee's pose at a pod or a place)
-        } else if (std::hypot(l.p1[0] - l.p0[0], l.p1[1] - l.p0[1]) < 1) {
+        } else if (maths::hypot(l.p1[0] - l.p0[0], l.p1[1] - l.p0[1]) < 1) {
             const BeeLeg *next = li + 1 < b.way.size() ? &b.way[li + 1] : nullptr;
             const float nx = next ? next->p1[0] - next->p0[0] : l.v1[0];
             const float ny = next ? next->p1[1] - next->p0[1] : l.v1[1];
-            if (std::hypot(nx, ny) > 1)
-                turnTo(std::atan2(ny, nx));
-        } else if (std::hypot(pace[0], pace[1]) > 1) {
-            const float turn = std::remainder(std::atan2(pace[1], pace[0]) - b.heading, 2 * 3.14159265f);
+            if (maths::hypot(nx, ny) > 1)
+                turnTo(maths::atan2(ny, nx));
+        } else if (maths::hypot(pace[0], pace[1]) > 1) {
+            const float turn = std::remainder(maths::atan2(pace[1], pace[0]) - b.heading, 2 * 3.14159265f);
             b.heading += std::clamp(turn, -kBeeTurn, kBeeTurn);
         }
         b.heading = std::remainder(b.heading, 2 * 3.14159265f);
@@ -3133,14 +3134,14 @@ void Economy::fly(Bee &b, float x, float y, bool approach, const ColonyStructure
         b.fromX = b.x, b.fromY = b.y, b.toX = x, b.toY = y;
         b.flown = 0;
         b.onward = false;
-        const float d = std::hypot(x - b.x, y - b.y);
+        const float d = maths::hypot(x - b.x, y - b.y);
         if (approach && d > kLongApproach) {
             b.onward = true, b.endX = x, b.endY = y;
             b.toX = x - (x - b.x) / d * kApproachShort, b.toY = y - (y - b.y) / d * kApproachShort;
         }
-        b.flight = std::max(kShortestFlight, int(std::hypot(b.toX - b.x, b.toY - b.y) / speedOf(b)));
+        b.flight = std::max(kShortestFlight, int(maths::hypot(b.toX - b.x, b.toY - b.y) / speedOf(b)));
         if (x != b.x || y != b.y)
-            b.heading = std::atan2(y - b.y, x - b.x);
+            b.heading = maths::atan2(y - b.y, x - b.x);
         // Out through the hub's dock first, in its turn.
         if (h)
             b.dock = dockBee(b, *h, kWorkerSpeed, false);
@@ -3220,7 +3221,7 @@ void Economy::fly(Bee &b, float x, float y, bool approach, const ColonyStructure
         const float r = 2 * (dockOf(*home).radius > 0 ? dockOf(*home).radius : 4000.0f);
         const float dx = at[0] - home->x;
         const float dy = at[1] - home->y;
-        const float dl = std::hypot(dx, dy);
+        const float dl = maths::hypot(dx, dy);
         wait = dl > 1 ? std::array<float, 3>{home->x + dx / dl * r, home->y + dy / dl * r, lane}
                       : std::array<float, 3>{home->x + r, home->y, lane};
     }
@@ -3319,8 +3320,8 @@ const CargoRig &cargoRig(char side) {
 std::array<float, 3> turned(const std::array<float, 3> &a, const std::array<float, 3> &b, float heading) {
     const float x = a[0] - b[0];
     const float y = a[1] - b[1];
-    const float c = std::cos(heading);
-    const float s = std::sin(heading);
+    const float c = maths::cos(heading);
+    const float s = maths::sin(heading);
     return {-x * s - y * c, x * c - y * s, a[2] - b[2]};
 }
 // The way a cargo bee faces where it sets a pod down: square to the world
@@ -3666,7 +3667,7 @@ void Economy::beeTick() {
         if (b.onward) { // a worker bee's long approach's last 2500
             b.onward = false;
             b.fromX = b.x, b.fromY = b.y, b.toX = b.endX, b.toY = b.endY, b.flown = 0;
-            b.flight = std::max(kShortestFlight, int(std::hypot(b.toX - b.x, b.toY - b.y) / speedOf(b)));
+            b.flight = std::max(kShortestFlight, int(maths::hypot(b.toX - b.x, b.toY - b.y) / speedOf(b)));
             continue;
         }
         const int lane = b.lane;
@@ -3692,11 +3693,11 @@ void Economy::beeTick() {
         // (Home where it waits for the dock, a worker bee at ARRIVAL.)
         const auto [hx, hy] = !h ? std::pair{0.0f, 0.0f} : b.worker ? arrivalOf(*h) : std::pair{b.endX, b.endY};
         if (b.cargo || b.worker) {
-            if (!b.site && h && std::hypot(b.x - hx, b.y - hy) < 1)
+            if (!b.site && h && maths::hypot(b.x - hx, b.y - hy) < 1)
                 dockHome();
         } else if (b.site) {
             b.working = true;
-        } else if (h && std::hypot(b.x - hx, b.y - hy) < 1) {
+        } else if (h && maths::hypot(b.x - hx, b.y - hy) < 1) {
             dockHome();
         }
     }
@@ -3847,7 +3848,7 @@ bool Economy::raze(int structure) {
                 else
                     s.awaiting += leaving; // (until a hub has room: collectAwaiting)
             } else if (h) {
-                _walking.push_back({leaving, std::hypot(double(h->x - x), double(h->y - y)) / kCrewSpeed});
+                _walking.push_back({leaving, maths::hypot(double(h->x - x), double(h->y - y)) / kCrewSpeed});
             } else {
                 s.awaiting += leaving;
             }
@@ -3887,7 +3888,7 @@ void Economy::loseBees(const ColonyStructure &s) {
             ++it;
             continue;
         }
-        if (!docked && std::hypot(it->x - s.x, it->y - s.y) > reach && (wanted(*it) || hubBut(s.id))) {
+        if (!docked && maths::hypot(it->x - s.x, it->y - s.y) > reach && (wanted(*it) || hubBut(s.id))) {
             freed.push_back(it->id);
             ++it;
             continue;
@@ -3971,7 +3972,7 @@ bool Economy::evacuated(int structure) const {
             if (std::any_of(_rides.begin(), _rides.end(), [&](const Ride &r) { return r.from == s.id && !r.loaded; }))
                 return false;
             return std::none_of(_bees.begin(), _bees.end(), [&](const Bee &b) {
-                return (b.worker || b.cargo) && b.flight == 0 && std::hypot(b.x - s.x, b.y - s.y) < 1;
+                return (b.worker || b.cargo) && b.flight == 0 && maths::hypot(b.x - s.x, b.y - s.y) < 1;
             });
         }
     return false;

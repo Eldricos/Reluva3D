@@ -6,6 +6,7 @@
 //   reluva-tests newworlds.unit.economy
 
 #include "engines/newworlds/game/ai_sides.h"
+#include "common/maths.h"
 #include "engines/newworlds/formats/arf.h"
 #include "engines/newworlds/game/briefing.h"
 #include "engines/newworlds/game/briefing_data.h"
@@ -1449,7 +1450,7 @@ void testFactoryRollOut() {
             if (u.slot == 3 && !u.building) {
                 ++made;
                 for (const auto &[hx, hy] : hangars)
-                    atDock += std::hypot(u.x - (hx + 70), u.y - (hy - 5617)) < 1;
+                    atDock += maths::hypot(u.x - (hx + 70), u.y - (hy - 5617)) < 1;
             }
     }
     // (The hangar's dock asked for; the colonies' bees ask theirs too.)
@@ -1506,7 +1507,7 @@ void testFactoryRollOut() {
                     if (!had.count(u.id) && u.slot == sim.playerSlot() && u.type == 97)
                         scout = &u;
             }
-            CHECK(scout && std::hypot(scout->x - yx, scout->y - (yy - 5000)) < 1 && at > 3.8 && at < 4.3);
+            CHECK(scout && maths::hypot(scout->x - yx, scout->y - (yy - 5000)) < 1 && at > 3.8 && at < 4.3);
         }
     }
 
@@ -1575,10 +1576,10 @@ void testFactoryRollOut() {
         CHECK(ys != nullptr);
         if (ys && yard) {
             const auto [ox, oy] = economy->rollOutSpot(*ys);
-            CHECK(std::hypot(ox - (yard->x - 77), oy - (yard->y - 6042)) < 1);
+            CHECK(maths::hypot(ox - (yard->x - 77), oy - (yard->y - 6042)) < 1);
         }
         if (tank && yard)
-            CHECK(std::hypot(tank->x - (yard->x - 77), tank->y - (yard->y - 6042)) > 1000);
+            CHECK(maths::hypot(tank->x - (yard->x - 77), tank->y - (yard->y - 6042)) > 1000);
     }
 }
 

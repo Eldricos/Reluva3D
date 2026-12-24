@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "common/maths.h"
 #include "common/system.h"
 #include "common/types.h"
 #include "engines/newworlds/formats/geo.h"
@@ -257,11 +258,11 @@ public:
         const float dx = ex - tx;
         const float dy = ey - ty;
         const float dz = ez - tz;
-        const float h = std::hypot(dx, dy);
+        const float h = maths::hypot(dx, dy);
         _targetX = tx, _targetY = ty, _targetZ = tz;
-        _yaw = std::atan2(dx, -dy);
-        _pitch = std::atan2(dz, std::max(1.0f, h));
-        _distance = std::max(1.0f, std::hypot(h, dz));
+        _yaw = maths::atan2(dx, -dy);
+        _pitch = maths::atan2(dz, std::max(1.0f, h));
+        _distance = std::max(1.0f, maths::hypot(h, dz));
         _roll = roll;
         _dirty = true;
     }
