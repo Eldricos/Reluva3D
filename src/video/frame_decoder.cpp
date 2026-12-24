@@ -6,6 +6,7 @@
 #include "video/avi.h"
 #include "video/cinepak.h"
 #include "video/dib_video.h"
+#include "video/indeo5.h"
 #include "video/msvideo1.h"
 
 #include <algorithm>
@@ -23,6 +24,25 @@ uint32_t upperCase(uint32_t code) {
             code -= 0x20u << shift;
     return code;
 }
+
+class Indeo5Frames : public FrameDecoder {
+public:
+    Indeo5Frames(int width, int height) : _picture(Picture(width, height, false).surface()) {}
+    bool decode(const uint8_t *data, uint32_t size) override {
+        if (!size)
+            return true;
+        // The picture's size is the stream's own to say: one unlike the film's wouldn't fit.
+        if (_decoder.decode(data, size) || _decoder.width() != _picture.w || _decoder.height() != _picture.h)
+            return false;
+        _decoder.rgba(_picture.pixels.data(), _picture.pitch);
+        return true;
+    }
+    const Surface &surface() const override { return _picture; }
+
+private:
+    Indeo5Decoder _decoder;
+    Surface _picture;
+};
 
 } // namespace
 
@@ -63,6 +83,26 @@ std::unique_ptr<FrameDecoder> makeWindowsDecoder(uint32_t codec, int width, int 
         codec == kUncompressed || codec == fourcc("DIB ") || codec == fourcc("RGB ") || codec == fourcc("RAW ");
     if (raw && DibVideoDecoder::takes(bits))
         return std::make_unique<DibVideoDecoder>(width, height, bits, topDown);
+    return nullptr;
+}
+
+std::unique_ptr<FrameDecoder> makeWindowsDecoder(const FrameFormat &f) {
+    if (f.width <= 0 || f.height <= 0 || f.width > kLargestSide || f.height > kLargestSide)
+        return nullptr;
+    if (f.compression == kBitFields)
+        return f.bits == 16 || f.bits == 32 ? std::make_unique<MaskedVideoDecoder>(f) : nullptr;
+    // The compression says what the data is; some writers named the codec only in the handler.
+    const uint32_t first = f.compression == kUncompressed && f.handler ? f.handler : f.compression;
+    for (const uint32_t codec : {first, f.compression, f.handler}) {
+        if (codec == kUncompressed && f.compression != kUncompressed)
+            continue; // no handler given
+        if (upperCase(codec) == avi::fourcc("IV50"))
+            return std::make_unique<Indeo5Frames>(f.width, f.height);
+        if (auto decoder = makeWindowsDecoder(codec, f.width, f.height, f.bits, f.topDown)) {
+            decoder->setPalette(f.palette);
+            return decoder;
+        }
+    }
     return nullptr;
 }
 

@@ -7,7 +7,8 @@ Standard MIDI Files: music as notes for a synthesizer. Read by
 `src/audio/midi_player.cpp`: `MidiSequencer` sends the messages in time,
 to anything; `MidiPlayer` plays them through the mixer on one of two
 synthesizers, [FM](fm.md) or [samples](soundfont.md).
-`reluva-tool midi-render` writes a file's music as a WAV.
+`reluva-tool midi-render` writes a file's music as a WAV. What Windows 95's
+programs play goes to [General MIDI instruments](general-midi.md) instead.
 
 ## What Reluva supports
 

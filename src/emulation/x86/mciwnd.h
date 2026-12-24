@@ -13,6 +13,8 @@ class Mixer;
 
 namespace reluva::x86 {
 
+class SoundLines;
+
 /**
  * MSVFW32's MCIWnd, the window Video for Windows plays a movie in, driven
  * by its messages (MCIWNDM_OPEN, GETPOSITION, GETEND...) and MCI's command
@@ -27,7 +29,7 @@ public:
      * Provides MCIWndRegisterClass to `process`, which has to outlive its
      * use; made before the program is loaded, as imports are bound then.
      */
-    explicit MciWnd(Win32Process &process);
+    explicit MciWnd(Win32Process &process, std::shared_ptr<SoundLines> lines = nullptr);
     ~MciWnd();
 
     // Where the movies' sound goes; none, and they play in silence.

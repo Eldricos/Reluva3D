@@ -61,8 +61,10 @@ would confirm it. Known differences are in
 
 ## Inferred
 
-- **3D Sound** follows A3D's documented distance model; the volumes and
-  pans haven't been compared by ear with A3D hardware.
+- **3D Sound** follows A3D's documented distance model, Doppler shift and
+  cones; the volumes, pans and pitches haven't been compared by ear with
+  A3D hardware, and the shift, the cones and the
+  equaliser haven't been heard in the game.
 
 ### Systems
 

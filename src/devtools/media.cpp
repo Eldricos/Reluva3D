@@ -4,10 +4,11 @@
 // reluva-tool's shared commands for games' media: a CD image's audio
 // tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures and
 // MIDI files (common/cue.h, video/avi.h, video/quicktime.h, video/flic.h,
-// video/pict.h, audio/midi_player.h).
+// video/pict.h, audio/midi.h).
 
 #include "audio/decode.h"
 #include "audio/fm_synth.h"
+#include "audio/midi.h"
 #include "audio/midi_file.h"
 #include "audio/midi_player.h"
 #include "audio/prologic.h"
@@ -37,6 +38,7 @@
 #include <set>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <vector>
 
 namespace {
@@ -480,43 +482,64 @@ int cmdProLogic(int argc, char **argv) {
     return 0;
 }
 
+// A MIDI file as Reluva plays it: on its own instruments, those of a file, or the FM synthesizer.
 int cmdMidiRender(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls]\n");
+        std::fprintf(stderr, "usage: reluva-tool midi-render <file.mid> <out.wav> [instruments.sf2|.dls|fm]\n");
         return 2;
     }
     using namespace reluva::audio;
     Bytes data;
     if (!readFile(argv[2], data))
         return 1;
-    auto file = std::make_shared<MidiFile>();
-    if (reluva::Error err = readMidi(data, *file)) {
-        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+    const auto failed = [](const char *file, const reluva::Error &e) {
+        std::fprintf(stderr, "%s: %s\n", file, e.message.c_str());
         return 1;
-    }
-    std::printf("%.2f s, %zu messages, %zu tempos%s\n", file->seconds, file->events.size(), file->tempos.size(),
-                hasTwoParts(*file) ? ", two parts: the extended one is played" : "");
-    if (hasTwoParts(*file))
-        keepPart(*file, MidiPart::kExtended);
-    auto instruments = std::make_shared<DlsCollection>();
-    if (argc > 4) {
-        if (!readFile(argv[4], data))
-            return 1;
-        if (reluva::Error err = readInstruments(data, *instruments)) {
-            std::fprintf(stderr, "%s: %s\n", argv[4], err.message.c_str());
-            return 1;
+    };
+    std::shared_ptr<OutputStream> player;
+    double seconds = 0;
+    size_t events = 0;
+    bool twoParts = false;
+    if (argc > 4 && std::strcmp(argv[4], "fm") == 0) {
+        auto file = std::make_shared<MidiFile>();
+        if (const reluva::Error e = readMidi(data, *file))
+            return failed(argv[2], e);
+        seconds = file->seconds;
+        events = file->events.size();
+        twoParts = hasTwoParts(*file);
+        if (twoParts)
+            keepPart(*file, MidiPart::kExtended);
+        player = std::make_shared<MidiPlayer>(file, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    } else {
+        auto sequence = std::make_shared<MidiSequence>();
+        if (const reluva::Error e = readMidiFile(data, *sequence))
+            return failed(argv[2], e);
+        std::shared_ptr<const MidiInstruments> instruments = generalMidi();
+        if (argc > 4) {
+            DlsCollection collection;
+            if (!readFile(argv[4], data))
+                return 1;
+            if (const reluva::Error e = readInstruments(data, collection))
+                return failed(argv[4], e);
+            instruments = dlsInstruments(std::move(collection));
         }
+        seconds = sequence->lengthMs / 1000;
+        events = sequence->events.size();
+        twoParts = hasTwoParts(*sequence);
+        if (twoParts)
+            keepExtendedPart(*sequence);
+        player = std::make_shared<MidiSong>(sequence, instruments, 0, sequence->lengthMs);
     }
-    MidiPlayer player(file, [&](int rate) -> std::unique_ptr<MidiSynth> {
-        if (argc > 4)
-            return std::make_unique<SampleSynth>(rate, instruments);
-        return std::make_unique<FMSynth>(rate);
-    });
+    std::printf("%.2f s, %zu events%s\n", seconds, events, twoParts ? ", two parts: the extended one is played" : "");
     Sound sound;
     sound.rate = 44100;
     sound.channels = 2;
-    sound.samples.resize((size_t(file->seconds * sound.rate) + size_t(sound.rate)) * 2); // and a second to die away
-    player.read(sound.samples.data(), int(sound.frames()), sound.rate);
+    constexpr double kTail = 2; // seconds for the last notes to die away
+    const auto frames = size_t((seconds + kTail) * sound.rate);
+    sound.samples.resize(frames * 2);
+    constexpr size_t kRead = 1024;
+    for (size_t at = 0; at < frames; at += kRead)
+        player->read(sound.samples.data() + at * 2, int(std::min(kRead, frames - at)), sound.rate);
     const std::vector<uint8_t> bytes = encodePcmWav(sound);
     std::ofstream f(argv[3], std::ios::binary);
     f.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
@@ -540,8 +563,9 @@ const Commands kCommands(
              "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
             {"cue-rip", "<file.cue> [output dir]",
              "list a CD image's tracks; write each audio track as trackNN.wav (games' CD music)", cmdCueRip},
-            {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls]",
-             "play a MIDI file into a WAV, on the FM synthesizer or on a SoundFont's or DLS file's instruments",
+            {"midi-render", "<file.mid> <out.wav> [instruments.sf2|.dls|fm]",
+             "play a MIDI file into a WAV, on Reluva's own instruments, a SoundFont's or DLS file's, or the FM "
+             "synthesizer",
              cmdMidiRender},
             {"prologic", "<in.wav> <out prefix> [-passive] [-window ms] [-delay ms] [-csv file] [-quiet]",
              "a stereo recording through the Pro Logic decoder model: four mono WAVs (L, C, R, S) and levels by window",

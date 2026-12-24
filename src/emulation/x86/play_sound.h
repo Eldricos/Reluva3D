@@ -3,45 +3,31 @@
 
 #pragma once
 
-#include "audio/mixer.h"
+#include <memory>
 
-#include <cstdint>
-#include <vector>
+namespace reluva::audio {
+class Mixer;
+} // namespace reluva::audio
 
 namespace reluva::x86 {
 
-class Cpu;
+class SoundLines;
 class Win32Process;
 
 /**
- * WINMM's PlaySoundA and sndPlaySoundA: one sound at a time, from a WAV
- * file, the program's memory or its resources
- * (docs/common/x86/play-sound.md).
+ * WINMM's PlaySoundA and sndPlaySoundA: one sound at a time, from a file,
+ * a resource or memory (docs/common/x86/play-sound.md).
  */
-class SoundPlayer {
+class PlaySound {
 public:
-    /**
-     * Provides both to `process`; it and the mixer have to outlive their use.
-     * @param mixer Without one a sound takes its time in silence.
-     */
-    SoundPlayer(Win32Process &process, audio::Mixer *mixer);
-    ~SoundPlayer();
-    SoundPlayer(const SoundPlayer &) = delete;
-    SoundPlayer &operator=(const SoundPlayer &) = delete;
+    /** Provides the functions to `process`; without a mixer, no sound plays. The mixer outlives this. The
+     * volume is `lines`'s wave line, or its own without. */
+    PlaySound(Win32Process &process, audio::Mixer *mixer, std::shared_ptr<SoundLines> lines = nullptr);
+    ~PlaySound();
 
 private:
-    uint32_t play(Cpu &c, uint32_t name, uint32_t module, uint32_t flags);
-    // The WAV file a call names; empty if there's none.
-    std::vector<uint8_t> find(Cpu &c, uint32_t name, uint32_t module, uint32_t flags);
-    bool playing() const;
-    void stop();
-
-    Win32Process &_process;
-    audio::Mixer *_mixer;
-    audio::SoundHandle _sound = audio::kNoSound;
-    bool _loops = false;
-    uint32_t _started = 0; // the process's clock
-    uint32_t _length = 0;  // milliseconds; 0: nothing's been played
+    struct State;
+    std::unique_ptr<State> _s;
 };
 
 } // namespace reluva::x86

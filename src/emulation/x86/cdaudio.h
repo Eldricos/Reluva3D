@@ -16,10 +16,12 @@ struct Sound;
 
 namespace reluva::x86 {
 
+class SoundLines;
+
 /**
  * A CD drive's audio, as programs of the 1990s play their music: WINMM's
- * MCI `cdaudio` device (mciSendCommandA) and its auxiliary volume
- * (auxGetNumDevs, auxGetDevCapsA, auxGetVolume, auxSetVolume), written
+ * MCI `cdaudio` device, whose commands Mci hands on, and its auxiliary
+ * volume (auxGetNumDevs, auxGetDevCapsA, auxGetVolume, auxSetVolume), written
  * from Microsoft's documentation. The disc's audio tracks come from the
  * engine (disc), and are played through Reluva's mixer as the program asks.
  * A track's play position follows the process's clock, so a program that
@@ -43,8 +45,11 @@ public:
      */
     static Disc discIn(const std::filesystem::path &folder);
 
-    /** Provides WINMM's MCI and auxiliary functions to `process`; it has to outlive their use. */
-    explicit CdAudio(Win32Process &process);
+    /**
+     * Provides WINMM's auxiliary functions to `process`; it has to outlive
+     * their use. The volume is `lines`'s CD line, or its own without.
+     */
+    explicit CdAudio(Win32Process &process, std::shared_ptr<SoundLines> lines = nullptr);
     ~CdAudio();
 
     // The disc in the drive, asked when the device is opened and when the
@@ -61,11 +66,11 @@ public:
      */
     void discChanged();
 
-    /** The device by itself, for Mci, which then has mciSendCommandA. */
+    /** The device by itself, for Mci: opened (its disc read, its time format MSF), closed, and told what to do. */
     ///@{
     void open();
     void close();
-    /** An MCI command to the open device, as mciSendCommandA has it; an MCI error, or 0. */
+    /** Any other MCI command, as mciSendCommandA has it; an MCI error, or 0. */
     uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters);
     /** Whether it plays, as MCI_STATUS_MODE says. */
     uint32_t mode() const;

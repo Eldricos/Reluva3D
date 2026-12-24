@@ -10,6 +10,7 @@
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
+#include "emulation/x86/media_needs.h"
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
@@ -18,6 +19,8 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <fstream>
+#include <iterator>
 #include <set>
 #include <string>
 #include <vector>
@@ -253,6 +256,66 @@ int cmdX86Run(int argc, char **argv) {
     return 0;
 }
 
+const char *haveText(reluva::x86::MediaNeeds::Have have) {
+    using Have = reluva::x86::MediaNeeds::Have;
+    return have == Have::kYes ? "" : have == Have::kStub ? " (does nothing)" : " (missing)";
+}
+
+// Every program in a folder, and in those inside it, with the graphics,
+// sound and input libraries it needs and whether Reluva has them: what to
+// add for a game, before trying to run it.
+int cmdMediaNeeds(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool media-needs <game folder|file.exe|file.dll> [-all]\n");
+        return 2;
+    }
+    const bool all = argc > 3 && std::strcmp(argv[3], "-all") == 0;
+    std::error_code ec;
+    std::vector<std::filesystem::path> files;
+    if (std::filesystem::is_directory(argv[2], ec)) {
+        const auto options = std::filesystem::directory_options::skip_permission_denied;
+        for (std::filesystem::recursive_directory_iterator it(argv[2], options, ec), end; !ec && it != end;
+             it.increment(ec))
+            if (it->is_regular_file(ec))
+                files.push_back(it->path());
+        std::sort(files.begin(), files.end());
+    } else {
+        files.emplace_back(argv[2]);
+    }
+    const reluva::x86::MediaScanner scanner;
+    using Have = reluva::x86::MediaNeeds::Have;
+    int programs = 0;
+    for (const std::filesystem::path &path : files) {
+        // Read whole only if it starts as a program does.
+        std::ifstream in(path, std::ios::binary);
+        char magic[2]{};
+        if (!in.read(magic, 2) || magic[0] != 'M' || magic[1] != 'Z')
+            continue;
+        in.seekg(0);
+        const Bytes d{std::istreambuf_iterator<char>(in), {}};
+        reluva::PeImage pe;
+        if (reluva::parsePe(d, pe)) // DOS's or 16-bit Windows'
+            continue;
+        ++programs;
+        const reluva::x86::MediaNeeds needs = scanner.scan(d, pe);
+        if (needs.libraries.empty() && needs.ids.empty())
+            continue;
+        std::printf("%s\n", path.string().c_str());
+        for (const auto &library : needs.libraries) {
+            std::printf("  %-13s %s%s%s\n", library.dll.c_str(), library.what.c_str(),
+                        library.imported ? "" : ", named only", haveText(library.have));
+            for (const auto &f : library.functions)
+                if (all || f.have != Have::kYes)
+                    std::printf("    %s%s\n", f.name.c_str(), haveText(f.have));
+        }
+        for (const auto &id : needs.ids)
+            if (all || id.have != Have::kYes)
+                std::printf("  %s%s\n", id.name.c_str(), haveText(id.have));
+    }
+    std::printf("%d Windows programs looked at\n", programs);
+    return 0;
+}
+
 std::string describe(const reluva::NeImage::Id &id) {
     return id.name.empty() ? std::to_string(id.number) : id.name;
 }
@@ -351,6 +414,10 @@ const Commands kCommands(
          "a 16-bit program's or DLL's instructions, from an offset in one of its segments (from 1)", cmdNeDisasm},
         {"pe-disasm", "<file.dll|file.exe> <address> [count]",
          "a Windows executable's or DLL's instructions from an address (as loaded at its own base)", cmdPeDisasm},
+        {"media-needs", "<game folder|file.exe|file.dll> [-all]",
+         "the graphics, sound and input libraries each program in a folder needs, and what of them (their "
+         "functions, the COM interfaces it holds the IDs of) Reluva doesn't have; -all lists what it has too",
+         cmdMediaNeeds},
         {"x86-run", "<file.dll> [-call Export [arg|table]...]",
          "load a 32-bit Windows DLL into the x86 interpreter, run its start-up and, if asked, one of its "
          "exports (\"table\" passes a table of functions that report their calls)",

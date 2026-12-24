@@ -85,6 +85,7 @@ constexpr uint32_t rgb555(uint32_t value) {
 constexpr uint32_t kUncompressed = 0; // BI_RGB
 constexpr uint32_t kRle8 = 1;         // BI_RLE8
 constexpr uint32_t kRle4 = 2;         // BI_RLE4
+constexpr uint32_t kBitFields = 3;    // BI_BITFIELDS: uncompressed, with masks for the colours
 ///@}
 
 /**
@@ -95,7 +96,29 @@ constexpr uint32_t kRle4 = 2;         // BI_RLE4
  * @param topDown Whether uncompressed frames start at the top row.
  */
 std::unique_ptr<FrameDecoder> makeWindowsDecoder(uint32_t codec, int width, int height, int bits, bool topDown = false);
-/** The same for a QuickTime movie's codec, always a four-character code. */
+
+/** A film's pictures as Video for Windows describes them: a stream's handler, and its BITMAPINFO. */
+struct FrameFormat {
+    uint32_t handler = 0;     // the codec's four-character code, or 0
+    uint32_t compression = 0; // the header's: a codec's code, or kUncompressed and the like
+    int width = 0;
+    int height = 0;
+    bool topDown = false; // an uncompressed picture's rows, the top one first
+    int bits = 0;         // a pixel
+    MoviePalette palette{};
+    std::array<uint32_t, 3> masks{}; // kBitFields' red, green and blue
+
+    /** Whether one decoder serves both. */
+    bool operator==(const FrameFormat &) const = default;
+};
+/**
+ * A decoder for a program's film, its palette set: in any codec
+ * makeWindowsDecoder() has, in Indeo 5, or in kBitFields. By its
+ * compression, or else by its handler. Null if there's none here.
+ */
+std::unique_ptr<FrameDecoder> makeWindowsDecoder(const FrameFormat &format);
+
+/** As the first for a QuickTime movie's codec, always a four-character code. */
 std::unique_ptr<FrameDecoder> makeQuickTimeDecoder(uint32_t codec, int width, int height, int bits);
 
 /**

@@ -35,7 +35,7 @@ executables are 32-bit, so on Windows 3.1 they would need Win32s
 | GDI (`src/emulation/x86/win32_gdi.cpp`, `src/emulation/x86/win32_gdi_era.cpp`) | Bitmaps of every depth, blits, shapes, brushes, clipping and text, where an engine asks ([page](common/x86/windows.md)) | Regions that aren't rectangles; mapping modes but `MM_TEXT`; dithered brushes; RLE DIBs |
 | GDI, Yahtzee's own (`src/engines/yahtzee/gdi.cpp`) | 1- and 4-bit DIBs, `LoadBitmapA`, `CreateBitmap`, `CreateDIBitmap`, `SetDIBits`, `SetPixel`, `DrawTextA`, `SetSystemPaletteUse` | Nothing new, but no other engine can use it |
 | The system palette | One shared by windows, with its messages and animation ([page](common/graphics/system-palette.md)) | `UpdateColors` |
-| WinG (`src/emulation/x86/wing.cpp`) | `WING32.DLL`, where an engine asks ([page](common/x86/wing.md)) | `WING.DLL`, for 16-bit programs; the halftone palette's own order |
+| WinG (`src/emulation/x86/wing.cpp`) | `WING32.DLL`, for every hosted Win32 program ([page](common/x86/wing.md)) | `WING.DLL`, for 16-bit programs; the halftone palette's own order |
 | DISPDIB | Nothing | All of it, for 16-bit programs |
 
 DirectDraw, Direct3D and Glide came later and need nothing here.
@@ -47,7 +47,7 @@ DirectDraw, Direct3D and Glide came later and need nothing here.
 | AVI (`src/video/avi.cpp`) | Cinepak, Microsoft Video 1, Microsoft RLE and uncompressed pictures, palette changes, and sound in every format of a WAV's ([page](common/video/avi.md)) | Indeo 2 and 3 |
 | QuickTime for Windows (`src/video/mov.cpp`) | MOV files with Cinepak or uncompressed pictures, and PCM, IMA ADPCM, A-law or mu-law sound ([page](common/video/mov.md)) | Nothing known: `src/video/quicktime.cpp` ([page](common/video/quicktime.md)) reads the Animation, Video and Graphics codecs |
 | FLIC, Smacker | Both decode | Nothing known |
-| Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `ICOpen`, the `ICDecompress` calls and `DrawDib` with codecs ([page](common/x86/video-codecs.md)) | `AVIFile` |
+| Video for Windows' calls | `MCIWnd` in part; MCI's `avivideo` ([page](common/x86/mci.md)); `ICOpen`, the `ICDecompress` calls and `DrawDib` with codecs ([page](common/x86/video-compression.md)); `AVIFile` ([page](common/x86/avi-file.md)) | Nothing known |
 
 ### Audio
 

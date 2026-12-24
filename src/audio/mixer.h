@@ -99,12 +99,25 @@ public:
  */
 class SoundQueue : public OutputStream {
 public:
-    /** Adds a sound after the last one queued, played `repeats` times more than once; the queue shares it. */
-    void push(std::shared_ptr<const Sound> sound, int tag, uint32_t repeats = 0);
-    /** The sound playing isn't repeated any more once it ends. */
-    void endRepeats();
-    /** How far play has come since the queue was made, in the sounds' own frames. */
-    double played() const;
+    /**
+     * A part of the queue played `times` over, from a sound that begins it
+     * to one that ends it (the same one, perhaps), all kept till it's done.
+     * If its end isn't queued yet, there's silence after what is.
+     */
+    struct Loop {
+        bool begins = false;
+        bool ends = false;
+        uint32_t times = 0; // given with its beginning
+    };
+    /** Adds a sound after the last one queued; the queue shares it. */
+    ///@{
+    void push(std::shared_ptr<const Sound> sound, int tag) { push(std::move(sound), tag, Loop()); }
+    void push(std::shared_ptr<const Sound> sound, int tag, const Loop &loop);
+    ///@}
+    /** Ends a loop that's playing, or is just about to, once its end next comes. */
+    void breakLoop();
+    /** Frames played since it was made, each sound's its own. */
+    uint64_t played() const;
     /**
      * The tag of the sound playing (-1: none left), and how many sounds are
      * queued, the one playing among them.
@@ -119,12 +132,17 @@ private:
     struct Entry {
         std::shared_ptr<const Sound> sound;
         int tag;
-        uint32_t repeats;
+        Loop loop;
     };
+    size_t next() const;
+    void advance();
+
     mutable std::mutex _mutex;
     std::deque<Entry> _queue;
-    double _position = 0; // in the first sound's frames
-    double _finished = 0; // the frames of the sounds before it
+    size_t _at = 0;          // the one playing: the first, but in a loop
+    double _position = 0;    // in its frames
+    uint32_t _timesLeft = 0; // of the loop playing, this time among them; 0 outside one
+    uint64_t _finished = 0;  // frames of the sounds played to their ends
 };
 
 /**

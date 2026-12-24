@@ -5,16 +5,14 @@
 `src/emulation/x86/mci.cpp` (`x86::Mci`): Windows' Media Control
 Interface, for programs in the [x86 emulator](README.md): devices opened
 and played by commands, as numbers (`mciSendCommandA`) or as words
-(`mciSendStringA`: "play intro.avi wait"). An engine makes an `Mci` for a
-game that uses more of it than [CD audio](cdaudio.md), before the program
-is loaded.
+(`mciSendStringA`: "play intro.avi wait").
 
 ## What Reluva supports
 
 | Device | Plays | Time formats |
 |---|---|---|
-| `waveaudio` | [WAV files](../audio/wav.md) (`.wav`) | Milliseconds, HMS, MSF, bytes, samples |
-| `sequencer` | [MIDI files](../audio/midi.md) (`.mid`, `.rmi`), on the synthesizer the engine gives, else the [FM one](../audio/fm.md) | Song pointers (sixteenth notes, the first set), milliseconds, HMS, MSF |
+| `waveaudio` | Sound files of any kind `src/audio/decode.h` reads (`.wav`) | Milliseconds, HMS, MSF, bytes, samples |
+| `sequencer` | MIDI files (`.mid`, `.rmi`), on [General MIDI instruments](../audio/general-midi.md) the host gives, else on a [synthesizer](../audio/midi.md) it makes, else the [FM one](../audio/fm.md) | Song pointers (sixteenth notes, the first set), SMPTE time, milliseconds, HMS, MSF |
 | `avivideo`, `digitalvideo` | [AVI files](../video/avi.md) (`.avi`) | Frames (the first set), milliseconds, HMS, MSF |
 | `cdaudio` | The engine's [CD audio](cdaudio.md), if it gives one | As there |
 
@@ -30,7 +28,12 @@ is loaded.
 - **`sequencer`'s own:** the tempo, set and asked. A file written twice
   over for the MIDI Mapper plays its part for extended synthesizers.
 - **Playing without opening:** "play tone.wav" opens the file and closes
-  it at its end.
+  it at its end; status, capability and info open one for as long as they
+  take. Other commands need it open.
+- **Volume:** besides setaudio's, the wave, MIDI and CD lines' of the
+  [mixer functions](mixer-device.md) hold.
+- **Other functions:** `mciGetDeviceIDA`, `mciGetErrorStringA` and
+  `mciExecute`, which shows a message box for an error.
 - **Notify:** MM_MCINOTIFY is posted when a play ends (successful), is
   stopped, sought or closed (aborted), or gives way to another
   (superseded); at once for other commands. **Wait:** a play returns at
@@ -39,7 +42,7 @@ is loaded.
   Reluva's own words.
 - **Not supported:** recording and saving; playing in full screen, which
   plays in the window; movies played backwards; palettes (realize does
-  nothing); SMPTE time; `mciSetYieldProc`.
+  nothing); one channel turned off alone; `mciSetYieldProc`.
 
 ## How it works
 
@@ -48,7 +51,8 @@ Each device is at the place the process's clock has reached, as
 for an end sees it on time, heard or not. With host threads, a thread of
 the process's own draws a movie's frames as they fall due and posts what's
 to be told. Without, the engine calls `Mci::update` for that, each frame,
-and "wait" doesn't wait.
+and "wait" doesn't wait. A movie's window is drawn again when it's
+uncovered.
 
 `mciSendStringA` turns its words into the numbers and parameters
 `mciSendCommandA` takes, by a table of each command's words
@@ -69,11 +73,18 @@ The core knows a program only through `mci::Host`
   what's heard, the pictures drawn and what a window is told; and what's
   wrong with bad commands. `testMciThreads` waits, and is told, by threads.
 - That a play from the end ends at once, and a pause keeps what's to be
-  told, is *(inferred)*.
+  told, is *(inferred)*; so is that a movie played again after its end
+  starts over.
+- `common.unit.mci` opens each kind of device and plays it on a clock of
+  its own: each reason to notify, positions in every time format, and the
+  errors. `common.unit.windows` drives the CD as Jedi Knight does.
+- No 32-bit game that uses more than the CD has been tried.
 - **Confidence:** published unless marked.
 
 ## Used by
 
+- Every program given [the media libraries](media-libraries.md); the
+  sequencer only where the host has turned MIDI on, which none does yet.
 - [Sound for 16-bit programs](win16-multimedia.md).
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](win16-multimedia.md).
