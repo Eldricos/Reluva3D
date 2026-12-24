@@ -77,17 +77,27 @@ Error openOfficialFiles(const GameInfo *game, const GameTarget &target, std::uni
     std::vector<ContentFolderLayer> layers;
     if (Error e = officialFolderLayers(target.official, game ? game->title : target.description, layers))
         return e;
-    if (layers.empty())
-        return openGameFiles(game, target.path, out);
+    std::vector<stdfs::path> folders;
+    for (const ContentFolderLayer &layer : layers)
+        folders.push_back(layer.folder);
+    return openFilesUnder(game, target.path, folders, out);
+}
+
+} // namespace
+
+Error openFilesUnder(const GameInfo *game, const stdfs::path &release, const std::vector<stdfs::path> &over,
+                     std::unique_ptr<Archive> &out) {
+    if (over.empty())
+        return openGameFiles(game, release, out);
     auto set = std::make_shared<SearchSet>();
     std::unique_ptr<Archive> files;
-    if (Error e = openGameFiles(game, target.path, files))
+    if (Error e = openGameFiles(game, release, files))
         return e;
     set->add(std::move(files), kRelease);
     int rank = kFirstLayer;
-    for (const ContentFolderLayer &layer : layers) {
+    for (const stdfs::path &layer : over) {
         auto folder = std::make_unique<DirectoryArchive>();
-        if (Error e = folder->open(layer.folder))
+        if (Error e = folder->open(layer))
             return e;
         std::unique_ptr<Archive> read = std::move(folder);
         if (game && game->layerFiles)
@@ -98,8 +108,6 @@ Error openOfficialFiles(const GameInfo *game, const GameTarget &target, std::uni
     out = std::make_unique<LayeredFiles>(std::move(set));
     return Error::success();
 }
-
-} // namespace
 
 Error openContentFiles(const GameInfo *game, const stdfs::path &release, const ContentSession &session,
                        const ContentScriptFolders &scripts, std::unique_ptr<Archive> &out,

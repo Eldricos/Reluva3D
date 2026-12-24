@@ -258,6 +258,30 @@ TranslationCheck checkTranslation(const std::vector<TranslationLine> &pack, cons
     return check;
 }
 
+std::string madeUpTranslation(std::string_view english) {
+    // a-z, then A-Z: Latin-1's and Latin Extended-A's, each of the kinds
+    // T6 draws (the font's own, composed, Arial's) among them.
+    static constexpr const char *kSmall[26] = {"á", "b", "č", "ď", "ë", "f", "ğ", "h", "í", "j", "ķ", "ł", "m",
+                                               "ń", "ő", "p", "q", "ř", "ś", "ť", "ů", "v", "ŵ", "x", "ý", "ż"};
+    static constexpr const char *kCapital[26] = {"Å", "B", "Ç", "Ď", "Ë", "F", "Ğ", "H", "Ï", "J", "K", "Ł", "M",
+                                                 "Ñ", "Ö", "P", "Q", "Ř", "Š", "Ť", "Ü", "V", "W", "X", "Ÿ", "Ž"};
+    std::string out = "[";
+    size_t letters = 0;
+    for (size_t i = 0; i < english.size();) {
+        const size_t from = i;
+        const uint32_t c = text::nextUtf8(english, i);
+        letters++;
+        if (c >= 'a' && c <= 'z')
+            out += kSmall[c - 'a'];
+        else if (c >= 'A' && c <= 'Z')
+            out += kCapital[c - 'A'];
+        else
+            out.append(english.substr(from, i - from));
+    }
+    out.append(std::max<size_t>(1, letters / 3), '~');
+    return out + "]";
+}
+
 TranslationProgress translationProgress(const TranslationCheck &check, size_t lines) {
     return {lines, check.applied.size(), check.outOfDate.size(), check.unknown.size(), check.missingLetters.size()};
 }

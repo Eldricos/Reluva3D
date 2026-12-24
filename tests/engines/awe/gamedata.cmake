@@ -39,8 +39,10 @@
 #            compared with the installed game's.
 #   patch    Orient Express's Patch 1 (its setup program, from the file
 #            RELUVA_MOTOE_PATCH names) kept as an official layer, its files
-#            checksummed, and the game started with it and no profile
-#            (run-copy)
+#            checksummed, the game started with it and no profile
+#            (run-copy), and a made-up translation of the game before it
+#            held up to its files (translation-check -over): what it put
+#            out of date
 #   content  mod profiles over the game: the files it reads with none, an
 #            empty profile and a test mod (its acts' table, text/acts.txt or
 #            And Then There Were None's text/chapter01.txt, with a line more,
@@ -50,6 +52,10 @@
 #   translation  a translation pack for Orient Express made from its text
 #            (translation-export), its tables checksummed, made again over
 #            itself, and held up to the game (translation-check)
+#   translation-play  a made-up translation of every line (translation-export
+#            -made-up), held up to the game, the route played with it to the
+#            credits, each line said counted as the pack's or not (game-run
+#            -translation)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/awe/data/gamedata/<release>/<step>.txt. The step passes when
@@ -88,6 +94,24 @@ elseif(GAME STREQUAL "attwn")
 else()
     set(slug "unknown-release")
 endif()
+
+# What translation-check finds: its counts, in the record. The made-up
+# pack has problems (lines too long) by design, so its exit isn't the step's.
+function(translation_counts name)
+    execute_process(COMMAND "${TOOL}" awe translation-check ${ARGN}
+        OUTPUT_VARIABLE out ERROR_VARIABLE out RESULT_VARIABLE rc TIMEOUT 1800)
+    if(NOT rc EQUAL 0 AND NOT rc EQUAL 1)
+        message(FATAL_ERROR "reluva-tool awe translation-check failed (${rc}):\n${out}")
+    endif()
+    string(REGEX MATCHALL "(^|\n)[a-z][^\n]*: [0-9]+[^\n]*" counts "${out}")
+    foreach(line IN LISTS counts)
+        string(STRIP "${line}" line)
+        if(NOT line MATCHES "^(game|font):")
+            set(record "${record}${name}: ${line}\n")
+        endif()
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
 
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
@@ -245,7 +269,14 @@ elseif(STEP STREQUAL "patch")
         file(SIZE "${scratch}/${name}" size)
         set(record "${record}${short}: ${sum} ${size}\n")
     endforeach()
-    file(REMOVE_RECURSE "${scratch}")
+    # A made-up translation of the game before the patch held up to it
+    # after: what the patch put out of date.
+    set(pack "${OUTPUT}/patch-made-up-pack")
+    file(REMOVE_RECURSE "${pack}")
+    run_tool(out awe translation-export "${game_dir}" "${pack}" -language qps -made-up)
+    file(GLOB layer LIST_DIRECTORIES true "${scratch}/content/data/rms/official/*/patch-1/files")
+    translation_counts(translation "${game_dir}" "${pack}" -over "${layer}")
+    file(REMOVE_RECURSE "${pack}" "${scratch}")
 elseif(STEP STREQUAL "translation")
     # A pack made for the game, its six tables checksummed, brought up to
     # the game again (nothing new) and held up to it.
@@ -261,6 +292,24 @@ elseif(STEP STREQUAL "translation")
     endforeach()
     record_run(again "translation:" awe translation-export "${game_dir}" "${pack}")
     record_run(check "translation check:" awe translation-check "${game_dir}" "${pack}")
+    file(REMOVE_RECURSE "${pack}")
+elseif(STEP STREQUAL "translation-play")
+    if(NOT GAME STREQUAL "motoe")
+        message(FATAL_ERROR "Only Orient Express shows a translation yet")
+    endif()
+    set(route "${OUTPUT}/route.txt")
+    if(NOT EXISTS "${route}")
+        message(FATAL_ERROR "No route: the route-search step makes it (ctest -R gamedata.route-search)")
+    endif()
+    set(pack "${OUTPUT}/made-up-pack")
+    file(REMOVE_RECURSE "${pack}")
+    record_run(export "made up:" awe translation-export "${game_dir}" "${pack}" -language qps -made-up)
+    translation_counts(check "${game_dir}" "${pack}")
+    record_run(play "lines said:" awe game-run "${game_dir}" -play "${route}" -mouse -characters -translation "${pack}")
+    file(READ "${OUTPUT}/${STEP}/play.txt" played)
+    string(REGEX MATCH "[0-9]+ of [0-9]+ actions[^\n]*" reached "${played}")
+    string(REGEX REPLACE "; [0-9.]+ minutes of game time" "" reached "${reached}")
+    set(record "${record}played: ${reached}\n")
     file(REMOVE_RECURSE "${pack}")
 elseif(STEP STREQUAL "content")
     record_run(content "content check:" awe content-check "${game_dir}" "${OUTPUT}/content-scratch")

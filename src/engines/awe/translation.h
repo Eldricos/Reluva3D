@@ -30,7 +30,8 @@ namespace reluva::awe {
 /**
  * Every line of text in the tables under `text/` that a translation can
  * replace: each cell of a column followed by a Translation column, not
- * empty and not "0". A dialogue or movie line (a table with a Line
+ * empty, not "0" and not an item's name as `text/itemlist.txt`'s
+ * Flipped Description (a print card's match, which the game compares). A dialogue or movie line (a table with a Line
  * column) is keyed by its Name, Conver., Thread and Nest; any other row
  * by its first cell. The second row with the same key adds " #2", and so
  * on, in the table's order. The column is the text column's heading.
@@ -145,5 +146,13 @@ Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack
  */
 Error applyTranslation(const ContentSession &session, std::unique_ptr<Archive> &files,
                        std::vector<std::string> *log = nullptr);
+
+/**
+ * The pack in `folder` over `files`, as applyTranslation applies a
+ * session's, for a tool playing the game outside a profile.
+ * @param name The pack's name and language, for `log`.
+ */
+Error applyTranslationFolder(const std::filesystem::path &folder, const std::string &name,
+                             std::unique_ptr<Archive> &files, std::vector<std::string> *log = nullptr);
 
 } // namespace reluva::awe

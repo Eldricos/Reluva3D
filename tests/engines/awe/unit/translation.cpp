@@ -93,6 +93,26 @@ void testText(const stdfs::path &tmp) {
     CHECK(find(lines, "dia_mary / a / 2 / 0", "Line").font == "dialogue");
 }
 
+// A print card's Flipped Description names the card it matches, which
+// the magnifier compares: not a line. An item's name shown is.
+void testPrints(const stdfs::path &tmp) {
+    writeFile(tmp / "game" / "Text" / "itemlist.txt",
+              table({"Item Name\tIn-game Item Description\tTranslation\tFlipped Description\tTranslation",
+                     "printsill\tWindow Sill\t0\tprintFoscarelli\t0",
+                     "printfoscarelli\tFoscarelli's print\t0\tIt is smudged.\t0", "gun\tGun\t0\tprintsill\t0",
+                     "rope\tprintsill\t0\t0\t0"}));
+    DirectoryArchive files;
+    CHECK(!files.open(tmp / "game"));
+    const auto lines = translatableText(files);
+    CHECK(find(lines, "printsill", "Flipped Description").key.key.empty());
+    CHECK(find(lines, "gun", "Flipped Description").key.key.empty());
+    CHECK(find(lines, "printfoscarelli", "Flipped Description").english == "It is smudged.");
+    CHECK(find(lines, "gun", "In-game Item Description").english == "Gun");
+    // A name in another column is text.
+    CHECK(find(lines, "rope", "In-game Item Description").english == "printsill");
+    CHECK(lines.size() == 5);
+}
+
 std::map<TranslationKey, std::string> applied() {
     return {
         {{"text/itemlist.txt", "knife", "In-game Item Description"}, "Un couteau."},
@@ -298,4 +318,5 @@ static const reluva::test::Suite kSuite("awe.unit.translation", {
                                                                     {"export", testExport},
                                                                     {"length", testLength},
                                                                     {"fonts", testFonts},
+                                                                    {"prints", testPrints},
                                                                 });

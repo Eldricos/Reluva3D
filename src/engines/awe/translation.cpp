@@ -262,10 +262,22 @@ std::vector<TranslatableText> translatableText(const Archive &files) {
         if (columns.empty())
             continue;
         const auto keys = rowKeys(rows);
+        // An item's name as itemlist.txt's Flipped Description isn't text:
+        // a print card's names the card it matches (printsill's is
+        // printfoscarelli), which the magnifier compares. Translated, the
+        // match fails in Reluva, and likely in the original, whose reader
+        // takes the Translation (0x420c6e). A name as a description
+        // ("Gun" for gun) is shown.
+        std::set<std::string> items;
+        if (file == "text/itemlist.txt")
+            for (size_t r = 1; r < rows.size(); r++)
+                items.insert(fs::toLower(valueAt(rows[r], 0)));
         for (size_t r = 1; r < rows.size(); r++)
-            for (size_t c : columns)
-                if (isText(valueAt(rows[r], c)))
-                    out.push_back({{file, keys[r - 1], rows[0][c].value}, valueAt(rows[r], c), fontOf(file)});
+            for (size_t c : columns) {
+                const std::string &value = valueAt(rows[r], c);
+                if (isText(value) && !(rows[0][c].value == "Flipped Description" && items.count(fs::toLower(value))))
+                    out.push_back({{file, keys[r - 1], rows[0][c].value}, value, fontOf(file)});
+            }
     }
     return out;
 }
@@ -456,16 +468,21 @@ Error applyTranslation(const ContentSession &session, std::unique_ptr<Archive> &
     if (!translation)
         return Error::success();
     const std::string name = translation->info.name.empty() ? translation->info.id : translation->info.name;
+    return applyTranslationFolder(translation->folder, name + " (" + translation->info.translationLanguage + ")", files,
+                                  log);
+}
+
+Error applyTranslationFolder(const std::filesystem::path &folder, const std::string &name,
+                             std::unique_ptr<Archive> &files, std::vector<std::string> *log) {
     TranslationPack pack;
-    if (Error e = readTranslationFolder(translation->folder, pack))
+    if (Error e = readTranslationFolder(folder, pack))
         return Error::fail("The translation " + name + " can't be read: " + e.message);
     const auto game = translatableText(*files);
     TranslationCheck check = checkTranslation(pack.lines, game);
     const auto fonts = packFonts(*pack.files, *files);
     if (log) {
-        log->push_back("Translation: " + name + " (" + translation->info.translationLanguage + "), " +
-                       std::to_string(check.applied.size()) + " of the game's " + std::to_string(game.size()) +
-                       " lines shown");
+        log->push_back("Translation: " + name + ", " + std::to_string(check.applied.size()) + " of the game's " +
+                       std::to_string(game.size()) + " lines shown");
         if (!check.outOfDate.empty())
             log->push_back("Translation: " + std::to_string(check.outOfDate.size()) +
                            " lines out of date, shown in English (the game's text changed since)");

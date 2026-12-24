@@ -168,10 +168,26 @@ void testManifest(const std::filesystem::path &tmp) {
 
 } // namespace
 
+// Every letter accented, the rest as it was, between brackets and a
+// third longer.
+void testMadeUp(const std::filesystem::path &) {
+    CHECK(madeUpTranslation("Monsieur Poirot!") == "[Mőńśíëůř Pőířőť!~~~~~]");
+    CHECK(madeUpTranslation("Az, 1:15 (é)") == "[Åż, 1:15 (é)~~~~]");
+    CHECK(madeUpTranslation("") == "[~]");
+    std::string all;
+    for (char c = 'a'; c <= 'z'; c++)
+        all += c;
+    for (char c = 'A'; c <= 'Z'; c++)
+        all += c;
+    CHECK(madeUpTranslation(all) ==
+          "[ábčďëfğhíjķłmńőpqřśťůvŵxýżÅBÇĎËFĞHÏJKŁMÑÖPQŘŠŤÜVWXŸŽ" + std::string(17, '~') + "]");
+}
+
 static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"language", testLanguage},
                                                                        {"table", testTable},
                                                                        {"pack", testPack},
                                                                        {"check", testCheck},
                                                                        {"manifest", testManifest},
+                                                                       {"made up", testMadeUp},
                                                                    });

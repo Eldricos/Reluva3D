@@ -1,0 +1,11 @@
+export: f51589c037d4e2d3 | made up: 4610 lines
+check: translated: 4610 of the game's 4610 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 0
+check: letters drawn in Arial, as their font lacks them (not a problem): 3149
+check: too long for where it's drawn: 59
+check: translation check: 59 problem(s)
+play: 4bccb776fe3a45b9 | lines said: 2221, 2221 of them the translation's
+played: 1075 of 1075 actions; act 01a, scene menu.main_01.ac2; the credits were reached

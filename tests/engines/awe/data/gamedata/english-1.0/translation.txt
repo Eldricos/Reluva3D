@@ -1,9 +1,9 @@
-export: 7cd3e53a19aabec0 | translation: 4621 lines in 6 tables, 4621 of them new
+export: 08a95d110d09fb09 | translation: 4610 lines in 6 tables, 4610 of them new
 dialogue.tsv: 14e689acb7d2bb3c
 exits.tsv: cea8b83b9b8cfe9c
 interface.tsv: 106f8d28c1f74405
-items.tsv: e21ab3df425a9818
+items.tsv: baffaab5d711bb0b
 journal.tsv: 7a4bddd2ee1b3375
 movies.tsv: b2fe259fd059adf5
-again: b76194c29af04862 | translation: 4621 lines in 6 tables, 0 of them new
-check: 5fdba00f68297b9a | translation check: 0 problem(s)
+again: e0f6c8e078521226 | translation: 4610 lines in 6 tables, 0 of them new
+check: f4246ec2c8f88722 | translation check: 0 problem(s)

@@ -33,6 +33,7 @@
 
 #include "engines/awe/tools/tools.h"
 #include "engines/awe/games.h"
+#include "engines/awe/translation.h"
 
 #include "backends/platform/sdl3/sdl_system.h"
 #include "common/archive.h"
@@ -976,7 +977,8 @@ int aweCommandSolve(int argc, char **argv) {
     // reluva-tool awe game-run <game> -solve <out> [-from <file>] [-budget n] [-level n] [-noclimb]
     //     [-goal text] [-t s] [-v]
     // reluva-tool awe game-run <game> -play <file> [-list] [-reload] [-log n] [-mouse]
-    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-shot n|<n>c<k> out.tga]... [-shots dir] [-v]
+    //     [-3d [-draw] | -characters] [-sound] [-wav file] [-shot n|<n>c<k> out.tga]... [-shots dir]
+    //     [-translation <pack>] [-v]
 
     // As the game opens them (attwn's renamed and scrambled ones).
     std::unique_ptr<reluva::Archive> archive;
@@ -985,6 +987,23 @@ int aweCommandSolve(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
+    // -translation: a pack's text in the tables' Translation cells, as a
+    // profile's language is (T7).
+    std::set<std::string> translated;
+    for (int i = 3; i + 1 < argc; i++)
+        if (std::strcmp(argv[i], "-translation") == 0) {
+            std::vector<std::string> told;
+            if (Error e = applyTranslationFolder(argv[i + 1], argv[i + 1], archive, &told)) {
+                std::fprintf(stderr, "%s\n", e.message.c_str());
+                return 1;
+            }
+            for (const std::string &l : told)
+                std::printf("%s\n", l.c_str());
+            TranslationPack pack;
+            if (!readTranslationFolder(argv[i + 1], pack))
+                for (const TranslationLine &l : pack.lines)
+                    translated.insert(l.translation);
+        }
     const reluva::Archive &files = *archive;
     std::string solveTo;
     std::string playFile;
@@ -1070,6 +1089,8 @@ int aweCommandSolve(int argc, char **argv) {
                                                                                                           i += 2;
         else if (a == "-shot" && i + 2 < argc)
             shots[size_t(std::atoi(argv[i + 1]))] = argv[i + 2], i += 2;
+        else if (a == "-translation" && i + 1 < argc)
+            i++;
     }
     // -3d: a window's renderer (under a display, real or virtual), so the
     // characters load and are picked by their bones.
@@ -1140,6 +1161,37 @@ int aweCommandSolve(int argc, char **argv) {
         if (verbose)
             for (const std::string &l : player.log())
                 std::printf("%s\n", l.c_str());
+        if (!translated.empty()) {
+            // Each line said ("    speaker: text"), as the dialogue box
+            // shows it: the pack's, or the game's English.
+            // A long one is logged cut short ("..."), maybe within a letter:
+            // the start of the pack's.
+            const auto theirs = [&translated](std::string text) {
+                if (!text.ends_with("...") || translated.count(text))
+                    return translated.count(text) > 0;
+                text.resize(text.size() - 3);
+                while (!text.empty() && (uint8_t(text.back()) & 0xc0) == 0x80)
+                    text.pop_back();
+                if (!text.empty() && uint8_t(text.back()) >= 0xc0)
+                    text.pop_back();
+                const auto it = translated.lower_bound(text);
+                return it != translated.end() && it->starts_with(text);
+            };
+            size_t said = 0;
+            std::vector<std::string> english;
+            for (const std::string &l : player.log()) {
+                const size_t colon = l.find(": ");
+                if (l.find_first_not_of(' ') != 4 || l[4] == '(' || colon == std::string::npos ||
+                    l.find(' ', 4) < colon)
+                    continue;
+                said++;
+                if (!theirs(l.substr(colon + 2)))
+                    english.push_back(l.substr(4));
+            }
+            std::printf("lines said: %zu, %zu of them the translation's\n", said, said - english.size());
+            for (size_t i = 0; i < english.size() && i < 10; i++)
+                std::printf("  not translated: %s\n", english[i].c_str());
+        }
         if (reload) {
             // Saved and loaded again, as the search does.
             const std::set<std::string> before = player.features(true);

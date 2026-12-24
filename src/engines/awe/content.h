@@ -30,6 +30,13 @@ struct GameInfo;
 inline constexpr const char *kOptionsFile = "options.ini";
 
 /**
+ * The release as `game` opens it, with the folders `over` it, the later
+ * above, read as the official layers are (an add-on kept apart).
+ */
+Error openFilesUnder(const GameInfo *game, const std::filesystem::path &release,
+                     const std::vector<std::filesystem::path> &over, std::unique_ptr<Archive> &out);
+
+/**
  * The game's files under `session`'s mods: the release as `game` opens
  * it, with each mod's folder over it, the later above, read as the game
  * reads its install (GameInfo::layerFiles), and the files `scripts` wrote

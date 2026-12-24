@@ -57,9 +57,10 @@ the steps show as skipped.
 | `awe.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve`) |
 | `awe.gamedata.route` | The whole game by it, four ways, as below (`awe game-check -quick`) |
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
-| `awe.gamedata.patch` | Patch 1 (`RELUVA_MOTOE_PATCH`, `motoe_patch1.exe` unzipped) kept as an official layer, as *Apply Patch...* keeps it, each of its files checksummed, and the game started with it and no profile (`run-copy -release -patch`); skipped without it |
+| `awe.gamedata.patch` | Patch 1 (`RELUVA_MOTOE_PATCH`, `motoe_patch1.exe` unzipped) kept as an official layer, as *Apply Patch...* keeps it, each of its files checksummed, the game started with it and no profile (`run-copy -release -patch`), and a made-up translation of the game before it held up to its files (`awe translation-check -over`); skipped without it |
 | `awe.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 8 minutes |
 | `awe.gamedata.translation` | A translation pack made from the game's text, its six tables checksummed, made again over itself (no line new), and held up to the game (`awe translation-export`, `awe translation-check`; [translation.md](../../../../common/translation.md#the-translators-tools)) |
+| `awe.gamedata.translation-play` | A made-up translation of every line held up to the game, and the route played with it to the credits, each line said counted as the pack's (`awe translation-export -made-up`, `awe game-run -translation`; [translation.md](../../../../common/translation.md#played-with-a-made-up-translation)); needs the route |
 
 The search runs the first time only, and keeps the route in the build
 (`gamedata/awe/route.txt`), as it names the game's files; the record holds
@@ -230,6 +231,7 @@ wrong, and if possible compare with the same moment of a recording.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English 1.0 | Linux | A made-up translation (T7, [translation.md](../../../../common/translation.md#played-with-a-made-up-translation)): the route played with it to the credits after the print cards' matches were left out, every line said the pack's; lines, a choice box and a line too long seen on screen; Patch 1 put no line out of date, a mod's changed line was; the `translation-play`, `translation`, `patch` steps recorded and passed, `route-search` again, its record unchanged |
 | 24 December 2026 | English 1.0 | Linux | Letters the font lacks (T6, [translation.md](../../../../common/translation.md#letters-the-font-lacks)): no English line has one; Polish, Czech and Hungarian lines drawn in the dialogue's font and looked at, composed in Calisto MT's own accents but for `ł` and `ŀ` in Arial; `translation-check` lists the Arial ones; the `translation` step re-recorded for that line, its exports unchanged; the `content` step passed |
 | 23 December 2026 | English 1.0 | Linux | The translator's tools (T4): the `translation` step made and passed; a pack with a line of each problem checked by hand, each found; And Then There Were None refused |
 | 23 December 2026 | English 1.0 | Linux | A translation's lines (T3, [translation.md](../../../../common/translation.md#orient-express)): all 4,621 of the game's lines keyed with no key twice, each filled with a marked translation and read back from its own cell; the `content` step again, unchanged |

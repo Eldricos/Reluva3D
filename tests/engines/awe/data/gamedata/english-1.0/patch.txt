@@ -6,3 +6,11 @@ Text/acts.txt: 9ad32cf38cae1745 6346
 ac.ico: 84bdfaec84614304 22486
 motoe.exe: 53b3ee9271913ea8 684032
 readme.txt: 2206b799835ebe9a 8170
+translation: translated: 4610 of the game's 4610 lines
+translation: untranslated: 0
+translation: out of date (the game's English changed): 0
+translation: not the game's text: 0
+translation: letters its font can't draw: 0
+translation: letters drawn in Arial, as their font lacks them (not a problem): 3149
+translation: too long for where it's drawn: 59
+translation: translation check: 59 problem(s)

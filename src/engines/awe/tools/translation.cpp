@@ -8,6 +8,7 @@
 
 #include "common/mod_directory_archive.h"
 #include "devtools/tool.h"
+#include "engines/awe/content.h"
 #include "engines/awe/games.h"
 #include "engines/awe/translation.h"
 #include "engines/awe/ui/game_text.h"
@@ -28,8 +29,10 @@ namespace {
 
 namespace stdfs = std::filesystem;
 
-// The game in `folder` and its files as the release has them.
-bool openGame(const stdfs::path &folder, const GameInfo *&game, std::unique_ptr<Archive> &files) {
+// The game in `folder` and its files as the release has them, with the
+// folders `over` them (an add-on's files, as its official layer has them).
+bool openGame(const stdfs::path &folder, const GameInfo *&game, std::unique_ptr<Archive> &files,
+              const std::vector<stdfs::path> &over = {}) {
     const MetaEngine *meta = findEngine("awe");
     const auto found = meta ? meta->detect(folder) : std::vector<DetectedGame>{};
     game = found.empty() ? nullptr : findGame(found[0].gameId);
@@ -41,7 +44,7 @@ bool openGame(const stdfs::path &folder, const GameInfo *&game, std::unique_ptr<
         std::fprintf(stderr, "%s can't show a translation yet\n", game->title);
         return false;
     }
-    if (Error e = openGameFiles(game, folder, files)) {
+    if (Error e = openFilesUnder(game, folder, over, files)) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return false;
     }
@@ -83,15 +86,20 @@ bool writeText(const stdfs::path &path, const std::string &text) {
 
 int cmdTranslationExport(int argc, char **argv) {
     std::string language;
+    bool madeUp = false;
     std::vector<std::string> args;
     for (int i = 2; i < argc; i++) {
         if (std::strcmp(argv[i], "-language") == 0 && i + 1 < argc)
             language = argv[++i];
+        else if (std::strcmp(argv[i], "-made-up") == 0)
+            madeUp = true;
         else
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs("usage: reluva-tool awe translation-export <game folder> <pack folder> [-language <tag>]\n", stderr);
+        std::fputs(
+            "usage: reluva-tool awe translation-export <game folder> <pack folder> [-language <tag>] [-made-up]\n",
+            stderr);
         return 2;
     }
     const stdfs::path folder = args[1];
@@ -113,7 +121,14 @@ int cmdTranslationExport(int argc, char **argv) {
         return 2;
     }
     const auto text = translatableText(*files);
-    const auto lines = exportTranslation(text, pack);
+    auto lines = exportTranslation(text, pack);
+    size_t filled = 0;
+    if (madeUp)
+        for (TranslationLine &line : lines)
+            if (line.translation.empty()) {
+                line.translation = madeUpTranslation(line.english);
+                filled++;
+            }
     std::map<std::string, std::vector<TranslationLine>> tables;
     for (const auto &line : lines)
         tables[line.table].push_back(line);
@@ -134,6 +149,8 @@ int cmdTranslationExport(int argc, char **argv) {
     }
     std::printf("translation: %zu lines in %zu tables, %zu of them new\n", lines.size(), tables.size(),
                 lines.size() - pack.size());
+    if (madeUp)
+        std::printf("made up: %zu lines\n", filled);
     return 0;
 }
 
@@ -172,20 +189,24 @@ std::string utf8(char32_t c) {
 
 int cmdTranslationCheck(int argc, char **argv) {
     bool all = false;
+    std::vector<stdfs::path> over;
     std::vector<std::string> args;
     for (int i = 2; i < argc; i++) {
         if (std::strcmp(argv[i], "-list") == 0)
             all = true;
+        else if (std::strcmp(argv[i], "-over") == 0 && i + 1 < argc)
+            over.emplace_back(argv[++i]);
         else
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs("usage: reluva-tool awe translation-check <game folder> <pack folder> [-list]\n", stderr);
+        std::fputs("usage: reluva-tool awe translation-check <game folder> <pack folder> [-over <folder>]... [-list]\n",
+                   stderr);
         return 2;
     }
     const GameInfo *game = nullptr;
     std::unique_ptr<Archive> files;
-    if (!openGame(args[0], game, files))
+    if (!openGame(args[0], game, files, over))
         return 1;
     TranslationPack read;
     if (!readPack(args[1], true, read))
@@ -245,17 +266,20 @@ int cmdTranslationCheck(int argc, char **argv) {
     return problems ? 1 : 0;
 }
 
-const tool::Commands kCommands(
-    "awe", {
-               {"translation-export", "<game folder> <pack folder> [-language <tag>]",
-                "a translation pack's tables written from the game's text: every line with its English and no "
-                "translation, or a pack brought up to the game, its lines kept and the game's new ones added; a new "
-                "pack's reluva.mod.ini written for the language",
-                cmdTranslationExport},
-               {"translation-check", "<game folder> <pack folder> [-list]",
-                "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
-                "date, not the game's, in letters its font lacks, or too long for the dialogue box or an exit's label",
-                cmdTranslationCheck},
-           });
+const tool::Commands
+    kCommands("awe",
+              {
+                  {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up]",
+                   "a translation pack's tables written from the game's text: every line with its English and no "
+                   "translation, or a pack brought up to the game, its lines kept and the game's new ones added; a new "
+                   "pack's reluva.mod.ini written for the language. -made-up fills each untranslated line with a "
+                   "made-up translation, its letters accented and a third longer, for trying the game with one",
+                   cmdTranslationExport},
+                  {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list]",
+                   "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
+                   "date, not the game's, in letters its font lacks, or too long for the dialogue box or an exit's "
+                   "label. -over lays a folder of files over the game's, as an add-on's official layer (a patch)",
+                   cmdTranslationCheck},
+              });
 
 } // namespace

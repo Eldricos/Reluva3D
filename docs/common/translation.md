@@ -54,10 +54,14 @@ cells. Their keys:
 | any other | its first cell | each column of text, by its heading |
 
 The second row with the same key adds ` #2`, the third ` #3`, in the
-table's order: a thread's lines share their four cells. With the
-English 1.0 install that is 4,621 lines, no key twice: 3,191 of
-dialogue, 214 of the movies' subtitles, 720 of the journal, 380 of the
-items, 59 exits' labels and 57 of the interface. Each was filled with a
+table's order: a thread's lines share their four cells. An item's name
+as `itemlist.txt`'s *Flipped Description* isn't a line: it is a print
+card's match, which the magnifier compares (T7, [Played with a made-up
+translation](#played-with-a-made-up-translation)). With the English 1.0
+install that is 4,610 lines, no key twice: 3,191 of dialogue, 214 of
+the movies' subtitles, 720 of the journal, 369 of the items, 59 exits'
+labels and 57 of the interface (4,621 until T7 left out the 11 print
+cards' matches). Each was filled with a
 marked translation and read back from its own cell
 (`awe.unit.translation`, and once with the real install on
 2026-12-23).
@@ -171,7 +175,7 @@ It ends with `translation check: N problem(s)` and fails if there are
 any; untranslated lines aren't problems.
 
 With the English 1.0 install (2026-12-23): the export writes all 4,621
-lines in six tables, and again over itself adds none and changes no
+lines in six tables (4,610 since T7), and again over itself adds none and changes no
 byte; the check of a pack with a line of each kind found each: a line
 made from changed English, one for an item the game hasn't got, seven
 Polish letters Calisto MT lacks (its `ó` is there), a dialogue line of
@@ -234,6 +238,63 @@ composed capital and small letter, magnified. The accents are Calisto
 MT's and sit clear of their letters; `ł` in Arial is a little lighter
 than Calisto MT's strokes. No player has read it yet.
 
+### Played with a made-up translation
+
+T7 played the game through with a translation of every line, made up
+from the player's own install, no translator's text needed:
+
+- `translation-export -made-up` fills each untranslated line with
+  `madeUpTranslation` (`common/translation.h`): each Latin letter
+  accented, the rest as it was, between brackets, a third longer with
+  tildes. *Monsieur Poirot!* is *[Mőńśíëůř Pőířőť!~~~~~]*. The accents
+  are Latin-1's and Latin Extended-A's of each kind T6 draws: the
+  font's own, composed, and Arial's `ł`. A line shown in English, cut
+  short, or in a letter the font lacks stands out. It is a test, not a
+  language: its tag is `qps`, a private-use one.
+- `game-run -play <route> -translation <pack>` plays the route with the
+  pack applied to the files as a profile's language is
+  (`applyTranslationFolder`). It counts each line said, as the dialogue
+  logs it, as the pack's or the game's English.
+- `translation-check -over <folder>` lays a folder of files over the
+  game's, as an add-on's official layer is (`openFilesUnder`), to see
+  what a patch or a mod puts out of date.
+
+The gamedata step `translation-play` does the first two, and `patch`
+holds a made-up pack up to Patch 1's files.
+
+**Found: the print cards.** The first run stopped in act 6b, 142
+actions short of the credits. Antoinette's report to Poirot didn't offer
+*The footprints in the snow belong to Foscarelli*, so its required line
+was never said and the act couldn't end. That choice's condition,
+`tag printfoscarelli=printsill`, is set when the magnifier matches two
+print cards. A card matches when its *Flipped Description* names the
+other: `itemlist.txt`'s 11 `print…` cards hold another card's name
+there (`printsill`'s is `printfoscarelli`), not a description. The pack
+had translated those cells, so no card matched. The original's reader
+takes a cell's Translation (`0x420c6e`), so a pack with those cells
+translated likely breaks the original's puzzle too: which field its
+magnifier compares (`0x41e2e0`) isn't traced. Reluva matches as before,
+and those 11 cells are no longer lines: the export doesn't write them,
+and a pack's line for one is *not the game's text*, left out. A
+description that is an item's name (*Gun* for `gun`) is still a line.
+
+Checked with the English 1.0 install (2026-12-24):
+
+| What | Found |
+|---|---|
+| The made-up pack held up to the game | 4,610 of 4,610 lines translated, 0 out of date, 0 with letters no font has; 3,149 with letters drawn in Arial (`ł`); 59 too long: 9 lines of dialogue in 5 rows where the game's take at most 4, and 50 exits' labels wider than 224 pixels |
+| The route played with it | 1,075 of 1,075 actions, to the credits; 2,221 lines said, every one the pack's |
+| Seen on screen (the route with `-3d -sound`, `-shot <n>l<k>` and `<n>c<k>`) | the first line and a long one in the dialogue box, wrapped as the English is; a choice box; Mrs. Hubbard's line of 5 rows, its fifth over the box's bottom edge, as *too long* warns |
+| The pack held up to Patch 1's files | 0 out of date: Patch 1 changes `Text/acts.txt`, two scenes and the program, but `acts.txt` has no Translation column, so no line a pack holds |
+| The pack held up to a mod changing one line (*Monsieur Poirot!* to *Monsieur Poirot, wait!* in `Act01a.txt`, by hand) | that line out of date and untranslated, shown in English; the other 4,609 translated |
+
+Not seen on screen: the journal, the inventory's descriptions, the
+movies' subtitles and the menus with the pack, though their tables are
+filled as the dialogue's are; and the exits' labels, which Reluva
+doesn't draw. The made-up pack's lines a third longer than the English
+are longer than most translations, so the 59 too long are more than a
+real one would have.
+
 ### A profile's language
 
 A profile plays in at most one translation, chosen apart from its mods
@@ -255,7 +316,7 @@ its language, choosing the selected profile's (`drawModsLanguage` in
 `gui/launcher_mods.cpp`). A translation is added as a mod is, with **Add
 Mod Folder...** or **Add Mod Package...**, and listed with the mods, but
 has no box to turn it on there. Beside the chosen one, how far it is
-with the game's text: *1,234 of the game's 4,621 lines translated; 3
+with the game's text: *1,234 of the game's 4,610 lines translated; 3
 out of date, shown in English*, and lines for text the game hasn't got
 or with letters its font lacks, if any (`MetaEngine::translationProgress`,
 counted as `translation-check` counts, against the game's release, not
@@ -309,7 +370,7 @@ real game:
 6. **T6, Central European letters** (done: [Letters the font lacks](#letters-the-font-lacks)): a font in the pack drawn in
    Calisto MT's place; else a missing letter made of the font's own
    letter and accent, or drawn in Arial.
-7. **T7, acceptance with the real game** (next): a made-up translation
+7. **T7, acceptance with the real game** (done: [Played with a made-up translation](#played-with-a-made-up-translation)): a made-up translation
    generated from the player's own install, accented and lengthened
    (*[Ëñglïsh téxt~~~]*), played until it is seen on screen, as P9.4's
    mods were. Patch 1, which changes `Text/acts.txt` and two scenes,
@@ -330,6 +391,7 @@ subtitles drawn over a game that has none, then other scripts.
 | 2026-12-23 | An out-of-date line isn't shown | Its English changed, so what it says may be wrong; the game's English is the safer thing to show until the translator looks |
 | 2026-12-23 | A line with letters its font lacks is shown | The player chose the language; T6 gives such letters a font |
 | 2026-12-24 | A pack's font is one of the game's by file name, not a new row of `fonts.txt` | Every row names Calisto MT, Arial or Arial Narrow: a file of that name takes the font's place everywhere it's used, with no table changed |
+| 2026-12-24 | A print card's Flipped Description isn't a line | It names the card it matches, which the magnifier compares: translated, the card never matches and act 6b can't end |
 | 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
