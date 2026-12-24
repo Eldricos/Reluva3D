@@ -41,23 +41,21 @@ first).
 
 ### Its files
 
-What each kind is, by its name, its first bytes and the files the
-program opened in the trial: *(inferred)* but where marked. Each gets a
-page in `formats/` once it's read.
-
-| Files | What they hold |
-|---|---|
-| `.OPT` | Ships and other 3D models |
-| `.DAT` in `RESDATA/` | Groups of pictures |
-| `.CBM` | The front end's pictures |
-| `.TIE`, `.SKM` | Missions, and saved skirmishes |
-| `.LST`, `.TXT` | Lists and text, a string's name between `!` marks before it *(confirmed)* |
-| `.SNM`, `.SUB` | Movies: SMUSH, 640 by 480 at 15 frames a second, starting `SANM` *(confirmed)*, and their subtitles. Not the `ANIM` kind [Reluva reads](../../../../common/video/smush.md) |
-| `.IMC` | Music, compressed, starting `MCMP` *(confirmed)* |
-| `.ABP`, `.FNT` | Fonts |
-| `.PLN`, `.PLO` | The computer pilots' plans |
-| `.WAV`, `.FLC` | Sounds, animations |
-| `.PLT`, `config.cfg` | A pilot, and the settings, as the game saves them *(confirmed)* |
+| Files | What they hold | Read by Reluva |
+|---|---|---|
+| `.OPT` | Ships and other 3D models | [opt.md](formats/opt.md) |
+| `.DAT` in `RESDATA/` | Flight's pictures, in groups | [dat.md](formats/dat.md) |
+| `.CBM` | The front end's pictures | [cbm.md](formats/cbm.md) |
+| `.BMP`, `.FLC` | A few of the front end's pictures and animations. `REBLOGO.FLC` is no animation, but Autodesk Animator's settings | [flic.md](../../../../common/video/flic.md) |
+| `.TIE`, `.SKM` | Missions, and saved skirmishes | [missions.md](formats/missions.md) |
+| `.LST`, `.TXT` | Lists and text | [text.md](formats/text.md) |
+| `.SNM`, `.SUB` | Movies: LucasArts' 16-bit SMUSH, and their subtitles | [movies.md](formats/movies.md) |
+| `.IMC` | Music, in parts the game moves between | [music.md](formats/music.md) |
+| `.ABP`, `.FNT` | Fonts | [fonts.md](formats/fonts.md) |
+| `.WAV` | Sounds, and on the CDs speech | Yes, plain Windows sound |
+| `PAIPLAN.PLN`, `PAIPLAN.PLO` | The computer pilots' plans, as text and as the game made of it | No |
+| `SPEC.RCI`, `NEWPAL.ACT`, `XWAHS.TBL` | Not known, a palette of 256 colours, and the best scores *(inferred)* | No |
+| `.PLT`, `config.cfg` | A pilot, and the settings, as the game saves them | No |
 
 ## Where it stands
 
@@ -66,6 +64,10 @@ plays by its own program in the x86 emulator
 ([systems/hosting.md](systems/hosting.md)): the movies, the menus, the
 campaign's first mission and skirmishes, in scripted runs. Nobody has
 played it through, and no battle that needs CD 2 has been flown.
+
+Its pictures, models, missions, texts, music, sounds and movies are read,
+and shown in the data viewer (`reluva-viewer`). The game doesn't need
+that to play: its own program reads them.
 
 ## Using it
 
@@ -93,6 +95,7 @@ played it through, and no battle that needs CD 2 has been flown.
 | Page | What's in it |
 |---|---|
 | This page | The release, the CDs and the files |
+| [formats/](formats/) | What each kind of file holds |
 | [systems/hosting.md](systems/hosting.md) | The retail program run in the x86 emulator |
 | [systems/controls.md](systems/controls.md) | Its joystick, from a controller, the mouse or the keys |
 | [PLAN.md](PLAN.md) | The goal, native or hosted, the phases, the decisions |

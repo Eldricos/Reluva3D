@@ -7,6 +7,13 @@ reluva_add_engine(xwing
     ACCESSOR xwingMetaEngine
     SOURCES
         detection.cpp
+        formats/fonts.cpp
+        formats/mission.cpp
+        formats/model.cpp
+        formats/music.cpp
+        formats/pictures.cpp
+        formats/rows.cpp
+        formats/text.cpp
         host/flight_stick.cpp
         host/game_process.cpp
         host/player.cpp
@@ -29,10 +36,13 @@ reluva_add_engine_tests(xwing
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/flight_stick.cpp
+        ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/missions.cpp
+        ${tests}/unit/models.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.flight_stick unit.import engine)
+        unit.detection unit.flight_stick unit.formats unit.import unit.missions unit.models engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

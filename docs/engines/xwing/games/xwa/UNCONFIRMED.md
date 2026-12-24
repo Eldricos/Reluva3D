@@ -23,9 +23,8 @@ running original.
 
 ## Inferred
 
-- **What each kind of file holds**, where the
-  [README](README.md#its-files) doesn't mark it confirmed. Reading every
-  file of a kind settles it.
+- **What's marked so in the pages of [formats/](formats/)**, each with
+  what would settle it there or in the program's code that uses it.
 - **Larger textures as the cause of those white surfaces.** Tracing the
   textures the game makes at each detail would settle it.
 
