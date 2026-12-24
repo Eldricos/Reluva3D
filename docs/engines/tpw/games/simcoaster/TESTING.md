@@ -23,7 +23,16 @@ does, against its record (`tests/engines/tpw/data/engine-record.txt`).
 So far: stand-in files found as an unknown release of SimCoaster, its
 `Data` folder (an archive and a loose file) mounted and every file read,
 and the data viewer run on it, Tab through its pages and Esc: its
-titles and a checksum of its screens.
+titles and a checksum of its screens. Two more cases on the same
+install:
+
+| Case | What it checks |
+|---|---|
+| `verify game files` | Verify Game Files passes the whole install, then names `Data/Challenges.sam` deleted and `Data/ui.wad` damaged, not `Game.exe` |
+| `continue game` | Continue Game lists every player's saves by their files, not one that isn't a save; starting one fails, naming it, when it's outside the saves folder, isn't a save, isn't there, or its player has left the Personnel File |
+
+The launcher's own tests (`gui.unit.library_maintenance`) check the
+game's details, icon, name, controls group and capabilities.
 
 ### The game-files test
 
@@ -84,6 +93,16 @@ CD: the tests can't hold the game's files. Checked by hand.
    its placed objects' cyan rings along its river, under its sky: an
    Arabian sunset, a pale blue, a deep blue; a sound plays with Space; the logo and the training
    video play on the Movies page.
+
+### In the launcher, still to check
+
+The launcher's checklist ([launcher-integration.md](../../../../launcher-integration.md#checking-by-hand))
+by hand, not done yet: the icon from `Game.exe` (its resources are in the
+clear, but whether they hold one hasn't been looked at); Verify Game
+Files on the install with a file taken away; Continue Game from a save;
+leaving the window and coming back in a park, its clock, sound and
+camera; screenshots, fullscreen and resizing; play statistics after a
+session.
 
 ## Last checked
 

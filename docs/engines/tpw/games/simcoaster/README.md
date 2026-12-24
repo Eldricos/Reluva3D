@@ -67,6 +67,22 @@ be added instead (*Add Game...*). Reluva plays the game's opening (a
 key or a click skips each part), then shows its loading screen for now;
 Esc leaves it.
 
+What the launcher offers for it:
+
+| | |
+|---|---|
+| Details | `src/engines/tpw/metadata/simcoaster.ini`, each fact with its source |
+| Icon | `Game.exe`'s, which an import copies |
+| Verify Game Files | The files the release is recognised by, and every archive in `Data`, opened and read back |
+| Saves and backups | Everything the game writes is in its save folder: the options, the players, the saves and the parks kept ([saving.md](systems/saving.md)); the original's own saves aren't read ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
+| Continue Game | Any player's save, its park opened as Load A Game opens it, without the opening and the front end; the save's player must still be in the Personnel File |
+| Manual pause, frame cap | Not offered yet: neither has been checked with the game. Leaving the window pauses it |
+| Game Controls | None yet: the game has no controls menu of its own (Launcher Only), and its keys are fixed |
+| Discs Needed, missing content | None: an install and an import hold every file the game reads, the speech included |
+| Patches, documents | None known: no patch for this release has been found, and the CD has no manual or readme |
+| Options | None: the game's own options are in its Options window ([options.md](systems/options.md)) |
+| Players, wheels, joysticks | One player; no driving or joystick devices |
+
 The data viewer, `reluva-viewer` (`reluva-viewer <its name in the
 launcher>` or `reluva-viewer <the game's folder>`), shows what the game's
 files hold, at 640 × 480. Tab and Shift+Tab move between its pages, Esc

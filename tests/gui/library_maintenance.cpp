@@ -281,6 +281,7 @@ void testMetadata(const fs::path &) {
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
+                                                            {"tpw", "simcoaster"},
                                                             {"unreal", "ds9fallen"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto record = metadata::lookup(engine, game);
@@ -356,6 +357,7 @@ const std::vector<KnownGame> &everyGame() {
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"tpw", "simcoaster", "SimCoaster"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -400,6 +402,7 @@ void testNativeControlsGroups(const fs::path &) {
         // No key settings, and no Game Controls: the game's controls are fixed.
         {"legoisland", "legoisland", Group::kLauncherOnly},
         {"yahtzee", "yahtzee", Group::kLauncherOnly},
+        {"tpw", "simcoaster", Group::kLauncherOnly},
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
@@ -508,7 +511,7 @@ void testVerifyEmpty(const fs::path &tmp) {
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
     const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+                                           "nfs", "phoenixvr", "sith",    "tpw",    "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

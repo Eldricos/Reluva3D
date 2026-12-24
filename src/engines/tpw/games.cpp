@@ -5,6 +5,8 @@
 
 #include "common/fs.h"
 #include "common/installshield.h"
+#include "common/verify.h"
+#include "engines/tpw/formats/wad.h"
 
 #include <algorithm>
 #include <memory>
@@ -191,6 +193,13 @@ std::vector<ImportPlan> planImport(const std::filesystem::path &source) {
         plan.notes.push_back("Some of the game's files are in a cabinet volume (data<n>.cab) that isn't beside "
                              "data1.hdr");
     return {plan};
+}
+
+Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) {
+    std::vector<FileCheck> checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+    for (FileCheck &check : filesIn(dir, "Data", {".wad"}, archiveTest<WadArchive>(), true))
+        checks.push_back(std::move(check));
+    return verifyFiles(dir, checks);
 }
 
 } // namespace reluva::tpw

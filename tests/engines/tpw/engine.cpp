@@ -18,11 +18,14 @@
 #include "common/headless_system.h"
 #include "engines/registry.h"
 #include "engines/tpw/game_files.h"
+#include "engines/tpw/players.h"
+#include "engines/tpw/saves.h"
 #include "engines/viewer_registry.h"
 
 #include "tests/engines/tpw/fixtures.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
+#include "tests/support/verify.h"
 
 #include <fstream>
 
@@ -54,8 +57,8 @@ struct ViewerRun : HeadlessSystem {
     }
 };
 
-void engineTest(const std::filesystem::path &tmp) {
-    const std::filesystem::path dir = tmp / "install";
+// The made-up install: an unknown release of SimCoaster, an archive and a loose file.
+void makeInstall(const std::filesystem::path &dir) {
     using namespace tpw::testing;
     std::filesystem::create_directories(dir / "Data");
     for (const char *name : {"Game.exe", "Data/Challenges.sam"})
@@ -64,6 +67,11 @@ void engineTest(const std::filesystem::path &tmp) {
                                                       {"stexture\\button.tga", toBytes("a button")},
                                                       {"qickload.txt", toBytes("button.tga\r\n"), true}}));
     test::writeFile(dir / "Data" / "ui" / "cursors" / "pick.ani", toBytes("a cursor"));
+}
+
+void engineTest(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "install";
+    makeInstall(dir);
     test::Record rec;
     const MetaEngine *engine = findEngine("tpw");
     if (!engine)
@@ -102,9 +110,54 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/tpw/engine.cpp");
 }
 
+void verifyTest(const std::filesystem::path &tmp) {
+    makeInstall(tmp / "install");
+    test::checkVerifyGameFiles("tpw", "simcoaster", tmp / "install", "Data/Challenges.sam", "Data/ui.wad", "Game.exe");
+}
+
+// Continue Game lists every player's saves by their files, and fails a
+// save it can't find, or whose player has gone, before anything plays.
+void continueTest(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("tpw");
+    if (!engine)
+        return test::fail("tpw isn't registered");
+    makeInstall(tmp / "install");
+    const std::filesystem::path saves = tmp / "saves";
+    GameTarget target{"tpw", "tpw", "simcoaster", "SimCoaster (test)", tmp / "install", saves, {}};
+    CHECK(engine->savedGames(target).empty());
+    tpw::SavedGame save;
+    save.name = "Before the rain";
+    save.player = "Tester";
+    save.world = "levels/science";
+    CHECK(!tpw::writeSave(tpw::savesFolder(saves) / "save1.rsv", save));
+    save.name = "Gone";
+    save.player = "Someone";
+    CHECK(!tpw::writeSave(tpw::savesFolder(saves) / "save2.rsv", save));
+    test::writeFile(tpw::savesFolder(saves) / "save3.rsv", test::toBytes("not a save"));
+    const std::vector<SavedGameInfo> listed = engine->savedGames(target);
+    CHECK(listed.size() == 2);
+    for (const SavedGameInfo &info : listed) {
+        CHECK(info.id == "save1.rsv" || info.id == "save2.rsv");
+        CHECK(info.label == (info.id == "save1.rsv" ? "Before the rain (Tester)" : "Gone (Someone)"));
+        CHECK(info.modified > 0);
+    }
+    tpw::PlayerSlots players;
+    players[0].name = "Tester";
+    CHECK(!tpw::writePlayers(saves, players));
+
+    HeadlessSystem sys;
+    for (const char *id : {"../save1.rsv", "save3.rsv", "save9.rsv", "save2.rsv"}) {
+        target.resumeSave = id;
+        const Error err = engine->create(sys, target)->run();
+        CHECK(err && err.message.find(id) != std::string::npos);
+    }
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("tpw.engine",
-                                        {
-                                            {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("tpw.engine", {
+                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                             {"verify game files", [](const std::filesystem::path &tmp) { verifyTest(tmp); }},
+                             {"continue game", [](const std::filesystem::path &tmp) { continueTest(tmp); }},
+                         });

@@ -118,12 +118,22 @@ std::vector<SaveSlot> listSaves(const std::filesystem::path &folder, const std::
         if (entry.path().extension() != kExtension)
             continue;
         SavedGame save;
-        if (!readSave(entry.path(), save, true) && save.player == player)
-            slots.push_back({entry.path(), save.name, save.day});
+        if (!readSave(entry.path(), save, true) && (player.empty() || save.player == player))
+            slots.push_back({entry.path(), save.name, save.day, save.player});
     }
     std::sort(slots.begin(), slots.end(),
               [](const SaveSlot &a, const SaveSlot &b) { return a.day != b.day ? a.day > b.day : a.file < b.file; });
     return slots;
+}
+
+int64_t writtenSeconds(const std::filesystem::path &file) {
+    std::error_code ec;
+    const std::filesystem::file_time_type when = std::filesystem::last_write_time(file, ec);
+    if (ec)
+        return 0;
+    return std::chrono::duration_cast<std::chrono::seconds>(
+               std::filesystem::file_time_type::clock::to_sys(when).time_since_epoch())
+        .count();
 }
 
 std::string writtenAt(const std::filesystem::path &file) {

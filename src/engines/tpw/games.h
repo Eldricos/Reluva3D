@@ -4,8 +4,10 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/types.h"
 
 #include <filesystem>
+#include <string>
 #include <string_view>
 #include <vector>
 
@@ -39,5 +41,11 @@ const std::vector<GameVariant> &fallbackTable();
  * program installs it, for MetaEngine::planImport: none if it isn't one.
  */
 std::vector<ImportPlan> planImport(const std::filesystem::path &source);
+
+/**
+ * Verify Game Files: the files detection knows the release by, and every
+ * archive in `Data`, each opened and read back.
+ */
+Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir);
 
 } // namespace reluva::tpw

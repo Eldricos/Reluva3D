@@ -66,6 +66,12 @@ folder> <out.png> save` (or `load`) draws the window with two saves.
 The unit tests (`tpw.unit.ui`) name a new save, replace an old one and
 load one.
 
+The launcher's Continue Game lists the saves of every player
+(`TpwMetaEngine::savedGames`, by `listSaves`), and starts one
+(`findResume`): its park opened as Load A Game opens it, with the save's
+player chosen from the Personnel File, without the opening and the
+front end. A save whose player has been deleted isn't started.
+
 ## Sources and checks
 
 - **Where the facts come from:** `UITEXT.str`, `UIHELPTEXT.str`.

@@ -33,6 +33,7 @@ struct SaveSlot {
     std::filesystem::path file;
     std::string name;
     uint32_t day = 0;
+    std::string player; // whose
 };
 
 /** The folder of saved games, in the game's save folder. */
@@ -50,8 +51,11 @@ Error writeSave(const std::filesystem::path &file, const SavedGame &save);
 /** Reads one; with `headerOnly`, all but its states. Fails on a file that isn't one, or is cut short. */
 Error readSave(const std::filesystem::path &file, SavedGame &out, bool headerOnly = false);
 
-/** A player's saves in the folder, newest first. */
+/** A player's saves in the folder, newest first; every player's with `player` empty. */
 std::vector<SaveSlot> listSaves(const std::filesystem::path &folder, const std::string &player);
+
+/** When a save was written, in Unix seconds (UTC); 0 if that can't be read. */
+int64_t writtenSeconds(const std::filesystem::path &file);
 
 /** Deletes a save. */
 Error deleteSave(const std::filesystem::path &file);

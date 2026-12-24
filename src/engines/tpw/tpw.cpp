@@ -43,6 +43,13 @@ public:
     TpwEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
+        // Continue Game: straight to the save's park, as Load A Game would
+        // open it, its player as theirs.
+        PlayerFile player;
+        std::filesystem::path save;
+        if (!_target.resumeSave.empty())
+            if (Error err = findResume(save, player))
+                return err;
         SearchSet files;
         std::vector<std::string> warnings;
         if (Error err = mountGame(files, _target.path, warnings))
@@ -62,17 +69,18 @@ public:
                     sys.stopAudio();
             }
         } audioOff{_sys, audioOut};
-        if (!playOpening(_sys, audioOut ? &mixer : nullptr, _target.path, files))
+        if (save.empty() && !playOpening(_sys, audioOut ? &mixer : nullptr, _target.path, files))
             return Error::success();
         // After the movie, which plays as music, at its own full level: the
         // player's options, else the game's own levels (sound.sam's).
         _options = readOptions(_target.savePath, defaultOptions(files));
         applyOptions(_options, &mixer);
-        PlayerFile player;
-        std::filesystem::path save;
-        const int world = runFrontEnd(_sys, files, _target.savePath, audioOut ? &mixer : nullptr, &player, &save);
-        if (world < 0)
-            return Error::success();
+        int world = -1;
+        if (save.empty()) {
+            world = runFrontEnd(_sys, files, _target.savePath, audioOut ? &mixer : nullptr, &player, &save);
+            if (world < 0)
+                return Error::success();
+        }
 
         // Each world's park in turn, as the Overview Map moves between them.
         _mixer = audioOut ? &mixer : nullptr;
@@ -215,6 +223,27 @@ private:
         return writePlayers(_target.savePath, players);
     }
 
+    /**
+     * The save `_target.resumeSave` names, a file in the saves folder,
+     * and its player, from the Personnel File's.
+     */
+    Error findResume(std::filesystem::path &file, PlayerFile &player) const {
+        const std::string &id = _target.resumeSave;
+        const std::filesystem::path name(id);
+        if (_target.savePath.empty() || name.filename() != name || id == "." || id == "..")
+            return Error::fail("tpw: no saved game " + id);
+        file = savesFolder(_target.savePath) / name;
+        SavedGame saved;
+        if (Error err = readSave(file, saved, true))
+            return Error::fail("tpw: saved game " + id + " can't be loaded: " + err.message);
+        for (const PlayerFile &p : readPlayers(_target.savePath, {}))
+            if (p.exists() && p.name == saved.player) {
+                player = p;
+                return Error::success();
+            }
+        return Error::fail("tpw: saved game " + id + " is " + saved.player + "'s, who isn't in the Personnel File");
+    }
+
     /** The player's park kept in a world (its folder in Data), if there's one, into `out`. */
     bool findKept(const PlayerFile &player, const std::string &world, SavedGame &out) const {
         if (const auto kept = _kept.find({player.name, world}); kept != _kept.end()) {
@@ -309,6 +338,54 @@ public:
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         return tpw::planImport(source);
+    }
+
+    // Made for Theme Park World too, which isn't recognised yet.
+    bool runsSeveralGames() const override { return true; }
+
+    // The install's own program; an import copies it (games.cpp).
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return findGame(gameId) ? std::vector<std::string>{"Game.exe"} : std::vector<std::string>{};
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameTitleInfo title;
+        const GameInfo *game = findGame(gameId);
+        if (!game)
+            return title;
+        title.name = game->name;
+        for (const DetectedGame &found : detectFromTable(id(), detectionTable(), dir))
+            if (found.gameId == gameId)
+                title.language = "English";
+        return title;
+    }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return tpw::verifyGameFiles(gameId, dir);
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (!findGame(gameId))
+            return caps;
+        // The game has no controls of its own to set (options.md).
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resume = true;
+        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; leaving the window "
+                                "pauses it.";
+        caps.fpsRestriction = "A shared frame cap hasn't been checked with the game's parks yet.";
+        return caps;
+    }
+
+    // The saves Load A Game lists, every player's, by their files' names.
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> out;
+        if (!findGame(target.gameId) || target.savePath.empty())
+            return out;
+        for (const SaveSlot &slot : listSaves(savesFolder(target.savePath), {}))
+            out.push_back(
+                {slot.file.filename().string(), slot.name + " (" + slot.player + ")", writtenSeconds(slot.file)});
+        return out;
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
