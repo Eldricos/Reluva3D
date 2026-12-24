@@ -17,7 +17,6 @@ reluva_add_engine(sith
         host/game_process.cpp
         host/player.cpp
         render/draw3d.cpp
-        render/scene_gpu.cpp
         formats/bitmap.cpp
         formats/colormap.cpp
         formats/episode.cpp

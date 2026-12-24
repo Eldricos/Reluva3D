@@ -1,18 +1,18 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/sith/render/scene_gpu.h"
+#include "emulation/x86/directx/scene_gpu.h"
 
 #include "common/maths.h"
 
 #include <cmath>
 #include <numeric>
 
-namespace reluva::sith {
+namespace reluva::x86 {
 
 namespace {
 
-using Scene = x86::DirectX::Scene;
+using Scene = DirectX::Scene;
 
 // Direct3D's numbers (d3dtypes.h).
 constexpr uint32_t kCmpLess = 2;
@@ -331,4 +331,4 @@ void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
         }
 }
 
-} // namespace reluva::sith
+} // namespace reluva::x86

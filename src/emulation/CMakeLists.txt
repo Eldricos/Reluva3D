@@ -69,6 +69,7 @@ add_library(reluva_emulation STATIC
     x86/directx/interfaces.cpp
     x86/directx/gpu_raster.cpp
     x86/directx/raster.cpp
+    x86/directx/scene_gpu.cpp
     x86/directx/sound3d.cpp
     x86/directx/surface.cpp
     x86/glide/glide2_x86.cpp

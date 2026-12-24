@@ -15,6 +15,7 @@
 #include "devtools/tool.h"
 #include "common/pe.h"
 #include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/scene_gpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/directx/dinput.h"
 #include "emulation/x86/directx/directx.h"
@@ -23,7 +24,6 @@
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/game_process.h"
-#include "engines/sith/render/scene_gpu.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -484,7 +484,7 @@ int cmdHost(int argc, char **argv) {
     };
     // With -gpu, the scenes drawn in software and on the GPU, compared.
     std::unique_ptr<reluva::SdlSystem> window;
-    sith::SceneGpu sceneGpu;
+    x86::SceneGpu sceneGpu;
     reluva::Surface clear;
     struct Compared {
         uint64_t frames = 0;

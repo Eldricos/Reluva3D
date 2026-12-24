@@ -165,6 +165,7 @@ reluva_add_tests(common
     SOURCES ${PROJECT_SOURCE_DIR}/tests/common/unit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/jit.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/scene_gpu.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/indeo.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mdec.cpp
@@ -204,7 +205,7 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/sanm.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
+        unit.jit unit.windows unit.scene_gpu unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
         unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime unit.sanm)

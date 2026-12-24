@@ -11,6 +11,7 @@
 #include "common/input_actions.h"
 #include "common/native_binding_sync.h"
 #include "common/native_key_translation.h"
+#include "emulation/x86/directx/scene_gpu.h"
 #include "engines/sith/controls.h"
 #include "engines/engine.h"
 #include "engines/sith/folders.h"
@@ -20,7 +21,6 @@
 #include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
-#include "engines/sith/render/scene_gpu.h"
 #include "graphics/gfx3d.h"
 
 #include <algorithm>
@@ -225,7 +225,7 @@ private:
         };
         screen();
         struct RendererGone {
-            SceneGpu &scenes;
+            x86::SceneGpu &scenes;
             ~RendererGone() { scenes.setRenderer(nullptr); }
         } rendererGone{_scenes};
         // Asked for once: the game can't change how it's drawn as it goes.
@@ -410,7 +410,7 @@ private:
     ActionKeys _actionKeys;
     std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
-    SceneGpu _scenes;
+    x86::SceneGpu _scenes;
 };
 
 /**

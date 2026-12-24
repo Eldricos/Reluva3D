@@ -258,7 +258,7 @@ Windows does when it fails, and dialog boxes are made but not drawn
     buffer, so the gauges, text and automap drawn after it lie over it
     ([directx.md](../../../../../common/x86/directx.md#scenes-for-the-gpu)).
     The engine draws the scene's triangles as given
-    (`render/scene_gpu.h`): on the screen, the depth from their z, the
+    (`src/emulation/x86/directx/scene_gpu.h`): on the screen, the depth from their z, the
     test the other way round (its greater as the renderer's less, the
     clear to 0 as the renderer's to the far end), half a pixel over
     (Direct3D's pixel centres are on whole numbers), the texture times

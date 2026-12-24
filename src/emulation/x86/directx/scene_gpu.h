@@ -12,13 +12,13 @@
 #include <tuple>
 #include <vector>
 
-namespace reluva::sith {
+namespace reluva::x86 {
 
 /**
- * Draws the Direct3D scenes JK.EXE draws with the GPU renderer: the
- * triangles its device was given (x86::DirectX::Scene, kept with
- * SceneCapture::kInstead), already on the screen, depth tested as the
- * device would, with the 2D the game drew over them on top.
+ * Draws a program's Direct3D scenes with the GPU renderer: the triangles
+ * its device was given (DirectX::Scene, kept with SceneCapture::kInstead),
+ * already on the screen, depth tested as the device would, with the 2D the
+ * program drew over them on top.
  */
 class SceneGpu {
 public:
@@ -33,7 +33,7 @@ public:
      * The game's picture fills the renderer's frame, whatever its size:
      * the 3D drawn at the renderer's, the overlay's pixels enlarged.
      */
-    void draw(const x86::DirectX::Scene *scene, const Surface &overlay);
+    void draw(const DirectX::Scene *scene, const Surface &overlay);
     /** The next frame drawn, kept for capture() (RGBA, the renderer's size, without the overlay). */
     void captureNext() {
         if (_renderer)
@@ -55,12 +55,12 @@ private:
         }
     };
     struct Made {
-        std::weak_ptr<const x86::DirectX::Scene::Texture> source; // gone: the id is stale
+        std::weak_ptr<const DirectX::Scene::Texture> source; // gone: the id is stale
         gfx::TextureId id;
         uint64_t used; // the frame it was last drawn in
     };
-    gfx::TextureId texture(const std::shared_ptr<const x86::DirectX::Scene::Texture> &t, const Variant &v);
-    bool upload(const x86::DirectX::Scene &scene);
+    gfx::TextureId texture(const std::shared_ptr<const DirectX::Scene::Texture> &t, const Variant &v);
+    bool upload(const DirectX::Scene &scene);
 
     gfx::Renderer3D *_renderer = nullptr;
     gfx::MeshId _mesh = 0;
@@ -71,4 +71,4 @@ private:
     uint64_t _frame = 0;
 };
 
-} // namespace reluva::sith
+} // namespace reluva::x86
