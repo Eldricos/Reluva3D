@@ -21,6 +21,7 @@
 #include <cstdlib>
 #include <cstring>
 #include <filesystem>
+#include <numbers>
 #include <string>
 #include <utility>
 #include <vector>
@@ -239,7 +240,7 @@ void testCone() {
     s.set(s.source, "SetOrientation6f", {0, 0, -1, 0, 1, 0});
     CHECK(near(s.hear().second, 0.2, 0.02));
     // Halfway between its angles, so halfway between its gains.
-    const float turn = maths::sin(float(M_PI) / 3);
+    const float turn = maths::sin(std::numbers::pi_v<float> / 3);
     s.set(s.source, "SetOrientation6f", {turn, 0, 0.5f, 0, 1, 0});
     CHECK(near(s.hear().second, 0.6, 0.02));
     // The same by its heading: from -z round to the listener, and 60 degrees more.
