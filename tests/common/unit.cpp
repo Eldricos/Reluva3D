@@ -585,6 +585,52 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(readInstallShieldCabinet(tmp / "five" / "data1.hdr", six));
 }
 
+// A cabinet on a disc's image: its volumes read where they are there, a
+// file split across them too. One lying loose beside them is in the header
+// only.
+static void testInstallShieldOnDisc(const std::filesystem::path &tmp) {
+    using test::toBytes;
+    std::vector<uint8_t> big(0x8000 + 300);
+    for (size_t i = 0; i < big.size(); ++i)
+        big[i] = uint8_t(i * 5 + i / 253);
+    std::vector<test::CabinetFile> files(3);
+    files[0] = {"Data", "big.bin", big, true, 1, -1, true};
+    files[1] = {"", "last.txt", toBytes("in the second volume"), true, 2};
+    files[2] = {"Game", "game.exe", toBytes("beside them"), false, 2, -1, false, true};
+    const std::filesystem::path cd = tmp / "cabinet";
+    test::writeCabinet({cd, cd}, files, {{"Game", 0, 2}}, 0x0100600c);
+    std::vector<test::IsoEntry> onDisc = {{"SETUP/GAME/GAME.EXE", files[2].data}};
+    for (const auto &[from, to] : {std::pair{"data1.hdr", "SETUP/DATA1.HDR"},
+                                   {"data1.cab", "SETUP/DATA1.CAB"},
+                                   {"data2.cab", "SETUP/DATA2.CAB"}}) {
+        onDisc.push_back({to, {}});
+        std::ifstream in(cd / from, std::ios::binary);
+        onDisc.back().data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
+    }
+    test::writeFile(tmp / "disc.cue",
+                    toBytes("FILE \"disc.bin\" BINARY\n  TRACK 01 MODE1/2352\n    INDEX 01 00:00:00\n"));
+    test::writeFile(tmp / "disc.bin", test::makeIsoImage(onDisc, "DISC", true));
+
+    IsoImage image;
+    InstallShieldCabinet cab;
+    CHECK(!image.openFile(tmp / "disc.cue"));
+    CHECK(!readInstallShieldCabinet(image, "setup/data1.hdr", cab));
+    CHECK(cab.files.size() == 3 && cab.reachable(0) && cab.reachable(1) && !cab.reachable(2));
+    std::vector<uint8_t> out;
+    CHECK(!extractInstallShieldFile(cab, 0, out) && out == big);
+    CHECK(!extractInstallShieldFile(cab, 1, out) && out == files[1].data);
+    CHECK(cab.files[2].loose && !cab.files[0].loose && !cab.files[1].loose);
+    const Error loose = extractInstallShieldFile(cab, 2, out);
+    CHECK(loose && loose.message.find("beside") != std::string::npos);
+    CHECK(readInstallShieldCabinet(image, "SETUP/DATA3.HDR", cab));
+
+    // A volume cut short is a file that can't be read, not a wrong one.
+    onDisc[3].data.resize(0x200 + 10);
+    test::writeFile(tmp / "cut.iso", test::makeIsoImage(onDisc, "CUT"));
+    CHECK(!image.openFile(tmp / "cut.iso") && !readInstallShieldCabinet(image, "SETUP/DATA1.HDR", cab));
+    CHECK(extractInstallShieldFile(cab, 1, out));
+}
+
 static void testInstallShieldZ(const std::filesystem::path &tmp) {
     constexpr std::array<uint8_t, 8> kPacked{0x00, 0x04, 0x82, 0x24, 0x25, 0x8f, 0x80, 0x7f};
     const std::string folder = "Data\\Sub";
@@ -1919,6 +1965,7 @@ static const reluva::test::Suite kArchivesSuite(
         {"inflate and wise", [](const std::filesystem::path &tmp) { testInflateAndWise(tmp / "wise"); }},
         {"installshield", [](const std::filesystem::path &tmp) { testInstallShield(tmp / "is"); }},
         {"InstallShield .Z", [](const std::filesystem::path &tmp) { testInstallShieldZ(tmp / "is-z"); }},
+        {"InstallShield on a disc", [](const std::filesystem::path &tmp) { testInstallShieldOnDisc(tmp / "is-disc"); }},
         {"dcl", [](const std::filesystem::path &) { testDcl(); }},
         {"setup factory", [](const std::filesystem::path &tmp) { testSetupFactory(tmp / "setup"); }},
         {"cd images", [](const std::filesystem::path &tmp) { testCue(tmp / "cue"); }},

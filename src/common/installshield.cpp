@@ -19,11 +19,13 @@ namespace reluva {
 
 namespace {
 
-constexpr uint32_t kSignature = 0x28635349; // "ISc("
-constexpr size_t kCommonHeader = 0x14;      // a header's and every volume's
+constexpr uint32_t kSignature = 0x28635349;            // "ISc("
+constexpr size_t kCommonHeader = 0x14;                 // a header's and every volume's
+constexpr size_t kVolumeHeader = kCommonHeader + 0x40; // as much of it as is read
 constexpr size_t kFileEntry = 0x57;
 constexpr size_t kGroupSlots = 71; // the cab descriptor's table of group lists
 constexpr uint64_t kChunk = 0x8000;
+constexpr size_t kMostHeader = size_t(64) << 20;
 
 struct Bytes {
     const std::vector<uint8_t> &d;
@@ -65,6 +67,41 @@ struct Piece {
     uint64_t offset;
     uint64_t size;
 };
+
+// Reads what volume `n`'s header says of it, from the volume's start `d`;
+// false if it isn't `cabinet`'s, as another game's of the same name.
+bool readVolume(const std::vector<uint8_t> &d, const InstallShieldCabinet &cabinet, size_t n,
+                InstallShieldVolume &vol) {
+    Bytes b{d};
+    // After the common header: its data's offset, a word not known,
+    // then the first and last files whose data it holds, the first's
+    // offset and its sizes here, then the last's.
+    const size_t v = kCommonHeader;
+    vol.first = b.u32(v + 8);
+    vol.last = b.u32(v + 12);
+    vol.firstOffset = b.u64(v + 16);
+    vol.firstPackedSize = b.u64(v + 32);
+    vol.lastPackedSize = b.u64(v + 56);
+    return !b.bad && b.u32(0) == kSignature && vol.first <= vol.last && vol.last < cabinet.files.size() &&
+           cabinet.files[cabinet.files[vol.last].data].volume == n;
+}
+
+// `n` bytes of a volume from `at` on.
+Error readFrom(const InstallShieldVolume &volume, uint64_t at, uint8_t *out, size_t n) {
+    const Error failed = Error::fail("Couldn't read " + volume.path.string());
+    if (volume.disc) {
+        IsoTrackReader reader;
+        if (at > volume.size || n > volume.size - at)
+            return failed;
+        if (Error err = reader.open(*volume.disc))
+            return err;
+        return reader.read(volume.discSector, at, out, n);
+    }
+    std::ifstream in(volume.path, std::ios::binary);
+    if (!in.seekg(std::streamoff(at)) || !in.read(reinterpret_cast<char *>(out), std::streamsize(n)))
+        return failed;
+    return Error::success();
+}
 
 // False if a volume it's in isn't found (`missing` says which).
 bool pieces(const InstallShieldCabinet &cab, size_t index, std::vector<Piece> &out, size_t &missing) {
@@ -108,7 +145,7 @@ std::string InstallShieldCabinet::volumeName(int n) const {
 bool InstallShieldCabinet::reachable(size_t index) const {
     std::vector<Piece> unused;
     size_t missing = 0;
-    return index < files.size() && pieces(*this, index, unused, missing);
+    return index < files.size() && !files[files[index].data].loose && pieces(*this, index, unused, missing);
 }
 
 long InstallShieldCabinet::find(const InstallShieldGroup &group, std::string_view path) const {
@@ -118,12 +155,11 @@ long InstallShieldCabinet::find(const InstallShieldGroup &group, std::string_vie
     return -1;
 }
 
-Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out) {
-    out = {};
-    out.header = header;
-    std::vector<uint8_t> d;
-    if (!readFile(header, d, size_t(64) << 20))
-        return Error::fail("Couldn't read " + header.string());
+namespace {
+
+// Reads the header `d`, `out.header`'s; its volumes aren't looked for.
+Error parseHeader(const std::vector<uint8_t> &d, InstallShieldCabinet &out) {
+    const std::filesystem::path &header = out.header;
     Bytes b{d};
     const std::string name = header.filename().string();
     if (b.u32(0) != kSignature)
@@ -159,6 +195,8 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
             f.md5[k] = uint8_t(b.u8(e + 26 + k));
         f.volume = uint16_t(b.u16(e + 85));
         f.data = i;
+        // A volume starts with its header, so no file's data is at 0.
+        f.loose = f.size > 0 && f.offset == 0 && !(b.u8(e + 84) & 1);
         lastVolume = std::max(lastVolume, f.volume);
         // Flag 8: an entry for no file.
         const uint32_t nameAt = b.u32(e + 58);
@@ -201,7 +239,50 @@ Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShiel
     if (b.bad)
         return Error::fail(name + " is damaged");
     out.volumes.resize(size_t(lastVolume) + 1);
+    return Error::success();
+}
+
+} // namespace
+
+Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out) {
+    out = {};
+    out.header = header;
+    std::vector<uint8_t> d;
+    if (!readFile(header, d, kMostHeader))
+        return Error::fail("Couldn't read " + header.string());
+    if (Error err = parseHeader(d, out))
+        return err;
     findInstallShieldVolumes(out, header.parent_path());
+    return Error::success();
+}
+
+Error readInstallShieldCabinet(const IsoImage &disc, std::string_view header, InstallShieldCabinet &out) {
+    out = {};
+    out.header = std::filesystem::path(header);
+    const IsoFile *file = disc.find(header);
+    if (!file)
+        return Error::fail(std::string(header) + " isn't on the disc");
+    std::vector<uint8_t> d;
+    if (Error err = disc.readAll(*file, d, kMostHeader))
+        return err;
+    if (Error err = parseHeader(d, out))
+        return err;
+    IsoTrackReader reader;
+    if (Error err = reader.open(disc.track()))
+        return err;
+    for (size_t n = 1; n < out.volumes.size(); ++n) {
+        const IsoFile *cab = disc.find((out.header.parent_path() / out.volumeName(int(n))).generic_string());
+        InstallShieldVolume vol;
+        d.resize(kVolumeHeader);
+        if (!cab || cab->size < d.size() || reader.read(cab->sector, 0, d.data(), d.size()) ||
+            !readVolume(d, out, n, vol))
+            continue;
+        vol.path = disc.track().file;
+        vol.disc = disc.track();
+        vol.discSector = cab->sector;
+        vol.size = cab->size;
+        out.volumes[n] = vol;
+    }
     return Error::success();
 }
 
@@ -212,24 +293,12 @@ int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesyste
             continue;
         const auto path = fs::findFile(dir, cabinet.volumeName(int(n)));
         std::vector<uint8_t> d;
-        if (!path || !readFile(*path, d, kCommonHeader + 0x40))
+        if (!path || !readFile(*path, d, kVolumeHeader))
             continue;
-        Bytes b{d};
-        // After the common header: its data's offset, a word not known,
-        // then the first and last files whose data it holds, the first's
-        // offset and its sizes here, then the last's.
-        const size_t v = kCommonHeader;
         InstallShieldVolume vol;
-        vol.path = *path;
-        vol.first = b.u32(v + 8);
-        vol.last = b.u32(v + 12);
-        vol.firstOffset = b.u64(v + 16);
-        vol.firstPackedSize = b.u64(v + 32);
-        vol.lastPackedSize = b.u64(v + 56);
-        // Another game's volume of the same name: its files aren't these.
-        if (b.bad || b.u32(0) != kSignature || vol.first > vol.last || vol.last >= cabinet.files.size() ||
-            cabinet.files[cabinet.files[vol.last].data].volume != n)
+        if (!readVolume(d, cabinet, n, vol))
             continue;
+        vol.path = *path;
         cabinet.volumes[n] = vol;
         ++added;
     }
@@ -242,6 +311,9 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
         return Error::fail("No such file in " + cabinet.header.filename().string());
     const InstallShieldFile &named = cabinet.files[index];
     const InstallShieldFile &f = cabinet.files[named.data];
+    if (f.loose)
+        return Error::fail(named.path + " isn't in " + cabinet.header.filename().string() +
+                           "'s volumes but beside them");
     std::vector<Piece> parts;
     size_t missing = 0;
     if (!pieces(cabinet, index, parts, missing))
@@ -249,12 +321,10 @@ Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index
     std::vector<uint8_t> packed;
     packed.reserve(size_t(f.packedSize));
     for (const Piece &p : parts) {
-        std::ifstream in(cabinet.volumes[p.volume].path, std::ios::binary);
         const size_t at = packed.size();
         packed.resize(at + size_t(p.size));
-        if (!in.seekg(std::streamoff(p.offset)) ||
-            !in.read(reinterpret_cast<char *>(packed.data() + at), std::streamsize(p.size)))
-            return Error::fail("Couldn't read " + named.path + " from " + cabinet.volumes[p.volume].path.string());
+        if (Error err = readFrom(cabinet.volumes[p.volume], p.offset, packed.data() + at, size_t(p.size)))
+            return Error::fail(named.path + ": " + err.message);
     }
     if (!f.compressed) {
         out = std::move(packed);

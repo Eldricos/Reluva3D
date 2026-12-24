@@ -29,6 +29,7 @@ struct CabinetFile {
     int volume = 1;
     int linkTo = -1;    // shares this earlier file's data (its own volume number kept, as found)
     bool split = false; // half its packed data in its volume, the rest first in the next
+    bool loose = false; // in the header only, its data beside the volumes: the test writes it
 };
 
 /** A file group: the files from index `first` to `last`, both included. */
@@ -97,6 +98,8 @@ inline void writeCabinet(const std::vector<std::filesystem::path> &volumeDirs, c
         const std::string hex = md5.hexDigest();
         for (size_t k = 0; k < 16; ++k)
             p.md5[k] = uint8_t(std::stoi(hex.substr(2 * k, 2), nullptr, 16));
+        if (f.loose)
+            continue;
         Volume &v = volumes[size_t(f.volume)];
         p.offset = v.bytes.size();
         const size_t here = f.split ? p.packed.size() / 2 : p.packed.size();

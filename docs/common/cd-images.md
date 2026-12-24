@@ -9,7 +9,8 @@ audio. `src/common/iso9660.cpp` reads the data track for imports.
 
 CUE sheets with BINARY or MOTOROLA track files can be used to extract
 numbered 44.1 kHz, 16-bit stereo WAVs. The data reader accepts the
-primary ISO 9660 tree in MODE1/2048 and MODE1/2352 tracks with contiguous
+primary ISO 9660 tree in MODE1/2048, MODE1/2352, MODE2/2336 and
+MODE2/2352 tracks with contiguous
 file extents. Names come from the primary volume descriptor, or from
 Joliet's when an import asks for long ones (`IsoImage::Names::kLong`).
 Rock Ridge and multi-extent files are outside this subset.
@@ -20,6 +21,8 @@ CUE indices express track positions in sectors at 75 sectors per second.
 The shared CUE parser resolves each track to a byte offset and length.
 For raw Mode 1 data sectors, the 2,048 user bytes start 16 bytes into
 each 2,352-byte sector. A MODE1/2048 image stores just those user bytes.
+In a Mode 2 Form 1 sector they start 24 bytes in, after an 8-byte
+subheader, or 8 in a MODE2/2336 image, which leaves out the first 16.
 
 The ISO volume descriptor set begins at sector 16. A primary volume
 descriptor has identifier `CD001`, reports the logical block size and

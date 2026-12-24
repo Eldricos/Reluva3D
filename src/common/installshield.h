@@ -3,11 +3,13 @@
 
 #pragma once
 
+#include "common/iso9660.h"
 #include "common/types.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -22,6 +24,8 @@ struct InstallShieldFile {
     uint16_t volume = 0;     ///< which volume its data starts in, from 1
     bool compressed = false;
     bool split = false; ///< its data runs on into the next volume
+    /** Its data isn't in a volume: the file lies on the CD, at its path from the header's folder. */
+    bool loose = false;
     /** Whose data it is: its own index, or the file it shares data with. */
     uint32_t data = 0;
     std::array<uint8_t, 16> md5{}; ///< of the unpacked file
@@ -42,6 +46,10 @@ struct InstallShieldVolume {
     uint64_t firstOffset = 0;     ///< where the first file's data is, when it began in the volume before
     uint64_t firstPackedSize = 0; ///< how much of the first file's data is here, then
     uint64_t lastPackedSize = 0;  ///< how much of the last file's data is here, when it runs on
+    // On a disc's image: its data track (`path` is the image), and where in it.
+    std::optional<IsoTrack> disc;
+    uint32_t discSector = 0;
+    uint64_t size = 0; ///< on a disc's image, the volume's
 };
 
 /**
@@ -51,7 +59,7 @@ struct InstallShieldVolume {
  * Versions 6 and 7 are read, which are laid out the same.
  */
 struct InstallShieldCabinet {
-    std::filesystem::path header;
+    std::filesystem::path header;         ///< on a disc's image, its path there
     std::vector<InstallShieldFile> files; ///< by index; a file with no name isn't one
     std::vector<InstallShieldGroup> groups;
     std::vector<InstallShieldVolume> volumes; ///< [n] is volume n; [0] unused
@@ -66,6 +74,8 @@ struct InstallShieldCabinet {
 
 /** Reads `header` (data1.hdr), and the volumes beside it; fails if it isn't a cabinet header Reluva reads. */
 Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out);
+/** The same from a disc's image, `header` being its path there and the volumes the ones beside it. */
+Error readInstallShieldCabinet(const IsoImage &disc, std::string_view header, InstallShieldCabinet &out);
 /** Adds the cabinet's volumes found in `dir` (another CD's); returns how many weren't found before. */
 int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesystem::path &dir);
 /** One file unpacked, its MD5 checked; fails if a volume it needs isn't found. */

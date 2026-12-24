@@ -14,8 +14,8 @@ For older installers that use `DATA.Z`, see
 
 ## What Reluva supports
 
-`common/installshield.cpp` (`readInstallShieldCabinet`,
-`findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
+`common/installshield.cpp` (`readInstallShieldCabinet`, from a folder or
+a disc's image; `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
 and takes a file out, its MD5 checked. Versions 6 and 7 are read
 (InstallShield 6's and 7's, the two seen yet, laid out the same); others
@@ -58,7 +58,7 @@ empty. The file entries follow, 0x57 bytes each, a file's index its place:
 | 0 | 2 | flags: 1 its data runs on into the next volume, 4 compressed, 8 no file (no name either) |
 | 2 | 8 | its size |
 | 10 | 8 | its data's size, all volumes together |
-| 18 | 8 | where its data starts, in its volume |
+| 18 | 8 | where its data starts, in its volume; 0, its data is in none, and the file lies loose at its path beside the volumes |
 | 26 | 16 | the MD5 of the file |
 | 58 | 4 | its name's offset, from the file table |
 | 62 | 2 | its folder |
@@ -133,11 +133,18 @@ file sharing the data); flag 2 (never set here).
   the 1,187 files the game's import takes out of it came out whole, each
   matching the header's MD5; with the CD's loose files, the import's
   1,276 files are byte for byte those the game's own setup installed.
+- **Loose files, seen on** Star Wars: Starfighter's US CD (version 6):
+  `Game/Europa.exe` has offset 0, where a volume has its own header, and
+  the size and MD5 of the disc's `GAMEDATA/GAME/EUROPA.EXE`, in
+  `data1.hdr`'s folder. The game's other 3,641 files, unpacked
+  from an image of the CD, each match the header's MD5.
 - **Confidence:** confirmed (worked out on these CDs, versions 6 and 7)
   unless marked.
 
 ## Used by
 
+- **`starfighter`**: Star Wars: Starfighter's CD, or its image
+  ([game-files.md](../engines/starfighter/systems/game-files.md)).
 - **`awe`**: Murder on the Orient Express's and And Then There Were
   None's CDs ([README](../engines/awe/games/motoe/README.md),
   [README](../engines/awe/games/attwn/README.md)).
