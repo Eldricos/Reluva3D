@@ -5,7 +5,10 @@
 
 #include "engines/idtech3/botlib/aas.h"
 
+#include "common/tree.h"
+
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <functional>
@@ -125,9 +128,16 @@ Error AasWorld::load(const std::vector<uint8_t> &data) {
     // Check the numbers the rest relies on.
     for (const AasNode &node : _nodes)
         if (node.plane < 0 || size_t(node.plane) >= _planes.size() || node.children[0] >= int(_nodes.size()) ||
-            node.children[1] >= int(_nodes.size()) || -node.children[0] >= areaCount() ||
-            -node.children[1] >= areaCount())
+            node.children[1] >= int(_nodes.size()) || node.children[0] <= -areaCount() ||
+            node.children[1] <= -areaCount())
             return Error::fail("AAS node out of range");
+    // (Node 0 stands for solid: nothing goes on from it.)
+    const auto below = [&](size_t i) {
+        const AasNode &node = _nodes[i];
+        return i ? std::array<int32_t, 2>{node.children[0], node.children[1]} : std::array<int32_t, 2>{-1, -1};
+    };
+    if (!isTree(_nodes.size(), below))
+        return Error::fail("AAS nodes lead back to themselves");
     _reachArea.assign(_reach.size(), 0);
     _into.assign(_areas.size(), {});
     for (int a = 0; a < areaCount(); ++a) {

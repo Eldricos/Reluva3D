@@ -19,6 +19,7 @@ constexpr size_t kFrameSize = 56;
 constexpr size_t kTagSize = 112;
 constexpr size_t kSurfaceSize = 108;
 constexpr size_t kShaderSize = 68;
+constexpr int32_t kMostSurfaces = 1024; // one can step on by nothing, so the file's size is no limit
 constexpr float kXyzScale = 1.0f / 64;
 constexpr float kTau = 6.28318530718f;
 
@@ -94,7 +95,8 @@ Error parseMd3(const std::vector<uint8_t> &data, Md3Model &out) {
     const int32_t ofsFrames = h.i32();
     const int32_t ofsTags = h.i32();
     const int32_t ofsSurfaces = h.i32();
-    if (numFrames < 1 || numTags < 0 || numSurfaces < 0 || !fits(data.size(), ofsFrames, numFrames, kFrameSize) ||
+    if (numFrames < 1 || numTags < 0 || numSurfaces < 0 || numSurfaces > kMostSurfaces ||
+        !fits(data.size(), ofsFrames, numFrames, kFrameSize) ||
         !fits(data.size(), ofsTags, int64_t(numFrames) * numTags, kTagSize))
         return Error::fail("MD3 frames or tags lie outside the file");
 

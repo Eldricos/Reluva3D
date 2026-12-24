@@ -3,6 +3,8 @@
 
 #include "engines/idtech3/formats/bsp.h"
 
+#include "common/tree.h"
+
 #include <cstring>
 
 namespace reluva::idtech3 {
@@ -12,6 +14,7 @@ namespace {
 constexpr int32_t kVersion = 46;
 constexpr int kLumps = 17;
 constexpr size_t kHeaderSize = 8 + kLumps * 8;
+constexpr int32_t kMostAreas = 256; // a snapshot's area mask has a bit for each
 
 enum Lump {
     kEntities,
@@ -156,6 +159,8 @@ void normalize(Bsp &b) {
 }
 
 Error validate(const Bsp &b) {
+    if (!isTree(b.nodes.size(), [&](size_t i) { return b.nodes[i].children; }))
+        return Error::fail("BSP nodes lead back to themselves");
     for (size_t i = 0; i < b.nodes.size(); ++i) {
         const BspNode &n = b.nodes[i];
         if (!validIndex(n.plane, b.planes.size()))
@@ -169,6 +174,8 @@ Error validate(const Bsp &b) {
     }
     for (size_t i = 0; i < b.leafs.size(); ++i) {
         const BspLeaf &l = b.leafs[i];
+        if (l.area < -1 || l.area >= kMostAreas)
+            return bad("leaf", i, index("area", l.area, size_t(kMostAreas)));
         if (!inRange(l.firstLeafSurface, l.numLeafSurfaces, b.leafSurfaces.size()))
             return bad("leaf", i, range("leaf surfaces", l.firstLeafSurface, l.numLeafSurfaces, b.leafSurfaces.size()));
         if (!inRange(l.firstLeafBrush, l.numLeafBrushes, b.leafBrushes.size()))

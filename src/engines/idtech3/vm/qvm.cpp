@@ -209,7 +209,7 @@ Error Qvm::load(const std::vector<uint8_t> &file) {
         return offset >= 0 && size >= 0 && uint64_t(offset + size) <= file.size();
     };
     if (count <= 0 || !inFile(codeOffset, codeLength) || !inFile(dataOffset, int64_t(dataLength) + litLength) ||
-        dataLength < 0 || litLength < 0 || bssLength < 0 || (dataLength & 3))
+        dataLength < 0 || litLength < 0 || bssLength < 0 || (dataLength & 3) || count > codeLength)
         return Error::fail("QVM header gives sizes outside the file");
 
     // Code: an opcode byte, then 4 or 1 operand bytes (little-endian).
