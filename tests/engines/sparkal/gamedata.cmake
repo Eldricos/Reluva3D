@@ -25,7 +25,8 @@
 #   start      the program run through its intro, Esc, to the main menu:
 #              the files it opens (sparkal host -files)
 #   drive      the same into Player's Choice with Arena.sc2, the garage and
-#              a drive
+#              a drive, held for 2 seconds near its end as by the launcher's
+#              pause (-hold)
 #   career     the same into New Game, a career, its garage and a drive,
 #              then Leave City: the files opened, and the career written
 #   glide      the drive of `drive` with the 3dfx renderer (-glide)
@@ -223,7 +224,12 @@ elseif(STEP STREQUAL "scenarios")
 elseif(STEP STREQUAL "start")
     record_host(start 25 "dis097.wav  (not found)" -input "4:esc")
 elseif(STEP STREQUAL "drive")
-    record_host(drive 50 "${driving}" -choose Arena.sc2 -input "${choice}")
+    record_host(drive 50 "${driving}" -choose Arena.sc2 -input "${choice}" -hold 40)
+    # Held, as by the launcher's pause, the game shows nothing meanwhile.
+    if(NOT host_log MATCHES "\\[hold\\] 40.0 s: held, 0 frames meanwhile")
+        message(FATAL_ERROR "The drive didn't hold still for the pause")
+    endif()
+    set(record "${record}hold: held, no frames meanwhile\n")
 elseif(STEP STREQUAL "career")
     record_host(career 80 "${driving}" -input "${career}")
     # The career New Game wrote, and Leave City wrote again.

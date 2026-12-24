@@ -53,7 +53,7 @@ commands on the game, one step each:
 | `tiles` | `TILES.DB` read with WinSCURK's palette (`tiles`), and its tiles written out, as checksums |
 | `scenarios` | Every scenario and car read (`miff`), as a checksum each |
 | `start` | The game run until the intro's end, Esc pressed (`host`, 25 seconds): the files opened up to a sound it looks for after it (`dis097.wav`), as a checksum |
-| `drive` | Player's Choice in `Arena.sc2`, its garage and a drive (50 seconds): the files opened up to the drive's money gauge (`moneygge.def`), as a checksum |
+| `drive` | Player's Choice in `Arena.sc2`, its garage and a drive (50 seconds): the files opened up to the drive's money gauge (`moneygge.def`), as a checksum; and the drive held for 2 seconds at 40, as by the launcher's pause, with no frame shown meanwhile |
 | `career` | New Game, a name, a career, its garage, a drive, Leave City and Yes (80 seconds): the files opened up to the drive, as a checksum, and the career written |
 | `glide` | The drive of `drive` with the 3dfx renderer (`-glide`): its files, and the Glide functions it called, as a checksum and a count |
 | `opengl` | The drive of `drive` with the OpenGL renderer (`-opengl`): its files, and the OpenGL, GLU and pixel-format functions it called, as a checksum and a count |
@@ -179,4 +179,4 @@ day.
 | 2026-12-21 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe with the batches counted: 7.1 a frame of 293 primitives over 224 tiles, 5.5 a tile, the busiest 25.1; 11.1 uploads of 2.8 MB a frame |
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe with the GPU's waits timed: 6.2 read-backs a frame waiting 25.5 ms for the work before them, the copies 1.4 ms, a wait for nothing 0.08 ms |
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe, the same drive, with an unlock's pixels set up with their shared values loaded once: the unlocks 7.4 ms a frame against 11.1, 315 Glide frames in 70 seconds against 281 |
-| 2026-12-24 | English 1.0 | Linux | `reluva-tool sparkal verify` on the import: its 870 files there and whole; the game-data steps all passing after main's launcher checklist and shared mmio were merged in |
+| 2026-12-24 | English 1.0 | Linux | `reluva-tool sparkal verify` on the import: its 870 files there and whole; the game-data steps all passing after main's launcher checklist and shared mmio were merged in; `-hold` at 6 s (the menus) and 45 s (a drive): held each time, no frame shown meanwhile |

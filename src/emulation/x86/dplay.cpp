@@ -530,6 +530,7 @@ public:
     void update();
     // Made by DirectPlayCreate with TCP/IP's GUID: its connection chosen.
     void connectTcpIp() { _connection = true; }
+    bool inSession() const { return _role == Role::kHost || _role == Role::kJoined; }
 
 private:
     enum class Role { kNone, kHost, kJoining, kJoined };
@@ -2727,6 +2728,14 @@ DirectPlay::DirectPlay(Win32Process &process) : _s(std::make_unique<State>(proce
 DirectPlay::Traffic DirectPlay::traffic() const {
     std::lock_guard<std::recursive_mutex> guard(_s->lock);
     return _s->traffic;
+}
+
+bool DirectPlay::inSession() const {
+    std::lock_guard<std::recursive_mutex> guard(_s->lock);
+    for (const std::weak_ptr<ComObject> &o : _s->objects)
+        if (const auto play = std::dynamic_pointer_cast<Play>(o.lock()); play && play->inSession())
+            return true;
+    return false;
 }
 
 void DirectPlay::update() {

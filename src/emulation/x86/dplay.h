@@ -62,6 +62,11 @@ public:
     };
     /** The datagrams every object made has sent and received so far. */
     Traffic traffic() const;
+    /**
+     * Whether an object the program made is in a session, as its host or
+     * having joined: the others play on meanwhile, waiting for this copy.
+     */
+    bool inSession() const;
 
     /**
      * Answers what has arrived and resends what hasn't been acknowledged,

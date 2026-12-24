@@ -78,6 +78,18 @@ public:
             return err;
         _screen.create(width, height, PixelFormat::kRGBA32);
         player.start();
+        // The launcher's pause, for focus lost or the Pause key, holds the
+        // game's program; refused in a network session. Cleared before the
+        // player goes.
+        _sys.setPauseHandshake([&player](bool hold) { return player.suspend(hold); });
+        _sys.setFocusPauseAllowed(true);
+        struct PauseStop {
+            System &sys;
+            ~PauseStop() {
+                sys.setFocusPauseAllowed(false);
+                sys.setPauseHandshake({});
+            }
+        } pauseStop{_sys};
         _sys.updateScreen(_screen); // black while it starts
         _sys.setWindowTitle("Reluva - " + _target.description);
         // The game's pointer, its own arrow (cursor 104), which Windows
@@ -354,8 +366,9 @@ public:
             return caps;
         caps.resumeRestriction = "The game keeps its own careers (games\\careers) and loads them from its own "
                                  "menu; it can't be started into one.";
-        caps.pauseRestriction = "Pausing with Pause/Break doesn't stop the game's own program yet; Esc in a drive "
-                                "opens its settings panel, which pauses the drive.";
+        // Pause/Break holds the game's program, but not in a network session,
+        // where the others would wait on it (Player::suspend).
+        caps.manualPause = true;
         caps.fpsRestriction = "The game times itself by the clock and draws on its own thread; Reluva shows at "
                               "most 60 of its frames a second.";
         return caps;

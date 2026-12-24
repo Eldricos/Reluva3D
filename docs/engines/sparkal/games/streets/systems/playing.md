@@ -179,12 +179,20 @@ plays and its settings are in [radio.md](radio.md).
   posts `WM_CLOSE` to the game's window and leaves the game to ask
   whether to quit. The player going posts it too, and stops the program
   after 3 seconds if it hasn't ended. A file dialog waits for the
-  engine's answer; the player going cancels it.
+  engine's answer; the player going cancels it. `suspend` holds the
+  program for the launcher's pause, through the process's pause gate
+  (`Win32Process::suspensionHandle`): the keys and buttons held are let
+  go of first, so none is down when it goes on, and the program's clock
+  stops meanwhile. It refuses in a network session
+  (`DirectPlay::inSession`), as the others would wait on this copy, or
+  if the program doesn't stop within half a second (a file dialog or
+  the help open).
 - **`SparkalEngine`** (`src/engines/sparkal/sparkal.cpp`): the window 640
   by 480, the frames shown as they come, the game's pointer shown in
   place of the system's ([The mouse pointer](#the-mouse-pointer)), the
   mixer playing what DirectSound plays, and the launcher's Game
-  controller setting (`joystick`). Closing the window closes the
+  controller setting (`joystick`), and the launcher's pause, for focus
+  lost or Pause/Break, through `Player::suspend`. Closing the window closes the
   game's, which asks whether to quit and saves its settings if so, as
   on Windows. Reluva asks instead ("Quit anyway?", as what isn't saved
   would be lost) when the window is closed with a file dialog open, or

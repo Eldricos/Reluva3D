@@ -2832,7 +2832,9 @@ static void testDirectPlay() {
     PlaySide joiner(network);
     joiner.directPlay.waiting = [&] { host.directPlay.update(); };
     CHECK(host.connect() == 1 && joiner.connect() == 1);
+    CHECK(!host.directPlay.inSession());
     CHECK(host.call(24, {host.sessionDesc("Bespin"), 2}) == 0); // Open: create
+    CHECK(host.directPlay.inSession() && !joiner.directPlay.inSession());
     const uint32_t hostPlayer = host.createPlayer("Kyle");
     CHECK(hostPlayer != 0);
 
@@ -2865,6 +2867,7 @@ static void testDirectPlay() {
     CHECK(joiner.call(12, {foundAt + 8, players, 0, 0x80}) == 0 && names == std::vector<std::string>{"Kyle"});
 
     CHECK(joiner.call(24, {foundAt, 1}) == 0); // Open: join
+    CHECK(joiner.directPlay.inSession());
     names.clear();
     CHECK(joiner.call(12, {0, players, 0, 0}) == 0 && names == std::vector<std::string>{"Kyle"});
     const uint32_t joinerPlayer = joiner.createPlayer("Jerec");
@@ -2911,6 +2914,7 @@ static void testDirectPlay() {
     CHECK(joiner.call(31, {joiner.sessionDesc("mine"), 0}) != 0); // only the host may
 
     CHECK(joiner.call(4, {}) == 0); // Close
+    CHECK(!joiner.directPlay.inSession());
     host.directPlay.update();
     CHECK(host.receive(data, from, to) && from == 0 && data[0] == 5); // DPSYS_DESTROYPLAYERORGROUP
     CHECK(!host.receive(data, from, to));

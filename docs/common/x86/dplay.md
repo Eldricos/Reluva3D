@@ -188,6 +188,10 @@ event is set from there too, so `update` is called where the process's
 events may be set: on the program's own turn (the engine's `onSlice`),
 or by a test's one thread.
 
+`DirectPlay::inSession` says whether an object the program made is in a
+session, as its host or having joined: an engine doesn't pause the
+program then, as the others would wait on it.
+
 ## Sources and checks
 
 - **Where the facts come from:** the DirectX 5 documentation and SDK
@@ -215,7 +219,7 @@ or by a test's one thread.
     player; messages go to a player, to everyone (not back to the
     sender, guaranteed) and to a group; the host's change to the session
     reaches the other, who may not change it; the host sees the player
-    come and go.
+    come and go; each is in a session from its Open to its Close.
   - `directplay changes`: names and data changed by each side reach the
     other with their system messages, and not with
     `DPSESSION_NODATAMESSAGES`; another's may not be changed; local data

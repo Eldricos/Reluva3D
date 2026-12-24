@@ -234,7 +234,7 @@ int cmdHost(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool sparkal host <game folder> [-seconds N] [-args \"...\"] [-files] "
-            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidebatches file] [-glidetimes] | -opengl] [-net] [-join host[:port]]\n");
+            "[-calls] [-trace count] [-shots folder] [-every frames] [-save folder] [-input \"s:what,...\"] [-after frames] [-choose name]... [-wav file] [-glide [-glidegpu | -glidegpucompare file] [-glidebatches file] [-glidetimes] | -opengl] [-net] [-join host[:port]] [-hold seconds]...\n");
         return 2;
     }
     const std::filesystem::path dir = argv[2];
@@ -258,6 +258,7 @@ int cmdHost(int argc, char **argv) {
     uint64_t inputFrom = 0;
     std::vector<std::string> choices; // answers to the file dialogs, in turn
     std::filesystem::path wav;
+    std::vector<double> holds; // when to hold the game, as the launcher's pause does
     for (int a = 3; a < argc; ++a) {
         const std::string arg = argv[a];
         if (arg == "-input" && a + 1 < argc) {
@@ -291,6 +292,8 @@ int cmdHost(int argc, char **argv) {
             every = std::max<uint64_t>(1, std::strtoull(argv[++a], nullptr, 0));
         else if (arg == "-save" && a + 1 < argc)
             save = argv[++a];
+        else if (arg == "-hold" && a + 1 < argc)
+            holds.push_back(std::atof(argv[++a]));
         else if (arg == "-net")
             network = true;
         else if (arg == "-join" && a + 1 < argc)
@@ -613,6 +616,30 @@ int cmdHost(int argc, char **argv) {
             }
         });
     }
+    // -hold: the game held for 2 seconds at each time, as by the launcher's
+    // pause; no frame should come meanwhile.
+    std::thread holder;
+    if (!holds.empty()) {
+        std::sort(holds.begin(), holds.end());
+        holder = std::thread([&, gate = game.process().suspensionHandle()] {
+            for (const double at : holds) {
+                std::unique_lock<std::mutex> lock(doneMutex);
+                if (doneSignal.wait_until(lock,
+                                          start + std::chrono::duration_cast<std::chrono::steady_clock::duration>(
+                                                      std::chrono::duration<double>(at)),
+                                          [&] { return done; }))
+                    return;
+                lock.unlock();
+                const bool held = gate->suspend(std::chrono::milliseconds(500));
+                const uint64_t before = frames;
+                std::this_thread::sleep_for(std::chrono::seconds(2));
+                const uint64_t meanwhile = frames - before;
+                gate->resume();
+                std::printf("[hold] %.1f s: %s, %llu frames meanwhile\n", at, held ? "held" : "not held",
+                            static_cast<unsigned long long>(meanwhile));
+            }
+        });
+    }
     uint32_t exitCode = 0;
     const Error e = game.run(exitCode);
     {
@@ -621,6 +648,8 @@ int cmdHost(int argc, char **argv) {
     }
     doneSignal.notify_all();
     timer.join();
+    if (holder.joinable())
+        holder.join();
     if (recorder.joinable()) {
         recorder.join();
         int peak = 0;

@@ -23,9 +23,11 @@ Player::Player(std::filesystem::path gameDir, std::filesystem::path saveFolder, 
 
 Player::~Player() {
     // Asked to close first, so the game ends as on Windows; stopped only if
-    // it hasn't in a few seconds.
+    // it hasn't in a few seconds. Held, it couldn't: no hold after this.
     {
         std::lock_guard<std::mutex> lock(_mutex);
+        if (_pauseGate)
+            _pauseGate->close();
         _closing = true;
         ++_closesAsked;
         _dialogAnswered.notify_all();
@@ -64,6 +66,44 @@ void Player::askToClose() {
 void Player::input(const Event &event) {
     std::lock_guard<std::mutex> lock(_mutex);
     _events.push_back(event);
+    if (event.type == EventType::kKeyDown)
+        _keysDown[event.key] = event;
+    else if (event.type == EventType::kKeyUp)
+        _keysDown.erase(event.key);
+    else if (event.type == EventType::kMouseDown)
+        _buttonsDown[event.button] = event;
+    else if (event.type == EventType::kMouseUp)
+        _buttonsDown.erase(event.button);
+}
+
+bool Player::suspend(bool hold) {
+    std::shared_ptr<x86::PauseGate> gate;
+    {
+        std::lock_guard<std::mutex> lock(_mutex);
+        gate = _pauseGate;
+        if (!gate || _finished)
+            return !hold;
+        if (!hold) {
+            gate->resume();
+            return true;
+        }
+        if (_inSession)
+            return false;
+        // Taken by the game thread before it stops (beforeSuspension).
+        for (auto &[key, down] : _keysDown) {
+            Event up = down;
+            up.type = EventType::kKeyUp;
+            _events.push_back(up);
+        }
+        for (auto &[button, down] : _buttonsDown) {
+            Event up = down;
+            up.type = EventType::kMouseUp;
+            _events.push_back(up);
+        }
+        _keysDown.clear();
+        _buttonsDown.clear();
+    }
+    return gate->suspend(std::chrono::milliseconds(500));
 }
 
 void Player::gamepad(int index, const GamepadState *pad) {
@@ -240,9 +280,11 @@ void Player::work() {
         drain();
         game.directPlay().update();
     };
+    process.beforeSuspension = [this] { drain(); };
     {
         std::lock_guard<std::mutex> lock(_mutex);
         _game = &game;
+        _pauseGate = process.suspensionHandle();
         if (_stopping) {
             game.cpu().requestStop();
             process.requestExit();
@@ -325,6 +367,7 @@ void Player::drain() {
         if (!game)
             return;
         events.swap(_events);
+        _inSession = game->directPlay().inSession();
         _pointerShown = game->pointerShown();
         // The process keeps each picture where it is, so one not seen
         // before is a new one.

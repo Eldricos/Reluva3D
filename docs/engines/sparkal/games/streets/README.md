@@ -62,7 +62,9 @@ on the board. Glide's pixels are drawn on the GPU, or with *3dfx Drawn*
 on *On the Processor*, or with no GPU that can, on the processor, more
 slowly than in software. Its OpenGL
 choice runs the game's OpenGL renderer, which draws its drives without
-fog. What the game writes (`streets.cfg`, `input.cfg`, careers, cars)
+fog. Pause/Break, or the window losing focus, holds the game where it
+is, its clock too, except in a network game, where the others would
+wait on it. What the game writes (`streets.cfg`, `input.cfg`, careers, cars)
 goes to the save folder, which Backup and Restore takes with the game;
 the original keeps them in its install folder.
 

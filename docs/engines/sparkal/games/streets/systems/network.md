@@ -119,7 +119,10 @@ which the city's pieces are; it takes up to 65,000 now.
   menus are doing; and sets the scheduler's `starvedAfter` to 20 ms for
   the network thread.
 - **`sparkal::Player`** (`host/player.h`, `.cpp`): hands the engine's
-  network to DirectPlay and updates it while the program waits.
+  network to DirectPlay and updates it while the program waits. The
+  launcher's pause isn't taken in a session (`DirectPlay::inSession`):
+  the game has no pause of its own in network play *(seen, not
+  traced)*, and the others would wait on this copy.
 - **`SparkalEngine`** (`sparkal.cpp`): the network, UDP through the
   system: the games on the local networks and on this machine are
   found, and the *Join Address* setting (`joinaddress`: `host` or
