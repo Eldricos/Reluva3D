@@ -53,7 +53,7 @@ Error setFontImage(const std::vector<uint8_t> &fbp, GameFont &font) {
     if (Error err = decodeTexture(fbp, t))
         return err;
     for (const GameFont::Glyph &g : font.glyphs)
-        if (g.height > 0 && (g.x + g.width > t.width || g.y + g.height > t.height))
+        if (g.height > 0 && (int64_t(g.x) + g.width > t.width || int64_t(g.y) + g.height > t.height))
             return Error::fail("a glyph lies outside the " + std::to_string(t.width) + "x" + std::to_string(t.height) +
                                " image");
     font.imageWidth = t.width;
