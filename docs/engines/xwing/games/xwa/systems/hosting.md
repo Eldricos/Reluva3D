@@ -86,6 +86,25 @@ placed as for 640 by 480 at every size (`0x461526`, their corners at 531,
 picture has black gaps where the panels would be at 640 by 480
 *(confirmed)*: that's the game's own.
 
+So are the blue striped bars it draws from 1024 by 768 up. The mask is
+kept as runs in a buffer of 8,000 bytes (`0x596678`), at least 2 bytes a
+row and 2 more for each 255 pixels across (`0x462850`). That's enough up
+to 800 by 600; 1024 by 768 takes over 9,220 and 1600 by 1200 over 19,204.
+The rest lands in the next buffer, the 470 by 11 pixels the messages at
+the top are written in (`0x5966c8`), and is drawn as its first rows
+*(from the code)*: 3 of them at 768 lines and 8 at 1024. At 1200 lines it
+fills all 11 and reaches the next box, two thirds down *(confirmed)*, by
+the bars' places, heights and repeats.
+
+*HUD Color* is Direct3D's alone: the panels' colour (`0x5a2228`) is given
+to their textures, and the software renderer draws their pictures as they
+are (`0x429910`) *(from the code)*.
+
+Empty space isn't black but (0, 0, 8) of 255. Both renderers clear the
+picture to the colour the game keeps for see-through pixels (`0x462a50`,
+`0x4465b0`), which it picks as the nearest to a blue of 2 in 63
+(`0x430510`) *(from the code)*.
+
 ### Its frame rate
 
 Each frame of flight waits until 8 units of 4 ms (`0x507710`) have gone

@@ -10,16 +10,7 @@ None yet.
 
 ## Seen running, not traced in the code
 
-- **Blue striped bars** in flight, drawn by the software renderer at
-  1024 by 768 and larger. The black gaps beside them are the game's own
-  ([systems/hosting.md](systems/hosting.md#drawing)); the original drawing
-  in software at such a size would settle whether these are.
-- **The panels stay purple in software** whatever *HUD Color* is chosen,
-  where Direct3D's take the colour. The same picture would settle it.
-- **Empty space is a very dark blue in patches** (0, 0, 8 of 255), by both
-  renderers, where a recording of the original shows black. The game's
-  own drawing in 16 bits, lost in the recording, or the emulator's: a
-  screenshot of the original would settle it.
+None yet.
 
 ## Inferred
 
@@ -44,6 +35,14 @@ By a recording of the original ([TESTING.md](TESTING.md#against-a-recording)):
 - **The target display is an empty panel** with no target chosen.
 - **Direct3D's picture is darker** than the software renderer's
   ([systems/hosting.md](systems/hosting.md#drawing)).
+
+By reading the program's code, each the game's own
+([systems/hosting.md](systems/hosting.md#drawing)):
+
+- **Blue striped bars** in flight, drawn by the software renderer at
+  1024 by 768 and larger.
+- **The panels stay purple in software** whatever *HUD Color* is chosen.
+- **Empty space is a very dark blue** (0, 0, 8 of 255), not black.
 
 By running and tracing:
 
