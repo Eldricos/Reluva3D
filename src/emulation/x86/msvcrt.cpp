@@ -330,11 +330,70 @@ int scanFormat(Cpu &cpu, const std::string &in, const std::string &f, uint32_t a
     return stored;
 }
 
+namespace {
+
+// What fewer programs import: each takes an address only when one does.
+void addRarer(const std::shared_ptr<CrtState> &s) {
+    const auto provide = [&s](const char *name, Cpu::Native fn) {
+        s->p.provideWhenImported(s->dll, name, std::move(fn));
+    };
+    const auto real = [&provide](const char *name, std::function<double(Cpu &)> fn) {
+        provide(name, [fn = std::move(fn)](Cpu &c) {
+            c.fpuPush(fn(c));
+            return 0u;
+        });
+    };
+    const auto function = [&provide](const char *name, std::function<uint32_t(Cpu &)> fn) {
+        provide(name, [fn = std::move(fn)](Cpu &c) {
+            c.reg[Cpu::EAX] = fn(c);
+            return 0u;
+        });
+    };
+    real("acos", [](Cpu &c) { return maths::acos(argDouble(c, 0)); });
+    real("asin", [](Cpu &c) { return maths::asin(argDouble(c, 0)); });
+    real("frexp", [](Cpu &c) {
+        int exponent = 0;
+        const double fraction = std::frexp(argDouble(c, 0), &exponent);
+        c.write32(c.arg(2), uint32_t(exponent));
+        return fraction;
+    });
+    function("puts", [s](Cpu &c) { return s->output(s->iob + kCrtFileSize, s->str(c.arg(0)) + "\n") ? 0u : kCrtEof; });
+    function("rewind", [s](Cpu &c) {
+        s->ungot.erase(c.arg(0));
+        if (std::FILE *f = s->hostFile(c.arg(0))) {
+            std::rewind(f);
+            s->keepFlags(c.arg(0), f);
+        }
+        return 0u;
+    });
+    // _chsize(number, size): the number is a FILE's _file, which here is the
+    // process's handle. The place in the file stays; a file made longer is
+    // filled with zeros. One opened to read is refused, as Windows does.
+    function("_chsize", [s](Cpu &c) {
+        Win32Process::OpenFile *f = s->p.file(c.arg(0));
+        for (const auto &[file, handle] : s->handles)
+            if (handle == c.arg(0) && (c.read32(file + 12) & 1)) // _IOREAD
+                f = nullptr;
+        const auto path = f ? s->host(f->windowsPath, true) : std::nullopt;
+        std::error_code ec;
+        if (path && int32_t(c.arg(1)) >= 0 && std::fflush(f->file) == 0)
+            std::filesystem::resize_file(*path, c.arg(1), ec);
+        else
+            ec = std::make_error_code(std::errc::bad_file_descriptor);
+        if (ec)
+            s->setErrno(kErrnoBadFile);
+        return ec ? kCrtEof : 0u;
+    });
+}
+
+} // namespace
+
 void addMsvcrt(Win32Process &process) {
     const std::shared_ptr<CrtState> crt = addCrt(process, "MSVCRT.dll");
     crt->exceptions->addMore([&](const std::string &name, Cpu::Native fn) {
         process.provideWhenImported("MSVCRT.dll", name, std::move(fn));
     });
+    addRarer(crt);
 }
 
 std::shared_ptr<CrtState> addCrt(Win32Process &process, const std::string &dll) {

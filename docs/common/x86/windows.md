@@ -61,6 +61,9 @@ C++ library have pages of their own ([directx.md](directx.md),
     write and `+` as `fopen` opens it, end of file and error after each
     read and seek, for a program that reads the word itself rather than
     calling `feof`;
+  - `acos`, `asin`, `frexp`, `puts`, `rewind` and `_chsize`, given only to
+    a program that imports them. `_chsize` takes a `FILE`'s `_file`, which
+    is the process's handle, and refuses a file opened only to read;
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
@@ -474,9 +477,9 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   names in `WM_CREATE`'s structure, as code page 1252. No other message's
   text is turned (a list box's strings, say).
 - **The pointer:** `TrackMouseEvent` is accepted, but `WM_MOUSELEAVE` is
-  never sent. `LoadImage` gives icons and cursors as `LoadIconA` and
-  `LoadCursorA` do; for bitmaps and files it fails, saying so to
-  `output`.
+  never sent. `LoadImage` gives icons
+  and cursors as `LoadIconA` and `LoadCursorA` do; for bitmaps and files it
+  fails, saying so to `output`.
 - **The display:** one monitor, `\\.\DISPLAY1`, all of it free for
   windows. `EnumDisplaySettings` lists 640x480, 800x600, 1024x768,
   1280x1024 and 1600x1200, at 8, 16 and 32 bits and 60 Hz: Reluva's own
@@ -618,6 +621,8 @@ always at its end). Calling one names it as missing.
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; and paths. No program has run on it
   yet.
+- `tests/common/msvcrt.cpp` (`common.unit.msvcrt`) loads a small library
+  that imports MSVCRT's rarer functions, and calls each.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
