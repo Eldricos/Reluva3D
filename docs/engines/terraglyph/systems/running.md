@@ -208,6 +208,21 @@ In order (the frames with no input):
     credits. The game then went back to the guest book, and the save
     file was gone.
 
+At the hardest level, *Spooktacular* (`Difficulty=2`), the same route
+was played to the end, Ewan again the culprit. What changed:
+
+- Maria's trays have more dishes, plates among them; Ewan asks five
+  questions, not three; Brad's armour has more pieces.
+- The hedge maze has more ways back out to the garden: walking it to
+  the centre meant skipping four of them, found one at a time.
+- The magic mirror took several snacks before its toolbar closed
+  *(seen, not traced)*.
+- The gargoyle's fire wanted four snacks, the level plus 2
+  *(confirmed)*.
+- Two of the five clues were red herrings (`RH_WIZARD_POTION`,
+  `RH_BRAD_HELMET`), not one; the final clue and the ending were the
+  same.
+
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
   (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
@@ -260,7 +275,8 @@ In order (the frames with no input):
   eaten in it before something opens. Each snack eaten counts
   (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
   (`+0x24`), which the secret passage sets to the level plus 2
-  (0x416f30); clicked before then, its fire plays a hint scene
+  (0x416f30): two at the easiest level and four at the hardest, both
+  played; clicked before then, its fire plays a hint scene
   (`Treasury.360A_`), and after, it goes out (0x416f03).
 - **The culprit** (from the code): drawn when a game is begun, one of
   the five by `rand() % 5` (0x42e91b), and kept in the save as
