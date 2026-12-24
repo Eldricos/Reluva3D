@@ -119,6 +119,8 @@ void syncPuzzle(Serializer &s, SavedPuzzle &puzzle) {
     s.syncAsUint32(puzzle.mode);
     s.syncVector(puzzle.steps, [](Serializer &t, std::string &step) { t.syncString(step); });
     s.syncVector(puzzle.expected, [](Serializer &t, uint32_t &n) { t.syncAsUint32(n); });
+    if (s.isLoading())
+        puzzle.expected.resize(puzzle.steps.size()); // one a step
 }
 
 // After the header and the slot, in 0x40f5e0's order (read back by 0x4103d0).
