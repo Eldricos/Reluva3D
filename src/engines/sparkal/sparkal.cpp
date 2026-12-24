@@ -307,7 +307,45 @@ public:
     const char *id() const override { return "sparkal"; }
     const char *name() const override { return "Sparkal (Maxis)"; }
 
+    // SimCopter is on the same engine (docs/engines/sparkal/README.md).
+    bool runsSeveralGames() const override { return true; }
+
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    // The program's own icon: an import, like the installer, puts it at the top.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == kStreetsId ? std::vector<std::string>{"Streets.exe"} : std::vector<std::string>{};
+    }
+
+    // The language comes from detection; only 1.0 is known by its files.
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kStreetsId)
+            return {};
+        return {"Streets of SimCity", "", knownRelease(dir) ? "1.0" : "", ""};
+    }
+
+    // The CD's readme, copied beside the program, and the help, which the
+    // game opens itself (systems/game-files.md, systems/driving.md).
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != kStreetsId)
+            return {};
+        return {{"ReadMe.txt", "Readme", ""}, {"help/ENGLISH/STREETS.HLP", "Help File", "F1 in the game"}};
+    }
+
+    // Its own program runs in the emulator, on a thread of its own, with
+    // its own careers and clock (systems/hosting.md).
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != kStreetsId)
+            return caps;
+        caps.resumeRestriction = "The game keeps its own careers (games\\careers) and loads them from its own "
+                                 "menu; it can't be started into one.";
+        caps.pauseRestriction = "Pausing with Pause/Break doesn't stop the game's own program yet; Esc in a drive "
+                                "opens its settings panel, which pauses the drive.";
+        caps.fpsRestriction = "The game times itself by the clock and draws on its own thread; Reluva shows at "
+                              "most 60 of its frames a second.";
+        return caps;
+    }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
         const std::vector<GamePart> parts = findGameParts(source);
@@ -345,9 +383,9 @@ public:
     std::vector<GameOption> engineOptions() const override {
         GameOption joystick;
         joystick.key = "joystick";
-        joystick.label = "Game controller";
+        joystick.label = "Game Controller";
         joystick.tooltip = "Connected controllers offered to the game as its joysticks.";
-        joystick.choices = {{"on", "Offered to the game"}, {"off", "Left out"}};
+        joystick.choices = {{"on", "Offered to the Game"}, {"off", "Left Out"}};
         GameOption renderer;
         renderer.key = "renderer";
         renderer.label = "Renderer";
@@ -358,11 +396,17 @@ public:
         renderer.choices = {{"software", "Software"}, {"3dfx", "3dfx (Glide)"}, {"opengl", "OpenGL"}};
         GameOption glide;
         glide.key = "glide";
-        glide.label = "3dfx drawn";
+        glide.label = "3dfx Drawn";
         glide.tooltip = "With the 3dfx renderer: the Glide stand-in's pixels drawn on the GPU where there's one "
                         "that can, else on the processor; or always on the processor.";
-        glide.choices = {{"gpu", "On the GPU"}, {"software", "On the processor"}};
-        return {joystick, renderer, glide};
+        glide.choices = {{"gpu", "On the GPU"}, {"software", "On the Processor"}};
+        GameOption join;
+        join.key = "joinaddress";
+        join.label = "Join Address";
+        join.tooltip = "For Join Game, a host beyond this network: its address, as host or host:port. Hosts "
+                       "on this network and on this computer are found without it.";
+        join.text = true;
+        return {joystick, renderer, glide, join};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

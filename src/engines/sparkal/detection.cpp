@@ -95,6 +95,10 @@ std::vector<DetectedGame> detectGame(const std::string &engineId, const std::fil
     return found.empty() ? detectFromTable(engineId, kFallback, dir) : found;
 }
 
+bool knownRelease(const std::filesystem::path &dir) {
+    return !detectFromTable(kStreetsId, kVariants, dir).empty();
+}
+
 std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
     std::vector<GamePart> parts;
     auto look = [&](const std::filesystem::path &d) {

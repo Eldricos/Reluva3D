@@ -52,23 +52,24 @@ beside the program, as an import leaves it.
 
 **Playing:** Esc skips the intro movie. The game takes the keyboard,
 the mouse and up to two game controllers (the launcher's *Game
-controller* setting leaves them out). Where the game opens Windows'
+Controller* setting leaves them out). Where the game opens Windows'
 file dialog, for Player's Choice's city, Reluva shows a list of the
 files instead: the arrows or the mouse choose, Enter opens, Esc
 cancels. The launcher's *Renderer* setting gives the game a 3dfx
 board: its drives are drawn with Glide, and its menus in software, as
-on the board. Glide's pixels are drawn on the GPU, or with *3dfx drawn*
-on *On the processor*, or with no GPU that can, on the processor, more
+on the board. Glide's pixels are drawn on the GPU, or with *3dfx Drawn*
+on *On the Processor*, or with no GPU that can, on the processor, more
 slowly than in software. Its OpenGL
 choice runs the game's OpenGL renderer, which draws its drives without
-fog. What the game writes (`streets.cfg`, careers, cars) goes to
-the save folder.
+fog. What the game writes (`streets.cfg`, `input.cfg`, careers, cars)
+goes to the save folder, which Backup and Restore takes with the game;
+the original keeps them in its install folder.
 
 **Network play:** Network, then New Game on one copy and Join Game on
 the others, with Internet TCP/IP as the provider. Join Game finds the
 games hosted by other copies of Reluva on the local network and on the
-same machine; for a host further away, set `joinaddress` in the game's
-section of `reluva.ini` to its address (`host` or `host:port`). A
+same machine; for a host further away, give its address (`host` or
+`host:port`) as the *Join Address* setting. A
 host's router has to pass UDP port 47624 on to it for players from
 outside. A joiner without the host's city is offered it, and keeps it
 in the save folder's `cities`.

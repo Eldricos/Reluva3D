@@ -67,7 +67,7 @@ None yet.
   game's DirectPlay goes through Reluva's stand-in, whose protocol is
   its own, so a copy on Windows can't join; there's no IPX, modem or
   serial connection, and the host's address, where Windows asked for
-  it in a box, is the `joinaddress` setting
+  it in a box, is the *Join Address* setting (`joinaddress`)
   ([systems/network.md](systems/network.md#in-reluva)).
 - **The network thread's turns:** it runs below normal priority and
   never waits; Reluva lets it run once it has waited 20 ms, which is a

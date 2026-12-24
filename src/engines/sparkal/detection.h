@@ -22,6 +22,9 @@ inline constexpr const char *kStreetsId = "streets";
  */
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir);
 
+/** Whether `dir` holds a release `kVariants` knows by its files' hashes. */
+bool knownRelease(const std::filesystem::path &dir);
+
 /**
  * One of the two places Streets of SimCity's files can come from: an
  * install (Streets.exe at its top, and the few data folders the installer

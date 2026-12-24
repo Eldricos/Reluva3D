@@ -122,7 +122,8 @@ which the city's pieces are; it takes up to 65,000 now.
   network to DirectPlay and updates it while the program waits.
 - **`SparkalEngine`** (`sparkal.cpp`): the network, UDP through the
   system: the games on the local networks and on this machine are
-  found, and the `joinaddress` setting (`host` or `host:port`) adds a
+  found, and the *Join Address* setting (`joinaddress`: `host` or
+  `host:port`) adds a
   host further away, as Jedi Knight's.
 - **`reluva-tool sparkal host -net`**, and **`-join host[:port]`** for a
   host elsewhere: the run on the machine's network. Two runs on one

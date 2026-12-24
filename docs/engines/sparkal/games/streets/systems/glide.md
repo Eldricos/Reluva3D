@@ -108,7 +108,7 @@ stand-in has none ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)).
   are left out while Glide's screen is open.
 - **The launcher's Renderer setting** (`renderer`: `software` or
   `3dfx`), read by `SparkalEngine::run()`.
-- **The launcher's 3dfx drawn setting** (`glide`: `gpu`, the default,
+- **The launcher's 3dfx Drawn setting** (`glide`: `gpu`, the default,
   or `software`): with the 3dfx renderer, `Player` has
   `GameProcess::drawGlideOnGpu` hand the stand-in's pipeline its GPU
   backend (`glide::makeGpuRenderer`), made on the game's thread before

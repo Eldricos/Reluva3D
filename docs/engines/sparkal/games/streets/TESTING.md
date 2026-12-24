@@ -116,7 +116,7 @@ the English CD, imported (`english-1.0`).
    the save folder after.
 10. With the Renderer setting on 3dfx: a drive in Glide, fogged, with
     the dashboard and the roof's edge drawn; Esc's panel in software,
-    and Continue back in Glide. With *3dfx drawn* on *On the GPU*,
+    and Continue back in Glide. With *3dfx Drawn* on *On the GPU*,
     the same, the game's output saying it's drawn by the GPU, and
     `-glidegpucompare` near no difference from the processor's frames.
     With it on OpenGL: a drive drawn with OpenGL, without fog, the
