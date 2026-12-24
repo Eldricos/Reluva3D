@@ -24,4 +24,6 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- **Every command of flight can be moved** to any key, mouse or
+  controller input ([systems/controls.md](systems/controls.md#changing-the-controls));
+  the original's keys are fixed.

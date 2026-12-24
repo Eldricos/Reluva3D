@@ -23,6 +23,9 @@ running original.
 
 ## Inferred
 
+- **The keypad's 1 as the rudder hard left, and its 3 as hard right**
+  ([systems/controls.md](systems/controls.md#the-games-keys)). Flying with
+  them settles it.
 - **What's marked so in the pages of [formats/](formats/)**, each with
   what would settle it there or in the program's code that uses it.
 - **Larger textures as the cause of those white surfaces.** Tracing the

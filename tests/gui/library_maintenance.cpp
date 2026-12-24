@@ -408,7 +408,7 @@ void testNativeControlsGroups(const fs::path &) {
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
-        {"xwing", "xwa", Group::kUnreviewed}, // its own controls are still to be looked at
+        {"xwing", "xwa", Group::kLimited},
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())

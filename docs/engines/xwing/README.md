@@ -47,7 +47,8 @@ second game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 | `import.cpp` | Making an install from the CDs, copies of them or their images |
 | `formats/`, `game_files.cpp` | What the game's files hold, and finding them |
 | `pages/` | The data viewer's pages |
-| `host/` | The retail program in the x86 emulator, its thread, and its joystick |
+| `verify.cpp` | *Verify Game Files*: what the lists name, and that each file reads |
+| `host/` | The retail program in the x86 emulator, its thread, its joystick, and its commands from the inputs set in the launcher |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool xwing` commands (`reluva-tool help xwing` lists them) |
 

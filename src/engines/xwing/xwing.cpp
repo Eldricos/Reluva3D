@@ -10,6 +10,7 @@
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/xwing/detection.h"
+#include "engines/xwing/host/flight_controls.h"
 #include "engines/xwing/host/flight_stick.h"
 #include "engines/xwing/host/player.h"
 #include "engines/xwing/import.h"
@@ -36,7 +37,9 @@ namespace {
 class XwingEngine : public Engine {
 public:
     XwingEngine(System &system, const GameTarget &target)
-        : _sys(system), _target(target), _stick(mouseFlight(setting("mousestick"))) {}
+        : _sys(system), _target(target), _stick(mouseFlight(setting("mousestick"))) {
+        _controls.configure(target.settings);
+    }
 
     Error run() override {
         const auto cds = findCds(_target.path, _target.settings);
@@ -83,7 +86,7 @@ private:
         Clock::time_point sampled = Clock::now();
         bool steering = false; // the mouse is the flight stick
         bool focused = true;
-        steer(player, 0);
+        player.joystick(_stick.sample(nullptr, 0));
         player.start();
         while (true) {
             GamepadState pad;
@@ -96,6 +99,8 @@ private:
             }
             if (!flying || !focused)
                 _stick.release();
+            FlightControls::Output out;
+            _controls.setFlight(flying, steering, out);
             Event ev;
             while (_sys.pollEvent(ev)) {
                 const bool toLauncher = ev.type == EventType::kReturnToLauncher;
@@ -108,6 +113,10 @@ private:
                     focused = ev.type == EventType::kFocusGained;
                     _stick.release();
                 }
+                const bool heldBack = _controls.event(ev, out);
+                take(player, out);
+                if (heldBack)
+                    continue;
                 if (flying)
                     _stick.event(ev, steering);
                 // What steers isn't the game's pointer too; a button let go
@@ -116,7 +125,7 @@ private:
                     player.input(ev);
             }
             const Clock::time_point now = Clock::now();
-            steer(player, std::chrono::duration<float>(now - sampled).count(), focused);
+            steer(player, std::chrono::duration<float>(now - sampled).count(), focused, out);
             sampled = now;
             show(player);
             if (const std::string out = player.takeOutput(); !out.empty())
@@ -129,11 +138,23 @@ private:
         }
     }
 
+    // Passes on what the changed commands made of the player's inputs.
+    void take(Player &player, FlightControls::Output &out) {
+        for (const Event &ev : out.stick)
+            _stick.event(ev, true);
+        for (const Event &ev : out.game)
+            player.input(ev);
+        out = {};
+    }
+
     // Gives the game its joystick as it is now, `seconds` after the last time.
-    void steer(Player &player, float seconds, bool focused = true) {
+    void steer(Player &player, float seconds, bool focused, FlightControls::Output &out) {
         GamepadState pad;
-        const bool connected = focused && _sys.readGamepad(0, pad);
-        player.joystick(_stick.sample(connected ? &pad : nullptr, seconds));
+        if (!focused || !_sys.readGamepad(0, pad))
+            pad = {};
+        _controls.controller(pad, out);
+        take(player, out);
+        player.joystick(_stick.sample(&pad, seconds));
     }
 
     void show(Player &player) {
@@ -178,6 +199,7 @@ private:
     System &_sys;
     GameTarget _target;
     FlightStick _stick;
+    FlightControls _controls;
     Surface _screen;
     std::vector<uint32_t> _pixels;
 };
@@ -245,12 +267,24 @@ public:
         return {mouse};
     }
 
-    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
         caps.manualPause = true;
+        caps.actionBindings = gameId == kXwa;
+        if (caps.actionBindings) {
+            caps.joystickEventMode = JoystickEventMode::kRaw;
+            caps.nativeControls = NativeControls::kLimited;
+            caps.nativeControlsNotice =
+                "Its Game Controller Options set what a joystick's buttons do. They still set it for the buttons of "
+                "each command left as it was here, and what the first two do, which Fire and Roll press.";
+        }
         caps.resumeRestriction = "Reluva runs the game's own program; pick up a pilot's campaign from its own menu.";
         caps.fpsRestriction = "The game paces its own frames; a second limit on top would upset its timing.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kXwa ? flightActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

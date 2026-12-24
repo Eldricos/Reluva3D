@@ -15,6 +15,7 @@ reluva_add_engine(xwing
         formats/rows.cpp
         formats/text.cpp
         game_files.cpp
+        host/flight_controls.cpp
         host/flight_stick.cpp
         host/game_process.cpp
         host/player.cpp
@@ -50,6 +51,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/xwing)
 reluva_add_engine_tests(xwing
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/flight_controls.cpp
         ${tests}/unit/flight_stick.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
@@ -57,7 +59,7 @@ reluva_add_engine_tests(xwing
         ${tests}/unit/models.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.flight_stick unit.formats unit.import unit.missions unit.models engine)
+        unit.detection unit.flight_controls unit.flight_stick unit.formats unit.import unit.missions unit.models engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/xwing/gamedata.cmake).

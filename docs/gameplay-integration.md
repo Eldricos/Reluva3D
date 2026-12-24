@@ -1344,6 +1344,7 @@ The titles, and why each is where it is:
 | LEGO Alpha Team | Launcher only | Options sets mouse speed only |
 | Harbinger | Launcher only | mouse-driven; M is its one key |
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
+| X-Wing Alliance (hosted) | Limited | its keys are fixed, and its *Game Controller Options* set what a joystick's buttons do, in `config.cfg`; Reluva gives it its keys, buttons or steering for what's bound (its systems/controls.md) |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |

@@ -1,6 +1,6 @@
 # X-Wing Alliance: flying it
 
-> **Status:** partial · **Code:** `src/engines/xwing/host/flight_stick.cpp`, `src/engines/xwing/xwing.cpp` · **Checked against:** the retail program run in Reluva, and its code · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/xwing/host/flight_controls.cpp`, `src/engines/xwing/host/flight_stick.cpp`, `src/engines/xwing/xwing.cpp` · **Checked against:** the retail program run in Reluva, and its code · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -41,7 +41,30 @@ A new pilot's buttons, by those codes *(confirmed)*:
 | 9 | The target's speed |
 | Hat | Look around the cockpit |
 
-The game's own *Game Controller Options* change them.
+The game's own *Game Controller Options* change them. Fire and roll are
+held as long as their buttons are; the other buttons' commands happen
+once, as they're pressed (`0x4323a3`).
+
+### The game's keys
+
+The keys of flight are fixed. They come from DirectInput: the keys
+pressed since the last frame, in order, each looked up by its scan code
+in one of four tables of the codes `JOYSTICK.TXT` lists (`0x4292c0`).
+
+| Held | Table |
+|---|---|
+| Nothing | `0x59f640` |
+| Shift | `0x59f840`, before the next two |
+| Ctrl | `0x59fa40`, before Alt's |
+| Alt | `0x59fc40` |
+
+- A command is given once for a key's press; it doesn't repeat, and its
+  release does nothing.
+- A few keys are read as held instead, by the state of the whole keyboard:
+  the keypad's 8, 2, 4 and 6 turn the pilot's head and 5 puts it straight
+  (`0x4f3c33`), and its 1 and 3 are the rudder hard over (`0x43248d`).
+  `JOYSTICK.TXT` leaves out the 1, 3 and 5. That 1 is the left
+  *(inferred)*: it's the low end of the rudder's axis.
 
 ## In Reluva
 
@@ -60,12 +83,41 @@ whatever is plugged in later. What moves it:
   (*Fly with the Mouse*, `mousestick` in `reluva.ini`: `auto`, `always`,
   `never`). Where it doesn't, it's the game's, for its mouse look
   (Scroll Lock).
+- **What's changed in Game Controls** goes through `FlightControls`
+  first; the rest is as in the table.
 - **The arrow keys** are also passed to the game, whose hangar menu uses
   them.
 - **Whether the player flies** is told by the routine above being called
   (`GameProcess::flying`). In the game's screens, the hangar and its
   menu in flight (Escape), the mouse is the pointer again, which the game
   draws itself.
+
+### Changing the controls
+
+*Game Controls* in the launcher lists steering and every command of
+`JOYSTICK.TXT`, each with the game's own key and a new pilot's button as
+its defaults, and the keypad's five keys above. Any of them can be any
+key, mouse or controller input. The game's files and program aren't
+changed: `FlightControls` holds back the input a command was given, and
+the one it had, and gives the game its own key for the command, with
+Shift or Alt put as the command needs them and then back.
+
+- **Fire and roll** press the joystick's first two buttons, since the
+  game's keys for them (Alt+2, Alt+3) can't be held.
+- **Steering** by a stick is as far as the stick; by the mouse, as the
+  mouse steers; by a key or button, as the arrow keys do. The rudder by a
+  key is the game's own.
+- **Two commands on one input** both happen.
+- **Only in flight:** the game's screens and its menu in flight keep
+  their own keys, and Escape stays the menu's.
+- **The mouse's left and right buttons and its movement** are commands
+  only where the mouse steers; elsewhere they're the game's pointer's.
+- **Not changed, a controller's button** stays the joystick's button,
+  and does what the game's *Game Controller Options* say.
+- **F12** is Reluva's screenshot unless that's moved in Settings, so
+  *Power Preset 2* needs another input, or the screenshot another key.
+- **Not offered by Add Binding:** `;`, `'`, `\`, `` ` `` and Scroll Lock,
+  which it doesn't take for any game. As defaults they work.
 
 The mouse's reach, how fast it lets go, and the arrow keys' speed are
 Reluva's own.
@@ -74,7 +126,8 @@ Reluva's own.
 
 - **Where the facts come from:** the executable at the addresses given,
   `JOYSTICK.TXT`, and the `config.cfg` the game writes for a new pilot.
-- **How it was checked:** `xwing.unit.flight_stick`; and by `reluva-tool
+- **How it was checked:** `xwing.unit.flight_stick` and
+  `xwing.unit.flight_controls`; and by `reluva-tool
   xwing play` and in Reluva's window with a mouse and keyboard, each of
   steering, firing and rolling seen in the pictures. No controller was
   used by hand, only its unit test and one at rest.
