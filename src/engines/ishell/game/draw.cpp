@@ -62,12 +62,13 @@ uint8_t part(const Object &object, const char *name, int otherwise) {
 void drawPicture(const Element &e, Surface &out, const Place &place) {
     const image::Image &picture = *e.picture;
     const Object &object = *e.object;
-    const std::string kind = e.boxKind.empty() ? "DrawDefault" : e.boxKind;
+    const bool scaled = e.boxKind == "DrawScaled";
+    const bool tiled = e.boxKind == "DrawTiled";
     const int mode = object.number("Mode");
     const uint8_t clear[] = {part(object, "Red", 0), part(object, "Green", 0), part(object, "Blue", 0)};
     int left = 0;
     int top = 0;
-    if (kind == "DrawFlipbook") {
+    if (e.boxKind == "DrawFlipbook") {
         const int columns = std::max(object.number("ColumnCount", 1), 1);
         left = (e.cell - 1) % columns * e.width;
         top = (e.cell - 1) / columns * e.height;
@@ -75,10 +76,10 @@ void drawPicture(const Element &e, Surface &out, const Place &place) {
     eachPixel(out, place, [&](uint8_t *to, int x, int y) {
         int px = x - place.x + left;
         int py = y - place.y + top;
-        if (kind == "DrawScaled") {
+        if (scaled) {
             px = px * picture.w / std::max(e.width, 1);
             py = py * picture.h / std::max(e.height, 1);
-        } else if (kind == "DrawTiled") {
+        } else if (tiled) {
             px %= picture.w;
             py %= picture.h;
         }

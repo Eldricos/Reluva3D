@@ -61,19 +61,34 @@ constexpr std::array<uint16_t, 256> kMotionPicks = {
     3452, 3527, 3603, 3681, 3760, 3841, 3924, 4008, 4095,
 };
 
-// The 256 moves, as offsets in pixels in a picture `width` wide: every
-// (dx, dy) from -32 to 31, nearest first, then by dy, then dx (0x461406).
-std::array<int32_t, 256> motionTable(int width) {
-    std::vector<int32_t> moves;
+struct Move {
+    int dx;
+    int dy;
+};
+
+// The 256 moves: of every (dx, dy) from -32 to 31, nearest first, then by
+// dy, then dx (0x461406), those picked.
+std::array<Move, 256> pickMoves() {
+    std::vector<Move> moves;
     moves.reserve(4096);
-    for (int distance = 0; distance <= 2048; ++distance)
-        for (int dy = -32; dy < 32; ++dy)
-            for (int dx = -32; dx < 32; ++dx)
-                if (dx * dx + dy * dy == distance)
-                    moves.push_back(dy * width + dx);
+    for (int dy = -32; dy < 32; ++dy)
+        for (int dx = -32; dx < 32; ++dx)
+            moves.push_back({dx, dy});
+    std::stable_sort(moves.begin(), moves.end(), [](const Move &a, const Move &b) {
+        return a.dx * a.dx + a.dy * a.dy < b.dx * b.dx + b.dy * b.dy;
+    });
+    std::array<Move, 256> picked{};
+    for (size_t i = 0; i < picked.size(); ++i)
+        picked[i] = moves[kMotionPicks[i]];
+    return picked;
+}
+
+// They as offsets in pixels in a picture `width` wide.
+std::array<int32_t, 256> motionTable(int width) {
+    static const std::array<Move, 256> kMoves = pickMoves();
     std::array<int32_t, 256> table{};
     for (size_t i = 0; i < table.size(); ++i)
-        table[i] = moves[kMotionPicks[i]];
+        table[i] = kMoves[i].dy * width + kMoves[i].dx;
     return table;
 }
 
@@ -485,11 +500,16 @@ constexpr std::array<int32_t, 89> kSteps = {
 
 constexpr std::array<int32_t, 8> kIndexMoves = {-1, -1, -1, -1, 2, 4, 6, 8};
 
+// The bytes `count` nibbles take, in whole 32-bit words.
+size_t adpcmBytes(int count) {
+    return (size_t(count) + 7) / 8 * 4;
+}
+
 // One channel's `count` nibbles, low nibble first in little-endian 32-bit
 // words (0x462fb0). The difference is (step / 2 + n * step) / 8, from a
 // table the game builds (0x463040); the sample wraps at 16 bits.
 bool decodeChannel(const uint8_t *data, size_t size, int count, uint16_t sample, int index, int16_t *out, int stride) {
-    if (index < 0 || index > 88 || size_t(count + 7) / 8 * 4 > size)
+    if (index < 0 || index > 88 || adpcmBytes(count) > size)
         return false;
     for (int i = 0; i < count; ++i) {
         const int nibble = int(le32(data + size_t(i >> 3) * 4) >> ((i & 7) * 4)) & 15;
@@ -510,7 +530,7 @@ Error decodeAdpcm(const uint8_t *data, size_t size, int count, bool stereo, std:
     if (count <= 0)
         return Error::success();
     if (!stereo) {
-        if (size < 4)
+        if (size < 4 || adpcmBytes(count) > size - 4)
             return Error::fail("4xm: a sound chunk is cut short");
         out.resize(start + size_t(count));
         if (!decodeChannel(data + 4, size - 4, count, le16(data), int16_t(le16(data + 2)), out.data() + start, 1))
@@ -521,7 +541,7 @@ Error decodeAdpcm(const uint8_t *data, size_t size, int count, bool stereo, std:
     // channel's nibbles, then the right's from the next whole word (0x464114).
     if (size < 8)
         return Error::fail("4xm: a sound chunk is cut short");
-    const size_t rightAt = 8 + (size_t(count + 7) >> 1 & ~size_t(3));
+    const size_t rightAt = 8 + ((size_t(count) + 7) >> 1 & ~size_t(3));
     if (rightAt > size)
         return Error::fail("4xm: a sound chunk is cut short");
     out.resize(start + size_t(count) * 2);
@@ -547,7 +567,8 @@ Error Decoder::open(std::vector<uint8_t> file, int soundTrack) {
 
     // Walks the lists; a chunk's data is padded to an even size.
     bool bad = false;
-    auto walk = [&](auto &self, size_t at, size_t end, bool inFrame) -> void {
+    constexpr int kMostDepth = 8; // of lists in lists
+    auto walk = [&](auto &self, size_t at, size_t end, bool inFrame, int depth) -> void {
         while (at + 8 <= end) {
             const uint32_t id = le32(_file.data() + at);
             const size_t size = le32(_file.data() + at + 4);
@@ -557,10 +578,14 @@ Error Decoder::open(std::vector<uint8_t> file, int soundTrack) {
                 return;
             }
             if (id == tag("LIST") && size >= 4) {
+                if (depth == kMostDepth) {
+                    bad = true;
+                    return;
+                }
                 const uint32_t kind = le32(_file.data() + body);
                 if (kind == tag("FRAM"))
                     _frames.emplace_back();
-                self(self, body + 4, body + size, kind == tag("FRAM"));
+                self(self, body + 4, body + size, kind == tag("FRAM"), depth + 1);
             } else if (inFrame) {
                 _frames.back().push_back({id, body, size});
             } else if (id == tag("std_") && size >= 8) {
@@ -582,7 +607,7 @@ Error Decoder::open(std::vector<uint8_t> file, int soundTrack) {
             at = body + size + (size & 1);
         }
     };
-    walk(walk, 12, _file.size(), false);
+    walk(walk, 12, _file.size(), false, 0);
     if (bad && _frames.empty())
         return Error::fail("4xm: a chunk runs past the end");
     if (_width <= 0 || _height <= 0 || _width % 16 || _height % 16 || _width > 4096 || _height > 4096)

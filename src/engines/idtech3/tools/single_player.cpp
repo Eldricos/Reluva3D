@@ -620,7 +620,7 @@ int cmdSpRun(int argc, char **argv) {
             const uint32_t length = cpu.read32(node + 20);
             if (!cpu.valid(text, 1) || length > 255)
                 return false;
-            out.assign(reinterpret_cast<const char *>(cpu.memory().data() + text), length);
+            out.assign(reinterpret_cast<const char *>(cpu.bytes() + text), length);
             return true;
         };
         // In order (left, node, right), checking each key is after the last.

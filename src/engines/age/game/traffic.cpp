@@ -281,7 +281,7 @@ void Traffic::park(const SearchSet &files, const std::vector<PathsetPath> &lines
         for (float s = gap / 2;;) {
             const int kind = own >= 0 ? own : pool[_rng() % pool.size()];
             const float len = _kinds[size_t(kind)].size[curb ? 2 : 0];
-            if (s + len > at.back())
+            if (!(s + len <= at.back()) || !std::isfinite(at.back()))
                 break;
             if (_rng() % 6 != 0) { // a space left here and there
                 Car c;

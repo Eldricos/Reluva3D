@@ -171,6 +171,14 @@ constexpr uint32_t kDataLocal = 1;          // DPSET_LOCAL and DPGET_LOCAL: this
 constexpr uint32_t kGroupsShortcut = 0x400; // DPENUMGROUPS_SHORTCUT: a group added to another
 constexpr uint32_t kTypeGroup = 0;          // DPPLAYERTYPE_GROUP
 constexpr uint32_t kTypePlayer = 1;
+// More than any game has, so what comes over the network can't use up the
+// memory: who's joined, the players and groups, the messages ahead of their
+// turn or not acknowledged, and the sessions found.
+constexpr size_t kMostLinks = 256;
+constexpr size_t kMostMembers = 4096;
+constexpr uint32_t kMostEarly = 4096;
+constexpr size_t kMostUnacked = 65536;
+constexpr size_t kMostFound = 256;
 constexpr uint32_t kSysCreate = 3;
 constexpr uint32_t kSysDestroy = 5;
 constexpr uint32_t kSysAddToGroup = 7;
@@ -591,7 +599,8 @@ private:
     void linkLost(uint32_t link);
     void migrate();
     void addMember(const Member &m, uint32_t origin);
-    void removeMember(uint32_t id, uint32_t origin);
+    void removeMember(uint32_t id, uint32_t origin); // and, for a group, the groups in it
+    void removeOne(uint32_t id, uint32_t origin);
     void membership(uint32_t group, uint32_t player, bool join, uint32_t origin);
     void subgroup(uint32_t parent, uint32_t group, bool add, uint32_t origin);
     void changed(uint8_t event, uint32_t id, uint32_t origin);
@@ -953,7 +962,7 @@ void Play::post(const Message &m) {
 }
 
 void Play::addMember(const Member &m, uint32_t origin) {
-    if (_members.count(m.id))
+    if (_members.count(m.id) || _members.size() >= kMostMembers)
         return;
     _members[m.id] = m;
     log(std::string(m.group ? "group " : "player ") + std::to_string(m.id) + " \"" + m.shortName + "\" made" +
@@ -988,6 +997,21 @@ uint32_t Play::destroyMember(uint32_t id, bool group) {
 }
 
 void Play::removeMember(uint32_t id, uint32_t origin) {
+    // A group's own groups go with it, at each end alike.
+    std::vector<uint32_t> going = {id};
+    while (!going.empty()) {
+        const uint32_t next = going.back();
+        going.pop_back();
+        removeOne(next, origin);
+        const size_t from = going.size();
+        for (const auto &[cid, child] : _members)
+            if (child.group && child.parent == next)
+                going.push_back(cid);
+        std::reverse(going.begin() + std::ptrdiff_t(from), going.end()); // the lowest first
+    }
+}
+
+void Play::removeOne(uint32_t id, uint32_t origin) {
     const auto it = _members.find(id);
     if (it == _members.end())
         return;
@@ -1011,13 +1035,6 @@ void Play::removeMember(uint32_t id, uint32_t origin) {
         post(msg);
     }
     std::erase_if(_queue, [&](const Message &q) { return q.type == 0 && q.to == id; });
-    // A group's own groups go with it, at each end alike.
-    std::vector<uint32_t> children;
-    for (const auto &[cid, child] : _members)
-        if (child.group && child.parent == id)
-            children.push_back(cid);
-    for (uint32_t child : children)
-        removeMember(child, origin);
 }
 
 uint32_t Play::groupMembership(uint32_t group, uint32_t player, bool join) {
@@ -1893,7 +1910,7 @@ void Play::update() {
     const uint64_t now = nowMs();
     std::vector<uint32_t> lost;
     for (auto &[id, link] : _links) {
-        if (now - link.heardMs > kLostMs) {
+        if (now - link.heardMs > kLostMs || link.unacked.size() > kMostUnacked) {
             lost.push_back(id);
             continue;
         }
@@ -2057,7 +2074,7 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
         if (!r.ok)
             return;
         Link &l = _links[link];
-        if (seq >= l.nextReceive)
+        if (seq >= l.nextReceive && seq - l.nextReceive < kMostEarly)
             l.early[seq] = std::vector<uint8_t>(packet.begin() + long(r.at), packet.end());
         // Taken in order; an event may end the link.
         while (true) {
@@ -2118,7 +2135,7 @@ void Play::sessionFound(const net::Address &from, Reader &r) {
         m.read(r);
         f.players.push_back(m);
     }
-    if (!r.ok)
+    if (!r.ok || (_found.size() >= kMostFound && !_found.count(f.session.instance)))
         return;
     f.host = from;
     f.heardMs = nowMs();
@@ -2144,7 +2161,7 @@ void Play::handleJoin(const net::Address &from, Reader &r) {
         return;
     }
     uint32_t refusal = 0;
-    if (_session.flags & (kSessionNewPlayersDisabled | kSessionJoinDisabled))
+    if ((_session.flags & (kSessionNewPlayersDisabled | kSessionJoinDisabled)) || _links.size() >= kMostLinks)
         refusal = kNoNewPlayers;
     else if (!_session.password.empty() && password != _session.password)
         refusal = kInvalidPassword;

@@ -123,6 +123,8 @@ public:
         size_t pos = 0;  // in bits
         /** The next `n` bits (up to 32), the first read lowest; 0s past the end. */
         uint32_t get(int n);
+        /** The same, still to be read. */
+        uint32_t peek(int n) const;
         /** The next bit. */
         uint32_t bit() { return get(1); }
         /** Skips `n` bits. */

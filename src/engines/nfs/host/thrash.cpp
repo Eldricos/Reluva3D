@@ -255,7 +255,7 @@ void GameHost::presentBuffer(uint32_t buffer, int pitch, int x0, int y0, int wid
     if (width <= 0 || height <= 0 || !_cpu->valid(buffer + uint32_t(y0 * pitch), uint32_t(height * pitch)))
         return;
     for (int y = y0; y < y0 + height; ++y) {
-        const uint8_t *src = _cpu->memory().data() + buffer + size_t(y) * size_t(pitch) + size_t(x0) * 2;
+        const uint8_t *src = _cpu->bytes() + buffer + size_t(y) * size_t(pitch) + size_t(x0) * 2;
         uint8_t *dst = _frame.row(y) + size_t(x0) * 4;
         for (int x = 0; x < width; ++x, dst += 4) {
             const uint16_t v = uint16_t(src[2 * x] | src[2 * x + 1] << 8);
@@ -297,7 +297,7 @@ bool GameHost::nativeDraw(const std::string &name, const std::vector<uint32_t> &
             const uint32_t fill = softtria(0x6003e11c); // the clear colour, two pixels of it
             if (width > 0 && height > 0 && _cpu->valid(buffer + uint32_t(y0) * pitch, uint32_t(height) * pitch))
                 for (int y = y0; y < y0 + height; ++y) {
-                    uint8_t *row = _cpu->memory().data() + buffer + size_t(y) * pitch + size_t(x0) * 2;
+                    uint8_t *row = _cpu->pixels() + buffer + size_t(y) * pitch + size_t(x0) * 2;
                     for (int x = 0; x < width; x += 2)
                         std::memcpy(row + 2 * x, &fill, 4);
                 }

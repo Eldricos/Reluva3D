@@ -80,7 +80,19 @@ static std::optional<stdfs::path> findPath(const stdfs::path &dir, std::string_v
         if (slash == std::string_view::npos)
             slash = relative.size();
         std::string_view part = relative.substr(start, slash - start);
+        if (part == "." || part == "..")
+            return std::nullopt;
         if (!part.empty()) {
+#if !defined(_WIN32) && !defined(__APPLE__)
+            std::error_code ec;
+            // Most names are given as they are: no need to read the folder.
+            // (Where the file system ignores case, that finds its spelling.)
+            if (stdfs::exists(current / part, ec)) {
+                current /= part;
+                start = slash + 1;
+                continue;
+            }
+#endif
             auto found = findEntry(current, toLower(part));
             if (!found)
                 return std::nullopt;
@@ -105,6 +117,23 @@ std::optional<stdfs::path> findDirectory(const stdfs::path &dir, std::string_vie
     if (!found || !stdfs::is_directory(*found, ec))
         return std::nullopt;
     return found;
+}
+
+std::optional<stdfs::path> pathInside(const stdfs::path &dir, std::string_view relative) {
+    stdfs::path out = dir;
+    bool named = false;
+    for (size_t start = 0; start <= relative.size();) {
+        const size_t slash = std::min(relative.find('/', start), relative.size());
+        const std::string_view part = relative.substr(start, slash - start);
+        if (part == "." || part == ".." || part.find_first_of(":\\") != std::string_view::npos)
+            return std::nullopt;
+        if (!part.empty()) {
+            out /= part;
+            named = true;
+        }
+        start = slash + 1;
+    }
+    return named ? std::optional(out) : std::nullopt;
 }
 
 std::optional<std::string> md5File(const stdfs::path &file, uint64_t maxBytes) {

@@ -6,6 +6,7 @@
 #include "common/bytes.h"
 
 #include <algorithm>
+#include <iterator>
 #include <map>
 
 namespace reluva::image {
@@ -23,6 +24,8 @@ enum Tag : uint16_t {
     kRowsPerStrip = 278,
     kPlanes = 284,
 };
+constexpr Tag kUsed[] = {kWidth,        kHeight,  kBits,         kCompression, kColors,
+                         kStripOffsets, kSamples, kRowsPerStrip, kPlanes};
 
 /** The file's numbers, whichever way round it keeps them; 0 past its end. */
 struct Numbers {
@@ -48,6 +51,9 @@ Error decodeTiff(const std::vector<uint8_t> &data, Image &out) {
     const size_t start = in.u32(4);
     for (size_t i = 0; i < in.u16(start); ++i) {
         const size_t entry = start + 2 + i * 12;
+        const uint32_t tag = in.u16(entry);
+        if (std::find(std::begin(kUsed), std::end(kUsed), tag) == std::end(kUsed) || fields.count(tag))
+            continue;
         const uint32_t type = in.u16(entry + 2);
         const size_t count = in.u32(entry + 4);
         if ((type != 3 && type != 4) || count > data.size())
@@ -55,7 +61,7 @@ Error decodeTiff(const std::vector<uint8_t> &data, Image &out) {
         const size_t each = type == 3 ? 2 : 4;
         // Up to four bytes are in the entry itself, more are where it says.
         const size_t at = each * count <= 4 ? entry + 8 : in.u32(entry + 8);
-        std::vector<uint32_t> &values = fields[in.u16(entry)];
+        std::vector<uint32_t> &values = fields[tag];
         for (size_t n = 0; n < count; ++n)
             values.push_back(each == 2 ? in.u16(at + n * 2) : in.u32(at + n * 4));
     }

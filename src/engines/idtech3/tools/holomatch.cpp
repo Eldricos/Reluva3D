@@ -666,10 +666,10 @@ int cmdGameRun(int argc, char **argv) {
                             std::printf("server: %s\n", e.message.c_str());
                             return false;
                         }
-                        std::vector<std::string> commands;
+                        ef::ServerCommands commands;
                         for (const auto &[to, text] : game.serverCommands())
                             if (to == 0 || to == -1)
-                                commands.push_back(text);
+                                commands.push(text);
                         cgame.setServerCommands(commands);
                         cgame.setConfigstrings(game.configstrings());
                         cgame.newSnapshot(game.snapshot(0));
@@ -781,10 +781,10 @@ int cmdGameRun(int argc, char **argv) {
                                 game.clientInt(0, 120), game.clientInt(0, 124), game.clientInt(0, 376),
                                 game.clientInt(0, 396));
                 }
-                std::vector<std::string> commands;
+                ef::ServerCommands commands;
                 for (const auto &[to, text] : game.serverCommands())
                     if (to == 0 || to == -1)
-                        commands.push_back(text);
+                        commands.push(text);
                 cgame.setServerCommands(commands);
                 idle.serverTime = game.levelTime();
                 cgame.addUserCommand(idle);
@@ -1125,7 +1125,7 @@ int cmdDemoRun(int argc, char **argv) {
     ef::NetClient client(std::move(data));
     std::unique_ptr<ef::CgameHost> cgame;
     size_t snapshots = 0;
-    size_t commandsSeen = 0;
+    int32_t commandsSeen = 0;
     int32_t firstTime = 0;
     int32_t lastTime = 0;
     uint64_t frames = 0;
@@ -1169,10 +1169,10 @@ int cmdDemoRun(int argc, char **argv) {
             if (cgame)
                 cgame->newSnapshot(std::move(snap));
         }
-        for (; commandsSeen < client.serverCommands().size(); ++commandsSeen)
-            if (commandsSeen < 3 && !client.serverCommands()[commandsSeen].empty())
-                std::printf("server command %zu: %s\n", commandsSeen + 1,
-                            client.serverCommands()[commandsSeen].c_str());
+        while (commandsSeen < client.serverCommands().last())
+            if (const std::string *text = client.serverCommands().find(++commandsSeen);
+                text && !text->empty() && commandsSeen <= 3)
+                std::printf("server command %d: %s\n", commandsSeen, text->c_str());
         if (cgame && client.hasSnapshot()) {
             cgame->setServerCommands(client.serverCommands());
             cgame->clearScene();
@@ -1192,9 +1192,9 @@ int cmdDemoRun(int argc, char **argv) {
         if (frames > 2000000)
             break;
     }
-    std::printf("%zu snapshots, server time %d to %d (%.1f s), played in %.1f s of frames; %zu server commands\n",
+    std::printf("%zu snapshots, server time %d to %d (%.1f s), played in %.1f s of frames; %d server commands\n",
                 snapshots, firstTime, lastTime, double(lastTime - firstTime) / 1000, double(frames) * 0.016,
-                client.serverCommands().size());
+                client.serverCommands().last());
     if (cgame) {
         std::printf("client game calls not answered:");
         for (const auto &[number, count] : cgame->unhandled())

@@ -495,7 +495,8 @@ int32_t GameHost::entityNumber(int32_t address) const {
 int32_t GameHost::entityAddress(int32_t number) const {
     if (number < 0 || number >= _gameData.count || _gameData.entitySize < _layout.sharedEnd)
         return -1;
-    return _gameData.entities + number * _gameData.entitySize;
+    const int64_t at = int64_t(_gameData.entities) + int64_t(number) * _gameData.entitySize;
+    return _vm.valid(at, _gameData.entitySize) ? int32_t(at) : -1;
 }
 
 Vec3f GameHost::readVec(int32_t address) {
@@ -561,7 +562,7 @@ GameHost::Snapshot GameHost::snapshot(int32_t clientNum) {
     snap.serverTime = _levelTime;
     const int32_t size = _layout.playerStateSize;
     snap.playerState.assign(size_t(size), 0);
-    const int32_t client = _gameData.clients + clientNum * _gameData.clientSize;
+    const int64_t client = int64_t(_gameData.clients) + int64_t(clientNum) * _gameData.clientSize;
     if (_gameData.clientSize >= size && _vm.valid(client, size))
         std::memcpy(snap.playerState.data(), &_vm.memory()[size_t(client)], size_t(size));
     // The original sends the player state over its network protocol, which
@@ -576,7 +577,7 @@ GameHost::Snapshot GameHost::snapshot(int32_t clientNum) {
     // (visibleEntities()); at most 256, the snapshot's room.
     for (const int32_t n : visibleEntities(clientNum)) {
         const int32_t a = entityAddress(n);
-        if (a < 0 || snap.entities.size() >= 256)
+        if (a < 0 || !_vm.valid(a, kEntityStateSize) || snap.entities.size() >= 256)
             continue;
         // As the original's server: an entity whose number isn't its own
         // (the game copied another's state into it, as for some weapons'

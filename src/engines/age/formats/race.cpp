@@ -7,6 +7,7 @@
 #include "engines/age/formats/aimap.h"
 #include "engines/age/formats/lang.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdlib>
 
@@ -155,7 +156,7 @@ std::vector<std::string> raceNames(const SearchSet &files, const std::string &ci
     const std::string text = textOf(data);
     const int count = std::atoi(iniValue(text, std::string(infoKey(kind)) + "Count").c_str());
     std::vector<std::string> names = split(iniValue(text, std::string(infoKey(kind)) + "Names"), '|');
-    names.resize(size_t(std::max(count, 0)));
+    names.resize(size_t(std::clamp(count, 0, 1000)));
     for (size_t i = 0; i < names.size(); ++i) {
         while (!names[i].empty() && names[i].back() == ' ')
             names[i].pop_back();

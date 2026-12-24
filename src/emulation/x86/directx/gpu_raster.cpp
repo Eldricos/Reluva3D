@@ -150,7 +150,7 @@ GpuRaster::~GpuRaster() {
 }
 
 GpuRaster::Resident *GpuRaster::resident(const std::shared_ptr<Surface> &s) {
-    uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
+    uint8_t *at = s->s->cpu.pixels() + s->d.memory;
     for (auto it = _resident.begin(); it != _resident.end(); ++it) {
         Resident &r = **it;
         auto alive = r.surface.lock();
@@ -247,7 +247,7 @@ Error GpuRaster::bringBack(Resident &r) {
     if (Error e = _gpu->download(r.buffer, uint32_t(from * 4), r.shadow.data() + from, uint32_t(rows * rowWords * 4)))
         return e;
     const auto s = r.surface.lock();
-    if (!s || s->s->cpu.memory().data() + s->d.memory != r.at)
+    if (!s || s->s->cpu.pixels() + s->d.memory != r.at)
         return Error::success();
     for (int y = top; y < top + rows; ++y) {
         uint8_t *row = r.at + uint32_t(y * r.pitch);
@@ -266,7 +266,7 @@ Error GpuRaster::bringBack(Resident &r) {
 GpuRaster::Resident *GpuRaster::find(const Surface *s) {
     if (!s)
         return nullptr;
-    const uint8_t *at = s->s->cpu.memory().data() + s->d.memory;
+    const uint8_t *at = s->s->cpu.bytes() + s->d.memory;
     for (auto &r : _resident)
         if (r->at == at && r->surface.lock().get() == s)
             return r.get();
@@ -345,7 +345,7 @@ bool GpuRaster::blit(const Surface &dst, const Surface &src, const Rect &from, c
     for (int y = y0; y <= y1; ++y)
         _spans.push_back(uint32_t(x0) | uint32_t(x1) << 16);
     w[kPClearColor] = uint32_t(_spans.size()); // its pixels, after its spans
-    const uint8_t *mem = src.s->cpu.memory().data() + src.d.memory;
+    const uint8_t *mem = src.s->cpu.bytes() + src.d.memory;
     const uint32_t bytes = src.d.format.bytes();
     for (int y = y0; y <= y1; ++y)
         for (int x = x0; x <= x1; ++x) {

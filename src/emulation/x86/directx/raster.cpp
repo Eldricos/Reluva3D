@@ -829,17 +829,17 @@ std::optional<float> Device::depthAt(uint32_t fvf, const uint8_t *vertices, uint
 void Device::draw(uint32_t primitive, uint32_t fvf, uint32_t vertices, uint32_t stride, uint32_t vertexCount,
                   uint32_t indices, uint32_t indexCount) {
     Cpu &c = s->cpu;
-    if (!vertexCount || !c.valid(vertices, stride * vertexCount))
+    if (!vertexCount || !c.valid(vertices, uint64_t(stride) * vertexCount))
         return;
     std::vector<uint32_t> order;
     if (indices) {
-        if (!c.valid(indices, indexCount * 2))
+        if (!c.valid(indices, uint64_t(indexCount) * 2))
             return;
         order.resize(indexCount);
         for (uint32_t i = 0; i < indexCount; ++i)
             order[i] = c.read16(indices + 2 * i);
     }
-    drawVertices(primitive, fvf, c.memory().data() + vertices, stride, vertexCount, indices ? &order : nullptr);
+    drawVertices(primitive, fvf, c.bytes() + vertices, stride, vertexCount, indices ? &order : nullptr);
 }
 
 void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *vertices, uint32_t stride,
@@ -1398,7 +1398,7 @@ void Device::endScene() {
     scene.software.assign(size_t(target->d.width) * size_t(target->d.height), 0);
     const ArgbConverter convert(target->d.format, target->paletteArgb());
     for (int y = 0; y < target->d.height; ++y)
-        convert.row(s->cpu.memory().data() + target->d.memory + uint32_t(y * target->d.pitch), target->d.width,
+        convert.row(s->cpu.bytes() + target->d.memory + uint32_t(y * target->d.pitch), target->d.width,
                     scene.software.data() + size_t(y) * size_t(target->d.width));
 }
 
@@ -2251,7 +2251,7 @@ void Device::configure() {
     c.zTest = renderStates[kZEnable] && depth;
     c.zWrite = c.zTest && renderStates[kZWriteEnable];
     c.zFunc = renderStates[kZFunc];
-    c.setSurfaces(s->cpu.memory().data(), *target, depth.get());
+    c.setSurfaces(s->cpu.pixels(), *target, depth.get());
     c.stencil = renderStates[kStencilEnable] && depth && c.stencilMask;
     c.stencilFail = renderStates[kStencilFail];
     c.stencilZFail = renderStates[kStencilZFail];
@@ -2854,7 +2854,7 @@ void Device::clear(uint32_t count, uint32_t rects, uint32_t flags, uint32_t colo
         uint32_t mask; // the bits filled
     };
     std::vector<Fill> fills;
-    uint8_t *mem = c.memory().data();
+    uint8_t *mem = c.pixels();
     if ((flags & 1) && target) {
         if (const auto palette = targetPalette())
             palette->want({color & 0xffffff}, [&] { return std::vector<uint32_t>{color}; });

@@ -180,7 +180,7 @@ std::optional<uint32_t> LegacyLight::invoke(const ComInterface &iface, int index
         if (size < kLightSize || !c.valid(p, size))
             return kDDErrInvalidParams;
         if (m == "SetLight") {
-            light.assign(c.memory().data() + p, c.memory().data() + p + size);
+            light.assign(c.bytes() + p, c.bytes() + p + size);
             ++s->viewportChanges;
         } else if (!light.empty()) {
             std::memcpy(c.memory().data() + p + 4, light.data() + 4, std::min<size_t>(size, light.size()) - 4);

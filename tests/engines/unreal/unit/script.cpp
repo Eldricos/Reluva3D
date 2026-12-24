@@ -596,18 +596,17 @@ void testFallenBindings(const std::filesystem::path &tmp) {
 struct OwnedVm {
     std::shared_ptr<const PackageSet> packages;
     std::unique_ptr<Vm> vm;
-};
-class OwnedFallenAdapter : private OwnedVm, public FallenBindingAdapter {
-public:
-    OwnedFallenAdapter(std::shared_ptr<const PackageSet> set, const std::filesystem::path &config)
-        : OwnedVm{std::move(set), nullptr}, FallenBindingAdapter(vmFor(config), fallenKeyName, kFallenExpressions) {}
 
-private:
     Vm &vmFor(const std::filesystem::path &config) {
         vm = std::make_unique<Vm>(*packages);
         vm->setConfigFolder(config);
         return *vm;
     }
+};
+class OwnedFallenAdapter : private OwnedVm, public FallenBindingAdapter {
+public:
+    OwnedFallenAdapter(std::shared_ptr<const PackageSet> set, const std::filesystem::path &config)
+        : OwnedVm{std::move(set), nullptr}, FallenBindingAdapter(vmFor(config), fallenKeyName, kFallenExpressions) {}
 };
 
 void testFallenBindingContract(const std::filesystem::path &tmp) {

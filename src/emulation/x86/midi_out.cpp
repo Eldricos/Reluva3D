@@ -262,7 +262,9 @@ struct MidiOut::State {
         d.synth->send(message, when);
     }
     static void sendExclusive(Cpu &cpu, MidiDevice &d, uint32_t address, uint32_t length, double when) {
-        const uint8_t *bytes = cpu.memory().data() + address;
+        if (!cpu.valid(address, length))
+            return;
+        const uint8_t *bytes = cpu.bytes() + address;
         d.synth->sendExclusive({bytes, bytes + length}, when);
     }
 
@@ -413,7 +415,7 @@ void MidiOut::State::provideStreams(Win32Process &p) {
         const uint32_t header = c.arg(1);
         if (!header || c.arg(2) < kStreamHeaderSize || !c.valid(header, kStreamHeaderSize) ||
             c.read32(header + kHeaderRecorded) > c.read32(header + kHeaderLength) ||
-            (c.read32(header + kHeaderRecorded) & 3))
+            (c.read32(header + kHeaderRecorded) & 3) || !c.valid(c.read32(header), c.read32(header + kHeaderRecorded)))
             return kInvalidParameter;
         const uint32_t flags = c.read32(header + kHeaderFlags);
         if (!(flags & kPrepared))

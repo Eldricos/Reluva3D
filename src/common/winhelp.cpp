@@ -182,9 +182,9 @@ struct Phrases {
             }
             return (value & mask) != 0;
         };
-        std::vector<uint32_t> offsets{0};
+        std::vector<uint64_t> offsets{0};
         for (uint32_t i = 0; i < entries && !r.bad; ++i) {
-            uint32_t n = 1;
+            uint64_t n = 1;
             while (bit() && !r.bad)
                 n += 1u << bits;
             for (int b = 0; b < std::max(bits, 1) && b < 5; ++b)
@@ -199,7 +199,7 @@ struct Phrases {
         if (offsets.back() > text.size())
             return Error::fail("|PhrImage is shorter than |PhrIndex says");
         for (uint32_t i = 0; i < entries; ++i)
-            list.emplace_back(text.begin() + offsets[i], text.begin() + offsets[i + 1]);
+            list.emplace_back(text.begin() + ptrdiff_t(offsets[i]), text.begin() + ptrdiff_t(offsets[i + 1]));
         return Error::success();
     }
 

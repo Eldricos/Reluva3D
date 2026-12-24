@@ -602,7 +602,7 @@ void Loader::clearCache(const std::string &clsid) {
 
 std::optional<std::vector<uint8_t>> Loader::bytesOf(const Description &d) const {
     if (d.valid & Description::kMemory) {
-        const uint8_t *from = _s->cpu.memory().data() + d.memory;
+        const uint8_t *from = _s->cpu.bytes() + d.memory;
         return std::vector<uint8_t>(from, from + d.memorySize);
     }
     if (d.valid & Description::kStream)

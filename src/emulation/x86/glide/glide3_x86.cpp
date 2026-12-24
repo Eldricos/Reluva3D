@@ -22,7 +22,7 @@ const uint8_t *Glide3Dll::vertex(uint32_t address) const {
     const uint32_t first = address + uint32_t(lo);
     if (!guest(first, uint32_t(hi - lo)))
         return nullptr;
-    return _cpu.memory().data() + address;
+    return _cpu.bytes() + address;
 }
 
 Glide3TexInfo Glide3Dll::texInfo(uint32_t address) const {
@@ -471,14 +471,14 @@ void Glide3Dll::addAll() {
         const int stride = int(c.arg(7));
         const int format = n(c, 3);
         const uint32_t bpp = format == kLfb565 || format == kLfb555 || format == kLfb1555 || format == kLfbZA16 ? 2 : 4;
-        const uint32_t bytes = format == kLfbRle16 ? 4u
-                               : height            ? uint32_t(std::abs(stride)) * (height - 1) + width * bpp
+        const uint64_t bytes = format == kLfbRle16 ? 4u
+                               : height            ? uint64_t(uint32_t(stride)) * (height - 1) + uint64_t(width) * bpp
                                                    : 0;
-        const uint8_t *p = guest(c.arg(8), std::min<uint32_t>(bytes, 64u << 20));
-        if (!p || stride < 0)
+        const uint8_t *p = stride < 0 ? nullptr : guest(c.arg(8), bytes);
+        if (!p)
             return 0u;
         return c2.lfbWriteRegion(n(c, 0), c.arg(1), c.arg(2), format, width, height, stride, p,
-                                 _cpu.memory().size() - c.arg(8), pipeline)
+                                 _cpu.memorySize() - c.arg(8), pipeline)
                    ? 1u
                    : 0u;
     });
@@ -486,11 +486,9 @@ void Glide3Dll::addAll() {
         const uint32_t width = c.arg(3);
         const uint32_t height = c.arg(4);
         const uint32_t stride = c.arg(5);
-        if (!height || !guest(c.arg(6), stride * (height - 1) + width * 2))
+        if (!height || !guest(c.arg(6), uint64_t(stride) * (height - 1) + uint64_t(width) * 2))
             return 0u;
-        return c2.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.memory().data() + c.arg(6))
-                   ? 1u
-                   : 0u;
+        return c2.lfbReadRegion(n(c, 0), c.arg(1), c.arg(2), width, height, stride, _cpu.pixels() + c.arg(6)) ? 1u : 0u;
     });
     add("grLfbWriteColorFormat", 4, [&c2](Cpu &c) {
         c2.lfbWriteColorFormat(int(c.arg(0)));

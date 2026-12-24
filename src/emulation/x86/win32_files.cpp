@@ -30,6 +30,7 @@ constexpr uint32_t kInvalidHandle = 0xffffffffu;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorPathNotFound = 3;
 constexpr uint32_t kErrorAccessDenied = 5;
+constexpr uint32_t kErrorNotEnoughMemory = 8;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorNoMoreFiles = 18;
 // FILETIME of 1970-01-01, in 100 ns units since 1601.
@@ -195,7 +196,10 @@ std::vector<std::string> parts(const std::string &full) {
 stdfs::path resolve(const stdfs::path &base, const std::vector<std::string> &names) {
     stdfs::path p = base;
     bool exists = true;
-    for (const std::string &n : names) {
+    for (std::string n : names) {
+        // A drive's letter inside a path would be a path of its own to
+        // Windows; no name has a colon there.
+        std::ranges::replace(n, ':', '_');
         if (exists) {
             std::error_code ec;
             stdfs::path found;
@@ -597,7 +601,7 @@ void Win32Process::addDriveStandIns() {
             return 0u;
         if (done)
             c.write32(done, 0);
-        const char *data = reinterpret_cast<const char *>(c.memory().data() + buffer);
+        const char *data = reinterpret_cast<const char *>(c.bytes() + buffer);
         if (handle == kStdHandles + 1 || handle == kStdHandles + 2) {
             if (output)
                 output(std::string(data, size));
@@ -1032,9 +1036,13 @@ void Win32Process::addDriveStandIns() {
                 }
                 m->file = f;
             }
-        } else {
-            m->data.resize(c.arg(4)); // memory only (a handle of -1)
         }
+        // No view of more than there's memory for can be had.
+        if (c.arg(4) > c.memorySize()) {
+            _lastError = kErrorNotEnoughMemory;
+            return 0u;
+        }
+        // (Memory only, for a handle of -1.)
         if (c.arg(4) > m->data.size()) {
             const size_t had = m->data.size();
             m->data.resize(c.arg(4));
@@ -1071,7 +1079,7 @@ void Win32Process::addDriveStandIns() {
     auto writeBack = [](Cpu &c, uint32_t at, const MappedView &v) {
         if (!v.write || !v.bytes)
             return;
-        std::memcpy(v.mapping->data.data() + v.offset, c.memory().data() + at, v.bytes);
+        std::memcpy(v.mapping->data.data() + v.offset, c.bytes() + at, v.bytes);
         std::FILE *file = v.mapping->file->file;
         const long was = std::ftell(file);
         std::fseek(file, long(v.offset), SEEK_SET);
@@ -1109,29 +1117,40 @@ void Win32Process::addDriveStandIns() {
 std::string Win32Process::fullPath(const std::string &path) const {
     std::string p = path;
     std::replace(p.begin(), p.end(), '/', '\\');
-    if (p.size() >= 2 && p[1] == ':')
-        return p;
-    if (!p.empty() && p[0] == '\\')
-        return _currentFolder.substr(0, 2) + p;
-    std::string full = _currentFolder;
-    if (!full.empty() && full.back() != '\\')
-        full += '\\';
-    // ".\" and "..\" as Windows resolves them.
+    std::string full;
+    size_t root; // what ".." doesn't go above: "C:" or "C:\"
+    if (p.size() >= 2 && p[1] == ':') {
+        root = p.size() > 2 && p[2] == '\\' ? 3 : 2;
+        full = p.substr(0, root);
+        p.erase(0, root);
+    } else if (!p.empty() && p[0] == '\\') {
+        full = _currentFolder.substr(0, 2) + "\\";
+        root = full.size();
+        p.erase(0, 1);
+    } else {
+        full = _currentFolder;
+        if (!full.empty() && full.back() != '\\')
+            full += '\\';
+        root = 3;
+    }
+    // ".\" and "..\" as Windows resolves them, whatever comes before: where
+    // the program's files may be (mapPath) is told by how its path starts.
     while (!p.empty()) {
         const size_t slash = p.find('\\');
         const std::string part = p.substr(0, slash);
         p = slash == std::string::npos ? std::string() : p.substr(slash + 1);
-        if (part == ".")
+        if (part == "." || (part.empty() && full.ends_with('\\')))
             continue;
         if (part == "..") {
-            if (full.size() > 3) {
-                full.pop_back();
-                full.erase(full.rfind('\\') + 1);
+            if (full.size() > root) {
+                if (full.back() == '\\')
+                    full.pop_back();
+                full.erase(std::max(full.rfind('\\') + 1, root));
             }
             continue;
         }
         full += part;
-        if (slash != std::string::npos || p.size())
+        if (slash != std::string::npos)
             full += '\\';
     }
     return full;
@@ -1141,6 +1160,12 @@ void Win32Process::setCurrentFolder(const std::string &folder) {
     _currentFolder = fullPath(folder);
     if (_currentFolder.empty() || _currentFolder.back() != '\\')
         _currentFolder += '\\';
+}
+
+Win32Process::~Win32Process() {
+    for (const auto &[handle, f] : _files) // those the program left open
+        if (f.file)
+            std::fclose(f.file);
 }
 
 uint32_t Win32Process::openFile(const std::string &windowsPath, const char *mode) {
@@ -1381,7 +1406,7 @@ void Win32Process::addFileStandIns() {
         OpenFile *f = file(c.arg(0));
         if (!f || !c.valid(c.arg(1), c.arg(2)))
             return 0xffffffffu;
-        return uint32_t(std::fwrite(c.memory().data() + c.arg(1), 1, c.arg(2), f->file));
+        return uint32_t(std::fwrite(c.bytes() + c.arg(1), 1, c.arg(2), f->file));
     });
     // _llseek(file, offset, from: 0 the start, 1 here, 2 the end): where it
     // is then.

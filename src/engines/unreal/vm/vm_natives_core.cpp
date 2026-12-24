@@ -99,7 +99,8 @@ void registerCoreNatives(Vm &vm) {
     reg("Divide_IntInt", [=](NativeCall &c) {
         if (c.i(1) == 0)
             c.vm.reportError("an integer divided by zero" + c.vm.where());
-        c.result = I(c.i(1) ? c.i(0) / c.i(1) : 0);
+        // (In 64 bits: the least int divided by -1 is past the largest.)
+        c.result = I(c.i(1) ? int32_t(int64_t(c.i(0)) / c.i(1)) : 0);
     });
     reg("Add_IntInt", [=](NativeCall &c) { c.result = I(c.i(0) + c.i(1)); });
     reg("Subtract_IntInt", [=](NativeCall &c) { c.result = I(c.i(0) - c.i(1)); });

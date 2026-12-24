@@ -13,6 +13,7 @@
 #include "engines/idtech3/eliteforce/game_host.h"
 #include "engines/idtech3/eliteforce/net_client.h"
 #include "engines/idtech3/eliteforce/net_server.h"
+#include "engines/idtech3/eliteforce/server_commands.h"
 #include "engines/idtech3/eliteforce/ui_host.h"
 #include "engines/idtech3/render/light_grid.h"
 #include "engines/idtech3/audio/sound_system.h"
@@ -92,7 +93,7 @@ private:
     // configstrings as last sent, and the commands (configstring changes
     // and the game's), by sequence from 1.
     std::map<int32_t, std::string> _localConfigstrings;
-    std::vector<std::string> _localCommands;
+    eliteforce::ServerCommands _localCommands;
     size_t _localCommandsSeen = 0; // of the game's serverCommands()
     int _localRestartsSeen = 0;    // of the game's map_restarts
     // Loading the level the game asked for (false: this frame is over).
@@ -100,7 +101,8 @@ private:
     void consoleCommand(const std::string &text);
     void setFromConsole(const std::string &name, const std::string &value);
     void runClientGameCommands();
-    int _execDepth = 0;
+    static constexpr int kMostNested = 8;
+    int _nested = 0; // config files and settings being run by one another
     // The game's menus over the match (the original's in-game menu): Esc
     // opens them; they close themselves.
     void openMenu();

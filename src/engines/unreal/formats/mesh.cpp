@@ -607,6 +607,7 @@ std::array<float, 4> slerp(std::array<float, 4> a, std::array<float, 4> b, float
 // match the animations' frame counts exactly (BajFanatic's 4 its 50
 // frames, GrigSentryDrone's 30 its 1626).
 struct BonePoser {
+    static constexpr float kMostFrames = 1 << 20; // more is a damaged key's time
     const BoneReader &r;
     const std::vector<BoneRecord> &bones;
     // A clip's length in frames: its last key's time.
@@ -621,7 +622,7 @@ struct BonePoser {
             if (k.nRotations)
                 last = std::max(last, r.f32(k.rotations + 10 * size_t(k.nRotations - 1)));
         }
-        return std::max(1, int(std::lround(last * 30)));
+        return last > 0 ? std::max(1, int(std::lround(std::min(last * 30, kMostFrames)))) : 1;
     }
     // Bone b's placement in its parent at time t of clip c.
     Mat43 local(const BoneRecord &b, size_t c, float t) const { return localWith(b, r, b, c, t, false); }
@@ -883,7 +884,7 @@ int framesFromClips(const std::vector<uint8_t> &data, size_t base, size_t from, 
     int filled = 0;
     std::vector<Vec3f> pose(frame);
     for (const MeshAnimSeq &a : mesh.anims) {
-        if (a.startFrame < 0 || a.numFrames <= 0 || a.startFrame + a.numFrames > mesh.animFrames)
+        if (a.startFrame < 0 || a.numFrames <= 0 || int64_t(a.startFrame) + a.numFrames > mesh.animFrames)
             continue;
         size_t c = 0;
         while (c < clips.size() && fs::toLower(clips[c].name) != fs::toLower(a.name))
@@ -1260,11 +1261,11 @@ Error readMesh(const Package &package, int index, Mesh &out) {
     // Fallen's JadziaDax has a test one like that), not the whole mesh.
     // The Fallen's characters list many of those: another mesh's.
     for (const MeshAnimSeq &a : out.anims)
-        if (a.startFrame < 0 || a.numFrames < 0 || a.startFrame + a.numFrames > out.animFrames)
+        if (a.startFrame < 0 || a.numFrames < 0 || int64_t(a.startFrame) + a.numFrames > out.animFrames)
             out.otherAnims.push_back(a);
     const size_t anims = out.anims.size();
     std::erase_if(out.anims, [&](const MeshAnimSeq &a) {
-        return a.startFrame < 0 || a.numFrames < 0 || a.startFrame + a.numFrames > out.animFrames;
+        return a.startFrame < 0 || a.numFrames < 0 || int64_t(a.startFrame) + a.numFrames > out.animFrames;
     });
     out.droppedAnims = int(anims - out.anims.size());
     if (out.importBlock)

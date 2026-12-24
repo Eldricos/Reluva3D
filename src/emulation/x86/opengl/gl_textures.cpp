@@ -270,7 +270,8 @@ void Context::setSubImage(std::span<const uint32_t> w) {
     TextureImage *image = imageFor(w[0], int(w[1]));
     if (!image)
         return;
-    if (x < 0 || y < 0 || width < 0 || height < 0 || x + width > image->width || y + height > image->height)
+    if (x < 0 || y < 0 || width < 0 || height < 0 || x > image->width || width > image->width - x ||
+        y > image->height || height > image->height - y)
         return error(kInvalidValue);
     if (!pixelLayout(w[6], w[7], width).components)
         return error(kInvalidEnum);

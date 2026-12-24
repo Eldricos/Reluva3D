@@ -280,6 +280,23 @@ Error parseTrack(const std::vector<uint8_t> &data, Track &out) {
             for (const Track::Polygon &p : list)
                 if (p.texture >= out.textures.size())
                     return bad("a polygon uses a texture past the table");
+    // An object's is given the first instead: it's little of the track.
+    const auto within = [&](std::vector<Track::Polygon> &list) {
+        for (Track::Polygon &p : list)
+            if (p.texture >= out.textures.size())
+                p.texture = 0;
+        return list.empty() || !out.textures.empty();
+    };
+    bool any = true;
+    for (Track::Block &b : out.blocks)
+        for (auto &layer : b.objectLayers)
+            for (Track::BlockObject &o : layer)
+                any = within(o.polygons) && any;
+    for (auto &group : out.extraObjects)
+        for (Track::ExtraObject &o : group)
+            any = within(o.polygons) && any;
+    if (!any)
+        return bad("an object's polygons have no textures");
     return Error::success();
 }
 

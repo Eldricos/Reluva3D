@@ -89,8 +89,14 @@ public:
     Error readAll(const IsoFile &file, std::vector<uint8_t> &out, uint64_t limit = 1u << 20) const;
 
 private:
+    // How a disc's folders are being read: those the one read is in, and
+    // the bytes of all of them so far.
+    struct Walk {
+        std::set<uint32_t> ancestors;
+        uint64_t bytes = 0;
+    };
     Error readFolder(IsoTrackReader &reader, uint32_t sector, uint32_t size, const std::string &prefix, int depth,
-                     std::set<uint32_t> &ancestors);
+                     Walk &walk);
 
     IsoTrack _track;
     std::string _volume;

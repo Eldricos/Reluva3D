@@ -399,7 +399,7 @@ static void testNetworkPlay(const std::filesystem::path &tmp, bool systemSockets
     }
     // The game's announcement reached it.
     bool announced = false;
-    for (const std::string &c : client.serverCommands())
+    for (const std::string &c : client.serverCommands().texts())
         announced = announced || c.find("entered the game") != std::string::npos;
     CHECK(announced);
     // Snapshots while loading are flagged not active; in the game, not.
@@ -432,7 +432,7 @@ static void testNetworkPlay(const std::filesystem::path &tmp, bool systemSockets
         got.clear();
         play(10);
         bool restartSent = false;
-        for (const std::string &c : client.serverCommands())
+        for (const std::string &c : client.serverCommands().texts())
             restartSent = restartSent || c == "map_restart";
         CHECK(restartSent && client.state() == ef::NetClient::State::kActive && !got.empty() &&
               (got.back().snapFlags & 4) != flagBefore);
@@ -777,9 +777,31 @@ static void testServerBrowser() {
     CHECK(ServerBrowser::infoFromResponse(q3) == "\\hostname\\Q3");
 }
 
+// The numbers are the server's to give: any must be safe.
+static void testServerCommands() {
+    using eliteforce::ServerCommands;
+    ServerCommands commands(100);
+    CHECK(commands.last() == 100 && !commands.find(100) && !commands.find(101) && !commands.find(-1));
+    CHECK(commands.add(101, "a") && commands.add(103, "c"));
+    CHECK(commands.find(101) && *commands.find(101) == "a" && commands.find(102)->empty() &&
+          *commands.find(103) == "c" && !commands.find(104) && !commands.find(100));
+    CHECK(!commands.add(103, "x") && !commands.add(-5, "x") && !commands.add(INT32_MIN, "x"));
+    CHECK(!commands.add(INT32_MAX, "x") && !commands.add(103 + ServerCommands::kKept + 1, "x"));
+    CHECK(commands.last() == 103 && !commands.find(INT32_MIN) && !commands.find(INT32_MAX));
+    for (int i = 0; i < 3 * ServerCommands::kKept; ++i)
+        commands.push(std::to_string(i));
+    CHECK(commands.last() == 103 + 3 * ServerCommands::kKept &&
+          commands.texts().size() == size_t(ServerCommands::kKept) && !commands.find(103) &&
+          *commands.find(commands.last()) == std::to_string(3 * ServerCommands::kKept - 1) &&
+          commands.find(commands.last() - ServerCommands::kKept + 1) &&
+          !commands.find(commands.last() - ServerCommands::kKept));
+    CHECK(ServerCommands(-7).last() == 0);
+}
+
 static const reluva::test::Suite
     kSuite("idtech3.unit.network",
            {
+               {"server commands", [](const std::filesystem::path &) { testServerCommands(); }},
                {"messages", [](const std::filesystem::path &) { testNetMessages(); }},
                {"deltas", [](const std::filesystem::path &) { testNetDeltas(); }},
                {"pure check", [](const std::filesystem::path &tmp) { testPureCheck(tmp / "pure"); }},

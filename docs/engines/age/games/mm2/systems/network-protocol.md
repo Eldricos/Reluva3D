@@ -23,7 +23,7 @@ message goes sealed inside a Sealed datagram ([Encryption](#encryption)).
 | Challenge | host | 16 bytes, and the host's public key, for a session with a password |
 | Welcome / Refuse | host | the player's id, the host's public key and, with a password, the host's proof / why (version, full, password) |
 | Status | player, 4 a second | round, name, car, paint, team, flags (ready, loaded, team chosen), ping, its time, a chat line and its number |
-| Lobby | host, 4 a second to each | phase, round, seed, session name, settings, the player's id, every player (with the address the host reaches it at, whether it's been called a cheater, and its public key), the last 8 chat lines, the player's chat taken, the player's time back and how long the host held it |
+| Lobby | host, 4 a second to each | phase, round, seed, session name, settings, the player's id, every player (with the address the host reaches it at, whether it's been called a cheater, and its public key), the last 8 chat lines (the newest of them, where all would make it longer than a meeting server passes on, 1400 bytes), the player's chat taken, the player's time back and how long the host held it |
 | Car | player, 20 a second | its race clock, position, velocity, rotation (4 x int16), front wheels' angle, wheels' compression (cm), lamps (head, brake, reverse, siren), next checkpoint, finish time, engine revs, throttle, damage, how many dents and the last four (in 5 cm steps), times put back |
 | Cars | host, 20 a second to each | every other car's newest state |
 | Game | host, 10 a second | the race clock, over, the game's state (Cops & Robbers' gold, as `GoldGame::encode` writes it; in a race each player's next checkpoint and finish as the host counts them) |
@@ -61,7 +61,8 @@ challenge: 16 bytes the host hasn't used before (MD5 of a secret of its
 own, a count and the time), with the host's public key. The player
 answers with HMAC-MD5 (RFC 2104, keyed by the password) of the
 challenge, its net name, its own public key and the host's, and the
-host checks it with its own copy. Each challenge is good for one answer.
+host checks it with its own copy. Each challenge is good for one answer,
+within 30 seconds.
 A wrong answer is refused as the game's "Incorrect password"
 (`badp_dlg`).
 
@@ -192,7 +193,9 @@ its own (`common/portmap.cpp`):
    Device's WANIPConnection service (both published by the UPnP Forum):
    - An SSDP search to 239.255.255.250:1900 for an
      `InternetGatewayDevice:1` (else a `WANIPConnection:1`). The router's
-     answer gives its description's address.
+     answer gives its description's address. Anything on the network can
+     answer, so only a page of the machine that did is read, and only a
+     control address on it used; at most eight are asked.
    - The description (over HTTP) names the WAN connection's service type
      and control address.
    - The SOAP action `AddPortMapping`: UDP 28520 to this machine's

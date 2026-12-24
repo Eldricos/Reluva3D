@@ -144,7 +144,7 @@ Error BinkDll::frame(std::vector<uint8_t> &bgra, bool alpha) {
     const uint32_t flags = (alpha ? 5u : 3u) | 0x80000000u;
     if (Error e = _cpu->call(copy, {_bink, _buffer, uint32_t(_width) * 4, uint32_t(_height), 0, 0, flags}, ignored))
         return e;
-    bgra.assign(_cpu->memory().data() + _buffer, _cpu->memory().data() + _buffer + size_t(_width) * _height * 4);
+    bgra.assign(_cpu->bytes() + _buffer, _cpu->bytes() + _buffer + size_t(_width) * _height * 4);
     return _cpu->call(next, {_bink}, ignored);
 }
 
@@ -158,7 +158,7 @@ Error BinkDll::frameYuy2(std::vector<uint8_t> &yuy2) {
             _cpu->call(_module->exportAddress("_BinkCopyToBuffer@28"),
                        {_bink, _buffer, uint32_t(_width) * 2, uint32_t(_height), 0, 0, 13u | 0x80000000u}, ignored))
         return e;
-    yuy2.assign(_cpu->memory().data() + _buffer, _cpu->memory().data() + _buffer + size_t(_width) * _height * 2);
+    yuy2.assign(_cpu->bytes() + _buffer, _cpu->bytes() + _buffer + size_t(_width) * _height * 2);
     return _cpu->call(_module->exportAddress("_BinkNextFrame@4"), {_bink}, ignored);
 }
 

@@ -382,7 +382,7 @@ std::vector<uint8_t> DirectMusic::State::readStream(uint32_t stream) const {
         const uint32_t got = std::min(cpu.read32(memory + kPiece), piece);
         if (result >= 0x80000000u || !got)
             break;
-        out.insert(out.end(), cpu.memory().data() + memory, cpu.memory().data() + memory + got);
+        out.insert(out.end(), cpu.bytes() + memory, cpu.bytes() + memory + got);
         if (out.size() == 8 && wanted == 8) {
             wanted = SIZE_MAX;
             if (!std::memcmp(out.data(), "RIFF", 4)) {

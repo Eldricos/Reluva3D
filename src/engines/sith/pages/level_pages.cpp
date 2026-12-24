@@ -152,7 +152,7 @@ public:
         for (const Level::Sector &sector : _level.sectors) {
             for (int s = sector.firstSurface; s < sector.firstSurface + sector.surfaceCount; ++s) {
                 const Level::Surface &surf = _level.surfaces[size_t(s)];
-                if (surf.geometryMode == 0 || surf.material < 0)
+                if (surf.geometryMode == 0 || surf.material < 0 || surf.vertices.empty())
                     continue;
                 const bool isMarked = mark.mask && (mark.of == Mark::kSector ? (sector.flags & mark.mask)
                                                     : mark.of == Mark::kFace ? (surf.faceFlags & mark.mask)

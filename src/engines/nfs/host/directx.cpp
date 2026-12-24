@@ -154,7 +154,7 @@ void GameHost::present(const DdSurface &s) {
     if (auto it = _palettes.find(s.palette); it != _palettes.end())
         palette = &it->second;
     for (int y = 0; y < s.height; ++y) {
-        const uint8_t *src = _cpu->memory().data() + s.memory + size_t(y) * size_t(s.pitch);
+        const uint8_t *src = _cpu->bytes() + s.memory + size_t(y) * size_t(s.pitch);
         uint8_t *dst = _frame.row(y);
         for (int x = 0; x < s.width; ++x, dst += 4) {
             if (s.bits == 16) {
@@ -260,7 +260,7 @@ void GameHost::addDirectX() {
             const int bpp = dst.bits / 8;
             if (src.bits != dst.bits || dr <= dl || db <= dt || sr <= sl || sb <= st)
                 return;
-            uint8_t *mem = _cpu->memory().data();
+            uint8_t *mem = _cpu->pixels();
             for (int y = std::max(dt, 0); y < std::min(db, dst.height); ++y) {
                 const int sy = st + (y - dt) * (sb - st) / (db - dt);
                 if (sy < 0 || sy >= src.height)
@@ -280,7 +280,7 @@ void GameHost::addDirectX() {
         };
         auto fill = [this](const DdSurface &dst, int l, int t, int r, int b, uint32_t colour) {
             const int bpp = dst.bits / 8;
-            uint8_t *mem = _cpu->memory().data();
+            uint8_t *mem = _cpu->pixels();
             for (int y = std::max(t, 0); y < std::min(b, dst.height); ++y)
                 for (int x = std::max(l, 0); x < std::min(r, dst.width); ++x)
                     std::memcpy(mem + dst.memory + size_t(y) * size_t(dst.pitch) + size_t(x * bpp), &colour,

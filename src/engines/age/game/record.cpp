@@ -361,6 +361,9 @@ Error DriverRoster::load(const std::filesystem::path &folder) {
         const size_t b = a == std::string::npos ? a : line.find('\t', a + 1);
         if (b == std::string::npos || line[0] == '#')
             continue;
+        // Written and deleted by this name: only ever one in the folder.
+        if (line.find_first_of("/\\:") < a || line[0] == '.')
+            continue;
         _drivers.push_back({line.substr(b + 1), line.substr(a + 1, b - a - 1) == "p", line.substr(0, a)});
     }
     if (_drivers.empty())

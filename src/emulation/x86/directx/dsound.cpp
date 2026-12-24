@@ -1297,7 +1297,7 @@ void DirectSound::State::read(int16_t *out, int frames, int rate) {
         return;
     mix.assign(size_t(frames) * 2, 0);
     const uint64_t at = now();
-    const uint8_t *bytes = cpu.memory().data();
+    const uint8_t *bytes = cpu.bytes();
     const double master = decibels(masterVolume);
     if (environment)
         reflecting.assign(size_t(frames), 0);
@@ -1429,13 +1429,6 @@ DirectSound::DirectSound(Win32Process &process, std::shared_ptr<SoundLines> line
         s->com->define(*f);
     for (ComInterface &f : s->a3d)
         s->com->define(f);
-    // Called for each sound, many times a frame, writing no memory but
-    // through Cpu::write32: the instruction cache needn't check its code
-    // after each (Cpu::setWritesTracked).
-    for (const char *m : {"SetPosition", "SetVelocity", "SetMinDistance", "SetMaxDistance", "SetMode"})
-        process.cpu().setWritesTracked(s->buffer3d.name + "::" + m);
-    for (const char *m : {"SetVolume", "SetPan", "SetFrequency", "GetStatus", "GetCurrentPosition"})
-        process.cpu().setWritesTracked(s->buffer.name + "::" + m);
     const char *dll = "DSOUND.dll";
     // DirectSoundCreate(guid, out, outer): the one card.
     const auto create = [s](Cpu &c) {
@@ -1512,9 +1505,6 @@ void DirectSound::provideVersion8() {
     for (ComInterface *f : {&s->directSound8, &s->buffer8})
         s->com->define(*f);
     s->version8 = true;
-    // As the older buffer's.
-    for (const char *m : {"SetVolume", "SetPan", "SetFrequency", "GetStatus", "GetCurrentPosition"})
-        process.cpu().setWritesTracked(s->buffer8.name + "::" + m);
     // By name and by number: the SDK's DSOUND.lib imports each by number.
     const auto provide = [&process](const char *name, int number, int args, const std::function<uint32_t(Cpu &)> &fn) {
         process.provideStdcall("DSOUND.dll", name, args, fn);

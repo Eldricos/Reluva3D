@@ -18,6 +18,7 @@ constexpr uint8_t kControl = 0xb0;
 constexpr uint8_t kSustain = 64;
 constexpr uint8_t kResetControllers = 121;
 constexpr uint8_t kAllNotesOff = 123;
+constexpr double kShortestLoop = 0.001; // seconds
 
 } // namespace
 
@@ -38,8 +39,8 @@ void MidiSequencer::advance(double seconds) {
             return;
         }
         left -= _file->seconds - _position;
-        // Nothing between the loop's ends would never let time pass.
-        if (!_loop || _loopStart >= _file->seconds) {
+        // Next to nothing between the loop's ends would hardly let time pass.
+        if (!_loop || _file->seconds - _loopStart < kShortestLoop) {
             _position = _file->seconds;
             _finished = true;
             releaseNotes();

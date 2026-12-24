@@ -217,7 +217,7 @@ void OpenGl::State::provideExtensions() {
         const size_t at = w.size();
         w.push_back(size);
         w.resize(at + 1 + (size + 3) / 4);
-        std::memcpy(&w[at + 1], c.memory().data() + from, size);
+        std::memcpy(&w[at + 1], c.bytes() + from, size);
         return true;
     };
     add(
