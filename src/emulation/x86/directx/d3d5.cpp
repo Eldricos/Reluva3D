@@ -311,6 +311,13 @@ public:
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     void execute(Cpu &c, ExecuteBuffer &b);
     void renderState(uint32_t state, uint32_t value);
+    // Sets the first texture stage from the texture and D3DTBLEND now in
+    // force, as the DirectX 6 documentation maps them: DECAL and COPY the
+    // texture; MODULATE its colour times the vertex's, the alpha the
+    // texture's if it has one; DECALALPHA the texture over the vertex's
+    // colour by its alpha; MODULATEALPHA both modulated; ADD the colours
+    // added. With no texture, the vertex's colour alone, whatever the blend.
+    void blendTexture() const;
     // Draws `count` primitives of `type` (1 points, 2 lines, 4 triangles)
     // whose vertex indices are `per` WORDs each, `stride` bytes apart.
     void drawIndexed(Cpu &c, uint32_t type, uint32_t at, uint32_t count, uint32_t stride, uint32_t per);
@@ -409,58 +416,50 @@ void LegacyDevice::renderState(uint32_t state, uint32_t value) {
         stage[kTssMinFilter] = value == 1 || value == 3 || value == 4 ? 1 : 2;
         stage[kTssMipFilter] = value <= 2 ? 1 : value == 3 || value == 5 ? 2 : 3;
         break;
-    case kRsTextureMapBlend: {
-        // As the DirectX 6 documentation maps the legacy blends to stages:
-        // DECAL and COPY the texture; MODULATE its colour times the
-        // vertex's, the alpha the texture's if it has one; DECALALPHA the
-        // texture over the vertex's colour by its alpha; MODULATEALPHA
-        // both modulated; ADD the colours added.
-        const bool textureAlpha = d.textures[0] && (d.textures[0]->d.format.flags & kPfAlphaPixels);
-        stage[kTssColorArg1] = 2; // the texture
-        stage[kTssColorArg2] = 0; // the vertex's colour
-        stage[kTssAlphaArg1] = 2;
-        stage[kTssAlphaArg2] = 0;
-        switch (value) {
-        case 1: // DECAL
-        case 7: // COPY
-            stage[kTssColorOp] = 2;
-            stage[kTssAlphaOp] = 2;
-            break;
-        case 3:                      // DECALALPHA
-            stage[kTssColorOp] = 13; // BLENDTEXTUREALPHA
-            stage[kTssAlphaOp] = 3;
-            break;
-        case 4: // MODULATEALPHA
-            stage[kTssColorOp] = 4;
-            stage[kTssAlphaOp] = 4;
-            break;
-        case 8: // ADD
-            stage[kTssColorOp] = 7;
-            stage[kTssAlphaOp] = 3;
-            break;
-        default: // MODULATE
-            stage[kTssColorOp] = 4;
-            stage[kTssAlphaOp] = textureAlpha ? 2 : 3;
-            break;
-        }
-        break;
-    }
     default:
         if (state < d.renderStates.size())
             d.renderStates[state] = value;
         break;
     }
-    // No texture: the vertex's colour alone.
-    if (state == kRsTextureHandle && !d.textures[0]) {
-        stage[kTssColorOp] = 3; // SELECTARG2: the diffuse colour
+    if (state == kRsTextureHandle || state == kRsTextureMapBlend)
+        blendTexture();
+}
+
+void LegacyDevice::blendTexture() const {
+    Device &d = *device;
+    auto &stage = d.stageStates[0];
+    stage[kTssColorArg1] = 2; // the texture
+    stage[kTssColorArg2] = 0; // the vertex's colour
+    stage[kTssAlphaArg1] = 2;
+    stage[kTssAlphaArg2] = 0;
+    if (!d.textures[0]) {
+        stage[kTssColorOp] = 3; // SELECTARG2
         stage[kTssAlphaOp] = 3;
-    } else if (state == kRsTextureHandle && stage[kTssColorOp] == 3 && stage[kTssColorArg2] == 0 &&
-               d.renderStates[kRsTextureMapBlend] == 0) {
-        stage[kTssColorOp] = 4;
-        stage[kTssAlphaOp] = 2;
+        return;
     }
-    if (state == kRsTextureMapBlend)
-        d.renderStates[kRsTextureMapBlend] = value;
+    switch (d.renderStates[kRsTextureMapBlend]) {
+    case 1: // DECAL
+    case 7: // COPY
+        stage[kTssColorOp] = 2;
+        stage[kTssAlphaOp] = 2;
+        break;
+    case 3:                      // DECALALPHA
+        stage[kTssColorOp] = 13; // BLENDTEXTUREALPHA
+        stage[kTssAlphaOp] = 3;
+        break;
+    case 4: // MODULATEALPHA
+        stage[kTssColorOp] = 4;
+        stage[kTssAlphaOp] = 4;
+        break;
+    case 8: // ADD
+        stage[kTssColorOp] = 7;
+        stage[kTssAlphaOp] = 3;
+        break;
+    default: // MODULATE, and where none was set
+        stage[kTssColorOp] = 4;
+        stage[kTssAlphaOp] = (d.textures[0]->d.format.flags & kPfAlphaPixels) ? 2 : 3;
+        break;
+    }
 }
 
 void LegacyDevice::drawIndexed(Cpu &c, uint32_t type, uint32_t at, uint32_t count, uint32_t stride, uint32_t per) {
