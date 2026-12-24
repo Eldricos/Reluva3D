@@ -1018,7 +1018,27 @@ fields, and there was no saved game of the program's to check one on.
   From the start it keeps the program's three mining stations, but
   loses the turrets at (1015, 5174) and (1228, 5177) by 478 to the
   second wave out of the wormhole, as above, and has 4 turrets at 965
-  against 13 *(confirmed)*. With the friend's hunt alone, three of
+  against 13 *(confirmed)*. In both games the wave's west four go at
+  the turrets by the far mouth. By 434 the program's has the one at
+  (927, 5396) dead and (1015, 5174) at 382 shields, and its battleship
+  goes on for (1415, 4501), firing as it passes. By 478 the battleship
+  and a cruiser follow `bcruise218`, a cruiser new from the yard, on
+  its way to (1400, 4600), the player's yard's cell *(confirmed)*.
+  Reluva's computer lets the wave go at about 407 and sends the four at
+  (1000, 5800), the player's freighter's cell: a goal new after their
+  release, as a squad held when a goal appears takes only goals bare
+  after ([computer player](computer-player.md)). Its cruiser is lost at
+  418. The three left are short of `finale2_borgo.aip`'s
+  `min_attack_force` of 4, so that goal is let go and each is sent
+  exploring alone, given another goal at almost every walk. Standing by
+  the far mouth, they hunt the turrets till those are dead
+  *(confirmed)*. How the program's come to bid for the yard's cell
+  isn't read *(guessed: a goal they're sent to is found done, making
+  them one squad paired with every goal)*. The program's saves, 44.3
+  seconds apart, fall at nearly the same point of each freighter's
+  round, which lasts about as long. Saved each 8.5 seconds from 279,
+  its west freighter docks at 296, 347 and 390 *(confirmed)*. With
+  the friend's hunt alone, three of
   the other 19 missions' reruns part from the run before: Call to
   Power from 570, the player with one ship more at the end; Unholy
   Alliances from 90, still lost by 534, with six player units left
