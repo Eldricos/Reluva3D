@@ -1111,27 +1111,6 @@ void Win32Process::addStandIns() {
             c.write16(c.arg(3) + 2 * uint32_t(i), ctype(c.read16(c.arg(1) + 2 * uint32_t(i))));
         return 1u;
     });
-    stdcall(k, "CompareStringA", 6, [](Cpu &c) {
-        const auto read = [&c](uint32_t address, uint32_t count) -> std::optional<std::string> {
-            if (int32_t(count) == -1)
-                return c.valid(address, 1) ? std::optional(c.string(address)) : std::nullopt;
-            if (int32_t(count) <= 0 || !c.valid(address, count))
-                return std::nullopt;
-            return std::string(reinterpret_cast<const char *>(c.memory().data() + address), count);
-        };
-        auto first = read(c.arg(2), c.arg(3));
-        auto second = read(c.arg(4), c.arg(5));
-        if (!first || !second)
-            return 0u;
-        if (c.arg(1) & 1) {
-            for (std::string *value : {&*first, &*second})
-                for (char &ch : *value)
-                    if (ch >= 'A' && ch <= 'Z')
-                        ch = char(ch - 'A' + 'a');
-        }
-        const int order = first->compare(*second);
-        return order < 0 ? 1u : (order > 0 ? 3u : 2u);
-    });
     // LCMapString(locale, flags, source, length, out, outLength): case only.
     auto mapCase = [](uint32_t flags, uint32_t ch) -> uint32_t {
         if (ch > 0x7f)
