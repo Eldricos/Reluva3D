@@ -22,6 +22,7 @@
 #include <cstdio>
 #include <deque>
 #include <fstream>
+#include <map>
 #include <memory>
 #include <optional>
 #include <span>
@@ -262,6 +263,12 @@ public:
         _events.push_back({.type = EventType::kKeyUp, .key = key, .mods = mods});
     }
 
+    void hold(uint32_t modifier, uint32_t key) {
+        _events.push_back({.type = EventType::kKeyDown, .key = modifier});
+        press(key);
+        _events.push_back({.type = EventType::kKeyUp, .key = modifier});
+    }
+
     void enterText(const char *name) {
         Event event{.type = EventType::kTextInput};
         std::snprintf(event.text, sizeof(event.text), "%s", name);
@@ -418,6 +425,34 @@ bool run(RetailTestSystem &system, yahtzee::HostOptions options, const std::file
         writeFile(failure, image::encodePng({frame.w, frame.h, frame.pixels}));
     return false;
 }
+
+// What the match's facts were when achievements were last judged.
+class LastFacts {
+public:
+    void follow(yahtzee::HostOptions &options) {
+        options.progressed = [this](const yahtzee::Progress &progress) {
+            const auto before = get("match.total");
+            for (const std::string &name : yahtzee::Progress::facts())
+                _facts[name] = progress.fact(name);
+            _undone = before && get("match.total") < before;
+        };
+    }
+    bool is(const std::string &name, std::optional<int64_t> value) const {
+        const auto fact = _facts.find(name);
+        return fact != _facts.end() && fact->second == value;
+    }
+    std::optional<int64_t> get(const std::string &name) const {
+        const auto fact = _facts.find(name);
+        return fact == _facts.end() ? std::nullopt : fact->second;
+    }
+
+    // Whether the total was lower the last time than the time before.
+    bool undone() const { return _undone; }
+
+private:
+    std::map<std::string, std::optional<int64_t>> _facts;
+    bool _undone = false;
+};
 
 struct ChanceTurn {
     std::string empty;
@@ -753,10 +788,12 @@ void exitTrace(RetailTestSystem &system, std::ostream &trace) {
                 1ms});
 }
 
-bool checkSoloMatch(const yahtzee::HostOptions &options, const std::filesystem::path &work, const Table &table,
+bool checkSoloMatch(yahtzee::HostOptions options, const std::filesystem::path &work, const Table &table,
                     std::span<const int> rows, std::span<const int> columns, int faces, std::ostream *trace = nullptr) {
     RetailTestSystem system(trace ? 90s : 20s);
     const auto *player = retailPlayer(options.language, 0);
+    LastFacts facts;
+    facts.follow(options);
     Surface beforeRoll;
     int expected = 0;
     std::optional<int> observed;
@@ -872,6 +909,10 @@ bool checkSoloMatch(const yahtzee::HostOptions &options, const std::filesystem::
                          observed ? std::to_string(*observed).c_str() : "no number");
         if (!beforeRoll.pixels.empty())
             writeFile(work / "before-roll.png", image::encodePng({beforeRoll.w, beforeRoll.h, beforeRoll.pixels}));
+        return false;
+    }
+    if (!facts.is("match.over", 1) || !facts.is("match.won", 0) || !facts.is("match.total", finalScore)) {
+        std::fprintf(stderr, "The match's facts don't have its score, %d\n", finalScore);
         return false;
     }
     std::printf("%s: verified scoring through %zu turns and saved the displayed high score\n",
@@ -995,10 +1036,12 @@ void playBattleRound(RetailTestSystem &system, const Table &table, size_t round,
         {label + " score green dice", [](const Surface &) { return true; }, [&, cell] { system.click(cell); }, 850ms});
 }
 
-bool checkBattleMatch(const yahtzee::HostOptions &options, const std::filesystem::path &work, const Table &table) {
+bool checkBattleMatch(yahtzee::HostOptions options, const std::filesystem::path &work, const Table &table) {
     constexpr std::array kRows{405, 69, 93, 116, 138, 164, 186, 262, 287, 310, 333, 356, 381};
     RetailTestSystem system;
     std::array<int, 2> scores{};
+    LastFacts facts;
+    facts.follow(options);
     openTable(system, table);
     for (size_t round = 0; round < kRows.size(); ++round)
         playBattleRound(system, table, round, {600, kRows[round]}, options.language);
@@ -1036,6 +1079,10 @@ bool checkBattleMatch(const yahtzee::HostOptions &options, const std::filesystem
                 1ms});
     if (!run(system, options, work / "failure.png"))
         return false;
+    if (!facts.is("match.over", std::nullopt)) {
+        std::fputs("A match between two people has facts\n", stderr);
+        return false;
+    }
     std::puts(
         "Battle: verified alternating leads and green/red scoring order through 13 rounds and saved both displayed scores");
     return true;
@@ -1199,8 +1246,10 @@ bool checkVariantSave(const yahtzee::HostOptions &options, const std::filesystem
     return true;
 }
 
-bool checkComputer(const yahtzee::HostOptions &options, const std::filesystem::path &work) {
+bool checkComputer(yahtzee::HostOptions options, const std::filesystem::path &work) {
     RetailTestSystem system(40s);
+    LastFacts facts;
+    facts.follow(options);
     constexpr Point kCell{596, 407};
     Surface beforeRoll;
     openTable(system, kClassic, Opponent::kComputer);
@@ -1216,6 +1265,10 @@ bool checkComputer(const yahtzee::HostOptions &options, const std::filesystem::p
     Config config;
     if (config.load(iniPath(options)) || config.get("Players", "Player1") != "Mr. Dumb") {
         std::fputs("Expected Mr. Dumb as the second player\n", stderr);
+        return false;
+    }
+    if (!facts.is("match.opponents", 1) || !facts.is("match.mr-dumb", 1)) {
+        std::fputs("The match's facts don't have Mr. Dumb\n", stderr);
         return false;
     }
     std::puts("Classic: Mr. Dumb completed a turn and Player One rolled again");
@@ -1253,6 +1306,103 @@ bool checkBattleComputer(const yahtzee::HostOptions &options, const std::filesys
     if (!run(system, options, work / "failure.png"))
         return false;
     std::puts("Battle: Mr. Dumb took the red dice and rolled after the human green turn");
+    return true;
+}
+
+// What takes a match's facts away, and what gives them back.
+bool checkProgress(yahtzee::HostOptions options, const std::filesystem::path &work, const Table &table) {
+    constexpr Point kCell{596, 407};
+    constexpr Point kFile{63, 9};
+    RetailTestSystem system;
+    LastFacts facts;
+    facts.follow(options);
+    const auto save = options.saves / "progress.yat";
+    const auto undo = [&] { system.hold(key::kLCtrl, 'z'); };
+    const auto start = [&](const std::string &label) {
+        roll(system, table);
+        system.add({label + ": nothing scored yet",
+                    [&](const Surface &) { return facts.is("match.total", 0) && facts.is("match.over", 0); },
+                    [&] { system.click(kCell); }, 250ms});
+        system.add({label + ": Chance scored", [&](const Surface &) { return facts.get("match.total") > 0; }, {}, 1ms});
+    };
+    openTable(system, table);
+    start("New match");
+    system.add({"Undo before the next roll", [&](const Surface &) { return true; }, undo, 350ms});
+    system.add({"Chance taken back", [&](const Surface &) { return facts.is("match.total", 0); },
+                [&] { system.click(kCell); }, 350ms});
+    system.add({"Chance scored again", [&](const Surface &) { return facts.get("match.total") > 0; }, {}, 1ms});
+    roll(system, table);
+    // The program takes nothing back while dice roll.
+    system.add({"dice at rest", [](const Surface &) { return true; }, {}, 3s});
+    system.add(
+        {"Undo after the next roll", [&](const Surface &) { return facts.get("match.total") > 0; }, undo, 350ms});
+    // Were it taken back, a player could score, see the next roll and use it for the turn before.
+    system.add({"the score kept", [&](const Surface &) { return facts.get("match.total") > 0 && !facts.undone(); },
+                [&] { system.click(kFile); }, 350ms});
+    system.add({"File menu to restart", fileMenu, [&] { system.click({53, 50}); }, 1ms});
+    system.add({"players of the restarted match", [](const Surface &f) { return blueAt(f, {85, 133}); },
+                [&] { system.click({363, 317}); }});
+    start("Restarted match");
+    system.add({"File menu to save", [](const Surface &) { return true; }, [&] { system.click(kFile); }, 350ms});
+    system.add({"open File menu", fileMenu, [&] { system.click({53, 148}); }});
+    system.add({"save file picker", filePicker, [&] {
+                    system.enterText("progress");
+                    system.press(key::kReturn);
+                }});
+    system.add({"written save",
+                [&](const Surface &f) {
+                    std::error_code error;
+                    return !filePicker(f) && std::filesystem::file_size(save, error) > 0 && !error;
+                },
+                [&] { system.click(kFile); }, 350ms});
+    system.add({"File menu to load", fileMenu, [&] { system.click({53, 128}); }});
+    system.add({"load file picker", filePicker, [&] { system.click({174, 171}, 2); }});
+    system.add({"no facts from a saved match",
+                [&](const Surface &f) { return !filePicker(f) && facts.is("match.total", std::nullopt); },
+                {},
+                1ms});
+    if (!run(system, options, work / "failure.png"))
+        return false;
+    std::puts(
+        "Classic: a score taken back, one kept once the dice had rolled again, a restart and a saved match had the facts "
+        "they should");
+    return true;
+}
+
+// Whether the match's facts know each computer player.
+bool checkOpponents(yahtzee::HostOptions options, const std::filesystem::path &work, const Table &table) {
+    RetailTestSystem system;
+    LastFacts facts;
+    facts.follow(options);
+    system.add({"title screen", title, [&] { system.click(table.pedestal); }});
+    system.add({"player setup", [](const Surface &f) { return blueAt(f, {85, 133}); }, {}, 350ms});
+    // Mr. Yahtzee and Ms. Lower are on the lists as they open; Ms. Smart is one line on, after Ms. Lower.
+    struct Choice {
+        int arrow, line;
+        bool scrolled;
+    };
+    for (const auto &[arrow, line, scrolled] : {Choice{296, 327, false}, {413, 353, false}, {530, 353, true}}) {
+        system.add({"open a player's list", [](const Surface &) { return true; },
+                    [&system, arrow] { system.click({arrow, 284}); }, 350ms});
+        if (scrolled)
+            system.add({"scroll the list", [](const Surface &) { return true; },
+                        [&system, arrow, line] { system.click({arrow, line}); }, 350ms});
+        system.add({"choose a computer player", [](const Surface &) { return true; },
+                    [&system, arrow, line] { system.click({arrow - 57, line}); }, 350ms});
+    }
+    system.add({"confirm the players", [](const Surface &) { return true; }, [&] { system.click({363, 317}); }});
+    roll(system, table);
+    system.add({"the players' facts",
+                [&](const Surface &) {
+                    return facts.is("match.opponents", 3) && facts.is("match.mr-yahtzee", 1) &&
+                           facts.is("match.ms-lower", 1) && facts.is("match.ms-smart", 1) &&
+                           facts.is("match.mr-dumb", 0);
+                },
+                {},
+                1ms});
+    if (!run(system, options, work / "failure.png"))
+        return false;
+    std::puts("Classic: the facts knew Mr. Yahtzee, Ms. Lower and Ms. Smart at the table");
     return true;
 }
 
@@ -1704,14 +1854,15 @@ int cmdRetailCheck(int argc, char **argv) {
         (match || save ||
          (table == kTables.end() && scenario != "classic" && scenario != "help" && scenario != "import" &&
           scenario != "audio" && scenario != "movie-audio" && scenario != "cd-music" && scenario != "computer" &&
-          scenario != "battle-computer" && scenario != "classic-exit" && scenario != "missing-disc" &&
-          scenario != "windows-ui"))) {
+          scenario != "progress" && scenario != "opponents" && scenario != "battle-computer" &&
+          scenario != "classic-exit" && scenario != "missing-disc" && scenario != "windows-ui"))) {
         std::fprintf(stderr, "Unknown retail check: %s\n", argv[5]);
         return 2;
     }
-    if (options.language != "en" && scenario != "classic" && !knownMatch && scenario != "classic-exit" &&
-        scenario != "missing-disc" && scenario != "triple" && scenario != "painted" && scenario != "pyramid" &&
-        scenario != "battle" && scenario != "help" && scenario != "cd-music") {
+    if (options.language != "en" && scenario != "classic" && scenario != "progress" && scenario != "opponents" &&
+        !knownMatch && scenario != "classic-exit" && scenario != "missing-disc" && scenario != "triple" &&
+        scenario != "painted" && scenario != "pyramid" && scenario != "battle" && scenario != "help" &&
+        scenario != "cd-music") {
         std::fputs("This retail check expects English artwork or English resources\n", stderr);
         return 2;
     }
@@ -1735,6 +1886,10 @@ int cmdRetailCheck(int argc, char **argv) {
         return checkClassicExit(options, work, classic) ? 0 : 1;
     if (scenario == "missing-disc")
         return options.disc.empty() && checkMissingDisc(options, work) ? 0 : 1;
+    if (scenario == "opponents")
+        return checkOpponents(options, work, classic) ? 0 : 1;
+    if (scenario == "progress")
+        return checkProgress(options, work, classic) ? 0 : 1;
     if (scenario == "computer")
         return checkComputer(options, work) ? 0 : 1;
     if (scenario == "battle-computer") {

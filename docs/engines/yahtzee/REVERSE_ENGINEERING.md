@@ -63,6 +63,7 @@ runtime checks in [TESTING.md](TESTING.md#last-checked).
 | Command | What it does |
 |---|---|
 | `reluva-tool yahtzee files <game folder>` | Lists files and sizes in a game folder |
+| `reluva-tool yahtzee play-files <game folder> [en\|fr\|de]` | Prints the digests of the files fair play checks |
 | `reluva-tool yahtzee renderware-trace` | Records guest renderer transfers from startup through exit |
 | `reluva --hash <files...>` | Prints signatures for the launcher detection table |
 | `objdump -p <file>` | Lists PE headers and imported DLLs and functions |

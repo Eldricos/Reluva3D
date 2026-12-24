@@ -38,7 +38,7 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-Eight games have achievements so far, first sets, and have been checked for
+Nine games have achievements so far, first sets, and have been checked for
 fair play: Harbinger (`ds9harbinger`,
 [its page](../engines/stharbinger/systems/achievements.md)), Need for
 Speed III (`nfs3`, [its page](../engines/nfs/games/nfs3/systems/achievements.md)),
@@ -51,8 +51,9 @@ There Were None (`attwn`,
 Mystery of the Mummy (`shmummy`,
 [its page](../engines/phoenixvr/games/shmummy/systems/achievements.md)),
 Star Trek: Generations (`stgenerations`,
-[its page](../engines/stgenerations/systems/achievements.md)) and Clue
-(`clue`, [its page](../engines/clue/systems/achievements.md)).
+[its page](../engines/stgenerations/systems/achievements.md)), Clue
+(`clue`, [its page](../engines/clue/systems/achievements.md)) and Ultimate
+Yahtzee (`yahtzee`, [its page](../engines/yahtzee/systems/achievements.md)).
 The testbed has a made-up set and a cheat, to try them with.
 
 ## The format
@@ -175,5 +176,5 @@ choice of fair play. Fair play needs a build without developer features
 
 The testbed, Harbinger, Need for Speed III, Need for Speed II SE, Murder on
 the Orient Express, And Then There Were None, The Mystery of the Mummy,
-Star Trek: Generations and Clue.
+Star Trek: Generations, Clue and Ultimate Yahtzee.
 Every other game says in the launcher why it has none.

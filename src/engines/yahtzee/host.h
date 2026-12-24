@@ -3,7 +3,9 @@
 
 #pragma once
 
+#include "common/achievements.h"
 #include "common/types.h"
+#include "engines/yahtzee/progress.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -38,6 +40,8 @@ struct HostOptions {
     std::string_view language = "en";
     const char *help = "YAHTZEE.HLP";
     const char *contents = "YAHTZEE.CNT";
+    achievements::Session *achievements = nullptr;    ///< Judged as the match goes on; null: no achievements.
+    std::function<void(const Progress &)> progressed; ///< Called as they're judged, for the tools.
 };
 
 /** Selects the executable and Help files for a supported retail language code. */

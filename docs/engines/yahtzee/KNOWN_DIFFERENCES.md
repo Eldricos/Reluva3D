@@ -31,6 +31,8 @@ screen. The French and German editions use their retail message with
 **Retour** or **Zurück**. The English prompt points to the disc folder
 and offers **Back**.
 
+Reluva has [achievements](systems/achievements.md) of its own for the game.
+
 `reluva-tool yahtzee files <game folder>` lists the files in a copy of
 the game.
 

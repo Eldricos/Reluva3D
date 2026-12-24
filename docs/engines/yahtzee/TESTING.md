@@ -7,6 +7,7 @@
 | Suite | What it checks |
 |---|---|
 | `yahtzee.unit.detection` | Engine registration and rejection of an empty folder |
+| `yahtzee.unit.progress` | What achievements are judged by, in matches made up in memory, every achievement earned, and the files fair play checks |
 | `yahtzee.unit.rle` | Viewer registration, extended runs, delta frames, overlay transparency, and malformed records |
 | `common.unit.windows` | Guest cursor moves, window timers, popup menu commands, and PCM buffer completion and reset |
 | `common.unit.windows_resources` | Extended Windows dialogs, combo selection and cancellation, WinHelp title fallback, and embedded DIB and WMF pictures |
@@ -128,6 +129,7 @@ of that import as the game folder and a fresh work folder for each scenario.
 | `battle` | Dismiss the rule notice, score both sides of the first round, and accept the next leader's localized hand-off |
 | `triple-match`, `painted-match`, `pyramid-match` | Complete all 39, 20, and 11 turns respectively, and match the displayed high score to the saved score and localized player name |
 | `battle-match` | Complete 13 rounds with two human players, check the localized hand-offs and alternating lead, and match both displayed scores to the saved entries |
+| `progress`, `opponents` | What achievements are judged by, as in the English steps |
 | `missing-disc` | Dismiss the prompt from each of the four CD modes and return to the title |
 | `help` | Check localized tabs, navigation and search prompts, find topics with uppercase accented queries, verify the UTF-8 HTML and both print notices, and resume play |
 
@@ -149,10 +151,13 @@ reluva-tool yahtzee retail-check /path/to/french-import/YAHTZEE - /tmp/yahtzee-f
 | `high-color` | Classic opens and completes a roll at 16-bit color |
 | `windows-ui` | Closing Game Settings restores the table immediately. Switching High Scores from Classic to Triple keeps the background and controls visible. |
 | `triple`, `painted`, `battle`, `pyramid` | Each CD mode reaches its own table and completes its first roll |
-| `classic-match`, `triple-match`, `painted-match`, `pyramid-match` | Complete solo matches, check that first-roll face counts add up to Chance, Palette, or Hand of Fate, and compare the on-screen high score with the written entry. Triple also checks the ×2 and ×3 Chance scores. Painted checks that the five colour scores add up to Palette. |
+| `classic-match`, `triple-match`, `painted-match`, `pyramid-match` | Complete solo matches, check that first-roll face counts add up to Chance, Palette, or Hand of Fate, and compare the on-screen high score with the written entry and the total achievements are judged by. Triple also checks the ×2 and ×3 Chance scores. Painted checks that the five colour scores add up to Palette. |
 | `battle-match` | Complete 13 rounds with two human players, verifying the prompts, alternating lead, and both persisted high scores |
 | `triple-save`, `painted-save`, `battle-save`, `pyramid-save` | Save between turns, launch a fresh table, load the saved game, verify the restored totals and active player, and roll again |
 | `computer`, `battle-computer` | Choose Mr. Dumb. Classic checks that he completes his turn and play returns to the human. Battle checks that he rolls the red dice after the human plays green. |
+| `play-files` | The files fair play checks, for each edition in the folder, and the release they are |
+| `progress`, `progress-fr`, `progress-de` | What achievements are judged by after a score, Undo, an Undo that comes too late, a restart and a loaded match, in each edition the folder has |
+| `opponents` | Mr. Yahtzee, Ms. Lower and Ms. Smart are known at the table |
 | `audio` | Sample the mixer during a Classic roll with effects enabled and with both effects and music off, then check the Short Loop Music output at an idle table |
 | `movie-audio` | Sample the retail intro and credits PCM through the mixer with game music and effects disabled |
 | `help` | F1 opens the retail Contents, the keyboard expands and collapses groups, and the scrollbar reaches the end of Classic rules. Export saves all nine Classic illustrations and keeps the scroll position. Index opens Load help, replacing a Find query opens Pyramid rules, and a failed export stays in Help. Closing Help resumes play. |
@@ -307,6 +312,7 @@ configuration with the capture.
 | 2026-11-29 | Original InstallShield setup archives in Reluva on Linux | Imported all three editions from the archives alone, checked each file and played Classic. Imported French again with the three loose CD files beside `SETUP`, compared those copies byte for byte, and scored the first turn in all four CD modes. |
 | 2026-11-30 | French and German Help controls in Reluva on Linux | Checked translated controls, search prompts and empty results. Verified the UTF-8 export, the translated confirmation and the error shown when the destination was blocked. Closed Help and rolled again. |
 | 2026-11-30 | Linux release build with the original disc and setup archives | Ran the retail suite with all media enabled. Rechecked all three edition imports and all five modes. Retested folder picker cancellation and the French and German launcher entries. Both rolled in Classic and played audio that matched the extracted track 03 byte for byte. |
+| 2026-12-24 | English CD files and install in Reluva on Linux, French and German in the headless host | Played a Classic match in a fair session: its last score earned the first achievement, and the message cleared by itself. An install with a changed die was refused. Checked in all three editions what achievements are judged by after Undo, a restart and a load. |
 
 The QEMU VM used a Pentium, Cirrus VGA, Sound Blaster 16 and a reconstructed
 data CD mounted as `D:\`. The recording and trace sources are described

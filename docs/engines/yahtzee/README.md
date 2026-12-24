@@ -91,6 +91,7 @@ cap aren't offered yet, each with its reason in the details panel
 | [Windows Help](systems/help.md) | Rules, menu help, and in-game help navigation |
 | [RenderWare calls](systems/renderware.md) | Device selection, table rendering and trace commands |
 | [Startup, media and settings](systems/startup.md) | Loaded modules, CD reads, and option persistence |
+| [Achievements](systems/achievements.md) | What Reluva's achievements are judged by, and the files fair play checks |
 | [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | Sources and methods |
 | [RLE artwork](formats/rle.md) | Palettes and image frames |
 
@@ -101,6 +102,8 @@ cap aren't offered yet, each with its reason in the details panel
 | `yahtzee.cpp` | Launcher detection and game startup |
 | `host.cpp` | Retail executable and DLL loading, drive mappings and startup diagnostics |
 | `gdi.cpp` | Windows drawing contexts, bitmaps, palettes, dialogs and frame capture |
+| `progress.cpp`, `progress_watch.cpp` | The match as achievements see it, read from the program's memory |
+| `play_files.cpp`, `achievements/` | The files fair play checks, and the achievements |
 | `tools/` | Game file inventory and retail host commands |
 
 ## Tests

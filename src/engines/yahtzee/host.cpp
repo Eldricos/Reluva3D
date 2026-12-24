@@ -4,9 +4,11 @@
 #include "engines/yahtzee/host.h"
 #include "engines/yahtzee/cd_audio.h"
 #include "engines/yahtzee/gdi.h"
+#include "engines/yahtzee/progress_watch.h"
 
 #include "common/config.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/stream.h"
 #include "common/system.h"
 #include "common/text.h"
@@ -732,6 +734,17 @@ Error runRetail(const HostOptions &options) {
     for (const auto *module : modules) {
         if (Error error = process.attach(*module); error)
             return error;
+    }
+    Progress progress(cpu);
+    if (options.achievements || options.progressed) {
+        const auto judge = [&] {
+            if (options.progressed)
+                options.progressed(progress);
+            if (options.achievements)
+                options.achievements->tick([&](const std::string &name) { return progress.fact(name); });
+        };
+        if (Error error = watchProgress(cpu, process, options.executable, progress, judge))
+            log::warning("No achievements: %s", error.message.c_str());
     }
 
     uint32_t exitCode = 0;

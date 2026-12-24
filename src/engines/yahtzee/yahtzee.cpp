@@ -8,6 +8,8 @@
 #include "engines/engine.h"
 #include "engines/yahtzee/cd_audio.h"
 #include "engines/yahtzee/host.h"
+#include "engines/yahtzee/play_files.h"
+#include "engines/yahtzee/progress.h"
 #include "common/verify.h"
 
 #include <algorithm>
@@ -388,6 +390,16 @@ std::vector<ImportPlan> planInstall(const std::filesystem::path &source) {
     return plans;
 }
 
+// The edition the target's language asks for, or the first in its folder.
+bool selectEdition(HostOptions &options, const GameTarget &target) {
+    const auto matches = detectFromTable("yahtzee", kVariants, options.game);
+    const auto language = target.settings.find("language");
+    const auto match = std::find_if(matches.begin(), matches.end(), [&](const DetectedGame &game) {
+        return language == target.settings.end() || language->second.empty() || game.language == language->second;
+    });
+    return match != matches.end() && selectRetailEdition(options, match->language);
+}
+
 class YahtzeeEngine : public Engine {
 public:
     YahtzeeEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
@@ -395,14 +407,8 @@ public:
     Error run() override {
         HostOptions options;
         options.game = gameFolder(_target.path);
-        const auto matches = detectFromTable("yahtzee", kVariants, options.game);
-        const auto language = _target.settings.find("language");
-        const auto match = std::find_if(matches.begin(), matches.end(), [&](const DetectedGame &game) {
-            return language == _target.settings.end() || language->second.empty() || game.language == language->second;
-        });
-        if (match == matches.end())
+        if (!selectEdition(options, _target))
             return Error::fail("The Ultimate Yahtzee executable or retail data for this language is missing");
-        selectRetailEdition(options, match->language);
         if (Error err = _sys.initGraphics(kWidth, kHeight, PixelFormat::kRGBA32))
             return err;
         _sys.setWindowTitle("Reluva - " + _target.description);
@@ -412,6 +418,7 @@ public:
             depth != _target.settings.end() && depth->second == "16")
             options.displayBits = 16;
         options.disc = discFolder(options.game);
+        options.achievements = _target.achievements;
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool audioOut = !audio::startMixerOutput(_sys, mixer);
@@ -491,9 +498,16 @@ public:
         caps.resumeRestriction = "The game keeps its own saved matches and loads them from its own menus.";
         caps.pauseRestriction = "Pausing the game's own program, run in Reluva's x86 interpreter, hasn't been tested.";
         caps.fpsRestriction = "The game's own program sets its pace; a shared frame cap hasn't been tested with it.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        caps.achievementFacts = Progress::facts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        HostOptions options;
+        options.game = gameFolder(target.path);
+        if (!selectEdition(options, target))
+            return {"Its program isn't one of the known editions'."};
+        return alteredPlayFiles(playFiles(options.game, options.executable), playReleases());
     }
 
     // Where an import puts them (YAHTZEE/), and where a game folder added
