@@ -5416,9 +5416,14 @@ void MissionView::draw(uint64_t millis) {
         // behind flies at its own speed (0x427628). Not while the
         // Director's Cut steers it, at its own throttle.
         Movement::Ship &self = _ships[i];
+        // Its leader gone or its way changed, the leader's speed goes with
+        // it: A Line in the Sand's Borg battleship, its cruiser leader
+        // stopped as it died, stood for good by the player's mining station.
         if (self.leader && (self.goal != self.ledTo || *self.leader >= _ships.size() || _dead[*self.leader])) {
             self.leader.reset();
             self.ledTo.reset();
+            if (fightWay == _fightWays.end())
+                self.most = 0;
         }
         if (self.leader && self.goal && fightWay == _fightWays.end()) {
             const Movement::Ship &lead = _ships[*self.leader];

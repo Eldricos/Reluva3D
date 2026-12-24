@@ -230,7 +230,17 @@ for what they take from Armada.exe.
     601 seconds, fought on at the base until its sensors failed and it
     saw no one, at 613.9, and stopped then *(confirmed)*. Both refuse a
     target that's gone or destroyed, leaving the ship's order as it
-    was (0x4351c7, 0x4355e7) *(from the code)*. `AI_Attack` hunts on, till its
+    was (0x4351c7, 0x4355e7) *(from the code)*. A rule stays
+    satisfied, firing each pass, till its test turns false, and A Line
+    in the Sand's `attack_force3_switch_target3` clears
+    `CHECK_FORCE1_TARGET3` where it tests `CHECK_FORCE3_TARGET3`: from
+    its first firing at 553.5 it sends `attack_force3` at its third
+    point with `Attack` each pass, and the program's ships go there
+    all the same and fight on the way *(confirmed)*. Reluva leaves a
+    ship's order, target and move be for the same order to the same
+    point *(inferred)*: set again each pass, Reluva's waited the third
+    of a second a ship sent waits before it sets off
+    ([movement](movement.md)) for good. `AI_Attack` hunts on, till its
     survey of the square of its `rangeScan` about it finds no enemy,
     for the target the survey gives each update
     ([computer player](computer-player.md)) (0x4278c0, 0x427f10)

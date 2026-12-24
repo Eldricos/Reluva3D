@@ -230,7 +230,13 @@ program's group move below has it.
   program's memory in Unholy Alliances *(confirmed)*: the Klingons'
   special ship led two cruisers to the player's start at 45, 0.9 of its
   50, while `kcruise28` closed on it at 80 and `kcruise10` at 80, then
-  48 once it had caught up.
+  48 once it had caught up. The speed is given in that update only
+  (0x427670, called only while it has a leader), so a ship whose leader
+  has died is held to nothing after *(from the code)*. Reluva keeps the
+  leader's speed as a cap from frame to frame and drops it with the
+  leader: kept, A Line in the Sand's Borg battleship, its cruiser leader
+  stopped as it died at 463.9, crept on at 0.001 a second for the rest
+  of the mission by the player's mining station *(confirmed)*.
 
 ### Keeping clear
 

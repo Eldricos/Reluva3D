@@ -245,6 +245,18 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
             if (!target || _dead[*target])
                 return 0u;
         }
+        // The same order again leaves it be: A Line in the Sand's
+        // `attack_force3_switch_target3` clears another force's flag, so
+        // stays true and sends `attack_force3` at its third point each pass,
+        // and the program's leave for it all the same *(inferred)*.
+        if (args.kinds == "iv") {
+            auto now = _scriptOrders.find(*unit);
+            const gfx::Vec3 point = args.point(1);
+            if (now != _scriptOrders.end() && now->second.point && *now->second.point == point &&
+                now->second.byComputer == (name == "AI_Attack") &&
+                now->second.kind == (name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt))
+                return 0u;
+        }
         scriptOrder(*unit);
         ScriptOrder o;
         o.kind = name == "Attack" ? ScriptOrder::Kind::kAttack : ScriptOrder::Kind::kHunt;

@@ -1004,18 +1004,30 @@ fields, and there was no saved game of the program's to check one on.
   against the program's 19, 16 and 13; at 788 three differ, (1408,
   4578) and (1629, 4690) the program's, (3589, 4669) Reluva's
   *(confirmed)*. From the start the runs part sooner: a Borg
-  battleship on its way east, at (1192, 5101) by 464, slows to a stop
-  84 from the turret at (1228, 5177), no leader holding it back, and
-  kills the mining station by (1132, 5387) by 525.8, which the
-  program's keeps. The player then has at 965 two mining stations,
-  no sensor and 5 turrets, against the program's three, one and 13
-  *(confirmed)*; what stops that ship isn't traced, by its steering
-  round others, its speed their way's length *(guessed)*. In the
-  other 19 missions' reruns three part from the run before: Call to
+  battleship on its way east, at (1192, 5101) by 464, held to the
+  speed of its formation's leader, a cruiser that stopped as it died at
+  463.9, crept on at 0.001 a second for good
+  ([movement](movement.md)) and killed the mining station by (1132,
+  5387) by 525.8, which the program's keeps *(confirmed)*. With that
+  speed dropped with its leader, and `attack_force3` let go on its
+  third point though the script sends it there each pass
+  ([mission scripts](mission-scripts.md)), Reluva's force 3 dies by
+  575 as the program's `attack_force3_1` does by 567, and played on
+  from the 434.6 save the player keeps 15 turrets at 700, 14 at 744
+  and 11 at 788, against the program's 16, 14 and 13 *(confirmed)*.
+  From the start it keeps the program's three mining stations, but
+  loses the turrets at (1015, 5174) and (1228, 5177) by 478 to the
+  second wave out of the wormhole, as above, and has 4 turrets at 965
+  against 13 *(confirmed)*. With the friend's hunt alone, three of
+  the other 19 missions' reruns part from the run before: Call to
   Power from 570, the player with one ship more at the end; Unholy
   Alliances from 90, still lost by 534, with six player units left
   against three; Once and Again from 30, with the same units at the
-  end *(confirmed)*.
+  end. With the leader's speed and the repeated `Attack` too, three
+  part from that: Federation 2 from 570, the player losing a unit
+  fewer; Unholy Alliances from 180, lost by 543 with three player
+  units left; Assimilation from 270, with the same units at the end
+  *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early
