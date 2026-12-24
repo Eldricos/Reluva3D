@@ -9,9 +9,10 @@
 //
 //   reluva-tests xwing.engine [--update]
 //
-// So far: X-Wing Alliance imported from made-up CDs, recognised, and its CDs
-// found.
+// So far: X-Wing Alliance imported from made-up CDs, recognised, its CDs
+// found, and started, as far as a program that isn't one goes.
 
+#include "common/headless_system.h"
 #include "engines/registry.h"
 
 #include "tests/engines/xwing/fixtures.h"
@@ -42,6 +43,17 @@ void engineTest(const std::filesystem::path &tmp) {
     for (const DetectedGame &game : found)
         rec.add("detect." + game.gameId, game.description);
     rec.add("discs.missing", engine->missingParts("xwa", dir, {}));
+
+    // Played, the game is the install's program, here one byte: an error
+    // saying so, with the window set up. Without CD 2 it isn't started.
+    for (const char *what : {"play.empty_program", "play.without_cd2"}) {
+        HeadlessSystem sys;
+        const GameTarget target{"xwa", "xwing", "xwa", "X-Wing Alliance", dir, tmp / "saves", {}, {}};
+        const Error err = engine->create(sys, target)->run();
+        rec.add(what, err ? err.message : std::string("(none)"));
+        rec.add(std::string(what) + ".window", std::to_string(sys.width()) + "x" + std::to_string(sys.height()));
+        std::filesystem::remove_all(dir / "cd2");
+    }
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/xwing/data/engine-record.txt", "xwing.engine",
               "tests/engines/xwing/engine.cpp");
 }

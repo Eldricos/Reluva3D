@@ -12,13 +12,13 @@
 #include "devtools/tool.h"
 #include "engines/xwing/detection.h"
 #include "engines/xwing/host/game_process.h"
+#include "engines/xwing/tools/script.h"
 #include "image/image.h"
 
 #include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
-#include <map>
 #include <mutex>
 #include <set>
 #include <string>
@@ -30,71 +30,28 @@ namespace {
 using namespace reluva::tool;
 using reluva::Error;
 namespace x86 = reluva::x86;
-namespace key = reluva::key;
 namespace xwing = reluva::xwing;
 
-// A key pressed, or the mouse clicked, at a moment of the run (-keys).
-struct Press {
-    double at = 0; // seconds from the start
+// An event of the script, given straight to the process.
+void apply(const reluva::Event &event, x86::Win32Process &process) {
+    using reluva::EventType;
     uint32_t virtualKey = 0;
     uint32_t scanCode = 0;
-    bool click = false; // the left button at (x, y) on the screen, not a key
-    int x = 0;
-    int y = 0;
-    enum class Stage { kWaiting, kPointed, kDown, kDone } stage = Stage::kWaiting;
-};
-
-// "<seconds>:<key>,..." as presses; false if one can't be read.
-bool parsePresses(const std::string &text, std::vector<Press> &out) {
-    static const std::map<std::string, uint32_t> kNames = {
-        {"esc", key::kEscape}, {"enter", key::kReturn}, {"space", key::kSpace}, {"tab", key::kTab},
-        {"up", key::kUp},      {"down", key::kDown},    {"left", key::kLeft},   {"right", key::kRight}};
-    for (size_t at = 0; at < text.size();) {
-        const size_t end = std::min(text.find(',', at), text.size());
-        const std::string item = text.substr(at, end - at);
-        at = end + 1;
-        const size_t colon = item.find(':');
-        if (colon == std::string::npos)
-            return false;
-        const std::string name = item.substr(colon + 1);
-        Press press;
-        press.at = std::atof(item.c_str());
-        if (name.rfind("click", 0) == 0) {
-            press.click = true;
-            if (std::sscanf(name.c_str() + 5, "%dx%d", &press.x, &press.y) != 2)
-                return false;
-        } else {
-            const auto named = kNames.find(name);
-            const uint32_t code = named != kNames.end() ? named->second : name.size() == 1 ? uint8_t(name[0]) : 0;
-            if (!code || !x86::windowsKey(code, press.virtualKey, press.scanCode))
-                return false;
-        }
-        out.push_back(press);
-    }
-    return true;
-}
-
-// Moves each press on: a click points first, so the game sees where.
-void movePresses(std::vector<Press> &presses, x86::Win32Process &process, double now) {
-    constexpr double kStep = 0.15; // seconds: a few of the game's frames
-    using Stage = Press::Stage;
-    for (Press &p : presses) {
-        if (p.stage == Stage::kWaiting && now >= p.at) {
-            if (p.click)
-                process.mouseMoveTo(p.x, p.y);
-            else
-                process.key(p.virtualKey, p.scanCode, true);
-            p.stage = p.click ? Stage::kPointed : Stage::kDown;
-        } else if (p.stage == Stage::kPointed && now >= p.at + kStep) {
-            process.mouseButton(0, true);
-            p.stage = Stage::kDown;
-        } else if (p.stage == Stage::kDown && now >= p.at + 2 * kStep) {
-            if (p.click)
-                process.mouseButton(0, false);
-            else
-                process.key(p.virtualKey, p.scanCode, false);
-            p.stage = Stage::kDone;
-        }
+    switch (event.type) {
+    case EventType::kKeyDown:
+    case EventType::kKeyUp:
+        if (x86::windowsKey(event.key, virtualKey, scanCode))
+            process.key(virtualKey, scanCode, event.type == EventType::kKeyDown);
+        break;
+    case EventType::kMouseMove:
+        process.mouseMoveTo(event.mouseX, event.mouseY);
+        break;
+    case EventType::kMouseDown:
+    case EventType::kMouseUp:
+        process.mouseButton(event.button == reluva::MouseButton::kRight ? 1 : 0, event.type == EventType::kMouseDown);
+        break;
+    default:
+        break;
     }
 }
 
@@ -124,7 +81,7 @@ int cmdHost(int argc, char **argv) {
     std::filesystem::path framesFolder;
     std::string args = "skipintro";
     std::string wav;
-    std::vector<Press> presses;
+    std::vector<xwing::TimedEvent> script;
     double seconds = 20;
     double framesEvery = 0;
     int cd = 1;
@@ -153,10 +110,8 @@ int cmdHost(int argc, char **argv) {
             framesEvery = std::atof(argv[++i]);
             framesFolder = argv[++i];
         } else if (a == "-keys") {
-            if (!parsePresses(argv[++i], presses)) {
-                std::fprintf(stderr,
-                             "-keys: \"<seconds>:<key>,...\", a key being a letter, a digit, esc, enter, space, "
-                             "tab, up, down, left, right, or click<x>x<y> for the mouse's left button\n");
+            if (!xwing::parseScript(argv[++i], script)) {
+                std::fputs(xwing::kScriptHelp, stderr);
                 return 2;
             }
         } else {
@@ -197,6 +152,7 @@ int cmdHost(int argc, char **argv) {
     };
     std::mutex mutex; // the program's threads each run the callbacks below
     std::set<std::string> opened;
+    size_t played = 0; // how many of the script's events
     process.fileOpened = [&](const std::string &path, bool found) {
         std::lock_guard<std::mutex> lock(mutex);
         opened.insert(path + (found ? "" : "  (not found)"));
@@ -212,7 +168,8 @@ int cmdHost(int argc, char **argv) {
     const auto tick = [&](x86::Cpu &c) {
         std::lock_guard<std::mutex> lock(mutex);
         const double now = elapsed();
-        movePresses(presses, process, now);
+        for (; played < script.size() && now >= script[played].at; ++played)
+            apply(script[played].event, process);
         const size_t had = recorded.samples.size();
         if (const size_t due = size_t(now * kWavRate) * 2; !wav.empty() && due > had) {
             recorded.samples.resize(due);

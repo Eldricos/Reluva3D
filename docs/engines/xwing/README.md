@@ -8,15 +8,18 @@ Wars: X-Wing Alliance.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: X-Wing Alliance](games/xwa/README.md) | `xwa` | LucasArts, 1999 | Windows | English 1.0, two CDs | Recognised and imported from its CDs; not played yet ([PLAN.md](games/xwa/PLAN.md)) |
+| [Star Wars: X-Wing Alliance](games/xwa/README.md) | `xwa` | LucasArts, 1999 | Windows | English 1.0, two CDs | Its own program runs in the x86 emulator: the movies, the menus, the first campaign mission and skirmishes; no playthrough by a person yet ([PLAN.md](games/xwa/PLAN.md)) |
 
 ## Where it stands
 
 X-Wing Alliance's install is recognised, or made from its two CDs, and
-its CDs are found. It can't be played yet: starting it says so. A
-command runs its retail program in Reluva's x86 emulator, without a
-window, as far as flying a mission
-([games/xwa/systems/hosting.md](games/xwa/systems/hosting.md)).
+its CDs are found. It plays in Reluva's window by running its retail
+program in the x86 emulator
+([games/xwa/systems/hosting.md](games/xwa/systems/hosting.md)), with a
+controller, the mouse or the arrow keys as its joystick
+([games/xwa/systems/controls.md](games/xwa/systems/controls.md)). Its
+menus, movies, first campaign mission and skirmishes were seen in
+scripted runs; nobody has played it through.
 
 ## Using it
 
@@ -37,10 +40,10 @@ second game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 
 | Path | What |
 |---|---|
-| `xwing.cpp` | The `MetaEngine` and, until the game is played, an `Engine` that says it can't be |
+| `xwing.cpp` | The `MetaEngine`, and the `Engine`: the window, its input and the game's frames |
 | `detection.cpp` | The releases, telling the CDs apart, and finding them for an install |
 | `import.cpp` | Making an install from the CDs, copies of them or their images |
-| `host/` | The retail program in the x86 emulator |
+| `host/` | The retail program in the x86 emulator, its thread, and its joystick |
 | `metadata/` | The game's record for the launcher |
 | `tools/` | `reluva-tool xwing` commands (`reluva-tool help xwing` lists them) |
 

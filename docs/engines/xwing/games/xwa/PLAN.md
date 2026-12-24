@@ -93,14 +93,14 @@ What it needed, all of it shared code of use to other games:
    repeats the trial from the repository's code alone
    ([systems/hosting.md](systems/hosting.md)). Jedi Knight's and the other
    hosted games' game-files tests are still to be run with these changes.
-3. **The first playable game** (next): Reluva's window, sound, keyboard and
+3. **The first playable game** (built; to be played by a person): Reluva's window, sound, keyboard and
    mouse; a joystick from the player's controller, or from the mouse or
    keys for a player with none; the save folder; each CD put in the
    drive as the game asks for it. Software drawing, as the game's
    default is.
    *Done when* a person has flown the prologue, heard it, saved, quit
    and gone on into battle 1 from CD 2.
-4. **Files and the data viewer:** text and lists, pictures and fonts,
+4. **Files and the data viewer** (next): text and lists, pictures and fonts,
    models, missions, sounds and music, movies; each with its page in
    `formats/` and read on every retail file. It needs nothing from
    phase 3, so the two can go side by side.

@@ -6,7 +6,8 @@ running original.
 
 ## Read from the code, not seen running
 
-None yet.
+- **CD 2 put in the drive as a battle asks for it.** The check that asks
+  is the one CD 1 comes by; flying battle 1 settles it.
 
 ## Seen running, not traced in the code
 

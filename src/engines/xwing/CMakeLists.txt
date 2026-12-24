@@ -7,7 +7,9 @@ reluva_add_engine(xwing
     ACCESSOR xwingMetaEngine
     SOURCES
         detection.cpp
+        host/flight_stick.cpp
         host/game_process.cpp
+        host/player.cpp
         import.cpp
         xwing.cpp)
 
@@ -15,7 +17,9 @@ reluva_add_engine(xwing
 reluva_add_engine_tools(xwing
     SOURCES
         tools/files.cpp
-        tools/host.cpp)
+        tools/host.cpp
+        tools/play.cpp
+        tools/script.cpp)
 
 # Its tests (tests/engines/xwing/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -24,10 +28,11 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/xwing)
 reluva_add_engine_tests(xwing
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/flight_stick.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.flight_stick unit.import engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

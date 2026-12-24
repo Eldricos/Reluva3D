@@ -13,7 +13,10 @@
 #include "engines/xwing/detection.h"
 
 #include <array>
+#include <atomic>
+#include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <string>
 
@@ -52,6 +55,12 @@ public:
     /** The CD in drive D: 1 or 2, 0 if none. */
     int cdInDrive() const { return _cdInDrive; }
     /**
+     * Whether the player is flying, not in the game's screens: its loop of
+     * flight, and nothing else, reads the joystick at every frame. Any
+     * thread; always false but for release 1.0.
+     */
+    bool flying() const;
+    /**
      * Runs the program until it ends or is stopped (Cpu::requestStop,
      * Win32Process::requestExit), on threads of this machine.
      */
@@ -67,7 +76,10 @@ public:
     ///@}
 
 private:
-    void hookCdCheck();
+    // Calls `call` as the program's routine at `address` starts, if its first
+    // instruction, of 5 bytes, is `start`; false if it isn't.
+    bool hookStart(uint32_t address, const std::array<uint8_t, 5> &start, const char *name,
+                   std::function<void(x86::Cpu &)> call);
     Error loadModule(const char *name, const x86::Win32Process::Module *&module);
 
     std::filesystem::path _install;
@@ -80,6 +92,7 @@ private:
     std::unique_ptr<x86::Joysticks> _joysticks;
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
+    std::atomic<int64_t> _flewAt{-1}; // when flight last read the joystick, in milliseconds of the machine's clock
 };
 
 } // namespace reluva::xwing

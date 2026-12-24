@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 
+#include <chrono>
 #include <system_error>
 #include <utility>
 #include <vector>
@@ -26,6 +27,16 @@ constexpr std::array<const char *, size_t(kCdCount)> kCdLabels = {"XWA__DISK_1",
 // CD 1, else CD 2: it opens that CD's DISK1.ID or DISK2.ID and a voice.
 constexpr uint32_t kCdCheck = 0x52c730;
 constexpr std::array<uint8_t, 5> kCdCheckStart = {0xa0, 0x77, 0xee, 0xa9, 0x00};
+
+// The routine that reads the joystick for a frame of flight, release 1.0's,
+// and its first instruction, mov eax, [whether there's a joystick].
+constexpr uint32_t kFlightStick = 0x507820;
+constexpr std::array<uint8_t, 5> kFlightStickStart = {0xa1, 0xc8, 0xd2, 0x76, 0x00};
+
+int64_t nowMillis() {
+    using namespace std::chrono;
+    return duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count();
+}
 
 // What the program asks for that isn't there to be had.
 void addAbsent(x86::Win32Process &process) {
@@ -98,36 +109,44 @@ Error GameProcess::load() {
         return e;
     if (Error e = loadModule(kXwaProgram, _exe))
         return e;
-    hookCdCheck();
+    // At the check, its argument follows the return address the trampoline
+    // was reached with.
+    hookStart(kCdCheck, kCdCheckStart, "CD check", [this](x86::Cpu &cpu) { insertCd(cpu.arg(1) ? 2 : 1); });
+    hookStart(kFlightStick, kFlightStickStart, "flight stick", [this](x86::Cpu &) { _flewAt = nowMillis(); });
     return _process->attach(*movies);
 }
 
-// The CD check starts by a jump to a trampoline, which puts the CD it asks
-// for in the drive, as a player would have, then runs the instruction the
-// jump replaced and goes on.
-void GameProcess::hookCdCheck() {
+// The routine starts by a jump to a trampoline, which makes the call, then
+// runs the instruction the jump replaced and goes on.
+bool GameProcess::hookStart(uint32_t address, const std::array<uint8_t, 5> &start, const char *name,
+                            std::function<void(x86::Cpu &)> call) {
     x86::Cpu &c = *_cpu;
-    constexpr uint32_t kSize = uint32_t(kCdCheckStart.size());
+    constexpr uint32_t kSize = 5;
     for (uint32_t i = 0; i < kSize; ++i)
-        if (!c.valid(kCdCheck + i, 1) || c.read8(kCdCheck + i) != kCdCheckStart[i])
-            return;
-    // Called from the trampoline: its return address, the check's caller's,
-    // then the check's argument.
-    const uint32_t native = c.addNative("CD check", [this](x86::Cpu &cpu) {
-        insertCd(cpu.arg(1) ? 2 : 1);
+        if (!c.valid(address + i, 1) || c.read8(address + i) != start[i])
+            return false;
+    const uint32_t native = c.addNative(name, [call = std::move(call)](x86::Cpu &cpu) {
+        call(cpu);
         return 0u;
     });
     const uint32_t trampoline = _process->memory().alloc(16);
     if (!native || !trampoline)
-        return;
+        return false;
     c.write8(trampoline, 0xe8); // call the native
     c.write32(trampoline + 1, native - (trampoline + 5));
     for (uint32_t i = 0; i < kSize; ++i)
-        c.write8(trampoline + 5 + i, kCdCheckStart[i]);
-    c.write8(trampoline + 10, 0xe9); // back to the check
-    c.write32(trampoline + 11, kCdCheck + kSize - (trampoline + 15));
-    c.write8(kCdCheck, 0xe9);
-    c.write32(kCdCheck + 1, trampoline - (kCdCheck + kSize));
+        c.write8(trampoline + 5 + i, start[i]);
+    c.write8(trampoline + 10, 0xe9); // back to the routine
+    c.write32(trampoline + 11, address + kSize - (trampoline + 15));
+    c.write8(address, 0xe9);
+    c.write32(address + 1, trampoline - (address + kSize));
+    return true;
+}
+
+bool GameProcess::flying() const {
+    constexpr int64_t kSlowestFrame = 500; // milliseconds
+    const int64_t at = _flewAt;
+    return at >= 0 && nowMillis() - at < kSlowestFrame;
 }
 
 Error GameProcess::run(uint32_t &exitCode) {

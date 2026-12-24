@@ -2,15 +2,22 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // X-Wing: the engine's MetaEngine (its name, the releases it recognises,
-// importing them, making an Engine to run one) and its Engine, which can't
-// play the game yet (docs/engines/xwing/games/xwa/PLAN.md).
+// importing them, making an Engine to run one) and its Engine, which plays
+// the retail program in the x86 emulator (host/player.h).
 
+#include "audio/mixer.h"
+#include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
 #include "engines/xwing/detection.h"
+#include "engines/xwing/host/flight_stick.h"
+#include "engines/xwing/host/player.h"
 #include "engines/xwing/import.h"
 
 #include <algorithm>
+#include <chrono>
+#include <cstdint>
+#include <cstdio>
 #include <memory>
 #include <string>
 #include <vector>
@@ -19,17 +26,158 @@ namespace reluva::xwing {
 
 namespace {
 
-/** The game running: for now, only the reason it can't. */
+/**
+ * The game running: its program on a thread of its own (Player), its frames
+ * shown in the window and the player's input passed on, until it ends or
+ * the player leaves.
+ */
 class XwingEngine : public Engine {
 public:
-    explicit XwingEngine(const GameTarget &target) : _target(target) {}
+    XwingEngine(System &system, const GameTarget &target)
+        : _sys(system), _target(target), _stick(mouseFlight(setting("mousestick"))) {}
 
     Error run() override {
-        return Error::fail(_target.description + " can't be played yet: Reluva only recognises and imports it so far.");
+        const auto cds = findCds(_target.path, _target.settings);
+        if (std::string missing = missingDiscs(cds); !missing.empty())
+            return Error::fail(std::move(missing));
+        // The window's part in play, given back for the launcher after it.
+        struct WindowPolicy {
+            System &sys;
+            ~WindowPolicy() {
+                sys.setPauseHandshake({});
+                sys.setRelativeMouse(false);
+                sys.setMouseCursorVisible(true);
+                sys.setMouseConfinementAllowed(true);
+            }
+        } windowPolicy{_sys};
+        // Without an audio device the game still has its sound card, unheard.
+        audio::Mixer mixer(_sys.audioRate());
+        mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
+        struct AudioOutput {
+            System &sys;
+            bool on;
+            ~AudioOutput() {
+                if (on)
+                    sys.stopAudio();
+            }
+        } audioOutput{_sys, !audio::startMixerOutput(_sys, mixer)};
+        Player player(_target.path, cds, _target.savePath, audioOutput.on ? &mixer : nullptr, setting("commandline"));
+        _sys.setPauseHandshake([&player](bool suspend) { return player.pause(suspend); });
+        _sys.setWindowTitle("Reluva - " + _target.description);
+        // The game draws its own pointer, which is free to leave the window.
+        _sys.setMouseCursorVisible(false);
+        _sys.setMouseConfinementAllowed(false);
+        resize(640, 480);
+        _sys.updateScreen(_screen); // black while it starts
+        const Error err = play(player);
+        // Before the player goes: the handshake calls it.
+        _sys.setPauseHandshake({});
+        return err;
     }
 
 private:
+    Error play(Player &player) {
+        using Clock = std::chrono::steady_clock;
+        Clock::time_point sampled = Clock::now();
+        bool steering = false; // the mouse is the flight stick
+        bool focused = true;
+        steer(player, 0);
+        player.start();
+        while (true) {
+            GamepadState pad;
+            const bool flying = player.flying();
+            const bool steers = flying && _stick.mouseSteers(_sys.readGamepad(0, pad));
+            if (steers != steering) {
+                steering = steers;
+                _sys.setRelativeMouse(steering);
+                _sys.setMouseConfinementAllowed(steering);
+            }
+            if (!flying || !focused)
+                _stick.release();
+            Event ev;
+            while (_sys.pollEvent(ev)) {
+                const bool toLauncher = ev.type == EventType::kReturnToLauncher;
+                if (toLauncher || ev.type == EventType::kQuit) {
+                    if (confirmQuit(toLauncher))
+                        return Error::success();
+                    continue;
+                }
+                if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+                    focused = ev.type == EventType::kFocusGained;
+                    _stick.release();
+                }
+                if (flying)
+                    _stick.event(ev, steering);
+                // What steers isn't the game's pointer too; a button let go
+                // is, in case it was pressed there.
+                if (!steering || (ev.type != EventType::kMouseMove && ev.type != EventType::kMouseDown))
+                    player.input(ev);
+            }
+            const Clock::time_point now = Clock::now();
+            steer(player, std::chrono::duration<float>(now - sampled).count(), focused);
+            sampled = now;
+            show(player);
+            if (const std::string out = player.takeOutput(); !out.empty())
+                std::fputs(out.c_str(), stderr);
+            std::string error;
+            if (player.finished(error))
+                return error.empty() ? Error::success() : Error::fail(_target.description + " stopped: " + error);
+            // The window's events are looked at between the game's frames.
+            player.waitForFrame(std::chrono::milliseconds(5));
+        }
+    }
+
+    // Gives the game its joystick as it is now, `seconds` after the last time.
+    void steer(Player &player, float seconds, bool focused = true) {
+        GamepadState pad;
+        const bool connected = focused && _sys.readGamepad(0, pad);
+        player.joystick(_stick.sample(connected ? &pad : nullptr, seconds));
+    }
+
+    void show(Player &player) {
+        int width = 0;
+        int height = 0;
+        if (!player.frame(_pixels, width, height) || width <= 0 || height <= 0)
+            return;
+        if (width != _screen.w || height != _screen.h)
+            resize(width, height);
+        // 0xAARRGGBB to R, G, B, A in memory.
+        for (int y = 0; y < height; ++y) {
+            uint8_t *row = _screen.row(y);
+            const uint32_t *from = &_pixels[size_t(y) * size_t(width)];
+            for (int x = 0; x < width; ++x, row += 4) {
+                row[0] = uint8_t(from[x] >> 16);
+                row[1] = uint8_t(from[x] >> 8);
+                row[2] = uint8_t(from[x]);
+                row[3] = 255;
+            }
+        }
+        _sys.updateScreen(_screen);
+    }
+
+    void resize(int width, int height) {
+        _sys.initGraphics(width, height, PixelFormat::kRGBA32);
+        _screen.create(width, height, PixelFormat::kRGBA32);
+    }
+
+    // Whether to leave after the window was closed (or, `toLauncher`,
+    // Ctrl+F5 was pressed): a mission under way would be lost.
+    bool confirmQuit(bool toLauncher) {
+        return _sys.confirmQuit(_target.description + " is still running. A mission under way will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher);
+    }
+
+    std::string setting(const char *key) const {
+        const auto it = _target.settings.find(key);
+        return it == _target.settings.end() ? std::string() : it->second;
+    }
+
+    System &_sys;
     GameTarget _target;
+    FlightStick _stick;
+    Surface _screen;
+    std::vector<uint32_t> _pixels;
 };
 
 /** The engine as the launcher sees it. */
@@ -81,16 +229,26 @@ public:
         return xwing::addToImport(plan, source, message);
     }
 
+    std::vector<GameOption> engineOptions() const override {
+        GameOption mouse;
+        mouse.key = "mousestick";
+        mouse.label = "Fly with the Mouse";
+        mouse.tooltip = "The mouse as the flight stick: moved to steer, its left button to fire and its right to roll. "
+                        "Where it doesn't steer, it's the game's own, for looking around the cockpit (Scroll Lock).";
+        mouse.choices = {{"auto", "Without a Controller"}, {"always", "Always"}, {"never", "Never"}};
+        return {mouse};
+    }
+
     GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
         GameplayCapabilities caps;
-        caps.resumeRestriction = "The game can't be played yet.";
-        caps.pauseRestriction = "The game can't be played yet.";
-        caps.fpsRestriction = "The game can't be played yet.";
+        caps.manualPause = true;
+        caps.resumeRestriction = "Reluva runs the game's own program; pick up a pilot's campaign from its own menu.";
+        caps.fpsRestriction = "The game paces its own frames; a second limit on top would upset its timing.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
-        return std::make_unique<XwingEngine>(target);
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<XwingEngine>(system, target);
     }
 };
 

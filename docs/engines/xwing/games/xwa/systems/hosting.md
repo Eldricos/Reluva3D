@@ -7,8 +7,7 @@
 The plan's way B ([PLAN.md](../PLAN.md#two-ways-to-play-the-game)):
 `XWINGALLIANCE.EXE` run as it shipped in Reluva's x86 emulator
 ([docs/common/x86/](../../../../../common/x86/README.md)), with
-`TGSMUSH.DLL` from the install playing its movies. A command runs it
-without a window; playing it in Reluva's is the plan's next phase.
+`TGSMUSH.DLL` from the install playing its movies.
 
 ## How it works
 
@@ -64,12 +63,26 @@ lowest they aren't. Why isn't known
 
 - **`GameProcess`** (`src/engines/xwing/host/game_process.cpp`): the
   process, its drives and its devices.
+- **`Player`** (`src/engines/xwing/host/player.cpp`): the process on a
+  thread of its own, taking the window's input at each frame and as it
+  waits for messages, and giving its frames, 60 a second at most, and its
+  sound. Paused (Pause/Break, or the window left), the program and its
+  clock stop. Left, its window is closed, and it ends by itself; in
+  flight it doesn't, and is stopped.
+- **`XwingEngine`** (`src/engines/xwing/xwing.cpp`): the window. How the
+  game is flown: [controls.md](controls.md).
+- **`reluva-tool xwing play`** plays by that engine for some seconds,
+  from a script of keys, clicks and mouse movement, keeping pictures and
+  sound; `-pause` pauses it.
 - **`reluva-tool xwing host`** runs it for some seconds with keys and
   clicks at set times, keeping pictures (`-frames`), the sound (`-wav`)
   and the files it opened (`-files`). `-pad` connects a controller at
   rest: the game asks for a joystick before it lets a pilot fly.
 
-Run so on an import of both CDs, the front end works, and the campaign's
+Played so, and in Reluva's window: the opening movies, a pilot made and
+found again the next time, the first mission launched and flown by mouse
+and by arrow keys, a skirmish, a pause of five seconds, and the game's
+menu in flight. Run by `host` on an import of both CDs, the front end works, and the campaign's
 first mission and a skirmish are flown at 25 to 31 frames a second by the
 software renderer, on a 4-core Linux machine. The mission was started with
 CD 2 in the drive: the check asked for CD 1, and found it.

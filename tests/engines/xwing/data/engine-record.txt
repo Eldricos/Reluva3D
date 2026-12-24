@@ -5,3 +5,7 @@ import.files: 17
 detect.games: 1
 detect.xwa: Star Wars: X-Wing Alliance (unknown release)
 discs.missing: 
+play.empty_program: X-Wing Alliance stopped: TGSMUSH.DLL: Not an executable (no MZ header)
+play.empty_program.window: 640x480
+play.without_cd2: X-Wing Alliance reads its speech and movies from its CDs as it plays: CD 1 for the prologue, CD 2 for battles 1 to 7. A copy of CD 2 isn't in this folder or beside it.
+play.without_cd2.window: 0x0
