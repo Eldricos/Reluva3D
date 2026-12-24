@@ -17,7 +17,10 @@ For older installers that use `DATA.Z`, see
 `common/installshield.cpp` (`readInstallShieldCabinet`,
 `findInstallShieldVolumes`, `extractInstallShieldFile`) reads the
 header, finds the volumes beside it or in another folder (the other CD),
-and takes a file out, its MD5 checked. Only version 7's header is read
+and takes a file out, its MD5 checked. The header and the volumes can be
+files on disk or inside CD images ([iso9660.h](../../src/common/iso9660.h)),
+in any mix. A file can be had whole or a piece at a time, as an import
+writes it, so its size doesn't matter. Only version 7's header is read
 (InstallShield 7's; the only one seen yet). An engine's import says which
 groups are the game's, and takes them as setup would install them:
 Murder on the Orient Express's and And Then There Were None's (`awe`).

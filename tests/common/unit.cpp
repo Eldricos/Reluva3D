@@ -554,6 +554,40 @@ static void testInstallShield(const std::filesystem::path &tmp) {
     CHECK(!extractInstallShieldFile(cab, 3, out) && out == big);
     CHECK(!extractInstallShieldFile(cab, 5, out) && out == toBytes("on the second CD"));
 
+    // In pieces, and stopped after the first.
+    size_t pieces = 0;
+    const auto count = [&](const uint8_t *, size_t) { return ++pieces < 1; };
+    CHECK(extractInstallShieldFile(cab, 3, count) && pieces == 1);
+
+    // The same CDs as images, the second's sectors raw.
+    const auto bytesOf = [&](const char *name) {
+        std::vector<uint8_t> data;
+        CHECK(readFile(tmp / name, data));
+        return data;
+    };
+    test::writeFile(tmp / "one.iso", test::makeIsoImage({{"SETUP/DATA1.HDR", bytesOf("cd1/data1.hdr")},
+                                                         {"SETUP/DATA1.CAB", bytesOf("cd1/data1.cab")}},
+                                                        "ONE"));
+    test::writeFile(tmp / "two.bin", test::makeIsoImage({{"DATA2.CAB", bytesOf("cd2/data2.cab")}}, "TWO", true));
+    IsoImage first;
+    IsoImage second;
+    CHECK(!first.openFile(tmp / "one.iso") && !second.open({tmp / "two.bin", 0, 2352, 16}));
+    InstallShieldCabinet imaged;
+    const IsoFile *header = first.find("setup/data1.hdr");
+    CHECK(header && !readInstallShieldCabinet(first, *header, imaged) && imaged.reachable(0) && !imaged.reachable(3));
+    CHECK(findInstallShieldVolumes(imaged, second, "setup") == 0 && findInstallShieldVolumes(imaged, second, "") == 1);
+    CHECK(!extractInstallShieldFile(imaged, 0, out) && out == toBytes("Read me."));
+    CHECK(!extractInstallShieldFile(imaged, 3, out) && out == big);
+
+    // Imported: cancelled partway, it leaves nothing.
+    ImportPlan plan;
+    plan.cabinet = std::make_shared<const InstallShieldCabinet>(imaged);
+    plan.files.push_back({imaged.header, "big.bin", big.size(), std::nullopt, 3});
+    CHECK(runImport(plan, tmp / "into", [&](uint64_t done, uint64_t) { return done == 0; }));
+    CHECK(!std::filesystem::exists(tmp / "into" / "big.bin") &&
+          !std::filesystem::exists(tmp / "into" / "big.bin.part"));
+    CHECK(!runImport(plan, tmp / "into", nullptr) && bytesOf("into/big.bin") == big);
+
     // A byte changed: its MD5 isn't the header's.
     std::vector<uint8_t> volume;
     {

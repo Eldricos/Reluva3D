@@ -174,15 +174,33 @@ Error writePart(const ImportPlan &plan, const ImportPlan::File &f, const std::fi
         done += f.size;
         return Error::success();
     }
-    if (f.contents || f.packed || f.cabinetFile || f.archiveFile) {
-        // Out of an installer or a cabinet: unpacked whole, then written.
+    if (f.cabinetFile) {
+        if (!plan.cabinet)
+            return Error::fail("No cabinet for " + f.to);
+        std::ofstream out(part, std::ios::binary | std::ios::trunc);
+        bool stopped = false;
+        const Error err =
+            extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, [&](const uint8_t *data, size_t size) {
+                if (!out.write(reinterpret_cast<const char *>(data), std::streamsize(size)))
+                    return false;
+                done += size;
+                stopped = cancelled();
+                return !stopped;
+            });
+        if (stopped)
+            return Error::fail("Import cancelled");
+        out.close();
+        if (!out)
+            return Error::fail("Couldn't write " + part.string() + " (is the disk full?)");
+        return err;
+    }
+    if (f.contents || f.packed || f.archiveFile) {
+        // Out of an installer: unpacked whole, then written.
         std::vector<uint8_t> bytes;
         if (f.contents)
             bytes = *f.contents;
-        else if (Error err = f.packed        ? extractWiseStream(f.from, *f.packed, bytes)
-                             : f.archiveFile ? extractInstallShieldZFile(f.from, *f.archiveFile, bytes)
-                             : plan.cabinet  ? extractInstallShieldFile(*plan.cabinet, *f.cabinetFile, bytes)
-                                             : Error::fail("No cabinet for " + f.to))
+        else if (Error err = f.packed ? extractWiseStream(f.from, *f.packed, bytes)
+                                      : extractInstallShieldZFile(f.from, *f.archiveFile, bytes))
             return err;
         std::ofstream out(part, std::ios::binary | std::ios::trunc);
         if (!out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size())))

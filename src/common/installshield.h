@@ -3,11 +3,14 @@
 
 #pragma once
 
+#include "common/iso9660.h"
 #include "common/types.h"
 
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <functional>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -36,8 +39,13 @@ struct InstallShieldGroup {
 
 /** One volume (data<n>.cab) found: where, and the files whose data it starts or ends with. */
 struct InstallShieldVolume {
-    std::filesystem::path path; ///< empty: not found yet
-    uint32_t first = 0;         ///< the file its data starts with
+    std::filesystem::path path; ///< empty: not found yet; a disc's image, with `disc`
+    /** When it's on a disc's image: the data track, and the volume's first sector there. */
+    ///@{
+    std::optional<IsoTrack> disc;
+    uint32_t discSector = 0;
+    ///@}
+    uint32_t first = 0; ///< the file its data starts with
     uint32_t last = 0;
     uint64_t firstOffset = 0;     ///< where the first file's data is, when it began in the volume before
     uint64_t firstPackedSize = 0; ///< how much of the first file's data is here, then
@@ -66,9 +74,21 @@ struct InstallShieldCabinet {
 
 /** Reads `header` (data1.hdr), and the volumes beside it; fails if it isn't a cabinet header Reluva reads. */
 Error readInstallShieldCabinet(const std::filesystem::path &header, InstallShieldCabinet &out);
+/** The same, of a header on a disc's image: `header` in the cabinet is then its path below the image's. */
+Error readInstallShieldCabinet(const IsoImage &disc, const IsoFile &header, InstallShieldCabinet &out);
 /** Adds the cabinet's volumes found in `dir` (another CD's); returns how many weren't found before. */
 int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const std::filesystem::path &dir);
+/** The same, in a folder of a disc's image ("" for its root). */
+int findInstallShieldVolumes(InstallShieldCabinet &cabinet, const IsoImage &disc, std::string_view folder);
 /** One file unpacked, its MD5 checked; fails if a volume it needs isn't found. */
 Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index, std::vector<uint8_t> &out);
+/**
+ * One file unpacked a piece at a time, for one too large to hold. Its MD5
+ * is known only at the end, so `write` has had every piece by the time a
+ * damaged file fails.
+ * @param write Takes the next bytes; returning false stops, and fails.
+ */
+Error extractInstallShieldFile(const InstallShieldCabinet &cabinet, size_t index,
+                               const std::function<bool(const uint8_t *data, size_t size)> &write);
 
 } // namespace reluva
