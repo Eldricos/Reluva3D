@@ -7,6 +7,7 @@
 #include "engines/sparkal/detection.h"
 
 #include "common/fs.h"
+#include "engines/sparkal/formats/max.h"
 #include "common/text.h"
 
 #include <algorithm>
@@ -18,25 +19,21 @@ namespace reluva::sparkal {
 
 namespace {
 
-// By the program and the first of the CD's model files, which only a
-// folder with the CD's data has.
+// By the program, the same file on the CD and in an install
+// (systems/game-files.md); whether the CD's data is beside it is
+// missingCd's to say.
 const std::vector<GameVariant> kVariants = {
     {kStreetsId,
      "Streets of SimCity (English 1.0)",
      "en",
      "windows",
-     {{"Streets.exe", "0b847a097de5e1727bf989b8cd4eb380", 3400192},
-      {"geo/SIM3D1.MAX", "2539d90bd581869b3e2b3397b9545939", 677739}}},
+     {{"Streets.exe", "0b847a097de5e1727bf989b8cd4eb380", 3400192}}},
 };
 
-// The same game by its files' names alone, for releases not in kVariants:
-// used only when nothing there matches.
+// The same game by its program's name alone, for releases not in
+// kVariants: used only when nothing there matches.
 const std::vector<GameVariant> kFallback = {
-    {kStreetsId,
-     "Streets of SimCity (unknown release)",
-     "",
-     "windows",
-     {{"Streets.exe", "", -1}, {"geo/SIM3D1.MAX", "", -1}}},
+    {kStreetsId, "Streets of SimCity (unknown release)", "", "windows", {{"Streets.exe", "", -1}}},
 };
 
 // The CD's folders the game reads, spelt as the program spells them
@@ -99,6 +96,40 @@ bool knownRelease(const std::filesystem::path &dir) {
     return !detectFromTable(kStreetsId, kVariants, dir).empty();
 }
 
+std::string missingCd(const std::filesystem::path &dir) {
+    if (std::all_of(kCdOnly.begin(), kCdOnly.end(), [&](const char *name) { return fs::findFile(dir, name); }))
+        return {};
+    return "Streets of SimCity reads its 3D models and movies from its CD as it runs, and they aren't here: "
+           "import the game with its CD, which copies them beside the program.";
+}
+
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir) {
+    std::vector<FileCheck> checks;
+    if (knownRelease(dir)) {
+        GameVariant whole = kVariants[0];
+        whole.files = releaseFiles();
+        for (FileSignature &file : whole.files)
+            if (text::equalsIgnoreCase(file.name, "Streets.exe"))
+                file.md5 = kVariants[0].files[0].md5;
+        checks = releaseChecks({whole}, kStreetsId, dir);
+    } else {
+        checks.push_back({"Streets.exe", {}});
+        checks.push_back({"SMACKW32.DLL", {}});
+        for (const char *name : kCdOnly)
+            checks.push_back({name, {}});
+    }
+    const FileTest opens = opensTest<MaxFile>();
+    for (FileCheck &check : checks)
+        if (text::hasSuffixIgnoreCase(check.name, ".MAX"))
+            check.test = [size = check.test, opens](const std::filesystem::path &file) {
+                if (size)
+                    if (std::string wrong = size(file); !wrong.empty())
+                        return wrong;
+                return opens(file);
+            };
+    return checks;
+}
+
 std::vector<GamePart> findGameParts(const std::filesystem::path &dir) {
     std::vector<GamePart> parts;
     auto look = [&](const std::filesystem::path &d) {
@@ -153,13 +184,15 @@ void addPartToImport(ImportPlan &plan, const GamePart &part) {
 
 void noteImport(ImportPlan &plan) {
     plan.notes.clear();
+    plan.incomplete.clear();
     const std::vector<DetectedGame> known = detectFromTable(plan.game.engineId, kVariants, planLookup(plan));
     const std::vector<DetectedGame> named =
         known.empty() ? detectFromTable(plan.game.engineId, kFallback, planLookup(plan)) : known;
     if (!named.empty())
         plan.game = named[0];
 
-    if (!planned(plan, "Streets.exe"))
+    const bool program = planned(plan, "Streets.exe") != nullptr;
+    if (!program)
         plan.notes.push_back("Streets of SimCity's program isn't here: add its CD (or a copy of it), or the folder "
                              "it was installed to (the one with Streets.exe).");
     std::vector<std::string> missing;
@@ -175,6 +208,11 @@ void noteImport(ImportPlan &plan) {
             list += (i ? ", " : "") + missing[i];
         plan.notes.push_back("From the CD, not found: " + list + ". The CD's copy may be incomplete.");
     }
+    if (!program)
+        plan.incomplete = "Add Streets of SimCity's CD, or the folder it was installed to, to import it.";
+    else if (!missing.empty())
+        plan.incomplete = "Add Streets of SimCity's CD (or a copy of it) to import it: the game can't start "
+                          "without its models and opening movie.";
     if (plan.notes.empty() && known.empty())
         plan.notes.push_back("Not a release Reluva knows: it may not run as it should.");
     if (plan.notes.empty())

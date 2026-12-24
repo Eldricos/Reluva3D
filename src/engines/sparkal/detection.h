@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/detection.h"
+#include "common/verify.h"
 
 #include <filesystem>
 #include <string>
@@ -15,15 +16,36 @@ namespace reluva::sparkal {
 inline constexpr const char *kStreetsId = "streets";
 
 /**
- * The releases of Streets of SimCity in `dir`: those `kVariants` knows by
- * their files' hashes, else the game by its files' names as an unknown
- * release. A folder is the game only with the CD's data beside the
- * program, as an import leaves it.
+ * The releases of Streets of SimCity in `dir`, by its program: those
+ * `kVariants` knows by its hash, else the game as an unknown release. An
+ * install is found as well as an import; missingCd says whether it can
+ * be played.
  */
 std::vector<DetectedGame> detectGame(const std::string &engineId, const std::filesystem::path &dir);
 
-/** Whether `dir` holds a release `kVariants` knows by its files' hashes. */
+/** Whether `dir` holds a release `kVariants` knows by its program's hash. */
 bool knownRelease(const std::filesystem::path &dir);
+
+/**
+ * Why the game in `dir` can't be played, its CD's data not being beside
+ * it (an install alone, as its installer leaves it); empty if it's there.
+ */
+std::string missingCd(const std::filesystem::path &dir);
+
+/**
+ * The files Verify Game Files checks: for English 1.0, every one the game
+ * reads by its size (releaseFiles), the program by its hash too; for
+ * another release, those it can't start without, by their names. The
+ * models are opened, either way.
+ */
+std::vector<FileCheck> gameFileChecks(const std::filesystem::path &dir);
+
+/**
+ * English 1.0's files, by their sizes: the program, Smacker's player and
+ * the CD's data folders, but for those of the player's own (cities,
+ * games). In release_files.cpp.
+ */
+const std::vector<FileSignature> &releaseFiles();
 
 /**
  * One of the two places Streets of SimCity's files can come from: an

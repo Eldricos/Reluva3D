@@ -97,13 +97,27 @@ speech and help are in English.
 
 ### Recognising it
 
-The English 1.0 release is recognised by `Streets.exe` and
-`geo/SIM3D1.MAX` (their sizes, and the MD5 of their first 5,000 bytes),
-in `kVariants` in `src/engines/sparkal/detection.cpp`; any other
-release by those two files' names, as an unknown release. The model
-file is there so that only a folder with the CD's data is taken for the
-game: an install alone, or the CD as it is (its program in `exe\`), is
-offered for importing, not to be played from.
+The English 1.0 release is recognised by `Streets.exe` (its size, and
+the MD5 of its first 5,000 bytes), in `kVariants` in
+`src/engines/sparkal/detection.cpp`; any other release by the program's
+name, as an unknown release. A folder is played from only with the CD's
+models and opening movie beside the program, as an import leaves them
+(`missingCd`): an install alone is the game, but the launcher's *Discs
+Needed* says the CD is wanted, and offers to import the game with it.
+The CD as it is (its program in `exe\`) is offered for importing.
+
+### Verify Game Files
+
+For English 1.0, Verify Game Files checks each of the 870 files the
+game reads by its size, and the program by its hash too
+(`releaseFiles`, `src/engines/sparkal/release_files.cpp`, from the CD's
+files as an import lays them out): the program, Smacker's player, and
+every data folder but `cities/` and `games/`, which hold the player's
+own cities and careers. For another release it checks the files the
+game can't start without by their names. Either way the three model
+files are opened, so a damaged one is named. No official patch or
+expansion is known (Wikipedia names none); SimStreetsX, a player's
+patch of 2019, isn't one Reluva takes.
 
 ### Importing it
 
@@ -137,10 +151,12 @@ for when it runs: nothing runs yet.
   made from it, compared by each file's MD5; `Streets.exe`'s strings,
   version resource, header and import table; the CD's readme.
 - **How it was checked:** `sparkal.unit.detection` checks the table's
-  fallback, and `sparkal.unit.import` the import from a CD, from an
+  fallback, Discs Needed and Verify Game Files on a made-up install;
+  `sparkal.unit.import` the import from a CD, from an
   install with the CD added, from both side by side, and what's
   missing; the release's own entry, and imports of the CD and of the CD
-  with the install, every file of each the CD's, on the copy above.
+  with the install, every file of each the CD's, on the copy above,
+  and the game-data test's `release` step Verify Game Files on it.
 
 ## Open questions
 

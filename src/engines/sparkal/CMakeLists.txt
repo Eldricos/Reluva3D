@@ -7,6 +7,7 @@ reluva_add_engine(sparkal
     ACCESSOR sparkalMetaEngine
     SOURCES
         detection.cpp
+        release_files.cpp
         file_chooser.cpp
         formats/font.cpp
         formats/max.cpp

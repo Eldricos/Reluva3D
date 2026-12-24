@@ -10,7 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `sparkal.unit.detection` | Recognising the game's releases: an unknown release by its files' names, in any case; the program without the CD's data isn't the game |
+| `sparkal.unit.detection` | Recognising the game's releases: an unknown release by its program's name, in any case; the program without the CD's data needing its CD (Discs Needed) until the models and movie are there; Verify Game Files on a made-up install: whole, a file missing, a model damaged |
 | `sparkal.unit.sc2` | The cities, from one built in the test: its name, labels, heights, water and buildings; runs of each kind unpacked; damaged files refused (a wrong header or length, a chunk cut short or of the wrong size, a run of 0, a needed chunk missing), and a chunk it doesn't know kept |
 | `sparkal.unit.max` | The models, from a file built in the test: its palette, each model's names, number, points and faces, a face's fields; damaged files refused (a wrong header or length, a face on point 0 or past the model's points, a face of the wrong length, a model past the end) |
 | `sparkal.unit.miff` | The scenarios and cars, from ones built in the test: a MIFF file's tags, numbers and texts (in Windows-1252); a scenario's title, city, start, checkpoints and events, an event's area with its corners ordered; a car's plate, worth, fuel and weapons; damaged ones refused (not MIFF, a wrong length, a chunk too short or past the end, an event of an unknown kind or too short for its kind, its texts' length wrong, its sound cut off, a checkpoint of the wrong size), and each kind refused as the other |
@@ -19,7 +19,7 @@ files):
 | `sparkal.unit.chooser` | Reluva's box for the game's file dialogs: choosing with the arrows, a letter, the mouse and its wheel; Esc and Cancel; nothing to open; a name typed to save under, without what Windows won't have in one; drawn over a frame |
 | `sparkal.unit.font` | The bitmap fonts, from one built in the test: its keys, in any case and with a section twice, each character's rectangle and a line's width, its bitmap found beside it; damaged ones refused (no `[Detail 1]`, a number short, an empty rectangle, a key not a number, characters past 255, a character past the bitmap's edge) |
 | `sparkal.unit.tiles` | SCURK's tile set, from one built in the test: each tile's number, size and pixels, with either end mark and an empty row; damaged ones refused (bytes after the last tile, tables past the end, a row wider than its tile, a row or run of an unknown kind, a tile without its end mark or past the file's end); the palette from a program built in the test, by its bitmap's number |
-| `sparkal.unit.import` | Importing: from the CD, from an install with the CD added after (the install's files kept), from both side by side, what each note says is missing, and a folder with neither |
+| `sparkal.unit.import` | Importing: from the CD, from an install with the CD added after (the install's files kept, the import waiting for the CD till then), from both side by side, what each note says is missing, and a folder with neither |
 
 ### The basic engine test
 
@@ -45,7 +45,7 @@ commands on the game, one step each:
 
 | Step | What it runs |
 |---|---|
-| `release` | What the game is (`reluva-tool detect`), and the files of the import (`files`), as a checksum |
+| `release` | What the game is (`reluva-tool detect`), the files of the import (`files`), as a checksum, and Verify Game Files (`verify`) |
 | `cities` | Every city in `cities\` read (`city`): their names, sizes and what they hold, as a checksum, and how many read |
 | `models` | Each of `geo\`'s model files read (`models`), as a checksum each |
 | `textures` | The five texture files read with the models' palette (`textures`), and their pictures written out, as checksums |
@@ -179,3 +179,4 @@ day.
 | 2026-12-21 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe with the batches counted: 7.1 a frame of 293 primitives over 224 tiles, 5.5 a tile, the busiest 25.1; 11.1 uploads of 2.8 MB a frame |
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe with the GPU's waits timed: 6.2 read-backs a frame waiting 25.5 ms for the work before them, the copies 1.4 ms, a wait for nothing 0.08 ms |
 | 2026-12-20 | English 1.0 | Linux | `-glidegpu -glidetimes` on lavapipe, the same drive, with an unlock's pixels set up with their shared values loaded once: the unlocks 7.4 ms a frame against 11.1, 315 Glide frames in 70 seconds against 281 |
+| 2026-12-24 | English 1.0 | Linux | `reluva-tool sparkal verify` on the import: its 870 files there and whole; the game-data steps all passing after main's launcher checklist and shared mmio were merged in |

@@ -179,7 +179,7 @@ would fail later, and leads them to a copy that works.
   later scenes from disc 2.
 - **Developer Mode** can still add the folder as it is.
 - **Used by** Star Trek: Generations, LEGO Island, Harbinger, Jedi Knight,
-  Mysteries of the Sith and Need for Speed II SE. The rules
+  Mysteries of the Sith, Need for Speed II SE and Streets of SimCity. The rules
   are in
   [Discs Needed](gameplay-integration.md#discs-needed-games-not-added-without-their-cds).
 

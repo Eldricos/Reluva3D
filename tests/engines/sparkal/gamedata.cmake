@@ -12,8 +12,8 @@
 # launcher entry the step is skipped.
 #
 # Each step runs reluva-tool on the game:
-#   release    what the game is (detect), and its files with their sizes
-#              (sparkal files)
+#   release    what the game is (detect), its files with their sizes
+#              (sparkal files), and Verify Game Files (sparkal verify)
 #   cities     every city read (sparkal city)
 #   models     each model file read (sparkal models)
 #   textures   each texture file's pictures, written as PNGs in the models'
@@ -174,6 +174,7 @@ set(driving "moneygge.def")
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
     record_run(files "" sparkal files "${game_dir}")
+    record_run(verify "all there and whole" sparkal verify "${game_dir}")
 elseif(STEP STREQUAL "cities")
     record_run(cities "cities, " sparkal city "${game_dir}/cities")
 elseif(STEP STREQUAL "models")

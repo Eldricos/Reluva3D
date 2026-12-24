@@ -18,6 +18,7 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <map>
 #include <memory>
 #include <optional>
 #include <string>
@@ -311,6 +312,19 @@ public:
     bool runsSeveralGames() const override { return true; }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override { return detectGame(id(), dir); }
+
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != kStreetsId)
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        return verifyFiles(dir, gameFileChecks(dir));
+    }
+
+    // An install alone can't be played: the game reads its models and
+    // movies from the CD (systems/game-files.md).
+    std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,
+                             const std::map<std::string, std::string> & /*settings*/) const override {
+        return gameId == kStreetsId ? missingCd(dir) : std::string();
+    }
 
     // The program's own icon: an import, like the installer, puts it at the top.
     std::vector<std::string> iconCandidates(const std::string &gameId) const override {

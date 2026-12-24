@@ -82,7 +82,7 @@ void testFromCd(const std::filesystem::path &tmp) {
                        [](const ImportPlan::File &f) { return f.to.find("DXSETUP") != std::string::npos; }));
     // Its files aren't the release's own, so it's an unknown one.
     CHECK(plan.game.description.find("unknown release") != std::string::npos);
-    CHECK(plan.notes.size() == 1 && notes(plan, "Not a release Reluva knows"));
+    CHECK(plan.notes.size() == 1 && notes(plan, "Not a release Reluva knows") && plan.incomplete.empty());
     CHECK(plan.addPatchLabel.empty() && !plan.addFolderLabel.empty());
 
     // Imported, it's the game, and an install with the CD's data beside it.
@@ -93,8 +93,8 @@ void testFromCd(const std::filesystem::path &tmp) {
     CHECK(parts.size() == 1 && parts[0].kind == GamePart::kInstall);
 }
 
-// An install without the CD: imported, with a note that the CD is
-// wanted; the CD added after, its files only where the install has none,
+// An install without the CD: not imported yet, the CD being wanted (Discs
+// Needed); the CD added after, its files only where the install has none,
 // so the player's own careers are kept.
 void testInstallThenCd(const std::filesystem::path &tmp) {
     writeInstall(tmp / "install");
@@ -108,6 +108,7 @@ void testInstallThenCd(const std::filesystem::path &tmp) {
     CHECK(planned(plan, "Streets.exe") && planned(plan, "games/careers/Granny.str"));
     CHECK(!planned(plan, "DeIsL1.isu"));
     CHECK(plan.notes.size() == 1 && notes(plan, "The CD's data isn't here"));
+    CHECK(plan.incomplete.find("CD") != std::string::npos);
     std::string message;
     CHECK(engine->addToImport(plan, tmp / "cd", message));
     CHECK(planned(plan, "geo/SIM3D2.MAX") && !planned(plan, "games/Careers/Granny.str"));
@@ -115,7 +116,7 @@ void testInstallThenCd(const std::filesystem::path &tmp) {
     CHECK(career && career->from == tmp / "install" / "games" / "careers" / "Granny.str");
     CHECK(std::count_if(plan.files.begin(), plan.files.end(),
                         [](const ImportPlan::File &f) { return f.to == "Streets.exe"; }) == 1);
-    CHECK(plan.notes.size() == 1 && notes(plan, "Not a release Reluva knows"));
+    CHECK(plan.notes.size() == 1 && notes(plan, "Not a release Reluva knows") && plan.incomplete.empty());
     // Again, or something else: refused, saying why.
     CHECK(!engine->addToImport(plan, tmp / "cd", message) && !message.empty());
     touch(tmp / "other" / "x.txt");
@@ -138,7 +139,7 @@ void testPartsAndGaps(const std::filesystem::path &tmp) {
         return;
     const ImportPlan::File *career = planned(found[0], "games/careers/Granny.str");
     CHECK(career && career->from == tmp / "both" / "install" / "games" / "careers" / "Granny.str");
-    CHECK(found[0].notes.size() == 1 && notes(found[0], "not found: smk/intro.smk"));
+    CHECK(found[0].notes.size() == 1 && notes(found[0], "not found: smk/intro.smk") && !found[0].incomplete.empty());
 }
 
 // A folder with neither part isn't offered.
