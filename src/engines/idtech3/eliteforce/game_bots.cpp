@@ -240,13 +240,13 @@ std::vector<int32_t> GameHost::botSnapshotEntities(int32_t clientNum) {
     return out;
 }
 
-void GameHost::runBotFrame() {
+Error GameHost::runBotFrame() {
     if (!_bots.isSetup() || _botClients.empty())
-        return;
+        return Error::success();
     for (const int32_t c : _botClients)
         _botSnapshots[c] = botSnapshotEntities(c);
     int32_t ignored = 0;
-    call(kBotAiStartFrame, {_levelTime}, ignored);
+    return call(kBotAiStartFrame, {_levelTime}, ignored);
 }
 
 int32_t GameHost::botCall(Qvm &vm, int number, const int32_t *a) {

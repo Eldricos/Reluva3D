@@ -89,9 +89,18 @@ the structures Elite Force's menus register in turn.
 
 Every memory access, jump, call target and stack change is checked; a
 fault stops the call with an error naming the instruction (the original
-masks addresses to wrap within memory instead). An instruction budget
-stops runaway code. Integer arithmetic wraps; division by zero is an
-error; out-of-range float-to-int conversions saturate.
+masks addresses to wrap within memory instead). Integer arithmetic wraps;
+division by zero is an error; out-of-range float-to-int conversions
+saturate.
+
+A call that never ends is stopped, with an error, after a thousand
+million instructions (`Qvm::kCallLimit`): about three seconds at the 350
+million a second the interpreter ran on the machine it was measured on.
+A system call counts as 256, and what's copied, filled or read from a file
+counts by its size, so that a loop of those is stopped too. It's counted
+rather than timed so that a slow computer or disk never stops a game that
+works. A loop of slow system calls (traces, say) can take longer than
+three seconds to be stopped. The original has no such limit.
 
 The tables `switch` statements jump through are found when a program is
 loaded (the compiler's pattern: `CONST 2, LSH, CONST base, ADD, LOAD4,

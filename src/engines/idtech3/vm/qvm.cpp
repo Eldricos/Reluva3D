@@ -26,6 +26,11 @@ constexpr int32_t kStackSize = 0x10000; // the program stack, at the top of the 
 constexpr int kOpStackSize = 1024;
 constexpr int kSyscallArgs = 16;
 constexpr int kMaxDepth = 64; // nested call()s through system calls
+// What work outside the interpreter counts as, in instructions of its own
+// (3 ns each): a system call, most of which take under a microsecond or
+// two, and each so many bytes copied or filled.
+constexpr uint64_t kSystemCallWork = 256;
+constexpr uint64_t kBytesAnInstruction = 16;
 
 int32_t le32(const uint8_t *p) {
     return static_cast<int32_t>(uint32_t(p[0]) | uint32_t(p[1]) << 8 | uint32_t(p[2]) << 16 | uint32_t(p[3]) << 24);
@@ -125,6 +130,7 @@ bool Qvm::checkWrite(int64_t address, int64_t size) {
               ", over the jump table at " + std::to_string(r->first) + "-" + std::to_string(r->second));
         return false;
     }
+    spend(uint64_t(size) / kBytesAnInstruction);
     return true;
 }
 
@@ -279,6 +285,7 @@ Error Qvm::callAt(int32_t instruction, const std::vector<int32_t> &args, int32_t
         return Error::fail("QVM calls nested too deeply");
     if (_depth == 0) {
         _executed = 0;
+        _allowed = _limit ? _limit : UINT64_MAX;
         _abort.clear();
     }
     if (!_abort.empty())
@@ -316,10 +323,8 @@ Error Qvm::run(int32_t &result, int32_t entry) {
     while (true) {
         if (pc < 0 || pc >= count)
             return Error::fail("QVM jumped to " + std::to_string(pc) + " (of " + std::to_string(count) + ")");
-        if (_limit && ++_executed > _limit)
-            return fail(pc, "instruction limit reached");
-        if (!_limit)
-            ++_executed;
+        if (++_executed > _allowed)
+            return fail(pc, "instruction limit reached (a loop without end?)");
         const Instruction in = _code[size_t(pc)];
         const int32_t at = pc++;
         auto need = [&](int n) { return top >= n; };
@@ -398,6 +403,7 @@ Error Qvm::run(int32_t &result, int32_t entry) {
                 _programStack = sp - 4; // nested calls run below this frame
                 const int savedSyscall = _currentSyscall;
                 _currentSyscall = number;
+                spend(kSystemCallWork);
                 r = _syscall(*this, number, args.data());
                 _currentSyscall = savedSyscall;
                 _programStack = savedStack;
@@ -544,6 +550,7 @@ Error Qvm::run(int32_t &result, int32_t entry) {
             if (protectedOverlap(dest, in.operand))
                 return fail(at, "copies over a jump table, at " + std::to_string(dest));
             std::memmove(&_data[size_t(dest)], &_data[size_t(src)], size_t(in.operand));
+            spend(uint64_t(in.operand) / kBytesAnInstruction);
             break;
         }
         case kSex8:

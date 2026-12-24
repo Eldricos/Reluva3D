@@ -171,7 +171,8 @@ Error GameHost::runFrame() {
             return err;
     _levelTime += kFrameMs;
     // The bots think first (and send their commands), then the level runs.
-    runBotFrame();
+    if (Error err = runBotFrame())
+        return err;
     int32_t ignored = 0;
     Error err = call(kRunFrame, {_levelTime}, ignored);
     updateInfoConfigstrings();

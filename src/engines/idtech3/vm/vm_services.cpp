@@ -83,6 +83,8 @@ int32_t VmFiles::open(Qvm &vm, int32_t pathAddress, int32_t handleAddress, int32
         _open.open(vm.string(pathAddress, 256), mode, handleAddress && vm.valid(handleAddress, 4), false, handle);
     if (handle)
         vm.writeInt(handleAddress, int32_t(handle));
+    // Opened, the whole file has been read and unpacked: about an instruction's time a byte.
+    vm.spend(uint64_t(std::max(length, 0)));
     return length;
 }
 

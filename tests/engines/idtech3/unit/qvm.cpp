@@ -265,6 +265,126 @@ static void testQvm() {
     CHECK(!bad.load(f.build(0x12721445))); // the second version's magic
 }
 
+// A call that would never end fails, whatever fills its time: its own
+// instructions, copies, or system calls; and one that fits doesn't.
+static void testQvmLimit() {
+    using namespace qvmop;
+    constexpr int32_t kBig = 1 << 20;
+    int32_t r = 0;
+    // `body` for ever, in a program with 1 MB to fill twice.
+    auto endless = [&](const std::vector<std::pair<uint8_t, int32_t>> &body, uint64_t limit, uint64_t &executed) {
+        QvmAsm a;
+        a.bss = 4 * kBig;
+        a.add(kEnter, 32);
+        const int start = int(a.code.size());
+        a.code.insert(a.code.end(), body.begin(), body.end());
+        a.add(kConst, start), a.add(kJump);
+        Qvm vm;
+        CHECK(!vm.load(a.build()));
+        vm.setSystemCall([](Qvm &v, int number, const int32_t *args) {
+            int32_t result = 0;
+            commonSystemCall(v, number, args, result);
+            return result;
+        });
+        vm.setInstructionLimit(limit);
+        const Error err = vm.call(0, {}, r);
+        executed = vm.executed();
+        return err ? err.message : std::string();
+    };
+    uint64_t executed = 0;
+    CHECK(endless({}, 100'000, executed).find("instruction limit") != std::string::npos && executed == 100'001);
+    // 1 MB copied by one instruction, or filled by one system call: far
+    // fewer instructions run before it's over.
+    CHECK(endless({{kConst, kBig}, {kConst, 0}, {kBlockCopy, kBig}}, 1'000'000, executed).find("instruction limit") !=
+          std::string::npos);
+    CHECK(executed < 1000);
+    CHECK(endless({{kConst, 0},
+                   {kArg, 8},
+                   {kConst, 0},
+                   {kArg, 12},
+                   {kConst, kBig},
+                   {kArg, 16},
+                   {kConst, -1 - 100},
+                   {kCall, 0},
+                   {kPop, 0}},
+                  1'000'000, executed)
+              .find("instruction limit") != std::string::npos);
+    CHECK(executed < 1000);
+    // System calls that do little count too (106: a square root).
+    CHECK(endless({{kConst, 0}, {kArg, 8}, {kConst, -1 - 106}, {kCall, 0}, {kPop, 0}}, 1'000'000, executed)
+              .find("instruction limit") != std::string::npos);
+    CHECK(executed < 100'000);
+
+    // Every program has the limit unless told otherwise, each call from
+    // the start again; what a system call runs in it counts with it.
+    QvmAsm a;
+    a.add(kEnter, 16);
+    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, 0);
+    const int ne = a.add(kNe, 0);
+    a.add(kConst, -1), a.add(kCall), a.add(kLeave, 16); // command 0: system call 0
+    a.code[size_t(ne)].second = int32_t(a.code.size());
+    const int loop = int(a.code.size());
+    a.add(kConst, loop), a.add(kJump); // any other: for ever
+    Qvm vm;
+    CHECK(vm.instructionLimit() == Qvm::kCallLimit);
+    CHECK(!vm.load(a.build()));
+    int nested = 0;
+    vm.setSystemCall([&](Qvm &v, int, const int32_t *) {
+        int32_t ignored = 0;
+        nested += v.call(1, {}, ignored) ? 1 : 0;
+        return 0;
+    });
+    vm.setInstructionLimit(10'000);
+    CHECK(vm.call(0, {}, r) && nested == 1);
+    vm.setSystemCall(nullptr);
+    for (int i = 0; i < 100; ++i)
+        CHECK(!vm.call(0, {}, r));
+}
+
+// The programs' hosts keep the limit; and bots whose code never ends stop
+// the level's frame with an error, rather than each frame from then on
+// taking as long as the limit lets them.
+static void testHostsKeepLimit(const std::filesystem::path &tmp) {
+    using namespace qvmop;
+    namespace ef = eliteforce;
+    constexpr int32_t kAddBot = 99;
+    constexpr int32_t kSetup = 200;   // system calls: BotLibSetup
+    constexpr int32_t kAllocate = 34; // BotAllocateClient
+    QvmAsm a;
+    a.add(kEnter, 16);
+    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, ef::GameHost::kBotAiStartFrame);
+    const int notThinking = a.add(kNe, 0);
+    const int loop = int(a.code.size());
+    a.add(kConst, loop), a.add(kJump);
+    a.code[size_t(notThinking)].second = int32_t(a.code.size());
+    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, kAddBot);
+    const int other = a.add(kNe, 0);
+    a.add(kConst, -1 - kSetup), a.add(kCall), a.add(kPop);
+    a.add(kConst, -1 - kAllocate), a.add(kCall), a.add(kLeave, 16);
+    a.code[size_t(other)].second = int32_t(a.code.size());
+    a.add(kConst, 0), a.add(kLeave, 16);
+
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/qagame.qvm", a.build(), {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    CvarStore cvars;
+    ef::GameHost game(set, cvars);
+    ef::CgameHost cgame(set, cvars);
+    ef::UiHost ui(set, cvars);
+    CHECK(game.vm().instructionLimit() == Qvm::kCallLimit && cgame.vm().instructionLimit() == Qvm::kCallLimit &&
+          ui.vm().instructionLimit() == Qvm::kCallLimit);
+    CHECK(!game.load() && !game.startLevel("borg2", collisionMap()));
+    game.vm().setInstructionLimit(100'000);
+    CHECK(!game.runFrame()); // no bots yet
+    int32_t client = -1;
+    CHECK(!game.call(kAddBot, {}, client) && client == 0);
+    const Error err = game.runFrame();
+    CHECK(err && err.message.find("instruction limit") != std::string::npos);
+    std::filesystem::remove_all(tmp);
+}
+
 // tests/engines/idtech3/data/qvm/test_vm.c compiled by the Quake III compiler: every case
 // must give what the same program gives compiled natively.
 static void testCompiledQvm() {
@@ -379,9 +499,12 @@ static void testJumpTableGuard() {
 }
 
 static const reluva::test::Suite
-    kSuite("idtech3.unit.qvm", {
-                                   {"qvm", [](const std::filesystem::path &) { testQvm(); }},
-                                   {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
-                                   {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
-                                   {"cvars", [](const std::filesystem::path &) { testCvars(); }},
-                               });
+    kSuite("idtech3.unit.qvm",
+           {
+               {"qvm", [](const std::filesystem::path &) { testQvm(); }},
+               {"limit", [](const std::filesystem::path &) { testQvmLimit(); }},
+               {"hosts keep the limit", [](const std::filesystem::path &tmp) { testHostsKeepLimit(tmp); }},
+               {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
+               {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
+               {"cvars", [](const std::filesystem::path &) { testCvars(); }},
+           });

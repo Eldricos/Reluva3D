@@ -333,7 +333,7 @@ private:
     int32_t pointContents(const Vec3f &point, int32_t passEntity);
     // The bot library's calls (game_bots.cpp).
     int32_t botCall(Qvm &vm, int number, const int32_t *args);
-    void runBotFrame();
+    Error runBotFrame();
     void runQueuedConsoleCommands();
     bool engineCommand(const std::vector<std::string> &words);
     Error reloadGame();
