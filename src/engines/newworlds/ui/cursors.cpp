@@ -43,8 +43,19 @@ bool GameCursors::load(const Archives &archives) {
                     p.image = Texture{};
                 break;
             }
+        const Texture &t = p.image;
+        if (t.rgba.empty())
+            continue;
+        p.cursor = Cursor{t.width, t.height, p.hotX, p.hotY, t.rgba};
+        for (size_t at = 3; at < p.cursor.rgba.size(); at += 4)
+            p.cursor.rgba[at] = p.cursor.rgba[at] ? 255 : 0;
     }
     return _loaded;
+}
+
+const Cursor &GameCursors::cursor(CursorKind kind) const {
+    const Picture &p = _pictures[size_t(kind)];
+    return p.cursor.empty() ? _pictures[0].cursor : p.cursor;
 }
 
 void GameCursors::draw(Surface &s, int x, int y, CursorKind kind) {

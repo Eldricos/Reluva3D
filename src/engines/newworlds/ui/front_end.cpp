@@ -350,6 +350,20 @@ std::string setIniValue(std::string_view text, std::string_view key, std::string
 
 // --- The screens ---------------------------------------------------------------
 
+std::string frontEndProblem(const std::filesystem::path &exe) {
+    ExeImage image;
+    if (Error err = image.load(exe))
+        return err.message;
+    DialogTemplate dialog;
+    for (const uint16_t id : {kMainDialog, kSingleDialog, kOptionsDialog, kMultiDialog})
+        if (parseDialog(image.resource(5, id), dialog) || dialog.items.empty())
+            return "STNW.exe has no front-end dialogs";
+    DibImage art;
+    if (decodeDib(image.resource(2, 163), art) || !art.w)
+        return "STNW.exe has no front-end art";
+    return {};
+}
+
 FrontEnd::Control *FrontEnd::Dialog::find(uint32_t id) {
     for (Control &c : controls)
         if (c.id == id)
@@ -357,16 +371,13 @@ FrontEnd::Control *FrontEnd::Dialog::find(uint32_t id) {
     return nullptr;
 }
 
-FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, audio::Mixer *mixer)
-    : _screen(screen), _gameDir(gameDir), _mixer(mixer) {
+FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, GameIni gameIni,
+                   audio::Mixer *mixer)
+    : _screen(screen), _gameDir(gameDir), _gameIni(std::move(gameIni)), _mixer(mixer) {
     _fonts = loadGameFonts(archives);
     for (const GameFont &f : _fonts)
         if (f.name == "fnt/fe8pt")
             _font = &f;
-    _gameIni = gameDir / "game.ini";
-    if (const auto ini = fs::findFile(gameDir, "game.ini"))
-        _gameIni = *ini;
-
     const auto exePath = fs::findFile(gameDir, "STNW.exe");
     if (!exePath) {
         _why = "no STNW.exe in the game folder";
@@ -405,8 +416,7 @@ FrontEnd::FrontEnd(Surface &screen, const Archives &archives, const std::filesys
             break;
         }
     }
-    if (std::ifstream in(_gameIni, std::ios::binary); in) {
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (const std::string text = _gameIni.read(); !text.empty()) {
         const GameResolution r = parseResolution(text);
         _resolutionW = r.width, _resolutionH = r.height;
     }
@@ -518,7 +528,7 @@ void FrontEnd::open(Screen s) {
 
 void FrontEnd::readProgress() {
     _reached = {}, _progressRead = false;
-    std::ifstream in(_gameIni, std::ios::binary);
+    std::ifstream in(_gameIni.current(), std::ios::binary);
     if (!in)
         return;
     const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
@@ -913,11 +923,9 @@ void FrontEnd::click(uint32_t id) {
             std::copy(std::begin(_editVolume), std::end(_editVolume), std::begin(_volume));
             const int w = _resolutionButton == kRes1024 ? 1024 : _resolutionButton == kRes800 ? 800 : 640;
             const int h = w * 3 / 4;
-            std::string text;
-            if (std::ifstream in(_gameIni, std::ios::binary); in)
-                text.assign((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
-            text = setIniValue(setIniValue(text, "GAMEXRES", std::to_string(w)), "GAMEYRES", std::to_string(h));
-            if (std::ofstream out(_gameIni, std::ios::binary | std::ios::trunc); out << text) {
+            const std::string text =
+                setIniValue(setIniValue(_gameIni.read(), "GAMEXRES", std::to_string(w)), "GAMEYRES", std::to_string(h));
+            if (_gameIni.write(text)) {
                 _resolutionW = w, _resolutionH = h;
                 _resolutionChanged = true;
             }

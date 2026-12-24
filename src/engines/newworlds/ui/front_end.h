@@ -10,6 +10,7 @@
 #include "engines/newworlds/formats/exe_image.h"
 #include "engines/newworlds/formats/fif.h"
 #include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/ui/game_folder.h"
 
 #include <array>
 #include <cstdint>
@@ -67,11 +68,17 @@ Error parseDialog(const std::vector<uint8_t> &data, DialogTemplate &out);
 // line added first when there is none).
 std::string setIniValue(std::string_view gameIni, std::string_view key, std::string_view value);
 
+// Why STNW.exe at `exe` can't give the front end its art (not an
+// executable, no front-end dialogs or art), as FrontEnd::why() says it;
+// empty if it can.
+std::string frontEndProblem(const std::filesystem::path &exe);
+
 class FrontEnd {
 public:
-    // gameDir holds STNW.exe (the art), kapla.rse (the mission list) and
-    // game.ini (progress and screen size).
-    FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, audio::Mixer *mixer);
+    // gameDir holds STNW.exe (the art) and kapla.rse (the mission list);
+    // gameIni the progress and screen size, which Accept Settings writes.
+    FrontEnd(Surface &screen, const Archives &archives, const std::filesystem::path &gameDir, GameIni gameIni,
+             audio::Mixer *mixer);
 
     // Whether the exe's art was read; why not, if it wasn't.
     bool ready() const { return _ready; }
@@ -160,7 +167,7 @@ private:
 
     Surface &_screen;
     std::filesystem::path _gameDir;
-    std::filesystem::path _gameIni;
+    GameIni _gameIni;
     audio::Mixer *_mixer;
     bool _ready = false;
     std::string _why;

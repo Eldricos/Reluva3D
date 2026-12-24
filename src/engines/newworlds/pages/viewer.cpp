@@ -65,7 +65,7 @@ public:
         StringViewer strings(_sys, _screen, _archives);
         FontViewer fonts(_sys, _screen, _archives);
         MissionViewer missions(_sys, _screen, _archives, levels, output, _target.path);
-        newworlds::useGameIni(_target.path, missions);
+        newworlds::useGameIni(newworlds::findGameIni(_target.path, _target.savePath), missions);
         constexpr int kViewers = 7;
         const size_t counts[kViewers] = {missions.count(), models.count(),  textures.count(), maps.count(),
                                          sounds.count(),   strings.count(), fonts.count()};

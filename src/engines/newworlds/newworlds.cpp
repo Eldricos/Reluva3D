@@ -15,13 +15,18 @@
 #include "common/settings.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/render/movie_player.h"
+#include "engines/newworlds/ui/controls.h"
 #include "engines/newworlds/ui/cursors.h"
 #include "engines/newworlds/ui/front_end.h"
 #include "engines/newworlds/ui/game_folder.h"
-#include "engines/newworlds/render/movie_player.h"
 #include "engines/newworlds/ui/mission.h"
 
 #include <algorithm>
+#include <fstream>
+#include <iterator>
 #include <memory>
 
 namespace reluva {
@@ -43,6 +48,24 @@ const std::vector<GameVariant> kVariants = {
      "windows",
      {{"glblgame.cat", "9b5c322aef388f8e58e72b81bd9a91ad", 6883984}, {"STNW.exe", "", -1}}},
 };
+
+// For Verify Game Files on an install that isn't the release's (its
+// archives changed): the files the game needs, whatever their contents.
+const std::vector<GameVariant> kAnyRelease = {
+    {"newworlds", "Star Trek: New Worlds", "en", "windows", {{"glblgame.cat", "", -1}, {"STNW.exe", "", -1}}},
+};
+
+// The install's archives (docs/engines/newworlds/install.md): each side's,
+// the native races', each planet type's and the shared ones.
+constexpr const char *kArchives[] = {
+    "fedactor", "fedbuild", "fedgui",  "fedmisc", "kliactor", "klibuild", "kligui",  "klimisc",
+    "romactor", "rombuild", "romgui",  "rommisc", "foractor", "forbuild", "formisc", "alnwrld",
+    "alpwrld",  "deswrld",  "icewrld", "redwrld", "vlcwrld",  "glblgame", "glblgui", "misc",
+};
+
+// The movies the game plays: the logos and the introduction as it starts
+// (and from Introductory Movie), each race's when its campaign is won.
+constexpr const char *kMovies[] = {"LOGOS.BIK", "STNW.BIK", "FEDWIN.BIK", "KLIWIN.BIK", "ROMWIN.BIK"};
 
 constexpr int kScreenW = 640;
 constexpr int kScreenH = 480;
@@ -70,15 +93,23 @@ public:
         } audioStop{_sys, audioOut};
         audio::Mixer *const output = audioOut ? &mixer : nullptr;
         // The front end, from the exe's own art: the game can't start
-        // without it.
-        newworlds::FrontEnd front(_screen, _archives, _target.path, output);
+        // without it. game.ini, which it and the missions write, is kept in
+        // the player's saves folder (game_folder.h).
+        const newworlds::GameIni gameIni = newworlds::findGameIni(_target.path, _target.savePath);
+        newworlds::FrontEnd front(_screen, _archives, _target.path, gameIni, output);
         if (!front.ready())
             return Error::fail("Star Trek: New Worlds can't start: " + front.why() + ".");
         if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
             return err;
         _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
         Mission missions(_sys, _screen, _archives, levels, output, _target.path);
-        newworlds::useGameIni(_target.path, missions);
+        newworlds::useGameIni(gameIni, missions);
+        // The system's pause on losing the focus (and its Pause key, the
+        // game's own) stops play, rather than the mission's own freeze.
+        missions.setFocusFreeze(false);
+        // The player's bindings (Game Controls), in front of the game's keys.
+        newworlds::Controls controls;
+        controls.configure(_target.settings);
         // What is up: the front end, or a mission run it started.
         enum class Mode { kFront, kRun };
         Mode mode = Mode::kFront;
@@ -117,20 +148,21 @@ public:
         uint64_t frameStart = _sys.getMillis();
         int shownW = _screen.w;
         int shownH = _screen.h;
-        // The game's own cursors (cursors.h), drawn over each frame where
-        // the pointer is, the system's hidden; none over the movies.
+        // The game's own cursors (cursors.h), as the system's pointer where
+        // it is over the frame; none over the movies, nor before the mouse
+        // has moved over the frame.
         newworlds::GameCursors cursors;
-        if (cursors.load(_archives))
-            _sys.setMouseCursorVisible(false);
+        cursors.load(_archives);
         struct CursorShow {
             System &sys;
             ~CursorShow() {
+                sys.setMouseCursor(nullptr);
                 sys.setMouseCursorVisible(true);
                 sys.setMouseConfinementAllowed(true);
             }
         } cursorShow{_sys};
-        int pointerX = -1;
-        int pointerY = -1;
+        bool pointerSeen = false;
+        bool outside = false;
         // The screen shown; the display resized to it first if it changed
         // (a mission played at the game's size, the menu at 640 x 480).
         auto present = [&]() -> Error {
@@ -139,19 +171,45 @@ public:
                     return err;
                 shownW = _screen.w, shownH = _screen.h;
             }
-            const bool cursorOn = cursors.loaded() && pointerX >= 0 && !movies.playing();
-            if (cursorOn)
-                cursors.draw(_screen, pointerX, pointerY,
-                             mode == Mode::kRun ? missions.cursorKind() : newworlds::CursorKind::kPoint);
+            if (!cursors.loaded() || outside) {
+                _sys.setMouseCursor(nullptr); // (over the bars round the frame, the system's)
+                _sys.setMouseCursorVisible(true);
+            } else if (!pointerSeen || movies.playing()) {
+                _sys.setMouseCursorVisible(false);
+            } else {
+                _sys.setMouseCursor(
+                    &cursors.cursor(mode == Mode::kRun ? missions.cursorKind() : newworlds::CursorKind::kPoint));
+                _sys.setMouseCursorVisible(true);
+            }
             _sys.updateScreen(_screen);
             // (In a mission the pointer kept to the game's screen, as the
             // game's ClipCursor while it's active, 0x56086a, as far as the
             // player's display settings confine it; free over the movies
             // and the menu.)
             _sys.setMouseConfinementAllowed(mode == Mode::kRun && !movies.playing());
-            if (cursorOn)
-                cursors.restore(_screen);
             return Error::success();
+        };
+        // What the game reads now, for the player's bindings.
+        auto context = [&] {
+            return movies.playing()       ? "movies"
+                   : mode == Mode::kFront ? "menus"
+                   : missions.inPlay()    ? "play"
+                                          : "briefing";
+        };
+        // An event as the game takes it.
+        auto handle = [&](const Event &ev) {
+            if (movies.playing())
+                movies.handleEvent(ev);
+            else if (mode == Mode::kFront)
+                front.handleEvent(ev);
+            else
+                missions.handleEvent(ev);
+        };
+        std::vector<Event> taken;
+        auto handleTaken = [&] {
+            for (const Event &e : taken)
+                handle(e);
+            taken.clear();
         };
         while (true) {
             Event ev;
@@ -160,23 +218,21 @@ public:
                     return Error::success();
                 if (ev.type == EventType::kMouseMove || ev.type == EventType::kMouseDown ||
                     ev.type == EventType::kMouseUp) {
-                    const bool outside = newworlds::clampPointer(ev, _screen);
-                    pointerX = outside ? -1 : ev.mouseX, pointerY = ev.mouseY;
-                    if (outside)
-                        _sys.setMouseCursorVisible(true); // (over the bars round the frame)
-                    else if (cursors.loaded())
-                        _sys.setMouseCursorVisible(false);
+                    outside = newworlds::clampPointer(ev, _screen);
+                    pointerSeen = pointerSeen || !outside;
                 }
-
-                if (movies.playing()) {
-                    movies.handleEvent(ev);
-                    continue;
-                }
-                if (mode == Mode::kFront) {
-                    front.handleEvent(ev);
-                    continue;
-                }
-                missions.handleEvent(ev);
+                controls.setContext(context(), taken);
+                handleTaken();
+                controls.event(ev, _sys.getMillis(), taken);
+                handleTaken();
+            }
+            if (controls.active()) {
+                controls.setContext(context(), taken);
+                handleTaken();
+                GamepadState pad;
+                const bool connected = _sys.readGamepad(pad);
+                controls.poll(connected ? &pad : nullptr, _sys.getMillis(), taken);
+                handleTaken();
             }
             movies.update(_sys.getMillis());
             if (moviesOn && !movies.playing())
@@ -263,21 +319,101 @@ public:
         return {{"Readme.txt", "Readme", ""}};
     }
 
-    // The release's files, and each .cat archive the game opens
-    // (docs/engines/newworlds/install.md), as far as its directory.
+    // The release's files; the 24 .cat archives of the install
+    // (docs/engines/newworlds/install.md), each opening as far as its
+    // directory, and any other the folder has; STNW.exe with the front
+    // end's art, and level.dat, the missions the front end's Play starts,
+    // as the game reads them.
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
-        auto checks = releaseChecks(kVariants, gameId, dir);
-        for (auto &check : filesIn(dir, "", {".cat"}, opensTest<CatArchive>()))
-            checks.push_back(std::move(check));
+        if (gameId != "newworlds")
+            return MetaEngine::verifyGameFiles(gameId, dir);
+        auto checks = releaseChecks(kVariants, kAnyRelease, gameId, dir);
+        const FileTest exe = [](const std::filesystem::path &file) -> std::string {
+            const std::string why = newworlds::frontEndProblem(file);
+            return why.empty() ? std::string() : "can't be used: " + why;
+        };
+        const FileTest cat = opensTest<CatArchive>();
+        // A file's own test after the release's (its size and contents).
+        const auto andThen = [](const FileTest &first, const FileTest &then) -> FileTest {
+            if (!first)
+                return then;
+            return [first, then](const std::filesystem::path &file) {
+                std::string why = first(file);
+                return why.empty() ? then(file) : why;
+            };
+        };
+        const auto same = [](const std::string &a, const std::string &b) {
+            return newworlds::fs::toLower(a) == newworlds::fs::toLower(b);
+        };
+        for (FileCheck &check : checks)
+            if (same(check.name, "STNW.exe"))
+                check.test = andThen(check.test, exe);
+        std::vector<std::string> named;
+        for (const char *archive : kArchives) {
+            const std::string name = std::string(archive) + ".cat";
+            named.push_back(name);
+            const auto it = std::find_if(checks.begin(), checks.end(),
+                                         [&](const FileCheck &check) { return same(check.name, name); });
+            if (it != checks.end())
+                it->test = andThen(it->test, cat);
+            else
+                checks.push_back({name, cat});
+        }
+        for (auto &check : filesIn(dir, "", {".cat"}, cat))
+            if (std::none_of(named.begin(), named.end(), [&](const std::string &n) { return same(n, check.name); }))
+                checks.push_back(std::move(check));
+        checks.push_back({"level.dat", [](const std::filesystem::path &file) -> std::string {
+                              std::ifstream in(file, std::ios::binary);
+                              const std::string text((std::istreambuf_iterator<char>(in)),
+                                                     std::istreambuf_iterator<char>());
+                              std::vector<newworlds::Level> levels;
+                              if (!in && text.empty())
+                                  return "can't be read";
+                              if (Error err = newworlds::parseLevelList(text, levels))
+                                  return err.message.empty() ? "isn't a mission list" : err.message;
+                              if (levels.empty())
+                                  return "lists no missions";
+                              return {};
+                          }});
         return verifyFiles(dir, checks);
     }
 
-    GameplayCapabilities gameplayCapabilities(const std::string & /*gameId*/) const override {
+    // The movies are on the CD, in its MOVIES folder, which an install
+    // doesn't copy (docs/engines/newworlds/install.md); the game starts at
+    // its front end without them. These are the ones the game plays.
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        if (gameId != "newworlds")
+            return {};
+        for (const char *movie : kMovies)
+            if (newworlds::MoviePlayer::find(dir, movie))
+                return {};
+        return "Its movies (the introduction, and each race's at the end of its campaign) are on the CD, in its "
+               "MOVIES folder, which installing the game doesn't copy. Copy that folder into the game's folder to "
+               "see them.";
+    }
+
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        caps.resumeRestriction = "Star Trek: New Worlds can't be played yet; reluva-viewer shows its data.";
-        caps.pauseRestriction = caps.resumeRestriction;
-        caps.fpsRestriction = caps.resumeRestriction;
+        if (gameId != "newworlds")
+            return caps;
+        caps.actionBindings = true;
+        // It has no key settings: Game Options holds the volumes and the
+        // screen size alone (front_end.h).
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        caps.resumeRestriction = "Star Trek: New Worlds has no saved games: a mission is played from its start, and "
+                                 "the campaign keeps only how far each race has got.";
+        // Its Pause key is the system's: play's time, sound and held keys
+        // stop with it (docs/engines/newworlds/TESTING.md).
+        caps.manualPause = true;
+        // Play moves in fixed ticks of 50 ms, the camera too, whatever the
+        // frame rate; the game's own frames are at most 62 a second.
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 60;
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == "newworlds" ? newworlds::controlActions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

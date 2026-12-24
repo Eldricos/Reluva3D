@@ -143,9 +143,10 @@ void testStringTable() {
     CHECK(t.parse(cut)); // last string unterminated
 }
 
-// Verify Game Files checks the release's files and every .cat. The release
-// is known by glblgame.cat's hash alone, so a made-up install can't pass:
-// what's tested is that each problem is named, and a whole .cat isn't.
+// Verify Game Files checks the release's files and every .cat. An install
+// that isn't the release's (glblgame.cat's hash) is checked for the files
+// alone: each problem is named, and a whole .cat isn't. (The engine test
+// has the whole made-up install.)
 void testVerify(const std::filesystem::path &tmp) {
     const MetaEngine *engine = findEngine("newworlds");
     if (!engine)
@@ -159,8 +160,9 @@ void testVerify(const std::filesystem::path &tmp) {
     const Error err = engine->verifyGameFiles("newworlds", tmp);
     CHECK(err);
     CHECK(err.message.find("STNW.exe is missing") != std::string::npos);
-    CHECK(err.message.find("glblgame.cat: " + std::to_string(cat.size()) + " bytes, not the 6883984") !=
-          std::string::npos);
+    CHECK(err.message.find("glblgame.cat") == std::string::npos);
+    CHECK(err.message.find("fedactor.cat is missing") != std::string::npos);
+    CHECK(err.message.find("level.dat is missing") != std::string::npos);
     CHECK(err.message.find("sounds.cat: ") != std::string::npos);
     CHECK(err.message.find("missions.cat") == std::string::npos);
 }

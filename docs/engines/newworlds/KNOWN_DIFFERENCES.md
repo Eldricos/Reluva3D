@@ -1,7 +1,7 @@
 # Known differences from the original (Star Trek: New Worlds)
 
-Reluva can't play the game yet: it can be looked at in the data viewer
-(`reluva-viewer`), which has a first playable layer on a mission's map
+The single-player campaign plays from the game's front end; the data
+viewer (`reluva-viewer`) shows the game's data
 ([README](README.md#where-it-stands)).
 These are the differences known so far.
 
@@ -14,6 +14,18 @@ These are the differences known so far.
   own strings ([mission-scripts.md](mission-scripts.md)).
 - **The build menu is a numbered list,** not the game's row of buttons
   ([game.md](game.md#controls)).
+- **`game.ini` is kept in Reluva's saves folder,** not the install: the
+  campaign's progress and Game Options' screen size are written there.
+  Until there is one, the install's own `game.ini` is read as the game
+  came.
+- **The game's mouse cursors are the system's pointer,** given the game's
+  pictures, rather than drawn into its frames: they look the same and
+  follow the mouse at the display's own rate. Over the bars round the
+  game's picture the system's own arrow shows.
+- **Pause and losing the focus are Reluva's.** The game freezes a mission
+  when its window loses the focus; in Reluva the launcher's pause does it
+  (sound, time and held keys with it), as its display settings say, and
+  its Pause key is Pause/Break.
 
 ## Not yet as the original
 
@@ -36,3 +48,8 @@ These are the differences known so far.
 
 - **The data viewer** (`reluva-viewer`): pages for the game's missions, models, maps, sounds,
   strings and fonts, with their own keys ([README](README.md#using-it)).
+- **Game Controls:** the launcher can move any of the game's keys, mouse
+  buttons and wheel turns, in its menus, movies, a mission's briefing and
+  play, to other keys, buttons or a controller. The game has no key
+  settings of its own. Two of its controls, Ctrl with the left or right
+  button (zoom at the pointer), have nothing listed until bound.

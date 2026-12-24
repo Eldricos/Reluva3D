@@ -3,6 +3,7 @@
 
 #include "engines/newworlds/ui/game_folder.h"
 
+#include "common/save_replace.h"
 #include "engines/newworlds/formats/campaign.h"
 #include "engines/newworlds/formats/paths.h"
 #include "engines/newworlds/ui/mission.h"
@@ -12,6 +13,7 @@
 #include <fstream>
 #include <iterator>
 #include <memory>
+#include <span>
 #include <string>
 
 namespace reluva::newworlds {
@@ -54,15 +56,35 @@ std::vector<Level> readLevels(const std::filesystem::path &dir) {
     return levels;
 }
 
-void useGameIni(const std::filesystem::path &dir, Mission &missions) {
+const std::filesystem::path &GameIni::current() const {
     std::error_code ec;
-    std::filesystem::path ini = dir / "game.ini";
-    for (std::filesystem::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-        if (fs::toLower(fs::toUtf8(it->path().filename())) == "game.ini")
-            ini = it->path();
+    return !saved.empty() && std::filesystem::is_regular_file(saved, ec) ? saved : install;
+}
+
+std::string GameIni::read() const {
+    std::ifstream in(current(), std::ios::binary);
+    return in ? std::string((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>()) : std::string();
+}
+
+bool GameIni::write(const std::string &text) const {
+    return !saved.empty() &&
+           replaceSaveFile(saved, std::span(reinterpret_cast<const uint8_t *>(text.data()), text.size()));
+}
+
+GameIni findGameIni(const std::filesystem::path &dir, const std::filesystem::path &savePath) {
+    GameIni ini;
+    ini.install = dir / "game.ini";
+    if (const auto found = fs::findFile(dir, "game.ini"))
+        ini.install = *found;
+    if (!savePath.empty())
+        ini.saved = savePath / "game.ini";
+    return ini;
+}
+
+void useGameIni(const GameIni &ini, Mission &missions) {
     missions.setProgressFile(ini);
-    if (std::ifstream in(ini, std::ios::binary); in) {
-        const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    const std::string text = ini.read();
+    if (!text.empty()) {
         const GameResolution r = parseResolution(text);
         missions.setPlayResolution(r.width, r.height);
     }

@@ -51,10 +51,10 @@ void Mission::endFlow() {
     updateTitle();
 }
 
-void Mission::setProgressFile(const std::filesystem::path &gameIni) {
+void Mission::setProgressFile(const GameIni &gameIni) {
     _progressFile = gameIni;
     _progress = CampaignProgress{};
-    std::ifstream in(gameIni, std::ios::binary);
+    std::ifstream in(gameIni.current(), std::ios::binary);
     if (!in)
         return;
     std::stringstream text;
@@ -66,22 +66,15 @@ void Mission::setProgressFile(const std::filesystem::path &gameIni) {
 // number (its flow table's, for the side played) is written to game.ini if
 // it is further than the side has been.
 void Mission::recordWin() {
-    if (_progressFile.empty() || _missions.empty())
+    if (_progressFile.saved.empty() || _missions.empty())
         return;
     const char race = side();
     const int alignment = sideAlignment(race);
     const int number = levelNumber(_missions, nextLevel(_missions[size_t(_current)].shortName, race));
     if (alignment < 0 || number == 0 || number <= _progress.reached[size_t(alignment)])
         return;
-    std::string text;
-    if (std::ifstream in(_progressFile, std::ios::binary); in) {
-        std::stringstream s;
-        s << in.rdbuf();
-        text = s.str();
-    }
-    const std::string updated = recordProgress(text, alignment, number);
-    std::ofstream out(_progressFile, std::ios::binary | std::ios::trunc);
-    if (out << updated) {
+    const std::string updated = recordProgress(_progressFile.read(), alignment, number);
+    if (_progressFile.write(updated)) {
         _progress = parseProgress(updated);
         _progress.reached[size_t(alignment)] = std::max(_progress.reached[size_t(alignment)], number);
     }

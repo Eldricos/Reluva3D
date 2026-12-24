@@ -29,6 +29,7 @@ reluva_add_engine(newworlds
         render/movie_player.cpp
         ui/front_end.cpp
         ui/cursors.cpp
+        ui/controls.cpp
         game/briefing.cpp
         game/briefing_data.cpp
         game/mission_script.cpp
@@ -94,7 +95,9 @@ reluva_add_engine_tools(newworlds
         tools/exe.cpp)
 
 # Its tests (tests/engines/newworlds/), in reluva-tests: the unit tests by
-# topic, their data built in code. See docs/DEVELOPMENT.md (Tests).
+# topic, their data built in code, and the engine test, without game files
+# (a made-up install played through the engine, recorded in
+# data/engine-record.txt). See docs/DEVELOPMENT.md (Tests).
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/newworlds)
 reluva_add_engine_tests(newworlds
     SOURCES
@@ -108,6 +111,7 @@ reluva_add_engine_tests(newworlds
         ${tests}/unit/transport.cpp
         ${tests}/unit/world.cpp
         ${tests}/unit/ai.cpp
+        ${tests}/engine.cpp
     TOPICS
         unit.archives unit.formats unit.render unit.front_end unit.scripts unit.economy unit.starts unit.transport
-        unit.world unit.ai)
+        unit.world unit.ai engine)

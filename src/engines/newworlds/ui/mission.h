@@ -33,6 +33,7 @@
 #include "engines/newworlds/render/star_system.h"
 #include "engines/newworlds/render/world_view.h"
 #include "engines/newworlds/ui/cursors.h"
+#include "engines/newworlds/ui/game_folder.h"
 #include "engines/newworlds/ui/game_ui.h"
 
 #include <array>
@@ -68,10 +69,11 @@ public:
     Mission(System &sys, Surface &screen, const Archives &archives, std::vector<Level> levels, audio::Mixer *mixer,
             const std::filesystem::path &gameDir);
     virtual ~Mission() = default;
-    // The game folder's game.ini, which keeps the campaign's progress
-    // (campaign.h): read now, and updated after each win. Without it,
-    // nothing is saved and every level counts as reached.
-    void setProgressFile(const std::filesystem::path &gameIni);
+    // The game's game.ini, which keeps the campaign's progress
+    // (campaign.h): read now, and updated after each win (in the saves
+    // folder, game_folder.h). Without it, nothing is saved and every level
+    // counts as reached.
+    void setProgressFile(const GameIni &gameIni);
     // While a mission is played the screen is this size (game.ini's
     // GAMEXRES and GAMEYRES, campaign.h parseResolution), its run's
     // briefing too; else it keeps the size it had when this was made.
@@ -87,6 +89,13 @@ public:
     bool playing() const { return _playing; }
     // A run under way, at any stage: the keys are the run's too.
     bool inRun() const { return _flow != Flow::kNone; }
+    // Play's own keys and clicks taken: playing, not on a run's screens
+    // round it (its loading, debriefing, report).
+    bool inPlay() const { return _playing && !flowScreen(); }
+    // Whether the window losing the focus freezes play, as the game does
+    // (on at first); the game's player leaves that to the system's pause
+    // on losing the focus, which the player may turn off.
+    void setFocusFreeze(bool on) { _focusFreeze = on; }
     // The game's cursor for the pointer where it is: what a click there
     // would do (exe-tables.md#mouse-cursors).
     CursorKind cursorKind() const;
@@ -407,6 +416,7 @@ protected:
     Rect _quitNo;
     int _quitHeld = 0; // the box's button pressed and held: 1 YES, 2 NO
     bool _unfocused = false;
+    bool _focusFreeze = true;
     static constexpr size_t kMultiPage = 15; // MULTISELECTION entries a page
     static constexpr int kMultiCellW = 46;
     static constexpr int kMultiCellH = 48;
@@ -428,8 +438,8 @@ protected:
     Surface &_screen;
     const Archives &_archives;
     std::vector<Level> _missions;
-    CampaignProgress _progress;          // game.ini's (campaign.h); unread without a progress file
-    std::filesystem::path _progressFile; // the game folder's game.ini, kept as the game keeps it
+    CampaignProgress _progress; // game.ini's (campaign.h); unread without a progress file
+    GameIni _progressFile;      // game.ini, kept as the game keeps it
     audio::Mixer *_mixer;
     int _musicVolume = 160; // the music's: the front end's slider (0-127) x 2
     WorldView _view;        // the play world drawn, and its cameras

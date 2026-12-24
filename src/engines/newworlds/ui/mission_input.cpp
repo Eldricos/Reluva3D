@@ -116,16 +116,20 @@ bool Mission::playEvent(const Event &ev) {
     if (ev.type == EventType::kFocusLost)
         for (uint32_t d = 0; d <= 9; ++d)
             _view.gameKeyUp(key::kKp0 + d);
-    if (ev.type == EventType::kFocusLost)
+    if (ev.type == EventType::kFocusLost) {
         _view.setPointer(-1, -1);
+        _view.setMouseZoom(0);
+        _quitHeld = 0;
+    }
     const bool ctrl = (ev.mods & keymod::kCtrl) != 0;
     const bool shift = (ev.mods & keymod::kShift) != 0;
     const bool alt = (ev.mods & keymod::kAlt) != 0;
     // The window losing the focus freezes the mission: no time passes and
-    // nothing on the map can be touched; nothing says so (exe.md#keys). The
-    // game's Pause key is the backend's here (its pause on losing focus).
+    // nothing on the map can be touched; nothing says so (exe.md#keys).
+    // Without the focus freeze, the system's pause does it (and the game's
+    // Pause key is the system's).
     if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
-        _unfocused = ev.type == EventType::kFocusLost;
+        _unfocused = _focusFreeze && ev.type == EventType::kFocusLost;
         _play.boxing = false;
         return true;
     }
