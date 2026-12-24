@@ -53,7 +53,8 @@ enum : uint32_t {
     kWmInitDialog = 0x110,
     kWmCommand = 0x111,
     kWmSysCommand = 0x112,
-    kWmTimer = 0x113
+    kWmTimer = 0x113,
+    kWmQueryNewPalette = 0x30f,
 };
 constexpr uint32_t kUserTimerMinimum = 10;
 constexpr uint32_t kUserTimerMaximum = 0x7fffffff;
@@ -1220,6 +1221,8 @@ void Win32Process::addUserStandIns() {
             sendMessage(previous, kWmActivate, 0, handle);
         else
             sendMessage(handle, kWmActivateApp, 1, 0);
+        if (_era && screenBits <= 8)
+            sendMessage(handle, kWmQueryNewPalette, 0, 0);
         sendMessage(handle, kWmActivate, 1, previous); // WA_ACTIVE
         if (_focusWindow == previousFocus)
             focus(handle);

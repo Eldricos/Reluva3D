@@ -1,0 +1,10 @@
+# The help in the middle of a larger desktop, its links under the mouse.
+9000 click 400 360 # past the title
+11000 click 400 360
+13000 key F1
+13500 shot contents
+13600 click 112 170 # Introduction
+13800 shot introduction
+14000 key Escape
+14500 shot closed
+15000 quit

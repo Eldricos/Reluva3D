@@ -1,0 +1,16 @@
+# With the map on V and the alarm scent on P.
+# Times in ms; the commands are reluva-tool simant play's.
+9000 click 320 300 # past the title
+11000 click 320 300
+14000 click 342 228 # Quick Game
+18700 key P
+19400 shot alarm
+19500 key Ctrl+M
+20500 shot no-map
+20600 key V
+22000 shot map
+22200 key Ctrl+S
+23500 key P
+23600 key V
+24000 shot typed
+25000 quit

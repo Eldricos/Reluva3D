@@ -6,6 +6,7 @@
 #include "audio/aiff.h"
 #include "audio/compressed.h"
 #include "audio/mp3.h"
+#include "audio/voc.h"
 #include "audio/wav.h"
 
 #include <cstring>
@@ -15,6 +16,8 @@ namespace reluva::audio {
 Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
     if (data.size() >= 12 && std::memcmp(data.data(), "RIFF", 4) == 0 && std::memcmp(data.data() + 8, "WAVE", 4) == 0)
         return decodeWav(data, out);
+    if (isVoc(data))
+        return decodeVoc(data, out);
     if (isAiff(data))
         return decodeAiff(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "OggS", 4) == 0)
@@ -26,9 +29,15 @@ Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
 
 const char *formatName(int format) {
     switch (format) {
-    case 1:
+    case kWavePCM:
         return "PCM";
-    case 0x11:
+    case kWaveMSADPCM:
+        return "Microsoft ADPCM";
+    case kWaveALaw:
+        return "A-law";
+    case kWaveMuLaw:
+        return "mu-law";
+    case kWaveIMAADPCM:
         return "IMA ADPCM";
     case kFormatMp3:
         return "MP3";

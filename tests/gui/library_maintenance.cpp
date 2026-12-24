@@ -277,6 +277,7 @@ void testMetadata(const fs::path &) {
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"scoobydoo", "jinx"},
+                                                            {"simant", "simant"},
                                                             {"sith", "jk"},
                                                             {"sith", "mots"},
                                                             {"stgenerations", "stgenerations"},
@@ -356,6 +357,7 @@ const std::vector<KnownGame> &everyGame() {
         {"phoenixvr", "shmummy", "Sherlock Holmes: The Mystery of the Mummy"},
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
+        {"simant", "simant", "SimAnt"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -392,6 +394,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"stharbinger", "ds9harbinger", Group::kLauncherOnly},
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
+        {"simant", "simant", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},
@@ -469,6 +472,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
                                                             {"phoenixvr", "shmummy"},
+                                                            {"simant", "simant"},
                                                             {"ishell", "crystalkey"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
@@ -494,6 +498,36 @@ void testDocuments(const fs::path &tmp) {
     CHECK(maintenance::openFile(tmp / "missing.pdf"));
     fs::create_directories(tmp / "folder.pdf");
     CHECK(maintenance::openFile(tmp / "folder.pdf"));
+    // A Write document is opened as a page made of it, anything else as it is.
+    std::string write(512, '\0');
+    for (const auto &[at, byte] : std::map<size_t, int>{{0, 0x31},
+                                                        {1, 0xbe},
+                                                        {5, 0xab},
+                                                        {14, 0x84},
+                                                        {18, 3},
+                                                        {20, 4},
+                                                        {22, 4},
+                                                        {24, 4},
+                                                        {26, 4},
+                                                        {28, 4},
+                                                        {96, 4}})
+        write[at] = char(byte);
+    write.replace(128, 4, "Hi\r\n");
+    for (const size_t page : {256, 384}) { // one stretch, of the usual look
+        write[page] = char(128);
+        write[page + 4] = char(132);
+        write[page + 8] = write[page + 9] = char(0xff);
+        write[page + 127] = 1;
+    }
+    const fs::path pages = tmp / "pages";
+    const auto opened = [&](const char *name, const std::string &content) {
+        std::ofstream(tmp / name, std::ios::binary) << content;
+        fs::path file;
+        return maintenance::documentToOpen(tmp / name, "Readme", pages, file) ? fs::path() : file;
+    };
+    CHECK(opened("READ.WRI", write) == pages / "READ.html" && fs::file_size(pages / "READ.html") > 100);
+    CHECK(opened("read.txt", write) == tmp / "read.txt" && opened("TEXT.WRI", "text") == tmp / "TEXT.WRI");
+    CHECK(opened("CUT.WRI", write.substr(0, 400)).empty() && !fs::exists(pages / "CUT.html"));
 }
 
 // Verify Game Files finds nothing of any game in an empty folder.

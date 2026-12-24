@@ -10,23 +10,48 @@ add_library(reluva_emulation STATIC
     x86/cdaudio.cpp
     x86/joystick.cpp
     x86/com.cpp
+    x86/coprocessor.cpp
     x86/cpu.cpp
+    x86/cpu16.cpp
+    x86/ne_loader.cpp
+    x86/segment_memory.cpp
+    x86/win16.cpp
+    x86/win16_controls.cpp
+    x86/win16_dialog.cpp
+    x86/win16_files.cpp
+    x86/win16_frame.cpp
+    x86/win16_gdi.cpp
+    x86/win16_input.cpp
+    x86/win16_memory.cpp
+    x86/win16_menu.cpp
+    x86/win16_multimedia.cpp
+    x86/win16_user.cpp
+    x86/win16_windows.cpp
     x86/cpu_cache.cpp
     x86/disasm.cpp
     x86/dplay.cpp
     x86/format.cpp
     x86/fpu.cpp
     x86/jit.cpp
+    x86/mci.cpp
+    x86/mci_command.cpp
+    x86/mci_media.cpp
+    x86/mci_win32.cpp
     x86/mciwnd.cpp
+    x86/midi_out.cpp
     x86/mmx.cpp
     x86/msvcp60.cpp
     x86/msvcrt.cpp
+    x86/play_sound.cpp
     x86/pokes.cpp
+    x86/video_codecs.cpp
+    x86/wing.cpp
     x86/win32.cpp
     x86/win32_resources.cpp
     x86/win32_dialog.cpp
     x86/win32_files.cpp
     x86/win32_gdi.cpp
+    x86/win32_gdi_era.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
@@ -34,6 +59,7 @@ add_library(reluva_emulation STATIC
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
     x86/wave_out.cpp
+    x86/wave_playback.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d7.cpp
     x86/directx/d3drm.cpp
@@ -50,4 +76,4 @@ add_library(reluva_emulation STATIC
     x86/glide/glide_x86.cpp)
 # graphics: the Glide stand-in's pipeline (src/graphics/glide/), which x86/glide/ serves to programs;
 # video: the AVI decoder MCIWnd's movies play through.
-target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings)
+target_link_libraries(reluva_emulation PUBLIC reluva_common reluva_audio reluva_graphics reluva_video PRIVATE reluva_warnings reluva_image)

@@ -7,6 +7,7 @@ requirements, building, running and contributing. The rest is here.
 |---|---|
 | [DEVELOPMENT.md](DEVELOPMENT.md) | Notes for working on Reluva: build options, tests, the render check, shaders, IDEs, troubleshooting |
 | [ci-optimization.md](ci-optimization.md) | CI optimization plan and benchmark results |
+| [win31-media.md](win31-media.md) | Windows 3.1 graphics and audio: what Reluva has, what's missing, and the plan to add it |
 | [ADDING_AN_ENGINE.md](ADDING_AN_ENGINE.md) | Starting a new engine from the template, and taking it to a game that runs |
 | [CODING_GUIDE.md](CODING_GUIDE.md) | How Reluva's code is written: names, braces, spacing, comments |
 | [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md) | How the docs are laid out, named and written |
@@ -31,8 +32,19 @@ Laid out as `src/common/` is, a page per component:
   [a disassembler](common/x86/disasm.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
-  renderer.
-- **[audio/](common/audio/):** [DirectMusic](common/audio/directmusic.md)
+  renderer; Windows' picture formats, drawn or decoded:
+  [bitmaps](common/graphics/bitmaps.md),
+  [icons and cursors](common/graphics/icons.md),
+  [bitmap and vector fonts](common/graphics/windows-fonts.md) and
+  [metafiles](common/graphics/metafile.md), on
+  [GDI's shapes](common/graphics/shapes.md),
+  [Windows' system palette](common/graphics/system-palette.md),
+  [WinG's halftones](common/graphics/halftone.md).
+- **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
+  [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
+  on [an FM chip](common/audio/fm.md) or a
+  [SoundFont](common/audio/soundfont.md);
+  [DirectMusic](common/audio/directmusic.md)
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
@@ -42,8 +54,9 @@ Laid out as `src/common/` is, a page per component:
   [Smacker](common/video/smacker.md),
   [SMUSH](common/video/smush.md),
   [Cinepak](common/video/cinepak.md),
-  [Microsoft Video 1](common/video/msvideo1.md),
+  [Microsoft Video 1](common/video/msvideo1.md), [uncompressed and Microsoft RLE](common/video/dib-video.md),
   [AVI files](common/video/avi.md),
+  [simple QuickTime movies](common/video/mov.md) read from a stream,
   [Intel Indeo 5](common/video/indeo5.md),
   [MDEC frames](common/video/mdec.md),
   [FLIC animations](common/video/flic.md),
@@ -59,6 +72,8 @@ Laid out as `src/common/` is, a page per component:
 - **[random.md](common/random.md):** random numbers, the same from one seed
   on every system.
 - **[dcl.md](common/dcl.md):** PKWARE DCL ("implode") compression.
+- **[ms-compress.md](common/ms-compress.md):** setup disks' compressed
+  files (SZDD and KWAJ: `SETUP.EX_`).
 - **[wise.md](common/wise.md):** Wise installers, taken apart without
   running them.
 - **[installshield.md](common/installshield.md):** InstallShield
@@ -67,10 +82,13 @@ Laid out as `src/common/` is, a page per component:
   `.Z` archives with PKWARE DCL compression.
 - **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
   installers, taken apart without running them.
+- **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.
 - **[winhelp.md](common/winhelp.md):** Windows Help files (`.hlp`): their
   topics, links and pictures.
+- **[winwrite.md](common/winwrite.md):** Windows Write documents (`.wri`):
+  readmes, shown as web pages.
 - **[crypto.md](common/crypto.md):** encryption for network play: X25519
   key agreement and ChaCha20-Poly1305.
 - **[meeting-server.md](common/meeting-server.md):** a meeting server

@@ -16,16 +16,21 @@ add_custom_command(OUTPUT ${embedded_fonts}
     VERBATIM)
 add_library(reluva_graphics STATIC
     ${embedded_fonts}
+    area.cpp
     cursor.cpp
     draw.cpp
     font.cpp
     gfx3d.cpp
     gpu_compute.cpp
+    halftone.cpp
     help_viewer.cpp
     palette.cpp
+    shapes.cpp
     standard_fonts.cpp
+    system_palette.cpp
     truetype.cpp
     truetype_hinting.cpp
+    windows_font.cpp
     glide/antialias.cpp
     glide/glide2.cpp
     glide/glide3.cpp

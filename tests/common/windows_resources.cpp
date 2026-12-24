@@ -15,8 +15,10 @@
 #include "graphics/help_viewer.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
+#include <cstddef>
 #include <cstring>
 #include <filesystem>
 #include <map>
@@ -508,6 +510,248 @@ void testWinHelp() {
     CHECK(winhelp::readHelp(f, topics)); // not a help file
 }
 
+// Little-endian values and bytes put together.
+struct Bytes {
+    std::vector<uint8_t> data;
+    Bytes &u8(uint32_t v) { return put(v, 1); }
+    Bytes &u16(uint32_t v) { return put(v, 2); }
+    Bytes &u32(uint32_t v) { return put(v, 4); }
+    Bytes &text(std::string_view s) {
+        data.insert(data.end(), s.begin(), s.end());
+        return *this;
+    }
+    Bytes &put(uint32_t v, int size) {
+        for (int i = 0; i < size; ++i)
+            data.push_back(uint8_t(v >> (i * 8)));
+        return *this;
+    }
+};
+
+// A B+ tree of one leaf.
+Bytes oneLeafTree(int entries, const Bytes &leaf) {
+    constexpr uint32_t kPage = 1024;
+    Bytes tree;
+    tree.u16(0x293b).u16(0x0402).u16(kPage).text(std::string(16, '\0'));
+    tree.u16(0).u16(0).u16(0).u16(0xffff).u16(1).u16(1).u32(uint32_t(entries));
+    tree.u16(0).u16(uint32_t(entries)).u16(0xffff).u16(0xffff);
+    tree.data.insert(tree.data.end(), leaf.data.begin(), leaf.data.end());
+    tree.data.resize(38 + kPage);
+    return tree;
+}
+
+// Windows 3.0's help: three topics, the second with no title and longer than a block.
+std::vector<uint8_t> makeOldHelp() {
+    constexpr uint32_t kBlock = 2048;
+    constexpr uint32_t kBlockHeader = 12;
+    std::vector<uint8_t> records;
+    std::vector<uint32_t> topics;
+    uint32_t previous = 0;
+    const auto place = [&] {
+        const auto at = uint32_t(records.size());
+        return at + kBlockHeader * (1 + at / (kBlock - kBlockHeader));
+    };
+    const auto record = [&](uint8_t type, const Bytes &data1, const std::string &data2, size_t unpacked) {
+        const uint32_t from = place();
+        const size_t start = records.size();
+        const uint32_t size1 = 21 + uint32_t(data1.data.size());
+        Bytes head;
+        head.u32(size1 + uint32_t(data2.size())).u32(uint32_t(unpacked)).u32(previous).u32(0).u32(size1).u8(type);
+        records.insert(records.end(), head.data.begin(), head.data.end());
+        records.insert(records.end(), data1.data.begin(), data1.data.end());
+        records.insert(records.end(), data2.begin(), data2.end());
+        previous = place() - from;
+        for (size_t i = 0; i < 4; ++i)
+            records[start + 12 + i] = uint8_t(previous >> (i * 8));
+    };
+    const auto topic = [&](const std::string &title) {
+        topics.push_back(place());
+        record(2, Bytes{}.u32(0).u32(~0u).u32(~0u), title, title.size());
+    };
+    using namespace std::string_literals;
+    const auto start = [] { return Bytes{}.u16(0).u32(0).u16(0); };
+    // "the ants" and "nest " by phrases; a link by number round a picture, and one round words.
+    topic("Ants (id=0x100)");
+    record(1,
+           start()
+               .u8(0x82)
+               .u8(0xe1)
+               .u32(17)
+               .u8(0x86)
+               .u8(3)
+               .u16(0x8008)
+               .u16(0)
+               .u16(0)
+               .u8(0x89)
+               .u8(0xe0)
+               .u32(18)
+               .u8(0x89)
+               .u8(0x82)
+               .u8(0xff),
+           "\x01\x01\x01\x02\0\0\0\0\0to the \x01\x03\0\0\0"s, 28);
+    topic("");
+    const std::string words(3000, 'w');
+    record(1, start().u8(0x82).u8(0xff), words + "\0\0"s, words.size() + 2);
+    topic("Nest (id=0x200)");
+    record(1, start().u8(0x82).u8(0xff), "Deep\0\0"s, 6);
+
+    Bytes topicFile;
+    for (size_t at = 0; at < records.size(); at += kBlock - kBlockHeader) {
+        topicFile.u32(~0u).u32(at ? ~0u : 12).u32(~0u);
+        const size_t end = std::min(records.size(), at + kBlock - kBlockHeader);
+        topicFile.data.insert(topicFile.data.end(), records.begin() + std::ptrdiff_t(at),
+                              records.begin() + std::ptrdiff_t(end));
+    }
+    Bytes map;
+    map.u32(topics[0]).text(std::string(15 * 4, '\0')).u32(topics[0]).u32(topics[1]).u32(topics[2]);
+
+    Bytes file;
+    file.u32(0x00035f3f).u32(0).u32(~0u).u32(0);
+    Bytes names;
+    int count = 0;
+    const auto add = [&](const std::string &name, const Bytes &body) {
+        names.text(name).u8(0).u32(uint32_t(file.data.size()));
+        ++count;
+        file.u32(uint32_t(body.data.size()) + 9).u32(uint32_t(body.data.size())).u8(0);
+        file.data.insert(file.data.end(), body.data.begin(), body.data.end());
+    };
+    // Two pixels square, black but for one; 3.0's names for pictures have no bar.
+    add("bm0", Bytes{}
+                   .u16(0x706c)
+                   .u16(1)
+                   .u32(8)
+                   .u8(5)
+                   .u8(0)
+                   .u16(0)
+                   .u16(0)
+                   .u8(2)
+                   .u8(2)
+                   .u16(4)
+                   .u16(4)
+                   .u16(0)
+                   .u16(0)
+                   .u16(8)
+                   .u16(0)
+                   .u32(28)
+                   .u32(0)
+                   .u16(0x40)
+                   .u16(0));
+    add("|CTXOMAP", Bytes{}.u16(2).u32(0x100).u32(topics[0]).u32(0x200).u32(topics[2]));
+    add("|Phrases", Bytes{}.u16(2).u16(0x100).u16(6).u16(9).u16(13).text("theants"));
+    add("|SYSTEM", Bytes{}.u16(0x036c).u16(15).u16(1).u32(0).u16(8).text("Ants"s + '\0'));
+    add("|TOMAP", map);
+    add("|TOPIC", topicFile);
+    add("|TTLBTREE", oneLeafTree(2, Bytes{}.u32(topics[0]).text("Ants\0"s).u32(topics[2]).text("Nest\0"s)));
+    const auto directory = uint32_t(file.data.size());
+    const Bytes tree = oneLeafTree(count, names);
+    file.u32(uint32_t(tree.data.size()) + 9).u32(uint32_t(tree.data.size())).u8(0);
+    file.data.insert(file.data.end(), tree.data.begin(), tree.data.end());
+    const Bytes ends = Bytes{}.u32(directory).u32(~0u).u32(uint32_t(file.data.size()));
+    std::copy(ends.data.begin(), ends.data.end(), file.data.begin() + 4);
+    return file.data;
+}
+
+void testOldHelp(const std::filesystem::path &) {
+    const std::vector<uint8_t> file = makeOldHelp();
+    std::vector<winhelp::Topic> topics;
+    winhelp::Navigation navigation;
+    CHECK(!winhelp::readHelp(file, topics, &navigation));
+    CHECK(topics.size() == 3);
+    if (topics.size() != 3)
+        return;
+    CHECK(topics[0].title == "Ants (id=0x100)" && topics[1].title.empty() && topics[2].text == "Deep");
+    CHECK(topics[1].text == std::string(3000, 'w'));
+    CHECK(topics[0].text == "the ants\n\n\x02"
+                            "1\x02\n\x01"
+                            "0\x01\n\x03\x02"
+                            "2\x02to the ants \x03");
+    // By the numbers a program asks for, past the topic |TTLBTREE leaves out.
+    CHECK(navigation.contentsTopic == 0);
+    CHECK((navigation.contexts == std::map<uint32_t, int>{{0x100, 0}, {0x200, 2}}));
+    std::vector<int> numbers;
+    winhelp::Picture picture;
+    CHECK(!winhelp::listPictures(file, numbers) && numbers == std::vector<int>{0});
+    CHECK(!winhelp::readPicture(file, 0, picture) && picture.width == 2 && picture.height == 2);
+
+    HelpViewer viewer;
+    viewer.setEditTitle([](const std::string &title) { return title.substr(0, title.find(" (")); });
+    CHECK(!viewer.loadBrowser(file, "Help", {}));
+    const auto press = [&](uint32_t k) { viewer.handle({.type = EventType::kKeyDown, .key = k}); };
+    viewer.openContext(0x200);
+    CHECK(viewer.isOpen() && viewer.reading() == 2);
+    press(key::kEscape);
+    CHECK(!viewer.isOpen());
+    // A number that isn't there gives the contents.
+    viewer.openContext(0x300);
+    CHECK(viewer.reading() == 0 && (viewer.links() == std::vector<int>{1, 2}));
+    // The picture is on the third line of the page, 14 pixels each from 52: clicked, it's followed.
+    const auto click = [&](int x, int y) {
+        viewer.handle({.type = EventType::kMouseDown, .mouseX = x, .mouseY = y, .button = MouseButton::kLeft});
+    };
+    click(60, 81);
+    CHECK(viewer.reading() == 0);
+    click(25, 81);
+    CHECK(viewer.reading() == 1);
+    press(key::kBackspace);
+    CHECK(viewer.reading() == 0);
+    Surface page;
+    page.create(640, 480, PixelFormat::kRGBA32);
+    viewer.draw(page);
+    const uint8_t *frame = page.row(80 - 1) + 24 * 4; // the chosen link's colour, over the picture
+    CHECK(frame[0] == 255 && frame[1] == 255 && frame[2] == 120);
+    // From the list, Esc goes back to the list first.
+    press(key::kBackspace);
+    CHECK(viewer.reading() == -1 && viewer.isOpen());
+    press(key::kReturn);
+    press(key::kEscape);
+    CHECK(viewer.reading() == -1 && viewer.isOpen());
+
+    // By a controller; the button it was opened with does nothing.
+    GamepadState pad;
+    uint64_t now = 0;
+    const auto hold = [&](uint32_t buttons) {
+        pad.buttons = buttons;
+        viewer.controller(&pad, now += 20);
+    };
+    viewer.openContext(0x100);
+    hold(1u << kPadEast);
+    hold(0);
+    CHECK(viewer.isOpen() && viewer.reading() == 0 && viewer.chosenLink() == 0);
+    hold(1u << kPadRight);
+    hold(0);
+    CHECK(viewer.chosenLink() == 1);
+    hold(1u << kPadSouth);
+    CHECK(viewer.reading() == 2);
+    hold(1u << kPadEast);
+    CHECK(viewer.reading() == 2); // only once let go
+    hold(0);
+    CHECK(viewer.reading() == 0 && viewer.isOpen());
+    hold(1u << kPadNorth);
+    CHECK(viewer.reading() == -1);
+    hold(0);
+    // The stick, which repeats while it's held.
+    pad.axes[1] = 1;
+    hold(0);
+    CHECK(viewer.controller(&pad, now += 500) && !viewer.controller(&pad, now + 1));
+    pad.axes[1] = 0;
+    hold(1u << kPadStart);
+    viewer.controller(nullptr, now); // unplugged: not let go
+    CHECK(viewer.isOpen());
+    hold(1u << kPadStart);
+    hold(0);
+    CHECK(!viewer.isOpen());
+
+    // Cut short anywhere, or with any byte changed, it's read in part or refused.
+    for (size_t i = 0; i < file.size(); i += 7) {
+        std::vector<uint8_t> broken = file;
+        broken[i] ^= 0xff;
+        (void)winhelp::readHelp(broken, topics, &navigation);
+        for (const auto &[number, topic] : navigation.contexts)
+            CHECK(topic >= 0);
+        broken.assign(file.begin(), file.begin() + std::ptrdiff_t(i));
+        CHECK(winhelp::readHelp(broken, topics, &navigation));
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -520,4 +764,5 @@ static const reluva::test::Suite
                {"LoadStringA", [](const std::filesystem::path &) { testLoadString(); }},
                {"dialog resource", [](const std::filesystem::path &) { testDialogResource(); }},
                {"help file", [](const std::filesystem::path &) { testWinHelp(); }},
+               {"Windows 3.0's help file", testOldHelp},
            });

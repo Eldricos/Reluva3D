@@ -171,6 +171,13 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/fourxm.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/x86_more.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mmx.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/x86_16.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/ne_loader.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_gdi.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_windows.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/win16_multimedia.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/area.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/drives.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/mixer.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/ea_audio.cpp
@@ -184,7 +191,10 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/input_actions.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/tracker.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/windows_resources.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/windows_formats.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/old_documents.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/directmusic.cpp
+        ${PROJECT_SOURCE_DIR}/tests/common/midi.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/portmap.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/crypto.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/meeting.cpp
@@ -193,9 +203,9 @@ reluva_add_tests(common
         ${PROJECT_SOURCE_DIR}/tests/common/random.cpp
         ${PROJECT_SOURCE_DIR}/tests/common/quicktime.cpp
     TOPICS unit.hashes unit.files unit.archives unit.text unit.audio unit.image unit.video unit.net unit.x86
-        unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
+        unit.jit unit.windows unit.windows_more unit.indeo unit.mdec unit.fourxm unit.x86_more unit.x86_16 unit.ne_loader unit.win16 unit.win16_gdi unit.win16_windows unit.win16_multimedia unit.area unit.mmx unit.drives unit.mixer unit.ea_audio unit.prologic
         unit.glide unit.glide_more unit.glide_boards unit.glide_gpu unit.sockets unit.sdl_controller unit.input_actions
-        unit.tracker unit.windows_resources unit.directmusic unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
+        unit.tracker unit.windows_resources unit.windows_formats unit.old_documents unit.directmusic unit.midi unit.portmap unit.truetype unit.crypto unit.meeting unit.maths
         unit.random unit.quicktime)
 # reluva-viewer's Tests window's planning (src/devtools/test_runs.h).
 reluva_add_tests(devtools

@@ -1082,6 +1082,10 @@ void Launcher::handlePickedFolder() {
         handleMaintenancePick(*folder);
         return;
     }
+    if (_pickFor == Pick::kSettingFile) {
+        saveSetting(_pickedGameTarget, _pickedSetting, *folder);
+        return;
+    }
     const bool installedAddon = _pickFor == Pick::kPatchForGame || _pickFor == Pick::kExpansionForGame;
     if (_pickFor == Pick::kPatchForImport || installedAddon) {
         // A patch for the import shown, or for the selected game (a plan
@@ -1356,6 +1360,18 @@ GameTarget Launcher::launchTarget(const std::string &name) {
             break;
         }
     return targetFromConfig(_config, name);
+}
+
+void Launcher::pickSettingFile(const std::string &section, const GameOption &option) {
+    _pickedGameTarget = section;
+    _pickedSetting = option.key;
+    _pickState->filterName = option.label;
+    _pickState->filterPattern = option.fileTypes;
+    _pickState->filters = {{{_pickState->filterName.c_str(), _pickState->filterPattern.c_str()}, {"All Files", "*"}}};
+    _pickState->pending = true;
+    _pickFor = Pick::kSettingFile;
+    SDL_ShowOpenFileDialog(pickFolderCallback, new std::shared_ptr<PickState>(_pickState), _sys.window(),
+                           _pickState->filters.data(), int(_pickState->filters.size()), nullptr, false);
 }
 
 void Launcher::pickPatch(Pick purpose) {

@@ -70,6 +70,7 @@ Error markInstallOwner(const std::filesystem::path &dir, const std::string &targ
 std::optional<std::string> folderState(const std::filesystem::path &dir);
 /** How removeUnchangedFolder ended. */
 struct RemovedFolder {
+    /** How much of it is gone. */
     enum class Outcome {
         kRemoved, ///< all of it
         kKept,    ///< none of it
@@ -96,6 +97,13 @@ Error copyVerifiedInstall(const std::filesystem::path &source, const std::filesy
 Error openFolder(const std::filesystem::path &path);
 /** Open a file with the program the platform gives its type (a PDF viewer, say). */
 Error openFile(const std::filesystem::path &path);
+/**
+ * The file to open to read a game's document: itself, or for a Windows
+ * Write one, which few computers have a program for, a web page made of it
+ * in the folder `pages`.
+ */
+Error documentToOpen(const std::filesystem::path &document, const std::string &title,
+                     const std::filesystem::path &pages, std::filesystem::path &out);
 /** Export settings and engine-managed saves into a new backup directory. */
 Error backupGame(const Config &config, const std::string &target, const std::filesystem::path &saveRoot,
                  const std::filesystem::path &destination);
@@ -112,6 +120,7 @@ std::string duplicateTarget(const Config &config, const DetectedGame &game, cons
 
 /** What Locate Game found in a folder. */
 struct LocateResult {
+    /** Whether it's the target's game, and can be used. */
     enum class Outcome {
         kLocated,      ///< the game is there: the target points at it now
         kOtherTarget,  ///< the game is there, but another target already has that folder

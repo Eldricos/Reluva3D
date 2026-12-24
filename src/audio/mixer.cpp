@@ -585,9 +585,20 @@ Error startMixerOutput(System &sys, Mixer &mixer, Surround surround, int *channe
     return Error::success();
 }
 
-void SoundQueue::push(std::shared_ptr<const Sound> sound, int tag) {
+void SoundQueue::push(std::shared_ptr<const Sound> sound, int tag, uint32_t repeats) {
     std::lock_guard<std::mutex> lock(_mutex);
-    _queue.push_back({std::move(sound), tag});
+    _queue.push_back({std::move(sound), tag, repeats});
+}
+
+void SoundQueue::endRepeats() {
+    std::lock_guard<std::mutex> lock(_mutex);
+    if (!_queue.empty())
+        _queue.front().repeats = 0;
+}
+
+double SoundQueue::played() const {
+    std::lock_guard<std::mutex> lock(_mutex);
+    return _finished + (_queue.empty() ? 0 : _position);
 }
 
 int SoundQueue::playing() const {
@@ -604,8 +615,13 @@ void SoundQueue::read(int16_t *out, int frames, int rate) {
     std::lock_guard<std::mutex> lock(_mutex);
     for (int i = 0; i < frames; ++i) {
         while (!_queue.empty() && _position >= double(_queue.front().sound->frames())) {
-            _position -= double(_queue.front().sound->frames());
-            _queue.pop_front();
+            const auto length = double(_queue.front().sound->frames());
+            _position -= length;
+            _finished += length;
+            if (_queue.front().repeats && length > 0)
+                --_queue.front().repeats;
+            else
+                _queue.pop_front();
         }
         if (_queue.empty()) {
             out[2 * i] = out[2 * i + 1] = 0;
@@ -621,7 +637,9 @@ void SoundQueue::read(int16_t *out, int frames, int rate) {
         const Sound *after = &s;
         size_t g = f + 1;
         if (g >= n) {
-            if (_queue.size() > 1 && _queue[1].sound->frames() && _queue[1].sound->channels == s.channels) {
+            if (_queue.front().repeats) {
+                g = 0;
+            } else if (_queue.size() > 1 && _queue[1].sound->frames() && _queue[1].sound->channels == s.channels) {
                 after = _queue[1].sound.get();
                 g = 0;
             } else {

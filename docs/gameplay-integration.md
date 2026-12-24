@@ -1346,6 +1346,7 @@ The titles, and why each is where it is:
 | Birth of the Federation | Launcher only, less surely | its code is encrypted; the manual's Options and Stbof.ini hold no keys, but strategy play's hotkeys aren't reviewed |
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
+| SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
 New Worlds is viewer-only and the testbed diagnostic: neither has a group.
 
@@ -1778,6 +1779,7 @@ remains open.
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
+| SimAnt (hosted) | No | Everywhere | Its program's pace |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 
@@ -2237,6 +2239,8 @@ be recorded where an install has it, not guessed.
   - **LEGO Island:** `README.HLP`, a Windows Help readme, on the CD's top
     and copied beside the program by the installer and by Reluva's
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
+  - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
+    Reluva shows in the game.
   - **Star Trek: Generations:** `readme.txt`, the European release's
     readme, which the setup copies beside `sgens.exe` from disc 1's
     `README.TXT` (the same file, by its hash) and opens in Notepad; the

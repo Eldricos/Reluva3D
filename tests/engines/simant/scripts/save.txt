@@ -1,0 +1,12 @@
+# A quick game saved.
+# Times in ms; the commands are reluva-tool simant play's.
+9000 click 320 300 # past the title
+11000 click 320 300
+14000 click 342 228 # Quick Game
+18000 key Ctrl+S
+20000 shot save-as
+20100 key Z
+20300 key Q
+20500 key Return
+22500 shot saved
+23000 quit

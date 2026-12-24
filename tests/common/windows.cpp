@@ -17,6 +17,7 @@
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
+#include "emulation/x86/midi_out.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/sound3d.h"
 #include "emulation/x86/dplay.h"
@@ -137,6 +138,178 @@ static void testWaveOut() {
     uint32_t exitCode = 0;
     CHECK(!process.run(exe, exitCode));
     CHECK((messages == std::vector<uint32_t>{0x3bb, 0x3bd, 0x3bd, 0x3bc}));
+}
+
+// The rest of waveOut: paused, looped, asked where it is, turned down by number.
+static void testWaveOutAll() {
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(8000);
+    x86::WaveOut wave(process, &mixer);
+    wave.provideAll();
+    const uint32_t format = process.memory().alloc(18);
+    cpu.write16(format, 1);
+    cpu.write16(format + 2, 1);
+    cpu.write32(format + 4, 8000);
+    cpu.write16(format + 12, 1);
+    cpu.write16(format + 14, 8);
+    const uint32_t out = process.memory().alloc(16);
+    // Two buffers of 4 samples, played three times over as one loop.
+    const uint32_t headers = process.memory().alloc(64);
+    const uint32_t pcm = process.memory().alloc(8);
+    cpu.write32(pcm, 0xc0c0c0c0);
+    cpu.write32(pcm + 4, 0xa0a0a0a0);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        CHECK(call("waveOutOpen", {out, 0xffffffff, format, 0, 0, 0}) == 0);
+        const uint32_t device = cpu.read32(out);
+        const auto write = [&](uint32_t which, uint32_t flags, uint32_t loops) {
+            const uint32_t header = headers + which * 32;
+            cpu.write32(header, pcm + which * 4);
+            cpu.write32(header + 4, 4);
+            cpu.write32(header + 16, 2 | flags);
+            cpu.write32(header + 20, loops);
+            return call("waveOutWrite", {device, header, 32});
+        };
+        const auto position = [&](uint32_t kind) {
+            cpu.write32(out, kind);
+            CHECK(call("waveOutGetPosition", {device, out, 12}) == 0 && cpu.read32(out) == kind);
+            return cpu.read32(out + 4);
+        };
+        CHECK(call("waveOutPause", {device}) == 0 && write(0, 4, 3) == 0 && write(1, 8, 0) == 0);
+        std::vector<int16_t> samples(80);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0 && position(2) == 0 && call("waveOutRestart", {device}) == 0);
+        mixer.mix(samples.data(), 40);
+        CHECK(samples[0] == 0x4000 && samples[2 * 6] == 0x2000 && samples[2 * 8] == 0x4000 &&
+              samples[2 * 22] == 0x2000 && samples[2 * 25] == 0);
+        CHECK(position(4) == 24 && position(1) == 3);
+        CHECK(process.wait([&] { return cpu.read32(headers + 16) == 7 && cpu.read32(headers + 48) == 11; }, 500));
+        // Told to leave the loop, it ends with the turn it's on; a loop not closed yet is handed back.
+        CHECK(write(0, 4 | 8, 1000000) == 0 && call("waveOutBreakLoop", {device}) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] == 0x4000 && samples[2 * 5] == 0);
+        CHECK(process.wait([&] { return (cpu.read32(headers + 16) & 1) != 0; }, 500));
+        CHECK(write(0, 4, 2) == 0 && call("waveOutClose", {device}) == 33 && call("waveOutReset", {device}) == 0 &&
+              (cpu.read32(headers + 16) & 17) == 1);
+        // Half as loud, by the device's number.
+        CHECK(call("waveOutSetVolume", {0, 0x7fff7fff}) == 0 && call("waveOutGetVolume", {device, out}) == 0 &&
+              cpu.read32(out) == 0x7fff7fff);
+        CHECK(write(0, 0, 0) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(samples[0] > 0x1f00 && samples[0] < 0x2100);
+        CHECK(call("waveOutReset", {device}) == 0 && call("waveOutClose", {device}) == 0 &&
+              call("waveOutPause", {device}) == 5);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
+}
+
+// MIDI out: messages, and a stream played in time, on a synthesizer that
+// writes down what it's sent.
+static void testMidiOut() {
+    struct Recorder : audio::MidiSynth {
+        Recorder(int rate, std::vector<std::pair<int, int>> &notes) : MidiSynth(rate), notes(notes) {}
+        void render(float *, size_t frames, float) override { at += int(frames); }
+        void noteOn(int, int key, int) override { notes.emplace_back(at, key); }
+        void noteOff(int, int key) override { notes.emplace_back(at, -key); }
+        void channelChanged(int) override {}
+        void releaseNotes(int channel) override {
+            if (channel == 0)
+                notes.emplace_back(at, 0);
+        }
+        void cutNotes(int) override {}
+        std::vector<std::pair<int, int>> &notes; // the frame, and the key, or less than 0 for one let go
+        int at = 0;
+    };
+    x86::Cpu cpu(8u << 20);
+    x86::Win32Process process(cpu);
+    process.useHostThreads();
+    audio::Mixer mixer(1000);
+    std::vector<std::pair<int, int>> notes;
+    x86::MidiOut midi(process, &mixer, [&](int rate) { return std::make_unique<Recorder>(rate, notes); });
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t result = 0;
+        CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
+        return result;
+    };
+    const uint32_t out = process.memory().alloc(64);
+    const uint32_t header = process.memory().alloc(64);
+    const uint32_t data = process.memory().alloc(128);
+    std::vector<uint32_t> told;
+    process.provideStdcall("TEST.dll", "MidiCallback", 5, [&](x86::Cpu &c) {
+        told.push_back(c.arg(1));
+        if (c.arg(1) == 0x3ca)
+            told.push_back(cpu.read32(header + 28));
+        return 0u;
+    });
+    process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
+        std::vector<int16_t> samples(2000);
+        CHECK(call("midiOutGetNumDevs", {}) == 1 && call("midiOutGetDevCapsA", {0xffffffff, out, 52}) == 0 &&
+              cpu.read16(out + 40) == 5);
+        CHECK(call("midiOutOpen", {out, 1, 0, 0, 0}) == 2 && call("midiOutOpen", {out, 0xffffffff, 0, 0, 0}) == 0);
+        const uint32_t device = cpu.read32(out);
+        CHECK(call("midiOutShortMsg", {device, 0x403c90}) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK(call("midiOutReset", {device}) == 0);
+        mixer.mix(samples.data(), 10);
+        CHECK((notes == std::vector<std::pair<int, int>>{{0, 60}, {10, 0}}));
+        CHECK(call("midiStreamRestart", {device}) == 5 && call("midiOutClose", {device}) == 0 &&
+              call("midiOutShortMsg", {device, 0x403c90}) == 5);
+
+        // A stream of 100 ticks a quarter note: a note, a faster tempo, the
+        // note let go 100 ticks on with a callback.
+        notes.clear();
+        cpu.write32(data, 0);
+        CHECK(call("midiStreamOpen", {out, data, 1, process.provided("TEST.dll", "MidiCallback"), 7, 0x30000}) == 0);
+        const uint32_t stream = cpu.read32(out);
+        cpu.write32(out, 8);
+        cpu.write32(out + 4, 100);
+        CHECK(call("midiStreamProperty", {stream, out, 0x80000001}) == 0 &&
+              call("midiStreamProperty", {stream, out, 0x40000002}) == 0 && cpu.read32(out + 4) == 500000);
+        const uint32_t events[] = {20,         0, 0x00403c90, 0,          0, 0x01000000 | 250000, 100, 0,
+                                   0x40003c80, 0, 0,          0x80000002, 0};
+        for (uint32_t i = 0; i < std::size(events); ++i)
+            cpu.write32(data + i * 4, events[i]);
+        cpu.write32(header, data);
+        cpu.write32(header + 4, 128);
+        cpu.write32(header + 8, 52);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 64); // not prepared
+        CHECK(call("midiOutPrepareHeader", {stream, header, 64}) == 0 &&
+              call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamOut", {stream, header, 64}) == 65);
+        mixer.mix(samples.data(), 50);
+        CHECK(notes.empty()); // it starts paused
+        CHECK(call("midiStreamRestart", {stream}) == 0);
+        mixer.mix(samples.data(), 200);
+        cpu.write32(out, 0x20);
+        CHECK(call("midiStreamPosition", {stream, out, 12}) == 0 && cpu.read32(out + 4) == 60);
+        mixer.mix(samples.data(), 200);
+        // 20 ticks of 5 ms after the pause's 50, then 100 of 2.5 ms.
+        CHECK((notes == std::vector<std::pair<int, int>>{{150, 60}, {400, -60}}));
+        CHECK(process.wait([&] { return told.size() >= 4; }, 500));
+        CHECK((told == std::vector<uint32_t>{0x3c7, 0x3ca, 24, 0x3c9}) && cpu.read32(header + 16) == 11);
+        // A buffer cut off is refused; one not played is handed back by a stop.
+        cpu.write32(header + 8, 50);
+        cpu.write32(data + 44, 0x80000010);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 11);
+        cpu.write32(header + 8, 12);
+        CHECK(call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamStop", {stream}) == 0);
+        CHECK(process.wait([&] { return told.size() >= 5; }, 500) && call("midiStreamClose", {stream}) == 0);
+        CHECK(process.wait([&] { return told.size() >= 6; }, 500) && told.back() == 0x3c8);
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.entry = process.provided("TEST.dll", "Main");
+    uint32_t exitCode = 0;
+    CHECK(!process.run(exe, exitCode));
 }
 
 static void testMessageWaitPumpsIdle() {
@@ -3918,6 +4091,8 @@ static const test::Suite
            {
                {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
                {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
+               {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},
+               {"WinMM MIDI output", [](const std::filesystem::path &) { testMidiOut(); }},
                {"threads", [](const std::filesystem::path &) { testThreads(); }},
                {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
                {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},

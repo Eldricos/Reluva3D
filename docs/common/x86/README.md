@@ -13,17 +13,27 @@ documentation. It's all in `src/emulation/x86/`.
 | Page | What it covers |
 |---|---|
 | [cpu.md](cpu.md) | The processor: the integer instructions, the x87 unit, native functions, and the decoded-instruction cache |
+| [cpu16.md](cpu16.md) | A 16-bit processor with segments, for Windows 3.1's own programs |
+| [ne-loader.md](ne-loader.md) | Loading Windows 3.1's own programs and DLLs for it |
+| [win16.md](win16.md) | Windows 3.1 for its own programs: `KERNEL` and DOS |
+| [win16-windows.md](win16-windows.md) | Its windows, menus, dialogs and drawing: `USER` and `GDI` |
+| [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, MSVCRT, USER32 and GDI32, the registry, COM, input, threads |
 | [directx.md](directx.md) | DirectDraw, Direct3D 5 and 7 (in software) and DirectInput |
 | [dsound.md](dsound.md) | DirectSound and DirectSound 3D, on Reluva's mixer |
 | [cdaudio.md](cdaudio.md) | MCI's CD audio, from a disc image's or ripped tracks |
+| [mci.md](mci.md) | MCI: sounds, music, movies and CDs played by commands |
 | [mciwnd.md](mciwnd.md) | Video for Windows' movie window, playing AVI files |
 | [d3drm.md](d3drm.md) | Direct3D Retained Mode, on the DirectDraw and Direct3D stand-ins |
 | [a3d.md](a3d.md) | Aureal A3D, on Reluva's mixer |
 | [dplay.md](dplay.md) | DirectPlay 3: sessions over TCP/IP between copies of Reluva |
 | [joystick.md](joystick.md) | WINMM's joysticks, from the player's game controller |
 | [wave-out.md](wave-out.md) | Windows PCM buffers and completion callbacks |
+| [play-sound.md](play-sound.md) | WINMM's PlaySound: one sound at a time, from a file, memory or a resource |
+| [wing.md](wing.md) | WinG: bitmaps a program draws into by itself, and halftones |
+| [video-codecs.md](video-codecs.md) | Video for Windows' decompressors, frame by frame, and DrawDib with them |
+| [midi-out.md](midi-out.md) | Windows MIDI messages and streams, on Reluva's synthesizers |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |
 | [disasm.md](disasm.md) | A disassembler, for studying a game's executable |
 

@@ -25,6 +25,8 @@ add_library(reluva_common STATIC
     crypto.cpp
     meeting.cpp
     md5.cpp
+    ms_compress.cpp
+    ne.cpp
     net.cpp
     pe.cpp
     portmap.cpp
@@ -35,6 +37,7 @@ add_library(reluva_common STATIC
     stream.cpp
     text.cpp
     winhelp.cpp
+    winwrite.cpp
     wise.cpp
     zip.cpp)
 target_include_directories(reluva_common PUBLIC ${PROJECT_SOURCE_DIR}/src)

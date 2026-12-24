@@ -99,8 +99,12 @@ public:
  */
 class SoundQueue : public OutputStream {
 public:
-    /** Adds a sound after the last one queued; the queue shares it. */
-    void push(std::shared_ptr<const Sound> sound, int tag);
+    /** Adds a sound after the last one queued, played `repeats` times more than once; the queue shares it. */
+    void push(std::shared_ptr<const Sound> sound, int tag, uint32_t repeats = 0);
+    /** The sound playing isn't repeated any more once it ends. */
+    void endRepeats();
+    /** How far play has come since the queue was made, in the sounds' own frames. */
+    double played() const;
     /**
      * The tag of the sound playing (-1: none left), and how many sounds are
      * queued, the one playing among them.
@@ -115,10 +119,12 @@ private:
     struct Entry {
         std::shared_ptr<const Sound> sound;
         int tag;
+        uint32_t repeats;
     };
     mutable std::mutex _mutex;
     std::deque<Entry> _queue;
     double _position = 0; // in the first sound's frames
+    double _finished = 0; // the frames of the sounds before it
 };
 
 /**

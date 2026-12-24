@@ -238,8 +238,11 @@ the CD, not broken, and how to get it.
   also set for itself (sound volumes, developer options). They make the
   engine's tab in Settings, and join the game's in Game Settings.
 - A `GameOption` is a checkbox (`defaultOn`), a list (`choices`, the
-  first the default) or a line typed in (`text`, empty by default).
+  first the default) or a line typed in (`text`, empty by default); with
+  `fileTypes`, that line is a file, and has a *Browse...* button.
   Labels in Title Case; `tools/check-labels.py` checks them.
+- An engine that plays MIDI offers `settings::kMidiInstruments` and gives
+  the file to `audio::loadInstruments`, as SimAnt does.
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 
@@ -251,12 +254,14 @@ docs or reported from a real install. `reader` is empty for the platform's
 viewer, or says where the game shows the document itself. Tested by
 *game documents*.
 
+- A Windows Write one (`.wri`) opens as a web page made of it
+  ([winwrite.md](common/winwrite.md)).
 - An entry whose file isn't in the install isn't shown, so a document
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
   Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
-  Mysteries of the Sith, Need for Speed III, New Worlds, Star Trek:
+  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
   Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
   games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).

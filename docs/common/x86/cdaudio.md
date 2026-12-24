@@ -36,9 +36,9 @@ Played through Reluva's mixer as music.
   again when it has stopped) sees it end on time, heard or not.
 - **The volume:** one auxiliary device, the CD's (`AUXCAPS_CDAUDIO`,
   left and right volume); what's set turns the music up or down at once.
-- **Not supported:** `MCI_NOTIFY`'s message at the end of a play (no
-  program using it has been met), `mciSendStringA`, and a disc's
-  pregaps, which aren't heard.
+- **Not supported:** by itself, `MCI_NOTIFY`'s message and
+  `mciSendStringA`, which [MCI](mci.md) adds; and a disc's pregaps, which
+  aren't heard.
 
 ## Sources and checks
 
@@ -59,5 +59,6 @@ Played through Reluva's mixer as music.
 
 ## Used by
 
+- [MCI](mci.md), as its `cdaudio` device.
 - **`sith`**: Jedi Knight's music, from each CD's audio tracks
   ([hosting.md](../../engines/sith/games/jk/systems/hosting.md)).

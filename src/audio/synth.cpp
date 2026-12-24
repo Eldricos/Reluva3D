@@ -230,7 +230,8 @@ void DlsSynth::noteOn(int channel, int key, int velocity) {
         const float vel = float(velocity) / 127;
         v.velocityGain = vel * vel * dbToGain(v.art.gainDb + float(v.info.gain) / 655360.0f);
         _voices.push_back(v);
-        break;
+        if (!ch.instrument->layered)
+            break;
     }
 }
 
@@ -262,6 +263,15 @@ void DlsSynth::setSustain(int channel, bool down) {
             v.releasedAt = v.time;
             v.releaseLevel = v.level;
         }
+}
+
+void DlsSynth::releaseNotes(int channel) {
+    for (int key = 0; key < 128; ++key)
+        noteOff(channel, key);
+}
+
+void DlsSynth::cutNotes(int channel) {
+    std::erase_if(_voices, [channel](const Voice &v) { return v.channel == channel; });
 }
 
 void DlsSynth::allNotesOff() {

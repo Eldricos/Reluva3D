@@ -753,7 +753,9 @@ public:
         int width = 0;
         int height = 0;
         int pitch = 0;
-        int bits = 0; // 8, 16, 24 or 32 per pixel
+        int bits = 0;            // 8, 16, 24 or 32 per pixel; 1 and 4 too with useEraGdi()
+        bool monochrome = false; // 1 bit whose colours are the context's text and background ones
+        bool system = false;     // 8 bits that are slots of the display's palette
         /** A COLORREF (0x00bbggrr) as a pixel's value in the bitmap. */
         std::function<uint32_t(uint32_t colorRef)> pixelOf;
         /** A pixel's value as a COLORREF; without it, blits copy only between bitmaps of the same depth. */
@@ -783,6 +785,17 @@ public:
      * false, the desktop reads as nothing.
      */
     std::function<bool(std::vector<uint32_t> &pixels, int &width, int &height)> desktopPixels;
+
+    /**
+     * GDI as games of Windows 3.1's time use it: lines and shapes, pens,
+     * hatched and pattern brushes in every raster operation, bitmaps of 1
+     * and 4 bits, clipping and origins for all drawing, saved contexts, and
+     * on a desktop of 8 bits its shared palette. To be called before the
+     * program runs; without it these calls aren't there, or do less, as
+     * games made to run before it came rely on
+     * (docs/common/x86/windows.md).
+     */
+    void useEraGdi();
 
     // COM (ole32).
 
@@ -872,12 +885,23 @@ private:
         int originY = 0;
         // SelectClipRgn's rectangle, in the bitmap's pixels: left, top, right, bottom; none: all of it.
         std::optional<std::array<int, 4>> clip;
+        // What only useEraGdi()'s calls set.
+        uint32_t pen = 0; // SelectObject's; 0: the black stock pen
+        int penX = 0;     // MoveToEx's and LineTo's
+        int penY = 0;
+        uint32_t rop2 = 13;   // R2_COPYPEN
+        bool winding = false; // SetPolyFillMode's
+        int brushX = 0;       // SetBrushOrgEx's, in the bitmap's pixels
+        int brushY = 0;
+        int viewportX = 0; // SetViewportOrgEx's
+        int viewportY = 0;
+        bool palettesBehind = false; // SelectPalette's last argument
     };
     // CreateCompatibleBitmap's and CreateDIBSection's.
     struct GdiBitmapObject {
         GdiBitmap bitmap;
         uint32_t block = 0; // its pixels' memory, freed with it
-        // An 8-bit one's colours (COLORREFs), shared with its pixelOf and colorOf.
+        // One of up to 8 bits' colours (COLORREFs), shared with its pixelOf and colorOf.
         std::shared_ptr<std::vector<uint32_t>> colors;
         bool dibSection = false;
     };
@@ -885,7 +909,9 @@ private:
     struct SolidBrush : KernelObject {
         explicit SolidBrush(uint32_t rgb) : color(rgb) {}
         uint32_t color;
+        uint32_t style = 0; // LOGBRUSH's: BS_SOLID, or a PatternBrush's
     };
+    struct PatternBrush;
     struct Pen : KernelObject {
         Pen(uint32_t penStyle, uint32_t penWidth, uint32_t rgb) : style(penStyle), width(penWidth), color(rgb) {}
         uint32_t style;
@@ -902,6 +928,9 @@ private:
     // bottom, in logical units) with a COLORREF, or inverts it (none),
     // within its clipping rectangle; then tells windowDrawn.
     bool fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom, std::optional<uint32_t> color);
+    // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
+    struct EraGdi;
+    std::shared_ptr<EraGdi> _era;
     // CreateRectRgn's rectangles: left, top, right, bottom.
     std::map<uint32_t, std::array<int, 4>> _regions;
     struct GdiFont {
@@ -914,7 +943,7 @@ private:
     std::map<uint32_t, GdiBitmapObject> _bitmaps;
     // CreatePalette's PALETTEENTRYs: red in the low byte, the flags in the high.
     std::map<uint32_t, std::vector<uint32_t>> _palettes;
-    // A bitmap of 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
+    // A bitmap of 1, 4, 8, 16, 24 or 32 bits: in `memory`, or in a block of its own.
     GdiBitmapObject makeBitmap(int width, int height, int bits, bool bottomUp, std::array<uint32_t, 3> masks,
                                std::vector<uint32_t> colors, uint32_t memory = 0);
     uint32_t _nextGdiObject = 0x48000;

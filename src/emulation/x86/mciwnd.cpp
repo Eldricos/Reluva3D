@@ -6,6 +6,7 @@
 #include "audio/mixer.h"
 #include "audio/sound.h"
 #include "common/stream.h"
+#include "emulation/x86/mci_device.h"
 #include "video/avi.h"
 
 #include <algorithm>
@@ -43,9 +44,6 @@ enum : uint32_t {
     kModePause = 529,
 };
 
-// The errors MCIWNDM_OPEN gives: MCIERR_FILE_NOT_FOUND, MCIERR_INVALID_FILE.
-constexpr uint32_t kFileNotFound = 275;
-constexpr uint32_t kInvalidFile = 304;
 // MCIWNDF_NOAUTOSIZEWINDOW: the window keeps its size for a movie.
 constexpr uint32_t kNoAutoSize = 0x1;
 // MCIWND_START and MCIWND_END, as MCI_SEEK's position.
@@ -145,13 +143,13 @@ struct MciWnd::State {
         const auto path = process.mapPath ? process.mapPath(process.fullPath(name), false) : std::nullopt;
         std::vector<uint8_t> bytes;
         if (!path || !readFile(*path, bytes))
-            return kFileNotFound;
+            return mci::kErrFileNotFound;
         Movie m;
         m.file = std::make_shared<const std::vector<uint8_t>>(std::move(bytes));
         m.decoder = std::make_unique<avi::Decoder>();
         if (!m.decoder->load(std::make_unique<MemoryReadStream>(m.file, 0, uint32_t(m.file->size()))) ||
             !m.decoder->canDecode() || m.decoder->frameCount() == 0)
-            return kInvalidFile;
+            return mci::kErrInvalidFile;
         const avi::Decoder &d = *m.decoder;
         if (d.hasAudio() && (d.audioBits() == 16 || d.audioBits() == 8) && d.audioChannels() > 0) {
             m.sound = std::make_shared<audio::Sound>();
@@ -219,7 +217,7 @@ struct MciWnd::State {
 
         switch (message) {
         case kMciwndmOpen:
-            return lParam && lParam != 0xffffffff ? open(window, c.string(lParam)) : kFileNotFound;
+            return lParam && lParam != 0xffffffff ? open(window, c.string(lParam)) : mci::kErrFileNotFound;
         case kMciClose:
             close(window);
             return 0;

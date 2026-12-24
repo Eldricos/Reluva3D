@@ -61,6 +61,16 @@ public:
      */
     void discChanged();
 
+    /** The device by itself, for Mci, which then has mciSendCommandA. */
+    ///@{
+    void open();
+    void close();
+    /** An MCI command to the open device, as mciSendCommandA has it; an MCI error, or 0. */
+    uint32_t command(Cpu &c, uint32_t message, uint32_t flags, uint32_t parameters);
+    /** Whether it plays, as MCI_STATUS_MODE says. */
+    uint32_t mode() const;
+    ///@}
+
     struct State;
 
 private:

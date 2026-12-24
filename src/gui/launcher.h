@@ -14,6 +14,7 @@
 #include "common/detection.h"
 #include "engines/engine.h"
 
+#include <array>
 #include <atomic>
 #include <chrono>
 #include <filesystem>
@@ -333,6 +334,10 @@ private:
         std::optional<std::string> folder;
         std::optional<std::string> error;
         std::atomic<bool> pending{false};
+        // What the file dialog offers, which SDL reads until it answers.
+        std::string filterName;
+        std::string filterPattern;
+        std::array<SDL_DialogFileFilter, 2> filters{};
     };
     std::shared_ptr<PickState> _pickState = std::make_shared<PickState>();
 
@@ -367,9 +372,12 @@ private:
         kExportLibrary,
         kImportLibrary,
         kAddLibraryFolder,
-        kDiscForAdd
+        kDiscForAdd,
+        kSettingFile
     } _pickFor = Pick::kAddGame;
     std::string _pickedGameTarget; // the game the folder or file being picked is for
+    std::string _pickedSetting;    // kSettingFile: the setting's key, in the section _pickedGameTarget
+    void pickSettingFile(const std::string &section, const GameOption &option);
     void pickPatch(Pick purpose);
     void pickExpansion(Pick purpose); // a folder: an expansion's CD or install
 
