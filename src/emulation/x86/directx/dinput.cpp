@@ -171,8 +171,11 @@ public:
             // DirectInput's key codes are scan codes, an extended key's with
             // 0x80 (DIK_UP 0xc8 for the arrow's 0x48).
             const int code = (r.a & 0x7f) | (r.a & 0x100 ? 0x80 : 0);
-            keys[code] = r.b != 0;
-            record(Object::Kind::kKey, code, r.b ? 0x80 : 0);
+            const bool down = r.b != 0;
+            if (keys[code] == down)
+                return; // a held key's repeats are Windows' messages' alone
+            keys[code] = down;
+            record(Object::Kind::kKey, code, down ? 0x80 : 0);
         }
     }
     // Counts the mouse as held by the program while it's acquired exclusively.

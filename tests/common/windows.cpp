@@ -2272,8 +2272,13 @@ static void testInput() {
     for (uint32_t i = 0; i < 6; ++i)
         cpu.write32(format + 4 * i, keyFmt[i]);
     CHECK(call(keyboard, 11, {format}) == 0);
+    CHECK(call(keyboard, 6, {1, prop}) == 0);
     CHECK(call(keyboard, 7, {}) == 0);
     process.key(0x41, 0x1e, true);
+    process.key(0x41, 0x1e, true); // repeated by Windows: in the buffer once
+    cpu.write32(count, 8);
+    CHECK(call(keyboard, 10, {16, data, count, 0}) == 0 && cpu.read32(count) == 1);
+    CHECK(cpu.read32(data) == 0x1e && cpu.read32(data + 4) == 0x80);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0x1e) == 0x80 && cpu.read8(state + 0x1f) == 0);
     process.key(0x41, 0x1e, false);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0x1e) == 0);
