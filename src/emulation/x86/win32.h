@@ -142,6 +142,7 @@ public:
     /** A program or DLL loaded into the process. */
     struct Module {
         std::string name;
+        std::string path; // where LoadLibrary found it, as the program sees it; empty if it didn't load it
         uint32_t base = 0;
         uint32_t size = 0;
         uint32_t entry = 0; // the address of DllMain (its C runtime's start-up); 0 if none

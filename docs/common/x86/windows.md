@@ -404,7 +404,9 @@ C++ library have pages of their own ([directx.md](directx.md),
   (NULL): the engine says which when it starts one
   (`Win32Process::attach`, `LoadedBy`).
 - `LoadLibraryA` loads a DLL from the program's files (through
-  `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
+  `mapPath`) and runs its start-up; asked for again, by its name or its
+  path, it gives the one loaded. `FreeLibrary` does nothing: a DLL stays
+  loaded, and its start-up runs once. `GetProcAddress` reports the names it
   can't find to `output`.
 
 ### Drives (`addDrive`)

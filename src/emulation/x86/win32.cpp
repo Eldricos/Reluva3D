@@ -347,6 +347,9 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
         path = fullPath(path);
     if (path.find('.', path.rfind('\\') + 1) == std::string::npos) // no extension: .DLL is meant
         path += ".dll";
+    for (const auto &m : _modules)
+        if (text::equalsIgnoreCase(m->path, path))
+            return m.get();
     const auto file = mapPath(path, false);
     if (!file)
         return nullptr;
@@ -367,6 +370,10 @@ const Win32Process::Module *Win32Process::loadFromDisk(const std::string &name) 
             output("LoadLibraryA: " + e.message + "\n");
         return nullptr;
     }
+    // Only once it has started: one that refused is tried again.
+    for (const auto &loaded : _modules)
+        if (loaded.get() == m)
+            loaded->path = path;
     return m;
 }
 

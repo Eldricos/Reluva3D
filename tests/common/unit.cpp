@@ -1305,6 +1305,29 @@ static void testX86Dll() {
     CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
 }
 
+// A DLL asked for again, by its path in any case or by its name, is the
+// one already loaded.
+static void testLoadLibrary(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::ofstream(tmp / "test.snp", std::ios::binary)
+        .write(reinterpret_cast<const char *>(kX86TestDll), sizeof kX86TestDll);
+    x86::Cpu cpu(64u << 20);
+    x86::Win32Process process(cpu);
+    process.setProgram("game.exe", "C:\\");
+    process.mapPath = [&](const std::string &path, bool) { return fs::findFile(tmp, path.substr(3)); };
+    const uint32_t name = process.memory().alloc(64);
+    const auto load = [&](const char *path) {
+        uint32_t r = 0;
+        cpu.writeString(name, path, 64);
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", "LoadLibraryA"), {name}, r));
+        return r;
+    };
+    const uint32_t first = load("C:\\test.snp");
+    CHECK(first != 0 && load("c:\\TEST.SNP") == first && load("test.snp") == first);
+    CHECK(process.modules().size() == 1);
+    CHECK(load("C:\\none.snp") == 0);
+}
+
 static void testStreams(const std::filesystem::path &tmp) {
     MemoryReadStream s(std::vector<uint8_t>{0x34, 0x12, 0x78, 0x56, 0x34, 0x12, 'h', 'i', 0, 9});
     CHECK(s.readUint16LE() == 0x1234);
@@ -2988,5 +3011,6 @@ static const reluva::test::Suite
     kX86Suite("common.unit.x86", {
                                      {"instructions", [](const std::filesystem::path &) { testX86Instructions(); }},
                                      {"test dll", [](const std::filesystem::path &) { testX86Dll(); }},
+                                     {"load library", testLoadLibrary},
                                      {"disassembler", [](const std::filesystem::path &) { testX86Disassembler(); }},
                                  });
