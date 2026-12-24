@@ -100,8 +100,8 @@ second.
 `GameProcess` sets the program up: the game's folder is drive C:, what
 it writes goes to the player's save folder and is read back from there
 first, and drive D: is one of `cd1` to `cd5`, with its label. It writes
-`sfa.cfg` and makes `savegame` if they aren't there. WSOCK32's functions
-all fail.
+`sfa.cfg` and makes `savegame` if they aren't there. WSOCK32's functions are
+Reluva's own ([network.md](network.md)).
 
 `Player` runs it on a thread of its own, in real time, and the engine's
 thread shows its frames and passes on the input. The parts of a frame are
@@ -148,7 +148,9 @@ clock goes by the instructions run (100,000 a millisecond unless `-speed` says
 otherwise), so a script does the same on any computer: three runs of
 `tests/engines/stacademy/data/new-game.txt`'s steps gave the same files at
 the same times and the same pictures. `reluva-tool help stacademy run`
-lists the commands. `-program sfad3d.exe` plays the Direct3D program.
+lists the commands. `-program sfad3d.exe` plays the Direct3D program, and
+`-messages` writes what the program's scripts say of themselves
+([missions.md](missions.md#messages-for-its-makers)).
 
 ## Sources and checks
 
@@ -184,4 +186,5 @@ lists the commands. `-program sfad3d.exe` plays the Direct3D program.
 
 - Whether everything in a mission goes by time, not frames
   ([UNCONFIRMED.md](../UNCONFIRMED.md)).
-- Missions after the first: none has been tried.
+- Whether each mission can be won: all were tried by script
+  ([missions.md](missions.md#sources-and-checks)), none by a person.

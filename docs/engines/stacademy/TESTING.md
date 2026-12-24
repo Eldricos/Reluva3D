@@ -55,6 +55,10 @@ Its steps, on an import made from the five CDs:
   the mouse. Four pictures have to be the same each time.
 - `continue` plays `data/new-save.txt`, a new game that saves itself, puts
   that save in slot 1 and continues it past the films and the main menu.
+- `missions1` and `missions2` play `data/mission.txt` for each of the 22
+  missions, from the Missions page past the briefing: two pictures each, the
+  bridge and where its first warp leads, have to be the same each time. Each
+  takes under a minute on four processors.
 - `network` hosts a Neo Anarchy game with nobody else there: its packets, the
   players' list and a message typed on the bridge have to be the same each
   time. Then two copies play for a few seconds in real time, one hosting and
@@ -67,8 +71,8 @@ Other scripts can be played the same way
 
 ### What the automated checks don't cover
 
-The missions, the story past its first film, how it sounds, and playing in
-real time in a window.
+Whether each mission can be won, the story between them, how it sounds, and
+playing in real time in a window.
 
 ## A playthrough by hand
 
@@ -99,11 +103,15 @@ From the launcher, with sound. Tick what was seen in
    after leaving.
 10. **Continue Game.** The Save Game page with the last save loaded; its
     *Continue* goes on with the story.
-11. **Network play,** between two computers on one local network: a Neo
+11. **The whole story,** from New Game to the credits: each mission won or
+    lost as the game means it to, its debriefing, and the scenes after it.
+    [missions.md](systems/missions.md#the-storys-nodes) lists them, and how
+    to start at any of them.
+12. **Network play,** between two computers on one local network: a Neo
     Anarchy game started on one is listed on the other; both ships are seen,
     move smoothly and can be destroyed; messages (Enter) arrive; Pause/Break
     does nothing; one leaves and the other is told.
-12. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
+13. **Leaving.** Quit from the game's menu; the window closed, and Ctrl+F5,
    ask first.
 
 ## Last checked
@@ -116,3 +124,4 @@ From the launcher, with sound. Tick what was seen in
 | December 2026 | English 1.00 | Linux | By script, `sfad3d.exe`: the opening films, menus, Settings, loading a game `sfa.exe` saved, and the first mission to its minefield: warp, turning, red alert and phasers, compared with `sfa.exe`. In Reluva's window on a virtual display, by the setting, to the first mission's bridge. No mission's end with it, and nothing heard by a person |
 | December 2026 | English 1.00 | Linux | By script, both programs: the first mission's bridge with commands on other keys, a controller and the mouse. In Reluva's window on a virtual display, by simulated mouse and keyboard: keys changed in the launcher seen on the game's Keyboard page and used; one changed there brought back; pausing with a key held; **Continue Game** from the launcher to the Save Game page. Nothing by a person |
 | December 2026 | English 1.00 | Linux | By script, two and three copies on one machine, both programs: every kind of network game started and joined, a fight to a ship's destruction, messages, leaving; one copy in the window on a virtual display, the two as machines of their own on a virtual network ([network.md](systems/network.md#sources-and-checks)). Not between two real computers, and nothing by a person |
+| December 2026 | English 1.00 | Linux | By script: every node of the story and every mission started, the missions with both programs; each mission played for some minutes with `sfa.exe` by a program that uses its keys ([missions.md](systems/missions.md#sources-and-checks)). Nothing by a person |

@@ -21,8 +21,8 @@ None yet.
 
 ## Not yet as the original
 
-- **No mission has been played by hand** yet, and none after the first
-  has been tried ([PLAN.md](PLAN.md)).
+- **No mission has been played by hand** yet. All start, and were played
+  for some minutes by script ([missions.md](systems/missions.md)).
 - **No modem or direct connection**: the Network page says there's no
   device. IPX is there ([network.md](systems/network.md)).
 - **Saved games** in an install being imported are left where they are.

@@ -8,7 +8,7 @@ Engine id `stacademy`, in `src/engines/stacademy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; the first mission won only with its mines moved by altering memory, none by hand yet; network play started and fought by script |
+| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; every mission and scene of the story starts, played for some minutes by script, none by hand yet; network play started and fought by script |
 
 Another release is taken as *unknown release*, by its files' names.
 
@@ -16,12 +16,13 @@ Another release is taken as *unknown release*, by its files' names.
 
 The game's own program runs in Reluva's
 [x86 emulator](../../common/x86/README.md): the films, the menus and
-settings, saving and loading, and the first mission's bridge, flight and
-fighting, with sound. The CDs change by themselves. That much was seen in
-scripted runs. Its commands can be put on other keys, the mouse and
-controllers in Game Controls, and Continue Game goes to a saved game. One run got to the end of the first mission and the film after it,
-but by [altering the program's memory](systems/running.md#sources-and-checks)
-to bring the mines to the ship; nobody has played a mission by hand yet.
+settings, saving and loading, and the missions, with sound. The CDs change by
+themselves. That much was seen in scripted runs, which started every
+mission and every scene of the story and played each mission for some
+minutes ([systems/missions.md](systems/missions.md)); nobody has played one
+by hand yet, so whether each can be won isn't known. Its commands can be put
+on other keys, the mouse and controllers in Game Controls, and Continue Game
+goes to a saved game.
 Copies on Reluva play each other over a local network, tried by script.
 Reluva reads the game's files by itself too, which its data viewer shows. The plan is in
 [PLAN.md](PLAN.md).
@@ -63,6 +64,7 @@ End from file to file; each page says its other keys. Esc leaves.
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [systems/game-files.md](systems/game-files.md) | The files on the CDs and installed; recognising, importing and checking them |
 | [systems/running.md](systems/running.md) | Running the program: its frames, input, sound, CDs, settings and saves |
+| [systems/missions.md](systems/missions.md) | The story's scenes and missions, the Missions page, and starting anywhere |
 | [systems/controls.md](systems/controls.md) | The bridge's commands and keys, and Game Controls |
 | [systems/network.md](systems/network.md) | Network play: the kinds of game, what's sent, and playing on Reluva |
 | [formats/](formats/dat.md) | The files: [archives](formats/dat.md), [sounds](formats/sounds.md), [masks of films](formats/mra.md), [models](formats/lwo.md), [scenes](formats/lws.md), [palettes](formats/palettes.md), [fonts](formats/fonts.md), [strings](formats/sdb.md), [star systems](formats/sys.md), [scripts](formats/int.md), [keys](formats/kbf.md), [saved games](formats/saves.md), and [ships and screens](formats/definitions.md) |

@@ -33,6 +33,9 @@ a new game starts.
 
 ## In Reluva
 
+`readSave` and `writeSave`; `reluva-tool stacademy save` lists the variables,
+or changes some.
+
 `savedMissions` lists for **Continue Game** the slots from 0 to 98 that have
 a name and whose file reads whole, to its last byte.
 
@@ -40,3 +43,5 @@ a name and whose file reads whole, to its last byte.
 
 - `sfa.exe`: the writer (`0x410730`).
 - Every save at hand read to its end with nothing over.
+- Saves with variables changed by `reluva-tool stacademy save`, loaded by the
+  game: [missions.md](../systems/missions.md#in-reluva).

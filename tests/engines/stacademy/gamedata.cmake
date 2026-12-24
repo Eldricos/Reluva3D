@@ -90,6 +90,57 @@ elseif(STEP STREQUAL "continue")
     file(SHA256 "${out}/continued.png" sum)
     string(SUBSTRING "${sum}" 0 16 sum)
     set(record "${record}continued: ${sum}\n")
+elseif(STEP MATCHES "^missions[12]$")
+    # Each mission from the Missions page, which lists those of a new game's
+    # save whose bits are set: its bridge, and where warping takes it. In
+    # halves, four at once, so that each step takes under a minute. CMake
+    # pipes each one's output to the next, which may have ended: so -log.
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}")
+    file(MAKE_DIRECTORY "${out}/save")
+    set(record "")
+    record_run(new_game "" stacademy run "${game_dir}" "${CMAKE_CURRENT_LIST_DIR}/data/new-save.txt"
+        -save "${out}/save" -shots "${out}")
+    # In the order of their bits.
+    set(missions m01 m02 m12 m13 m05 m06 m07 m09 m08 m14 m17 m15 m16 m18 m19 m20 m21 m22 m23 m26 m28 m29)
+    if(STEP STREQUAL "missions1")
+        set(first 0)
+    else()
+        set(first 11)
+    endif()
+    math(EXPR last "${first} + 10")
+    set(commands "")
+    set(count 0)
+    foreach(bit RANGE ${first} ${last})
+        list(GET missions ${bit} mission)
+        file(MAKE_DIRECTORY "${out}/${mission}/savegame")
+        # Bit 22 is Create Mission's, which the menu has from the start.
+        math(EXPR available "(1 << 22) | (1 << ${bit})")
+        execute_process(
+            COMMAND "${TOOL}" stacademy save "${out}/save/savegame/saveg99.sav"
+                "${out}/${mission}/savegame/saveg99.sav" avMissions=${available}
+            COMMAND_ERROR_IS_FATAL ANY)
+        list(APPEND commands COMMAND "${TOOL}" stacademy run "${game_dir}"
+            "${CMAKE_CURRENT_LIST_DIR}/data/mission.txt" -save "${out}/${mission}" -shots "${out}/${mission}"
+            -log "${out}/${mission}/log.txt")
+        math(EXPR count "${count} + 1")
+        if(count EQUAL 4 OR bit EQUAL last)
+            execute_process(${commands} RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE output)
+            if(NOT results MATCHES "^0(;0)*$")
+                message(FATAL_ERROR "Up to ${mission}: ${results}: see ${out}\n${output}")
+            endif()
+            set(commands "")
+            set(count 0)
+        endif()
+    endforeach()
+    foreach(bit RANGE ${first} ${last})
+        list(GET missions ${bit} mission)
+        foreach(shot IN ITEMS bridge away)
+            file(SHA256 "${out}/${mission}/${shot}.png" sum)
+            string(SUBSTRING "${sum}" 0 16 sum)
+            set(record "${record}${mission} ${shot}: ${sum}\n")
+        endforeach()
+    endforeach()
 elseif(STEP STREQUAL "network")
     # A Neo Anarchy game hosted with nobody else there, which repeats: its
     # packets, the players' list, and a message on the bridge.
@@ -112,11 +163,13 @@ elseif(STEP STREQUAL "network")
     execute_process(
         COMMAND ${play} "${CMAKE_CURRENT_LIST_DIR}/data/network-host.txt" ${net} -netaddr 127.0.0.23
             -save "${out}/host" -shots "${out}" -netlog "${out}/host.net"
+            -log "${out}/host.txt"
         COMMAND ${play} "${CMAKE_CURRENT_LIST_DIR}/data/network-join.txt" ${net} -netaddr 127.0.0.24
             -save "${out}/join" -shots "${out}" -netlog "${out}/join.net"
+            -log "${out}/join.txt"
         RESULTS_VARIABLE results OUTPUT_VARIABLE output ERROR_VARIABLE output)
     if(NOT results STREQUAL "0;0")
-        message(FATAL_ERROR "Two copies together: ${results}\n${output}")
+        message(FATAL_ERROR "Two copies together: ${results}: see ${out}\n${output}")
     endif()
     foreach(copy IN ITEMS "host 127.0.0.24" "join 127.0.0.23")
         separate_arguments(copy)

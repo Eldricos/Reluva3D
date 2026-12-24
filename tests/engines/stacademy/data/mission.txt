@@ -1,0 +1,23 @@
+1.5 key escape
+1.5 key escape
+1.5 key escape
+2.5 click 525 182
+2 click 80 104
+0.6 click 330 336
+2 key escape
+1 click 260 336
+2 key escape
+1 click 260 336
+2 key escape
+1 click 260 336
+2 key escape
+1 click 260 336
+2 key escape
+1 click 260 336
+1.5 click 528 146
+2.5 shot bridge
+0.1 down shift
+0.1 key w
+0.1 up shift
+1 click 260 336
+10 shot away

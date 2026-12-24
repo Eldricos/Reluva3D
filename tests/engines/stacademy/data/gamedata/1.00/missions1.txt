@@ -1,0 +1,23 @@
+new_game: 075c86b1da6fb4e6
+m01 bridge: a8d970782d1c8780
+m01 away: c0be7d5000fefaf0
+m02 bridge: 3d3a31ca070f9029
+m02 away: 441036a09fa1b383
+m12 bridge: 5d79f03b8dc29cc7
+m12 away: 3fff1561948916bc
+m13 bridge: a184d271436f3e60
+m13 away: 10401b4145e2b731
+m05 bridge: 74c576dc58b440a1
+m05 away: 21b2c501d3bfdbf1
+m06 bridge: 9ab430cd57c23093
+m06 away: afff86690b3bc9dc
+m07 bridge: 675b8092426c7acb
+m07 away: d1f5754f4ae0ef7a
+m09 bridge: 0b78d4c6e84bcc8f
+m09 away: 598ef1e3aa5b3a7d
+m08 bridge: 462a95ce07d43709
+m08 away: cc72d9a4b253878d
+m14 bridge: e9822e8740bc3793
+m14 away: 6631f5c56d6bf8ab
+m17 bridge: e2d71897fe3d2943
+m17 away: d78847551841b393

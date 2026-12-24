@@ -72,4 +72,4 @@ reluva_add_gamedata_test(stacademy
     GAME stacademy
     ENV RELUVA_STACADEMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files viewer run direct3d controls continue network)
+    STEPS release files viewer run direct3d controls continue missions1 missions2 network)

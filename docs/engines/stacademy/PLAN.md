@@ -95,7 +95,10 @@ written, and is committed.
    local network, or a VPN, does what they did.
 8. **A full playthrough** by a person, against
    [TESTING.md](TESTING.md)'s checklist, and a game-files test of scripted
-   runs. Only then is the game called complete.
+   runs. *The second is done, December 2026:* every node of the story and
+   every mission starts, and none crashed being played by a program
+   ([systems/missions.md](systems/missions.md)). *The first is left;* only
+   then is the game called complete.
 
 After that, if wanted: the official patch
 ([said](https://gaming.trekcore.com/starfleetacademy/support.html) to add
