@@ -31,7 +31,8 @@ where a player signs in, the choice of how hard, the opening film, and
 the first rooms: the drawbridge, the town, and the castle's hall of
 doors, armoury, throne room, dining room, kitchen and its storage room
 and the second arena, with Maria's trays, the snack game, Ewan's
-questions and Brad's armour done, and the mirror taken. A save loads, back to the
+questions and Brad's armour done, the Royal Gallery, and through its
+mirror to the magic mirror room's cameras. A save loads, back to the
 room it was made in ([systems/running.md](systems/running.md)). What's past that hasn't
 been tried. The plan is in [PLAN.md](PLAN.md).
 

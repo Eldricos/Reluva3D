@@ -100,6 +100,21 @@ In order (the frames with no input):
     its pieces pulled off one by one he stands up in the armour
     and joins the suspects. Given the shield, he lets
     the gang have the mirror (`OBJ_INV_MIRROR`).
+12. The arch at the back of the dining room leads to the Royal Gallery
+    (`ROOM_P07_Royal_Gallery`). The mirror, used on the big mirror
+    there, is put in by Shaggy, and the big mirror swirls. The way
+    through it (`OBJ_P07_TO_P08`) is turned on only as the gallery is
+    entered, once the mirror has been had and is no longer in the
+    toolbar (0x416abb), so the gang have to leave and come back. Then,
+    clicked, the mirror brings up the toolbar, like the fallen door; a
+    snack given to Shaggy closes it, and clicked again it takes Shaggy,
+    Scooby and Velma into the magic mirror room
+    (`ROOM_P08_Magic_Mirror_Room`). There, four buttons show four
+    cameras; the fourth shows a wizard touching four skulls on a shelf,
+    from left to right, staying longest on the first, and the save then
+    has `SkullMovie=Yes`. The save's `SkullCombo0` to `3` were 3, 1, 1
+    and 2 in this game: how many times each skull is to be turned
+    *(guessed)*.
 
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
@@ -300,6 +315,8 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
     answered and the storage room's shield and screwdriver taken; and,
     from the second arena's save, Brad's armour pulled off with
     `down`, `move` and `up` lines, and the shield given for the mirror;
+    then the mirror put in the gallery's big mirror, and the gang through
+    it and the fourth camera's film watched;
   - the stand-ins' unit tests, `common.unit.windows` and
     `common.unit.windows_more`
     ([windows.md](../../../common/x86/windows.md#sources-and-checks));
@@ -315,7 +332,7 @@ reluva-tool terraglyph play <game folder> -for 110 -save <folder> -shots <folder
 - What the four sound streams each play; and whether what comes out
   sounds right: it hasn't been listened to.
 - Which settings file it reads, and what else it writes.
-- What's past the mirror.
+- What's past the fourth camera; what the other three show.
 - Whether the purple door in the hall of doors ever opens.
 - A click on a pole's flag sometimes does nothing: in three of five
   runs, the first click of the room's first flag was lost, with the
