@@ -23,7 +23,7 @@ message goes sealed inside a Sealed datagram ([Encryption](#encryption)).
 | Challenge | host | 16 bytes, and the host's public key, for a session with a password |
 | Welcome / Refuse | host | the player's id, the host's public key and, with a password, the host's proof / why (version, full, password) |
 | Status | player, 4 a second | round, name, car, paint, team, flags (ready, loaded, team chosen), ping, its time, a chat line and its number |
-| Lobby | host, 4 a second to each | phase, round, seed, session name, settings, the player's id, every player (with the address the host reaches it at, whether it's been called a cheater, and its public key), the last 8 chat lines, the player's chat taken, the player's time back and how long the host held it |
+| Lobby | host, 4 a second to each | phase, round, seed, session name, settings, the player's id, every player (with the address the host reaches it at, whether it's been called a cheater, and its public key), the last 8 chat lines (the newest of them, where all would make it longer than a meeting server passes on, 1400 bytes), the player's chat taken, the player's time back and how long the host held it |
 | Car | player, 20 a second | its race clock, position, velocity, rotation (4 x int16), front wheels' angle, wheels' compression (cm), lamps (head, brake, reverse, siren), next checkpoint, finish time, engine revs, throttle, damage, how many dents and the last four (in 5 cm steps), times put back |
 | Cars | host, 20 a second to each | every other car's newest state |
 | Game | host, 10 a second | the race clock, over, the game's state (Cops & Robbers' gold, as `GoldGame::encode` writes it; in a race each player's next checkpoint and finish as the host counts them) |
