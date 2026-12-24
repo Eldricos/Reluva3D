@@ -83,6 +83,8 @@ public:
         return tree[at];
     }
 
+    bool done() const { return _pos / 8 >= _size; }
+
 private:
     const uint8_t *_data;
     size_t _size;
@@ -337,7 +339,7 @@ Error EpacDecoder::decode(const uint8_t *data, size_t size, int16_t *out) {
                 run += r;
             }
             band += run;
-            if (band > total)
+            if (band > total || (run == 0 && bits.done()))
                 return Error::fail("an EPAC block's sections overrun its bands");
             sections.emplace_back(book, band);
         }
