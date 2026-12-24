@@ -29,7 +29,8 @@ None yet.
 
 - **In the data viewer,** parts of a ship go in a straight line between
   their scene's keys, not LightWave's curve ([lws.md](formats/lws.md)), and
-  planets are plain: the game chooses their pictures.
+  planets are plain: their pictures are chosen by
+  [the system they're in](formats/sys.md).
 
 ## Additions outside the game
 

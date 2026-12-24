@@ -67,6 +67,14 @@ The boxes of answers in films and hails take the mouse only: a click on an
 answer, or on their arrows (`0x407ecc`). Escape and Space end what's being
 said.
 
+### The captain's log
+
+A mission opens with the ship passing the camera while Forester reads the
+log. With *Subtitles* on (Settings, Audio; off at first) the text is in a box
+and the scene lasts as long as the voice. With them off there's no box, and
+the scene ends when the ship has passed its nearest point, some 5 seconds in:
+the voice goes on over the bridge (0x42d84d) *(from the code)*.
+
 ### Messages for its makers
 
 The program and its scripts write what they do with a function that passes
@@ -113,7 +121,37 @@ The original's scripts run it all. `reluva-tool stacademy` has two aids:
 - *Create Mission*: a Klingon cruiser against a shuttle, by the same means,
   until they collided and the shuttle was gone.
 
+### Beside a recording
+
+24 recordings of version 1.20, a player's game through all 22 missions to the
+story's end (videos on YouTube, compared December 2026; the first is
+[*Starfleet Academy 01: Target Practice*](https://www.youtube.com/watch?v=AnhcnBy-2FE)),
+beside 1.00 in Reluva:
+
+- **Films:** 245 were found in them by their sound. A frame of each is the
+  same but for the video's compression, and in step with the sound, except
+  four whose sound the game has in a second film too: that was the one shown.
+- **The first mission,** from the log to the first minefield, with the same
+  ship and subtitles on: the same pictures, stars and ships' places included,
+  and the lines as far apart: 21.5 seconds from the log to *Course laid in*
+  against 21.2, 6.7 between the instructor's against 6.7.
+- **All 22 missions' openings,** to 20 seconds or more after the first warp:
+  the same lines, and after the warp nearly all at the same moments to a
+  tenth of a second or so; the same bodies at the same places. The whole
+  sound, music and effects too, agrees (correlation 0.9 to 0.99) where nothing
+  goes by chance or by what the player does.
+- **What differs:** 1.20 has a *Game Speed* in Settings, Controls (at its
+  most in the recordings), and other pictures for some planets
+  ([UNCONFIRMED.md](../UNCONFIRMED.md#inferred)). Nebulae differ too; the
+  program draws numbers by chance for sixteen things as it starts (0x5233f0),
+  perhaps these *(guessed)*.
+
+In 16 of them the list of objectives is all green, met, by the end. M02's and
+M15's have one that isn't, M18's one can't be met, and M06's, M17's and M29's
+lists weren't seen; the story went on after each all the same. The recordings
+say nothing of subtitles off, and little of fights, which go by the player.
+
 ## Open questions
 
-- Whether each mission can be won, and the story followed from its start to
+- Whether each mission can be won in Reluva, and the story followed from its start to
   its end: a person has to play it.

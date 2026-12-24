@@ -4,10 +4,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-- **A film's sound** as Reluva decodes it
-  ([interplay-mve.md](../../common/video/interplay-mve.md)): its pictures
-  were compared with the program's own, its sound only read from its code.
-
 - **How many can play over a network.** The program's table of players has
   nine places (`0x5e3350`, from the code), and
   [Wikipedia](https://en.wikipedia.org/wiki/Star_Trek:_Starfleet_Academy_(1997_video_game))
@@ -17,7 +13,9 @@ What Reluva does that hasn't been checked against the running original.
 
 - **The game goes by time, not by frames.** Turning and speeding up for the
   same time came out nearly the same at 30, 60 and 100 frames a second.
-  Whether everything does (the AI, mines, repairs, firing) isn't known.
+  What's said after a warp comes at the same moments as in
+  [a recording](systems/missions.md#beside-a-recording) of version 1.20.
+  Whether everything goes so (the AI, mines, repairs, firing) isn't known.
 - **Three commands with nothing seen to change**: photon targeting mode,
   disabling weapons and the next subsystem, tried on the first mission's
   bridge ([controls.md](systems/controls.md)).
@@ -29,6 +27,12 @@ What Reluva does that hasn't been checked against the running original.
 - **What the values of ships, objects and star systems mean**
   ([definitions.md](formats/definitions.md), [sys.md](formats/sys.md)).
 
+- **Version 1.20 has other pictures for some planets.** In a
+  [recording](systems/missions.md#beside-a-recording) of it the banded ones
+  (`PLTXT5`, `PLTXT10`, `PLTXT14`) are grey, orange and gold; on the CDs of
+  1.00 they're orange, blue and yellow-green, and Reluva draws them so. The
+  patch wasn't at hand to look.
+
 ## Guessed
 
 - **Other releases' files.** Digital releases are said to exist
@@ -39,4 +43,5 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Settled
 
-None yet.
+- **A film's sound** (December 2026): as in recordings of the original
+  ([interplay-mve.md](../../common/video/interplay-mve.md)).

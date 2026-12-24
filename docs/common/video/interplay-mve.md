@@ -80,8 +80,11 @@ sample after them: which of 256 steps to add. The sum wraps at 16 bits.
   decoded here and by the program's own routine run alone in an emulator:
   every pixel the same. So was a made-up film of every coding, whose
   sum `common.unit.interplay` checks. All 556 films decode to their ends.
-  The sound's steps and sums are read from the code, not compared so.
-- **Confidence:** confirmed (the pictures), from the code (the sound),
+  The sound of 245 of the films was compared with
+  [recordings](../../engines/stacademy/systems/missions.md#beside-a-recording)
+  of the game: the same (correlation 0.98 for most, after the recordings' own
+  compression), at the same speed over the longest tried, 106 seconds.
+- **Confidence:** confirmed (the pictures and the sound),
   published (what that game's films don't have).
 
 ## Used by
