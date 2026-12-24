@@ -11,24 +11,26 @@
 #include <string>
 #include <vector>
 
-namespace reluva::sith {
+namespace reluva::input {
 
 /**
- * The game's *Keyboard* actions pressed from a mouse or controller input
- * the launcher binds them to. The game's player file holds only keys, so
- * while such an input is held in play, the game's own key for the action
- * is pressed for it, and it doesn't reach the game as itself.
+ * A hosted game's keyboard actions pressed from a mouse or controller
+ * input the launcher binds them to, for a game whose own controls hold
+ * only keys: while such an input is held in play, the game's own key for
+ * the action is pressed for it, and it doesn't reach the game as itself.
+ * Keys are the game's own codes (scan codes, virtual keys), as
+ * NativeKeyTranslation's are.
  */
-class ActionKeys {
+class NativeActionKeys {
 public:
-    /** A key press or release to give the game: its scan code. */
-    using Send = std::function<void(int scan, bool down)>;
+    /** A key press or release to give the game: its code. */
+    using Send = std::function<void(int key, bool down)>;
 
     /**
      * Each action's launcher binding in `settings` (`binding.keyboard.<id>`),
      * its inputs other than keys; the keys go through NativeKeyTranslation.
      */
-    void configure(const std::vector<input::Action> &actions, const std::map<std::string, std::string> &settings);
+    void configure(const std::vector<Action> &actions, const std::map<std::string, std::string> &settings);
     bool active() const { return !_ids.empty(); }
     /** The mouse and controller inputs bound: the game doesn't get them in play. */
     const std::vector<std::string> &reserved() const { return _reserved; }
@@ -52,11 +54,11 @@ public:
 private:
     void releaseAll(const Send &send);
 
-    input::Resolver _resolver;
+    Resolver _resolver;
     std::vector<std::string> _ids;
     std::vector<std::string> _reserved;
     std::map<std::string, std::vector<int>> _native;
-    // The scan code pressed for each action held.
+    // The key pressed for each action held.
     std::map<std::string, int> _held;
     bool _gameplay = false;
     bool _focused = true;
@@ -64,4 +66,4 @@ private:
     bool _armed = false;
 };
 
-} // namespace reluva::sith
+} // namespace reluva::input

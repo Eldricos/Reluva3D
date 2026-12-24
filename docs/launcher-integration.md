@@ -349,7 +349,7 @@ A hosted game (its own program, run in the emulator) reads its keys
 itself, so the engine sends it the key it expects when the player uses the
 input they chose. `input::NativeKeyTranslation` does this for keys only:
 mouse and controller inputs need the engine to send the key as well, as
-Jedi Knight and Mysteries of the Sith do (`sith::ActionKeys`), and Need
+Jedi Knight and Mysteries of the Sith do (`input::NativeActionKeys`), and Need
 for Speed III (`nfs3::KeyActions`).
 
 **Known gaps**, still to be brought up to this:

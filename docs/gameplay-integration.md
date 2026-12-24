@@ -1380,7 +1380,7 @@ game's own key for its action, and the game's key of a moved action does
 nothing (`input::NativeKeyTranslation`, used by NFS III and the Sith
 games). The Sith games' actions bound to a mouse or controller input press
 the game's key for them as well, the input held back from the game in
-play (`sith::ActionKeys`).
+play (`input::NativeActionKeys`).
 
 **Decisions.** The maintainer owns every supported game and runs retail
 acceptance; a case that can't be run is recorded as blocked, never as a

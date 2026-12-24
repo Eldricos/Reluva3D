@@ -10,6 +10,7 @@
 #include "common/verify.h"
 #include "common/input_actions.h"
 #include "common/native_binding_sync.h"
+#include "common/native_action_keys.h"
 #include "common/native_key_translation.h"
 #include "engines/sith/controls.h"
 #include "engines/engine.h"
@@ -17,7 +18,6 @@
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
 #include "engines/sith/host/player.h"
-#include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
 #include "engines/sith/import.h"
 #include "engines/sith/render/scene_gpu.h"
@@ -166,7 +166,7 @@ private:
         // A controller's input bound to a Keyboard action isn't the game's joystick's too.
         mapping.reserve(_actionKeys.reserved());
         // The game's key for a Keyboard action bound to a mouse or controller input.
-        const ActionKeys::Send press = [&](int scan, bool down) {
+        const input::NativeActionKeys::Send press = [&](int scan, bool down) {
             Event key;
             key.type = down ? EventType::kKeyDown : EventType::kKeyUp;
             key.key = scanKey(scan);
@@ -407,7 +407,7 @@ private:
     System &_sys;
     GameTarget _target;
     input::NativeKeyTranslation _keys;
-    ActionKeys _actionKeys;
+    input::NativeActionKeys _actionKeys;
     std::chrono::steady_clock::time_point _keysRead{};
     Surface _screen;
     SceneGpu _scenes;

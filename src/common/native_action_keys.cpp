@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/sith/action_keys.h"
+#include "common/native_action_keys.h"
 
 #include <cmath>
 
-namespace reluva::sith {
+namespace reluva::input {
 
 namespace {
 
@@ -15,32 +15,32 @@ constexpr float kNeutral = 0.05f;
 
 } // namespace
 
-void ActionKeys::configure(const std::vector<input::Action> &actions,
-                           const std::map<std::string, std::string> &settings) {
-    std::vector<input::Action> bound;
+void NativeActionKeys::configure(const std::vector<Action> &actions,
+                                 const std::map<std::string, std::string> &settings) {
+    std::vector<Action> bound;
     std::map<std::string, std::string> values;
     _ids.clear();
     _reserved.clear();
-    for (input::Action action : actions) {
-        const auto it = settings.find(input::bindingKey(action));
+    for (Action action : actions) {
+        const auto it = settings.find(bindingKey(action));
         if (it == settings.end())
             continue;
         std::vector<std::string> tokens;
-        for (const std::string &token : input::bindings(it->second))
-            if (!token.starts_with("key:") && input::validBinding(token))
+        for (const std::string &token : bindings(it->second))
+            if (!token.starts_with("key:") && validBinding(token))
                 tokens.push_back(token);
         if (tokens.empty())
             continue;
         _ids.push_back(action.id);
         _reserved.insert(_reserved.end(), tokens.begin(), tokens.end());
-        values[input::bindingKey(action)] = input::encodeBindings(tokens);
+        values[bindingKey(action)] = encodeBindings(tokens);
         bound.push_back(std::move(action));
     }
     _resolver.configure(bound, values);
     _resolver.setContext("keyboard");
 }
 
-void ActionKeys::setGameplay(bool gameplay, const Send &send) {
+void NativeActionKeys::setGameplay(bool gameplay, const Send &send) {
     if (gameplay == _gameplay)
         return;
     _gameplay = gameplay;
@@ -48,7 +48,7 @@ void ActionKeys::setGameplay(bool gameplay, const Send &send) {
     _resolver.beginFrame();
 }
 
-void ActionKeys::event(const Event &event, const Send &send) {
+void NativeActionKeys::event(const Event &event, const Send &send) {
     if (event.type == EventType::kFocusLost || event.type == EventType::kFocusGained) {
         _focused = event.type == EventType::kFocusGained;
         _resolver.clear();
@@ -59,7 +59,7 @@ void ActionKeys::event(const Event &event, const Send &send) {
         _resolver.event(event);
 }
 
-bool ActionKeys::withhold(Event &event) const {
+bool NativeActionKeys::withhold(Event &event) const {
     if (!_gameplay || _reserved.empty())
         return false;
     switch (event.type) {
@@ -68,21 +68,20 @@ bool ActionKeys::withhold(Event &event) const {
         const char *button = event.button == MouseButton::kLeft    ? "mouse:left"
                              : event.button == MouseButton::kRight ? "mouse:right"
                                                                    : "mouse:middle";
-        return input::reservesNativeBinding(_reserved, button, {});
+        return reservesNativeBinding(_reserved, button, {});
     }
     case EventType::kMouseWheel:
-        return event.wheelY != 0 &&
-               input::reservesNativeBinding(_reserved, event.wheelY > 0 ? "wheel:up" : "wheel:down", {});
+        return event.wheelY != 0 && reservesNativeBinding(_reserved, event.wheelY > 0 ? "wheel:up" : "wheel:down", {});
     case EventType::kMouseMove:
-        event.moveX = input::unreservedMouseMotion(_reserved, 'x', event.moveX);
-        event.moveY = input::unreservedMouseMotion(_reserved, 'y', event.moveY);
+        event.moveX = unreservedMouseMotion(_reserved, 'x', event.moveX);
+        event.moveY = unreservedMouseMotion(_reserved, 'y', event.moveY);
         return false;
     default:
         return false;
     }
 }
 
-void ActionKeys::update(const Send &send) {
+void NativeActionKeys::update(const Send &send) {
     if (!_gameplay || !_focused) {
         _resolver.beginFrame();
         return;
@@ -111,11 +110,11 @@ void ActionKeys::update(const Send &send) {
     _resolver.beginFrame();
 }
 
-void ActionKeys::releaseAll(const Send &send) {
-    for (const auto &[id, scan] : _held)
-        send(scan, false);
+void NativeActionKeys::releaseAll(const Send &send) {
+    for (const auto &[id, key] : _held)
+        send(key, false);
     _held.clear();
     _armed = false;
 }
 
-} // namespace reluva::sith
+} // namespace reluva::input

@@ -4,16 +4,16 @@
 // The Keyboard actions pressed from a mouse or controller input: the
 // game's own key for each, pressed and released, and the input held back.
 //
-//   reluva-tests sith.unit.action_keys
+//   reluva-tests common.unit.native_action_keys
 
-#include "engines/sith/action_keys.h"
+#include "common/native_action_keys.h"
 #include "tests/support/test.h"
 
 #include <utility>
 #include <vector>
 
 using namespace reluva;
-using namespace reluva::sith;
+using namespace reluva::input;
 
 namespace {
 
@@ -21,14 +21,14 @@ using Sent = std::vector<std::pair<int, bool>>;
 
 // Jump on the right mouse button, Fire on the pad's A and the left
 // trigger, Next Weapon on the wheel, Forward on its key only.
-ActionKeys bound(Sent &sent, ActionKeys::Send &send) {
-    const std::vector<input::Action> actions = {
+NativeActionKeys bound(Sent &sent, NativeActionKeys::Send &send) {
+    const std::vector<Action> actions = {
         {"jump", "Jump", "keyboard", {"key:X"}},
         {"fire", "Fire", "keyboard", {"key:Ctrl"}},
         {"next", "Next Weapon", "keyboard", {"key:Slash"}},
         {"forward", "Forward", "keyboard", {"key:W"}},
     };
-    ActionKeys keys;
+    NativeActionKeys keys;
     keys.configure(actions, {{"binding.keyboard.jump", "mouse:right"},
                              {"binding.keyboard.fire", "key:Ctrl;pad:GamepadFaceDown;axis:4+"},
                              {"binding.keyboard.next", "wheel:up"},
@@ -47,8 +47,8 @@ Event mouse(EventType type, MouseButton button) {
 
 void testPressed() {
     Sent sent;
-    ActionKeys::Send send;
-    ActionKeys keys = bound(sent, send);
+    NativeActionKeys::Send send;
+    NativeActionKeys keys = bound(sent, send);
     CHECK(keys.active());
     CHECK(keys.reserved() == (std::vector<std::string>{"mouse:right", "pad:GamepadFaceDown", "axis:4+", "wheel:up"}));
 
@@ -107,8 +107,8 @@ void testPressed() {
 
 void testReleased() {
     Sent sent;
-    ActionKeys::Send send;
-    ActionKeys keys = bound(sent, send);
+    NativeActionKeys::Send send;
+    NativeActionKeys keys = bound(sent, send);
 
     // Held as play starts: nothing until it's let go and pressed again.
     keys.event(mouse(EventType::kMouseDown, MouseButton::kRight), send);
@@ -138,9 +138,9 @@ void testReleased() {
 
 // Movement bound along one axis leaves the other to turn the view.
 void testMotion() {
-    ActionKeys keys;
+    NativeActionKeys keys;
     keys.configure({{"lookup", "Look Up", "keyboard", {}}}, {{"binding.keyboard.lookup", "motion:y-"}});
-    const ActionKeys::Send ignore = [](int, bool) {};
+    const NativeActionKeys::Send ignore = [](int, bool) {};
     keys.setGameplay(true, ignore);
     Event move;
     move.type = EventType::kMouseMove;
@@ -155,14 +155,14 @@ void testMotion() {
 
 // Keys alone are NativeKeyTranslation's.
 void testKeysOnly() {
-    ActionKeys keys;
+    NativeActionKeys keys;
     keys.configure({{"forward", "Forward", "keyboard", {"key:W"}}}, {{"binding.keyboard.forward", "key:Up"}});
     CHECK(!keys.active() && keys.reserved().empty());
 }
 
 } // namespace
 
-static const reluva::test::Suite kSuite("sith.unit.action_keys",
+static const reluva::test::Suite kSuite("common.unit.native_action_keys",
                                         {
                                             {"pressed", [](const std::filesystem::path &) { testPressed(); }},
                                             {"released", [](const std::filesystem::path &) { testReleased(); }},
