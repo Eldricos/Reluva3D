@@ -71,7 +71,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   its image, other memory of the process committed, the rest free);
   `VirtualLock` and `VirtualProtect` need nothing, as every page is
   readable and writable and stays in memory. `GlobalSize` gives a
-  block's size.
+  block's size; `GlobalReAlloc` and `LocalReAlloc` move a block that has to
+  grow only if its flags let it.
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
@@ -208,8 +209,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   window's size changes; after each blit into it (`BitBlt`, `StretchBlt`,
   `StretchDIBits`) the engine is given the client area's pixels
   (`Win32Process::windowDrawn`): a game windowed shows its frames so. The
-  desktop's (`GetDC(0)`) draws nowhere; it reads as the engine's
-  `desktopPixels` gives the screen, else as black. Fonts
+  desktop's (`GetDC(0)`, or `CreateDCA` of `DISPLAY`) draws nowhere; it
+  reads as the engine's `desktopPixels` gives the screen, else as black. Fonts
   (`CreateFontA`) keep their height; `TextOutA` draws in Reluva's built-in
   bitmap font scaled to it, in the text colour, over the background colour
   unless the mode is transparent, as does `ExtTextOutA`, with its opaque

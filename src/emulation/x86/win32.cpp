@@ -718,6 +718,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "LocalFree", 1, freeMemory);
     stdcall(k, "LocalReAlloc", 3, resizeMemory);
     stdcall(k, "GlobalAlloc", 2, allocMemory);
+    stdcall(k, "GlobalReAlloc", 3, resizeMemory);
     stdcall(k, "GlobalFree", 1, freeMemory);
     stdcall(k, "GlobalLock", 1, [this](Cpu &c) { return _arena->size(c.arg(0)) ? c.arg(0) : 0u; });
     stdcall(k, "GlobalSize", 1, [this](Cpu &c) { return _arena->size(c.arg(0)); });

@@ -11,6 +11,7 @@
 #include "emulation/x86/win32.h"
 
 #include "common/events.h"
+#include "common/fs.h"
 #include "common/text.h"
 #include "emulation/x86/format.h"
 
@@ -1255,6 +1256,16 @@ void Win32Process::addUserStandIns() {
                 c.abort(error.message);
         }
         return was ? 1u : 0u;
+    });
+    // ShowWindowAsync(window, command): another thread's window isn't waited
+    // for; here it's shown at once.
+    stdcall(u, "ShowWindowAsync", 2, [this](Cpu &c) {
+        if (!window(c.arg(0)))
+            return 0u;
+        uint32_t ignored = 0;
+        if (Error error = c.call(standIn("USER32.dll", "ShowWindow"), {c.arg(0), c.arg(1)}, ignored))
+            c.abort(error.message);
+        return 1u;
     });
     stdcall(u, "BringWindowToTop", 1, [this, activate](Cpu &c) {
         const uint32_t hwnd = c.arg(0);
@@ -2503,6 +2514,15 @@ void Win32Process::addUserStandIns() {
     // Device contexts.
     stdcall(u, "GetDC", 1, [](Cpu &c) { return kWindowDeviceContexts + (c.arg(0) & 0xffff); });
     stdcall(u, "ReleaseDC", 2, [](Cpu &) { return 1u; });
+    // CreateDCA(driver, device, port, mode): the screen's, as GetDC(0); no
+    // other device is there.
+    stdcall(g, "CreateDCA", 4, [](Cpu &c) {
+        const std::string driver = c.arg(0) ? fs::toLower(c.string(c.arg(0))) : "";
+        return driver == "display" ? kWindowDeviceContexts : 0u;
+    });
+    // SetTextCharacterExtra(dc, extra): what was set before. Text is drawn
+    // without extra space, so only none can be set.
+    stdcall(g, "SetTextCharacterExtra", 2, [](Cpu &c) { return c.arg(1) == 0 ? 0u : 0x80000000u; });
     // GetDeviceCaps(dc, index): the desktop's.
     stdcall(g, "GetDeviceCaps", 2, [this](Cpu &c) {
         switch (c.arg(1)) {

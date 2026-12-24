@@ -801,6 +801,24 @@ static void testWindowsAndRegistry() {
     seen.clear();
     CHECK(!cpu.call(fn("USER32.dll", "ShowWindow"), {hwnd, 1}, r) && r == 0);
     CHECK((seen == std::vector<uint32_t>{0x18, 0x1c, 0x6, 0x7}));
+    // Async says whether the window is there, not whether it was shown.
+    CHECK(!cpu.call(fn("USER32.dll", "ShowWindowAsync"), {hwnd, 9}, r) && r == 1);
+    CHECK(!cpu.call(fn("USER32.dll", "ShowWindowAsync"), {hwnd + 1000, 9}, r) && r == 0);
+    // The screen's device context by name, and no other device's; text
+    // spaced as the font has it, and no wider.
+    CHECK(!cpu.call(fn("GDI32.dll", "CreateDCA"), {text("Display"), 0, 0, 0}, r) && r != 0);
+    const uint32_t screen = r;
+    CHECK(!cpu.call(fn("USER32.dll", "GetDC"), {0}, r) && r == screen);
+    CHECK(!cpu.call(fn("GDI32.dll", "CreateDCA"), {text("winspool"), 0, 0, 0}, r) && r == 0);
+    CHECK(!cpu.call(fn("GDI32.dll", "SetTextCharacterExtra"), {screen, 0}, r) && r == 0);
+    CHECK(!cpu.call(fn("GDI32.dll", "SetTextCharacterExtra"), {screen, 2}, r) && r == 0x80000000u);
+    // A block made larger keeps what's in it, and moves only if it may.
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GlobalAlloc"), {0, 16}, r) && r != 0);
+    const uint32_t block = r;
+    cpu.write32(block + 12, 0x12345678);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GlobalReAlloc"), {block, 1 << 16, 0}, r) && r == 0);
+    CHECK(!cpu.call(fn("KERNEL32.dll", "GlobalReAlloc"), {block, 1 << 16, 2}, r) && r != 0);
+    CHECK(cpu.read32(r + 12) == 0x12345678);
     // A thick frame (4) and a caption (19) around the client area.
     const uint32_t rc = process.memory().alloc(16);
     for (uint32_t v : {0u, 4u, 8u, 12u})
