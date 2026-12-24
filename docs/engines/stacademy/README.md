@@ -8,7 +8,7 @@ Engine id `stacademy`, in `src/engines/stacademy/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; no mission played to its end yet |
+| Star Trek: Starfleet Academy | `stacademy` | Interplay, 1997 | Windows | 1.00 (English, five CDs) | Partial: its own program runs, with sound; the first mission won only with its mines moved by altering memory, none by hand yet |
 
 Another release is taken as *unknown release*, by its files' names.
 
@@ -18,8 +18,10 @@ The game's own program runs in Reluva's
 [x86 emulator](../../common/x86/README.md): the films, the menus and
 settings, saving and loading, and the first mission's bridge, flight and
 fighting, with sound. The CDs change by themselves. That much was seen in
-scripted runs; no mission has been played to its end yet, and there is no
-network play. The plan is in [PLAN.md](PLAN.md).
+scripted runs. One got to the end of the first mission and the film after it,
+but by [altering the program's memory](systems/running.md#sources-and-checks)
+to bring the mines to the ship; nobody has played a mission by hand yet, and
+there is no network play. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 

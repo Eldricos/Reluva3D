@@ -18,7 +18,8 @@ None yet.
 
 ## Not yet as the original
 
-- **No mission has been played to its end** yet ([PLAN.md](PLAN.md)).
+- **No mission has been played by hand** yet, and none after the first
+  has been tried ([PLAN.md](PLAN.md)).
 - **No network play**: the Network menu opens, and each of its kinds says
   there's no device or an unknown error.
 - **The Direct3D program** (`sfad3d.exe`) isn't used.

@@ -67,6 +67,15 @@ It imports WSOCK32 by ordinal for IPX, and says *Unknown error* when that
 can't start, *No valid transport device detected* for a modem or a
 direct connection. The rest of the game doesn't need it.
 
+### A mission's end
+
+Seen for the first mission. Its seven objectives are done once the ship is
+back at the starbase, but it goes on until the starbase is hailed (`h`, then
+its number) and *Mission accomplished, Starfleet.* is chosen. The debriefing
+film (`GRSIN001`) follows, then the Save Game menu, whose *Continue* starts
+the next film (`G02WE003`, on CD 2). If the ship is destroyed, `GRSIN011` and
+`GRSIN002` play and the same menu comes up.
+
 ## In Reluva
 
 ### Running it
@@ -123,9 +132,22 @@ lists the commands.
 - The frame rate: a turn and an acceleration of the same length at 60,000
   and 300,000 instructions a millisecond, about 40 and 60 frames a
   second, came out nearly the same.
+- The first mission's end: scripted runs in which the mines and their
+  controllers were put in front of the ship by writing their positions in the
+  program's memory, then fired on and towed with the game's own keys. It shows
+  the objectives, films and menus work, not that the mission can be won as a
+  player would.
+- Two earlier runs of that kind stopped, one saying *Total went
+  negative!!!*, one with a fault at `0x445a18`. That address is in the
+  function that gives memory back, and the pointer it was given was the
+  number 2000.0, the distance the script was writing: it had written over
+  memory put to another use. The first stop wasn't traced, but the total is
+  the same function's, less the size kept before each block, so the same
+  cause is likely. Two fights of over 310 s with the memory left alone had
+  neither.
 
 ## Open questions
 
 - Whether everything in a mission goes by time, not frames
   ([UNCONFIRMED.md](../UNCONFIRMED.md)).
-- How a mission ends: no run has got there.
+- Missions after the first: none has been tried.

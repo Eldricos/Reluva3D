@@ -57,7 +57,9 @@ From the launcher, with sound. Tick what was seen in
 4. **The first mission.** `Shift`+`W` warps; `a` then `r` is red alert; keypad
    `+` targets the nearest mine; `Alt` fires phasers, `Ctrl` torpedoes; the keypad
    turns. Follow the instructor's messages to the mission's end, and
-   watch what follows it.
+   watch what follows it. The mine controllers have to be slowed with
+   disabling phasers (`f`); the second is then towed (`g` for green alert,
+   keypad `0` to target what's ahead, `t`). At the starbase, `h` hails it.
 5. **Saving.** Save from the Save Game menu, leave, start again and load.
 6. **A CD change.** The first film of a mission from another CD (the
    fifth mission is on CD 2) plays without a CD being asked for.
@@ -72,3 +74,4 @@ From the launcher, with sound. Tick what was seen in
 |---|---|---|---|
 | December 2026 | English 1.00 | Linux | The five images imported with `reluva-tool import`; every file compared with the images', and with an install's. Not tried in the launcher |
 | December 2026 | English 1.00 | Linux | By script, `sfa.exe`: the opening films, every menu, a new game to the first mission's bridge, warp, red alert, turning, firing, damage; Exit Mission; saving and loading; films from CDs 2, 3 and 5 reached by an altered save; a joystick calibrated and flown with. In Reluva's window on a virtual display, by simulated mouse and keyboard, in real time: from the launcher's Start to the first mission's bridge and turning there; Pause/Break; Ctrl+F5, and the game's own Quit, back to the launcher. No mission's end, and nothing heard by a person |
+| December 2026 | English 1.00 | Linux | By script, `sfa.exe`, with the mines and their controllers brought in front of the ship by altering the program's memory: the first mission won, every objective, its debriefing, the Save Game menu and the start of the next film, from CD 2; and, in another run, lost with the ship, back to the same menu. Not in the window, and nothing heard by a person |
