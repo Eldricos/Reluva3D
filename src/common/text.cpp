@@ -75,6 +75,28 @@ uint8_t toWindows1252(uint32_t codePoint) {
     return '?';
 }
 
+bool codePageHas(CodePage codePage, uint32_t codePoint) {
+    if (codePoint < 0x80)
+        return true;
+    return codePage == CodePage::kWindows1252 && toWindows1252(codePoint) != '?';
+}
+
+std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string *missing) {
+    std::string out;
+    out.reserve(utf8.size());
+    for (size_t i = 0; i < utf8.size();) {
+        const uint32_t c = nextUtf8(utf8, i);
+        if (codePageHas(codePage, c)) {
+            out += char(c < 0x80 ? uint8_t(c) : toWindows1252(c));
+            continue;
+        }
+        out += '?';
+        if (missing && missing->find(char32_t(c)) == std::u32string::npos)
+            *missing += char32_t(c);
+    }
+    return out;
+}
+
 bool validUtf8(std::string_view text) {
     size_t i = 0;
     while (i < text.size()) {

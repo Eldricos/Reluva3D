@@ -3,6 +3,8 @@
 
 #include "engines/registry.h"
 
+#include "common/archive.h"
+
 namespace reluva {
 
 // Each engine exposes one accessor. The list of those built is generated
@@ -10,6 +12,15 @@ namespace reluva {
 #define RELUVA_ENGINE(accessor) const MetaEngine &accessor();
 #include "engines/engine_list.inc"
 #undef RELUVA_ENGINE
+
+Error MetaEngine::translationProgress(const GameTarget &target, const std::filesystem::path &pack,
+                                      TranslationProgress &out) const {
+    std::unique_ptr<Archive> files;
+    std::shared_ptr<const TranslationAdapter> adapter;
+    if (Error e = translationFiles(target, {}, files, adapter))
+        return e;
+    return reluva::translationProgress(adapter, std::move(files), pack, out);
+}
 
 const std::vector<const MetaEngine *> &allEngines() {
     static const std::vector<const MetaEngine *> kEngines = {

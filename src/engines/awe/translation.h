@@ -6,6 +6,7 @@
 #include "common/archive.h"
 #include "common/content_session.h"
 #include "common/translation.h"
+#include "common/translation_files.h"
 #include "common/types.h"
 #include "engines/awe/games.h"
 #include "engines/awe/ui/game_text.h"
@@ -46,12 +47,10 @@ std::vector<TranslatableText> translatableText(const Archive &files);
 bool showsTranslations(std::string_view gameId);
 
 /**
- * How far the pack in `packFolder` is with the game's text in `gameFolder`,
- * as its release has it (not as a profile's mods change it), its letters
- * checked against the game's fonts.
+ * The adapter for `game`'s text (common/translation_files.h): its tables'
+ * lines, written into their Translation cells, its fonts and its boxes.
  */
-Error translationProgress(const GameInfo &game, const std::filesystem::path &gameFolder,
-                          const std::filesystem::path &packFolder, TranslationProgress &out);
+std::shared_ptr<const TranslationAdapter> translationAdapter(const GameInfo &game);
 
 /**
  * The pack's table a line of the game's `file` is exported to:
@@ -61,27 +60,12 @@ Error translationProgress(const GameInfo &game, const std::filesystem::path &gam
 std::string translationTable(std::string_view file);
 
 /**
- * A pack's lines brought up to the game's text: each of `pack`'s as it is,
- * its translation and the English it was made from kept (an out-of-date
- * line is the translator's to update), then each line of `game` it hasn't
- * got, untranslated, in its table (translationTable), in the game's order.
- */
-std::vector<TranslationLine> exportTranslation(const std::vector<TranslatableText> &game,
-                                               const std::vector<TranslationLine> &pack);
-
-/**
  * The game's fonts by their uses, for checkTranslation's letters.
  * @param fallback Whether a letter drawn from the font's fallback
  *     (GameFonts::load) counts as drawn; without, only the font's own
  *     and those made of its own letters and accents.
  */
 TranslationFonts translationFonts(const GameFonts &fonts, bool fallback = true);
-
-/** A translated line too long for where the game draws it, and by how much. */
-struct TranslationOverflow {
-    TranslationKey key;
-    std::string detail;
-};
 
 /** How the game lays out text where a translation may not fit; either empty if its font isn't there. */
 struct TranslationMeasure {
@@ -116,43 +100,10 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
                        size_t *filled = nullptr);
 
 /**
- * `files`, each table `applied` has lines for read with them filled in
- * (fillTranslations), and `pack`'s fonts read in place of the game's
- * (packFonts).
- */
-std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files, std::map<TranslationKey, std::string> applied,
-                                         std::shared_ptr<const Archive> pack = nullptr);
-
-/**
  * The font files of `pack` read in the game's place (translatedFiles): those
  * under Interface/Fonts/ that `game` has by the same name, normalized. A
  * font the game hasn't got isn't one its fonts.txt can name.
  */
 std::vector<std::string> packFonts(const Archive &pack, const Archive &game);
-
-/** A pack read from its folder: its lines, and its files, for its fonts. */
-struct TranslationPack {
-    std::vector<TranslationLine> lines;
-    std::shared_ptr<const Archive> files;
-};
-
-/** Reads the pack in `folder`. */
-Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack &out);
-
-/**
- * The session's translation over `files`, the game's files as its mods
- * leave them; nothing done without one. What it shows, and what it can't,
- * is told in `log`.
- */
-Error applyTranslation(const ContentSession &session, std::unique_ptr<Archive> &files,
-                       std::vector<std::string> *log = nullptr);
-
-/**
- * The pack in `folder` over `files`, as applyTranslation applies a
- * session's, for a tool playing the game outside a profile.
- * @param name The pack's name and language, for `log`.
- */
-Error applyTranslationFolder(const std::filesystem::path &folder, const std::string &name,
-                             std::unique_ptr<Archive> &files, std::vector<std::string> *log = nullptr);
 
 } // namespace reluva::awe

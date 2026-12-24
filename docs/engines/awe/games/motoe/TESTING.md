@@ -57,10 +57,10 @@ the steps show as skipped.
 | `awe.gamedata.route-search` | A way from a new game to the credits, searched for once (`awe game-run -solve`) |
 | `awe.gamedata.route` | The whole game by it, four ways, as below (`awe game-check -quick`) |
 | `awe.gamedata.import` | The game imported from its two CDs (`import`, with `RELUVA_MOTOE_CDS` naming a folder that holds them, each in a folder of its own), each file compared with the installed game's, names ignoring case; skipped without it |
-| `awe.gamedata.patch` | Patch 1 (`RELUVA_MOTOE_PATCH`, `motoe_patch1.exe` unzipped) kept as an official layer, as *Apply Patch...* keeps it, each of its files checksummed, the game started with it and no profile (`run-copy -release -patch`), and a made-up translation of the game before it held up to its files (`awe translation-check -over`); skipped without it |
+| `awe.gamedata.patch` | Patch 1 (`RELUVA_MOTOE_PATCH`, `motoe_patch1.exe` unzipped) kept as an official layer, as *Apply Patch...* keeps it, each of its files checksummed, the game started with it and no profile (`run-copy -release -patch`), and a made-up translation of the game before it held up to its files (`translation-check -over`); skipped without it |
 | `awe.gamedata.content` | Mod profiles over the game, as below (`awe content-check`); about 8 minutes |
-| `awe.gamedata.translation` | A translation pack made from the game's text, its six tables checksummed, made again over itself (no line new), and held up to the game (`awe translation-export`, `awe translation-check`; [translation.md](../../../../common/translation.md#the-translators-tools)) |
-| `awe.gamedata.translation-play` | A made-up translation of every line held up to the game, and the route played with it to the credits, each line said counted as the pack's (`awe translation-export -made-up`, `awe game-run -translation`; [translation.md](../../../../common/translation.md#played-with-a-made-up-translation)); needs the route |
+| `awe.gamedata.translation` | A translation pack made from the game's text, its six tables checksummed, made again over itself (no line new), and held up to the game (`translation-export`, `translation-check`; [translation.md](../../../../common/translation.md#the-translators-tools)) |
+| `awe.gamedata.translation-play` | A made-up translation of every line held up to the game, and the route played with it to the credits, each line said counted as the pack's (`translation-export -made-up`, `awe game-run -translation`; [translation.md](../../../../common/translation.md#played-with-a-made-up-translation)); needs the route |
 
 The search runs the first time only, and keeps the route in the build
 (`gamedata/awe/route.txt`), as it names the game's files; the record holds

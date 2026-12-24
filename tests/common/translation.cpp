@@ -7,6 +7,8 @@
 //   reluva-tests common.unit.translation
 
 #include "common/translation.h"
+#include "common/archive.h"
+#include "common/translation_files.h"
 #include "common/mod_catalog.h"
 #include "common/mod_directory_archive.h"
 
@@ -166,6 +168,119 @@ void testManifest(const std::filesystem::path &tmp) {
     }
 }
 
+// An engine's adapter, made up: a file's lines keyed by their number, a
+// translation written over its line; a font of ASCII.
+class LineAdapter : public TranslationAdapter {
+public:
+    std::vector<TranslatableText> text(const Archive &files) const override {
+        std::vector<TranslatableText> out;
+        std::vector<uint8_t> bytes;
+        if (files.read("lines.txt", bytes))
+            return out;
+        size_t n = 0;
+        for (const std::string &line : linesOf(bytes))
+            out.push_back({{"lines.txt", std::to_string(++n), ""}, line, "plain"});
+        return out;
+    }
+    std::string table(std::string_view file) const override { return "from-" + std::string(file) + ".tsv"; }
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        fills++;
+        std::string text;
+        size_t n = 0;
+        for (const std::string &line : linesOf(bytes)) {
+            const auto it = applied.find({std::string(file), std::to_string(++n), ""});
+            text += (it == applied.end() ? line : it->second) + "\n";
+            if (it != applied.end() && filled)
+                ++*filled;
+        }
+        out.assign(text.begin(), text.end());
+        return Error::success();
+    }
+    std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
+        std::vector<std::string> out;
+        if (pack.has("font.fnt") && game.has("font.fnt"))
+            out.emplace_back("font.fnt");
+        return out;
+    }
+    Error letters(const Archive &, bool, TranslationFonts &out) const override {
+        out = {{"plain", [](uint32_t c) { return c < 0x80; }}};
+        return Error::success();
+    }
+    mutable int fills = 0;
+
+private:
+    static std::vector<std::string> linesOf(const std::vector<uint8_t> &bytes) {
+        std::vector<std::string> out;
+        std::string line;
+        for (const uint8_t b : bytes)
+            if (b == '\n') {
+                out.push_back(line);
+                line.clear();
+            } else {
+                line += char(b);
+            }
+        return out;
+    }
+};
+
+std::string readText(const Archive &files, const std::string &name) {
+    std::vector<uint8_t> bytes;
+    CHECK(succeeded(files.read(name, bytes)));
+    return {bytes.begin(), bytes.end()};
+}
+
+std::unique_ptr<Archive> gameFiles(const std::filesystem::path &folder) {
+    auto files = std::make_unique<DirectoryArchive>();
+    CHECK(succeeded(files->open(folder)));
+    return files;
+}
+
+// Any engine's files with a pack over them, its adapter writing the lines
+// in: each file once, however often the game reads it, and the pack's
+// font for the game's.
+void testFiles(const std::filesystem::path &tmp) {
+    writeFile(tmp / "game" / "lines.txt", "One\nTwo\nThree\n");
+    writeFile(tmp / "game" / "other.txt", "as it is");
+    writeFile(tmp / "game" / "font.fnt", "the game's");
+    writeFile(tmp / "pack" / "reluva.mod.ini", "[mod]\nschema=1\n");
+    writeFile(tmp / "pack" / "font.fnt", "the pack's");
+    // Two to show, one out of date and one for a line the game hasn't got.
+    writeFile(tmp / "pack" / "lines.tsv", kHeadings + "lines.txt\t1\t\tOne\tUn\nlines.txt\t2\t\tTwo!\tDeux\n"
+                                                      "lines.txt\t3\t\tThree\tTroïs\nlines.txt\t9\t\tNine\tNeuf\n");
+    const auto adapter = std::make_shared<LineAdapter>();
+    auto files = gameFiles(tmp / "game");
+    const auto game = adapter->text(*files);
+    CHECK(game.size() == 3);
+    const auto exported = exportTranslation(*adapter, game, {});
+    CHECK(exported.size() == 3 && exported[0].table == "from-lines.txt.tsv" && exported[2].english == "Three" &&
+          exported[2].translation.empty());
+
+    std::vector<std::string> log;
+    CHECK(succeeded(applyTranslationFolder(adapter, tmp / "pack", "Test (fr)", files, &log)));
+    CHECK((log == std::vector<std::string>{
+                      "Translation: Test (fr), 2 of the game's 3 lines shown",
+                      "Translation: 1 lines out of date, shown in English (the game's text changed since)",
+                      "Translation: 1 lines for text the game doesn't have, left out",
+                      "Translation: its font.fnt in place of the game's"}));
+    CHECK(readText(*files, "LINES.TXT") == "Un\nTwo\nTroïs\n");
+    CHECK(readText(*files, "lines.txt") == "Un\nTwo\nTroïs\n");
+    CHECK(adapter->fills == 1);
+    CHECK(readText(*files, "other.txt") == "as it is" && readText(*files, "font.fnt") == "the pack's");
+    CHECK(files->describe().ends_with(", translated"));
+
+    // The launcher's progress: ï isn't in the font.
+    TranslationProgress progress;
+    CHECK(succeeded(translationProgress(adapter, gameFiles(tmp / "game"), tmp / "pack", progress)));
+    CHECK(progress.lines == 3 && progress.translated == 2 && progress.outOfDate == 1 && progress.unknown == 1 &&
+          progress.missingLetters == 1);
+    // No pack there: an error, the files left as they were.
+    auto plain = gameFiles(tmp / "game");
+    CHECK(!succeeded(applyTranslationFolder(adapter, tmp / "none", "None", plain, nullptr)));
+    CHECK(plain && readText(*plain, "lines.txt") == "One\nTwo\nThree\n");
+}
+
 } // namespace
 
 // Every letter accented, the rest as it was, between brackets and a
@@ -190,4 +305,5 @@ static const reluva::test::Suite kSuite("common.unit.translation", {
                                                                        {"check", testCheck},
                                                                        {"manifest", testManifest},
                                                                        {"made up", testMadeUp},
+                                                                       {"files", testFiles},
                                                                    });

@@ -1,0 +1,118 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/translation.h"
+#include "common/types.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <map>
+#include <memory>
+#include <string>
+#include <string_view>
+#include <vector>
+
+// A translation pack over a game's files, for every engine (T8): the
+// engine's adapter finds the game's text and writes a pack's lines into
+// its files; reading, checking, exporting and applying a pack is shared.
+// See docs/common/translation.md.
+
+namespace reluva {
+
+class Archive;
+class ContentSession;
+
+/** A translated line too long for where the game draws it, and by how much. */
+struct TranslationOverflow {
+    TranslationKey key;
+    std::string detail;
+};
+
+/** What a game's engine knows of its text, for a translation. */
+class TranslationAdapter {
+public:
+    virtual ~TranslationAdapter() = default;
+    /** Every line of the game's text a pack can replace, in `files`' order. */
+    virtual std::vector<TranslatableText> text(const Archive &files) const = 0;
+    /** The pack's table that lines of the game's `file` (normalized) are exported to. */
+    virtual std::string table(std::string_view file) const = 0;
+    /**
+     * `file` (normalized) as read, with each line of `applied` that is its
+     * own written in where the game shows it.
+     * @param filled Counts the lines written, where not null.
+     */
+    virtual Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+                       const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+                       size_t *filled = nullptr) const = 0;
+    /** The files of `pack`, normalized, read in place of `game`'s: its fonts. None by default. */
+    virtual std::vector<std::string> packFiles(const Archive & /*pack*/, const Archive & /*game*/) const { return {}; }
+    /**
+     * The letters each of the game's fonts draws, as `files` has them.
+     * Fails if the fonts can't be read; nothing is checked then.
+     * @param borrowed Whether a letter drawn from another font
+     *     (borrowedFrom) counts; one built of the font's own always does.
+     */
+    virtual Error letters(const Archive & /*files*/, bool /*borrowed*/, TranslationFonts &out) const {
+        out.clear();
+        return Error::success();
+    }
+    /** The font a letter a game's font lacks is drawn from, for messages; empty: none. */
+    virtual std::string borrowedFrom() const { return {}; }
+    /** The lines of `applied` too long for where the game draws them, where that's known. */
+    virtual std::vector<TranslationOverflow> overlong(const Archive & /*files*/,
+                                                      const std::vector<TranslatableText> & /*text*/,
+                                                      const std::map<TranslationKey, std::string> & /*applied*/) const {
+        return {};
+    }
+};
+
+/**
+ * `files`, each file `applied` has lines for read with them written in
+ * (TranslationAdapter::fill, once each), and `pack`'s files read in place
+ * of the game's (TranslationAdapter::packFiles).
+ */
+std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files,
+                                         std::shared_ptr<const TranslationAdapter> adapter,
+                                         std::map<TranslationKey, std::string> applied,
+                                         std::shared_ptr<const Archive> pack = nullptr);
+
+/**
+ * A pack's lines brought up to the game's text: each of `pack`'s as it is,
+ * its translation and the English it was made from kept (an out-of-date
+ * line is the translator's to update), then each line of `game` it hasn't
+ * got, untranslated, in its table (TranslationAdapter::table), in the
+ * game's order.
+ */
+std::vector<TranslationLine> exportTranslation(const TranslationAdapter &adapter,
+                                               const std::vector<TranslatableText> &game,
+                                               const std::vector<TranslationLine> &pack);
+
+/** A pack read from its folder: its lines, and its files, for its fonts. */
+struct TranslationPack {
+    std::vector<TranslationLine> lines;
+    std::shared_ptr<const Archive> files;
+};
+
+/** Reads the pack in `folder`. */
+Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack &out);
+
+/**
+ * The pack in `folder` over `files`, its lines that are the game's shown
+ * in their place; what it shows, and what it can't, is told in `log`.
+ * @param name The pack's name and language, for messages.
+ */
+Error applyTranslationFolder(std::shared_ptr<const TranslationAdapter> adapter, const std::filesystem::path &folder,
+                             const std::string &name, std::unique_ptr<Archive> &files,
+                             std::vector<std::string> *log = nullptr);
+
+/** The session's translation over `files`, as applyTranslationFolder; nothing done without one. */
+Error applyTranslation(std::shared_ptr<const TranslationAdapter> adapter, const ContentSession &session,
+                       std::unique_ptr<Archive> &files, std::vector<std::string> *log = nullptr);
+
+/** How far the pack in `packFolder` is with the game's text in `files`, its letters checked against its fonts. */
+Error translationProgress(const std::shared_ptr<const TranslationAdapter> &adapter, std::unique_ptr<Archive> files,
+                          const std::filesystem::path &packFolder, TranslationProgress &out);
+
+} // namespace reluva

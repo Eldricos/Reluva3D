@@ -150,12 +150,16 @@ public:
         game.support.translations = awe::showsTranslations(target.gameId);
         return game;
     }
-    Error translationProgress(const GameTarget &target, const std::filesystem::path &pack,
-                              TranslationProgress &out) const override {
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
         const awe::GameInfo *game = awe::findGame(target.gameId);
         if (!game || !awe::showsTranslations(target.gameId))
-            return MetaEngine::translationProgress(target, pack, out);
-        return awe::translationProgress(*game, target.path, pack, out);
+            return MetaEngine::translationFiles(target, over, files, adapter);
+        if (Error e = awe::openFilesUnder(game, target.path, over, files))
+            return e;
+        adapter = awe::translationAdapter(*game);
+        return Error::success();
     }
     Error reviewContentCode(const GameTarget & /*target*/, const ContentSession &session,
                             ContentCodeReview &out) const override {

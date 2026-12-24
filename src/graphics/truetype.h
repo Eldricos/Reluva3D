@@ -12,12 +12,13 @@
 #include <string_view>
 #include <vector>
 
+namespace reluva {
+struct LetterParts;
+} // namespace reluva
+
 namespace reluva::ttf {
 
 class Hinter;
-
-/** How a letter the font lacks is made of two it has (truetype.cpp). */
-struct Composition;
 
 /**
  * A TrueType font (a game's own .ttf), drawn anti-aliased into RGBA32
@@ -111,7 +112,7 @@ private:
     std::unique_ptr<Hinter> _hinter; // null: the font isn't hinted
     Font *_fallback = nullptr;
     bool _composing = false;
-    void composedGlyph(const Composition &how, float pixels, Glyph &out);
+    void composedGlyph(const LetterParts &how, float pixels, Glyph &out);
     int _ascent = 0;
     int _descent = 0;
     int _lineGap = 0;

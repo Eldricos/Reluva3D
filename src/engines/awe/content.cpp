@@ -151,7 +151,7 @@ Error openTargetFiles(const GameInfo *game, const GameTarget &target, std::uniqu
     if (Error e = openContentFiles(game, target.path, *target.content, scripts, files, &unmet))
         return e;
     std::vector<std::string> translated;
-    if (Error e = applyTranslation(*target.content, files, &translated))
+    if (Error e = applyTranslation(translationAdapter(*game), *target.content, files, &translated))
         return e;
     if (!target.gameSavePath.empty() && !target.savePath.empty()) {
         // copy_file won't overwrite the profile's own, nor the file itself.

@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's awe translation-export and translation-check: a
-// translator's pack for an AWE game's text (T4), written from the game's
-// own tables and checked against them, its fonts and its boxes
-// (docs/common/translation.md).
+// reluva-tool's translation-export and translation-check: a translator's
+// pack for a game's text (T4, shared by every engine in T8), written from
+// the game's own files and checked against them, its fonts and where it's
+// drawn (docs/common/translation.md).
 
+#include "common/archive.h"
 #include "common/mod_directory_archive.h"
+#include "common/translation_files.h"
 #include "devtools/tool.h"
-#include "engines/awe/content.h"
-#include "engines/awe/games.h"
-#include "engines/awe/translation.h"
-#include "engines/awe/ui/game_text.h"
+#include "engines/engine.h"
 #include "engines/registry.h"
 
 #include <algorithm>
@@ -23,33 +22,51 @@
 #include <memory>
 
 using namespace reluva;
-using namespace reluva::awe;
 
 namespace {
 
 namespace stdfs = std::filesystem;
 
-// The game in `folder` and its files as the release has them, with the
+// The game in `folder`, as the first engine that can show it a
+// translation finds it, and its files as the release has them, with the
 // folders `over` them (an add-on's files, as its official layer has them).
-bool openGame(const stdfs::path &folder, const GameInfo *&game, std::unique_ptr<Archive> &files,
-              const std::vector<stdfs::path> &over = {}) {
-    const MetaEngine *meta = findEngine("awe");
-    const auto found = meta ? meta->detect(folder) : std::vector<DetectedGame>{};
-    game = found.empty() ? nullptr : findGame(found[0].gameId);
-    if (!game) {
-        std::fprintf(stderr, "No AWE game in %s\n", folder.string().c_str());
+struct Game {
+    GameTarget target;
+    std::string title;
+    std::unique_ptr<Archive> files;
+    std::shared_ptr<const TranslationAdapter> adapter;
+};
+
+bool openGame(const stdfs::path &folder, Game &out, const std::vector<stdfs::path> &over = {}) {
+    const auto found = detectGames(folder);
+    if (found.empty()) {
+        std::fprintf(stderr, "No game in %s\n", folder.string().c_str());
         return false;
     }
-    if (!showsTranslations(game->id)) {
-        std::fprintf(stderr, "%s can't show a translation yet\n", game->title);
-        return false;
+    std::string refused;
+    for (const DetectedGame &detected : found) {
+        const MetaEngine *meta = findEngine(detected.engineId);
+        if (!meta)
+            continue;
+        Game game;
+        game.target.engineId = detected.engineId;
+        game.target.gameId = detected.gameId;
+        game.target.description = detected.description;
+        game.target.path = folder;
+        if (Error e = meta->translationFiles(game.target, over, game.files, game.adapter)) {
+            if (refused.empty())
+                refused = e.message;
+            continue;
+        }
+        game.title = meta->titleInfo(detected.gameId, folder).name;
+        if (game.title.empty())
+            game.title = detected.description;
+        std::printf("game: %s %s\n", detected.gameId.c_str(), detected.description.c_str());
+        out = std::move(game);
+        return true;
     }
-    if (Error e = openFilesUnder(game, folder, over, files)) {
-        std::fprintf(stderr, "%s\n", e.message.c_str());
-        return false;
-    }
-    std::printf("game: %s %s\n", found[0].gameId.c_str(), found[0].description.c_str());
-    return true;
+    std::fprintf(stderr, "%s: %s\n", found[0].description.c_str(), refused.c_str());
+    return false;
 }
 
 // The pack, with no lines if it has no tables yet.
@@ -97,15 +114,13 @@ int cmdTranslationExport(int argc, char **argv) {
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs(
-            "usage: reluva-tool awe translation-export <game folder> <pack folder> [-language <tag>] [-made-up]\n",
-            stderr);
+        std::fputs("usage: reluva-tool translation-export <game folder> <pack folder> [-language <tag>] [-made-up]\n",
+                   stderr);
         return 2;
     }
     const stdfs::path folder = args[1];
-    const GameInfo *game = nullptr;
-    std::unique_ptr<Archive> files;
-    if (!openGame(args[0], game, files))
+    Game game;
+    if (!openGame(args[0], game))
         return 1;
     TranslationPack read;
     if (!readPack(folder, false, read))
@@ -120,8 +135,8 @@ int cmdTranslationExport(int argc, char **argv) {
         std::fputs("A new pack needs its language: -language fr, pt-br...\n", stderr);
         return 2;
     }
-    const auto text = translatableText(*files);
-    auto lines = exportTranslation(text, pack);
+    const auto text = game.adapter->text(*game.files);
+    auto lines = exportTranslation(*game.adapter, text, pack);
     size_t filled = 0;
     if (madeUp)
         for (TranslationLine &line : lines)
@@ -138,12 +153,12 @@ int cmdTranslationExport(int argc, char **argv) {
             std::fprintf(stderr, "Can't write %s\n", (folder / name).string().c_str());
             return 1;
         }
-    if (!manifest &&
-        !writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = " + std::string(game->id) + "-" + lowered +
-                                                  "\nname = " + game->title + " (" + lowered +
-                                                  ")\nversion = 1\ntype = translation\n\n[compatibility]\n"
-                                                  "engine = awe\ngame = " +
-                                                  game->id + "\n\n[translation]\nlanguage = " + lowered + "\n")) {
+    if (!manifest && !writeText(folder / "reluva.mod.ini", "[mod]\nschema = 1\nid = " + game.target.gameId + "-" +
+                                                               lowered + "\nname = " + game.title + " (" + lowered +
+                                                               ")\nversion = 1\ntype = translation\n\n[compatibility]\n"
+                                                               "engine = " +
+                                                               game.target.engineId + "\ngame = " + game.target.gameId +
+                                                               "\n\n[translation]\nlanguage = " + lowered + "\n")) {
         std::fputs("Can't write the pack's reluva.mod.ini\n", stderr);
         return 1;
     }
@@ -200,29 +215,31 @@ int cmdTranslationCheck(int argc, char **argv) {
             args.push_back(argv[i]);
     }
     if (args.size() != 2) {
-        std::fputs("usage: reluva-tool awe translation-check <game folder> <pack folder> [-over <folder>]... [-list]\n",
+        std::fputs("usage: reluva-tool translation-check <game folder> <pack folder> [-over <folder>]... [-list]\n",
                    stderr);
         return 2;
     }
-    const GameInfo *game = nullptr;
-    std::unique_ptr<Archive> files;
-    if (!openGame(args[0], game, files, over))
+    Game game;
+    if (!openGame(args[0], game, over))
         return 1;
     TranslationPack read;
     if (!readPack(args[1], true, read))
         return 1;
     const std::vector<TranslationLine> &pack = read.lines;
-    for (const std::string &font : packFonts(*read.files, *files))
-        std::printf("font: the pack's %s in place of the game's\n", font.c_str());
-    files = translatedFiles(std::move(files), {}, read.files);
-    GameFonts fonts;
-    if (Error e = fonts.load(*files))
+    for (const std::string &file : game.adapter->packFiles(*read.files, *game.files))
+        std::printf("font: the pack's %s in place of the game's\n", file.c_str());
+    const auto files = translatedFiles(std::move(game.files), game.adapter, {}, read.files);
+    TranslationFonts fonts;
+    TranslationFonts own;
+    if (Error e = game.adapter->letters(*files, true, fonts))
         std::printf("fonts: %s; letters and lengths not checked\n", e.message.c_str());
-    const auto text = translatableText(*files);
-    const TranslationCheck check = checkTranslation(pack, text, translationFonts(fonts));
-    // Drawn, but in Arial: its letters beside the font's own may not look right.
-    const TranslationCheck own = checkTranslation(pack, text, translationFonts(fonts, false));
-    const auto overflow = overlongTranslations(text, check.applied, translationMeasure(fonts, game->dialogue.wrap));
+    else
+        (void)game.adapter->letters(*files, false, own);
+    const auto text = game.adapter->text(*files);
+    const TranslationCheck check = checkTranslation(pack, text, fonts);
+    // Drawn, but from another font: its letters beside the font's own may not look right.
+    const TranslationCheck borrowed = checkTranslation(pack, text, own);
+    const auto overflow = game.adapter->overlong(*files, text, check.applied);
     std::printf("translated: %zu of the game's %zu lines\n", check.applied.size(), text.size());
     std::vector<std::string> items;
     for (const auto &key : check.untranslated)
@@ -246,7 +263,7 @@ int cmdTranslationCheck(int argc, char **argv) {
     list("letters its font can't draw", items, all);
     items.clear();
     std::map<TranslationKey, std::u32string> undrawn(check.missingLetters.begin(), check.missingLetters.end());
-    for (const auto &[key, letters] : own.missingLetters) {
+    for (const auto &[key, letters] : borrowed.missingLetters) {
         std::string shown;
         const auto it = undrawn.find(key);
         for (char32_t c : letters)
@@ -255,7 +272,8 @@ int cmdTranslationCheck(int argc, char **argv) {
         if (!shown.empty())
             items.push_back(describe(key) + ": " + shown);
     }
-    list("letters drawn in Arial, as their font lacks them (not a problem)", items, all);
+    if (const std::string from = game.adapter->borrowedFrom(); !from.empty())
+        list(("letters drawn in " + from + ", as their font lacks them (not a problem)").c_str(), items, all);
     items.clear();
     for (const auto &line : overflow)
         items.push_back(describe(line.key) + ": " + line.detail);
@@ -267,7 +285,7 @@ int cmdTranslationCheck(int argc, char **argv) {
 }
 
 const tool::Commands
-    kCommands("awe",
+    kCommands("",
               {
                   {"translation-export", "<game folder> <pack folder> [-language <tag>] [-made-up]",
                    "a translation pack's tables written from the game's text: every line with its English and no "
@@ -277,8 +295,8 @@ const tool::Commands
                    cmdTranslationExport},
                   {"translation-check", "<game folder> <pack folder> [-over <folder>]... [-list]",
                    "a translation pack held up to the game: how much is translated, and what is untranslated, out of "
-                   "date, not the game's, in letters its font lacks, or too long for the dialogue box or an exit's "
-                   "label. -over lays a folder of files over the game's, as an add-on's official layer (a patch)",
+                   "date, not the game's, in letters its font lacks, or too long for where it's "
+                   "drawn. -over lays a folder of files over the game's, as an add-on's official layer (a patch)",
                    cmdTranslationCheck},
               });
 

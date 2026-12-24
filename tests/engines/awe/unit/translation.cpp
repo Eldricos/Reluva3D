@@ -231,7 +231,8 @@ void testExport(const stdfs::path &) {
     // Its knife made from older English, and a line for an item gone.
     const std::vector<TranslationLine> pack = {{knife, "Sharp!", "Tranchant !", "items.tsv", 2},
                                                {gone, "A lamp.", "Une lampe.", "items.tsv", 3}};
-    const auto out = exportTranslation(game, pack);
+    const auto adapter = translationAdapter(*findGame("motoe"));
+    const auto out = exportTranslation(*adapter, game, pack);
     CHECK(out.size() == 8);
     if (out.size() != 8)
         return;
@@ -243,7 +244,7 @@ void testExport(const stdfs::path &) {
     for (size_t i = 0; i < tables.size(); i++)
         CHECK(out[i + 2].table == tables[i]);
     // Brought up again: nothing new.
-    CHECK(exportTranslation(game, out).size() == out.size());
+    CHECK(exportTranslation(*adapter, game, out).size() == out.size());
 }
 
 // Too long for its place: more rows than the game's own lines take, or a
@@ -298,7 +299,7 @@ void testFonts(const stdfs::path &tmp) {
     if (!pack.files)
         return;
     CHECK((packFonts(*pack.files, *files) == std::vector<std::string>{"interface/fonts/calist.ttf"}));
-    const auto translated = translatedFiles(std::move(files), {}, pack.files);
+    const auto translated = translatedFiles(std::move(files), translationAdapter(*findGame("motoe")), {}, pack.files);
     const auto read = [&](const std::string &name) {
         std::vector<uint8_t> data;
         CHECK(succeeded(translated->read(name, data)));

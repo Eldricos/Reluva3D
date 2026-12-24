@@ -993,7 +993,7 @@ int aweCommandSolve(int argc, char **argv) {
     for (int i = 3; i + 1 < argc; i++)
         if (std::strcmp(argv[i], "-translation") == 0) {
             std::vector<std::string> told;
-            if (Error e = applyTranslationFolder(argv[i + 1], argv[i + 1], archive, &told)) {
+            if (Error e = applyTranslationFolder(translationAdapter(*game), argv[i + 1], argv[i + 1], archive, &told)) {
                 std::fprintf(stderr, "%s\n", e.message.c_str());
                 return 1;
             }

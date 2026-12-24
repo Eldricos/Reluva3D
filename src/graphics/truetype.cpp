@@ -3,6 +3,7 @@
 
 #include "graphics/truetype.h"
 
+#include "common/letters.h"
 #include "common/text.h"
 #include "graphics/truetype_hinting.h"
 
@@ -45,100 +46,14 @@ uint8_t smoothed(uint8_t coverage) {
 
 } // namespace
 
-// Where a letter's accent goes on its base letter.
-enum class AccentPlace : uint8_t {
-    kAbove,  // centred over it, raised by as much as its top is above the x-height
-    kBar,    // a macron: over it at an acute's height, cut to its width, as a spacing one is a letter wide
-    kBelow,  // centred, as the accent is drawn: a cedilla
-    kOgonek, // its right edge at the base's
-    kAfter,  // an apostrophe after it, its top at the base's: the caron of ď, ľ, ť and Ľ
-};
-
-struct Composition {
-    uint16_t letter;
-    uint16_t base;
-    uint16_t accent;
-    AccentPlace place;
-};
-
 namespace {
 
 using enum AccentPlace;
 
-// Latin Extended-A's letters made of a Latin letter and a spacing accent,
-// as Unicode decomposes them; a lower-case i under an accent is the
-// dotless one. Those with a stroke or a bar (đ, ħ, ł, ŧ), and ĳ, ĸ, ŀ, ŉ,
-// ŋ, ſ, ĵ (no dotless j) and ģ (a turned comma), aren't here.
-constexpr uint16_t kMacron = 0x00af;
-constexpr uint16_t kAcute = 0x00b4;
-constexpr uint16_t kCedilla = 0x00b8;
-constexpr uint16_t kCircumflex = 0x02c6;
-constexpr uint16_t kCaron = 0x02c7;
-constexpr uint16_t kBreve = 0x02d8;
-constexpr uint16_t kDot = 0x02d9;
-constexpr uint16_t kRing = 0x02da;
-constexpr uint16_t kOgonekMark = 0x02db;
-constexpr uint16_t kTilde = 0x02dc;
-constexpr uint16_t kDoubleAcute = 0x02dd;
-constexpr uint16_t kApostrophe = 0x2019;
-constexpr uint16_t kDotlessI = 0x0131;
-
-// Each pair: the capital at `letter`, the small one after it.
-struct Pair {
-    uint16_t letter;
-    char upper;
-    uint16_t lower;
-    uint16_t accent;
-    AccentPlace place;
-};
-constexpr Pair kPairs[] = {
-    {0x0100, 'A', 'a', kMacron, kBar},        {0x0102, 'A', 'a', kBreve, kAbove},
-    {0x0104, 'A', 'a', kOgonekMark, kOgonek}, {0x0106, 'C', 'c', kAcute, kAbove},
-    {0x0108, 'C', 'c', kCircumflex, kAbove},  {0x010a, 'C', 'c', kDot, kAbove},
-    {0x010c, 'C', 'c', kCaron, kAbove},       {0x0112, 'E', 'e', kMacron, kBar},
-    {0x0114, 'E', 'e', kBreve, kAbove},       {0x0116, 'E', 'e', kDot, kAbove},
-    {0x0118, 'E', 'e', kOgonekMark, kOgonek}, {0x011a, 'E', 'e', kCaron, kAbove},
-    {0x011c, 'G', 'g', kCircumflex, kAbove},  {0x011e, 'G', 'g', kBreve, kAbove},
-    {0x0120, 'G', 'g', kDot, kAbove},         {0x0124, 'H', 'h', kCircumflex, kAbove},
-    {0x0128, 'I', kDotlessI, kTilde, kAbove}, {0x012a, 'I', kDotlessI, kMacron, kBar},
-    {0x012c, 'I', kDotlessI, kBreve, kAbove}, {0x012e, 'I', 'i', kOgonekMark, kOgonek},
-    {0x0136, 'K', 'k', kCedilla, kBelow},     {0x0139, 'L', 'l', kAcute, kAbove},
-    {0x013b, 'L', 'l', kCedilla, kBelow},     {0x0143, 'N', 'n', kAcute, kAbove},
-    {0x0145, 'N', 'n', kCedilla, kBelow},     {0x0147, 'N', 'n', kCaron, kAbove},
-    {0x014c, 'O', 'o', kMacron, kBar},        {0x014e, 'O', 'o', kBreve, kAbove},
-    {0x0150, 'O', 'o', kDoubleAcute, kAbove}, {0x0154, 'R', 'r', kAcute, kAbove},
-    {0x0156, 'R', 'r', kCedilla, kBelow},     {0x0158, 'R', 'r', kCaron, kAbove},
-    {0x015a, 'S', 's', kAcute, kAbove},       {0x015c, 'S', 's', kCircumflex, kAbove},
-    {0x015e, 'S', 's', kCedilla, kBelow},     {0x0160, 'S', 's', kCaron, kAbove},
-    {0x0162, 'T', 't', kCedilla, kBelow},     {0x0168, 'U', 'u', kTilde, kAbove},
-    {0x016a, 'U', 'u', kMacron, kBar},        {0x016c, 'U', 'u', kBreve, kAbove},
-    {0x016e, 'U', 'u', kRing, kAbove},        {0x0170, 'U', 'u', kDoubleAcute, kAbove},
-    {0x0172, 'U', 'u', kOgonekMark, kOgonek}, {0x0174, 'W', 'w', kCircumflex, kAbove},
-    {0x0176, 'Y', 'y', kCircumflex, kAbove},  {0x0179, 'Z', 'z', kAcute, kAbove},
-    {0x017b, 'Z', 'z', kDot, kAbove},         {0x017d, 'Z', 'z', kCaron, kAbove},
-};
-
-// Those whose two halves differ, or that have only one.
-constexpr Composition kSingles[] = {
-    {0x010e, 'D', kCaron, kAbove},      {0x010f, 'd', kApostrophe, kAfter}, {0x0122, 'G', kCedilla, kBelow},
-    {0x0130, 'I', kDot, kAbove},        {0x0134, 'J', kCircumflex, kAbove}, {0x013d, 'L', kApostrophe, kAfter},
-    {0x013e, 'l', kApostrophe, kAfter}, {0x0164, 'T', kCaron, kAbove},      {0x0165, 't', kApostrophe, kAfter},
-    {0x0178, 'Y', 0x00a8, kAbove},
-};
-
-const Composition *compositionOf(uint32_t letter) {
-    static const std::vector<Composition> kAll = [] {
-        std::vector<Composition> all(std::begin(kSingles), std::end(kSingles));
-        for (const Pair &p : kPairs) {
-            all.push_back({p.letter, uint16_t(p.upper), p.accent, p.place});
-            all.push_back({uint16_t(p.letter + 1), p.lower, p.accent, p.place});
-        }
-        return all;
-    }();
-    for (const Composition &c : kAll)
-        if (c.letter == letter)
-            return &c;
-    return nullptr;
+// Latin-1's letters are in every font Orient Express names, and so not
+// composed yet: which of And Then There Were None's need it is T9's.
+const LetterParts *compositionOf(uint32_t letter) {
+    return letter >= 0x100 ? letterParts(letter) : nullptr;
 }
 
 } // namespace
@@ -190,7 +105,7 @@ void Font::setComposedLetters(bool on) {
 bool Font::composes(uint32_t codepoint) const {
     if (!_composing || !_info || hasLetter(codepoint))
         return false;
-    const Composition *how = compositionOf(codepoint);
+    const LetterParts *how = compositionOf(codepoint);
     return how && hasLetter(how->base) && hasLetter(how->accent);
 }
 
@@ -198,7 +113,7 @@ bool Font::fromFallback(uint32_t codepoint) const {
     return _fallback && _info && !hasLetter(codepoint) && !composes(codepoint) && _fallback->hasLetter(codepoint);
 }
 
-void Font::composedGlyph(const Composition &how, float pixels, Glyph &out) {
+void Font::composedGlyph(const LetterParts &how, float pixels, Glyph &out) {
     // Copies: asking for another glyph may add to the cache.
     const Glyph base = glyph(how.base, pixels);
     const Glyph accent = glyph(how.accent, pixels);
@@ -228,7 +143,7 @@ void Font::composedGlyph(const Composition &how, float pixels, Glyph &out) {
         // as far over the letter as the acute's is over an x (its foot is
         // a thin point, nearly on the x).
         int acute[4];
-        box(kAcute, acute);
+        box(kAcuteAccent, acute);
         dy = float(std::max(b[3], x[3]) - x[3]) + float(acute[1] + acute[3] - a[1] - a[3]) / 2;
         break;
     }

@@ -87,8 +87,7 @@ reluva_add_engine_tools(awe
         tools/content.cpp
         tools/path.cpp
         tools/play.cpp
-        tools/scripts.cpp
-        tools/translation.cpp)
+        tools/scripts.cpp)
 
 # Its tests (tests/engines/awe/), in reluva-tests: the unit tests by topic,
 # on files built in the tests, and the engine test, without game files (a

@@ -63,10 +63,12 @@ add_library(reluva_common STATIC
     content_capture.cpp
     content_script.cpp
     translation.cpp
+    translation_files.cpp
     mod_catalog.cpp
     mod_directory_archive.cpp
     cue.cpp
     iso9660.cpp
+    letters.cpp
     dcl.cpp
     detection.cpp
     verify.cpp

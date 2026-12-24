@@ -299,6 +299,24 @@ static void testWindows1252() {
     CHECK(text::toLowerWesternUtf8("ÉTÉ GRÜẞE ŒUVRE") == "été grüße œuvre");
 }
 
+// A translation's text in a game's code page (T8): what it has, a byte
+// each; what it hasn't, a '?' and named once.
+static void testCodePages() {
+    using text::CodePage;
+    CHECK(text::codePageHas(CodePage::kAscii, 'z') && !text::codePageHas(CodePage::kAscii, 0xe9));
+    CHECK(text::codePageHas(CodePage::kWindows1252, 0xe9) && text::codePageHas(CodePage::kWindows1252, 0x20ac));
+    CHECK(text::codePageHas(CodePage::kWindows1252, 0x0160) && !text::codePageHas(CodePage::kWindows1252, 0x010d));
+    CHECK(text::codePageHas(CodePage::kWindows1252, '?'));
+    std::u32string missing;
+    CHECK(text::toCodePage("Ça coûte 5 €, č et č, ł", CodePage::kWindows1252, &missing) == "\xc7"
+                                                                                           "a co\xfb"
+                                                                                           "te 5 \x80, ? et ?, ?");
+    CHECK(missing == U"čł");
+    missing.clear();
+    CHECK(text::toCodePage("Ça", CodePage::kAscii, &missing) == "?a" && missing == U"Ç");
+    CHECK(text::toCodePage("plain", CodePage::kAscii) == "plain");
+}
+
 static void testFont() {
     using namespace reluva;
     CHECK(font::length("Caf\xc3\xa9 \xe2\x80\x99") == 6); // é and ’ are one character each
@@ -1931,6 +1949,7 @@ static const reluva::test::Suite
     kTextSuite("common.unit.text", {
                                        {"utf16", [](const std::filesystem::path &) { testUtf16(); }},
                                        {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
+                                       {"code pages", [](const std::filesystem::path &) { testCodePages(); }},
                                        {"font", [](const std::filesystem::path &) { testFont(); }},
                                        {"strings", [](const std::filesystem::path &) { testTextHelpers(); }},
                                    });

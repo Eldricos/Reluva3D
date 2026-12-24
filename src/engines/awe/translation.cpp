@@ -4,12 +4,10 @@
 #include "engines/awe/translation.h"
 
 #include "common/fs.h"
-#include "common/mod_directory_archive.h"
 #include "common/text.h"
 #include "engines/awe/formats/tables.h"
 
 #include <algorithm>
-#include <mutex>
 #include <set>
 #include <utility>
 
@@ -195,55 +193,6 @@ std::vector<uint8_t> utf16(std::string_view utf8) {
     return out;
 }
 
-class TranslatedFiles : public Archive {
-public:
-    TranslatedFiles(std::unique_ptr<Archive> files, std::map<TranslationKey, std::string> applied,
-                    std::shared_ptr<const Archive> pack)
-        : _files(std::move(files)), _applied(std::move(applied)), _pack(std::move(pack)) {
-        for (const auto &[key, text] : _applied)
-            _tables.insert(key.file);
-        if (_pack)
-            for (std::string &font : packFonts(*_pack, *_files))
-                _fonts.insert(std::move(font));
-    }
-
-    std::vector<std::string> list() const override { return _files->list(); }
-    bool has(std::string_view name) const override { return _files->has(name); }
-    Error read(std::string_view name, std::vector<uint8_t> &out) const override {
-        const std::string file = normalizeArchiveName(name);
-        if (_fonts.count(file))
-            return _pack->read(file, out);
-        if (!_tables.count(file))
-            return _files->read(name, out);
-        std::lock_guard lock(_mutex);
-        const auto kept = _filled.find(file);
-        if (kept != _filled.end()) {
-            out = kept->second;
-            return Error::success();
-        }
-        std::vector<uint8_t> table;
-        if (Error e = _files->read(name, table))
-            return e;
-        std::vector<uint8_t> filled;
-        if (Error e = fillTranslations(file, table, _applied, filled))
-            return e;
-        out = _filled.emplace(file, std::move(filled)).first->second;
-        return Error::success();
-    }
-    std::string describe() const override { return _files->describe() + ", translated"; }
-    const Archive &underlying() const override { return _files->underlying(); }
-
-private:
-    std::unique_ptr<Archive> _files;
-    std::map<TranslationKey, std::string> _applied;
-    std::set<std::string> _tables;
-    std::shared_ptr<const Archive> _pack;
-    std::set<std::string> _fonts;
-    // Filled once each: the game reads some tables again at each act.
-    mutable std::mutex _mutex;
-    mutable std::map<std::string, std::vector<uint8_t>> _filled;
-};
-
 } // namespace
 
 std::vector<TranslatableText> translatableText(const Archive &files) {
@@ -327,23 +276,6 @@ Error fillTranslations(std::string_view file, const std::vector<uint8_t> &table,
     return Error::success();
 }
 
-Error translationProgress(const GameInfo &game, const std::filesystem::path &gameFolder,
-                          const std::filesystem::path &packFolder, TranslationProgress &out) {
-    std::unique_ptr<Archive> files;
-    if (Error e = openGameFiles(&game, gameFolder, files))
-        return e;
-    TranslationPack pack;
-    if (Error e = readTranslationFolder(packFolder, pack))
-        return e;
-    files = translatedFiles(std::move(files), {}, pack.files);
-    // If fonts.txt can't be read, no letters are checked.
-    GameFonts fonts;
-    (void)fonts.load(*files);
-    const auto text = translatableText(*files);
-    out = translationProgress(checkTranslation(pack.lines, text, translationFonts(fonts)), text.size());
-    return Error::success();
-}
-
 bool showsTranslations(std::string_view gameId) {
     return gameId == "motoe";
 }
@@ -362,18 +294,6 @@ std::string translationTable(std::string_view file) {
     if (file == "text/navigation.txt")
         return "exits.tsv";
     return "text.tsv";
-}
-
-std::vector<TranslationLine> exportTranslation(const std::vector<TranslatableText> &game,
-                                               const std::vector<TranslationLine> &pack) {
-    std::vector<TranslationLine> out = pack;
-    std::set<TranslationKey> have;
-    for (const auto &line : pack)
-        have.insert(line.key);
-    for (const auto &text : game)
-        if (have.insert(text.key).second)
-            out.push_back({text.key, text.english, {}, translationTable(text.key.file), 0});
-    return out;
 }
 
 TranslationFonts translationFonts(const GameFonts &fonts, bool fallback) {
@@ -432,11 +352,6 @@ std::vector<TranslationOverflow> overlongTranslations(const std::vector<Translat
     return out;
 }
 
-std::unique_ptr<Archive> translatedFiles(std::unique_ptr<Archive> files, std::map<TranslationKey, std::string> applied,
-                                         std::shared_ptr<const Archive> pack) {
-    return std::make_unique<TranslatedFiles>(std::move(files), std::move(applied), std::move(pack));
-}
-
 std::vector<std::string> packFonts(const Archive &pack, const Archive &game) {
     std::set<std::string> theirs;
     for (const std::string &name : game.list())
@@ -451,49 +366,49 @@ std::vector<std::string> packFonts(const Archive &pack, const Archive &game) {
     return out;
 }
 
-Error readTranslationFolder(const std::filesystem::path &folder, TranslationPack &out) {
-    auto files = std::make_shared<ModDirectoryArchive>();
-    if (Error e = files->open(folder))
-        return e;
-    TranslationPack pack;
-    if (Error e = readTranslationPack(*files, pack.lines))
-        return e;
-    pack.files = std::move(files);
-    out = std::move(pack);
-    return Error::success();
-}
+namespace {
 
-Error applyTranslation(const ContentSession &session, std::unique_ptr<Archive> &files, std::vector<std::string> *log) {
-    const ContentTranslation *translation = session.translation();
-    if (!translation)
-        return Error::success();
-    const std::string name = translation->info.name.empty() ? translation->info.id : translation->info.name;
-    return applyTranslationFolder(translation->folder, name + " (" + translation->info.translationLanguage + ")", files,
-                                  log);
-}
+class Adapter : public TranslationAdapter {
+public:
+    explicit Adapter(const GameInfo &game) : _game(game) {}
 
-Error applyTranslationFolder(const std::filesystem::path &folder, const std::string &name,
-                             std::unique_ptr<Archive> &files, std::vector<std::string> *log) {
-    TranslationPack pack;
-    if (Error e = readTranslationFolder(folder, pack))
-        return Error::fail("The translation " + name + " can't be read: " + e.message);
-    const auto game = translatableText(*files);
-    TranslationCheck check = checkTranslation(pack.lines, game);
-    const auto fonts = packFonts(*pack.files, *files);
-    if (log) {
-        log->push_back("Translation: " + name + ", " + std::to_string(check.applied.size()) + " of the game's " +
-                       std::to_string(game.size()) + " lines shown");
-        if (!check.outOfDate.empty())
-            log->push_back("Translation: " + std::to_string(check.outOfDate.size()) +
-                           " lines out of date, shown in English (the game's text changed since)");
-        if (!check.unknown.empty())
-            log->push_back("Translation: " + std::to_string(check.unknown.size()) +
-                           " lines for text the game doesn't have, left out");
-        for (const std::string &font : fonts)
-            log->push_back("Translation: its " + font + " in place of the game's");
+    std::vector<TranslatableText> text(const Archive &files) const override { return translatableText(files); }
+    std::string table(std::string_view file) const override { return translationTable(file); }
+    Error fill(std::string_view file, const std::vector<uint8_t> &bytes,
+               const std::map<TranslationKey, std::string> &applied, std::vector<uint8_t> &out,
+               size_t *filled) const override {
+        return fillTranslations(file, bytes, applied, out, filled);
     }
-    files = translatedFiles(std::move(files), std::move(check.applied), pack.files);
-    return Error::success();
+    std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
+        return packFonts(pack, game);
+    }
+    Error letters(const Archive &files, bool borrowed, TranslationFonts &out) const override {
+        out.clear();
+        auto fonts = std::make_shared<GameFonts>();
+        if (Error e = fonts->load(files))
+            return e;
+        // Each keeps the fonts its letters are looked up in.
+        for (auto &[use, has] : translationFonts(*fonts, borrowed))
+            out.emplace(use, [fonts, has = std::move(has)](uint32_t c) { return has(c); });
+        return Error::success();
+    }
+    std::string borrowedFrom() const override { return "Arial"; }
+    std::vector<TranslationOverflow> overlong(const Archive &files, const std::vector<TranslatableText> &text,
+                                              const std::map<TranslationKey, std::string> &applied) const override {
+        GameFonts fonts;
+        if (fonts.load(files))
+            return {};
+        return overlongTranslations(text, applied, translationMeasure(fonts, _game.dialogue.wrap));
+    }
+
+private:
+    const GameInfo &_game;
+};
+
+} // namespace
+
+std::shared_ptr<const TranslationAdapter> translationAdapter(const GameInfo &game) {
+    return std::make_shared<Adapter>(game);
 }
 
 } // namespace reluva::awe

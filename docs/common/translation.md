@@ -32,9 +32,11 @@ mods are, and never committed here.
 The pack and a profile's choice of it (T2), shared by every engine,
 Orient Express's text in it (T3), the translator's two commands for it
 (T4), and the launcher's choice of it, with profiles shared with their
-language (T5). Every other game, And Then There Were
-None included, says it can't show a translation, and a profile that
-chooses one doesn't start.
+language (T5). Since T8 the pack's reading, checking and tools are
+every engine's, each engine saying where its game's text is
+([For every engine](#for-every-engine)). Every other game, And Then
+There Were None included, still says it can't show a translation, and a
+profile that chooses one doesn't start.
 
 ### Orient Express
 
@@ -141,12 +143,14 @@ and its English is the one the translation was made from. It reports:
 
 ### The translator's tools
 
-Two commands of the awe tool, for Orient Express (any other AWE game is
-refused, as it can't show a pack yet):
+Two of reluva-tool's shared commands (`devtools/translation.cpp`), for
+a game whose engine can show it a pack: Orient Express, so far. The game
+is the first an engine finds in the folder that can; any other is
+refused, as it can't show a pack yet.
 
 ```bash
-reluva-tool awe translation-export <game folder> <pack folder> -language fr
-reluva-tool awe translation-check <game folder> <pack folder>
+reluva-tool translation-export <game folder> <pack folder> -language fr
+reluva-tool translation-check <game folder> <pack folder>
 ```
 
 `translation-export` writes the pack's tables from the game's text,
@@ -231,8 +235,9 @@ or fall back. A letter none of them has (an emoji, Cyrillic) is still a
 
 `translation-check` counts a composed letter as the font's own, and
 lists the lines with letters drawn in Arial apart (*letters drawn in
-Arial, as their font lacks them*), as they may look out of place beside
-the font's own: not a problem.
+Arial, as their font lacks them*: Arial is the font the engine's
+adapter names, `TranslationAdapter::borrowedFrom`), as they may look
+out of place beside the font's own: not a problem.
 
 Seen with the English 1.0 install (2026-12-24), drawn by
 `GameFonts` in the dialogue's style: *Zażółć gęślą jaźń*, *Příliš
@@ -240,6 +245,75 @@ Seen with the English 1.0 install (2026-12-24), drawn by
 composed capital and small letter, magnified. The accents are Calisto
 MT's and sit clear of their letters; `ł` in Arial is a little lighter
 than Calisto MT's strokes. No player has read it yet.
+
+### For every engine
+
+Since T8 (2026-12-24) a pack's reading, checking, export and progress
+are shared (`common/translation_files.h`). What an engine gives is its
+game's files and an adapter for them (`TranslationAdapter`), from
+`MetaEngine::translationFiles`:
+
+- its lines (`text`), each with its key and the font it's drawn in;
+- the pack's table a file's lines are exported to (`table`);
+- a file with the pack's lines written in where the game shows them
+  (`fill`), called once for each file a pack has lines for, however
+  often the game reads it (`translatedFiles`);
+- the pack's files read in place of the game's, its fonts
+  (`packFiles`);
+- each font's letters (`letters`), and the font a missing one is
+  borrowed from (`borrowedFrom`);
+- the lines too long for where they're drawn (`overlong`).
+
+`applyTranslation` puts a session's pack over the files the engine
+starts the game with, `translationProgress` gives the launcher's
+counts, and the two commands above use the same adapter: an engine that
+gives one gets the tools, the launcher's progress and the start's log
+with nothing more. `awe` gives Orient Express's (`awe/translation.h`),
+the same tables, cells and fonts as before. Its game-files steps
+(`patch`, `content`, `translation`, `translation-play`, the route to
+the credits with the made-up pack) gave the same records after the
+move, 2026-12-24.
+
+**Code pages.** A game whose text is bytes, a letter each, draws a
+pack's UTF-8 in its code page (`text::toCodePage`: Windows-1252 or
+ASCII), a letter it hasn't got as `?`. A check counts such a letter as
+missing whatever its font has (`bitmapFontLetters`).
+
+**Letters built from a bitmap font's own.** A bitmap font's glyphs are
+a byte a pixel, in whatever the font's pixels are (palette indices, a
+level of grey). `BitmapLetters` (`graphics/bitmap_letters.h`) builds a
+letter the font lacks of its base letter and an accent, as
+`letterParts` (`common/letters.h`) decomposes Latin-1's and Latin
+Extended-A's letters: the table TrueType's composing uses, which still
+takes Extended-A's only. The accent is the first of:
+
+1. one of the font's own letters with that accent, less its base
+   letter: the rows over the base letter's top (under its bottom, for a
+   cedilla or an ogonek), the clear rows between them kept. A
+   capital's accent for a capital and a small letter's for a small
+   one, if the font has both: a font may draw them flatter over
+   capitals;
+2. the font's spacing accent, or the ASCII mark like it: `'` for an
+   acute or `ď`'s caron, `` ` ``, `^`, `~`, `"` for a diaeresis, `°` for a
+   ring, `,` for a cedilla, `-` for a macron, `.` for a dot; a clear row
+   above the letter, none under it;
+3. made of another: a caron is a circumflex turned over, a double acute
+   two acutes, an ogonek a cedilla turned round.
+
+The accent is centred over the base's ink (an ogonek at its right
+edge, a macron cut to its width). A small `i`'s dot is taken off first
+(the ink over its first clear row), and `ď`, `ľ`, `ť`, `Ľ` are wider by
+an apostrophe and a column. The pixels are the font's, so its colours
+are too. A bitmap font has no room over a capital, as a cell is a line
+high: the accent is drawn at the glyph's top, over the letter's top
+row if it must. A letter that isn't made of parts (`ł`, `ø`, `æ`), or
+whose base or accent the font hasn't got (an ogonek in a font with no
+cedilla nor comma), stays missing.
+
+No engine draws built letters yet: Generations, Clue, The Fallen and
+Harbinger take them up in their rounds. They are tested with fonts made
+in the tests (`common.unit.letters`), glyph by glyph; how they look in
+a game's own font is for those rounds to see.
 
 ### Played with a made-up translation
 
@@ -385,9 +459,9 @@ then other scripts.
 
 ### The second phase: the other games
 
-Proposed 2026-12-24, not yet started: the same packs, tools, launcher
-and checks for the five other games whose text Reluva draws, still in
-Latin-script languages.
+Started 2026-12-24, with the plan's defaults (*Start T8*): the same
+packs, tools, launcher and checks for the five other games whose text
+Reluva draws, still in Latin-script languages. T8 done 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -407,7 +481,8 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
 
 **Rounds**, each tested with synthetic data, then the real game:
 
-8. **T8, shared parts.** Each engine gives its game's lines and reads a
+8. **T8, shared parts** (done: [For every engine](#for-every-engine)).
+   Each engine gives its game's lines and reads a
    pack's over its files, as `awe` does; the tools (`translation-export`,
    `-check`, `-made-up`) and the launcher's progress shared, not per
    engine. A pack's text written in the game's code page (cp1252, or
@@ -462,6 +537,10 @@ menus) translatable as a table of its own.
 | 2026-12-24 | A pack's font is one of the game's by file name, not a new row of `fonts.txt` | Every row names Calisto MT, Arial or Arial Narrow: a file of that name takes the font's place everywhere it's used, with no table changed |
 | 2026-12-24 | The first phase (T1 to T7) accepted | Orient Express shows a pack's text in Latin-script languages, played through to the credits with one |
 | 2026-12-24 | A print card's Flipped Description isn't a line | It names the card it matches, which the magnifier compares: translated, the card never matches and act 6b can't end |
+| 2026-12-24 | The second phase started with the plan's defaults | The owner said *Start T8* to the five questions the plan listed |
+| 2026-12-24 | An engine gives an adapter; reading, checking, the tools and progress are shared | Every game's pack is a pack of the same tables; only where a game keeps its text and how it draws it differ |
+| 2026-12-24 | A bitmap font's missing letter built of its own base letter and an accent from its own glyphs | Its pixels and colours are the font's, which no other font's letter would match; a capital's accent may overlap its top, as a cell has no room above it |
+| 2026-12-24 | TrueType's composing still for Extended-A only | Orient Express's fonts have Latin-1; which of And Then There Were None's need it is T9's to see |
 | 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
@@ -532,5 +611,5 @@ Latin-1 letter Calisto MT lacks is `·`, which no English line has.
 
 The `awe` engine's
 [Murder on the Orient Express](../engines/awe/games/motoe/README.md):
-its start (`awe/translation.h`) and its tools
-(`reluva-tool awe translation-export`, `translation-check`).
+its start (`awe/translation.h`) and the shared tools
+(`reluva-tool translation-export`, `translation-check`).

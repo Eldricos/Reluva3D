@@ -23,6 +23,22 @@ std::string windows1252ToUtf8(std::string_view s);
 /** Encodes a Unicode code point as a Windows-1252 byte, using '?' for characters outside that code page. */
 uint8_t toWindows1252(uint32_t codePoint);
 
+/** The 8-bit character sets a game's text is in: each byte a letter. */
+enum class CodePage {
+    kAscii,       ///< 0x00-0x7F
+    kWindows1252, ///< Windows' Western code page
+};
+
+/** Whether `codePage` has a byte for the code point. */
+bool codePageHas(CodePage codePage, uint32_t codePoint);
+
+/**
+ * UTF-8 text in `codePage`, a byte a letter; a letter it hasn't got
+ * becomes '?', and is added to `missing` (once each, in order) where that
+ * isn't null.
+ */
+std::string toCodePage(std::string_view utf8, CodePage codePage, std::u32string *missing = nullptr);
+
 /** Whether the text is UTF-8 with no overlong forms, surrogates or cut-off sequences. */
 bool validUtf8(std::string_view text);
 
