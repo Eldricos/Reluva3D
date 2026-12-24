@@ -35,7 +35,7 @@ namespace reluva::starcraft {
 class Player {
 public:
     /** `mixer` plays the sound; may be null, and outlives the player. The folders and the network are GameProcess's. */
-    Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
+    Player(std::filesystem::path install, std::vector<std::filesystem::path> cds, std::filesystem::path saveFolder,
            audio::Mixer *mixer, Network network = {});
     /** Closes the game's window and waits for it to end; stops it if it hasn't in a few seconds. */
     ~Player();
@@ -73,7 +73,7 @@ private:
     void releaseHeld();
 
     std::filesystem::path _install;
-    std::filesystem::path _cd;
+    std::vector<std::filesystem::path> _cds;
     std::filesystem::path _saveFolder;
     audio::Mixer *_mixer;
     Network _network;

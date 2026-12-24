@@ -41,8 +41,8 @@ std::vector<std::string> namesIn(std::span<const uint8_t> data) {
 Error GameFiles::open(const std::filesystem::path &folder, const std::filesystem::path &disc) {
     _archives.clear();
     std::vector<std::filesystem::path> paths;
-    // An install that was never patched has only the second.
-    for (const char *name : {"patch_rt.mpq", "StarDat.mpq"})
+    // The first is there only if the game was patched, the second with Brood War.
+    for (const char *name : {"patch_rt.mpq", "BrooDat.mpq", "StarDat.mpq"})
         if (const auto path = fs::findFile(folder, name))
             paths.push_back(*path);
     if (!fs::findFile(folder, "StarDat.mpq"))

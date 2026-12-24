@@ -107,13 +107,61 @@ void testImportFromCd(const std::filesystem::path &tmp) {
     }
 }
 
+// With Brood War there are two CDs, told apart, either enough to start with.
+void testExpansion(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("starcraft");
+    if (!engine)
+        return test::fail("starcraft isn't registered");
+    const std::vector<uint8_t> second = test::makeMpq({{"REZ\\GLUEXPCMPGN.BIN", text("a menu")}}, 1024);
+    for (const char *name : {"cd", "second", "image"})
+        std::filesystem::create_directories(tmp / name);
+    CHECK(writeFile(tmp / "cd" / "INSTALL.EXE", makeCdFile()));
+    CHECK(writeFile(tmp / "second" / "INSTALL.EXE", second));
+    CHECK(writeFile(tmp / "image" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", second}}, "BROODWAR")));
+
+    // Of no use without the expansion installed.
+    makeInstall(tmp / "without" / "Install");
+    std::string message;
+    std::vector<ImportPlan> plans = engine->planImport(tmp / "without");
+    CHECK(plans.size() == 1 && !engine->addToImport(plans[0], tmp / "second", message));
+    plans = engine->planImport(tmp / "image");
+    CHECK(plans.size() == 1 && has(plans[0], "cdbroodwar/INSTALL.EXE"));
+    CHECK(engine->addToImport(plans[0], tmp / "without", message));
+    CHECK(!has(plans[0], "cdbroodwar/INSTALL.EXE") && !plans[0].incomplete.empty());
+
+    makeInstall(tmp / "with" / "Install");
+    CHECK(writeFile(tmp / "with" / "Install" / "BrooDat.mpq", text("made up")));
+    plans = engine->planImport(tmp / "with");
+    CHECK(plans.size() == 1 && !plans[0].incomplete.empty() && plans[0].notes.empty());
+    CHECK(engine->addToImport(plans[0], tmp / "image", message));
+    CHECK(has(plans[0], "cdbroodwar/INSTALL.EXE") && plans[0].incomplete.empty() && plans[0].notes.size() == 1);
+    CHECK(!engine->addToImport(plans[0], tmp / "second", message));
+
+    const auto import = [&](const char *to) {
+        CHECK(!runImport(plans[0], tmp / to, [](uint64_t, uint64_t) { return true; }));
+        CHECK(engine->missingParts("starcraft", tmp / to, {}).empty());
+    };
+    import("one");
+    CHECK(findCds(tmp / "one", {}).size() == 1 && !engine->missingContent("starcraft", tmp / "one").empty());
+    CHECK(engine->addToImport(plans[0], tmp / "cd", message));
+    CHECK(has(plans[0], "cd/INSTALL.EXE") && plans[0].notes.empty() && plans[0].addFolderLabel.empty());
+    import("both");
+    CHECK(engine->missingContent("starcraft", tmp / "both").empty());
+    const std::vector<std::filesystem::path> cds = findCds(tmp / "both", {});
+    CHECK(cds == (std::vector<std::filesystem::path>{tmp / "both" / "cdbroodwar", tmp / "both" / "cd"}));
+
+    GameProcess game(tmp / "both", cds, tmp / "save", nullptr);
+    CHECK(game.process().hostPath("D:\\INSTALL.EXE", false) == cds[0] / "INSTALL.EXE");
+    CHECK(game.process().hostPath("E:\\INSTALL.EXE", false) == cds[1] / "INSTALL.EXE");
+}
+
 void testCdSetting(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp / "elsewhere");
     std::filesystem::create_directories(tmp / "install");
     CHECK(writeFile(tmp / "elsewhere" / "Install.exe", makeCdFile()));
-    CHECK(findCd(tmp / "install", {}).empty());
-    CHECK(!findCd(tmp / "install", {{"cdpath", "../elsewhere"}}).empty());
-    CHECK(!findCd(tmp / "install", {{"cdpath", (tmp / "elsewhere").string()}}).empty());
+    CHECK(findCds(tmp / "install", {}).empty());
+    CHECK(!findCds(tmp / "install", {{"cdpath", "../elsewhere"}}).empty());
+    CHECK(!findCds(tmp / "install", {{"cdpath", (tmp / "elsewhere").string()}}).empty());
 }
 
 void testRegistry(const std::filesystem::path &tmp) {
@@ -160,6 +208,7 @@ void testPlayer(const std::filesystem::path &tmp) {
 const test::Suite kSuite("starcraft.unit.host", {
                                                     {"import", testImport},
                                                     {"import from the CD", testImportFromCd},
+                                                    {"Brood War", testExpansion},
                                                     {"the CD's folder", testCdSetting},
                                                     {"registry", testRegistry},
                                                     {"network", testNetwork},

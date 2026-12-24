@@ -39,7 +39,15 @@ void testUnknownRelease(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "starcraft" &&
           found[0].description.find("unknown release") != std::string::npos);
     const GameTitleInfo title = engine->titleInfo("starcraft", tmp);
-    CHECK(title.name == "StarCraft" && title.version.empty());
+    CHECK(title.name == "StarCraft" && title.version.empty() && title.expansion.empty());
+    CHECK(engine->addons("starcraft", tmp).expansion == AddonStatus::kUnsupported);
+
+    std::ofstream(tmp / "BROODAT.MPQ") << "not the game's";
+    const std::vector<DetectedGame> expanded = engine->detect(tmp);
+    CHECK(expanded.size() == 1 && expanded[0].gameId == "starcraft" &&
+          expanded[0].description == "StarCraft: Brood War (unknown release)");
+    CHECK(engine->titleInfo("starcraft", tmp).expansion == "Brood War");
+    CHECK(engine->addons("starcraft", tmp).expansion == AddonStatus::kInstalled);
 }
 
 } // namespace

@@ -2242,8 +2242,8 @@ be recorded where an install has it, not guessed.
     import ([game-files.md](engines/legoisland/systems/game-files.md)).
   - **SimAnt:** `README.WRI`, in the install, and `SIMANT.HLP`, which
     Reluva shows in the game.
-  - **StarCraft:** `Readme.hlp`, `patch.txt`, `License.txt` and
-    `StarEdit.hlp`, in the install
+  - **StarCraft:** `Readme.hlp`, `patch.txt`, `License.txt`,
+    `StarEdit.hlp` and Brood War's `BroodUnits.doc`, in the install
     ([files.md](engines/starcraft/formats/files.md)).
   - **Star Trek: Generations:** `readme.txt`, the European release's
     readme, which the setup copies beside `sgens.exe` from disc 1's

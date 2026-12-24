@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <map>
 #include <mutex>
@@ -132,7 +133,7 @@ bool save(const std::string &file, const std::vector<uint32_t> &pixels, int widt
 }
 
 int cmdPlay(int argc, char **argv) {
-    std::string cd;
+    std::vector<std::filesystem::path> cds;
     std::string saveFolder;
     std::string script;
     std::string wavFile;
@@ -148,7 +149,7 @@ int cmdPlay(int argc, char **argv) {
         else if (a + 1 >= argc)
             usage = true;
         else if (option == "-cd")
-            cd = argv[++a];
+            cds.emplace_back(argv[++a]);
         else if (option == "-save")
             saveFolder = argv[++a];
         else if (option == "-script")
@@ -176,7 +177,7 @@ int cmdPlay(int argc, char **argv) {
     if (usage || saveFolder.empty()) {
         std::fprintf(
             stderr,
-            "usage: reluva-tool starcraft play <game folder> -save <folder> [-cd <folder>] "
+            "usage: reluva-tool starcraft play <game folder> -save <folder> [-cd <folder>]... "
             "[-for seconds] [-script file] [-set name=value] [-wav file] [-net this copy's address] [-peer another's] [-log]\n");
         return 2;
     }
@@ -202,7 +203,7 @@ int cmdPlay(int argc, char **argv) {
                 const std::lock_guard lock(logging);
                 std::printf("%.1f network %s\n", now(), line.c_str());
             };
-        Player player(argv[2], cd, saveFolder, &mixer, network);
+        Player player(argv[2], cds, saveFolder, &mixer, network);
         player.setSetup([&](GameProcess &game) {
             if (!log)
                 return;
@@ -280,7 +281,7 @@ const tool::Commands kCommands(
     "starcraft",
     {
         {"play",
-         "<game folder> -save <folder> [-cd <folder>] [-for seconds] [-script file] [-set name=value] [-wav file] "
+         "<game folder> -save <folder> [-cd <folder>]... [-for seconds] [-script file] [-set name=value] [-wav file] "
          "[-log]",
          "play the game as the engine does, with no window. A script's lines are a time and what to do: \"2 click x y\", "
          "right, move, \"drag x y x y\", \"key Enter\" (named as in Game Controls, Ctrl+1 too), \"type text\", \"shot file.png\", stop; lines "

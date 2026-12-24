@@ -11,6 +11,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <fstream>
+#include <iterator>
 #include <system_error>
 #include <utility>
 
@@ -34,16 +35,28 @@ struct State {
 };
 constexpr State kStates[] = {
     {0x650cdc, 0x4742e2, 0x65017c, 0x4b84b0, 0x69f7f0, 0x4b6c85}, // 1.05
+    {0x64fbdc, 0x4738e2, 0x64f084, 0x4b76b0, 0x69d660, 0x4b5e6c}, // 1.04
     {0x633ebc, 0x46cb82, 0x633364, 0x4abe6d, 0x67fed8, 0x4aa66c}, // 1.00
+};
+
+// Where a release with Brood War asks for a campaign's CD.
+struct DiscQuestion {
+    uint32_t ask;
+    uint32_t calls[3];
+};
+constexpr DiscQuestion kDiscQuestions[] = {
+    {0x45eb30, {0x45a85d, 0x45a97a, 0x45aaa3}}, // 1.05
+    {0x45e4d0, {0x45a23d, 0x45a35a, 0x45a483}}, // 1.04
 };
 
 } // namespace
 
-GameProcess::GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
+GameProcess::GameProcess(const std::filesystem::path &install, const std::vector<std::filesystem::path> &cds,
                          const std::filesystem::path &saveFolder, audio::Mixer *mixer, const Network &network)
-    : _install(install), _registryFile(saveFolder / "registry.txt"), _cpu(256u << 20),
+    : _install(install), _cds(cds.size()), _registryFile(saveFolder / "registry.txt"), _cpu(256u << 20),
       _process(_cpu, kProgram, true, true), _directX(_process), _directInput(_process), _directSound(_process),
       _joysticks(_process), _waveOut(_process, mixer), _winsock(_process, network.sockets) {
+    // Else battle.snp would call on the addresses Battle.net had in 1998.
     // Otherwise battle.snp would call on the addresses Battle.net had in 1998.
     _winsock.ipxOnly = true;
     _winsock.address = network.address;
@@ -56,8 +69,8 @@ GameProcess::GameProcess(const std::filesystem::path &install, const std::filesy
     p.setCommandLine(kProgram);
     p.addDrive({'C', install, saveFolder, 3, "DISK", 0x12345678});
     // Storm takes only a disc without Joliet's names for the game's (0x150128a5).
-    if (!cd.empty())
-        p.addDrive({'D', cd, {}, 5, "STARCRAFT", 0xced0, false});
+    for (size_t i = 0; i < cds.size(); ++i)
+        p.addDrive({char('D' + i), cds[i], {}, 5, "STARCRAFT", 0xced0, false});
     loadRegistry();
     // The installer's; the program looks in both.
     for (const std::string root : {"HKEY_LOCAL_MACHINE\\", "HKEY_CURRENT_USER\\"}) {
@@ -108,7 +121,27 @@ Error GameProcess::load() {
         if (Error err = _process.attach(*library, x86::Win32Process::LoadedBy::kImports))
             return err;
     _exe = exe;
+    if (_cds > 1)
+        skipDiscSwaps();
     return Error::success();
+}
+
+// A campaign whose CD isn't the one open asks for it, and only then looks in
+// every drive (1.05's 0x45a85d and the two after). With both CDs in drives the
+// answer is known; it still asks if that finds nothing.
+void GameProcess::skipDiscSwaps() {
+    constexpr uint8_t kYes[] = {0xb0, 0x01, 0x90, 0x90, 0x90}; // mov al, 1
+    for (const DiscQuestion &question : kDiscQuestions) {
+        const bool here = std::ranges::all_of(question.calls, [&](uint32_t call) {
+            return _cpu.read8(call) == 0xe8 && call + 5 + _cpu.read32(call + 1) == question.ask;
+        });
+        if (!here)
+            continue;
+        for (const uint32_t call : question.calls)
+            for (uint32_t i = 0; i < std::size(kYes); ++i)
+                _cpu.write8(call + i, kYes[i]);
+        return;
+    }
 }
 
 Error GameProcess::run(uint32_t &exitCode) {

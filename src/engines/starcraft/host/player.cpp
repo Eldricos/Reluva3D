@@ -21,9 +21,9 @@ int buttonNumber(MouseButton button) {
 
 } // namespace
 
-Player::Player(std::filesystem::path install, std::filesystem::path cd, std::filesystem::path saveFolder,
+Player::Player(std::filesystem::path install, std::vector<std::filesystem::path> cds, std::filesystem::path saveFolder,
                audio::Mixer *mixer, Network network)
-    : _install(std::move(install)), _cd(std::move(cd)), _saveFolder(std::move(saveFolder)), _mixer(mixer),
+    : _install(std::move(install)), _cds(std::move(cds)), _saveFolder(std::move(saveFolder)), _mixer(mixer),
       _network(std::move(network)) {
 }
 
@@ -115,7 +115,7 @@ bool Player::finished(std::string &error) {
 }
 
 void Player::work() {
-    GameProcess game(_install, _cd, _saveFolder, _mixer, _network);
+    GameProcess game(_install, _cds, _saveFolder, _mixer, _network);
     x86::Win32Process &process = game.process();
     process.messageBox = [this](const std::string &caption, const std::string &text) {
         std::lock_guard lock(_mutex);

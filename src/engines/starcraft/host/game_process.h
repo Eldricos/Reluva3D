@@ -13,6 +13,7 @@
 #include "emulation/x86/win32.h"
 #include "emulation/x86/winsock.h"
 
+#include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <functional>
@@ -39,20 +40,20 @@ struct Network {
 /**
  * StarCraft.exe run in the x86 emulator (docs/engines/starcraft/systems/program.md):
  * the install as drive C, what the game writes going to a save folder, and
- * the CD's files as drive D.
+ * the CDs' files as the drives after it.
  */
 class GameProcess {
 public:
     /**
      * Sets up the process and its stand-ins; nothing is loaded until load().
-     * @param cd The folder with the CD's INSTALL.EXE; empty for no CD.
+     * @param cds The folders with the CDs' INSTALL.EXE, in the drives from D on.
      * @param saveFolder Where what the game writes goes, and is read back from
      *        first; the settings it keeps in the registry are kept there too
      *        (registry.txt).
      * @param mixer Plays waveOut's sound; may be null, and outlives this.
      * @param network What IPX goes over; nothing else is let through.
      */
-    GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
+    GameProcess(const std::filesystem::path &install, const std::vector<std::filesystem::path> &cds,
                 const std::filesystem::path &saveFolder, audio::Mixer *mixer, const Network &network = {});
     ~GameProcess();
 
@@ -77,10 +78,12 @@ public:
 
 private:
     Error loadModule(const std::string &name, const x86::Win32Process::Module *&module);
+    void skipDiscSwaps();
     void loadRegistry();
     void saveRegistry() const;
 
     std::filesystem::path _install;
+    size_t _cds;
     std::filesystem::path _registryFile;
     std::vector<std::pair<std::string, std::string>> _registryNames; // the keys and names of the values the game wrote
     x86::Cpu _cpu;

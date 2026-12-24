@@ -15,9 +15,8 @@ What Reluva does that hasn't been checked against the running original.
 - `StarDat.mpq` differs between installs, by the CD key's data; two
   installs with different keys would settle it:
   [files.md](formats/files.md#the-players-own-data).
-- An install without the patch is version 1.00; installing from the CD
-  would settle it: [files.md](formats/files.md#the-version-on-the-cd).
-
+- An install without the patch is version 1.00, and with Brood War 1.04;
+  installing from the CDs would settle it: [files.md](formats/files.md#the-version-on-the-cd).
 - What most of the tables' columns are:
   [dat.md](formats/dat.md#what-the-columns-are).
 - A file that isn't there in the language asked for is taken from the

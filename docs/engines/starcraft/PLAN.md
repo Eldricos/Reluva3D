@@ -7,11 +7,11 @@ The English Windows release (Blizzard Entertainment, 1998), patched to
 own files with no CD in a drive: the movies, the menus, the three
 campaigns and the tutorial, Enslavers and the other maps, custom games
 against the computer, saving and loading, with sound and music, and games
-between two players on a local network.
+between two players on a local network. The same for Brood War (1998),
+installed over it.
 
-Not in this goal: Brood War (the files here don't have it; phase 8 says
-what it would need), Battle.net, whose servers for this version aren't
-ours to stand in for, and the map editor, `StarEdit.exe`.
+Not in this goal: Battle.net, whose servers for this version aren't ours to
+stand in for, and the map editor, `StarEdit.exe`.
 
 What the files hold is in [formats/files.md](formats/files.md), and how
 the program ran in a trial, with what it needed, in
@@ -56,12 +56,13 @@ Each phase ends with something that runs, is tested and is committed.
    computer supported.
 7. **Players on a network** (done, but for a check by hand): IPX carried
    over the machine's network ([network.md](systems/network.md)), on the
-   Winsock that Need for Speed's games use. The modem and the cable are left
-   out. Battle.net can't be reached, and choosing it doesn't wait for an
-   answer. Still to do by hand: two real computers.
-8. **Brood War** (when its files are supplied): the same program with
-   `Broodat.mpq` and the second CD, or a later patch. A new release in the
-   detection table and the tests; a new engine isn't expected.
+   emulator's own Winsock. The modem and the cable are left out. Battle.net
+   can't be reached, and choosing it doesn't wait for an answer. Still to
+   do by hand: two real computers.
+8. **Brood War** (done, but for playing it through by hand): the same program
+   with `BrooDat.mpq` and a second CD. Versions 1.05 and 1.04 recognised, the
+   import taking either CD or both, and every mission of its three campaigns
+   started.
 
 ## Decisions
 

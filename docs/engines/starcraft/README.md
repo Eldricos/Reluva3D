@@ -1,23 +1,26 @@
 # The StarCraft engine
 
-It runs one game, Blizzard Entertainment's StarCraft. Engine id
-`starcraft`, in `src/engines/starcraft/`.
+It runs one game, Blizzard Entertainment's StarCraft, with its expansion,
+Brood War, or without. Engine id `starcraft`, in `src/engines/starcraft/`.
 
 ## Games
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
 | StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05, and 1.00 as installed from the CD | Partial: not played through |
+| StarCraft with Brood War | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05, and 1.04 as installed from the CD | Partial: not played through |
 
-A folder with other versions of `StarCraft.exe`, `storm.dll` and
-`StarDat.mpq` is taken for an unknown release.
+Brood War is installed over the game, and has one program for both, so an
+install with it is one game in the launcher. A folder with other versions of
+`StarCraft.exe`, `storm.dll` and `StarDat.mpq` is taken for an unknown
+release, of Brood War if it has `BrooDat.mpq`.
 
 ## Where it stands
 
 The game's own program runs in the x86 emulator, from the launcher, with no
 CD in a drive: movies, menus, campaigns, custom games, saved games, sound
-and music. Every mission of the campaigns and of Enslavers starts, and the
-campaigns go on from one to the next when won with the game's own cheat;
+and music. Every mission of the campaigns, Brood War's three among
+them, and of Enslavers starts, and the campaigns go on from one to the next when won with the game's own cheat;
 none has been played to its end by hand. Players on the same network can
 play each other.
 What comes next is in [PLAN.md](PLAN.md).
@@ -34,9 +37,15 @@ not, or on the folder that one is in. The game doesn't start without a file from
 its CD: the import takes it from the CD's image (`.cue` or `.iso`) if that's
 in one of those folders, or *Add CD...* from the CD, a copy or an image.
 
+With Brood War, each CD has its own campaigns, movies and music. Brood War's
+alone plays *Expansion*, and the original's alone *Original*; the import
+takes either, says what the other is for, and *Add CD...* adds it. With both,
+the game never asks for a CD.
+
 What the game writes (players, saved games and settings) is in the target's
 save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
-`INSTALL.EXE` to use in place of the import's `cd`.
+`INSTALL.EXE` to use in place of the import's `cd`, and `broodwarcdpath` one
+with Brood War's in place of `cdbroodwar`.
 
 ### Network games
 
@@ -76,7 +85,7 @@ and the map editor's help, which are Windows Help, as web pages.
 | Path | What |
 |---|---|
 | `starcraft.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
-| `folders.cpp` | Finding the CD's file, and the import |
+| `folders.cpp` | Finding the CDs' files, and the import |
 | `host/` | The program run in the emulator, its player (a thread that takes input and gives pictures), and its controls |
 | `formats/` | The readers of the game's files |
 | `metadata/` | What the launcher says of the game |

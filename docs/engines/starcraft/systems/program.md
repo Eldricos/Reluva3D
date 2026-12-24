@@ -73,7 +73,19 @@ window over the picture ([windows.md](../../../common/x86/windows.md)).
    sectors of 2,048 bytes and none of its clusters free, and its file
    system is `CDFS`, without the flag for Unicode names on a disc that has
    no Joliet volume.
-4. It looks for `Broodat.mpq`, and does without.
+4. It looks for `Broodat.mpq`, and does without. With it, the main menu asks
+   which game to play, *Original* or *Expansion*, for one player and for
+   several.
+
+### Changing CDs
+
+Each CD's archive has a file the other's lacks: `rez\glucmpgn.bin` on the
+original's, `rez\gluexpcmpgn.bin` on Brood War's. The program opens a CD by
+looking for the one it wants on the drive `StarCD` names, then on every CD
+drive (0x4649e0). If the CD open isn't the campaign's, it first asks for the
+other (0x45eb30, called at 0x45a85d, 0x45a97a and 0x45aaa3), and only looks
+again once that's answered. 1.04 does the same (0x45e4d0; 0x45a23d, 0x45a35a
+and 0x45a483).
 
 ### Starting a game
 
@@ -111,10 +123,14 @@ What only `battle.snp` imports isn't done, Battle.net being
 ## In Reluva
 
 - **`GameProcess`** sets up the machine: the install as drive C, what the
-  game writes going to the save folder, and the `cd` folder as drive D.
+  game writes going to the save folder, and the CDs as drives D and E, Brood
+  War's first.
   Storm and Smacker are attached as the program's imports. The registry's
   values are the installer's, and those the game writes are kept in
   `registry.txt` in the save folder.
+- **With both CDs** the question before a change of CD is answered yes by
+  itself, in 1.05 and 1.04. If the CD still isn't found the game asks, as it
+  did.
 - **`Player`** runs it on a thread of its own, which takes the input at
   each picture and whenever the program waits. Its pictures aren't held
   back: the game keeps its own time by Windows' clock.

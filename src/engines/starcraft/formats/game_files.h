@@ -28,7 +28,7 @@ public:
     /**
      * Opens the installed folder's, and the CD's if `disc`, its INSTALL.EXE,
      * is given, and adds the names of their files that can be worked out.
-     * Fails without StarDat.mpq; the patch's needn't be there.
+     * Fails without StarDat.mpq; the patch's and Brood War's needn't be there.
      */
     Error open(const std::filesystem::path &folder, const std::filesystem::path &disc = {});
 
