@@ -79,6 +79,8 @@ bool matchesFilter(const Config &config, const std::string &target, const Filter
         if (std::find(memberships.begin(), memberships.end(), filter.collection) == memberships.end())
             return false;
     }
+    if (std::all_of(filter.values.begin(), filter.values.end(), [](const auto &v) { return v.second.empty(); }))
+        return true;
     const auto details = metadata::lookup(config.get(target, "engine"), config.get(target, "gameid"));
     for (const auto &[key, value] : filter.values) {
         if (value.empty())
