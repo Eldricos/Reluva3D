@@ -36,7 +36,7 @@ Places are counted from it.
 | 14 | 2 | The sectors' size: 512 shifted left by this |
 | 16 | 4 | Where the table of names is |
 | 20 | 4 | Where the table of files is |
-| 24 | 4 | Records in the table of names, a power of two |
+| 24 | 4 | Records in the table of names |
 | 28 | 4 | Records in the table of files |
 
 ### Hashes and encryption
@@ -52,7 +52,10 @@ over at the end are as they were.
 Encrypted, with the key of `(hash table)`. 16 bytes a record: the name's
 two hashes, its language (a Windows number, 0 for any) in 2 bytes, 2 bytes
 unused, and its record in the table of files (0xffffffff: never used). A
-name is looked for from its own place onwards, up to a record never used.
+name's own place is its hash and (bitwise) the number of records less one,
+and it's looked for from there onwards, up to a record never used. The
+number is a power of two but for some players' maps: one that comes with
+Brood War has 1,000 records, its files where that rule puts them.
 
 A name can be there once for each language. Reluva takes the one asked for,
 else the neutral one *(inferred)*.
@@ -127,6 +130,7 @@ and start from number 44.
   and 69 maps was read. Each of their 102,261 packed sectors was also
   unpacked by `storm.dll`'s own code, run alone: the bytes are the same.
   `common.unit.mpq` reads archives made in code, whole and damaged.
+  Brood War's archives and 132 more maps were read too, but not compared.
 - **Confidence:** confirmed unless marked.
 
 ## Used by

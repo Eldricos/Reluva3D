@@ -158,6 +158,22 @@ void testLanguages(const std::filesystem::path &tmp) {
     CHECK(!archive.read("b.txt", out) && out == text("francais"));
 }
 
+// A table of names whose size isn't a power of two, as some maps' tools make.
+void testOddTable(const std::filesystem::path &tmp) {
+    const std::filesystem::path path = tmp / "odd.mpq";
+    std::vector<test::MpqEntry> files;
+    for (const char *name : {"A.TXT", "B.TXT", "FOLDER\\C.TXT", "STAREDIT\\SCENARIO.CHK"})
+        files.push_back({name, text(name)});
+    CHECK(writeFile(path, test::makeMpq(files, 0, 1000)));
+    MpqArchive archive;
+    CHECK(!archive.open(path));
+    for (const test::MpqEntry &file : files) {
+        Bytes data;
+        CHECK(!archive.read(file.name, data) && data == file.data);
+    }
+    CHECK(!archive.has("d.txt"));
+}
+
 void testDamaged(const std::filesystem::path &tmp) {
     const std::filesystem::path path = tmp / "damaged.mpq";
     const auto opens = [&](const Bytes &data) {
@@ -173,9 +189,11 @@ void testDamaged(const std::filesystem::path &tmp) {
     Bytes later = good;
     later[12] = 1;
     CHECK(!opens(later));
-    Bytes slots = good;
-    slots[24] = 31;
-    CHECK(!opens(slots));
+    for (const uint8_t count : {0, 64}) {
+        Bytes slots = good;
+        slots[24] = count;
+        CHECK(!opens(slots));
+    }
 
     // Sectors that are cut short, packed in an unknown way (zlib's 0x02) or marked so (0x01000000: in one piece).
     const Bytes tone = littleEndian(kSamples6);
@@ -203,6 +221,7 @@ const test::Suite kSuite("common.unit.mpq", {
                                                 {"sounds", [](const std::filesystem::path &) { testSounds(); }},
                                                 {"reading", testReading},
                                                 {"languages", testLanguages},
+                                                {"odd table", testOddTable},
                                                 {"damaged", testDamaged},
                                             });
 

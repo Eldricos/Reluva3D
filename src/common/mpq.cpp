@@ -9,7 +9,6 @@
 
 #include <algorithm>
 #include <array>
-#include <bit>
 #include <fstream>
 #include <set>
 #include <span>
@@ -176,7 +175,7 @@ Error MpqArchive::readTables(std::istream &in, uint64_t fileSize) {
     const uint64_t blocksAt = _start + readLE32(&header[20]);
     const uint32_t slotCount = readLE32(&header[24]);
     const uint32_t blockCount = readLE32(&header[28]);
-    if (sectorShift > 15 || !std::has_single_bit(slotCount) || slotsAt + uint64_t(slotCount) * kRecordSize > fileSize ||
+    if (sectorShift > 15 || slotCount == 0 || slotsAt + uint64_t(slotCount) * kRecordSize > fileSize ||
         blocksAt + uint64_t(blockCount) * kRecordSize > fileSize)
         return Error::fail("its header is damaged");
     _sectorSize = 512u << sectorShift;

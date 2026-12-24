@@ -78,13 +78,13 @@ inline void encrypt(std::vector<uint8_t> &data, uint32_t key) {
 /**
  * An MPQ archive of `files`, whose names are in capitals with '\\' between
  * folders, put after `before` bytes (a whole number of 512) of something else.
+ * `slotCount` is how many records its table of names has.
  */
-inline std::vector<uint8_t> makeMpq(const std::vector<MpqEntry> &files, size_t before = 0) {
+inline std::vector<uint8_t> makeMpq(const std::vector<MpqEntry> &files, size_t before = 0, uint32_t slotCount = 32) {
     constexpr uint32_t kSector = 4096;
-    constexpr uint32_t kSlots = 32;
     std::vector<uint8_t> body(32);
     std::vector<uint8_t> blocks;
-    std::vector<uint8_t> slots(size_t{kSlots} * 16, 0xff);
+    std::vector<uint8_t> slots(size_t{slotCount} * 16, 0xff);
     const auto add = [](std::vector<uint8_t> &to, uint32_t value) {
         to.resize(to.size() + 4);
         writeLE32(&to[to.size() - 4], value);
@@ -132,9 +132,9 @@ inline std::vector<uint8_t> makeMpq(const std::vector<MpqEntry> &files, size_t b
         for (const uint32_t value : {offset, uint32_t(body.size()) - offset, uint32_t(file.data.size()), flags})
             add(blocks, value);
 
-        uint32_t slot = mpq::hash(file.name, 0) % kSlots;
+        uint32_t slot = mpq::hash(file.name, 0) & (slotCount - 1);
         while (readLE32(&slots[slot * 16 + 12]) != 0xffffffff)
-            slot = (slot + 1) % kSlots;
+            slot = (slot + 1) & (slotCount - 1);
         writeLE32(&slots[slot * 16], mpq::hash(file.name, 1));
         writeLE32(&slots[slot * 16 + 4], mpq::hash(file.name, 2));
         writeLE32(&slots[slot * 16 + 8], file.language);
@@ -152,7 +152,7 @@ inline std::vector<uint8_t> makeMpq(const std::vector<MpqEntry> &files, size_t b
     writeLE16(&body[14], 3);
     writeLE32(&body[16], slotsAt);
     writeLE32(&body[20], blocksAt);
-    writeLE32(&body[24], kSlots);
+    writeLE32(&body[24], slotCount);
     writeLE32(&body[28], uint32_t(files.size()));
     body.insert(body.begin(), before, uint8_t('.'));
     return body;
