@@ -7,6 +7,8 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/registry.h"
+#include "engines/xwing/detection.h"
 #include "engines/xwing/formats/fonts.h"
 #include "engines/xwing/formats/mission.h"
 #include "engines/xwing/formats/model.h"
@@ -363,6 +365,20 @@ int cmdMovies(int argc, char **argv) {
     return failures ? 1 : 0;
 }
 
+// The launcher's Verify Game Files.
+int cmdVerify(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool xwing verify <install>\n");
+        return 2;
+    }
+    if (const Error err = reluva::findEngine("xwing")->verifyGameFiles(xwing::kXwa, argv[2])) {
+        std::printf("%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("every file is there and whole\n");
+    return 0;
+}
+
 const Commands kCommands("xwing",
                          {
                              {"formats", "<install> [-q] [-hash] [-only .ext]",
@@ -372,6 +388,7 @@ const Commands kCommands("xwing",
                              {"movies", "<install> [-all] [-only name]",
                               "the movies in the install and on its CDs (-all: every frame decoded, with a checksum)",
                               cmdMovies},
+                             {"verify", "<install>", "the launcher's Verify Game Files", cmdVerify},
                          });
 
 } // namespace

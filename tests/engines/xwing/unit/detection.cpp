@@ -9,6 +9,7 @@
 #include "engines/registry.h"
 #include "engines/xwing/detection.h"
 
+#include "tests/engines/xwing/bytes.h"
 #include "tests/engines/xwing/fixtures.h"
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
@@ -40,8 +41,34 @@ void testInstall(const stdfs::path &tmp) {
 }
 
 void testVerify(const stdfs::path &tmp) {
-    makeInstall(tmp / "install");
-    test::checkVerifyGameFiles("xwing", "xwa", tmp / "install", "TGSMUSH.DLL");
+    const stdfs::path install = tmp / "install";
+    makeInstall(install);
+    const auto text = [](const std::string &path, const std::string &contents) {
+        return test::IsoEntry{path, std::vector<uint8_t>(contents.begin(), contents.end())};
+    };
+    // A picture of one pixel, and a sound of none.
+    const Bytes picture =
+        Bytes().u32({1, 0, 0, 0, 1, 1, 0, 0, 0}).u32({1, 1, 0, 1, 0, 0, 1, 1, 0}).zeros(0x800).u8({1});
+    const Bytes sound = Bytes().text("RIFF").u32({4}).text("WAVE");
+    writeFiles(install, {text("FLIGHTMODELS/SPACECRAFT0.LST", "FlightModels\\ModStrikeCruiser.opt\r\n"),
+                         text("FLIGHTMODELS/EQUIPMENT0.LST", ""),
+                         text("RESDATA.TXT", ""),
+                         text("MISSIONS/MISSION.LST", "//\r\n!A!B\r\n0\r\n"),
+                         text("MELEE/MISSION.LST", ""),
+                         {"FRONTRES/A.CBM", picture.data},
+                         {"FRONTRES/B.CBM", picture.data},
+                         {"cd1/WAVE/C.WAV", sound.data}});
+    test::checkVerifyGameFiles("xwing", "xwa", install, "TGSMUSH.DLL", "FRONTRES/A.CBM", "FRONTRES/B.CBM");
+    // What a list names, and a file cut short on a CD's copy.
+    writeFiles(install, {text("MISSIONS/MISSION.LST", "0\r\n* 1B0M1FW.tie\r\n"), //
+                         text("RESDATA.TXT", "Resdata\\Planet.dat\r\n"),
+                         {"cd1/WAVE/C.WAV", cut(sound, 11)}});
+    writeFiles(install / "cd1", cdFiles(1));
+    const Error err = findEngine("xwing")->verifyGameFiles("xwa", install);
+    for (const char *problem : {"MISSIONS/1B0M1FW.tie is missing", "Resdata/Planet.dat is missing",
+                                "cd1/WAVE/C.WAV: not a sound", "cd1/MOVIES/PROLOGUE.SNM: not a movie"})
+        CHECK(err.message.find(problem) != std::string::npos);
+    CHECK(err.message.find("ModStrikeCruiser") == std::string::npos);
 }
 
 // An install's own DISK1.ID doesn't make it CD 1.

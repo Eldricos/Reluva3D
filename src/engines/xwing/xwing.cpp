@@ -13,6 +13,7 @@
 #include "engines/xwing/host/flight_stick.h"
 #include "engines/xwing/host/player.h"
 #include "engines/xwing/import.h"
+#include "engines/xwing/verify.h"
 
 #include <algorithm>
 #include <chrono>
@@ -20,6 +21,7 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::xwing {
@@ -211,7 +213,11 @@ public:
     }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
-        return verifyFiles(dir, releaseChecks(detectionTable(), fallbackTable(), gameId, dir));
+        auto checks = releaseChecks(detectionTable(), fallbackTable(), gameId, dir);
+        if (gameId == kXwa)
+            for (FileCheck &check : contentChecks(dir))
+                checks.push_back(std::move(check));
+        return verifyFiles(dir, checks);
     }
 
     std::string missingParts(const std::string &gameId, const std::filesystem::path &dir,

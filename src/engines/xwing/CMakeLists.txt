@@ -19,6 +19,7 @@ reluva_add_engine(xwing
         host/game_process.cpp
         host/player.cpp
         import.cpp
+        verify.cpp
         xwing.cpp)
 
 # Its data viewer, for reluva-viewer only: reluva, which players get,
