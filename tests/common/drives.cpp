@@ -76,6 +76,17 @@ void testWin32Files() {
     std::string original;
     std::ifstream(root / "game" / "GameData" / "Config.TXT") >> original;
     CHECK(original == "x");
+    // A search lists the drive's own files with the copies, each name once,
+    // though the folder has a writable copy.
+    std::ofstream(root / "game" / "GameData" / "standard.snp") << "x";
+    std::vector<std::string> names;
+    const uint32_t found = process.memory().alloc(320);
+    cpu.writeString(mem, "C:\\GameData\\*", 64);
+    const uint32_t search = call("FindFirstFileA", {mem, found});
+    for (uint32_t more = search != 0xffffffffu; more; more = call("FindNextFileA", {search, found}))
+        names.push_back(cpu.string(found + 44));
+    call("FindClose", {search});
+    CHECK(names == std::vector<std::string>({"Config.TXT", "exist.nam", "standard.snp"}));
     // A view mapped for writing goes back into its file when let go, the
     // file made as long as the mapping (Mummy's grid, pieces.tga); a view
     // only read doesn't.
@@ -109,6 +120,41 @@ void testWin32Files() {
     CHECK(!cpu.call(folderPath, {0, 0x7f, 0, 0, path}, r) && r == 0x80070057u); // E_INVALIDARG
     stdfs::remove_all(root);
 }
+
+// A CD-ROM's volume and size, in its own sectors, by a hard disk's.
+void testWin32Disc() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::Win32Process::Drive drive;
+    drive.root = std::filesystem::temp_directory_path();
+    process.addDrive(drive);
+    drive.letter = 'D';
+    drive.type = 5;
+    drive.label = "DISC";
+    process.addDrive(drive);
+    drive.letter = 'E';
+    drive.unicodeNames = false;
+    process.addDrive(drive);
+    const uint32_t mem = process.memory().alloc(64);
+    const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.standIn("KERNEL32.dll", name), args, r));
+        return r;
+    };
+    const auto flags = [&](const char *root) {
+        cpu.writeString(mem, root, 8);
+        CHECK(call("GetVolumeInformationA", {mem, mem + 16, 16, 0, 0, mem + 8, 0, 0}) == 1);
+        return cpu.read32(mem + 8);
+    };
+    CHECK(flags("C:\\") == 6 && flags("D:\\") == 4 && flags("E:\\") == 0 && cpu.string(mem + 16) == "DISC");
+    // Sectors to a cluster, bytes to a sector, clusters free and in all.
+    CHECK(call("GetDiskFreeSpaceA", {mem, mem + 32, mem + 36, mem + 40, mem + 44}) == 1);
+    CHECK(cpu.read32(mem + 32) == 1 && cpu.read32(mem + 36) == 2048 && cpu.read32(mem + 40) == 0);
+    cpu.writeString(mem, "C:\\", 8);
+    CHECK(call("GetDiskFreeSpaceA", {mem, mem + 32, mem + 36, mem + 40, mem + 44}) == 1);
+    CHECK(cpu.read32(mem + 36) == 512 && cpu.read32(mem + 40) != 0);
+}
+
 // A serial port the host provides (Win32Process::openSerialPort): plain
 // reads, and overlapped ones left pending until there are bytes.
 void testWin32SerialPort() {
@@ -183,5 +229,6 @@ void testWin32SerialPort() {
 static const reluva::test::Suite
     kSuite("common.unit.drives", {
                                      {"files", [](const std::filesystem::path &) { testWin32Files(); }},
+                                     {"disc", [](const std::filesystem::path &) { testWin32Disc(); }},
                                      {"serial port", [](const std::filesystem::path &) { testWin32SerialPort(); }},
                                  });

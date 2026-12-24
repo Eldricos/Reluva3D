@@ -15,6 +15,7 @@
 #include "emulation/x86/win32.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <chrono>
 #include <cstdio>
@@ -746,7 +747,11 @@ void Win32Process::addDriveStandIns() {
         // The writable copies first, then the drive's, each name once.
         std::vector<stdfs::path> dirs;
         const stdfs::path copy = hostPath(folder + "\\", true);
-        const stdfs::path own = hostPath(folder + "\\", false);
+        // Not hostPath(.., false), which is the copy once the folder has one.
+        stdfs::path own;
+        for (const Drive &d : _drives)
+            if (d.letter == full[0])
+                own = resolve(d.root, parts(folder + "\\"));
         for (const stdfs::path &d : {copy, own})
             if (std::find(dirs.begin(), dirs.end(), d) == dirs.end() && !d.empty())
                 dirs.push_back(d);
@@ -990,21 +995,23 @@ void Win32Process::addDriveStandIns() {
         if (c.arg(4))
             c.write32(c.arg(4), 255);
         if (c.arg(5))
-            c.write32(c.arg(5), d->type == 5 ? 0x4 : 0x6); // case preserving, Unicode on disk
+            c.write32(c.arg(5), d->type != 5 ? 0x6 : d->unicodeNames ? 0x4 : 0); // case preserving, Unicode on disk
         if (c.arg(6))
             c.writeString(c.arg(6), d->type == 5 ? "CDFS" : "FAT32", c.arg(7));
         return 1u;
     });
     // GetDiskFreeSpaceA(root, sectorsPerCluster*, bytesPerSector*, free*, total*): a
-    // gigabyte free of two (what a program of the time could count).
+    // gigabyte free of two (what a program of the time could count); a
+    // CD-ROM is a full one of 640 MB, in its 2048-byte sectors.
     stdcall(k, "GetDiskFreeSpaceA", 5, [rootDrive](Cpu &c) {
         const Drive *d = rootDrive(c, c.arg(0));
         if (!d)
             return 0u;
-        const uint32_t values[] = {8, 512, d->type == 5 ? 0u : 0x40000u, 0x80000};
+        const std::array<uint32_t, 4> values = d->type == 5 ? std::array<uint32_t, 4>{1, 2048, 0, 0x50000}
+                                                            : std::array<uint32_t, 4>{8, 512, 0x40000, 0x80000};
         for (int i = 0; i < 4; ++i)
             if (c.arg(i + 1))
-                c.write32(c.arg(i + 1), values[i]);
+                c.write32(c.arg(i + 1), values[size_t(i)]);
         return 1u;
     });
 

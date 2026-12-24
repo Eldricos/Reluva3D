@@ -595,11 +595,12 @@ Error Win32Process::start(const Module &exe, uint32_t &exitCode) {
     return Error::success();
 }
 
-Error Win32Process::attach(const Module &m) {
+Error Win32Process::attach(const Module &m, LoadedBy by) {
     if (!m.entry)
         return Error::success();
     uint32_t result = 0;
-    if (Error e = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, 0}, result); e)
+    const uint32_t reserved = by == LoadedBy::kImports ? 1 : 0;
+    if (Error e = _cpu.call(m.entry, {m.base, 1 /* DLL_PROCESS_ATTACH */, reserved}, result); e)
         return Error::fail(m.name + "'s start-up failed: " + e.message);
     if (!result)
         return Error::fail(m.name + "'s start-up refused to load");

@@ -166,11 +166,16 @@ public:
             all.push_back(m.get());
         return all;
     }
+    /** How a DLL came to be loaded, which its DllMain's last argument tells it. */
+    enum class LoadedBy {
+        kLoadLibrary, // while the program runs: NULL
+        kImports,     // with the program, which imports from it: not NULL
+    };
     /**
      * Calls its DllMain for DLL_PROCESS_ATTACH: fails (saying why) if it
      * faulted or said no. A module without an entry point needs none.
      */
-    Error attach(const Module &module);
+    Error attach(const Module &module, LoadedBy by = LoadedBy::kLoadLibrary);
     /**
      * Runs an EXE's entry point (its C runtime's start-up, which calls
      * WinMain), returning what it returns; fails if it faults, or ends the
@@ -376,6 +381,9 @@ public:
         uint32_t type = 3;
         std::string label;
         uint32_t serial = 0x12345678;
+        // GetVolumeInformationA's FS_UNICODE_STORED_ON_DISK for a CD-ROM:
+        // false for a disc with ISO 9660 names alone, without Joliet's.
+        bool unicodeNames = true;
     };
     /**
      * Adds a drive, in place of any of its letter. With the first, mapPath

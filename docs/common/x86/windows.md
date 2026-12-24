@@ -353,6 +353,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   - Code a thread shares with the main thread is never run by both at
     once, so the critical sections can stay no-ops. `testThreads` checks
     the turns.
+- A DLL's `DllMain` is told whether it came with the program, which
+  imports from it (its last argument not NULL), or by `LoadLibrary`
+  (NULL): the engine says which when it starts one
+  (`Win32Process::attach`, `LoadedBy`).
 - `LoadLibraryA` loads a DLL from the program's files (through
   `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
   can't find to `output`.
@@ -372,7 +376,11 @@ a host folder:
   changed is copied there at its first write, and a search lists both. A
   file opened for writing that's never written isn't copied: Jedi Knight
   opens its 150 MB of archives so, and only reads them;
-- a CD drive is read-only, with its label and serial;
+- a CD drive is read-only, with its label and serial. Its free space is
+  none, of 640 MB in sectors of 2048 bytes. Its volume's flags say that
+  names are kept in Unicode, as on a disc with Joliet's, unless
+  `Drive::unicodeNames` is false: StarCraft's check for its CD looks for a
+  disc without them;
 - the stand-ins cover files (`CreateFileA` with each disposition's errors,
   a new file only in a folder that's there, `NUL`), searches, folders,
   drives, volume labels, free space and file mappings, a view mapped
@@ -489,7 +497,8 @@ executable's entry point on the main thread until it ends the process.
 - **Confidence:** published unless marked.
 
 - `tests/common/drives.cpp` (`common.unit.drives`) checks the drives'
-  paths, a new file's folder, My Documents from `SHFOLDER.DLL`, and a
+  paths, a new file's folder, a search in a folder with a writable copy,
+  My Documents from `SHFOLDER.DLL`, a CD-ROM's flags and size, and a
   serial port read plainly and overlapped.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
