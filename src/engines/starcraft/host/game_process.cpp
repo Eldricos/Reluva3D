@@ -22,6 +22,20 @@ constexpr const char *kProgram = "StarCraft.exe";
 constexpr const char *kLibraries[] = {"storm.dll", "Smackw32.dll"};
 constexpr const char *kKey = "Software\\Blizzard Entertainment\\Starcraft";
 
+// Where a release keeps what it's doing, each with an instruction that writes there, to know the release by.
+struct State {
+    uint32_t mission; // not 0 in a mission
+    uint32_t missionSet;
+    uint32_t menus; // how many of a mission's windows are open
+    uint32_t menusRaised;
+    uint32_t typing; // to whom the message being typed goes; 0 for none
+    uint32_t typingSet;
+};
+constexpr State kStates[] = {
+    {0x650cdc, 0x4742e2, 0x65017c, 0x4b84b0, 0x69f7f0, 0x4b6c85}, // 1.05
+    {0x633ebc, 0x46cb82, 0x633364, 0x4abe6d, 0x67fed8, 0x4aa66c}, // 1.00
+};
+
 } // namespace
 
 GameProcess::GameProcess(const std::filesystem::path &install, const std::filesystem::path &cd,
@@ -95,6 +109,16 @@ Error GameProcess::run(uint32_t &exitCode) {
     if (!_exe)
         return Error::fail(std::string(kProgram) + " isn't loaded");
     return _process.run(*_exe, exitCode);
+}
+
+bool GameProcess::takesCommands() const {
+    // Each instruction is two bytes, then the address it writes to.
+    const auto writes = [&](uint32_t instruction, uint32_t to) { return _cpu.read32(instruction + 2) == to; };
+    for (const State &state : kStates)
+        if (writes(state.missionSet, state.mission) && writes(state.menusRaised, state.menus) &&
+            writes(state.typingSet, state.typing))
+            return _cpu.read8(state.mission) != 0 && _cpu.read8(state.menus) == 0 && _cpu.read8(state.typing) == 0;
+    return false;
 }
 
 // A value a line: its key, name, type and bytes in hex, separated by tabs.

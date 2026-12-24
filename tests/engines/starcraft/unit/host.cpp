@@ -35,7 +35,7 @@ void makeInstall(const std::filesystem::path &dir) {
 }
 
 std::vector<uint8_t> makeCdFile() {
-    return test::makeMpq({{"SMK\\MADE.SMK", text("a movie")}}, 1024);
+    return test::makeMpq({{"FILES\\STARDAT.MPQ", text("what it installs")}}, 1024);
 }
 
 bool has(const ImportPlan &plan, const std::string &to) {
@@ -75,7 +75,33 @@ void testImport(const std::filesystem::path &tmp) {
     CHECK(writeFile(tmp / "one" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", makeCdFile()}}, "STARCRAFT")));
     plans = engine->planImport(tmp / "one");
     CHECK(plans.size() == 1 && plans[0].incomplete.empty() && !has(plans[0], "disc.iso"));
-    CHECK(engine->planImport(tmp / "disc").empty());
+}
+
+// The CD alone waits for the installed game; another game's CD isn't offered.
+void testImportFromCd(const std::filesystem::path &tmp) {
+    const MetaEngine *engine = findEngine("starcraft");
+    if (!engine)
+        return test::fail("starcraft isn't registered");
+    makeInstall(tmp / "install");
+    for (const char *name : {"cd", "image", "other", "otherimage"})
+        std::filesystem::create_directories(tmp / name);
+    const std::vector<uint8_t> other = test::makeMpq({{"SMK\\MADE.SMK", text("a movie")}}, 1024);
+    CHECK(writeFile(tmp / "cd" / "INSTALL.EXE", makeCdFile()));
+    CHECK(writeFile(tmp / "image" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", makeCdFile()}}, "STARCRAFT")));
+    CHECK(writeFile(tmp / "other" / "INSTALL.EXE", other));
+    CHECK(writeFile(tmp / "otherimage" / "disc.iso", test::makeIsoImage({{"INSTALL.EXE", other}}, "ANOTHER")));
+    CHECK(engine->planImport(tmp / "other").empty() && engine->planImport(tmp / "otherimage").empty());
+    for (const char *source : {"cd", "image"}) {
+        std::vector<ImportPlan> plans = engine->planImport(tmp / source);
+        CHECK(plans.size() == 1);
+        if (plans.empty())
+            return;
+        CHECK(!plans[0].incomplete.empty() && has(plans[0], "cd/INSTALL.EXE"));
+        std::string message;
+        CHECK(!engine->addToImport(plans[0], tmp / "other", message) && !message.empty());
+        CHECK(engine->addToImport(plans[0], tmp / "install", message));
+        CHECK(plans[0].incomplete.empty() && has(plans[0], "StarCraft.exe") && has(plans[0], "maps/One.scm"));
+    }
 }
 
 void testCdSetting(const std::filesystem::path &tmp) {
@@ -112,6 +138,7 @@ void testPlayer(const std::filesystem::path &tmp) {
 
 const test::Suite kSuite("starcraft.unit.host", {
                                                     {"import", testImport},
+                                                    {"import from the CD", testImportFromCd},
                                                     {"the CD's folder", testCdSetting},
                                                     {"registry", testRegistry},
                                                     {"player", testPlayer},

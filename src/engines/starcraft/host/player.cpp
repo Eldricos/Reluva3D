@@ -98,6 +98,11 @@ bool Player::pointerShown() {
     return _pointerShown;
 }
 
+bool Player::takesCommands() {
+    std::lock_guard lock(_mutex);
+    return _takesCommands;
+}
+
 bool Player::finished(std::string &error) {
     std::lock_guard lock(_mutex);
     error = _error;
@@ -164,6 +169,7 @@ void Player::drain() {
         events.swap(_events);
         const x86::Win32Process &p = _game->process();
         _pointerShown = p.cursorShown() && p.cursor() != 0;
+        _takesCommands = _game->takesCommands();
         close = _closing && !_closeSent;
     }
     for (const Event &event : events)

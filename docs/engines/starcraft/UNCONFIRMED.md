@@ -11,6 +11,8 @@ What Reluva does that hasn't been checked against the running original.
 - The game's speed, not compared with a recording of the original:
   [program.md](systems/program.md#open-questions).
 
+- The controls with a real controller: [controls.md](systems/controls.md#open-questions).
+
 ## Inferred
 
 - `StarDat.mpq` differs between installs, by the CD key's data; two

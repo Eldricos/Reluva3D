@@ -8,6 +8,7 @@
 #include "audio/wav.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/starcraft/host/controls.h"
 #include "engines/starcraft/host/game_process.h"
 #include "engines/starcraft/host/player.h"
 #include "image/image.h"
@@ -17,6 +18,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <fstream>
+#include <map>
 #include <mutex>
 #include <set>
 #include <sstream>
@@ -57,17 +59,26 @@ bool addStep(const std::string &line, double base, std::vector<Timed> &steps) {
         std::string name;
         if (!(words >> name))
             return false;
-        const int function = name.size() > 1 && name[0] == 'f' ? std::atoi(&name[1]) : 0;
-        step.event.key = name == "return"   ? key::kReturn
-                         : name == "escape" ? key::kEscape
-                         : name == "space"  ? uint32_t(' ')
-                         : function > 0     ? key::kF1 + uint32_t(function) - 1
-                                            : uint32_t(uint8_t(name[0]));
+        const input::KeyChord chord = input::keyChord("key:" + name);
+        if (!chord.key)
+            return false;
+        std::vector<uint32_t> keys;
+        for (const auto &[bit, key] : {std::pair(keymod::kCtrl, key::kLCtrl), std::pair(keymod::kShift, key::kLShift),
+                                       std::pair(keymod::kAlt, key::kLAlt)})
+            if (chord.mods & bit)
+                keys.push_back(key);
+        keys.push_back(chord.key);
         step.event.type = EventType::kKeyDown;
-        steps.push_back(step);
+        for (const uint32_t key : keys) {
+            step.event.key = key;
+            steps.push_back(step);
+        }
         step.event.type = EventType::kKeyUp;
         step.at += kPressSeconds;
-        steps.push_back(step);
+        for (auto key = keys.rbegin(); key != keys.rend(); ++key) {
+            step.event.key = *key;
+            steps.push_back(step);
+        }
         return true;
     }
     if (what == "type") {
@@ -124,6 +135,7 @@ int cmdPlay(int argc, char **argv) {
     std::string script;
     std::string wavFile;
     double seconds = 60;
+    std::map<std::string, std::string> settings;
     bool log = false;
     bool usage = argc < 3;
     for (int a = 3; a < argc; ++a) {
@@ -140,14 +152,19 @@ int cmdPlay(int argc, char **argv) {
             script = argv[++a];
         else if (option == "-wav")
             wavFile = argv[++a];
-        else if (option == "-for")
+        else if (option == "-set") {
+            const std::string setting = argv[++a];
+            const size_t equals = setting.find('=');
+            usage |= equals == std::string::npos;
+            settings[setting.substr(0, equals)] = equals == std::string::npos ? "" : setting.substr(equals + 1);
+        } else if (option == "-for")
             seconds = std::atof(argv[++a]);
         else
             usage = true;
     }
     if (usage || saveFolder.empty()) {
         std::fprintf(stderr, "usage: reluva-tool starcraft play <game folder> -save <folder> [-cd <folder>] "
-                             "[-for seconds] [-script file] [-wav file] [-log]\n");
+                             "[-for seconds] [-script file] [-set name=value] [-wav file] [-log]\n");
         return 2;
     }
     audio::Mixer mixer(kRate);
@@ -182,6 +199,7 @@ int cmdPlay(int argc, char **argv) {
                 std::printf("%.1f says %s\n", now(), text.c_str());
             };
         });
+        Controls controls(settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         while (now() < seconds && !player.finished(error)) {
             // The script is read as it's written to, each line's seconds counted from then.
@@ -206,11 +224,13 @@ int cmdPlay(int argc, char **argv) {
                 if (step.event.type == EventType::kQuit)
                     seconds = 0;
                 else if (step.shot.empty())
-                    player.input(step.event);
+                    controls.event(step.event);
                 else if (!save(step.shot, pixels, width, height))
                     std::printf("can't write %s\n", step.shot.c_str());
                 steps.erase(steps.begin());
             }
+            if (width)
+                controls.update(uint64_t(now() * 1000), {}, player.takesCommands(), width, height);
             if (const size_t due = size_t(now() * kRate); due > sound.size() / 2) {
                 const size_t had = sound.size();
                 sound.resize(due * 2);
@@ -241,9 +261,11 @@ int cmdPlay(int argc, char **argv) {
 const tool::Commands kCommands(
     "starcraft",
     {
-        {"play", "<game folder> -save <folder> [-cd <folder>] [-for seconds] [-script file] [-wav file] [-log]",
+        {"play",
+         "<game folder> -save <folder> [-cd <folder>] [-for seconds] [-script file] [-set name=value] [-wav file] "
+         "[-log]",
          "play the game as the engine does, with no window. A script's lines are a time and what to do: \"2 click x y\", "
-         "right, move, \"drag x y x y\", \"key return\" (or escape, space, f1 or a character), \"type text\", \"shot file.png\", stop; lines "
+         "right, move, \"drag x y x y\", \"key Enter\" (named as in Game Controls, Ctrl+1 too), \"type text\", \"shot file.png\", stop; lines "
          "can be added as it runs, their seconds counted from then",
          cmdPlay},
     });

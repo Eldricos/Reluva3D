@@ -12,6 +12,7 @@ reluva_add_engine(starcraft
         formats/pictures.cpp
         formats/scenario.cpp
         formats/tileset.cpp
+        host/controls.cpp
         host/game_process.cpp
         host/player.cpp
         starcraft.cpp)
@@ -29,12 +30,13 @@ reluva_add_engine_tools(starcraft
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/starcraft)
 reluva_add_engine_tests(starcraft
     SOURCES
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/host.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.host engine)
+        unit.controls unit.detection unit.formats unit.host engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

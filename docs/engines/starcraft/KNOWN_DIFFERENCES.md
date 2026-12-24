@@ -21,4 +21,5 @@ None yet.
 
 ## Additions outside the game
 
-None yet.
+- Its keys can be changed, and a controller used:
+  [controls.md](systems/controls.md#in-reluva).

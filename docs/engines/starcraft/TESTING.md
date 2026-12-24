@@ -10,9 +10,10 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `starcraft.unit.controls` | The controls as they are, moved to other keys, buttons and chords, and from a controller; letters typed in menus; and all let go when the window is left |
 | `starcraft.unit.detection` | An unknown release is said to be one, and a folder without the game's files isn't the game |
 | `starcraft.unit.formats` | Each reader, on whole and damaged files; the order the archives are looked in; that the CD key's files are known; and Verify Game Files |
-| `starcraft.unit.host` | The import, with the CD's file from an image; where the CD is looked for; the settings kept; and a program that can't be loaded, said to be so |
+| `starcraft.unit.host` | The import, with the CD's file from an image, and from the CD first; where the CD is looked for; the settings kept; and a program that can't be loaded, said to be so |
 
 The archives themselves are `common.unit.mpq`'s.
 
@@ -43,7 +44,9 @@ play`).
 4. Save (F10), quit to the launcher, start again and load.
 5. Win a mission: the scores, then the next briefing.
 6. A custom game against the computer.
-7. Pause/Break, and another window over the game: it holds, sound too.
+7. *Game Controls*: move a letter, a group and the menu to other keys and to
+   a controller; the moved letter still types in a save's name.
+8. Pause/Break, and another window over the game: it holds, sound too.
 
 ## Last checked
 
@@ -51,4 +54,5 @@ play`).
 |---|---|---|---|
 | 2026-12-24 | English 1.05 | Linux | Recognised by `reluva-tool detect` |
 | 2026-12-24 | English 1.05, and a US CD | Linux | Imported from the install and the CD's image. With no window: each campaign's first mission started; each, and the tutorial, won with the game's cheat; Terran and Protoss saves loaded; a custom game started; paused and let go three times. In the launcher's program: the movies, the menus, a new player by mouse and keyboard, and the question before quitting |
+| 2026-12-24 | English 1.05; and 1.00's programs with an install's `StarDat.mpq` | Linux | With no window: in both, a new player, the tutorial's briefing and mission, its menu by a moved key and a save's name typed; in 1.05, groups, scrolling and speed. Planned imports from the CD, its image and both installs. The readme as a web page |
 | 2026-12-24 | English 1.05, and a US CD | Linux | Verify Game Files passes; every named file of the three archives and every map read; a unit, the title screen, the jungle and The Hunters looked at |

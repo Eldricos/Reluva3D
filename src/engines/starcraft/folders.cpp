@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/iso9660.h"
+#include "common/mpq.h"
 
 #include <algorithm>
 #include <cstddef>
@@ -28,6 +29,14 @@ constexpr size_t kArchiveSearched = 1 << 20;
 constexpr size_t kArchiveStep = 512;
 constexpr const char *kNoCd = "The game reads its campaigns, music and movies from its CD, and doesn't start without "
                               "it: add it with \"Add CD...\" (the CD, a copy of it or its image).";
+
+constexpr const char *kNoInstall =
+    "The CD alone isn't enough: the game doesn't start without what its installer makes from the CD key. Install it "
+    "with the CD's own installer on Windows, then add the folder it's in with \"Add Installed Game...\".";
+constexpr const char *kProgram = "StarCraft.exe";
+constexpr const char *kCdLabel = "STARCRAFT";
+// What the CD's archive installs, which another game's INSTALL.EXE hasn't.
+constexpr const char *kInstalledData = "files\\StarDat.mpq";
 
 uint64_t sizeOf(const stdfs::path &file) {
     std::error_code ec;
@@ -69,9 +78,73 @@ std::optional<ImportPlan::File> cdFile(const stdfs::path &folder) {
     return std::nullopt;
 }
 
-bool hasCd(const ImportPlan &plan) {
+/** Whether `folder` has the game's own CD, a copy of it or its image. */
+bool isCd(const stdfs::path &folder) {
+    if (const auto file = fs::findFile(folder, kCdFile)) {
+        MpqArchive archive;
+        if (!archive.open(*file) && archive.has(kInstalledData))
+            return true;
+    }
+    for (const stdfs::path &image : discImagesIn(folder)) {
+        IsoImage disc;
+        if (!disc.openFile(image) && std::string(disc.volume().c_str()) == kCdLabel)
+            return true;
+    }
+    return false;
+}
+
+bool has(const ImportPlan &plan, const std::string &to) {
     return std::any_of(plan.files.begin(), plan.files.end(),
-                       [](const ImportPlan::File &file) { return fs::toLower(file.to) == fs::toLower(kImported); });
+                       [&](const ImportPlan::File &file) { return fs::toLower(file.to) == fs::toLower(to); });
+}
+
+/** `source`, or the folder of a file, and the folders directly in it. */
+std::vector<stdfs::path> foldersOf(const stdfs::path &source) {
+    std::error_code ec;
+    const stdfs::path top = stdfs::is_directory(source, ec) ? source : source.parent_path();
+    std::vector<stdfs::path> folders = {top};
+    for (const auto &entry : stdfs::directory_iterator(top, ec))
+        if (entry.is_directory(ec))
+            folders.push_back(entry.path());
+    std::sort(folders.begin() + 1, folders.end());
+    return folders;
+}
+
+/** Adds the game installed in one of `folders`, if there's one. */
+bool addInstall(ImportPlan &plan, const std::vector<stdfs::path> &folders, const Detect &detect) {
+    for (const stdfs::path &install : folders) {
+        const std::vector<DetectedGame> games = detect(install);
+        if (games.empty())
+            continue;
+        plan.game = games.front();
+        addFolderToImport(plan, install, {}, {}, [](const std::string &file) {
+            // An image beside the install's files is only for the CD's file.
+            const std::string ending = fs::toLower(stdfs::path(file).extension().string());
+            return ending != ".cue" && ending != ".bin" && ending != ".iso";
+        });
+        return true;
+    }
+    return false;
+}
+
+void addCdFrom(ImportPlan &plan, const std::vector<stdfs::path> &folders) {
+    for (size_t i = 0; i < folders.size() && !has(plan, kImported); ++i)
+        if (const auto file = cdFile(folders[i]))
+            plan.files.push_back(*file);
+}
+
+/** Says what the plan still needs, and offers to add it. */
+void offerMissing(ImportPlan &plan) {
+    plan.addPatchLabel.clear();
+    if (!has(plan, kProgram)) {
+        plan.incomplete = kNoInstall;
+        plan.addFolderLabel = "Add Installed Game...";
+        plan.addFolderTooltip = "Copy the game from the folder its installer put it in";
+        return;
+    }
+    plan.incomplete = has(plan, kImported) ? "" : kNoCd;
+    plan.addFolderLabel = "Add CD...";
+    plan.addFolderTooltip = "Copy what the game reads from its CD, from the CD, a copy of it or its image";
 }
 
 } // namespace
@@ -90,51 +163,35 @@ std::string missingCd(const stdfs::path &install, const std::map<std::string, st
            "installed game together with the CD, a copy of it or its image.";
 }
 
-std::vector<ImportPlan> planImport(const stdfs::path &source,
-                                   const std::function<std::vector<DetectedGame>(const stdfs::path &)> &detect) {
-    std::error_code ec;
-    const stdfs::path top = stdfs::is_directory(source, ec) ? source : source.parent_path();
-    std::vector<stdfs::path> folders = {top};
-    for (const auto &entry : stdfs::directory_iterator(top, ec))
-        if (entry.is_directory(ec))
-            folders.push_back(entry.path());
-    std::sort(folders.begin() + 1, folders.end());
-    for (const stdfs::path &install : folders) {
-        const std::vector<DetectedGame> games = detect(install);
-        if (games.empty())
-            continue;
-        ImportPlan plan;
-        plan.game = games.front();
-        addFolderToImport(plan, install, {}, {}, [](const std::string &file) {
-            // An image beside the install's files is only for the CD's file below.
-            const std::string ending = fs::toLower(stdfs::path(file).extension().string());
-            return ending != ".cue" && ending != ".bin" && ending != ".iso";
-        });
-        for (size_t i = 0; i < folders.size() && !hasCd(plan); ++i)
-            if (const auto file = cdFile(folders[i]))
-                plan.files.push_back(*file);
-        plan.incomplete = hasCd(plan) ? "" : kNoCd;
-        plan.addPatchLabel.clear();
-        plan.addFolderLabel = "Add CD...";
-        plan.addFolderTooltip = "Copy what the game reads from its CD, from the CD, a copy of it or its image";
-        return {plan};
-    }
-    return {};
+std::vector<ImportPlan> planImport(const stdfs::path &source, const DetectedGame &game, const Detect &detect) {
+    const std::vector<stdfs::path> folders = foldersOf(source);
+    ImportPlan plan;
+    plan.game = game;
+    if (!addInstall(plan, folders, detect) && std::none_of(folders.begin(), folders.end(), isCd))
+        return {};
+    addCdFrom(plan, folders);
+    offerMissing(plan);
+    return {plan};
 }
 
-bool addCd(ImportPlan &plan, const stdfs::path &source, std::string &message) {
-    if (hasCd(plan)) {
+bool addToImport(ImportPlan &plan, const stdfs::path &source, const Detect &detect, std::string &message) {
+    const std::vector<stdfs::path> folders = foldersOf(source);
+    if (!has(plan, kProgram)) {
+        if (!addInstall(plan, folders, detect)) {
+            message = "StarCraft isn't installed there";
+            return false;
+        }
+    } else if (has(plan, kImported)) {
         message = "the CD is being copied already";
         return false;
+    } else {
+        addCdFrom(plan, folders);
+        if (!has(plan, kImported)) {
+            message = "not StarCraft's CD, nor a copy or an image of it";
+            return false;
+        }
     }
-    std::error_code ec;
-    const auto file = cdFile(stdfs::is_directory(source, ec) ? source : source.parent_path());
-    if (!file) {
-        message = "not StarCraft's CD, nor a copy or an image of it";
-        return false;
-    }
-    plan.files.push_back(*file);
-    plan.incomplete.clear();
+    offerMissing(plan);
     return true;
 }
 

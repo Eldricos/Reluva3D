@@ -56,6 +56,8 @@ public:
     void waitForFrame(std::chrono::milliseconds most);
     /** Whether Windows' pointer is shown; the game draws its own. */
     bool pointerShown();
+    /** Whether the game's keys are commands (GameProcess::takesCommands), as of the last input it took. */
+    bool takesCommands();
     /**
      * Whether the program has stopped.
      * @param error Set to why, if it didn't end as it should: the last message it showed, or what the emulator
@@ -90,6 +92,7 @@ private:
     int _height = 0;
     bool _fresh = false;
     bool _pointerShown = true;
+    bool _takesCommands = false;
     bool _closing = false;
     bool _stopping = false;
     bool _finished = false;

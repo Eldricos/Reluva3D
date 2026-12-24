@@ -7,7 +7,7 @@ It runs one game, Blizzard Entertainment's StarCraft. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05 | Partial: one player, not played through |
+| StarCraft | `starcraft` | Blizzard Entertainment, 1998 | Windows | English 1.05, and 1.00 as installed from the CD | Partial: one player, not played through |
 
 A folder with other versions of `StarCraft.exe`, `storm.dll` and
 `StarDat.mpq` is taken for an unknown release.
@@ -23,8 +23,13 @@ What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-Use *Import Game* on the folder the game is installed to, patched to 1.05,
-or on the folder that one is in. The game doesn't start without a file from
+The game has to have been installed by its own installer, on Windows: it
+doesn't start without what the installer makes from the CD key
+([files.md](formats/files.md#the-players-own-data)). *Import Game* on the CD
+alone says so, and *Add Installed Game...* adds the install.
+
+Use *Import Game* on the folder the game is installed to, patched to 1.05 or
+not, or on the folder that one is in. The game doesn't start without a file from
 its CD: the import takes it from the CD's image (`.cue` or `.iso`) if that's
 in one of those folders, or *Add CD...* from the CD, a copy or an image.
 
@@ -32,13 +37,17 @@ What the game writes (players, saved games and settings) is in the target's
 save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
 `INSTALL.EXE` to use in place of the import's `cd`.
 
+*Game Controls* moves the game's keys, and has a controller's
+([controls.md](systems/controls.md)). *Manual and Documents* opens its readme
+and the map editor's help, which are Windows Help, as web pages.
+
 ## This folder
 
 | Page | What's in it |
 |---|---|
 | This page | The game, where the engine stands, how to use it |
 | [formats/](formats/) | The game's files: [what is where](formats/files.md), [pictures of units](formats/grp.md), [other pictures](formats/pcx.md), [terrain](formats/terrain.md), [maps](formats/chk.md), [tables](formats/dat.md), [texts](formats/tbl.md) |
-| [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md) |
+| [systems/](systems/) | How it behaves: [its program, and what it needs](systems/program.md), [its controls](systems/controls.md) |
 | [PLAN.md](PLAN.md) | The plan and its decisions |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -51,7 +60,7 @@ save folder. `cdpath`, in `reluva.ini`, names a folder with the CD's
 |---|---|
 | `starcraft.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
 | `folders.cpp` | Finding the CD's file, and the import |
-| `host/` | The program run in the emulator, and its player: a thread that takes input and gives pictures |
+| `host/` | The program run in the emulator, its player (a thread that takes input and gives pictures), and its controls |
 | `formats/` | The readers of the game's files |
 | `metadata/` | What the launcher says of the game |
 | `tools/` | `reluva-tool starcraft` commands (`reluva-tool help starcraft` lists them) |

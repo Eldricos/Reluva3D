@@ -48,6 +48,12 @@ public:
     /** Runs the program on threads of this machine until it ends or is stopped. */
     Error run(uint32_t &exitCode);
 
+    /**
+     * Whether a mission is on and its keys are commands: no menu open and no
+     * message being typed. Never, in a release it doesn't know.
+     */
+    bool takesCommands() const;
+
     x86::Cpu &cpu() { return _cpu; }
     x86::Win32Process &process() { return _process; }
     x86::DirectX &directX() { return _directX; }

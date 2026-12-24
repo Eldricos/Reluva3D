@@ -12,10 +12,13 @@
 #include "engines/engine.h"
 #include "engines/starcraft/folders.h"
 #include "engines/starcraft/formats/game_files.h"
+#include "engines/starcraft/host/controls.h"
 #include "engines/starcraft/host/player.h"
 
+#include <array>
 #include <chrono>
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 namespace reluva::starcraft {
@@ -38,6 +41,14 @@ const std::vector<GameVariant> kVariants = {
      {{kProgram, "fc0bfe9279440caae071142a986ec5c1", 1042432},
       {kLibrary, "edd3a87ec229bd60350170fc1a7730a0", 221184},
       {kPatch, "afaa7fc5e3725cab5861766d6f8a6727", 566212},
+      {kData, "", -1}}},
+    // As the CD installs it.
+    {kGameId,
+     "StarCraft (English, 1.00)",
+     "en",
+     "windows",
+     {{kProgram, "e2622a21e9ee7bc42c85a79e7f3194f3", 979456},
+      {kLibrary, "cf94e96d64d12f30d6a52e27e926347d", 205824},
       {kData, "", -1}}},
 };
 const std::vector<GameVariant> kFallback = {
@@ -71,10 +82,13 @@ public:
         _sys.updateScreen(_screen); // black while it loads
         _sys.setWindowTitle("Reluva - " + _target.description);
         Player player(_target.path, cd, _target.savePath, audioOut ? &mixer : nullptr);
+        Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
-        _sys.setPauseHandshake([&player](bool suspend) {
-            if (suspend)
+        _sys.setPauseHandshake([&player, &controls](bool suspend) {
+            if (suspend) {
+                controls.release();
                 return player.suspend(std::chrono::milliseconds(500));
+            }
             player.resume();
             return true;
         });
@@ -82,11 +96,11 @@ public:
             System &sys;
             ~HandshakeClear() { sys.setPauseHandshake({}); }
         } handshakeClear{_sys};
-        return play(player);
+        return play(player, controls);
     }
 
 private:
-    Error play(Player &player) {
+    Error play(Player &player, Controls &controls) {
         std::vector<uint32_t> pixels;
         bool pointer = true;
         while (true) {
@@ -98,10 +112,15 @@ private:
             while (_sys.pollEvent(ev)) {
                 const bool toLauncher = ev.type == EventType::kReturnToLauncher;
                 if (!toLauncher && ev.type != EventType::kQuit)
-                    player.input(ev);
+                    controls.event(ev);
                 else if (confirmQuit(toLauncher))
                     return Error::success();
             }
+            std::array<std::optional<GamepadState>, 2> pads;
+            for (int i = 0; i < 2; ++i)
+                if (GamepadState pad; _sys.readGamepad(i, pad))
+                    pads[size_t(i)] = pad;
+            controls.update(_sys.getMillis(), pads, player.takesCommands(), _screen.w, _screen.h);
             int width = 0;
             int height = 0;
             if (player.frame(pixels, width, height))
@@ -164,8 +183,9 @@ public:
         if (gameId != kGameId)
             return title;
         title.name = "StarCraft";
-        if (!detectFromTable(id(), kVariants, dir).empty()) {
-            title.version = "1.05";
+        const std::vector<DetectedGame> found = detectFromTable(id(), kVariants, dir);
+        if (!found.empty()) {
+            title.version = found.front().description == kVariants.front().description ? "1.05" : "1.00";
             title.language = "English";
         }
         return title;
@@ -174,7 +194,10 @@ public:
     std::vector<GameDocument> documents(const std::string &gameId) const override {
         if (gameId != kGameId)
             return {};
-        return {{"patch.txt", "Patch Notes", ""}};
+        return {{"Readme.hlp", "Readme", ""},
+                {"patch.txt", "Patch Notes", ""},
+                {"License.txt", "License", ""},
+                {"StarEdit.hlp", "Campaign Editor Help", ""}};
     }
 
     std::vector<DetectedGame> detect(const std::filesystem::path &dir) const override {
@@ -190,11 +213,13 @@ public:
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
-        return starcraft::planImport(source, [this](const std::filesystem::path &dir) { return detect(dir); });
+        return starcraft::planImport(source, {id(), kGameId, "StarCraft", "en", "windows"},
+                                     [this](const std::filesystem::path &dir) { return detect(dir); });
     }
 
     bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
-        return addCd(plan, source, message);
+        return starcraft::addToImport(
+            plan, source, [this](const std::filesystem::path &dir) { return detect(dir); }, message);
     }
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
@@ -215,10 +240,17 @@ public:
         if (gameId != kGameId)
             return caps;
         caps.manualPause = true;
+        caps.actionBindings = true;
+        // Controls takes SDL's joystick events as they come, and polls the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.resumeRestriction = "Saved games are each player's own, picked in the game after their name.";
         caps.fpsRestriction = "The game draws as often as it can, and keeps its own time.";
         return caps;
+    }
+
+    std::vector<input::Action> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? controlActions() : std::vector<input::Action>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

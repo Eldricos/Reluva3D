@@ -42,14 +42,13 @@ Each phase ends with something that runs, is tested and is committed.
    game's own cheat, and saves were loaded. Still to do, by someone with the
    original: a mission won by playing it, and the speed compared with a
    recording.
-5. **The launcher's checklist** (next)
+5. **The launcher's checklist** (done)
    ([launcher-integration.md](../../launcher-integration.md#checklist)):
-   import from the CD alone, which holds version 1.00, so that one has to be
-   recognised and tried too; missing parts named (the campaigns, music and movies are
-   the CD's); titles, icon, options, actions and their keys, Continue Game,
-   pause, documents (the readme, the manual's help file); tests that list
-   the game wherever every game is listed.
-6. **The whole game:** the three campaigns, the tutorial and Enslavers
+   version 1.00 recognised; the CD alone explained, and the install added to
+   it; the [controls](systems/controls.md) and a controller; the documents.
+   Continue Game isn't offered: a save belongs to a player, picked in the
+   game's own menus. Still to do by hand: a real controller.
+6. **The whole game** (next): the three campaigns, the tutorial and Enslavers
    played through, a long eight-player custom game, all movies, the options
    that change speed and sound. Each difference is fixed or goes in
    `KNOWN_DIFFERENCES.md`. Speed is measured on the slowest computer
@@ -74,3 +73,4 @@ Each phase ends with something that runs, is tested and is committed.
 | 2026-12-24 | OpenBW and BWAPI aren't read | OpenBW rebuilds this program's own functions, and its engine's licence isn't clear. The other engines left such projects alone too |
 | 2026-12-24 | Published descriptions of the file formats are used for facts, each checked against the game's files: the MoPaQ format's, and the Staredit Network's of `scenario.chk` | They describe formats, and hold no code of the game's |
 | 2026-12-24 | The program isn't changed to pass its disc or key checks | With the CD's image imported, the emulator answers the disc check as a real drive does, and the key's data stays the player's own |
+| 2026-12-24 | The CD alone isn't imported | The game stops without the data its installer makes from the CD key. Making it here would get round the key check, so the game's own installer has to have been run |

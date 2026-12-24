@@ -78,15 +78,25 @@ The main kinds, of the files read, and the page for each:
 `StarDat.mpq` also has the programs as the installer copies them.
 `StarCraft.exe` there is product version 1.00: 979,456 bytes, linked 27
 March 1998, MD5 `a54bcc643ab82f29a859cf61c4e4178f`. An install without the
-patch is that version *(inferred)*, which hasn't been tried.
+patch is that version *(inferred)*. It plays, with the programs taken from
+the archive and an install's `StarDat.mpq`: a new player, a briefing, a
+mission and its menus. The CD's `INSTALL.EXE` has both, as
+`files\StarCraft.exe` and `files\StarDat.mpq` (61,009,744 bytes).
 
 ### The player's own data
 
-The installer writes data made from the CD key into `StarDat.mpq`:
-`font\font.ccd`, `font\font.clh` and `font\font.gid`, 72 bytes each. It
+The installer (its script is `SetupDat\inst.ins`, in `INSTALL.EXE`) writes
+data made from the CD key into `StarDat.mpq`: `font\font.ccd`,
+`font\font.clh` and `font\font.gid`, 72 bytes each. It
 belongs to the player: it's never shown, logged, or put in a test or a
 page. The archive's hash probably differs between installs for it
 *(inferred)*, so detection only asks that the file is there.
+
+The CD's `StarDat.mpq` has none of the three, and with it the game stops as
+it starts: "Starcraft was unable to open a required file", naming
+`font\font.gid`. *(confirmed)* So Reluva doesn't import from the CD
+alone, and doesn't make the data itself:
+[PLAN.md](../PLAN.md#decisions).
 
 ## In Reluva
 

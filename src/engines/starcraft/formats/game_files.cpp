@@ -138,15 +138,19 @@ std::string archiveFault(const std::filesystem::path &file) {
     if (Error err = alone.open(file))
         return err.message;
     GameFiles game;
-    const MpqArchive *archive = &alone;
+    MpqArchive archive = alone;
     if (!game.open(file.parent_path()))
         for (const MpqArchive &each : game.archives())
             if (each.describe() == alone.describe())
-                archive = &each;
+                archive = each;
     std::vector<uint8_t> data;
-    for (const std::string &name : archive->list())
-        if (Error err = archive->read(name, data))
-            return err.message;
+    // In each language: the patch's own list of files is there only in Portuguese.
+    for (const std::string &name : archive.list())
+        for (const uint16_t language : archive.languages(name)) {
+            archive.setLanguage(language);
+            if (Error err = archive.read(name, data))
+                return err.message;
+        }
     return {};
 }
 

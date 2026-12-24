@@ -302,6 +302,11 @@ void testVerify(const std::filesystem::path &tmp) {
     test::checkVerifyGameFiles("starcraft", "starcraft", tmp / "one", "storm.dll", "StarDat.mpq", "maps/Made.scm");
     makeInstall(tmp / "two");
     test::checkVerifyGameFiles("starcraft", "starcraft", tmp / "two", "StarCraft.exe", "maps/Made.scm", "StarDat.mpq");
+    // A file there in one language only isn't missing.
+    test::MpqEntry list{"(LISTFILE)", {'a', '.', 't', 'x', 't'}};
+    list.language = 0x416;
+    CHECK(writeFile(tmp / "three.mpq", test::makeMpq({list, {"A.TXT", {'a'}}})));
+    CHECK(archiveFault(tmp / "three.mpq").empty());
 }
 
 const test::Suite kSuite("starcraft.unit.formats",
