@@ -13,8 +13,9 @@ namespace reluva::audio {
 
 /**
  * Decodes a sound file of any format audio reads, chosen by its
- * contents: RIFF WAVE (wav.h), Creative VOC (voc.h), Ogg Vorbis or FLAC
- * (compressed.h), else MP3 (mp3.h).
+ * contents: RIFF WAVE (wav.h), Creative VOC (voc.h), AIFF (aiff.h),
+ * Interplay's ACM (interplay_acm.h), Ogg Vorbis or FLAC (compressed.h),
+ * else MP3 (mp3.h).
  */
 Error decodeSound(const std::vector<uint8_t> &data, Sound &out);
 

@@ -5,6 +5,7 @@
 
 #include "audio/aiff.h"
 #include "audio/compressed.h"
+#include "audio/interplay_acm.h"
 #include "audio/mp3.h"
 #include "audio/voc.h"
 #include "audio/wav.h"
@@ -20,6 +21,8 @@ Error decodeSound(const std::vector<uint8_t> &data, Sound &out) {
         return decodeVoc(data, out);
     if (isAiff(data))
         return decodeAiff(data, out);
+    if (isInterplayAcm(data.data(), data.size()))
+        return decodeInterplayAcm(data.data(), data.size(), out);
     if (data.size() >= 4 && std::memcmp(data.data(), "OggS", 4) == 0)
         return decodeVorbis(data, out);
     if (data.size() >= 4 && std::memcmp(data.data(), "fLaC", 4) == 0)
@@ -49,6 +52,8 @@ const char *formatName(int format) {
         return "EA-XA";
     case kFormatMicroTalk:
         return "MicroTalk";
+    case kFormatInterplayAcm:
+        return "Interplay ACM";
     default:
         return "?";
     }
