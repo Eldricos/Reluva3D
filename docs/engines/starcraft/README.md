@@ -16,9 +16,10 @@ A folder with other versions of `StarCraft.exe`, `storm.dll` and
 
 The game's own program runs in the x86 emulator, from the launcher, with no
 CD in a drive: movies, menus, campaigns, custom games, saved games, sound
-and music. The first mission of each campaign was started, and won with the
-game's own cheat; none has been played to its end by hand, and network games
-haven't been tried.
+and music. Every mission of the campaigns and of Enslavers starts, and the
+campaigns go on from one to the next when won with the game's own cheat;
+none has been played to its end by hand, and network games haven't been
+tried.
 What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it

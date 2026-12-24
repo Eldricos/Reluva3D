@@ -48,11 +48,12 @@ Each phase ends with something that runs, is tested and is committed.
    it; the [controls](systems/controls.md) and a controller; the documents.
    Continue Game isn't offered: a save belongs to a player, picked in the
    game's own menus. Still to do by hand: a real controller.
-6. **The whole game** (next): the three campaigns, the tutorial and Enslavers
-   played through, a long eight-player custom game, all movies, the options
-   that change speed and sound. Each difference is fixed or goes in
-   `KNOWN_DIFFERENCES.md`. Speed is measured on the slowest computer
-   supported.
+6. **The whole game** (part done): every mission of the campaigns and
+   Enslavers starts, a long eight-player game keeps its speed, and the
+   options work ([program.md](systems/program.md#what-was-seen-to-work)).
+   Still to do, by a person: the campaigns played through, each difference
+   fixed or put in `KNOWN_DIFFERENCES.md`, and the speed on the slowest
+   computer supported.
 7. **Two players on a network:** `standard.snp` offers IPX, a modem and a
    serial cable. IPX carried over the host's network is the one worth doing.
    How it reaches IPX is still to be traced, as it imports no network

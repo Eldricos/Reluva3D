@@ -29,8 +29,35 @@ At 640 x 480 in 256 colours:
 - the menu's music, the same sample for sample as `music\title.wav`, at its
   speed.
 
+- every mission of the three campaigns, from each one's first to its tenth,
+  reached by winning with the cheat or by the game's `ophelia`; the scores,
+  texts and briefings between them, six of the movies between and at the
+  ends of the campaigns, and the five Enslavers maps;
+- The Hunters with seven computer players for twenty minutes at the fastest
+  speed, then saved;
+- the sound, video and speed options, each with its effect.
+
 It drew 100 to 250 pictures a second in the menus and games, and about 16 in
 the movies.
+
+### Speed
+
+A step of the game takes 167, 111, 83, 67, 56, 48 or 42 ms, from *Slowest* to
+*Fastest*: the bytes at 0x4e58c4 in 1.05 and 0x4d764c in 1.00, by the speed
+at 0x6b3e10 (1.05), added to the time of the last step at 0x446c0d. In the
+emulator each speed gave its own number, measured over six seconds, by the
+count of steps at 0x4fefa4. *(confirmed)*
+
+In the twenty minutes on The Hunters no step was late: 42 ms each throughout.
+With the wait cut out, a step took 6 to 18 ms, on a 4-processor cloud machine
+that was running three other games.
+
+### Colours
+
+While a mission's colours cycle (water, lights) the game sets some of the
+palette every 20 ms at most (0x446b10, 0x4d2990). Storm then also realizes
+that palette on the game's window (0x1500d400), which mustn't show the empty
+window over the picture ([windows.md](../../../common/x86/windows.md)).
 
 ### Starting
 
@@ -53,7 +80,10 @@ the movies.
 Every game needs a provider, one played alone too. Storm lists `*.snp` in
 its own folder (0x15019c60), reads `caps.dat` from an archive in each one
 (0x1501a0a0), loads it, and asks its `SnpQuery` what it offers. With none
-found, the game says *Error initializing standard.snp*.
+found, the game says *Error initializing standard.snp*. It loads them again by
+their paths for each mission, so a library already loaded has to be given
+again: as another copy each time, their thread-local slots ran out after
+about 21 missions.
 
 ### What the player's games write
 
@@ -98,7 +128,5 @@ What only `battle.snp` imports isn't done, Battle.net being
 
 ## Open questions
 
-- A mission played to its end by hand, a long game and a network game: not
-  tried.
-- How fast the game goes beside the original: not compared with a recording.
+- A mission played to its end by hand, and a network game: not tried.
 - How `standard.snp` reaches IPX: it imports no network library by name.

@@ -8,9 +8,6 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Seen running, not traced in the code
 
-- The game's speed, not compared with a recording of the original:
-  [program.md](systems/program.md#open-questions).
-
 - The controls with a real controller: [controls.md](systems/controls.md#open-questions).
 
 ## Inferred
