@@ -192,7 +192,9 @@ its own (`common/portmap.cpp`):
    Device's WANIPConnection service (both published by the UPnP Forum):
    - An SSDP search to 239.255.255.250:1900 for an
      `InternetGatewayDevice:1` (else a `WANIPConnection:1`). The router's
-     answer gives its description's address.
+     answer gives its description's address. Anything on the network can
+     answer, so only a page of the machine that did is read, and only a
+     control address on it used; at most eight are asked.
    - The description (over HTTP) names the WAN connection's service type
      and control address.
    - The SOAP action `AddPortMapping`: UDP 28520 to this machine's
