@@ -443,7 +443,23 @@ all (0x4142e0).
   the slots worked from the positions read in the program's memory
   give its offsets)*. Reluva tests the same grid, made at each plan. Then the least of the goals
   started and short is let go, its ships barred from it till the next
-  plan (0x414780). Ships at goals left short get no new order.
+  plan (0x414780). Ships at goals left short get no new order. In A
+  Line in the Sand, read each second in the program's memory, two
+  attacks at 2900 each hold three of the Borg's second wave, short of
+  the 4 that `min_attack_force` asks; the one on (3400, 5400), made
+  first, is let go, and the other, on the player's freighter's cell,
+  keeps its three till the freighter leaves, when they become one
+  squad *(confirmed)*.
+- **In memory**, read in A Line in the Sand *(confirmed)*: a computer
+  player's scheduler is at its +0xdc (0x418fd4), its team at +0xa4.
+  Its bids are a list headed at the scheduler's +0x8c, each bid in its
+  node from +8: its utility at +4, its squad at +8, its goal at +0xc.
+  A squad's ships are a list headed at its +0x10, each entry's unit
+  handle at +0xc. A goal has its kind at +4 (1 an attack on a base, 2
+  an attack, 3 a defence, 5 exploring, 6 resources), its priority at
+  +0xc, the ships and strength it wants at +0x30 and +0x38, those
+  committed at +0x44 and +0x4c, the squads its walk sent counted at
+  +0x68, and its point at +0x74.
 - **Orders** (0x4107e0): no goal names a target. Those further from
   the cell's middle than twice their `rangeScan`, or than once it and
   not already fighting, go there together in formation; nearer, each

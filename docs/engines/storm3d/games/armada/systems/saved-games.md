@@ -1032,14 +1032,23 @@ fields, and there was no saved game of the program's to check one on.
   `min_attack_force` of 4, so that goal is let go and each is sent
   exploring alone, given another goal at almost every walk. Standing by
   the far mouth, they hunt the turrets till those are dead
-  *(confirmed)*. How the program's come to bid for the yard's cell
-  isn't read *(guessed: a goal they're sent to is found done, making
-  them one squad paired with every goal)*. The program's saves, 44.3
+  *(confirmed)*. Read each second in the program's memory, with no
+  saves, its west four are four squads of one, freed by 407 and
+  bidding only for explore goals and the attack on (3400, 5400). By
+  418 its cruiser is lost too. At 421 the freighter's cell is (1400,
+  5800), and its attack, at 2900, takes the three left: short of 4,
+  but tied with the east three's attack on (3400, 5400), the one the
+  walk lets go. At 423 the freighter is out of that cell, the attack is
+  done, and its three make one squad. By 425 that squad has been paired
+  with every goal and goes in formation for (5800, 5000), at 12000
+  *(confirmed)*. Reluva's take the freighter's attack in (1000, 5800),
+  at 1900, the least of the goals started and short, which its walk
+  lets go: the same rules, with the freighter one cell further west
+  when the wave takes it *(confirmed)*. The program's saves, 44.3
   seconds apart, fall at nearly the same point of each freighter's
   round, which lasts about as long. Saved each 8.5 seconds from 279,
   its west freighter docks at 296, 347 and 390 *(confirmed)*. With
-  the friend's hunt alone, three of
-  the other 19 missions' reruns part from the run before: Call to
+  the friend's hunt alone, three of the other 19 missions' reruns part from the run before: Call to
   Power from 570, the player with one ship more at the end; Unholy
   Alliances from 90, still lost by 534, with six player units left
   against three; Once and Again from 30, with the same units at the
