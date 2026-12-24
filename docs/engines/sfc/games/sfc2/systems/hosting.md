@@ -4785,6 +4785,32 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     damage they might have inflicted on the galaxy".
   - Saved by hand after DONE: 21,139 prestige, `Uni_7Gates` named at
     400.
+- **The Gates of Hell** (`Uni_7Gates`, written at 1,000) as the
+  Lyrans, with the Rage and the Pouncer: won *(confirmed)*. Offered on
+  the first move, to (450, 260).
+  - The fleet starts at (-700, 100) and Lu-Ese is 1034 at (700, 100)
+    (radius 150, relation 2). Four Mirak (Frenzy, Prey Horn, Doom
+    Sight, Horn Trophy) and four Romulans (RIS Romii ex Triumphus,
+    Superare, Camulod, Avis), all relation 5, start at the map's
+    middle.
+  - The pilot's hail (`-pilot 19300 -hail '#1034' -reach 19.5
+    -hail-slow 20`), with the scan (I) on at 19,400 and the First
+    Officer's panel opened at 19,450, ran through the middle and lost
+    only 3% of the Rage's health. It was at 19.4 by 25,835, still at
+    speed 9.
+  - Held from 25,840 with A fifteen times, the Rage stopped at 17.3.
+    N at 26,300, BEAM OUT (50, 427) and ENERGIZE (62, 380) at 26,500
+    and 26,540: "The landing party has arrived on the planet". BEAM IN
+    (150, 435) and ENERGIZE at 32,900 and 33,100 brought them back:
+    "the only way to escape this system is to 'embrace peace at all
+    costs'".
+  - At 33,550 Doom Sight was 18.8 away. Targeted, the First Officer's
+    panel offered HAIL (85, 188) and WE SURRENDER (85, 213). WE
+    SURRENDER at 33,800: "We surrender.", "Enemy Captain: Surrender?
+    I...", the warp field pulling the Rage out; "Astounding Victory!"
+    at 7:43, 300 prestige, none lost.
+  - Saved by hand after DONE: 21,439 prestige, `Uni_8Massacre` named
+    at 400.
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
