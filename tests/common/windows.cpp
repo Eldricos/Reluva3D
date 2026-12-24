@@ -2234,6 +2234,16 @@ static void testInput() {
     process.key(0x26, 0x148, true);
     CHECK(call(keyboard, 9, {256, state}) == 0 && cpu.read8(state + 0xc8) == 0x80 && cpu.read8(state + 0x48) == 0);
     process.key(0x26, 0x148, false);
+
+    // The keypad's keys, told apart by their codes from those elsewhere.
+    uint32_t vk = 0;
+    uint32_t scan = 0;
+    CHECK(x86::windowsKey(key::kKpMultiply, vk, scan) && vk == 0x6a && scan == 0x37);
+    CHECK(x86::windowsKey(key::kKpDivide, vk, scan) && vk == 0x6f && scan == 0x135);
+    CHECK(x86::windowsKey(key::kKpPlus, vk, scan) && vk == 0x6b && scan == 0x4e);
+    CHECK(x86::windowsKey(key::kKpMinus, vk, scan) && vk == 0x6d && scan == 0x4a);
+    CHECK(x86::windowsKey(key::kKp0 + 4, vk, scan) && vk == 0x64 && scan == 0x4b);
+    CHECK(!x86::windowsKey(0, vk, scan));
 }
 
 // DirectSound 3D's model (directx/sound3d.h): distance, pan, cone and Doppler.
