@@ -1,0 +1,146 @@
+# Star Wars: Starfighter: plan
+
+## Goal
+
+The English retail release, version 1.0, played from the player's own CD
+or install: the 14 campaign missions and the bonus ones, the movies and
+cut scenes, speech and music, saves, and the keyboard, mouse and joystick.
+The game is for one player on this release's menus; the multiplayer
+scripts left in its files aren't part of the goal.
+
+The copy studied, and what its files hold, is in the
+[README](README.md#the-install-and-the-cd).
+
+### Two ways to play the game
+
+**A. Native.** Rebuild the engine in Reluva: missions and their scripts,
+flight, weapons, the computer pilots, the 3D, the Flash menus.
+
+- For: portable, with a renderer of Reluva's own. The files help: missions,
+  scripts, flight models, AI and materials are all text.
+- Against: the behaviour is in 2.7 MB of code, each part to be matched by
+  reading it and watching the game, and the menus need a Flash 5 player.
+
+**B. Hosted.** Run the retail `Europa.exe` and its DLLs in the x86 emulator
+([docs/common/x86/](../../common/x86/README.md)), as Jedi Knight, Need for
+Speed III and LEGO Island are.
+
+- For: the game exactly, sooner. The Flash menus, the Bink movies and the
+  sound play by its own code.
+- Against: it's tied to this release, and it's the first engine to rely on
+  the emulator's Direct3D 8 and DirectInput 8.
+
+**Recommendation: B**, with readers for the game's files and a data viewer
+beside it. It doesn't close the door on A: the DLLs export thousands of
+functions by their full C++ names, and the renderer is a DLL chosen in the
+registry, so one part at a time could be replaced later.
+
+### The gate
+
+House practice is a hosting trial before choosing. It was done first
+here, in December 2026, with a small host outside the repository, on a
+4-processor machine with no graphics card, window or loudspeaker. In the
+emulator, the retail program:
+
+| Part | What was seen |
+|---|---|
+| Start | Loads its DLLs and packfiles, shows its loading screen, with no CD in the drive |
+| Movies | The LucasArts and Secret Level logos played to their end, 30 frames a second; the opening began, and was skipped |
+| Menus | The title, the save screens, the main menu and the difficulty choice drawn and used by keyboard, 24 to 29 frames a second |
+| Saves | A game named and saved, then found and loaded by a second run |
+| Mission 1 | The briefing, the opening scene and flight with its instruments at about 30 frames a second; the ship, left alone, crashed, and the game showed Mission Failed and offered Retry |
+| Sound | The menus, the opening scene and flight gave a signal; nobody has listened to it |
+| 1024 by 768 | The menus at 23 to 29 frames a second; the same mission's opening scene and flight, right to the eye, at 15 to 18 |
+
+At 640 by 480 flight took about 18 million instructions a second and the
+menus about 90 million, small loads for an emulator that ran 300 million in
+the movies. At 1024 by 768 flight took no more, and was slower: the time
+goes on drawing, not on the program.
+
+What it needed, most of it shared code of use to other games:
+
+- **The C runtime.** The stand-in for `MSVCRT.dll` lacks `__RTDynamicCast`
+  (the one for `MSVCR71.dll` has it), `acos`, `asin`, `frexp`, `puts`,
+  `rewind` and `_chsize`.
+- **Windows calls:** `LocalLock`, `LocalUnlock`, `LocalSize`, `mouse_event`
+  and `GetFileInformationByHandle`; the last was only there to load, and
+  wasn't called. `GetOpenFileNameA` and `GetTabbedTextExtentA` are missing
+  too, and weren't reached.
+- **Load order.** Every DLL of the game's asks for the same address, so the
+  place for `Europa.exe`, which can't move, has to be kept from them.
+- **The registry**, filled as the installer's script does. Without it the
+  engine has no renderer, sound or input to load.
+
+**What the trial didn't show**, and the phases have to:
+
+- **Steering, shooting and winning.** No key was seen to turn the ship, and
+  a joystick wasn't tried.
+- **Any mission but the first**, and the end of one that goes on to the
+  next.
+- **Speech in a mission.** Most of the 3,471 dialogue files weren't in the
+  trial's folder, and the game played its default sound instead.
+- **The OpenGL renderer** stopped on a read of address 0 after about 11
+  seconds. The game's installer chooses Direct3D, so it can wait.
+- **The date of a save**, shown as 12/31/8904.
+- **Drawing on a graphics card.**
+- **Correctness.** No recording of the original was compared.
+
+## Phases
+
+1. **Skeleton, detection and import** (next): the engine from the
+   template, the release recognised, and *Import Game...* from the CD or
+   its image. It needs InstallShield 6's cabinets read; a reader is on the
+   `engine/tpw-start` branch, not yet in `main`, and is better merged from
+   there than written twice. The template refuses a docs folder that
+   exists, so these pages are set aside while it runs.
+   *Done when* an install made from the image has the same files as the
+   retail one, and is recognised.
+2. **The emulator's gaps:** the calls above, each its own commit with a
+   unit test, and the other hosted games' tests still passing. The registry
+   comes from the engine, with the player's settings in it.
+   *Done when* a `host` command in `reluva-tool` repeats the trial from the
+   repository's code alone.
+3. **The first playable game:** Reluva's window and sound, keyboard,
+   mouse and joystick, the save folder, clean leaving, and the save's date.
+   *Done when* a person has flown mission 1 to its end, heard its music,
+   effects and speech, saved, quit, and gone on into mission 2.
+4. **Files and the data viewer:** packfiles, pictures, text and sounds,
+   models and their animations, scenes and missions, movies; each with its
+   page in `formats/`, read on every retail file. It needs nothing from
+   phases 2 and 3, so it can go side by side with them.
+   *Done when* the game-files test reads every file of every kind.
+5. **Drawing at speed:** the emulator's GPU drawing
+   ([directx.md](../../common/x86/directx.md)) tried with Direct3D 8, which
+   no engine has used it with. The menus make pixel shaders, which are
+   drawn on the processor today.
+   *Done when* 1024 by 768 keeps to 30 frames a second in the menus and in
+   three missions, and matches the processor's drawing.
+6. **The launcher's checklist**
+   ([docs/launcher-integration.md](../../launcher-integration.md#checklist)):
+   metadata, icon, controls, saves, options, documents, pause, files
+   verified; and the game-files test's runs of the program.
+   *Done when* each item is done or explained.
+7. **Enhanced graphics:** larger pictures, smoothing, then widescreen, with
+   the instruments and the Flash menus kept in shape. Whether the game's
+   timing allows more than 30 frames a second is looked at here, not
+   promised.
+   *Done when* each option has been flown in three missions.
+8. **A full playthrough** by a person, the 14 missions and the bonus ones,
+   against the original or a recording of it.
+   *Done when* what differs is fixed or on
+   [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md).
+
+The largest risks are drawing speed above 640 by 480 on machines whose
+graphics card can't be used, faults in Direct3D 8 that only later missions
+show, and controls, which the trial hardly touched.
+
+## Decisions
+
+| Date | Decision | Why |
+|---|---|---|
+| December 2026 | Way B, hosting `Europa.exe`; readers and a viewer beside it | The trial flew a mission with a handful of small additions to shared code, where A's cost is the whole engine ([The gate](#the-gate)) |
+| December 2026 | Engine id `starfighter`, the layout for a single game | No other Windows game on this engine is known |
+| December 2026 | Direct3D first, the OpenGL renderer left | The installer's choice, and it works |
+| December 2026 | Published write-ups of the formats are used for facts only, each checked on the game's files | Allowed by CONTRIBUTING.md, and done so for Jedi Knight |
+| December 2026 | Other tools' code, and the code of mods that patch the program, isn't read or copied | Reluva's code has to be its own, and that is hardest to show after reading another's |
+| December 2026 | Only the English 1.0 is supported at first | It's the only one seen. Hosting reaches into the program at fixed addresses, so another version is work of its own |
