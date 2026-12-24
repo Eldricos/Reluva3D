@@ -25,6 +25,21 @@ private:
     Picture _picture;
 };
 
+/** Uncompressed frames of 16 or 32 bits whose format says where each colour's bits are (kBitFields). */
+class MaskedVideoDecoder : public FrameDecoder {
+public:
+    /** For a format of 16 or 32 bits, with its masks. */
+    explicit MaskedVideoDecoder(const FrameFormat &format)
+        : _format(format), _picture(format.width, format.height, false) {}
+
+    bool decode(const uint8_t *data, uint32_t size) override;
+    const Surface &surface() const override { return _picture.surface(); }
+
+private:
+    FrameFormat _format;
+    Picture _picture;
+};
+
 /** QuickTime's uncompressed frames ("raw "): top row first, big-endian (docs/common/video/mov.md). */
 class QuickTimeRawDecoder : public FrameDecoder {
 public:

@@ -14,6 +14,7 @@ void ComHost::define(ComInterface &iface) {
     if (iface.vtable)
         return;
     Cpu &c = _process.cpu();
+    _process.comInterfaces.emplace_back(iface.name, iface.iid);
     iface.vtable = _process.memory().alloc(uint32_t(iface.methods.size() * 4));
     for (size_t i = 0; i < iface.methods.size(); ++i) {
         const int index = int(i);
@@ -37,6 +38,11 @@ uint32_t ComHost::pointer(const std::shared_ptr<ComObject> &object, const ComInt
     _pointers[p] = {object, &iface};
     mine.push_back({&iface, p});
     return p;
+}
+
+uint32_t ComHost::hand(const std::shared_ptr<ComObject> &object, const ComInterface &iface) {
+    object->refs = _byObject.count(object.get()) ? object->refs + 1 : 1;
+    return pointer(object, iface);
 }
 
 ComObject *ComHost::object(uint32_t pointer) const {
@@ -67,7 +73,7 @@ uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {
         c.abort(iface.name + "::" + iface.methods[size_t(index)].name + " called on something that isn't one");
         return kEFail;
     }
-    const std::shared_ptr<ComObject> object = it->second.object; // alive until this returns
+    std::shared_ptr<ComObject> object = it->second.object; // alive until this returns
     switch (index) {
     case 0: { // QueryInterface(iid, out)
         const uint32_t out = c.arg(2);
@@ -93,6 +99,9 @@ uint32_t ComHost::dispatch(const ComInterface &iface, int index, Cpu &c) {
     case 2:                    // Release
         if (object->refs > 0 && --object->refs == 0) {
             release(object.get());
+            object.reset();
+            if (released)
+                released();
             return 0;
         }
         return object->refs;

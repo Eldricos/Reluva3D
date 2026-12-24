@@ -4,20 +4,21 @@
 // The MCI devices that play files: waveaudio, sequencer and avivideo. Each
 // is at a place in its file by the process's clock; the mixer plays along.
 
+#include "audio/decode.h"
 #include "audio/fm_synth.h"
+#include "audio/midi.h"
 #include "audio/midi_file.h"
 #include "audio/mixer.h"
-#include "audio/wav.h"
-#include "common/bytes.h"
 #include "common/stream.h"
 #include "common/types.h"
+#include "emulation/x86/avi_movie.h"
 #include "emulation/x86/mci_device.h"
 #include "emulation/x86/win32.h"
 #include "graphics/draw.h"
-#include "video/avi.h"
 
 #include <algorithm>
 #include <cmath>
+#include <functional>
 #include <utility>
 
 namespace reluva::x86::mci {
@@ -25,12 +26,14 @@ namespace reluva::x86::mci {
 namespace {
 
 constexpr uint32_t kPortMapper = 0xffff; // MIDI_MAPPER
-constexpr uint32_t kDivisionPpqn = 1216; // MCI_SEQ_DIV_PPQN
+constexpr double kEdge = 1e-6;           // for a whole number of units that came out just short
 
 class MediaDevice : public Device {
 public:
-    MediaDevice(Host &host, audio::Mixer *mixer, std::string file)
-        : _host(host), _mixer(mixer), _file(std::move(file)) {}
+    // `line` is the one of the program's volumes it's heard by.
+    MediaDevice(Host &host, const Sound &sound, SoundLines::Line line, std::string file)
+        : _host(host), _mixer(line == SoundLines::kMidi && sound.midiMixer ? sound.midiMixer : sound.mixer),
+          _lines(sound.lines), _line(line), _file(std::move(file)) {}
     MediaDevice(const MediaDevice &) = delete;
     MediaDevice &operator=(const MediaDevice &) = delete;
 
@@ -39,12 +42,23 @@ public:
         return _playing ? kPlaying : _paused ? kPaused : kStopped;
     }
     uint32_t command(uint32_t message, uint32_t flags, uint32_t parameters) override;
+    double end() const override { return _to; }
+    void volumeChanged() override {
+        if (_sound == audio::kNoSound)
+            return;
+        if (_lines)
+            _lines->apply(*_mixer, _sound, _line, share());
+        else
+            _mixer->setVolume(_sound, int(share() * audio::kMaxVolume));
+    }
 
 protected:
     // The file's length in milliseconds.
     virtual double length() const = 0;
     // Starts and stops the sound of a part of the file.
     virtual void begin(double from, double to) = 0;
+    // Its own volume, 0 to 1.
+    virtual double share() const { return 1; }
     void silence() {
         if (_sound != audio::kNoSound)
             _mixer->stop(_sound);
@@ -52,8 +66,8 @@ protected:
     }
     // Time formats besides milliseconds and hours, minutes and seconds.
     virtual bool ownFormat(uint32_t format) const = 0;
-    virtual double toOwn(double ms) const = 0;
-    virtual double fromOwn(double value) const = 0;
+    virtual uint32_t toOwn(double ms) const = 0;
+    virtual double fromOwn(uint32_t value) const = 0;
     // The kind's own items, sets and commands; an error, or 0.
     virtual uint32_t status(uint32_t item, uint32_t &result) = 0;
     virtual uint32_t set(uint32_t, uint32_t) { return 0; }
@@ -84,8 +98,10 @@ protected:
         _paused = false;
         _started = _host.milliseconds();
         _playing = true;
-        if (_mixer && !_quiet)
+        if (_mixer && !_quiet) {
             begin(_from, _to);
+            volumeChanged();
+        }
     }
     void halt(double at) {
         silence();
@@ -124,7 +140,7 @@ private:
         case kMsf:
             return whole / 60000 | (whole / 1000 % 60) << 8 | (whole % 1000 * 75 / 1000) << 16;
         default:
-            return uint32_t(toOwn(ms) + 1e-6);
+            return toOwn(ms);
         }
     }
     double fromFormat(uint32_t v) const {
@@ -140,6 +156,8 @@ private:
         }
     }
 
+    std::shared_ptr<SoundLines> _lines; // none: all of it is heard
+    SoundLines::Line _line;
     std::string _file;
     double _speed = 1;
     bool _playing = false;
@@ -160,7 +178,12 @@ uint32_t MediaDevice::command(uint32_t message, uint32_t flags, uint32_t paramet
     const auto within = [&](double ms) { return ms >= 0 && toFormat(ms) <= toFormat(length()); };
     switch (message) {
     case kPlay: { // MCI_PLAY_PARMS: callback, from, to
-        const double from = flags & kFrom ? fromFormat(field(4)) : position();
+        if (flags & (kFrom | kTo) && !_host.valid(parameters, 12))
+            return kErrNullParameters;
+        double from = flags & kFrom ? fromFormat(field(4)) : position();
+        // A movie that has ended starts again; a sound has nothing left.
+        if (!(flags & kFrom) && type() == kDigitalVideo && from >= length())
+            from = 0;
         const double to = flags & kTo ? fromFormat(field(8)) : length();
         if (!within(from) || !within(to) || from > to)
             return kErrRange;
@@ -286,8 +309,8 @@ std::shared_ptr<audio::Sound> partOf(const audio::Sound &sound, double from, dou
 
 class WaveAudio : public MediaDevice {
 public:
-    WaveAudio(Host &host, audio::Mixer *mixer, std::string file, audio::Sound sound)
-        : MediaDevice(host, mixer, std::move(file)), _wave(std::move(sound)) {}
+    WaveAudio(Host &host, const Sound &sound, std::string file, audio::Sound wave)
+        : MediaDevice(host, sound, SoundLines::kWave, std::move(file)), _wave(std::move(wave)) {}
     ~WaveAudio() override { silence(); }
     uint32_t type() const override { return kWaveAudio; }
 
@@ -299,8 +322,8 @@ protected:
             _sound = _mixer->play(std::move(part), audio::SoundType::kEffects);
     }
     bool ownFormat(uint32_t format) const override { return format == kBytes || format == kSamples; }
-    double toOwn(double ms) const override { return ms * _wave.rate / 1000 * unit(); }
-    double fromOwn(double value) const override { return value / unit() * 1000 / _wave.rate; }
+    uint32_t toOwn(double ms) const override { return uint32_t(ms * _wave.rate / 1000 + kEdge) * uint32_t(unit()); }
+    double fromOwn(uint32_t value) const override { return double(value) / unit() * 1000 / _wave.rate; }
     uint32_t status(uint32_t item, uint32_t &result) override {
         switch (item) {
         case kWaveFormatTag:
@@ -335,32 +358,86 @@ private:
     audio::Sound _wave;
 };
 
+// What a sequencer plays: its times, and playing a part of it at a speed.
+struct Music {
+    int ticksPerQuarter = 0; // 0: it's timed by the clock, by `msPerTick`
+    double msPerTick = 0;
+    double lengthMs = 0;
+    std::function<double(double tick)> msAt;
+    std::function<double(double ms)> tickAt;
+    std::function<std::shared_ptr<audio::OutputStream>(double from, double to, double speed)> play;
+};
+
+uint32_t readMusic(const std::vector<uint8_t> &bytes, const Sound &sound, Music &out) {
+    if (sound.instruments) {
+        auto song = std::make_shared<audio::MidiSequence>();
+        if (audio::readMidiFile(bytes, *song))
+            return kErrInvalidFile;
+        if (audio::hasTwoParts(*song))
+            audio::keepExtendedPart(*song);
+        out.ticksPerQuarter = song->ticksPerQuarter;
+        out.msPerTick = song->msPerTick;
+        out.lengthMs = song->lengthMs;
+        out.msAt = [song](double tick) { return song->msAt(tick); };
+        out.tickAt = [song](double ms) { return song->tickAt(ms); };
+        out.play = [song, instruments = sound.instruments](double from, double to, double speed) {
+            return std::make_shared<audio::MidiSong>(song, instruments, from, to, speed);
+        };
+        return 0;
+    }
+    auto file = std::make_shared<audio::MidiFile>();
+    if (audio::readMidi(bytes, *file))
+        return kErrInvalidFile;
+    if (audio::hasTwoParts(*file))
+        audio::keepPart(*file, audio::MidiPart::kExtended);
+    out.ticksPerQuarter = file->ticksPerQuarter;
+    out.msPerTick = file->tempos.front().secondsPerTick * 1000;
+    out.lengthMs = file->seconds * 1000;
+    out.msAt = [file](double tick) { return file->secondsAt(tick) * 1000; };
+    out.tickAt = [file](double ms) { return file->tickAt(ms / 1000); };
+    audio::MidiPlayer::MakeSynth makeSynth = sound.makeSynth;
+    if (!makeSynth)
+        makeSynth = [](int rate) { return std::make_unique<audio::FMSynth>(rate); };
+    out.play = [file, makeSynth = std::move(makeSynth)](double from, double, double speed) {
+        auto player = std::make_shared<audio::MidiPlayer>(file, makeSynth);
+        player->setSpeed(speed);
+        if (from > 0)
+            player->seek(from / 1000);
+        return player;
+    };
+    return 0;
+}
+
 class Sequencer : public MediaDevice {
 public:
-    Sequencer(Host &host, const Sound &sound, std::string file, audio::MidiFile music)
-        : MediaDevice(host, sound.mixer, std::move(file)),
-          _music(std::make_shared<const audio::MidiFile>(std::move(music))), _makeSynth(sound.makeSynth) {
-        if (!_makeSynth)
-            _makeSynth = [](int rate) { return std::make_unique<audio::FMSynth>(rate); };
-        if (_music->ticksPerQuarter)
-            _format = kSongPointer;
+    Sequencer(Host &host, const Sound &sound, std::string file, Music music)
+        : MediaDevice(host, sound, SoundLines::kMidi, std::move(file)), _music(std::move(music)),
+          _ownFormat(formatOf(_music)) {
+        _format = _ownFormat;
     }
     ~Sequencer() override { silence(); }
     uint32_t type() const override { return kSequencer; }
 
 protected:
-    double length() const override { return _music->seconds * 1000; }
-    void begin(double from, double) override {
-        auto player = std::make_shared<audio::MidiPlayer>(_music, _makeSynth);
-        player->setSpeed(speed());
-        if (from > 0)
-            player->seek(from / 1000);
-        _sound = _mixer->playOutput(std::move(player), audio::SoundType::kMusic);
+    double length() const override { return _music.lengthMs; }
+    void begin(double from, double to) override {
+        _sound = _mixer->playOutput(_music.play(from, to, speed()), audio::SoundType::kMusic);
     }
-    bool ownFormat(uint32_t format) const override { return format == kSongPointer && _music->ticksPerQuarter; }
-    double toOwn(double ms) const override { return _music->tickAt(ms / 1000) * 4 / _music->ticksPerQuarter; }
-    double fromOwn(double value) const override {
-        return _music->secondsAt(value * _music->ticksPerQuarter / 4) * 1000;
+    bool ownFormat(uint32_t format) const override {
+        return isSmpte(format) || (format == kSongPointer && _music.ticksPerQuarter);
+    }
+    uint32_t toOwn(double ms) const override {
+        if (_format == kSongPointer)
+            return uint32_t(_music.tickAt(ms) * 4 / _music.ticksPerQuarter + kEdge);
+        const auto seconds = uint32_t(ms / 1000 + kEdge);
+        const auto frames = uint32_t((ms / 1000 - seconds) * framesPerSecond(_format) + kEdge);
+        return (seconds / 3600 & 0xff) | (seconds / 60 % 60) << 8 | (seconds % 60) << 16 | frames << 24;
+    }
+    double fromOwn(uint32_t value) const override {
+        if (_format == kSongPointer)
+            return _music.msAt(double(value) * _music.ticksPerQuarter / 4);
+        return ((value & 0xff) * 3600 + (value >> 8 & 0xff) * 60 + (value >> 16 & 0xff)) * 1000.0 +
+               (value >> 24) * 1000.0 / framesPerSecond(_format);
     }
     uint32_t status(uint32_t item, uint32_t &result) override {
         switch (item) {
@@ -371,44 +448,58 @@ protected:
             result = kPortMapper;
             return 0;
         case kSequencerDivision:
-            result = kDivisionPpqn;
+            result = kDivisionPpqn + (_ownFormat == kSmpte24       ? 1
+                                      : _ownFormat == kSmpte25     ? 2
+                                      : _ownFormat == kSmpte30Drop ? 3
+                                      : _ownFormat == kSmpte30     ? 4
+                                                                   : 0);
             return 0;
         default:
             return kErrUnsupported;
         }
     }
-    // Beats a minute from here on, the changes the music makes keeping their proportions.
+    // Beats (for SMPTE, frames) from here on, the changes the music makes keeping their proportions.
     uint32_t set(uint32_t flags, uint32_t parameters) override {
         if (!(flags & kSetTempo))
             return 0;
-        const uint32_t beats = _host.valid(parameters, 16) ? _host.read32(parameters + 12) : 0;
-        if (!beats || beats > 1000)
+        const uint32_t wanted = _host.valid(parameters, 16) ? _host.read32(parameters + 12) : 0;
+        if (!wanted || wanted > 1000)
             return kErrRange;
-        setSpeed(beats / tempo());
+        setSpeed(wanted / tempo());
         return 0;
     }
     const char *product() const override { return "MIDI Sequencer"; }
 
 private:
-    // As written, where it is now.
+    static bool isSmpte(uint32_t format) { return format >= kSmpte24 && format <= kSmpte30Drop; }
+    static int framesPerSecond(uint32_t format) { return format == kSmpte24 ? 24 : format == kSmpte25 ? 25 : 30; }
+    // The time format a file sets by how it's timed: sixteenth notes, or its frames.
+    static uint32_t formatOf(const Music &music) {
+        if (music.ticksPerQuarter)
+            return kSongPointer;
+        const double perSecond = 1000 / std::max(music.msPerTick, 1e-3);
+        return std::fmod(perSecond, 25) < 0.01     ? kSmpte25
+               : std::fmod(perSecond, 24) < 0.01   ? kSmpte24
+               : std::fmod(perSecond, 29.97) < 0.1 ? kSmpte30Drop
+                                                   : kSmpte30;
+    }
+    // As written, where it is now: beats a minute, or ticks a second for SMPTE.
     double tempo() {
-        const double tick = _music->tickAt(position() / 1000);
-        double perTick = _music->tempos.front().secondsPerTick;
-        for (const audio::MidiFile::Tempo &t : _music->tempos)
-            if (t.tick <= tick)
-                perTick = t.secondsPerTick;
-        return _music->ticksPerQuarter && perTick > 0 ? 60 / (perTick * _music->ticksPerQuarter) : 120;
+        if (!_music.ticksPerQuarter)
+            return 1000 / std::max(_music.msPerTick, 1e-3);
+        const double tick = std::floor(_music.tickAt(position()) + kEdge);
+        const double beat = (_music.msAt(tick + 1) - _music.msAt(tick)) * _music.ticksPerQuarter;
+        return 60000 / std::max(beat, 1e-3);
     }
 
-    std::shared_ptr<const audio::MidiFile> _music;
-    audio::MidiPlayer::MakeSynth _makeSynth;
+    Music _music;
+    uint32_t _ownFormat; // the file's own
 };
 
 class AviVideo : public MediaDevice {
 public:
-    AviVideo(Host &host, Win32Process &process, audio::Mixer *mixer, std::string file, std::vector<uint8_t> bytes)
-        : MediaDevice(host, mixer, std::move(file)), _process(process),
-          _bytes(std::make_shared<const std::vector<uint8_t>>(std::move(bytes))) {
+    AviVideo(Host &host, Win32Process &process, const Sound &sound, std::string file)
+        : MediaDevice(host, sound, SoundLines::kWave, std::move(file)), _process(process) {
         _format = kFrames;
     }
     ~AviVideo() override {
@@ -417,26 +508,31 @@ public:
             callUser("DestroyWindow", {_ownWindow});
     }
     // Reads the movie, and makes its window.
-    uint32_t load(const OpenRequest &request);
+    uint32_t load(const OpenRequest &request, std::vector<uint8_t> bytes);
 
     uint32_t type() const override { return kDigitalVideo; }
-    bool pictureDue() override { return _shown && frame() != _decoder->currentFrame(); }
+    bool pictureDue() override { return _shown && frame() != _movie.shown(); }
     void showPicture() override { show(false); }
+    void uncovered(uint32_t window) override {
+        if (window == _ownWindow)
+            show(true);
+    }
 
 protected:
-    double length() const override { return _decoder->frameCount() * frameMs(); }
+    double length() const override { return _movie.frames() * frameMs(); }
     void begin(double from, double to) override {
-        if (_soundtrack.samples.empty())
+        if (!_movie.sound())
             return;
-        auto part = partOf(_soundtrack, from, to);
+        auto part = partOf(*_movie.sound(), from, to);
         if (part->samples.empty())
             return;
-        _sound = _mixer->play(std::move(part), audio::SoundType::kEffects, _volume * audio::kMaxVolume / 1000);
+        _sound = _mixer->play(std::move(part), audio::SoundType::kEffects);
         _mixer->setRate(_sound, speed());
     }
+    double share() const override { return _volume / 1000.0; }
     bool ownFormat(uint32_t format) const override { return format == kFrames; }
-    double toOwn(double ms) const override { return ms / frameMs(); }
-    double fromOwn(double value) const override { return value * frameMs(); }
+    uint32_t toOwn(double ms) const override { return uint32_t(ms / frameMs() + kEdge); }
+    double fromOwn(uint32_t value) const override { return value * frameMs(); }
     uint32_t status(uint32_t item, uint32_t &result) override;
     uint32_t set(uint32_t flags, uint32_t parameters) override;
     uint32_t other(uint32_t message, uint32_t flags, uint32_t parameters) override;
@@ -452,13 +548,9 @@ protected:
     }
 
 private:
-    double frameMs() const { return std::max(1u, _decoder->frameMicros()) / 1000.0; }
+    double frameMs() const { return std::max(_movie.frameMs(), 0.001); }
     // The frame to see now; the last one at the end.
-    int frame() { return std::clamp(int(position() / frameMs() + 1e-6), 0, _decoder->frameCount() - 1); }
-    bool readMovie() {
-        _decoder = std::make_unique<avi::Decoder>();
-        return _decoder->load(std::make_unique<MemoryReadStream>(_bytes, 0, uint32_t(_bytes->size())));
-    }
+    int frame() { return std::clamp(int(position() / frameMs() + kEdge), 0, _movie.frames() - 1); }
     uint32_t callUser(const char *name, const std::vector<uint32_t> &arguments) {
         uint32_t result = 0;
         if (Error e = _process.cpu().call(_process.standIn("USER32.dll", name), arguments, result))
@@ -467,12 +559,10 @@ private:
     }
     // Decodes to the frame to see, and draws it if it's another one, or `always`.
     void show(bool always);
-    Rect whole() const { return {0, 0, _decoder->width(), _decoder->height()}; }
+    Rect whole() const { return {0, 0, _movie.width(), _movie.height()}; }
 
     Win32Process &_process;
-    std::shared_ptr<const std::vector<uint8_t>> _bytes;
-    std::unique_ptr<avi::Decoder> _decoder;
-    audio::Sound _soundtrack;
+    AviMovie _movie;
     int _volume = 1000;
     uint32_t _ownWindow = 0;
     uint32_t _window = 0; // where it's shown: its own, or the program's
@@ -481,63 +571,43 @@ private:
     std::optional<Rect> _destination;
 };
 
-uint32_t AviVideo::load(const OpenRequest &request) {
-    if (!readMovie() || !_decoder->canDecode() || _decoder->frameCount() == 0)
+uint32_t AviVideo::load(const OpenRequest &request, std::vector<uint8_t> bytes) {
+    if (!_movie.open(std::move(bytes)))
         return kErrInvalidFile;
-    if (_decoder->hasAudio() && _decoder->audioRate() > 0 && _decoder->audioChannels() > 0) {
-        _soundtrack.rate = _decoder->audioRate();
-        _soundtrack.channels = _decoder->audioChannels();
-        _soundtrack.format = audio::kWavePCM;
-        _soundtrack.sourceBits = _decoder->audioBits();
-        const std::vector<uint8_t> &bytes = _decoder->audio();
-        if (_decoder->audioBits() == 16)
-            for (size_t i = 0; i + 1 < bytes.size(); i += 2)
-                _soundtrack.samples.push_back(int16_t(readLE16(bytes.data() + i)));
-        else
-            for (const uint8_t v : bytes)
-                _soundtrack.samples.push_back(int16_t((int(v) - 128) * 256));
-    }
     constexpr uint32_t kPopup = 0x80000000;
     constexpr const char *kClass = "ReluvaVideo";
-    _process.registerWindowClass(kClass, _process.standIn("USER32.dll", "DefWindowProcA"));
+    _process.registerWindowClass(kClass, _process.standIn("WINMM.dll", kMovieWindowProc));
     const uint32_t name = _process.memory().alloc(260);
     if (!name)
         return kErrMemory;
     _host.writeString(name, kClass, 32);
     _host.writeString(name + 32, request.file, 228);
-    _ownWindow = callUser("CreateWindowExA",
-                          {0, name, name + 32, request.style.value_or(kPopup), 0, 0, uint32_t(_decoder->width()),
-                           uint32_t(_decoder->height()), request.parent, 0, 0, 0});
+    _ownWindow =
+        callUser("CreateWindowExA", {0, name, name + 32, request.style.value_or(kPopup), 0, 0, uint32_t(_movie.width()),
+                                     uint32_t(_movie.height()), request.parent, 0, 0, 0});
     _process.memory().free(name);
     if (!_ownWindow)
         return kErrNoWindow;
     // A frame round it takes from the picture's room.
     if (const auto client = _process.clientArea(_ownWindow))
         if (const Win32Process::Window *w = _process.window(_ownWindow))
-            _process.moveWindow(_ownWindow, w->x, w->y, w->width + _decoder->width() - (*client)[2],
-                                w->height + _decoder->height() - (*client)[3]);
+            _process.moveWindow(_ownWindow, w->x, w->y, w->width + _movie.width() - (*client)[2],
+                                w->height + _movie.height() - (*client)[3]);
     _window = _ownWindow;
     return 0;
 }
 
 void AviVideo::show(bool always) {
-    const int wanted = frame();
-    if (wanted < _decoder->currentFrame())
-        readMovie();
-    bool changed = false;
-    while (_decoder->currentFrame() < wanted && _decoder->decodeNextFrame())
-        changed = true;
-    if (_decoder->currentFrame() < wanted) {
-        // One that can't be read ends the movie.
-        halt(length());
-        _shown = false;
-    }
-    const Surface &s = _decoder->surface();
+    const bool changed = _movie.show(frame());
+    const Surface &s = _movie.picture();
     if ((!changed && !always) || !_shown || s.w <= 0 || s.h <= 0 || !_process.window(_window))
         return;
     constexpr int kMost = 4096;
     const Rect from = _source.value_or(whole());
-    const Rect to = _destination.value_or(Rect(0, 0, from.width(), from.height()));
+    Rect to = _destination.value_or(Rect(0, 0, from.width(), from.height()));
+    // Its own window's picture is as large as the window has been made.
+    if (const auto client = _window == _ownWindow && !_destination ? _process.clientArea(_window) : std::nullopt)
+        to = Rect(0, 0, (*client)[2], (*client)[3]);
     if (from.isEmpty() || to.isEmpty() || to.width() > kMost || to.height() > kMost)
         return;
     std::vector<uint32_t> pixels(size_t(to.width()) * size_t(to.height()));
@@ -566,7 +636,7 @@ uint32_t AviVideo::status(uint32_t item, uint32_t &result) {
         result = uint32_t(std::lround(1e6 / frameMs()));
         return 0;
     case kVideoAudio:
-        result = _soundtrack.samples.empty() ? 0 : 1;
+        result = _movie.sound() ? 1 : 0;
         return 0;
     case kVideoVolume:
         result = uint32_t(_volume);
@@ -650,7 +720,7 @@ uint32_t AviVideo::other(uint32_t message, uint32_t flags, uint32_t parameters) 
     case kStep: { // MCI_DGV_STEP_PARMS: callback, frames
         const int by = flags & kStepFrames ? int(std::min(field(4), 0xffffffu)) : 1;
         const int to = frame() + (flags & kStepReverse ? -by : by);
-        if (to < 0 || to >= _decoder->frameCount())
+        if (to < 0 || to >= _movie.frames())
             return kErrRange;
         command(kStop, 0, 0);
         halt(to * frameMs());
@@ -669,8 +739,7 @@ uint32_t AviVideo::other(uint32_t message, uint32_t flags, uint32_t parameters) 
         if (field(8) > 1000)
             return kErrRange;
         _volume = int(field(8));
-        if (_sound != audio::kNoSound)
-            _mixer->setVolume(_sound, _volume * audio::kMaxVolume / 1000);
+        volumeChanged();
         return 0;
     }
     default:
@@ -680,10 +749,10 @@ uint32_t AviVideo::other(uint32_t message, uint32_t flags, uint32_t parameters) 
 
 } // namespace
 
-uint32_t openMovie(Host &host, Win32Process &process, audio::Mixer *mixer, const OpenRequest &request,
+uint32_t openMovie(Host &host, Win32Process &process, const Sound &sound, const OpenRequest &request,
                    std::vector<uint8_t> bytes, std::shared_ptr<Device> &out) {
-    auto movie = std::make_shared<AviVideo>(host, process, mixer, request.file, std::move(bytes));
-    if (const uint32_t error = movie->load(request))
+    auto movie = std::make_shared<AviVideo>(host, process, sound, request.file);
+    if (const uint32_t error = movie->load(request, std::move(bytes)))
         return error;
     out = std::move(movie);
     return 0;
@@ -696,17 +765,15 @@ uint32_t openMedia(Host &host, const Sound &sound, uint32_t type, const OpenRequ
         return kErrFileNotFound;
     if (type == kWaveAudio) {
         audio::Sound wave;
-        if (audio::decodeWav(bytes, wave) || wave.rate <= 0 || wave.channels <= 0)
+        if (audio::decodeSound(bytes, wave) || wave.rate <= 0 || !wave.frames())
             return kErrInvalidFile;
-        out = std::make_shared<WaveAudio>(host, sound.mixer, request.file, std::move(wave));
+        out = std::make_shared<WaveAudio>(host, sound, request.file, std::move(wave));
         return 0;
     }
     if (type == kSequencer) {
-        audio::MidiFile music;
-        if (audio::readMidi(bytes, music))
-            return kErrInvalidFile;
-        if (audio::hasTwoParts(music))
-            audio::keepPart(music, audio::MidiPart::kExtended);
+        Music music;
+        if (const uint32_t error = readMusic(bytes, sound, music))
+            return error;
         out = std::make_shared<Sequencer>(host, sound, request.file, std::move(music));
         return 0;
     }

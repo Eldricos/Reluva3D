@@ -53,7 +53,7 @@ const char *const kIidLobby3 = "{2db72490-652c-11d1-a7a8-0000f803abfc}";
 const char *const kIidLobby3A = "{2db72491-652c-11d1-a7a8-0000f803abfc}";
 
 // IDirectPlay's methods, which DirectPlayCreate gives: a program asks it for
-// a later interface, and nothing here calls the rest.
+// a later interface, and the rest answer DPERR_UNSUPPORTED.
 const std::vector<ComInterface::Method> kDirectPlay1 = {
     {"QueryInterface", 2},
     {"AddRef", 0},
@@ -2485,7 +2485,7 @@ std::optional<uint32_t> Play::invoke(const ComInterface &iface, int index, Cpu &
     const std::string_view m = iface.methods[size_t(index)].name;
     const bool w = wide(iface);
     if (&iface == &s->directPlay1)
-        return std::nullopt;
+        return kUnsupported;
     if (m == "EnumConnections")
         return enumConnections(c, w);
     if (m == "InitializeConnection")

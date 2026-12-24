@@ -7,15 +7,19 @@
 add_library(nuked_opl3 STATIC ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3/opl3.c)
 target_include_directories(nuked_opl3 SYSTEM INTERFACE ${PROJECT_SOURCE_DIR}/third_party/nuked_opl3)
 add_library(reluva_audio STATIC
+    adpcm.cpp
     aiff.cpp
     compressed.cpp
     decode.cpp
     directmusic.cpp
     dls.cpp
     ea_audio.cpp
+    environment.cpp
     fm_instruments.cpp
     fm_synth.cpp
+    general_midi.cpp
     ima4.cpp
+    midi.cpp
     midi_file.cpp
     midi_player.cpp
     midi_synth.cpp

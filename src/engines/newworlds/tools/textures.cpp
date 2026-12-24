@@ -5,23 +5,55 @@
 
 #include "devtools/tool.h"
 
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/geo.h"
-#include "engines/newworlds/ground_textures.h"
-#include "engines/newworlds/model_textures.h"
-#include "engines/newworlds/texture.h"
+#include "audio/decode.h"
+#include "audio/wav.h"
+#include "common/system.h"
+#include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/formats/exe_image.h"
+#include "engines/newworlds/formats/exe_tables.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/render/ground_textures.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/savestate.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/x86_calls.h"
+#include "graphics/font.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace {
 
 using namespace reluva::tool;
+using reluva::newworlds::bytes::asFloat;
 
 // 8-bit paletted BMP, rows top-down. swapRB picks which palette byte is red.
 bool writeBmp(const std::string &path, int w, int h, const uint8_t *palette, int paletteCount, const uint8_t *pixels,
@@ -76,14 +108,14 @@ bool writeBmp(const std::string &path, int w, int h, const uint8_t *palette, int
         out.insert(out.end(), pixels + size_t(y) * size_t(w), pixels + size_t(y + 1) * size_t(w));
         out.resize(out.size() + size_t(stride - w), 0);
     }
-    std::ofstream f(path, std::ios::binary);
+    std::ofstream f(reluva::newworlds::fs::fromUtf8(path), std::ios::binary);
     f.write(reinterpret_cast<const char *>(out.data()), std::streamsize(out.size()));
     return bool(f);
 }
 
 int cmdLbpInfo(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds lbp-info <file> [output prefix]\n");
+        std::fprintf(stderr, "usage: reluva-tool lbp-info <file> [output prefix]\n");
         return 2;
     }
     Bytes d;
@@ -159,7 +191,7 @@ int cmdLbpInfo(int argc, char **argv) {
 // what their header holds, to find the layouts the decoder doesn't handle.
 int cmdTexSurvey(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds tex-survey <file.cat>...\n");
+        std::fprintf(stderr, "usage: reluva-tool tex-survey <file.cat>...\n");
         return 2;
     }
     struct Group {
@@ -174,7 +206,7 @@ int cmdTexSurvey(int argc, char **argv) {
     std::vector<uint8_t> data;
     for (int a = 2; a < argc; ++a) {
         reluva::newworlds::CatArchive cat;
-        if (reluva::Error err = cat.open(argv[a])) {
+        if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[a]))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -252,7 +284,7 @@ int cmdTexSurvey(int argc, char **argv) {
 // pixels, which in sprites and interface images are nearly always background.
 int cmdTexKeys(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds tex-keys <file.cat>...\n");
+        std::fprintf(stderr, "usage: reluva-tool tex-keys <file.cat>...\n");
         return 2;
     }
     unsigned total = 0;
@@ -263,7 +295,7 @@ int cmdTexKeys(int argc, char **argv) {
                 "corner colour");
     for (int a = 2; a < argc; ++a) {
         reluva::newworlds::CatArchive cat;
-        if (reluva::Error err = cat.open(argv[a])) {
+        if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[a]))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -313,12 +345,12 @@ int cmdTexKeys(int argc, char **argv) {
 
 int cmdGroundTextures(int argc, char **argv) {
     if (argc != 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds ground-textures <planet.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool ground-textures <planet.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
     nw::CatArchive cat;
-    if (reluva::Error err = cat.open(argv[2])) {
+    if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[2]))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
@@ -368,8 +400,7 @@ const Commands
                   {"tex-survey", "<file.cat>...", "group every texture by header layout", cmdTexSurvey},
                   {"tex-keys", "<file.cat>...", "compare each colour key with the image corners", cmdTexKeys},
                   {"ground-textures", "<planet.cat>",
-                   "show the textures the map viewer gives each ground tile model's slots, with each slot's face "
-                   "count",
+                   "show the textures the map viewer gives each ground tile model's slots, with each slot's face count",
                    cmdGroundTextures},
               });
 

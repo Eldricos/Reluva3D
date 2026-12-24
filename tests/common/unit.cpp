@@ -10,6 +10,7 @@
 #include "audio/compressed.h"
 #include "audio/mp3.h"
 #include "audio/stream.h"
+#include "audio/adpcm.h"
 #include "audio/wav.h"
 #include "tests/common/data/smacker_videos.h"
 #include "tests/common/data/tone440_flac.h"

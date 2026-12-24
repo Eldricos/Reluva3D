@@ -831,11 +831,12 @@ Started. Done so far:
     - No EAX. Neither `eacsnd.dll` nor `nfs3.exe` holds the GUIDs of
       `IKsPropertySet` or EAX's property sets, so nothing asks for them.
       EAX cards of the time added their reverb to DirectSound 3D's buffers
-      by themselves. The stand-in answers no to `IKsPropertySet`, as a
-      card without EAX does.
+      by themselves. Reluva adds none: DirectSound here has EAX 2.0, which
+      is heard only once a game asks for it.
 
-    The stand-in (`directx.cpp`, with DirectSound 3D's model shared in
-    `src/emulation/x86/directx/sound3d.h`) has both 3D
+    DirectSound is the one every hosted game shares
+    ([dsound.md](../../../../common/x86/dsound.md), with DirectSound 3D's
+    model in `src/emulation/x86/directx/sound3d.h`). It has both 3D
     interfaces, with deferred settings and `CommitDeferredSettings`, and
     `DuplicateSoundBuffer` (the memory shared, freed with the last
     buffer). It mixes a 3D buffer in software, by DirectSound's model as
@@ -868,7 +869,7 @@ Started. Done so far:
     written them since. That happens only when the game stalls for longer
     than the 0.4-second buffer, as at a loading pause. DirectSound would
     play what the block held a loop before, which comes out as a
-    stutter; the stand-in plays silence instead, for blocks of a
+    stutter; Reluva plays silence instead (`DirectSound::silenceStale`), for blocks of a
     streamed buffer (one written past its size; one written only once is
     left alone). Over a race: 69,529 blocks played and 9 stale, all at
     stalls; before the change, a half-second stall replayed 128 blocks

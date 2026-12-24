@@ -8,12 +8,13 @@ namespace reluva::x86 {
 class Win32Process;
 
 /**
- * WinG's 32-bit library, WING32.DLL: bitmaps a program draws into by itself
- * and copies to the screen, on GDI's DIB sections (docs/common/x86/wing.md).
+ * WinG (WinG32.dll), Microsoft's fast bitmaps for Windows 3.1's games and
+ * the first of Windows 95's: DIB sections and blits by another name
+ * (docs/common/x86/wing.md).
  */
 class WinG {
 public:
-    /** Provides it to `process`, with useEraGdi(), which its brushes and palettes need. */
+    /** Provides the library to `process`, on its GDI32. */
     explicit WinG(Win32Process &process);
 };
 

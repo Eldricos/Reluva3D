@@ -76,6 +76,26 @@
 #define hypot reluva_musl_hypot
 #undef hypotf
 #define hypotf reluva_musl_hypotf
+#undef cosh
+#define cosh reluva_musl_cosh
+#undef coshf
+#define coshf reluva_musl_coshf
+#undef sinh
+#define sinh reluva_musl_sinh
+#undef sinhf
+#define sinhf reluva_musl_sinhf
+#undef tanh
+#define tanh reluva_musl_tanh
+#undef tanhf
+#define tanhf reluva_musl_tanhf
+#undef expm1
+#define expm1 reluva_musl_expm1
+#undef expm1f
+#define expm1f reluva_musl_expm1f
+#undef __expo2
+#define __expo2 reluva_musl_expo2
+#undef __expo2f
+#define __expo2f reluva_musl_expo2f
 #undef scalbn
 #define scalbn reluva_musl_scalbn
 #undef __sin
@@ -239,6 +259,14 @@ double pow(double, double);
 float powf(float, float);
 double hypot(double, double);
 float hypotf(float, float);
+double cosh(double);
+float coshf(float);
+double sinh(double);
+float sinhf(float);
+double tanh(double);
+float tanhf(float);
+double expm1(double);
+float expm1f(float);
 double scalbn(double, int);
 
 int __rem_pio2_large(double*,double*,int,int,int);
@@ -261,5 +289,8 @@ double __math_uflow(uint32_t);
 double __math_oflow(uint32_t);
 double __math_divzero(uint32_t);
 double __math_invalid(double);
+
+double __expo2(double, double);
+float __expo2f(float, float);
 
 #endif

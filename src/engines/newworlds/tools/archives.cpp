@@ -5,21 +5,56 @@
 
 #include "devtools/tool.h"
 
-#include "engines/newworlds/cat_archive.h"
-#include "engines/newworlds/string_table.h"
+#include "audio/decode.h"
+#include "audio/wav.h"
+#include "common/system.h"
+#include "engines/newworlds/game/ai_data.h"
+#include "engines/newworlds/game/briefing_data.h"
+#include "engines/newworlds/formats/bytes.h"
+#include "engines/newworlds/formats/cat_archive.h"
+#include "engines/newworlds/game/colony.h"
+#include "engines/newworlds/game/economy.h"
+#include "engines/newworlds/formats/exe_image.h"
+#include "engines/newworlds/formats/exe_tables.h"
+#include "engines/newworlds/formats/fif.h"
+#include "engines/newworlds/formats/geo.h"
+#include "engines/newworlds/formats/gmf.h"
+#include "engines/newworlds/game/ground.h"
+#include "engines/newworlds/render/ground_textures.h"
+#include "engines/newworlds/formats/levels.h"
+#include "engines/newworlds/formats/mdl.h"
+#include "engines/newworlds/game/mission_script.h"
+#include "engines/newworlds/game/mission_sim.h"
+#include "engines/newworlds/ui/mission_ui.h"
+#include "engines/newworlds/render/model_render.h"
+#include "engines/newworlds/render/model_textures.h"
+#include "engines/newworlds/formats/paths.h"
+#include "engines/newworlds/game/savestate.h"
+#include "engines/newworlds/game/start_data.h"
+#include "engines/newworlds/formats/string_table.h"
+#include "engines/newworlds/formats/texture.h"
+#include "engines/newworlds/formats/x86_calls.h"
+#include "engines/registry.h"
+#include "graphics/font.h"
 
 #include <algorithm>
+#include <cctype>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <filesystem>
 #include <fstream>
+#include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
 namespace {
 
 using namespace reluva::tool;
+using reluva::newworlds::bytes::asFloat;
 
 // Unix time -> "YYYY-MM-DD HH:MM" (UTC), without platform time functions.
 std::string formatTime(uint32_t t) {
@@ -40,7 +75,7 @@ std::string formatTime(uint32_t t) {
     return buf;
 }
 
-// Current understanding (see docs/engines/newworlds/cat.md): the file is a
+// Current understanding (see docs/engines/newworlds/formats/cat.md): the file is a
 // tree of chunks, each a u16 tag + u32 size + payload.
 //   0x00 tag 1, size = rest of file
 //   0x06 tag 5, size = table of contents: u32 count, then one entry per item
@@ -104,7 +139,7 @@ struct Walker {
 
 int cmdCatProbe(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-probe <file.cat> [-q]\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-probe <file.cat> [-q]\n");
         return 2;
     }
     Bytes d;
@@ -275,11 +310,11 @@ int cmdCatProbe(int argc, char **argv) {
 
 int cmdCatList(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-list <file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-list <file.cat>\n");
         return 2;
     }
     reluva::newworlds::CatArchive cat;
-    if (reluva::Error err = cat.open(argv[2])) {
+    if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[2]))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
@@ -288,23 +323,24 @@ int cmdCatList(int argc, char **argv) {
         int depth = 0;
         for (int p = e.parent; p >= 0; p = entries[size_t(p)].parent)
             ++depth;
-        std::printf("%4x %9u  %-16s %*s%s\n", e.tag, e.size, e.container ? "" : formatTime(e.modified).c_str(),
-                    depth * 2, "", e.container ? "<container>" : e.name.c_str());
+        std::printf("%08x %4x %9u  %-16s %*s%s\n", e.id, e.tag, e.size,
+                    e.container ? "" : formatTime(e.modified).c_str(), depth * 2, "",
+                    e.container ? "<container>" : e.name.c_str());
     }
     return 0;
 }
 
 int cmdCatExtract(int argc, char **argv) {
     if (argc < 4) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds cat-extract <file.cat> <output dir> [name filter]\n");
+        std::fprintf(stderr, "usage: reluva-tool cat-extract <file.cat> <output dir> [name filter]\n");
         return 2;
     }
     reluva::newworlds::CatArchive cat;
-    if (reluva::Error err = cat.open(argv[2])) {
+    if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(argv[2]))) {
         std::fprintf(stderr, "%s\n", err.message.c_str());
         return 1;
     }
-    const std::filesystem::path outDir = argv[3];
+    const std::filesystem::path outDir = reluva::newworlds::fs::fromUtf8(argv[3]);
     const std::string filter = argc > 4 ? argv[4] : "";
     std::vector<uint8_t> data;
     unsigned written = 0;
@@ -312,7 +348,7 @@ int cmdCatExtract(int argc, char **argv) {
         if (e.container || e.name.empty() || e.name.find(filter) == std::string::npos)
             continue;
         // Names come from the archive: refuse anything that could escape outDir.
-        const std::filesystem::path rel(e.name);
+        const std::filesystem::path rel = reluva::newworlds::fs::fromUtf8(e.name);
         bool safe = !rel.is_absolute() && !rel.has_root_name();
         for (const auto &part : rel)
             safe &= part != "..";
@@ -330,18 +366,18 @@ int cmdCatExtract(int argc, char **argv) {
         std::ofstream f(out, std::ios::binary);
         f.write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
         if (!f) {
-            std::fprintf(stderr, "cannot write %s\n", out.generic_string().c_str());
+            std::fprintf(stderr, "cannot write %s\n", reluva::newworlds::fs::toUtf8(out).c_str());
             return 1;
         }
         ++written;
     }
-    std::printf("extracted %u files to %s\n", written, outDir.generic_string().c_str());
+    std::printf("extracted %u files to %s\n", written, reluva::newworlds::fs::toUtf8(outDir).c_str());
     return 0;
 }
 
 int cmdStbDump(int argc, char **argv) {
     if (argc < 3) {
-        std::fprintf(stderr, "usage: reluva-tool newworlds stb-dump <file.stb | file.cat>\n");
+        std::fprintf(stderr, "usage: reluva-tool stb-dump <file.stb | file.cat>\n");
         return 2;
     }
     namespace nw = reluva::newworlds;
@@ -349,7 +385,7 @@ int cmdStbDump(int argc, char **argv) {
     if (path.size() > 4 && path.compare(path.size() - 4, 4, ".cat") == 0) {
         // Every table in the archive (one in misc.cat has the texture tag).
         nw::CatArchive cat;
-        if (reluva::Error err = cat.open(path)) {
+        if (reluva::Error err = cat.open(reluva::newworlds::fs::fromUtf8(path))) {
             std::fprintf(stderr, "%s\n", err.message.c_str());
             return 1;
         }
@@ -395,6 +431,26 @@ int cmdStbDump(int argc, char **argv) {
     return 0;
 }
 
+// What the launcher's Verify Game Files finds (the engine's own checks):
+// every file the game needs there and whole, or each one at fault.
+int cmdVerify(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool newworlds verify <game folder>\n");
+        return 2;
+    }
+    const reluva::MetaEngine *engine = reluva::findEngine("newworlds");
+    if (!engine) {
+        std::fprintf(stderr, "the newworlds engine isn't built\n");
+        return 1;
+    }
+    if (reluva::Error err = engine->verifyGameFiles("newworlds", reluva::newworlds::fs::fromUtf8(argv[2]))) {
+        std::printf("%s\n", err.message.c_str());
+        return 1;
+    }
+    std::printf("all there and whole\n");
+    return 0;
+}
+
 const Commands
     kCommands("newworlds",
               {
@@ -404,6 +460,8 @@ const Commands
                   {"cat-extract", "<file.cat> <output dir> [name filter]", "extract files whose name contains filter",
                    cmdCatExtract},
                   {"stb-dump", "<file.stb | file.cat>", "print a string table, or list an archive's", cmdStbDump},
+                  {"verify", "<game folder>",
+                   "Verify Game Files: each file the game needs, and whether it's there and whole", cmdVerify},
               });
 
 } // namespace

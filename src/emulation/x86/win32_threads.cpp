@@ -643,6 +643,7 @@ void Win32Process::addThreadStandIns() {
         if (auto t = thread(h))
             return t->finished;
         if (auto e = object<EventObject>(h)) {
+            setDueEvents();
             if (!e->signaled && e->signalWhen && e->signalWhen()) {
                 e->signaled = true;
                 e->signalWhen = nullptr;
@@ -728,6 +729,7 @@ void Win32Process::addThreadStandIns() {
         bool message = false;
         int which = -1;
         auto ready = [&] {
+            askMessageSources();
             message = newMessageQueued(self, wakeMask);
             if (message)
                 return true;

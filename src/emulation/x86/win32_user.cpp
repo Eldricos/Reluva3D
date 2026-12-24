@@ -8,7 +8,7 @@
 // PeekMessageA reads and DispatchMessageA hands to the window's procedure.
 // The sizes of frames and captions are Windows 98's at 96 dpi.
 
-#include "emulation/x86/win32.h"
+#include "emulation/x86/win32_gdi_era.h"
 
 #include "common/events.h"
 #include "common/fs.h"
@@ -16,6 +16,7 @@
 #include "emulation/x86/format.h"
 
 #include <algorithm>
+#include <array>
 #include <cctype>
 #include <cstdlib>
 #include <cstring>
@@ -547,6 +548,11 @@ void Win32Process::postMessage(uint32_t window, uint32_t message, uint32_t wPara
     _messages.push_back({window, message, wParam, lParam, win ? win->thread : runningThreadId()});
 }
 
+void Win32Process::askMessageSources() const {
+    for (const auto &source : _messageSources)
+        source();
+}
+
 bool Win32Process::messageQueued(uint32_t thread) const {
     return std::any_of(_messages.begin(), _messages.end(), [thread](const Message &m) { return m.thread == thread; });
 }
@@ -593,7 +599,7 @@ std::optional<uint32_t> Win32Process::brushColor(uint32_t brush, bool systemColo
         return kSysColors[brush - 1];
     if (brush >= kStockObjects && brush < kStockObjects + std::size(kStockBrushes))
         return kStockBrushes[brush - kStockObjects];
-    if (const auto solid = object<SolidBrush>(brush))
+    if (const auto solid = object<SolidBrush>(brush); solid && !object<PatternBrush>(brush))
         return solid->color;
     return std::nullopt;
 }
@@ -615,10 +621,15 @@ uint32_t Win32Process::sendMessage(uint32_t window, uint32_t message, uint32_t w
     uint32_t result = 0;
     // From inside the program, a fault goes on up through call(); only a
     // call from the engine itself sees it here.
-    const bool alreadyPainting = _paintingWindow;
+    struct Painting { // put back though an exception of the program's goes past
+        bool &now;
+        const bool before;
+        ~Painting() { now = before; }
+    };
+    std::optional<Painting> painting(Painting{_paintingWindow, _paintingWindow});
     _paintingWindow |= message == kWmPaint;
     const Error error = _cpu.call(it->second.proc, {window, message, wParam, lParam}, result);
-    _paintingWindow = alreadyPainting;
+    painting.reset();
     if (error) {
         if (output)
             output("A window procedure failed: " + error.message + "\n");
@@ -1721,6 +1732,29 @@ void Win32Process::addUserStandIns() {
         }
         return 0u;
     });
+    // EnumDisplaySettingsA(device, number, DEVMODEA*): the sizes every card
+    // of the time had, at each depth; -1 is the mode it's in and -2 the
+    // registry's, which here are one.
+    stdcall(u, "EnumDisplaySettingsA", 3, [this](Cpu &c) {
+        constexpr std::array<std::array<int, 2>, 3> kSizes = {{{640, 480}, {800, 600}, {1024, 768}}};
+        constexpr std::array<int, 3> kDepths = {8, 16, 32};
+        constexpr uint32_t kFields = 0x5c0000; // bits, width, height and frequency
+        const uint32_t number = c.arg(1);
+        const uint32_t mode = c.arg(2);
+        const bool current = number >= uint32_t(-2);
+        if (!c.valid(mode, 124) || (!current && number >= kSizes.size() * kDepths.size()))
+            return 0u;
+        const std::array<int, 2> size =
+            current ? std::array{screenWidth, screenHeight} : kSizes[number % kSizes.size()];
+        const int bits = current ? screenBits : kDepths[number / kSizes.size()];
+        c.write32(mode + 40, kFields);
+        c.write32(mode + 104, uint32_t(bits));
+        c.write32(mode + 108, uint32_t(size[0]));
+        c.write32(mode + 112, uint32_t(size[1]));
+        c.write32(mode + 116, 0);
+        c.write32(mode + 120, 60);
+        return 1u;
+    });
     stdcall(u, "GetSystemMetrics", 1, [this](Cpu &c) {
         switch (c.arg(0)) {
         case 0:
@@ -1854,6 +1888,7 @@ void Win32Process::addUserStandIns() {
         };
         const auto findMessage = [&] { return std::find_if(_messages.begin(), _messages.end(), matches); };
         const auto ready = [&] {
+            askMessageSources();
             if (findMessage() != _messages.end())
                 return true;
             if (timers->empty())
@@ -1917,11 +1952,17 @@ void Win32Process::addUserStandIns() {
     stdcall(u, "WaitMessage", 0, [this](Cpu &) {
         runThreads();
         takeSentMessages();
+        askMessageSources();
         if (!messageQueued() && idle)
             idle();
         const uint32_t self = runningThreadId();
         if (!messageQueued() && _running)
-            wait([this, self] { return messageQueued(self) || sentMessageWaiting(self); }, kUserTimerMinimum);
+            wait(
+                [this, self] {
+                    askMessageSources();
+                    return messageQueued(self) || sentMessageWaiting(self);
+                },
+                kUserTimerMinimum);
         takeSentMessages();
         return 1u;
     });
@@ -2528,6 +2569,7 @@ void Win32Process::addUserStandIns() {
     // SetTextCharacterExtra(dc, extra): what was set before. Text is drawn
     // without extra space, so only none can be set.
     stdcall(g, "SetTextCharacterExtra", 2, [](Cpu &c) { return c.arg(1) == 0 ? 0u : 0x80000000u; });
+    stdcall(u, "WindowFromDC", 1, [](Cpu &c) { return windowOf(c.arg(0)); });
     // GetDeviceCaps(dc, index): the desktop's.
     stdcall(g, "GetDeviceCaps", 2, [this](Cpu &c) {
         switch (c.arg(1)) {
@@ -2555,7 +2597,7 @@ void Win32Process::addUserStandIns() {
         }
     });
     // GetSystemPaletteEntries: none unless the desktop has a palette, when
-    // they're greys.
+    // they're those realized, and greys past them.
     stdcall(g, "GetSystemPaletteEntries", 4, [this](Cpu &c) {
         const uint32_t start = c.arg(1);
         const uint32_t count = c.arg(2);
@@ -2567,7 +2609,7 @@ void Win32Process::addUserStandIns() {
         uint32_t n = 0;
         for (; n < count && start + n < 256 && c.valid(out + 4 * n, 4); ++n) {
             const uint32_t v = start + n;
-            c.write32(out + 4 * n, v | v << 8 | v << 16);
+            c.write32(out + 4 * n, v < _systemPalette.size() ? _systemPalette[v] & 0xffffff : v | v << 8 | v << 16);
         }
         return n;
     });

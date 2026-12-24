@@ -400,6 +400,23 @@ bool Win32Process::drawIntoWindow(uint32_t window, int x, int y, int width, int 
     return true;
 }
 
+Win32Process::Glyph Win32Process::glyph(uint32_t dc, uint32_t character) {
+    const auto it = _fonts.find(deviceContext(dc).font);
+    const int scale = scaleFor(it == _fonts.end() ? 16 : it->second.height);
+    Glyph g;
+    g.width = font::kAdvance * scale;
+    g.height = font::kLineHeight * scale;
+    g.descent = (font::kLineHeight - font::kCapHeight) * scale;
+    Surface cell;
+    cell.create(g.width, g.height, PixelFormat::kRGBA32);
+    const char text = char(character);
+    font::drawText(cell, 0, 0, {&text, 1}, {255, 255, 255}, scale);
+    for (int y = 0; y < g.height; ++y)
+        for (int x = 0; x < g.width; ++x)
+            g.set.push_back(cell.pixels[size_t(y * g.width + x) * 4 + 3] != 0);
+    return g;
+}
+
 uint32_t Win32Process::createDeviceContext(GdiBitmap bitmap) {
     const uint32_t dc = _nextGdiObject++;
     _deviceContexts[dc].target = std::move(bitmap);
@@ -410,8 +427,21 @@ void Win32Process::deleteDeviceContext(uint32_t dc) {
     _deviceContexts.erase(dc);
 }
 
+uint32_t Win32Process::patternBrush(const GdiBitmap &from) {
+    constexpr int kSide = 8; // as Windows 95 has them, whatever the bitmap's size
+    auto brush = std::make_shared<PatternBrush>(3 /* BS_PATTERN */, 0);
+    brush->width = std::min(from.width, kSide);
+    brush->height = std::min(from.height, kSide);
+    if (!from.colorOf || brush->width <= 0 || brush->height <= 0)
+        return 0;
+    for (int y = 0; y < brush->height; ++y)
+        for (int x = 0; x < brush->width; ++x)
+            brush->pixels.push_back(from.colorOf(readPixel(_cpu, from, x, y)));
+    return addHandle(std::move(brush));
+}
+
 bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, int bottom,
-                            std::optional<uint32_t> color) {
+                            std::optional<uint32_t> color, const PatternBrush *pattern) {
     const DeviceContext &d = deviceContext(dc);
     if (!d.target)
         return true; // the desktop's, or a window without a client area: drawn nowhere
@@ -421,14 +451,21 @@ bool Win32Process::fillRect(Cpu &c, uint32_t dc, int left, int top, int right, i
     const int y0 = std::max({top - d.originY, area[1], 0});
     const int x1 = std::min({right - d.originX, area[2], b.width});
     const int y1 = std::min({bottom - d.originY, area[3], b.height});
-    if (color && !b.pixelOf)
+    if (!b.pixelOf || (!color && !pattern && !b.colorOf))
         return false;
-    if (!color && (!b.pixelOf || !b.colorOf))
-        return false;
+    std::vector<uint32_t> cells; // the pattern's pixels
+    if (pattern)
+        for (const uint32_t each : pattern->pixels)
+            cells.push_back(b.pixelOf(each));
     const uint32_t fill = color ? b.pixelOf(*color) : 0;
+    const auto pixel = [&](int x, int y) {
+        if (pattern)
+            return cells[size_t(y % pattern->height * pattern->width + x % pattern->width)];
+        return color ? fill : b.pixelOf(~b.colorOf(readPixel(c, b, x, y)) & 0xffffff);
+    };
     for (int y = y0; y < y1; ++y)
         for (int x = x0; x < x1; ++x)
-            writePixel(c, b, x, y, color ? fill : b.pixelOf(~b.colorOf(readPixel(c, b, x, y)) & 0xffffff));
+            writePixel(c, b, x, y, pixel(x, y));
     if (x0 < x1 && y0 < y1)
         drawnOn(dc);
     return true;
@@ -956,7 +993,11 @@ void Win32Process::addGdiStandIns() {
     // of them on a desktop with a palette, none on one without.
     stdcall(g, "RealizePalette", 1, [this, paletteOf](Cpu &c) {
         const std::vector<uint32_t> *palette = paletteOf(c.arg(0));
-        return screenBits <= 8 && palette ? uint32_t(palette->size()) : 0u;
+        if (screenBits > 8 || !palette)
+            return 0u;
+        _systemPalette = *palette;
+        _realizedPalette = deviceContext(c.arg(0)).palette;
+        return uint32_t(palette->size());
     });
     // GetNearestPaletteIndex(palette, colour)
     stdcall(g, "GetNearestPaletteIndex", 2, [this](Cpu &c) {
@@ -976,7 +1017,68 @@ void Win32Process::addGdiStandIns() {
         for (uint32_t i = 0; i < c.arg(2) && c.arg(1) + i < entries.size(); ++i)
             if (entries[c.arg(1) + i] >> 24 & kPcReserved)
                 entries[c.arg(1) + i] = c.read32(c.arg(3) + 4 * i);
+        // One that's been realized changes on the screen at once.
+        if (c.arg(0) == _realizedPalette)
+            _systemPalette = entries;
         return 1u;
+    });
+    // GetPaletteEntries(palette, first, count, out), SetPaletteEntries of
+    // the same: the entries copied, or with no `out` how many it has. Those
+    // set are on the screen once the palette's realized again.
+    stdcall(g, "GetPaletteEntries", 4, [this](Cpu &c) {
+        const auto it = _palettes.find(c.arg(0));
+        if (it == _palettes.end())
+            return 0u;
+        if (!c.arg(3))
+            return uint32_t(it->second.size());
+        uint32_t n = 0;
+        for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < it->second.size() && c.valid(c.arg(3) + 4 * n, 4); ++n)
+            c.write32(c.arg(3) + 4 * n, it->second[c.arg(1) + n]);
+        return n;
+    });
+    stdcall(g, "SetPaletteEntries", 4, [this](Cpu &c) {
+        const auto it = _palettes.find(c.arg(0));
+        uint32_t n = 0;
+        if (it != _palettes.end())
+            for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < it->second.size() && c.valid(c.arg(3) + 4 * n, 4); ++n)
+                it->second[c.arg(1) + n] = c.read32(c.arg(3) + 4 * n);
+        return n;
+    });
+    // GetDIBColorTable(dc, first, count, RGBQUADs): SetDIBColorTable's reverse.
+    stdcall(g, "GetDIBColorTable", 4, [this](Cpu &c) {
+        const auto dc = _deviceContexts.find(c.arg(0));
+        const auto it = dc == _deviceContexts.end() ? _bitmaps.end() : _bitmaps.find(dc->second.bitmap);
+        if (it == _bitmaps.end() || !it->second.dibSection || !it->second.colors || it->second.bitmap.bits != 8)
+            return 0u;
+        const std::vector<uint32_t> &colors = *it->second.colors;
+        uint32_t n = 0;
+        for (; n < c.arg(2) && uint64_t(c.arg(1)) + n < colors.size() && c.valid(c.arg(3) + 4 * n, 4); ++n) {
+            const uint32_t ref = colors[c.arg(1) + n];
+            c.write32(c.arg(3) + 4 * n, (ref >> 16 & 0xff) | (ref & 0xff00) | (ref & 0xff) << 16);
+        }
+        return n;
+    });
+    // CreatePatternBrush(bitmap); CreateDIBPatternBrushPt(packed DIB,
+    // usage), its colours only RGBQUADs (DIB_RGB_COLORS).
+    stdcall(g, "CreatePatternBrush", 1, [this](Cpu &c) {
+        const auto it = _bitmaps.find(c.arg(0));
+        return it == _bitmaps.end() ? 0u : patternBrush(it->second.bitmap);
+    });
+    stdcall(g, "CreateDIBPatternBrushPt", 2, [this, dibColors](Cpu &c) {
+        const uint32_t info = c.arg(0);
+        if (!c.valid(info, 40) || c.arg(1) != 0)
+            return 0u;
+        const DibHeader h = readDibHeader(c, info);
+        const int height = std::abs(h.height);
+        if (!supportedDib(h, false))
+            return 0u;
+        const std::vector<uint32_t> colors = dibColors(c, info, h, 0, 0);
+        const uint32_t masks = c.read32(info + 16) == kBiBitFields && h.size == 40 ? 12 : 0;
+        const uint32_t pixels = info + h.size + 4 * uint32_t(colors.size()) + masks;
+        if (!c.valid(pixels, uint32_t(strideOf(h.width, h.bits) * height)))
+            return 0u;
+        return patternBrush(
+            makeBitmap(h.width, height, h.bits, h.height > 0, dibMasks(c, info, h), colors, pixels).bitmap);
     });
     // SetDIBColorTable(dc, first, count, RGBQUADs): the colours of the
     // 8-bit DIB section selected into the context; the entries set.
@@ -1056,7 +1158,10 @@ void Win32Process::addGdiStandIns() {
         const uint32_t dc = c.arg(0);
         switch (c.arg(5)) {
         case 0xf00021: { // PATCOPY
-            const auto color = brushColor(deviceContext(dc).brush, false);
+            const uint32_t brush = deviceContext(dc).brush;
+            if (const auto pattern = object<PatternBrush>(brush))
+                return fillRect(c, dc, left, top, r, b, std::nullopt, &*pattern) ? 1u : 0u;
+            const auto color = brushColor(brush, false);
             return !color || fillRect(c, dc, left, top, r, b, color) ? 1u : 0u;
         }
         case 0x5a0049: { // PATINVERT
@@ -1080,10 +1185,11 @@ void Win32Process::addGdiStandIns() {
     stdcall("USER32.dll", "FillRect", 3, [this](Cpu &c) {
         const uint32_t rect = c.arg(1);
         const auto color = brushColor(c.arg(2), true);
-        if (!c.valid(rect, 16) || !color)
+        const auto pattern = object<PatternBrush>(c.arg(2));
+        if (!c.valid(rect, 16) || (!color && !pattern))
             return 0u;
         return fillRect(c, c.arg(0), int32_t(c.read32(rect)), int32_t(c.read32(rect + 4)), int32_t(c.read32(rect + 8)),
-                        int32_t(c.read32(rect + 12)), color)
+                        int32_t(c.read32(rect + 12)), color, pattern ? &*pattern : nullptr)
                    ? 1u
                    : 0u;
     });
@@ -1166,53 +1272,6 @@ void Win32Process::addGdiStandIns() {
             return 0u;
         std::memcpy(c.memory().data() + out, bytes.data(), n);
         return n;
-    });
-
-    // MSVFW32's DrawDib: a DIB drawn as StretchDIBits draws it, with its
-    // own colour table (the palette DrawDibSetPalette gives isn't needed
-    // on a desktop of more than 256 colours, and is kept only). A width or
-    // height of -1 is the bitmap's. Only uncompressed DIBs: there's no
-    // codec to decompress others.
-    const char *v = "MSVFW32.dll";
-    struct DrawDib {
-        uint32_t palette = 0;
-    };
-    auto drawDibs = std::make_shared<std::map<uint32_t, DrawDib>>();
-    stdcall(v, "DrawDibOpen", 0, [this, drawDibs](Cpu &) {
-        const uint32_t handle = _nextGdiObject++;
-        (*drawDibs)[handle] = {};
-        return handle;
-    });
-    stdcall(v, "DrawDibClose", 1, [drawDibs](Cpu &c) { return drawDibs->erase(c.arg(0)) ? 1u : 0u; });
-    stdcall(v, "DrawDibSetPalette", 2, [drawDibs](Cpu &c) {
-        const auto it = drawDibs->find(c.arg(0));
-        if (it == drawDibs->end())
-            return 0u;
-        it->second.palette = c.arg(1);
-        return 1u;
-    });
-    // DrawDibDraw(hdd, dc, x, y, width, height, BITMAPINFOHEADER*, bits,
-    // source x, y, width, height, flags)
-    stdcall(v, "DrawDibDraw", 13, [this, drawDibs](Cpu &c) {
-        const uint32_t info = c.arg(6);
-        if (!drawDibs->count(c.arg(0)) || !c.valid(info, 40) || !c.arg(7))
-            return 0u;
-        if (c.read32(info + 16) != 0 && c.read32(info + 16) != 3) // BI_RGB, BI_BITFIELDS
-            return 0u;
-        const int32_t bitmapWidth = int32_t(c.read32(info + 4));
-        const int32_t bitmapHeight = std::abs(int32_t(c.read32(info + 8)));
-        auto orWhole = [](uint32_t v, int32_t whole) { return int32_t(v) == -1 ? uint32_t(whole) : v; };
-        const uint32_t sourceWidth = orWhole(c.arg(10), bitmapWidth);
-        const uint32_t sourceHeight = orWhole(c.arg(11), bitmapHeight);
-        const uint32_t width = orWhole(c.arg(4), int32_t(sourceWidth));
-        const uint32_t height = orWhole(c.arg(5), int32_t(sourceHeight));
-        uint32_t lines = 0;
-        if (Error e = c.call(standIn("GDI32.dll", "StretchDIBits"),
-                             {c.arg(1), c.arg(2), c.arg(3), width, height, c.arg(8), c.arg(9), sourceWidth,
-                              sourceHeight, c.arg(7), info, 0 /* DIB_RGB_COLORS */, 0xcc0020 /* SRCCOPY */},
-                             lines))
-            c.abort(e.message);
-        return lines ? 1u : 0u;
     });
 }
 

@@ -7,6 +7,7 @@
 // and what each kind of program gives it.
 
 #include "emulation/x86/mci.h"
+#include "emulation/x86/sound_lines.h"
 
 #include <cstdint>
 #include <filesystem>
@@ -113,6 +114,9 @@ constexpr uint32_t kVideoAudio = 0x4014;
 constexpr uint32_t kVideoVolume = 0x4019;
 ///@}
 
+/** What MCI_STATUS answers for a MIDI file in beats; SMPTE's 24, 25, 30 drop and 30 frames a second follow. */
+constexpr uint32_t kDivisionPpqn = 1216;
+
 /** What MCI_STATUS answers for a mode. */
 ///@{
 constexpr uint32_t kNotReady = 524;
@@ -127,6 +131,10 @@ constexpr uint32_t kMilliseconds = 0;
 constexpr uint32_t kHms = 1;
 constexpr uint32_t kMsf = 2;
 constexpr uint32_t kFrames = 3;
+constexpr uint32_t kSmpte24 = 4; // hours, minutes, seconds and frames
+constexpr uint32_t kSmpte25 = 5;
+constexpr uint32_t kSmpte30 = 6;
+constexpr uint32_t kSmpte30Drop = 7;
 constexpr uint32_t kBytes = 8;
 constexpr uint32_t kSamples = 9;
 constexpr uint32_t kTmsf = 10;
@@ -170,11 +178,14 @@ constexpr uint32_t kErrQuote = 294;
 constexpr uint32_t kErrInvalidFile = 296;
 constexpr uint32_t kErrNullParameters = 297;
 constexpr uint32_t kErrNotifyAutoOpen = 300;
+constexpr uint32_t kErrIllegalAutoOpen = 303;
 constexpr uint32_t kErrFileRequired = 304;
 constexpr uint32_t kErrNoWindow = 346;
 ///@}
 /** An error's text; null for one that isn't MCI's. */
 const char *errorText(uint32_t error);
+/** The kind of device a name ("waveaudio"), or a file's extension, is of; 0 for none. */
+uint32_t typeOf(const std::string &name);
 
 class Device;
 
@@ -182,6 +193,10 @@ class Device;
 struct Sound {
     audio::Mixer *mixer = nullptr;          // none: silence, in the same time
     audio::MidiPlayer::MakeSynth makeSynth; // none: the FM one
+    audio::Mixer *midiMixer = nullptr;      // the sequencer's own; none: `mixer`
+    // What the sequencer plays on, in makeSynth's place, if given.
+    std::shared_ptr<const audio::MidiInstruments> instruments = nullptr;
+    std::shared_ptr<SoundLines> lines = nullptr; // the program's volumes; none: all of it is heard
 };
 
 /** What opening a file's device may need. */
@@ -244,18 +259,26 @@ public:
     virtual uint32_t command(uint32_t message, uint32_t flags, uint32_t parameters) = 0;
     /** Playing, stopped and so on by the clock now, as MCI_STATUS gives it. */
     virtual uint32_t mode() = 0;
+    /** Where a play now going on is to end, in milliseconds. */
+    virtual double end() const { return 0; }
+    /** One of the program's volumes (Sound::lines) has changed. */
+    virtual void volumeChanged() {}
     /** Whether there's something new to show, and showing it. */
     ///@{
     virtual bool pictureDue() { return false; }
     virtual void showPicture() {}
+    /** Shows it again if `window` is one it made, which has been uncovered. */
+    virtual void uncovered(uint32_t window) { (void)window; }
     ///@}
 };
 
 /** Opens a file on a device of a kind; an error, or 0. */
 uint32_t openMedia(Host &host, const Sound &sound, uint32_t type, const OpenRequest &request,
                    std::shared_ptr<Device> &out);
+/** WINMM's name for the procedure of the windows movies get. */
+constexpr const char *kMovieWindowProc = "ReluvaMovieProc";
 /** Opens a movie, with a window for it, for a 32-bit program; an error, or 0. */
-uint32_t openMovie(Host &host, Win32Process &process, audio::Mixer *mixer, const OpenRequest &request,
+uint32_t openMovie(Host &host, Win32Process &process, const Sound &sound, const OpenRequest &request,
                    std::vector<uint8_t> bytes, std::shared_ptr<Device> &out);
 
 /** The devices open, and the program's calls about them. */
@@ -277,12 +300,16 @@ public:
     void update();
     /** Whether update() may have something to do later: a window waits to be told, or a file to be closed. */
     bool isExpecting() const;
+    /** A movie's own window has to be drawn again. */
+    void uncovered(uint32_t window);
+    /** Has what plays heard at the volumes there are now. */
+    void volumeChanged();
 
 private:
     // A device's number, and what the program is waiting to be told about it.
     struct Entry {
         std::shared_ptr<Device> device;
-        std::string name; // an alias, or what it was opened as; in lower case
+        std::string name; // an alias, or what it was opened as; its case means nothing
         bool shareable = false;
         bool closeAtEnd = false; // opened by a play command alone
         uint32_t notify = 0;     // the window to tell when it has played; 0: none

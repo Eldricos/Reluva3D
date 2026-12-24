@@ -4,19 +4,44 @@
 #include "engines/newworlds/pages/viewers.h"
 
 #include "audio/decode.h"
-#include "common/fs.h"
+#include "engines/newworlds/formats/paths.h"
 
 #include <algorithm>
+#include <cstdint>
 #include <cstdio>
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 
 namespace reluva::newworlds {
+
+namespace {
+
+// What draw() and updateTitle() would otherwise work out again each frame
+// while a sound plays (viewers.h's SoundViewer has no room for them): the
+// waveform's columns for the sound shown, and the title's copies part for
+// the sound selected. One per viewer, cleared as a viewer is made.
+struct ViewerCache {
+    std::weak_ptr<const audio::Sound> sound; // the waveform's sound
+    bool hasWave = false;
+    int width = 0;
+    std::vector<std::pair<int, int>> columns; // each column's lowest and highest sample
+    size_t copiesOf = SIZE_MAX;               // the sound the copies part is for
+    std::string copies;
+};
+
+ViewerCache &cacheOf(const void *viewer) {
+    static std::map<const void *, ViewerCache> caches;
+    return caches[viewer];
+}
+
+} // namespace
 
 SoundViewer::SoundViewer(System &sys, Surface &screen, const Archives &archives, audio::Mixer *mixer,
                          const std::filesystem::path &gameDir)
     : _sys(sys), _screen(screen), _archives(archives), _mixer(mixer) {
+    cacheOf(this) = {};
     for (size_t a = 0; a < _archives.size(); ++a) {
         const auto &entries = _archives[a]->entries();
         for (size_t i = 0; i < entries.size(); ++i)
@@ -42,9 +67,12 @@ SoundViewer::SoundViewer(System &sys, Surface &screen, const Archives &archives,
     std::error_code ec;
     if (!gameDir.empty())
         for (std::filesystem::recursive_directory_iterator it(gameDir, ec), end; !ec && it != end; it.increment(ec)) {
-            const std::string ext = fs::toLower(it->path().extension().string());
-            if (it->is_regular_file(ec) && (ext == ".mp3" || ext == ".wav"))
-                loose.push_back({it->path().lexically_relative(gameDir).generic_string(), it->path()});
+            const std::string ext = fs::toLower(fs::toUtf8(it->path().extension()));
+            if (it->is_regular_file(ec) && (ext == ".mp3" || ext == ".wav")) {
+                std::string name = fs::toUtf8(it->path().lexically_relative(gameDir));
+                std::replace(name.begin(), name.end(), char(std::filesystem::path::preferred_separator), '/');
+                loose.push_back({std::move(name), it->path()});
+            }
         }
     std::stable_sort(loose.begin(), loose.end(),
                      [](const auto &x, const auto &y) { return fs::toLower(x.first) < fs::toLower(y.first); });
@@ -65,7 +93,7 @@ Error SoundViewer::read(size_t sound, std::vector<uint8_t> &data) const {
     }
     std::ifstream in(item.file, std::ios::binary);
     if (!in)
-        return Error::fail("cannot open " + item.file.string());
+        return Error::fail("cannot open " + fs::toUtf8(item.file));
     data.assign(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
     return Error::success();
 }
@@ -76,7 +104,7 @@ const std::string &SoundViewer::nameOf(size_t sound) const {
 
 std::string SoundViewer::archiveOf(size_t sound) const {
     const Item &item = _sounds[sound];
-    return item.file.empty() ? _archives[item.ref.archive]->path().filename().string() : "the game folder";
+    return item.file.empty() ? fs::toUtf8(_archives[item.ref.archive]->path().filename()) : "the game folder";
 }
 
 void SoundViewer::activate() {
@@ -219,19 +247,31 @@ void SoundViewer::draw() {
         plot(x, mid, 60, 66, 84);
     if (!sound || !sound->frames())
         return;
-    // The waveform: each column's lowest and highest sample (first channel).
+    // The waveform: each column's lowest and highest sample (first channel),
+    // worked out once for the sound and width.
     const size_t n = sound->frames();
     const size_t ch = size_t(sound->channels);
     const size_t playFrame = playing ? size_t(position) : n;
+    ViewerCache &cache = cacheOf(this);
+    if (!cache.hasWave || cache.width != w || cache.sound.owner_before(sound) || sound.owner_before(cache.sound) ||
+        cache.sound.expired()) {
+        cache.columns.assign(size_t(std::max(w, 0)), {});
+        for (int x = 0; x < w; ++x) {
+            const size_t from = n * size_t(x) / size_t(w);
+            const size_t to = std::max(from + 1, n * size_t(x + 1) / size_t(w));
+            int lo = 32767;
+            int hi = -32768;
+            for (size_t f = from; f < to && f < n; ++f) {
+                lo = std::min(lo, int(sound->samples[f * ch]));
+                hi = std::max(hi, int(sound->samples[f * ch]));
+            }
+            cache.columns[size_t(x)] = {lo, hi};
+        }
+        cache.sound = sound, cache.width = w, cache.hasWave = true;
+    }
     for (int x = 0; x < w; ++x) {
         const size_t from = n * size_t(x) / size_t(w);
-        const size_t to = std::max(from + 1, n * size_t(x + 1) / size_t(w));
-        int lo = 32767;
-        int hi = -32768;
-        for (size_t f = from; f < to && f < n; ++f) {
-            lo = std::min(lo, int(sound->samples[f * ch]));
-            hi = std::max(hi, int(sound->samples[f * ch]));
-        }
+        const auto [lo, hi] = cache.columns[size_t(x)];
         const int y0 = mid - hi * (h / 2 - 20) / 32768;
         const int y1 = mid - lo * (h / 2 - 20) / 32768;
         const bool played = from < playFrame;
@@ -249,7 +289,7 @@ void SoundViewer::updateTitle() {
     if (_shownSounds.empty())
         return;
     const size_t current = _shownSounds[size_t(_current)];
-    std::string title = std::string("New Worlds sounds ") + (_showCopies ? "[all] " : "") +
+    std::string title = std::string("New Worlds Sounds ") + (_showCopies ? "[all] " : "") +
                         std::to_string(_current + 1) + "/" + std::to_string(_shownSounds.size()) + ": " +
                         nameOf(current) + " in " + archiveOf(current) + " (";
     std::shared_ptr<const audio::Sound> sound;
@@ -262,27 +302,36 @@ void SoundViewer::updateTitle() {
                       double(sound->frames()) / sound->rate);
         title += std::string(info) + ", " + audio::formatName(sound->format) + ")";
     }
-    // Its copies: how many, and any other names or archives they're in.
-    size_t copies = 0;
-    std::vector<std::string> names;
-    for (size_t s = 0; s < _sounds.size(); ++s) {
-        if (_firstCopy[s] != _firstCopy[current])
-            continue;
-        ++copies;
-        std::string where;
-        if (nameOf(s) != nameOf(current))
-            where = nameOf(s);
-        if (archiveOf(s) != archiveOf(current))
-            where += (where.empty() ? "in " : " in ") + archiveOf(s);
-        if (!where.empty() && std::find(names.begin(), names.end(), where) == names.end())
-            names.push_back(where);
+    // Its copies: how many, and any other names or archives they're in
+    // (the same for as long as it's selected).
+    ViewerCache &cache = cacheOf(this);
+    if (cache.copiesOf != current) {
+        size_t copies = 0;
+        std::vector<std::string> names;
+        const std::string &name = nameOf(current);
+        const std::string archive = archiveOf(current);
+        for (size_t s = 0; s < _sounds.size(); ++s) {
+            if (_firstCopy[s] != _firstCopy[current])
+                continue;
+            ++copies;
+            std::string where;
+            if (nameOf(s) != name)
+                where = nameOf(s);
+            if (const std::string in = archiveOf(s); in != archive)
+                where += (where.empty() ? "in " : " in ") + in;
+            if (!where.empty() && std::find(names.begin(), names.end(), where) == names.end())
+                names.push_back(where);
+        }
+        cache.copies.clear();
+        if (copies > 1) {
+            cache.copies = " [" + std::to_string(copies) + " copies";
+            for (size_t i = 0; i < names.size(); ++i)
+                cache.copies += (i ? ", " : "; also ") + names[i];
+            cache.copies += "]";
+        }
+        cache.copiesOf = current;
     }
-    if (copies > 1) {
-        title += " [" + std::to_string(copies) + " copies";
-        for (size_t i = 0; i < names.size(); ++i)
-            title += (i ? ", " : "; also ") + names[i];
-        title += "]";
-    }
+    title += cache.copies;
     title += playing() ? " [playing]" : " (Space: play)";
     if (_autoPlay)
         title += " [auto-play]";

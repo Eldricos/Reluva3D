@@ -80,7 +80,16 @@ void writePrimCaps(Cpu &c, uint32_t p) {
         c.write32(p + 4 * i, v[i]);
 }
 
-void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid) {
+uint32_t stencilCaps(DirectX::Formats formats) {
+    return formats == DirectX::Formats::kPlain ? 0 : 0xff; // every operation
+}
+
+uint32_t textureOpCaps(DirectX::Formats formats) {
+    // DISABLE to BLENDCURRENTALPHA; then every other but PREMODULATE.
+    return formats == DirectX::Formats::kPlain ? 0xffff : 0xfeffff;
+}
+
+void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid, DirectX::Formats formats) {
     std::memset(c.memory().data() + p, 0, 236);
     const bool hardware = iid == kIidHalDevice;
     c.write32(p,
@@ -93,16 +102,18 @@ void writeDeviceDesc(Cpu &c, uint32_t p, const std::string &iid) {
     c.write32(p + 128, 1);
     c.write32(p + 132, 2048);
     c.write32(p + 136, 2048);
-    c.write32(p + 140, 8192);   // texture repeat
-    c.write32(p + 144, 2048);   // aspect ratio
-    c.write32(p + 148, 1);      // anisotropy
-    c.write32(p + 176, 8);      // FVF: 8 texture coordinate sets
-    c.write32(p + 180, 0xffff); // texture operations: DISABLE to BLENDCURRENTALPHA
-    c.write16(p + 184, 4);      // blend stages
-    c.write16(p + 186, 2);      // simultaneous textures
-    c.write32(p + 188, 8);      // active lights
+    c.write32(p + 140, 8192); // texture repeat
+    c.write32(p + 144, 2048); // aspect ratio
+    c.write32(p + 148, 1);    // anisotropy
+    c.write32(p + 172, stencilCaps(formats));
+    c.write32(p + 176, 8); // FVF: 8 texture coordinate sets
+    c.write32(p + 180, textureOpCaps(formats));
+    c.write16(p + 184, 4); // blend stages
+    c.write16(p + 186, 2); // simultaneous textures
+    c.write32(p + 188, 8); // active lights
     c.write32(p + 192, asBits(1e10f));
     ComHost::writeGuid(c, p + 196, iid);
+    c.write16(p + 212, uint16_t(Device::kClipPlanes));
     c.write32(p + 216, 0x1 | 0x2 | 0x8 | 0x10 | 0x20); // vertex processing
 }
 
@@ -133,8 +144,10 @@ VertexLayout::VertexLayout(uint32_t fvf) {
         at += 12;
     }
     reserved = fvf & 0x20;
-    if (reserved)
+    if (reserved) {
+        pointSizeAt = at;
         at += 4;
+    }
     diffuse = fvf & 0x40;
     if (diffuse) {
         diffuseAt = at;
@@ -157,16 +170,6 @@ VertexLayout::VertexLayout(uint32_t fvf) {
 
 // IDirect3D7 (on the DirectDraw object)
 
-// Direct3D 7 puts the calling thread's FPU in single precision (24 bits),
-// when it makes a device and when it's called, unless the program asked it
-// to keep the FPU as it was (DDSCL_FPUPRESERVE). A program made with it
-// does its sums that way, and some of its choices, such as which camera
-// base LEGO Alpha Team's camera takes, depend on them.
-static void singlePrecision(const DirectX::State &s, Cpu &c) {
-    if (!s.fpuPreserve)
-        c.fpu.control &= ~0x300;
-}
-
 std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
     // EnumDevices(callback(description, name, D3DDEVICEDESC7*, context), context)
@@ -177,7 +180,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         for (const DeviceKind &k : kDevices) {
             if (k.hardware && emulationOnly)
                 continue;
-            writeDeviceDesc(c, desc, k.iid);
+            writeDeviceDesc(c, desc, k.iid, s->owner.formats);
             c.writeString(desc + 236, k.description, 128);
             c.writeString(desc + 236 + 128, k.name, 128);
             uint32_t keepGoing = 0;
@@ -194,10 +197,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         const uint32_t callback = c.arg(2);
         const uint32_t context = c.arg(3);
         const uint32_t pf = s->process.memory().alloc(32);
-        for (int bits : {16, 24, 32}) {
-            PixelFormat f = zFormat(bits == 24 ? 32 : bits);
-            if (bits == 24)
-                f.g = 0xffffff;
+        for (const PixelFormat &f : depthFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(callback, {pf, context}, keepGoing))
@@ -219,7 +219,7 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
             kind != kIidTnLHalDevice)
             return kDDErrInvalidParams;
         auto device = std::make_shared<Device>(s, target);
-        singlePrecision(*s, c);
+        s->singlePrecision(c);
         c.write32(out, s->com.pointer(device, s->interfaces.device7));
         return kDDOk;
     }
@@ -237,7 +237,8 @@ std::optional<uint32_t> DirectDraw::invoke3d(const ComInterface &iface, int inde
         vb->memory = s->process.memory().alloc(uint32_t(VertexLayout(vb->fvf).size) * std::max(vb->count, 1u));
         if (!vb->memory)
             return kDDErrOutOfMemory;
-        c.write32(out, s->com.pointer(vb, s->interfaces.vertexBuffer7));
+        c.write32(out, s->com.pointer(vb, &iface == &s->interfaces.direct3d3 ? s->interfaces.vertexBuffer
+                                                                             : s->interfaces.vertexBuffer7));
         return kDDOk;
     }
     if (m == "EvictManagedTextures")
@@ -253,7 +254,10 @@ VertexBuffer::~VertexBuffer() {
 }
 
 const ComInterface *VertexBuffer::query(const std::string &iid) {
-    return iid == s->interfaces.vertexBuffer7.iid ? &s->interfaces.vertexBuffer7 : nullptr;
+    for (const ComInterface *f : {&s->interfaces.vertexBuffer7, &s->interfaces.vertexBuffer})
+        if (iid == f->iid)
+            return f;
+    return nullptr;
 }
 
 std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int index, Cpu &c) {
@@ -267,6 +271,27 @@ std::optional<uint32_t> VertexBuffer::invoke(const ComInterface &iface, int inde
     }
     if (m == "Unlock" || m == "Optimize")
         return kDDOk;
+    // ProcessVertices(operations, first, count, source buffer, its first,
+    // device, flags); the strided one's source is strided data and its FVF.
+    if (m == "ProcessVertices" || m == "ProcessVerticesStrided") {
+        Device *device = s->com.as<Device>(c.arg(6));
+        const uint32_t vertices = c.arg(3);
+        if (!device)
+            return kDDErrInvalidParams;
+        if (m == "ProcessVerticesStrided") {
+            std::vector<uint8_t> data;
+            if (!Device::readStrided(c, c.arg(5), c.arg(4), vertices, data))
+                return kDDErrInvalidParams;
+            return device->processVertices(*this, c.arg(2), vertices, c.arg(5), data.data(),
+                                           uint32_t(VertexLayout(c.arg(5)).size), c.arg(1));
+        }
+        const VertexBuffer *from = s->com.as<VertexBuffer>(c.arg(4));
+        if (!from || c.arg(5) + vertices > from->count)
+            return kDDErrInvalidParams;
+        const uint32_t stride = uint32_t(VertexLayout(from->fvf).size);
+        return device->processVertices(*this, c.arg(2), vertices, from->fvf,
+                                       c.memory().data() + from->memory + c.arg(5) * stride, stride, c.arg(1));
+    }
     if (m == "GetVertexBufferDesc") {
         const uint32_t p = c.arg(1);
         c.write32(p, 16);
@@ -286,7 +311,11 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     for (const auto &a : target->attached)
         if (a->d.caps[0] & kCapsZBuffer)
             depth = a;
-    // Direct3D 7's defaults.
+    setDefaults();
+}
+
+void Device::setDefaults() {
+    renderStates = {};
     renderStates[7] = depth ? 1 : 0; // ZENABLE
     renderStates[8] = 3;             // FILLMODE: solid
     renderStates[9] = 2;             // SHADEMODE: Gouraud
@@ -298,6 +327,12 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     renderStates[25] = 8;            // ALPHAFUNC: always
     renderStates[37] = asBits(1.0f); // FOGEND
     renderStates[38] = asBits(1.0f); // FOGDENSITY
+    renderStates[53] = 1;            // STENCILFAIL: keep
+    renderStates[54] = 1;            // STENCILZFAIL: keep
+    renderStates[55] = 1;            // STENCILPASS: keep
+    renderStates[56] = 8;            // STENCILFUNC: always
+    renderStates[58] = 0xffffffffu;  // STENCILMASK
+    renderStates[59] = 0xffffffffu;  // STENCILWRITEMASK
     renderStates[60] = 0xffffffffu;  // TEXTUREFACTOR
     renderStates[136] = 1;           // CLIPPING
     renderStates[137] = 1;           // LIGHTING
@@ -307,6 +342,7 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
     renderStates[146] = 2;           // SPECULARMATERIALSOURCE: vertex colour 2
     for (uint32_t i = 0; i < 8; ++i) {
         auto &st = stageStates[i];
+        st = {};
         st[1] = i == 0 ? 4 : 1; // COLOROP: modulate on the first stage
         st[2] = 2;              // COLORARG1: texture
         st[3] = 1;              // COLORARG2: current
@@ -318,18 +354,24 @@ Device::Device(DirectX::State *state, std::shared_ptr<Surface> renderTarget) : t
         st[16] = st[17] = 1;          // MAG/MINFILTER: point
         st[18] = 1;                   // MIPFILTER: none
     }
+    textures = {};
+    lights.clear();
+    material = {};
+    transforms.clear();
     for (uint32_t t : {1u, 2u, 3u})
         transforms[t] = identity();
     for (uint32_t t = 16; t < 24; ++t)
         transforms[t] = identity();
+    viewport = {};
     viewport.width = target->d.width;
     viewport.height = target->d.height;
 }
 
 const ComInterface *Device::query(const std::string &iid) {
-    if (iid == s->interfaces.device2.iid)
-        return &s->interfaces.device2;
-    return iid == s->interfaces.device7.iid ? &s->interfaces.device7 : nullptr;
+    for (const ComInterface *f : {&s->interfaces.device7, &s->interfaces.device3, &s->interfaces.device2})
+        if (iid == f->iid)
+            return f;
+    return nullptr;
 }
 
 void Device::setRenderState(uint32_t state, uint32_t value) {
@@ -339,18 +381,20 @@ void Device::setRenderState(uint32_t state, uint32_t value) {
 
 std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
-    // DirectX 5's interface: its own methods there, the rest as DirectX 7's
-    // of the same name, which take the same arguments.
-    if (&iface == &s->interfaces.device2)
-        if (std::optional<uint32_t> r = invoke2(m, c))
+    // DirectX 5's and 6's interfaces: their own methods, the rest as DirectX
+    // 7's of the same name, which take the same arguments.
+    if (&iface == &s->interfaces.device2 || &iface == &s->interfaces.device3)
+        if (std::optional<uint32_t> r = invokeLegacy(iface, m, c))
             return r;
     if (m == "GetCaps") {
-        writeDeviceDesc(c, c.arg(1), kIidHalDevice);
+        if (!c.valid(c.arg(1), 236))
+            return kDDErrInvalidParams;
+        writeDeviceDesc(c, c.arg(1), kIidHalDevice, s->owner.formats);
         return kDDOk;
     }
     if (m == "EnumTextureFormats") { // (callback(DDPIXELFORMAT*, context), context)
         const uint32_t pf = s->process.memory().alloc(32);
-        for (const PixelFormat &f : textureFormats()) {
+        for (const PixelFormat &f : textureFormats(s->owner.formats)) {
             f.write(c, pf);
             uint32_t keepGoing = 0;
             if (Error e = c.call(c.arg(1), {pf, c.arg(2)}, keepGoing))
@@ -362,7 +406,7 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         return kDDOk;
     }
     if (m == "BeginScene") {
-        singlePrecision(*s, c);
+        s->singlePrecision(c);
         return kDDOk;
     }
     if (m == "EndScene")
@@ -391,21 +435,22 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         return kDDOk;
     }
     if (m == "Clear") { // (count, D3DRECT*, flags, colour, z, stencil)
-        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)));
+        clear(c.arg(1), c.arg(2), c.arg(3), c.arg(4), asFloat(c.arg(5)), c.arg(6));
         return kDDOk;
     }
     if (m == "SetTransform" || m == "MultiplyTransform") {
         const Matrix given = readMatrix(c, c.arg(2));
-        auto it = transforms.find(c.arg(1));
+        const uint32_t which = transformIndex(c.arg(1));
+        auto it = transforms.find(which);
         const Matrix current = it == transforms.end() ? identity() : it->second;
-        Matrix &t = transforms[c.arg(1)];
+        Matrix &t = transforms[which];
         t = m == "SetTransform" ? given : multiply(given, current);
         if (recording)
-            recording->transforms[c.arg(1)] = t;
+            recording->transforms[which] = t;
         return kDDOk;
     }
     if (m == "GetTransform") {
-        auto it = transforms.find(c.arg(1));
+        auto it = transforms.find(transformIndex(c.arg(1)));
         writeMatrix(c, c.arg(2), it == transforms.end() ? identity() : it->second);
         return kDDOk;
     }
@@ -465,6 +510,42 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
             recording->lights[c.arg(1)] = l;
         return kDDOk;
     }
+    if (m == "GetLight") { // (index, D3DLIGHT7*)
+        const uint32_t p = c.arg(2);
+        auto it = lights.find(c.arg(1));
+        if (it == lights.end() || !c.valid(p, 104))
+            return kDDErrInvalidParams;
+        const Light &l = it->second;
+        c.write32(p, l.type);
+        writeColor(c, p + 4, l.diffuse);
+        writeColor(c, p + 20, l.specular);
+        writeColor(c, p + 36, l.ambient);
+        for (uint32_t i = 0; i < 3; ++i) {
+            c.write32(p + 52 + 4 * i, asBits(l.position[i]));
+            c.write32(p + 64 + 4 * i, asBits(l.direction[i]));
+        }
+        const float rest[7] = {l.range, l.falloff, l.att0, l.att1, l.att2, l.theta, l.phi};
+        for (uint32_t i = 0; i < 7; ++i)
+            c.write32(p + 76 + 4 * i, asBits(rest[i]));
+        return kDDOk;
+    }
+    // (index, four floats): a, b, c, d of a x + b y + c z + d w >= 0, in
+    // the world.
+    if (m == "SetClipPlane" || m == "GetClipPlane") {
+        const uint32_t p = c.arg(2);
+        if (c.arg(1) >= clipPlanes.size() || !c.valid(p, 16))
+            return kDDErrInvalidParams;
+        std::array<float, 4> &plane = clipPlanes[c.arg(1)];
+        for (uint32_t i = 0; i < 4; ++i) {
+            if (m == "SetClipPlane")
+                plane[i] = asFloat(c.read32(p + 4 * i));
+            else
+                c.write32(p + 4 * i, asBits(plane[i]));
+        }
+        return kDDOk;
+    }
+    if (m == "GetInfo") // figures only DirectX's debugging version gives
+        return 1;       // S_FALSE
     if (m == "LightEnable") {
         lights[c.arg(1)].enabled = c.arg(2) != 0;
         if (recording)
@@ -530,6 +611,10 @@ std::optional<uint32_t> Device::invoke(const ComInterface &iface, int index, Cpu
         draw(c.arg(1), c.arg(2), c.arg(3), uint32_t(VertexLayout(c.arg(2)).size), c.arg(4), c.arg(5), c.arg(6));
         return kDDOk;
     }
+    if (m == "DrawPrimitiveStrided" || m == "DrawIndexedPrimitiveStrided")
+        return drawStrided(c, m == "DrawIndexedPrimitiveStrided");
+    if (m == "ComputeSphereVisibility")
+        return sphereVisibility(c, false);
     // DrawPrimitiveVB(type, buffer, start, count, flags)
     if (m == "DrawPrimitiveVB" || m == "DrawIndexedPrimitiveVB") {
         VertexBuffer *vb = s->com.as<VertexBuffer>(c.arg(2));

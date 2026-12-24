@@ -26,8 +26,10 @@ enum : uint32_t {
     kSdPixelFormat = 0x1000,
     kSdCkSrcBlt = 0x10000,
     kSdMipMapCount = 0x20000,
-    kSdRefreshRate = 0x40000
+    kSdRefreshRate = 0x40000,
+    kSdLpSurface = 0x800
 };
+constexpr uint32_t kCapsOverlay = 0x80;
 constexpr uint32_t kScExclusive = 0x10;
 constexpr uint32_t kCreateEmulationOnly = 2;
 
@@ -53,8 +55,8 @@ int log2Size(int n) {
 
 const ComInterface *DirectDraw::query(const std::string &iid) {
     Interfaces &i = s->interfaces;
-    for (ComInterface *f :
-         {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d2, &i.direct3d})
+    for (ComInterface *f : {&i.directDraw7, &i.directDraw4, &i.directDraw2, &i.directDraw, &i.direct3d7, &i.direct3d3,
+                            &i.direct3d2, &i.direct3d})
         if (iid == f->iid)
             return f;
     return nullptr;
@@ -69,10 +71,12 @@ void DirectDraw::writeCaps(Cpu &c, uint32_t p, bool hardware) const {
         if (at + 4 <= size)
             c.write32(p + at, v);
     };
-    put(4, kDdCaps);
+    const uint32_t codes = uint32_t(fourCCs(s->owner.formats).size());
+    put(4, kDdCaps | (codes ? 0x100 : 0)); // BLTFOURCC
     put(8, kDdCaps2);
-    put(12, 0x200);                 // dwCKeyCaps: DDCKEYCAPS_SRCBLT
-    put(24, 0x4);                   // dwPalCaps: DDPCAPS_8BIT
+    put(12, 0x200); // dwCKeyCaps: DDCKEYCAPS_SRCBLT
+    put(24, 0x4);   // dwPalCaps: DDPCAPS_8BIT
+    put(76, codes);
     put(56, 0x400 | 0x200 | 0x100); // dwZBufferBitDepths: 16, 24, 32
     const uint32_t total = hardware ? s->owner.videoMemory : 0;
     put(60, total);
@@ -123,9 +127,7 @@ uint32_t DirectDraw::enumModes(Cpu &c, const ComInterface &iface) {
 // it flips), a Z buffer, or an off-screen surface or texture (with its
 // smaller mip levels).
 // NOLINTNEXTLINE(readability-make-member-function-const): creates a surface of its own
-uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
-    const uint32_t p = c.arg(1);
-    const uint32_t out = c.arg(2);
+uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface, uint32_t p, uint32_t out) {
     if (!c.valid(p, 108) || !c.valid(out, 4))
         return kDDErrInvalidParams;
     const bool desc2 = c.read32(p) == 124;
@@ -138,6 +140,10 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
     int width = int(c.read32(p + 12));
     int height = int(c.read32(p + 8));
     PixelFormat format = (flags & kSdPixelFormat) ? PixelFormat::read(c, p + 72) : rgbFormat(displayBits);
+    if ((format.flags & kPfFourCC) && !format.compressed())
+        return kDDErrInvalidPixelFormat;
+    if (caps[0] & kCapsOverlay)
+        return kDDErrNoOverlayHw;
     if (!(caps[0] & kCapsSystemMemory) && !(caps[1] & kCaps2TextureManage))
         caps[0] |= kCapsVideoMemory | kCapsLocalVidMem;
 
@@ -192,6 +198,9 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
             previous = level.get();
         }
     }
+    if (flags & kSdLpSurface)
+        if (const uint32_t r = surface->useMemory(c, p); r != kDDOk)
+            return r;
     if (flags & kSdCkSrcBlt) {
         surface->hasSrcKey = true;
         surface->srcKeyLow = c.read32(p + 64);
@@ -204,9 +213,8 @@ uint32_t DirectDraw::createSurface(Cpu &c, const ComInterface &iface) {
 std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index, Cpu &c) {
     if (&iface == &s->interfaces.direct3d7)
         return invoke3d(iface, index, c);
-    if (&iface == &s->interfaces.direct3d || &iface == &s->interfaces.direct3d2)
+    if (&iface == &s->interfaces.direct3d || &iface == &s->interfaces.direct3d2 || &iface == &s->interfaces.direct3d3)
         return invoke3d5(iface, index, c);
-    s->finishDraws(); // seldom called, and some change the surfaces (the mode, restoring them)
     const std::string_view m = iface.methods[size_t(index)].name;
     // Some change the surfaces (the mode, restoring them): what's drawn
     // first. On the GPU, only for those, as the rest are called every frame.
@@ -214,7 +222,7 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         m == "RestoreAllSurfaces" || m == "SetCooperativeLevel" || m == "FlipToGDISurface")
         s->finishDraws();
     if (m == "CreateSurface")
-        return createSurface(c, iface);
+        return createSurface(c, iface, c.arg(1), c.arg(2));
     if (m == "EnumDisplayModes")
         return enumModes(c, iface);
     if (m == "GetCaps") {
@@ -250,35 +258,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return kDDOk;
     }
     if (m == "SetDisplayMode") {
-        const int w = int(c.arg(1));
-        const int h = int(c.arg(2));
-        const int bits = int(c.arg(3));
-        const auto &modes = s->owner.modes;
-        if (std::none_of(modes.begin(), modes.end(), [&](const DirectX::Mode &mode) {
-                return mode.width == w && mode.height == h && mode.bits == bits;
-            }))
-            return kDDErrInvalidMode;
-        // The desktop becomes the mode, and a fullscreen program's window
-        // covers it.
-        if (!s->desktopWidth) {
-            s->desktopWidth = s->process.screenWidth;
-            s->desktopHeight = s->process.screenHeight;
-            s->desktopBits = s->process.screenBits;
-        }
-        s->width = w, s->height = h, s->bits = bits;
-        s->process.screenWidth = w, s->process.screenHeight = h, s->process.screenBits = bits;
-        if (s->exclusive && !s->noWindowChanges && s->window)
-            s->process.moveWindow(s->window, 0, 0, w, h);
-        return kDDOk;
+        return s->setMode(int(c.arg(1)), int(c.arg(2)), int(c.arg(3))) ? kDDOk : kDDErrInvalidMode;
     }
     if (m == "RestoreDisplayMode") {
-        s->width = s->height = s->bits = 0;
-        if (s->desktopWidth) {
-            s->process.screenWidth = s->desktopWidth;
-            s->process.screenHeight = s->desktopHeight;
-            s->process.screenBits = s->desktopBits;
-            s->desktopWidth = 0;
-        }
+        s->restoreMode();
         return kDDOk;
     }
     if (m == "GetAvailableVidMem") {
@@ -313,15 +296,22 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         const uint32_t entries = c.arg(2);
         if (entries && c.valid(entries, 256 * 4))
             for (uint32_t i = 0; i < 256; ++i) {
-                const uint32_t e = c.read32(entries + 4 * i);
-                palette->argb[i] = 0xff000000u | (e & 0xff) << 16 | (e & 0xff00) | (e >> 16 & 0xff);
+                palette->argb[i] = palette->fromEntry(c.read32(entries + 4 * i));
+                palette->flags[i] = c.read8(entries + 4 * i + 3);
             }
         c.write32(c.arg(3), s->com.pointer(palette, s->interfaces.palette));
         return kDDOk;
     }
-    if (m == "GetFourCCCodes") {
-        if (c.arg(1))
-            c.write32(c.arg(1), 0);
+    if (m == "GetFourCCCodes") { // (count, codes): as many as there's room for; the count there is
+        const std::vector<uint32_t> codes = fourCCs(s->owner.formats);
+        const uint32_t count = c.arg(1);
+        if (!c.valid(count, 4))
+            return kDDErrInvalidParams;
+        const uint32_t room = std::min(c.read32(count), uint32_t(codes.size()));
+        if (c.arg(2) && c.valid(c.arg(2), 4 * room))
+            for (uint32_t i = 0; i < room; ++i)
+                c.write32(c.arg(2) + 4 * i, codes[i]);
+        c.write32(count, uint32_t(codes.size()));
         return kDDOk;
     }
     if (m == "GetMonitorFrequency") {
@@ -339,6 +329,8 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         c.write32(c.arg(1), !s->owner.timedVerticalBlank || inFrame >= 1000 * 480 / 525);
         return kDDOk;
     }
+    if (std::optional<uint32_t> r = invokeSurfaces(iface, m, c))
+        return r;
     if (m == "Compact" || m == "FlipToGDISurface" || m == "RestoreAllSurfaces" || m == "TestCooperativeLevel" ||
         m == "WaitForVerticalBlank" || m == "Initialize")
         return kDDOk;
@@ -349,7 +341,41 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
 
 namespace reluva::x86 {
 
-DirectX::~DirectX() = default;
+DirectX::~DirectX() {
+    _s->closing = true;
+}
+
+bool DirectX::State::setMode(int modeWidth, int modeHeight, int modeBits) {
+    if (std::none_of(owner.modes.begin(), owner.modes.end(), [&](const DirectX::Mode &mode) {
+            return mode.width == modeWidth && mode.height == modeHeight && mode.bits == modeBits;
+        }))
+        return false;
+    if (!desktopWidth) {
+        desktopWidth = process.screenWidth;
+        desktopHeight = process.screenHeight;
+        desktopBits = process.screenBits;
+    }
+    width = modeWidth, height = modeHeight, bits = modeBits;
+    process.screenWidth = modeWidth, process.screenHeight = modeHeight, process.screenBits = modeBits;
+    if (exclusive && !noWindowChanges && window)
+        process.moveWindow(window, 0, 0, modeWidth, modeHeight);
+    return true;
+}
+
+void DirectX::State::restoreMode() {
+    width = height = bits = 0;
+    if (!desktopWidth)
+        return;
+    process.screenWidth = desktopWidth;
+    process.screenHeight = desktopHeight;
+    process.screenBits = desktopBits;
+    desktopWidth = 0;
+}
+
+void DirectX::State::singlePrecision(Cpu &c) const {
+    if (!fpuPreserve)
+        c.fpu.control &= ~0x300;
+}
 
 const DirectX::Frame &DirectX::frame() const {
     return _s->frame;
@@ -362,11 +388,12 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
     };
     dx::Interfaces &i = s->interfaces;
     for (ComInterface *f :
-         {&i.directDraw, &i.directDraw2, &i.directDraw4,  &i.directDraw7,   &i.surface,  &i.surface2,
-          &i.surface3,   &i.surface4,    &i.surface7,     &i.palette,       &i.clipper,  &i.gammaControl,
-          &i.direct3d,   &i.direct3d2,   &i.device1,      &i.executeBuffer, &i.viewport, &i.viewport2,
-          &i.material,   &i.material2,   &i.light,        &i.texture,       &i.texture2, &i.direct3d7,
-          &i.device2,    &i.device7,     &i.vertexBuffer7})
+         {&i.directDraw, &i.directDraw2, &i.directDraw4,   &i.directDraw7,   &i.surface,  &i.surface2,
+          &i.surface3,   &i.surface4,    &i.surface7,      &i.palette,       &i.clipper,  &i.gammaControl,
+          &i.direct3d,   &i.direct3d2,   &i.device1,       &i.executeBuffer, &i.viewport, &i.viewport2,
+          &i.material,   &i.material2,   &i.light,         &i.texture,       &i.texture2, &i.direct3d7,
+          &i.device2,    &i.device7,     &i.vertexBuffer7, &i.direct3d3,     &i.device3,  &i.viewport3,
+          &i.material3,  &i.vertexBuffer})
         s->com.define(*f);
     const char *dll = "DDRAW.dll";
     Cpu &c = process.cpu();
@@ -416,6 +443,27 @@ DirectX::DirectX(Win32Process &process) : _s(std::make_unique<State>(*this, proc
         (void)c.call(c.arg(0), {0, description, name, c.arg(1)}, r);
         return dx::kDDOk;
     });
+    // The same in 16-bit characters, there while the program looks.
+    for (const bool ex : {false, true})
+        process.provideStdcall(dll, ex ? "DirectDrawEnumerateExW" : "DirectDrawEnumerateW", ex ? 3 : 2,
+                               [s, ex](Cpu &c) {
+                                   auto wide = [&](std::string_view chars) {
+                                       const uint32_t at = s->process.memory().alloc(uint32_t(2 * chars.size() + 2));
+                                       for (uint32_t i = 0; at && i <= chars.size(); ++i)
+                                           c.write16(at + 2 * i, i < chars.size() ? uint8_t(chars[i]) : 0);
+                                       return at;
+                                   };
+                                   const uint32_t about = wide("Primary Display Driver");
+                                   const uint32_t called = wide("display");
+                                   std::vector<uint32_t> args{0, about, called, c.arg(1)};
+                                   if (ex)
+                                       args.push_back(0);
+                                   uint32_t r = 0;
+                                   (void)c.call(c.arg(0), args, r);
+                                   s->process.memory().free(about);
+                                   s->process.memory().free(called);
+                                   return dx::kDDOk;
+                               });
     process.provideStdcall(dll, "DirectDrawEnumerateExA", 3, [description, name](Cpu &c) {
         uint32_t r = 0;
         (void)c.call(c.arg(0), {0, description, name, c.arg(1), 0}, r);

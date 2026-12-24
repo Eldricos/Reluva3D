@@ -14,9 +14,9 @@ it doesn't talk to Microsoft's DirectPlay.
 
 - `IDirectPlay2`, `IDirectPlay3` and `IDirectPlay4`, each in its Unicode
   and ANSI form, every method. `DirectPlayCreate` (ordinal 1) gives the
-  first `IDirectPlay`, to ask for one of those: its own methods aren't
-  done, and calling one ends the run, naming it. Text is kept as 8-bit characters: a Unicode character
-  past 255 reads as `?`.
+  first `IDirectPlay`, to ask for one of those: its own methods
+  answer `DPERR_UNSUPPORTED`. Text is kept as 8-bit characters: a Unicode
+  character past 255 reads as `?`.
 - **Connections:** one, TCP/IP, when the engine gives it a network
   (`DirectPlay::network`): a way to open UDP sockets, and where to look
   for sessions. Without a network `EnumConnections` lists none, as on a

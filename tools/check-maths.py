@@ -38,8 +38,8 @@ import sys
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 # maths.h has these; the others need adding to it (third_party/musl) first.
-OURS = ["acos", "asin", "atan", "atan2", "cos", "exp", "exp2", "hypot", "log", "log10", "log1p", "log2", "pow", "sin", "tan"]
-OTHERS = ["acosh", "asinh", "atanh", "cbrt", "cosh", "erf", "erfc", "expm1", "lgamma", "sinh", "tanh", "tgamma"]
+OURS = ["acos", "asin", "atan", "atan2", "cos", "cosh", "exp", "exp2", "hypot", "log", "log10", "log1p", "log2", "pow", "sin", "sinh", "tan", "tanh"]
+OTHERS = ["acosh", "asinh", "atanh", "cbrt", "erf", "erfc", "expm1", "lgamma", "tgamma"]
 NAMES = "|".join(sorted(OURS + OTHERS, key=len, reverse=True))
 
 QUALIFIED = re.compile(rf"(?<!\w)(?:std)?::\s*({NAMES})([fl]?)\b(?=\s*[(,;)}}])")

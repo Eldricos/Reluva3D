@@ -41,6 +41,7 @@ constexpr uint32_t kEADDRNOTAVAIL = 10049;
 constexpr uint32_t kENETUNREACH = 10051;
 constexpr uint32_t kECONNRESET = 10054;
 constexpr uint32_t kENOTCONN = 10057;
+constexpr uint32_t kETIMEDOUT = 10060;
 constexpr uint32_t kECONNREFUSED = 10061;
 constexpr uint32_t kNOTINITIALISED = 10093;
 constexpr uint32_t kSYSNOTREADY = 10091;
@@ -66,6 +67,8 @@ uint32_t wsError(Result r) {
         return kEADDRNOTAVAIL;
     case Result::kUnreachable:
         return kENETUNREACH;
+    case Result::kTimedOut:
+        return kETIMEDOUT;
     case Result::kInvalid:
         return kEINVAL;
     case Result::kFailed:

@@ -32,6 +32,14 @@ public:
     ~DirectX();
 
     /**
+     * Provides D3D8.dll too (dx::Direct3D8), for a program of DirectX 8;
+     * call it once, before the program is loaded. It's asked for, not
+     * always there, as its interfaces take room in the process's memory:
+     * the programs without it keep the addresses their tests' records have.
+     */
+    void provideDirect3D8();
+
+    /**
      * A Direct3D scene kept for the engine to draw itself (sceneCapture):
      * what the program drew into a buffer of the display's flipping chain,
      * in order, after projection.
@@ -132,6 +140,21 @@ public:
     // Called each time a new frame is shown.
     std::function<void(const Frame &)> presented;
 
+    /**
+     * Shows a picture (0x00rrggbb, rows top first) over the whole screen, as
+     * a card with a video output of its own does: DirectDraw's surfaces and
+     * gamma ramp have no part in it.
+     */
+    void showScreen(const uint32_t *pixels, int width, int height);
+
+    /**
+     * The texture and Z buffer formats offered: every one there is here, or
+     * (kPlain) only RGB textures and Z buffers without stencil. A program
+     * chooses among them by its own rules, so one checked with the plain
+     * ones may draw differently with the rest.
+     */
+    enum class Formats { kAll, kPlain } formats = Formats::kAll;
+
     /** A display mode offered: its size, and bits per pixel. */
     struct Mode {
         int width;
@@ -141,6 +164,17 @@ public:
     // The display modes offered; the desktop's comes from the process.
     std::vector<Mode> modes = {{640, 480, 16}, {800, 600, 16}, {1024, 768, 16},
                                {640, 480, 32}, {800, 600, 32}, {1024, 768, 32}};
+    /**
+     * Whether Direct3D 1 and 2 list the Ramp device, lit in one colour's
+     * shades (it's made when asked for either way).
+     */
+    bool rampDevice = false;
+    /**
+     * Offers what a game of 8-bit colour looks for: the display modes of 8
+     * bits, before the others, and the Ramp device. Not to every game, as one
+     * with a choice may take them.
+     */
+    void offerPalettized();
     // Video memory reported (bytes): what's free is this less the surfaces
     // made in it.
     uint32_t videoMemory = 32u << 20;

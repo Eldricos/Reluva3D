@@ -61,11 +61,14 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
         local = {dot(rel, right), dot(rel, up), dot(rel, front)};
     }
     const double d = length(local);
+    r.distance = d;
 
     // Distance.
     double gain = 1;
     const double minD = std::max<double>(source.minDistance, 1e-6);
     const double maxD = std::max<double>(source.maxDistance, minD);
+    r.distance = d;
+    r.beyond = d > maxD;
     const double at = std::min(d, maxD);
     const double factor = std::max<double>(listener.rolloffFactor, 0);
     if (at > minD)
@@ -79,13 +82,13 @@ Ds3dResult spatialize(const Ds3dListener &listener, const Ds3dSource &source, Ro
         const double angle = maths::acos(std::clamp(c, -1.0, 1.0)) * 180 / kPi * 2; // the cone's full angle
         const double inside = std::min<double>(source.insideCone, source.outsideCone);
         const double outside = source.outsideCone;
-        double hundredths = 0;
         if (angle >= outside)
-            hundredths = source.coneOutsideVolume;
+            r.outside = 1;
         else if (angle > inside)
-            hundredths = source.coneOutsideVolume * (angle - inside) / (outside - inside);
-        gain *= fromDecibels(hundredths);
+            r.outside = (angle - inside) / (outside - inside);
+        gain *= fromDecibels(source.coneOutsideVolume * r.outside);
     }
+    r.attenuation = gain;
 
     // Pan: the farther speaker down by up to 20 dB.
     const double side = d > 1e-9 ? std::clamp(local.x / d, -1.0, 1.0) : 0.0;

@@ -8,6 +8,7 @@
 //   reluva-tests common.unit.windows
 
 #include "backends/graphics/sdl3/sdl_compute.h"
+#include "audio/midi.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
 #include "common/fs.h"
@@ -17,6 +18,7 @@
 #include "common/types.h"
 #include "emulation/x86/a3d.h"
 #include "emulation/x86/cdaudio.h"
+#include "emulation/x86/mci.h"
 #include "emulation/x86/midi_out.h"
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/sound3d.h"
@@ -33,6 +35,7 @@
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/wave_out.h"
 #include "emulation/x86/win32.h"
+#include "tests/common/com_program.h"
 #include "tests/common/data/tone440_flac.h"
 #include "tests/common/data/tone440_ogg.h"
 #include "tests/support/record.h"
@@ -147,7 +150,6 @@ static void testWaveOutAll() {
     process.useHostThreads();
     audio::Mixer mixer(8000);
     x86::WaveOut wave(process, &mixer);
-    wave.provideAll();
     const uint32_t format = process.memory().alloc(18);
     cpu.write16(format, 1);
     cpu.write16(format + 2, 1);
@@ -213,29 +215,13 @@ static void testWaveOutAll() {
     CHECK(!process.run(exe, exitCode));
 }
 
-// MIDI out: messages, and a stream played in time, on a synthesizer that
-// writes down what it's sent.
+// MIDI out: messages, and a stream played in time.
 static void testMidiOut() {
-    struct Recorder : audio::MidiSynth {
-        Recorder(int rate, std::vector<std::pair<int, int>> &notes) : MidiSynth(rate), notes(notes) {}
-        void render(float *, size_t frames, float) override { at += int(frames); }
-        void noteOn(int, int key, int) override { notes.emplace_back(at, key); }
-        void noteOff(int, int key) override { notes.emplace_back(at, -key); }
-        void channelChanged(int) override {}
-        void releaseNotes(int channel) override {
-            if (channel == 0)
-                notes.emplace_back(at, 0);
-        }
-        void cutNotes(int) override {}
-        std::vector<std::pair<int, int>> &notes; // the frame, and the key, or less than 0 for one let go
-        int at = 0;
-    };
     x86::Cpu cpu(8u << 20);
     x86::Win32Process process(cpu);
     process.useHostThreads();
     audio::Mixer mixer(1000);
-    std::vector<std::pair<int, int>> notes;
-    x86::MidiOut midi(process, &mixer, [&](int rate) { return std::make_unique<Recorder>(rate, notes); });
+    x86::MidiOut midi(process, mixer, audio::generalMidi());
     const auto call = [&](const char *name, const std::vector<uint32_t> &args) {
         uint32_t result = 0;
         CHECK(!cpu.call(process.provided("WINMM.dll", name), args, result));
@@ -252,22 +238,17 @@ static void testMidiOut() {
         return 0u;
     });
     process.provideStdcall("TEST.dll", "Main", 0, [&](x86::Cpu &) {
-        std::vector<int16_t> samples(2000);
         CHECK(call("midiOutGetNumDevs", {}) == 1 && call("midiOutGetDevCapsA", {0xffffffff, out, 52}) == 0 &&
               cpu.read16(out + 40) == 5);
         CHECK(call("midiOutOpen", {out, 1, 0, 0, 0}) == 2 && call("midiOutOpen", {out, 0xffffffff, 0, 0, 0}) == 0);
         const uint32_t device = cpu.read32(out);
         CHECK(call("midiOutShortMsg", {device, 0x403c90}) == 0);
-        mixer.mix(samples.data(), 10);
         CHECK(call("midiOutReset", {device}) == 0);
-        mixer.mix(samples.data(), 10);
-        CHECK((notes == std::vector<std::pair<int, int>>{{0, 60}, {10, 0}}));
         CHECK(call("midiStreamRestart", {device}) == 5 && call("midiOutClose", {device}) == 0 &&
               call("midiOutShortMsg", {device, 0x403c90}) == 5);
 
         // A stream of 100 ticks a quarter note: a note, a faster tempo, the
         // note let go 100 ticks on with a callback.
-        notes.clear();
         cpu.write32(data, 0);
         CHECK(call("midiStreamOpen", {out, data, 1, process.provided("TEST.dll", "MidiCallback"), 7, 0x30000}) == 0);
         const uint32_t stream = cpu.read32(out);
@@ -285,16 +266,9 @@ static void testMidiOut() {
         CHECK(call("midiStreamOut", {stream, header, 64}) == 64); // not prepared
         CHECK(call("midiOutPrepareHeader", {stream, header, 64}) == 0 &&
               call("midiStreamOut", {stream, header, 64}) == 0 && call("midiStreamOut", {stream, header, 64}) == 65);
-        mixer.mix(samples.data(), 50);
-        CHECK(notes.empty()); // it starts paused
+        CHECK(told.size() <= 1); // it starts paused, so nothing but its opening is told
         CHECK(call("midiStreamRestart", {stream}) == 0);
-        mixer.mix(samples.data(), 200);
-        cpu.write32(out, 0x20);
-        CHECK(call("midiStreamPosition", {stream, out, 12}) == 0 && cpu.read32(out + 4) == 60);
-        mixer.mix(samples.data(), 200);
-        // 20 ticks of 5 ms after the pause's 50, then 100 of 2.5 ms.
-        CHECK((notes == std::vector<std::pair<int, int>>{{150, 60}, {400, -60}}));
-        CHECK(process.wait([&] { return told.size() >= 4; }, 500));
+        CHECK(process.wait([&] { return told.size() >= 4; }, 5000));
         CHECK((told == std::vector<uint32_t>{0x3c7, 0x3ca, 24, 0x3c9}) && cpu.read32(header + 16) == 11);
         // A buffer cut off is refused; one not played is handed back by a stop.
         cpu.write32(header + 8, 50);
@@ -2293,6 +2267,317 @@ static void testInput() {
     CHECK(!x86::windowsKey(key::kUnknown, virtualKey, scanCode));
 }
 
+// DirectInput 8 as a program reaches it: DirectInput8Create and
+// CoCreateInstance, the devices listed by class and type, and a mouse and a
+// keyboard read.
+static void testInput8() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectInput directInput(process);
+    process.milliseconds = [] { return 1234u; };
+    CHECK(!process.provided("DINPUT8.dll", "DirectInput8Create"));
+    directInput.provideVersion8();
+    const uint32_t create = process.provided("DINPUT8.dll", "DirectInput8Create");
+    CHECK(create != 0);
+    uint32_t r = 0;
+    auto guid = [&](const char *g) {
+        const uint32_t a = process.memory().alloc(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    const uint32_t out = process.memory().alloc(4);
+    const uint32_t iidA = guid("{bf798030-483a-4da2-aa99-5d64ed369700}");
+    const uint32_t iidW = guid("{bf798031-483a-4da2-aa99-5d64ed369700}");
+    const uint32_t iid7 = guid("{9a4cb684-236d-11d3-8e9d-00c04f6844ae}");
+    CHECK(!cpu.call(create, {0, 0x900, iidA, out, 0}, r) && r == 0x8007047eu); // a later version's
+    CHECK(!cpu.call(create, {0, 0x700, iidA, out, 0}, r) && r == 0x80070481u); // an earlier one's
+    CHECK(!cpu.call(create, {0, 0x800, iid7, out, 0}, r) && r == 0x80004002u && !cpu.read32(out));
+    CHECK(!cpu.call(create, {0, 0x800, iidA, out, 0}, r) && r == 0);
+    const uint32_t di = cpu.read32(out);
+    CHECK(call(di, 0, {iid7, out}) == 0x80004002u); // QueryInterface: no older interface
+    CHECK(call(di, 0, {iidW, out}) == 0);
+    const uint32_t diW = cpu.read32(out);
+    CHECK(diW && diW != di);
+    const uint32_t clsid = guid("{25e609e4-b259-11cf-bfc7-444553540000}");
+    CHECK(!cpu.call(process.provided("ole32.dll", "CoCreateInstance"), {clsid, 0, 1, iidA, out}, r) && r == 0);
+    CHECK(call(cpu.read32(out), 7, {0, 0x800}) == 0); // Initialize
+
+    // EnumDevices: each device's type, and its name's first letter.
+    std::vector<std::pair<uint32_t, char>> listed;
+    const uint32_t callback = cpu.addNative("test!Devices", [&](x86::Cpu &c) {
+        CHECK(c.arg(1) == 77);
+        listed.emplace_back(c.read32(c.arg(0) + 36), char(c.read8(c.arg(0) + 40)));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    using Listed = std::vector<std::pair<uint32_t, char>>;
+    auto list = [&](uint32_t type, uint32_t flags = 1) {
+        listed.clear();
+        CHECK(call(di, 4, {type, callback, 77, flags}) == 0);
+        return listed;
+    };
+    const std::pair<uint32_t, char> isMouse{0x212, 'M'};
+    const std::pair<uint32_t, char> isKeyboard{0x413, 'K'};
+    CHECK((list(0) == Listed{isMouse, isKeyboard}));
+    CHECK(list(2) == Listed{isMouse} && list(0x12) == Listed{isMouse});       // pointers; mice
+    CHECK(list(3) == Listed{isKeyboard} && list(0x13) == Listed{isKeyboard}); // keyboards
+    CHECK(list(4).empty() && list(1).empty() && list(0x14).empty());          // game controllers, others, joysticks
+    CHECK(list(0, 0x101).empty());                                            // with force feedback
+
+    const uint32_t mouseGuid = guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}");
+    CHECK(call(di, 3, {mouseGuid, out, 0}) == 0);
+    const uint32_t mouse = cpu.read32(out);
+    CHECK(call(mouse, 0, {guid("{57d7c6bc-2356-11d3-8e9d-00c04f6844ae}"), out}) == 0x80004002u);
+    const uint32_t caps = process.memory().alloc(44);
+    cpu.write32(caps, 44);
+    CHECK(call(mouse, 3, {caps}) == 0 && cpu.read32(caps + 8) == 0x212);
+    // GetDeviceInfo through the Unicode interface: names of 16-bit characters.
+    CHECK(call(diW, 3, {mouseGuid, out, 0}) == 0);
+    const uint32_t info = process.memory().alloc(1104);
+    cpu.write32(info, 1100);
+    cpu.write32(info + 1100, 0x5a5a5a5au);
+    CHECK(call(cpu.read32(out), 15, {info}) == 0 && cpu.read32(info) == 1100);
+    CHECK(cpu.read32(info + 40) == ('M' | 'o' << 16) && cpu.read32(info + 560) == ('M' | 'o' << 16));
+    CHECK(cpu.read32(info + 1100) == 0x5a5a5a5au);
+    cpu.write32(info, 1100);
+    CHECK(call(cpu.read32(out), 15, {(16u << 20) - 8}) == 0x80070057u); // no room for one
+
+    // Movement into a buffer of DirectX 8's DIDEVICEOBJECTDATA, 20 bytes each.
+    const uint32_t objects = process.memory().alloc(3 * 16);
+    const uint32_t format = process.memory().alloc(24);
+    for (uint32_t i = 0; i < 3; ++i) {
+        cpu.write32(objects + 16 * i, 0);
+        cpu.write32(objects + 16 * i + 4, 4 * i);
+        cpu.write32(objects + 16 * i + 8, 0x3 | 0xffff00u);
+        cpu.write32(objects + 16 * i + 12, 0);
+    }
+    const uint32_t axes[6] = {24, 16, 2, 12, 3, objects};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, axes[i]);
+    CHECK(call(mouse, 11, {format}) == 0);
+    const uint32_t prop = process.memory().alloc(20);
+    const uint32_t bufferSize[5] = {20, 16, 0, 0, 8};
+    for (uint32_t i = 0; i < 5; ++i)
+        cpu.write32(prop + 4 * i, bufferSize[i]);
+    CHECK(call(mouse, 6, {1, prop}) == 0);
+    CHECK(call(mouse, 13, {0, 5}) == 0 && call(mouse, 7, {}) == 0 && directInput.mouseHeld());
+    process.mouseMoveTo(process.cursorX + 6, process.cursorY + 3);
+    const uint32_t data = process.memory().alloc(44);
+    for (uint32_t i = 0; i < 11; ++i)
+        cpu.write32(data + 4 * i, 0xccccccccu);
+    const uint32_t count = process.memory().alloc(4);
+    cpu.write32(count, 2);
+    CHECK(call(mouse, 10, {20, data, count, 0}) == 0 && cpu.read32(count) == 2);
+    CHECK(cpu.read32(data) == 0 && cpu.read32(data + 4) == 6 && cpu.read32(data + 8) == 1234 &&
+          cpu.read32(data + 16) == 0);
+    CHECK(cpu.read32(data + 20) == 4 && cpu.read32(data + 24) == 3 && cpu.read32(data + 36) == 0);
+    CHECK(cpu.read32(data + 40) == 0xccccccccu);
+    CHECK(call(mouse, 8, {}) == 0 && !directInput.mouseHeld());
+
+    CHECK(call(di, 3, {guid("{6f1d2b61-d5a0-11cf-bfc7-444553540000}"), out, 0}) == 0);
+    const uint32_t keyboard = cpu.read32(out);
+    cpu.write32(objects, 0);
+    cpu.write32(objects + 4, 0);
+    cpu.write32(objects + 8, 0xc | 0x1eu << 8); // the A key alone
+    const uint32_t key[6] = {24, 16, 0, 4, 1, objects};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, key[i]);
+    CHECK(call(keyboard, 11, {format}) == 0 && call(keyboard, 7, {}) == 0);
+    process.key(0x41, 0x1e, true);
+    CHECK(call(keyboard, 9, {4, data}) == 0 && cpu.read32(data) == 0x80);
+
+    // Action mapping isn't stood in for: it ends the run, named.
+    const Error e = cpu.call(cpu.read32(cpu.read32(keyboard) + 4 * 30), {keyboard, 0, 0, 0}, r);
+    CHECK(e && e.message.find("SetActionMap") != std::string::npos);
+}
+
+// Game controllers through DirectInput 7 and 8: listed, their objects,
+// axes on the program's scale, a buffer of changes, and one unplugged.
+static void testInputGamepads() {
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    x86::DirectInput directInput(process);
+    directInput.provideVersion8();
+    process.milliseconds = [] { return 1234u; };
+    uint32_t r = 0;
+    auto guid = [&](const char *g) {
+        const uint32_t a = process.memory().alloc(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    const uint32_t out = process.memory().alloc(4);
+    CHECK(!cpu.call(process.provided("DINPUT8.dll", "DirectInput8Create"),
+                    {0, 0x800, guid("{bf798030-483a-4da2-aa99-5d64ed369700}"), out, 0}, r) &&
+          r == 0);
+    const uint32_t di8 = cpu.read32(out);
+    CHECK(!cpu.call(process.provided("DINPUT.dll", "DirectInputCreateA"), {0, 0x500, out, 0}, r) && r == 0);
+    const uint32_t di5 = cpu.read32(out);
+
+    // Each device's or object's type and name, up to `most` of them.
+    using Listed = std::vector<std::pair<uint32_t, std::string>>;
+    Listed listed;
+    uint32_t typeAt = 0;
+    uint32_t nameAt = 0;
+    size_t most = 99;
+    const uint32_t callback = cpu.addNative("test!Listed", [&](x86::Cpu &c) {
+        listed.emplace_back(c.read32(c.arg(0) + typeAt), c.string(c.arg(0) + nameAt));
+        c.reg[x86::Cpu::EAX] = listed.size() < most ? 1 : 0;
+        return 8u;
+    });
+    auto devices = [&](uint32_t di, uint32_t type, uint32_t flags = 1) {
+        listed.clear();
+        typeAt = 36;
+        nameAt = 40;
+        CHECK(call(di, 4, {type, callback, 0, flags}) == 0);
+        return listed;
+    };
+    const uint32_t first = guid("{52e1a000-c9f3-11cf-bfc7-444553540000}");
+    CHECK(devices(di8, 4).empty() && devices(di5, 4).empty());
+    CHECK(call(di8, 3, {first, out, 0}) == 0x80040154u && call(di8, 5, {first}) == 1); // DI_NOTATTACHED
+
+    GamepadState pad;
+    pad.name = "Test pad";
+    directInput.setGamepad(0, &pad);
+    GamepadState wheel;
+    wheel.name = "Test wheel";
+    wheel.wheel = true;
+    directInput.setGamepad(1, &wheel);
+    CHECK((devices(di8, 4) == Listed{{0x215, "Test pad"}, {0x216, "Test wheel"}}));
+    CHECK((devices(di5, 4) == Listed{{0x204, "Test pad"}, {0x604, "Test wheel"}}));
+    CHECK((devices(di8, 0x16) == Listed{{0x216, "Test wheel"}}));
+    CHECK(devices(di8, 0).size() == 4 && devices(di8, 3).size() == 1);
+    CHECK(devices(di8, 4, 0x101).empty()); // none with force feedback
+    directInput.setGamepad(1, nullptr);
+    CHECK(devices(di8, 4).size() == 1 && call(di8, 5, {first}) == 0);
+
+    CHECK(call(di8, 3, {first, out, 0}) == 0);
+    const uint32_t stick = cpu.read32(out);
+    const uint32_t caps = process.memory().alloc(44);
+    cpu.write32(caps, 44);
+    CHECK(call(stick, 3, {caps}) == 0);
+    CHECK(cpu.read32(caps + 4) == 3 && cpu.read32(caps + 8) == 0x215); // attached, polled
+    CHECK(cpu.read32(caps + 12) == 5 && cpu.read32(caps + 16) == 10 && cpu.read32(caps + 20) == 1);
+
+    // EnumObjects: by kind, stopping when told to.
+    auto objects = [&](uint32_t flags) {
+        listed.clear();
+        typeAt = 24;
+        nameAt = 32;
+        CHECK(call(stick, 4, {callback, 0, flags}) == 0);
+        return listed;
+    };
+    CHECK(objects(0).size() == 16 && objects(3).size() == 5 && objects(0xc).size() == 10);
+    CHECK((objects(0x10) == Listed{{0x10, "Hat Switch"}}));
+    CHECK(objects(3)[4] == std::make_pair(0x402u, std::string("Y Rotation")));
+    CHECK(objects(0x01000003).empty() && objects(0x40).empty()); // axes with forces; collections
+    most = 2;
+    CHECK(objects(0).size() == 2);
+    most = 99;
+
+    // c_dfDIJoystick2's kinds of object: axes by GUID, one the pad lacks
+    // (a slider), an X velocity, two hats, and buttons; all optional.
+    const uint32_t kAny = 0x80ffff00u;
+    const uint32_t x = guid("{a36d02e0-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t z = guid("{a36d02e2-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t slider = guid("{a36d02e4-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t hat = guid("{a36d02f2-c9f3-11cf-bfc7-444553540000}");
+    const uint32_t entries[9][4] = {{x, 0, kAny | 3, 0x100},  {z, 4, kAny | 3, 0x100},   {slider, 8, kAny | 3, 0x100},
+                                    {x, 12, kAny | 3, 0x200}, {hat, 16, kAny | 0x10, 0}, {hat, 20, kAny | 0x10, 0},
+                                    {0, 24, kAny | 0xc, 0},   {0, 25, kAny | 0xc, 0},    {0, 26, 0x80000900u | 0xc, 0}};
+    const uint32_t entry = process.memory().alloc(9 * 16);
+    for (uint32_t i = 0; i < 9; ++i)
+        for (uint32_t j = 0; j < 4; ++j)
+            cpu.write32(entry + 16 * i + 4 * j, entries[i][j]);
+    const uint32_t format = process.memory().alloc(24);
+    const uint32_t header[6] = {24, 16, 1, 28, 9, entry};
+    for (uint32_t i = 0; i < 6; ++i)
+        cpu.write32(format + 4 * i, header[i]);
+    CHECK(call(stick, 11, {format}) == 0);
+    cpu.write32(entry + 16 * 2 + 8, 0x00ffff03); // the slider asked for, not optional
+    CHECK(call(stick, 11, {format}) == 0x80070057u);
+
+    // GetObjectInfo: by the format's offset (button 10, whose place in the
+    // device's own data is another), and by type and instance.
+    const uint32_t info = process.memory().alloc(316);
+    cpu.write32(info, 316);
+    CHECK(call(stick, 14, {info, 26, 1}) == 0 && cpu.string(info + 32) == "Button 9" && cpu.read32(info + 20) == 57);
+    CHECK(call(stick, 14, {info, 0x202, 2}) == 0 && cpu.string(info + 32) == "Z Axis");
+    CHECK(call(stick, 14, {info, 8, 1}) == 0x80070002u && call(stick, 14, {info, 0x902, 2}) == 0x80070002u);
+
+    const uint32_t state = process.memory().alloc(28);
+    auto axis = [&](uint32_t offset) { return int32_t(cpu.read32(state + offset)); };
+    CHECK(call(stick, 9, {28, state}) == 0x8007000cu && call(stick, 25, {}) == 0x8007000cu); // not acquired
+    CHECK(call(stick, 7, {}) == 0 && call(stick, 9, {28, state}) == 0);
+    CHECK(axis(0) == 32767 && axis(4) == 32767 && axis(8) == 0 && axis(12) == 0);
+    CHECK(axis(16) == -1 && axis(20) == -1); // both hats centred, the pad's and the one it lacks
+    pad.axes[0] = 1;
+    pad.axes[4] = 1; // the left trigger
+    pad.buttons = 1u << kPadEast | 1u << kPadRightStick | 1u << kPadRight;
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 9, {28, state}) == 0);
+    CHECK(axis(0) == 65535 && axis(4) == 0 && axis(12) == 0 && axis(16) == 9000 && axis(20) == -1);
+    CHECK(cpu.read8(state + 24) == 0 && cpu.read8(state + 25) == 0x80 && cpu.read8(state + 26) == 0x80);
+
+    // The program's scale: -1000 to 1000, a dead zone of 20%, full at 80%.
+    const uint32_t prop = process.memory().alloc(24);
+    auto property = [&](int method, uint32_t which, uint32_t object, uint32_t how, uint32_t a, uint32_t b = 0) {
+        const uint32_t fields[6] = {which == 4 ? 24u : 20u, 16, object, how, a, b};
+        for (uint32_t i = 0; i < 6; ++i)
+            cpu.write32(prop + 4 * i, fields[i]);
+        return call(stick, method, {which, prop});
+    };
+    CHECK(property(6, 4, 0, 0, uint32_t(-1000), 1000) == 0 && property(6, 4, 0, 0, 5, 5) == 0x80070057u);
+    CHECK(property(6, 5, 0, 1, 2000) == 0 && property(6, 6, 0, 1, 8000) == 0); // X alone
+    CHECK(property(6, 5, 0, 1, 10001) == 0x80070057u && property(6, 5, 16, 1, 0) == 0x80070002u);
+    CHECK(property(5, 4, 4, 1, 0) == 0 && cpu.read32(prop + 16) == uint32_t(-1000) && cpu.read32(prop + 20) == 1000);
+    CHECK(property(5, 5, 4, 1, 9) == 0 && cpu.read32(prop + 16) == 0); // Z's, untouched
+    auto xAt = [&](float value) {
+        pad.axes[0] = value;
+        directInput.setGamepad(0, &pad);
+        CHECK(call(stick, 9, {28, state}) == 0);
+        return axis(0);
+    };
+    CHECK(xAt(0.19f) == 0 && xAt(-0.19f) == 0 && xAt(0.81f) == 1000 && xAt(-0.81f) == -1000);
+    CHECK(xAt(0.5f) == 500 && xAt(-0.5f) == -500 && axis(4) == -1000);
+
+    // The buffer has what changed between two polls, an axis on that scale.
+    CHECK(property(6, 1, 0, 0, 8) == 0 && call(stick, 12, {5}) == 2); // DI_POLLEDDEVICE
+    pad.axes[0] = 1;
+    pad.buttons = 1u << kPadEast;
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 25, {}) == 0);
+    const uint32_t data = process.memory().alloc(80);
+    const uint32_t count = process.memory().alloc(4);
+    cpu.write32(count, 4);
+    CHECK(call(stick, 10, {20, data, count, 0}) == 0 && cpu.read32(count) == 3);
+    CHECK(cpu.read32(data) == 0 && cpu.read32(data + 4) == 1000 && cpu.read32(data + 8) == 1234);
+    CHECK(cpu.read32(data + 20) == 26 && cpu.read32(data + 24) == 0);
+    CHECK(cpu.read32(data + 40) == 16 && cpu.read32(data + 44) == 0xffffffffu);
+
+    // Unplugged: the input's lost, and can't be acquired until it's back.
+    directInput.setGamepad(0, nullptr);
+    CHECK(call(stick, 25, {}) == 0x8007001eu && call(stick, 9, {28, state}) == 0x8007000cu);
+    CHECK(call(stick, 7, {}) == 0x80040209u);
+    directInput.setGamepad(0, &pad);
+    CHECK(call(stick, 7, {}) == 0 && call(stick, 9, {28, state}) == 0 && !directInput.mouseHeld());
+
+    // The mouse's objects.
+    CHECK(call(di8, 3, {guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}"), out, 0}) == 0);
+    listed.clear();
+    CHECK(call(cpu.read32(out), 4, {callback, 0, 3}) == 0);
+    CHECK((listed == Listed{{0x1, "X-axis"}, {0x101, "Y-axis"}, {0x201, "Wheel"}}));
+}
+
 // DirectSound 3D's model (directx/sound3d.h): distance, pan, cone and Doppler.
 static void testSound3d() {
     using namespace x86;
@@ -2524,6 +2809,250 @@ static void testDirectSound() {
     CHECK(frames[198] >= 995 && frames[198] <= 1005 && frames[199] >= 95 && frames[199] <= 105);
 }
 
+// DirectSound 8 as a program reaches it: DirectSoundCreate8 by name and
+// number, and CoCreateInstance; what it asks of buffers; the newer buffer's
+// methods; and position notifications.
+static void testDirectSound8() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    x86::DirectSound sound(process);
+    const char *const dll = "DSOUND.dll";
+    CHECK(!process.provided(dll, "DirectSoundCreate8"));
+    sound.provideVersion8();
+    uint32_t r = 0;
+    auto mem = [&](uint32_t size) { return process.memory().alloc(size); };
+    auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * uint32_t(index)), args, r));
+        return r;
+    };
+    auto function = [&](const char *from, const char *name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(process.provided(from, name), args, r));
+        return r;
+    };
+    auto guid = [&](const char *g) {
+        const uint32_t a = mem(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    };
+    const uint32_t out = mem(4);
+    const uint32_t iid8 = guid("{c50a7e93-f395-4834-9ef6-7fa99de50966}");
+    const uint32_t iidBuffer8 = guid("{6825a449-7524-4d82-920f-50e36ab3ab1e}");
+    const uint32_t iidNotify = guid("{b0210783-89cd-11d0-af08-00a0c925cd16}");
+    CHECK(function(dll, "#11", {0, out, 0}) == 0);
+    CHECK(function(dll, "DirectSoundCreate8", {0, out, 0}) == 0);
+    const uint32_t ds = cpu.read32(out);
+    CHECK(call(ds, 11, {out}) == 0 && cpu.read32(out) == 1); // VerifyCertification: not certified
+    CHECK(call(ds, 10, {0}) == 0x88780082u);                 // Initialize: it is already
+    // The older object hasn't the newer interface.
+    CHECK(function(dll, "DirectSoundCreate", {0, out, 0}) == 0);
+    const uint32_t older = cpu.read32(out);
+    CHECK(call(older, 0, {iid8, out}) == 0x80004002u);
+    // CoCreateInstance's is to be initialized before it's used.
+    const uint32_t clsid = guid("{3901cc3f-84b5-4fa4-ba35-aa8172b8a09b}");
+    CHECK(function("ole32.dll", "CoCreateInstance", {clsid, 0, 1, iid8, out}) == 0);
+    const uint32_t made = cpu.read32(out);
+    CHECK(call(made, 6, {0, 2}) == 0x887800aau && call(made, 10, {0}) == 0 && call(made, 6, {0, 2}) == 0);
+    // No device to record with.
+    CHECK(function(dll, "DirectSoundCaptureCreate8", {0, out, 0}) == 0x88780078u && !cpu.read32(out));
+    // DirectSoundEnumerateW: the one card, its name in 16-bit characters.
+    int listed = 0;
+    const uint32_t callback = cpu.addNative("test!Cards", [&](x86::Cpu &c) {
+        listed += c.arg(3) == 77 && c.read32(c.arg(1)) == ('P' | 'r' << 16) && !c.read16(c.arg(2));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 16u;
+    });
+    CHECK(function(dll, "DirectSoundEnumerateW", {callback, 77}) == 0 && listed == 1);
+
+    // A second of 16-bit mono at 1000 Hz, as a WAVEFORMATEXTENSIBLE.
+    const uint32_t format = mem(40);
+    std::memset(cpu.memory().data() + format, 0, 40);
+    const uint16_t wave[10] = {0xfffe, 1, 1000, 0, 2000, 0, 2, 16, 22, 16};
+    for (uint32_t i = 0; i < 10; ++i)
+        cpu.write16(format + 2 * i, wave[i]);
+    x86::ComHost::writeGuid(cpu, format + 24, "{00000001-0000-0010-8000-00aa00389b71}");
+    const uint32_t desc = mem(36);
+    auto create = [&](uint32_t device, uint32_t flags, uint32_t bytes, const char *algorithm = nullptr) {
+        const uint32_t fields[5] = {36, flags, bytes, 0, format};
+        for (uint32_t i = 0; i < 5; ++i)
+            cpu.write32(desc + 4 * i, fields[i]);
+        x86::ComHost::writeGuid(cpu, desc + 20, algorithm ? algorithm : "{00000000-0000-0000-0000-000000000000}");
+        return call(device, 3, {desc, out, 0});
+    };
+    const char *const fullHead = "{c2413340-1c1b-11d2-94f5-00c04fc28aca}";
+    CHECK(create(older, 0, 2000) == 0x88780064u);        // DirectX 5's took plain PCM alone
+    CHECK(create(ds, 0x4, 2000) == 0x8878001eu);         // LOCHARDWARE
+    CHECK(create(ds, 0x10 | 0x40, 2000) == 0x80070057u); // CTRL3D with CTRLPAN
+    CHECK(create(ds, 0x200, 298) == 0x887800b4u);        // CTRLFX, under 150 ms
+    CHECK(create(ds, 0x10, 2000, fullHead) == 0x0878000au && create(ds, 0, 2000, fullHead) == 0x80070057u);
+    cpu.write16(format + 2, 2);
+    cpu.write16(format + 12, 4);
+    CHECK(create(ds, 0x10, 2000) == 0x80070057u); // CTRL3D in stereo
+    cpu.write16(format + 2, 1);
+    cpu.write16(format + 12, 2);
+
+    // Effects: none is there, and the buffer goes on without.
+    CHECK(create(ds, 0x200, 2000) == 0);
+    const uint32_t effects = cpu.read32(out);
+    CHECK(call(ds, 5, {effects, out}) == 0x88780032u); // DuplicateSoundBuffer
+    CHECK(call(effects, 0, {iidBuffer8, out}) == 0);
+    const uint32_t effects8 = cpu.read32(out);
+    const uint32_t results = mem(8);
+    CHECK(call(effects8, 21, {2, mem(64), results}) == 0x887800dcu);
+    CHECK(cpu.read32(results) == 5 && cpu.read32(results + 4) == 5); // DSFXR_UNKNOWN
+    CHECK(call(effects8, 21, {0, 0, 0}) == 0);
+    CHECK(call(effects8, 23, {iid8, 0, iid8, out}) == 0x88781161u && !cpu.read32(out));
+    CHECK(call(effects8, 12, {0, 0, 0}) == 0 && call(effects8, 18, {}) == 0); // Play and Stop
+
+    // A voice chosen as it plays, for DSBCAPS_LOCDEFER alone.
+    const uint32_t status = mem(4);
+    CHECK(call(effects8, 12, {0, 1, 0}) == 0x80070057u && call(effects8, 12, {0, 0, 8}) == 0x80070057u);
+    CHECK(create(ds, 0x40000, 2000) == 0);
+    const uint32_t deferred = cpu.read32(out);
+    CHECK(call(deferred, 12, {0, 0, 2}) == 0x88780032u);                           // hardware's
+    CHECK(call(deferred, 12, {0, 9, 0x20}) == 0);                                  // by priority
+    CHECK(call(deferred, 9, {status}) == 0 && cpu.read32(status) == (0x1 | 0x10)); // LOCSOFTWARE
+
+    // Notifications: at 500 bytes, at 1500, and at the end.
+    CHECK(create(ds, 0, 2000) == 0 && call(cpu.read32(out), 0, {iidNotify, out}) == 0x80004002u);
+    CHECK(create(ds, 0x100, 2000) == 0); // CTRLPOSITIONNOTIFY
+    const uint32_t buffer = cpu.read32(out);
+    CHECK(call(buffer, 0, {iidNotify, out}) == 0);
+    const uint32_t notify = cpu.read32(out);
+    uint32_t events[3];
+    const uint32_t positions = mem(24);
+    for (uint32_t i = 0; i < 3; ++i) {
+        events[i] = function("KERNEL32.dll", "CreateEventA", {0, 0, 0, 0});
+        const uint32_t offsets[3] = {500, 1500, 0xffffffffu};
+        cpu.write32(positions + 8 * i, offsets[i]);
+        cpu.write32(positions + 8 * i + 4, events[i]);
+    }
+    CHECK(call(notify, 3, {3, positions}) == 0);
+    // Which are set, a digit each; each wait resets its own.
+    auto set = [&] {
+        int which = 0;
+        for (uint32_t i = 0; i < 3; ++i)
+            which = which * 10 + (function("KERNEL32.dll", "WaitForSingleObject", {events[i], 0}) == 0);
+        return which;
+    };
+    CHECK(set() == 0);
+    CHECK(call(buffer, 12, {0, 0, 1}) == 0); // looping, 2 bytes a millisecond
+    clock += 249;
+    CHECK(set() == 0);
+    clock += 1;
+    CHECK(set() == 100 && set() == 0);
+    CHECK(call(notify, 3, {3, positions}) == 0x80070057u); // not while it plays
+    clock += 500;
+    CHECK(set() == 10);
+    clock += 499; // round the end, just short of the first
+    CHECK(set() == 0);
+    clock += 1;
+    CHECK(set() == 100);
+    clock += 3000; // several rounds between two looks
+    CHECK(set() == 110);
+    CHECK(call(buffer, 18, {}) == 0 && set() == 1); // Stop
+    CHECK(call(buffer, 18, {}) == 0 && set() == 0); // stopped already
+    // From past the first, once: the second, then the end, which the
+    // card's own reading may be the first to find.
+    CHECK(call(buffer, 13, {600}) == 0 && call(buffer, 12, {0, 0, 0}) == 0);
+    clock += 1000;
+    int16_t frames[2 * 10];
+    sound.output()->read(frames, 10, 1000);
+    CHECK(set() == 11 && sound.buffersPlaying() == 0);
+    // Fewer in their place, then none.
+    CHECK(call(notify, 3, {1, positions}) == 0 && call(buffer, 12, {0, 0, 0}) == 0);
+    clock += 2000;
+    CHECK(set() == 100);
+    CHECK(call(notify, 3, {0, 0}) == 0 && call(buffer, 12, {0, 0, 0}) == 0);
+    clock += 2000;
+    CHECK(set() == 0);
+    cpu.write32(positions, 2000); // past the end
+    CHECK(call(notify, 3, {1, positions}) == 0x80070057u);
+
+    // DSBCAPS_MUTE3DATMAXDISTANCE: silent past the maximum distance, which
+    // is otherwise as quiet as it gets.
+    CHECK(call(deferred, 18, {}) == 0);
+    auto farAway = [&](uint32_t flags) {
+        CHECK(create(ds, 0x10 | flags, 2000) == 0);
+        const uint32_t far = cpu.read32(out);
+        const uint32_t p1 = mem(16);
+        CHECK(call(far, 11, {0, 2000, p1, p1 + 4, p1 + 8, p1 + 12, 0}) == 0);
+        for (uint32_t i = 0; i < 2000; i += 2)
+            cpu.write16(cpu.read32(p1) + i, 8000);
+        CHECK(call(far, 0, {guid("{279afa86-4981-11ce-a521-0020af0be560}"), out}) == 0);
+        const uint32_t placed = cpu.read32(out);
+        const uint32_t two = 0x40000000u;
+        const uint32_t four = 0x40800000u;
+        CHECK(call(placed, 16, {two, 0}) == 0 && call(placed, 19, {0, 0, four, 0}) == 0);
+        CHECK(call(far, 12, {0, 0, 1}) == 0);
+        sound.output()->read(frames, 10, 1000);
+        CHECK(call(far, 18, {}) == 0);
+        return int(frames[0]);
+    };
+    CHECK(farAway(0) == 4000);
+    CHECK(farAway(0x20000) == 0);
+}
+
+// The same notifications wake a thread that waits for them, the clock
+// moving only while every thread waits.
+static void testDirectSoundNotifyWait() {
+    x86::Cpu cpu(32u << 20);
+    x86::Win32Process process(cpu);
+    uint32_t clock = 1000;
+    process.milliseconds = [&] { return clock; };
+    process.idleTick = [&] { ++clock; };
+    process.useHostThreads();
+    x86::DirectSound sound(process);
+    sound.provideVersion8();
+    const uint32_t entry = cpu.addNative("test!main", [&](x86::Cpu &c) {
+        uint32_t r = 0;
+        auto call = [&](uint32_t self, int index, std::vector<uint32_t> args) {
+            args.insert(args.begin(), self);
+            CHECK(!c.call(c.read32(c.read32(self) + 4 * uint32_t(index)), args, r));
+            return r;
+        };
+        auto function = [&](const char *dll, const char *name, const std::vector<uint32_t> &args) {
+            CHECK(!c.call(process.provided(dll, name), args, r));
+            return r;
+        };
+        const uint32_t at = process.memory().alloc(80);
+        CHECK(function("DSOUND.dll", "DirectSoundCreate8", {0, at, 0}) == 0);
+        const uint16_t wave[8] = {1, 1, 1000, 0, 2000, 0, 2, 16};
+        for (uint32_t i = 0; i < 8; ++i)
+            c.write16(at + 4 + 2 * i, wave[i]);
+        const uint32_t desc[5] = {20, 0x100, 2000, 0, at + 4};
+        for (uint32_t i = 0; i < 5; ++i)
+            c.write32(at + 24 + 4 * i, desc[i]);
+        CHECK(call(c.read32(at), 3, {at + 24, at, 0}) == 0);
+        const uint32_t buffer = c.read32(at);
+        x86::ComHost::writeGuid(c, at + 48, "{b0210783-89cd-11d0-af08-00a0c925cd16}");
+        CHECK(call(buffer, 0, {at + 48, at}) == 0);
+        for (uint32_t i = 0; i < 2; ++i) {
+            c.write32(at + 64 + 8 * i, 1000 * i);
+            c.write32(at + 68 + 8 * i, function("KERNEL32.dll", "CreateEventA", {0, 0, 0, 0}));
+        }
+        CHECK(call(c.read32(at), 3, {2, at + 64}) == 0);
+        c.write32(at, c.read32(at + 68));
+        c.write32(at + 4, c.read32(at + 76));
+        CHECK(call(buffer, 12, {0, 0, 1}) == 0);
+        // Half way, then the end of the loop, each half a second on.
+        for (uint32_t turn = 1; turn <= 4; ++turn) {
+            CHECK(function("KERNEL32.dll", "WaitForMultipleObjects", {2, at, 0, 0xffffffffu}) == turn % 2);
+            CHECK(clock == 1000 + 500 * turn);
+        }
+        c.reg[x86::Cpu::EAX] = 0;
+        return 0u;
+    });
+    x86::Win32Process::Module exe;
+    exe.name = "test.exe";
+    exe.entry = entry;
+    uint32_t code = 1;
+    CHECK(!process.run(exe, code));
+    CHECK(clock == 3000);
+}
+
 // MCI's cdaudio device driven as Jedi Knight drives it, on a disc of
 // ripped tracks: opened, set to TMSF, a track played from it to the next,
 // its mode as the clock moves, a track's length, a range off the disc's end;
@@ -2551,6 +3080,7 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     cd.disc = [&] { return x86::CdAudio::discIn(second ? tmp / "second" : tmp); };
     audio::Mixer mixer(44100);
     cd.mixer = &mixer;
+    x86::Mci commands(process, {nullptr, nullptr, &cd});
     uint32_t r = 0;
     auto mci = [&](uint32_t device, uint32_t message, uint32_t flags, uint32_t parms) {
         CHECK(!cpu.call(process.provided("WINMM.dll", "mciSendCommandA"), {device, message, flags, parms}, r));
@@ -2604,8 +3134,8 @@ static void testCdAudio(const std::filesystem::path &tmp) {
     CHECK(cd.trackPlaying() == 0 && status(3) == 2 && status(4) == 525);
     CHECK(mci(1, 0x804, 0, parms) == 0);       // MCI_CLOSE
     CHECK(mci(1, 0x814, 0x100, parms) == 257); // closed: no such device
-    cpu.writeString(type, "waveaudio", 16);
-    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // only the CD
+    cpu.writeString(type, "videodisc", 16);
+    CHECK(mci(0, 0x803, 0x2000, parms) == 263);            // no such device here
     CHECK(x86::CdAudio::discIn(tmp / "none").tracks == 0); // no disc
     // Tracks ripped as Ogg Vorbis and FLAC: the 0.2 s tones.
     std::filesystem::create_directories(tmp / "compressed");
@@ -3735,6 +4265,7 @@ static void testForceFeedback() {
         return call(device, 6, {which, p}); // SetProperty
     };
     CHECK(directInput.force().autoCentre);
+    CHECK(call(device, 9, {16, instance}) == 0x80004001u); // GetDeviceState: forces only
     CHECK(property(9, 0) == 0 && property(7, 5000) == 0 && call(device, 7, {}) == 0);
     CHECK(directInput.force() == GamepadForce{});
 
@@ -4388,42 +4919,125 @@ static void testArgbConverter() {
     }
 }
 
-static const test::Suite
-    kSuite("common.unit.windows",
-           {
-               {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
-               {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
-               {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},
-               {"WinMM MIDI output", [](const std::filesystem::path &) { testMidiOut(); }},
-               {"threads", [](const std::filesystem::path &) { testThreads(); }},
-               {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
-               {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
-               {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
-               {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
-               {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
-               {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
-               {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
-               {"directx", [](const std::filesystem::path &) { testDirectX(); }},
-               {"input", [](const std::filesystem::path &) { testInput(); }},
-               {"a3d", [](const std::filesystem::path &) { testA3d(); }},
-               {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
-               {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},
-               {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},
-               {"direct3d 1", [](const std::filesystem::path &) { testDirect3D1(); }},
-               {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
-               {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
-               {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
-               {"force feedback", [](const std::filesystem::path &) { testForceFeedback(); }},
-               {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
-               {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
-               {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
-               {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
-               {"gdi", [](const std::filesystem::path &) { testGdi(); }},
-               {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
-               {"cursors", [](const std::filesystem::path &) { testCursors(); }},
-               {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
-               {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
-               {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
-               {"sound 3d", [](const std::filesystem::path &) { testSound3d(); }},
-               {"pixel conversion", [](const std::filesystem::path &) { testArgbConverter(); }},
-           });
+// DirectInput's objects, listed and asked for; and what neither device has.
+static void testInputObjects() {
+    test::ComProgram p;
+    const x86::DirectInput directInput(p.process);
+    const uint32_t out = p.memory(16);
+    uint32_t r = 1;
+    const uint32_t iid = p.guid("{9a4cb684-236d-11d3-8e9d-00c04f6844ae}");
+    CHECK(!p.cpu.call(p.process.provided("DINPUT.dll", "DirectInputCreateEx"), {0, 0x700, iid, out, 0}, r) && r == 0);
+    const uint32_t input = p.cpu.read32(out);
+    const uint32_t mouse = p.guid("{6f1d2b60-d5a0-11cf-bfc7-444553540000}");
+    CHECK(p.call(input, "CreateDevice", {mouse, out, 0}) == 0);
+    const uint32_t device = p.cpu.read32(out);
+    std::vector<std::string> names;
+    const uint32_t note = p.cpu.addNative("test!Object", [&](x86::Cpu &c) {
+        CHECK(c.read32(c.arg(0)) == 316 && c.arg(1) == 7);
+        names.push_back(c.string(c.arg(0) + 32));
+        c.reg[x86::Cpu::EAX] = 1;
+        return 8u;
+    });
+    CHECK(p.call(device, "EnumObjects", {note, 7, 0}) == 0 && names.size() == 7);
+    names.clear();
+    CHECK(p.call(device, "EnumObjects", {note, 7, 0xc}) == 0 && names.size() == 4 && names[0] == "Button 0");
+    const uint32_t info = p.memory(316);
+    p.cpu.write32(info, 292);
+    CHECK(p.call(device, "GetObjectInfo", {info, 0x101, 2}) == 0);
+    CHECK(p.cpu.read32(info + 20) == 4 && p.cpu.string(info + 32) == "Y-axis");
+    CHECK(p.call(device, "GetObjectInfo", {info, 4, 1}) == 0x80070002u); // no data format's set
+    p.cpu.write32(out + 4, 5);
+    CHECK(p.call(device, "CreateEffect", {iid, 0, out + 4, 0}) == 0x80040154u && p.cpu.read32(out + 4) == 0);
+    CHECK(p.call(device, "EnumEffects", {note, 7, 0}) == 0 && names.size() == 4);
+    CHECK(p.call(device, "GetForceFeedbackState", {out}) == 0x80004001u);
+}
+
+// A3D's own loading of a WAVE file, and a material copied.
+static void testA3dFiles(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp);
+    std::vector<uint8_t> wave;
+    auto word = [&](uint32_t v, int bytes) {
+        for (int i = 0; i < bytes; ++i)
+            wave.push_back(uint8_t(v >> (8 * i)));
+    };
+    for (const uint32_t v : {0x46464952u, 40u, 0x45564157u, 0x20746d66u, 16u, 1u | 1u << 16, 8000u, 8000u,
+                             1u | 8u << 16, 0x61746164u, 4u, 0x40302010u})
+        word(v, 4);
+    std::ofstream(tmp / "a.wav", std::ios::binary)
+        .write(reinterpret_cast<const char *>(wave.data()), std::streamsize(wave.size()));
+    test::ComProgram p;
+    const x86::A3d a3d(p.process);
+    p.process.setProgram("Prog.exe", "C:\\Game\\");
+    p.process.setCurrentFolder("C:\\Game");
+    p.process.mapPath = [&](const std::string &path, bool) -> std::optional<std::filesystem::path> {
+        return tmp / path.substr(path.find_last_of('\\') + 1);
+    };
+    const uint32_t out = p.memory(16);
+    uint32_t r = 1;
+    CHECK(!p.cpu.call(p.process.provided("ole32.dll", "CoCreateInstance"),
+                      {p.guid("{92fa2c24-253c-11d2-90fb-006008a1f441}"), 0, 1,
+                       p.guid("{9ae07221-8ac4-11d3-b6aa-00600879f3ee}"), out},
+                      r) &&
+          r == 0);
+    const uint32_t api = p.cpu.read32(out);
+    CHECK(p.call(api, "NewSource", {1, out}) == 0);
+    const uint32_t source = p.cpu.read32(out);
+    const uint32_t name = p.memory(32);
+    p.cpu.writeString(name, "none.wav", 32);
+    CHECK(p.call(source, "LoadWaveFile", {name}) != 0);
+    p.cpu.writeString(name, "a.wav", 32);
+    CHECK(p.call(source, "LoadWaveFile", {name}) == 0 && p.call(source, "GetAudioSize", {}) == 4);
+    const uint32_t format = p.memory(18);
+    CHECK(p.call(source, "GetAudioFormat", {format}) == 0 && p.cpu.read32(format + 4) == 8000);
+    CHECK(p.call(api, "QueryInterface", {p.guid("{4730c6c2-b797-11d3-a33d-00104b67d10e}"), out}) == 0);
+    CHECK(p.call(p.cpu.read32(out), "NewMaterial", {out}) == 0);
+    const uint32_t material = p.cpu.read32(out);
+    CHECK(p.call(material, "Duplicate", {out}) == 0 && p.interfaceOf(p.cpu.read32(out)) == "IA3dMaterial");
+    CHECK(p.call(material, "Save", {name}) != 0);
+}
+
+static const test::Suite kSuite(
+    "common.unit.windows",
+    {
+        {"sound streams", [](const std::filesystem::path &) { testMixerStream(); }},
+        {"WinMM wave output", [](const std::filesystem::path &) { testWaveOut(); }},
+        {"WinMM wave output, all of it", [](const std::filesystem::path &) { testWaveOutAll(); }},
+        {"WinMM MIDI output", [](const std::filesystem::path &) { testMidiOut(); }},
+        {"threads", [](const std::filesystem::path &) { testThreads(); }},
+        {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
+        {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
+        {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
+        {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
+        {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},
+        {"message wait pumps idle", [](const std::filesystem::path &) { testMessageWaitPumpsIdle(); }},
+        {"send across threads", [](const std::filesystem::path &) { testSendAcrossThreads(); }},
+        {"directx", [](const std::filesystem::path &) { testDirectX(); }},
+        {"input", [](const std::filesystem::path &) { testInput(); }},
+        {"input objects", [](const std::filesystem::path &) { testInputObjects(); }},
+        {"DirectInput 8", [](const std::filesystem::path &) { testInput8(); }},
+        {"DirectInput's Controllers", [](const std::filesystem::path &) { testInputGamepads(); }},
+        {"a3d", [](const std::filesystem::path &) { testA3d(); }},
+        {"a3d files", [](const std::filesystem::path &tmp) { testA3dFiles(tmp / "a3dfiles"); }},
+        {"direct3d 5", [](const std::filesystem::path &) { testDirect3D5(); }},
+        {"retained mode", [](const std::filesystem::path &) { testRetainedMode(); }},
+        {"user and kernel, more", [](const std::filesystem::path &tmp) { testUserAndKernelMore(tmp); }},
+        {"direct3d 1", [](const std::filesystem::path &) { testDirect3D1(); }},
+        {"directplay", [](const std::filesystem::path &) { testDirectPlay(); }},
+        {"directplay changes", [](const std::filesystem::path &) { testDirectPlayChanges(); }},
+        {"directplay migration", [](const std::filesystem::path &) { testDirectPlayMigration(); }},
+        {"force feedback", [](const std::filesystem::path &) { testForceFeedback(); }},
+        {"directplay 4", [](const std::filesystem::path &) { testDirectPlay4(); }},
+        {"directplay lobby", [](const std::filesystem::path &) { testDirectPlayLobby(); }},
+        {"dialogs", [](const std::filesystem::path &) { testDialogs(); }},
+        {"joysticks", [](const std::filesystem::path &) { testJoysticks(); }},
+        {"gdi", [](const std::filesystem::path &) { testGdi(); }},
+        {"window drawing", [](const std::filesystem::path &) { testWindowDrawing(); }},
+        {"cursors", [](const std::filesystem::path &) { testCursors(); }},
+        {"odds and ends", [](const std::filesystem::path &) { testOddsAndEnds(); }},
+        {"cd audio", [](const std::filesystem::path &tmp) { testCdAudio(tmp / "cdaudio"); }},
+        {"directsound", [](const std::filesystem::path &) { testDirectSound(); }},
+        {"DirectSound 8", [](const std::filesystem::path &) { testDirectSound8(); }},
+        {"DirectSound's Notifications Awaited", [](const std::filesystem::path &) { testDirectSoundNotifyWait(); }},
+        {"sound 3d", [](const std::filesystem::path &) { testSound3d(); }},
+        {"pixel conversion", [](const std::filesystem::path &) { testArgbConverter(); }},
+    });

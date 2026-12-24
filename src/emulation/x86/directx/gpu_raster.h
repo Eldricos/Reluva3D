@@ -42,7 +42,8 @@ public:
 
     /**
      * Whether it can draw `d`'s pixels: a 16-bit 565 or 32-bit X888 target,
-     * a depth buffer of 2 or 4 bytes a pixel, if any.
+     * a depth buffer of 2 or 4 bytes a pixel, if any; no logic operation or
+     * polygon stipple, and nothing only Direct3D 8 has (PixelConfig::beyond7).
      */
     static bool canDraw(const Draw &d);
     /** Whether it can clear these: a target as canDraw takes, a depth buffer of 2 or 4 bytes a pixel. */
@@ -55,13 +56,13 @@ public:
     void add(const Draw &d, const std::vector<std::array<ClipVertex, 3>> &triangles);
     /**
      * Adds a clear, in its turn with the draws: `areas` of the target to
-     * `color` (in its format) and of the depth buffer to `depthValue`
-     * (either surface null for none).
+     * `color` (in its format) and of the depth buffer to `depthValue`, in
+     * `depthMask`'s bits alone (either surface null for none).
      * @return False, having done nothing, for a depth buffer alone that
      *         isn't the waiting batch's: the caller clears it, after sync().
      */
     bool clear(const std::shared_ptr<Surface> &target, const std::shared_ptr<Surface> &depth,
-               const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue);
+               const std::vector<Rect> &areas, uint32_t color, uint32_t depthValue, uint32_t depthMask);
     /**
      * Adds a copy of `src`'s `from` onto `to` in `dst`, in its turn with
      * the draws, if `dst` is kept on the GPU: unstretched, in the same

@@ -1,0 +1,377 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Direct3D 7's stencil buffer and texture operations in the DirectX
+// stand-in: what's offered, each operation's result, and the same drawing
+// on one thread, several and the GPU.
+//
+//   reluva-tests common.unit.direct3d
+
+#include "backends/graphics/sdl3/sdl_compute.h"
+#include "emulation/x86/com.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/directx/directx.h"
+#include "emulation/x86/win32.h"
+#include "graphics/gpu_compute.h"
+#include "tests/support/test.h"
+
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <cstring>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+
+namespace {
+
+constexpr uint32_t kSize = 32; // the target's width and height
+
+// Render states, and texture stage states.
+enum : uint32_t {
+    kZEnable = 7,
+    kZWriteEnable = 14,
+    kAlphaTestEnable = 15,
+    kCullMode = 22,
+    kZFunc = 23,
+    kAlphaRef = 24,
+    kAlphaFunc = 25,
+    kStencilEnable = 52,
+    kStencilFail = 53,
+    kStencilZFail = 54,
+    kStencilPass = 55,
+    kStencilFunc = 56,
+    kStencilRef = 57,
+    kStencilMask = 58,
+    kStencilWriteMask = 59,
+    kTextureFactor = 60,
+};
+enum : uint32_t { kNever = 1, kLess = 2, kEqual = 3, kLessEqual = 4, kGreater = 5, kAlways = 8 };
+enum : uint32_t { kKeep = 1, kZero = 2, kReplace = 3, kIncrSat = 4, kDecrSat = 5, kInvert = 6, kIncr = 7, kDecr = 8 };
+
+uint32_t bits(float f) {
+    uint32_t v;
+    std::memcpy(&v, &f, 4);
+    return v;
+}
+
+// A device drawing into an X888 surface, with a Z buffer of 24 bits and 8
+// of stencil.
+struct Harness {
+    x86::Cpu cpu{16u << 20};
+    x86::Win32Process process{cpu};
+    x86::DirectX dx{process};
+    uint32_t out = block(4);
+    uint32_t desc = block(236);
+    uint32_t verts = block(4 * 20);
+    uint32_t target = 0;
+    uint32_t depth = 0;
+    uint32_t d3d = 0;
+    uint32_t device = 0;
+
+    explicit Harness(x86::DirectX::DrawThreads threads, bool offered = true) {
+        dx.formats = offered ? x86::DirectX::Formats::kAll : x86::DirectX::Formats::kPlain;
+        dx.drawThreads = threads;
+        uint32_t r = 0;
+        CHECK(!cpu.call(process.provided("DDRAW.dll", "DirectDrawCreateEx"),
+                        {0, out, guid("{15e65ec0-3b9c-11d2-b92f-00609797ea5b}"), 0}, r) &&
+              r == 0);
+        const uint32_t dd = cpu.read32(out);
+        CHECK(call(dd, 20, {0, 0x8}) == 0);                               // SetCooperativeLevel: NORMAL
+        target = surface(dd, 0x2040, {0x40, 32, 0xff0000, 0xff00, 0xff}); // OFFSCREENPLAIN, 3DDEVICE; RGB
+        // ZBUFFER; DDPF_ZBUFFER and DDPF_STENCILBUFFER
+        depth = surface(dd, 0x20000, {0x4400, 32, 8, 0xffffff, 0xff000000u});
+        CHECK(call(target, 3, {depth}) == 0); // AddAttachedSurface
+        CHECK(call(dd, 0, {guid("{f5049e77-4861-11d2-a407-00a0c90629a8}"), out}) == 0);
+        d3d = cpu.read32(out);
+        CHECK(call(d3d, 4, {guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), target, out}) == 0); // CreateDevice
+        device = cpu.read32(out);
+        state(kCullMode, 1);
+        stage(1, 3); // COLOROP: SELECTARG2, the vertices' colour
+        stage(3, 0);
+        stage(4, 3); // ALPHAOP
+        stage(6, 0);
+    }
+    uint32_t block(uint32_t size) {
+        const uint32_t a = process.memory().alloc(size);
+        for (uint32_t i = 0; i < size; ++i)
+            cpu.write8(a + i, 0);
+        return a;
+    }
+    uint32_t guid(const char *g) {
+        const uint32_t a = block(16);
+        x86::ComHost::writeGuid(cpu, a, g);
+        return a;
+    }
+    // Method `index` of the interface at `self`.
+    uint32_t call(uint32_t self, uint32_t index, std::vector<uint32_t> args) {
+        args.insert(args.begin(), self);
+        uint32_t r = 0;
+        CHECK(!cpu.call(cpu.read32(cpu.read32(self) + 4 * index), args, r));
+        return r;
+    }
+    // `format`: DDPIXELFORMAT's flags, bits and three masks.
+    uint32_t surface(uint32_t dd, uint32_t caps, const std::vector<uint32_t> &format) {
+        clearDesc();
+        cpu.write32(desc + 4, 0x1 | 0x2 | 0x4 | 0x1000); // CAPS, HEIGHT, WIDTH, PIXELFORMAT
+        cpu.write32(desc + 8, kSize);
+        cpu.write32(desc + 12, kSize);
+        cpu.write32(desc + 72, 32);
+        cpu.write32(desc + 76, format[0]);
+        for (uint32_t i = 1; i < 5; ++i)
+            cpu.write32(desc + 80 + 4 * i, format[i]);
+        cpu.write32(desc + 104, caps);
+        CHECK(call(dd, 6, {desc, out, 0}) == 0); // CreateSurface
+        return cpu.read32(out);
+    }
+    void clearDesc() {
+        for (uint32_t i = 0; i < 124; i += 4)
+            cpu.write32(desc + i, i ? 0 : 124);
+    }
+    void state(uint32_t which, uint32_t value) { CHECK(call(device, 20, {which, value}) == 0); }
+    void stage(uint32_t which, uint32_t value) { CHECK(call(device, 37, {0, which, value}) == 0); }
+    void clear(uint32_t flags, uint32_t color, float z, uint32_t stencil) {
+        CHECK(call(device, 10, {0, 0, flags, color, bits(z), stencil}) == 0);
+    }
+    // A triangle on the screen, all at one depth and in one colour.
+    void triangle(const float (&xy)[3][2], float z, uint32_t color) {
+        for (uint32_t i = 0; i < 3; ++i) {
+            const uint32_t p = verts + 20 * i; // XYZRHW, DIFFUSE
+            const uint32_t words[] = {bits(xy[i][0]), bits(xy[i][1]), bits(z), bits(1.0f), color};
+            for (uint32_t w = 0; w < 5; ++w)
+                cpu.write32(p + 4 * w, words[w]);
+        }
+        CHECK(call(device, 25, {4, 0x44, verts, 3, 0}) == 0); // DrawPrimitive: a triangle list
+    }
+    // The whole target covered.
+    void cover(float z, uint32_t color) { triangle({{-1, -1}, {90, -1}, {-1, 90}}, z, color); }
+    std::vector<uint32_t> pixels(uint32_t from) {
+        clearDesc();
+        CHECK(call(from, 25, {0, desc, 1, 0}) == 0); // Lock
+        const uint32_t at = cpu.read32(desc + 36);
+        const uint32_t pitch = cpu.read32(desc + 16);
+        std::vector<uint32_t> all;
+        for (uint32_t y = 0; y < kSize; ++y)
+            for (uint32_t x = 0; x < kSize; ++x)
+                all.push_back(cpu.read32(at + y * pitch + 4 * x));
+        CHECK(call(from, 32, {0}) == 0); // Unlock
+        return all;
+    }
+    uint32_t color(uint32_t x = 5, uint32_t y = 5) { return pixels(target)[y * kSize + x] & 0xffffff; }
+    uint32_t stencil(uint32_t x = 5, uint32_t y = 5) { return pixels(depth)[y * kSize + x] >> 24; }
+    uint32_t z(uint32_t x = 5, uint32_t y = 5) { return pixels(depth)[y * kSize + x] & 0xffffff; }
+};
+
+// The formats a Z buffer may have, and what the device says it does.
+void testOffered() {
+    for (const bool offered : {false, true}) {
+        Harness h(x86::DirectX::DrawThreads::kOne, offered);
+        x86::Cpu &cpu = h.cpu;
+        std::vector<uint32_t> stencilBits;
+        const uint32_t callback = cpu.addNative("format", [&](x86::Cpu &c) {
+            const uint32_t format = c.arg(0);
+            stencilBits.push_back(c.read32(format + 4) & 0x4000 ? c.read32(format + 16) : 0);
+            if (stencilBits.back())
+                CHECK(c.read32(format + 12) == 32 && c.read32(format + 20) == 0xffffff &&
+                      c.read32(format + 24) == 0xff000000u);
+            c.reg[x86::Cpu::EAX] = 1;
+            return 8u;
+        });
+        CHECK(h.call(h.d3d, 6, {h.guid("{84e63de0-46aa-11cf-816f-0000c020156e}"), callback, 0}) == 0);
+        CHECK(stencilBits == (offered ? std::vector<uint32_t>{0, 0, 0, 8} : std::vector<uint32_t>{0, 0, 0}));
+        CHECK(h.call(h.device, 3, {h.desc}) == 0); // GetCaps
+        CHECK(cpu.read32(h.desc + 172) == (offered ? 0xffu : 0u));
+        CHECK(cpu.read32(h.desc + 180) == (offered ? 0xfeffffu : 0xffffu));
+    }
+}
+
+// Each operation, on each of the three outcomes; the masks; the clears.
+void testStencil(x86::DirectX::DrawThreads threads) {
+    Harness h(threads);
+    h.state(kStencilEnable, 1);
+    struct Case {
+        uint32_t op;
+        uint32_t from;
+        uint32_t to;
+    };
+    const Case cases[] = {{kKeep, 7, 7},        {kZero, 7, 0},    {kReplace, 7, 0x2a}, {kIncrSat, 7, 8},
+                          {kIncrSat, 255, 255}, {kDecrSat, 7, 6}, {kDecrSat, 0, 0},    {kInvert, 0x0f, 0xf0},
+                          {kIncr, 7, 8},        {kIncr, 255, 0},  {kDecr, 7, 6},       {kDecr, 0, 255}};
+    h.state(kStencilRef, 0x2a);
+    for (const Case &c : cases) {
+        // Both tests passed: drawn.
+        h.state(kStencilFail, kKeep), h.state(kStencilZFail, kKeep), h.state(kStencilPass, c.op);
+        h.state(kStencilFunc, kAlways);
+        h.clear(7, 0, 0.5f, c.from);
+        h.cover(0.25f, 0xffff0000u);
+        CHECK(h.stencil() == c.to && h.color() == 0xff0000 && h.z() == 0x400000);
+        // Behind what's there: not drawn, its depth not kept.
+        h.state(kStencilZFail, c.op), h.state(kStencilPass, kKeep);
+        h.clear(7, 0, 0.5f, c.from);
+        h.cover(0.75f, 0xffff0000u);
+        CHECK(h.stencil() == c.to && h.color() == 0 && h.z() == 0x800000);
+        // The stencil test failed, whatever the depth.
+        h.state(kStencilFail, c.op), h.state(kStencilZFail, kKeep), h.state(kStencilFunc, kNever);
+        h.clear(7, 0, 0.5f, c.from);
+        h.cover(0.25f, 0xffff0000u);
+        CHECK(h.stencil() == c.to && h.color() == 0 && h.z() == 0x800000);
+    }
+
+    // The reference is on the comparison's left, both through the mask.
+    h.state(kStencilFail, kKeep), h.state(kStencilRef, 5), h.state(kStencilFunc, kLess);
+    h.clear(7, 0, 1.0f, 6);
+    h.cover(0.5f, 0xff00ff00u);
+    CHECK(h.color() == 0x00ff00);
+    h.state(kStencilFunc, kGreater);
+    h.cover(0.4f, 0xff0000ffu);
+    CHECK(h.color() == 0x00ff00);
+    h.state(kStencilFunc, kEqual), h.state(kStencilMask, 0xfc); // 5 and 6 alike without the low bits
+    h.cover(0.4f, 0xff0000ffu);
+    CHECK(h.color() == 0x0000ff);
+    h.state(kStencilMask, 0xffffffffu);
+    // Only the write mask's bits change.
+    h.state(kStencilFunc, kAlways), h.state(kStencilPass, kReplace), h.state(kStencilRef, 0xff);
+    h.state(kStencilWriteMask, 0x3c);
+    h.clear(4, 0, 0, 0x81);
+    h.cover(0.3f, 0xffffffffu);
+    CHECK(h.stencil() == 0xbd);
+    h.state(kStencilWriteMask, 0xffffffffu);
+
+    // Without the depth test there's a stencil still, and no depth written.
+    h.clear(7, 0, 0.5f, 1);
+    h.state(kZEnable, 0);
+    h.cover(0.9f, 0xffffffffu);
+    CHECK(h.stencil() == 0xff && h.color() == 0xffffff && h.z() == 0x800000);
+    h.state(kZEnable, 1);
+    // A pixel the alpha test drops leaves the stencil alone, seen or hidden.
+    h.state(kAlphaTestEnable, 1), h.state(kAlphaFunc, kGreater), h.state(kAlphaRef, 0x80);
+    h.state(kStencilZFail, kReplace);
+    h.clear(7, 0, 0.5f, 1);
+    h.cover(0.25f, 0x40ffffffu);
+    h.cover(0.75f, 0x40ffffffu);
+    CHECK(h.stencil() == 1 && h.color() == 0);
+    h.cover(0.75f, 0xc0ffffffu);
+    CHECK(h.stencil() == 0xff && h.color() == 0 && h.z() == 0x800000);
+    h.state(kAlphaTestEnable, 0);
+
+    // Depth and stencil cleared one without the other, and depth written
+    // with the stencil off.
+    h.clear(7, 0, 1.0f, 0x55);
+    h.clear(2, 0, 0.5f, 0x99);
+    CHECK(h.stencil() == 0x55 && h.z() == 0x800000);
+    h.clear(4, 0, 1.0f, 0x99);
+    CHECK(h.stencil() == 0x99 && h.z() == 0x800000);
+    h.state(kStencilEnable, 0);
+    h.cover(0.25f, 0xffffffffu);
+    CHECK(h.stencil() == 0x99 && h.z() == 0x400000);
+}
+
+// Texture operations on two colours: the texture factor (argument 1) and
+// the vertices' (argument 2).
+void testOperations(x86::DirectX::DrawThreads threads) {
+    Harness h(threads);
+    h.stage(2, 3); // COLORARG1: TFACTOR
+    const auto result = [&](uint32_t op, uint32_t one, uint32_t two) {
+        h.state(kTextureFactor, one);
+        h.stage(1, op);
+        h.clear(3, 0, 1.0f, 0);
+        h.cover(0.5f, two);
+        return h.color();
+    };
+    const auto near = [](uint32_t a, uint32_t b) {
+        for (int shift = 0; shift < 24; shift += 8)
+            if (std::abs(int(a >> shift & 0xff) - int(b >> shift & 0xff)) > 1)
+                return false;
+        return true;
+    };
+    const uint32_t one = 0x33804020u;            // alpha 0.2, red 0.5, green 0.25, blue 0.125
+    const uint32_t two = 0xffff8000u;            // red 1, green 0.5, blue 0
+    CHECK(near(result(4, one, two), 0x802000));  // MODULATE
+    CHECK(near(result(18, one, two), 0xb35a20)); // MODULATEALPHA_ADDCOLOR: 1 + 1's alpha x 2
+    CHECK(near(result(19, one, two), 0xb35333)); // MODULATECOLOR_ADDALPHA: 1 x 2 + 1's alpha
+    CHECK(near(result(20, one, two), 0xffa620)); // MODULATEINVALPHA_ADDCOLOR: 1 + (1 - 1's alpha) x 2
+    CHECK(near(result(21, one, two), 0xb29333)); // MODULATEINVCOLOR_ADDALPHA: (1 - 1) x 2 + 1's alpha
+    // DOTPRODUCT3: two vectors alike, at right angles, and opposed.
+    CHECK(near(result(24, 0x008080ffu, 0xff8080ffu), 0xffffff));
+    CHECK(near(result(24, 0x008080ffu, 0xffff8080u), 0x010101));
+    CHECK(result(24, 0x008080ffu, 0xff808000u) == 0);
+}
+
+// On one thread, then on the GPU (on several threads where there's none).
+void onBoth(void (*test)(x86::DirectX::DrawThreads)) {
+    test(x86::DirectX::DrawThreads::kOne);
+    gfx::setComputeFactory(makeSdlCompute);
+    test(x86::DirectX::DrawThreads::kGpu);
+    gfx::setComputeFactory(nullptr);
+}
+
+// Triangles counting themselves in the stencil, then drawn where the count
+// is right: the same on several threads and the GPU as on one. Each time,
+// everything goes with draws still waiting on the device.
+void testAlike() {
+    struct Image {
+        std::vector<uint32_t> color;
+        std::vector<uint32_t> depth;
+    };
+    const auto draw = [](x86::DirectX::DrawThreads threads) {
+        Harness h(threads);
+        h.process.output = [](const std::string &text) { std::printf("%s\n", text.c_str()); };
+        uint32_t seed = 11;
+        const auto next = [&] { return (seed = seed * 1103515245u + 12345u) >> 8; };
+        const auto scatter = [&](int count) {
+            for (int t = 0; t < count; ++t) {
+                float xy[3][2];
+                for (auto &corner : xy)
+                    for (float &v : corner)
+                        v = float(next() % 460) / 10 - 7;
+                h.triangle(xy, float(1 + next() % 15) / 16, next() | 0xff000000u);
+            }
+        };
+        h.clear(7, 0xff202020u, 1.0f, 0);
+        h.state(kStencilEnable, 1);
+        h.state(kStencilPass, kIncr), h.state(kStencilZFail, kInvert);
+        scatter(30);
+        h.state(kStencilFunc, kLessEqual), h.state(kStencilRef, 3), h.state(kStencilFail, kDecrSat);
+        h.state(kZWriteEnable, 0);
+        scatter(20);
+        h.clear(4, 0, 0, 2);
+        h.state(kStencilRef, 2);
+        scatter(10);
+        h.clear(2, 0, 0.75f, 0);
+        h.state(kStencilEnable, 0);
+        h.state(kZWriteEnable, 1);
+        scatter(5);
+        Image image{h.pixels(h.target), h.pixels(h.depth)};
+        scatter(5);
+        return image;
+    };
+    const Image one = draw(x86::DirectX::DrawThreads::kOne);
+    const Image many = draw(x86::DirectX::DrawThreads::kAlways);
+    CHECK(many.color == one.color && many.depth == one.depth);
+    gfx::setComputeFactory(makeSdlCompute);
+    const Image gpu = draw(x86::DirectX::DrawThreads::kGpu);
+    gfx::setComputeFactory(nullptr);
+    int stencils = 0;
+    int colors = 0;
+    int depths = 0;
+    for (size_t i = 0; i < one.color.size(); ++i) {
+        stencils += gpu.depth[i] >> 24 != one.depth[i] >> 24;
+        depths += std::abs(int(gpu.depth[i] & 0xffffff) - int(one.depth[i] & 0xffffff)) > 16;
+        for (int shift = 0; shift < 24; shift += 8)
+            colors += std::abs(int(gpu.color[i] >> shift & 0xff) - int(one.color[i] >> shift & 0xff)) > 1;
+    }
+    std::printf("direct3d gpu: of %zu pixels, %d stencils, %d depths and %d channels differ\n", one.color.size(),
+                stencils, depths, colors);
+    CHECK(stencils == 0 && depths == 0 && colors == 0);
+}
+
+const test::Suite kSuite("common.unit.direct3d",
+                         {
+                             {"offered", [](const std::filesystem::path &) { testOffered(); }},
+                             {"stencil", [](const std::filesystem::path &) { onBoth(testStencil); }},
+                             {"texture operations", [](const std::filesystem::path &) { onBoth(testOperations); }},
+                             {"threads and the gpu", [](const std::filesystem::path &) { testAlike(); }},
+                         });
+
+} // namespace
