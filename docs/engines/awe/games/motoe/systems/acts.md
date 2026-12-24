@@ -252,7 +252,10 @@ reaches the credits.
 that scene), `use` (the same, with an item in hand), `combine`,
 `decombine`, `flip` (an item's back looked at, its Examine Event),
 `compare` (two fingerprint cards under the magnifier), `travel` (a car of
-the bar), `solve` (a puzzle screen). `<choices>` are the dialogue's
+the bar), `solve` (a puzzle screen), and, written by hand to look at a
+page (the search never takes them), `key` (a key pressed: `i`, the
+inventory) and `point` (the mouse at `x,y`, clicked if its `n` is 1).
+`<choices>` are the dialogue's
 choices made while the action ran (`2.1.1`), and a last field
 `<object>#<n>` clicks that object as soon as the game takes a click
 while the action's script still runs. After each action the game runs on

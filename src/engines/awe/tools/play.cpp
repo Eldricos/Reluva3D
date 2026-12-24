@@ -20,6 +20,8 @@
 //   solve|<scene>|<puzzle>||<choices>     the puzzle screen's inputs that solve it
 //   run|<scene>|<script>||<choices>       a script run (not a player's: for looking into things)
 //   start||<act or slotN>|                an act started, or a developers' save loaded
+//   key|<scene>|<letter>||                a key pressed (i: the inventory)
+//   point|<scene>|<x>,<y>|<1 to click>|   the mouse moved to a point, and clicked there
 //
 // A seventh field, "<object>#<n>", clicks that object as soon as it can
 // be clicked while what the action started still runs (the game lets a
@@ -520,6 +522,36 @@ public:
             ok = p.travel(std::atoi(a.target.c_str()));
             if (!ok)
                 problem = "can't travel to car " + a.target;
+        } else if (a.kind == "key") {
+            // A key pressed (its letter): for a page to look at, written by
+            // hand, as the search never takes one.
+            Event ev;
+            ev.type = EventType::kKeyDown;
+            ev.key = a.target.empty() ? 0 : uint32_t(uint8_t(a.target[0]));
+            ok = !a.target.empty();
+            if (ok)
+                p.handleEvent(ev);
+            else
+                problem = "no key to press";
+        } else if (a.kind == "point") {
+            // The mouse moved to "x,y" on the screen, and clicked there if
+            // n is 1: for a page to look at, as "key".
+            const std::vector<std::string> xy = split(a.target, ',');
+            ok = xy.size() == 2;
+            if (ok) {
+                Event ev;
+                ev.mouseX = std::atoi(xy[0].c_str()), ev.mouseY = std::atoi(xy[1].c_str());
+                ev.type = EventType::kMouseMove;
+                p.handleEvent(ev);
+                if (a.n == 1) {
+                    ev.type = EventType::kMouseDown, ev.button = MouseButton::kLeft, ev.clicks = 1;
+                    p.handleEvent(ev);
+                    ev.type = EventType::kMouseUp;
+                    p.handleEvent(ev);
+                }
+            } else {
+                problem = "no point " + a.target;
+            }
         } else {
             ok = false, problem = "unknown action " + a.kind;
         }

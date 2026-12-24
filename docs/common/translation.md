@@ -119,8 +119,9 @@ translation and read back from its cell (`awe.unit.translation`,
 New Game to the credits said 1,398 lines, every one the pack's; the
 search's first 2,109 actions played as they do in English (the same
 scenes, the same 248.3 minutes of game time); a line seen in the
-dialogue box, its Extended-A letters drawn. Shots of the journal and
-the inventory are T14's.
+dialogue box, its Extended-A letters drawn. The journal's tabs and
+documents, an item's description and each of the four codas: T14's
+([Acceptance with the real games](#acceptance-with-the-real-games)).
 
 Its fonts are the code's own list, not a `fonts.txt` (`attwn.cpp`).
 Since T9 they compose a missing letter and draw what they can't in
@@ -186,7 +187,8 @@ bridge's short-range scan, the credits from the program written and
 the ending text `EnterpriseDestroyed` shows. The *translation-play*
 step plays the mission and the combat with one (every subtitle said
 the pack's) and rolls the credits and the ending text with it and
-without (their frames differ). Shots of each are T14's.
+without (their frames differ). Each seen in a shot: T14's
+([Acceptance with the real games](#acceptance-with-the-real-games)).
 
 *Too long* is where each is drawn: a subtitle in a mission wider than
 the HUD's text line (630 pixels), on the bridge than its panel (632),
@@ -748,10 +750,13 @@ Checked with the English 1.0 install (2026-12-24):
 | The pack held up to Patch 1's files | 0 out of date: Patch 1 changes `Text/acts.txt`, two scenes and the program, but `acts.txt` has no Translation column, so no line a pack holds |
 | The pack held up to a mod changing one line (*Monsieur Poirot!* to *Monsieur Poirot, wait!* in `Act01a.txt`, by hand) | that line out of date and untranslated, shown in English; the other 4,609 translated |
 
-Not seen on screen: the journal, the inventory's descriptions, the
-movies' subtitles and the menus with the pack, though their tables are
-filled as the dialogue's are; and the exits' labels, which Reluva
-doesn't draw. The made-up pack's lines a third longer than the English
+Not seen on screen in T7: the journal, the inventory's descriptions,
+the movies' subtitles and the menus with the pack, though their tables
+are filled as the dialogue's are; and the exits' labels, which Reluva
+doesn't draw. T14 saw the inventory's names, the journal's books and
+the documents' names
+([Acceptance with the real games](#acceptance-with-the-real-games)).
+The made-up pack's lines a third longer than the English
 are longer than most translations, so the 59 too long are more than a
 real one would have.
 
@@ -844,7 +849,7 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8 to T13 done 2026-12-24.
+Reluva draws, still in Latin-script languages. T8 to T14 done 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
 ATTWN fonts' letters counted again by hand):
@@ -898,7 +903,8 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
 13. **T13, Harbinger** (done: [Harbinger](#harbinger)). Its menu labels by dialogue and choice, cut at
     24 bytes as the game cuts them; letters as T12. Its spoken lines
     wait for subtitles over the game.
-14. **T14, acceptance with the real games**: a made-up translation of
+14. **T14, acceptance with the real games** (done: [Acceptance with
+    the real games](#acceptance-with-the-real-games)): a made-up translation of
     each, played or run until it is seen on screen: ATTWN's route to
     each of its codas, the content checks' runs for the others, with
     shots of each kind of text.
@@ -909,6 +915,47 @@ font's own glyphs, a pack's font as well; ATTWN's packs written into
 the shown columns; Clue's ticker translated line by line; Reluva's own
 English in a game (Clue's front end, Generations' and Harbinger's
 menus) translatable as a table of its own.
+
+### Acceptance with the real games
+
+T14, 2026-12-24: each game's translation and translation-play steps
+rerun with the current build, all 12 passing, then each game played or
+run with a made-up pack (`translation-export -language qps -made-up`)
+until its text was on screen, and shots of each kind looked at.
+
+The made-up pack's letters are every accent of Latin-1 and Extended-A,
+more than a bitmap font has. Where a game's fonts have neither the
+letter nor its parts, the check names it (*letters its font can't
+draw*) and the shot shows a blank or `?`. For the shots of Generations,
+Clue, The Fallen and Harbinger, the pack was written again by hand
+(a scratch script, not committed): each letter Windows-1252 lacks as
+the same base with an accent it has (`ł` as `l`), and each letter the
+fonts lack as well (`å ñ ã õ`; Harbinger's also `š ž`) the same way,
+until the check found none. Clue's fonts lack `[`, `]` and `-`, so its
+pack lost its brackets and padding; Generations' subtitle font has no `~`, so its
+pack padded with `-`. What T8 to T13 counted, the letters the fonts
+lack, is unchanged.
+
+| Game | Run | Seen in the pack's text |
+|---|---|---|
+| And Then There Were None | the route's first 45 actions, then `key` and `point` | a line in the dialogue box, a choice box of three, an item's description in the inventory, the journal's tabs and a document's name; Extended-A drawn |
+| And Then There Were None | each of the four codas' routes (2,103 or 2,104 actions) | to the credits with *coda#2bothalive*, *coda#3lombardalive*, *coda#4veraalive* and *coda#1neitheralive*; 1,398 lines said in each, every one the pack's |
+| Orient Express | the route's first 20 actions, then `key` and `point` | an item's name in the inventory, the journal's books, a document's name |
+| Star Trek Generations | the translation-play step's four runs, with `--shot` | a mission's subtitle, combat messages, the ending text *EnterpriseDestroyed*, the credits; every letter drawn, built ones included |
+| Clue | `game-run -shots -translation` | the main menu, the network question, a suspect's player dialog, the player list with Reluva's own *Normal CPU*, the in-game menu, the save dialog, the ticker |
+| The Fallen | `unreal play` M04_KiraL1 and TrainingRoom | the HUD's labels, the tricorder's title, the level's name, a spoken line's subtitle in the HUD's capitals, built accents above them |
+| Harbinger | `stharbinger shots` | the new-game question, the credits, a conversation's choices |
+
+The awe tool's playthroughs gained two actions for this, `key` and
+`point` (`acts.md`): the search never takes them, so they are written by
+hand after a route.
+
+Not seen on screen: Orient Express's movie subtitles and menus, and
+ATTWN's; The Fallen's documents and objectives, which come later in
+its levels than the tool plays; Harbinger's spoken lines, which wait for
+subtitles over the game. Text in pictures (Harbinger's menu buttons,
+Clue's suspects' names, Orient Express's passport) isn't a line and
+stays English.
 
 ### Decisions
 
@@ -949,6 +996,7 @@ menus) translatable as a table of its own.
 | 2026-12-24 | Harbinger's menu lines and credits as text files in the pack's layer | They are strings in `DEEP.EXE`, which Reluva doesn't run; the game reads them at its start, as Generations' credits are read from a section of their own |
 | 2026-12-24 | Harbinger's labels too long past 24 bytes | The game copies a label into a 25-byte buffer: its menu shows no more |
 | 2026-12-24 | `HAN.FNT`'s `` @ ^ _ ` { \| } ~ `` not letters | They are other shapes (™, ©, underlined letters): a circumflex built of its `^` would be a blank |
+| 2026-12-24 | T14's shots taken with the made-up pack written in each font's letters | A letter no font has, nor its parts, is the check's to name; drawn, it is a blank, which hides whether the rest is the pack's |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
