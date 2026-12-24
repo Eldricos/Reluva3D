@@ -505,9 +505,9 @@ for what they take from Armada.exe.
   on the computer's attack order (`AI_Attack`, 7) bids for its side's
   special weapon, each side's every 5 seconds times its difficulty's
   modifier, the side thinking or not (0x4193b0, 0x428530); the best bid
-  is fired. A ship given a target looks round at nothing, so only its
-  weapons needing no target can be scored; the scores are as
-  [combat.md](combat.md) has them.
+  is fired. A ship given a target, or firing at one, looks round at
+  nothing (0x4280fb), so only its weapons needing no target can be
+  scored; the scores are as [combat.md](combat.md) has them.
 - **`reluva-tool storm3d mission-scripts <game folder> <mission> [-run
   seconds]`** loads a mission's scripts, runs them 30 passes a second
   with each shot taken as done at once, and lists each call they make

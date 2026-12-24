@@ -794,7 +794,7 @@ private:
     std::map<size_t, int> _alerts;
     int alertOf(size_t unit) const;
     void setAlert(size_t unit, int level);
-    void runAlerts();      // a green one hit goes to its shipyard
+    void runAlerts();      // a computer's red one standing hunts; a green one hit goes to its shipyard
     bool _avoiding = true; // ships steer round each other (ObstacleAvoidence)
     // An alert on the minimap (0x483c90): a ring shrinking a pixel each
     // `shrink` seconds from `radius`, again till `life` is spent.
@@ -1292,6 +1292,7 @@ private:
     std::vector<float> _attackPowers;      // by unit: attackPower, its maxHealth's share a computer player fears
     std::vector<float> _intrinsicValues;   // and intrinsicValue, what it's worth to attack
     std::vector<bool> _scouts;             // by unit: a scout (its definition's scout)
+    std::vector<bool> _canAttack;          // by unit: its definition's canAttack, 0 for freighters and builders
     std::vector<bool> _atWill;             // by unit: fires its special weapons unpaced (alwaysUseSpecialWeapons)
     std::vector<Computer> _computers;
     std::vector<std::string> _classes; // by unit: its classLabel, lower case

@@ -247,11 +247,12 @@ int cmdProgramSave(int argc, char **argv) {
         for (const reluva::storm3d::ProgramSave::Object &o : save.objects)
             if (o.address == p.owner)
                 unit = o.head.odf + " \"" + o.head.label + "\"";
-        std::printf("  process of %s: alert %d, command %d (then %d), target %08x, going to %08x, queued at %08x, "
-                    "building %d, destination (%.1f, %.1f, %.1f)\n",
-                    unit.c_str(), p.alert, p.command, p.returnTo, uint32_t(p.target), uint32_t(p.gotoObject),
-                    uint32_t(p.queueDestination), p.buildingState, double(p.destination[0]), double(p.destination[1]),
-                    double(p.destination[2]));
+        std::printf(
+            "  process of %s: alert %d, command %d (then %d), target %08x, firing at %08x, going to %08x, queued at %08x, "
+            "building %d, destination (%.1f, %.1f, %.1f)\n",
+            unit.c_str(), p.alert, p.command, p.returnTo, uint32_t(p.target), uint32_t(p.fireAt),
+            uint32_t(p.gotoObject), uint32_t(p.queueDestination), p.buildingState, double(p.destination[0]),
+            double(p.destination[1]), double(p.destination[2]));
     }
     size_t seen = 0;
     for (uint32_t w : save.shroud)

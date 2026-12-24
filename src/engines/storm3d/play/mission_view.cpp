@@ -1662,9 +1662,12 @@ void MissionView::fireSpecials(Computer &c, double seconds) {
                               distanceOf(_ships[i].at, *_ships[i].goal) < 750;
         if (!hunting && !idle && !arriving && !c.fighting.count(i))
             continue;
-        // A hunt's own find isn't commanded: Sto'Vo'Kor's Borg cruisers
-        // assimilated the mining station's crew, guns on a cannon.
-        const bool commanded = hunting && order->second.target > 0 && !order->second.found;
+        // A hunter firing at something looks round at nothing either
+        // (0x4280fb, its +0x68): Vendetta's Toral, hunting with his guns on
+        // Worf, keeps his Ion Cannon. A toggle already on stays on, as
+        // Sto'Vo'Kor's Borg cruisers' assimilators, guns on a cannon.
+        const bool commanded = hunting && ((order->second.target > 0 && !order->second.found) ||
+                                           (i < _targets.size() && _targets[i] >= 0));
         // One with a beam or a toggle on (+0x31; not a cloak, whose class
         // keeps no such flag) fires nor bids none, so never turns its own
         // off (0x4286a4, 0x4288c8): Sto'Vo'Kor's Borg cruisers' assimilators
@@ -2119,6 +2122,7 @@ void MissionView::addFighter(const std::string &odf) {
     _attackPowers.push_back(read ? float(def.number("attackPower", 0.5)) : 0.5f);
     _intrinsicValues.push_back(read ? float(def.number("intrinsicValue")) : 0.0f);
     _scouts.push_back(read && def.number("scout") != 0);
+    _canAttack.push_back(!read || def.number("canAttack", 1) != 0);
     _atWill.push_back(read && def.number("alwaysUseSpecialWeapons") != 0);
     _classes.push_back(read ? text::toLower(def.string("classLabel")) : std::string());
     if (_classes.back() == "wormhole_obj")
@@ -3549,11 +3553,27 @@ void MissionView::setAlert(size_t unit, int level) {
 }
 
 void MissionView::runAlerts() {
+    const std::vector<MapScene::Unit> &units = _scene.units();
+    const double now = double(_last) / 1000;
+    // A computer's ship standing on red alert hunts once its alert has
+    // taken an enemy, held by the script or not (0x428ba0, 0x428c80): the
+    // program's second wave in A Line in the Sand, out of the wormhole,
+    // goes at the turrets by the far mouth before it is let go.
+    for (size_t i = 0; i < units.size() && i < _ships.size() && i < _canAttack.size(); ++i) {
+        if (_dead[i] || !_moves[i] || !_canAttack[i] || _ships[i].goal || _targets[i] < 0 || !_picked.count(i) ||
+            alertOf(i) != kRedAlert || _scriptOrders.count(i) || _searching.count(i) || _specialOrders.count(i) ||
+            held(i) || inWormholeQueue(i) || std::none_of(_computers.begin(), _computers.end(), [&](const Computer &c) {
+                return c.slot == units[i].slot;
+            }))
+            continue;
+        ScriptOrder hunt;
+        hunt.kind = ScriptOrder::Kind::kHunt;
+        hunt.byComputer = true;
+        _scriptOrders[i] = hunt;
+    }
     // A green ship standing still, hit in the last second, goes to the
     // nearest shipyard of its player's, if there is one (0x428ba0); next
     // to it *(guessed: its ring's half and 50 short of its middle)*.
-    const std::vector<MapScene::Unit> &units = _scene.units();
-    const double now = double(_last) / 1000;
     for (const auto &[unit, level] : _alerts) {
         if (level != kGreenAlert || unit >= _ships.size() || _dead[unit] || !_moves[unit] || _ships[unit].goal ||
             _scripted.count(unit))
@@ -4021,6 +4041,7 @@ void MissionView::stop() {
     _attackPowers.clear();
     _intrinsicValues.clear();
     _scouts.clear();
+    _canAttack.clear();
     _atWill.clear();
     _computers.clear();
     _weapons.clear();

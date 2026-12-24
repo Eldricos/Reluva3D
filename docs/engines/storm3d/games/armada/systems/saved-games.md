@@ -983,7 +983,15 @@ fields, and there was no saved game of the program's to check one on.
   410, still has 118 crew at 421.0: one ship's criticals, not a rule
   *(inferred)*. Made to hunt as the program's, Reluva's wave fights
   where it stood, its saves part only from 750, and the player ends
-  with three units fewer *(confirmed)*.
+  with three units fewer. With a hunter firing at something bidding
+  over an empty survey too ([combat](combat.md)), the saves part from
+  450, and at 1078 the player has the program's three mining stations,
+  three freighters, `fbattle`, two `fcruise1` and two `fdestroy`, and
+  9 turrets against its 12. In the other 19 missions' reruns the
+  units left change only in Unholy Alliances, still lost by 533 with
+  three Klingon and two Borg ships more; Sto'Vo'Kor, Assimilation and
+  Once and Again part from the run before but end with the same units
+  *(confirmed)*.
 - **The Alpha and the Omega, Part I (`finale5`), in both games:** played
   from the start with no orders, saved each 55 seconds in the program
   to 1106.9 and each 60 in Reluva to 617.5. The script's two early

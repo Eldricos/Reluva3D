@@ -459,7 +459,8 @@ ProgramSave::Process readProcess(Fields &f) {
         std::memcpy(p.destination.data(), info.data() + 12, 12);
     p.argument = word(info, 0);
     p.target = f.integer("CommandedTarget");
-    f.integer("WhoToFireAt"), f.integer("CurrentWeaponNum"), f.flag("MovingToObject");
+    p.fireAt = f.integer("WhoToFireAt");
+    f.integer("CurrentWeaponNum"), f.flag("MovingToObject");
     p.gotoObject = f.integer("GotoObject");
     f.point("GotoObjectLastPosition"), f.real("ScoutRadius");
     for (const char *what : {"StartScoutPosition", "ScoutHuntTarget", "OffsetToTarget", "WhereIAmHeadingNow",

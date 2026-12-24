@@ -761,14 +761,17 @@ From the same run's frames and draws:
   seconds (order 7, its last 2) *(confirmed)*. In Vendetta Toral, held
   and standing after the opening's talk, is hunting by 48.1 seconds
   with no target and his 1000 energy kept, and on the script's attack
-  by 52.4 *(confirmed)*. Reluva makes neither. Made, its Toral,
-  hunting from 47.7, fired his Ion Cannon at Worf at once, which the
-  program's doesn't: his side's special weapon wait long run out
-  in both, no ship of it having fired, and Worf within the hunt's
-  reach (its weapons' 300 less 50, 0x428073), so what stops the
-  program's bid isn't known. Worf came out far weaker than in the
-  program, and A Line in the Sand no nearer it, so Reluva leaves the
-  hunt out until that is found. Stations
+  by 52.4 *(confirmed)*. His Ion Cannon (`needTarget`) stays unfired
+  because he is firing at Worf (his `WhoToFireAt` in the save): a
+  hunter with something to fire at bids over an empty survey
+  (0x4280fb, its +0x68, set by 0x425ade), so only a weapon needing no
+  target can score (0x4286ad) *(from the code)*. Reluva makes the
+  first hunt, and bids so; the hunt towards whoever hit isn't made.
+  With them its Vendetta's Worf has about 412 shields at 54.7 and
+  keeps 19 crew, dead by 84.7 without them (the program's: 403 at
+  54.8, 16 crew at 79.4); its A Line in the Sand's player has at 1078
+  the program's warships, freighters and mining stations
+  ([saved games](saved-games.md)) *(confirmed)*. Stations
   have the level too. A station lets go of a target past all its
   weapons' reach, as it can't go after it, and takes the nearest in it
   again *(inferred)*: Assimilation's Borg starbase, keeping a cruiser

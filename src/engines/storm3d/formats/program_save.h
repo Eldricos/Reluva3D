@@ -84,6 +84,7 @@ struct ProgramSave {
         int32_t alert = 2;                 // AlertStatus: 0 red, 1 yellow, 2 green
         int32_t command = 0;               // PrimaryCommand
         int32_t target = 0;                // CommandedTarget: a handle, 0 none
+        int32_t fireAt = 0;                // WhoToFireAt: what it fires at now, a handle, 0 none
         int32_t gotoObject = 0;            // GotoObject: a handle, 0 none
         int32_t returnTo = 0;              // ReturnToCommand: the order taken up again after this one
         int32_t queueDestination = 0;      // QueueDestination: the station whose queue it's in, a handle
