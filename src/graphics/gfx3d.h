@@ -96,11 +96,12 @@ struct DrawState {
     // One/Zero: opaque
     Blend src = Blend::kOne;
     Blend dst = Blend::kZero;
-    bool depthTest = true;   // passes when nearer or equal
-    bool depthEqual = false; // with depthTest: passes only when equal, for extra passes over drawn geometry
-    bool depthLess = false;  // with depthTest: passes only when nearer, not when equal
-    bool depthWrite = true;
-    bool depthBias = false; // pulled towards the camera, for decals on walls
+    bool depthTest = true;    // passes when nearer or equal
+    bool depthEqual = false;  // with depthTest: passes only when equal, for extra passes over drawn geometry
+    bool depthLess = false;   // with depthTest: passes only when nearer, not when equal
+    bool depthAlways = false; // with depthTest: passes whatever is there; the way to write a depth untested
+    bool depthWrite = true;   // only with depthTest
+    bool depthBias = false;   // pulled towards the camera, for decals on walls
     Cull cull = Cull::kBack;
     AlphaTest alphaTest = AlphaTest::kNone;
 

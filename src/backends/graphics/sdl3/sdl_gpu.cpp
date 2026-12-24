@@ -99,10 +99,11 @@ void waitAndRelease(SDL_GPUDevice *device, SDL_GPUFence *&fence) {
     fence = nullptr;
 }
 
+// Bits 15 to 23 are the pass's (SdlGpuRenderer::pipeline).
 uint32_t packState(const gfx::DrawState &s) {
     return uint32_t(s.src) | uint32_t(s.dst) << 4 | uint32_t(s.depthTest) << 8 | uint32_t(s.depthWrite) << 9 |
            uint32_t(s.cull) << 10 | uint32_t(s.depthEqual) << 12 | uint32_t(s.depthBias) << 13 |
-           uint32_t(s.depthLess) << 14;
+           uint32_t(s.depthLess) << 14 | uint32_t(s.depthAlways) << 24;
 }
 
 } // namespace
@@ -861,9 +862,10 @@ SDL_GPUGraphicsPipeline *SdlGpuRenderer::pipeline(const gfx::DrawState &state) {
     }
     info.depth_stencil_state.enable_depth_test = state.depthTest;
     info.depth_stencil_state.enable_depth_write = state.depthWrite;
-    info.depth_stencil_state.compare_op = state.depthEqual  ? SDL_GPU_COMPAREOP_EQUAL
-                                          : state.depthLess ? SDL_GPU_COMPAREOP_LESS
-                                                            : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
+    info.depth_stencil_state.compare_op = state.depthAlways  ? SDL_GPU_COMPAREOP_ALWAYS
+                                          : state.depthEqual ? SDL_GPU_COMPAREOP_EQUAL
+                                          : state.depthLess  ? SDL_GPU_COMPAREOP_LESS
+                                                             : SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     if (_stencilMode != StencilMode::kNone) {
         const bool level = _stencilMode == StencilMode::kLevelMark || _stencilMode == StencilMode::kLevelInside ||
                            _stencilMode == StencilMode::kOnce || _stencilMode == StencilMode::kUnmark;

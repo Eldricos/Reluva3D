@@ -158,9 +158,40 @@ void testSceneScaled() {
     gpu.setRenderer(nullptr);
 }
 
+// What a program draws flat on the screen: a triangle that always passes the depth test still writes its depth; one
+// that doesn't write needn't test.
+void testFlatDraws() {
+    using Scene = x86::DirectX::Scene;
+    Scene scene;
+    scene.width = 640;
+    scene.height = 480;
+    scene.vertices = {{10, 20, 0.25f, 0.5f, 0xffffffffu, 0, 0, 0},
+                      {100, 20, 0.25f, 0.5f, 0xffffffffu, 0, 1, 0},
+                      {10, 60, 0.25f, 0.5f, 0xffffffffu, 0, 0, 1}};
+    Scene::Step step;
+    step.count = 3;
+    step.viewport[2] = 640, step.viewport[3] = 480;
+    step.zTest = true, step.zWrite = true, step.zFunc = 8;
+    scene.steps = {step, step};
+    scene.steps[1].zWrite = false;
+    Surface overlay;
+    overlay.create(640, 480, PixelFormat::kRGBA32);
+    Recorder r(640, 480);
+    x86::SceneGpu gpu;
+    gpu.setRenderer(&r);
+    gpu.draw(&scene, overlay);
+    CHECK(r.draws.size() == 2);
+    if (r.draws.size() == 2) {
+        CHECK(r.draws[0].state.depthTest && r.draws[0].state.depthAlways && r.draws[0].state.depthWrite);
+        CHECK(!r.draws[1].state.depthTest && !r.draws[1].state.depthWrite);
+    }
+    gpu.setRenderer(nullptr);
+}
+
 } // namespace
 
 static const reluva::test::Suite kSuite("common.unit.scene_gpu",
                                         {
                                             {"scaled", [](const std::filesystem::path &) { testSceneScaled(); }},
+                                            {"flat draws", [](const std::filesystem::path &) { testFlatDraws(); }},
                                         });

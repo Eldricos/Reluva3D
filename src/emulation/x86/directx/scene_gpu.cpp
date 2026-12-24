@@ -19,6 +19,7 @@ constexpr uint32_t kCmpLess = 2;
 constexpr uint32_t kCmpEqual = 3;
 constexpr uint32_t kCmpGreater = 5;
 constexpr uint32_t kCmpGreaterEqual = 7;
+constexpr uint32_t kCmpAlways = 8;
 constexpr uint32_t kOpSelectArg1 = 2;
 constexpr uint32_t kOpSelectArg2 = 3;
 constexpr uint32_t kArgTexture = 2;
@@ -91,7 +92,7 @@ float rampGamma(const std::vector<uint16_t> &ramp) {
 // test's comparison.
 bool depthReversed(const Scene &scene) {
     for (const Scene::Step &s : scene.steps)
-        if (s.count && s.zTest && s.zFunc != 8)
+        if (s.count && s.zTest && s.zFunc != kCmpAlways)
             return s.zFunc == kCmpGreater || s.zFunc == kCmpGreaterEqual;
     return false;
 }
@@ -280,7 +281,10 @@ void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
             if (!alphaDiffuse)
                 call.alphaSource = gfx::ColorSource::kConstant;
             gfx::DrawState &st = call.state;
-            st.depthTest = s.zTest && s.zFunc != 8;
+            // Always passing, it still writes its depth, as a panel does to
+            // show what's drawn on it after.
+            st.depthTest = s.zTest && (s.zFunc != kCmpAlways || s.zWrite);
+            st.depthAlways = s.zFunc == kCmpAlways;
             st.depthWrite = s.zWrite;
             st.depthLess = reversed ? s.zFunc == kCmpGreater : s.zFunc == kCmpLess;
             st.depthEqual = s.zFunc == kCmpEqual;
