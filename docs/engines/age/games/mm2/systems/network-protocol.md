@@ -61,7 +61,8 @@ challenge: 16 bytes the host hasn't used before (MD5 of a secret of its
 own, a count and the time), with the host's public key. The player
 answers with HMAC-MD5 (RFC 2104, keyed by the password) of the
 challenge, its net name, its own public key and the host's, and the
-host checks it with its own copy. Each challenge is good for one answer.
+host checks it with its own copy. Each challenge is good for one answer,
+within 30 seconds.
 A wrong answer is refused as the game's "Incorrect password"
 (`badp_dlg`).
 

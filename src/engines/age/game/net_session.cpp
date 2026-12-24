@@ -55,6 +55,8 @@ constexpr uint64_t kTimeoutMs = 5000;         // silent this long: gone
 constexpr uint64_t kLoadingTimeoutMs = 60000; // while the game loads (a city takes a while)
 constexpr uint64_t kJoinEveryMs = 500;
 constexpr uint64_t kJoinTimeoutMs = 5000;
+constexpr uint64_t kChallengeMs = 30000; // to prove the password in
+constexpr size_t kMostChallenges = 1024; // so asking from many addresses doesn't use up the memory
 constexpr size_t kChatKept = 8;
 constexpr size_t kStatesKept = 32;
 constexpr float kFastest = 110; // m/s no car goes (the fastest top out near 70)
@@ -591,6 +593,7 @@ void NetSession::dropPlayer(uint8_t id, bool notify) {
     _peers.erase(std::remove_if(_peers.begin(), _peers.end(), [id](const auto &q) { return q->id == id; }),
                  _peers.end());
     _cars.erase(id);
+    _rejected.erase(id); // the id's next player starts afresh
 }
 
 uint8_t NetSession::addBot(const std::string &name, const std::string &car) {
@@ -957,7 +960,9 @@ void NetSession::handleHost(const net::Address &from, const std::vector<uint8_t>
                 h.update(&nowMs, sizeof nowMs);
                 c.nonce = h.digest();
                 c.sentMs = nowMs;
-                _challenges[from] = c;
+                std::erase_if(_challenges, [&](const auto &o) { return nowMs - o.second.sentMs > kChallengeMs; });
+                if (_challenges.size() < kMostChallenges)
+                    _challenges[from] = c;
                 Writer w(kChallenge);
                 for (uint8_t b : c.nonce)
                     w.u8(b);
