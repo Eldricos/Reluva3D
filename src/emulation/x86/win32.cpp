@@ -811,6 +811,7 @@ void Win32Process::addStandIns() {
     stdcall(k, "VirtualQueryEx", 4, [virtualQuery](Cpu &c) { return virtualQuery(c, c.arg(1), c.arg(2), c.arg(3)); });
     // Every page stays in memory anyway.
     stdcall(k, "VirtualLock", 2, [](Cpu &) { return 1u; });
+    stdcall(k, "VirtualUnlock", 2, [](Cpu &) { return 1u; });
     // Page protection isn't kept (every page is readable and writable).
     stdcall(k, "VirtualProtect", 4, [](Cpu &c) {
         if (c.arg(3))
@@ -1015,6 +1016,9 @@ void Win32Process::addStandIns() {
     addUserStandIns();
     addRegistryStandIns();
     addGdiStandIns();
+    addRegionStandIns();
+    addDesktopStandIns();
+    addVersionStandIns();
     addMidiStandIns();
     addMmioStandIns();
 

@@ -23,6 +23,13 @@ namespace reluva::x86 {
 void addMsvcrt(Win32Process &process);
 
 /**
+ * Stands in for CRTDLL.dll, Windows 95's own C runtime, with the functions
+ * StarCraft's Storm.dll asks for: MSVCRT.dll's, which work alike. Only
+ * after addMsvcrt().
+ */
+void addCrtdll(Win32Process &process);
+
+/**
  * scanf's conversions applied to `input`, storing through the pointers on
  * the emulated stack from `args` on: d i u o x X f e E g G (with h, l, L,
  * I64), s c [set] n % and *, with widths. Returns the number of items

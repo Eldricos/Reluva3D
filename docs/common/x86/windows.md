@@ -64,19 +64,27 @@ C++ library have pages of their own ([directx.md](directx.md),
   - the start-up helpers (`__getmainargs`, `_initterm`, its variables);
   - `_EH_prolog`'s exception frame, and the `exception` class.
 
+  - `_fullpath`, `setlocale` (the "C" locale only), `wcslen` and
+    `wcstombs`, whose characters are their low bytes.
+
+  `addCrtdll` serves twenty of them as CRTDLL.dll, Windows 95's own C
+  runtime, to a program that imports from it: StarCraft's `storm.dll`
+  does.
+
   Throwing a C++ exception, or reaching an exception handler, ends the run
   naming the type thrown, since dispatching isn't done yet.
 - **Memory** (`win32.cpp`): `VirtualAlloc`'s blocks, which `VirtualQuery`
   and `VirtualQueryEx` describe (a block's pages committed, a module's as
   its image, other memory of the process committed, the rest free);
-  `VirtualLock` and `VirtualProtect` need nothing, as every page is
+  `VirtualLock`, `VirtualUnlock` and `VirtualProtect` need nothing, as every page is
   readable and writable and stays in memory. `GlobalSize` gives a
   block's size.
 - **`win32_system.cpp`: the system.** System information (one Pentium
   II-class processor, 256 MB), the performance counter (microseconds),
   `MulDiv`, the computer's name, `GetDateFormatA`/`GetTimeFormatA` with
-  English (United States) pictures, and `GetProfileStringA`: WIN.INI
-  holds nothing, so each key reads as its default. The time and the time zone are the
+  English (United States) pictures, and `GetProfileStringA` and
+  `GetProfileIntA`: WIN.INI holds nothing, so each key reads as its
+  default. The time and the time zone are the
   host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
   `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
   made; what's written to one goes to `output`. The environment stays
@@ -94,7 +102,11 @@ C++ library have pages of their own ([directx.md](directx.md),
     words them (codes 0, 2, 3, 5 and 8), or a caller's format string, its
     inserts left as they are, into a buffer or a block of its own. A
     module's message table isn't read;
-  - `FileTimeToDosDateTime`, for 1980 to 2107;
+  - `FileTimeToDosDateTime`, for 1980 to 2107, and
+    `SystemTimeToFileTime`, from 1601;
+  - no serial port: `GetCommState`, `SetCommState` and `SetCommTimeouts`
+    fail with `ERROR_INVALID_HANDLE`, unless the engine provides ports
+    and stand-ins of its own for them;
   - `GetPrivateProfileStringA` reads an INI file of the program's through
     `mapPath`, a name without a folder being in `C:\WINDOWS`: a key, a
     section's keys, or the sections. A key that isn't there reads as its
@@ -135,8 +147,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     and posts to another's; `ReplyMessage` doesn't answer a send early
     (the sender has its answer when the procedure returns);
     `AttachThreadInput` needs nothing, the input being the engine's;
-  - `EnumThreadWindows` lists a thread's top-level windows, in the order
-    they were made, and `GetWindowThreadProcessId` gives a window's
+  - `EnumThreadWindows` lists a thread's top-level windows, and
+    `EnumWindows` every one, in the order they were made, and `GetWindowThreadProcessId` gives a window's
     thread;
   - window properties (`SetPropA`, `GetPropA`, `RemovePropA`) by name,
     ignoring case, or by atom;
@@ -165,8 +177,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     engine sets;
   - `MessageBoxA` and `MessageBoxW` are reported and answered so the
     program goes on;
-  - nothing is ever waiting to be painted (`GetUpdateRect`, `BeginPaint`),
-    and the desktop is a window of its own (`GetDesktopWindow`);
+  - what's to be painted is a rectangle, which `InvalidateRect` widens;
+    `GetUpdateRect` and `GetUpdateRgn` give it. The desktop is a window of its own (`GetDesktopWindow`);
   - COMCTL32's `InitCommonControls`, by its ordinal, does nothing;
   - `LoadStringA` reads the module's string table resources, from its
     image in memory, as Latin-1 ('?' beyond);
@@ -176,6 +188,29 @@ C++ library have pages of their own ([directx.md](directx.md),
   - a window's text: `SetWindowTextA`, `GetWindowTextA`,
     `GetWindowTextLengthA`; `GetParent`; `DestroyWindow` destroys a
     window's children with it.
+- **`win32_desktop.cpp`: what a program of Windows 98's desktop calls
+  besides:**
+  - a window's class: `GetClassNameA`, `GetClassLongA` and
+    `SetClassLongA` (not a class's extra bytes), and `UnregisterClassA` by
+    name, which fails while a window of the class is there;
+  - `FindWindowExA`, from the top window down, and `IsChild`;
+    `WaitForInputIdle` returns at once, the program's own process being
+    the only one;
+  - `IntersectRect` and `PtInRect`; `DrawEdge` in the 3D colours, without
+    its diagonal edges, and `DrawFocusRect`, which inverts every other
+    pixel, so that a second call takes it away;
+  - `CreateCursor`: a handle without a picture. `cursorResource()` gives 0
+    for it, as for no cursor, so an engine that goes by that hides the
+    pointer. A program that draws its own pointer makes an empty cursor
+    so; one that makes a cursor to be seen isn't supported;
+  - nothing is opened: `ShellExecuteA` and `FindExecutableA` say no
+    program is associated (31), the first naming the file to `output`, and
+    `GetSaveFileNameA` answers as for a player who cancels.
+- **`win32_version.cpp`: VERSION.dll.** `GetFileVersionInfoA` reads a
+  file's version resource (type 16) through `mapPath`, and
+  `VerQueryValueA` finds the fixed information or a text in it, its
+  characters turned to code page 1252. A block cut short or damaged is
+  read as far as it goes.
 - **`win32_dialog.cpp`: dialog boxes.** Made from their templates
   (`DLGTEMPLATE` and `DLGTEMPLATEEX`), a resource of the module's
   (`CreateDialogParamA`, `DialogBoxParamA`) or in memory (their
@@ -238,11 +273,18 @@ C++ library have pages of their own ([directx.md](directx.md),
     index + 1; `PatBlt` fills with the context's brush (`PATCOPY`), or
     inverts (`DSTINVERT`, and `PATINVERT` with white), or makes black or
     white. Its other operations fail;
-  - regions are rectangles (`CreateRectRgn`). The one `SelectClipRgn`
+  - regions (`win32_region.cpp`) are sets of rectangles, in bands from
+    the top as `GetRegionData` gives them: `CombineRgn` in every mode,
+    `ExtCreateRegion` without its transform, `OffsetRgn`, `GetRgnBox`,
+    `RectInRegion`, `PtInRegion` and `EqualRgn`. There are no elliptic or
+    polygonal ones. The rectangle around the one `SelectClipRgn`
     gives a context bounds `FillRect` and `PatBlt`, and the window origin
     (`SetWindowOrgEx`) moves them; blits and text don't take either yet.
     `SetTextAlign` is kept and given back, but text is drawn from its top
     left whatever it says;
+  - `GetTextExtentExPointA` says how many characters fit in a width, and
+    `GetCurrentObject` what is selected, or the stock object a new context
+    has;
   - `GetObjectA` describes a bitmap (a DIB section's `DIBSECTION`, if
     there's room, with its pixels' address), a palette, a font, a brush
     or a pen; `GdiSetBatchLimit` keeps the limit, every call being drawn
@@ -277,7 +319,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     for all drawing, and `SaveDC` and `RestoreDC` keep them.
     Clipping is a rectangle, and `MM_TEXT` the only mapping mode;
   - `DrawTextA`, `GetTextMetricsA`, `CreateFontIndirectA`,
-    `GetCharWidthA` and `GetTextFaceA`, of the built-in font;
+    `GetCharWidthA`, `GetCharABCWidthsA` and `GetTextFaceA`, of the
+    built-in font;
   - with `screenBits` 8, windows and bitmaps made for them hold slots of
     one [system palette](../graphics/system-palette.md): `RealizePalette`
     fits a palette in and sends WM_PALETTECHANGED, a window is sent
@@ -307,13 +350,16 @@ C++ library have pages of their own ([directx.md](directx.md),
   and `mmioAdvance`, for reading only. SHELL32's special folders
   (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
   folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
-  engine is to make where C:'s writes go; `GetShortPathNameA` gives the
-  path back as it is.
+  engine is to make where C:'s writes go; `GetTempFileNameA` names a
+  file, and makes it when it chooses the number; `SetFileTime` is taken,
+  not kept; `GetShortPathNameA` gives the path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
   and its values as Windows NT does, not one with keys under it
-  (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
+  (`ERROR_ACCESS_DENIED`), and `RegDeleteValueA` a value; the engine
+  isn't told of a deletion. `RegFlushKey` needs nothing. The user
+  (`GetUserNameA`) is "Player".
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
   class is registered.
 - **`com.h`, `com.cpp`: COM objects.** An interface is a table of method
@@ -435,6 +481,9 @@ executable's entry point on the main thread until it ends the process.
   `setCommandLine`);
 - zero-filled sections are left as zeros whatever raw size the file
   gives them (Watcom's linker gives one);
+- `FindResourceExA` finds a resource in the language asked for, else in
+  that language's neutral form or in none; `FindResourceA`, in English
+  (United States), else in the first language there;
 - resources can be read (`findResource` in `src/common/pe.cpp`: the
   version information, for one);
 - `VirtualProtect` succeeds (every page is readable and writable);
@@ -500,6 +549,18 @@ executable's entry point on the main thread until it ends the process.
   paths, a new file's folder, a search in a folder with a writable copy,
   My Documents from `SHFOLDER.DLL`, a CD-ROM's flags and size, and a
   serial port read plainly and overlapped.
+- `tests/common/windows_desktop.cpp` (`common.unit.windows_desktop`)
+  checks:
+  - classes named, changed and unregistered, windows found and listed,
+    and what's to be painted as a region;
+  - rectangles, edges and a focus rectangle's pixels, cursors made and
+    destroyed, and nothing opened;
+  - regions combined in each mode and read back, text cut to a width, and
+    what a context has selected;
+  - temporary files, a time as a `FILETIME`, values deleted, the user's
+    name, and what `DllMain` is told;
+  - CRTDLL's functions, and a version resource made in the test, also with
+    each of its bytes changed.
 - `tests/common/windows_more.cpp` (`common.unit.windows_more`) checks:
   - atoms, `FormatMessageA`, a DOS date and an INI file read;
   - a message posted to another thread kept from this one's, a

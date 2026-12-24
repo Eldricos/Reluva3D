@@ -849,11 +849,17 @@ private:
     void addFileStandIns();
     void addSystemStandIns();
     void addResourceStandIns();
-    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name) const;
+    // A resource's entry in the module's directory: in `language`, else in
+    // that language's neutral form or in none (0 if in none of these); for
+    // 0, in English (United States), else in the first it's in.
+    uint32_t findModuleResource(const Module &module, uint32_t type, uint32_t name, uint32_t language = 0) const;
     std::pair<uint32_t, uint32_t> resourceData(const Module &module, uint32_t handle) const;
     void addUserStandIns();
     void addRegistryStandIns();
     void addGdiStandIns();
+    void addRegionStandIns();
+    void addDesktopStandIns();
+    void addVersionStandIns();
     void addMidiStandIns();
     void addMmioStandIns();
     void addDialogStandIns();
@@ -939,8 +945,9 @@ private:
     // useEraGdi()'s state and drawing (win32_gdi_era.h); null without it.
     struct EraGdi;
     std::shared_ptr<EraGdi> _era;
-    // CreateRectRgn's rectangles: left, top, right, bottom.
-    std::map<uint32_t, std::array<int, 4>> _regions;
+    // CreateRectRgn's and CombineRgn's: rectangles (left, top, right,
+    // bottom) that don't overlap, in bands from the top; none: empty.
+    std::map<uint32_t, std::vector<std::array<int32_t, 4>>> _regions;
     struct GdiFont {
         int height = 16; // its cell's, in pixels
         int weight = 400;

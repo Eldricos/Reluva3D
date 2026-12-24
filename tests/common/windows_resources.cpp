@@ -117,6 +117,10 @@ void testMappedResources() {
     const uint32_t resource = call("KERNEL32.dll", "FindResourceA", {module->base, 34, 6});
     CHECK(resource != 0);
     CHECK(call("KERNEL32.dll", "SizeofResource", {module->base, resource}) == 0x40);
+    // By language, the type before the name: English (United States) alone is there.
+    CHECK(call("KERNEL32.dll", "FindResourceExA", {module->base, 6, 34, 0x409}) == resource);
+    CHECK(call("KERNEL32.dll", "FindResourceExA", {module->base, 6, 34, 0}) == resource);
+    CHECK(call("KERNEL32.dll", "FindResourceExA", {module->base, 6, 34, 0x407}) == 0);
     const uint32_t data = call("KERNEL32.dll", "LoadResource", {module->base, resource});
     CHECK(data == module->base + 0x1060);
     CHECK(call("KERNEL32.dll", "LockResource", {data}) == data);

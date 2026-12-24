@@ -196,6 +196,17 @@ void Win32Process::addRegistryStandIns() {
         _registry.erase(it);
         return 0u;
     });
+    // RegDeleteValueA(key, name): the engine isn't told of this either.
+    stdcall(a, "RegDeleteValueA", 2, [keyOf](Cpu &c) {
+        RegistryKey *k = keyOf(c.arg(0));
+        if (!k)
+            return kErrorInvalidHandle;
+        const std::string name = c.arg(1) ? lower(c.string(c.arg(1))) : std::string();
+        const size_t deleted = std::erase_if(k->values, [&](const auto &value) { return lower(value.first) == name; });
+        return deleted ? 0u : kErrorFileNotFound;
+    });
+    // Values are in memory only: there's nothing to write out.
+    stdcall(a, "RegFlushKey", 1, [](Cpu &) { return 0u; });
     stdcall(a, "RegCloseKey", 1, [this](Cpu &c) {
         if (rootName(c.arg(0)))
             return 0u;
@@ -276,6 +287,21 @@ void Win32Process::addRegistryStandIns() {
             }
         }
         return 0u;
+    });
+
+    // GetUserNameA(buffer, size*): the size counts the terminator.
+    stdcall(a, "GetUserNameA", 2, [this](Cpu &c) {
+        const std::string user = "Player";
+        const uint32_t needed = uint32_t(user.size() + 1);
+        if (!c.valid(c.arg(1), 4))
+            return 0u;
+        const uint32_t room = c.read32(c.arg(1));
+        c.write32(c.arg(1), needed);
+        if (room < needed || !c.writeString(c.arg(0), user, needed)) {
+            _lastError = 122; // ERROR_INSUFFICIENT_BUFFER
+            return 0u;
+        }
+        return 1u;
     });
 
     // COM.

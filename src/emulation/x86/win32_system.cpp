@@ -29,6 +29,8 @@ namespace reluva::x86 {
 namespace {
 
 constexpr uint32_t kErrorFileNotFound = 2;
+constexpr uint32_t kErrorInvalidHandle = 6;
+constexpr uint32_t kErrorInvalidParameter = 87;
 constexpr uint32_t kErrorBufferOverflow = 111;
 constexpr uint32_t kErrorInsufficientBuffer = 122;
 constexpr uint32_t kEventHandles = 0x7fd00000;
@@ -404,6 +406,15 @@ void Win32Process::addSystemStandIns() {
         c.writeString(buffer, text, uint32_t(text.size() + 1));
         return uint32_t(text.size());
     });
+    // GetProfileIntA(section, key, default): the same.
+    stdcall(k, "GetProfileIntA", 3, [](Cpu &c) { return c.arg(2); });
+    // There's no serial port, so no handle is one. An engine that provides
+    // them (openSerialPort) puts its own in place of these.
+    for (const char *name : {"GetCommState", "SetCommState", "SetCommTimeouts"})
+        stdcall(k, name, 2, [this](Cpu &) {
+            _lastError = kErrorInvalidHandle;
+            return 0u;
+        });
     stdcall(k, "GetComputerNameA", 2, [this](Cpu &c) {
         static const std::string kName = "RELUVA";
         const uint32_t buffer = c.arg(0);
@@ -747,6 +758,29 @@ void Win32Process::addSystemStandIns() {
         }
         c.writeString(to, text, uint32_t(text.size() + 1));
         return uint32_t(text.size());
+    });
+
+    // SystemTimeToFileTime(SYSTEMTIME*, FILETIME*): the day of the week
+    // isn't looked at.
+    stdcall(k, "SystemTimeToFileTime", 2, [this](Cpu &c) {
+        const uint32_t in = c.arg(0);
+        if (!c.valid(in, 16) || !c.valid(c.arg(1), 8))
+            return 0u;
+        const SystemTime t = readSystemTime(c, in);
+        const uint32_t millisecond = c.read16(in + 14);
+        const std::chrono::year_month_day date{std::chrono::year(t.year), std::chrono::month(unsigned(t.month)),
+                                               std::chrono::day(unsigned(t.day))};
+        if (!date.ok() || t.year < 1601 || t.hour > 23 || t.minute > 59 || t.second > 59 || millisecond > 999) {
+            _lastError = kErrorInvalidParameter;
+            return 0u;
+        }
+        const std::chrono::sys_days epoch{std::chrono::year(1601) / 1 / 1};
+        const uint64_t days = uint64_t((std::chrono::sys_days(date) - epoch).count());
+        const uint64_t seconds = ((days * 24 + uint64_t(t.hour)) * 60 + uint64_t(t.minute)) * 60 + uint64_t(t.second);
+        const uint64_t ticks = (seconds * 1000 + millisecond) * 10000;
+        c.write32(c.arg(1), uint32_t(ticks));
+        c.write32(c.arg(1) + 4, uint32_t(ticks >> 32));
+        return 1u;
     });
 
     // FileTimeToDosDateTime(FILETIME*, date*, time*): MS-DOS's packed date

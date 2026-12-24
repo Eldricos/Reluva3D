@@ -27,6 +27,7 @@ namespace reluva::x86 {
 
 namespace {
 
+constexpr uint32_t kMaxPath = 260;
 constexpr uint32_t kInvalidHandle = 0xffffffffu;
 constexpr uint32_t kErrorFileNotFound = 2;
 constexpr uint32_t kErrorPathNotFound = 3;
@@ -1297,6 +1298,49 @@ void Win32Process::addFileStandIns() {
         }
         return 1u;
     });
+    // GetTempFileNameA(folder, prefix, number, name): folder\preNNNN.TMP,
+    // the number in hexadecimal. For 0, the first that isn't there, from
+    // the clock's on, and its file is made.
+    stdcall(k, "GetTempFileNameA", 4, [this](Cpu &c) {
+        std::string start = c.string(c.arg(0));
+        if (!start.empty() && start.back() != '\\')
+            start += '\\';
+        start += c.string(c.arg(1)).substr(0, 3);
+        const uint32_t name = c.arg(3);
+        if (!c.valid(name, kMaxPath) || start.size() + 9 > kMaxPath) // "FFFF.TMP" and the terminator
+            return 0u;
+        const auto write = [&](uint32_t number) {
+            char tail[16];
+            std::snprintf(tail, sizeof tail, "%X.TMP", number);
+            c.writeString(name, start + tail, kMaxPath);
+        };
+        const uint32_t given = c.arg(2) & 0xffff;
+        if (given) {
+            write(given);
+            return given;
+        }
+        const auto run = [&](const char *function, const std::vector<uint32_t> &args) {
+            uint32_t result = 0;
+            if (Error error = c.call(provided("KERNEL32.dll", function), args, result))
+                c.abort(error.message);
+            return result;
+        };
+        const uint32_t clock = milliseconds ? milliseconds() : 0;
+        for (uint32_t tries = 0; tries < 0xffff; ++tries) {
+            const uint32_t number = (clock + tries) % 0xffff + 1;
+            write(number);
+            if (run("GetFileAttributesA", {name}) != 0xffffffffu)
+                continue;
+            const uint32_t file = run("CreateFileA", {name, 0x40000000u, 0, 0, 1, 0, 0}); // GENERIC_WRITE, CREATE_NEW
+            if (file == 0xffffffffu)
+                return 0u;
+            run("CloseHandle", {file});
+            return number;
+        }
+        return 0u;
+    });
+    // SetFileTime(file, created*, read*, written*): taken, not kept.
+    stdcall(k, "SetFileTime", 4, [](Cpu &) { return 1u; });
     // MoveFileA(from, to): fails if `from` isn't there or `to` is. A file
     // where writes go is renamed; one only where they don't (the game's
     // own) is copied, as it can't be taken away.

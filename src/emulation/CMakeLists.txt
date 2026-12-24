@@ -48,14 +48,17 @@ add_library(reluva_emulation STATIC
     x86/wing.cpp
     x86/win32.cpp
     x86/win32_resources.cpp
+    x86/win32_desktop.cpp
     x86/win32_dialog.cpp
     x86/win32_files.cpp
     x86/win32_gdi.cpp
     x86/win32_gdi_era.cpp
+    x86/win32_region.cpp
     x86/win32_registry.cpp
     x86/win32_system.cpp
     x86/win32_threads.cpp
     x86/win32_user.cpp
+    x86/win32_version.cpp
     x86/win32_midi.cpp
     x86/win32_mmio.cpp
     x86/wave_out.cpp
