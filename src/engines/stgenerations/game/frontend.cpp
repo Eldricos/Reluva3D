@@ -11,6 +11,7 @@
 
 #include "engines/stgenerations/debug.h"
 #include "engines/stgenerations/platform.h"
+#include "engines/stgenerations/formats/credits.h"
 #include "engines/stgenerations/formats/locations.h"
 
 namespace reluva::stgenerations {
@@ -655,60 +656,20 @@ void Generations::showScrollText(int number) {
 }
 
 bool Generations::loadCredits(std::vector<RollLine> &lines) {
-    // The credits are a table in sgens.exe (0x5401CC): records of a heading,
-    // a name and a style, 1 when more names follow, 3 a section's title.
+    // The credits are a table in sgens.exe (formats/credits.h).
     std::unique_ptr<SeekableReadStream> exe = _resources.open({"", "SGENS.EXE"});
-    if (!exe)
+    std::vector<CreditRecord> records;
+    if (!exe || !readCredits(exe->readAll(), records))
         return false;
-    std::vector<uint8_t> data = exe->readAll();
-    auto u16 = [&](size_t o) { return o + 2 <= data.size() ? (uint32_t)data[o] | (uint32_t)data[o + 1] << 8 : 0u; };
-    auto u32 = [&](size_t o) { return o + 4 <= data.size() ? u16(o) | u16(o + 2) << 16 : 0u; };
-    uint32_t pe = u32(0x3C);
-    if (u32(pe) != 0x4550)
-        return false;
-    uint32_t sections = u16(pe + 6);
-    uint32_t base = u32(pe + 52);
-    size_t table = pe + 24 + u16(pe + 20);
-    // A virtual address to a file offset, or 0.
-    auto offset = [&](uint32_t va) -> size_t {
-        for (uint32_t i = 0; i < sections; i++) {
-            size_t s = table + 40 * i;
-            uint32_t start = base + u32(s + 12);
-            uint32_t size = std::max(u32(s + 8), u32(s + 16));
-            uint32_t raw = u32(s + 20);
-            if (va >= start && va - start < size && raw + (va - start) < data.size())
-                return raw + (va - start);
-        }
-        return 0;
-    };
-    auto text = [&](uint32_t va, std::string &out) {
-        size_t o = va ? offset(va) : 0;
-        if (va && !o)
-            return false;
-        out.clear();
-        while (o && o < data.size() && data[o] && out.size() < 200)
-            out += (char)data[o++];
-        return true;
-    };
-
-    size_t records = offset(0x5401CC);
-    std::string heading;
-    std::string name;
-    if (!records || !text(u32(records), heading) || heading != "Producer")
-        return false;
-    for (int i = 0; i < 1000; i++) {
-        size_t r = records + 12 * i;
-        uint32_t style = u32(r + 8);
-        if (style > 3 || !text(u32(r), heading) || !text(u32(r + 4), name))
-            break;
-        if (style == 0) {
+    for (const CreditRecord &record : records) {
+        if (record.style == 0) {
             lines.push_back({"", 0, true});
             continue;
         }
-        if (!heading.empty())
-            lines.push_back({heading, style == 3 ? 24 : 0, true});
-        if (!name.empty())
-            lines.push_back({name, 0, true});
+        if (!record.heading.empty())
+            lines.push_back({record.heading, record.style == 3 ? 24 : 0, true});
+        if (!record.name.empty())
+            lines.push_back({record.name, 0, true});
     }
     return !lines.empty();
 }

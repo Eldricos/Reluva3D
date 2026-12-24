@@ -179,6 +179,17 @@ settings, its first start taking the game's settings. A copy of the game
 changed outside Reluva can be kept as a mod: the files of the release's
 are known by their signatures, and a changed `sgens.exe` is never kept.
 
+### Translations
+
+A profile's language is a translation pack, its lines written over the
+game's English where the game reads it: the subtitles, the scanner's
+text, the two ending texts and the credits, in Windows-1252, with
+letters the fonts lack built of their own
+([translation.md](../../common/translation.md#star-trek-generations)).
+The menus' and the HUD's labels are pictures, not translated.
+`reluva-tool stgenerations play <game> --translation <pack>` plays with
+one outside the launcher.
+
 ### Saved games
 
 Saves go in the game's own folder of Reluva's (`games/<entry>/`), as

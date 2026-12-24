@@ -10,12 +10,14 @@ reluva_add_engine(stgenerations
         stgenerations.cpp
         detection.cpp
         release_files.cpp
+        translation.cpp
         audio.cpp
         canvas.cpp
         debug.cpp
         platform.cpp
         formats/bitmap.cpp
         formats/combatdata.cpp
+        formats/credits.cpp
         formats/disasm.cpp
         formats/font.cpp
         formats/framedimage.cpp
@@ -85,9 +87,10 @@ reluva_add_engine_tests(stgenerations
         ${tests}/unit/canvas.cpp
         ${tests}/unit/audio.cpp
         ${tests}/unit/content.cpp
+        ${tests}/unit/translation.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.sound unit.canvas unit.audio unit.content engine)
+        unit.detection unit.formats unit.script unit.level unit.hud unit.combat unit.campaign unit.sound unit.canvas unit.audio unit.content unit.translation engine)
 
 # Its engine test with the game's own files (tests/engines/stgenerations/
 # gamedata.cmake): RELUVA_STGENERATIONS=<the game's folder> ctest -L
@@ -96,4 +99,5 @@ reluva_add_gamedata_test(stgenerations
     GAME stgenerations
     ENV RELUVA_STGENERATIONS
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives pictures levels sounds movies front_end mission combat content)
+    STEPS release archives pictures levels sounds movies front_end mission combat content translation
+        translation-play)

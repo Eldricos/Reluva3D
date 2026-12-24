@@ -4,9 +4,11 @@
 #pragma once
 
 #include <map>
+#include <memory>
 #include <vector>
 
 #include "engines/stgenerations/canvas.h"
+#include "graphics/bitmap_letters.h"
 #include "graphics/draw.h"
 #include "common/stream.h"
 #include "common/text.h"
@@ -30,7 +32,10 @@ namespace reluva::stgenerations {
 
 /**
  * A bitmap font in the game's .FNT format (e.g. COMMON.DAT:FONTS/ACTION.FNT).
- * A lower-case letter the font hasn't is drawn as its capital.
+ * Text is a byte a letter, in Windows-1252, as the glyphs are numbered. A
+ * lower-case letter the font hasn't is drawn as its capital; any other
+ * letter it hasn't, built of its own base letter and accent where it can
+ * be (BitmapLetters), for a translation.
  */
 class Font {
 public:
@@ -38,16 +43,18 @@ public:
     bool load(SeekableReadStream &stream);
 
     /** Whether it has any glyphs. */
-    bool isLoaded() const { return !_glyphs.empty(); }
+    bool isLoaded() const { return !_glyphs->empty(); }
     /** The line height, in pixels. */
     int getHeight() const { return _height; }
     /** The palette index of a glyph's see-through pixels. */
     uint8_t getTransparentColor() const { return _transparent; }
     /** How many glyphs, and whether one is for code `c` (without the capital's stand-in). */
     ///@{
-    int getGlyphCount() const { return (int)_glyphs.size(); }
-    bool hasGlyph(uint16_t c) const { return _glyphs.count(c) != 0; }
+    int getGlyphCount() const { return (int)_glyphs->size(); }
+    bool hasGlyph(uint16_t c) const { return _glyphs->count(c) != 0; }
     ///@}
+    /** The letters it draws, by code point, its own and those it builds; null until loaded. */
+    std::shared_ptr<const BitmapLetters> letters() const { return _letters; }
 
     /** Width in pixels; a character without a glyph is 0 wide. */
     ///@{
@@ -80,15 +87,14 @@ public:
     std::vector<std::string> wordWrap(const std::string &str, int maxWidth) const;
 
 private:
-    struct Glyph {
-        int width = 0;
-        int height = 0;
-        std::vector<uint8_t> pixels;
-    };
+    using Glyph = BitmapGlyph;
+    using Glyphs = std::map<uint16_t, Glyph>;
 
     const Glyph *findGlyph(uint16_t c) const;
 
-    std::map<uint16_t, Glyph> _glyphs;
+    // Shared, so a copy's letters are built of glyphs that are still there.
+    std::shared_ptr<const Glyphs> _glyphs = std::make_shared<Glyphs>();
+    std::shared_ptr<BitmapLetters> _letters;
     uint8_t _transparent = 0;
     int _height = 0;
 };

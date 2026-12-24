@@ -528,6 +528,52 @@ bool MetFont::load(SeekableReadStream &stream) {
     return true;
 }
 
+bool metInk(uint32_t argb) {
+    return (argb >> 24) && ((argb >> 16 & 0xFF) + (argb >> 8 & 0xFF) + (argb & 0xFF)) > 150;
+}
+
+MetLetters metLetters(const MetFont &font, const CombatImage &strip) {
+    MetLetters out;
+    std::array<bool, 256> inked = {};
+    int tallest = 0;
+    for (const MetFont::Cell &cell : font.cells)
+        tallest = std::max(tallest, cell.h);
+    if (strip.indices.size() != strip.pixels.size())
+        return out;
+    for (size_t i = 0; i < strip.pixels.size(); i++) {
+        out.colours[strip.indices[i]] = strip.pixels[i];
+        if (metInk(strip.pixels[i]))
+            inked[strip.indices[i]] = true;
+    }
+    // A clear value no drawn pixel has.
+    while (out.clear < 255 && inked[out.clear])
+        out.clear++;
+    auto glyphs = std::make_shared<std::array<BitmapGlyph, 96>>();
+    for (int c = 0; c < 96; c++) {
+        const MetFont::Cell &cell = font.cells[c];
+        BitmapGlyph &glyph = (*glyphs)[c];
+        glyph.width = cell.w;
+        glyph.height = tallest;
+        glyph.pixels.assign((size_t)cell.w * tallest, out.clear);
+        for (int y = 0; y < cell.h; y++) {
+            for (int x = 0; x < cell.w; x++) {
+                const int sx = cell.x + x;
+                const int sy = cell.y + y;
+                if (sx >= strip.w || sy >= strip.h)
+                    continue;
+                if (metInk(strip.get(sx, sy)))
+                    glyph.pixels[(size_t)y * cell.w + x] = strip.indices[(size_t)sy * strip.w + sx];
+            }
+        }
+    }
+    out.letters = std::make_shared<BitmapLetters>(
+        [glyphs](uint32_t letter) -> const BitmapGlyph * {
+            return letter >= 32 && letter < 128 ? &(*glyphs)[letter - 32] : nullptr;
+        },
+        out.clear);
+    return out;
+}
+
 namespace {
 
 // Lines split into words, without comment lines (# and $) and what follows

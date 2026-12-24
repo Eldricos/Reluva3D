@@ -1,0 +1,14 @@
+export: 54ecb0ad6a7f2856 | made up: 2732 lines
+check: translated: 2732 of the game's 2732 lines
+check: untranslated: 0
+check: out of date (the game's English changed): 0
+check: not the game's text: 0
+check: letters its font can't draw: 2731
+check: too long for where it's drawn: 87
+check: translation check: 2818 problem(s)
+mission: subtitles said: 4, 4 of them the translation's
+combat: subtitles said: 5, 5 of them the translation's
+credits: afe4228133f7b774 | 3701 frames shown, until 40002 ms, the last e5e441eccc908254d588f14bb9a380cb
+credits: 7 of 962 frames as the game's own
+ending: 2b097fd0c864c777 | 2000 frames shown, until 19990 ms, the last f1cefd0dc1109415c32ac718e6776b1f
+ending: 1 of 598 frames as the game's own

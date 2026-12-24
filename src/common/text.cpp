@@ -57,11 +57,13 @@ constexpr uint16_t k1252Extensions[32] = {0x20ac, 0xfffd, 0x201a, 0x0192, 0x201e
 std::string windows1252ToUtf8(std::string_view s) {
     std::string out;
     out.reserve(s.size());
-    for (char ch : s) {
-        const uint8_t c = uint8_t(ch);
-        appendUtf8(out, c >= 0x80 && c < 0xa0 ? k1252Extensions[c - 0x80] : c);
-    }
+    for (char ch : s)
+        appendUtf8(out, windows1252CodePoint(uint8_t(ch)));
     return out;
+}
+
+uint32_t windows1252CodePoint(uint8_t byte) {
+    return byte >= 0x80 && byte < 0xa0 ? k1252Extensions[byte - 0x80] : byte;
 }
 
 uint8_t toWindows1252(uint32_t codePoint) {

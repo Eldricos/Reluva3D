@@ -65,7 +65,8 @@ int cmdPlay(int argc, char **argv) {
         std::fprintf(
             stderr,
             "usage: reluva-tool stgenerations play <game folder> [--cd1 <dir>] [--cd2 <dir>] [--viewer]\n"
-            "       [--story <section>] [--combat <n>] [--seed <n>] [--saves <dir>] [--until <ms>]\n"
+            "       [--story <section>] [--combat <n>] [--translation <pack>] [--seed <n>] [--saves <dir>]\n"
+            "       [--until <ms>]\n"
             "       [--key <ms>:<name>] [--click <ms>:<x>,<y>] [--rclick <ms>:<x>,<y>] [--type <ms>:<text>]\n"
             "       [--shot <ms>:<file.png>] [--frames] [--debug <level>] [--channels resources,scripts,sound]\n");
         return 2;
@@ -97,6 +98,8 @@ int cmdPlay(int argc, char **argv) {
             options.story = v, ++i;
         else if (a == "--combat")
             options.combat = std::atoi(v), ++i;
+        else if (a == "--translation")
+            options.translation = v, ++i;
         else if (a == "--seed")
             seed = uint32_t(std::strtoul(v, nullptr, 10)), ++i;
         else if (a == "--saves")
@@ -187,7 +190,8 @@ const reluva::tool::Commands kCommands(
     {
         {"play", "<game folder> [options]",
          "run the game without a window: keys and clicks at given times (--key 2000:esc, --click 3000:120,40), "
-         "pictures of the screen (--shot 5000:title.png), each frame's checksum (--frames); --until <ms> ends it",
+         "pictures of the screen (--shot 5000:title.png), each frame's checksum (--frames), a translation pack's "
+         "text (--translation <pack>); --until <ms> ends it",
          cmdPlay},
     });
 

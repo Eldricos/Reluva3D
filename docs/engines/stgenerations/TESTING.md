@@ -18,6 +18,7 @@ Run by `reluva-tests stgenerations` (and ctest, and CI on every system):
 | `stgenerations.unit.canvas` | The game's drawing surface, BMPs, palettes |
 | `stgenerations.unit.audio` | The game's sound calls on Reluva's mixer |
 | `stgenerations.unit.content` | Mod profiles: a mod's files over the game's and its archives' members, choices, the layout, the settings a profile starts with, scripts, the release's files |
+| `stgenerations.unit.translation` | A translation pack's text: the subtitles, scans, ending texts and credits found and written in, letters built from the fonts' own (`.FNT` and the combat's `.MET`), the credits' section added to `sgens.exe`, what's too long for where it's drawn ([translation.md](../../common/translation.md#star-trek-generations)) |
 | `stgenerations.unit.detection` | The installed game and its CDs found, importing them (all at once, a part at a time, the whole copy of a damaged one, between the CDs or the install and a CD), the files then searched |
 | `stgenerations.engine` | The whole engine, on a game built in code: imported as the launcher does, then played: the title, the menu, a new game's movie, an automatic save, the bridge, a saved game named and loaded, the settings, quitting through the credits; recorded in `tests/engines/stgenerations/data/engine-record.txt` |
 
@@ -41,6 +42,8 @@ import of the game, or the install and both CDs side by side), steps
 | `mission` | The first away mission: its briefing, PROCEED, a few steps in |
 | `combat` | The first space combat: the briefing, PROCEED, the helm's orders, phasers, a torpedo |
 | `content` | The game under mod profiles, as the launcher starts it (`stgenerations content-check`): only with Reluva's import, as it reads and leaves the folder unchanged |
+| `translation` | A pack made from the game's text (`translation-export`), its tables checksummed, made again over itself (nothing new) and held up to the game (`translation-check`): only with Reluva's import |
+| `translation-play` | A made-up translation of every line held up to the game, its counts recorded; the mission and the combat played with it (every subtitle said the pack's), and the credits and an ending text rolled with it and without (their frames differ): only with Reluva's import |
 
 The records (`tests/engines/stgenerations/data/gamedata/english/`) were
 made on Linux from an import of the 2 CD English release. They hold only

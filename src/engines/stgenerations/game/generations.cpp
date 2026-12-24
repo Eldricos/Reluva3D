@@ -19,6 +19,7 @@
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/game/dissolve.h"
 #include "engines/stgenerations/formats/locations.h"
+#include "engines/stgenerations/translation.h"
 #include "video/avi.h"
 
 namespace reluva::stgenerations {
@@ -73,6 +74,8 @@ Error Generations::run() {
         for (const std::string &line : unmet)
             log::warning("Mod profile: %s", line.c_str());
     }
+    if (Error err = translate())
+        return err;
     _resources.scan();
     _resources.logInventory();
     loadFont();
@@ -849,6 +852,21 @@ bool Generations::findSoundFile(const std::string &name, const std::string &arch
     ref = *fallback;
     ref.name = ref.name.substr(0, ref.name.rfind('.')) + extension;
     return true;
+}
+
+Error Generations::translate() {
+    // The profile's language, over its mods' files.
+    if (!_options.content && _options.translation.empty())
+        return Error::success();
+    std::vector<std::string> told;
+    std::unique_ptr<Archive> files = _resources.takeFiles();
+    const std::string pack = _options.translation.string();
+    const Error err = _options.content ? applyTranslation(translationAdapter(), *_options.content, files, &told)
+                                       : applyTranslationFolder(translationAdapter(), pack, pack, files, &told);
+    _resources.useFiles(std::move(files));
+    for (const std::string &line : told)
+        log::warning("%s", line.c_str());
+    return err;
 }
 
 void Generations::startMission(const ResourceRef &levelRef, bool run) {

@@ -46,6 +46,8 @@ public:
     enum Result { kRunning, kWon, kLost, kDestroyed };
     static const int kWidth = 640;
     static const int kHeight = 480;
+    /** How many letters of a message the line shows. */
+    static const size_t kMessageLetters = 110;
 
     /**
      * A combat with COMBAT.DAT's data. The resources, the mixer (which may
@@ -213,6 +215,7 @@ private:
     uint32_t _palette[256] = {};
     MetFont _font;
     MetFont _smallFont;
+    MetLetters _letters; // _font's, built at its first message
     RgbImage _briefing;
     RgbImage _proceed;
     int _proceedX = 535;

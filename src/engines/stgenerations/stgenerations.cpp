@@ -25,6 +25,7 @@
 #include "engines/stgenerations/game/generations.h"
 #include "engines/stgenerations/platform.h"
 #include "engines/stgenerations/stgenerations.h"
+#include "engines/stgenerations/translation.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -225,8 +226,17 @@ public:
     }
 
     // Mods are folders of files read over the game's: it has no mods of its
-    // own to switch between.
-    ContentSupport contentSupport() const override { return {true, false}; }
+    // own to switch between. A translation's text is written into its files.
+    ContentSupport contentSupport() const override { return {true, false, true}; }
+    Error translationFiles(const GameTarget &target, const std::vector<std::filesystem::path> &over,
+                           std::unique_ptr<Archive> &files,
+                           std::shared_ptr<const TranslationAdapter> &adapter) const override {
+        const Options options = optionsFor(target);
+        if (Error e = releaseFiles(options.gameDir, options.cd1, options.cd2, over, files))
+            return e;
+        adapter = translationAdapter();
+        return Error::success();
+    }
     std::vector<FileSignature> officialFiles(const std::string &gameId) const override {
         return stgenerations::officialFiles(gameId);
     }

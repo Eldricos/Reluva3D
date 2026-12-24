@@ -42,6 +42,8 @@ public:
     static const int kHeight = 480;
     static const int kSuns = 10;
     static const int kFleets = 25;
+    /** How wide a subtitle's line is, in pixels: the status line's, less a margin. */
+    static const int kSubtitleWidth = kWidth - 8;
 
     /** What the player did that the campaign must act on. */
     struct Event {

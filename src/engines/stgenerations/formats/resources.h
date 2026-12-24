@@ -47,6 +47,9 @@ struct DataFileLocation {
 /** The game's data files, ending with a null name. */
 const DataFileLocation *dataFiles();
 
+/** A search set as one archive: each name read as the set reads it. */
+std::unique_ptr<Archive> filesOf(SearchSet set);
+
 /** Finds and opens the game's data: its archives, and loose files in its folders. */
 class ResourceManager {
 public:
@@ -112,6 +115,13 @@ public:
     static std::string memberName(const ResourceRef &ref);
     /** Every resource by the name it's found by (memberName), a profile's files too. */
     const SearchSet &files() const { return _files; }
+    /**
+     * Every file as one archive (filesOf), the manager left with none until
+     * useFiles: for a translation over all of them.
+     */
+    std::unique_ptr<Archive> takeFiles();
+    /** Reads `files`, and only them, from now on. */
+    void useFiles(std::unique_ptr<Archive> files);
     /** Whether the resource is there. */
     bool hasResource(const ResourceRef &ref) const;
     /**

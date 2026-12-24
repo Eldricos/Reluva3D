@@ -312,6 +312,37 @@ Error ResourceManager::runContentScripts(const ContentSession &session, const st
     return runContentSetScripts(session, run, openLooseContentLayer, kScriptRank, mount, out, log);
 }
 
+namespace {
+
+class SetFiles : public Archive {
+public:
+    explicit SetFiles(SearchSet set) : _set(std::move(set)) {}
+    std::vector<std::string> list() const override { return _set.list(); }
+    bool has(std::string_view name) const override { return _set.has(name); }
+    Error read(std::string_view name, std::vector<uint8_t> &out) const override { return _set.read(name, out); }
+    std::string describe() const override { return "the game's files"; }
+
+private:
+    SearchSet _set;
+};
+
+} // namespace
+
+std::unique_ptr<Archive> filesOf(SearchSet set) {
+    return std::make_unique<SetFiles>(std::move(set));
+}
+
+std::unique_ptr<Archive> ResourceManager::takeFiles() {
+    SearchSet set = std::move(_files);
+    _files.clear();
+    return filesOf(std::move(set));
+}
+
+void ResourceManager::useFiles(std::unique_ptr<Archive> files) {
+    _files.clear();
+    _files.add(std::move(files), 0);
+}
+
 std::string ResourceManager::memberName(const ResourceRef &ref) {
     return ref.archive.empty() ? ref.name : ref.archive + "/" + ref.name;
 }

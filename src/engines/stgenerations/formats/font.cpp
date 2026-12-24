@@ -11,9 +11,21 @@
 
 namespace reluva::stgenerations {
 
-bool Font::load(SeekableReadStream &stream) {
-    _glyphs.clear();
+namespace {
 
+// The capital stands in for a small letter the font hasn't got.
+const BitmapGlyph *ownGlyph(const std::map<uint16_t, BitmapGlyph> &glyphs, uint16_t c) {
+    auto it = glyphs.find(c);
+    if (it == glyphs.end() && c >= 'a' && c <= 'z')
+        it = glyphs.find((uint16_t)toupper(c));
+    return it == glyphs.end() ? nullptr : &it->second;
+}
+
+} // namespace
+
+bool Font::load(SeekableReadStream &stream) {
+    _glyphs = std::make_shared<Glyphs>();
+    _letters.reset();
     if (stream.readUint32BE() != tagBE('F', 'O', 'N', 'T')) {
         log::warning("Font: missing FONT header");
         return false;
@@ -23,8 +35,9 @@ bool Font::load(SeekableReadStream &stream) {
     _transparent = stream.readByte();
     _height = stream.readByte();
     stream.readUint32LE(); // unknown
-
     int64_t end = std::min<int64_t>(8 + (int64_t)dataSize, stream.size());
+    auto glyphs = std::make_shared<Glyphs>();
+    int tallest = _height;
     while (stream.pos() + 6 <= end) {
         uint16_t code = stream.readUint16LE();
         uint16_t size = stream.readUint16LE();
@@ -40,20 +53,33 @@ bool Font::load(SeekableReadStream &stream) {
             log::warning("Font: truncated glyph 0x%02x", code);
             return false;
         }
-        _glyphs[code] = std::move(glyph);
+        tallest = std::max(tallest, glyph.height);
+        (*glyphs)[code] = std::move(glyph);
     }
-
-    if (_glyphs.size() != count)
-        log::warning("Font: header says %u glyphs, found %d", count, (int)_glyphs.size());
-    debugC(1, "resources", "Font: %d glyphs, height %d, transparent %d", (int)_glyphs.size(), _height, _transparent);
-    return !_glyphs.empty();
+    if (glyphs->size() != count)
+        log::warning("Font: header says %u glyphs, found %d", count, (int)glyphs->size());
+    // Glyphs are top aligned: see-through rows under each make them all one
+    // height, as built letters need, and draw the same.
+    for (auto &[code, glyph] : *glyphs) {
+        glyph.pixels.resize((size_t)glyph.width * tallest, _transparent);
+        glyph.height = tallest;
+    }
+    _glyphs = glyphs;
+    _letters = std::make_shared<BitmapLetters>(
+        [glyphs](uint32_t letter) -> const BitmapGlyph * {
+            if (!text::codePageHas(text::CodePage::kWindows1252, letter))
+                return nullptr;
+            return ownGlyph(*glyphs, text::toWindows1252(letter));
+        },
+        _transparent);
+    debugC(1, "resources", "Font: %d glyphs, height %d, transparent %d", (int)_glyphs->size(), _height, _transparent);
+    return !_glyphs->empty();
 }
 
 const Font::Glyph *Font::findGlyph(uint16_t c) const {
-    auto it = _glyphs.find(c);
-    if (it == _glyphs.end() && c >= 'a' && c <= 'z')
-        it = _glyphs.find((uint16_t)toupper(c)); // some fonts may be upper case only
-    return it == _glyphs.end() ? nullptr : &it->second;
+    if (const Glyph *glyph = ownGlyph(*_glyphs, c))
+        return glyph;
+    return _letters && c <= 0xFF ? _letters->glyph(text::windows1252CodePoint((uint8_t)c)) : nullptr;
 }
 
 int Font::getCharWidth(uint16_t c) const {

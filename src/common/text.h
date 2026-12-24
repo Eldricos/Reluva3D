@@ -20,6 +20,9 @@ std::string utf16leToUtf8(const uint16_t *units, size_t count);
  */
 std::string windows1252ToUtf8(std::string_view s);
 
+/** A Windows-1252 byte's code point; an unassigned byte's is U+FFFD. */
+uint32_t windows1252CodePoint(uint8_t byte);
+
 /** Encodes a Unicode code point as a Windows-1252 byte, using '?' for characters outside that code page. */
 uint8_t toWindows1252(uint32_t codePoint);
 

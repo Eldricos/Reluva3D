@@ -3,11 +3,14 @@
 
 #pragma once
 
+#include <array>
+#include <memory>
 #include <vector>
 
 #include "common/text.h"
 #include "common/stream.h"
 #include "common/types.h"
+#include "graphics/bitmap_letters.h"
 
 namespace reluva::stgenerations {
 
@@ -208,5 +211,28 @@ struct MetFont {
     /** Reads the cells; false if the file is short. */
     bool load(SeekableReadStream &stream);
 };
+
+/**
+ * A .MET font's letters as its strip draws them: its own, ASCII 32 to 127,
+ * and those of Windows-1252 it builds of them (BitmapLetters), for a
+ * translation. A glyph's pixels are the strip's colour indices, `clear`
+ * where nothing is drawn.
+ */
+struct MetLetters {
+    std::shared_ptr<const BitmapLetters> letters;
+    uint8_t clear = 0;
+    /** Each index's colour, 0xAARRGGBB. */
+    std::array<uint32_t, 256> colours = {};
+};
+
+/** Whether a .MET strip's pixel is drawn: its glyphs are light on dark. */
+bool metInk(uint32_t argb);
+
+/**
+ * The letters of `font`'s cells in `strip`: a pixel drawn where it's light
+ * (a glyph is light on dark), each cell's rows from its top, padded to the
+ * tallest cell.
+ */
+MetLetters metLetters(const MetFont &font, const CombatImage &strip);
 
 } // namespace reluva::stgenerations

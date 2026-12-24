@@ -68,6 +68,9 @@ struct Options {
     // space combat n.
     std::string story;
     int combat = 0;
+    // Developer: a translation pack's folder, its text shown over the
+    // game's as a profile's language is.
+    std::filesystem::path translation;
     std::string resumeSave; ///< Local launcher save identifier; not a developer start.
     // The settings' defaults, when the game's own settings file has none
     // (its menu keeps them there): 0..256 volumes, difficulty 0..2.
@@ -197,6 +200,8 @@ protected:
     void drawFrame(uint32_t delta);
     /** The status and subtitle lines under a page, in the font's own colours. */
     void drawTextPanel();
+    // The translation over the files, if the profile or the options have one.
+    Error translate();
     /** The 3D page with the away-team console (HudScreen). */
     void drawMissionScreen(uint32_t delta);
     /** Blends the screen effects and any transition into the level's palette. */

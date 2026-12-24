@@ -1,0 +1,20 @@
+export: e15293b60e908053 | translation: 2732 lines in 17 tables, 2732 of them new
+credits.tsv: 239fcaf1edb2a90f
+scans.tsv: 5f310212591771d2
+screens.tsv: 44c25e6a9b5592d3
+subtitles-amargos1.tsv: 3848fd0780ec3f3a
+subtitles-amargos2.tsv: 78b4d783163d17c9
+subtitles-antilios.tsv: de583da19adade06
+subtitles-arvada1.tsv: 1c488d6cb4c2beb3
+subtitles-bersus.tsv: bef51d02e7429f70
+subtitles-combat.tsv: 776ee2b3fbb5bf04
+subtitles-enterp.tsv: 98b053a6d4e92ec7
+subtitles-epsion.tsv: 6463d1702d749aaa
+subtitles-galorn1.tsv: c977b241ed1c961a
+subtitles-galorn2.tsv: 9b4a4243b8cb82a6
+subtitles-halee1.tsv: 73789a16d0b1a030
+subtitles-qurash.tsv: 79c962403e809eac
+subtitles-stellar.tsv: 48861a427d27f69e
+subtitles-verid1.tsv: c5a204ef5300e492
+again: 6eb1f48ea330d580 | translation: 2732 lines in 17 tables, 0 of them new
+check: 258ef18d475cc9d6 | translation check: 0 problem(s)

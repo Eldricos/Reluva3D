@@ -1819,7 +1819,7 @@ void Bridge::drawPanel(Canvas &screen) {
 
     // Subtitles along the bottom.
     if (_subtitles && !_subtitle.empty()) {
-        std::vector<std::string> lines = wrapText(_subtitle, kStatusLine.width() - 8);
+        std::vector<std::string> lines = wrapText(_subtitle, kSubtitleWidth);
         if (!lines.empty())
             drawText(screen, lines[0], (640 - _font.getStringWidth(lines[0])) / 2, kStatusLine.top, &kStatusLine);
     }

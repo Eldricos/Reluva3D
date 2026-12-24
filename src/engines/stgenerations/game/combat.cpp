@@ -277,6 +277,7 @@ bool SpaceCombat::load(int mission) {
     if (pal)
         loadStandardPalette(*pal, _palette);
     std::unique_ptr<SeekableReadStream> font = open("FONTSCAN.MET");
+    _letters = {};
     if (font)
         _font.load(*font);
     font = open("FONTLIT.MET");
@@ -1523,8 +1524,29 @@ void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y
     if (!strip)
         return;
     const MetFont &font = smallText ? _smallFont : _font;
+    if (!smallText && !_letters.letters)
+        _letters = metLetters(_font, *strip);
     for (char ch : text) {
         int c = (uint8_t)ch;
+        // A translation's letter outside ASCII, in the messages' font.
+        const BitmapGlyph *built = nullptr;
+        if (c >= 0x80 && !smallText)
+            built = _letters.letters->glyph(text::windows1252CodePoint((uint8_t)c));
+        if (built) {
+            for (int gy = 0; gy < built->height; gy++) {
+                for (int gx = 0; gx < built->width; gx++) {
+                    uint8_t p = built->pixels[(size_t)gy * built->width + gx];
+                    int dx = x + gx;
+                    int dy = y + gy;
+                    if (p != _letters.clear && dx >= 0 && dy >= 0 && dx < screen.w && dy < screen.h)
+                        *(uint32_t *)screen.getBasePtr(dx, dy) = _letters.colours[p];
+                }
+            }
+            x += std::max(built->width, 3) + 1;
+            if (x > screen.w)
+                break;
+            continue;
+        }
         if (c < 32 || c > 127)
             c = 32;
         const MetFont::Cell &cell = font.cells[c - 32];
@@ -1537,8 +1559,7 @@ void SpaceCombat::drawText(Canvas &screen, const std::string &text, int x, int y
                 if (sx >= strip->w || sy >= strip->h || dx < 0 || dy < 0 || dx >= screen.w || dy >= screen.h)
                     continue;
                 uint32_t p = strip->get(sx, sy);
-                // The strip's glyphs are light on dark.
-                if ((p >> 24) && ((p >> 16 & 0xFF) + (p >> 8 & 0xFF) + (p & 0xFF)) > 150)
+                if (metInk(p))
                     *(uint32_t *)screen.getBasePtr(dx, dy) = p;
             }
         }
@@ -2009,7 +2030,7 @@ void SpaceCombat::drawConsole(Canvas &screen) {
         line = _subtitle;
     else if (_phase == kEnding)
         line = _result == kWon ? "VICTORY" : _result == kLost ? "WARPED OUT OF THE SYSTEM" : "THE ENTERPRISE IS LOST";
-    drawText(screen, line.substr(0, 110), 4, 462);
+    drawText(screen, line.substr(0, kMessageLetters), 4, 462);
 }
 
 void SpaceCombat::draw(Canvas &screen) {

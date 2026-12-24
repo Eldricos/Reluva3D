@@ -35,7 +35,8 @@ Orient Express's text in it (T3), the translator's two commands for it
 language (T5). Since T8 the pack's reading, checking and tools are
 every engine's, each engine saying where its game's text is
 ([For every engine](#for-every-engine)). And Then There Were None's
-text since T9 ([below](#and-then-there-were-none)). Every other game
+text since T9 ([below](#and-then-there-were-none)), Star Trek
+Generations' since T10 ([below](#star-trek-generations)). Every other game
 still says it can't show a translation, and a profile that chooses one
 doesn't start.
 
@@ -135,6 +136,87 @@ So in the journal `Ý ý ÿ`, and Extended-A's letters with an acute
 Extended-A's with any other accent, Arial's. ATTWN's English has no
 letter its fonts lack (its quotes, dashes and ellipses are in each), so
 it draws as before.
+
+### Star Trek Generations
+
+The game reads no language of its own: every line is English in a file
+it shows as written. So a pack's line is written over the English, in
+Windows-1252 (the fonts' codes are its bytes), where the game reads it
+(`stgenerations/translation.h`):
+
+| Text | File | Key | Column | Table | Font |
+|---|---|---|---|---|---|
+| Subtitles | each `.TXT` beside a `.WAV` of its name, in its archive and folder | `subtitle` | (none) | `subtitles-<archive>.tsv` | `STELLAR.FNT` on the bridge, `ACTION.FNT` in a mission, `FONTSCAN.MET` in combat |
+| Scans | `STELLAR.DAT/DESIGN/UNIVERSE.INI` | the section | *ShortScan*, *LongScan*, *SoranScan*, *DeadScanText* | `scans.tsv` | `STELLAR.FNT` |
+| The story's scans | `STELLAR.DAT/DESIGN/STATES.INI` | `SetText <kind> <object>`, a second of the same `#2` | (none) | `scans.tsv` | `STELLAR.FNT` |
+| Ending texts | `OPTIONS.DAT/TEXT1.TXT`, `TEXT2.TXT` | `line <n>`, from the 4th | (none) | `screens.tsv` | the one its 3rd line names (`CREDITS.FNT`) |
+| Credits | `sgens.exe`, the table at `0x5401cc` | `record <n>` | *heading*, *name* | `credits.tsv` | `CREDITS.FNT` |
+
+A subtitle's lines are joined with spaces, as the game draws it on one
+line. A scan is the first of its key in its section, sections and keys
+matched without case, as the game's INI reader does; a key that names
+a file is never one. The story's `SetText` lines change a scan as the
+story goes (the space station's): their command
+and its two words stay, the text after them is the pack's. The audit
+had them as not to touch; they are the scanner's text as much as
+`UNIVERSE.INI`'s are, and without them a translated station's scan
+would turn English when the story changes it. An ending text's first
+three lines (its picture, its music and its font) aren't text. Its
+lines are centred by hand, with spaces before them, and drawn from the
+left: a pack's line keeps the English's middle, a space less before it
+for each two letters more. The credits are 228 records of 12 bytes
+(heading, name, style), drawn in order; a blank line's record (style
+0) has no text. A pack's credits are new strings in a section added to
+the program (`.reluva`), the records pointed at them; the file in the
+game's folder isn't changed, the program read is the one the pack's
+files are over.
+
+With the 2 CD English release's import (2026-12-24) that is 2,732
+lines, no key twice: 2,360 subtitles in 14 tables (one per archive),
+177 scans (163 of `UNIVERSE.INI`, 14 `SetText`), 17 lines of the two
+ending texts and 178 of the credits. Made into a pack and held up to
+the game with nothing changed: no problems but 96 subtitles too long,
+the game's own English (55 on the bridge, 38 in missions, 3 in combat),
+which the game cuts at the edge too. Each kind was filled, read back
+and seen in the game with a made-up translation (2026-12-24, `play
+--translation`): a mission's subtitle line, a combat message, the
+bridge's short-range scan, the credits from the program written and
+the ending text `EnterpriseDestroyed` shows. The *translation-play*
+step plays the mission and the combat with one (every subtitle said
+the pack's) and rolls the credits and the ending text with it and
+without (their frames differ). Shots of each are T14's.
+
+*Too long* is where each is drawn: a subtitle in a mission wider than
+the HUD's text line (630 pixels), on the bridge than its panel (632),
+in combat more than the 110 letters its message line holds (cut
+there); an ending text or credits line wider than the screen, measured
+with its spaces before it. Scans are wrapped and scrolled, never too
+long.
+
+The fonts are bitmaps whose codes are Windows-1252's bytes. Since T10
+a missing letter is built of the font's own base letter and accent
+([Letters the font lacks](#letters-the-font-lacks)), `.MET`'s of its
+light pixels in `SCANNER.RAS`. A letter without its base or accent in
+the font is still a missing letter, left out (a space in combat):
+
+| Font | Drawn in | Has (of Latin-1's 96) | Can't draw, of Windows-1252 |
+|---|---|---|---|
+| `ACTION.FNT` | missions' subtitles | French, German and Italian letters, `… ‘ ’ “ ” œ` | `Å Æ Ð Ø Þ å æ ð ø þ Œ ¿ ¡ Ã Ñ Õ ã ñ õ` (no `~` to build with) |
+| `STELLAR.FNT` | the bridge's subtitles and scans | as `ACTION.FNT` | as `ACTION.FNT` |
+| `CREDITS.FNT` | ending texts, credits | as `ACTION.FNT`, and `~` | `Å Æ Ð Ø Þ å æ ð ø þ Œ ¿ ¡` |
+| `FONTSCAN.MET` | combat's messages | ASCII 32 to 127 | as `ACTION.FNT`, and `ß ì í î ï œ` |
+
+So French, German and Italian need nothing more; Spanish and
+Portuguese need `ñ ¿ ¡ ã õ`, the Nordic languages `å æ ø`, which a
+pack's font brings (a file of the game's font's name, `.fnt`, `.met`
+or `SCANNER.RAS`, in the archive the game reads it from). Extended-A's
+letters aren't in Windows-1252: the game's text can't hold them, and
+the check names each as a missing letter. A scan's `~` is the scanner's
+paragraph break (`Bridge::startScan`), not a letter: its font is named
+*STELLAR.FNT, scans*, which has it.
+
+Not translated: the menus' and the HUD's labels, which are pictures,
+and the file names in `UNIVERSE.INI`.
 
 ### A translation pack
 
@@ -365,10 +447,11 @@ row if it must. A letter that isn't made of parts (`ł`, `ø`, `æ`), or
 whose base or accent the font hasn't got (an ogonek in a font with no
 cedilla nor comma), stays missing.
 
-No engine draws built letters yet: Generations, Clue, The Fallen and
+Generations draws built letters since T10, in its four fonts
+([Star Trek Generations](#star-trek-generations)); Clue, The Fallen and
 Harbinger take them up in their rounds. They are tested with fonts made
-in the tests (`common.unit.letters`), glyph by glyph; how they look in
-a game's own font is for those rounds to see.
+in the tests (`common.unit.letters`, `stgenerations.unit.translation`),
+glyph by glyph, and seen in Generations' own fonts in its game.
 
 ### Played with a made-up translation
 
@@ -516,7 +599,7 @@ then other scripts.
 
 Started 2026-12-24, with the plan's defaults (*Start T8*): the same
 packs, tools, launcher and checks for the five other games whose text
-Reluva draws, still in Latin-script languages. T8 and T9 done
+Reluva draws, still in Latin-script languages. T8, T9 and T10 done
 2026-12-24.
 
 **Audit** (2026-12-24, by reading each install and Reluva's code; the
@@ -555,7 +638,8 @@ of a text screen, file names in `UNIVERSE.INI`; Harbinger's clip names
    Description*, *Entry*), and `interface`'s values by key. Composing
    and the Arial fallback for Innsbruck and RulyRG. A heading
    translated once for all its rows.
-10. **T10, Star Trek Generations.** Its subtitles keyed by archive and
+10. **T10, Star Trek Generations** (done: [Star Trek
+    Generations](#star-trek-generations)). Its subtitles keyed by archive and
     path, the scans by section and key, the text screens by line, the
     credits by place; the subtitle panel's width for *too long*.
 11. **T11, Clue.** Its text files by file and line, the dialogs by
@@ -602,6 +686,10 @@ menus) translatable as a table of its own.
 | 2026-12-24 | A journal heading translated once for all its rows | The journal groups entries by their heading's text: translated row by row, one heading could become two |
 | 2026-12-24 | TrueType's composing for Latin-1 as well | RulyRG, the journal's font, has 58 of Latin-1's letters, and the grave, diaeresis and acute accents |
 | 2026-12-24 | A missing letter made of the font's own letter and accent before Arial | Calisto MT has every spacing accent: the letter keeps its style; Arial's sans-serif letters stand out beside it |
+| 2026-12-24 | Generations' `STATES.INI` `SetText` lines translated, their commands kept | They are scans the story sets; untranslated, a translated scan would turn English when the story changes it |
+| 2026-12-24 | Generations' credits written to a section added to the program read | They are strings in `sgens.exe`; a new section leaves the game's own bytes where they are, and the file in its folder unchanged |
+| 2026-12-24 | An ending text's line keeps the English's middle | The game draws its lines from the left, centred by the spaces before them |
+| 2026-12-24 | Generations' subtitles too long by where they're drawn | The game cuts a line at its panel's edge or its 110 letters, so the room is known; 96 of its own are already cut |
 | 2026-12-23 | Orient Express's packs fill the tables' Translation cells as the game reads them | The game's own reading shows them, as the original program's does; no table replaced, so the mods' other changes stand |
 | 2026-12-23 | A line keyed by its row's naming cells and its place among rows that share them | No column names a dialogue row alone; the place among a thread's lines changes only if lines are added to that thread |
 | 2026-12-23 | A shared profile's translation is one of its mods' slots | Matching, locating and drafts are the mods'; a section of its own, a required feature, keeps an older Reluva from enabling it |
@@ -673,4 +761,7 @@ The `awe` engine's
 [Murder on the Orient Express](../engines/awe/games/motoe/README.md)
 and [And Then There Were None](../engines/awe/games/attwn/README.md):
 its start (`awe/translation.h`) and the shared tools
-(`reluva-tool translation-export`, `translation-check`).
+(`reluva-tool translation-export`, `translation-check`). The
+`stgenerations` engine's
+[Star Trek Generations](../engines/stgenerations/README.md): its start
+(`stgenerations/translation.h`) and `play --translation`.
