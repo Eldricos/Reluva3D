@@ -1,0 +1,30 @@
+# The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
+# Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
+screen.title: 320x200 ec3dd51887ee7f4b
+screen.editor: 640x400 7365991c39aa084a
+screen.setup: 640x400 e6533df64317a0f5
+screen.drawn: 640x400 b4689cbf9c23bfbe
+screen.beaten: 320x200 077a5a1ae1278ec0
+screen.proven: 640x400 6f4a9c457f6b394e
+screen.title again: 320x200 837aa410c82123cb
+editor.ended: well
+editor.questions: 0
+editor.title: Reluva - Test Game
+level.title: Untitled One
+level.size: 12x8
+level.file: b8e97a547261e237
+level.solution: W4R70
+level.solved: yes
+screen.levels: 320x200 9c5e11356d60cc36
+screen.intro: 320x200 d152d6d671c5e64e
+screen.paused: 320x200 47a8f8a259b7698f
+screen.won: 320x200 7e377acaa3de077f
+screen.levels again: 320x200 0907d93bf02d4fc0
+game.ended: well
+game.best: 78
+screen.not saved: 640x400 fa8e15197ae0dcdd
+screen.title after leaving: 320x200 837aa410c82123cb
+left.questions: 0
+left.file: kept
+unsaved.questions: 1
+unsaved.file: kept

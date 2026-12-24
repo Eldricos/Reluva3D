@@ -1,0 +1,98 @@
+# The Tile Puzzle engine
+
+An engine of Reluva's own for making and playing tile puzzle games, with a
+level editor in it. It isn't worked out from an old game, and runs none: it
+takes its look from the 16-colour DOS puzzle games of the early 1990s, such
+as Paganitzu, and its large scrolling levels from games such as Chip's
+Challenge. Its rules, pictures, sounds and levels were made for it. Engine id
+`tilepuzzle`, in `src/engines/tilepuzzle/`.
+
+## Games
+
+Any folder with a [`game.pack`](formats/pack.md) is a game. They share one
+game id, and each is listed under the title its own file gives.
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| The Sunken Temple | `tilepuzzle` | The starter game, in `src/engines/tilepuzzle/starter/` | Reluva | Any | Playable: seven levels, each with a solution that is checked |
+| Your own | `tilepuzzle` | You | Reluva | Any | |
+
+## Where it stands
+
+The game plays from its title to its last level: walking, boulders, keys and
+doors, water, ice, rollers, gates, signs, time limits and five creatures,
+with sound effects. The editor draws, tests and saves levels of up to 128 by
+128 cells, and says what's wrong with them. What it doesn't do yet is in
+[KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
+
+## Using it
+
+**To play the starter game,** copy `src/engines/tilepuzzle/starter/` to a
+folder of your own (its editor changes the files it's started from), then
+use **Add Game** in the launcher on the copy.
+
+**To make a game,** make its folder, add it in the launcher the same way,
+and pick *Level Editor* on its title screen:
+
+```sh
+reluva-tool tilepuzzle new <folder> "My Game"
+```
+
+How the editor works is in [editor.md](systems/editor.md), what every tile
+does in [rules.md](systems/rules.md). To draw your own pictures, see
+[tiles.md](formats/tiles.md).
+
+| Control | Keyboard | Controller |
+|---|---|---|
+| Move | Arrows, or W A S D | D-pad or left stick |
+| Select | Enter or Space | Bottom button |
+| Restart the level | R | Top button |
+| Menu or back | Escape | Start |
+
+They can be changed under *Game Controls* in the launcher. The editor's
+keys and the mouse are fixed.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The games, where the engine stands, how to use it |
+| [formats/pack.md](formats/pack.md) | `game.pack`, a game's list of levels |
+| [formats/level.md](formats/level.md) | A level's file |
+| [formats/tiles.md](formats/tiles.md) | `tiles.png`, a game's own pictures |
+| [systems/rules.md](systems/rules.md) | What every tile, thing and creature does, and when |
+| [systems/editor.md](systems/editor.md) | The level editor, its tools and checks |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been tried yet |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | Where its ideas came from |
+
+## Code
+
+| Path | What |
+|---|---|
+| `tilepuzzle.cpp` | The `MetaEngine`, and the `Engine`: the loop that runs the screens |
+| `game/` | The rules (`world.h`), the tiles (`tiles.h`), recorded solutions, the solver, and the checks on a level |
+| `formats/` | Reading and writing levels and games |
+| `render/` | The pictures, the text, and the view of a level |
+| `audio/` | The sound effects |
+| `ui/` | The controls, the title, the list of levels, playing a level, and progress |
+| `editor/` | The level editor: its changes to a level (`level_edit.h`), its screen and its dialogs |
+| `starter/` | The starter game |
+| `tools/` | `reluva-tool tilepuzzle` commands (`reluva-tool help tilepuzzle` lists them) |
+
+## Tests
+
+- `reluva-tests tilepuzzle` runs its unit tests and its engine test
+  (`tests/engines/tilepuzzle/`).
+- What they cover, and what to check by hand: [TESTING.md](TESTING.md).
+
+## Terms
+
+- **Ground:** what a cell is made of: floor, a wall, water, a door
+  ([rules.md](systems/rules.md#ground)).
+- **Thing:** what's in a cell: the player, a gem, a key, a boulder or a
+  creature ([rules.md](systems/rules.md#things)).
+- **Tick:** a sixtieth of a second, the game's smallest step of time.
+- **Solution:** the moves that beat a level, kept in its file as proof that
+  it can be beaten ([level.md](formats/level.md#the-solution)).

@@ -1,0 +1,57 @@
+# Tile Puzzle: testing
+
+## Automated checks
+
+### Unit tests
+
+`tests/engines/tilepuzzle/unit/`, a file per topic, each a suite
+`tilepuzzle.unit.<topic>`, on levels drawn in the tests:
+
+| Suite | What it checks |
+|---|---|
+| `tilepuzzle.unit.rules` | Each rule on [rules.md](systems/rules.md), in a small level of its own |
+| `tilepuzzle.unit.formats` | Levels, games, tiles and progress written and read back, what's said of files with mistakes, damaged files, finding and verifying a game |
+| `tilepuzzle.unit.editing` | The editor's changes to a level, undoing them, and what it finds wrong with one |
+| `tilepuzzle.unit.solutions` | Recorded solutions, the solver, and that every level of the starter game can be beaten |
+
+### The basic engine test
+
+`tilepuzzle.engine` (`tests/engines/tilepuzzle/engine.cpp`) makes a new game,
+draws a level in the editor with the mouse, beats it there, saves it, and
+plays it from the title, by the keys and clicks a person would use. The
+pictures on the way and the files at the end are compared with its record
+(`data/engine-record.txt`).
+
+### The game-files test
+
+None: there are no original files. The starter game is checked by
+`tilepuzzle.unit.solutions`.
+
+### What the automated checks don't cover
+
+- How it feels to play: the pace, the controls, whether the levels are fun.
+- How the sound effects sound.
+- A controller.
+
+## A playthrough by hand
+
+1. Add a copy of the starter game's folder in the launcher, and start it.
+2. Play *First Steps* to its end. Walk with the arrows, then with W A S D;
+   stand on the sign; pause and restart from the menu.
+3. Leave, start again: the level shows its best time, and the next one
+   is picked.
+4. In *The Temple*, walk to each side: the view follows, and stops at the
+   level's edges.
+5. In the editor, make a new level (F3, N), draw a room, put in a creature
+   and turn it, undo and redo, and copy a piece of it.
+6. Play it with F5 and win: the line at the bottom says that it can be
+   beaten. Change something in the way: it says the solution doesn't work.
+7. Press Escape without saving: it asks first. Close the window instead: so
+   does that.
+8. With a controller, play a level from the title to its end.
+
+## Last checked
+
+| Date | Release | Platform | What was checked |
+|---|---|---|---|
+| 24 December 2026 | The starter game | Linux, without a display | The title, the list of levels, playing, pausing, and the editor with each of its dialogs, in pictures taken by a script |

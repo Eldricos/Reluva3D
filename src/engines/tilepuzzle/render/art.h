@@ -1,0 +1,140 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/tilepuzzle/game/tiles.h"
+#include "image/image.h"
+
+#include <array>
+#include <cstdint>
+#include <filesystem>
+
+namespace reluva::tilepuzzle {
+
+/** A tile's width and height in pixels. */
+constexpr int kTileSize = 16;
+
+/** The EGA's 16 colours, by their numbers: all that the game draws with. */
+namespace ega {
+constexpr uint8_t kBlack = 0;
+constexpr uint8_t kBlue = 1;
+constexpr uint8_t kGreen = 2;
+constexpr uint8_t kCyan = 3;
+constexpr uint8_t kRed = 4;
+constexpr uint8_t kMagenta = 5;
+constexpr uint8_t kBrown = 6;
+constexpr uint8_t kGrey = 7;
+constexpr uint8_t kDarkGrey = 8;
+constexpr uint8_t kLightBlue = 9;
+constexpr uint8_t kLightGreen = 10;
+constexpr uint8_t kLightCyan = 11;
+constexpr uint8_t kLightRed = 12;
+constexpr uint8_t kPink = 13;
+constexpr uint8_t kYellow = 14;
+constexpr uint8_t kWhite = 15;
+} // namespace ega
+
+/** The 16 colours, for System::setPalette. */
+const std::array<Color, 16> &palette();
+/** The palette's nearest colour. */
+uint8_t nearestColor(uint8_t r, uint8_t g, uint8_t b);
+
+/** The pictures the game is drawn with, in the order a sheet has them, 16 to a row. */
+enum class Tile : uint8_t {
+    kFloor,
+    kFlagstones,
+    kWall,
+    kBrick,
+    kIdol,
+    kTorch1,
+    kTorch2,
+    kWater1,
+    kWater2,
+    kSteppingStone,
+    kSand,
+    kIce,
+    kRollerUp,
+    kRollerRight,
+    kRollerDown,
+    kRollerLeft,
+    kDoorRed,
+    kDoorBlue,
+    kDoorGreen,
+    kDoorYellow,
+    kGateShut,
+    kGateOpen,
+    kSwitch,
+    kPlate,
+    kPlateDown,
+    kSign,
+    kExitShut,
+    kExitOpen,
+    kGem1,
+    kGem2,
+    kKeyRed,
+    kKeyBlue,
+    kKeyGreen,
+    kKeyYellow,
+    kBoulder,
+    kVenom,
+    kPlayerDown1,
+    kPlayerDown2,
+    kPlayerUp1,
+    kPlayerUp2,
+    kPlayerRight1,
+    kPlayerRight2,
+    kPlayerLeft1,
+    kPlayerLeft2,
+    kPlayerDead,
+    kSpider1,
+    kSpider2,
+    kScorpionUp,
+    kScorpionRight,
+    kScorpionDown,
+    kScorpionLeft,
+    kBeetleUp,
+    kBeetleRight,
+    kBeetleDown,
+    kBeetleLeft,
+    kSnakeRight,
+    kSnakeLeft,
+    kMummy1,
+    kMummy2,
+    kCount
+};
+
+/** A tile's palette indices, row by row; kClear where what's under it shows. */
+using TilePixels = std::array<uint8_t, size_t(kTileSize) * size_t(kTileSize)>;
+/** The index of a pixel left out. */
+constexpr uint8_t kClear = 255;
+
+/**
+ * Every tile's picture: the engine's own, or a game's (`tiles.png` in its
+ * folder), a sheet laid out as docs/engines/tilepuzzle/formats/tiles.md says.
+ */
+class Art {
+public:
+    /** The engine's own pictures. */
+    Art();
+    /** Takes every picture from a sheet, its colours made the palette's nearest; an error if it isn't its size. */
+    Error loadSheet(const std::filesystem::path &file);
+    /** The pictures as a sheet, to be drawn over. */
+    image::Image sheet() const;
+
+    /** Draws a tile with its top left at (x, y), clipped to the surface. */
+    void draw(Surface &out, Tile tile, int x, int y) const;
+    /** Draws a roller's tile turned on by `shift` pixels the way it goes. */
+    void drawRolling(Surface &out, Direction way, int shift, int x, int y) const;
+
+    /** The picture of a thing as a level has it (the player facing down); the thing isn't kNone. */
+    static Tile thingTile(Thing thing);
+    /** The picture of ground as a level has it: an exit shut, a plate up. */
+    static Tile groundTile(Ground ground);
+
+private:
+    std::array<TilePixels, size_t(Tile::kCount)> _tiles;
+};
+
+} // namespace reluva::tilepuzzle

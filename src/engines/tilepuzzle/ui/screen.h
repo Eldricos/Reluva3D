@@ -1,0 +1,60 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/system.h"
+#include "engines/tilepuzzle/audio/sounds.h"
+#include "engines/tilepuzzle/formats/pack.h"
+#include "engines/tilepuzzle/render/art.h"
+#include "engines/tilepuzzle/ui/controls.h"
+#include "engines/tilepuzzle/ui/progress.h"
+
+#include <memory>
+#include <utility>
+#include <vector>
+
+namespace reluva::tilepuzzle {
+
+class Screen;
+
+/** What the screens share: the game being played, and what it's shown and heard with. */
+struct Context {
+    Pack pack;
+    Art art;
+    Progress progress;
+    Sounds &sounds;
+    System &sys;
+
+    /** Puts a screen over the one that asks, or takes that one away: done once it returns. */
+    ///@{
+    void push(std::unique_ptr<Screen> screen) { pushed.push_back(std::move(screen)); }
+    void pop() { ++popped; }
+    ///@}
+
+    std::vector<std::unique_ptr<Screen>> pushed;
+    int popped = 0;
+};
+
+/** One of the game's screens; only the one on top is drawn and takes input. */
+class Screen {
+public:
+    virtual ~Screen() = default;
+    /** The size it's drawn at, in pixels. */
+    ///@{
+    virtual int width() const { return 320; }
+    virtual int height() const { return 200; }
+    ///@}
+    /** Whether leaving the program now would lose something. */
+    virtual bool unsaved(const Context & /*ctx*/) const { return false; }
+    /** It's on top now: new, or what was over it has gone. */
+    virtual void shown(Context & /*ctx*/) {}
+    /** A key, the mouse or typed text. */
+    virtual void event(Context & /*ctx*/, const Event & /*event*/) {}
+    /** Goes on by `ticks`, which may be 0. */
+    virtual void update(Context &ctx, const Controls &controls, int ticks) = 0;
+    /** Draws the whole screen. */
+    virtual void draw(const Context &ctx, Surface &out) const = 0;
+};
+
+} // namespace reluva::tilepuzzle

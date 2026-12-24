@@ -1,0 +1,46 @@
+# Tile Puzzle: a game's own pictures (`tiles.png`)
+
+> **Status:** decoded · **Code:** `src/engines/tilepuzzle/render/art.h` · **Confidence:** Reluva's own
+
+## Overview
+
+A game with a `tiles.png` in its folder is drawn with it instead of the
+engine's own pictures. To start one, have the engine's written out, and
+change them in any paint program:
+
+```sh
+reluva-tool tilepuzzle tiles tiles.png
+```
+
+## Layout
+
+A PNG of 256 by 64 pixels: 16 tiles in a row, each 16 by 16 pixels, in 4
+rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
+which is that of the picture the command writes.
+
+- A pixel more than half see-through shows what's under it: the floor under a
+  key, say.
+- Creatures have a picture for each way they face, or for each foot.
+- The last places aren't used.
+
+### The palette
+
+The game is drawn in the EGA's 16 colours. Any other colour becomes the
+nearest of them.
+
+| Colours | |
+|---|---|
+| Dark | `#000000` `#0000AA` `#00AA00` `#00AAAA` `#AA0000` `#AA00AA` `#AA5500` `#AAAAAA` |
+| Bright | `#555555` `#5555FF` `#55FF55` `#55FFFF` `#FF5555` `#FF55FF` `#FFFF55` `#FFFFFF` |
+
+## In Reluva
+
+`Art::loadSheet` reads it, and `Art::sheet` makes the engine's own. A sheet
+of another size is refused, with a message that gives the right one.
+
+## Sources and checks
+
+- **Where the facts come from:** the layout is this engine's own; the
+  palette is the EGA's standard one.
+- **How it was checked:** `tilepuzzle.unit.formats` writes the engine's sheet
+  and reads it back the same, and one with other colours.

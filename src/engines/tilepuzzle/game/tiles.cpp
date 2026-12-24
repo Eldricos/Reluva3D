@@ -1,0 +1,104 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/tilepuzzle/game/tiles.h"
+
+namespace reluva::tilepuzzle {
+
+namespace {
+
+// In Ground's order.
+constexpr TileInfo kGrounds[] = {
+    {'.', nullptr, "Floor", "Plain floor."},
+    {':', nullptr, "Flagstones", "Plain floor, with another look."},
+    {'#', nullptr, "Stone Wall", "Nothing passes."},
+    {'%', nullptr, "Brick Wall", "Nothing passes."},
+    {'&', nullptr, "Idol", "Nothing passes."},
+    {'!', nullptr, "Torch", "A wall with a flame on it."},
+    {'~', nullptr, "Water", "Drowns you. A boulder pushed in makes a stepping stone."},
+    {'o', nullptr, "Stepping Stone", "Plain floor, where a boulder filled the water."},
+    {',', nullptr, "Sand", "You and boulders cross it. Creatures won't."},
+    {'=', nullptr, "Ice", "You and boulders slide until something stops you."},
+    {'^', nullptr, "Rollers Up", "Carry you and boulders along."},
+    {'>', nullptr, "Rollers Right", "Carry you and boulders along."},
+    {'v', nullptr, "Rollers Down", "Carry you and boulders along."},
+    {'<', nullptr, "Rollers Left", "Carry you and boulders along."},
+    {'r', nullptr, "Red Door", "Opens with a red key, and uses it up."},
+    {'b', nullptr, "Blue Door", "Opens with a blue key, and uses it up."},
+    {'g', nullptr, "Green Door", "Opens with a green key, and uses it up."},
+    {'y', nullptr, "Yellow Door", "Opens with a yellow key, and uses it up."},
+    {'|', nullptr, "Gate, Shut", "Opens and shuts with switches and plates."},
+    {'/', nullptr, "Gate, Open", "Starts open. Switches and plates shut it."},
+    {'s', nullptr, "Switch", "Swaps every gate each time something steps on it."},
+    {'p', nullptr, "Pressure Plate", "Swaps every gate while something rests on it."},
+    {'?', nullptr, "Sign", "Shows the level's hint while you stand on it."},
+    {'X', nullptr, "Exit", "Opens once you have the gems. Reach it to win."},
+};
+static_assert(std::size(kGrounds) == size_t(Ground::kCount));
+
+// In ThingKind's order.
+constexpr TileInfo kThings[] = {
+    {'.', nullptr, "Nothing", "Clears what's in the cell."},
+    {'@', nullptr, "Player", "Where you start. A level has one."},
+    {'*', nullptr, "Gem", "Collect them to open the exit. Creatures can't pass."},
+    {'r', nullptr, "Red Key", "Opens one red door. Creatures can't pass it."},
+    {'b', nullptr, "Blue Key", "Opens one blue door. Creatures can't pass it."},
+    {'g', nullptr, "Green Key", "Opens one green door. Creatures can't pass it."},
+    {'y', nullptr, "Yellow Key", "Opens one yellow door. Creatures can't pass it."},
+    {'O', nullptr, "Boulder", "Push it, one at a time. It can't be pulled."},
+    {0, "spider", "Spider", "Keeps the wall on its left."},
+    {0, "scorpion", "Scorpion", "Keeps the wall on its right."},
+    {0, "beetle", "Beetle", "Walks straight, and turns back when stopped."},
+    {0, "snake", "Snake", "Spits along its row when it sees you."},
+    {0, "mummy", "Mummy", "Comes after you, at half your speed."},
+};
+static_assert(std::size(kThings) == size_t(ThingKind::kCount));
+
+} // namespace
+
+const TileInfo &info(Ground ground) {
+    return kGrounds[size_t(ground)];
+}
+
+const TileInfo &info(ThingKind kind) {
+    return kThings[size_t(kind)];
+}
+
+bool groundFromCode(char code, Ground &out) {
+    for (size_t i = 0; i < std::size(kGrounds); ++i)
+        if (kGrounds[i].code == code) {
+            out = Ground(i);
+            return true;
+        }
+    return false;
+}
+
+bool thingFromCode(char code, ThingKind &out) {
+    for (size_t i = 0; i < std::size(kThings); ++i)
+        if (kThings[i].code != 0 && kThings[i].code == code) {
+            out = ThingKind(i);
+            return true;
+        }
+    return false;
+}
+
+bool creatureFromWord(std::string_view word, ThingKind &out) {
+    for (size_t i = 0; i < std::size(kThings); ++i)
+        if (kThings[i].word != nullptr && kThings[i].word == word) {
+            out = ThingKind(i);
+            return true;
+        }
+    return false;
+}
+
+Thing turnedThing(Thing thing) {
+    if (isCreature(thing.kind))
+        thing.facing = turned(thing.facing, thing.kind == ThingKind::kSnake ? 2 : 1);
+    return thing;
+}
+
+Thing defaultThing(ThingKind kind) {
+    return {kind, isCreature(kind) ? Direction::kRight : Direction::kNone};
+}
+
+} // namespace reluva::tilepuzzle

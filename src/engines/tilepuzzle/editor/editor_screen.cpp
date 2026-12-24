@@ -1,0 +1,711 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/tilepuzzle/editor/editor_screen.h"
+
+#include "engines/tilepuzzle/editor/dialogs.h"
+#include "engines/tilepuzzle/editor/level_edit.h"
+#include "engines/tilepuzzle/formats/text_file.h"
+#include "engines/tilepuzzle/game/check.h"
+#include "engines/tilepuzzle/game/solution.h"
+#include "engines/tilepuzzle/render/text.h"
+#include "engines/tilepuzzle/render/view.h"
+#include "engines/tilepuzzle/ui/play_screen.h"
+
+#include <algorithm>
+#include <iterator>
+#include <utility>
+
+namespace reluva::tilepuzzle {
+
+namespace {
+
+constexpr int kBarHeight = 18;
+constexpr int kStatusHeight = 14;
+constexpr int kPanelWidth = 144;
+constexpr Rect kMap{0, kBarHeight, kEditorWidth - kPanelWidth, kEditorHeight - kStatusHeight};
+
+constexpr int kPanelLeft = kMap.right + 1;
+constexpr int kCell = 18; // a palette's: a tile with a pixel around it
+constexpr int kPaletteColumns = 7;
+constexpr int kGroundsTop = kBarHeight + 14;
+constexpr int kGroundRows = (int(Ground::kCount) + kPaletteColumns - 1) / kPaletteColumns;
+constexpr int kThingsTop = kGroundsTop + kGroundRows * kCell + 14;
+constexpr int kThingRows = (int(ThingKind::kCount) + kPaletteColumns - 1) / kPaletteColumns;
+constexpr int kToolsTop = kThingsTop + kThingRows * kCell + 5;
+constexpr int kToolColumns = 4;
+constexpr int kHelpTop = kToolsTop + 2 * 15 + 4;
+constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's room: a pixel for each cell at most
+constexpr int kMostMiniScale = 4;
+
+enum class Tool { kDraw, kLine, kRectangle, kOutline, kFill, kPick, kCopy, kPaste, kCount };
+struct ToolInfo {
+    const char *label;
+    uint32_t key;
+};
+constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Box", 'o'},
+                               {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
+static_assert(std::size(kTools) == size_t(Tool::kCount));
+
+constexpr const char *kButtons[] = {"F1 Help", "F2 Setup", "F3 Levels", "F5 Play", "Undo", "Redo", "Save"};
+
+Rect paletteCell(int top, int i) {
+    const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
+    const int y = top + i / kPaletteColumns * kCell;
+    return {x, y, x + kCell, y + kCell};
+}
+
+Rect toolArea(int i) {
+    const int x = kPanelLeft + 1 + i % kToolColumns * 35;
+    const int y = kToolsTop + i / kToolColumns * 15;
+    return {x, y, x + 34, y + 14};
+}
+
+Rect buttonArea(int i) {
+    int x = kEditorWidth - 2;
+    for (int b = int(std::size(kButtons)) - 1; b >= i; --b)
+        x -= text::width(kButtons[b]) + 10;
+    return {x, 1, x + text::width(kButtons[i]) + 8, kBarHeight - 2};
+}
+
+// What a cell looks like on the small map.
+uint8_t miniColor(Ground ground, Thing thing) {
+    if (thing.kind == ThingKind::kPlayer)
+        return ega::kWhite;
+    if (isCreature(thing.kind))
+        return ega::kLightRed;
+    if (thing.kind == ThingKind::kGem)
+        return ega::kLightCyan;
+    if (thing.kind == ThingKind::kBoulder)
+        return ega::kGrey;
+    if (thing.kind != ThingKind::kNone || doorColor(ground) >= 0)
+        return ega::kYellow;
+    if (isWall(ground))
+        return ega::kBrown;
+    switch (ground) {
+    case Ground::kWater:
+        return ega::kBlue;
+    case Ground::kIce:
+        return ega::kCyan;
+    case Ground::kExit:
+        return ega::kLightGreen;
+    case Ground::kGateShut:
+    case Ground::kGateOpen:
+    case Ground::kSwitch:
+    case Ground::kPlate:
+        return ega::kMagenta;
+    case Ground::kFloor:
+    case Ground::kFlagstones:
+        return ega::kBlack;
+    default:
+        return ega::kDarkGrey;
+    }
+}
+
+class EditorScreen : public Screen {
+public:
+    explicit EditorScreen(const Context &ctx)
+        : _saved(ctx.pack), _index(ctx.progress.next(ctx.pack)), _edit(ctx.pack.levels[_index].level) {
+        lookAtPlayer();
+        review();
+    }
+
+    int width() const override { return kEditorWidth; }
+    int height() const override { return kEditorHeight; }
+
+    bool unsaved(const Context &ctx) const override {
+        const auto same = [](const Pack::Entry &a, const Pack::Entry &b) {
+            return a.file == b.file && a.level == b.level;
+        };
+        return ctx.pack.title != _saved.title || ctx.pack.author != _saved.author ||
+               !std::equal(ctx.pack.levels.begin(), ctx.pack.levels.end(), _saved.levels.begin(), _saved.levels.end(),
+                           same);
+    }
+
+    void event(Context &ctx, const Event &ev) override {
+        switch (ev.type) {
+        case EventType::kKeyDown:
+            key(ctx, ev);
+            break;
+        case EventType::kMouseDown:
+            _mouse = {ev.mouseX, ev.mouseY};
+            press(ctx, ev);
+            break;
+        case EventType::kMouseMove:
+            move({ev.mouseX, ev.mouseY});
+            break;
+        case EventType::kMouseUp:
+            release(ctx);
+            break;
+        case EventType::kMouseWheel:
+            if (ev.mods & keymod::kShift)
+                scroll(-ev.wheelY * 2, 0);
+            else
+                scroll(0, -ev.wheelY * 2);
+            break;
+        case EventType::kFocusLost:
+            release(ctx);
+            break;
+        default:
+            break;
+        }
+    }
+
+    void update(Context &ctx, const Controls &, int) override {
+        if (!_solution.empty()) {
+            _edit.setSolution(std::exchange(_solution, {}));
+            keep(ctx);
+            say("Beaten: your moves are kept as the level's solution. Ctrl+S saves it.");
+        }
+    }
+
+    void draw(const Context &ctx, Surface &out) const override {
+        draw::fill(out, ega::kBlack);
+        drawMap(ctx, out);
+        drawPanel(ctx, out);
+        drawBar(ctx, out);
+        drawStatus(ctx, out);
+    }
+
+private:
+    enum class Stroke { kNone, kPaint, kErase, kPan, kSelect, kMini };
+
+    const Level &level() const { return _edit.level(); }
+
+    // Puts what's been edited back into the game, and looks it over.
+    void keep(Context &ctx) {
+        ctx.pack.levels[_index].level = _edit.level();
+        review();
+    }
+
+    void review() {
+        _problems = checkLevel(level());
+        _proof = prove(level());
+    }
+
+    void say(std::string message) { _message = std::move(message); }
+
+    void open(Context &ctx, size_t index) {
+        _index = std::min(index, ctx.pack.levels.size() - 1);
+        _edit = LevelEdit(ctx.pack.levels[_index].level);
+        _stroke = Stroke::kNone;
+        lookAtPlayer();
+        review();
+        say({});
+    }
+
+    // The view
+
+    void scroll(int cellsX, int cellsY) {
+        const auto along = [](int at, int by, int size, int room) {
+            return std::clamp(at + by * kTileSize, 0, std::max(0, size * kTileSize - room));
+        };
+        _scroll = {along(_scroll.x, cellsX, level().width(), kMap.width()),
+                   along(_scroll.y, cellsY, level().height(), kMap.height())};
+    }
+
+    void lookAt(int x, int y) {
+        _scroll = {(x - kMap.width() / kTileSize / 2) * kTileSize, (y - kMap.height() / kTileSize / 2) * kTileSize};
+        scroll(0, 0);
+    }
+
+    void lookAtPlayer() {
+        _scroll = {};
+        for (int y = 0; y < level().height(); ++y)
+            for (int x = 0; x < level().width(); ++x)
+                if (level().thing(x, y).kind == ThingKind::kPlayer)
+                    lookAt(x, y);
+    }
+
+    View view() const { return {kMap, {kMap.left - _scroll.x, kMap.top - _scroll.y}}; }
+
+    // The cell at a point of the map; outside the level it's one that isn't there.
+    Point cellAt(Point p) const {
+        const auto along = [](int v) { return v < 0 ? -1 : v / kTileSize; };
+        return {along(p.x - kMap.left + _scroll.x), along(p.y - kMap.top + _scroll.y)};
+    }
+    bool overCell() const {
+        const Point c = cellAt(_mouse);
+        return kMap.contains(_mouse) && level().inside(c.x, c.y);
+    }
+
+    // The mouse
+
+    void press(Context &ctx, const Event &ev) {
+        if (_stroke != Stroke::kNone)
+            return;
+        say({});
+        if (kMap.contains(_mouse)) {
+            pressMap(ctx, ev);
+        } else if (ev.button == MouseButton::kLeft) {
+            for (int i = 0; i < int(std::size(kButtons)); ++i)
+                if (buttonArea(i).contains(_mouse))
+                    return button(ctx, i);
+            pressPanel();
+        }
+    }
+
+    void pressMap(Context &ctx, const Event &ev) {
+        const Point c = cellAt(_mouse);
+        _from = _last = c;
+        if (ev.button == MouseButton::kMiddle) {
+            _stroke = Stroke::kPan;
+            _grab = {_mouse.x + _scroll.x, _mouse.y + _scroll.y};
+            return;
+        }
+        if (!level().inside(c.x, c.y))
+            return;
+        if (ev.button == MouseButton::kRight) {
+            // One button for both layers: a stroke clears the one it starts on.
+            _eraser = level().thing(c.x, c.y).kind != ThingKind::kNone ? Brush{true, {}, {}}
+                                                                       : Brush{false, Ground::kFloor, {}};
+            _edit.begin();
+            _stroke = Stroke::kErase;
+            _edit.paint(c.x, c.y, _eraser);
+            return;
+        }
+        if (_tool == Tool::kPick)
+            return pickUp(c);
+        if (_tool == Tool::kCopy) {
+            _stroke = Stroke::kSelect;
+            return;
+        }
+        _edit.begin();
+        if (_tool == Tool::kFill || _tool == Tool::kPaste) {
+            if (_tool == Tool::kFill)
+                _edit.fill(c.x, c.y, _brush);
+            else
+                _edit.paste(c.x, c.y, _clip);
+            _edit.commit();
+            return keep(ctx);
+        }
+        _stroke = Stroke::kPaint;
+        const Thing there = level().thing(c.x, c.y);
+        if (_tool == Tool::kDraw && _brush.isThing && isCreature(there.kind) && there.kind == _brush.thing.kind)
+            _edit.turn(c.x, c.y);
+        else
+            _edit.paint(c.x, c.y, _brush);
+    }
+
+    void pressPanel() {
+        for (int i = 0; i < int(Ground::kCount); ++i)
+            if (paletteCell(kGroundsTop, i).contains(_mouse))
+                return setBrush({false, Ground(i), {}});
+        for (int i = 0; i < int(ThingKind::kCount); ++i)
+            if (paletteCell(kThingsTop, i).contains(_mouse))
+                return setBrush({true, {}, defaultThing(ThingKind(i))});
+        for (int i = 0; i < int(Tool::kCount); ++i)
+            if (toolArea(i).contains(_mouse))
+                return setTool(Tool(i));
+        if (miniArea().contains(_mouse)) {
+            _stroke = Stroke::kMini;
+            move(_mouse);
+        }
+    }
+
+    void move(Point to) {
+        _mouse = to;
+        const Point c = cellAt(to);
+        switch (_stroke) {
+        case Stroke::kPan:
+            _scroll = {_grab.x - to.x, _grab.y - to.y};
+            scroll(0, 0);
+            break;
+        case Stroke::kMini:
+            lookAt((to.x - miniArea().left) / miniScale(), (to.y - miniArea().top) / miniScale());
+            break;
+        case Stroke::kErase:
+        case Stroke::kPaint:
+            if (c == _last)
+                break;
+            if (_stroke == Stroke::kErase || _tool == Tool::kDraw) {
+                _edit.line(_last, c, _stroke == Stroke::kErase ? _eraser : _brush);
+            } else {
+                _edit.restart();
+                if (_tool == Tool::kLine)
+                    _edit.line(_from, c, _brush);
+                else if (_tool == Tool::kRectangle)
+                    _edit.rectangle(_from, c, _brush);
+                else
+                    _edit.outline(_from, c, _brush);
+            }
+            _last = c;
+            break;
+        case Stroke::kSelect:
+            _last = c;
+            break;
+        default:
+            break;
+        }
+    }
+
+    void release(Context &ctx) {
+        const Stroke done = std::exchange(_stroke, Stroke::kNone);
+        if (done == Stroke::kPaint || done == Stroke::kErase) {
+            _edit.commit();
+            keep(ctx);
+        } else if (done == Stroke::kSelect) {
+            _clip = _edit.copy(_from, _last);
+            _tool = Tool::kPaste;
+            say("Copied " + std::to_string(_clip.width) + " x " + std::to_string(_clip.height) +
+                " cells: click where they go.");
+        }
+    }
+
+    // Tools
+
+    void setBrush(const Brush &brush) {
+        _brush = brush;
+        if (_tool == Tool::kPick || _tool == Tool::kCopy || _tool == Tool::kPaste)
+            _tool = Tool::kDraw;
+    }
+
+    void setTool(Tool tool) {
+        if (tool == Tool::kPaste && _clip.width == 0)
+            return say("There's nothing to paste yet: copy a piece of the level first (C).");
+        _tool = tool;
+    }
+
+    void pickUp(Point c) {
+        const Thing t = level().thing(c.x, c.y);
+        setBrush(t.kind != ThingKind::kNone ? Brush{true, {}, t} : Brush{false, level().ground(c.x, c.y), {}});
+    }
+
+    // Keys and buttons
+
+    void button(Context &ctx, int i) {
+        Event ev;
+        constexpr uint32_t kKeys[] = {key::kF1, key::kF1 + 1, key::kF1 + 2, key::kF1 + 4, 'z', 'y', 's'};
+        static_assert(std::size(kKeys) == std::size(kButtons));
+        ev.key = kKeys[i];
+        ev.mods = ev.key < 128 ? keymod::kCtrl : uint16_t(0);
+        key(ctx, ev);
+    }
+
+    void key(Context &ctx, const Event &ev) {
+        // A change in the middle of a stroke would end up inside it.
+        if (_stroke != Stroke::kNone)
+            return;
+        for (Direction d : kDirections) {
+            constexpr uint32_t kArrows[] = {key::kUp, key::kRight, key::kDown, key::kLeft};
+            if (ev.key != kArrows[size_t(d)])
+                continue;
+            if (ev.mods & keymod::kCtrl)
+                change(ctx, [d](LevelEdit &edit) { edit.shift(d); });
+            else
+                scroll(stepX(d) * 2, stepY(d) * 2);
+            return;
+        }
+        if (ev.repeat && ev.key != 'z' && ev.key != 'y')
+            return;
+        say({});
+        if (ev.mods & keymod::kCtrl)
+            return controlKey(ctx, ev.key);
+        switch (ev.key) {
+        case key::kEscape:
+            return leave(ctx);
+        case key::kF1:
+            return ctx.push(makeEditorHelp());
+        case key::kF1 + 1:
+            return ctx.push(setupForm(ctx));
+        case key::kF1 + 2:
+            return ctx.push(makeLevelList(_index, [this](Context &c, size_t index) { open(c, index); }));
+        case key::kF1 + 4:
+            return test(ctx, false);
+        case key::kF1 + 5:
+            return test(ctx, true);
+        case key::kPageUp:
+            return open(ctx, _index > 0 ? _index - 1 : 0);
+        case key::kPageDown:
+            return open(ctx, _index + 1);
+        case 'g':
+            _grid = !_grid;
+            return;
+        case 't':
+            _brush.thing = turnedThing(_brush.thing);
+            return;
+        default:
+            for (size_t i = 0; i < std::size(kTools); ++i)
+                if (kTools[i].key == ev.key)
+                    setTool(Tool(i));
+        }
+    }
+
+    void controlKey(Context &ctx, uint32_t key) {
+        if (key == 's') {
+            save(ctx);
+        } else if (key == 'z' || key == 'y') {
+            if (key == 'z' ? _edit.undo() : _edit.redo()) {
+                scroll(0, 0); // the size may have changed
+                keep(ctx);
+            } else {
+                say(key == 'z' ? "There's nothing to undo." : "There's nothing to redo.");
+            }
+        }
+    }
+
+    template<typename Change>
+    void change(Context &ctx, const Change &what) {
+        _edit.begin();
+        what(_edit);
+        _edit.commit();
+        scroll(0, 0);
+        keep(ctx);
+    }
+
+    bool save(Context &ctx) {
+        // The levels first: a list never names one that isn't there.
+        for (size_t i = 0; i < ctx.pack.levels.size(); ++i) {
+            const Pack::Entry &e = ctx.pack.levels[i];
+            const bool same = std::any_of(_saved.levels.begin(), _saved.levels.end(), [&e](const Pack::Entry &s) {
+                return s.file == e.file && s.level == e.level;
+            });
+            if (same)
+                continue;
+            if (Error err = ctx.pack.saveLevel(i)) {
+                say("Not saved: " + err.message + ".");
+                return false;
+            }
+        }
+        if (Error err = ctx.pack.saveList()) {
+            say("Not saved: " + err.message + ".");
+            return false;
+        }
+        _saved = ctx.pack;
+        say("Saved.");
+        return true;
+    }
+
+    void leave(Context &ctx) {
+        if (!unsaved(ctx))
+            return ctx.pop();
+        ctx.push(makeQuestion("Some levels aren't saved.", {"Save and leave", "Leave without saving", "Go on editing"},
+                              [this](Context &c, size_t answer) {
+                                  if (answer == 2 || (answer == 0 && !save(c)))
+                                      return;
+                                  c.pack = _saved;
+                                  c.pop();
+                              }));
+    }
+
+    void test(Context &ctx, bool fromMouse) {
+        Level played = level();
+        if (fromMouse) {
+            const Point c = cellAt(_mouse);
+            if (!overCell())
+                return say("Point at the cell to play from first.");
+            LevelEdit moved(played);
+            moved.paint(c.x, c.y, {true, {}, {ThingKind::kPlayer, Direction::kNone}});
+            // Moves from another place prove nothing about the level.
+            return ctx.push(makeTestScreen(moved.level(), nullptr));
+        }
+        if (level().count(ThingKind::kPlayer) != 1)
+            return say("Put a player in the level first.");
+        ctx.push(makeTestScreen(played, [this](const std::string &solution) { _solution = solution; }));
+    }
+
+    std::unique_ptr<Screen> setupForm(const Context &ctx) {
+        const Level &l = level();
+        std::vector<Field> fields = {
+            {"Level's title", l.title, "Shown as the level starts."},
+            {"Hint", l.hint, "What a sign in the level says."},
+            {"Gems to open", l.gemsNeeded < 0 ? "" : std::to_string(l.gemsNeeded),
+             "How many gems open the exit. Empty: every one in the level.", true},
+            {"Time limit", l.timeLimit == 0 ? "" : std::to_string(l.timeLimit), "In seconds. Empty: none.", true},
+            {"Width", std::to_string(l.width()), "In cells, 3 to 128. They come or go at the right, inside its wall.",
+             true},
+            {"Height", std::to_string(l.height()),
+             "In cells, 3 to 128. They come or go at the bottom, inside its wall.", true},
+            {"Game's title", ctx.pack.title, "Shown on the title screen and in the launcher."},
+            {"Author", ctx.pack.author, "Shown on the title screen."},
+        };
+        return makeForm("Setup", std::move(fields), [this](Context &c, const std::vector<Field> &f) -> std::string {
+            int gems = -1;
+            int time = 0;
+            int w = 0;
+            int h = 0;
+            if ((!f[2].text.empty() && !parseNumber(f[2].text, gems)) ||
+                (!f[3].text.empty() && !parseNumber(f[3].text, time)))
+                return "That number is too large.";
+            if (!parseNumber(f[4].text, w) || !parseNumber(f[5].text, h) || std::min(w, h) < kMinLevelSize ||
+                std::max(w, h) > kMaxLevelSize)
+                return "The width and height are 3 to 128.";
+            c.pack.title = f[6].text;
+            c.pack.author = f[7].text;
+            change(c, [&](LevelEdit &edit) {
+                edit.setDetails(f[0].text, f[1].text, gems, time);
+                edit.resize(w, h);
+            });
+            return {};
+        });
+    }
+
+    // Drawing
+
+    void drawMap(const Context &ctx, Surface &out) const {
+        const View v = view();
+        drawLevel(out, ctx.art, level(), v);
+        if (_grid) {
+            for (int x = v.origin.x % kTileSize; x < kMap.right; x += kTileSize)
+                draw::fillRect(out, x, kMap.top, 1, kMap.height(), ega::kDarkGrey);
+            for (int y = kMap.top + (v.origin.y - kMap.top) % kTileSize; y < kMap.bottom; y += kTileSize)
+                draw::fillRect(out, 0, y, kMap.width(), 1, ega::kDarkGrey);
+        }
+        if (_stroke == Stroke::kPan || (!overCell() && _stroke != Stroke::kSelect))
+            return;
+        // What a click would touch.
+        Point a = cellAt(_mouse);
+        Point b = a;
+        if (_stroke == Stroke::kSelect)
+            a = _from;
+        else if (_tool == Tool::kPaste)
+            b = {a.x + _clip.width - 1, a.y + _clip.height - 1};
+        const Rect r(std::min(a.x, b.x) * kTileSize + v.origin.x, std::min(a.y, b.y) * kTileSize + v.origin.y,
+                     (std::max(a.x, b.x) + 1) * kTileSize + v.origin.x,
+                     (std::max(a.y, b.y) + 1) * kTileSize + v.origin.y);
+        draw::frameRect(out, r.left - 1, r.top - 1, r.width() + 2, r.height() + 2, ega::kBlack);
+        draw::frameRect(out, r.left, r.top, r.width(), r.height(), ega::kWhite);
+    }
+
+    // Pixels to a cell on the small map: as many as fit.
+    int miniScale() const {
+        return std::min(kMostMiniScale, kMaxLevelSize / std::max(level().width(), level().height()));
+    }
+
+    Rect miniArea() const {
+        const int w = level().width() * miniScale();
+        const int h = level().height() * miniScale();
+        const int x = kPanelLeft + (kPanelWidth - w) / 2;
+        const int y = kMiniTop + (kMaxLevelSize - h) / 2;
+        return {x, y, x + w, y + h};
+    }
+
+    void drawPanel(const Context &ctx, Surface &out) const {
+        draw::fillRect(out, kMap.right, kMap.top, kPanelWidth, kMap.height(), ega::kBlue);
+        draw::fillRect(out, kMap.right, kMap.top, 1, kMap.height(), ega::kLightBlue);
+        text::draw(out, kPanelLeft + 8, kGroundsTop - 12, "Ground", ega::kLightCyan);
+        text::draw(out, kPanelLeft + 8, kThingsTop - 12, "Things", ega::kLightCyan);
+        const auto cell = [&](const Rect &r, bool chosen) {
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kBlack);
+            draw::fillRect(out, r.left + 1, r.top + 1, kTileSize, kTileSize, ega::kBlack);
+        };
+        const TileInfo *about = nullptr;
+        for (int i = 0; i < int(Ground::kCount); ++i) {
+            const Rect r = paletteCell(kGroundsTop, i);
+            cell(r, !_brush.isThing && _brush.ground == Ground(i));
+            ctx.art.draw(out, Art::groundTile(Ground(i)), r.left + 1, r.top + 1);
+            if (r.contains(_mouse))
+                about = &info(Ground(i));
+        }
+        for (int i = 0; i < int(ThingKind::kCount); ++i) {
+            const Rect r = paletteCell(kThingsTop, i);
+            const bool chosen = _brush.isThing && _brush.thing.kind == ThingKind(i);
+            cell(r, chosen);
+            if (i == 0)
+                text::draw(out, r.left + 7, r.top + 5, "x", ega::kLightRed);
+            else
+                ctx.art.draw(out, Art::thingTile(chosen ? _brush.thing : defaultThing(ThingKind(i))), r.left + 1,
+                             r.top + 1);
+            if (r.contains(_mouse))
+                about = &info(ThingKind(i));
+        }
+        for (int i = 0; i < int(Tool::kCount); ++i) {
+            const Rect r = toolArea(i);
+            const bool chosen = _tool == Tool(i);
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), chosen ? ega::kYellow : ega::kCyan);
+            text::draw(out, r.left + 3, r.top + 3, kTools[i].label, chosen ? ega::kBlack : ega::kWhite);
+        }
+        if (about == nullptr)
+            about = _brush.isThing ? &info(_brush.thing.kind) : &info(_brush.ground);
+        text::draw(out, kPanelLeft + 4, kHelpTop, about->name, ega::kYellow);
+        int y = kHelpTop;
+        for (const std::string &line : text::wrapped(about->help, 23))
+            text::draw(out, kPanelLeft + 4, y += text::kLineHeight, line, ega::kWhite);
+        drawMini(out);
+    }
+
+    void drawMini(Surface &out) const {
+        const Rect r = miniArea();
+        draw::frameRect(out, r.left - 1, r.top - 1, r.width() + 2, r.height() + 2, ega::kLightBlue);
+        const int scale = miniScale();
+        for (int y = 0; y < level().height(); ++y)
+            for (int x = 0; x < level().width(); ++x)
+                draw::fillRect(out, r.left + x * scale, r.top + y * scale, scale, scale,
+                               miniColor(level().ground(x, y), level().thing(x, y)));
+        Rect seen(_scroll.x * scale / kTileSize, _scroll.y * scale / kTileSize,
+                  (_scroll.x + kMap.width()) * scale / kTileSize, (_scroll.y + kMap.height()) * scale / kTileSize);
+        seen.clip({0, 0, r.width(), r.height()});
+        draw::frameRect(out, r.left + seen.left, r.top + seen.top, seen.width(), seen.height(), ega::kWhite);
+    }
+
+    void drawBar(const Context &ctx, Surface &out) const {
+        draw::fillRect(out, 0, 0, out.w, kBarHeight, ega::kCyan);
+        const std::string where =
+            std::to_string(_index + 1) + "/" + std::to_string(ctx.pack.levels.size()) + (unsaved(ctx) ? " * " : "  ");
+        text::draw(out, 5, 5, text::fitted(where + level().title, buttonArea(0).left - 12), ega::kWhite);
+        for (int i = 0; i < int(std::size(kButtons)); ++i) {
+            const Rect r = buttonArea(i);
+            const bool over = r.contains(_mouse);
+            draw::fillRect(out, r.left, r.top, r.width(), r.height(), over ? ega::kYellow : ega::kBlue);
+            text::draw(out, r.left + 4, r.top + 4, kButtons[i], over ? ega::kBlack : ega::kWhite);
+        }
+    }
+
+    void drawStatus(const Context &, Surface &out) const {
+        const int top = kMap.bottom;
+        draw::fillRect(out, 0, top, out.w, kStatusHeight, ega::kGrey);
+        std::string where;
+        if (overCell()) {
+            const Point c = cellAt(_mouse);
+            const Thing t = level().thing(c.x, c.y);
+            where = std::to_string(c.x) + "," + std::to_string(c.y) + " " + info(level().ground(c.x, c.y)).name;
+            if (t.kind != ThingKind::kNone)
+                where += std::string(", ") + info(t.kind).name;
+        }
+        text::draw(out, out.w - 5 - text::width(where), top + 3, where, ega::kBlack);
+        const int room = out.w - 20 - text::width(where);
+        std::string text = _message;
+        uint8_t color = ega::kBlue;
+        if (text.empty() && !_problems.empty()) {
+            text = _problems.front().text;
+            if (_problems.size() > 1)
+                text += " (and " + std::to_string(_problems.size() - 1) + " more)";
+            color = _problems.front().fatal ? ega::kRed : ega::kBrown;
+        } else if (text.empty() && _proof.solved) {
+            text = "Can be beaten: its solution takes " + timeText(_proof.ticks) + ".";
+            color = ega::kGreen;
+        } else if (text.empty()) {
+            text = level().solution.empty() ? "Not beaten yet: play it with F5."
+                                            : "Its solution doesn't work any more: play it again with F5.";
+            color = ega::kDarkGrey;
+        }
+        text::draw(out, 5, top + 3, text::fitted(text, room), color);
+    }
+
+    Pack _saved; // the game as its files have it
+    size_t _index;
+    LevelEdit _edit;
+    std::vector<Problem> _problems;
+    Proof _proof;
+    std::string _message;
+    std::string _solution; // from a test, until the next update
+    Brush _brush;
+    Brush _eraser;
+    Tool _tool = Tool::kDraw;
+    Clip _clip;
+    Stroke _stroke = Stroke::kNone;
+    Point _mouse{-1, -1};
+    Point _from; // the cell a stroke started in, and the last it came to
+    Point _last;
+    Point _grab; // the point of the level under the mouse, while the view is dragged
+    Point _scroll;
+    bool _grid = false;
+};
+
+} // namespace
+
+std::unique_ptr<Screen> makeEditorScreen(const Context &ctx) {
+    return std::make_unique<EditorScreen>(ctx);
+}
+
+} // namespace reluva::tilepuzzle

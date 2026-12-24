@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <array>
+#include <cstddef>
+#include <cstdint>
+#include <span>
+#include <string_view>
+
+namespace reluva::tilepuzzle {
+
+/** A way to move or face; kNone is standing still. */
+enum class Direction : uint8_t { kUp, kRight, kDown, kLeft, kNone };
+
+/** The four ways to move, clockwise from up. */
+constexpr std::array<Direction, 4> kDirections = {Direction::kUp, Direction::kRight, Direction::kDown,
+                                                  Direction::kLeft};
+
+/** How far a step that way goes across and down. */
+///@{
+constexpr int stepX(Direction d) {
+    return d == Direction::kRight ? 1 : d == Direction::kLeft ? -1 : 0;
+}
+constexpr int stepY(Direction d) {
+    return d == Direction::kDown ? 1 : d == Direction::kUp ? -1 : 0;
+}
+///@}
+
+/** `d` turned clockwise by that many quarters; kNone stays kNone. */
+constexpr Direction turned(Direction d, int quarters) {
+    return d == Direction::kNone ? d : Direction((int(d) + quarters) & 3);
+}
+
+/** What a cell is made of. */
+enum class Ground : uint8_t {
+    kFloor,
+    kFlagstones,
+    kWall,
+    kBrick,
+    kIdol,
+    kTorch,
+    kWater,
+    kSteppingStone,
+    kSand,
+    kIce,
+    kRollerUp,
+    kRollerRight,
+    kRollerDown,
+    kRollerLeft,
+    kDoorRed,
+    kDoorBlue,
+    kDoorGreen,
+    kDoorYellow,
+    kGateShut,
+    kGateOpen,
+    kSwitch,
+    kPlate,
+    kSign,
+    kExit,
+    kCount
+};
+
+/** What stands in a cell when the level starts. */
+enum class ThingKind : uint8_t {
+    kNone,
+    kPlayer,
+    kGem,
+    kKeyRed,
+    kKeyBlue,
+    kKeyGreen,
+    kKeyYellow,
+    kBoulder,
+    kSpider,
+    kScorpion,
+    kBeetle,
+    kSnake,
+    kMummy,
+    kCount
+};
+
+/** How many colours of key and door there are. */
+constexpr int kKeyColors = 4;
+
+/** A thing in its cell; only creatures use the facing. */
+struct Thing {
+    ThingKind kind = ThingKind::kNone;
+    Direction facing = Direction::kNone;
+    /** Equal when both are. */
+    bool operator==(const Thing &) const = default;
+};
+
+/** A ground or a thing as level files and the editor know it. */
+struct TileInfo {
+    char code;        // in a level's grids; 0 for creatures, which are listed by name
+    const char *word; // a creature's name in level files; null for the rest
+    const char *name; // in the editor
+    const char *help; // its rule, in one line
+};
+
+/** What's known of a ground or a thing. */
+///@{
+const TileInfo &info(Ground ground);
+const TileInfo &info(ThingKind kind);
+///@}
+/** The ground with that code in a level file; false if there's none. */
+bool groundFromCode(char code, Ground &out);
+/** The thing with that code in a level file, creatures not among them; false if there's none. */
+bool thingFromCode(char code, ThingKind &out);
+/** The creature of that name in a level file; false if there's none. */
+bool creatureFromWord(std::string_view word, ThingKind &out);
+
+/** Whether it moves or acts by itself. */
+constexpr bool isCreature(ThingKind kind) {
+    return kind >= ThingKind::kSpider && kind < ThingKind::kCount;
+}
+/** Whether it's picked up by walking over it. */
+constexpr bool isItem(ThingKind kind) {
+    return kind >= ThingKind::kGem && kind <= ThingKind::kKeyYellow;
+}
+/** The walls, whatever they look like. */
+constexpr bool isWall(Ground ground) {
+    return ground >= Ground::kWall && ground <= Ground::kTorch;
+}
+/** The way a roller carries what's on it; kNone for other ground. */
+constexpr Direction rollerDirection(Ground ground) {
+    return ground >= Ground::kRollerUp && ground <= Ground::kRollerLeft
+               ? Direction(int(ground) - int(Ground::kRollerUp))
+               : Direction::kNone;
+}
+/** The colour (0 to kKeyColors - 1) of a door or a key; -1 for anything else. */
+///@{
+constexpr int doorColor(Ground ground) {
+    return ground >= Ground::kDoorRed && ground <= Ground::kDoorYellow ? int(ground) - int(Ground::kDoorRed) : -1;
+}
+constexpr int keyColor(ThingKind kind) {
+    return kind >= ThingKind::kKeyRed && kind <= ThingKind::kKeyYellow ? int(kind) - int(ThingKind::kKeyRed) : -1;
+}
+///@}
+/** The thing facing the next way it can: a snake only looks left and right. */
+Thing turnedThing(Thing thing);
+/** The thing as it's first placed: creatures facing right. */
+Thing defaultThing(ThingKind kind);
+
+} // namespace reluva::tilepuzzle

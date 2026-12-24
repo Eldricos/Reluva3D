@@ -1,0 +1,47 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Tile Puzzle (docs/engines/tilepuzzle/): an engine of Reluva's own, for
+# making and playing tile puzzle games.
+reluva_add_engine(tilepuzzle
+    ACCESSOR tilepuzzleMetaEngine
+    SOURCES
+        tilepuzzle.cpp
+        audio/sounds.cpp
+        editor/dialogs.cpp
+        editor/editor_screen.cpp
+        editor/level_edit.cpp
+        formats/level.cpp
+        formats/pack.cpp
+        formats/text_file.cpp
+        game/check.cpp
+        game/solution.cpp
+        game/solver.cpp
+        game/tiles.cpp
+        game/world.cpp
+        render/art.cpp
+        render/text.cpp
+        render/view.cpp
+        ui/controls.cpp
+        ui/menus.cpp
+        ui/play_screen.cpp
+        ui/progress.cpp)
+
+# Its reluva-tool commands (reluva-tool help tilepuzzle lists them).
+reluva_add_engine_tools(tilepuzzle
+    SOURCES
+        tools/levels.cpp)
+
+# Its tests (tests/engines/tilepuzzle/), in reluva-tests: the unit tests by
+# topic, and the engine test (its record in data/engine-record.txt). See
+# docs/DEVELOPMENT.md (Tests).
+set(tests ${PROJECT_SOURCE_DIR}/tests/engines/tilepuzzle)
+reluva_add_engine_tests(tilepuzzle
+    SOURCES
+        ${tests}/unit/editing.cpp
+        ${tests}/unit/formats.cpp
+        ${tests}/unit/rules.cpp
+        ${tests}/unit/solutions.cpp
+        ${tests}/engine.cpp
+    TOPICS
+        unit.editing unit.formats unit.rules unit.solutions engine)

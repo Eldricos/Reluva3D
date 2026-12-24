@@ -1,0 +1,93 @@
+# Tile Puzzle: the level editor
+
+> **Status:** done · **Code:** `src/engines/tilepuzzle/editor/editor_screen.h` · **Confidence:** Reluva's own
+
+## Overview
+
+*Level Editor* on a game's title screen. The level is on the left; the tiles,
+the tools and a small map of the whole level are on the right. The line at
+the bottom says what's wrong with the level, or that it can be beaten.
+
+## How it works
+
+### Drawing
+
+Pick a tile on the right, and paint with the left button. Pointing at a tile
+says what it does. The right button clears a cell: first what's in it, then
+its ground.
+
+| Key | Tool |
+|---|---|
+| B | Draw freely |
+| L | A line |
+| R, O | A filled rectangle; its outline |
+| F | Fill an area |
+| I | Pick up the tile under the mouse |
+| C, V | Copy a piece of the level; paste it |
+| T | Turn the creature being painted |
+| G | Show the grid |
+| Ctrl+Z, Ctrl+Y | Undo, redo |
+| Ctrl+arrows | Move the whole level by a cell; what leaves one side comes in at the other |
+
+- Painting a creature on the same kind of creature turns it.
+- A level has one player: painting another moves it.
+- A wall clears what was in its cell, and a thing put on a wall clears the
+  wall.
+
+### Getting around
+
+The wheel, the arrows, the middle button and a click on the small map move
+the view. Page Up and Page Down go to the level before and after. F3 lists
+the levels, to add, copy, move and take away.
+
+### Setting a level up
+
+F2 holds its title, hint, gems, time limit and size, and the game's title and
+author. When the size changes, cells come or go at the right and the bottom,
+and a wall along those edges stays at the edge.
+
+### Playing it
+
+F5 plays the level from its start. Winning keeps the moves as the level's
+[solution](../formats/level.md#the-solution). F6 plays it from the cell under
+the mouse, to try one part of it; that keeps nothing.
+
+### What's checked
+
+After each change the level is looked over, and its solution is played again:
+
+- no player, or no exit;
+- the exit, or gems it needs, walled off from the player;
+- doors without a key, keys without a door;
+- gates without a switch or plate, and the other way round;
+- a sign without a hint, and the other way round;
+- things inside a wall.
+
+Those in red make the level impossible: the first two. The rest may
+be meant. That none is found doesn't prove a level can be beaten: only its
+solution does.
+
+### Saving
+
+Ctrl+S writes every level changed, and the [list](../formats/pack.md). Both
+Escape and closing the window ask first if something isn't saved.
+
+## In Reluva
+
+`LevelEdit` holds a level with its undo steps, apart from the screen. The
+same checks, and more for making games outside the editor, are in
+`reluva-tool`:
+
+| Command | What it does |
+|---|---|
+| `reluva-tool tilepuzzle new <folder> [title]` | Makes a new game with one empty level |
+| `reluva-tool tilepuzzle check <game folder>` | Looks for mistakes in every level, and plays its solution |
+| `reluva-tool tilepuzzle solve <level file> [most positions] [--write]` | Searches for a solution, and keeps it with `--write`. For small levels: a large one has too many positions |
+| `reluva-tool tilepuzzle render <game folder> <output folder>` | Draws each level as a PNG |
+| `reluva-tool tilepuzzle tiles <out.png>` | Writes the engine's pictures, to start [a game's own](../formats/tiles.md) |
+
+## Sources and checks
+
+- **Where the facts come from:** the editor is this engine's own.
+- **How it was checked:** `tilepuzzle.unit.editing` tries each change, and
+  `tilepuzzle.engine` draws, beats and saves a level by mouse and keys.

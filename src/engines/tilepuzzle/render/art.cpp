@@ -1,0 +1,297 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/tilepuzzle/render/art.h"
+
+#include "engines/tilepuzzle/render/pictures.h"
+
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <string_view>
+
+namespace reluva::tilepuzzle {
+
+namespace {
+
+constexpr int kSheetColumns = 16;
+constexpr int kSheetRows = (int(Tile::kCount) + kSheetColumns - 1) / kSheetColumns;
+
+// Which colours stand in for a picture's X, Y and Z.
+struct Colors {
+    uint8_t x = 0;
+    uint8_t y = 0;
+    uint8_t z = 0;
+};
+
+TilePixels read(std::string_view picture, Colors colors = {}) {
+    TilePixels out;
+    for (size_t i = 0; i < out.size(); ++i) {
+        const char c = picture[i];
+        out[i] = c == '.'   ? kClear
+                 : c == 'X' ? colors.x
+                 : c == 'Y' ? colors.y
+                 : c == 'Z' ? colors.z
+                 : c >= 'a' ? uint8_t(c - 'a' + 10)
+                            : uint8_t(c - '0');
+    }
+    return out;
+}
+
+template<typename From>
+TilePixels remapped(From from) {
+    TilePixels out;
+    for (int y = 0; y < kTileSize; ++y)
+        for (int x = 0; x < kTileSize; ++x)
+            out[size_t(y * kTileSize + x)] = from(x, y);
+    return out;
+}
+
+TilePixels readHalf(std::string_view half) {
+    std::array<char, size_t(kTileSize) * size_t(kTileSize)> whole;
+    for (int y = 0; y < kTileSize; ++y)
+        for (int x = 0; x < kTileSize; ++x)
+            whole[size_t(y * kTileSize + x)] = half[size_t(y * kTileSize / 2 + std::min(x, kTileSize - 1 - x))];
+    return read({whole.data(), whole.size()});
+}
+
+TilePixels mirrored(const TilePixels &p) {
+    return remapped([&p](int x, int y) { return p[size_t(y * kTileSize + kTileSize - 1 - x)]; });
+}
+
+// A quarter turn clockwise.
+TilePixels rotated(const TilePixels &p) {
+    return remapped([&p](int x, int y) { return p[size_t((kTileSize - 1 - x) * kTileSize + y)]; });
+}
+
+// With a black edge, to stand out on ice, sand and flagstones.
+TilePixels outlined(const TilePixels &p) {
+    return remapped([&p](int x, int y) {
+        const uint8_t own = p[size_t(y * kTileSize + x)];
+        if (own != kClear)
+            return own;
+        for (Direction d : kDirections) {
+            const int nx = x + stepX(d);
+            const int ny = y + stepY(d);
+            if (nx >= 0 && ny >= 0 && nx < kTileSize && ny < kTileSize && p[size_t(ny * kTileSize + nx)] != kClear)
+                return ega::kBlack;
+        }
+        return kClear;
+    });
+}
+
+} // namespace
+
+const std::array<Color, 16> &palette() {
+    static const std::array<Color, 16> kColors = {{{0x00, 0x00, 0x00},
+                                                   {0x00, 0x00, 0xaa},
+                                                   {0x00, 0xaa, 0x00},
+                                                   {0x00, 0xaa, 0xaa},
+                                                   {0xaa, 0x00, 0x00},
+                                                   {0xaa, 0x00, 0xaa},
+                                                   {0xaa, 0x55, 0x00},
+                                                   {0xaa, 0xaa, 0xaa},
+                                                   {0x55, 0x55, 0x55},
+                                                   {0x55, 0x55, 0xff},
+                                                   {0x55, 0xff, 0x55},
+                                                   {0x55, 0xff, 0xff},
+                                                   {0xff, 0x55, 0x55},
+                                                   {0xff, 0x55, 0xff},
+                                                   {0xff, 0xff, 0x55},
+                                                   {0xff, 0xff, 0xff}}};
+    return kColors;
+}
+
+uint8_t nearestColor(uint8_t r, uint8_t g, uint8_t b) {
+    const auto away = [=](const Color &c) {
+        const int dr = c.r - r;
+        const int dg = c.g - g;
+        const int db = c.b - b;
+        return dr * dr + dg * dg + db * db;
+    };
+    const auto &colors = palette();
+    return uint8_t(std::min_element(colors.begin(), colors.end(),
+                                    [&away](const Color &a, const Color &c) { return away(a) < away(c); }) -
+                   colors.begin());
+}
+
+Art::Art() {
+    namespace pic = pictures;
+    const auto set = [this](Tile tile, const TilePixels &p) { _tiles[size_t(tile)] = p; };
+    set(Tile::kFloor, read(pic::kFloor));
+    set(Tile::kFlagstones, read(pic::kFlagstones));
+    set(Tile::kWall, read(pic::kWall));
+    set(Tile::kBrick, read(pic::kBrick));
+    set(Tile::kIdol, readHalf(pic::kIdolHalf));
+    set(Tile::kTorch1, read(pic::kTorch1));
+    set(Tile::kTorch2, read(pic::kTorch2));
+    set(Tile::kWater1, read(pic::kWater1));
+    set(Tile::kWater2, read(pic::kWater2));
+    set(Tile::kSteppingStone, read(pic::kSteppingStone));
+    set(Tile::kSand, read(pic::kSand));
+    set(Tile::kIce, read(pic::kIce));
+
+    const TilePixels right = read(pic::kRollerRight);
+    set(Tile::kRollerRight, right);
+    set(Tile::kRollerDown, rotated(right));
+    set(Tile::kRollerLeft, mirrored(right));
+    set(Tile::kRollerUp, rotated(mirrored(right)));
+
+    constexpr Colors kDoors[kKeyColors] = {{ega::kRed}, {ega::kBlue}, {ega::kGreen}, {ega::kBrown}};
+    constexpr Colors kKeys[kKeyColors] = {{ega::kLightRed, ega::kRed, ega::kRed},
+                                          {ega::kLightBlue, ega::kBlue, ega::kBlue},
+                                          {ega::kLightGreen, ega::kGreen, ega::kGreen},
+                                          {ega::kYellow, ega::kBrown, ega::kBrown}};
+    for (int c = 0; c < kKeyColors; ++c) {
+        set(Tile(int(Tile::kDoorRed) + c), read(pic::kDoor, kDoors[c]));
+        set(Tile(int(Tile::kKeyRed) + c), read(pic::kKey, kKeys[c]));
+    }
+    set(Tile::kGateShut, readHalf(pic::kGateShutHalf));
+    set(Tile::kGateOpen, readHalf(pic::kGateOpenHalf));
+    set(Tile::kSwitch, readHalf(pic::kSwitchHalf));
+    set(Tile::kPlate, readHalf(pic::kPlateHalf));
+    set(Tile::kPlateDown, readHalf(pic::kPlateDownHalf));
+    set(Tile::kSign, read(pic::kSign));
+    set(Tile::kExitShut, readHalf(pic::kExitShutHalf));
+    set(Tile::kExitOpen, readHalf(pic::kExitOpenHalf));
+    set(Tile::kGem1, read(pic::kGem1));
+    set(Tile::kGem2, read(pic::kGem2));
+    set(Tile::kBoulder, read(pic::kBoulder));
+    set(Tile::kVenom, read(pic::kVenom));
+
+    // Seen from the front or behind, the other foot forward is the mirror image.
+    const TilePixels down = read(pic::kPlayerDown);
+    const TilePixels up = read(pic::kPlayerUp);
+    set(Tile::kPlayerDown1, down);
+    set(Tile::kPlayerDown2, mirrored(down));
+    set(Tile::kPlayerUp1, up);
+    set(Tile::kPlayerUp2, mirrored(up));
+    const TilePixels right1 = read(pic::kPlayerRight1);
+    const TilePixels right2 = read(pic::kPlayerRight2);
+    set(Tile::kPlayerRight1, right1);
+    set(Tile::kPlayerRight2, right2);
+    set(Tile::kPlayerLeft1, mirrored(right1));
+    set(Tile::kPlayerLeft2, mirrored(right2));
+    set(Tile::kPlayerDead, read(pic::kPlayerDead));
+
+    set(Tile::kSpider1, read(pic::kSpider1));
+    set(Tile::kSpider2, read(pic::kSpider2));
+    TilePixels scorpion = readHalf(pic::kScorpionUpHalf);
+    TilePixels beetle = readHalf(pic::kBeetleUpHalf);
+    for (int d = 0; d < 4; ++d) {
+        set(Tile(int(Tile::kScorpionUp) + d), scorpion);
+        set(Tile(int(Tile::kBeetleUp) + d), beetle);
+        scorpion = rotated(scorpion);
+        beetle = rotated(beetle);
+    }
+    const TilePixels snake = read(pic::kSnakeRight);
+    set(Tile::kSnakeRight, snake);
+    set(Tile::kSnakeLeft, mirrored(snake));
+    const TilePixels mummy = read(pic::kMummy1);
+    set(Tile::kMummy1, mummy);
+    set(Tile::kMummy2, mirrored(mummy));
+
+    for (int t = int(Tile::kGem1); t < int(Tile::kCount); ++t)
+        _tiles[size_t(t)] = outlined(_tiles[size_t(t)]);
+}
+
+Error Art::loadSheet(const std::filesystem::path &file) {
+    const std::string name = file.filename().string();
+    std::ifstream in(file, std::ios::binary);
+    if (!in)
+        return Error::fail(name + " can't be read");
+    const std::vector<uint8_t> data{std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>()};
+    image::Image img;
+    if (Error err = image::decode(data, img))
+        return Error::fail(name + ": " + err.message);
+    if (img.w != kSheetColumns * kTileSize || img.h != kSheetRows * kTileSize)
+        return Error::fail(name + " has to be " + std::to_string(kSheetColumns * kTileSize) + " by " +
+                           std::to_string(kSheetRows * kTileSize) + " pixels");
+    for (int t = 0; t < int(Tile::kCount); ++t)
+        _tiles[size_t(t)] = remapped([&img, t](int x, int y) {
+            const uint8_t *p = img.pixel(t % kSheetColumns * kTileSize + x, t / kSheetColumns * kTileSize + y);
+            return p[3] < 128 ? kClear : nearestColor(p[0], p[1], p[2]);
+        });
+    return Error::success();
+}
+
+image::Image Art::sheet() const {
+    image::Image img;
+    img.w = kSheetColumns * kTileSize;
+    img.h = kSheetRows * kTileSize;
+    img.rgba.resize(size_t(img.w) * size_t(img.h) * 4);
+    for (int t = 0; t < int(Tile::kCount); ++t)
+        for (int y = 0; y < kTileSize; ++y)
+            for (int x = 0; x < kTileSize; ++x) {
+                const uint8_t c = _tiles[size_t(t)][size_t(y * kTileSize + x)];
+                if (c == kClear)
+                    continue;
+                uint8_t *p = img.pixel(t % kSheetColumns * kTileSize + x, t / kSheetColumns * kTileSize + y);
+                const Color rgb = palette()[c];
+                p[0] = rgb.r;
+                p[1] = rgb.g;
+                p[2] = rgb.b;
+                p[3] = 255;
+            }
+    return img;
+}
+
+void Art::draw(Surface &out, Tile tile, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(tile)];
+    for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u)
+            if (const uint8_t c = p[size_t(v * kTileSize + u)]; c != kClear)
+                out.row(y + v)[x + u] = c;
+}
+
+void Art::drawRolling(Surface &out, Direction way, int shift, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(Tile::kRollerUp) + size_t(way)];
+    for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u) {
+            const int fromX = (u - stepX(way) * shift) & (kTileSize - 1);
+            const int fromY = (v - stepY(way) * shift) & (kTileSize - 1);
+            if (const uint8_t c = p[size_t(fromY * kTileSize + fromX)]; c != kClear)
+                out.row(y + v)[x + u] = c;
+        }
+}
+
+Tile Art::thingTile(Thing thing) {
+    const int facing = thing.facing == Direction::kNone ? 0 : int(thing.facing);
+    switch (thing.kind) {
+    case ThingKind::kGem:
+        return Tile::kGem1;
+    case ThingKind::kKeyRed:
+    case ThingKind::kKeyBlue:
+    case ThingKind::kKeyGreen:
+    case ThingKind::kKeyYellow:
+        return Tile(int(Tile::kKeyRed) + keyColor(thing.kind));
+    case ThingKind::kBoulder:
+        return Tile::kBoulder;
+    case ThingKind::kSpider:
+        return Tile::kSpider1;
+    case ThingKind::kScorpion:
+        return Tile(int(Tile::kScorpionUp) + facing);
+    case ThingKind::kBeetle:
+        return Tile(int(Tile::kBeetleUp) + facing);
+    case ThingKind::kSnake:
+        return thing.facing == Direction::kLeft ? Tile::kSnakeLeft : Tile::kSnakeRight;
+    case ThingKind::kMummy:
+        return Tile::kMummy1;
+    default:
+        return Tile::kPlayerDown1;
+    }
+}
+
+Tile Art::groundTile(Ground ground) {
+    // In Ground's order.
+    constexpr Tile kTiles[] = {
+        Tile::kFloor,      Tile::kFlagstones,    Tile::kWall,    Tile::kBrick,    Tile::kIdol,      Tile::kTorch1,
+        Tile::kWater1,     Tile::kSteppingStone, Tile::kSand,    Tile::kIce,      Tile::kRollerUp,  Tile::kRollerRight,
+        Tile::kRollerDown, Tile::kRollerLeft,    Tile::kDoorRed, Tile::kDoorBlue, Tile::kDoorGreen, Tile::kDoorYellow,
+        Tile::kGateShut,   Tile::kGateOpen,      Tile::kSwitch,  Tile::kPlate,    Tile::kSign,      Tile::kExitShut,
+    };
+    static_assert(std::size(kTiles) == size_t(Ground::kCount));
+    return kTiles[size_t(ground)];
+}
+
+} // namespace reluva::tilepuzzle
