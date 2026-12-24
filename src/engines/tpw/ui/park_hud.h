@@ -119,6 +119,8 @@ public:
     uint32_t takeChoice();
     /** Whether a compass button is held down, as the camera turns and zooms while it is. */
     bool held(CompassButton button) const;
+    /** Lets go of what the mouse holds down, for a button let go while the game didn't see it. */
+    void release() { _pressed = {}; }
 
     /** Where a piece is at 640 × 480. */
     ///@{

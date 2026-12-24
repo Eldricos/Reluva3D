@@ -124,7 +124,11 @@ bool ParkControls::poll(System &sys, Event &ev) {
             ev = raw;
             return true;
         }
-        _resolver.event(raw);
+        // A pause takes the window's input: what was let go meanwhile is never told.
+        if (raw.type == EventType::kFocusLost || raw.type == EventType::kFocusGained)
+            _resolver.clear();
+        else
+            _resolver.event(raw);
         sample();
         if (!withheld(raw))
             _queued.push_back(raw);

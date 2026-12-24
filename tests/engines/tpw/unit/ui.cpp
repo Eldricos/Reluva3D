@@ -1442,6 +1442,11 @@ void testParkControls() {
         CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyDown, key::kUp), move}) ==
               Got({"down " + up, "other"}));
         CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyUp, key::kUp)}) == Got({"up " + up}));
+        // Paused with it held: let go then, as its own release is never told.
+        Event lost;
+        lost.type = EventType::kFocusLost;
+        CHECK(parkFrame(controls, sys, {keyEvent(EventType::kKeyDown, key::kUp)}) == Got({"down " + up}));
+        CHECK(parkFrame(controls, sys, {lost}) == Got({"up " + up, "other"}));
         // The controller's Start, held over two frames, is Esc pressed once.
         sys.buttons = 1u << 6;
         CHECK(parkFrame(controls, sys, {}) == Got({"down " + escape}));

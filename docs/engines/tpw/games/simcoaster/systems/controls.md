@@ -48,6 +48,10 @@ Defaults: the game's keys, and on a controller the D-pad to move, L1 and
 R1 to turn, Y and A to zoom, L3 to reset the camera, Back for the tip,
 Start for the menu, B to undo, X and R3 to turn an object.
 
+A pause (Pause/Break, or leaving the window) lets go of every action,
+key and compass button held: nothing let go while paused is told to the
+game, so without it the camera would drift on afterwards.
+
 What isn't an action:
 
 - **The pointer and its buttons** are the mouse's alone: no controller
@@ -66,8 +70,9 @@ What isn't an action:
   an arrow key gives the park its key once; a controller's Start held
   over two frames is Esc pressed once; the game's key for an action
   rebound does nothing, and its new key, and the wheel, do it; typing
-  passes keys on. The launcher's tests (`gui.unit.library_maintenance`)
-  check the game offers Game Controls.
+  passes keys on; an arrow held as the window loses focus is let go.
+  The launcher's tests (`gui.unit.library_maintenance`) check the game
+  offers Game Controls.
 
 ## Open questions
 

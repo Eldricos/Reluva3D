@@ -2514,6 +2514,12 @@ bool playPark(System &sys, ParkScreen &screen, Park &park, const ObjectivesShowe
         while (controls.poll(sys, ev)) {
             if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher)
                 return false;
+            // Paused, or the window left: keys and buttons let go meanwhile send no word of it.
+            if (ev.type == EventType::kFocusLost || ev.type == EventType::kFocusGained) {
+                held.clear();
+                screen.hud().release();
+                continue;
+            }
             // F1 shows a tip at any time (TOTD 89), but over the game's menu.
             if (ev.type == EventType::kKeyDown && ev.key == key::kF1 && !screen.gameMenu().isOpen() &&
                 !screen.saveLoad().isOpen() && !screen.optionsWindow().isOpen()) {

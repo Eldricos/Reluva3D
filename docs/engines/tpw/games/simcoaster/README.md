@@ -76,7 +76,8 @@ What the launcher offers for it:
 | Verify Game Files | The files the release is recognised by, and every archive in `Data`, opened and read back |
 | Saves and backups | Everything the game writes is in its save folder: the options, the players, the saves and the parks kept ([saving.md](systems/saving.md)); the original's own saves aren't read ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)) |
 | Continue Game | Any player's save, its park opened as Load A Game opens it, without the opening and the front end; the save's player must still be in the Personnel File |
-| Manual pause, frame cap | Not offered yet: neither has been checked with the game. Leaving the window pauses it |
+| Manual pause | Pause/Break, and leaving the window: the park's clock, sounds and animations stop; keys and buttons held as it pauses are let go |
+| Frame cap | Not offered: every screen waits 40 ms after each frame, so the game runs at 25 frames a second at most, its animations' rate |
 | Game Controls | The park's keys, each to any key, mouse button, the wheel or a controller; the pointer is the mouse's ([controls.md](systems/controls.md)). The game has no controls menu of its own (Launcher Only) |
 | Discs Needed, missing content | None: an install and an import hold every file the game reads, the speech included |
 | Patches, documents | None known: no patch for this release has been found, and the CD has no manual or readme |

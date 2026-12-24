@@ -12,7 +12,7 @@ files):
 |---|---|
 | `tpw.unit.import` | Importing from a small CD laid out as the US one: the cabinet's `Data` group in `Data/`, the movie and `Game.exe` at the top, the language's folders over the cabinet's files, the DLLs left out, then found by detection; a cabinet without `Game.exe` isn't the game's; a folder missing is said |
 | `tpw.unit.formats` | The game's files: archives with folders, stored and RefPack files, damage; the `Data` folder mounted, each archive as its folder, loose files over them; settings files, every kind of line, broken ones turned away; a character set and a string table with text and parameters, damaged ones turned away; a font of both storages read, and one not; a sound bank's entries, PCM decoded, MPEG's header, one without a header; a particle library's effects, cut and broken ones turned away |
-| `tpw.unit.ui` | The opening, headless, on an install built in the test: the logo movie stretched to 640 × 480, then the splash held 3 seconds; neither, without their files. A world's sky; the loading screen from pieces built in the test; a flat model's mesh stretched into a rectangle, its alpha blended; each of the Personnel File's controls where it says it is, clickable only when its state shows it; players written to a save folder and read back; particles burst, drawn and let go; the park's keys from what they're bound to, the game's own held back, typing passed on ([controls.md](systems/controls.md)) |
+| `tpw.unit.ui` | The opening, headless, on an install built in the test: the logo movie stretched to 640 × 480, then the splash held 3 seconds; neither, without their files. A world's sky; the loading screen from pieces built in the test; a flat model's mesh stretched into a rectangle, its alpha blended; each of the Personnel File's controls where it says it is, clickable only when its state shows it; players written to a save folder and read back; particles burst, drawn and let go; the park's keys from what they're bound to, the game's own held back, typing passed on, all let go on a pause ([controls.md](systems/controls.md)) |
 | `tpw.unit.detection` | Recognising the game: a release not in the table found by its files' names, in any case, as an unknown release; not without `Data/Challenges.sam` |
 
 ### The basic engine test
@@ -105,8 +105,10 @@ date and cash.
 
 Still to check by hand, in the launcher's window: each of the park's
 actions in Game Controls from a key, a mouse button and a controller,
-and in the controller monitor's Live Action Preview; leaving the window
-and coming back in a park, its clock, sound and camera; screenshots,
+and in the controller monitor's Live Action Preview; Pause/Break, and
+leaving the window and coming back, in a park and in the opening movie:
+the clock, sound and camera stop and go on, an arrow held across it let
+go, and quitting while paused; screenshots,
 fullscreen and resizing; play statistics after a session.
 
 ## Last checked

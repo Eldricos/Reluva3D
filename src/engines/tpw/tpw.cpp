@@ -375,9 +375,10 @@ public:
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
         caps.resume = true;
-        caps.pauseRestriction = "Pausing with Pause/Break hasn't been checked with the game yet; leaving the window "
-                                "pauses it.";
-        caps.fpsRestriction = "A shared frame cap hasn't been checked with the game's parks yet.";
+        // Everything runs by getMillis, and the park lets go of what's held as it pauses.
+        caps.manualPause = true;
+        caps.fpsRestriction = "Every screen waits 40 ms after each frame, so the game runs at 25 frames a second "
+                              "at most, its animations' rate; a shared cap wouldn't change it.";
         return caps;
     }
 
