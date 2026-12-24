@@ -74,6 +74,12 @@ public:
     void define(ComInterface &iface);
     /** `object`'s pointer as `iface` (defined), made the first time. */
     uint32_t pointer(const std::shared_ptr<ComObject> &object, const ComInterface &iface);
+    /**
+     * `object`'s pointer for the program to hold, a reference with it: its
+     * first, if the program has none (an object kept by another, once the
+     * program has released it, is handed out anew).
+     */
+    uint32_t hand(const std::shared_ptr<ComObject> &object, const ComInterface &iface);
     /** The object behind an interface pointer; nullptr if it isn't one. */
     ComObject *object(uint32_t pointer) const;
     /** The object behind a pointer as a T; nullptr if it isn't one. */

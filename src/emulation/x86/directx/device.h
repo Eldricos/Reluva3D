@@ -161,6 +161,11 @@ struct Draw {
         // and whether the texture is one.
         uint8_t source[4];
         bool usesTexture;
+        // Direct3D 8's: a third argument, and whether the result goes to
+        // the temporary register instead of the current colour.
+        uint32_t colorArg0 = 1;
+        uint32_t alphaArg0 = 1;
+        bool toTemp = false;
     };
     /** What the pixels go through, taken from the render states once per draw. */
     struct PixelConfig {
@@ -188,6 +193,13 @@ struct Draw {
         // Every stage SELECTARG1, SELECTARG2 or MODULATE (alpha also
         // DISABLE) of plain arguments: they're combined the quick way.
         bool simpleStages = false;
+        // Direct3D 8's: the target's bits left as they are (by the channels
+        // written), and how source and destination are combined
+        // (D3DBLENDOP). `beyond7` says that the draw uses these or a
+        // stage's, which only the pixel-by-pixel path draws.
+        uint32_t keepBits = 0;
+        uint32_t blendOp = 1;
+        bool beyond7 = false;
         /** The target's format, where a quick path knows it: 565, X888, or any other. */
         enum class Target { kGeneric, kRgb565, kRgb888 } target = Target::kGeneric;
         double zMax = 0;
@@ -335,6 +347,13 @@ public:
      * them; so lights adding up past white don't wash a colour out.
      */
     bool lightsAtMostWhite = false;
+    /** Every state as a new device has it, its viewport the whole target. */
+    void setDefaults();
+    /**
+     * A Direct3D 8 device: its render and texture stage states are read as
+     * Direct3D 8 numbers them, with those Direct3D 7 hasn't got.
+     */
+    bool version8 = false;
     std::vector<uint32_t> clipStatus = std::vector<uint32_t>(6, 0);
 
     /** A state block: what it sets, replayed by ApplyStateBlock. */
@@ -407,6 +426,12 @@ public:
     void depthFilled(uint32_t value);
 
 private:
+    // A D3DTRANSFORMSTATETYPE as `transforms` has it: Direct3D 8's world
+    // matrices are from 256 on.
+    uint32_t transformIndex(uint32_t type) const { return version8 && type == 256 ? 1 : type; }
+    // Points as Direct3D 8 draws them: squares of their size on the screen.
+    void drawPoints(const VertexLayout &layout, const uint8_t *vertices, uint32_t stride,
+                    const std::vector<ClipVertex> &lit, const std::vector<uint32_t> &order);
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();
@@ -444,7 +469,11 @@ private:
     using StageConfig = Draw::StageConfig;
     PixelConfig _cfg;
     void configure();
+    void configure8(); // what Direct3D 8's states add to it
 };
+
+/** The largest point Direct3D 8 draws, in pixels across (D3DCAPS8's MaxPointSize). */
+constexpr float kMaxPointSize = 64;
 
 /** Where a vertex's parts are, by its D3DFVF code; offsets in bytes, -1 for none. */
 struct VertexLayout {
@@ -457,6 +486,7 @@ struct VertexLayout {
     int texSets = 0;
     int texSize[8]{};
     int normalAt = -1;
+    int pointSizeAt = -1; // Direct3D 8's PSIZE, where Direct3D 7 has RESERVED1
     int diffuseAt = -1;
     int specularAt = -1;
     int texAt[8]{};

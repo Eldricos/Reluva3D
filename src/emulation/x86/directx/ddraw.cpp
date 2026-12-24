@@ -250,35 +250,10 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
         return kDDOk;
     }
     if (m == "SetDisplayMode") {
-        const int w = int(c.arg(1));
-        const int h = int(c.arg(2));
-        const int bits = int(c.arg(3));
-        const auto &modes = s->owner.modes;
-        if (std::none_of(modes.begin(), modes.end(), [&](const DirectX::Mode &mode) {
-                return mode.width == w && mode.height == h && mode.bits == bits;
-            }))
-            return kDDErrInvalidMode;
-        // The desktop becomes the mode, and a fullscreen program's window
-        // covers it.
-        if (!s->desktopWidth) {
-            s->desktopWidth = s->process.screenWidth;
-            s->desktopHeight = s->process.screenHeight;
-            s->desktopBits = s->process.screenBits;
-        }
-        s->width = w, s->height = h, s->bits = bits;
-        s->process.screenWidth = w, s->process.screenHeight = h, s->process.screenBits = bits;
-        if (s->exclusive && !s->noWindowChanges && s->window)
-            s->process.moveWindow(s->window, 0, 0, w, h);
-        return kDDOk;
+        return s->setMode(int(c.arg(1)), int(c.arg(2)), int(c.arg(3))) ? kDDOk : kDDErrInvalidMode;
     }
     if (m == "RestoreDisplayMode") {
-        s->width = s->height = s->bits = 0;
-        if (s->desktopWidth) {
-            s->process.screenWidth = s->desktopWidth;
-            s->process.screenHeight = s->desktopHeight;
-            s->process.screenBits = s->desktopBits;
-            s->desktopWidth = 0;
-        }
+        s->restoreMode();
         return kDDOk;
     }
     if (m == "GetAvailableVidMem") {
@@ -347,6 +322,38 @@ std::optional<uint32_t> DirectDraw::invoke(const ComInterface &iface, int index,
 namespace reluva::x86 {
 
 DirectX::~DirectX() = default;
+
+bool DirectX::State::setMode(int modeWidth, int modeHeight, int modeBits) {
+    if (std::none_of(owner.modes.begin(), owner.modes.end(), [&](const DirectX::Mode &mode) {
+            return mode.width == modeWidth && mode.height == modeHeight && mode.bits == modeBits;
+        }))
+        return false;
+    if (!desktopWidth) {
+        desktopWidth = process.screenWidth;
+        desktopHeight = process.screenHeight;
+        desktopBits = process.screenBits;
+    }
+    width = modeWidth, height = modeHeight, bits = modeBits;
+    process.screenWidth = modeWidth, process.screenHeight = modeHeight, process.screenBits = modeBits;
+    if (exclusive && !noWindowChanges && window)
+        process.moveWindow(window, 0, 0, modeWidth, modeHeight);
+    return true;
+}
+
+void DirectX::State::restoreMode() {
+    width = height = bits = 0;
+    if (!desktopWidth)
+        return;
+    process.screenWidth = desktopWidth;
+    process.screenHeight = desktopHeight;
+    process.screenBits = desktopBits;
+    desktopWidth = 0;
+}
+
+void DirectX::State::singlePrecision(Cpu &c) const {
+    if (!fpuPreserve)
+        c.fpu.control &= ~0x300;
+}
 
 const DirectX::Frame &DirectX::frame() const {
     return _s->frame;

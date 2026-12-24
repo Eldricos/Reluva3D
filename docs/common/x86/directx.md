@@ -5,7 +5,8 @@
 `src/emulation/x86/com.{h,cpp}` makes COM objects programs can call. Each
 interface is a vtable of native functions in the program's memory,
 dispatching to a C++ object. `directx/` has the objects, written from the
-DirectX 7 documentation, and DirectX 5's for its Direct3D (`d3d5.cpp`). Interfaces, method orders and IIDs are the SDK
+DirectX 7 documentation, DirectX 5's for its Direct3D (`d3d5.cpp`) and
+DirectX 8's for Direct3D 8 (`d3d8.cpp`, `d3d8_resource.cpp`). Interfaces, method orders and IIDs are the SDK
 headers' (`directx/interfaces.cpp`).
 
 ## What Reluva supports
@@ -99,6 +100,8 @@ headers' (`directx/interfaces.cpp`).
   `IDirect3DDevice2`: its methods of the same name and arguments as
   Direct3D 7's are those; `GetCaps`, `EnumTextureFormats` (each format in
   a `DDSURFACEDESC`) and `GetDirect3D` are DirectX 5's own.
+- **`D3D8.dll`**, Direct3D 8's fixed pipeline, for an engine that asks for
+  it (`DirectX::provideDirect3D8`), [below](#direct3d-8).
 - **`directx/dinput.cpp`: DINPUT.dll**, DirectInput up to DirectX 7.
   - The system mouse (3 axes, 4 buttons) and keyboard (256 keys by scan
     code), read through the program's data format
@@ -235,6 +238,62 @@ them, in software and on the GPU:
   programs choose how they draw by these, and no engine sets it yet.
 - Scenes kept for the GPU (below) don't keep the stencil states.
 
+### Direct3D 8
+
+`Direct3DCreate8` gives an `IDirect3D8`, whatever SDK version it's
+called with. It isn't always there, as its interfaces take room in the
+program's memory, which would move what the programs hosted without it
+have in their tests' records. No engine asks for it yet.
+
+- **Its device is Direct3D 7's** (`dx::Device8` from `dx::Device`), so
+  both draw by the same code. Its textures and surfaces are DirectDraw's
+  (`dx::Surface`) with Direct3D 8's interfaces: a texture's first level is
+  the same object as the texture, with one reference count for both.
+- **What it says it does:** one adapter, with the 16- and 32-bit modes of
+  `DirectX::modes`, and one hardware device that transforms and lights,
+  with 8 texture stages and 8 streams. It has vertex and pixel shaders of
+  version 0.0, so programs that look don't use any.
+- **Showing frames:** `CreateDevice` and `Reset` set the mode full screen,
+  and the device's end puts the desktop's back. `Present` flips the
+  buffers, or copies with the two COPY effects. In a window, it stretches
+  the back buffer over the client area.
+- **`Reset`** can always be done, whatever the program still holds, and
+  the device is never lost: Reluva's own choices.
+- **Formats:** the RGB ones to 32 bits, A8 (black), P8 through the
+  device's palettes, L8, A8L8, A4L4, DXT1 to DXT5, and depth of 16, 24 and
+  32 bits, with stencil in D24S8. DXT2 and DXT4 are read as DXT3 and DXT5:
+  their colours come multiplied by alpha already, as the program expects.
+- **Vertices** come from stream 0 by an FVF, from several streams by a
+  layout made with `CreateVertexShader` without a function, or from the
+  program's own memory (`DrawPrimitiveUP`), which leaves stream 0 empty.
+  Only the vertices a draw's indices use are transformed, whatever range
+  the program gives.
+- **Drawn beyond Direct3D 7:** `COLORWRITEENABLE`, `BLENDOP` (least and
+  most leave the blend factors out *(inferred)*), the MULTIPLYADD and LERP
+  operations with their third argument, the temporary register, `ZBIAS`,
+  and points of a size, as sprites or scaled by distance, up to 64 pixels.
+  All but the last two are drawn one pixel at a time on the CPU, with the
+  GPU too.
+- **`ZBIAS`** moves a triangle or a point nearer by 1/65536 of the depth
+  range for each step: Reluva's own choice, as the reference gives only
+  the order.
+- **State blocks:** what's set between `BeginStateBlock` and
+  `EndStateBlock` is recorded and not set *(inferred)*. The pixels' and the
+  vertices' states are Direct3D 9's lists of them; `FOGENABLE`, which is
+  in neither, is taken as both's *(inferred)*.
+- **`GetInfo`** answers `S_FALSE`, as the retail DirectX does.
+  `GetRasterStatus` is in the vertical blank every other time it's asked,
+  so that a program waiting for either goes on: Reluva's own choice.
+- **Refused**, with `D3DERR_INVALIDCALL`: shaders with a function, volume
+  and cube textures, multisampling, and vertices with blending weights.
+  Real Direct3D 8 ran vertex shaders in software on any card, so a program
+  may count on them being there.
+- **Taken and not done:** clip planes, the hardware cursor, the level of
+  detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
+  capabilities don't have them.
+- **Not stood in for:** `ProcessVertices`, `CreateAdditionalSwapChain` and
+  the curved surfaces' methods end the run, naming the method.
+
 ### Software first
 
 Software first, rather than `gfx::Renderer3D`: programs such as LEGO
@@ -357,6 +416,23 @@ use.
   outcome; the masks, the alpha test and the clears; the texture
   operations' results; and random triangles counted in the stencil, the
   same on one thread, several and the GPU. No program has used them yet.
+- **Direct3D 8** is from the DirectX 8.0 SDK's `d3d8.h`, `d3d8types.h` and
+  `d3d8caps.h` (interfaces, method orders, IIDs, structures, constants)
+  and Microsoft's published references: Direct3D 8's in Windows CE .NET
+  4.2's documentation (methods, render states, texture stage states and
+  their defaults), and Direct3D 9's (*Point Sprites*, `D3DBLENDOP`, the
+  compressed formats' blocks, and the state blocks' lists). Those two
+  disagree on the default of `AMBIENTMATERIALSOURCE`: Reluva has Direct3D
+  9's, the material *(inferred)*. The places of `SetTransform` and
+  `SetRenderState` are also as
+  [Murder on the Orient Express](../../engines/awe/games/motoe/REVERSE_ENGINEERING.md)
+  calls them.
+- `tests/common/direct3d8.cpp` (`common.unit.direct3d8`) checks it, on one
+  thread and with the GPU: what's offered and refused; frames shown full
+  screen and in a window; references; each kind of format; mip levels;
+  buffers, streams and layouts; the states Direct3D 7 hasn't got; points;
+  render targets and copies; state blocks and lights. No game has run on
+  it yet.
 - **Where the facts come from:** the DirectX 7 documentation, and the SDK
   headers for interfaces, method orders and IIDs; for Direct3D 1 and 2,
   the DirectX 5 documentation and SDK headers (`directx/d3d5.cpp`); for

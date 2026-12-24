@@ -52,6 +52,8 @@ enum : uint32_t {
     kPfLuminance = 0x20000,
     kPfBumpDuDv = 0x80000
 };
+/** DXT1's four characters, as DDPIXELFORMAT and D3DFORMAT have them; DXT2 to DXT5 differ in the last. */
+constexpr uint32_t kDxt1 = 0x31545844;
 /**
  * A DDPIXELFORMAT: the channels' masks. For a Z buffer, `bits` is its
  * depth with any stencil bits, `r` how many those are, `g` its Z mask and
@@ -75,6 +77,8 @@ struct PixelFormat {
     uint32_t stencilMask() const { return (flags & kPfStencilBuffer) ? b : 0; }
     /** Bytes per pixel. */
     uint32_t bytes() const { return (bits + 7) / 8; }
+    /** A compressed format's bytes for each block of 4 x 4 pixels (DXT1 to DXT5); 0 for any other. */
+    uint32_t blockBytes() const { return !(flags & kPfFourCC) ? 0 : fourCC == kDxt1 ? 8 : 16; }
     /** The DDPIXELFORMAT at `p` in the process's memory, and one written there (with its dwSize, 32). */
     ///@{
     static PixelFormat read(Cpu &c, uint32_t p);
@@ -91,6 +95,9 @@ struct PixelFormat {
     uint32_t fromArgb(uint32_t argb) const;
     ///@}
 };
+
+/** A compressed image's pixels as 0xAARRGGBB, `fourCC` DXT1 to DXT5; `blocks` holds a whole number of blocks. */
+std::vector<uint32_t> decodeBlocks(uint32_t fourCC, const uint8_t *blocks, int width, int height);
 
 /**
  * The value a buffer is filled with where a scene kept for the engine
@@ -198,6 +205,7 @@ class GpuRaster;
 class Surface;
 class Palette;
 class Clipper;
+struct Resource8;
 
 /** Where a surface's pixels are, and how they're laid out. */
 struct SurfaceData {
@@ -208,6 +216,8 @@ struct SurfaceData {
     PixelFormat format;
     std::array<uint32_t, 4> caps{};
     uint64_t version = 1; // changes whenever the pixels may have
+    /** The rows of memory, `pitch` apart: of blocks, in a compressed format. */
+    int rows() const { return format.blockBytes() ? (height + 3) / 4 : height; }
 };
 
 /** An IDirectDrawSurface7 (and the older surface interfaces). */
@@ -243,6 +253,14 @@ public:
     ~Surface() override;
     std::shared_ptr<ComObject> legacyDevice; // the Direct3D 1 device on it, once asked for
     uint32_t textureHandle = 0;              // its D3DTEXTUREHANDLE, once asked for
+
+    /** What it is to Direct3D 8, if that made it: an IDirect3DSurface8 or IDirect3DTexture8 then, and no other. */
+    std::shared_ptr<Resource8> resource;
+    /** Those interfaces' methods and their finding (d3d8_resource.cpp). */
+    ///@{
+    std::optional<uint32_t> invoke8(const ComInterface &iface, int index, Cpu &c);
+    const ComInterface *query8(const std::string &iid) const;
+    ///@}
 
     /**
      * A pixel's value as stored, and one stored; unchecked against the
@@ -359,6 +377,12 @@ struct Interfaces {
     ComInterface device2;
     ComInterface device7;
     ComInterface vertexBuffer7;
+    ComInterface direct3d8;
+    ComInterface device8;
+    ComInterface surface8;
+    ComInterface texture8;
+    ComInterface vertexBuffer8;
+    ComInterface indexBuffer8;
     Interfaces();
 };
 
@@ -498,6 +522,23 @@ struct DirectX::State {
     void presentFrameBefore();
     /** A Z buffer filled with `value` (Blt's depth fill): the scenes kept that use it clear their depth. */
     void depthFilled(dx::Surface &z, uint32_t value);
+
+    /**
+     * Sets the display's mode, the program's window covering it if it owns
+     * the display.
+     * @return False, having done nothing, if the mode isn't offered.
+     */
+    bool setMode(int modeWidth, int modeHeight, int modeBits);
+    /** Puts the desktop's mode back. */
+    void restoreMode();
+    /**
+     * Puts the calling thread's FPU in single precision (24 bits), as
+     * Direct3D does when it makes a device and when it's called, unless
+     * the program asked to keep the FPU as it was. A program made with it
+     * does its sums that way, and some of its choices, such as which
+     * camera base LEGO Alpha Team's camera takes, depend on them.
+     */
+    void singlePrecision(Cpu &c) const;
 
     /** Makes a surface's memory, setting its pitch; 0 if there's no room. */
     uint32_t allocate(dx::SurfaceData &d);

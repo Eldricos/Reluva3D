@@ -236,7 +236,7 @@ Surface::~Surface() {
     if (s && d.memory) {
         s->process.memory().free(d.memory);
         if (d.caps[0] & kCapsVideoMemory)
-            s->videoUsed -= std::min(s->videoUsed, uint32_t(d.pitch * d.height));
+            s->videoUsed -= std::min(s->videoUsed, uint32_t(d.pitch * d.rows()));
     }
 }
 
@@ -283,6 +283,8 @@ uint32_t Surface::argb(int x, int y) const {
 }
 
 const ComInterface *Surface::query(const std::string &iid) {
+    if (resource)
+        return query8(iid);
     Interfaces &i = s->interfaces;
     for (ComInterface *f : {&i.surface7, &i.surface4, &i.surface3, &i.surface2, &i.surface, &i.gammaControl})
         if (iid == f->iid)
@@ -330,6 +332,8 @@ void writeDesc(Cpu &c, uint32_t p, const Surface &s, uint32_t surfaceAddress) {
 } // namespace
 
 std::optional<uint32_t> Surface::invoke(const ComInterface &iface, int index, Cpu &c) {
+    if (resource)
+        return invoke8(iface, index, c);
     if (&iface == &s->interfaces.texture || &iface == &s->interfaces.texture2)
         return invokeTexture(iface, index, c);
     const std::string_view m = iface.methods[size_t(index)].name;
@@ -909,11 +913,13 @@ std::optional<uint32_t> Clipper::invoke(const ComInterface &iface, int index, Cp
 namespace reluva::x86 {
 
 uint32_t DirectX::State::allocate(dx::SurfaceData &d) {
-    const uint32_t bytes = d.format.bytes();
-    d.pitch = int((uint32_t(d.width) * bytes + 7) & ~7u);
-    d.memory = process.memory().alloc(uint32_t(d.pitch * std::max(d.height, 1)), 16);
+    if (const uint32_t block = d.format.blockBytes())
+        d.pitch = (d.width + 3) / 4 * int(block);
+    else
+        d.pitch = int((uint32_t(d.width) * d.format.bytes() + 7) & ~7u);
+    d.memory = process.memory().alloc(uint32_t(d.pitch * std::max(d.rows(), 1)), 16);
     if (d.memory && (d.caps[0] & dx::kCapsVideoMemory))
-        videoUsed += uint32_t(d.pitch * d.height);
+        videoUsed += uint32_t(d.pitch * d.rows());
     return d.memory;
 }
 

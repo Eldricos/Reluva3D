@@ -39,6 +39,8 @@ add_library(reluva_emulation STATIC
     x86/wave_out.cpp
     x86/directx/d3d5.cpp
     x86/directx/d3d7.cpp
+    x86/directx/d3d8.cpp
+    x86/directx/d3d8_resource.cpp
     x86/directx/d3drm.cpp
     x86/directx/ddraw.cpp
     x86/directx/dinput.cpp
