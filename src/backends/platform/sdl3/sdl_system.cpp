@@ -62,6 +62,8 @@ uint32_t translateKey(SDL_Keycode k) {
         return key::kLAlt;
     case SDLK_RALT:
         return key::kRAlt;
+    case SDLK_SCROLLLOCK:
+        return key::kScrollLock;
     default:
         break;
     }

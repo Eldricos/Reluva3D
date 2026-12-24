@@ -40,6 +40,8 @@ std::vector<std::string> bindings(const std::string &value);
 std::string encodeBindings(const std::vector<std::string> &values);
 /** Reject unknown or malformed input tokens before saving or using them. */
 bool validBinding(const std::string &token);
+/** The key a `key:` token names, with the modifiers (keymod bits) held for it; 0 for any other token. */
+uint32_t boundKey(const std::string &token, uint16_t &mods);
 /** Whether two tokens can activate the same physical input in the same context. */
 bool bindingsConflict(const std::string &a, const std::string &b);
 /** Known aliases between calibrated controls and raw inputs, supplied by the frontend. */

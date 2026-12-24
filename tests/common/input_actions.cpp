@@ -475,6 +475,19 @@ void testBoundTogether() {
     CHECK((input::boundWith(action, "key:W") == std::vector<std::string>{"key:W"}));
 }
 
+// The key a token names; `;`, which parts the tokens of a setting, by its name.
+void testKeyNames() {
+    uint16_t mods = 0;
+    CHECK(input::boundKey("key:R", mods) == 'r' && mods == 0);
+    CHECK(input::boundKey("key:Shift+Alt+Apostrophe", mods) == '\'' && mods == (keymod::kShift | keymod::kAlt));
+    CHECK(input::boundKey("key:Backslash", mods) == '\\' && input::boundKey("key:GraveAccent", mods) == '`');
+    CHECK(input::boundKey("key:ScrollLock", mods) == key::kScrollLock);
+    CHECK(input::boundKey("mouse:left", mods) == 0 && input::boundKey("key:Nothing", mods) == 0);
+    const std::vector<std::string> semicolon = {"key:Semicolon", "key:Shift+F9"};
+    CHECK(input::bindings(input::encodeBindings(semicolon)) == semicolon);
+    CHECK(input::boundKey(semicolon[0], mods) == ';');
+}
+
 void testKeypadKeys() {
     const std::vector<input::Action> actions = {{"gas", "Gas", "keyboard", {"key:Keypad8"}, true}};
     input::Resolver resolver;
@@ -1670,6 +1683,7 @@ static const reluva::test::Suite kSuite(
         {"binding reconciliation", [](const std::filesystem::path &) { testBindingReconciliation(); }},
         {"camera neutral gate", [](const std::filesystem::path &) { testCameraNeutralGate(); }},
         {"cross source action edge", [](const std::filesystem::path &) { testCrossSourceActionEdge(); }},
+        {"key names", [](const std::filesystem::path &) { testKeyNames(); }},
         {"keypad keys", [](const std::filesystem::path &) { testKeypadKeys(); }},
         {"inputs bound together", [](const std::filesystem::path &) { testBoundTogether(); }},
         {"adventure action edges", [](const std::filesystem::path &) { testAdventureActionEdges(); }},

@@ -47,6 +47,7 @@ constexpr uint32_t kLCtrl = 0x132;
 constexpr uint32_t kRCtrl = 0x133;
 constexpr uint32_t kLAlt = 0x134;
 constexpr uint32_t kRAlt = 0x135;
+constexpr uint32_t kScrollLock = 0x136;
 } // namespace key
 
 /** Bits of Event::mods: the modifier keys held, either side's. */

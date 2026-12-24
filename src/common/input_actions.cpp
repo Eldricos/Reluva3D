@@ -60,7 +60,12 @@ uint32_t keyCode(const std::string &s) {
                                                    {"Equal", '='},
                                                    {"Slash", '/'},
                                                    {"LeftBracket", '['},
-                                                   {"RightBracket", ']'}};
+                                                   {"RightBracket", ']'},
+                                                   {"Semicolon", ';'},
+                                                   {"Apostrophe", '\''},
+                                                   {"Backslash", '\\'},
+                                                   {"GraveAccent", '`'},
+                                                   {"ScrollLock", key::kScrollLock}};
     auto it = names.find(s);
     return it == names.end() ? 0 : it->second;
 }
@@ -187,6 +192,10 @@ bool validBinding(const std::string &s) {
     return s == "mouse:left" || s == "mouse:right" || s == "mouse:middle" || s == "wheel:up" || s == "wheel:down" ||
            s == "motion:x" || s == "motion:y" || s == "motion:x+" || s == "motion:x-" || s == "motion:y+" ||
            s == "motion:y-";
+}
+uint32_t boundKey(const std::string &token, uint16_t &mods) {
+    mods = 0;
+    return token.starts_with("key:") ? parseKey(token.substr(4), mods) : 0;
 }
 bool bindingsConflict(const std::string &a, const std::string &b) {
     if (!validBinding(a) || !validBinding(b))
