@@ -26,6 +26,7 @@ files):
 | `phoenixvr.unit.pointers` | The game's pointers: which is shown and its fallbacks, `Load_Cursors`' five and their hot points, where and how one is drawn |
 | `phoenixvr.unit.sounds` | The sounds: the 127 channels taken and given way, stopped by name in any case, a count of 3 played three times and 1 once, the music in place of the other, played without a mixer |
 | `phoenixvr.unit.sprites` | The sprites: loading, frames and hot points, the slots and emptying them, the frames' run and loop, drawing, what the pointer is over |
+| `phoenixvr.unit.progress` | The [achievements'](systems/achievements.md) facts, each in its own level only; achievements earned, and not by what a save holds; the end; a jump key that does nothing in a fair session and works in a casual one; the files fair play checks, a script, a hot spot's file and `game.exe` changed, one added |
 | `phoenixvr.unit.puzzles` | The puzzles in order and in any order, a step out of order or with the wrong value, the status counting on, `Puzzle_Solution`; the gauge's first move, its frames, paused by a menu, full once; the timers up and down, their events in order, stopped, started by an event |
 | `phoenixvr.unit.save` | Saved games: a file laid out by hand read, every part, and written again the same; a bad header, version or a file cut short refused |
 | `phoenixvr.unit.script` | Reading scripts (each mark, a test's unmarked lines apart, each comparison, both comments, the errors) and hot spots, their bounds in either order the shorter way round |
@@ -84,11 +85,13 @@ variable or a launcher entry the steps show as skipped.
 | Step | What it runs |
 |---|---|
 | `phoenixvr.gamedata.release` | What the game is (`detect`) |
+| `phoenixvr.gamedata.play-files` | The files fair play checks are the release's (`play-files`) |
 | `phoenixvr.gamedata.files` | Every Targa picture, WAV sound and text list read, each with a checksum of what it reads as (`files-check -v`) |
 | `phoenixvr.gamedata.scripts` | Every script read, each warp's files looked for, the commands counted (`script-check`) |
 | `phoenixvr.gamedata.pictures` | Every VR picture decoded, with each frame of its animations put on it, a checksum of each (`vr-check -v`) |
 | `phoenixvr.gamedata.movies` | Every movie's frames and sound decoded, a checksum of each (`4xm-check -v`); the longest step, about three minutes |
 | `phoenixvr.gamedata.play` | The whole game played without a window, from a new game to `Exit_Game`, by `playthroughs/level1.txt` to `level5.txt` ([below](#a-playthrough-by-hand)): what each move changed |
+| `phoenixvr.gamedata.progress` | The [achievements](systems/achievements.md) the same moves earn, with `playthroughs/extras.txt`'s put in among them for what they pass by (`play -progress -extras`): all of them |
 
 The `-v` listings name each file by its path from the game's folder in
 lower case, in that order, so a copy whose letters' case differs, or
@@ -131,7 +134,10 @@ each move it says what changed: the warp, the panel, the message, the
 hand, the items, and what the scripts reported. The movies are passed
 over. When the level ends, it says what is kept for the next; given more
 lists of moves, it goes on with the next level, one list each. When the
-game ends (`Exit_Game`), it says so.
+game ends (`Exit_Game`), it says so. `-progress` before the game's
+folder also prints what achievements are judged by as it changes, and the
+ones earned; `-extras <file>` puts a file's moves in among the lists',
+each run of them under a line `before <level>: <the move they go before>`.
 
 In the window, the developer setting **Developer: Console Output**
 (`debug_level`, built in with developer keys) set to 1 has the scripts'
@@ -228,6 +234,7 @@ do: the notebook and the gauge's end, which the recordings don't show.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 24 December 2026 | English, Windows CD | Linux, a virtual display | [Achievements](systems/achievements.md): the whole game played without a window with `extras.txt`'s moves earned all 30, and without them 24; in `reluva`, a fair session from saves earned two by the mouse, and nothing by loading; a copy with a byte added to a `.tst` was refused. All eight game-files steps passed |
 | December 2026 | English, Windows CD | Linux | The launcher's hooks on the installed game: *Verify Game Files* passes, the Full install needs no CD, and a save made by `play`'s `save 2` is listed as "Slot 3, Level 1" with its file's time. The icon read from `game.exe`, `shicon.ico` and the setup's |
 | December 2026 | English, Windows CD | Linux | Game Controls under Xvfb: the ten actions listed with their defaults, and the note that the game has no key settings of its own. With Skip Movie (Esc) bound to K and Start, and Click to Enter: Esc no longer skips the logos and K does; on the main menu the left button no longer presses New Game and Enter does, the intro starting. The window's own Add Binding didn't open its capture under Xvfb with no window manager, so the bindings were written as its Save writes them. No controller there: the pads are checked by `phoenixvr.unit.controls` |
 | December 2026 | English, Windows CD | Linux | The launcher under Xvfb, with its folder dialog answered by a stand-in for `zenity`: *Add Game* on a Medium install (`install=1`, no `credits.4xm`) opens Discs Needed with the engine's reason; *Add Disc...* on a copy of the CD adds the one file it lacks, and the import plays from its logos. The library shows the game's icon, its details, the Readme and play statistics. *Saved Games* lists the play tool's saves newest first, and Continue Game loads them, level 1's hall and level 4's salon, with no logos. Manual pause (the Manual Pause setting) dims the frame and says so in the title, and Pause/Break resumes; losing focus pauses too. With the salon's gauge running, the pause's frame is black, and the gauge didn't move over 40 seconds paused, then ran out in the next 40 played, Holmes found dead as the game has it. F12 saves the game's picture without the bars. The title's language and frame rate shown; the frame cap held at 60 and 90 with VSync off, and at 60 with the frames once a step; 120 not reached by Xvfb's drawing (about 110 uncapped), and a cap of 30, under the game's 60, dropped by the launcher; VSync on at 60. *Locate Game* after the folder was moved: a Medium install refused with Discs Needed, the moved folder taken, the play history kept. *Verify Game Files* passes, and names `level3/Script.lst` as missing when it's taken away. Not checked: the sound (Xvfb has no audio device) |

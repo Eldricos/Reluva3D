@@ -39,6 +39,10 @@
 #include <string_view>
 #include <vector>
 
+namespace reluva::achievements {
+class Session;
+}
+
 namespace reluva::phoenixvr {
 
 /**
@@ -158,6 +162,14 @@ public:
     void setMoviePlayer(MoviePlayer player) { _moviePlayer = std::move(player); }
 
     /**
+     * What judges the game's achievements after each step (progress.h), and in a fair session keeps the
+     * scripts' own skips from working: their jump keys and `Griddlers_Cheat`. Null: nothing does.
+     *
+     * @param session Not owned; outlives the game or is set to null first
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
+
+    /**
      * One step of the game, a frame's (0x43a9b5): the look, then the hot
      * spots the pointer left, came over and, if `clicked`, is over; then
      * the gauge and the timers, `seconds` on; then the warp the scripts went
@@ -235,6 +247,7 @@ public:
     /** The game's parts, for the drawing, the saves and the tests. */
     ///@{
     Interpreter &interpreter() { return _interpreter; }
+    const Interpreter &interpreter() const { return _interpreter; }
     const Look &look() const { return _look; }
     const Pointers &pointers() const { return _pointers; }
     const Sprites &sprites() const { return _sprites; }
@@ -345,6 +358,8 @@ private:
     void stepAnimations(float seconds);
     void goPending();
     void jumpKeys();
+    void judge();
+    bool fairPlay() const;
     bool still() const { return _picture.w == kWidth; }
     int musicLevel() const { return volumeLevel(_musicVolume); }
     int soundLevel() const { return volumeLevel(_soundVolume); }
@@ -379,6 +394,7 @@ private:
     bool _over = false;
     audio::Mixer *_mixer = nullptr;
     MoviePlayer _moviePlayer;
+    achievements::Session *_achievements = nullptr;
     Sounds _sounds;
     // The sounds Sh_Play_Sound plays over and over (0x48b750): by their names in lower case, each as the script
     // named it.

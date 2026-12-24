@@ -18,6 +18,8 @@
 #include "engines/phoenixvr/formats/script.h"
 #include "engines/phoenixvr/game/game.h"
 #include "engines/phoenixvr/game/movie.h"
+#include "engines/phoenixvr/game/progress.h"
+#include "engines/phoenixvr/play_files.h"
 
 #include <algorithm>
 #include <chrono>
@@ -142,6 +144,7 @@ public:
         _game.setMoviePlayer([this, &mixer, heard](const std::filesystem::path &file, int track) {
             playMovie(file, track, heard ? &mixer : nullptr);
         });
+        _game.setAchievements(_target.achievements);
         _game.setSaveFolder(_target.savePath);
         if (const auto folder = _target.settings.find(kOriginalFolder); folder != _target.settings.end())
             _game.setOriginalFolder(folder->second);
@@ -160,6 +163,7 @@ public:
             _sys.setFocusPauseScreen(FocusPauseScreen::kDimmed);
         log::setDebugLevel(0);
         _sys.setRelativeMouse(false);
+        _game.setAchievements(nullptr);
         _game.setMoviePlayer({});
         _game.setMixer(nullptr);
         if (heard)
@@ -448,9 +452,14 @@ public:
         // A cap below the 60 steps a second would slow the game in its once-a-step frames, which step as drawn.
         caps.minimumSafeFps = 60;
         caps.maximumSafeFps = 240;
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        caps.achievementFacts = progressFacts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return MetaEngine::fairPlayProblems(target);
+        return alteredPlayFiles(playFiles(target.path), playReleases());
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

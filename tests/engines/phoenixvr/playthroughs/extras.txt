@@ -1,0 +1,67 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+#
+# What The Mystery of the Mummy has to find that level1.txt to level5.txt
+# pass by, put in among their moves:
+#   reluva-tool phoenixvr play -progress -extras extras.txt <game folder> level1 level1.txt ... level5.txt
+# See docs/engines/phoenixvr/games/shmummy/TESTING.md.
+
+before level2: click 2  # warpb.vr -> warpg.vr
+click 3  # an article
+click 0  # the letters closed
+
+before level2: click 0  # warpbda.vr -> warpbdb.vr
+click 2  # warpbda.vr -> warpbde.vr
+click 2  # the empty stand (warpbde.vr -> warp_d_sarch.vr)
+click 1  # its sand
+click 0  # warp_d_sarch.vr -> warpbde.vr
+click 0  # warpbde.vr -> warpbda.vr
+
+before level2: click 2  # warpbca.vr -> warpbed.vr
+click 1  # the bath's water let out
+click 3  # warpbca.vr -> warp_c_bath.vr
+click 1  # its sand
+click 0  # warp_c_bath.vr -> warpbca.vr
+
+before level2: click 4  # the slider
+click 2  # warpboa.vr -> warpbob.vr
+click 1  # warpbob.vr -> warpbod.vr
+click 4  # Edouard's letter
+click 0  # the letters closed
+click 5  # Parkey's letter
+click 0  # the letters closed
+click 3  # someone leaving, a movie
+click 1  # warpbod.vr -> warpboc.vr
+click 2  # warpboc.vr -> warpboa.vr
+
+before level3: hold LAB_KEY2
+click 8  # a book on the desk
+click 0  # the letters closed
+click 9  # another
+click 0
+click 10  # Lord Montcalfe's papers
+click 0
+click 11
+click 0
+click 12
+click 0
+click 13
+click 0
+click 7  # warp3labb.vr -> warp3labc.vr
+click 3  # the third book
+click 0
+click 4  # the last of the papers
+click 0
+click 5  # warp3labc.vr -> warp3labb.vr
+
+before level4: hold I_BAG
+hold I_NOTE_BAG  # the letter from the bag, read
+click 0  # the inventory closed
+
+before level5: click 4  # I_AXE
+hold I_DAGGER
+click 3  # the chest forced
+click 1  # warpB2.vr -> warpB6.vr
+hold I_DAGGER
+click 3  # the last chest
+click 1  # warpB6.vr -> warpB2.vr

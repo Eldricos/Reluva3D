@@ -3,10 +3,12 @@
 
 #include "engines/phoenixvr/game/game.h"
 
+#include "common/achievements.h"
 #include "common/fs.h"
 #include "common/stream.h"
 #include "engines/phoenixvr/formats/save.h"
 #include "engines/phoenixvr/formats/vr.h"
+#include "engines/phoenixvr/game/progress.h"
 #include "engines/phoenixvr/render/panorama.h"
 
 #include <algorithm>
@@ -1018,7 +1020,8 @@ void Game::defineGriddlersCommands() {
         return Flow::kGoOn;
     });
     in.define("griddlers_cheat", [this](Interpreter &, const Statement &) {
-        _griddlers.cheat([this] { return random(); });
+        if (!fairPlay())
+            _griddlers.cheat([this] { return random(); });
         return Flow::kGoOn;
     });
 }
@@ -1465,6 +1468,8 @@ Error Game::load(int n) {
     display(_panels.current(), false);
     _loadPending = true;
     _resetAtEnd = false;
+    if (_achievements)
+        _achievements->interrupt();
     const int to = int(_context.level);
     if (to == _levelNumber) {
         loadContext();
@@ -1483,6 +1488,8 @@ void Game::playMovie(Interpreter &in, int line, const std::filesystem::path &fol
         in.report(line, "no movie " + file);
         return;
     }
+    // Judged first, as the game quits once its last movies are over and what they're for would never be shown.
+    judge();
     if (_moviePlayer)
         _moviePlayer(*found, track);
 }
@@ -1849,6 +1856,17 @@ void Game::step(bool clicked, float seconds) {
     _sprites.step(seconds);
     stepAnimations(seconds);
     _sounds.step();
+    judge();
+}
+
+void Game::judge() {
+    // A game loaded has the level's variables only once its Load_Context has run.
+    if (_achievements && !_loadPending)
+        _achievements->tick([this](const std::string &name) { return progressFact(*this, name); });
+}
+
+bool Game::fairPlay() const {
+    return _achievements && _achievements->play() == achievements::Play::kFair;
 }
 
 void Game::jumpKeys() {
@@ -1859,6 +1877,8 @@ void Game::jumpKeys() {
         if (!_keys[k] || _jumpKeys[k].empty())
             continue;
         _keys[k] = false;
+        if (fairPlay())
+            continue;
         const std::string to = _jumpKeys[k];
         if (to == "_BACK")
             _panelEvents.emplace_back();

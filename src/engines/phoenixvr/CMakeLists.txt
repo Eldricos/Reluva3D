@@ -25,11 +25,13 @@ reluva_add_engine(phoenixvr
         game/notebook.cpp
         game/panels.cpp
         game/pointers.cpp
+        game/progress.cpp
         game/puzzles.cpp
         game/sounds.cpp
         game/sprites.cpp
         game/timers.cpp
         phoenixvr.cpp
+        play_files.cpp
         render/colour.cpp
         render/panorama.cpp)
 
@@ -71,6 +73,7 @@ reluva_add_engine_tests(phoenixvr
         ${tests}/unit/notebook.cpp
         ${tests}/unit/panorama.cpp
         ${tests}/unit/pointers.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/unit/puzzles.cpp
         ${tests}/unit/save.cpp
         ${tests}/unit/script.cpp
@@ -80,7 +83,7 @@ reluva_add_engine_tests(phoenixvr
         ${tests}/unit/vr.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.colour unit.controls unit.detection unit.game unit.griddlers unit.import unit.interpreter unit.inventory unit.letterboard unit.look unit.messages unit.movie unit.notebook unit.panorama unit.pointers unit.puzzles unit.save unit.script unit.sounds unit.sprites unit.text unit.vr engine)
+        unit.colour unit.controls unit.detection unit.game unit.griddlers unit.import unit.interpreter unit.inventory unit.letterboard unit.look unit.messages unit.movie unit.notebook unit.panorama unit.pointers unit.progress unit.puzzles unit.save unit.script unit.sounds unit.sprites unit.text unit.vr engine)
 
 # Its engine test with the game's own files (tests/engines/phoenixvr/gamedata.cmake):
 # RELUVA_SHMUMMY=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -89,4 +92,4 @@ reluva_add_gamedata_test(phoenixvr
     GAME shmummy
     ENV RELUVA_SHMUMMY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files scripts pictures movies play)
+    STEPS release play-files files scripts pictures movies play progress)

@@ -47,6 +47,9 @@ script.
 | Skip Level 2's Slider (A) | A | The A key |
 | Level 4's Jump Key (S) | S | The S key |
 
+In a fair session the two jump keys do nothing
+([achievements.md](achievements.md#cheats)).
+
 `Controls` turns them into what the game reads, from any input:
 
 - **The mouse's movement** still moves the pointer, unless a binding takes

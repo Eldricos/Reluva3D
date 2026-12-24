@@ -4,9 +4,12 @@
 // reluva-tool's Phoenix VR command that plays a level without a window,
 // from a list of moves: to walk through a level and see what it reports.
 
+#include "common/achievements.h"
 #include "common/fs.h"
 #include "devtools/tool.h"
+#include "engines/achievement_sets.h"
 #include "engines/phoenixvr/game/game.h"
+#include "engines/phoenixvr/game/progress.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -18,8 +21,12 @@
 #include <filesystem>
 #include <fstream>
 #include <iostream>
+#include <map>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -40,6 +47,9 @@ struct Seen {
     bool tracing = false;
     // With `sounds`, each sound and music started.
     bool listingSounds = false;
+    // With -progress, what achievements are judged by, as it last was.
+    bool listingFacts = false;
+    std::map<std::string, int64_t> facts;
 };
 
 std::vector<std::string> itemNames(const Game &g) {
@@ -49,7 +59,22 @@ std::vector<std::string> itemNames(const Game &g) {
     return names;
 }
 
+// The facts that aren't as they were, but for the time, which always runs.
+void reportFacts(const Game &g, Seen &seen) {
+    for (const std::string &name : progressFacts()) {
+        const std::optional<int64_t> now = progressFact(g, name);
+        if (!now || name == "tomb.seconds")
+            continue;
+        const auto was = seen.facts.find(name);
+        if (was == seen.facts.end() ? *now != 0 : was->second != *now)
+            std::printf("  = %s %lld\n", name.c_str(), static_cast<long long>(*now));
+        seen.facts[name] = *now;
+    }
+}
+
 void report(Game &g, Seen &seen) {
+    if (seen.listingFacts)
+        reportFacts(g, seen);
     for (const std::string &r : g.takeReports())
         std::printf("  ! %s\n", r.c_str());
     const std::string warp = g.warp() ? g.warp()->picture : "";
@@ -73,7 +98,11 @@ void report(Game &g, Seen &seen) {
     for (const std::string &started : g.sounds().takeStarted())
         if (seen.listingSounds)
             std::printf("  %s\n", started.c_str());
-    seen = {warp, g.panels().current(), g.messages().text(), hand, items, seen.tracing, seen.listingSounds};
+    seen.warp = warp;
+    seen.panel = g.panels().current();
+    seen.message = g.messages().text();
+    seen.held = hand;
+    seen.items = items;
 }
 
 void run(Game &g, Seen &seen, float seconds) {
@@ -462,13 +491,45 @@ bool move(Game &g, Seen &seen, const std::string &line) {
     return true;
 }
 
-// Plays one level's moves; true if the level ended.
-bool playLevel(Game &g, Seen &seen, std::istream &moves) {
+// Moves the shortest way through doesn't need, each run of them to go before a move of a level's file:
+// a line "before <level>: <the move>, its comment too", and the moves under it.
+struct Extra {
+    std::string level;
+    std::string before;
+    std::vector<std::string> moves;
+};
+
+bool readExtras(const std::string &file, std::vector<Extra> &extras) {
+    std::ifstream in(file);
+    if (!in)
+        return false;
+    constexpr std::string_view kBefore = "before ";
+    for (std::string line; std::getline(in, line);) {
+        const size_t colon = line.find(": ");
+        if (line.starts_with(kBefore) && colon != std::string::npos)
+            extras.push_back({line.substr(kBefore.size(), colon - kBefore.size()), line.substr(colon + 2), {}});
+        else if (!extras.empty())
+            extras.back().moves.push_back(line);
+    }
+    return true;
+}
+
+// Plays one level's moves, with those of `extras` for `level`, each taken out as it's played; true if
+// the level ended.
+bool playLevel(Game &g, Seen &seen, std::istream &moves, const std::string &level, std::vector<Extra> &extras) {
     run(g, seen, 1);
     std::string line;
     while (!g.ended() && std::getline(moves, line)) {
         if (!line.empty() && line.back() == '\r')
             line.pop_back();
+        const auto extra = std::find_if(extras.begin(), extras.end(),
+                                        [&](const Extra &e) { return e.level == level && e.before == line; });
+        if (extra != extras.end()) {
+            for (const std::string &also : extra->moves)
+                if (!move(g, seen, also))
+                    std::printf("  ! not a move: %s\n", also.c_str());
+            extras.erase(extra);
+        }
         if (!move(g, seen, line))
             std::printf("  ! not a move: %s\n", line.c_str());
     }
@@ -476,11 +537,48 @@ bool playLevel(Game &g, Seen &seen, std::istream &moves) {
 }
 
 int cmdPlay(int argc, char **argv) {
+    bool progress = false;
+    std::vector<Extra> extras;
+    for (; argc > 2 && argv[2][0] == '-'; argc--, argv++) {
+        if (std::strcmp(argv[2], "-progress") == 0) {
+            progress = true;
+        } else if (std::strcmp(argv[2], "-extras") == 0 && argc > 3) {
+            if (!readExtras(argv[3], extras)) {
+                std::fprintf(stderr, "%s: can't be read\n", argv[3]);
+                return 1;
+            }
+            argc--;
+            argv++;
+        } else {
+            argc = 0;
+            break;
+        }
+    }
     if (argc < 4) {
-        std::fprintf(stderr, "play <game folder> <level> [moves file...]\n");
+        std::fprintf(stderr, "play [-progress] [-extras file] <game folder> <level> [moves file...]\n");
         return 2;
     }
+    achievements::UnlockStore unlocks; // no file: a playthrough earns nothing for good
+    std::unique_ptr<achievements::Session> session;
+    int earned = 0;
     Game g;
+    if (progress) {
+        achievements::AchievementSet set;
+        if (Error err = builtInAchievements("phoenixvr", "shmummy", set)) {
+            std::fprintf(stderr, "%s\n", err.message.c_str());
+            return 1;
+        }
+        session = std::make_unique<achievements::Session>(
+            "phoenixvr/shmummy", std::move(set), achievements::Play::kFair, unlocks,
+            [&earned](const achievements::Event &event) {
+                if (!event.achievement)
+                    return;
+                earned++;
+                std::printf("  earned: %s (%s)\n", event.achievement->title.c_str(), event.achievement->id.c_str());
+            },
+            [] { return 1; });
+        g.setAchievements(session.get());
+    }
     const std::filesystem::path saves = std::filesystem::temp_directory_path() / "reluva-play-saves";
     std::filesystem::create_directories(saves);
     g.setSaveFolder(saves);
@@ -498,6 +596,7 @@ int cmdPlay(int argc, char **argv) {
             g.display(Panels::kMainMenu, true);
         std::printf("%s\n", level.c_str());
         Seen seen;
+        seen.listingFacts = progress;
         bool ended = false;
         if (n < argc) {
             std::ifstream file(argv[n]);
@@ -505,15 +604,19 @@ int cmdPlay(int argc, char **argv) {
                 std::fprintf(stderr, "%s: can't be read\n", argv[n]);
                 return 1;
             }
-            ended = playLevel(g, seen, file);
+            ended = playLevel(g, seen, file, level, extras);
         } else {
-            ended = playLevel(g, seen, std::cin);
+            ended = playLevel(g, seen, std::cin, level, extras);
         }
         if (!ended) {
             std::printf("the level goes on\n");
             return 0;
         }
         if (g.quitAsked()) {
+            for (const Extra &extra : extras)
+                std::printf("  ! %s has no \"%s\"\n", extra.level.c_str(), extra.before.c_str());
+            if (session)
+                std::printf("achievements: %d of %zu\n", earned, session->set().achievements.size());
             std::printf("the game ended\n");
             return 0;
         }
@@ -532,10 +635,10 @@ int cmdPlay(int argc, char **argv) {
 const reluva::tool::Commands kCommands(
     "phoenixvr",
     {
-        {"play", "<game folder> <level> [moves file...]",
+        {"play", "[-progress] [-extras file] <game folder> <level> [moves file...]",
          "play a level without a window, and with more files the levels after it, from moves read one a line (spots, click <n>, point <yaw> <pitch> [click], "
          "screen <x> <y> [click], face <n>, where <n>, pointer, trace, sounds, drag <x0> <y0> <x1> <y1>, nudge <dx> <dy> <n> [more], original <windows folder>, wait <s>, hold <item>, put <item> <onto>, sprite <slot> [click], key <key>, goto <warp>, var <name> [value], items, shot <file.png>, save <n>, load "
-         "<n>), saying what each changed",
+         "<n>), saying what each changed; -progress: and what achievements are judged by, and those earned; -extras: with a file's moves put in among them",
          cmdPlay},
     });
 

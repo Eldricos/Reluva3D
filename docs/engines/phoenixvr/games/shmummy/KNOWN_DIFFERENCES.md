@@ -35,6 +35,10 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **A 15-bit display's colours aren't followed**, only a 5-6-5 one's:
   the original takes everything to 5-5-5 on such a display, which few
   had ([colour.md](systems/colour.md#in-reluva)).
+- **In a fair session the game's own skips do nothing**: the keys that pass
+  level 2's slider and level 4's start, and the hot spot that fills in part
+  of level 5's grid ([achievements.md](systems/achievements.md#cheats)). In
+  a casual one they work as in the original.
 - **The developer's mode isn't there**: the number pad's 4, X, 4, X
   does nothing, where the original's engine went into its own mode,
   with Esc ending a level's script, a readout of its timings, and an

@@ -13,6 +13,8 @@
 #
 # Each step runs reluva-tool's phoenixvr commands on the game:
 #   release   what the game is (detect)
+#   play-files  the files fair play checks, and the release they are
+#             (play-files)
 #   files     every Targa picture, WAV sound and text list read, each with a
 #             checksum of what it reads as (files-check -v)
 #   scripts   every script read, each warp's files looked for, the commands
@@ -24,6 +26,9 @@
 #   play      the whole game played without a window, from a new game to
 #             Exit_Game, by the moves in playthroughs/level1.txt to level5.txt
 #             (play), saying what each move changed
+#   progress  the same with extras.txt's moves put in among them, what the
+#             game's achievements are judged by and the ones earned, which
+#             are all of them (play -progress -extras)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/phoenixvr/data/gamedata/<release>/<step>.txt. The step passes
@@ -55,6 +60,8 @@ set(moves "${CMAKE_CURRENT_LIST_DIR}/playthroughs")
 
 if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" phoenixvr play-files "${game_dir}")
 elseif(STEP STREQUAL "files")
     record_run(files "pictures," phoenixvr files-check "${game_dir}" -v)
 elseif(STEP STREQUAL "scripts")
@@ -65,6 +72,10 @@ elseif(STEP STREQUAL "movies")
     record_run(movies "movies," phoenixvr 4xm-check "${game_dir}" -v)
 elseif(STEP STREQUAL "play")
     record_run(play "the game ended" phoenixvr play "${game_dir}" level1
+               "${moves}/level1.txt" "${moves}/level2.txt" "${moves}/level3.txt" "${moves}/level4.txt"
+               "${moves}/level5.txt")
+elseif(STEP STREQUAL "progress")
+    record_run(progress "achievements:" phoenixvr play -progress -extras "${moves}/extras.txt" "${game_dir}" level1
                "${moves}/level1.txt" "${moves}/level2.txt" "${moves}/level3.txt" "${moves}/level4.txt"
                "${moves}/level5.txt")
 else()
