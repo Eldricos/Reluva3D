@@ -13,6 +13,7 @@
 #include "engines/engine.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/formats/level.h"
+#include "engines/clue/game/case_journal.h"
 #include "engines/clue/game/mansion.h"
 #include "engines/clue/ui/movie.h"
 #include "engines/clue/game/netplay.h"
@@ -24,8 +25,13 @@
 #include <filesystem>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
+
+namespace reluva::achievements {
+class Session;
+}
 
 namespace reluva::clue {
 
@@ -109,12 +115,17 @@ public:
         _inputConfigured = true;
     }
 
+    /** Judges the game's achievements by `session`, which must outlive it; before open(). */
+    void setAchievements(achievements::Session &session);
+
     /** A mouse or key event from the player. */
     void handleEvent(const Event &ev);
     /** Moves on to `nowMs` and draws the screen. */
     void update(uint64_t nowMs);
     /** Whether the player chose Exit Game, Yes. */
     bool quit() const { return _quit; }
+    /** Judges the achievements as the game stands, after each update(). */
+    void judge();
 
 private:
     enum class Screen {
@@ -178,6 +189,7 @@ private:
     std::string savedName(int slot) const; // empty for an empty slot
     Error saveGame(int slot, const std::string &name);
     Error loadGame(int slot);
+    void noteCase();
     void drawCursor();
     void drawStorm();
     void menuThunder();
@@ -238,6 +250,10 @@ private:
     std::unique_ptr<DialogView> _gameMenu; // the Esc menu, or its Save window
     int _saveSlot = -1;
     int _loadSlot = -1;
+
+    // The achievements' session; and how far the cases saved were played, while it's fair.
+    achievements::Session *_achievements = nullptr;
+    std::optional<CaseJournal> _journal;
 
     // Network play: over the internet (by address) or the local network;
     // the session; the host's seat being set up and its draft; this

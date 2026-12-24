@@ -10,10 +10,16 @@
 # holding Clue.exe and Data/Classic; or its CD, or a copy of it) comes from
 # the environment variable named by GAME_ENV (RELUVA_CLUE). Without it the
 # step is skipped. An install holds one language's game, US or UK English;
-# the CD holds both, and the files, play and viewer steps run for each.
+# the CD holds both, and every step but release, levels and boards runs for
+# each.
 #
 # Each step runs reluva-tool's clue commands on the game:
 #   release  what the game is (detect)
+#   play-files  the file fair play checks, and the release it is
+#            (play-files)
+#   progress six cases played on the board and in the game's own windows, by
+#            someone who knows the answer, and the achievements each earns
+#            (progress)
 #   files    every image, animation, object and dialog read, the mansion
 #            built from clue.lvl, and every picture the dialogs name
 #            found (check)
@@ -88,6 +94,18 @@ endforeach()
 if(STEP STREQUAL "release")
     foreach(r IN LISTS releases)
         set(record "${record}release: ${r}\n")
+    endforeach()
+elseif(STEP STREQUAL "play-files" OR STEP STREQUAL "progress")
+    set(summary "release:")
+    if(STEP STREQUAL "progress")
+        set(summary "achievements:")
+    endif()
+    foreach(language IN LISTS languages)
+        if(language STREQUAL "clue-uk")
+            record_run(${STEP}-uk "${summary}" clue ${STEP} "${game_dir}" -uk)
+        else()
+            record_run(${STEP} "${summary}" clue ${STEP} "${game_dir}")
+        endif()
     endforeach()
 elseif(STEP STREQUAL "files")
     foreach(language IN LISTS languages)

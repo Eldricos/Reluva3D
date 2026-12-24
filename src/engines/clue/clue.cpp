@@ -22,6 +22,8 @@
 #include "engines/clue/formats/level.h"
 #include "engines/clue/formats/resi.h"
 #include "engines/clue/formats/resources.h"
+#include "engines/clue/game/progress.h"
+#include "engines/clue/play_files.h"
 #include "engines/clue/ui/frontend.h"
 #include "engines/engine.h"
 
@@ -112,13 +114,16 @@ void noteClueImport(ImportPlan &plan, bool fromCd) {
                          "the game's folder with reluva-tool cue-rip.");
 }
 
+clue::Language languageOf(const std::string &gameId) {
+    return gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS;
+}
+
 class ClueEngine : public Engine {
 public:
     ClueEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
 
     Error run() override {
-        const auto language = _target.gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS;
-        if (Error err = _data.open(_target.path, language))
+        if (Error err = _data.open(_target.path, languageOf(_target.gameId)))
             return err;
         if (Error err = _sys.initGraphics(clue::kScreenW, clue::kScreenH, PixelFormat::kRGBA32))
             return err;
@@ -139,6 +144,8 @@ public:
         clue::FrontEnd game(_sys, _screen, _data, audioOut ? &mixer : nullptr,
                             _target.savePath.empty() ? std::filesystem::path() : _target.savePath / "preferences.ini");
         game.configureInput(_target.settings);
+        if (_target.achievements)
+            game.setAchievements(*_target.achievements);
         if (Error err = game.open(_target.resumeSave))
             return err;
 
@@ -150,6 +157,7 @@ public:
                 game.handleEvent(ev);
             }
             game.update(_sys.getMillis());
+            game.judge();
             if (game.quit())
                 return Error::success();
             _sys.updateScreen(_screen);
@@ -285,7 +293,7 @@ public:
             {"clue", "unknown release", "", "windows", {{"Clue.exe", "", -1}}}};
         std::vector<FileCheck> checks = releaseChecks(kExecutables, kAnyExecutable, "clue", dir);
         clue::GameData data;
-        if (Error err = data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+        if (Error err = data.open(dir, languageOf(gameId)))
             return err;
         const auto relative = [&](const std::filesystem::path &file) {
             return file.lexically_relative(dir).generic_string();
@@ -329,7 +337,7 @@ public:
         if (gameId != "clue" && gameId != "clue-uk")
             return {};
         clue::GameData data;
-        if (data.open(dir, gameId == "clue-uk" ? clue::Language::kUK : clue::Language::kUS))
+        if (data.open(dir, languageOf(gameId)))
             return {};
         for (int track = 2; track <= 5; track++)
             for (const char *ext : {".wav", ".mp3"})
@@ -350,9 +358,12 @@ public:
         caps.maximumSafeFps = caps.actionBindings ? 60 : 0;
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        caps.achievementFacts = clue::progressFacts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        return alteredPlayFiles(clue::playFiles(target.path, languageOf(target.gameId)), clue::playReleases());
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

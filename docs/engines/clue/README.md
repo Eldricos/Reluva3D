@@ -166,7 +166,7 @@ back to the house first).
 |---|---|
 | This page | The game's files and releases, where it stands, the data viewer |
 | [formats/](formats/) | The game's files: [resource files](formats/res.md), [`dialogInfo.res`](formats/resi.md), [objects and the mansion](formats/level.md), [the board](formats/board.md), [videos](formats/videos.md) |
-| [systems/](systems/) | How the game behaves, and how Reluva does it: [playing](systems/playing.md), [the screen](systems/screen.md), [the computer players](systems/ai.md), [hot spots, weather and sounds](systems/sounds.md), [music](systems/music.md), [preferences](systems/preferences.md), [saved games](systems/saves.md), [network play](systems/network.md) |
+| [systems/](systems/) | How the game behaves, and how Reluva does it: [playing](systems/playing.md), [the screen](systems/screen.md), [the computer players](systems/ai.md), [hot spots, weather and sounds](systems/sounds.md), [music](systems/music.md), [preferences](systems/preferences.md), [saved games](systems/saves.md), [achievements](systems/achievements.md), [network play](systems/network.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check in a playthrough |
@@ -180,6 +180,8 @@ back to the house first).
 | `clue.cpp` | The `MetaEngine` (detection) and the `Engine` |
 | `game_data.cpp` | `GameData`: the game's level and resource files, read from its folder |
 | `formats/` | The level file, the resource files and `dialogInfo.res` ([formats/](formats/)) |
+| `play_files.cpp` | The file fair play checks |
+| `achievements/` | The achievement sets ([achievements.md](systems/achievements.md)) |
 | `game/` | The board, the rules, the computer players, the mansion and network play |
 | `ui/` | The front end, the game's screens and its movies |
 | `pages/` | The data viewer's pages (in `reluva-viewer`) |

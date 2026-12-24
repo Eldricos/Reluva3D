@@ -286,6 +286,7 @@ Error Play::start(const std::array<Player, kSuspectCount> &players, bool noDieRo
         return err;
     _players = players;
     _seed = seed;
+    _record = {};
     std::array<bool, kSuspectCount> playing{};
     for (int s = 0; s < kSuspectCount; ++s)
         playing[size_t(s)] = players[size_t(s)].kind != Player::kNone;
@@ -344,13 +345,14 @@ bool Play::canSave() const {
 }
 
 void Play::save(std::ostream &out) const {
-    out << "play 1\n";
+    out << "play 2\n";
     for (const Player &p : _players) {
         out << int(p.kind) << ' ' << p.level << ' ';
         saveio::putString(out, p.name);
         out << '\n';
     }
     out << _seed << '\n';
+    _record.save(out);
     _game.save(out);
     for (int s = 0; s < kSuspectCount; ++s)
         if (_players[size_t(s)].kind != Player::kNone)
@@ -372,7 +374,7 @@ Error Play::load(std::istream &in) {
     const Error damaged = Error::fail("the saved game is damaged");
     std::string tag;
     int version = 0;
-    if (!(in >> tag >> version) || tag != "play" || version != 1)
+    if (!(in >> tag >> version) || tag != "play" || version < 1 || version > 2)
         return Error::fail("not a saved game of Reluva's");
     for (Player &p : _players) {
         int kind = 0;
@@ -382,6 +384,11 @@ Error Play::load(std::istream &in) {
         p.kind = Player::Kind(kind);
     }
     if (!(in >> _seed))
+        return damaged;
+    // Version 1 had no record.
+    _record = {};
+    _record.whole = version > 1;
+    if (version > 1 && !_record.load(in))
         return damaged;
     if (Error err = _board.build(_level))
         return err;
@@ -577,9 +584,11 @@ void Play::apply(const netplay::Command &c) {
         then([this] { afterAction(); });
         break;
     }
-    case Command::kPassage:
+    case Command::kPassage: {
+        const int from = _game.place(s).room;
         if (_game.takePassage())
             return;
+        _record.passages |= 1u << from;
         _plan.clear();
         sound("door open.wav");
         placeWalkers(true); // out of the passage
@@ -587,19 +596,25 @@ void Play::apply(const netplay::Command &c) {
         pause(500);
         then([this] { afterAction(); });
         break;
-    case Command::kSuggest:
+    }
+    case Command::kSuggest: {
+        const bool atStart = _game.phase() == Game::Phase::kStart;
         if (c.args.size() < 2 || _game.suggest(c.args[0], c.args[1]))
             return;
-        suggestionMade();
+        ++_record.played;
+        suggestionMade(atStart);
         break;
+    }
     case Command::kAccuse:
         if (c.args.size() < 3 || !_game.canAccuse())
             return;
+        ++_record.played;
         accusationMade({c.args[0], c.args[1], c.args[2]});
         break;
     case Command::kEndTurn:
         if (!_game.canEndTurn() && _game.phase() != Game::Phase::kMoved && _game.phase() != Game::Phase::kSuggested)
             return;
+        ++_record.played;
         endTurn();
         break;
     case Command::kShow:
@@ -704,7 +719,7 @@ void Play::computerTurn() {
     case ComputerPlayer::Action::kSuggest: {
         const Accusation a = me.chooseSuggestion(_game);
         _game.suggest(a.suspect, a.weapon);
-        suggestionMade();
+        suggestionMade(atStart);
         break;
     }
     case ComputerPlayer::Action::kAccuse:
@@ -1027,7 +1042,17 @@ void Play::placeWalkers(bool walk) {
     }
 }
 
-void Play::suggestionMade() {
+void Play::recordSuggestion(bool atStart) {
+    const std::vector<int> &hand = _game.seat(_game.turn()).hand;
+    const Accusation &a = _game.suggestion();
+    ++_record.suggestions;
+    _record.summoned += atStart;
+    _record.bluffs += std::count_if(hand.begin(), hand.end(), [&](int card) { return a.has(card); }) >= 2;
+    _record.right += a == _game.solution();
+    _record.rooms |= 1u << a.room;
+}
+
+void Play::suggestionMade(bool atStart) {
     const int s = _game.turn();
     const Accusation a = _game.suggestion();
     say(line(s, kSuggests + a.suspect * kWeaponCount * kRoomCount + a.weapon * kRoomCount + a.room));
@@ -1081,8 +1106,11 @@ void Play::suggestionMade() {
                 openShown();
         });
     }
-    then([this, s, a, d] {
+    then([this, s, a, d, atStart] {
         _told.reset();
+        // Only now: an achievement earned as it was made would tell the answer before the others did.
+        if (local(s))
+            recordSuggestion(atStart);
         for (int k = 0; k < kSuspectCount; ++k)
             if (_players[size_t(k)].kind != Player::kNone)
                 _ai[size_t(k)].observe(_game);
@@ -1657,6 +1685,7 @@ bool Play::reactAt(int x, int y, bool hover) {
         if (const Timing *t = timing(item, uint16_t(1500 + 100 * (state - kReactionFirst))))
             if (t->state < std::size(kObjectSound))
                 sound(kObjectSound[t->state]);
+        _record.touched.insert(item.placement);
         return true;
     }
     return false;

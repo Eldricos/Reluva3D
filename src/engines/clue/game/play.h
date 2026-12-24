@@ -16,10 +16,12 @@
 #include "common/system.h"
 #include "engines/clue/game/ai.h"
 #include "engines/clue/game/board.h"
+#include "engines/clue/game/case_record.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/game/mansion.h"
 #include "engines/clue/ui/movie.h"
 #include "engines/clue/game/netplay.h"
+#include "engines/clue/game/progress.h"
 #include "engines/clue/formats/resi.h"
 #include "engines/clue/game/rules.h"
 #include "engines/clue/ui/ui.h"
@@ -135,6 +137,12 @@ public:
     int turn() const { return _game.turn(); }
     /** The game by the rules. */
     const Game &game() const { return _game; }
+    /** The window waiting on a person, or null: for tools that click its buttons. */
+    const DialogView *window() const { return _window == Window::kNone ? nullptr : _dialog.get(); }
+    /** What its achievements are judged by; good while it lives. */
+    Progress progress() const { return {_game, _players, _record, _net != nullptr}; }
+    /** The deal's seed, which tells one game from another. */
+    uint32_t seed() const { return _seed; }
 
 private:
     enum class Panel { kNone, kCards, kNotepad };
@@ -189,7 +197,8 @@ private:
                                             bool aroundOthers) const;
     // The cells the other suspects stand on, or are walking to.
     std::set<std::pair<int, int>> othersCells(int suspect) const;
-    void suggestionMade();
+    void suggestionMade(bool atStart);
+    void recordSuggestion(bool atStart);
     void accusationMade(const Accusation &a);
     void endTurn();
     void showTold(int suspect, bool can);
@@ -262,6 +271,7 @@ private:
     bool _pending = false;
     bool _awaitingShow = false; // a human's card to show, waited for
     uint32_t _seed = 0;
+    CaseRecord _record;
 
     std::deque<std::function<void()>> _steps;
     uint64_t _now = 0;

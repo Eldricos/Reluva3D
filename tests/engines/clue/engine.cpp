@@ -16,6 +16,7 @@
 //
 //   reluva-tests clue.engine [--update]
 
+#include "common/achievements.h"
 #include "common/headless_system.h"
 #include "engines/clue/formats/level.h"
 #include "engines/clue/game/rules.h"
@@ -93,6 +94,7 @@ const std::map<int, std::vector<int>> kDialogs = {
     {19, {0, 1, 2, 5, 6, 7, 11, 12, kOk, kReturn}}, // Colonel Mustard's
     {20, {0, 1, 2, 5, 6, 7, 11, 12, kOk, kReturn}}, // Mrs. White's
     {26, {}},                                       // Loading
+    {30, {33, 2, 10, 18}},                          // an accusation: Accuse, a suspect, a weapon, a room
     {35, {0, 1, 2, 3, 4}},                          // the Esc menu: Save 0, Exit 3, Continue 4
     {36, {0, 1, 2, 3, 4, 5, 6, 7, 8, 9}},           // Save Game: Cancel 0, Save 1, the slots 2-9
     {44, {kOk, kReturn}},                           // exit the game: Yes, No
@@ -330,6 +332,61 @@ std::string listSaves(const std::filesystem::path &dir) {
     return out.empty() ? "(none)" : out;
 }
 
+// The Esc menu's windows, over the game.
+constexpr int kOverX = 205;
+constexpr int kOverY = 11;
+
+// What the player does, one thing after another.
+class Script {
+public:
+    explicit Script(PlayingSystem &sys) : _sys(sys) {}
+
+    void clickAt(int x, int y) {
+        _sys.inputs.push_back({_time, mouse(EventType::kMouseMove, x, y)});
+        _sys.inputs.push_back({_time + 20, mouse(EventType::kMouseDown, x, y)});
+        _sys.inputs.push_back({_time + 40, mouse(EventType::kMouseUp, x, y)});
+        _time += 1500;
+    }
+    void click(int dialog, int id, int dx = 0, int dy = 0) { clickAt(dx + 140, dy + 55 + 36 * buttonRow(dialog, id)); }
+    void press(uint32_t k) {
+        _sys.inputs.push_back({_time, key(k)});
+        _time += 1000;
+    }
+    // From the main menu, to the first turn: Miss Scarlet a person, Colonel Mustard and Mrs. White computer players.
+    void newGame() {
+        click(1, 1);  // New Game
+        click(2, 0);  // here
+        click(17, 5); // Miss Scarlet
+        click(18, 0); // a person
+        click(18, kOk);
+        click(17, 6); // Colonel Mustard
+        click(19, 1); // a computer player
+        click(19, kOk);
+        click(17, 7); // Mrs. White
+        click(20, 1); // a computer player
+        click(20, kOk);
+        click(17, 29); // Start
+        _time += 3000; // loading, the deal
+    }
+    // In the first slot, as "Test".
+    void save() {
+        press(key::kEscape);
+        click(35, 0, kOverX, kOverY); // Save
+        click(36, 2, kOverX, kOverY); // the first slot
+        _sys.inputs.push_back({_time, typed("Test")});
+        _time += 500;
+        click(36, 1, kOverX, kOverY); // Save
+    }
+    void leave(uint64_t after) {
+        _time += after;
+        _sys.inputs.push_back({_time, Event{EventType::kReturnToLauncher}});
+    }
+
+private:
+    PlayingSystem &_sys;
+    uint64_t _time = 2000; // past the intro
+};
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("clue");
@@ -347,46 +404,15 @@ void engineTest(const std::filesystem::path &tmp) {
     // the saved game loaded from the main menu; back to the launcher.
     GameTarget target{"clue", "clue", "clue", "Clue: Murder at Boddy Mansion", install, tmp / "save", {}};
     PlayingSystem sys;
-    uint64_t t = 2000;
-    const auto click = [&](int dialog, int id, int dx = 0, int dy = 0) {
-        const int x = dx + 140;
-        const int y = dy + 55 + 36 * buttonRow(dialog, id);
-        sys.inputs.push_back({t, mouse(EventType::kMouseMove, x, y)});
-        sys.inputs.push_back({t + 20, mouse(EventType::kMouseDown, x, y)});
-        sys.inputs.push_back({t + 40, mouse(EventType::kMouseUp, x, y)});
-        t += 1500;
-    };
-    // the Esc menu's windows, over the game
-    constexpr int kOverX = 205;
-    constexpr int kOverY = 11;
-    click(1, 1);  // New Game
-    click(2, 0);  // here
-    click(17, 5); // Miss Scarlet
-    click(18, 0); // a person
-    click(18, kOk);
-    click(17, 6); // Colonel Mustard
-    click(19, 1); // a computer player
-    click(19, kOk);
-    click(17, 7); // Mrs. White
-    click(20, 1); // a computer player
-    click(20, kOk);
-    click(17, 29); // Start
-    t += 3000;     // loading, the deal
-    sys.inputs.push_back({t, key(key::kEscape)});
-    t += 1000;
-    click(35, 0, kOverX, kOverY); // Save
-    click(36, 2, kOverX, kOverY); // the first slot
-    sys.inputs.push_back({t, typed("Test")});
-    t += 500;
-    click(36, 1, kOverX, kOverY); // Save
-    sys.inputs.push_back({t, key(key::kEscape)});
-    t += 1000;
-    click(35, 3, kOverX, kOverY); // Exit
-    click(44, kOk, kOverX, kOverY);
-    click(1, 3); // Load Game
-    click(3, 0); // the first slot
-    t += 3000;
-    sys.inputs.push_back({t, Event{EventType::kReturnToLauncher}});
+    Script script(sys);
+    script.newGame();
+    script.save();
+    script.press(key::kEscape);
+    script.click(35, 3, kOverX, kOverY); // Exit
+    script.click(44, kOk, kOverX, kOverY);
+    script.click(1, 3); // Load Game
+    script.click(3, 0); // the first slot
+    script.leave(3000);
 
     auto game = engine->create(sys, target);
     const Error err = game->run();
@@ -435,6 +461,49 @@ void engineTest(const std::filesystem::path &tmp) {
               "tests/engines/clue/engine.cpp");
 }
 
+// A case lost shows its answer, so a save of it from before is no fair game's any more.
+void fairPlayTest(const std::filesystem::path &tmp) {
+    const std::filesystem::path install = tmp / "clue";
+    makeInstall(install);
+    const std::filesystem::path journal = tmp / "save" / "saves" / "cases.txt";
+    const auto play = [&](const std::string &resume, achievements::Play how, auto act) {
+        std::vector<std::string> dropped;
+        achievements::UnlockStore store;
+        achievements::Session session(
+            "clue/clue", {{"case.won"}, {}}, how, store,
+            [&](const achievements::Event &event) { dropped.push_back(event.reason); }, [] { return 1; });
+        GameTarget target{"clue", "clue", "clue", "Clue: Murder at Boddy Mansion", install, tmp / "save", {}, resume};
+        target.achievements = &session;
+        PlayingSystem sys;
+        Script script(sys);
+        act(script);
+        script.leave(500);
+        if (Error err = findEngine("clue")->create(sys, target)->run())
+            test::fail(err.message);
+        return dropped;
+    };
+    const auto idle = [](Script & /*script*/) {};
+    const std::vector<std::string> playedOn = {"The game loaded had been played on since it was saved."};
+    using enum achievements::Play;
+    CHECK(play("", kFair, [](Script &script) {
+              script.newGame();
+              script.save();
+          }).empty());
+    CHECK(play("slot1.sav", kFair, idle).empty());
+    CHECK(play("slot1.sav", kFair, [](Script &script) {
+              script.clickAt(620, 440);
+              for (int id : {2, 10, 18, 33})
+                  script.click(30, id, 434, 4);
+          }).empty());
+    CHECK(play("slot1.sav", kFair, idle) == playedOn);
+    // Casually, going back is the player's own business, and nothing is kept of it.
+    CHECK(play("slot1.sav", kCasual, idle).empty());
+    std::filesystem::remove(journal);
+    CHECK(play("slot1.sav", kCasual, idle).empty() && !std::filesystem::exists(journal));
+    // A save that no fair session made.
+    CHECK(play("slot1.sav", kFair, idle) == playedOn);
+}
+
 // Verify Game Files checks what detection does.
 void verifyTest(const std::filesystem::path &tmp) {
     makeInstall(tmp);
@@ -446,5 +515,6 @@ void verifyTest(const std::filesystem::path &tmp) {
 static const reluva::test::Suite kSuite("clue.engine",
                                         {
                                             {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
+                                            {"fair play", fairPlayTest},
                                             {"verify game files", verifyTest},
                                         });

@@ -14,6 +14,7 @@ may differ but haven't been settled are in
 | Saved games | The original's own format | Reluva's own format, eight slots in a `saves` folder beside its preferences | Not compatible with the original's saves, and not meant to be. |
 | Settings in network games | One machine's preferences | Each player's own | Chosen when network play was designed. |
 | CD music | Played from the disc (Miles' "redbook" functions) | Played from the tracks ripped once into the game's folder (`track02.wav` ... `track05.wav` or `.mp3`; `reluva-tool cue-rip` makes them from a BIN/CUE image) | Reluva can't read the tracks from the files on the disc. Without them the game is silent, as the original is without its CD. |
+| Command line | Words that leave out the videos, show the frame rate, or make every roll a six | None | Reluva starts its games itself, and has settings of its own. See [achievements.md](systems/achievements.md#cheats). |
 | Preferences file | `Prefs.ini` beside the game | `preferences.ini` in Reluva's folder for the game, read from the original's `Prefs.ini` the first time | Reluva doesn't write into the game's folder. |
 
 ### The evidence over the code
@@ -64,5 +65,6 @@ way-finder's way, as the original's do
 | A viewer of the game's data: the mansion (scrolled, from above, near walls on or off), the videos, animations, images, sounds and text. In `reluva-viewer`, not in the game. | [README.md](README.md#using-it) |
 | Playing from the CD itself, or a copy of it, as well as from an install: the original has to be installed. Either language of the CD can be played. | [README.md](README.md#identification) |
 | A release that isn't in the detection table (another patch) is still found, as an unknown release. | [README.md](README.md#identification) |
+| Achievements, against computer players. In a fair session, going back to an earlier save of a case ends fair play. | [achievements.md](systems/achievements.md) |
 | The launcher's master volume, over the game's own sliders. | [preferences.md](systems/preferences.md) |
-| `reluva-tool clue` commands: list, extract and check the game's files, a level's placements, games of computer players on the board, the game played headless (`game-run`), and its data viewer run the same way (`viewer-run`). `reluva-tool cue-rip` makes the CD's music tracks from a BIN/CUE image. | [TESTING.md](TESTING.md), [music.md](systems/music.md) |
+| `reluva-tool clue` commands: list, extract and check the game's files, a level's placements, games of computer players on the board, the game played headless (`game-run`), its data viewer run the same way (`viewer-run`), the file fair play checks (`play-files`), and cases played for the achievements they earn (`progress`). `reluva-tool cue-rip` makes the CD's music tracks from a BIN/CUE image. | [TESTING.md](TESTING.md), [music.md](systems/music.md) |

@@ -8,14 +8,18 @@ reluva_add_engine(clue
     SOURCES
         clue.cpp
         game_data.cpp
+        play_files.cpp
         formats/level.cpp
         formats/resi.cpp
         formats/resources.cpp
         game/ai.cpp
         game/board.cpp
+        game/case_journal.cpp
+        game/case_record.cpp
         game/mansion.cpp
         game/netplay.cpp
         game/play.cpp
+        game/progress.cpp
         game/rules.cpp
         ui/frontend.cpp
         ui/frontend_net.cpp
@@ -40,7 +44,8 @@ reluva_add_engine_tools(clue
     SOURCES
         tools/files.cpp
         tools/board.cpp
-        tools/play.cpp)
+        tools/play.cpp
+        tools/progress.cpp)
 
 # Its tests (tests/engines/clue/), in reluva-tests: the unit tests by topic,
 # on files built in the tests, and the engine test, without game files (a
@@ -55,11 +60,12 @@ reluva_add_engine_tests(clue
         ${tests}/unit/board.cpp
         ${tests}/unit/mansion.cpp
         ${tests}/unit/frontend.cpp
+        ${tests}/unit/progress.cpp
         ${tests}/unit/saves.cpp
         ${tests}/unit/network.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.saves unit.network engine)
+        unit.detection unit.formats unit.rules unit.board unit.mansion unit.frontend unit.progress unit.saves unit.network engine)
 
 # Its engine test with the game's own files (tests/engines/clue/gamedata.cmake):
 # RELUVA_CLUE=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -68,4 +74,4 @@ reluva_add_gamedata_test(clue
     GAME clue
     ENV RELUVA_CLUE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files levels boards play viewer)
+    STEPS release play-files progress files levels boards play viewer)

@@ -8,7 +8,9 @@
 #include "engines/clue/ui/frontend.h"
 
 #include "audio/decode.h"
+#include "common/achievements.h"
 #include "common/fs.h"
+#include "common/log.h"
 #include "common/save_replace.h"
 
 #include <algorithm>
@@ -184,7 +186,7 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
         std::string name;
         std::string tag;
         int version = 0;
-        if (!readSaveHeader(in, name) || !(in >> tag >> version) || tag != "play" || version != 1)
+        if (!readSaveHeader(in, name) || !(in >> tag >> version) || tag != "play" || version < 1 || version > 2)
             continue;
         const auto modified = std::filesystem::last_write_time(path, ec);
         if (ec)
@@ -199,6 +201,20 @@ std::vector<SavedGameInfo> localSaves(const std::filesystem::path &saveRoot) {
         return a.modified != b.modified ? a.modified > b.modified : a.id < b.id;
     });
     return saves;
+}
+
+void FrontEnd::setAchievements(achievements::Session &session) {
+    _achievements = &session;
+    if (session.play() == achievements::Play::kFair && !savesFolder().empty())
+        _journal.emplace(savesFolder() / "cases.txt");
+}
+
+void FrontEnd::judge() {
+    if (!_achievements)
+        return;
+    _achievements->tick([this](const std::string &name) {
+        return _play ? progressFact(_play->progress(), name) : std::optional<int64_t>();
+    });
 }
 
 Error FrontEnd::open(const std::string &resume) {
@@ -845,7 +861,15 @@ Error FrontEnd::saveGame(int slot, const std::string &name) {
     const auto bytes = out.str();
     if (!replaceSaveFile(file, std::span(reinterpret_cast<const uint8_t *>(bytes.data()), bytes.size())))
         return Error::fail("couldn't write " + file.string());
+    noteCase();
     return Error::success();
+}
+
+void FrontEnd::noteCase() {
+    if (!_journal || !_play)
+        return;
+    if (Error err = _journal->note(_play->seed(), _play->progress().record.played))
+        log::warning("%s", err.message.c_str());
 }
 
 Error FrontEnd::loadGame(int slot) {
@@ -862,7 +886,16 @@ Error FrontEnd::loadGame(int slot) {
     std::string name;
     if (!readSaveHeader(in, name))
         return Error::fail("not a saved game");
-    return _play->load(in);
+    if (Error err = _play->load(in))
+        return err;
+    if (!_achievements)
+        return Error::success();
+    if (_journal && !_journal->isLatest(_play->seed(), _play->progress().record.played)) {
+        _journal.reset();
+        _achievements->becomeCasual("The game loaded had been played on since it was saved.");
+    }
+    _achievements->interrupt();
+    return Error::success();
 }
 
 void FrontEnd::handleEvent(const Event &ev) {
@@ -1216,6 +1249,8 @@ void FrontEnd::update(uint64_t nowMs) {
         _play->setLook(playLook());
         _play->setInputActive(_at == Screen::kGame);
         _play->update(nowMs);
+        if (_journal && _journal->has(_play->seed()))
+            noteCase();
     }
     // Save as the game stands now (it goes on behind the menu).
     if (_at == Screen::kGameMenu && _gameMenu && _play)

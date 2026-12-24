@@ -4,10 +4,10 @@
 > shared part of fair play are built
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
 > Harbinger, Need for Speed III, Need for Speed II SE, Murder on the Orient
-> Express, And Then There Were None, The Mystery of the Mummy and Star Trek:
-> Generations have first sets, not final, and have been checked for fair
-> play; the testbed has a made-up one. The rules of RetroAchievements quoted
-> here were read in December 2026.
+> Express, And Then There Were None, The Mystery of the Mummy, Star Trek:
+> Generations and Clue have first sets, not final, and have been checked for
+> fair play; the testbed has a made-up one. The rules of RetroAchievements
+> quoted here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
 fair play, and how [RetroAchievements](https://retroachievements.org) (RA
@@ -190,6 +190,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `stvef` | Single player starts with `sv_cheats` at 1, as set in `src/engines/idtech3/eliteforce/sp_game_host.cpp`, so that value alone can't tell whether a cheat was used |
 | `stgenerations` | Two names for a saved game, which Reluva's engine doesn't have ([its page](engines/stgenerations/systems/achievements.md#cheats)). Its own `story` and `combat` settings work from `reluva.ini` in any build, so they are refused |
 | `shmummy` | Keys that skip level 2's slider puzzle and level 4's start, and a hot spot that solves part of level 5's grid ([its page](engines/phoenixvr/games/shmummy/systems/achievements.md#cheats)). They do nothing in a fair session |
+| `clue` | A command-line word that makes every roll a six, which Reluva's engine doesn't have ([its page](engines/clue/systems/achievements.md#cheats)) |
 | The others | Not looked for |
 
 ### Game files
@@ -213,6 +214,7 @@ engine does and counted, not only hashed one by one.
 | `attwn` | English | [achievements.md](engines/awe/games/attwn/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `shmummy` | English | [achievements.md](engines/phoenixvr/games/shmummy/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `stgenerations` | English, 2 CDs | [achievements.md](engines/stgenerations/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `clue` | 2.0, US and UK, and 2.2 | [achievements.md](engines/clue/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -303,13 +305,14 @@ Each is useful without the next, and only the last needs anything of RA.
    ([nfs3](engines/nfs/games/nfs3/systems/achievements.md),
    [ds9harbinger](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
-   its set tested. Begun with `motoe`, `attwn`, `shmummy` and
-   `stgenerations` (rewritten) and `nfs2se` (in the emulator), which have
+   its set tested. Begun with `motoe`, `attwn`, `shmummy`,
+   `stgenerations` and `clue` (rewritten) and `nfs2se` (in the emulator), which have
    first sets
    ([motoe](engines/awe/games/motoe/systems/achievements.md),
    [attwn](engines/awe/games/attwn/systems/achievements.md),
    [shmummy](engines/phoenixvr/games/shmummy/systems/achievements.md),
    [stgenerations](engines/stgenerations/systems/achievements.md),
+   [clue](engines/clue/systems/achievements.md),
    [nfs2se](engines/nfs/games/nfs2se/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.

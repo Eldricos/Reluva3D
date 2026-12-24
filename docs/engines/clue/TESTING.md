@@ -19,6 +19,7 @@ and needing no game files, so they run in CI:
 | `clue.unit.frontend` | A dialog drawn and clicked, typing in its boxes; the original's `Prefs.ini` |
 | `clue.unit.board` | The board a level lays out: squares, doors, passages, moves |
 | `clue.unit.rules` | Dealing, suggestions, disproving, accusations; the notebook; computer players at each level |
+| `clue.unit.progress` | Each fact, and none with several people or a network; what a case won earns; what the player does counted, saved and read back, from an older save too; how far saved cases were played; the file fair play checks, and the refusal; the UK set the same as the US one but for its names |
 | `clue.unit.saves` | A game saved and read back |
 | `clue.unit.network` | Two machines over the in-memory network: finding a game, joining, the lobby, chat, the start, every action in one order (walks about a room among them), a network losing about a third of its packets, a player gone |
 
@@ -40,6 +41,9 @@ caught. CI runs it on Linux and Windows with the rest.
   Start; the deal; the game, saved in the first slot as "Test" from the Esc
   menu, and left; the saved game loaded from the main menu; back to the
   launcher.
+- **Fair play:** a game saved in a fair session and loaded stays fair; once
+  the case has been lost by a wrong accusation, loading that save drops the
+  session to casual, as does a save no fair session made.
 - **The viewer:** the same install in the data viewer, as `reluva-viewer`
   runs it: the mansion scrolled, its whole house and back; **Tab** to the
   videos, the animations, the images and the text (the install has no
@@ -68,6 +72,8 @@ the steps show as skipped.
 | Step | What it runs |
 |---|---|
 | `clue.gamedata.release` | What the game is (`detect`): an install's one language, the CD's two |
+| `clue.gamedata.play-files` | The file fair play checks, and the release it is (`clue play-files`; on the CD, for both games) |
+| `clue.gamedata.progress` | Six cases played by someone who knows the answer, and the achievements each earns (`clue progress`; on the CD, for both games) |
 | `clue.gamedata.files` | Every image, animation, object and dialog read, the mansion built from `clue.lvl`, every picture the dialogs name found (`clue check`) |
 | `clue.gamedata.levels` | `clue.lvl`'s placements, each one (`clue level -v`) |
 | `clue.gamedata.boards` | The board it lays out, and 200 games of computer players on it, the same games every time (`clue board`) |
@@ -240,6 +246,7 @@ worked through yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| 2026-12-24 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After achievements were added: the unit tests, `clue.engine`, and the game-files test. The game draws every screen as before; its saved game holds more, so `play` was recorded again, and `play-files` and `progress` for the first time. On these copies, `viewer` (all three) and `files` (the CD) differ from the records, before the change too, so those are as they were; the copies may hold other files than the ones recorded, which hasn't been looked into. Fair play tried in Reluva itself ([achievements.md](systems/achievements.md#sources-and-checks)) |
 | 2026-11-14 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After the source layout, formatting and renames, and the data viewer's move to `reluva-viewer`: the unit tests, `clue.engine`'s game and the game-files test as recorded (the game draws every screen as before); the viewer, driven through all its pages on the 2.2 install, the same pixel for pixel as the viewer before the move (behind F9 in the game, at commit `63860aa6`); the viewer's new records made; the style checks clean; the 47 harnesses built, `doorwalk` and `roomwalk` as before |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | After walks into rooms took the way-finder: the unit tests, `clue.engine` and the game-files test, all as recorded; `harness/doorwalk` on the 2.2 install, all 17 doors' ways and the 4 passages' good |
 | 2026-11-12 | US 2.2 (install, patched); US 2.0 (install); the 2.0 CD, US and UK | Linux (x86-64, GCC) | The unit tests, `clue.engine`, and every step of the game-files test: all as recorded |
