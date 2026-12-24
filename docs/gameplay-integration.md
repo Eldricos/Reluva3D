@@ -2070,7 +2070,7 @@ release)") are left out, as the Version and Language columns show them.
 ## Discs Needed: games not added without their CDs
 
 A game whose install can't be played without its CDs isn't added to the
-library as it is. Six games are:
+library as it is. Seven games are:
 
 - **Star Trek: Generations** reads its story, space combat, music and
   movies from its two CDs as it runs. It asks its resource search, the
@@ -2103,6 +2103,10 @@ library as it is. Six games are:
   Asked for while a copy of either CD isn't found where the engine finds
   them (`sith::findFolders`): the entry's `cd1path`/`cd2path`, in the
   folder (an import's `cd1/` and `cd2/`) or beside it.
+- **X-Wing Alliance** reads its speech and movies from CD 1 for the
+  prologue and CD 2 for the battles, and the installer copies neither
+  ([README.md](engines/xwing/games/xwa/README.md#using-it)). It looks for
+  copies of them as Jedi Knight does (`xwing::findCds`).
 
 The rule is each engine's (`MetaEngine::missingParts`). Then:
 

@@ -1,0 +1,7 @@
+# The record of xwing.engine (tests/engines/xwing/engine.cpp).
+# Written by `reluva-tests xwing.engine --update`; review its diff before committing.
+import.plans: 1
+import.files: 17
+detect.games: 1
+detect.xwa: Star Wars: X-Wing Alliance (unknown release)
+discs.missing: 

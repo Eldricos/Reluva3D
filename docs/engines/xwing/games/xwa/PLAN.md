@@ -82,14 +82,13 @@ What it needed, all of it shared code of use to other games:
 
 ## Phases
 
-1. **Skeleton, detection and import** (next): the engine from the
+1. **Skeleton, detection and import** (done): the engine from the
    template, the release recognised, the two CDs told apart, *Import
-   Game...* from the CDs or their images, and *Discs Needed*. The
-   template refuses a docs folder that exists, so these pages are set
-   aside while it runs.
-   *Done when* an install made from the two images is the same as the
-   retail one, and is recognised.
-2. **The emulator's gaps:** the calls above, the vertical blank and
+   Game...* from the CDs or their images, and *Discs Needed*
+   ([README.md](README.md#using-it)). An install made from the two images
+   is recognised, and every file the game has in the retail one is the
+   same.
+2. **The emulator's gaps** (next): the calls above, the vertical blank and
    `_hread`, each its own commit with a unit test, and Jedi Knight's and
    the other hosted games' tests still passing.
    *Done when* a `host` command in `reluva-tool` repeats the trial from

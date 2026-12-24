@@ -283,6 +283,7 @@ void testMetadata(const fs::path &) {
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
+                                                            {"xwing", "xwa"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto record = metadata::lookup(engine, game);
         const auto page = record.find("known_issues");
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"xwing", "xwa", "Star Wars: X-Wing Alliance"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,7 @@ void testNativeControlsGroups(const fs::path &) {
         // Viewer-only or a diagnostic: nothing to say of the game's own.
         {"newworlds", "newworlds", Group::kUnreviewed},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        {"xwing", "xwa", Group::kUnreviewed}, // not played yet
         {"testbed", "testbed", Group::kUnreviewed},
     };
     for (const auto &known : everyGame())
@@ -477,6 +480,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
+                                                            {"xwing", "xwa"},
                                                             {"yahtzee", "yahtzee"}}) {
         const auto *meta = builtEngine(engine);
         if (!meta)
@@ -542,7 +546,7 @@ void testVerifyEmpty(const fs::path &tmp) {
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
     const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+                                           "nfs", "phoenixvr", "sith",    "unreal", "xwing"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

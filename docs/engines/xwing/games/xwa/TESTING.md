@@ -2,13 +2,15 @@
 
 ## Automated checks
 
-None yet. Planned, with the phases of [PLAN.md](PLAN.md#phases):
-
-| Test | What it will check |
+| Test | What it checks |
 |---|---|
-| Unit tests | The release and the CDs recognised, an import from images built in the test, each format's reader, each stand-in added to the emulator |
-| The basic engine test | An install built in the test |
-| The game-files test | The release, every file of every kind read, every movie decoded, and the retail program run to the front end, a mission and a skirmish, by checksum |
+| `xwing.unit.detection` | An install recognised and verified; the CDs told apart, and found in an install, beside it and by its settings |
+| `xwing.unit.import` | Imported from copies of the CDs, from their images, from a folder of both images, and from an install; what's made compared file by file |
+| `xwing.engine` | Made-up CDs' images imported, recognised and complete |
+| `common.unit.drives`, `common.unit.windows` | The calls added to the emulator for the game: `_hread`, `GlobalReAlloc`, `ShowWindowAsync`, `CreateDCA`, `SetTextCharacterExtra`, a timed vertical blank |
+
+There's no game-files test yet
+([PLAN.md](PLAN.md#phases)).
 
 ## A playthrough by hand
 
@@ -19,3 +21,4 @@ None yet: the checklist comes with the game.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | December 2026 | English 1.0 | Linux, no sound or window | The trial outside the repository ([PLAN.md](PLAN.md#the-gate)) |
+| December 2026 | English 1.0 | Linux | Imported from both CDs' images: every file the game has in a retail install made, byte for byte (the installer's and the launcher's own left out), and every file of the CDs' `WAVE/` and `MOVIES/` |

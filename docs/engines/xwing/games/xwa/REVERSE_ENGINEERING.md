@@ -37,7 +37,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 ## The tools
 
-None in the repository yet.
+`reluva-tool xwing files` lists a folder's files.
+`reluva-tool sith disasm` disassembles any program from an address on.
 
 ## Working files not included
 

@@ -1,14 +1,14 @@
 # Star Wars: X-Wing Alliance
 
-Game id `xwa`, on the [X-Wing engine](../../README.md). Nothing is built
-yet; the plan is in [PLAN.md](PLAN.md).
+Game id `xwa`, on the [X-Wing engine](../../README.md); its code
+is in `src/engines/xwing/`.
 
 ## Releases
 
 | Release | Recognised by | State |
 |---|---|---|
-| English retail, version 1.0, two CDs (Windows); `XWINGALLIANCE.EXE` linked 4 March 1999 | Not yet | The copy studied |
-| Other releases, and any patched version | Not yet | Not seen |
+| English retail, version 1.0, two CDs (Windows); `XWINGALLIANCE.EXE` linked 4 March 1999 | `XWINGALLIANCE.EXE` and `TGSMUSH.DLL` (`detectionTable`, `src/engines/xwing/detection.cpp`) | Recognised, and imported from its CDs or their images; not played yet |
+| Other releases, and any patched version | The same two files present (`fallbackTable`): "unknown release" | Not seen |
 
 Signatures, for detection (MD5 of the first 5000 bytes, size):
 
@@ -29,6 +29,7 @@ An install, and images of both CDs (`XWA__DISK_1`, 611,942,400 bytes;
 | `FLIGHTMODELS/`, `MISSIONS/`, `RESDATA/`, on both CDs | `FLIGHTMODELS/` (332 files), `MISSIONS/` (55), `RESDATA/` (38) | The same bytes |
 | `WAVE/` | Not there | Speech and front end sounds, read from the CD. CD 1 has the prologue's, CD 2 battles 1 to 7's |
 | `MOVIES/` | Not there | Read from the CD: the opening on both, the prologue's on CD 1, the battles' on CD 2. The install's own `MOVIES/` holds seven others, from `ALLIANCE/` |
+| `INSTALL/` | The readme, the troubleshooting guide, the licence | And the installer's own files |
 | `DISK1.ID`, `DISK2.ID` | `DISK1.ID` | Tell the CDs apart |
 
 No file that's on both CDs differs between them, so an install can be
@@ -60,13 +61,23 @@ page in `formats/` once it's read.
 
 ## Where it stands
 
-Planned. A trial outside the repository ran the retail program in
-Reluva's x86 emulator through its movies, its front end, a campaign
-mission's start and a skirmish ([PLAN.md](PLAN.md#the-gate)).
+It's recognised, imported from its CDs and its files verified; starting
+it says it can't be played yet. A trial
+outside the repository ran the retail program in Reluva's x86 emulator
+as far as flying a mission
+([PLAN.md](PLAN.md#the-gate)).
 
 ## Using it
 
-Nothing to use yet.
+- **From the CDs:** *Import Game...* on CD 1, a copy of it or its image
+  (`.iso`, or a cue sheet); then *Add Other Disc...* for CD 2. A folder
+  holding both images gives both at once. It takes about 1.1 GB: the
+  installer's files, and each CD's `WAVE/` and `MOVIES/` in `cd1/` and
+  `cd2/`.
+- **From an install:** it doesn't have the CDs' speech and movies, so
+  *Add Game...* asks for them (*Discs Needed*) unless copies of the CDs
+  are in its folder or beside it, or the settings `cd1path` and `cd2path`
+  name them.
 
 ## This folder
 
