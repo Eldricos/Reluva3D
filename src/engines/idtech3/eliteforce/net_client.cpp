@@ -30,6 +30,8 @@ constexpr uint64_t kWaitingMs = 1000;   // a packet a second while waiting for t
 constexpr uint64_t kTimeoutMs = 200000; // cl_timeout
 constexpr int kMaxPackets = 43;         // Elite Force's cl_maxpackets
 constexpr size_t kMaxPacketCommands = 32;
+constexpr int32_t kMaxConfigstrings = 1024;
+constexpr size_t kMaxBigString = 1 << 16; // of one in pieces: many times the most a game state holds
 
 } // namespace
 
@@ -204,13 +206,14 @@ void NetClient::parseMessage(wire::MessageReader &r, uint64_t now) {
     }
 }
 
+void NetClient::setConfigstring(int32_t index, std::string text) {
+    if (index >= 0 && index < kMaxConfigstrings)
+        _configstrings[index] = std::move(text);
+}
+
 void NetClient::serverCommand(int32_t sequence, const std::string &text) {
-    if (sequence <= _serverCommandSequence)
+    if (!_serverCommands.add(sequence, text))
         return;
-    _serverCommandSequence = sequence;
-    if (_serverCommands.size() < size_t(sequence))
-        _serverCommands.resize(size_t(sequence));
-    _serverCommands[size_t(sequence - 1)] = text;
     // Configstrings that changed, kept here too (the level's id in the
     // system info goes back with every packet), as the original's client
     // keeps its game state.
@@ -221,11 +224,11 @@ void NetClient::serverCommand(int32_t sequence, const std::string &text) {
         if (words[0] == "bcs0")
             _bigConfigstring = value;
         else if (words[0] == "bcs1")
-            _bigConfigstring += value;
+            _bigConfigstring.append(value, 0, kMaxBigString - std::min(kMaxBigString, _bigConfigstring.size()));
         else if (words[0] == "bcs2")
-            _configstrings[index] = _bigConfigstring + value;
+            setConfigstring(index, _bigConfigstring + value);
         else
-            _configstrings[index] = value;
+            setConfigstring(index, value);
     }
     if (text.rfind("disconnect", 0) == 0) {
         // Protocol 24's reason is the rest of the line, unquoted.
@@ -236,15 +239,14 @@ void NetClient::serverCommand(int32_t sequence, const std::string &text) {
 
 void NetClient::parseGamestate(wire::MessageReader &r) {
     _gamestateSequence = r.longValue();
-    _serverCommandSequence = _gamestateSequence;
-    _serverCommands.assign(size_t(std::max(0, _gamestateSequence)), std::string());
+    _serverCommands = ServerCommands(_gamestateSequence);
     _configstrings.clear();
     _baselines.clear();
     while (!r.atEnd()) {
         const int32_t op = r.byte();
         if (op == kSvcConfigstring) {
             const int32_t index = r.shortValue();
-            _configstrings[index] = r.bigString();
+            setConfigstring(index, r.bigString());
         } else if (op == kSvcBaseline) {
             const auto number = int32_t(r.bits(kEntityNumberBits));
             std::vector<uint8_t> state;
@@ -325,7 +327,7 @@ void NetClient::parseSnapshot(wire::MessageReader &r, uint64_t now) {
     out.playerState = snap.playerState;
     for (const auto &[number, state] : snap.entities)
         out.entities.push_back(state);
-    out.serverCommandSequence = _serverCommandSequence;
+    out.serverCommandSequence = _serverCommands.last();
     out.messageNum = snap.message;
     out.areaMask = snap.areaMask;
     out.snapFlags = flags;
@@ -371,6 +373,13 @@ void NetClient::parseDownload(wire::MessageReader &r, uint64_t now) {
         data = r.data(size_t(length));
     if (_downloadName.empty() || block != (_downloadBlock & 0xffff))
         return; // not asked for, or out of order: sent again
+    if (data.size() > size_t(_downloadSize) - std::min(size_t(_downloadSize), _downloadData.size())) {
+        _state = State::kDisconnected;
+        _message = "Couldn't download " + _downloadName + ": it's larger than the server said";
+        _downloadName.clear();
+        _downloadData.clear();
+        return;
+    }
     _downloadData.insert(_downloadData.end(), data.begin(), data.end());
     addClientCommand("nextdl " + std::to_string(_downloadBlock));
     ++_downloadBlock;
@@ -457,7 +466,7 @@ void NetClient::sendPacket(uint64_t now) {
     const auto it = _configstrings.find(1);
     w.longValue(it != _configstrings.end() ? std::atoi(infoValue(it->second, "sv_serverid").c_str()) : 0);
     w.longValue(_chan.incomingSequence());
-    w.longValue(_serverCommandSequence);
+    w.longValue(_serverCommands.last());
     for (int32_t i = _reliableAcknowledge + 1; i <= _reliableSequence; ++i) {
         w.byte(kClcClientCommand);
         w.longValue(i);

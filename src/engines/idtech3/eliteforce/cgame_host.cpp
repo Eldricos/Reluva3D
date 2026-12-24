@@ -625,13 +625,14 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
         _weaponSelect = a[0];
         return 0;             // (weapon, sensitivity scale): what the next commands carry
     case kGetServerCommand: { // (sequence) -> whether it's there; it becomes Argc/Argv
-        if (a[0] < 1 || size_t(a[0]) > _serverCommands.size())
+        const std::string *command = _serverCommands.find(a[0]);
+        if (!command)
             return 0;
         // As the original's client, the engine acts on some first: a
         // configstring that changed (cs index "text", or in pieces, bcs0,
         // bcs1... bcs2, which the client game doesn't see until the last,
         // as one cs) is set before the client game hears of it.
-        std::string text = _serverCommands[size_t(a[0] - 1)];
+        std::string text = *command;
         _args = tokenize(text);
         const std::string verb = _args.empty() ? std::string() : _args[0];
         if ((verb == "bcs0" || verb == "bcs1" || verb == "bcs2") && _args.size() >= 3) {

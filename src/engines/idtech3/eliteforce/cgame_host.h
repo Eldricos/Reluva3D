@@ -9,6 +9,7 @@
 #include "engines/idtech3/collision.h"
 #include "engines/idtech3/cvars.h"
 #include "engines/idtech3/eliteforce/game_host.h"
+#include "engines/idtech3/eliteforce/server_commands.h"
 #include "engines/idtech3/client/scene.h"
 #include "engines/idtech3/formats/marks.h"
 #include "engines/idtech3/formats/md3.h"
@@ -74,7 +75,10 @@ public:
      * The commands the server has sent this player, in order (what
      * GetServerCommand hands over, by sequence number from 1).
      */
-    void setServerCommands(std::vector<std::string> commands) { _serverCommands = std::move(commands); }
+    void setServerCommands(const ServerCommands &commands) {
+        if (commands.last() != _serverCommands.last())
+            _serverCommands = commands;
+    }
     /** A picture it drew. */
     using Picture = idtech3::Picture;
     /** Its 2D drawing since clearPictures() (the loading screen, the HUD). */
@@ -197,7 +201,7 @@ private:
     int32_t _snapshotNumber = 0;
     int32_t _snapshotTime = 0;
     std::map<int32_t, GameHost::Snapshot> _snapshots; // by number
-    std::vector<std::string> _serverCommands;
+    ServerCommands _serverCommands;
     std::string _bigConfigstring;   // a long configstring coming in pieces (bcs0, bcs1, bcs2)
     std::vector<std::string> _args; // the command being handled, split as Quake III's Cmd_TokenizeString does
     std::vector<Picture> _pictures;

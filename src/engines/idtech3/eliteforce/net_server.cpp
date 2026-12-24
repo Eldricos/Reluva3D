@@ -40,6 +40,7 @@ constexpr int32_t kPersistantOffset = 268;    // playerState persistant[], 1.2's
 constexpr size_t kConfigstringPiece = 1000;   // longer configstrings go in pieces (bcs0, bcs1, bcs2)
 constexpr uint64_t kZombieMs = 2000;
 constexpr uint64_t kChallengeMs = 60000;
+constexpr size_t kMostChallenges = 1024; // so asking from many addresses doesn't use up the memory
 
 } // namespace
 
@@ -362,10 +363,7 @@ void NetServer::outOfBand(const reluva::net::Address &from, const std::string &t
                 continue;
             const auto it = _game.configstrings().find(kPlayersConfigstring + n);
             const std::string name = it != _game.configstrings().end() ? infoValue(it->second, "n") : "";
-            const GameHost::Snapshot s = _game.snapshot(n);
-            int32_t score = 0;
-            if (s.playerState.size() >= size_t(kPersistantOffset + 4))
-                std::memcpy(&score, s.playerState.data() + kPersistantOffset, 4);
+            const int32_t score = _game.clientInt(n, kPersistantOffset);
             int ping = 0;
             for (const Client &c : _clients)
                 if (c.state >= State::kConnected && c.number == n)
@@ -374,6 +372,12 @@ void NetServer::outOfBand(const reluva::net::Address &from, const std::string &t
         }
         sendText(from, reply);
     } else if (verb == "getchallenge") {
+        if (_challenges.size() >= kMostChallenges && !_challenges.count(from)) {
+            std::erase_if(_challenges, [&](const auto &c) { return now - c.second.time > kChallengeMs; });
+            if (_challenges.size() >= kMostChallenges)
+                _challenges.erase(std::min_element(_challenges.begin(), _challenges.end(),
+                                                   [](auto &a, auto &b) { return a.second.time < b.second.time; }));
+        }
         Challenge &ch = _challenges[from];
         if (!ch.value || now - ch.time > kChallengeMs)
             ch = {int32_t(nextRandom() & 0x7fffffff) | 1, now};
@@ -479,10 +483,12 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
     c.lastReceived = now;
     wire::MessageReader r(std::move(message));
     const int32_t serverId = r.longValue();
-    c.messageAcknowledge = r.longValue();
+    const int32_t messageAcknowledge = r.longValue();
     const int32_t reliableAcknowledge = r.longValue();
-    if (r.overflowed())
+    // (One it hasn't been sent would have the game state sent for each packet.)
+    if (r.overflowed() || messageAcknowledge > c.chan.outgoingSequence())
         return Error::success();
+    c.messageAcknowledge = messageAcknowledge;
     if (reliableAcknowledge <= c.reliableSequence && reliableAcknowledge >= c.reliableSequence - kMaxReliable)
         c.reliableAcknowledge = std::max(c.reliableAcknowledge, reliableAcknowledge);
     const Frame &acked = c.frames[size_t(c.messageAcknowledge & (kPacketBackup - 1))];
@@ -695,6 +701,7 @@ void NetServer::sendGamestate(Client &c, uint64_t now) {
     c.gamestateMessage = c.chan.outgoingSequence() + 1;
     c.gamestateMs = now;
     c.deltaMessage = -1;
+    c.queued.clear(); // the rest of what came before, which this replaces
     wire::MessageWriter w;
     writeReliable(c, w);
     w.byte(kSvcGamestate);
