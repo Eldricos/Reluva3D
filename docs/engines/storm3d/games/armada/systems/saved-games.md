@@ -1091,7 +1091,19 @@ fields, and there was no saved game of the program's to check one on.
   776: on the computer's attacks on (5700, 5000) and (5800, 5000), they
   fight turrets and yard from 647 on their way, where the program's two,
   `bspecial30` and `bspecial31`, stand 640 to 660 from the yard from
-  699 to 965 *(confirmed)*. The other
+  699 to 965 *(confirmed)*. They don't stand off: the program's
+  `bspecial30` went on to the (5800, 5000) attack and was left with no
+  crew and no hull by the player's starbase `moonbase` (5736, 5127) by
+  675, and its turret `fturret27` (5732, 4933), last hit at 605, its
+  hull at 0.91 at 655, fell after the two came at 655. Reluva's turret
+  there, 24, fell at 637.8 to a Borg cruiser, 181, there from 617; at
+  the plan at 638.35 the attack's priority fell from 12000 to 8500, and
+  all three squads on it, the specials' with them, still 900 out, went
+  for (5000, 4600) and (1400, 4600), so the specials took the yard on
+  their way. That cruiser is one more than the program's: on its way to
+  (4200, 1800) it stopped at (4472, 1446) at 478.9, from 72 to 6.5 in a
+  second with a leg of its way left, stood there to 569.8, and was then
+  sent at (5994, 4951) *(confirmed)*; what stopped it is open. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
