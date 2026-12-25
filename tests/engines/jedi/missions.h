@@ -84,7 +84,7 @@ struct Played {
         run(1);
     }
     /** Puts the player on a room's floor, looking some way. */
-    void put(double x, double z, int yaw = 0) {
+    void put(double x, double z, int yaw = 0) const {
         const auto toFixed = [](double value) { return jedi::Fixed(value * jedi::kOne); };
         const int sector = z < 16 ? 0 : 1;
         CHECK(mission->putPlayer({toFixed(x), room(sector).floorHeight, toFixed(z)}, yaw));
