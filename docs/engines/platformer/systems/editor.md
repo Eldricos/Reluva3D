@@ -415,7 +415,8 @@ game's own code: the title screen behind, the Story or The End window
 and the page's picture ([game-ini.md](../formats/game-ini.md#story-and-ending)).
 The page shown is the one the cursor is in, or one chosen with the
 panel's Preview row; an empty story says that the main menu has none,
-an empty ending shows the words the game says without one. The readme
+an empty ending, or one of blank lines alone, shows the words the game
+says without one. The readme
 isn't drawn: the game doesn't show it, and the launcher lists it with
 the game's documents as it's written.
 
@@ -506,7 +507,9 @@ there; the foot of the screen says it's recording. F9 again, Esc, or the
 exit reached saves it as `demos/<level>.txt` ([demo.md](../formats/demo.md)),
 over one of that name, and says so; one of ten minutes is saved then by
 itself. A message read pauses the recording as it pauses the trial. A map
-isn't recorded: a demo is of a level.
+isn't recorded: a demo is of a level. Nor is a level, game.ini or tile
+settings with changes not saved: the title screen plays the demo on the
+files as saved, so the foot says to save first.
 
 ## In Reluva
 

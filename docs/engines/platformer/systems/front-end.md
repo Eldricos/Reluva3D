@@ -48,8 +48,10 @@ level is made afresh and moved on by the same controls each tick
 #### The story and the ending
 
 The main menu's Story and the ending show the game's `story.txt` and
-`ending.txt`. A plain file is one page, as it always was: a window of 12
-lines, read on with Up and Down. With `[page]` and `[picture]` lines
+`ending.txt`; without an ending, or with one of blank lines alone, the
+game says "Well done: you have finished" and the game's title. A plain
+file is one page, as it always was: a window of 12 lines, read on with
+Up and Down. With `[page]` and `[picture]` lines
 ([game-ini.md](../formats/game-ini.md#story-and-ending)), it's in pages,
 each with its picture where its line says:
 
@@ -63,8 +65,9 @@ A picture larger than its place shows its middle. Enter or Right turns
 the page, Left turns back, and Up and Down read on in a page longer than
 its window; Enter on the last page, or Esc on any, leaves it, as for a
 plain file. The window's last line says which page it is ("(page 2 of
-3)", "(2 of 3)" in a narrow one). A picture the game can't show is left
-out, its page's text shown as on a page without one; Check names it
+3)", "(2 of 3)" in a narrow one); a page of a picture alone has no
+window. A picture the game can't show is left out, its page shown as one
+without it, the window saying which page it is even with no text; Check names it
 ([objects.md](objects.md#checking-a-game)).
 
 ### The main menu

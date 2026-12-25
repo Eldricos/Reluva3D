@@ -19,8 +19,13 @@ bool following(char c) {
 } // namespace
 
 TextEdit::TextEdit(std::string text, bool lines, size_t most) : _text(std::move(text)), _lines(lines), _most(most) {
-    if (_text.size() > _most)
-        _text.resize(_most);
+    if (_text.size() > _most) {
+        // Cut before a character of several that doesn't all fit, not inside it.
+        size_t cut = _most;
+        while (cut > 0 && following(_text[cut]))
+            --cut;
+        _text.resize(cut);
+    }
     _cursor = _text.size();
 }
 

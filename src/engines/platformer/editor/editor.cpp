@@ -653,9 +653,12 @@ void Editor::wheel(const Event &ev) {
         return;
     if (_panel == Panel::kTexts) {
         // The cursor, and with it the lines shown, three lines a step.
-        TextEdit &t = shownText().edit;
+        TextFile &f = shownText();
         for (int i = 0; i < 3 * std::abs(ev.wheelY); ++i)
-            ev.wheelY > 0 ? t.up(kTextsColumns) : t.down(kTextsColumns);
+            ev.wheelY > 0 ? f.edit.up(kTextsColumns) : f.edit.down(kTextsColumns);
+        // Typed after it is another step to undo, as after the cursor's moved by a key.
+        f.run = 0;
+        textCursorMoved();
         return;
     }
     if (ctrl)
@@ -2683,6 +2686,11 @@ void Editor::recordDemo() {
     }
     if (_level.kind == LevelKind::kMap) {
         _testNotice = "A demo is of a level, not a map";
+        return;
+    }
+    // The title screen plays it on the files as saved: recorded on changes not saved, it would play otherwise there.
+    if (_dirty || _projectDirty || _tilesDirty) {
+        _testNotice = "Save the level first: a demo plays it as it's saved";
         return;
     }
     // From the trial's start again, with nothing held: a demo plays from a level just begun.

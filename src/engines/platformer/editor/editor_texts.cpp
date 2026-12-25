@@ -54,9 +54,7 @@ bool markupLine(const std::string &line) {
 
 // The text the game shows for a story or an ending as it's typed: the ending's own words when it has none.
 std::string screenText(Editor::GameText which, const std::string &text, const std::string &title) {
-    if (which == Editor::GameText::kEnding && text.empty())
-        return "Well done: you have finished " + title + "!";
-    return text;
+    return which == Editor::GameText::kEnding ? endingText(text, title) : text;
 }
 
 } // namespace
@@ -418,7 +416,7 @@ void Editor::drawTexts() {
         if (int(lines.size()) > layout.rows)
             label += text::format(", %d of its %d lines at a time", layout.rows, int(lines.size()));
     }
-    if (ending && t.text().empty())
+    if (ending && text::trim(t.text()).empty())
         label += " (the game's own words: ending.txt is empty)";
     const int px = (kMapW - _preview.w) / 2;
     const int py = kMapTop + kMapH - _preview.h - 2;

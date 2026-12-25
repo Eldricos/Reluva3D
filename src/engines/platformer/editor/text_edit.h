@@ -23,7 +23,7 @@ constexpr size_t kMaxTyped = 4096;
 class TextEdit {
 public:
     TextEdit() = default;
-    /** The text, with the cursor at its end; `most` bytes of it at most, cut there if it's longer. */
+    /** The text, with the cursor at its end; cut to `most` bytes, between characters, if it's longer. */
     explicit TextEdit(std::string text, bool lines = false, size_t most = kMaxTyped);
 
     const std::string &text() const { return _text; }

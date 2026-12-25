@@ -222,8 +222,8 @@ shows it ([editor.md](editor.md#the-games-texts)):
 
 - `story.txt` puts Story in the main menu.
 - `ending.txt` is The End, shown once the game is won, before the high
-  scores; without it, the game says "Well done: you have finished My First
-  Game!".
+  scores; without it, or with nothing but blank lines in it, the game
+  says "Well done: you have finished My First Game!".
 
 Each line of them is a paragraph, wrapped to 46 columns, 12 lines to a
 page; up and down read on, and an empty line is a gap. The launcher has

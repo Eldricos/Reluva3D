@@ -220,6 +220,10 @@ PageLayout storyPageLayout(int screenW, int screenH, const Art &art, const std::
     return l;
 }
 
+std::string endingText(const std::string &text, const std::string &title) {
+    return text::trim(text).empty() ? "Well done: you have finished " + title + "!" : text;
+}
+
 bool plainStory(const std::vector<StoryPage> &pages) {
     return pages.size() <= 1 && (pages.empty() || pages[0].picture.empty());
 }
@@ -254,7 +258,8 @@ void drawTextScreen(Surface &s, const Art &art, const std::string &title, const 
     const PageLayout l = storyPageLayout(s.w, s.h, art, title, pages.empty() ? nullptr : &pages[size_t(page)]);
     if (l.picture)
         canvas::picture(s, *l.picture, l.fromX, l.fromY, l.w, l.h, l.x, l.y);
-    if (lines.empty() && count > 0)
+    // A page of a picture alone is the picture; one whose picture can't be shown still says which page it is.
+    if (lines.empty() && l.picture)
         return;
     std::vector<std::string> shown;
     for (int i = top; i < std::min(int(lines.size()), top + l.rows); ++i)
@@ -1187,12 +1192,11 @@ void Game::levelDone() {
     const bool allGoals = _project.goalCount > 0 && _progress.goals >= _project.goalCount;
     if (final || allGoals) {
         _won = true;
-        const std::string ending = readGameText("ending.txt");
         _pending = Pending::kAfterText;
         startFade();
         _world.reset();
         _sounds.music(_project.titleMusic);
-        showStory("The End", ending.empty() ? "Well done: you have finished " + _project.title + "!" : ending);
+        showStory("The End", endingText(readGameText("ending.txt"), _project.title));
         return;
     }
     // The exit's own way on first; else a game with a map goes back to it, one without on to the level's next; with

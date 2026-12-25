@@ -421,6 +421,8 @@ void testTextEdit(const std::filesystem::path &) {
     utf.end();
     utf.backspace();
     CHECK(utf.text() == "ab");
+    TextEdit cutWhole("a\xc3\xa9", false, 2);
+    CHECK(cutWhole.text() == "a");
     TextEdit at("\xc3\xa9\xc3\xa9\n", true);
     at.moveTo(10, 0, 1);
     CHECK(at.cursor() == 0);
@@ -767,6 +769,43 @@ void testTextsPanel(const std::filesystem::path &tmp) {
     CHECK(std::filesystem::file_size(game / "story.txt") == Editor::kMaxGameText + 1);
 }
 
+// The wheel moves the cursor as the keys do: what's typed after it is a step of its own to undo.
+void testTextsWheel(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Texts", false));
+    Editing e(tmp, true);
+    Editor &ed = e.ed();
+    CHECK(ed.editText(Editor::GameText::kStory));
+    const std::string story = ed.gameText(Editor::GameText::kStory).text();
+    CHECK(std::count(story.begin(), story.end(), '\n') >= 3);
+    e.sys.key(key::kEnd, keymod::kCtrl);
+    e.sys.type("AB");
+    CHECK(ed.step());
+    e.sys.wheel(100, 100, 1);
+    e.sys.type("CD");
+    CHECK(ed.step());
+    const std::string typed = ed.gameText(Editor::GameText::kStory).text();
+    CHECK(typed.size() == story.size() + 4 && typed.find("CD") < story.size());
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(ed.gameText(Editor::GameText::kStory).text() == story + "AB");
+}
+
+// A page whose picture the game can't show is drawn as a page without one: its window, saying which page it is,
+// even with no text of its own.
+void testMissingPicture(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Pages", false));
+    Art art;
+    CHECK(art.load(tmp / "game").empty());
+    const std::vector<StoryPage> pages = {{"gone.png", PicturePlace::kAbove, ""}, {"", PicturePlace::kAbove, "Then."}};
+    Surface shown;
+    shown.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    drawTextScreen(shown, art, "Story", pages, 0, {}, 0);
+    Surface window;
+    window.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    drawTextWindow(window, "Story", {"(page 1 of 2)"}, kTextColumns, 0, 0, kScreenW, kScreenH);
+    CHECK(shown.pixels == window.pixels);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -786,5 +825,7 @@ static const reluva::test::Suite
                {"media check", [](const std::filesystem::path &tmp) { testMediaCheck(tmp); }},
                {"art panel", [](const std::filesystem::path &tmp) { testArtPanel(tmp); }},
                {"texts panel", [](const std::filesystem::path &tmp) { testTextsPanel(tmp); }},
+               {"texts wheel", [](const std::filesystem::path &tmp) { testTextsWheel(tmp); }},
+               {"missing picture", [](const std::filesystem::path &tmp) { testMissingPicture(tmp); }},
                {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
            });

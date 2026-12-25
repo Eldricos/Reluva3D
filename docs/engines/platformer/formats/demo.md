@@ -9,7 +9,7 @@ at a time, shown on the title screen after a while there
 ([front-end.md](../systems/front-end.md#demos)). A game's demos are the
 `.txt` files in its `demos/` folder, named as the game takes names
 ([lvl.md](lvl.md#overview)), played in turn by their names. The editor
-records one with F9 while trying a level
+records one with F9 while trying a level saved
 ([editor.md](../systems/editor.md#trying-a-level)); it can be written by
 hand as well.
 

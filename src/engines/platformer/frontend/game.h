@@ -97,6 +97,9 @@ struct PageLayout {
  */
 PageLayout storyPageLayout(int w, int h, const Art &art, const std::string &title, const StoryPage *page);
 
+/** What the game shows as its ending: ending.txt's text, or its own words where that has nothing but blanks. */
+std::string endingText(const std::string &text, const std::string &title);
+
 /** Whether a story's pages are shown as plain text instead, in one window to scroll: one page or none, and no picture. */
 bool plainStory(const std::vector<StoryPage> &pages);
 

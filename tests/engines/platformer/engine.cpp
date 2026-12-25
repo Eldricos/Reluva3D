@@ -1123,6 +1123,15 @@ void testTextsPreview(const std::filesystem::path &tmp) {
     drawTextScreen(ending, art, "The End", {}, 0,
                    wrapWords("Well done: you have finished " + project.title + "!", kTextColumns), 0);
     CHECK(editor.textPreview().pixels == ending.pixels);
+    // So too for an ending of blank lines alone: the game has nothing of it to show.
+    CHECK(!writeText(target.path / "ending.txt", "\n  \n"));
+    CHECK(endingText("\n  \n", project.title) == "Well done: you have finished " + project.title + "!");
+    editing::QueueSystem blankSys;
+    Editor blank(blankSys, target, nullptr);
+    CHECK(!blank.open());
+    CHECK(blank.editText(Editor::GameText::kEnding));
+    CHECK(blank.step());
+    CHECK(blank.textPreview().pixels == ending.pixels);
 }
 
 // After twenty seconds on the title, a demo plays: the engine's own player in the first level, or the game's own

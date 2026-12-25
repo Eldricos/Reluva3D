@@ -139,6 +139,18 @@ void testRecord(const std::filesystem::path &tmp) {
     Demo again;
     CHECK(readText(e.target.path / kDemosFolder / "level1.txt", text) && !parseDemo(text, again) && again != demo);
     CHECK((demoFiles(e.target.path) == std::vector<std::string>{"level1.txt"}));
+
+    // With the level changed and not saved, none is recorded: the title screen would play it on the level as saved.
+    e.sys.click(200, 150);
+    CHECK(ed.step() && ed.dirty());
+    e.sys.key(key::kF1 + 4);
+    CHECK(ed.step() && ed.testing());
+    e.sys.key(key::kF1 + 8);
+    CHECK(ed.step() && !ed.recording());
+    e.sys.key(key::kEscape);
+    CHECK(ed.step() && ed.status() == "Back from trying the level");
+    std::string after;
+    CHECK(readText(e.target.path / kDemosFolder / "level1.txt", after) && after == text);
 }
 
 } // namespace
