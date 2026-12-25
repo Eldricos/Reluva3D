@@ -11,6 +11,7 @@
 #include "emulation/x86/cpu_profile.h"
 #include "emulation/x86/wide_text.h"
 #include "emulation/x86/win32.h"
+#include "emulation/x86/windows_version.h"
 
 #include "common/text.h"
 
@@ -241,14 +242,16 @@ void Win32Process::addXpProcessCalls() {
     const auto yes = [](Cpu &) { return 1u; };
     const auto no = [](Cpu &) { return 0u; };
 
-    // The version (GetVersionExA's), with no service pack. After the 20
-    // bytes both forms share, OSVERSIONINFOEXW has the service pack's name
-    // (128 characters) and version, the suites, and the product
-    // (VER_NT_WORKSTATION).
+    // The version setWindowsVersion gave, or else GetVersionExA's with no
+    // service pack. After the 20 bytes both forms share, OSVERSIONINFOEXW
+    // has the service pack's name (128 characters) and version, the
+    // suites, and the product (VER_NT_WORKSTATION).
     addMissing(k, "GetVersionExW", 1, [this](Cpu &c) {
         constexpr uint32_t kSize = 276;
         constexpr uint32_t kExtendedSize = 284;
         const uint32_t info = c.arg(0);
+        if (_windowsVersion)
+            return versionInfo(c, info, true);
         const uint32_t size = c.valid(info, 4) ? c.read32(info) : 0;
         if ((size != kSize && size != kExtendedSize) || !c.valid(info, size)) {
             _lastError = kErrorInsufficientBuffer;
@@ -277,17 +280,39 @@ void Win32Process::addXpProcessCalls() {
     });
     // VerifyVersionInfo(OSVERSIONINFOEX*, types, mask): the major and minor
     // versions and the service pack's are compared as one number's digits,
-    // each looked at only where those before it are equal.
+    // each looked at only where those before it are equal. Without a
+    // version, the numbers are GetVersionExA's, so an engine's own is
+    // followed, and there's no service pack, no suite and a workstation.
     const auto verify = [this](Cpu &c, uint32_t servicePackAt) {
         const uint32_t info = c.arg(0);
         if (!c.valid(info, servicePackAt + 8)) {
             _lastError = kErrorInvalidParameter;
             return 0u;
         }
-        Scratch scratch(*this);
-        const uint32_t own = scratch.block(148);
-        c.write32(own, 148);
-        callStandIn("KERNEL32.dll", "GetVersionExA", {own});
+        struct Actual {
+            uint32_t major = 0;
+            uint32_t minor = 0;
+            uint32_t build = 0;
+            uint32_t platform = 0;
+            uint32_t servicePackMajor = 0;
+            uint32_t servicePackMinor = 0;
+            uint32_t suites = 0;
+            uint32_t productType = 1;
+        } actual;
+        std::optional<Scratch> scratch;
+        if (const WindowsVersion *v = _windowsVersion) {
+            actual = {v->major,  v->minor,      v->buildNumber(), v->platform, v->servicePackMajor, v->servicePackMinor,
+                      v->suites, v->productType};
+        } else {
+            scratch.emplace(*this);
+            const uint32_t own = scratch->block(148);
+            c.write32(own, 148);
+            callStandIn("KERNEL32.dll", "GetVersionExA", {own});
+            actual.major = c.read32(own + 4);
+            actual.minor = c.read32(own + 8);
+            actual.build = c.read32(own + 12);
+            actual.platform = c.read32(own + 16);
+        }
         const uint32_t types = c.arg(1);
         const uint64_t mask = uint64_t(c.arg(3)) << 32 | c.arg(2);
         const auto condition = [&](uint32_t type) { return uint32_t(mask >> (3 * type)) & 7; };
@@ -297,10 +322,10 @@ void Win32Process::addXpProcessCalls() {
             uint32_t wanted;
         };
         const Field version[] = {
-            {1, c.read32(own + 4), c.read32(info + 4)},
-            {0, c.read32(own + 8), c.read32(info + 8)},
-            {5, 0, c.read16(info + servicePackAt)},
-            {4, 0, c.read16(info + servicePackAt + 2)},
+            {1, actual.major, c.read32(info + 4)},
+            {0, actual.minor, c.read32(info + 8)},
+            {5, actual.servicePackMajor, c.read16(info + servicePackAt)},
+            {4, actual.servicePackMinor, c.read16(info + servicePackAt + 2)},
         };
         bool fits = true;
         for (const Field &field : version) {
@@ -310,11 +335,14 @@ void Win32Process::addXpProcessCalls() {
             if (field.actual != field.wanted)
                 break;
         }
-        fits = fits && (!(types & 4) || holds(condition(2), c.read32(own + 12), c.read32(info + 12)));
-        fits = fits && (!(types & 8) || holds(condition(3), c.read32(own + 16), c.read32(info + 16)));
+        fits = fits && (!(types & 4) || holds(condition(2), actual.build, c.read32(info + 12)));
+        fits = fits && (!(types & 8) || holds(condition(3), actual.platform, c.read32(info + 16)));
+        // VER_AND: every suite asked for is there; VER_OR: one is.
         const uint32_t suites = c.read16(info + servicePackAt + 4);
-        fits = fits && (!(types & 0x40) || (condition(6) == kAnd && !suites)); // no suite is installed
-        fits = fits && (!(types & 0x80) || holds(condition(7), 1, c.read8(info + servicePackAt + 6)));
+        const uint32_t present = actual.suites & suites;
+        const bool suitesHold = condition(6) == kAnd ? present == suites : condition(6) == kOr && present != 0;
+        fits = fits && (!(types & 0x40) || suitesHold);
+        fits = fits && (!(types & 0x80) || holds(condition(7), actual.productType, c.read8(info + servicePackAt + 6)));
         if (!fits)
             _lastError = kErrorOldWinVersion;
         return fits ? 1u : 0u;

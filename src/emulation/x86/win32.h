@@ -30,6 +30,8 @@
 
 namespace reluva::x86 {
 
+struct WindowsVersion;
+
 /**
  * Memory handed out from a range of the processor's: first fit, blocks
  * aligned, freed blocks joined with their neighbours. New blocks are zeroed.
@@ -325,6 +327,26 @@ public:
     void setCpuProfile(const CpuProfile *profile, uint32_t mhz = 0);
     /** The clock timeStampFromClock()'s count runs at, in MHz: 1000 unless setCpuProfile() gave another. */
     uint32_t cpuMhz() const { return _cpuMhz; }
+    /**
+     * Has the program told it runs on `version` (windows_version.h):
+     * GetVersion, GetVersionExA and W, VerifyVersionInfoA and W, and
+     * MSVCR70's and MSVCR71's variables say so, whether those runtimes are
+     * added before or after. Null is the answer Reluva has always given,
+     * Windows XP's, which the engine tests' records rest on
+     * (docs/common/x86/windows.md#windows-versions). It adds no function
+     * and takes no memory; a version, or null after one, rewrites only
+     * those variables. It's for before the program runs; the version must
+     * outlive the process.
+     */
+    void setWindowsVersion(const WindowsVersion *version);
+    /** The version setWindowsVersion() gave; null for the answer Reluva has always given. */
+    const WindowsVersion *windowsVersion() const { return _windowsVersion; }
+    /**
+     * Has `update` called each time setWindowsVersion() changes the
+     * version, for a stand-in that keeps the version in the program's
+     * memory (MSVCR71's `_osver`). It's kept by the process alone.
+     */
+    void followWindowsVersion(std::function<void()> update) { _windowsFollowers.push_back(std::move(update)); }
     /** The program's folder and file name, as setProgram() gave them. */
     ///@{
     const std::string &programFolder() const { return _programFolder; }
@@ -1191,6 +1213,10 @@ private:
     uint64_t _timeStampAt = 0;
     uint64_t _timeStampExecuted = 0;
     uint32_t _cpuMhz = 1000; // timeStampFromClock's, read at each RDTSC
+    const WindowsVersion *_windowsVersion = nullptr;
+    std::vector<std::function<void()>> _windowsFollowers; // followWindowsVersion's
+    // GetVersionEx's OSVERSIONINFO(EX), in either form, under _windowsVersion.
+    uint32_t versionInfo(Cpu &c, uint32_t info, bool wide);
     struct Event {
         bool manualReset = false;
         bool set = false;

@@ -5,6 +5,8 @@
 
 #include "common/text.h"
 #include "emulation/x86/cpu_profile.h"
+#include "emulation/x86/wide_text.h"
+#include "emulation/x86/windows_version.h"
 
 #include <algorithm>
 #include <map>
@@ -446,6 +448,45 @@ void Win32Process::setCpuProfile(const CpuProfile *profile, uint32_t mhz) {
         setRegistryString(key, "ProcessorNameString", name);
 }
 
+void Win32Process::setWindowsVersion(const WindowsVersion *version) {
+    if (version == _windowsVersion)
+        return;
+    _windowsVersion = version;
+    for (const std::function<void()> &update : _windowsFollowers)
+        update();
+}
+
+uint32_t Win32Process::versionInfo(Cpu &c, uint32_t info, bool wide) {
+    // Only the structures' own sizes are valid, OSVERSIONINFOEX's where the
+    // version has it. The error is GetVersionExW's without a version, as
+    // Microsoft's pages don't name one.
+    const WindowsVersion &v = *_windowsVersion;
+    const uint32_t base = wide ? 276 : 148;
+    const uint32_t size = c.valid(info, 4) ? c.read32(info) : 0;
+    if ((size != base && (size != base + 8 || !v.extended)) || !c.valid(info, size)) {
+        _lastError = 122; // ERROR_INSUFFICIENT_BUFFER
+        return 0;
+    }
+    c.write32(info + 4, v.major);
+    c.write32(info + 8, v.minor);
+    c.write32(info + 12, v.buildNumber());
+    c.write32(info + 16, v.platform);
+    for (uint32_t i = 20; i < base; ++i)
+        c.write8(info + i, 0);
+    if (wide)
+        writeWide(c, info + 20, v.servicePack, 128);
+    else
+        c.writeString(info + 20, v.servicePack, 128);
+    if (size > base) {
+        c.write16(info + base, v.servicePackMajor);
+        c.write16(info + base + 2, v.servicePackMinor);
+        c.write16(info + base + 4, v.suites);
+        c.write8(info + base + 6, v.productType);
+        c.write8(info + base + 7, 0);
+    }
+    return 1;
+}
+
 uint32_t Win32Process::provide(const std::string &dll, const std::string &function, Cpu::Native fn) {
     const std::string key = dllKey(dll) + "!" + function;
     return _provided[key] = _cpu.addNative(dll + "!" + function, std::move(fn));
@@ -658,10 +699,13 @@ void Win32Process::addStandIns() {
     };
 
     // The version: Windows XP (NT 5.1, build 2600), so a C runtime of the
-    // time uses the system's heap rather than its own.
-    stdcall(k, "GetVersion", 0, [](Cpu &) { return 0x0a280105u; });
-    stdcall(k, "GetVersionExA", 1, [](Cpu &c) {
+    // time uses the system's heap rather than its own; or the one
+    // setWindowsVersion gave.
+    stdcall(k, "GetVersion", 0, [this](Cpu &) { return _windowsVersion ? _windowsVersion->packed : 0x0a280105u; });
+    stdcall(k, "GetVersionExA", 1, [this](Cpu &c) {
         const uint32_t p = c.arg(0);
+        if (_windowsVersion)
+            return versionInfo(c, p, false);
         if (!c.valid(p, 148) || c.read32(p) < 148)
             return 0u;
         c.write32(p + 4, 5);

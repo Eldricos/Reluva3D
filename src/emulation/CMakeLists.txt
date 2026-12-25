@@ -80,6 +80,7 @@ add_library(reluva_emulation STATIC
     x86/win32_mmio.cpp
     x86/win32_xp.cpp
     x86/win32_xp_user.cpp
+    x86/windows_version.cpp
     x86/wide_text.cpp
     x86/winsock.cpp
     x86/winsock_names.cpp

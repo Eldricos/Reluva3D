@@ -22,7 +22,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   functions a Visual C++ 6 C runtime calls are stood in for:
   - the heap and pages, and `LocalAlloc`'s blocks, all fixed (a movable
     block's handle is its address) and zeroed;
-  - the version: Windows XP, so the runtime uses the system's heap;
+  - the version: Windows XP, so the runtime uses the system's heap, or
+    the one a [version](#windows-versions) gives;
   - the command line, environment and start-up details;
   - text conversion for code page 1252;
   - `CompareStringA` and `CompareStringW`, character by character
@@ -525,6 +526,179 @@ What a program is told of the processor it runs on:
   `DDCaps::CalcProcSpeed`); LEGO Island, Alpha Team and Scooby-Doo's
   hosts ask for it.
 
+### Windows versions
+
+What a program is told of the Windows it runs on:
+
+- **`setWindowsVersion(version)`** tells it it runs on one of the
+  releases below (`src/emulation/x86/windows_version.h`): `GetVersion`,
+  `GetVersionExA` and `GetVersionExW`, `VerifyVersionInfoA` and
+  `VerifyVersionInfoW`, and the
+  [runtimes'](#visual-c-nets-runtimes-msvcr70-and-msvcr71) `_osplatform`,
+  `_osver`, `_winmajor`, `_winminor` and `_winver` say what it says.
+  `x86::windowsVersions()` lists them oldest first, and
+  `x86::findWindowsVersion(id)` finds one by the `windows_version`
+  setting's value; it finds none for `legacy` (`x86::kLegacyWindows`) or
+  an id no version has. `WindowsVersion::nt()` says whether one is of
+  Windows NT's line.
+- **Without one** (`legacy`, the default) each answers as it always has,
+  which the engine tests' records rest on, as a static C runtime picks
+  its heap by the version:
+  - `GetVersion` gives 0x0a280105: Windows XP, 5.1, build 2600;
+  - `GetVersionExA` takes any size from 148 bytes up. It writes the four
+    numbers (5, 1, 2600, platform 2) and `szCSDVersion`'s first byte, a
+    NUL, and leaves the rest of the block as the program had it,
+    `OSVERSIONINFOEXA`'s fields too. Under 148 bytes it fails, writing
+    nothing. It never sets the last error;
+  - `GetVersionExW` takes 276 or 284 bytes. It copies the four numbers
+    from `GetVersionExA`, an engine's own included, zeroes the rest, and
+    gives the product as a workstation (1);
+  - `VerifyVersionInfo` compares with `GetVersionExA`'s numbers, no
+    service pack, no suite (only `VER_AND` with none asked holds) and a
+    workstation;
+  - the runtimes' variables are 2, 2600, 5, 1 and 0x501.
+
+  `setWindowsVersion` adds no function and takes no memory. A version
+  given after a runtime is added rewrites those five variables in place,
+  and null after a version puts back the values above; nothing else of
+  the program's is written.
+- **Under a version:**
+  - `GetVersion` gives the version's packed form, as in
+    [the table](#the-versions);
+  - `GetVersionExA` and `GetVersionExW` take only the structures' own
+    sizes: `OSVERSIONINFO`'s (148 bytes, or 276 in UTF-16) and, where the
+    version has it, `OSVERSIONINFOEX`'s (156 or 284). Another size, or a
+    block not all in memory, fails with `ERROR_INSUFFICIENT_BUFFER`
+    (122), writing nothing *(inferred)*: Microsoft's page says only that
+    a wrong size fails, and 122 is what `GetVersionExW` sets without a
+    version. They write the four numbers and the version's
+    `szCSDVersion`, with zeros to its end *(guessed)*, and in an
+    `OSVERSIONINFOEX` the service pack's numbers, the suites, the
+    product type and a reserved byte of 0;
+  - `VerifyVersionInfo` compares with the version's numbers, its
+    `dwBuildNumber` as `GetVersionEx` gives it, its service pack, its
+    suites (`VER_AND`: all of those asked for are there; `VER_OR`: one
+    is) and its product type;
+  - the runtimes' `_osplatform` is the platform, `_winmajor` and
+    `_winminor` the version, `_winver` the major version above the minor
+    (0x40a for 98), and `_osver` the build alone, on 95 to Me too
+    *(inferred)*: from their names and their values without a version,
+    as no page of Microsoft's describes them.
+
+#### The versions
+
+| `id` | Name | Version | `dwBuildNumber` | Platform | `szCSDVersion` | Service pack | Suites | Product | `OSVERSIONINFOEX` | `GetVersion` |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `95` | Windows 95 | 4.0 | 0x040003b6 (950) | 1 | empty | - | - | - | no | 0xc0000004 |
+| `95osr2` | Windows 95 OSR2 | 4.0 | 0x04000457 (1111) | 1 | " B" *(guessed)* | - | - | - | no | 0xc0000004 |
+| `98` | Windows 98 | 4.10 | 0x040a07ce (1998) | 1 | empty | - | - | - | no | 0xc0000a04 |
+| `98se` | Windows 98 Second Edition | 4.10 | 0x040a08ae (2222) | 1 | " A " *(guessed)* | - | - | - | no | 0xc0000a04 |
+| `me` | Windows Me | 4.90 | 0x045a0bb8 (3000) | 1 | empty | - | - | - | no | 0xc0005a04 |
+| `nt4sp6` | Windows NT 4.0 SP6 | 4.0 | 1381 | 2 | "Service Pack 6" | 6.0 | 0 *(guessed)* | 1 *(inferred)* | yes *(guessed)* | 0x05650004 |
+| `2000sp4` | Windows 2000 SP4 | 5.0 | 2195 | 2 | "Service Pack 4" | 4.0 | 0 *(guessed)* | 1 | yes | 0x08930005 |
+| `xp` | Windows XP | 5.1 | 2600 | 2 | empty | 0.0 | 0x110 *(inferred)* | 1 | yes | 0x0a280105 |
+| `xpsp1` | Windows XP SP1 | 5.1 | 2600 | 2 | "Service Pack 1" | 1.0 | 0x110 *(inferred)* | 1 | yes | 0x0a280105 |
+| `xpsp2` | Windows XP SP2 | 5.1 | 2600 | 2 | "Service Pack 2" | 2.0 | 0x110 *(inferred)* | 1 | yes | 0x0a280105 |
+
+The NT releases are the editions for a desktop: NT 4.0 Workstation,
+2000 Professional and XP Professional. Where each value comes from:
+
+- **The versions:** Microsoft's print system protocol ([MS-RPRN]),
+  notes 19 and 20 of its appendix, lists the major and minor numbers:
+  4.0 for Windows 95 and NT 4.0, 4.10 (0x0a) for 98, 4.90 (0x5a) for Me,
+  5.0 for 2000 and 5.1 for XP. The [`OSVERSIONINFOA`][osversioninfoa]
+  page gives 2000's and XP's too.
+- **The builds:** Windows Installer's
+  [operating system property values][installer] give 2195 for 2000 with
+  each service pack, and 2600 for XP, SP1 and SP2, with their service
+  pack levels. [MS-RPRN]'s note 2 gives NT 4.0's as 1381 or more;
+  exactly 1381 *(inferred)*, as a service pack keeps the build in the
+  Installer's table. 95 to Me are from Microsoft's Knowledge Base, read
+  in archived copies, as Microsoft's site doesn't keep those articles:
+  4.00.950 for 95 and 4.00.1111 for OSR2
+  (Q161020, "Implementing Windows 95 Updates"), 4.10.1998 and 4.10.2222
+  for 98 and its Second Edition (206071), 4.90.3000 for Me (295413).
+  That `GetVersionEx` gives the release's third number as its build is
+  *(inferred)*.
+- **95 to Me's `dwBuildNumber`** has the build in its low word and the
+  major and minor numbers in its high word: Microsoft's Win32 reference
+  of Windows 95's time, for `OSVERSIONINFO`, in an archived copy. The
+  major number above the minor *(inferred)*: the order isn't stated, and
+  Reluva's NFS host has it so.
+- **The platform:** 2 is `VER_PLATFORM_WIN32_NT` (the `OSVERSIONINFOA`
+  page). 1 is .NET's [`PlatformID.Win32Windows`][platformid], "Windows
+  95 or Windows 98", which the Win32 reference calls
+  `VER_PLATFORM_WIN32_WINDOWS`; Me is of the same line *(inferred)*.
+- **`GetVersion`:** the low word is the major number in its low byte and
+  the minor in its high byte (Microsoft's [`GetVersion`][getversion]
+  page). On NT the
+  high bit is clear and the build is above; on 95 and 98 the high bit is
+  set and "the remaining bits of the high order word are reserved"
+  (Microsoft's `GetVersion` of 1999, in an archived copy). Bit 30 is set
+  as well, as Reluva's NFS and Yahtzee hosts have it *(guessed)*.
+- **`szCSDVersion`:** on NT, the latest service pack ("such as
+  "Service Pack 3""), empty with none (`OSVERSIONINFOA`). On 95 the Win32
+  reference calls it "arbitrary additional information". OSR2's and 98
+  SE's are guessed: the letter Windows shows after its version (B for
+  OSR2, in Knowledge Base article Q158238; A for 98 SE), with the spaces
+  Reluva's NFS host gives 98's.
+- **The service pack's numbers** are N and 0 for service pack N
+  ([`OSVERSIONINFOEXA`][osversioninfoexa]). `nt4sp6` doesn't tell NT
+  4.0's SP6a from SP6.
+- **The suites:** XP's are `VER_SUITE_TERMINAL` (0x10, "always set") and
+  `VER_SUITE_SINGLEUSERTS` (0x100, set "unless the system is running in
+  application server mode"), by `OSVERSIONINFOEXA`'s page, which
+  describes the Windows of today *(inferred)*. 2000 Professional and NT
+  4.0 Workstation had no Remote Desktop, so none *(guessed)*.
+- **The product type** is `VER_NT_WORKSTATION` (1), which
+  `OSVERSIONINFOEXA` gives for XP Professional and 2000 Professional; NT
+  4.0 Workstation's is taken to be the same *(inferred)*.
+- **`OSVERSIONINFOEX`** is Windows 2000's on: its page's requirements,
+  [`GetVersionExA`][getversionexa]'s, and the Platform SDK of 1999
+  ("Windows NT: Requires version 5.0 or later. Windows: Unsupported.").
+  That NT 4.0's sixth service pack takes it too is a guess *(guessed)*:
+  no page of Microsoft's found says so.
+- **`VerifyVersionInfo`'s rules** (the order of the comparisons,
+  `VER_AND` and `VER_OR`, `ERROR_OLD_WIN_VERSION`) are
+  [its own page's][verifyversioninfoa] and
+  [`VerSetConditionMask`'s][versetconditionmask].
+- **The runtimes' variables** were in Visual C++'s runtimes up to 2005:
+  Microsoft's ["Breaking Changes (CRT)"][crt2008] for Visual C++ 2008
+  lists them as removed, with `GetVersion` and `GetVersionEx` to use
+  instead.
+
+#### What doesn't follow the version
+
+- `GetWindowsDirectoryA` gives `C:\WINDOWS` and `GetSystemDirectoryA`
+  `C:\WINDOWS\SYSTEM`, Windows 95's folders, under every version, NT's
+  too.
+- The registry has no `CurrentVersion` key for it, and the process's
+  environment block holds no version.
+- A program reads the first page of memory, as 95 to Me let it, only
+  where an engine sets `Cpu::readableFirstPage` (NFS's and Yahtzee's
+  hosts), not by the version.
+- The UTF-16 functions all work under 95 to Me, as on NT, and
+  `VerifyVersionInfo` and `VerSetConditionMask` are there under 95 to Me
+  and NT 4.0, which hadn't them (Microsoft's pages give Windows 2000 for
+  both).
+- A 16-bit program's `GetVersion` is Windows 3.10's ([win16.md](win16.md)).
+- Yahtzee's and NFS's hosts answer `GetVersion` and `GetVersionExA`
+  themselves (Windows 95's and 98's numbers of their own), and a version
+  doesn't change those.
+
+No engine gives a version yet.
+
+[MS-RPRN]: https://learn.microsoft.com/en-us/openspecs/windows_protocols/ms-rprn/
+[osversioninfoa]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoa
+[osversioninfoexa]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/ns-winnt-osversioninfoexa
+[getversion]: https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getversion
+[getversionexa]: https://learn.microsoft.com/en-us/windows/win32/api/sysinfoapi/nf-sysinfoapi-getversionexa
+[verifyversioninfoa]: https://learn.microsoft.com/en-us/windows/win32/api/winbase/nf-winbase-verifyversioninfoa
+[versetconditionmask]: https://learn.microsoft.com/en-us/windows/win32/api/winnt/nf-winnt-versetconditionmask
+[installer]: https://learn.microsoft.com/en-us/windows/win32/msi/operating-system-property-values
+[platformid]: https://learn.microsoft.com/en-us/dotnet/api/system.platformid
+[crt2008]: https://learn.microsoft.com/en-us/previous-versions/visualstudio/visual-studio-2008/ms235497(v=vs.90)
+
 ### Windows XP's calls (`provideXpCalls`)
 
 Programs of Windows XP's early years, and Visual C++ 7 to 9's C runtimes,
@@ -548,9 +722,10 @@ the engine tests' records hold stay as they are. No engine asks for it yet.
   there, as Windows XP hasn't got it (it came with Vista); a runtime asks
   for it by name and uses `TlsAlloc` instead, which needs host threads.
 - **The system:** `GetVersionExW` and `VerifyVersionInfo` (Windows XP
-  with no service pack), `GlobalMemoryStatusEx`, affinity masks for the
-  one processor, a priority class that's only kept, English (United
-  States) as every default language, and the user's name, `User`.
+  with no service pack, or a [version](#windows-versions)),
+  `GlobalMemoryStatusEx`, affinity masks for the one processor, a
+  priority class that's only kept, English (United States) as every
+  default language, and the user's name, `User`.
 - **Files:** `CopyFile`, `MoveFileEx` (not at the next start of Windows),
   `GetFileAttributesEx`, `GetTempFileName`, `GetFileSizeEx` and
   `SetFilePointerEx` (files up to 2 GB), `GetDiskFreeSpaceEx`, and
@@ -602,7 +777,8 @@ additions, though a few of them are in only one of the real DLLs:
 
 - **Start-up:** the arguments, split as Microsoft documents it, also as
   UTF-16; the variables (`_osver`, `__argc`...) and the functions that give
-  their addresses; Windows XP's version.
+  their addresses; Windows XP's version, or a
+  [version's](#windows-versions).
 - **C++:** `dynamic_cast` and `typeid`, by the type information in the
   program; `type_info`; `bad_cast` and its like; `new[]`. `name()` undoes
   the decoration of plain classes, structures, unions and enumerations,
@@ -635,6 +811,12 @@ always at its end). Calling one names it as missing.
   are from its headers. The keys' names are facts read from the US layout
   in Microsoft's published driver samples (`kbdus.c`, of about 2000);
   Windows XP's own haven't been compared.
+- **The [Windows versions](#windows-versions)** each have their sources
+  in that section: Microsoft's pages for `OSVERSIONINFO`,
+  `OSVERSIONINFOEX`, `GetVersion`, `GetVersionEx`, `VerifyVersionInfo` and
+  `VerSetConditionMask`, its print system protocol, Windows Installer's
+  property values and .NET's `PlatformID`; for 95 to Me, its Knowledge
+  Base and Win32 reference of the time, read in archived copies.
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type
@@ -718,6 +900,20 @@ always at its end). Calling one names it as missing.
   and without drives; the registry's two forms; windows, the display's
   modes and monitor; the keyboard; and paths. No program has run on it
   yet.
+- `tests/common/windows_version.cpp` (`common.unit.windows_version`)
+  checks the [Windows versions](#windows-versions). First the answers
+  without one, byte for byte: `GetVersion`; `GetVersionExA`'s 156 bytes
+  over a filled block at sizes 147, 148, 156 and 400; `GetVersionExW` at
+  each size; `VerifyVersionInfoA` and `W` for each type of comparison;
+  the runtimes' variables. Then each version's, typed from the sources:
+  the packed form against the numbers; both structures in both forms,
+  and the sizes refused; `VerifyVersionInfo` with its own version, a
+  later service pack and minor version, XP or later, XP SP2 or later,
+  and the suites; the runtimes' variables with the version given before
+  them and after. Last, that null after a version gives the old answers
+  again, and that setting one adds no function and takes no memory, the
+  next function provided having the address it would have had, and with
+  none every call leaving memory as it did.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

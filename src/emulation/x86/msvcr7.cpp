@@ -8,13 +8,27 @@
 #include "emulation/x86/crt7.h"
 #include "emulation/x86/crt_exceptions.h"
 #include "emulation/x86/msvcrt.h"
+#include "emulation/x86/windows_version.h"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstring>
 #include <limits>
 
 namespace reluva::x86 {
+
+namespace {
+
+// _osplatform, _osver, _winmajor, _winminor and _winver: the version's,
+// or Windows XP's without one. On 95 to Me, _osver is the build alone.
+std::array<uint32_t, 5> runtimeVersion(const WindowsVersion *version) {
+    if (!version)
+        return {2, 2600, 5, 1, 0x501};
+    return {version->platform, version->build, version->major, version->minor, version->major << 8 | version->minor};
+}
+
+} // namespace
 
 void Crt7::real(const char *name, std::function<double(Cpu &)> fn) {
     p.provide(s->dll, name, [fn = std::move(fn)](Cpu &cpu) {
@@ -136,6 +150,7 @@ void Crt7::addProcess() {
         const uint32_t at = s->alloc(4);
         c.write32(at, value);
         variable(name, at);
+        return at;
     };
     argc = s->alloc(4);
     argvAt = s->alloc(4);
@@ -156,12 +171,17 @@ void Crt7::addProcess() {
     data("_commode", s->commode);
     provideCdecl("__p__iob", [this](Cpu &) { return s->iob; });
     constant("_pgmptr", c.read32(s->argv));
-    // Windows XP's version, as GetVersionExA gives it.
-    constant("_osplatform", 2);
-    constant("_osver", 2600);
-    constant("_winmajor", 5);
-    constant("_winminor", 1);
-    constant("_winver", 0x501);
+    // The version setWindowsVersion gives, before or after, or else
+    // Windows XP's, as GetVersionExA gives it.
+    const std::array<uint32_t, 5> version = runtimeVersion(p.windowsVersion());
+    const std::array<uint32_t, 5> versionAt = {constant("_osplatform", version[0]), constant("_osver", version[1]),
+                                               constant("_winmajor", version[2]), constant("_winminor", version[3]),
+                                               constant("_winver", version[4])};
+    p.followWindowsVersion([&p = p, &c = c, versionAt] {
+        const std::array<uint32_t, 5> now = runtimeVersion(p.windowsVersion());
+        for (size_t i = 0; i < now.size(); ++i)
+            c.write32(versionAt[i], now[i]);
+    });
     const uint32_t huge = s->alloc(8);
     writeDouble(c, huge, std::numeric_limits<double>::infinity());
     data("_HUGE", huge);
