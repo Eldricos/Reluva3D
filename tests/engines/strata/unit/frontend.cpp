@@ -384,6 +384,48 @@ void testMouseLookFromTop(const std::filesystem::path &tmp) {
     CHECK(r.game->camera().pitch > down); // a millisecond in: barely eased from shown, above where the mouse found it
 }
 
+// The mouse's motion drawn before a tick takes it, then Escape: the paused view keeps it, not turned back, and the
+// first tick after the menu takes it. A quickload that finds no quicksave keeps it too.
+void testMouseIntoPause(const std::filesystem::path &tmp) {
+    Run r(tmp, 240, false);
+    r.frames(300);
+    World &world = *r.game->world();
+    world.god = true;
+    untilTick(r);
+    const float angle = world.player().angle;
+    r.mouse(-40, 0);
+    r.game->update(r.sys.getMillis()); // no time gone, so no tick
+    const float shown = r.game->camera().angle;
+    CHECK(sameWay(shown, angle + 40 * 0.0025f));
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(!r.game->playing());
+    CHECK(world.player().angle == angle);
+    CHECK(sameWay(r.game->camera().angle, shown));
+    r.frames(100);
+    CHECK(sameWay(r.game->camera().angle, shown));
+    r.key(EventType::kKeyDown, key::kEscape);
+    r.frames(20);
+    r.key(EventType::kKeyUp, key::kEscape);
+    CHECK(r.game->playing());
+    untilTick(r);
+    CHECK(sameWay(world.player().angle, shown));
+    CHECK(sameWay(r.game->camera().angle, shown));
+
+    r.mouse(-40, 0);
+    r.game->update(r.sys.getMillis());
+    const float again = r.game->camera().angle;
+    CHECK(sameWay(again, shown + 40 * 0.0025f));
+    r.key(EventType::kKeyDown, key::kF1 + 8); // quickload
+    r.game->update(r.sys.getMillis());
+    r.key(EventType::kKeyUp, key::kF1 + 8);
+    CHECK(r.game->world() == &world); // there's no quicksave
+    CHECK(sameWay(r.game->camera().angle, again));
+    untilTick(r);
+    CHECK(sameWay(world.player().angle, again));
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -397,4 +439,5 @@ static const reluva::test::Suite
                {"frame rate", [](const std::filesystem::path &tmp) { testFrameRate(tmp); }},
                {"mouse through teleport", [](const std::filesystem::path &tmp) { testMouseThroughTeleport(tmp); }},
                {"mouse look from top", [](const std::filesystem::path &tmp) { testMouseLookFromTop(tmp); }},
+               {"mouse into pause", [](const std::filesystem::path &tmp) { testMouseIntoPause(tmp); }},
            });

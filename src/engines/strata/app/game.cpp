@@ -150,7 +150,14 @@ void Game::update(uint64_t millis) {
         break;
     }
     case Mode::kPlaying: {
+        // The mouse's motion no tick has taken yet, kept through a frame that goes no further: the view has
+        // shown it, so the next tick still takes it.
+        const auto holdMouse = [this] {
+            _heldTurn = mouseTurn();
+            _heldLook = mouseLook();
+        };
         if (pressed("pause_menu")) {
+            holdMouse();
             openPauseMenu();
             break;
         }
@@ -163,6 +170,7 @@ void Game::update(uint64_t millis) {
         if (pressed("quicksave"))
             saveGame(kQuickSave);
         if (pressed("quickload")) {
+            holdMouse();
             if (Error e = loadGame(kQuickSave))
                 _world->message(e.message);
             break;
@@ -179,6 +187,8 @@ void Game::update(uint64_t millis) {
         // view takes none of it, but eases level from it.
         const float pitch = _world->playerState().pitch;
         float mouseLooked = std::clamp(pitch + mouseLook(), -rules::kMaxPitch, rules::kMaxPitch) - pitch;
+        _heldTurn = 0;
+        _heldLook = 0;
         int ran = 0;
         while (_ticksDue >= 1 && ran < 8 && _mode == Mode::kPlaying && _world) {
             // A dead player's tick takes no turning.
@@ -234,14 +244,14 @@ TickInput Game::readInput() {
 // The mouse's motion since the last tick took it, as the next will: radians, and heights of the picture.
 float Game::mouseTurn() const {
     const float sens = float(_options.sensitivity) / 5.0f;
-    return -_input.value("mouse_turn") * 0.0025f * sens;
+    return _heldTurn - _input.value("mouse_turn") * 0.0025f * sens;
 }
 
 float Game::mouseLook() const {
     if (!_options.mouseLook)
-        return 0;
+        return _heldLook;
     const float sens = float(_options.sensitivity) / 5.0f;
-    return -(_input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f));
+    return _heldLook - _input.value("mouse_look") * 0.0016f * sens * (_options.invertMouse ? -1.0f : 1.0f);
 }
 
 Camera Game::camera() const {
@@ -297,6 +307,8 @@ Error Game::startMap(const std::string &name, const Inventory &inventory, bool a
     _ticksDue = 0;
     _tickedTurn = 0;
     _tickedLook = 0;
+    _heldTurn = 0;
+    _heldLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message(_level->info.title.empty() ? name : _level->info.title);
@@ -333,6 +345,8 @@ void Game::testPlay(const Level &level, const std::string &mapName, std::optiona
     _ticksDue = 0;
     _tickedTurn = 0;
     _tickedLook = 0;
+    _heldTurn = 0;
+    _heldLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message("Testing " + mapName + ": Escape for the menu, and the way back to the editor.");
@@ -437,6 +451,8 @@ Error Game::loadGame(const std::string &id) {
     _ticksDue = 0;
     _tickedTurn = 0;
     _tickedLook = 0;
+    _heldTurn = 0;
+    _heldLook = 0;
     _audio.stopEffects();
     _audio.music(_content.project, _level->info.music);
     _world->message("Loaded: " + h.label);
