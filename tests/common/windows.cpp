@@ -32,6 +32,7 @@
 #include "emulation/x86/directx/dsound.h"
 #include "emulation/x86/directx/internal.h"
 #include "emulation/x86/msvcp60.h"
+#include "emulation/x86/msvcp71.h"
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/wave_out.h"
 #include "emulation/x86/win32.h"
@@ -740,6 +741,327 @@ static void testMsvcp60(const std::filesystem::path &tmp) {
     method(cerr, "??6?$basic_ostream@DU?$char_traits@D@std@@@std@@QAEAAV01@M@Z", {xbits});
     CHECK(!cpu.call(fn("?endl@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@1@AAV21@@Z"), {cerr}, r));
     CHECK(output == "n = 42 x = 1.5\n");
+}
+
+// Reluva's MSVCP71.dll, called as Star Trek: Legacy's code calls it:
+// strings in Visual C++ .NET 2003's layout, string streams with numbers and
+// manipulators, file streams on a drive, strstreams built inline with a
+// vftable of the program's own, the ctype facet its inline code reads, and
+// the streams' state.
+static void testMsvcp71(const std::filesystem::path &tmp) {
+    std::filesystem::create_directories(tmp / "Game");
+    std::filesystem::create_directories(tmp / "Save");
+    std::ofstream(tmp / "Game" / "data.txt", std::ios::binary) << "3 4.5 rest of it\nline two\n";
+    x86::Cpu cpu(64u << 20);
+    x86::Win32Process process(cpu);
+    process.setProgram("Prog.exe", "C:\\Game\\");
+    process.addDrive({'C', tmp / "Game", tmp / "Save", 3, "", 0x12345678});
+    x86::addMsvcr71(process);
+    const x86::Win32Process::Module *lib = nullptr;
+    CHECK(!x86::loadMsvcp71(process, lib));
+    if (!lib)
+        return;
+    CHECK(!process.attach(*lib));
+    CHECK(process.missingImports().empty());
+    auto fn = [&](const std::string &name) {
+        const uint32_t a = lib->exportAddress(name);
+        CHECK(a != 0);
+        return a;
+    };
+    auto text = [&](const std::string &s) {
+        const uint32_t a = process.memory().alloc(uint32_t(s.size() + 1));
+        cpu.writeString(a, s, uint32_t(s.size() + 1));
+        return a;
+    };
+    uint32_t r = 0;
+    auto method = [&](uint32_t self, const std::string &name, const std::vector<uint32_t> &args) {
+        cpu.reg[x86::Cpu::ECX] = self;
+        CHECK(!cpu.call(fn(name), args, r));
+        return r;
+    };
+    auto cdecl = [&](const std::string &name, const std::vector<uint32_t> &args) {
+        CHECK(!cpu.call(fn(name), args, r));
+        return r;
+    };
+    auto bits = [](float f) {
+        uint32_t b;
+        std::memcpy(&b, &f, 4);
+        return b;
+    };
+    const std::string kS = "?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@";
+    const std::string kIs = "?$basic_istream@DU?$char_traits@D@std@@@std@@";
+    const std::string kOs = "?$basic_ostream@DU?$char_traits@D@std@@@std@@";
+    const std::string kSb = "?$basic_streambuf@DU?$char_traits@D@std@@@std@@";
+    const std::string kIos = "?$basic_ios@DU?$char_traits@D@std@@@std@@";
+    const std::string kStr = "?AV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@2@";
+
+    // string: 28 bytes; the characters at +4 while the capacity (+0x18) is
+    // below 16, else a pointer to them there; the length at +0x14.
+    auto chars = [&](uint32_t s) {
+        const uint32_t at = cpu.read32(s + 0x18) < 16 ? s + 4 : cpu.read32(s + 4);
+        return cpu.string(at, cpu.read32(s + 0x14));
+    };
+    const uint32_t s1 = process.memory().alloc(0x1c);
+    const uint32_t s2 = process.memory().alloc(0x1c);
+    const uint32_t s3 = process.memory().alloc(0x1c);
+    method(s1, "??0" + kS + "QAE@PBD@Z", {text("short")});
+    CHECK(cpu.read32(s1 + 0x18) == 15 && cpu.string(s1 + 4) == "short" && cpu.read32(s1 + 0x14) == 5);
+    CHECK(method(s1, "?c_str@" + kS + "QBEPBDXZ", {}) == s1 + 4 && method(s1, "?size@" + kS + "QBEIXZ", {}) == 5);
+    method(s1, "??Y" + kS + "QAEAAV01@PBD@Z", {text(" and now long")});
+    CHECK(cpu.read32(s1 + 0x18) >= 18 && chars(s1) == "short and now long" &&
+          method(s1, "?c_str@" + kS + "QBEPBDXZ", {}) == cpu.read32(s1 + 4));
+    method(s1, "??Y" + kS + "QAEAAV01@D@Z", {'!'});
+    method(s2, "??0" + kS + "QAE@XZ", {});
+    CHECK(cpu.read32(s2 + 0x14) == 0 && cpu.read8(s2 + 4) == 0 && cpu.read32(s2 + 0x18) == 15);
+    method(s2, "?assign@" + kS + "QAEAAV12@PBDI@Z", {text("now long!xyz"), 9});
+    method(s2, "??Y" + kS + "QAEAAV01@ABV01@@Z", {s2});
+    CHECK(chars(s2) == "now long!now long!");
+    const uint32_t npos = cpu.read32(fn("?npos@" + kS + "2IB"));
+    CHECK(npos == 0xffffffffu);
+    CHECK(method(s1, "?find@" + kS + "QBEIPBDI@Z", {text("long"), 0}) == 14);
+    CHECK(method(s1, "?find@" + kS + "QBEIDI@Z", {'z', 0}) == npos);
+    CHECK(method(s1, "?find_last_of@" + kS + "QBEIDI@Z", {'o', npos}) == 15);
+    CHECK(method(s1, "?find_first_of@" + kS + "QBEIABV12@I@Z", {s2, 1}) == 2);
+    CHECK(method(s1, "?substr@" + kS + "QBE?AV12@II@Z", {s3, 10, 3}) == s3 && chars(s3) == "now");
+    CHECK(
+        (cdecl(
+             "??$?8DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@PBD@Z",
+             {s3, text("now")}) &
+         0xff) == 1);
+    CHECK(
+        (cdecl(
+             "??$?MDU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@0@Z",
+             {s3, s1}) &
+         0xff) == 1);
+    CHECK(
+        (cdecl(
+             "??$?9DU?$char_traits@D@std@@V?$allocator@D@1@@std@@YA_NABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@0@0@Z",
+             {s3, s3}) &
+         0xff) == 0);
+    method(s1, "?erase@" + kS + "QAEAAV12@II@Z", {5, npos});
+    CHECK(chars(s1) == "short" && cpu.read32(s1 + 0x14) == 5);
+    const uint32_t out = process.memory().alloc(16);
+    CHECK(method(s2, "?copy@" + kS + "QBEIPADII@Z", {out, 3, 4}) == 3 && cpu.string(out, 3) == "lon");
+    cpu.write8(method(s3, "??A" + kS + "QAEAADI@Z", {0}), 'N');
+    CHECK(chars(s3) == "Now");
+    for (uint32_t s : {s1, s2, s3})
+        method(s, "??1" + kS + "QAE@XZ", {});
+
+    // ostringstream (0x80, its ios at +0x4c): numbers, a float, setw as
+    // the program applies it, hex and fixed set as its manipulators set
+    // them, endl.
+    const uint32_t os = process.memory().alloc(0x80);
+    method(os, "??0?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@H@Z", {2, 1});
+    const uint32_t ios = os + cpu.read32(cpu.read32(os) + 4);
+    CHECK(ios == os + 0x4c && cpu.read32(ios + 8) == 0 && cpu.read32(ios + 0x28) == os + 4 &&
+          cpu.read8(ios + 0x30) == ' ');
+    const uint32_t putChars = fn("??$?6U?$char_traits@D@std@@@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@0@"
+                                 "AAV10@PBD@Z");
+    CHECK(!cpu.call(putChars, {os, text("n=")}, r) && r == os);
+    CHECK(method(os, "??6" + kOs + "QAEAAV01@H@Z", {uint32_t(-42)}) == os);
+    cdecl("??$?6U?$char_traits@D@std@@@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@0@AAV10@D@Z", {os, ' '});
+    method(os, "??6" + kOs + "QAEAAV01@M@Z", {bits(1.5f)});
+    const uint32_t manip = process.memory().alloc(8);
+    CHECK(cdecl("?setw@std@@YA?AU?$_Smanip@H@1@H@Z", {manip, 5}) == manip);
+    CHECK(!cpu.call(cpu.read32(manip), {ios, cpu.read32(manip + 4)}, r) && cpu.read32(ios + 0x18) == 5);
+    method(os, "??6" + kOs + "QAEAAV01@I@Z", {7});
+    CHECK(cpu.read32(ios + 0x18) == 0);
+    method(ios, "?setf@ios_base@std@@QAEHHH@Z", {0x800, 0xe00});
+    CHECK(!cpu.call(putChars, {os, text(" ")}, r));
+    method(os, "??6" + kOs + "QAEAAV01@J@Z", {255});
+    method(ios, "?setf@ios_base@std@@QAEHHH@Z", {0x2000, 0x3000});
+    method(ios, "?precision@ios_base@std@@QAEHH@Z", {2});
+    const double pi = 3.14159;
+    uint64_t piBits;
+    std::memcpy(&piBits, &pi, 8);
+    CHECK(!cpu.call(putChars, {os, text(" ")}, r));
+    method(os, "??6" + kOs + "QAEAAV01@N@Z", {uint32_t(piBits), uint32_t(piBits >> 32)});
+    method(os, "??6" + kOs + "QAEAAV01@_N@Z", {1});
+    method(os, "??6" + kOs + "QAEAAV01@P6AAAV01@AAV01@@Z@Z",
+           {fn("?endl@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@1@AAV21@@Z")});
+    const uint32_t str = process.memory().alloc(0x1c);
+    method(os, "?str@?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE" + kStr + "XZ", {str});
+    CHECK(chars(str) == "n=-42 1.5    7 ff 3.141\n");
+    method(str, "??1" + kS + "QAE@XZ", {});
+    method(os, "??_D?$basic_ostringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXXZ", {});
+
+    // stringstream (0x88, its ios at +0x54), written then read.
+    const uint32_t ss = process.memory().alloc(0x88);
+    method(ss, "??0?$basic_stringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@H@Z", {3, 1});
+    CHECK(cpu.read32(cpu.read32(ss) + 4) == 0x54 && cpu.read32(cpu.read32(ss + 8) + 4) == 0x4c);
+    method(ss + 8, "??6" + kOs + "QAEAAV01@H@Z", {1234});
+    const uint32_t number = process.memory().alloc(4);
+    method(ss, "??5" + kIs + "QAEAAV01@AAH@Z", {number});
+    CHECK(cpu.read32(number) == 1234 && cpu.read32(ss + 0x54 + 8) == 1); // eof
+    method(ss, "?str@?$basic_stringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QBE" + kStr + "XZ", {str});
+    CHECK(chars(str) == "1234");
+    method(str, "??1" + kS + "QAE@XZ", {});
+    method(ss, "??_D?$basic_stringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXXZ", {});
+
+    // istringstream (0x84, its ios at +0x50): numbers, a bool, a byte, and
+    // a word read as the program's inline operator>> reads one, its white
+    // space from ctype<char>'s table (+0x10).
+    const uint32_t in = process.memory().alloc(0x84);
+    method(s1, "??0" + kS + "QAE@PBD@Z", {text(" 12\t-7 2.5 1 x word 65535 70000 0x1f")});
+    method(
+        in,
+        "??0?$basic_istringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@ABV?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@1@H@Z",
+        {s1, 1, 1});
+    const uint32_t inIos = in + cpu.read32(cpu.read32(in) + 4);
+    CHECK(inIos == in + 0x50);
+    method(in, "??5" + kIs + "QAEAAV01@AAH@Z", {number});
+    CHECK(cpu.read32(number) == 12);
+    method(in, "??5" + kIs + "QAEAAV01@AAJ@Z", {number});
+    CHECK(int32_t(cpu.read32(number)) == -7);
+    method(in, "??5" + kIs + "QAEAAV01@AAM@Z", {number});
+    CHECK(cpu.read32(number) == bits(2.5f));
+    cpu.write32(number, 0);
+    method(in, "??5" + kIs + "QAEAAV01@AA_N@Z", {number});
+    CHECK(cpu.read8(number) == 1);
+    cdecl("??$?5DU?$char_traits@D@std@@@std@@YAAAV?$basic_istream@DU?$char_traits@D@std@@@0@AAV10@AAE@Z", {in, number});
+    CHECK(cpu.read8(number) == 'x' && cpu.read32(inIos + 8) == 0);
+    CHECK((method(in, "?_Ipfx@" + kIs + "QAE_N_N@Z", {0}) & 0xff) == 1);
+    const uint32_t locale = process.memory().alloc(4);
+    CHECK(method(inIos, "?getloc@ios_base@std@@QBE?AVlocale@2@XZ", {locale}) == locale);
+    const uint32_t ctypeId = cpu.read32(fn("?id@?$ctype@D@std@@2V0locale@2@A"));
+    CHECK(ctypeId != 0 && ctypeId <= cpu.read32(fn("?_Id_cnt@id@locale@std@@0HA")));
+    const uint32_t facet = method(locale, "?_Getfacet@locale@std@@QBEPBVfacet@12@I@Z", {ctypeId});
+    CHECK(facet != 0);
+    const uint32_t table = cpu.read32(facet + 0x10);
+    const uint32_t buffer =
+        method(inIos, "?rdbuf@" + kIos + "QBEPAV?$basic_streambuf@DU?$char_traits@D@std@@@2@XZ", {});
+    method(s2, "??0" + kS + "QAE@XZ", {});
+    for (uint32_t c = method(buffer, "?sgetc@" + kSb + "QAEHXZ", {});
+         c != 0xffffffffu && !(cpu.read16(table + 2 * c) & 0x48); c = method(buffer, "?snextc@" + kSb + "QAEHXZ", {}))
+        method(s2, "?append@" + kS + "QAEAAV12@ID@Z", {1, c});
+    CHECK(chars(s2) == "word");
+    method(locale, "??1locale@std@@QAE@XZ", {});
+    method(in, "??5" + kIs + "QAEAAV01@AAG@Z", {number});
+    CHECK(cpu.read16(number) == 65535 && cpu.read32(inIos + 8) == 0);
+    method(in, "??5" + kIs + "QAEAAV01@AAG@Z", {number});
+    CHECK(cpu.read16(number) == 65535 && cpu.read32(inIos + 8) == 2); // too big: fail
+    CHECK(method(inIos, "??Bios_base@std@@QBEPAXXZ", {}) == 0 &&
+          (method(inIos, "?good@ios_base@std@@QBE_NXZ", {}) & 0xff) == 0);
+    method(inIos, "?clear@ios_base@std@@QAEXH_N@Z", {0, 0});
+    method(inIos, "?setf@ios_base@std@@QAEHHH@Z", {0x800, 0xe00});
+    method(in, "??5" + kIs + "QAEAAV01@AAI@Z", {number});
+    CHECK(cpu.read32(number) == 0x1f && cpu.read32(inIos + 8) == 1);
+    method(inIos, "?setstate@" + kIos + "QAEXH_N@Z", {4, 0});
+    CHECK(cpu.read32(inIos + 8) == 5 && method(inIos, "??Bios_base@std@@QBEPAXXZ", {}) == 0);
+    method(in, "??_D?$basic_istringstream@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAEXXZ", {});
+    for (uint32_t s : {s1, s2})
+        method(s, "??1" + kS + "QAE@XZ", {});
+    // _Getcat makes a ctype<char> when asked, with the same table.
+    const uint32_t made = process.memory().alloc(4);
+    CHECK(cdecl("?_Getcat@?$ctype@D@std@@SAIPAPBVfacet@locale@2@@Z", {made}) != 0xffffffffu && cpu.read32(made) != 0 &&
+          cpu.read32(cpu.read32(made) + 0x10) == table);
+
+    // ifstream (0x98, its ios at +0x64) on the drive: is_open() is the
+    // FILE at +0x60, as the program's inline code reads it.
+    const uint32_t file = process.memory().alloc(0x98);
+    method(file, "??0?$basic_ifstream@DU?$char_traits@D@std@@@std@@QAE@PBDHH@Z", {text("C:\\data.txt"), 1, 0x1b6, 1});
+    const uint32_t fileIos = file + cpu.read32(cpu.read32(file) + 4);
+    CHECK(fileIos == file + 0x64 && cpu.read32(file + 0x60) != 0 && cpu.read32(fileIos + 8) == 0);
+    method(file, "??5" + kIs + "QAEAAV01@AAK@Z", {number});
+    CHECK(cpu.read32(number) == 3);
+    method(file, "??5" + kIs + "QAEAAV01@AAM@Z", {number});
+    CHECK(cpu.read32(number) == bits(4.5f));
+    method(file, "?ignore@" + kIs + "QAEAAV12@HH@Z", {0x7fffffff, '\n'});
+    CHECK(cpu.read32(file + 4) == 12);
+    method(file, "?getline@" + kIs + "QAEAAV12@PADH@Z", {out, 16});
+    CHECK(cpu.string(out) == "line two" && cpu.read32(fileIos + 8) == 0);
+    method(file, "?getline@" + kIs + "QAEAAV12@PADH@Z", {out, 16});
+    CHECK(cpu.read32(fileIos + 8) == 3);
+    method(file, "??_D?$basic_ifstream@DU?$char_traits@D@std@@@std@@QAEXXZ", {});
+    method(file, "??0?$basic_ifstream@DU?$char_traits@D@std@@@std@@QAE@PBDHH@Z", {text("C:\\none.txt"), 1, 0x1b6, 1});
+    CHECK(cpu.read32(file + 0x60) == 0 && cpu.read32(file + 0x64 + 8) == 2);
+    method(file, "??_D?$basic_ifstream@DU?$char_traits@D@std@@@std@@QAEXXZ", {});
+    // ofstream (0x94, its ios at +0x60): writes go to the save folder.
+    const uint32_t outFile = process.memory().alloc(0x94);
+    method(outFile, "??0?$basic_ofstream@DU?$char_traits@D@std@@@std@@QAE@PBDHH@Z", {text("C:\\out.txt"), 2, 0x1b6, 1});
+    CHECK(cpu.read32(outFile + 0x5c) != 0 && cpu.read32(cpu.read32(outFile) + 4) == 0x60);
+    method(outFile, "??6" + kOs + "QAEAAV01@H@Z", {2003});
+    method(outFile, "?flush@" + kOs + "QAEAAV12@XZ", {});
+    method(outFile, "??_D?$basic_ofstream@DU?$char_traits@D@std@@@std@@QAEXXZ", {});
+    std::vector<uint8_t> written;
+    CHECK(readFile(tmp / "Save" / "out.txt", written) && std::string(written.begin(), written.end()) == "2003" &&
+          !std::filesystem::exists(tmp / "Game" / "out.txt"));
+
+    // istrstream as the program builds it inline: the ios at +0x5c, the
+    // istream over the strstreambuf at +8, which has a vftable of the
+    // program's own and is set up with _Init(n, chars, 0, 2).
+    const uint32_t vbtable = process.memory().alloc(8);
+    cpu.write32(vbtable, 0);
+    cpu.write32(vbtable + 4, 0x5c);
+    const uint32_t ist = process.memory().alloc(0x90);
+    cpu.write32(ist, vbtable);
+    method(ist + 0x5c, "??0" + kIos + "IAE@XZ", {});
+    method(ist,
+           "??0?$basic_istream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@_N1@Z",
+           {ist + 8, 0, 0, 0});
+    method(ist + 8, "??0" + kSb + "IAE@XZ", {});
+    const uint32_t vftable = process.memory().alloc(13 * 4);
+    // In the program's order (0x6b43d8): strstreambuf's own where it has
+    // them, else basic_streambuf's.
+    const std::string kSlots[13] = {"",
+                                    "?overflow@strstreambuf@std@@MAEHH@Z",
+                                    "?pbackfail@strstreambuf@std@@MAEHH@Z",
+                                    "?showmanyc@" + kSb + "MAEHXZ",
+                                    "?underflow@strstreambuf@std@@MAEHXZ",
+                                    "?uflow@" + kSb + "MAEHXZ",
+                                    "?xsgetn@" + kSb + "MAEHPADH@Z",
+                                    "?xsputn@" + kSb + "MAEHPBDH@Z",
+                                    "?seekoff@strstreambuf@std@@MAE?AV?$fpos@H@2@JHH@Z",
+                                    "?seekpos@strstreambuf@std@@MAE?AV?$fpos@H@2@V32@H@Z",
+                                    "?setbuf@" + kSb + "MAEPAV12@PADH@Z",
+                                    "?sync@" + kSb + "MAEHXZ",
+                                    "?imbue@" + kSb + "MAEXABVlocale@2@@Z"};
+    for (int i = 1; i < 13; ++i)
+        cpu.write32(vftable + 4 * i, fn(kSlots[i]));
+    cpu.write32(ist + 8, vftable);
+    method(ist + 8, "?_Init@strstreambuf@std@@IAEXHPAD0H@Z", {0, text("17 rest"), 0, 2});
+    method(ist, "??5" + kIs + "QAEAAV01@AAH@Z", {number});
+    CHECK(cpu.read32(number) == 17 && cpu.read32(ist + 0x5c + 8) == 0);
+    method(ist + 0x5c, "??1istrstream@std@@UAE@XZ", {});
+    method(ist + 0x5c, "??1" + kIos + "UAE@XZ", {});
+
+    // strstream likewise (the ios at +0x60, the buffer at +0xc), growing as
+    // it's written; frozen, its characters are read at gptr().
+    const uint32_t vbtables = process.memory().alloc(16);
+    cpu.write32(vbtables, 0);
+    cpu.write32(vbtables + 4, 0x60);
+    cpu.write32(vbtables + 8, 0);
+    cpu.write32(vbtables + 12, 0x58);
+    const uint32_t sst = process.memory().alloc(0x94);
+    cpu.write32(sst, vbtables);
+    cpu.write32(sst + 8, vbtables + 8);
+    method(sst + 0x60, "??0" + kIos + "IAE@XZ", {});
+    method(sst,
+           "??0?$basic_iostream@DU?$char_traits@D@std@@@std@@QAE@PAV?$basic_streambuf@DU?$char_traits@D@std@@@1@@Z",
+           {sst + 0xc, 0});
+    method(sst + 0xc, "??0" + kSb + "IAE@XZ", {});
+    cpu.write32(sst + 0xc, vftable);
+    method(sst + 0xc, "?_Init@strstreambuf@std@@IAEXHPAD0H@Z", {0, 0, 0, 0});
+    CHECK(!cpu.call(putChars, {sst + 8, text("0123456789abcdefghijklmnopqrstuvwxyz=")}, r));
+    method(sst + 8, "??6" + kOs + "QAEAAV01@H@Z", {99});
+    cdecl("?ends@std@@YAAAV?$basic_ostream@DU?$char_traits@D@std@@@1@AAV21@@Z", {sst + 8});
+    method(sst + 0xc, "?freeze@strstreambuf@std@@QAEX_N@Z", {1});
+    CHECK(cpu.string(method(sst + 0xc, "?gptr@" + kSb + "IBEPADXZ", {})) == "0123456789abcdefghijklmnopqrstuvwxyz=99");
+    method(sst + 0x60, "??1strstream@std@@UAE@XZ", {});
+    method(sst + 0x60, "??1" + kIos + "UAE@XZ", {});
+
+    // What's left: the limits on the x87 stack, the traits, the locks.
+    CHECK(!cpu.call(fn("?max@?$numeric_limits@M@std@@SAMXZ"), {}, r) &&
+          cpu.fpuPop() == double(std::numeric_limits<float>::max()));
+    CHECK(!cpu.call(fn("?infinity@?$numeric_limits@N@std@@SANXZ"), {}, r) && std::isinf(cpu.fpuPop()));
+    CHECK(!cpu.call(fn("?quiet_NaN@?$numeric_limits@M@std@@SAMXZ"), {}, r) && std::isnan(cpu.fpuPop()));
+    CHECK(cdecl("?max@?$numeric_limits@H@std@@SAHXZ", {}) == 0x7fffffffu &&
+          cdecl("?min@?$numeric_limits@J@std@@SAJXZ", {}) == 0x80000000u &&
+          cdecl("?eof@?$char_traits@D@std@@SAHXZ", {}) == 0xffffffffu);
+    const uint32_t lockit = process.memory().alloc(4);
+    method(lockit, "??0_Lockit@std@@QAE@H@Z", {0});
+    method(lockit, "??1_Lockit@std@@QAE@XZ", {});
+    CHECK((cdecl("?uncaught_exception@std@@YA_NXZ", {}) & 0xff) == 0);
 }
 
 // USER32's windows and messages, the registry and COM, called as a
@@ -4713,6 +5035,7 @@ static const test::Suite kSuite(
         {"threads", [](const std::filesystem::path &) { testThreads(); }},
         {"msvcrt and files", [](const std::filesystem::path &tmp) { testMsvcrtAndFiles(tmp / "msvcrt"); }},
         {"msvcp60", [](const std::filesystem::path &tmp) { testMsvcp60(tmp / "msvcp60"); }},
+        {"msvcp71", [](const std::filesystem::path &tmp) { testMsvcp71(tmp / "msvcp71"); }},
         {"fixed date", [](const std::filesystem::path &tmp) { testFixedDate(tmp / "date"); }},
         {"x87 invalid operations", [](const std::filesystem::path &) { testX87NaN(); }},
         {"windows and registry", [](const std::filesystem::path &) { testWindowsAndRegistry(); }},

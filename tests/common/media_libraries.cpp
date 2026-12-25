@@ -429,6 +429,7 @@ void testScannerStandIns() {
         {"MSVCR70.dll", {{"malloc"}}},
         {"MSVCR71.dll", {{"malloc"}}},
         {"MSVCP60.dll", {{"??0?$basic_ios@DU?$char_traits@D@std@@@std@@IAE@XZ"}}}, // Reluva's own image's export
+        {"MSVCP71.dll", {{"??0?$basic_ios@DU?$char_traits@D@std@@@std@@IAE@XZ"}}}, // and the other's
         {"kernel32.dll", {{"NoSuchFunction"}}},
     };
     const x86::MediaNeeds needs = x86::MediaScanner().scan({}, pe);
@@ -442,9 +443,11 @@ void testScannerStandIns() {
     std::map<std::string, x86::MediaNeeds::Library> libraries;
     for (const x86::MediaNeeds::Library &l : needs.libraries)
         libraries[l.dll] = l;
-    // MSVCP60 is a module loaded, not stood in for; LoadLibrary finds it.
-    CHECK(libraries.count("msvcp60.dll") && libraries["msvcp60.dll"].have == Have::kYes &&
-          libraries["msvcp60.dll"].functions.size() == 1 && libraries["msvcp60.dll"].functions[0].have == Have::kYes);
+    // MSVCP60 and MSVCP71 are modules loaded, not stood in for; LoadLibrary
+    // finds them.
+    for (const char *dll : {"msvcp60.dll", "msvcp71.dll"})
+        CHECK(libraries.count(dll) && libraries[dll].have == Have::kYes && libraries[dll].functions.size() == 1 &&
+              libraries[dll].functions[0].have == Have::kYes);
     for (const char *dll : {"d3d8.dll", "dinput8.dll", "dsound.dll", "msvcr70.dll", "msvcr71.dll"})
         CHECK(libraries.count(dll) && libraries[dll].have == Have::kYes && libraries[dll].functions.size() == 1 &&
               libraries[dll].functions[0].have == Have::kYes);

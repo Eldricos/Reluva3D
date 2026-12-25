@@ -6,7 +6,7 @@
 and `com.cpp`: a Windows process for programs run in the
 [x86 emulator](README.md), with stand-ins for the parts of Windows and the C runtime they call. DirectX, A3D and the
 C++ library have pages of their own ([directx.md](directx.md),
-[a3d.md](a3d.md), [msvcp60.md](msvcp60.md)).
+[a3d.md](a3d.md), [msvcp60.md](msvcp60.md), [msvcp71.md](msvcp71.md)).
 
 ## What Reluva supports
 
@@ -637,10 +637,12 @@ always at its end). Calling one names it as missing.
   public, private and virtual bases; text; files by number and by `FILE`;
   numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; of a
-  game, only Star Trek: Legacy's: its network library's start-up, which
-  stops at its first call into MSVCP71, and its own `msvcp71.dll`'s,
-  1,718 instructions until a locale call MSVCR71 doesn't have
-  (`reluva-tool stlegacy start`, with `-own msvcp71.dll`).
+  game, only Star Trek: Legacy's: its start, on Reluva's
+  [MSVCP71](msvcp71.md), to the program's fault at 0x47220a, which is the
+  search's gap ([Drives](#drives-adddrive)); and the game's own
+  `msvcp71.dll`'s start-up, 1,718 instructions until a locale call
+  MSVCR71 doesn't have (`reluva-tool stlegacy start`, with
+  `-own msvcp71.dll`).
 - `tests/common/unit.cpp` (`common.unit.x86`, "binding") loads DLLs made
   in code (`tests/support/pe_writer.h`), checking that what `binding` says
   of each import before the load is what the load binds: an export by

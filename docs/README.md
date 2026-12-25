@@ -32,7 +32,7 @@ Laid out as `src/common/` is, a page per component:
   [DirectMusic's objects](common/x86/directmusic.md),
   [DirectShow](common/x86/directshow.md),
   [Direct3D Retained Mode](common/x86/d3drm.md) and [Aureal A3D](common/x86/a3d.md),
-  [MSVCP60](common/x86/msvcp60.md), and
+  [MSVCP60](common/x86/msvcp60.md), [MSVCP71](common/x86/msvcp71.md), and
   [a disassembler](common/x86/disasm.md).
 - **[graphics/](common/graphics/):** [the Glide stand-in](common/graphics/glide.md),
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo

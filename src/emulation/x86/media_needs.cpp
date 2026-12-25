@@ -11,6 +11,7 @@
 #include "emulation/x86/glide/voodoo.h"
 #include "emulation/x86/media_libraries.h"
 #include "emulation/x86/msvcp60.h"
+#include "emulation/x86/msvcp71.h"
 #include "emulation/x86/msvcrt.h"
 #include "emulation/x86/winsock.h"
 
@@ -318,10 +319,12 @@ struct MediaScanner::State {
         addMsvcrt(process);
         addMsvcr70(process);
         addMsvcr71(process);
-        // Reluva's own image, which fits; were it not loaded, its functions
-        // would read as missing.
+        // Reluva's own images, which fit; were they not loaded, their
+        // functions would read as missing.
         const Win32Process::Module *msvcp60 = nullptr;
         loadMsvcp60(process, msvcp60);
+        const Win32Process::Module *msvcp71 = nullptr;
+        loadMsvcp71(process, msvcp71);
 
         for (const glide::GlideDll *g : media->voodoo()->libraries()) {
             for (const std::string &stub : g->stubs())

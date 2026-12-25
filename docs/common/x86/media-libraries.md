@@ -44,7 +44,7 @@ reads which of them a program needs before it's run.
   runtimes Visual C++ programs came with (`msvcp60.dll`, `msvcp70.dll`,
   `msvcp71.dll`, `msvcr70.dll`, `msvcr71.dll`). Nothing stands in for
   Direct3D 9, D3DX, XInput, DirectPlay 8 and DirectPlay Voice, Bink,
-  Miles, MSVCP70 or MSVCP71 yet, so they read as missing, though a game's
+  Miles or MSVCP70 yet, so they read as missing, though a game's
   own copy of one may run in the interpreter, as `yahtzee`'s Miles does.
 
   It looks at 32-bit Windows programs. A packed or encrypted one shows only
@@ -75,7 +75,7 @@ GDI, these libraries with every `Machine` option (A3D, 3dfx's OpenGL, a
 Voodoo 2, and a mixer for wave and MIDI output, DirectMusic and
 DirectShow), DirectX 8's Direct3D, DirectInput and DirectSound, Windows
 Sockets without a network, Windows XP's calls, MSVCRT, MSVCR70 and
-MSVCR71, and Reluva's own MSVCP60. No host asks for all of them, and some
+MSVCR71, and Reluva's own MSVCP60 and [MSVCP71](msvcp71.md). No host asks for all of them, and some
 leave one out on purpose (no DirectSound, say): what it calls unbound is
 the least a host leaves with the shared stand-ins alone, as one that asks
 for less leaves more. A host's own stand-ins may bind more, as `yahtzee`'s

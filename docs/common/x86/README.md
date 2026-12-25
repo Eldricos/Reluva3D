@@ -49,6 +49,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [wing.md](wing.md) | WinG: bitmaps a program draws into by itself, and halftones |
 | [midi-out.md](midi-out.md) | Windows MIDI messages and streams, on Reluva's synthesizers |
 | [msvcp60.md](msvcp60.md) | Visual C++ 6's C++ library, rebuilt with its layouts |
+| [msvcp71.md](msvcp71.md) | Visual C++ .NET 2003's C++ library, rebuilt with its layouts |
 | [disasm.md](disasm.md) | A disassembler, for studying a game's executable |
 
 ## What Reluva supports
