@@ -1281,10 +1281,13 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
                                                                 frameNamed(frames->value.substr(colon + 1), to);
             if (colon == std::string::npos && named && d.spawn >= 0)
                 from = frameStem(_states[size_t(d.spawn)].frame);
-            if (!named)
+            if (!named) {
+                // OLD may have been read before NEW wasn't: the frames keep their base's names.
+                from.clear();
                 set.warn(frames->value + " isn't a frame's name, or two with : between");
-            else if (from.empty())
+            } else if (from.empty()) {
                 set.warn(f->base->value + "'s frames have no name to change: give the part to change, as OLD:NEW");
+            }
         }
         copyStates(d, from, to);
         _defs.push_back(std::move(d));

@@ -775,6 +775,24 @@ void testNewThingsRefused(const std::filesystem::path &tmp) {
     CHECK(things[things.find("player1")].flags == ThingCatalog()[things.find("player1")].flags);
 }
 
+// frames=OLD:NEW with a good OLD and no good NEW renames nothing: the new thing's frames are its base's.
+void testFramesWithoutNewPart(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[guard]\nbase=grunt\nframes=GRUNT:\n[sentry]\nbase=grunt\nframes=GRUNT:gu-ard\n"
+                              "[keeper]\nbase=grunt\nframes=GRUNT:KEEPER:X\n");
+    ThingCatalog things;
+    const ThingDef grunt = things[things.find("grunt")];
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 3: [guard] frames: "));
+    CHECK(warned(warnings, "things.ini line 6: [sentry] frames: "));
+    CHECK(warned(warnings, "things.ini line 9: [keeper] frames: "));
+    CHECK(warnings.size() == 3);
+    for (const char *name : {"guard", "sentry", "keeper"}) {
+        const ThingDef &d = things[things.find(name)];
+        CHECK(things.states()[size_t(d.spawn)].frame == "GRUNT_STAND");
+        CHECK(d.editorFrame == grunt.editorFrame);
+    }
+}
+
 // The states along a run: the run's first, then each it goes on to until one it's been at or the end.
 std::vector<const State *> along(const ThingCatalog &things, int run) {
     std::vector<const State *> out;
@@ -1294,6 +1312,7 @@ static const reluva::test::Suite
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
+               {"frames without a new part", [](const std::filesystem::path &tmp) { testFramesWithoutNewPart(tmp); }},
                {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
                {"run to a shared run", [](const std::filesystem::path &tmp) { testRunToSharedRun(tmp); }},
                {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
