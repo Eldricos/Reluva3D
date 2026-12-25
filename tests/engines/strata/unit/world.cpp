@@ -597,6 +597,39 @@ void testWeaponsInData(const std::filesystem::path &tmp) {
     CHECK(l.world->playerState().ammo == ammo);
 }
 
+// The fists show their blow for its first 10 ticks, or all of a shorter cooldown, and their idle frame after it.
+void testShortFistCooldown(const std::filesystem::path &tmp) {
+    // The fists up and idle, then perhaps `punched` ticks from a blow, as drawn over the view.
+    const auto drawn = [&](const std::string &ini, int punched) {
+        Play p({512}, 0, {thing("player1", 64, 0)});
+        if (!ini.empty())
+            retune(p, tmp, ini);
+        TickInput in;
+        in.weapon = kFist;
+        p.run(kTicRate, in);
+        CHECK(p.world->playerState().weapon == kFist && p.world->playerState().cooldown == 0);
+        if (punched > 0) {
+            TickInput fire;
+            fire.fire = true;
+            p.run(1, fire);
+            p.run(punched - 1);
+        }
+        const SpriteSet sprites(p.palette);
+        Frame f;
+        f.create(320, 200);
+        drawWeapon(f, *p.world, sprites, p.palette, 0);
+        return f.px;
+    };
+    const auto idle = drawn("", 0);
+    const auto blow = drawn("[weapon:fist]\nframes=FIST_HIT\n", 0);
+    CHECK(blow != idle);
+    CHECK(drawn("", 3) == blow);
+    CHECK(drawn("", 12) == idle);
+    CHECK(drawn("[weapon:fist]\ncooldown=8\n", 0) == idle);
+    CHECK(drawn("[weapon:fist]\ncooldown=8\n", 3) == blow);
+    CHECK(drawn("[weapon:fist]\ncooldown=8\n", 10) == idle);
+}
+
 // A thing things.ini makes from a grunt plays as one, in frames and states of its own, and isn't counted when
 // its flags say so.
 void testNewThingInPlay(const std::filesystem::path &tmp) {
@@ -875,6 +908,7 @@ static const reluva::test::Suite
                {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
                {"planes between ticks", [](const std::filesystem::path &tmp) { testPlanesBetweenTicks(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
+               {"short fist cooldown", [](const std::filesystem::path &tmp) { testShortFistCooldown(tmp); }},
                {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},
                {"states in play", [](const std::filesystem::path &tmp) { testStatesInPlay(tmp); }},
                {"states coming back", [](const std::filesystem::path &tmp) { testStatesComingBack(tmp); }},

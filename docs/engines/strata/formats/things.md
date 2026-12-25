@@ -166,7 +166,7 @@ A `[weapon:<name>]` section changes one of the player's weapons:
 | `ammo` | What it uses: `bullets`, `shells`, `cells`, `rockets`, or `none` | |
 | `per_shot` | Ammunition a shot uses | 0 to 1000 |
 | `cooldown` | Ticks between shots | 1 to 3600 |
-| `frames` | Its pictures over the view: when idle, firing, and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
+| `frames` | Its pictures over the view: when idle, firing (for the fists, a blow's first 10 ticks, or all of a shorter `cooldown`), and after firing (while the cooldown is above 6 ticks). Two names: the first is shown after firing too; one: all three | Frames' names, of letters, digits and `_` |
 | `damage_min`, `damage_max` | Each pellet's damage, or the blow's | 0 to 10000, the least no more than the most |
 | `pellets` | Shots fired at once | 1 to 64 |
 | `spread` | Radians each pellet may stray, either way | 0 to 1 |
