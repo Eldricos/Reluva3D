@@ -528,6 +528,11 @@ static void testHostsKeepLimit(const std::filesystem::path &tmp) {
     CHECK(!game->serverCommand("vstr itself"));
     for (int i = 0; i < 3; ++i)
         CHECK(!game->runFrame() && waiting() > 1000 && waiting() <= 16384);
+    // A map cycle, the next map's command unquoted as players write it.
+    start({});
+    cvars.set("d1", "map borg2 ; set nextmap vstr d2");
+    CHECK(!game->serverCommand("vstr d1") && !game->runFrame());
+    CHECK(game->takeRequestedMap() == "borg2" && cvars.string("nextmap") == "vstr d2");
     // A level that restarts itself as it starts does so once a frame.
     start({{ef::GameHost::kInit, [&](QvmAsm &a) {
                 const std::string text = "map_restart 0";

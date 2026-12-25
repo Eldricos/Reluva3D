@@ -394,8 +394,9 @@ A match ends with the server game running `vstr nextmap` (ExitLevel,
 1.2's qagame instruction 3400) once every human player has pressed fire
 or use in the intermission. The engine sets `nextmap` to `map_restart 0`
 as it spawns a level (`stvoyHM.exe` 0x433935), before the commands after
-the map command run (a map cycle's `set nextmap vstr d2`); empty, the
-match never moved on. `reluva-tool idtech3 game-run <game> hm_borg1 -set
+the map command run (a map cycle's `set nextmap vstr d2`: `set` takes the
+rest of the line, unquoted words joined, 0x41d200); empty, the match
+never moved on. `reluva-tool idtech3 game-run <game> hm_borg1 -set
 timelimit 1 -addbot 'munro 2' -tap 20` reaches the end and restarts the
 level 7 s later; without -tap it waits. `reluva-tool idtech3 game-run <game> <map> -set
 g_gametype 3 -set g_pModAssimilation 1 -addbot ...` runs one headless.

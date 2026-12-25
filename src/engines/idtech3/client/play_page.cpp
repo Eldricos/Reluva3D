@@ -929,20 +929,18 @@ void PlayPage::consoleCommand(const std::string &text) {
     // Settings, after the client game's own commands as the original's
     // console: set (seta, sets, setu) name value, or a setting's name
     // alone (shows it) or with a value.
-    if ((verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") && w.size() >= 3) {
-        const int32_t flags = verb == "seta"   ? CvarStore::kArchive
-                              : verb == "sets" ? CvarStore::kServerInfo
-                              : verb == "setu" ? CvarStore::kUserInfo
-                                               : 0;
-        _cvars.create(w[1], w[2], flags);
-        setFromConsole(w[1], w[2]);
+    if (setCommand(w, _cvars)) {
+        if (w.size() > 1)
+            sayIfWaiting(w[1]);
         return;
     }
     if (const CvarStore::Cvar *cv = _cvars.find(w[0])) {
-        if (w.size() == 1)
+        if (w.size() == 1) {
             addPrint("\"" + cv->name + "\" is \"" + cv->value + "\"\n", false);
-        else
-            setFromConsole(w[0], w[1]);
+        } else {
+            _cvars.set(w[0], w[1]);
+            sayIfWaiting(w[0]);
+        }
         return;
     }
     // On someone else's server, the rest goes to it as the player's.
@@ -964,12 +962,11 @@ void PlayPage::consoleCommand(const std::string &text) {
         stop("The server game stopped: " + err.message);
 }
 
-void PlayPage::setFromConsole(const std::string &name, const std::string &value) {
-    // As the original's console: a variable that only changes with a new
-    // level (the game type, the Holomatch modes) says so.
-    _cvars.set(name, value);
-    if (_cvars.hasLatched(name))
-        addPrint(name + " will be changed upon restarting.\n", false);
+void PlayPage::sayIfWaiting(const std::string &variable) {
+    // As the original's console, for one that only changes with a new
+    // level (the game type, the Holomatch modes).
+    if (_cvars.hasLatched(variable))
+        addPrint(variable + " will be changed upon restarting.\n", false);
 }
 
 void PlayPage::openMenu() {

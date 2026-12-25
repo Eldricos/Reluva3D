@@ -99,7 +99,7 @@ private:
     // Loading the level the game asked for (false: this frame is over).
     bool changeLevel(const std::string &map);
     void consoleCommand(const std::string &text);
-    void setFromConsole(const std::string &name, const std::string &value);
+    void sayIfWaiting(const std::string &variable);
     void runClientGameCommands();
     static constexpr int kMostNested = 8;
     int _nested = 0; // config files and settings being run by one another

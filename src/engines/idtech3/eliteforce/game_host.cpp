@@ -385,11 +385,8 @@ Error GameHost::engineCommand(const std::vector<std::string> &w, bool &handled) 
         _drops.emplace_back(target, "was kicked");
         return Error::success();
     }
-    if (verb == "set" || verb == "seta" || verb == "sets" || verb == "setu") {
-        if (w.size() > 2)
-            _cvars.set(w[1], w[2]);
+    if (setCommand(w, _cvars))
         return Error::success();
-    }
     if (verb == "wait")
         return Error::success();
     // A variable's name and a value sets it, as the original's console.
