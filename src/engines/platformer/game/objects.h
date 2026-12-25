@@ -8,6 +8,7 @@
 
 #include <filesystem>
 #include <functional>
+#include <set>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -33,6 +34,7 @@ struct PropSpec {
     std::vector<const char *> choices = {};
     int min = 0;
     int max = 0;
+    bool optional = false; // a kLevel that can be left unset
 };
 
 /** Where an object type can be placed. */
@@ -84,6 +86,26 @@ enum Skill { kEasy, kNormal, kHard };
 
 /** Whether the object is in its level at the given difficulty. */
 bool objectAtSkill(const LevelObject &object, int skill);
+
+/**
+ * Whether a name can mark an exit taken in the finished levels: a plain
+ * file name (plainFileName) that isn't a level's, which end in .lvl.
+ */
+bool markName(std::string_view name);
+
+/** How many levels the finished ones include, leaving out exits' marks. */
+int levelsDone(const std::set<std::string> &done);
+
+/** The names a gate needs finished: its Opened By, then each of its Also Needs, split at spaces and commas. */
+std::vector<std::string> gateNeeds(const LevelObject &gate);
+
+/**
+ * Whether a gate is open: each name it needs finished, at least its Levels
+ * Done of levels finished, and its Goal Items collected. One that needs
+ * nothing at all stays shut.
+ * @param goals Goal items collected so far.
+ */
+bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals);
 
 /** The colours of keys, holders and doors. */
 ///@{

@@ -11,7 +11,7 @@ play.titles: 1
 play.shot0: ed8e1e9ba681e16a
 play.shot1: de8cd08c5987a84f
 play.shot2: baadb6e384b5f11e
-play.shot3: ea4d3d56bdb70702
+play.shot3: 31e883da70fbe948
 play.shot4: 06daff7c05338467
 play.shot5: ba88e054070ddc86
 play.shot6: 7d22ecb887c25e4a

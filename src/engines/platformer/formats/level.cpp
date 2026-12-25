@@ -92,7 +92,60 @@ Error parseObject(const std::string &line, int number, const Level &level, Level
     return Error::success();
 }
 
+const char *const kRepeatNames[] = {"both", "across", "none"};
+
 } // namespace
+
+bool parseBackdrop(std::string_view value, Backdrop &out) {
+    std::vector<std::string> words;
+    if (!splitWords(value, words) || words.empty() || !plainFileName(words[0]))
+        return false;
+    Backdrop b;
+    b.file = words[0];
+    for (size_t i = 1; i < words.size(); ++i) {
+        std::string key;
+        std::string v;
+        if (!keyValue(words[i], key, v))
+            return false;
+        bool good = false;
+        if (key == "speed") {
+            good = parseNumber(v, b.speed, 0, kMaxBackdropSpeed);
+        } else if (key == "vspeed") {
+            good = parseNumber(v, b.vspeed, 0, kMaxBackdropSpeed);
+        } else if (key == "y") {
+            good = parseNumber(v, b.y, -kMaxBackdropY, kMaxBackdropY);
+        } else if (key == "anchor") {
+            good = v == "top" || v == "bottom";
+            b.bottom = v == "bottom";
+        } else if (key == "repeat") {
+            for (int r = 0; r < 3; ++r)
+                if (v == kRepeatNames[r]) {
+                    b.repeat = BackdropRepeat(r);
+                    good = true;
+                }
+        }
+        if (!good)
+            return false;
+    }
+    out = std::move(b);
+    return true;
+}
+
+std::string writeBackdrop(const Backdrop &b) {
+    std::string out = quoteWord(b.file);
+    const Backdrop fallback;
+    if (b.speed != fallback.speed)
+        out += " speed=" + std::to_string(b.speed);
+    if (b.vspeed != fallback.vspeed)
+        out += " vspeed=" + std::to_string(b.vspeed);
+    if (b.bottom)
+        out += " anchor=bottom";
+    if (b.y != 0)
+        out += " y=" + std::to_string(b.y);
+    if (b.repeat != fallback.repeat)
+        out += std::string(" repeat=") + kRepeatNames[int(b.repeat)];
+    return out;
+}
 
 std::string LevelObject::prop(const std::string &key, const std::string &fallback) const {
     const auto it = props.find(key);
@@ -183,8 +236,13 @@ Error parseLevel(std::string_view text, Level &out, int tiles) {
         } else if (key == "sky") {
             good = parseColor(value, level.sky);
         } else if (key == "backdrop") {
-            level.backdrop = value;
-            good = value.empty() || plainFileName(value);
+            // Each one more layer, nearer than the last; an empty value is none.
+            Backdrop b;
+            if (!value.empty() && int(level.backdrops.size()) == kMaxBackdrops)
+                return Error::fail(lineError(number, text::format("a level has at most %d backdrops", kMaxBackdrops)));
+            good = value.empty() || parseBackdrop(value, b);
+            if (good && !value.empty())
+                level.backdrops.push_back(std::move(b));
         } else if (key == "next") {
             level.next = value;
             good = value.empty() || plainFileName(value);
@@ -239,8 +297,8 @@ std::string writeLevel(const Level &level) {
     out += "sky=" + formatColor(level.sky) + "\n";
     if (!level.music.empty())
         out += "music=" + level.music + "\n";
-    if (!level.backdrop.empty())
-        out += "backdrop=" + level.backdrop + "\n";
+    for (const Backdrop &b : level.backdrops)
+        out += "backdrop=" + writeBackdrop(b) + "\n";
     if (!level.next.empty())
         out += "next=" + level.next + "\n";
     if (level.final)

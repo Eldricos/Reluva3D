@@ -36,7 +36,7 @@ it can be, and one that isn't a number as its default.
 |---|---|---|---|
 | `start` | Both | Where the player starts; one in each level and map | |
 | `checkpoint` | Level | Touched, it lights up, unless the player dies that tick; losing a life after, the player comes back at it, with the level as it was when it was touched, and a moment out of reach ([physics.md](physics.md#hazards)) | |
-| `exit` | Level | Up at it leaves the level, finished | |
+| `exit` | Level | Up at it leaves the level, finished; where to after is the map, or the level's `next`, unless it says ([front-end.md](front-end.md#finishing)) | `to` (Leads To: a level or map in place of the map or `next`; unset), `arrive` (Arrive At: the `id` of an object on the map it goes back to, where the player is put), `mark` (Marks Done: a name kept with the levels finished, for gates) |
 | `sign` | Both | Up at it (on a map, jump) shows its message | `text` (Hello!) |
 
 ### Items
@@ -166,9 +166,23 @@ level's end gives game.ini's `secret_bonus` for each
 
 | Type | Area | What | Properties |
 |---|---|---|---|
-| `entrance` | | Jump (or shoot, or pogo) on it to play its level; once done, it is marked, and can't be played again unless `replay=yes` | `level`, `replay` (no) |
-| `gate` | 1 x 1 | Its front tiles go once its level is done | `level` |
+| `entrance` | | Jump (or shoot, or pogo) on it to play its level; once done, it is marked, and can't be played again unless `replay=yes`; standing on it shows its level's name ([front-end.md](front-end.md#playing)) | `level`, `replay` (no), `id` |
+| `gate` | 1 x 1 | Its front tiles go as the map starts, once it has all it needs | `level` (Opened By; unset), `needs` (Also Needs: levels' files and exits' marks, between spaces or commas), `levels_done` (Levels Done: how many levels finished, 0 to 1000; 0), `goals` (Goal Items: how many collected, 0 to 10000; 0) |
 | `teleport` | | Jump on it to go to its target teleporter | `id`, `target` |
+
+A gate needs each of the names in its Opened By and Also Needs finished,
+at least its Levels Done of levels finished, and at least its Goal Items
+collected, all together; one that needs nothing stays shut. The levels
+finished count only levels, not exits' marks. A mark is a name the game
+can keep: up to 64 letters, digits, `-`, `_` and `.`, not ending `.lvl`
+(in any case), so it's never taken for a level. So a level with two
+exits can open two ways on the map: its plain exit marks only the level
+done, and a hidden one with `mark=secret-way` opens a gate that needs
+`secret-way` too. An exit with Leads To set can go straight to a secret
+level, or on to another map; with Arrive At, the player comes back
+beside the way the exit opened rather than where they went in. Marks are
+kept in a saved game with the levels finished
+([sav.md](../formats/sav.md)).
 
 ### Checking a game
 
@@ -176,8 +190,8 @@ The editor's Check, and `reluva-tool platformer check`, read the whole
 game: game.ini, and each level in `levels/` named so the game can use it,
 with `.lvl` in any case (the editor checks the level open, and game.ini,
 as they are in it, saved or not). A level is known by its file's name in
-any case, as the game finds it, in game.ini's `start`, a `next` and an
-entrance's `level`. They say what the game would play
+any case, as the game finds it, in game.ini's `start`, a `next`, an
+entrance's `level` and an exit's `to`. They say what the game would play
 around, and what would keep it from being finished. In a level:
 
 - no Player Start or more than one, two objects with one name, a type
@@ -196,22 +210,32 @@ around, and what would keep it from being finished. In a level:
   level counts; a gem counts whatever its difficulty;
 - a door, bridge or gate with no front tiles in its area, which opening
   or switching leaves as it was;
+- a gate that needs nothing, so never opens, and one that needs a name
+  that is neither a level of the game nor a mark; an exit whose Marks
+  Done can't be a mark;
 - music or a backdrop that isn't in `music/` or the game's folder;
-- a gate whose level is a world map: a map has no exit, so it's never
+- a gate that needs a world map: a map has no exit, so it's never
   done, and the gate stays shut. An entrance to a map is no problem: it
-  goes from map to map, and is never marked done.
+  goes from map to map, and is never marked done;
+- a gate that needs a mark no exit makes, more levels done than the game
+  has, or more goal items than its levels have;
+- an exit whose Arrive At names nothing on the map it goes to (its Leads
+  To when that's a map; else any map with an entrance to its level), or
+  that leads to a level, where there's nowhere to arrive.
 
 In the game as a whole:
 
 - the start level, or game.ini's title or map music, isn't there;
 - `goal_count` is more than the goal items of all the levels together;
 - in a game with a world map (one reached from the start level, by
-  `next` or a map's entrances), a level finished goes back to the map, so
+  `next`, a map's entrances or exits' `to`), a level finished goes back
+  to the map, so
   only a level with `final=1` (the editor's Wins Game) or `goal_count`'s
   goal items win it: with neither, nothing does;
 - in a game without one, each level reached from the start that has no
-  `next` and no `final=1`: finished, it ends the game with "Well done",
-  not `ending.txt` ([front-end.md](front-end.md#finishing));
+  `next`, no `final=1` and an exit with no `to` (or no exit): finished
+  by it, it ends the game with "Well done", not `ending.txt`
+  ([front-end.md](front-end.md#finishing));
 - the files in `levels/`, `music/` and the game's folder named so the
   game can't use them ([lvl.md](../formats/lvl.md#overview)), and a level
   that can't be read.
@@ -233,4 +257,5 @@ level, `checkGame` for a game's levels and game.ini, and
   a level built for it, enemies' points, targets and arenas, the health
   bar, secret areas and each difficulty's settings among them; `platformer.unit.formats` checks that the
   sample passes Check, and each of Check's problems in a level or a game
-  built to have it.
+  built to have it; `platformer.unit.worldmap` checks gates' needs, exits'
+  marks and arrivals, and what Check says of them.

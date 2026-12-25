@@ -624,7 +624,7 @@ void testCheckGame() {
     world.objects.push_back({"gate", 8, 3, 1, 1, {{"level", "other.lvl"}}});
     Level one;
     one.create(10, 5);
-    one.backdrop = "sky.png";
+    one.backdrops = {{"sky.png"}};
     one.objects.push_back({"start", 1, 1, 1, 1, {}});
     one.objects.push_back({"exit", 3, 0, 1, 2, {}});
     one.objects.push_back({"goal", 5, 1, 1, 1, {}});
@@ -649,7 +649,7 @@ void testCheckGame() {
     CHECK((lines(found) == std::vector<std::string>{
                                "game.ini: the title music, title.mid, isn't in music/",
                                "world.lvl: Its music, gone.mid, isn't in music/",
-                               "world.lvl: The Gate at 8,3's level, other.lvl, is a world map, which can't be finished",
+                               "world.lvl: The Gate at 8,3 needs other.lvl, a world map, which can't be finished",
                                "one.lvl: Its backdrop, sky.png, isn't in the game's folder",
                                "Nothing wins the game: with a world map, a level finished goes back to it, so a level "
                                "needs Wins Game, or game.ini a goal_count",
@@ -680,7 +680,7 @@ void testCheckGame() {
     west.objects[1].props["level"] = "east.lvl";
     west.objects[2].props["level"] = "far.lvl";
     Level near = one;
-    near.backdrop.clear();
+    near.backdrops.clear();
     Level far = near;
     far.final = true;
     const std::vector<std::pair<std::string, Level>> maps = {
@@ -692,7 +692,7 @@ void testCheckGame() {
 
     // Without a map, each level the game reaches needs a next or to win it; one not reached isn't asked.
     Level a = one;
-    a.backdrop.clear();
+    a.backdrops.clear();
     a.next = "b.lvl";
     Level b = a;
     b.next.clear();

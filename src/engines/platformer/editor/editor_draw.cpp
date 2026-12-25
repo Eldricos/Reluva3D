@@ -557,7 +557,7 @@ void Editor::drawObjectProps(int x, int y, int w) {
         const std::string key = prop.key;
         const std::string value = objectProp(o, key);
         std::string shown = value;
-        if (prop.kind == PropKind::kLink && value.empty())
+        if ((prop.kind == PropKind::kLink || prop.optional) && value.empty())
             shown = "None";
         else if (value.empty())
             shown = "-";
@@ -589,6 +589,8 @@ void Editor::drawObjectProps(int x, int y, int w) {
                 choices.assign(prop.choices.begin(), prop.choices.end());
             else
                 choices = levelFiles();
+            if (prop.optional)
+                choices.insert(choices.begin(), "");
             if (choices.empty())
                 break;
             const auto at = std::find(choices.begin(), choices.end(), value);
@@ -637,7 +639,7 @@ void Editor::drawChosenProps(int x, int y, int w) {
         if (mixed)
             value.clear();
         std::string shown = mixed ? "Mixed" : value;
-        if (!mixed && prop->kind == PropKind::kLink && value.empty())
+        if (!mixed && (prop->kind == PropKind::kLink || prop->optional) && value.empty())
             shown = "None";
         else if (!mixed && value.empty())
             shown = "-";
@@ -669,6 +671,8 @@ void Editor::drawChosenProps(int x, int y, int w) {
                 choices.assign(prop->choices.begin(), prop->choices.end());
             else
                 choices = levelFiles();
+            if (prop->optional)
+                choices.insert(choices.begin(), "");
             if (choices.empty())
                 break;
             const auto at = mixed ? choices.end() : std::find(choices.begin(), choices.end(), value);
@@ -822,10 +826,25 @@ void Editor::drawLevelProps(int x, int y, int w) {
         });
     });
     const std::vector<std::string> pictures = files(gameFiles("", ".png"));
+    // The layer the panel shows: a picture chosen with none adds the first, None takes the one shown away.
+    const int layers = int(_level.backdrops.size());
+    const int layer = std::clamp(_backdrop, 0, std::max(0, layers - 1));
+    const std::string shown = layers > 0 ? _level.backdrops[size_t(layer)].file : "";
+    const auto setPicture = [this, layer](const std::string &file) {
+        if (_level.backdrops.empty() && file.empty())
+            return;
+        edit();
+        if (_level.backdrops.empty())
+            _level.backdrops.push_back({file});
+        else if (file.empty())
+            _level.backdrops.erase(_level.backdrops.begin() + layer);
+        else
+            _level.backdrops[size_t(layer)].file = file;
+        _backdrop = std::clamp(layer, 0, std::max(0, int(_level.backdrops.size()) - 1));
+    };
     y = row(
-        x, y, w, "Backdrop", _level.backdrop.empty() ? "None" : _level.backdrop,
-        [=, this] { cycler(pictures, _level.backdrop, setter(&Level::backdrop), 1); },
-        [=, this] { cycler(pictures, _level.backdrop, setter(&Level::backdrop), -1); });
+        x, y, w, "Backdrop", shown.empty() ? "None" : shown, [=, this] { cycler(pictures, shown, setPicture, 1); },
+        [=, this] { cycler(pictures, shown, setPicture, -1); });
     const std::vector<std::string> levels = files(levelFiles());
     y = row(
         x, y, w, "Next Level", _level.next.empty() ? "None" : _level.next,
@@ -845,6 +864,8 @@ void Editor::drawLevelProps(int x, int y, int w) {
                 _level.par = n;
             });
         });
+    if (layers > 0)
+        y = drawBackdropProps(x, y + 4, w, layer);
     y = row(x, y, w, "Objects", std::to_string(_level.objects.size()), {});
     y += 6;
     const char *skills[] = {"Easy", "Normal", "Hard"};
@@ -858,6 +879,78 @@ void Editor::drawLevelProps(int x, int y, int w) {
         canvas::text(_screen, x, y, line, kLabelColour);
         y += kRowH;
     }
+}
+
+int Editor::drawBackdropProps(int x, int y, int w, int layer) {
+    const int layers = int(_level.backdrops.size());
+    const char *const ends[] = {"", " (farthest)", " (nearest)"};
+    const int end = layers < 2 ? 0 : layer == 0 ? 1 : layer == layers - 1 ? 2 : 0;
+    y = row(
+        x, y, w, "Layer", text::format("%d of %d%s", layer + 1, layers, ends[end]),
+        [this, layer, layers] { _backdrop = (layer + 1) % layers; },
+        [this, layer, layers] { _backdrop = (layer + layers - 1) % layers; });
+    // A new layer is a copy of the one shown, in front of it; Farther and Nearer move it among the rest.
+    const auto swap = [this, layer](int with) {
+        if (with < 0 || with >= int(_level.backdrops.size()))
+            return;
+        edit();
+        std::swap(_level.backdrops[size_t(layer)], _level.backdrops[size_t(with)]);
+        _backdrop = with;
+    };
+    button(x, y, 41, "Add", false, [this, layer] {
+        if (int(_level.backdrops.size()) >= kMaxBackdrops) {
+            message(text::format("A level has at most %d backdrops", kMaxBackdrops));
+            return;
+        }
+        edit();
+        const Backdrop copy = _level.backdrops[size_t(layer)];
+        _level.backdrops.insert(_level.backdrops.begin() + layer + 1, copy);
+        _backdrop = layer + 1;
+    });
+    button(x + 43, y, 41, "Remove", false, [this, layer] {
+        edit();
+        _level.backdrops.erase(_level.backdrops.begin() + layer);
+        _backdrop = std::max(0, layer - 1);
+    });
+    button(x + 86, y, 41, "Farther", false, [swap, layer] { swap(layer - 1); });
+    button(x + 129, y, 41, "Nearer", false, [swap, layer] { swap(layer + 1); });
+    y += 16;
+    Backdrop &b = _level.backdrops[size_t(layer)];
+    const auto number = [this, layer](const std::string &label, int Backdrop::*field, int min, int max) {
+        return [this, label, layer, field, min, max] {
+            typeInto(label + text::format(" (%d to %d)", min, max),
+                     std::to_string(_level.backdrops[size_t(layer)].*field),
+                     [this, layer, field, min, max](const std::string &t) {
+                         int n = 0;
+                         if (!parseNumber(t, n, min, max)) {
+                             message(text::format("A number from %d to %d", min, max));
+                             return;
+                         }
+                         if (layer >= int(_level.backdrops.size()) || _level.backdrops[size_t(layer)].*field == n)
+                             return;
+                         edit();
+                         _level.backdrops[size_t(layer)].*field = n;
+                     });
+        };
+    };
+    y = row(x, y, w, "Across", std::to_string(b.speed) + "% of tiles'",
+            number("Its speed across, in percent of the tiles'", &Backdrop::speed, 0, kMaxBackdropSpeed));
+    y = row(x, y, w, "Up and Down", std::to_string(b.vspeed) + "% of tiles'",
+            number("Its speed up and down, in percent of the tiles'", &Backdrop::vspeed, 0, kMaxBackdropSpeed));
+    y = row(x, y, w, "Anchored At", b.bottom ? "Level's Foot" : "Level's Top", [this, layer] {
+        edit();
+        _level.backdrops[size_t(layer)].bottom = !_level.backdrops[size_t(layer)].bottom;
+    });
+    y = row(x, y, w, "Moved Down", std::to_string(b.y) + " px",
+            number("Pixels down from its anchor (up if less than 0)", &Backdrop::y, -kMaxBackdropY, kMaxBackdropY));
+    const char *const repeats[] = {"Both Ways", "Across Only", "No"};
+    const auto repeat = [this, layer](int by) {
+        edit();
+        Backdrop &d = _level.backdrops[size_t(layer)];
+        d.repeat = BackdropRepeat((int(d.repeat) + by + 3) % 3);
+    };
+    y = row(x, y, w, "Repeats", repeats[int(b.repeat)], [repeat] { repeat(1); }, [repeat] { repeat(-1); });
+    return y + 4;
 }
 
 void Editor::drawGameProps(int x, int y, int w) {
@@ -1154,12 +1247,16 @@ void Editor::drawTest() {
         for (size_t i = 0; i < lines.size(); ++i)
             canvas::text(s, x + 10, y + 8 + int(i) * font::kLineHeight, lines[i], kWhite);
     }
-    // Twice the size each way, to fill the editor's window.
-    for (int y = 0; y < kEditorH; ++y) {
-        const uint32_t *from = reinterpret_cast<const uint32_t *>(s.row(y * kScreenH / kEditorH));
-        uint32_t *to = reinterpret_cast<uint32_t *>(_screen.row(y));
+    // As wide as the editor's window, in its shape: twice the size each way at 320 x 200, black above and below a
+    // wider one.
+    const int shownH = std::min(kEditorH, s.h * kEditorW / s.w);
+    const int top = (kEditorH - shownH) / 2;
+    canvas::fill(_screen, 0, 0, kEditorW, kEditorH, {0, 0, 0});
+    for (int y = 0; y < shownH; ++y) {
+        const uint32_t *from = reinterpret_cast<const uint32_t *>(s.row(y * s.w / kEditorW));
+        uint32_t *to = reinterpret_cast<uint32_t *>(_screen.row(top + y));
         for (int x = 0; x < kEditorW; ++x)
-            to[x] = from[x * kScreenW / kEditorW];
+            to[x] = from[x * s.w / kEditorW];
     }
     canvas::shadowText(_screen, 4, kEditorH - 12, "Trying the level: Esc goes back to the editor", kWhite);
 }

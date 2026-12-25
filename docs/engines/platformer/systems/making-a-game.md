@@ -177,8 +177,19 @@ has a map instead.
 
 A level finished goes back to the map, its entrance marked done (and not
 played again, unless its Replay is yes) and its gates open. On the map,
-jump on an entrance to go in. Tried in the editor, an entrance says which
-level it would go into, and the map goes on.
+standing on an entrance shows its level's name, and a jump goes in.
+Tried in the editor, an entrance says which level it would go into, and
+the map goes on.
+
+A gate can need more than one level: its Also Needs, level files typed
+between spaces ("level1.lvl level2.lvl"), its Levels Done, a count of
+any levels finished, or its Goal Items. And a level can have a second,
+hidden Exit Door, with its own Marks Done, say `secret-way`: a gate
+whose Also Needs is `secret-way` opens only for a player who found it.
+An exit's Leads To sends the player straight to another level or map,
+and its Arrive At, the Name (`id`) given to an entrance or teleporter on
+the map, puts them there when they come back
+([objects.md](objects.md#the-world-map)).
 
 ### 6. Goal items, a story and an ending
 
@@ -320,8 +331,12 @@ Game.... Before then:
 
 - The Game panel's Editor Shown, No, takes the Level Editor off the main
   menu (game.ini's `editor=0`); the launcher's Start In still opens it.
-- A `title.png` of 320 x 200 is the title screen's picture, and an
-  `icon.png` the game's icon in the launcher's library.
+- A `title.png` of 320 x 200 is the title screen's picture, in the
+  middle of a widescreen one ([front-end.md](front-end.md#screen-shape)),
+  and an `icon.png` the game's icon in the launcher's library.
+- A level's Backdrop, on the Level panel, is a picture behind its tiles;
+  Add gives it more layers, each with its own speed, so that far hills
+  move slower than near trees ([editor.md](editor.md#backdrop-layers)).
 - Music is MIDI files in `music/`, chosen in the Level panel's Music and
   the Game panel's Title Music and Map Music; sounds are WAV files in
   `sounds/`, each named for the sound it replaces

@@ -111,7 +111,7 @@ Editor::Editor(System &sys, const GameTarget &target, audio::Mixer *mixer, audio
     : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path, std::move(instruments)) {
     _screen.create(kEditorW, kEditorH, PixelFormat::kRGBA32);
     _mapSurface.create(kMapW, kMapH, PixelFormat::kRGBA32);
-    _testScreen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    _testScreen.create(screenWidth(target), kScreenH, PixelFormat::kRGBA32);
 }
 
 Error Editor::open() {
@@ -1742,7 +1742,7 @@ void Editor::playtest(bool fromMouse) {
     int ty = 0;
     if (fromMouse && toTile(_mouseX, _mouseY, tx, ty) && _level.inside(tx, ty))
         _test->startAt(tx * kTileUnits + kTileUnits / 2, (ty + 1) * kTileUnits);
-    _testCamera.follow(*_test, kScreenW, kScreenH, true);
+    _testCamera.follow(*_test, _testScreen.w, _testScreen.h, true);
     _input.setPlaying(true);
     _input.clear();
     _testLast = 0;
@@ -1794,11 +1794,11 @@ void Editor::testFrame() {
         for (const Sfx sfx : world.takeSounds())
             _sounds.play(sfx);
         world.takeCheckpoint();
-        _testCamera.follow(world, kScreenW, kScreenH, false);
+        _testCamera.follow(world, _testScreen.w, _testScreen.h, false);
         _testMessage = world.takeMessage();
         if (world.outcome() == Outcome::kDied) {
             world.respawn();
-            _testCamera.follow(world, kScreenW, kScreenH, true);
+            _testCamera.follow(world, _testScreen.w, _testScreen.h, true);
         } else if (world.outcome() == Outcome::kExited) {
             stopTest("The player reached the exit");
             draw();

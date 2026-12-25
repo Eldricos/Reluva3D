@@ -54,8 +54,11 @@ size_t sizeOf(const LevelObject &o) {
 }
 
 size_t sizeOf(const Level &settings) {
-    return sizeof(settings) + settings.name.size() + settings.music.size() + settings.backdrop.size() +
-           settings.next.size() + sizeOf(settings.unused);
+    size_t backdrops = 0;
+    for (const Backdrop &b : settings.backdrops)
+        backdrops += sizeof(b) + b.file.size();
+    return sizeof(settings) + settings.name.size() + settings.music.size() + backdrops + settings.next.size() +
+           sizeOf(settings.unused);
 }
 
 size_t sizeOf(const Project &game) {

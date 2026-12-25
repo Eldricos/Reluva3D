@@ -302,6 +302,15 @@ public:
     Outcome outcome() const { return _outcome; }
     /** The level a map's entrance leads to, after Outcome::kEnter. */
     const std::string &enterLevel() const { return _enter; }
+    /** The Exit Door the player went in at, by its place in the level's objects; -1 before one is. */
+    int exitObject() const { return _exitObject; }
+    /** The entrance the player stands on, walking a map; null for none. */
+    const Actor *entranceHere() const;
+    /**
+     * Puts the player on the tile of the object named `id`, as placePlayer
+     * does: where an exit says to arrive on a map. @return Whether there's one.
+     */
+    bool placeAt(const std::string &id);
     /** Takes back an Outcome::kEnter, the player left on the entrance. */
     void cancelEnter();
     /** A sign's message read, for the front end to show; empty when none. Taking it clears it. */
@@ -434,6 +443,7 @@ private:
     uint64_t _ticks = 0;
     Outcome _outcome = Outcome::kPlaying;
     std::string _enter;
+    int _exitObject = -1;
     std::string _message;
     std::vector<Sfx> _sounds;
     bool _checkpoint = false;

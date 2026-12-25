@@ -36,14 +36,17 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
   evenly, and changes no score
   ([front-end.md](systems/front-end.md#options)).
 
+- **A wider screen, if wanted.** The genre's games were 320 x 200; the
+  launcher's Screen Shape also offers 16:9 at the same height, which
+  shows more of a level at the sides
+  ([front-end.md](systems/front-end.md#screen-shape)).
+
 ## Bugs fixed
 
 Not applicable: there is no original.
 
 ## Not yet as the original
 
-- **No parallax beyond one backdrop.** A level has a sky colour and one
-  backdrop picture at half speed; there are no further layers.
 - **No scripted cut scenes.** The story and ending are pages of text
   ([front-end.md](systems/front-end.md)).
 - **No custom enemy types.** A game chooses from the engine's seven kinds

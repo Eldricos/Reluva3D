@@ -15,17 +15,31 @@
 #include "engines/platformer/render/view.h"
 
 #include <filesystem>
+#include <map>
 #include <optional>
 #include <string>
 #include <vector>
 
 namespace reluva::platformer {
 
-/** The game's picture, as the genre's games had it: 320 x 200. */
+/**
+ * The game's picture: 320 x 200, as the genre's games had it, or as tall
+ * and wider, near enough 16:9, with the launcher's Screen Shape.
+ */
 ///@{
 constexpr int kScreenW = 320;
+constexpr int kWideScreenW = 356;
 constexpr int kScreenH = 200;
 ///@}
+
+/** The launcher's Screen Shape setting, and its choice for the wider picture. */
+///@{
+constexpr const char *kScreenShapeSetting = "screen_shape";
+constexpr const char *kWideScreenShape = "wide";
+///@}
+
+/** How wide the game's picture is for the target's Screen Shape: kScreenW or kWideScreenW. */
+int screenWidth(const GameTarget &target);
 
 /** The game speeds Options offers, in percent of the ticks a second, slowest first. */
 constexpr int kGameSpeeds[] = {70, 85, 100};
@@ -38,6 +52,7 @@ struct Preferences {
     int speed = 100;           // one of kGameSpeeds
     bool endlessLives = false; // Lives Never Run Out: the last life is never lost
     bool keySymbols = true;    // each key colour's symbol drawn over a game's own gems, holders and doors
+    bool fades = true;         // a short fade through black into a level, a map, the ending or the title
 
     /** Equal when every field is. */
     bool operator==(const Preferences &) const = default;
@@ -118,6 +133,8 @@ private:
     void drawStatus();
     void drawWindow(const std::string &title, const std::vector<std::string> &lines, int width);
     void drawScores();
+    void drawEntrance();
+    const std::string &levelName(const std::string &file);
     std::vector<std::string> tallyLines(const Tally &tally) const;
     void openMainMenu();
     void pushMenu(Menu menu);
@@ -147,6 +164,8 @@ private:
     Carried carriedFromProgress() const;
     void takeCarried(const Carried &carried);
     void playSounds();
+    void startFade();
+    void drawFade();
 
     // Saved games and scores.
     bool loadSlot(int slot);
@@ -185,7 +204,8 @@ private:
     int _scorePlace = -1;
     std::vector<HighScore> _scores;
     bool _won = false;
-    bool _hasStory = false; // a story.txt with something in it, for the main menu's Story
+    bool _hasStory = false;                         // a story.txt with something in it, for the main menu's Story
+    std::map<std::string, std::string> _levelNames; // by file, as read for the map's entrances
 
     std::optional<World> _world;
     std::optional<World> _checkpoint;
@@ -193,6 +213,9 @@ private:
     bool _inGame = false; // a game started, to go back to from the menu
     Camera _camera;
     int _cardTicks = 0;
+    int _cardLength = 0;  // the tally's whole time, for when keys start to end it
+    Surface _fadeFrom;    // the screen as it was before the one fading in
+    int _fadeTicks = 0;   // left of the fade; 0 for none
     uint64_t _millis = 0; // the clock as this frame began, for what blinks
     uint64_t _last = 0;
     uint64_t _behind = 0; // time not yet ticked: a millisecond is kTicksPerSecond times the speed's percent

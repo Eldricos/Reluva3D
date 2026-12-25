@@ -6,16 +6,19 @@
 
 A game starts at its title screen. Any key brings up the main menu; a
 new game goes to the world map, or straight into the first level for a
-game without one. The screen is 320 x 200, scaled to the window.
+game without one. The screen is 320 x 200, scaled to the window, or
+356 x 200 with the launcher's Screen Shape ([below](#screen-shape)).
 
 ## How it works
 
 ### The title screen
 
 Bands of sky over a strip of ground, or the game's `title.png` where it
-has one, from the screen's top left (320 x 200 fills it); over it the game's title, large, "by" its author, the hero and
-a walker, and "Press a Key", blinking once a second. Game.ini's
-`title_music` plays.
+has one, from the screen's top, in the middle across (320 x 200 fills
+the genre's screen; a wider screen shows the bands beside it, a narrower
+one the picture's middle); over it the game's title, large, "by" its
+author, the hero and a walker, 100 pixels either side of the middle, and
+"Press a Key", blinking once a second. Game.ini's `title_music` plays.
 
 ### The main menu
 
@@ -46,6 +49,7 @@ back. Esc in play opens it. The item chosen has a drop beside it.
 | Game Speed | 100%, 85%, 70% | Ticks a second: 60, 51 or 42 |
 | Lives Never Run Out | Off, On | The last life is kept |
 | Key Symbols | On, Off | Each key colour's symbol over a game's own gems, holders and doors |
+| Screen Fades | On, Off | The fade through black between screens ([below](#screen-fades)) |
 
 Left and Right step an item down or up, stopping at its ends; Enter steps
 it up, and from the last value round to the first. Each change is kept
@@ -68,9 +72,42 @@ edge in the middle of each gem, holder (only its outline while it's
 empty) and tile of a closed door. The engine's own art has the shapes in
 it ([art.md](art.md#key-colours)), and nothing is drawn over it.
 
-Neither the speed nor the help is a launcher option: the game's Options
+Neither the speed, the help nor the fades is a launcher option: the game's Options
 set them, while it's being played, and a launcher option would be a
 second place for the same setting, the two able to disagree.
+
+### Screen shape
+
+The launcher's Screen Shape, among the engine's settings, and each game's
+own: 320x200 (16:10), the default, or Widescreen 356x200 (16:9), as
+tall and 36 pixels wider, 355.6 rounded to an even width. Square pixels
+either way, scaled to the window as the backend does. The wider screen
+shows more of a level and a map at the sides; everything is placed from
+the screen's size: the camera's middle fifth and centring, the score box
+at the top left, a health bar, the windows, menus and cards in the
+middle, the title's picture and figures. A level narrower than the
+screen is in its middle, the sky either side. The editor's try-out
+(F5) is the game's shape too, as wide as the editor's window, black above
+and below a wider one ([editor.md](editor.md#trying-a-level)). The
+engine test plays at 320 x 200, and its record stays that shape's.
+
+It's a launcher setting, and not one of Options, because it's the
+window's picture: the backend sizes the window's frame to it when the
+game starts.
+
+### Screen fades
+
+Going into a level or onto a map, back to a checkpoint, to the ending,
+and back to the title from a game, the screen fades through black: the
+old picture darkens over 8 ticks, then the new one brightens over 8, a
+little over a quarter of a second. Each step is a whole sixteenth's
+shade, worked out in whole numbers from the ticks. Only the picture
+fades: the new screen is already there under it, ticking as it does (a
+level's card, a map the player can walk), so any key ends the fade at
+once and does what it does as well, and a game plays the same with fades
+on, off or skipped; the engine test's record doesn't change with them. A
+key that began a fade (Enter on New Game, a jump on an entrance) doesn't
+end it. Options' Screen Fades turns them off.
 
 ### Playing
 
@@ -82,6 +119,11 @@ items with game.ini's `goal_name`, the level's secret areas found ("Secrets
 1 of 3", in a level with any), and the difficulty. A sign's message
 waits for a key. An enemy with a health bar
 ([objects.md](objects.md#enemies)) in view shows it across the top.
+
+On a world map, standing on a level's entrance shows the level's name in
+a box at the foot of the screen, read from its file (the file's name for
+one that can't be read), with "Done" after it once the level is
+finished.
 
 ### Losing a life
 
@@ -112,10 +154,16 @@ game.ini's `time_bonus` for each second under it), the secrets found
 (with `secret_bonus` each), the items collected (with `items_bonus` if
 all were), the bonus and the score. The bonus is added as the window
 opens; it goes after five seconds, or a key half a second in. A level
-with none of them has no tally.
+with none of them still has its end marked in the same window: its name,
+"Level Done" and the score, for two seconds, or a key half a second in.
 
 An exit goes back to the map, the level marked done; in a game without a
-map, to the level's `next`. A level with `final=1` finished, or any level
+map, to the level's `next`. An Exit Door can lead somewhere of its own
+([objects.md](objects.md#the-player)): its Leads To, a level or a map,
+in place of either (a level played from a map goes back to the map
+after); its Arrive At, the name (`id`) of an object on the map it goes
+back to, where the player is put in place of where they were; and its
+Marks Done, a name kept with the levels finished, that gates can need. A level with `final=1` finished, or any level
 finished with game.ini's `goal_count` goal items collected, wins: the game's `ending.txt` (or "Well
 done"), then the high scores. An exit with no map and no `next` wins as
 well, with "Well done" and not `ending.txt`; Check says so
@@ -199,7 +247,10 @@ goes by the clock, the same at any frame rate.
   at each speed with the ticks a second as they should be, lose every
   life with Lives Never Run Out and see no name asked for, start a new
   game at Easy and Normal with their lives and shots, see a level's tally
-  and its bonus, waited out and passed with a key, save over a
+  and its bonus, waited out and passed with a key, and a level's end with
+  nothing to tally, fade into a level and skip the fade with a key, leave
+  by exits that lead on, mark a name and arrive at a spot on the map, see
+  an entrance's name, play at both screen shapes, save over a
   game, answering No and then Yes, load over one, and see a place too
   long for its slot shortened. The unit tests read `settings.ini` with
   and without its volume keys, and draw key gems,

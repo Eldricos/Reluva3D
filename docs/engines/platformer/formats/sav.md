@@ -29,7 +29,7 @@ One `[saved game]` section:
 | `lives`, `ammo`, `drops`, `goals` | What the player has |
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
 | `level` | The level the player is in: going on starts it again |
-| `done` | The levels finished, between commas |
+| `done` | The levels finished, and the marks of the exits they were left by ([objects.md](../systems/objects.md#the-world-map)), between commas |
 | `taken` | Goal items collected, each `<level>#<x>,<y>`, the goal's tile, between spaces |
 | `place` | The name of the level or map it was saved in, as the menus and the launcher show it |
 | `assisted` | `1` when Lives Never Run Out has kept the game going, so that its score goes in no high-score table; `0` |
@@ -60,12 +60,13 @@ A `[preferences]` section:
 | `game_speed` | 100, 85 or 70, in percent |
 | `endless_lives` | `1` Lives Never Run Out on, `0` off |
 | `key_symbols` | `1` Key Symbols on, `0` off |
+| `fades` | `1` Screen Fades on, `0` off |
 
 All of them are written each time one changes. A volume between the
 levels is taken as the nearest (from 13 to 37, 25); one out of 0 to 100,
 or a speed or a flag that isn't one of these, leaves the default: the
-volumes 100, the score box and Key Symbols on, the speed 100 and Lives
-Never Run Out off. `sound` and `music`, each `0` or `1`, are read as Off
+volumes 100, the score box, Key Symbols and Screen Fades on, the speed
+100 and Lives Never Run Out off. `sound` and `music`, each `0` or `1`, are read as Off
 and 100% where there's no `sound_volume` or `music_volume`.
 
 ## Behaviour

@@ -45,6 +45,8 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/formats.cpp
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/physics.cpp
+        ${tests}/unit/view.cpp
+        ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.editor unit.formats unit.gameplay unit.physics engine)
+        unit.detection unit.editor unit.formats unit.gameplay unit.physics unit.view unit.worldmap engine)

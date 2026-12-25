@@ -459,7 +459,7 @@ void testUnreadableNext(const std::filesystem::path &tmp) {
             c.script.wait(1800);
         else
             c.newGame();
-        c.script.press(key::kUp, 1500); // in at the exit
+        c.script.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past its end
         c.runScript();
         const std::string said = joined(c.game.lines());
         CHECK(said == (fromSave ? "The map gone.lvl can't be read." : "The level missing.lvl can't be read."));
@@ -666,7 +666,7 @@ void testEmptyName(const std::filesystem::path &tmp) {
     Clocked c(target, 60);
     Script &s = c.script;
     c.newGame();
-    s.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past the ending
+    s.press(key::kUp, 1500).press(key::kReturn).press(key::kReturn); // in at the exit, past its end and the ending
     s.press(key::kReturn).type("A");
     c.runScript();
     CHECK(c.sys.typing);
@@ -838,7 +838,7 @@ void testEndlessLives(const std::filesystem::path &tmp) {
         CHECK(c.game.progress().assisted == (life >= lives - 1));
         s.press(key::kReturn, 2000); // Try Again, and the level's card
     }
-    s.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past the ending
+    s.press(key::kUp, 1500).press(key::kReturn).press(key::kReturn); // in at the exit, past its end and the ending
     c.runScript();
     CHECK(!c.sys.typing);
     CHECK(joined(c.game.lines()) == "Well done! Lives Never Run Out kept this game going, so its score of 100 isn't "
@@ -971,6 +971,160 @@ void testTally(const std::filesystem::path &tmp) {
     }
 }
 
+// A level with nothing to tally still has its end marked: the same window, its score alone, for a shorter while,
+// which a key ends once it has shown a moment.
+void testLevelDone(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    one.objects.push_back({"points", 2, 11, 1, 1, {{"value", "200"}}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    for (const bool skip : {false, true}) {
+        Clocked c(target, 60);
+        c.newGame();
+        c.script.press(key::kUp, 900); // in at the exit, and its end shown
+        c.runScript();
+        CHECK(joined(c.game.lines()) == "Level Done  Score      200");
+        CHECK(c.game.world() && c.game.world()->file() == "one.lvl");
+        if (skip) {
+            c.script.press(key::kReturn, 200);
+            c.runScript();
+            CHECK(c.game.world() && c.game.world()->file() == "two.lvl");
+            continue;
+        }
+        // Not yet by itself after a second; by two and a half.
+        c.script.wait(1000);
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "one.lvl");
+        c.script.wait(1500);
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "two.lvl" && c.game.progress().score == 200);
+    }
+    // A key as the end shows doesn't pass it unread.
+    Clocked c(target, 60);
+    c.newGame();
+    c.script.press(key::kUp, 520).press(key::kReturn, 100);
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->file() == "one.lvl" && !c.game.lines().empty());
+}
+
+// Going into a level fades through black, the same each time, and the screen is as it would be without once the
+// fade is over; a key ends it at once. Screen Fades off, there's none.
+void testFades(const std::filesystem::path &tmp) {
+    const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    // The screen at a time after New Game's Normal, which goes into the level at 1.8 s; with a key at 1.85 s.
+    const auto screen = [&](bool fades, uint64_t ms, bool key) {
+        Preferences prefs;
+        prefs.fades = fades;
+        savePreferences(target.savePath, prefs);
+        Clocked c(target, 60);
+        c.script.press(key::kReturn).press(key::kReturn).press(key::kReturn);
+        if (key)
+            c.script.wait(1850 - c.script.at()).press('z');
+        c.runTo(ms);
+        return Hash().bytes(c.game.screen().pixels).hex();
+    };
+    CHECK(screen(true, 1900, false) != screen(false, 1900, false));
+    CHECK(screen(true, 1900, false) == screen(true, 1900, false));
+    CHECK(screen(true, 2100, false) == screen(false, 2100, false));
+    CHECK(screen(true, 1900, true) == screen(false, 1900, true));
+    // Kept with the rest of Options.
+    Preferences off;
+    off.fades = false;
+    savePreferences(target.savePath, off);
+    Preferences read;
+    loadPreferences(target.savePath, read);
+    CHECK(read == off);
+}
+
+// An exit can lead somewhere of its own and mark a name done; one that goes back to a map can put the player at a
+// spot on it. Standing on an entrance, the map shows its level's name.
+void testExitWays(const std::filesystem::path &tmp) {
+    // Without a map: on to the exit's level, not the level's next.
+    Level one = flatLevel("One");
+    one.next = "two.lvl";
+    one.objects.push_back({"exit", 2, 10, 1, 2, {{"to", "three.lvl"}, {"mark", "quick-way"}}});
+    {
+        const GameTarget target = writeGame(
+            tmp / "chain", {{"one.lvl", one}, {"two.lvl", flatLevel("Two")}, {"three.lvl", flatLevel("Three")}});
+        Clocked c(target, 60);
+        c.newGame();
+        c.script.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past its end
+        c.runScript();
+        CHECK(c.game.world() && c.game.world()->file() == "three.lvl");
+        CHECK((c.game.progress().done == std::set<std::string>{"one.lvl", "quick-way"}));
+    }
+
+    // With one: back on the map at the spot named.
+    Level map = openMap();
+    map.objects.push_back({"entrance", 3, 3, 1, 1, {{"level", "one.lvl"}}});
+    map.objects.push_back({"entrance", 20, 10, 1, 1, {{"level", "two.lvl"}, {"id", "far"}}});
+    one.next.clear();
+    one.objects.back().props = {{"arrive", "far"}};
+    const GameTarget target =
+        writeGame(tmp / "map", {{"map.lvl", map}, {"one.lvl", one}, {"two.lvl", flatLevel("Two")}});
+    Clocked c(target, 60);
+    c.newGame();
+    c.runScript();
+    const std::string onEntrance = Hash().bytes(c.game.screen().pixels).hex();
+    c.script.press(key::kLCtrl).press(key::kReturn);    // in at the entrance, past the level's card
+    c.script.press(key::kUp, 1500).press(key::kReturn); // in at the exit, past its end
+    c.runScript();
+    CHECK(c.game.world() && c.game.world()->isMap());
+    CHECK(c.game.world() && c.game.world()->player().x == 20 * kTileUnits + kTileUnits / 2 &&
+          c.game.world()->player().y == 11 * kTileUnits);
+
+    // The name shown is the level's own.
+    one.name = "Uno";
+    const GameTarget renamed = writeGame(tmp / "renamed", {{"map.lvl", map}, {"one.lvl", one}});
+    Clocked r(renamed, 60);
+    r.newGame();
+    r.runScript();
+    CHECK(Hash().bytes(r.game.screen().pixels).hex() != onEntrance);
+    // Off the entrance, there's none.
+    Clocked off(renamed, 60);
+    off.newGame();
+    off.script.hold(key::kDown, 500).wait(300);
+    off.runScript();
+    Clocked offToo(target, 60);
+    offToo.newGame();
+    offToo.script.hold(key::kDown, 500).wait(300);
+    offToo.runScript();
+    CHECK(Hash().bytes(off.game.screen().pixels).hex() == Hash().bytes(offToo.game.screen().pixels).hex());
+}
+
+// Screen Shape's widescreen: the engine's picture as tall and wider, the level seen further to the right of a
+// player at its left, the rest as on the genre's 320 x 200, which is what a game has by default.
+void testWidescreen(const std::filesystem::path &tmp) {
+    const GameTarget narrow = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
+    GameTarget wide = narrow;
+    wide.settings[kScreenShapeSetting] = kWideScreenShape;
+    CHECK(screenWidth(narrow) == kScreenW && screenWidth(wide) == kWideScreenW);
+    for (const GameTarget &target : {narrow, wide}) {
+        PlayingSystem sys;
+        Script(sys).wait(300).quit();
+        CHECK(!findEngine("platformer")->create(sys, target)->run());
+        CHECK(sys.width() == screenWidth(target) && sys.height() == kScreenH);
+    }
+    Clocked a(narrow, 60);
+    Clocked b(wide, 60);
+    for (Clocked *c : {&a, &b}) {
+        c->newGame();
+        c->runScript();
+    }
+    const Surface &s = a.game.screen();
+    const Surface &w = b.game.screen();
+    CHECK(s.w == kScreenW && w.w == kWideScreenW && w.h == kScreenH);
+    bool left = true;
+    for (int y = 0; y < kScreenH; ++y)
+        left = left && std::memcmp(s.row(y), w.row(y), size_t(s.w) * 4) == 0;
+    CHECK(left);
+    // The floor goes on past the narrow picture's edge.
+    const uint8_t *floor = w.row(12 * kTileSize + 4) + size_t(kWideScreenW - 4) * 4;
+    const uint8_t *sky = w.row(4) + size_t(kWideScreenW - 4) * 4;
+    CHECK(std::memcmp(floor, sky, 3) != 0);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -992,4 +1146,8 @@ static const reluva::test::Suite
                {"skill lives", [](const std::filesystem::path &tmp) { testSkillLives(tmp); }},
                {"tally", [](const std::filesystem::path &tmp) { testTally(tmp); }},
                {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
+               {"widescreen", [](const std::filesystem::path &tmp) { testWidescreen(tmp); }},
+               {"level done", [](const std::filesystem::path &tmp) { testLevelDone(tmp); }},
+               {"fades", [](const std::filesystem::path &tmp) { testFades(tmp); }},
+               {"exit ways", [](const std::filesystem::path &tmp) { testExitWays(tmp); }},
            });

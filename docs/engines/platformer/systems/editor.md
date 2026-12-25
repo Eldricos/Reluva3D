@@ -111,18 +111,34 @@ The clipboard is kept when another level is opened or made, so a room
 can be carried from one level to another; it lasts until the editor is
 left.
 
+### Backdrop layers
+
+The Level panel's Backdrop row is the picture of the layer it shows
+([lvl.md](../formats/lvl.md#backdrops)): with none, choosing a picture
+adds the first layer; None takes the layer shown away. With a layer,
+the panel shows under Par which it is ("Layer 2 of 3", the farthest and
+nearest said), a click or a right-click for the next or the one before,
+and the buttons Add (a copy of it, in front of it, up to 8), Remove,
+Farther and Nearer (moving it among the others), then its settings:
+Across and Up and Down, its speeds in percent of the tiles', typed, 0 to
+200; Anchored At, the level's top or foot; Moved Down, pixels from
+there, typed; and Repeats, Both Ways, Across Only or No. Each change is
+a step of its own to undo.
+
 ### The panels
 
 | Button | Panel |
 |---|---|
-| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, and the difficulty to try it at |
+| Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
 | Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); and the level's end's bonuses (Bonuses) ([game-ini.md](../formats/game-ini.md)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
 
 The music, backdrop and level pickers, in the panels and an object's
-properties, offer only files named as the game takes them
+properties, offer only files named as the game takes them (and None
+first for an object's level that can be left unset: an Exit Door's Leads
+To, a Gate's Opened By)
 ([lvl.md](../formats/lvl.md#overview)). Open lists a level named otherwise as
 (bad name), and says why when it's clicked; Check names each such file in
 `levels/`, `music/` and the game's own folder.
@@ -175,7 +191,7 @@ A step keeps only what it changed, as it was and as it became:
 | Tiles | Each plane's runs of tiles, read along each row and on into the next, that were all one tile and became all one tile: a fill or a box with a brush of one tile is a run a row, or one for a plane filled from edge to edge |
 | Tiles, many unlike their neighbours, or the level's size | Both planes in full, before and after, when that takes less room than the runs, and always for a resize |
 | Objects | Those from the first that changed to the last, before and after; none when none changed |
-| The level's settings | Its name, kind, size, music, sky, backdrop, next level, Wins Game, par and the keys it doesn't know, before and after |
+| The level's settings | Its name, kind, size, music, sky, backdrop layers, next level, Wins Game, par and the keys it doesn't know, before and after |
 | A tile's settings | That tile's, before and after |
 | game.ini | Its values, before and after |
 
@@ -205,7 +221,9 @@ of grass edged with trees, with a start.
 
 F5, or Play, plays the level from its start (Shift+F5: from the mouse),
 with game.ini's lives and shots, at the difficulty the Level panel says,
-in the editor's window. Losing a life puts the player back where they
+in the editor's window, in the launcher's Screen Shape: twice the size
+each way at 320 x 200, and as wide as the window, black above and below,
+for widescreen ([front-end.md](front-end.md#screen-shape)). Losing a life puts the player back where they
 started, or at the last checkpoint touched, the level as it is then, and
 a moment out of reach ([physics.md](physics.md#hazards)); the lives
 aren't counted. Esc, or reaching the exit, goes back to editing where it

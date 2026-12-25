@@ -79,7 +79,18 @@ std::vector<ObjectSpec> makeSpecs() {
          "checkpoint.off",
          "Touched, the player starts here again after losing a life, the level as it was then",
          {}},
-        {"exit", "Exit Door", "Player", Where::kLevel, false, 1, 2, "exit", "Up at it leaves the level, finished", {}},
+        {"exit",
+         "Exit Door",
+         "Player",
+         Where::kLevel,
+         false,
+         1,
+         2,
+         "exit",
+         "Up at it leaves the level, finished; it can lead somewhere of its own, and mark a name done for gates",
+         {{"to", "Leads To", PropKind::kLevel, "", {}, 0, 0, true},
+          {"arrive", "Arrive At", PropKind::kText, ""},
+          {"mark", "Marks Done", PropKind::kText, ""}}},
         {"sign",
          "Message Sign",
          "Player",
@@ -296,7 +307,9 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "entrance",
          "Jump or shoot on it to play its level",
-         {{"level", "Level", PropKind::kLevel, ""}, {"replay", "Replay", PropKind::kChoice, "no", {"no", "yes"}}}},
+         {{"level", "Level", PropKind::kLevel, ""},
+          {"replay", "Replay", PropKind::kChoice, "no", {"no", "yes"}},
+          idProp()}},
         {"gate",
          "Gate",
          "World Map",
@@ -305,8 +318,12 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          1,
          "",
-         "Its front tiles go once its level is done",
-         {{"level", "Opened By", PropKind::kLevel, ""}}},
+         "Its front tiles go once all it needs is done: its level, more levels or exits' marks, a count of levels, "
+         "goal items",
+         {{"level", "Opened By", PropKind::kLevel, "", {}, 0, 0, true},
+          {"needs", "Also Needs", PropKind::kText, ""},
+          {"levels_done", "Levels Done", PropKind::kNumber, "0", {}, 0, 1000},
+          {"goals", "Goal Items", PropKind::kNumber, "0", {}, 0, 10000}}},
         {"teleport",
          "Teleporter",
          "World Map",
@@ -411,6 +428,36 @@ bool objectAtSkill(const LevelObject &object, int skill) {
     return skill >= needs;
 }
 
+bool markName(std::string_view name) {
+    return plainFileName(name) && !text::toLower(std::string(name)).ends_with(".lvl");
+}
+
+int levelsDone(const std::set<std::string> &done) {
+    return int(std::count_if(done.begin(), done.end(), [](const std::string &name) { return !markName(name); }));
+}
+
+std::vector<std::string> gateNeeds(const LevelObject &gate) {
+    std::vector<std::string> names;
+    if (const std::string level = objectProp(gate, "level"); !level.empty())
+        names.push_back(level);
+    std::string needs = objectProp(gate, "needs");
+    std::replace(needs.begin(), needs.end(), ',', ' ');
+    for (const std::string &name : text::split(needs, ' '))
+        if (!name.empty())
+            names.push_back(name);
+    return names;
+}
+
+bool gateOpen(const LevelObject &gate, const std::set<std::string> &done, int goals) {
+    const std::vector<std::string> names = gateNeeds(gate);
+    const int levels = objectNumber(gate, "levels_done");
+    const int items = objectNumber(gate, "goals");
+    if (names.empty() && levels == 0 && items == 0)
+        return false;
+    return std::all_of(names.begin(), names.end(), [&](const std::string &name) { return done.count(name) > 0; }) &&
+           levelsDone(done) >= levels && goals >= items;
+}
+
 int keyColor(std::string_view name) {
     for (int i = 0; i < kKeyColors; ++i)
         if (name == kKeyColorNames[i])
@@ -502,9 +549,23 @@ std::vector<Problem> checkLevel(const Level &level, const std::function<bool(con
             if (prop.kind == PropKind::kLink && object.type != "teleport" && !value.empty() && target != typeOf.end())
                 if (std::string problem = switchProblem(object, *spec, at, target->second); !problem.empty())
                     add(std::move(problem), index);
-            if (prop.kind == PropKind::kLevel && (value.empty() || !levelExists(value)))
+            if (prop.kind == PropKind::kLevel && (value.empty() ? !prop.optional : !levelExists(value)))
                 add(the + "'s level " + (value.empty() ? "isn't set" : value + " isn't in the game"), index);
         }
+        // A gate's other names are levels or exits' marks, which only the game as a whole knows.
+        if (object.type == "gate") {
+            const std::vector<std::string> needs = gateNeeds(object);
+            if (needs.empty() && objectNumber(object, "levels_done") == 0 && objectNumber(object, "goals") == 0)
+                add(the + " needs nothing to open, so it never does", index);
+            for (size_t n = objectProp(object, "level").empty() ? 0 : 1; n < needs.size(); ++n)
+                if (!markName(needs[n]) && !levelExists(needs[n]))
+                    add(the + " needs " + needs[n] + ", which isn't a level in the game", index);
+        }
+        if (const std::string mark = objectProp(object, "mark");
+            object.type == "exit" && !mark.empty() && !markName(mark))
+            add(the + " marks " + mark +
+                    " done, which can't be a mark: letters, digits, '-', '_' and '.', and not ending in .lvl",
+                index);
         // A door is opened by a key gem of its colour or by what works it; a holder only by a gem.
         const std::string color = objectProp(object, "color");
         const bool workedBy = !object.prop("id").empty() && worked.count(object.prop("id"));
@@ -558,7 +619,23 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         if (!file->empty() && !has(kMusicFolder, *file))
             problems.push_back({{}, std::string("game.ini: the ") + what + " music, " + *file + ", isn't in music/"});
 
+    // What exits mark done, and the goal items and levels a gate can count.
+    std::set<std::string> marks;
     int goals = 0;
+    int playable = 0;
+    for (const auto &[file, level] : levels) {
+        playable += level.kind == LevelKind::kLevel ? 1 : 0;
+        for (const LevelObject &object : level.objects) {
+            goals += object.type == "goal" ? 1 : 0;
+            if (object.type == "exit" && markName(objectProp(object, "mark")))
+                marks.insert(objectProp(object, "mark"));
+        }
+    }
+    // Whether a map has an object of a name, for where an exit puts the player.
+    const auto named = [](const Level &map, const std::string &id) {
+        return std::any_of(map.objects.begin(), map.objects.end(),
+                           [&](const LevelObject &o) { return o.prop("id") == id; });
+    };
     bool wins = false;
     for (const auto &entry : levels) {
         const std::string &file = entry.first;
@@ -577,22 +654,50 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         }
         if (!level.music.empty() && !has(kMusicFolder, level.music))
             add("Its music, " + level.music + ", isn't in music/");
-        if (!level.backdrop.empty() && !has("", level.backdrop))
-            add("Its backdrop, " + level.backdrop + ", isn't in the game's folder");
+        for (const Backdrop &b : level.backdrops)
+            if (!has("", b.file))
+                add("Its backdrop, " + b.file + ", isn't in the game's folder");
         wins = wins || (level.kind == LevelKind::kLevel && level.final);
         for (size_t i = 0; i < level.objects.size(); ++i) {
             const LevelObject &object = level.objects[i];
-            goals += object.type == "goal" ? 1 : 0;
+            const std::string the = std::string("The ") + (object.type == "gate" ? "Gate" : "Exit Door") + " at " +
+                                    std::to_string(object.x) + "," + std::to_string(object.y);
+            if (const std::string arrive = objectProp(object, "arrive"); object.type == "exit" && !arrive.empty()) {
+                // Where it puts the player is on the map it leads to, else on any map it's entered from.
+                const std::string to = objectProp(object, "to");
+                const auto target = byFile.find(text::toLower(to));
+                bool there = false;
+                if (!to.empty() && target != byFile.end() && target->second->kind == LevelKind::kLevel)
+                    add(the + " arrives at " + arrive + ", but leads to a level, not a map", int(i));
+                else if (!to.empty())
+                    there = target == byFile.end() || named(*target->second, arrive);
+                else
+                    for (const auto &[mapFile, map] : levels)
+                        there =
+                            there || (map.kind == LevelKind::kMap && named(map, arrive) &&
+                                      std::any_of(map.objects.begin(), map.objects.end(), [&](const LevelObject &o) {
+                                          return o.type == "entrance" &&
+                                                 text::toLower(objectProp(o, "level")) == text::toLower(file);
+                                      }));
+                if (!there && (to.empty() || target == byFile.end() || target->second->kind == LevelKind::kMap))
+                    add(the + " arrives at " + arrive + ", which isn't the name of anything on the map it goes to",
+                        int(i));
+            }
             if (object.type != "gate")
                 continue;
             // A map has no exit, so it's never done, and a gate it opens stays shut. An entrance to one is never
             // marked, which is right for one that goes from map to map.
-            const std::string to = objectProp(object, "level");
-            const auto found = byFile.find(text::toLower(to));
-            if (found != byFile.end() && found->second->kind == LevelKind::kMap)
-                add(std::string("The ") + findObjectSpec(object.type)->label + " at " + std::to_string(object.x) + "," +
-                        std::to_string(object.y) + "'s level, " + to + ", is a world map, which can't be finished",
-                    int(i));
+            for (const std::string &need : gateNeeds(object)) {
+                const auto found = byFile.find(text::toLower(need));
+                if (found != byFile.end() && found->second->kind == LevelKind::kMap)
+                    add(the + " needs " + need + ", a world map, which can't be finished", int(i));
+                else if (markName(need) && !marks.count(need))
+                    add(the + " needs " + need + ", which no Exit Door marks done", int(i));
+            }
+            if (const int n = objectNumber(object, "levels_done"); n > playable)
+                add(the + text::format(" needs %d levels done, but the game has %d", n, playable), int(i));
+            if (const int n = objectNumber(object, "goals"); n > goals)
+                add(the + text::format(" needs %d goal items, but the levels have %d", n, goals), int(i));
         }
     }
     if (project.goalCount > goals)
@@ -617,18 +722,32 @@ std::vector<Problem> checkGame(const Project &project, const std::vector<std::pa
         map = map || level.kind == LevelKind::kMap;
         if (level.kind == LevelKind::kLevel && !level.next.empty())
             todo.push_back(level.next);
-        for (const LevelObject &object : level.objects)
+        for (const LevelObject &object : level.objects) {
             if (level.kind == LevelKind::kMap && object.type == "entrance")
                 todo.push_back(objectProp(object, "level"));
+            if (level.kind == LevelKind::kLevel && object.type == "exit" && !objectProp(object, "to").empty())
+                todo.push_back(objectProp(object, "to"));
+        }
     }
     if (map && project.goalCount == 0 && !wins)
         problems.push_back({{},
                             "Nothing wins the game: with a world map, a level finished goes back to it, so a level "
                             "needs Wins Game, or game.ini a goal_count"});
+    // An exit that leads somewhere of its own goes on whatever the level's next.
+    const auto endsGame = [](const Level &level) {
+        bool exits = false;
+        bool plain = false;
+        for (const LevelObject &o : level.objects)
+            if (o.type == "exit") {
+                exits = true;
+                plain = plain || objectProp(o, "to").empty();
+            }
+        return !exits || plain;
+    };
     if (!map)
         for (const auto &[file, level] : levels)
             if (reached.count(text::toLower(file)) && level.kind == LevelKind::kLevel && level.next.empty() &&
-                !level.final)
+                !level.final && endsGame(level))
                 problems.push_back({file, "It has no Next Level and doesn't win the game, so finishing it ends the "
                                           "game without ending.txt"});
     return problems;

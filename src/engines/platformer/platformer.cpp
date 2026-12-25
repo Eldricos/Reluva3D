@@ -43,7 +43,7 @@ public:
     PlatformerEngine(System &system, const GameTarget &target) : _sys(system), _target(target) {}
 
     Error run() override {
-        if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
+        if (Error err = _sys.initGraphics(screenWidth(_target), kScreenH, PixelFormat::kRGBA32))
             return err;
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
@@ -70,7 +70,7 @@ public:
                 editing = false;
                 continue;
             }
-            if (Error err = _sys.initGraphics(kScreenW, kScreenH, PixelFormat::kRGBA32))
+            if (Error err = _sys.initGraphics(screenWidth(_target), kScreenH, PixelFormat::kRGBA32))
                 return err;
             Game game(_sys, _target, audioOut ? &mixer : nullptr, music);
             if (Error err = game.open())
@@ -165,7 +165,13 @@ public:
                               "Reluva's own instruments, which sound like a sound card of the time.";
         instruments.text = true;
         instruments.fileTypes = "sf2;dls";
-        return {instruments};
+        GameOption shape;
+        shape.key = kScreenShapeSetting;
+        shape.label = "Screen Shape";
+        shape.tooltip = "The genre's 320 x 200, or a picture as tall and wider, 16:9, that shows more of the level "
+                        "at the sides.";
+        shape.choices = {{"classic", "320x200 (16:10)"}, {kWideScreenShape, "Widescreen 356x200 (16:9)"}};
+        return {instruments, shape};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &) const override {

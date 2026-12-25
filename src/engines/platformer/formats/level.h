@@ -31,6 +31,32 @@ constexpr int kMaxPar = 36000;
 /** A level's two planes of tiles: the one behind, and the one in front that's solid. */
 enum Plane { kBackPlane, kFrontPlane, kPlanes };
 
+/** The most backdrop layers a level has. */
+constexpr int kMaxBackdrops = 8;
+/** The fastest a backdrop layer moves, in percent of the view's move. */
+constexpr int kMaxBackdropSpeed = 200;
+/** The furthest a backdrop layer is moved up or down from its anchor, in pixels. */
+constexpr int kMaxBackdropY = 4096;
+
+/** How a backdrop layer repeats to fill the view. */
+enum class BackdropRepeat { kBoth, kAcross, kNone };
+
+/**
+ * One picture behind a level's tiles, moving at a speed of its own as the
+ * view does, for depth (docs/engines/platformer/formats/lvl.md#backdrops).
+ */
+struct Backdrop {
+    std::string file;    // a picture in the project's folder
+    int speed = 50;      // across, in percent of the view's move: 0 stays put, 100 moves with the tiles
+    int vspeed = 50;     // up and down, the same
+    bool bottom = false; // its foot placed by the level's foot, else its top by the level's top
+    int y = 0;           // pixels further down from there
+    BackdropRepeat repeat = BackdropRepeat::kBoth;
+
+    /** Equal when every field is. */
+    bool operator==(const Backdrop &) const = default;
+};
+
 /** What a level is: one played from the side, or a world map walked over from above. */
 enum class LevelKind { kLevel, kMap };
 
@@ -61,12 +87,12 @@ struct Level {
     LevelKind kind = LevelKind::kLevel;
     int width = 0;
     int height = 0;
-    std::string music;     // a file in the project's music/ folder; empty: none
-    Color sky = {0, 0, 0}; // behind every tile
-    std::string backdrop;  // a picture in the project's folder, scrolled at half speed; empty: none
-    std::string next;      // the level that follows, in a game without a map
-    bool final = false;    // leaving it by its exit wins the game
-    int par = 0;           // seconds to finish it in for a time bonus; 0: none
+    std::string music;                                 // a file in the project's music/ folder; empty: none
+    Color sky = {0, 0, 0};                             // behind every tile
+    std::vector<Backdrop> backdrops;                   // the farthest first
+    std::string next;                                  // the level that follows, in a game without a map
+    bool final = false;                                // leaving it by its exit wins the game
+    int par = 0;                                       // seconds to finish it in for a time bonus; 0: none
     std::array<std::vector<uint16_t>, kPlanes> planes; // width x height tile numbers, rows top first
     std::vector<LevelObject> objects;
     UnusedLines unused; // [level]'s keys and the sections the engine doesn't know
@@ -113,6 +139,15 @@ Error loadLevel(const std::filesystem::path &file, Level &out, int tiles = kMaxT
 
 /** Writes a level's file, the old one replaced only once the new one is whole. */
 Error saveLevel(const std::filesystem::path &file, const Level &level);
+
+/**
+ * A backdrop layer as a level file's `backdrop` key gives it: the
+ * picture's file, then any of speed=, vspeed=, anchor=, y= and repeat=.
+ * @return Whether it's one.
+ */
+bool parseBackdrop(std::string_view value, Backdrop &out);
+/** A backdrop layer as parseBackdrop reads it back: only what isn't the default after the file. */
+std::string writeBackdrop(const Backdrop &backdrop);
 
 /** The name for a LevelKind in a level's file, and back. */
 ///@{

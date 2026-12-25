@@ -28,13 +28,17 @@ the title in it. The engine runs any number of them.
 - **Playing:** the title screen, the main menu (new game at three
   difficulties, six saved games with where and when each was saved,
   options for sound and music levels, the game's speed and a help that
-  keeps the last life, the controls as bound, the story, high scores), the
-  world map with level entrances, gates and teleporters, and levels with
-  every object type of [objects.md](systems/objects.md): secret areas,
-  points for stunning enemies, enemies that open doors and arenas, and
-  health bars among them. The status window, the score box, signs'
-  messages, checkpoints, extra lives, a level's tally and bonus at its
-  exit, difficulties that change the lives, shots and enemies, the
+  keeps the last life, the controls as bound, the story, high scores),
+  the world map with level entrances that show their level's name, gates
+  that need several levels, a count of them or goal items, and
+  teleporters; exits that lead somewhere of their own and open a way of
+  their own; and levels with every object type of
+  [objects.md](systems/objects.md): secret areas, points for stunning
+  enemies, enemies that open doors and arenas, and health bars among
+  them. The status window, the score box, signs' messages, checkpoints,
+  extra lives, a level's end marked, with its tally and bonus where it
+  has one, short fades between screens, layered backdrops, a widescreen
+  choice, difficulties that change the lives, shots and enemies, the
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held (just off
   an edge, or pressed just before landing, too), the pogo stick, poles,
@@ -65,6 +69,9 @@ step by step, from an empty folder to one to share.
   one level only, which wins the game). Add the folder to Reluva's library as any game's.
 - **The editor:** the main menu's Level Editor, or the launcher's game
   option Start In: Level Editor. F1 in the editor lists its keys.
+- **Widescreen:** the engine's setting Screen Shape, for all its games or
+  one: Widescreen 356x200 (16:9), a picture that shows more of each
+  level ([front-end.md](systems/front-end.md#screen-shape)).
 - **The keys, playing:** arrows to walk and look, Up to use a door, a
   switch or a sign; Ctrl (or Z) to jump, Alt (or X) for the pogo stick,
   Space (or C) to shoot; Enter for the status window, Esc for the menu.
@@ -102,12 +109,12 @@ step by step, from an empty folder to one to share.
 
 | Path | What |
 |---|---|
-| `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments) and the `Engine`, going between the game and the editor |
+| `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments, Screen Shape) and the `Engine`, going between the game and the editor |
 | `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `text_file` (what they share) |
 | `game/` | The game's rules: `world` (a level or map being played), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
 | `frontend/` | `game` (the screens and menus, saves, high scores, Options) and `controls` (the launcher's bindings, and their names for the Controls page) |
 | `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen) and `edit_history` (undo and redo) |
-| `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and the score box) |
+| `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and its backdrop layers, and the score box) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |
 | `sample/` | The sample game: `sample_game` (its levels, game.ini and texts) and `music` (its tunes, written as MIDI files) |
 | `tools/` | `reluva-tool platformer` commands (`reluva-tool help platformer` lists them) |

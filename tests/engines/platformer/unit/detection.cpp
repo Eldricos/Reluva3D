@@ -8,6 +8,7 @@
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/frontend/game.h"
 #include "engines/platformer/sample/sample_game.h"
 #include "engines/registry.h"
 
@@ -93,8 +94,12 @@ void testCapabilities() {
     CHECK(options.size() == 1 && options[0].key == "start_in");
     // The music's instruments, as every engine that plays MIDI has them.
     const auto engineOptions = engine().engineOptions();
-    CHECK(engineOptions.size() == 1 && engineOptions[0].key == settings::kMidiInstruments);
+    CHECK(engineOptions.size() == 2 && engineOptions[0].key == settings::kMidiInstruments);
     CHECK(!engineOptions.empty() && engineOptions[0].text && engineOptions[0].fileTypes == "sf2;dls");
+    // The picture's shape, the genre's 320 x 200 first, for every game of the engine.
+    CHECK(engineOptions.size() == 2 && engineOptions[1].key == kScreenShapeSetting);
+    CHECK(engineOptions.size() == 2 && engineOptions[1].choices.size() == 2 &&
+          engineOptions[1].choices[1].first == kWideScreenShape);
 }
 
 } // namespace

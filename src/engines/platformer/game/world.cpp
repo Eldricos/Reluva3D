@@ -94,6 +94,25 @@ void World::startAt(int x, int y) {
     _enter.clear();
 }
 
+const Actor *World::entranceHere() const {
+    if (_player.state != PlayerState::kMap)
+        return nullptr;
+    const Box feet = _player.box();
+    for (const Actor &a : _actors)
+        if (a.alive && a.type == ActorType::kEntrance && feet.overlaps(a.box()))
+            return &a;
+    return nullptr;
+}
+
+bool World::placeAt(const std::string &id) {
+    for (const LevelObject &object : _level.objects)
+        if (!id.empty() && object.prop("id") == id) {
+            placePlayer(object.x * kTileUnits + kTileUnits / 2, (object.y + 1) * kTileUnits);
+            return true;
+        }
+    return false;
+}
+
 void World::cancelEnter() {
     if (_outcome == Outcome::kEnter)
         _outcome = Outcome::kPlaying;

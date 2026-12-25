@@ -512,6 +512,30 @@ void drawActor(Surface &s, const Art &art, const Actor &a, uint64_t ticks, int c
                       holder && !a.on);
 }
 
+// A layer's top left where its view is, as far from where the tiles' would be as its speed is from theirs; then
+// repeated over the view as it says.
+void drawBackdrop(Surface &s, const Art &art, const Backdrop &b, const Camera &camera, int levelH) {
+    const image::Image *back = art.backdrop(b.file);
+    if (!back || back->w <= 0 || back->h <= 0)
+        return;
+    const int left = -(camera.x * b.speed / 100);
+    const int top =
+        b.y + (b.bottom ? s.h + (levelH - camera.y - s.h) * b.vspeed / 100 - back->h : -(camera.y * b.vspeed / 100));
+    const bool across = b.repeat != BackdropRepeat::kNone;
+    const bool down = b.repeat == BackdropRepeat::kBoth;
+    const int ox = across ? left % back->w : left;
+    const int oy = down ? top % back->h : top;
+    for (int y = down && oy > 0 ? oy - back->h : oy; y < s.h; y += back->h) {
+        for (int x = across && ox > 0 ? ox - back->w : ox; x < s.w; x += back->w) {
+            canvas::picture(s, *back, 0, 0, back->w, back->h, x, y);
+            if (!across)
+                break;
+        }
+        if (!down)
+            break;
+    }
+}
+
 } // namespace
 
 void drawWorld(Surface &s, const World &world, const Art &art, const Camera &camera, bool keySymbols) {
@@ -519,14 +543,8 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
     const TileSet &tiles = art.tiles();
     const uint64_t ticks = world.ticks();
     canvas::fill(s, 0, 0, s.w, s.h, level.sky);
-    if (const image::Image *back = art.backdrop(level.backdrop)) {
-        // At half the speed of the level, repeated.
-        const int ox = -(camera.x / 2) % back->w;
-        const int oy = -(camera.y / 2) % back->h;
-        for (int y = oy > 0 ? oy - back->h : oy; y < s.h; y += back->h)
-            for (int x = ox > 0 ? ox - back->w : ox; x < s.w; x += back->w)
-                canvas::picture(s, *back, 0, 0, back->w, back->h, x, y);
-    }
+    for (const Backdrop &b : level.backdrops)
+        drawBackdrop(s, art, b, camera, level.height * kTileSize);
     const int tx0 = floorDiv(camera.x, kTileSize);
     const int ty0 = floorDiv(camera.y, kTileSize);
     const int tx1 = floorDiv(camera.x + s.w - 1, kTileSize);

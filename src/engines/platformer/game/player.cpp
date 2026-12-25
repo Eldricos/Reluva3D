@@ -579,6 +579,7 @@ bool World::pressUp() {
         if (!a.alive || !body.overlaps(a.box()))
             continue;
         if (a.type == ActorType::kExit) {
+            _exitObject = a.object;
             _player.x = a.x;
             _player.vx = 0;
             _player.state = PlayerState::kDoor;

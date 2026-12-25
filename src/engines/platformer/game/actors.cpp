@@ -208,7 +208,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "gate") {
         area(ActorType::kGate);
         a.text = objectProp(o, "level");
-        if (done.count(a.text))
+        if (gateOpen(o, done, _carried.goals))
             openArea(a);
     } else if (type == "teleport") {
         a.type = ActorType::kTeleport;

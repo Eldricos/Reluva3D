@@ -47,6 +47,7 @@ enum MenuId {
     kSpeed,
     kEndless,
     kKeySymbols,
+    kFades,
     kSlot = 100, // + the slot's number
 };
 
@@ -65,9 +66,12 @@ enum MenuKind {
 enum NamePurpose { kForSave = 1, kForScore };
 
 constexpr int kCardTicks = 90;
-// The level's tally shows this long, or till a key after the first half second.
+// A level's end shows this long, or till a key after the first half second: with a tally, long enough to read it.
 constexpr int kTallyTicks = 300;
+constexpr int kDoneTicks = 120;
 constexpr int kTallyWait = 30;
+// The old screen darkens over the first half of a fade, the new one brightens over the second.
+constexpr int kFadeTicks = 16;
 // A tick of Game::_behind's time: a millisecond adds kTicksPerSecond times the game speed's percent.
 constexpr uint64_t kTickTime = 1000 * 100;
 // Options' Sound and Music, in percent: Off, then quarters.
@@ -143,6 +147,11 @@ bool roomOnMap(const World &map, int x, int y) {
 
 } // namespace
 
+int screenWidth(const GameTarget &target) {
+    const auto shape = target.settings.find(kScreenShapeSetting);
+    return shape != target.settings.end() && shape->second == kWideScreenShape ? kWideScreenW : kScreenW;
+}
+
 void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
     std::string text;
     if (savePath.empty() || !readText(savePath / "settings.ini", text))
@@ -173,6 +182,7 @@ void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
             bool *flag = key == "score_box"       ? &out.scoreBox
                          : key == "endless_lives" ? &out.endlessLives
                          : key == "key_symbols"   ? &out.keySymbols
+                         : key == "fades"         ? &out.fades
                                                   : nullptr;
             if (flag && (value == "0" || value == "1"))
                 *flag = value == "1";
@@ -191,16 +201,16 @@ void savePreferences(const std::filesystem::path &savePath, const Preferences &p
     std::filesystem::create_directories(savePath, ec);
     const std::string text =
         text::format("[preferences]\nsound_volume=%d\nmusic_volume=%d\nscore_box=%d\ngame_speed=%d\nendless_lives=%d\n"
-                     "key_symbols=%d\n",
+                     "key_symbols=%d\nfades=%d\n",
                      prefs.soundVolume, prefs.musicVolume, int(prefs.scoreBox), prefs.speed, int(prefs.endlessLives),
-                     int(prefs.keySymbols));
+                     int(prefs.keySymbols), int(prefs.fades));
     if (const Error e = writeText(savePath / "settings.ini", text))
         log::warning("Platformer: %s", e.message.c_str());
 }
 
 Game::Game(System &sys, const GameTarget &target, audio::Mixer *mixer, audio::MidiPlayer::MakeSynth instruments)
     : _sys(sys), _target(target), _dir(target.path), _sounds(mixer, target.path, std::move(instruments)) {
-    _screen.create(kScreenW, kScreenH, PixelFormat::kRGBA32);
+    _screen.create(screenWidth(target), kScreenH, PixelFormat::kRGBA32);
 }
 
 Error Game::open() {
@@ -281,6 +291,10 @@ bool Game::step() {
 }
 
 void Game::update() {
+    // Only the picture fades, so a key ends it at once and does what it does as well. Checked before this frame's
+    // work, so that the key that starts a fade doesn't end it.
+    if (_input.anyPressed())
+        _fadeTicks = 0;
     _input.setPlaying(_screenNow == Screen::kPlay);
     // At most five ticks a frame: after a long wait (the window moved, say), the game goes on from where it was.
     int ticks = 0;
@@ -289,6 +303,7 @@ void Game::update() {
     while (_behind >= kTickTime && ticks < 5) {
         _behind -= kTickTime;
         ++ticks;
+        _fadeTicks = std::max(0, _fadeTicks - 1);
         if (!ticking)
             continue;
         if (_screenNow == Screen::kPlay)
@@ -320,7 +335,7 @@ void Game::update() {
         break;
     case Screen::kTally:
         // Not at once: a key still held from the last of the level would pass it unread.
-        if (_cardTicks < kTallyTicks - kTallyWait &&
+        if (_cardTicks < _cardLength - kTallyWait &&
             (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack)))
             levelDone();
         break;
@@ -462,7 +477,8 @@ Game::Menu Game::optionsMenu(int selected) const {
                {"Score Box: " + onOff(_prefs.scoreBox), kScoreBox},
                {"Game Speed: " + std::to_string(_prefs.speed) + "%", kSpeed},
                {"Lives Never Run Out: " + onOff(_prefs.endlessLives), kEndless},
-               {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols}};
+               {"Key Symbols: " + onOff(_prefs.keySymbols), kKeySymbols},
+               {"Screen Fades: " + onOff(_prefs.fades), kFades}};
     m.selected = selected;
     return m;
 }
@@ -488,6 +504,9 @@ bool Game::changeOption(int id, int by) {
         break;
     case kKeySymbols:
         flag(_prefs.keySymbols);
+        break;
+    case kFades:
+        flag(_prefs.fades);
         break;
     default:
         return false;
@@ -564,6 +583,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
     case kSpeed:
     case kEndless:
     case kKeySymbols:
+    case kFades:
         if (changeOption(item.id, 0))
             _menus.back() = optionsMenu(menu.selected);
         break;
@@ -604,6 +624,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
             break;
         default:
             _inGame = false;
+            startFade();
             _world.reset();
             _checkpoint.reset();
             _menus.clear();
@@ -779,6 +800,7 @@ bool Game::enter(const std::string &file, bool fromMap) {
         return false;
     }
     _checkpoint.reset();
+    startFade();
     _world.emplace(level, file, _art.tiles(), _project, _progress.skill, carriedFromProgress(), _progress.taken,
                    _progress.done);
     if (level.kind == LevelKind::kMap) {
@@ -798,9 +820,27 @@ bool Game::enter(const std::string &file, bool fromMap) {
         if (fromMap)
             _sounds.play(Sfx::kEnter);
     }
-    _camera.follow(*_world, kScreenW, kScreenH, true);
+    _camera.follow(*_world, _screen.w, _screen.h, true);
     _input.clear();
     return true;
+}
+
+void Game::startFade() {
+    if (!_prefs.fades)
+        return;
+    _fadeFrom = _screen;
+    _fadeTicks = kFadeTicks;
+}
+
+void Game::drawFade() {
+    if (_fadeTicks <= 0 || _fadeFrom.w != _screen.w || _fadeFrom.h != _screen.h)
+        return;
+    constexpr int kHalf = kFadeTicks / 2;
+    const bool old = _fadeTicks > kHalf;
+    if (old)
+        _screen.pixels = _fadeFrom.pixels;
+    const int dark = old ? kFadeTicks - _fadeTicks : _fadeTicks;
+    canvas::shade(_screen, 0, 0, _screen.w, _screen.h, {0, 0, 0}, dark * 255 / kHalf);
 }
 
 void Game::playSounds() {
@@ -814,7 +854,7 @@ void Game::tickPlay() {
     playSounds();
     if (world.takeCheckpoint())
         _checkpoint = world;
-    _camera.follow(world, kScreenW, kScreenH, false);
+    _camera.follow(world, _screen.w, _screen.h, false);
     const std::string message = world.takeMessage();
     if (!message.empty()) {
         showMessage(message);
@@ -834,17 +874,17 @@ void Game::tickPlay() {
         }
         break;
     }
-    case Outcome::kExited:
-        if (world.tally().shown()) {
-            world.awardBonus();
-            _lines = tallyLines(world.tally());
-            _cardTicks = kTallyTicks;
-            _screenNow = Screen::kTally;
+    case Outcome::kExited: {
+        // Every level's end is marked; one with something to tally shows it for longer.
+        const bool tallied = world.tally().shown();
+        world.awardBonus();
+        _lines = tallyLines(world.tally());
+        _cardLength = _cardTicks = tallied ? kTallyTicks : kDoneTicks;
+        _screenNow = Screen::kTally;
+        if (tallied)
             _sounds.play(Sfx::kPoints);
-        } else {
-            levelDone();
-        }
         break;
+    }
     case Outcome::kDied:
         died();
         break;
@@ -856,31 +896,46 @@ void Game::levelDone() {
     const std::string file = world.file();
     const bool final = world.level().final;
     const std::string next = world.level().next;
+    // The exit gone in at can lead somewhere of its own, put the player at a spot on the map, and mark a name done.
+    const int door = world.exitObject();
+    const LevelObject *exit =
+        door >= 0 && door < int(world.level().objects.size()) ? &world.level().objects[size_t(door)] : nullptr;
+    const std::string to = exit ? objectProp(*exit, "to") : "";
+    const std::string arrive = exit ? objectProp(*exit, "arrive") : "";
+    const std::string mark = exit ? objectProp(*exit, "mark") : "";
     takeCarried(world.carried());
     _progress.taken = world.taken();
     _progress.done.insert(file);
+    if (markName(mark))
+        _progress.done.insert(mark);
     _progress.level.clear();
     const bool allGoals = _project.goalCount > 0 && _progress.goals >= _project.goalCount;
     if (final || allGoals) {
         _won = true;
         const std::string ending = readGameText("ending.txt");
         _pending = Pending::kAfterText;
+        startFade();
         _world.reset();
         _sounds.music(_project.titleMusic);
         showText("The End", ending.empty() ? "Well done: you have finished " + _project.title + "!" : ending);
         return;
     }
-    // A game with a map goes back to it, one without on to the level's next; with neither, it's won. One named that
-    // can't be read is the game's fault, and no win.
-    const bool toMap = !_progress.map.empty();
-    const std::string to = toMap ? _progress.map : next;
-    if (!to.empty()) {
-        if (!enter(to, false))
-            cantRead((toMap ? "The map " : "The level ") + to + " can't be read.");
+    // The exit's own way on first; else a game with a map goes back to it, one without on to the level's next; with
+    // none, it's won. One named that can't be read is the game's fault, and no win.
+    const bool toMap = to.empty() && !_progress.map.empty();
+    const std::string onTo = !to.empty() ? to : toMap ? _progress.map : next;
+    if (!onTo.empty()) {
+        if (!enter(onTo, false)) {
+            cantRead((toMap ? "The map " : "The level ") + onTo + " can't be read.");
+            return;
+        }
+        if (_world->isMap() && _world->placeAt(arrive))
+            _camera.follow(*_world, _screen.w, _screen.h, true);
         return;
     }
     _won = true;
     _pending = Pending::kAfterText;
+    startFade();
     _world.reset();
     showText("The End", "Well done: you have finished " + _project.title + "!");
 }
@@ -914,9 +969,10 @@ void Game::died() {
 
 void Game::restartLevel() {
     if (_checkpoint) {
+        startFade();
         _world = _checkpoint;
         _world->respawn();
-        _camera.follow(*_world, kScreenW, kScreenH, true);
+        _camera.follow(*_world, _screen.w, _screen.h, true);
         _screenNow = Screen::kPlay;
         _input.clear();
         return;
@@ -950,6 +1006,7 @@ void Game::cantRead(const std::string &message) {
 }
 
 void Game::gameOver(bool won) {
+    startFade();
     _world.reset();
     _checkpoint.reset();
     _inGame = false;
@@ -1047,6 +1104,8 @@ void Game::draw() {
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
         drawBossBar(s, *_world, _camera);
+        if (_screenNow == Screen::kPlay)
+            drawEntrance();
     } else {
         drawTitle();
     }
@@ -1090,6 +1149,7 @@ void Game::draw() {
     case Screen::kPlay:
         break;
     }
+    drawFade();
 }
 
 void Game::drawTitle() {
@@ -1103,9 +1163,12 @@ void Game::drawTitle() {
         drawTile(s, builtinTiles(), 2, x, 176);
         drawTile(s, builtinTiles(), 2, x, 192);
     }
+    // A picture made for one shape of screen, in the middle of another.
     if (const auto path = fs::findFile(_dir, "title.png")) {
-        if (const image::Image *picture = _art.backdrop(path->filename().string()))
-            canvas::picture(s, *picture, 0, 0, std::min(picture->w, s.w), std::min(picture->h, s.h), 0, 0);
+        if (const image::Image *picture = _art.backdrop(path->filename().string())) {
+            const int w = std::min(picture->w, s.w);
+            canvas::picture(s, *picture, (picture->w - w) / 2, 0, w, std::min(picture->h, s.h), (s.w - w) / 2, 0);
+        }
     }
     const std::vector<std::string> title = wrap(_project.title, 17);
     int y = 30;
@@ -1115,8 +1178,8 @@ void Game::drawTitle() {
     }
     if (!_project.author.empty())
         centred(s, y + 4, "by " + _project.author, kWhite);
-    drawSprite(s, _art, "player.stand", 60, 160, false, 2);
-    drawSprite(s, _art, "walker0", 260, 160, true, 2);
+    drawSprite(s, _art, "player.stand", s.w / 2 - 100, 160, false, 2);
+    drawSprite(s, _art, "walker0", s.w / 2 + 100, 160, true, 2);
 }
 
 void Game::drawWindow(const std::string &title, const std::vector<std::string> &lines, int width) {
@@ -1225,6 +1288,10 @@ std::vector<std::string> Game::tallyLines(const Tally &t) const {
         return points > 0 ? text::format("  +%lld", static_cast<long long>(points)) : std::string();
     };
     std::vector<std::string> lines = {"Level Done", ""};
+    if (!t.shown()) {
+        lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
+        return lines;
+    }
     lines.push_back("Time       " + clock(t.seconds) + (t.par > 0 ? " of " + clock(t.par) : "") + bonus(t.timeBonus));
     if (t.secrets > 0)
         lines.push_back(text::format("Secrets    %d of %d", t.secretsFound, t.secrets) + bonus(t.secretBonus));
@@ -1234,6 +1301,33 @@ std::vector<std::string> Game::tallyLines(const Tally &t) const {
     lines.push_back(text::format("Bonus      %lld", static_cast<long long>(t.total())));
     lines.push_back(text::format("Score      %lld", static_cast<long long>(_world->carried().score)));
     return lines;
+}
+
+const std::string &Game::levelName(const std::string &file) {
+    auto it = _levelNames.find(file);
+    if (it == _levelNames.end()) {
+        Level level;
+        const std::filesystem::path path = levelPath(file);
+        const bool read = !path.empty() && !loadLevel(path, level, _art.tiles().count());
+        it = _levelNames.emplace(file, read ? level.name : file).first;
+    }
+    return it->second;
+}
+
+void Game::drawEntrance() {
+    const Actor *entrance = _world->entranceHere();
+    if (!entrance)
+        return;
+    Surface &s = _screen;
+    const std::string name = levelName(entrance->text);
+    const std::string done = entrance->on ? "" : "  Done";
+    const int w = std::min(s.w - 8, canvas::textWidth(name + done) + 16);
+    const int x = (s.w - w) / 2;
+    const int y = s.h - font::kLineHeight - 14;
+    canvas::panel(s, x, y, w, font::kLineHeight + 8);
+    const int after = canvas::text(s, x + 8, y + 5, name, kWhite);
+    if (!done.empty())
+        canvas::text(s, after, y + 5, done, kYellow);
 }
 
 void Game::drawScores() {

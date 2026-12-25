@@ -300,6 +300,7 @@ private:
     void drawChosenProps(int x, int y, int w); // several chosen
     void drawRegionPanel(int x, int y, int w);
     void drawLevelProps(int x, int y, int w);
+    int drawBackdropProps(int x, int y, int w, int layer);
     void drawGameProps(int x, int y, int w);
     void drawOpen(int x, int y, int w, int h);
     void drawCheck(int x, int y, int w, int h);
@@ -403,6 +404,7 @@ private:
     Surface _testScreen;
     std::string _testMessage;
     int _testSkill = 1;
+    int _backdrop = 0; // the backdrop layer the Level panel shows, by its place in Level::backdrops
     int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses
     uint64_t _testLast = 0;
     uint64_t _testBehind = 0; // sixtieths of a millisecond not yet ticked

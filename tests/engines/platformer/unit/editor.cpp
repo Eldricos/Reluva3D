@@ -468,6 +468,72 @@ void testTileSettings(const std::filesystem::path &tmp) {
     CHECK(fresh.tiles().info[size_t(t)].animTicks == 40);
 }
 
+// The Level panel's backdrop layers: the first added by choosing its picture, more added, set, moved and taken away,
+// each a step, and saved as they were set.
+void testBackdropLayers(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    for (const char *name : {"hills.png", "sky.png"})
+        CHECK(!writeText(e.target.path / name, ""));
+    // The panel's rows and buttons for the layer shown, under Par.
+    constexpr int kBackdropY = 155;
+    constexpr int kLayerButtonsY = 220;
+    constexpr int kAddX = 485;
+    constexpr int kRemoveX = 528;
+    constexpr int kFartherX = 571;
+    constexpr int kAcrossY = 230;
+    constexpr int kAnchorY = 252;
+    constexpr int kRepeatY = 274;
+    CHECK(ed.step());
+    e.sys.click(kLevelButtonX, kToolbarY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.empty());
+    e.sys.click(kPanelRowX, kBackdropY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.size() == 1 && e.level().backdrops[0].file == "hills.png");
+    // A copy in front of it, shown, its picture changed.
+    e.sys.click(kAddX, kLayerButtonsY);
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, kBackdropY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.size() == 2 && e.level().backdrops[1].file == "sky.png");
+    e.sys.click(kPanelRowX, kAcrossY);
+    e.sys.key(key::kBackspace);
+    e.sys.key(key::kBackspace);
+    e.sys.type("25");
+    e.sys.key(key::kReturn);
+    e.sys.click(kPanelRowX, kAnchorY);
+    e.sys.click(kPanelRowX, kRepeatY);
+    CHECK(ed.step());
+    Backdrop sky;
+    sky.file = "sky.png";
+    sky.speed = 25;
+    sky.bottom = true;
+    sky.repeat = BackdropRepeat::kAcross;
+    CHECK(e.level().backdrops[1] == sky);
+    // Moved behind the first; undone, in front again.
+    e.sys.click(kFartherX, kLayerButtonsY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops[0] == sky && e.level().backdrops[1].file == "hills.png");
+    ed.undo();
+    CHECK(e.level().backdrops[1] == sky);
+    ed.redo();
+    CHECK(ed.save());
+    Level saved;
+    CHECK(!loadLevel(e.target.path / kLevelsFolder / ed.file(), saved));
+    CHECK(saved.backdrops == e.level().backdrops);
+    // Each taken away; with none, the panel has no layer to show.
+    e.sys.click(kRemoveX, kLayerButtonsY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.size() == 1 && e.level().backdrops[0].file == "hills.png");
+    e.sys.click(kRemoveX, kLayerButtonsY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.empty());
+    e.sys.click(kRemoveX, kLayerButtonsY);
+    CHECK(ed.step());
+    CHECK(e.level().backdrops.empty());
+}
+
 // The pickers offer only the files the game can use; Open and Check name the others.
 void testPickers(const std::filesystem::path &tmp) {
     Editing e(tmp);
@@ -492,7 +558,7 @@ void testPickers(const std::filesystem::path &tmp) {
             e.sys.click(kPanelRowX, y);
         CHECK(ed.step());
         music.insert(e.level().music);
-        pictures.insert(e.level().backdrop);
+        pictures.insert(e.level().backdrops.empty() ? "" : e.level().backdrops[0].file);
         next.insert(e.level().next);
         CHECK(ed.save());
         Level level;
@@ -554,10 +620,14 @@ void testPickers(const std::filesystem::path &tmp) {
             e.sys.click(kPanelRowX, rowY + 5);
             CHECK(ed.step());
             const std::string chosen = e.level().objects[size_t(index)].prop("level");
-            CHECK(plainFileName(chosen));
+            CHECK(chosen.empty() ? index == gate : plainFileName(chosen));
             levels.insert(chosen);
         }
-        CHECK((levels == std::set<std::string>{"level1.lvl", "level3.lvl", "map2.lvl"}));
+        // A gate can open on other things than a level, so its level can be none.
+        std::set<std::string> offered = {"level1.lvl", "level3.lvl", "map2.lvl"};
+        if (index == gate)
+            offered.insert("");
+        CHECK(levels == offered);
     }
 
     // Open lists the level whose name the game can't use, and says why when it's clicked.
@@ -1572,6 +1642,7 @@ static const reluva::test::Suite
                {"undo in a drag", [](const std::filesystem::path &tmp) { testUndoInDrag(tmp); }},
                {"tile settings", [](const std::filesystem::path &tmp) { testTileSettings(tmp); }},
                {"pickers", [](const std::filesystem::path &tmp) { testPickers(tmp); }},
+               {"backdrop layers", [](const std::filesystem::path &tmp) { testBackdropLayers(tmp); }},
                {"keeps unused", [](const std::filesystem::path &tmp) { testKeepsUnused(tmp); }},
                {"jump allowances", [](const std::filesystem::path &tmp) { testJumpAllowances(tmp); }},
                {"new settings", [](const std::filesystem::path &tmp) { testNewSettings(tmp); }},
