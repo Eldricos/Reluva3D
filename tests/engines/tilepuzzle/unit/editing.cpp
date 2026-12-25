@@ -197,6 +197,14 @@ void testChecks() {
     CHECK(checkLevel(colors).empty());
     colors.setGround(3, 1, Ground::kGateShut, 1);
     CHECK(finds(colors, "Blue gate", false) && finds(colors, "Red switch", false));
+    // What's behind a teleporter, a one-way door or a cracked wall is in reach only the right way.
+    CHECK(checkLevel(levelOf({"#######", "#@t#tX#", "#######"})).empty());
+    CHECK(checkLevel(levelOf({"######", "#@).X#", "######"})).empty());
+    CHECK(finds(levelOf({"######", "#@(.X#", "######"}), "walled off", true));
+    CHECK(checkLevel(levelOf({"#######", "#.@K+X#", "#######"})).empty());
+    CHECK(finds(levelOf({"#####", "#@+X#", "#####"}), "walled off", true));
+    CHECK(finds(levelOf({"#####", "#@+X#", "#####"}), "no powder keg", false));
+    CHECK(finds(levelOf({"#####", "#@tX#", "#####"}), "Red teleporter", false));
     Level sign = levelOf({"#####", "#@?X#", "#####"});
     CHECK(finds(sign, "no hint", false));
     sign.setMessage(2, 1, "Go on");

@@ -107,6 +107,19 @@ std::string Level::signText(int x, int y) const {
     return own.empty() ? hint : own;
 }
 
+bool Level::leadsTo(int x, int y, int &toX, int &toY) const {
+    const size_t from = index(x, y);
+    for (size_t step = 1; step < _ground.size(); ++step) {
+        const size_t i = (from + step) % _ground.size();
+        if (_ground[i] != Ground::kTeleporter || _colors[i] != _colors[from])
+            continue;
+        toX = int(i % size_t(_width));
+        toY = int(i / size_t(_width));
+        return true;
+    }
+    return false;
+}
+
 void Level::copyCell(int x, int y, const Level &from, int fromX, int fromY) {
     const std::string text = from.message(fromX, fromY);
     const Thing t = from.thing(fromX, fromY);

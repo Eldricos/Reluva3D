@@ -54,6 +54,8 @@ public:
     void setMessage(int x, int y, const std::string &message);
     std::string signText(int x, int y) const;
     ///@}
+    /** Where a teleporter leads: the next of its colour, line by line, the last to the first; false if it's alone. */
+    bool leadsTo(int x, int y, int &toX, int &toY) const;
     /** Copies a cell of a level (this one, too) to a cell of this one, all that's in it. */
     void copyCell(int x, int y, const Level &from, int fromX, int fromY);
     /** The same cells moved by (dx, dy) onto a level of another size, with floor where there were none. */

@@ -8,6 +8,7 @@
 
 #include <array>
 #include <cstdint>
+#include <utility>
 #include <vector>
 
 namespace reluva::tilepuzzle {
@@ -26,11 +27,17 @@ constexpr int kVenomTicks = 4;
 ///@}
 /** The ticks from one of a snake's spits to its next. */
 constexpr int kSnakeRestTicks = 90;
+/** The ticks from lighting a keg to its blast; for one caught in another's; and that a blast is seen. */
+///@{
+constexpr int kFuseTicks = 90;
+constexpr int kChainTicks = 6;
+constexpr int kBlastTicks = 24;
+///@}
 
 /** How a game stands. */
 enum class Status { kPlaying, kWon, kDied };
 /** What the player died of. */
-enum class Death { kNone, kDrowned, kCaught, kVenom, kTime };
+enum class Death { kNone, kDrowned, kFell, kCaught, kVenom, kBlast, kTime };
 
 /** Bits of World::happened(): what the last tick did, for its sounds. */
 namespace happening {
@@ -44,10 +51,21 @@ constexpr uint32_t kExitOpened = 1 << 6;
 constexpr uint32_t kSpit = 1 << 7;
 constexpr uint32_t kWon = 1 << 8;
 constexpr uint32_t kDied = 1 << 9;
+constexpr uint32_t kTeleport = 1 << 10;
+constexpr uint32_t kCrumble = 1 << 11; // floor falling away, or something falling into a pit
+constexpr uint32_t kFuse = 1 << 12;
+constexpr uint32_t kBlast = 1 << 13;
 } // namespace happening
 
+/** A keg's blast: it takes in the cells around it, too. */
+struct Blast {
+    int x = 0;
+    int y = 0;
+    int left = 0; // ticks it's still seen
+};
+
 /**
- * The player, a boulder, a creature or a drop of venom. It's in the cell
+ * The player, a boulder or a keg, a creature or a drop of venom. It's in the cell
  * it's going to from the moment it sets off: `left` of `total` ticks to go
  * says where to draw it on the way from (fromX, fromY).
  */
@@ -57,7 +75,7 @@ struct Mover {
     bool gone = false;
     uint8_t left = 0;
     uint8_t total = 1;
-    uint8_t rest = 0; // a snake's ticks until it can spit again
+    uint8_t rest = 0; // ticks until a snake can spit again, or a lit keg blows up
     int16_t x = 0;
     int16_t y = 0;
     int16_t fromX = 0;
@@ -113,6 +131,8 @@ public:
     }
     /** The link colour of a cell's ground (Level::linkColor). */
     int linkColor(int x, int y) const { return _colors[index(x, y)]; }
+    /** Where a teleporter leads (Level::leadsTo). */
+    bool leadsTo(int x, int y, int &toX, int &toY) const;
     /** Whether something rests on that cell, holding a plate down. */
     bool pressed(int x, int y) const;
     /** Whether the player has the gems the exit asks for. */
@@ -122,6 +142,8 @@ public:
     int gemsLeft() const { return _gemsLeft; }
     int keys(int color) const { return _keys[size_t(color)]; }
     ///@}
+    /** Whether the player has that on (isWorn). */
+    bool wears(ThingKind kind) const { return (_worn >> (int(kind) - int(ThingKind::kSpikedBoots)) & 1) != 0; }
 
     /** Everything that moves; those `gone` aren't there any more. */
     ///@{
@@ -129,6 +151,8 @@ public:
     const std::vector<Mover> &movers() const { return _movers; }
     const std::vector<Mover> &venom() const { return _venom; }
     ///@}
+    /** The blasts still to be seen; they've done their harm. */
+    const std::vector<Blast> &blasts() const { return _blasts; }
 
     /** A hash of all that decides what can happen next, but for the time limit: for a search (solver.h). */
     uint64_t hash() const;
@@ -144,13 +168,20 @@ private:
     bool playerCanGo(Direction d) const;
     bool boulderCanGo(const Mover &boulder, Direction d) const;
     bool creatureCanGo(const Mover &creature, Direction d) const;
-    bool venomPasses(int x, int y) const;
+    bool venomPasses(int x, int y, Direction d) const;
 
     void setOff(Mover &mover, Direction d, int ticks);
     void movePlayer(Direction held);
     void playerGoes(Direction d, int ticks);
     void playerArrives();
+    void pickUp();
+    void teleportPlayer();
+    // Kegs, too.
     void moveBoulder(Mover &boulder);
+    void boulderArrives(Mover &boulder);
+    void light(Mover &keg);
+    void blowUp(Mover &keg);
+    void remove(Mover &mover);
     void moveCreature(Mover &creature);
     void watch(Mover &snake);
     void moveVenom();
@@ -166,10 +197,13 @@ private:
     std::vector<ThingKind> _items;
     std::vector<uint16_t> _occupants; // a mover's index + 1; 0 for none
     std::vector<size_t> _plates;
+    std::vector<std::pair<size_t, size_t>> _teleports; // each teleporter's cell, and that it leads to
     std::vector<Mover> _movers;
     std::vector<Mover> _venom;
+    std::vector<Blast> _blasts;
     Mover _player;
     std::array<int, kKeyColors> _keys{};
+    uint8_t _worn = 0; // a bit for each, from kSpikedBoots
     int _gemsLeft = 0;
     int _limit = 0;
     int _ticks = 0;

@@ -14,13 +14,15 @@ reluva-tool tilepuzzle tiles tiles.png
 
 ## Layout
 
-A PNG of 256 by 64 pixels: 16 tiles in a row, each 16 by 16 pixels, in 4
+A PNG 256 pixels wide: 16 tiles in a row, each 16 by 16 pixels, in up to 5
 rows. They are in the order of `Tile` in `src/engines/tilepuzzle/render/art.h`,
 which is that of the picture the command writes.
 
 - A pixel more than half see-through shows what's under it: the floor under a
   key, say.
-- In gates, switches and plates, magenta (`#AA00AA`) becomes the dark shade of
+- A place left empty, or in a row the picture doesn't have, keeps the engine's
+  own tile: a game need only draw those it changes.
+- In gates, switches, plates and teleporters, magenta (`#AA00AA`) becomes the dark shade of
   their [link colour](../systems/rules.md#link-colours), and pink (`#FF55FF`)
   the bright one.
 - Creatures have a picture for each way they face, or for each foot.
@@ -39,11 +41,12 @@ nearest of them.
 ## In Reluva
 
 `Art::loadSheet` reads it, and `Art::sheet` makes the engine's own. A sheet
-of another size is refused, with a message that gives the right one.
+of another width, or cut off within a row, is refused with a message.
 
 ## Sources and checks
 
 - **Where the facts come from:** the layout is this engine's own; the
   palette is the EGA's standard one.
 - **How it was checked:** `tilepuzzle.unit.formats` writes the engine's sheet
-  and reads it back the same, and one with other colours.
+  and reads it back the same, one with other colours, and one with most
+  places empty.

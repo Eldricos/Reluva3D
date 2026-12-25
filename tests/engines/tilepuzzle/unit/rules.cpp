@@ -154,6 +154,159 @@ void testGates() {
     CHECK(atStart.happened() == 0);
 }
 
+void testTeleporters() {
+    Level level = levelOf({"#########", "#@t..t.*#", "#.t.Ot..#", "#########"});
+    level.setGround(5, 1, Ground::kTeleporter, 0);
+    level.setGround(2, 2, Ground::kTeleporter, 3);
+    level.setGround(5, 2, Ground::kTeleporter, 3);
+    World world(level);
+    walk(world, kRight);
+    CHECK(playerAt(world, 5, 1) && (world.happened() & happening::kTeleport) != 0);
+    // They stand on the other one until they step off it.
+    hold(world, Direction::kNone, 30);
+    CHECK(playerAt(world, 5, 1) && world.ready());
+    walk(world, kLeft);
+    CHECK(playerAt(world, 4, 1));
+    walk(world, kRight);
+    CHECK(playerAt(world, 2, 1));
+
+    // A boulder goes through its own colour's; while it's on the far end, nobody follows.
+    World pushed(level);
+    walk(pushed, kDown);
+    walk(pushed, kRight);
+    CHECK(playerAt(pushed, 5, 2)); // yellow leads to yellow
+    walk(pushed, kUp);
+    CHECK(playerAt(pushed, 2, 1)); // and red to red
+    walk(pushed, kRight);
+    walk(pushed, kDown);
+    CHECK(playerAt(pushed, 3, 2));
+    walk(pushed, kRight);
+    CHECK(pushed.movers()[0].x == 2 && pushed.movers()[0].y == 2 && playerAt(pushed, 4, 2));
+    walk(pushed, kRight);
+    CHECK(playerAt(pushed, 5, 2) && pushed.status() == Status::kPlaying);
+
+    // What's on the other end is picked up; one alone of its colour does nothing.
+    Level gem = levelOf({"######", "#@t.t#", "######"});
+    gem.setThing(4, 1, {ThingKind::kGem, Direction::kNone});
+    World found(gem);
+    walk(found, kRight);
+    CHECK(playerAt(found, 4, 1) && found.exitOpen());
+    World alone(levelOf({"#####", "#@t.#", "#####"}));
+    walk(alone, kRight, 2);
+    CHECK(playerAt(alone, 3, 1));
+
+    // With three, each leads to the next and the last to the first.
+    const Level three = levelOf({"#####", "#t.t#", "#.t.#", "#####"});
+    int x = 0;
+    int y = 0;
+    CHECK(three.leadsTo(1, 1, x, y) && x == 3 && y == 1);
+    CHECK(three.leadsTo(3, 1, x, y) && x == 2 && y == 2);
+    CHECK(three.leadsTo(2, 2, x, y) && x == 1 && y == 1);
+}
+
+void testWorn() {
+    World ice(levelOf({"#########", "#@I====.#", "#########"}));
+    walk(ice, kRight);
+    CHECK(ice.wears(ThingKind::kSpikedBoots) && !ice.wears(ThingKind::kFlippers));
+    walk(ice, kRight, 2);
+    CHECK(playerAt(ice, 4, 1) && ice.ready());
+    hold(ice, Direction::kNone, 30);
+    CHECK(playerAt(ice, 4, 1));
+
+    World water(levelOf({"########", "#@F~O~.#", "########"}));
+    walk(water, kRight, 2);
+    CHECK(playerAt(water, 3, 1) && water.status() == Status::kPlaying);
+    walk(water, kRight); // the boulder ahead still fills the water
+    CHECK(water.ground(5, 1) == Ground::kSteppingStone);
+    walk(water, kRight, 2);
+    CHECK(playerAt(water, 6, 1));
+
+    World rollers(levelOf({"#######", "#@H<<.#", "#######"}));
+    walk(rollers, kRight, 4);
+    CHECK(playerAt(rollers, 5, 1));
+}
+
+void testCrumbling() {
+    World world(levelOf({"######", "#@--.#", "######"}));
+    walk(world, kRight);
+    CHECK(world.ground(2, 1) == Ground::kCrumbling);
+    walk(world, kRight);
+    CHECK(world.ground(2, 1) == Ground::kPit && world.ground(3, 1) == Ground::kCrumbling);
+    walk(world, kLeft);
+    CHECK(world.status() == Status::kDied && world.death() == Death::kFell);
+
+    // A boulder doesn't break it, and fills a pit.
+    World boulder(levelOf({"########", "#@O-_..#", "########"}));
+    walk(boulder, kRight);
+    CHECK(boulder.ground(3, 1) == Ground::kCrumbling);
+    walk(boulder, kRight);
+    CHECK(boulder.ground(3, 1) == Ground::kCrumbling && boulder.ground(4, 1) == Ground::kFloor &&
+          boulder.movers()[0].gone);
+    walk(boulder, kRight, 2);
+    CHECK(playerAt(boulder, 5, 1));
+}
+
+void testOneWay() {
+    World world(levelOf({"######", "#@).O#", "######"}));
+    walk(world, kRight, 2);
+    CHECK(playerAt(world, 3, 1));
+    walk(world, kLeft);
+    CHECK(playerAt(world, 3, 1));
+    World boulder(levelOf({"######", "#@O(.#", "######"}));
+    walk(boulder, kRight);
+    CHECK(playerAt(boulder, 1, 1));
+    World beetle(levelOf({"#######", "#E.)..#", "#@#####", "#######"}));
+    hold(beetle, Direction::kNone, 8 * kBeetleTicks);
+    CHECK(beetle.movers()[0].x >= 4);
+    // Venom goes only its way, so a snake sees only that way through it.
+    World safe(levelOf({"#######", "#N.(.@#", "#######"}));
+    hold(safe, Direction::kNone, 60);
+    CHECK(safe.venom().empty() && safe.status() == Status::kPlaying);
+}
+
+void testKegs() {
+    World world(levelOf({"#########", "#.......#", "#@.K.+..#", "#....+..#", "#########"}));
+    const Mover &keg = world.movers()[0];
+    walk(world, kRight, 2);
+    CHECK(keg.x == 4 && keg.rest == 0);
+    walk(world, kRight);
+    CHECK(keg.x == 4 && keg.rest > 0 && playerAt(world, 3, 2));
+    walk(world, kLeft, 2);
+    hold(world, Direction::kNone, kFuseTicks);
+    CHECK(keg.gone && world.status() == Status::kPlaying);
+    CHECK(world.ground(5, 2) == Ground::kFloor && world.ground(5, 3) == Ground::kFloor);
+    CHECK(world.ground(4, 4) == Ground::kWall && world.ground(5, 4) == Ground::kWall);
+
+    World close(levelOf({"#####", "#@K##", "#####"}));
+    hold(close, kRight, kFuseTicks);
+    CHECK(close.death() == Death::kBlast && close.blasts().size() == 1);
+
+    // One stops another, as a boulder would, and sets it off; so go the creatures next to them.
+    World row(levelOf({"#########", "#@.KKN.N#", "#########"}));
+    walk(row, kRight, 2);
+    CHECK(playerAt(row, 2, 1) && row.movers()[0].rest > 0 && row.movers()[1].rest == 0);
+    walk(row, kLeft);
+    hold(row, Direction::kNone, kFuseTicks);
+    CHECK(row.movers()[0].gone && row.movers()[1].gone && row.movers()[2].gone && !row.movers()[3].gone);
+    CHECK(row.status() == Status::kPlaying);
+
+    // Water and pits swallow it, and stay as they are.
+    for (const char *into : {"#@K~.#", "#@K_.#"}) {
+        World gone(levelOf({"######", into, "######"}));
+        const Ground before = gone.ground(3, 1);
+        walk(gone, kRight);
+        CHECK(gone.movers()[0].gone && gone.ground(3, 1) == before);
+    }
+
+    // Venom that misses the player lights it.
+    World venom(levelOf({"#########", "#N....@K#", "#.......#", "#########"}));
+    hold(venom, Direction::kNone, 1);
+    walk(venom, kDown);
+    CHECK(venom.movers()[1].rest == 0);
+    hold(venom, Direction::kNone, 20);
+    CHECK(venom.movers()[1].rest > 0 && venom.status() == Status::kPlaying);
+}
+
 void testLinkColors() {
     Level level = levelOf({"########", "#@sOp.|#", "#....||#", "########"});
     level.setGround(2, 1, Ground::kSwitch, 1);
@@ -294,6 +447,11 @@ static const reluva::test::Suite kSuite("tilepuzzle.unit.rules",
                                             {"ice", [](const auto &) { testIce(); }},
                                             {"rollers", [](const auto &) { testRollers(); }},
                                             {"gates", [](const auto &) { testGates(); }},
+                                            {"teleporters", [](const auto &) { testTeleporters(); }},
+                                            {"worn", [](const auto &) { testWorn(); }},
+                                            {"crumbling", [](const auto &) { testCrumbling(); }},
+                                            {"one way", [](const auto &) { testOneWay(); }},
+                                            {"kegs", [](const auto &) { testKegs(); }},
                                             {"link colours", [](const auto &) { testLinkColors(); }},
                                             {"sign", [](const auto &) { testSign(); }},
                                             {"time limit", [](const auto &) { testTimeLimit(); }},

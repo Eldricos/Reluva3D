@@ -117,6 +117,17 @@ private:
     Surface _screen;
 };
 
+// Where the editor's palettes, seven to a row, have a ground and a thing.
+Point swatch(int top, int i) {
+    return {505 + i % 7 * 18 + 8, top + i / 7 * 18 + 8};
+}
+Point swatch(Ground ground) {
+    return swatch(32, int(ground));
+}
+Point swatch(ThingKind kind) {
+    return swatch(32 + (int(Ground::kCount) + 6) / 7 * 18 + 14, int(kind));
+}
+
 // The middle of a level's cell in the editor, with the view at the level's top left.
 Point cell(int x, int y) {
     return {x * 16 + 8, 18 + y * 16 + 8};
@@ -154,19 +165,19 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("setup");
         player.press(key::kReturn);
         // The gem is the third of the things, the exit the last of the grounds.
-        player.click(505 + 2 * 18 + 8, 126);
+        player.click(swatch(ThingKind::kGem).x, swatch(ThingKind::kGem).y);
         player.click(cell(5, 2).x, cell(5, 2).y);
-        player.click(505 + 2 * 18 + 8, 94);
+        player.click(swatch(Ground::kExit).x, swatch(Ground::kExit).y);
         player.click(cell(9, 2).x, cell(9, 2).y);
         // A line of wall, dragged.
-        player.click(505 + 2 * 18 + 8, 40);
+        player.click(swatch(Ground::kWall).x, swatch(Ground::kWall).y);
         player.press('l');
         player.mouse(EventType::kMouseDown, cell(2, 4).x, cell(2, 4).y);
         player.mouse(EventType::kMouseMove, cell(6, 4).x, cell(6, 4).y);
         player.mouse(EventType::kMouseMove, cell(9, 4).x, cell(9, 4).y);
         player.mouse(EventType::kMouseUp, cell(9, 4).x, cell(9, 4).y);
         // A sign, which asks what it says.
-        player.click(505 + 18 + 8, 94);
+        player.click(swatch(Ground::kSign).x, swatch(Ground::kSign).y);
         player.press('b');
         player.click(cell(3, 6).x, cell(3, 6).y);
         player.type("To the right!");

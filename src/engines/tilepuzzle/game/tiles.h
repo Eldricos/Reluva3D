@@ -41,14 +41,21 @@ enum class Ground : uint8_t {
     kBrick,
     kIdol,
     kTorch,
+    kCrackedWall,
     kWater,
     kSteppingStone,
     kSand,
     kIce,
+    kCrumbling,
+    kPit,
     kRollerUp,
     kRollerRight,
     kRollerDown,
     kRollerLeft,
+    kOneWayUp,
+    kOneWayRight,
+    kOneWayDown,
+    kOneWayLeft,
     kDoorRed,
     kDoorBlue,
     kDoorGreen,
@@ -57,6 +64,7 @@ enum class Ground : uint8_t {
     kGateOpen,
     kSwitch,
     kPlate,
+    kTeleporter,
     kSign,
     kExit,
     kCount
@@ -71,7 +79,11 @@ enum class ThingKind : uint8_t {
     kKeyBlue,
     kKeyGreen,
     kKeyYellow,
+    kSpikedBoots,
+    kFlippers,
+    kHeavyBoots,
     kBoulder,
+    kKeg,
     kSpider,
     kScorpion,
     kBeetle,
@@ -83,7 +95,7 @@ enum class ThingKind : uint8_t {
 /** How many colours of key and door there are. */
 constexpr int kKeyColors = 4;
 
-/** How many colours link a gate to the switches and plates that work it: the keys' four, purple and cyan. */
+/** How many colours link gates to their switches and plates, and teleporters: the keys' four, purple and cyan. */
 constexpr int kLinkColors = 6;
 /** A link colour as level files (its first letter in their grid) and the editor name it. */
 ///@{
@@ -125,11 +137,19 @@ constexpr bool isCreature(ThingKind kind) {
 }
 /** Whether it's picked up by walking over it. */
 constexpr bool isItem(ThingKind kind) {
-    return kind >= ThingKind::kGem && kind <= ThingKind::kKeyYellow;
+    return kind >= ThingKind::kGem && kind <= ThingKind::kHeavyBoots;
+}
+/** Whether it's worn from then on, once it's picked up. */
+constexpr bool isWorn(ThingKind kind) {
+    return kind >= ThingKind::kSpikedBoots && kind <= ThingKind::kHeavyBoots;
+}
+/** Whether the player pushes it: boulders, and kegs, which go where a boulder can. */
+constexpr bool isPushed(ThingKind kind) {
+    return kind == ThingKind::kBoulder || kind == ThingKind::kKeg;
 }
 /** The walls, whatever they look like. */
 constexpr bool isWall(Ground ground) {
-    return ground >= Ground::kWall && ground <= Ground::kTorch;
+    return ground >= Ground::kWall && ground <= Ground::kCrackedWall;
 }
 /** The way a roller carries what's on it; kNone for other ground. */
 constexpr Direction rollerDirection(Ground ground) {
@@ -137,9 +157,15 @@ constexpr Direction rollerDirection(Ground ground) {
                ? Direction(int(ground) - int(Ground::kRollerUp))
                : Direction::kNone;
 }
-/** Whether it works, or is worked by, what has the same link colour. */
+/** The only way into a one-way door; kNone for other ground. */
+constexpr Direction oneWayDirection(Ground ground) {
+    return ground >= Ground::kOneWayUp && ground <= Ground::kOneWayLeft
+               ? Direction(int(ground) - int(Ground::kOneWayUp))
+               : Direction::kNone;
+}
+/** Whether it works with what has the same link colour. */
 constexpr bool isLinked(Ground ground) {
-    return ground >= Ground::kGateShut && ground <= Ground::kPlate;
+    return ground >= Ground::kGateShut && ground <= Ground::kTeleporter;
 }
 /** The colour (0 to kKeyColors - 1) of a door or a key; -1 for anything else. */
 ///@{

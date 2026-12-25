@@ -107,6 +107,23 @@ enum class Tile : uint8_t {
     kSnakeLeft,
     kMummy1,
     kMummy2,
+    kCrackedWall,
+    kCrumbling,
+    kPit,
+    kOneWayUp,
+    kOneWayRight,
+    kOneWayDown,
+    kOneWayLeft,
+    kTeleporter1,
+    kTeleporter2,
+    kSpikedBoots,
+    kFlippers,
+    kHeavyBoots,
+    kKeg,
+    kKegLit1,
+    kKegLit2,
+    kBlast1,
+    kBlast2,
     kCount
 };
 
@@ -123,13 +140,19 @@ class Art {
 public:
     /** The engine's own pictures. */
     Art();
-    /** Takes every picture from a sheet, its colours made the palette's nearest; an error if it isn't its size. */
+    /**
+     * Takes the pictures a sheet has, its colours made the palette's
+     * nearest; what's missing or left empty stays as it is. An error if it
+     * isn't as wide as a sheet, in whole rows.
+     */
     Error loadSheet(const std::filesystem::path &file);
     /** The pictures as a sheet, to be drawn over. */
     image::Image sheet() const;
 
     /** Draws a tile with its top left at (x, y), clipped to the surface. */
     void draw(Surface &out, Tile tile, int x, int y) const;
+    /** Draws the top `rows` rows of a tile, lowered to where the tile's bottom would be: something half under water. */
+    void drawSunk(Surface &out, Tile tile, int rows, int x, int y) const;
     /** Draws a tile of a link colour (tiles.h): its magenta in that colour, its pink in the bright one. */
     void drawLinked(Surface &out, Tile tile, int linkColor, int x, int y) const;
     /** Draws a roller's tile turned on by `shift` pixels the way it goes. */

@@ -30,7 +30,24 @@ public:
 
 private:
     // The sounds, the first played of several at once first.
-    enum class Effect { kDied, kWon, kExit, kSplash, kDoor, kGates, kGem, kKey, kSpit, kPush, kTick, kCount };
+    enum class Effect {
+        kDied,
+        kWon,
+        kBlast,
+        kExit,
+        kTeleport,
+        kSplash,
+        kFuse,
+        kDoor,
+        kGates,
+        kGem,
+        kKey,
+        kCrumble,
+        kSpit,
+        kPush,
+        kTick,
+        kCount
+    };
     void play(Effect effect);
 
     System &_sys;

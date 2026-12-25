@@ -12,12 +12,19 @@ namespace reluva::tilepuzzle {
 namespace {
 
 // The cells the player could get to if every door, gate and stretch of
-// water were open: what's outside is out of reach however the level is played.
+// water were open, and every cracked wall blown up if there's a keg: what's
+// outside is out of reach however the level is played.
 std::vector<bool> reachable(const Level &level) {
     std::vector<bool> seen(size_t(level.width()) * size_t(level.height()));
     std::vector<std::pair<int, int>> open;
-    const auto visit = [&](int x, int y) {
-        if (!level.inside(x, y) || isWall(level.ground(x, y)))
+    const bool kegs = level.count(ThingKind::kKeg) > 0;
+    const auto visit = [&](int x, int y, Direction d) {
+        if (!level.inside(x, y))
+            return;
+        const Ground g = level.ground(x, y);
+        if (isWall(g) && !(g == Ground::kCrackedWall && kegs))
+            return;
+        if (const Direction way = oneWayDirection(g); d != Direction::kNone && way != Direction::kNone && way != d)
             return;
         const size_t i = size_t(y) * size_t(level.width()) + size_t(x);
         if (seen[i])
@@ -28,12 +35,16 @@ std::vector<bool> reachable(const Level &level) {
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x)
             if (level.thing(x, y).kind == ThingKind::kPlayer)
-                visit(x, y);
+                visit(x, y, Direction::kNone);
     while (!open.empty()) {
         const auto [x, y] = open.back();
         open.pop_back();
         for (Direction d : kDirections)
-            visit(x + stepX(d), y + stepY(d));
+            visit(x + stepX(d), y + stepY(d), d);
+        int toX = 0;
+        int toY = 0;
+        if (level.ground(x, y) == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
+            visit(toX, toY, Direction::kNone);
     }
     return seen;
 }
@@ -45,6 +56,7 @@ std::vector<Problem> checkLevel(const Level &level) {
     std::array<int, size_t(Ground::kCount)> grounds{};
     std::array<bool, kLinkColors> gates{};
     std::array<bool, kLinkColors> controls{};
+    std::array<int, kLinkColors> teleporters{};
     bool silent = false; // a sign with nothing to say
     const std::vector<bool> reach = reachable(level);
     int gemsInReach = 0;
@@ -61,6 +73,8 @@ std::vector<Problem> checkLevel(const Level &level) {
                 gates[size_t(level.linkColor(x, y))] = true;
             else if (g == Ground::kSwitch || g == Ground::kPlate)
                 controls[size_t(level.linkColor(x, y))] = true;
+            else if (g == Ground::kTeleporter)
+                ++teleporters[size_t(level.linkColor(x, y))];
             silent |= g == Ground::kSign && level.signText(x, y).empty();
             exitInReach |= in && g == Ground::kExit;
             if (kind == ThingKind::kGem)
@@ -101,7 +115,11 @@ std::vector<Problem> checkLevel(const Level &level) {
             problems.push_back({color + " gate: no switch or plate has its colour."});
         else if (controls[c] && !gates[c])
             problems.push_back({color + " switch or plate: no gate has its colour."});
+        if (teleporters[c] == 1)
+            problems.push_back({color + " teleporter: there's no other of its colour to go to."});
     }
+    if (has(Ground::kCrackedWall) && level.count(ThingKind::kKeg) == 0)
+        problems.push_back({"There's a cracked wall, but no powder keg."});
     if (silent)
         problems.push_back({"A sign has no message, and the level has no hint."});
     if (!has(Ground::kSign) && !level.hint.empty())

@@ -16,12 +16,13 @@ namespace reluva::test {
 /**
  * A level drawn in one layer: the ground's codes as in a level file, or a
  * thing on plain floor: '@' the player, '*' a gem, 'O' a boulder, 'R' 'B'
- * 'G' 'Y' keys, 'S' a spider, 'C' a scorpion, 'E' a beetle, 'N' a snake and
+ * 'G' 'Y' keys, 'I' spiked boots, 'F' flippers, 'H' heavy boots, 'K' a keg,
+ * 'S' a spider, 'C' a scorpion, 'E' a beetle, 'N' a snake and
  * 'U' a mummy, all facing right.
  */
 inline tilepuzzle::Level levelOf(const std::vector<std::string> &rows) {
     using namespace tilepuzzle;
-    constexpr std::string_view kCodes = "@*RBGYOSCENU"; // in ThingKind's order, from the player
+    constexpr std::string_view kCodes = "@*RBGYIFHOKSCENU"; // in ThingKind's order, from the player
     Level level(int(rows[0].size()), int(rows.size()));
     for (int y = 0; y < level.height(); ++y)
         for (int x = 0; x < level.width(); ++x) {

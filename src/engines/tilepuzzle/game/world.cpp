@@ -31,6 +31,10 @@ World::World(const Level &level)
             _colors[i] = uint8_t(level.linkColor(x, y));
             if (_ground[i] == Ground::kPlate)
                 _plates.push_back(i);
+            int toX = 0;
+            int toY = 0;
+            if (_ground[i] == Ground::kTeleporter && level.leadsTo(x, y, toX, toY))
+                _teleports.emplace_back(i, index(toX, toY));
             const Thing t = level.thing(x, y);
             Mover m;
             m.kind = t.kind;
@@ -61,6 +65,16 @@ const Mover *World::occupant(int x, int y) const {
     return i ? &_movers[size_t(i - 1)] : nullptr;
 }
 
+bool World::leadsTo(int x, int y, int &toX, int &toY) const {
+    for (const auto &[from, to] : _teleports)
+        if (from == index(x, y)) {
+            toX = int(to % size_t(_width));
+            toY = int(to / size_t(_width));
+            return true;
+        }
+    return false;
+}
+
 bool World::pressed(int x, int y) const {
     if (playerAt(x, y) && _player.left == 0)
         return true;
@@ -71,7 +85,10 @@ bool World::pressed(int x, int y) const {
 // Where the ground under it takes the player or a boulder.
 Direction World::carried(const Mover &mover) const {
     const Ground g = ground(mover.x, mover.y);
-    return g == Ground::kIce ? mover.facing : rollerDirection(g);
+    const bool isPlayer = mover.kind == ThingKind::kPlayer;
+    if (g == Ground::kIce)
+        return isPlayer && wears(ThingKind::kSpikedBoots) ? Direction::kNone : mover.facing;
+    return isPlayer && wears(ThingKind::kHeavyBoots) ? Direction::kNone : rollerDirection(g);
 }
 
 bool World::boulderCanGo(const Mover &boulder, Direction d) const {
@@ -82,6 +99,8 @@ bool World::boulderCanGo(const Mover &boulder, Direction d) const {
     const Ground g = ground(x, y);
     if (g == Ground::kGateShut || g == Ground::kGateOpen)
         return gateOpen(x, y);
+    if (const Direction way = oneWayDirection(g); way != Direction::kNone)
+        return way == d;
     return !isWall(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
 }
 
@@ -97,8 +116,10 @@ bool World::playerCanGo(Direction d) const {
         return false;
     if (const int color = doorColor(g); color >= 0 && keys(color) == 0)
         return false;
+    if (const Direction way = oneWayDirection(g); way != Direction::kNone && way != d)
+        return false;
     const Mover *m = occupant(x, y);
-    if (m && m->kind == ThingKind::kBoulder)
+    if (m && isPushed(m->kind))
         return m->left == 0 && boulderCanGo(*m, d);
     return true; // a creature doesn't stop the player: walking into it is their mistake
 }
@@ -118,17 +139,24 @@ bool World::creatureCanGo(const Mover &creature, Direction d) const {
     case Ground::kGateShut:
     case Ground::kGateOpen:
         return gateOpen(x, y);
+    case Ground::kOneWayUp:
+    case Ground::kOneWayRight:
+    case Ground::kOneWayDown:
+    case Ground::kOneWayLeft:
+        return oneWayDirection(ground(x, y)) == d;
     default:
         return false;
     }
 }
 
-bool World::venomPasses(int x, int y) const {
+bool World::venomPasses(int x, int y, Direction d) const {
     if (!inside(x, y) || occupant(x, y))
         return false;
     const Ground g = ground(x, y);
     if (g == Ground::kGateShut || g == Ground::kGateOpen)
         return gateOpen(x, y);
+    if (const Direction way = oneWayDirection(g); way != Direction::kNone)
+        return way == d;
     return !isWall(g) && doorColor(g) < 0 && g != Ground::kSign && g != Ground::kExit;
 }
 
@@ -164,12 +192,13 @@ void World::tick(Direction held) {
     if (_status != Status::kPlaying)
         return;
     ++_ticks;
+    std::erase_if(_blasts, [](Blast &b) { return --b.left == 0; });
     movePlayer(held);
     for (size_t i = 0; i < _movers.size() && _status == Status::kPlaying; ++i) {
         Mover &m = _movers[i];
         if (m.gone)
             continue;
-        if (m.kind == ThingKind::kBoulder)
+        if (isPushed(m.kind))
             moveBoulder(m);
         else if (m.kind == ThingKind::kSnake)
             watch(m);
@@ -190,8 +219,13 @@ void World::movePlayer(Direction held) {
             playerGoes(d, kSlideTicks);
         } else if (held != Direction::kNone) {
             _player.facing = held;
+            const int x = _player.x + stepX(held);
+            const int y = _player.y + stepY(held);
             if (playerCanGo(held))
                 playerGoes(held, kWalkTicks);
+            else if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr;
+                     m && m->kind == ThingKind::kKeg && m->left == 0)
+                light(*m);
         }
     }
     if (_status == Status::kPlaying && _player.left > 0 && --_player.left == 0)
@@ -201,7 +235,7 @@ void World::movePlayer(Direction held) {
 void World::playerGoes(Direction d, int ticks) {
     const int x = _player.x + stepX(d);
     const int y = _player.y + stepY(d);
-    if (Mover *m = occupant(x, y); m && m->kind == ThingKind::kBoulder) {
+    if (Mover *m = occupant(x, y); m && isPushed(m->kind)) {
         setOff(*m, d, ticks);
         _happened |= happening::kPush;
     }
@@ -209,6 +243,10 @@ void World::playerGoes(Direction d, int ticks) {
         --_keys[size_t(color)];
         _ground[index(x, y)] = Ground::kFloor;
         _happened |= happening::kDoor;
+    }
+    if (Ground &left = _ground[index(_player.x, _player.y)]; left == Ground::kCrumbling) {
+        left = Ground::kPit;
+        _happened |= happening::kCrumble;
     }
     setOff(_player, d, ticks);
     // Caught now, not once both have moved: they'd pass through each other.
@@ -219,29 +257,68 @@ void World::playerGoes(Direction d, int ticks) {
             die(Death::kVenom);
 }
 
-void World::playerArrives() {
-    const size_t i = index(_player.x, _player.y);
-    if (_items[i] == ThingKind::kGem) {
+void World::pickUp() {
+    ThingKind &item = _items[index(_player.x, _player.y)];
+    if (item == ThingKind::kGem) {
         _happened |= happening::kGem;
         if (--_gemsLeft == 0)
             _happened |= happening::kExitOpened;
-    } else if (const int color = keyColor(_items[i]); color >= 0) {
+    } else if (const int color = keyColor(item); color >= 0) {
         ++_keys[size_t(color)];
         _happened |= happening::kKey;
+    } else if (isWorn(item)) {
+        _worn |= uint8_t(1 << (int(item) - int(ThingKind::kSpikedBoots)));
+        _happened |= happening::kKey;
     }
-    _items[i] = ThingKind::kNone;
-    if (_ground[i] == Ground::kWater) {
-        _happened |= happening::kSplash;
-        die(Death::kDrowned);
-    } else if (_ground[i] == Ground::kSwitch) {
+    item = ThingKind::kNone;
+}
+
+void World::playerArrives() {
+    pickUp();
+    const size_t i = index(_player.x, _player.y);
+    switch (_ground[i]) {
+    case Ground::kWater:
+        if (!wears(ThingKind::kFlippers))
+            die(Death::kDrowned);
+        if (_status == Status::kDied || ground(_player.fromX, _player.fromY) != Ground::kWater)
+            _happened |= happening::kSplash;
+        break;
+    case Ground::kPit:
+        die(Death::kFell);
+        break;
+    case Ground::kSwitch:
         toggle(i);
-    } else if (_ground[i] == Ground::kExit) {
+        break;
+    case Ground::kTeleporter:
+        teleportPlayer();
+        break;
+    case Ground::kExit:
         _status = Status::kWon;
         _happened |= happening::kWon;
+        break;
+    default:
+        break;
     }
 }
 
+void World::teleportPlayer() {
+    int x = 0;
+    int y = 0;
+    // With something on the other end, the player stays, and can step on again.
+    if (!leadsTo(_player.x, _player.y, x, y) || occupant(x, y))
+        return;
+    _player.x = _player.fromX = int16_t(x);
+    _player.y = _player.fromY = int16_t(y);
+    _happened |= happening::kTeleport;
+    for (const Mover &v : _venom)
+        if (v.x == x && v.y == y)
+            die(Death::kVenom);
+    pickUp();
+}
+
 void World::moveBoulder(Mover &boulder) {
+    if (boulder.rest > 0 && --boulder.rest == 0)
+        return blowUp(boulder);
     if (boulder.left == 0) {
         const Direction d = carried(boulder);
         if (d == Direction::kNone)
@@ -252,19 +329,71 @@ void World::moveBoulder(Mover &boulder) {
         }
         setOff(boulder, d, kSlideTicks);
     }
-    if (--boulder.left > 0)
-        return;
+    if (--boulder.left == 0)
+        boulderArrives(boulder);
+}
+
+void World::boulderArrives(Mover &boulder) {
     const size_t i = index(boulder.x, boulder.y);
-    if (_ground[i] == Ground::kWater) {
-        _ground[i] = Ground::kSteppingStone;
-        _occupants[i] = 0;
-        boulder.gone = true;
-        _happened |= happening::kSplash;
-    } else if (_ground[i] == Ground::kSwitch) {
+    int x = 0;
+    int y = 0;
+    switch (_ground[i]) {
+    case Ground::kWater:
+    case Ground::kPit:
+        _happened |= _ground[i] == Ground::kWater ? happening::kSplash : happening::kCrumble;
+        if (boulder.kind == ThingKind::kBoulder)
+            _ground[i] = _ground[i] == Ground::kWater ? Ground::kSteppingStone : Ground::kFloor;
+        remove(boulder);
+        return;
+    case Ground::kSwitch:
         toggle(i);
+        break;
+    case Ground::kTeleporter:
+        if (!leadsTo(boulder.x, boulder.y, x, y) || occupant(x, y) || playerAt(x, y) || item(x, y) != ThingKind::kNone)
+            break;
+        std::swap(_occupants[i], _occupants[index(x, y)]);
+        boulder.x = boulder.fromX = int16_t(x);
+        boulder.y = boulder.fromY = int16_t(y);
+        _happened |= happening::kTeleport;
+        break;
+    case Ground::kIce:
+        return; // it keeps its facing, to slide on
+    default:
+        break;
     }
-    if (_ground[i] != Ground::kIce)
-        boulder.facing = Direction::kNone;
+    boulder.facing = Direction::kNone;
+}
+
+void World::light(Mover &keg) {
+    if (keg.rest > 0)
+        return;
+    keg.rest = kFuseTicks;
+    _happened |= happening::kFuse;
+}
+
+void World::blowUp(Mover &keg) {
+    remove(keg);
+    _blasts.push_back({keg.x, keg.y, kBlastTicks});
+    _happened |= happening::kBlast;
+    for (int y = keg.y - 1; y <= keg.y + 1; ++y)
+        for (int x = keg.x - 1; x <= keg.x + 1; ++x) {
+            if (!inside(x, y))
+                continue;
+            if (Ground &g = _ground[index(x, y)]; g == Ground::kCrackedWall)
+                g = Ground::kFloor;
+            Mover *m = occupant(x, y);
+            if (m && isCreature(m->kind))
+                remove(*m);
+            else if (m && m->kind == ThingKind::kKeg && (m->rest == 0 || m->rest > kChainTicks))
+                m->rest = kChainTicks;
+            if (playerAt(x, y))
+                die(Death::kBlast);
+        }
+}
+
+void World::remove(Mover &mover) {
+    mover.gone = true;
+    _occupants[index(mover.x, mover.y)] = 0;
 }
 
 void World::moveCreature(Mover &creature) {
@@ -307,7 +436,7 @@ void World::watch(Mover &snake) {
     }
     const int dx = stepX(snake.facing);
     const int dy = stepY(snake.facing);
-    for (int x = snake.x + dx, y = snake.y + dy; venomPasses(x, y); x += dx, y += dy) {
+    for (int x = snake.x + dx, y = snake.y + dy; venomPasses(x, y, snake.facing); x += dx, y += dy) {
         if (!playerAt(x, y))
             continue;
         Mover drop;
@@ -326,8 +455,12 @@ void World::watch(Mover &snake) {
 void World::moveVenom() {
     for (Mover &v : _venom) {
         if (v.left == 0) {
-            if (!venomPasses(v.x + stepX(v.facing), v.y + stepY(v.facing))) {
+            const int x = v.x + stepX(v.facing);
+            const int y = v.y + stepY(v.facing);
+            if (!venomPasses(x, y, v.facing)) {
                 v.gone = true;
+                if (Mover *m = inside(x, y) ? occupant(x, y) : nullptr; m && m->kind == ThingKind::kKeg)
+                    light(*m);
                 continue;
             }
             setOff(v, v.facing, kVenomTicks);
@@ -371,7 +504,7 @@ uint64_t World::hash() const {
     h = mixed(h, one(_player, ground(_player.x, _player.y) == Ground::kIce));
     for (int k : _keys)
         h = mixed(h, uint64_t(k));
-    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 8 | uint64_t(_toggled));
+    return mixed(h, uint64_t(int64_t(_gemsLeft)) << 16 | uint64_t(_worn) << 8 | uint64_t(_toggled));
 }
 
 } // namespace reluva::tilepuzzle

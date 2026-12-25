@@ -82,12 +82,14 @@ uint8_t miniColor(Ground ground, Thing thing) {
         return ega::kLightRed;
     if (thing.kind == ThingKind::kGem)
         return ega::kLightCyan;
-    if (thing.kind == ThingKind::kBoulder)
+    if (isPushed(thing.kind))
         return ega::kGrey;
     if (thing.kind != ThingKind::kNone || doorColor(ground) >= 0)
         return ega::kYellow;
     if (isWall(ground))
         return ega::kBrown;
+    if (isLinked(ground))
+        return ega::kMagenta;
     switch (ground) {
     case Ground::kWater:
         return ega::kBlue;
@@ -95,11 +97,6 @@ uint8_t miniColor(Ground ground, Thing thing) {
         return ega::kCyan;
     case Ground::kExit:
         return ega::kLightGreen;
-    case Ground::kGateShut:
-    case Ground::kGateOpen:
-    case Ground::kSwitch:
-    case Ground::kPlate:
-        return ega::kMagenta;
     case Ground::kFloor:
     case Ground::kFlagstones:
         return ega::kBlack;

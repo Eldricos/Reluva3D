@@ -20,7 +20,8 @@ game id, and each is listed under the title its own file gives.
 ## Where it stands
 
 The game plays from its title to its last level: walking, boulders, keys and
-doors, water, ice, rollers, gates, signs, time limits and five creatures,
+doors, water, ice, rollers, gates, teleporters, things to wear, crumbling
+floors, powder kegs, signs, time limits and five creatures,
 with sound effects. The editor draws, tests and saves levels of up to 128 by
 128 cells, and says what's wrong with them. What it doesn't do yet is in
 [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).

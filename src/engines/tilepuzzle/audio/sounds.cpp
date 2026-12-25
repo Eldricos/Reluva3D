@@ -54,6 +54,10 @@ Sounds::Sounds(System &sys, int volume) : _sys(sys), _mixer(sys.audioRate()) {
     set(Effect::kKey, {{880, 40}, {1109, 40}, {1319, 60}});
     set(Effect::kSpit, {{kNoise, 40}, {600, 15}, {400, 15}});
     set(Effect::kPush, {{70, 25}, {60, 25}});
+    set(Effect::kTeleport, {{330, 20}, {494, 20}, {740, 20}, {1109, 20}, {1661, 40}});
+    set(Effect::kCrumble, {{kNoise, 30}, {90, 20}, {kNoise, 30}, {65, 40}});
+    set(Effect::kFuse, {{1800, 10}, {kNoise, 120}});
+    set(Effect::kBlast, {{60, 20}, {kNoise, 180}, {50, 30}, {kNoise, 90}, {40, 60}});
     set(Effect::kTick, {{660, 12}});
     _mixer.setMasterVolume(volume);
     (void)audio::startMixerOutput(_sys, _mixer); // without sound, the game still plays
@@ -75,11 +79,13 @@ void Sounds::tick() {
 
 void Sounds::play(uint32_t happened) {
     constexpr std::pair<uint32_t, Effect> kFor[] = {
-        {happening::kDied, Effect::kDied},       {happening::kWon, Effect::kWon},
-        {happening::kExitOpened, Effect::kExit}, {happening::kSplash, Effect::kSplash},
-        {happening::kDoor, Effect::kDoor},       {happening::kGates, Effect::kGates},
-        {happening::kGem, Effect::kGem},         {happening::kKey, Effect::kKey},
-        {happening::kSpit, Effect::kSpit},       {happening::kPush, Effect::kPush},
+        {happening::kDied, Effect::kDied},         {happening::kWon, Effect::kWon},
+        {happening::kBlast, Effect::kBlast},       {happening::kExitOpened, Effect::kExit},
+        {happening::kTeleport, Effect::kTeleport}, {happening::kSplash, Effect::kSplash},
+        {happening::kFuse, Effect::kFuse},         {happening::kDoor, Effect::kDoor},
+        {happening::kGates, Effect::kGates},       {happening::kGem, Effect::kGem},
+        {happening::kKey, Effect::kKey},           {happening::kCrumble, Effect::kCrumble},
+        {happening::kSpit, Effect::kSpit},         {happening::kPush, Effect::kPush},
     };
     for (const auto &[bit, effect] : kFor)
         if (happened & bit)

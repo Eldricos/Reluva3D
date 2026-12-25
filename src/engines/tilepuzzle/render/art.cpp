@@ -47,6 +47,14 @@ TilePixels remapped(From from) {
     return out;
 }
 
+// One picture over another.
+TilePixels over(TilePixels under, const TilePixels &top) {
+    for (size_t i = 0; i < under.size(); ++i)
+        if (top[i] != kClear)
+            under[i] = top[i];
+    return under;
+}
+
 TilePixels readHalf(std::string_view half) {
     std::array<char, size_t(kTileSize) * size_t(kTileSize)> whole;
     for (int y = 0; y < kTileSize; ++y)
@@ -200,8 +208,32 @@ Art::Art() {
     set(Tile::kMummy1, mummy);
     set(Tile::kMummy2, mirrored(mummy));
 
-    for (int t = int(Tile::kGem1); t < int(Tile::kCount); ++t)
-        _tiles[size_t(t)] = outlined(_tiles[size_t(t)]);
+    set(Tile::kCrackedWall, over(read(pic::kWall), read(pic::kCracks)));
+    set(Tile::kCrumbling, read(pic::kCrumbling));
+    set(Tile::kPit, read(pic::kPit));
+    const TilePixels oneWay = read(pic::kOneWayRight);
+    set(Tile::kOneWayRight, oneWay);
+    set(Tile::kOneWayDown, rotated(oneWay));
+    set(Tile::kOneWayLeft, mirrored(oneWay));
+    set(Tile::kOneWayUp, rotated(mirrored(oneWay)));
+    set(Tile::kTeleporter1, readHalf(pic::kTeleporter1Half));
+    set(Tile::kTeleporter2, readHalf(pic::kTeleporter2Half));
+    set(Tile::kSpikedBoots, read(pic::kSpikedBoots));
+    set(Tile::kFlippers, read(pic::kFlippers));
+    set(Tile::kHeavyBoots, read(pic::kHeavyBoots));
+    const TilePixels keg = readHalf(pic::kKegHalf);
+    set(Tile::kKeg, over(keg, read(pic::kFuse)));
+    set(Tile::kKegLit1, over(keg, read(pic::kFuseLit1)));
+    set(Tile::kKegLit2, over(keg, read(pic::kFuseLit2)));
+    set(Tile::kBlast1, readHalf(pic::kBlast1Half));
+    set(Tile::kBlast2, readHalf(pic::kBlast2Half));
+
+    const auto outline = [this](Tile first, Tile last) {
+        for (int t = int(first); t <= int(last); ++t)
+            _tiles[size_t(t)] = outlined(_tiles[size_t(t)]);
+    };
+    outline(Tile::kGem1, Tile::kMummy2);
+    outline(Tile::kSpikedBoots, Tile::kKegLit2);
 }
 
 Error Art::loadSheet(const std::filesystem::path &file) {
@@ -213,14 +245,17 @@ Error Art::loadSheet(const std::filesystem::path &file) {
     image::Image img;
     if (Error err = image::decode(data, img))
         return Error::fail(name + ": " + err.message);
-    if (img.w != kSheetColumns * kTileSize || img.h != kSheetRows * kTileSize)
-        return Error::fail(name + " has to be " + std::to_string(kSheetColumns * kTileSize) + " by " +
-                           std::to_string(kSheetRows * kTileSize) + " pixels");
-    for (int t = 0; t < int(Tile::kCount); ++t)
-        _tiles[size_t(t)] = remapped([&img, t](int x, int y) {
+    if (img.w != kSheetColumns * kTileSize || img.h == 0 || img.h % kTileSize != 0)
+        return Error::fail(name + " has to be " + std::to_string(kSheetColumns * kTileSize) +
+                           " pixels wide, and a multiple of " + std::to_string(kTileSize) + " high");
+    for (int t = 0; t < std::min(int(Tile::kCount), img.h / kTileSize * kSheetColumns); ++t) {
+        const TilePixels own = remapped([&img, t](int x, int y) {
             const uint8_t *p = img.pixel(t % kSheetColumns * kTileSize + x, t / kSheetColumns * kTileSize + y);
             return p[3] < 128 ? kClear : nearestColor(p[0], p[1], p[2]);
         });
+        if (std::any_of(own.begin(), own.end(), [](uint8_t c) { return c != kClear; }))
+            _tiles[size_t(t)] = own;
+    }
     return Error::success();
 }
 
@@ -248,6 +283,15 @@ image::Image Art::sheet() const {
 void Art::draw(Surface &out, Tile tile, int x, int y) const {
     const TilePixels &p = _tiles[size_t(tile)];
     for (int v = std::max(0, -y); v < std::min(kTileSize, out.h - y); ++v)
+        for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u)
+            if (const uint8_t c = p[size_t(v * kTileSize + u)]; c != kClear)
+                out.row(y + v)[x + u] = c;
+}
+
+void Art::drawSunk(Surface &out, Tile tile, int rows, int x, int y) const {
+    const TilePixels &p = _tiles[size_t(tile)];
+    y += kTileSize - rows;
+    for (int v = std::max(0, -y); v < std::min(rows, out.h - y); ++v)
         for (int u = std::max(0, -x); u < std::min(kTileSize, out.w - x); ++u)
             if (const uint8_t c = p[size_t(v * kTileSize + u)]; c != kClear)
                 out.row(y + v)[x + u] = c;
@@ -286,8 +330,16 @@ Tile Art::thingTile(Thing thing) {
     case ThingKind::kKeyGreen:
     case ThingKind::kKeyYellow:
         return Tile(int(Tile::kKeyRed) + keyColor(thing.kind));
+    case ThingKind::kSpikedBoots:
+        return Tile::kSpikedBoots;
+    case ThingKind::kFlippers:
+        return Tile::kFlippers;
+    case ThingKind::kHeavyBoots:
+        return Tile::kHeavyBoots;
     case ThingKind::kBoulder:
         return Tile::kBoulder;
+    case ThingKind::kKeg:
+        return Tile::kKeg;
     case ThingKind::kSpider:
         return Tile::kSpider1;
     case ThingKind::kScorpion:
@@ -306,10 +358,13 @@ Tile Art::thingTile(Thing thing) {
 Tile Art::groundTile(Ground ground) {
     // In Ground's order.
     constexpr Tile kTiles[] = {
-        Tile::kFloor,      Tile::kFlagstones,    Tile::kWall,    Tile::kBrick,    Tile::kIdol,      Tile::kTorch1,
-        Tile::kWater1,     Tile::kSteppingStone, Tile::kSand,    Tile::kIce,      Tile::kRollerUp,  Tile::kRollerRight,
-        Tile::kRollerDown, Tile::kRollerLeft,    Tile::kDoorRed, Tile::kDoorBlue, Tile::kDoorGreen, Tile::kDoorYellow,
-        Tile::kGateShut,   Tile::kGateOpen,      Tile::kSwitch,  Tile::kPlate,    Tile::kSign,      Tile::kExitShut,
+        Tile::kFloor,      Tile::kFlagstones,  Tile::kWall,     Tile::kBrick,         Tile::kIdol,
+        Tile::kTorch1,     Tile::kCrackedWall, Tile::kWater1,   Tile::kSteppingStone, Tile::kSand,
+        Tile::kIce,        Tile::kCrumbling,   Tile::kPit,      Tile::kRollerUp,      Tile::kRollerRight,
+        Tile::kRollerDown, Tile::kRollerLeft,  Tile::kOneWayUp, Tile::kOneWayRight,   Tile::kOneWayDown,
+        Tile::kOneWayLeft, Tile::kDoorRed,     Tile::kDoorBlue, Tile::kDoorGreen,     Tile::kDoorYellow,
+        Tile::kGateShut,   Tile::kGateOpen,    Tile::kSwitch,   Tile::kPlate,         Tile::kTeleporter1,
+        Tile::kSign,       Tile::kExitShut,
     };
     static_assert(std::size(kTiles) == size_t(Ground::kCount));
     return kTiles[size_t(ground)];

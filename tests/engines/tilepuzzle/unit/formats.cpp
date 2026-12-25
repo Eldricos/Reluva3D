@@ -201,7 +201,7 @@ void testDetection(const fs::path &tmp) {
 void testTiles(const fs::path &tmp) {
     const Art art;
     image::Image sheet = art.sheet();
-    CHECK(sheet.w == 256 && sheet.h == 64);
+    CHECK(sheet.w == 256 && sheet.h == 80);
     const auto write = [&] {
         const std::vector<uint8_t> png = image::encodePng(sheet);
         std::ofstream(tmp / kTilesFile, std::ios::binary)
@@ -223,9 +223,24 @@ void testTiles(const fs::path &tmp) {
     const image::Image back = own.sheet();
     CHECK(back.pixel(0, 0)[0] == 0xff && back.pixel(0, 0)[1] == 0x55 && back.pixel(0, 0)[2] == 0x55);
 
-    sheet = image::Image{16, 16, std::vector<uint8_t>(16 * 16 * 4)};
+    // One row, all but its second tile left empty: the rest stay the engine's.
+    sheet = image::Image{256, 16, std::vector<uint8_t>(256 * 16 * 4)};
+    std::fill_n(sheet.pixel(16, 0), 4, uint8_t(255));
     write();
-    CHECK(own.loadSheet(tmp / kTilesFile).message == "tiles.png has to be 256 by 64 pixels");
+    Art some;
+    CHECK(!some.loadSheet(tmp / kTilesFile));
+    image::Image mixed = art.sheet();
+    for (int y = 0; y < 16; ++y)
+        std::fill_n(mixed.pixel(16, y), 16 * 4, uint8_t(0));
+    std::fill_n(mixed.pixel(16, 0), 4, uint8_t(255));
+    CHECK(some.sheet().rgba == mixed.rgba);
+
+    for (const auto &[w, h] : {std::pair(16, 16), std::pair(256, 60)}) {
+        sheet = image::Image{w, h, std::vector<uint8_t>(size_t(w) * size_t(h) * 4)};
+        write();
+        CHECK(own.loadSheet(tmp / kTilesFile).message ==
+              "tiles.png has to be 256 pixels wide, and a multiple of 16 high");
+    }
 }
 
 void testProgress(const fs::path &tmp) {

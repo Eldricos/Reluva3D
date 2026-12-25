@@ -52,11 +52,16 @@ void testSolver() {
     CHECK(beaten(levelOf({"######", "#@*.X#", "######"})));
     CHECK(beaten(levelOf({"########", "#@.O.~X#", "#..#.~##", "########"})));
     CHECK(beaten(levelOf({"#######", "#@B#rX#", "#.....#", "#.###b#", "#...#R#", "#######"})));
+    CHECK(beaten(levelOf({"########", "#@t##tX#", "########"})));
+    CHECK(beaten(levelOf({"########", "#@F~~~X#", "########"})));
+    CHECK(beaten(levelOf({"########", "#..@K+X#", "########"})));
+    CHECK(beaten(levelOf({"#######", "#@)-.X#", "#######"})));
     // Only waiting gets past the beetle.
     CHECK(beaten(levelOf({"########", "#@,....#", "####.###", "#E....X#", "########"})));
 
     CHECK(solve(levelOf({"#####", "#@~X#", "#####"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"######", "#@O.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
+    CHECK(solve(levelOf({"######", "#@(.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"#########", "#@.....X#", "#.......#", "#########"}), 3).outcome == Outcome::kGaveUp);
 }
 

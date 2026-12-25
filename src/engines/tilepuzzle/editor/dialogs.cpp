@@ -275,7 +275,7 @@ public:
             {"F  I", "fill an area; pick up the tile under the mouse"},
             {"C  V", "copy: drag over a piece of the level; paste: click where it goes"},
             {"T  G", "turn the creature you paint with; show the grid"},
-            {"1 to 6", "the colour that links gates to their switches and plates"},
+            {"1 to 6", "the colour that links gates to switches and plates, and teleporters"},
             {"Click a sign", "with the sign tile picked: write what it says"},
             {"Ctrl+arrows", "move the whole level by a cell"},
             {"Ctrl+Z  Ctrl+Y", "undo, redo"},

@@ -17,49 +17,63 @@ the next, and is in the new cell from the moment it sets off.
 
 | Step | Ticks |
 |---|---|
-| The player, and a boulder pushed | 10 |
+| The player, and a boulder or keg pushed | 10 |
 | Sliding on ice, or carried by rollers | 5 |
 | Beetle | 10 |
 | Spider, scorpion | 14 |
 | Mummy | 20 |
 | Venom | 4 |
 | A snake, between one spit and the next | 90 |
+| A keg, from lighting to its blast | 90 |
+| A keg caught in another's blast | 6 |
 
 The player moves first in a tick, then boulders and creatures from the
 level's top left to its bottom right, then venom, then the gates.
 
 ### Ground
 
-| Ground | The player | A boulder | Creatures | Venom |
+| Ground | The player | A boulder, a keg | Creatures | Venom |
 |---|---|---|---|---|
 | Floor, flagstones, stepping stone | Yes | Yes | Yes | Yes |
-| Walls: stone, brick, idol, torch | No | No | No | No |
-| Water | Drowns | Fills it: it becomes a stepping stone | No | Yes |
+| Walls: stone, brick, idol, torch, cracked | No | No | No | No |
+| Water | Drowns, without flippers | A boulder makes a stepping stone of it; a keg sinks | No | Yes |
+| Pit | Falls in | A boulder fills it, leaving floor; a keg falls in | No | Yes |
+| Crumbling floor | Yes, once | Yes | No | Yes |
 | Sand | Yes | Yes | No | Yes |
 | Ice | Slides on until stopped | Slides on until stopped | No | Yes |
 | Rollers | Carried along | Carried along | No | Yes |
+| One-way door | Only the way it points | Only the way it points | Only the way it points | Only the way it points |
 | Door | With a key of its colour, which is used up | No | No | No |
 | Gate | While open | While open | While open | While open |
 | Switch, plate | Yes | Yes | Yes | Yes |
+| Teleporter | Taken to another | Taken to another | No | Yes |
 | Sign | Yes, and reads it | No | No | No |
 | Exit | Once it's open | No | No | No |
 
-- **On ice** the player can't turn. Stopped by something, they can set off
+- **On ice** the player can't turn, without spiked boots. Stopped by something, they can set off
   any way that's free.
 - **Rollers** carry the player even against what's held. If their end is
   blocked, the player can walk off to a side.
+- **Crumbling floor** falls away as the player steps off it, and leaves a pit.
+  Boulders don't break it.
+- **A one-way door** can be left any way that's free.
 - **A sign** shows its own message, or the level's hint if it has none.
 - **A gate** that shuts on something in it does it no harm: it can leave.
 
 ### Link colours
 
-Gates, switches and plates each have one of six colours: red, blue, green,
-yellow, purple or cyan. They work only what has the same colour.
+Gates, switches, plates and teleporters each have one of six colours: red,
+blue, green, yellow, purple or cyan. They work only with what has the same
+colour.
 
 - **A switch** swaps the gates of its colour, open ones shut and shut ones
   open, each time the player, a boulder or a creature steps on it.
 - **A plate** swaps them for as long as something rests on it. Two held plates
   of a colour are the same as one.
+- **A teleporter** takes the player or a boulder to the next of its colour,
+  counted line by line from the top left, and the last to the first: so two
+  lead to each other. Whatever comes out stands there until it steps off or is
+  pushed. With something on the other end, nothing happens.
 
 Keys and doors have colours of their own, which link nothing.
 
@@ -69,7 +83,15 @@ Keys and doors have colours of their own, which link nothing.
 - **Keys** each open one door.
 - **Boulders** are pushed one at a time, and never pulled. A gem, a key or a
   creature stops one.
-- Gems and keys stop creatures and boulders, not venom.
+- **Things to wear** stay on for the rest of the level. With spiked boots the
+  player walks on ice as on floor, with flippers they swim, and with heavy
+  boots rollers don't carry them. None helps against a pit.
+- **Powder kegs** are pushed like boulders. Pushed against something that stops
+  it, a keg is lit; so it is by venom. Its blast takes in the eight cells
+  around it: cracked walls become floor, creatures are gone, other kegs go off,
+  and the player dies. A lit keg can still be pushed, and water or a pit puts
+  it out.
+- Whatever can be picked up stops creatures and boulders, not venom.
 
 ### Creatures
 
@@ -82,13 +104,13 @@ Keys and doors have colours of their own, which link nothing.
 | Snake | Stays, and spits when the player is on its row, the way it faces, with nothing solid between |
 
 Touching a creature or venom ends the level, from the moment either sets off
-into the other's cell. Boulders stop creatures, so one can be used to shut a
-creature in or to hide from a snake.
+into the other's cell. Boulders and kegs stop creatures, so one can be used to
+shut a creature in or to hide from a snake.
 
 ### The end
 
-The player wins on reaching the open exit, and loses by drowning, being
-caught, being hit by venom, or running out of time. A lost level starts
+The player wins on reaching the open exit, and loses by drowning, falling into
+a pit, being caught, being hit by venom or a blast, or running out of time. A lost level starts
 afresh.
 
 ## In Reluva

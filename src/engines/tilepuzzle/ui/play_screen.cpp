@@ -27,6 +27,10 @@ const char *deathText(Death death) {
     switch (death) {
     case Death::kDrowned:
         return "You drowned.";
+    case Death::kFell:
+        return "You fell.";
+    case Death::kBlast:
+        return "The blast got you.";
     case Death::kVenom:
         return "The venom got you.";
     case Death::kTime:
@@ -197,6 +201,11 @@ private:
                 text::draw(out, left + 18, top + 8, std::to_string(_world.keys(c)), ega::kWhite);
             left += 28;
         }
+        for (int k = int(ThingKind::kSpikedBoots); k <= int(ThingKind::kHeavyBoots); ++k)
+            if (_world.wears(ThingKind(k))) {
+                ctx.art.draw(out, Art::thingTile({ThingKind(k), Direction::kNone}), left, top + 5);
+                left += 18;
+            }
         // The seconds still to come are rounded up: 0:00 is the end.
         const bool limited = _world.ticksLeft() >= 0;
         const std::string time = timeText(limited ? _world.ticksLeft() + kTicksPerSecond - 1 : _world.ticks());

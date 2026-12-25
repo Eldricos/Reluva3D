@@ -52,6 +52,8 @@ void drawGround(Surface &out, const Art &art, const World &world, int x, int y, 
         tile = world.gateOpen(x, y) ? Tile::kGateOpen : Tile::kGateShut;
     else if (g == Ground::kPlate && world.pressed(x, y))
         tile = Tile::kPlateDown;
+    else if (g == Ground::kTeleporter && second(clock, 15))
+        tile = Tile::kTeleporter2;
     else if (g == Ground::kExit && world.exitOpen())
         tile = Tile::kExitOpen;
     drawGroundTile(out, art, g, tile, world.linkColor(x, y), px, py);
@@ -102,8 +104,15 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
         const Point at = placeOf(m);
         art.draw(out, tile, view.origin.x + at.x, view.origin.y + at.y);
     };
-    if (world.death() != Death::kDrowned)
-        drawMover(world.player(), playerTile(world));
+    const Mover &p = world.player();
+    const Point at = placeOf(p);
+    // Under water from the waist down, in the cell that's drawn nearest.
+    const bool halfway = p.left * 2 > p.total;
+    if (world.ground(halfway ? p.fromX : p.x, halfway ? p.fromY : p.y) == Ground::kWater &&
+        world.wears(ThingKind::kFlippers))
+        art.drawSunk(out, playerTile(world), 11, view.origin.x + at.x, view.origin.y + at.y);
+    else if (world.death() != Death::kDrowned && world.death() != Death::kFell)
+        drawMover(p, playerTile(world));
     for (const Mover &m : world.movers()) {
         if (m.gone)
             continue;
@@ -112,10 +121,18 @@ void drawWorld(Surface &out, const Art &art, const World &world, const View &vie
             tile = Tile::kSpider2;
         else if (m.kind == ThingKind::kMummy && second(clock, kMummyTicks))
             tile = Tile::kMummy2;
+        else if (m.kind == ThingKind::kKeg && m.rest > 0)
+            tile = second(clock, 4) ? Tile::kKegLit2 : Tile::kKegLit1;
         drawMover(m, tile);
     }
     for (const Mover &v : world.venom())
         drawMover(v, Tile::kVenom);
+    for (const Blast &b : world.blasts())
+        for (int y = b.y - 1; y <= b.y + 1; ++y)
+            for (int x = b.x - 1; x <= b.x + 1; ++x)
+                if (world.inside(x, y))
+                    art.draw(out, b.left * 2 > kBlastTicks ? Tile::kBlast1 : Tile::kBlast2,
+                             view.origin.x + x * kTileSize, view.origin.y + y * kTileSize);
 }
 
 void drawLevel(Surface &out, const Art &art, const Level &level, const View &view) {

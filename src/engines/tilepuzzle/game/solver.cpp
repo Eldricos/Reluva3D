@@ -45,13 +45,17 @@ int play(World &world, Direction held) {
 int stillToDo(const World &world) {
     constexpr int kFar = 1 << 20;
     constexpr int kEachGem = 12;
-    constexpr int kEachKey = 8;
+    constexpr int kEachKey = 8; // and thing to wear
     const int w = world.width();
-    const auto cost = [&world](int x, int y) {
+    const auto cost = [&world](int x, int y, Direction d) {
         const Ground g = world.ground(x, y);
+        if (g == Ground::kCrackedWall)
+            return 40;
         if (isWall(g) || (g == Ground::kExit && !world.exitOpen()))
             return kFar;
-        if (g == Ground::kWater)
+        if (const Direction way = oneWayDirection(g); way != Direction::kNone && way != d)
+            return kFar;
+        if (g == Ground::kPit || (g == Ground::kWater && !world.wears(ThingKind::kFlippers)))
             return 12;
         if (const int color = doorColor(g); color >= 0)
             return world.keys(color) > 0 ? 1 : 20;
@@ -62,7 +66,7 @@ int stillToDo(const World &world) {
     int errands = std::max(0, world.gemsLeft()) * kEachGem;
     for (int y = 0; y < world.height(); ++y)
         for (int x = 0; x < w; ++x)
-            errands += keyColor(world.item(x, y)) >= 0 ? kEachKey : 0;
+            errands += keyColor(world.item(x, y)) >= 0 || isWorn(world.item(x, y)) ? kEachKey : 0;
     // Dijkstra's shortest way to the nearest gem, or to the exit once it's open.
     std::vector<int> best(size_t(w) * size_t(world.height()), kFar);
     using Place = std::pair<int, int>; // the way so far, and the cell's index
@@ -79,12 +83,18 @@ int stillToDo(const World &world) {
         const int y = at / w;
         if (world.exitOpen() ? world.ground(x, y) == Ground::kExit : world.item(x, y) == ThingKind::kGem)
             return far + errands;
+        int toX = 0;
+        int toY = 0;
+        if (world.leadsTo(x, y, toX, toY) && far < best[size_t(toY * w + toX)]) {
+            best[size_t(toY * w + toX)] = far;
+            open.push({far, toY * w + toX});
+        }
         for (Direction d : kDirections) {
             const int nx = x + stepX(d);
             const int ny = y + stepY(d);
             if (!world.inside(nx, ny))
                 continue;
-            const int to = far + cost(nx, ny);
+            const int to = far + cost(nx, ny, d);
             if (to < kFar && to < best[size_t(ny * w + nx)]) {
                 best[size_t(ny * w + nx)] = to;
                 open.push({to, ny * w + nx});
