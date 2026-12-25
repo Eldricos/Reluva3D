@@ -267,7 +267,7 @@ static void testQvm() {
 
 // A call that would never end fails, whatever fills its time: its own
 // instructions, copies, or system calls; and one that fits doesn't.
-static void testQvmLimit() {
+static void testQvmLimit(const std::filesystem::path &tmp) {
     using namespace qvmop;
     constexpr int32_t kBig = 1 << 20;
     int32_t r = 0;
@@ -310,6 +310,36 @@ static void testQvmLimit() {
                   1'000'000, executed)
               .find("instruction limit") != std::string::npos);
     CHECK(executed < 1000);
+    // Files listed or opened over and over: the program does next to
+    // nothing, the engine goes through every name, or the whole file.
+    {
+        SearchSet set;
+        std::vector<test::ZipFile> items;
+        items.push_back({"big.dat", std::vector<uint8_t>(100'000), {}});
+        for (int i = 0; i < 1000; ++i)
+            items.push_back({"models/" + std::to_string(i) + ".md3", {}, {}});
+        test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip(items));
+        std::vector<std::string> warnings;
+        CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+        VmFiles files(set);
+        QvmAsm a;
+        a.bss = 1024;
+        a.add(kEnter, 32), a.add(kConst, -1), a.add(kCall), a.add(kPop), a.add(kConst, 1), a.add(kJump);
+        for (const bool list : {true, false}) {
+            Qvm vm;
+            CHECK(!vm.load(a.build()));
+            vm.writeString(16, "big.dat", 16);
+            int calls = 0;
+            vm.setSystemCall([&](Qvm &v, int, const int32_t *) {
+                ++calls;
+                return list ? files.list(v, 0, 0, 64, 64) : files.open(v, 16, 0, 0);
+            });
+            vm.setInstructionLimit(1'000'000);
+            const Error err = vm.call(0, {}, r);
+            CHECK(err && err.message.find("instruction limit") != std::string::npos);
+            CHECK(calls > 1 && calls < 100);
+        }
+    }
     // System calls that do little count too (106: a square root).
     CHECK(endless({{kConst, 0}, {kArg, 8}, {kConst, -1 - 106}, {kCall, 0}, {kPop, 0}}, 1'000'000, executed)
               .find("instruction limit") != std::string::npos);
@@ -502,7 +532,7 @@ static const reluva::test::Suite
     kSuite("idtech3.unit.qvm",
            {
                {"qvm", [](const std::filesystem::path &) { testQvm(); }},
-               {"limit", [](const std::filesystem::path &) { testQvmLimit(); }},
+               {"limit", [](const std::filesystem::path &tmp) { testQvmLimit(tmp); }},
                {"hosts keep the limit", [](const std::filesystem::path &tmp) { testHostsKeepLimit(tmp); }},
                {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
                {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},

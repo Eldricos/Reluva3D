@@ -89,8 +89,8 @@ public:
      * were stored. The folder "$modlist" lists the mods instead (listMods).
      */
     int32_t list(Qvm &vm, int32_t folderAddress, int32_t extensionAddress, int32_t buffer, int32_t size) const;
-    /** The names list() stores, all of them. */
-    static std::vector<std::string> listNames(const SearchSet &files, std::string_view folder,
+    /** The names list() stores, all of them, out of `files` (SearchSet::list()). */
+    static std::vector<std::string> listNames(const std::vector<std::string> &files, std::string_view folder,
                                               std::string_view extension);
 
     /**

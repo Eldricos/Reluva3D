@@ -362,6 +362,7 @@ int32_t CgameHost::systemCall(Qvm &vm, int number, const int32_t *a) {
             vm.abort("CM_LoadMap: can't load " + _collisionMap);
             return 0;
         }
+        vm.spend(4 * uint64_t(data.size())); // about what unpacking and checking it takes
         _map = std::move(bsp);
         _world.reset();
         _marks.reset();

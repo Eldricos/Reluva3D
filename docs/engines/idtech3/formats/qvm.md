@@ -96,11 +96,12 @@ saturate.
 A call that never ends is stopped, with an error, after a thousand
 million instructions (`Qvm::kCallLimit`): about three seconds at the 350
 million a second the interpreter ran on the machine it was measured on.
-A system call counts as 256, and what's copied, filled or read from a file
-counts by its size, so that a loop of those is stopped too. It's counted
-rather than timed so that a slow computer or disk never stops a game that
-works. A loop of slow system calls (traces, say) can take longer than
-three seconds to be stopped. The original has no such limit.
+A system call counts as 256, and what's copied, filled, read from a file
+or listed counts by its size, so that a loop of those is stopped too. It's
+counted rather than timed so that a slow computer or disk never stops a
+game that works. A loop of slow system calls takes longer to be stopped:
+half a minute or so for one listing files, and longer for the slowest that
+count only as 256 (the bots' routes, say). The original has no such limit.
 
 The tables `switch` statements jump through are found when a program is
 loaded (the compiler's pattern: `CONST 2, LSH, CONST base, ADD, LOAD4,
