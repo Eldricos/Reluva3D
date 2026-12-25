@@ -3,7 +3,7 @@
 
 #include "engines/zero/formats/models.h"
 
-#include "common/fs.h"
+#include "common/text.h"
 
 #include <algorithm>
 
@@ -127,11 +127,9 @@ gfx::Mat4 readTransform(const UcfbChunk &chunk, size_t at) {
 }
 
 int Skeleton::find(const std::string &bone) const {
-    const std::string wanted = fs::toLower(bone);
-    for (size_t i = 0; i < bones.size(); ++i)
-        if (fs::toLower(bones[i].name) == wanted)
-            return int(i);
-    return -1;
+    const auto it = std::find_if(bones.begin(), bones.end(),
+                                 [&](const auto &each) { return text::equalsIgnoreCase(each.name, bone); });
+    return it == bones.end() ? -1 : int(it - bones.begin());
 }
 
 std::vector<gfx::Mat4> Skeleton::pose(const std::vector<gfx::Mat4> &locals) const {
