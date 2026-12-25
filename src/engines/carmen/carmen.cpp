@@ -11,11 +11,19 @@
 #include "engines/carmen/ui/controls.h"
 #include "engines/engine.h"
 
+#include <ctime>
 #include <random>
 
 namespace reluva::carmen {
 
 namespace {
+
+int yearNow() {
+    constexpr int kFirstYear = 1900;
+    const std::time_t now = std::time(nullptr);
+    const std::tm *local = std::localtime(&now);
+    return local ? kFirstYear + local->tm_year : 0;
+}
 
 /** The game, played from its title. */
 class CarmenEngine : public Engine {
@@ -27,10 +35,13 @@ public:
         if (Error err = data.open(releases(), _target.path))
             return err;
         _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
-        // As wide as the original's, which is a timer's count as it starts.
-        const auto seed = uint16_t(std::random_device{}());
         Sounds sounds(_sys, data, _target.settings);
-        return play(_sys, data, sounds, _target.settings, seed);
+        const Session session{.settings = _target.settings,
+                              .saves = _target.savePath,
+                              // As wide as the original's, which is a timer's count as it starts.
+                              .seed = uint16_t(std::random_device{}()),
+                              .year = yearNow()};
+        return play(_sys, data, sounds, session);
     }
 
 private:

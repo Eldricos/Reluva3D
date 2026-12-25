@@ -43,6 +43,24 @@ are: the names of files, C's own messages and some chance ones too.
 | DS:4985, DS:4989 | A question's two answers |
 | DS:42c4 | "Press any key to continue" |
 | DS:1ea0, DS:1ebb | What Tab says of the mouse and of the keyboard |
+| DS:1ece, DS:1ed8 | What Ctrl-S says of the sound |
+| DS:1f18 to DS:1fff | The [roster's window](../systems/building.md#the-rosters-window) |
+| DS:208c | What the Hall of Fame says when it's empty |
+| DS:2532 to DS:273d | The desks and their duty rosters |
+| DS:276c | San Francisco, on the Chronoskimmer |
+| DS:3218 to DS:36ff | Personnel: what Diane says, the form, and the names it doesn't take |
+
+Some go together, one for each floor or button, and are found by a table of
+their offsets:
+
+| Table | Texts | What |
+|---|---|---|
+| DS:1fcc | 4 | The buttons of the roster's window |
+| DS:2060 | 4 | What floors 2 to 5 are called |
+| DS:2548 | 4 | What each floor's agent says if nobody belongs there |
+| DS:2550 | 4 | How each greets |
+| DS:273e | 4 | What each says with the Chronoskimmer. The agent's name and rank go in as in a file's text ([text.md](text.md#in-a-string)) |
+| DS:3514 | 4 | Their names |
 
 ### The font
 
@@ -96,11 +114,28 @@ At DS:154, 26 colours of three bytes, red, green and blue from 0 to 63,
 which run through the title's letters
 ([systems/title.md](../systems/title.md#the-name)).
 
+### The beep
+
+In a segment of its own, 1793, at offset 8: a [sound for the
+speaker](sounds.md#for-the-pc-speaker) of three notes, like those in the
+files, for [what can't be done](../systems/sound.md#the-programs-own-beep).
+
+### The ranks
+
+At DS:3b8, seven bytes: how many cases an agent has solved when they go up
+from each rank: 1, 6, 15, 25, 35, 50 and 80 (0166:0975) *(from the code)*.
+The ranks' names are text 8003 ([text.md](text.md#where-the-texts-are)).
+
 ### Animations
 
 Scripts that move up to five sprites, whose pictures are a set's
-(0857:1524) *(from the code)*, but for the title's, at DS:14bc
-*(confirmed)*.
+(0857:1524). Those read so far:
+
+| Place | What | Its set |
+|---|---|---|
+| DS:14bc | The title's letters | 40 |
+| DS:1967 | The Lab | 200 |
+| DS:1762, DS:1845, DS:1924 | The Lounge: a drink, one spilt, and none | 220 |
 
 | Offset | Size | Field |
 |---|---|---|
@@ -111,7 +146,7 @@ Scripts that move up to five sprites, whose pictures are a set's
 
 | Step | Then | What it does |
 |---|---|---|
-| 1 | sprite, first, last | Has the sprite go through these of the set's pictures, round and round |
+| 1 | sprite, first, last | Has the sprite go through these of the set's pictures, round and round; 255 for no picture |
 | 2 | sprite, `i16` | Puts its left side this far from the area's |
 | 3 | sprite, `i16` | Puts its foot this far above the area's |
 | 4 | sprite, `i8`, `i8` | Moves it so far right and up at each frame |
@@ -119,11 +154,11 @@ Scripts that move up to five sprites, whose pictures are a set's
 | 6 | count | How many times step 7 is to go back |
 | 7 | `i8` | Goes so many steps on or back, while there are times left |
 | 8 | `i16` | Waits so many ticks |
-| 9 | | Calls one of the program's functions |
+| 9 | | Calls one of the program's functions *(from the code)* |
 | 10 | | Has the next frame bring the whole area to the screen, not only what changed |
 | 11 | sprite, colour | 0: draws it with every pixel; -1: without those of colour 0; else as a shape, in this colour less 1 |
-| 12 | which, whether to wait | Plays a sound |
-| 13 | sprite, mode | Sets how its pixels are combined with those there |
+| 12 | which, whether to wait | Plays a [sound](../systems/sound.md#what-plays-when), and waits till it's over. 254 only waits, and 255 stops them |
+| 13 | sprite, mode | Sets how its pixels are combined with those there *(from the code)*. The Lounge has it for the drink as it's poured, which looks the same without it |
 
 ### The suspects
 
@@ -158,10 +193,10 @@ first suspect's is 866 instead in a case at rank 6 (02fb:00ca).
 `carmen::Program` unpacks the program and takes the font, the palette, the
 pointer, the title's colours and animation, and the texts from it by their
 places, which `releases()` in `src/engines/carmen/detection.cpp` holds for
-each release. The texts above have theirs there: each of the others is
-added with the part of the game that shows it, and so is each table. The
-suspects' isn't read yet. `animate` plays the animations, but for steps 9,
-12 and 13.
+each release. The texts and tables above have theirs there: each of the
+others is added with the part of the game that shows it. Of the suspects'
+table only the names are read yet. `animate` plays the animations, but for
+steps 9 and 13.
 
 ## Sources and checks
 

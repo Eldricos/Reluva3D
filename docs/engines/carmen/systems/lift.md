@@ -1,6 +1,6 @@
 # Carmen Sandiego: Acme's lift
 
-> **Status:** partial · **Code:** `src/engines/carmen/game/lift.cpp` · **Checked against:** the original, version 1.1, in DOSBox · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/carmen/game/lift.cpp` · **Checked against:** the original, version 1.1, in DOSBox · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -61,18 +61,19 @@ The sounds of the bell, the doors and the ride are in
   goes on while the player chooses, and as the doors slide.
 - **Out of the lobby,** the player is asked whether to leave the building.
   Yes ends the game.
-- **A floor's door and its sign** lead to different things (0444:0550,
-  0444:0511) *(from the code)*, which are for the pages about the rooms.
+- **A floor's door and its sign** lead to
+  [different rooms](building.md#how-it-works) (0444:0550, 0444:0511). Back
+  from one, the lift comes up with its doors open and the arrow lit for the
+  way it last went. Back from a case it's in the lobby.
 - **For the arrow keys,** the panel's buttons are one above another, and
   the ways out are at its left. Where they lead to is at DS:3886 for the
   panel and from DS:38f3 for each floor *(from the code)*.
 
 ## In Reluva
 
-`Lift` has the hall, the ride and the way out.
+`Lift` has the hall, the ride and the way out, and `Rooms` what's behind
+the other doors.
 
-- **The rooms aren't there yet:** each way out but the street door says so
-  in a message, and the lift stays where it is.
 - **A click ends the bell's wait** too, or a controller's button, where
   the original only takes a key.
 - **Loading takes no time.** In the original the panel's button can be seen

@@ -5,6 +5,8 @@
 
 #include "engines/carmen/game/lift.h"
 
+#include "engines/carmen/game/animate.h"
+
 #include <algorithm>
 #include <array>
 #include <span>
@@ -81,11 +83,6 @@ constexpr std::array<std::span<const Button>, kFloors> kWays = {kBasementWays, k
 
 } // namespace
 
-void Lift::run() {
-    hall();
-    inside();
-}
-
 void Lift::hall() {
     _floor = _chance.upTo(1) + 4;
     _pictures.emplace(_screen.load(DataFile::kInterface, kHallSet, kHallBank));
@@ -115,21 +112,13 @@ void Lift::hall() {
     openDoors(_doors);
 }
 
-void Lift::inside() {
+bool Lift::ride() {
     // The set that the hall's doors are in goes, and the lift's comes.
     _pictures.reset();
     _pictures.emplace(_screen.load(DataFile::kInterface, kLiftSet, kLiftBank));
-    const PictureBank &pictures = *_pictures;
-    _doors = {kLiftDoor, &pictures[1], &pictures[2], {}};
+    _doors = {kLiftDoor, &(*_pictures)[1], &(*_pictures)[2], {}};
     arrive(kLobby);
-
-    Canvas next;
-    next.picture(0, 0, pictures[0]);
-    drawArrow(next, false, true);
-    drawFloorLamp(next, _floor, true);
-    next.copy(_doors.behind, _doors.way);
-    drawDoors(next, _doors, _doors.open());
-    _screen.reveal(next);
+    show();
 
     for (;;) {
         std::vector<Button> buttons(kPanel.begin(), kPanel.end());
@@ -144,13 +133,28 @@ void Lift::inside() {
         const int chosen = _windows.choose(buttons, _floor);
         if (chosen < 0)
             continue;
-        if (chosen < kFloors)
-            ride(chosen);
-        else if (_floor != kLobby)
-            enter(chosen - kFloors);
-        else if (_windows.ask(_screen.data().program().text(Text::kLeave)))
-            return;
+        if (chosen < kFloors) {
+            go(chosen);
+        } else if (_floor != kLobby) {
+            if (_rooms.enter(_floor, chosen - kFloors))
+                return true;
+            show();
+        } else if (_windows.ask(_screen.data().program().text(Text::kLeave))) {
+            return false;
+        }
     }
+}
+
+// All of it, the doors open.
+void Lift::show() {
+    const WhileWaiting still(_screen, {});
+    Canvas next;
+    next.picture(0, 0, (*_pictures)[0]);
+    drawArrow(next, _up, true);
+    drawFloorLamp(next, _floor, true);
+    next.copy(_doors.behind, _doors.way);
+    drawDoors(next, _doors, _doors.open());
+    _screen.reveal(next);
 }
 
 // The view outside the doors, which are closed.
@@ -164,7 +168,7 @@ void Lift::arrive(int floor) {
     _seen = _doors.way;
 }
 
-void Lift::ride(int floor) {
+void Lift::go(int floor) {
     lightButton(floor, true);
     if (floor == _floor) {
         _screen.wait(kSameFloorTicks);
@@ -178,8 +182,9 @@ void Lift::ride(int floor) {
     Canvas &canvas = _screen.canvas();
     int passing = _floor;
     const int step = floor > passing ? 1 : -1;
-    drawArrow(canvas, false, step < 0);
-    drawArrow(canvas, true, step > 0);
+    _up = step > 0;
+    drawArrow(canvas, false, !_up);
+    drawArrow(canvas, true, _up);
     arrive(floor);
     _screen.wait(kFirstFloorTicks);
     for (;;) {
@@ -190,23 +195,11 @@ void Lift::ride(int floor) {
             break;
         _screen.wait(kFloorTicks);
     }
-    ringAndWait();
+    _sounds.play(kBell);
+    waitForSounds(_screen, _sounds);
     lightButton(floor, false);
     _screen.setIdle(floorLife());
     openDoors(_doors);
-}
-
-// The rooms come later (docs/engines/carmen/PLAN.md), so a door says so.
-void Lift::enter(int /*button*/) {
-    _windows.message("This room isn't in Reluva yet.");
-}
-
-// By 0857:001e: nothing else happens till it's over, or the player does something.
-void Lift::ringAndWait() {
-    _sounds.play(kBell);
-    while (!_sounds.playing().empty())
-        if (_screen.poll() != Input::kNone)
-            _sounds.stop();
 }
 
 void Lift::drawDoors(Canvas &canvas, const Doors &doors, int apart) const {

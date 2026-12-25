@@ -20,7 +20,6 @@
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
-#include <map>
 #include <optional>
 #include <string>
 #include <vector>
@@ -51,7 +50,7 @@ bool writeShot(const Player &player, const std::filesystem::path &file) {
 struct Run {
     std::filesystem::path folder; // where it writes to
     Player player;
-    std::map<std::string, std::string> settings;
+    Session session;
     std::optional<Sounds> sounds;
     bool written = true; // whether all it wrote was
 };
@@ -60,7 +59,15 @@ struct Run {
 bool plan(Run &run, const std::string &step) {
     Player &player = run.player;
     if (step.starts_with("device=")) {
-        run.settings[kSoundDevice] = step.substr(step.find('=') + 1);
+        run.session.settings[kSoundDevice] = step.substr(step.find('=') + 1);
+        return true;
+    }
+    if (step.starts_with("saves=")) {
+        run.session.saves = step.substr(step.find('=') + 1);
+        return true;
+    }
+    if (step.starts_with("year=")) {
+        run.session.year = int(parseNumber(step.c_str() + step.find('=') + 1));
         return true;
     }
     char *rest = nullptr;
@@ -78,6 +85,10 @@ bool plan(Run &run, const std::string &step) {
         const uint32_t key = keyNamed(ctrl ? object.substr(5) : object);
         player.press(when, key, ctrl ? keymod::kCtrl : 0);
         return key != key::kUnknown;
+    }
+    if (verb == "type" && !object.empty()) {
+        player.type(when, object);
+        return true;
     }
     if ((verb == "click" || verb == "move") && std::sscanf(object.c_str(), "%d,%d", &x, &y) == 2) {
         if (verb == "click")
@@ -125,10 +136,13 @@ int cmdPlay(int argc, char **argv) {
                      "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
                      "  a step: how many milliseconds after the start, a colon, and one of\n"
                      "    key=<name>, or key=ctrl+<name>: %s\n"
-                     "    click=<x>,<y>  move=<x>,<y>  shot=<name>  leave\n"
+                     "    click=<x>,<y>  move=<x>,<y>  type=<words>  shot=<name>  leave\n"
                      "    sound=<name>: writes all that has been heard till then\n"
                      "    playing: says which sounds are\n"
-                     "  or device=%s, %s or %s: what sounds play on, from the start\n",
+                     "  or, from the start:\n"
+                     "    device=%s, %s or %s: what sounds play on\n"
+                     "    saves=<folder>: where its agents are kept, which is nowhere without it\n"
+                     "    year=<year>: today's, 1990 without it\n",
                      kKeyNames, kSoundBlasterWord, kAdLibWord, kSpeakerWord);
         return 2;
     }
@@ -150,8 +164,9 @@ int cmdPlay(int argc, char **argv) {
     // So that a run without one ends too.
     Player &player = run.player;
     player.leave(last + 1000);
-    run.sounds.emplace(player, data, run.settings);
-    const Error err = play(player, data, *run.sounds, run.settings, uint32_t(parseNumber(argv[4])));
+    run.sounds.emplace(player, data, run.session.settings);
+    run.session.seed = uint32_t(parseNumber(argv[4]));
+    const Error err = play(player, data, *run.sounds, run.session);
     std::printf("%s\n", err ? err.message.c_str() : "left");
     std::printf("%d screens, %.1f seconds, checksum %016" PRIx64 "\n", player.frames(),
                 double(player.getMillis()) / 1000, player.checksum());
@@ -162,7 +177,7 @@ const Commands kCommands(
     "carmen",
     {
         {"play", "<game folder> <output folder> <seed> <step>...",
-         "the game played without a window: keys and clicks at the times given, the screen (PNG) and the sound (WAV)",
+         "the game played without a window: keys, clicks and typing at the times given, the screen (PNG) and the sound (WAV)",
          cmdPlay},
     });
 

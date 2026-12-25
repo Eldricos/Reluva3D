@@ -9,7 +9,7 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and lift run, with their sounds; its rooms and cases aren't there yet, so it can't be played |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and Acme's building run, with their sounds, and agents are hired and kept; its cases aren't there yet, so it can't be played |
 
 ## Where it stands
 
@@ -19,11 +19,14 @@ all 927 resources, and the font and the palette in its program. The
 
 Started, the game goes from its [title and credits](systems/title.md),
 through Acme's building at night, to the [lift](systems/lift.md), which
-rides to every floor. Every screen compared so far is the original's to the
-pixel, and its [sounds and tunes](systems/sound.md) are the original's, as
-a Sound Blaster, an AdLib or the PC's speaker plays them. The rooms behind
-the doors only say they aren't there yet. What comes next is in
-[PLAN.md](PLAN.md).
+rides to every floor, and into the [rooms](systems/building.md) behind its
+doors. An agent signs Personnel's form, or signs in at their floor's desk,
+is kept on the roster from one time to the next, and gets a
+[Chronoskimmer](systems/chronoskimmer.md). There it ends for now: it opens,
+and says there are no cases yet. Every screen compared so far is the
+original's to the pixel, and its [sounds and tunes](systems/sound.md) are
+the original's, as a Sound Blaster, an AdLib or the PC's speaker plays
+them. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -60,12 +63,22 @@ controller input.
 | Cancel | The right mouse button, Esc, or a controller's right button |
 | To the button at a side | The arrow keys, or a controller's d-pad |
 | To the next button | Space, or a controller's right shoulder |
+| The roster's page before, its next page | Page Up, Page Down |
+| Delete from the roster | Delete |
 | Mouse or keyboard mode | Tab |
 | Sound on or off | Ctrl+S |
 | Show the version | Ctrl+V |
 | Quit | Ctrl+Q |
 
 How they work is in [systems/screen.md](systems/screen.md#choosing-something).
+A name is typed on the keyboard, whatever its keys do otherwise.
+
+### Saves
+
+The agents are kept as the original keeps them, in the player's saves folder
+for the game ([formats/saves.md](formats/saves.md)). To go on with agents
+of the original, copy its `DETECTIV.DAT` and `HALLFAME.DAT` there. Their
+saved cases can't be played yet.
 
 ## The data viewer
 
@@ -102,6 +115,8 @@ played, as the game gives it one of four speeds
 | [systems/sound.md](systems/sound.md) | The sound: its devices, what plays when, and the tunes' driver |
 | [systems/title.md](systems/title.md) | The title, the credits and the building |
 | [systems/lift.md](systems/lift.md) | The hall and the lift |
+| [systems/building.md](systems/building.md) | The rooms: Personnel, the desks, the roster, the Lab, the Lounge and the Hall of Fame |
+| [systems/chronoskimmer.md](systems/chronoskimmer.md) | The Chronoskimmer, as it opens |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -114,9 +129,9 @@ played, as the game gives it one of four speeds
 | `carmen.cpp` | The `MetaEngine`, as the launcher sees the game, and the `Engine` |
 | `detection.cpp` | The releases: their files, and where their programs keep what Reluva reads; finding and verifying them |
 | `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
-| `formats/` | Readers: the program and what's in it (the font, the pointer, texts, an animation), the resource files, pictures and palettes, texts, places, sounds |
+| `formats/` | Readers: the program and what's in it (the font, the pointer, texts, animations), the resource files, pictures and palettes, texts, places, sounds; and the agents' files, which it writes too |
 | `audio/` | The sounds and tunes as each device plays them, and AdLib's driver |
-| `game/` | The game as it's played: the screen and its time, the title, the lift, animations, chance |
+| `game/` | The game as it's played: the screen and its time, the title, the lift, the rooms, the agents and their roster, the Chronoskimmer, animations, chance |
 | `render/` | Drawing: pictures and text on a canvas |
 | `ui/` | The controls, the windows and the speech bubbles |
 | `pages/` | The data viewer's pages |

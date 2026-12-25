@@ -68,7 +68,14 @@ A Sound Blaster is told how long a sample takes in whole microseconds
 second: 5,500 comes out as 5,525.
 
 The one with a rate of 0, 10260, is given one of four as it's played, 8,000,
-9,500, 11,000 or 12,500 (DS:2a1c, 0560:0d1d).
+9,500, 11,000 or 12,500 (DS:2a1c, 0560:0d1d): one for each of the
+Chronoskimmer's lamps. On the speaker they're four sounds, 10260 to 10263.
+
+### The program's own beep
+
+For what the player can't do, whatever the device: 150 Hz, nothing and 125
+Hz on the speaker, a tenth of a second each. It's in the program, not in a
+file ([formats/program.md](../formats/program.md#the-beep)).
 
 ### The tunes' time
 
@@ -125,10 +132,19 @@ it's off, and those that were quietened stay so once it's back on
 | Any doors of the lift *(confirmed)* | 10200, closing; 10250, opening, or 10200 for digitised sounds | from their start to their end, where it's cut off |
 | The lift's ride *(confirmed)* | 10225, only digitised | from the doors' closing to the bell |
 | At the floor *(confirmed)* | 10010 | before the doors open. Nothing else happens until it has ended or a key is pressed (0857:001e) |
-| The Hall of Fame | 12020 | as long as it's shown (0444:0769) |
+| The [Hall of Fame](building.md#the-hall-of-fame) | 12020 | as long as it's shown (0444:0769) |
+| The [Lab](building.md#the-lab-and-the-lounge) | 10150, a drip | as each of six drops lands |
+| | 10252, a bang; 10800 if it can't be digitised | as the beaker goes |
+| The Lounge | 10024, a coin, only digitised | twice, each to its end |
+| | 10050, or 10051 then 10052, a cup | as it lands, or falls over |
+| | 10950, a drink | while it's poured |
+| The [Chronoskimmer](chronoskimmer.md#opening) | 10260 to 10263, a beep | with each lamp |
+| | 10302 | while the lid or the screen slides |
+| | 10300, a click | as it stops |
 
-The other rooms load theirs at 0000:0f12, a group for each part of the
-game; which is played when is for the pages about them.
+Those of the Lab and the Lounge are asked for by their animations, by
+numbers from 11 to 17: 10950, 10150, 10051, 10052, 10050, 10252 and 10024
+(0000:0f12). What each stands for is by what's on the screen *(inferred)*.
 
 ## In Reluva
 
@@ -165,8 +181,8 @@ was heard as a WAV file.
 - **The speaker's** wave rises as often as Reluva's: 5,598 times in the
   title's tune against 5,597, and for the bell and the doors the same but
   for one. Their lengths are the same to a thousandth.
-- **What plays when** was the same as in the original from the title to a
-  ride in the lift and its way out, on Sound Blaster and on the speaker,
+- **What plays when,** where the table says so, was the same as in the
+  original from the title to a ride in the lift and its way out, on Sound Blaster and on the speaker,
   and with the sound turned off. The original takes up to 0.4 seconds more
   for a ride, as it reads the disk.
 - `carmen.gamedata.sound` keeps what the tunes write, and what plays when on

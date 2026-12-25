@@ -10,6 +10,8 @@
 //
 //   reluva-tests carmen.engine [--update]
 
+#include "common/stream.h"
+#include "engines/carmen/formats/agents.h"
 #include "engines/carmen/game/game.h"
 #include "engines/carmen/tools/player.h"
 #include "engines/registry.h"
@@ -17,7 +19,9 @@
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <filesystem>
 #include <string>
+#include <vector>
 
 using namespace reluva;
 
@@ -42,8 +46,8 @@ private:
     test::Record &_record;
 };
 
-// From the title, by the lift to a floor and back, and out of the building.
-void playThrough(const carmen::GameData &data, test::Record &rec) {
+// From the title, by the lift to see an empty roster, to be hired, and out of the building.
+void playThrough(const carmen::GameData &data, const std::filesystem::path &saves, test::Record &rec) {
     RecordedPlayer player(rec);
     player.note(2000, "title.crowns");
     player.note(8000, "title.name");
@@ -60,29 +64,53 @@ void playThrough(const carmen::GameData &data, test::Record &rec) {
     player.click(50000, 255, 176); // the basement
     player.note(50500, "lift.closing");
     player.note(55000, "lift.basement");
-    player.click(55500, 140, 130); // its way in, which isn't there yet
-    player.note(56000, "lift.basement.room");
-    player.press(56500, 'x');
-    player.click(57000, 255, 164); // back to the lobby
-    player.click(62000, 170, 100); // the way out
-    player.note(62500, "lift.leave");
-    player.press(63000, key::kEscape); // no
-    player.press(64000, key::kReturn);
-    player.press(64500, key::kLeft); // from No to Yes
-    player.press(64600, key::kLeft);
-    player.press(65000, key::kReturn);
-    player.leave(120000); // which it shouldn't come to
+    player.click(55500, 140, 130); // its way in, to the records
+    player.note(57000, "roster.empty");
+    player.press(57500, 'x');
+    player.click(59500, 255, 152); // the second floor
+    player.click(67000, 146, 95);  // its door, to Personnel
+    player.note(68500, "personnel");
+    player.press(69000, 'x');
+    player.press(69500, 'x');
+    player.type(70000, "aba");
+    player.note(70550, "personnel.typed");
+    player.press(71000, key::kReturn);
+    player.note(71500, "personnel.hired");
+    player.press(72000, 'x');
+    player.press(72500, 'x');
+    player.note(73700, "desk.new");
+    player.press(74000, 'x');
+    player.note(74500, "desk.chronoskimmer");
+    player.press(75000, 'x');
+    player.note(75700, "chronoskimmer.closed");
+    player.note(79500, "chronoskimmer.opening");
+    player.note(84500, "chronoskimmer.open");
+    player.press(86000, 'x'); // what it says of there being no cases yet
+    player.note(88000, "lift.again");
+    player.click(89000, 170, 100); // the way out
+    player.note(89500, "lift.leave");
+    player.press(90000, key::kEscape); // no
+    player.press(91000, key::kReturn);
+    player.press(91500, key::kLeft); // from No to Yes
+    player.press(91600, key::kLeft);
+    player.press(92000, key::kReturn);
+    player.leave(150000); // which it shouldn't come to
     carmen::Sounds sounds(player, data, {});
-    for (const uint64_t millis :
-         {3000, 8000, 34000, 37000, 44500, 45700, 46500, 50400, 50800, 51400, 51900, 52500, 53200, 55000})
+    for (const uint64_t millis : {3000, 8000, 34000, 37000, 44500, 45700, 46500, 50400, 50800, 51400, 51900, 52500,
+                                  53200, 55000, 77500, 79500, 82500})
         player.at(millis, [&rec, &sounds, millis] {
             std::string ids;
             for (const uint16_t id : sounds.playing())
                 ids += " " + std::to_string(id);
             rec.add("playing." + std::to_string(millis), ids.empty() ? "none" : ids.substr(1));
         });
-    const Error err = carmen::play(player, data, sounds, {}, 1);
+    const Error err = carmen::play(player, data, sounds, {.settings = {}, .saves = saves, .seed = 1, .year = 1995});
     CHECK(!err);
+    std::vector<uint8_t> roster;
+    test::Hash hash;
+    CHECK(readFile(saves / carmen::kRosterFile, roster));
+    hash.bytes(roster);
+    rec.add("roster", hash.hex());
     rec.add("left", std::to_string(player.getMillis() / 100) + " tenths of a second");
 }
 
@@ -107,7 +135,7 @@ void engineTest(const std::filesystem::path &tmp) {
 
     carmen::GameData data;
     CHECK(!data.open({release}, dir));
-    playThrough(data, rec);
+    playThrough(data, tmp / "saves", rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/carmen/data/engine-record.txt", "carmen.engine",
               "tests/engines/carmen/engine.cpp");
 }

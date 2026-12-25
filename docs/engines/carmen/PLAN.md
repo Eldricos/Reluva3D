@@ -99,11 +99,14 @@ Each phase ends with something that runs, is tested and is committed.
    lift's sounds, and Ctrl-S. The other rooms' come with them.
    *Gate:* each kind compared with a recording of the original
    ([how](systems/sound.md#sources-and-checks)).
-6. **Acme's building** (next). Personnel, the Lab, the Lounge, the Hall of Fame
-   and the roster, written in the original's own formats under the
-   player's saves folder; and typing a name. *Gate:* a new agent signs in, is still there
-   after a restart, and gets the Chronoskimmer.
-7. **A case.** How the thief, the treasure, the trail and the hours are
+6. **Acme's building** (done). [Personnel, the desks, the Lab, the Lounge and
+   the Hall of Fame](systems/building.md); the roster, in the original's
+   [own formats](formats/saves.md) under the player's saves folder; and
+   typing a name. With them, how the
+   [Chronoskimmer](systems/chronoskimmer.md) opens.
+   *Gate:* a new agent signs in, is still there after a restart, and gets
+   the Chronoskimmer.
+7. **A case** (next). How the thief, the treasure, the trail and the hours are
    chosen; the alert; travel and its chart; witnesses, informants and the
    scanner; clues, and wrong places; the clock; the evidence computer,
    dossiers and warrants; the Capture Robot. The rules traced in segments
@@ -131,7 +134,7 @@ and Covox sound; and other releases, as copies are found.
 | Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the generated one, unless the game is found to hold a picture that suits *(guessed)*. Done, but for its compatibility, which goes with what works |
 | Import, Discs Needed, Missing content | None: Add Game on the folder is enough. A folder without a file the game needs isn't taken for the game: *Discs Needed*, which would name the file, needs an import to go on to |
 | Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
-| Saves | Roster, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
+| Saves | Roster, done, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
 | Controls | Done: the original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
 | Options | *Sound Device*, done, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
 | Documents | None in the files |
@@ -155,7 +158,8 @@ and Covox sound; and other releases, as copies are found.
   sold with the game. The program ends after five wrong answers, so a
   player without the book can't be promoted. See Decisions.
 - **The year at Acme is the computer's own** (it showed 2026), and cases
-  are drawn at random. Tests need both fixed.
+  are drawn at random. Tests fix both, by the `year=` and the seed of
+  `reluva-tool carmen play`.
 
 ## Decisions
 

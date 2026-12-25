@@ -5,6 +5,7 @@
 
 #include "engines/carmen/audio/sounds.h"
 #include "engines/carmen/game/chance.h"
+#include "engines/carmen/game/rooms.h"
 #include "engines/carmen/game/screen.h"
 #include "engines/carmen/ui/windows.h"
 
@@ -19,11 +20,16 @@ namespace reluva::carmen {
  */
 class Lift {
 public:
-    Lift(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance)
-        : _screen(screen), _sounds(sounds), _windows(windows), _chance(chance) {}
+    Lift(Screen &screen, Sounds &sounds, Windows &windows, Chance &chance, Rooms &rooms)
+        : _screen(screen), _sounds(sounds), _windows(windows), _chance(chance), _rooms(rooms) {}
 
-    /** From the hall, waiting for the lift, till the player leaves the building. */
-    void run();
+    /** The hall, where the player waits for the lift. */
+    void hall();
+    /**
+     * The lift, from the lobby on.
+     * @return Whether an agent signed in, rather than the player left the building.
+     */
+    bool ride();
 
 private:
     // A pair of sliding doors, and what's behind them, on a canvas of its own.
@@ -39,12 +45,9 @@ private:
         int open() const { return full() - 4; }
     };
 
-    void hall();
-    void inside();
+    void show();
     void arrive(int floor);
-    void ride(int floor);
-    void enter(int button);
-    void ringAndWait();
+    void go(int floor);
 
     void drawDoors(Canvas &canvas, const Doors &doors, int apart) const;
     void showDoors(const Doors &doors, int apart);
@@ -64,11 +67,13 @@ private:
     Sounds &_sounds;
     Windows &_windows;
     Chance &_chance;
+    Rooms &_rooms;
 
     std::optional<PictureBank> _pictures; // the hall's, then the lift's
     std::optional<PictureBank> _view;     // the floor's outside the doors
     Doors _doors;
     int _floor = 1;
+    bool _up = false; // which way it went last
 
     // What moves by itself in the view of the lowest two floors: which of its pictures, where it can be seen, and when
     // the next is due.

@@ -40,8 +40,8 @@ choose.
 A screen gives a list of buttons: each a rectangle, and which button the
 arrow keys go to from it on each side (0857:0930).
 
-- **Enter, or the left mouse button,** takes the button the pointer is on,
-  or nothing if it's on none.
+- **Enter, or the left mouse button,** takes the button the pointer is on.
+  If it's on none, there's a [beep](sound.md#the-programs-own-beep).
 - **Esc, or the right mouse button,** goes back.
 - **An arrow key** brings the pointer to the button on that side; **Space**
   to the next in the list. If the pointer has been moved off the button
@@ -98,7 +98,24 @@ its tail at the bottom *(confirmed)*. The tails at the sides haven't been
 seen *(from the code)*.
 
 Words appear all at once. No text that types itself has been found: what
-looked like it is the player's own typing, with a blinking `_` (0857:0627).
+looked like it is the player's own [typing](#typing).
+
+### Typing
+
+One line, in black on white, with a `_` after it that blinks every 6 ticks
+(0857:0627) *(confirmed)*:
+
+- **Letters,** figures, spaces and punctuation are added, until there are as
+  many as there may be, or one more wouldn't fit with the `_` after it.
+- **Backspace or Delete** takes the last one back.
+- **Enter, or the left mouse button,** ends it. **Esc, or the right one,**
+  gives it up.
+- **Any other key,** one there's no room for, or nothing left to take back
+  [beeps](sound.md#the-programs-own-beep).
+
+A letter is drawn by turning the pixels under it over, and taken off the
+same way. So its tail, which may go below the line, leaves what was there as
+it was.
 
 ### Text in its area
 
@@ -136,9 +153,11 @@ the title.
   the two ways Tab is at, so there's no joystick mode.
 - **A held arrow key** repeats after half a second, then 11 times a second,
   as the PC's keyboard does by itself.
-- **Not done yet:** typing; the
-  animations' steps for sounds, for functions of the program and for other
-  ways of combining pixels, which the title's doesn't have.
+- **While a name is typed** the keys only type, whatever they're bound to
+  otherwise. A controller can choose and go back, but has no letters.
+- **Not done yet:** the animations' steps for functions of the program and
+  for other ways of combining pixels. No animation so far looks different
+  without them.
 
 `reluva-tool carmen play` plays the game without a window, with keys and
 clicks at the times given, and writes the screen as PNGs.
@@ -152,7 +171,8 @@ clicks at the times given, and writes the screen as PNGs.
   and [lift.md](lift.md#sources-and-checks). The version's window, the two
   messages of Tab, the question with each button pressed, and the bubble
   and the box at Personnel are equal to the original's, pixel for pixel
-  and colour for colour.
+  and colour for colour, and so is a name at each step of its typing
+  ([building.md](building.md#sources-and-checks)).
 
 ## Open questions
 

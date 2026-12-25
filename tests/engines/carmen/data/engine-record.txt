@@ -28,6 +28,19 @@ playing.52500: none
 playing.53200: none
 lift.basement: 7875cf88bc708a13
 playing.55000: none
-lift.basement.room: bcf597a53830c2a3
-lift.leave: 67977191aba7822c
-left: 653 tenths of a second
+roster.empty: 24b1d7c6ec52c069
+personnel: edc81e0376fc4dcb
+personnel.typed: 1c06a2b983e38d22
+personnel.hired: e58ee810b4931cba
+desk.new: 0324a8cc1ac4158d
+desk.chronoskimmer: b6e51b04a08c6278
+chronoskimmer.closed: 98f3e60a4fac43f4
+playing.77500: 10302
+chronoskimmer.opening: 7984129e98506b54
+playing.79500: none
+playing.82500: 10302
+chronoskimmer.open: 7f60e29ffe29473a
+lift.again: 9fb4851b4640f853
+lift.leave: 9819c8b04e8f28cc
+roster: ba685724ec9c74f6
+left: 923 tenths of a second

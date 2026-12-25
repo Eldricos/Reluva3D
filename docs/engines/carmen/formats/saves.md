@@ -56,7 +56,7 @@ The roster and the Hall of Fame are read at 0349:05e7 and both written at
 is read at 0349:068b and written at 0349:07cb, in the first place no agent
 has. A solved case adds one to an agent's cases (0166:07f7), and the rank
 goes up when they reach the number for it: 1, 6, 15, 25, 35, 50 and 80
-(0166:0975, the table at DS:03b8).
+(0166:0975, [the table](program.md#the-ranks) at DS:03b8).
 
 ## In Reluva
 

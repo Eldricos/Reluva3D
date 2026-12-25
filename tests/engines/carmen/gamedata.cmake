@@ -75,6 +75,41 @@ elseif(STEP STREQUAL "play")
     foreach(shot IN LISTS shots)
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
+elseif(STEP STREQUAL "building")
+    # Acme's rooms, with nobody on the roster at first: the records, the Hall
+    # of Fame, a desk with no agents, and Personnel, where one is hired and
+    # goes on to open the Chronoskimmer. Started again with the same saves
+    # folder, they're in the records; their name isn't taken a second time,
+    # and another agent's is. Then the Lab, the Lounge and that one's desk.
+    set(dir "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    set(play carmen play "${game_dir}" "${dir}" 7 "saves=${dir}/saves" year=1995 2000:key=return 12000:click=252,120)
+    record_run(first "checksum" ${play}
+        21000:click=255,175 31300:click=145,130 32600:shot=records 32620:key=return
+        34920:click=255,115 45220:click=146,97 46520:shot=fame 46540:key=return
+        48340:click=212,71 49640:shot=nobody 49660:key=return
+        51960:click=255,151 62260:click=146,95 63560:shot=welcome 63580:key=return
+        64880:shot=assignments 64900:key=return "66200:type=newton ada" 67500:shot=form 67520:key=return
+        68820:shot=hired 68840:key=return 70140:shot=checkin 70160:key=return
+        72160:shot=greeting 72180:key=return 73480:shot=given 73500:key=return
+        75600:shot=closed 78320:shot=opening 84340:shot=opened 90360:shot=lobby)
+    record_run(second "checksum" ${play}
+        21000:click=255,175 31300:click=145,130 32600:shot=roster 32620:key=esc
+        34920:click=255,151 45220:click=146,95 46520:key=return 47820:key=return
+        "49120:type=NEWTON ADA" 50420:key=return 51720:shot=known 51740:key=return
+        54040:click=146,95 55340:key=return 56640:key=return
+        57940:type=lkg7 58640:key=return 59940:key=return 61240:key=return 63240:key=return)
+    record_run(third "checksum" ${play}
+        21000:click=255,139 31300:click=145,96 33600:shot=lab 40000:shot=lab_says
+        43000:click=255,127 53300:click=207,96 58300:shot=lounge 63000:shot=lounge_says
+        70000:click=255,115 80300:click=212,71 81600:key=return 82900:key=return 84200:key=return
+        85500:shot=duty 85520:click=160,53 86820:shot=sleuth)
+    foreach(shot records fame nobody welcome assignments form hired checkin greeting given closed opening opened
+                 lobby roster known lab lab_says lounge lounge_says duty sleuth)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
+    record_file(DETECTIV.DAT "${dir}/saves/DETECTIV.DAT")
 endif()
 
 gamedata_end("${release}" "${version}")

@@ -3,8 +3,11 @@
 
 #include "engines/carmen/game/game.h"
 
+#include "engines/carmen/game/agency.h"
 #include "engines/carmen/game/chance.h"
+#include "engines/carmen/game/chronoskimmer.h"
 #include "engines/carmen/game/lift.h"
+#include "engines/carmen/game/rooms.h"
 #include "engines/carmen/game/screen.h"
 #include "engines/carmen/game/title.h"
 #include "engines/carmen/ui/windows.h"
@@ -45,18 +48,28 @@ void showBuilding(Screen &screen) {
 
 } // namespace
 
-Error play(System &sys, const GameData &data, Sounds &sounds, const std::map<std::string, std::string> &settings,
-           uint32_t seed) {
+Error play(System &sys, const GameData &data, Sounds &sounds, const Session &session) {
+    Agency agency(session.saves);
+    if (Error err = agency.open())
+        return err;
     try {
-        Screen screen(sys, data, settings);
+        Screen screen(sys, data, session.settings);
         if (Error err = screen.open())
             return err;
-        Chance chance(seed);
+        Chance chance(session.seed);
         Title(screen, sounds, chance).run();
         sounds.stop();
         showBuilding(screen);
         Windows windows(screen, sounds);
-        Lift(screen, sounds, windows, chance).run();
+        Rooms rooms(screen, sounds, windows, chance, agency);
+        Lift lift(screen, sounds, windows, chance, rooms);
+        lift.hall();
+        while (lift.ride()) {
+            Chronoskimmer(screen, sounds, chance).open(session.year);
+            // The cases come next (docs/engines/carmen/PLAN.md), so the agent goes back to the building.
+            windows.message("There are no cases in Reluva yet.");
+            agency.signOut();
+        }
     } catch (const Ending &ending) {
         return ending.why;
     }

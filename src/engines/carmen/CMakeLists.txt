@@ -22,8 +22,11 @@ reluva_add_engine(carmen
         formats/text.cpp
         game/agency.cpp
         game/animate.cpp
+        game/chronoskimmer.cpp
         game/game.cpp
         game/lift.cpp
+        game/rooms.cpp
+        game/roster.cpp
         game/screen.cpp
         game/title.cpp
         game_data.cpp
@@ -70,6 +73,7 @@ reluva_add_engine_tests(carmen
         ${tests}/unit/playing.cpp
         ${tests}/unit/program.cpp
         ${tests}/unit/resources.cpp
+        ${tests}/unit/rooms.cpp
         ${tests}/unit/screen.cpp
         ${tests}/unit/sounds.cpp
         ${tests}/unit/tunes.cpp
@@ -77,8 +81,8 @@ reluva_add_engine_tests(carmen
         ${tests}/engine.cpp
     TOPICS
         unit.agents unit.controls unit.detection unit.drawing unit.pages
-        unit.pictures unit.playing unit.program unit.resources unit.screen
-        unit.sounds unit.tunes unit.windows
+        unit.pictures unit.playing unit.program unit.resources unit.rooms
+        unit.screen unit.sounds unit.tunes unit.windows
         engine)
 
 # Its engine test with the game's own files (docs/engines/carmen/TESTING.md).
@@ -86,4 +90,4 @@ reluva_add_gamedata_test(carmen
     GAME carmentime
     ENV RELUVA_CARMEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release program resources viewer sound play)
+    STEPS release program resources viewer sound play building)
