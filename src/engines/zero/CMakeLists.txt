@@ -88,6 +88,7 @@ reluva_add_engine_tools(zero
         tools/files.cpp
         tools/media.cpp
         tools/menus.cpp
+        tools/play.cpp
         tools/scripts.cpp
         tools/sounds.cpp)
 
@@ -140,4 +141,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open sounds fight scripts battle menus import)
+    STEPS release files open sounds fight scripts battle won lost menus import)

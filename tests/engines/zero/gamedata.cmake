@@ -24,6 +24,8 @@
 #   scripts  every compiled script read, and every mission set up (scripts)
 #   battle   a mission fought to its end between the computer's soldiers, won
 #            by each side (battle)
+#   won, lost  the same battle played through the game's own screens, by a
+#            player who stands still, with the better soldiers and the worse (play)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
 #   import   the game imported from its three CDs (import, from the folder
@@ -71,6 +73,14 @@ elseif(STEP STREQUAL "scripts")
 elseif(STEP STREQUAL "battle")
     record_run(first "won" zero battle "${game_dir}" nab1c 1)
     record_run(second "won" zero battle "${game_dir}" nab1c 2)
+elseif(STEP STREQUAL "won" OR STEP STREQUAL "lost")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}")
+    set(helped 2)
+    if(STEP STREQUAL "lost")
+        set(helped 1)
+    endif()
+    record_run(play "as team" zero play "${game_dir}" "${OUTPUT}/${STEP}" nab1c 2 ${helped})
 elseif(STEP STREQUAL "menus")
     # A player is made first, whose folder the other ways start from.
     set(player "${OUTPUT}/menus/player")

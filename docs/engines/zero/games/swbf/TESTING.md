@@ -14,6 +14,7 @@
 | `zero.unit.collision` | Collision meshes and shapes read; what lines and balls meet; which shapes stop what |
 | `zero.unit.detection` | The engine is registered, and takes no empty folder for a game |
 | `zero.unit.effects` | Effects read; their particles given off, moved, changed and over; shields and lightning; what bodies sound like on which ground; poses mixed |
+| `zero.unit.hud` | What a battle's screens are given: keys held by a profile, colours, soldiers' names, the map's posts under the mouse, the statistics |
 | `zero.unit.import` | Import from copies and images of three made-up CDs, all at once or one by one, and from an install; what's missing; Verify Game Files |
 | `zero.unit.interface` | The menus' objects: a text's lines and place, orders, where the mouse is on a turned one, flashy texts; screens, popups and what's called of them |
 | `zero.unit.maps` | Settings, skies, classes, worlds, what grows, patches of grass and leaves, how water looks, and ground with its textures' shares, holes, water, heights and coarse copy |
@@ -50,6 +51,7 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts, and all 44 missions' set their battles up |
 | `battle` | `nab1c` fought to its end between the computer's soldiers, twice: each side wins when its soldiers are the good ones |
+| `won`, `lost` | `nab1c` played through the game's own screens without a window, by a player who chooses a soldier each time and stands still: won with the better soldiers and lost with the worse, up to leaving the statistics, with no error in a script |
 | `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |
@@ -58,12 +60,12 @@ The records are in `tests/engines/zero/data/gamedata/english-1.0/`.
 
 ### What the automated checks don't cover
 
-How anything looks and sounds: the menus, their films, the loading screen
-and the data viewer's pictures have to be judged by eye and ear.
+How anything looks and sounds: the menus, their films, the loading screen,
+a battle and the data viewer's pictures have to be judged by eye and ear.
 
 ## A playthrough by hand
 
-There are no maps to play yet. For soldiers, there's the data viewer's
+For soldiers of every class, there's the data viewer's
 [Battle page](README.md#the-data-viewer): each class moves, shoots with each
 weapon and is shot at (H), in the first and the third person (V), with sound.
 
@@ -74,8 +76,18 @@ For the menus:
 3. *Options*: change the sound's volumes and hear them change.
 4. *Singleplayer*, *Instant Action*: click a map twice, choose the time,
    *Launch*, a side: the loading screen, some 13 seconds, with its sounds.
-5. Back in the menus there's a note, and *OK* closes it.
-6. Leave with *Exit to Windows*, start again: the profile is there.
+5. Leave with *Exit to Windows*, start again: the profile is there.
+
+For a battle, *Instant Action* on *Naboo: Plains*:
+
+1. Choose a class and a post, and click *Spawn*: it counts down, then
+   you're there.
+2. Move, shoot, change weapons and the view. The rounds, heat and health
+   follow. Kills show at the bottom right.
+3. Stand at an enemy's post: its symbol goes, then yours comes, with sounds
+   and a voice, and both maps (M) change with it.
+4. Escape: *Respawn*, *Options* and *Quit*. Everything stands still.
+5. Fight to the end: the result, its music, the statistics, the menus.
 
 The launcher's windows for importing the
 game and checking its files haven't been tried by hand either.
@@ -93,3 +105,4 @@ and stream, and on *Maps* a map's own sounds are heard as you fly about, on
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The menus from the logos to the loading screen for `bes2` and back, the game options, Galactic Conquest's maps |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Sounds page and `bes1`'s wind, their output recorded and not silent |
 | 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | The data viewer's Battle page: the 26 classes that fight on `nab1` or are its heroes, each moving and shooting in both views |
+| 25 December 2026 | English 1.0 | Linux, on a virtual display (Xvfb, a software GPU), without hearing it | From the menus into a battle on `nab1`, both sides: choosing, walking, both views, both maps, pausing, quitting to the menus. The result and statistics were seen in a test program that draws the same battle |

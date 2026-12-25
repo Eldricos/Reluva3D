@@ -100,12 +100,14 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool zero check <file or folder>` | reads every chunk, and counts them by kind |
 | `reluva-tool zero properties <file or folder> [unnamed]` | lists the classes' properties, with their names, or those without one |
 | `reluva-tool zero open <folder>` | opens every texture, font, text, model, animation, sky, effect and map, and lists what they name that isn't there |
+| `reluva-tool zero battle <game folder> [mission] [team to help] [seed]` | fights a mission out between the computer's soldiers |
 | `reluva-tool zero fight <install> [map] [class]` | puts each class of soldier on a map, moves it about, and uses its weapons on an enemy |
 | `reluva-tool zero sounds <install>` | decodes every sample and stream, and looks up what the settings and maps name |
 | `reluva-tool zero packs <file>` | lists a file's banks of sounds, streams and films |
 | `reluva-tool zero extract <file> <pack> <item> <out>` | writes one of them out as WAV or Bink |
 | `reluva-tool zero scripts <folder>` | reads every compiled script |
 | `reluva-tool zero menus <folder> <save folder> [step ...]` | walks the menus without a window: clicks, keys, waits, or many by chance to find errors (its usage lists the steps) |
+| `reluva-tool zero play <game folder> <save folder> [mission] [side] [team to help] [seed]` | plays a mission through the game's own screens without a window |
 | `reluva-tool zero hash <name...>` | prints names' hashes |
 
 ## Working files not included
