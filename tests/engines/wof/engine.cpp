@@ -50,6 +50,12 @@ public:
             titles.push_back(title);
     }
 
+    void setFocusPauseScreen(FocusPauseScreen mode) override {
+        const std::string name = mode == FocusPauseScreen::kBlack ? "black" : "dimmed";
+        if (pauses.empty() || pauses.back() != name)
+            pauses.push_back(name);
+    }
+
     bool pollEvent(Event &event) override {
         constexpr uint64_t kBetween = 500;
         if (getMillis() < (_next + 1) * kBetween)
@@ -67,6 +73,7 @@ public:
     test::Hash screens;
     int shown = 0;
     std::vector<std::string> titles;
+    std::vector<std::string> pauses; // what's shown while it's paused, each time that changes
     bool overran = false;
 
 private:
@@ -119,6 +126,8 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("run.screens", std::to_string(playing.shown) + " " + playing.screens.hex());
     rec.add("run.titles", playing.titles.empty() ? "" : playing.titles.back());
     CHECK(playing.titles.size() == 1);
+    // The puzzle is hidden while it's paused.
+    CHECK(playing.pauses == std::vector<std::string>({"dimmed", "black"}));
     // The puzzles played are kept, but the game's own files are as they were.
     const std::filesystem::path used = target.savePath / "USED.DAT";
     std::vector<uint8_t> bytes;
@@ -126,9 +135,10 @@ void engineTest(const std::filesystem::path &tmp) {
     CHECK(!std::filesystem::exists(target.savePath / "CLIST.DAT") && !std::filesystem::exists(dir / "CLIST.DAT"));
     CHECK(readFile(dir / "ANSWERS.DAT", bytes) && bytes == test::wofPuzzles());
 
-    // Again: the champions kept are asked for, and as all the puzzles were played they begin again.
+    // Again, with other keys: the champions kept are asked for, and as all the puzzles were played they begin again.
     const std::vector<wof::Champion> champions = {{"SAVED", 1, 5000}};
     test::writeBytes(target.savePath / "CLIST.DAT", wof::writeChampions(champions));
+    target.settings = {{"binding.general.leave", "key:L"}, {"binding.typing.finish", "key:Tab"}};
     keys.clear();
     press('x');
     press(key::kF1 + 4, 10);
@@ -136,10 +146,11 @@ void engineTest(const std::filesystem::path &tmp) {
         press(key::kF1 + 2);
         press(name);
         press(key::kReturn);
+        press(key::kTab);
     }
     press('x');
-    press(key::kEnd);
-    press(key::kEnd, 4);
+    press('l');
+    press('l', 4);
     PressingSystem again(keys);
     CHECK(!engine->create(again, target)->run() && !again.overran);
     CHECK(readFile(used, bytes) && (bytes[2] == 1 || bytes[2] == 2));
@@ -153,6 +164,7 @@ void engineTest(const std::filesystem::path &tmp) {
     target.path = tmp / "damaged";
     CHECK(!engine->create(system, target)->run().message.empty());
     target.path = dir;
+    target.settings.clear();
 
     const MetaViewer *viewer = findViewer("wof");
     if (!viewer)

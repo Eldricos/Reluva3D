@@ -10,6 +10,7 @@
 #include "common/system.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/wof/controls.h"
 #include "engines/wof/formats/program.h"
 #include "engines/wof/formats/puzzles.h"
 #include "engines/wof/game/game.h"
@@ -17,6 +18,7 @@
 #include "engines/wof/output.h"
 #include "engines/wof/saves.h"
 
+#include <array>
 #include <utility>
 
 namespace reluva::wof {
@@ -107,6 +109,7 @@ public:
         if (Error e = output.open())
             return e;
         _sys.setWindowTitle("Reluva - " + _target.description);
+        Controls controls(_target.settings);
         Game game(data, {[&](TuneId id) { output.play(data.program.tune(id)); }, [&] { output.speaker().stop(); }},
                   {[&](const Puzzles &puzzles) { saves.keep(puzzles); },
                    [&](const std::vector<Champion> &champions) { saves.keep(champions); }});
@@ -116,19 +119,37 @@ public:
             while (_sys.pollEvent(event)) {
                 if (event.type == EventType::kQuit || event.type == EventType::kReturnToLauncher)
                     return Error::success();
-                if (event.type == EventType::kKeyDown)
-                    game.handleKey(event.key, _sys.getMillis());
+                const uint64_t now = _sys.getMillis();
+                // What a key means depends on what's asked by now.
+                game.update(now);
+                if (const auto key = controls.event(event, game.question()))
+                    game.handleKey(*key, now);
             }
-            game.update(_sys.getMillis());
+            const uint64_t now = _sys.getMillis();
+            game.update(now);
+            if (const auto key = controls.look(readPads(), game.question()))
+                game.handleKey(*key, now);
             _sys.updateScreen(game.screen());
+            // Stopping the clock isn't to give more time to think about a puzzle.
+            _sys.setFocusPauseScreen(game.isPuzzleOpen() ? FocusPauseScreen::kBlack : FocusPauseScreen::kDimmed);
             _sys.delayMillis(5);
         }
         return Error::success();
     }
 
 private:
+    // Null for one that isn't connected.
+    std::array<const GamepadState *, 2> readPads() {
+        std::array<const GamepadState *, 2> pads{};
+        for (size_t player = 0; player < pads.size(); ++player)
+            if (_sys.readGamepad(int(player), _pads[player]))
+                pads[player] = &_pads[player];
+        return pads;
+    }
+
     System &_sys;
     GameTarget _target;
+    std::array<GamepadState, 2> _pads;
 };
 
 /** The engine as the launcher sees it. */
@@ -169,13 +190,22 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        caps.actionBindings = true;
+        caps.joystickEventMode = JoystickEventMode::kRaw;
+        // Its keys are fixed in its program.
+        caps.nativeControls = NativeControls::kLauncherOnly;
+        // Everything in it goes by System::getMillis, its sounds too (docs/engines/wof/TESTING.md).
+        caps.manualPause = true;
+        // It's played by the clock however often it's looked at; its own ticks are 64 a second.
+        caps.minimumSafeFps = 30;
+        caps.maximumSafeFps = 60;
         caps.resumeRestriction = "The game has no saves: it's played through in one go. The champions and the puzzles "
                                  "played are kept.";
-        caps.pauseRestriction =
-            "Pausing with Pause/Break hasn't been checked with the game yet; losing focus pauses it.";
-        caps.fpsRestriction = "The game keeps to its own timer, 64 ticks a second; a shared frame cap hasn't been "
-                              "tested with it.";
         return caps;
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? actions() : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

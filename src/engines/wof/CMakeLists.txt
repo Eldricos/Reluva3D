@@ -7,6 +7,7 @@ reluva_add_engine(wof
     ACCESSOR wofMetaEngine
     SOURCES
         wof.cpp
+        controls.cpp
         game_data.cpp
         output.cpp
         saves.cpp
@@ -57,6 +58,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/wof)
 reluva_add_engine_tests(wof
     SOURCES
         ${tests}/install.cpp
+        ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/game.cpp
@@ -66,7 +68,7 @@ reluva_add_engine_tests(wof
         ${tests}/unit/screen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.game unit.round unit.rules unit.saves unit.screen engine)
+        unit.controls unit.detection unit.formats unit.game unit.round unit.rules unit.saves unit.screen engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
