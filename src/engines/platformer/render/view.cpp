@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
@@ -159,6 +160,20 @@ std::vector<std::string> mediaProblems(const std::filesystem::path &gameDir, con
     std::vector<std::string> problems = art.frameProblems();
     for (std::string &problem : soundFileProblems(gameDir))
         problems.push_back(std::move(problem));
+    for (const char *name : {"story.txt", "ending.txt"}) {
+        std::string text;
+        const auto file = fs::findFile(gameDir, name);
+        if (!file || !readText(*file, text, 1u << 20))
+            continue;
+        std::vector<std::string> lines;
+        for (const StoryPage &page : parseStory(text, &lines))
+            if (!page.picture.empty() && !art.backdrop(page.picture))
+                lines.push_back(
+                    "the picture " + page.picture +
+                    (fs::findFile(gameDir, page.picture) ? " can't be read" : " isn't in the game's folder"));
+        for (const std::string &line : lines)
+            problems.push_back(std::string(name) + ": " + line);
+    }
     return problems;
 }
 

@@ -1,6 +1,6 @@
 # Platformer: the title, menus and screens
 
-> **Status:** done · **Code:** `src/engines/platformer/frontend/game.cpp`, `src/engines/platformer/frontend/controls.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
+> **Status:** done · **Code:** `src/engines/platformer/frontend/game.cpp`, `src/engines/platformer/frontend/demo.cpp`, `src/engines/platformer/frontend/controls.cpp` · **Checked against:** the code only · **Confidence:** Reluva's own
 
 ## Overview
 
@@ -20,6 +20,53 @@ one the picture's middle); over it the game's title, large, "by" its
 author, the hero and a walker, 100 pixels either side of the middle, and
 "Press a Key", blinking once a second. Game.ini's `title_music` plays.
 
+#### Demos
+
+After game.ini's `demo_wait` seconds on the title screen (20 unless it
+says; 0 for never) with no key pressed, a demo plays: the level, its
+music, the score box, "Demo" at the foot and "Press a Key" blinking.
+Any key goes back to the title, not on to the menu; so does the demo's
+end, and the next one waits its time again.
+
+The demos are the game's own, in `demos/` ([demo.md](../formats/demo.md)),
+each in turn by its file's name; one that can't be read, or whose level
+can't, or is a map, is logged and passed over. A game with none plays the
+engine's own: its player in the game's first level (or, where that's a
+map, the level of the map's first entrance), at Normal, for twenty
+seconds. That player runs right, jumping at walls, gaps and enemies close
+ahead and when held up a while, and shooting at enemies further ahead;
+it's no good at the game, but shows it moving.
+
+A demo plays as the editor's try does, where it was recorded
+([editor.md](editor.md#trying-a-level)): the player has game.ini's lives
+and shots (no difficulty's extra), a life lost puts the player back at
+the last checkpoint touched (or where the demo started) with the level as
+it is, and signs' messages aren't shown. It's the same each time: its
+level is made afresh and moved on by the same controls each tick
+([physics.md](physics.md)). It ends at the level's exit, too.
+
+#### The story and the ending
+
+The main menu's Story and the ending show the game's `story.txt` and
+`ending.txt`. A plain file is one page, as it always was: a window of 12
+lines, read on with Up and Down. With `[page]` and `[picture]` lines
+([game-ini.md](../formats/game-ini.md#story-and-ending)), it's in pages,
+each with its picture where its line says:
+
+| Place | The picture | The text |
+|---|---|---|
+| `above` (the default) | At the top, in the middle; or in the middle of the screen with no text | In a window under it, as many lines as fit, at least 3 |
+| `left`, `right` | At that side, in the middle down, at most half the screen across | In a window in the rest, wrapped to fit it |
+| `full` | In the middle of the screen, behind | In a window of 4 lines at the foot |
+
+A picture larger than its place shows its middle. Enter or Right turns
+the page, Left turns back, and Up and Down read on in a page longer than
+its window; Enter on the last page, or Esc on any, leaves it, as for a
+plain file. The window's last line says which page it is ("(page 2 of
+3)", "(2 of 3)" in a narrow one). A picture the game can't show is left
+out, its page's text shown as on a page without one; Check names it
+([objects.md](objects.md#checking-a-game)).
+
 ### The main menu
 
 | Item | What |
@@ -30,7 +77,7 @@ author, the hero and a walker, 100 pixels either side of the middle, and
 | Save Game | While a game is going: a slot, then a name |
 | Options | Sound, music, the score box, the game's speed and its help ([below](#options)) |
 | Controls | What each action is bound to now ([below](#controls)) |
-| Story | The game's `story.txt`; not there for a game without one, or with an empty one |
+| Story | The game's `story.txt` ([below](#the-story-and-the-ending)); not there for a game without one, or with an empty one |
 | High Scores | The table |
 | Level Editor | The editor ([editor.md](editor.md)), unless game.ini's `editor=0` |
 | End Game | Back to the title, after asking |
@@ -168,7 +215,7 @@ after); its Arrive At, the name (`id`) of an object on the map it goes
 back to, where the player is put in place of where they were; and its
 Marks Done, a name kept with the levels finished, that gates can need. A level with `final=1` finished, or any level
 finished with game.ini's `goal_count` goal items collected, wins: the game's `ending.txt` (or "Well
-done"), then the high scores. An exit with no map and no `next` wins as
+done", [above](#the-story-and-the-ending)), then the high scores. An exit with no map and no `next` wins as
 well, with "Well done" and not `ending.txt`; Check says so
 ([objects.md](objects.md#checking-a-game)).
 A map or `next` level that can't be read is no win: a message names it
@@ -199,8 +246,14 @@ first offered, or Esc, goes back to the slots.
 
 Saved on the map, a game goes on from there, unless the map has changed
 since so that the spot is outside it or in a wall: then from the map's
-start. Saved in a level, it goes on from the level's start, as the player
-came into it ([sav.md](../formats/sav.md)). The launcher's Continue Game
+start. Saved in a level, it goes on from where it was, the level as it
+was then: its tiles, everything in it, the player, what's carried, the
+tally's clock, the secrets found and the checkpoint touched, which a
+life lost goes back to as before. A card says "Back in" and the level's
+name first, as "Entering" does going in. A save from before levels were
+kept, or of a level changed since, goes on from the level's start, as
+the player came into it; for a changed level a message says so
+([sav.md](../formats/sav.md#level-state)). The launcher's Continue Game
 lists the same saves, each as its name and the same detail ("Before the
 cave: Cave Mouth, Hard, score 1200"), beside its date.
 
@@ -255,6 +308,11 @@ goes by the clock, the same at any frame rate.
   by exits that lead on, mark a name and arrive at a spot on the map, see
   an entrance's name, play at both screen shapes, save over a
   game, answering No and then Yes, load over one, and see a place too
-  long for its slot shortened. The unit tests read `settings.ini` with
+  long for its slot shortened, save in a level and go on there (its
+  checkpoint too), show a story with pictures above, beside and behind
+  its text, turned forwards and back, and an ending of two pages, and
+  wait on the title for the engine's own demo and the game's, in turn,
+  each the same twice, left by a key or by its end, with none at
+  `demo_wait=0`. The unit tests read `settings.ini` with
   and without its volume keys, and draw key gems,
   holders and doors of a game's own art with Key Symbols on and off.

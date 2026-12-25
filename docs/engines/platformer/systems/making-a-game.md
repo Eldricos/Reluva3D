@@ -227,6 +227,18 @@ page; up and down read on, and an empty line is a gap. The launcher has
 `story.txt` and `readme.txt` under the game's Manual and Documents, as
 Story and Readme ([front-end.md](front-end.md#finishing)).
 
+A picture can go with them: put a PNG beside `game.ini` and, on a line
+of its own, `[picture sunrise.png]` before the text it goes over, or
+`[picture sunrise.png left]` beside it; each picture starts a page,
+turned with Enter, and `[page]` starts one with no picture
+([game-ini.md](../formats/game-ini.md#story-and-ending)).
+
+The title screen plays a demo after twenty seconds: the engine's own
+player runs through the first level. To show the game better, record
+one: try a level (F5), press F9, play, and press F9 again. It's saved in
+`demos/`, and the title screen plays it, and any others there in turn
+([front-end.md](front-end.md#demos)).
+
 ### 7. The jump
 
 The Game panel's Player rows are game.ini's `[player]`, in units, a
@@ -359,14 +371,15 @@ Game.... Before then:
 - A level's Backdrop, on the Level panel, is a picture behind its tiles;
   Add gives it more layers, each with its own speed, so that far hills
   move slower than near trees ([editor.md](editor.md#backdrop-layers)).
-- Music is MIDI files in `music/`, chosen in the Level panel's Music and
-  the Game panel's Title Music and Map Music; sounds are WAV files in
-  `sounds/`, each named for the sound it replaces
-  ([sound.md](sound.md)).
+- Music is MIDI files, tracker modules (`.mod`, `.s3m`, `.xm`, `.it`)
+  or recordings (`.ogg`, `.flac`, `.mp3`, `.wav`) in `music/`, chosen in
+  the Level panel's Music and the Game panel's Title Music and Map Music;
+  sounds are WAV, Ogg Vorbis, FLAC, MP3 or VOC files in `sounds/`, each
+  named for the sound it replaces ([sound.md](sound.md)).
 - Check names the files the game can't use for their names
   ([lvl.md](../formats/lvl.md#overview)), and the sprite frames, sounds
   and music the engine passes over: a frame it never draws, a sound
-  misnamed or not a `.wav`, music that isn't MIDI
+  misnamed or of a kind it doesn't play, music it can't read
   ([objects.md](objects.md#checking-a-game)).
 - The editor's Art panel shows each sprite frame, an animation moving,
   and plays each sound and tune ([editor.md](editor.md#the-art-panel)).

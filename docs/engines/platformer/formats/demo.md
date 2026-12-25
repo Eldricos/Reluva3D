@@ -1,0 +1,84 @@
+# Platformer: demos (`demos/*.txt`)
+
+> **Status:** decoded · **Code:** `src/engines/platformer/formats/demo.cpp`, `src/engines/platformer/frontend/demo.cpp` · **Checked on:** the unit tests' and the engine test's demos · **Confidence:** Reluva's own
+
+## Overview
+
+A demo is a level played by a recording of a player's controls, a tick
+at a time, shown on the title screen after a while there
+([front-end.md](../systems/front-end.md#demos)). A game's demos are the
+`.txt` files in its `demos/` folder, named as the game takes names
+([lvl.md](lvl.md#overview)), played in turn by their names. The editor
+records one with F9 while trying a level
+([editor.md](../systems/editor.md#trying-a-level)); it can be written by
+hand as well.
+
+## Layout
+
+The same text as levels' ([lvl.md](lvl.md#layout)): two sections.
+
+### [demo]
+
+| Key | What | If it isn't there |
+|---|---|---|
+| `level` | Its level's file in `levels/` | Needed |
+| `skill` | The difficulty: 0 Easy, 1 Normal, 2 Hard | 1 |
+| `start` | Where the player starts, `x,y` in the world's units (16 to a pixel, the player's feet), as the editor's Shift+F5 tries from the mouse | The level's start |
+
+### [presses]
+
+A line for each run of ticks with the same controls held:
+`<ticks> <letters>`, the ticks 1 or more, the letters those held, `-`
+for none:
+
+| Letter | Held |
+|---|---|
+| `L`, `R`, `U`, `D` | Left, right, up, down |
+| `J` | Jump |
+| `P` | Pogo |
+| `S` | Shoot |
+
+```ini
+[demo]
+level=meadow.lvl
+skill=1
+
+[presses]
+40 R
+12 RJ
+30 R
+20 -
+```
+
+The demo is the ticks in order, the first the level's first. A demo of
+more than ten minutes (36000 ticks), a letter that isn't one of these, a
+skill or a start that isn't one, or a file without its level, isn't one.
+Other keys and sections are passed over.
+
+## Behaviour
+
+The level is made afresh, the player with game.ini's lives and shots,
+and moved on a tick at a time by each tick's controls, as the editor's
+try plays it: a life lost puts the player back at the last checkpoint
+touched, and signs' messages aren't shown (in a trial the level waits
+for one, so the ticks are the same). It ends with its last tick, or at
+the level's exit. As the world is the same for the same controls
+([physics.md](../systems/physics.md)), the demo plays the same each
+time, as it was recorded, while the level and game.ini are as they were
+then; changed since, it plays on as the new level has it.
+
+## In Reluva
+
+`parseDemo`, `writeDemo` and `demoFiles` (`src/engines/platformer/formats/demo.cpp`);
+`DemoPlay` (`src/engines/platformer/frontend/demo.cpp`) plays one, or,
+with no presses, the engine's own player. The editor writes the runs
+from the ticks it kept.
+
+## Sources and checks
+
+- **Where the facts come from:** the engine's own design.
+- **How it was checked:** `platformer.unit.demo` writes demos and reads
+  them back the same, refuses damaged ones, plays one twice to the same
+  world as ticking the level by hand, runs the engine's player through
+  the sample's meadow, and records one in the editor and plays it back;
+  the engine test's `title demo` waits on the title for them.

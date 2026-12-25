@@ -12,6 +12,7 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/formats/tileset.h"
 #include "engines/platformer/frontend/game.h"
@@ -157,8 +158,11 @@ void testProject() {
     p.tuning.jump = 70;
     p.tuning.coyote = 0;
     p.tuning.jumpBuffer = 12;
+    p.demoWait = 0;
     const std::string text = writeProject(p);
     CHECK(text.find("\ncoyote=0\n") != std::string::npos && text.find("\njump_buffer=12\n") != std::string::npos);
+    CHECK(text.find("\ndemo_wait=0\n") != std::string::npos);
+    CHECK(writeProject(Project{}).find("demo_wait") == std::string::npos); // only when it isn't the default
     CHECK(isProjectText(text));
     Project back;
     CHECK(!parseProject(text, back));
@@ -410,12 +414,40 @@ void testBadFileNames(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(dir / kLevelsFolder);
     std::filesystem::create_directories(dir / kMusicFolder);
     for (const char *file : {"levels/Level 2.lvl", "levels/level3.lvl", "levels/a..b.LVL", "levels/notes here.txt",
-                             "music/Forest Theme.mid", "music/theme.mid", "Sky Picture.png", "sky.png"})
+                             "music/Forest Theme.mid", "music/theme.mid", "music/Big Tune.XM", "music/b c.txt",
+                             "Sky Picture.png", "sky.png"})
         CHECK(!writeText(dir / file, ""));
-    CHECK((badlyNamedFiles(dir) == std::vector<std::string>{"levels/Level 2.lvl", "levels/a..b.LVL",
-                                                            "music/Forest Theme.mid", "Sky Picture.png"}));
+    CHECK(
+        (badlyNamedFiles(dir) == std::vector<std::string>{"levels/Level 2.lvl", "levels/a..b.LVL", "music/Big Tune.XM",
+                                                          "music/Forest Theme.mid", "Sky Picture.png"}));
     CHECK(badFileName("levels/Level 2.lvl").starts_with("levels/Level 2.lvl can't be used: up to 64 letters"));
     CHECK(badlyNamedFiles(tmp / "none").empty());
+}
+
+// A story or an ending: plain text is one page of it whole, as it always was; [page] and [picture] lines make pages
+// with pictures, and a line of either that's wrong is said to be and left out.
+void testStory() {
+    const std::string plain = "Once upon a time.\n\n[not markup]\nThe end.\n\n";
+    CHECK((parseStory(plain) == std::vector<StoryPage>{{"", PicturePlace::kAbove, plain}}));
+    CHECK(parseStory("").empty() && parseStory(" \n\n").empty());
+
+    std::vector<std::string> problems;
+    const std::vector<StoryPage> pages = parseStory("[picture dawn.png]\n\nThe sun came up.\r\nIt was warm.\n"
+                                                    "[page]\nNo picture here.\n[picture hill.png left]\nBeside.\n"
+                                                    "[picture sky.png full]\n[picture]\n[picture a.png aside]\n"
+                                                    "[picture ../up.png]\n[page]\n[page]\n[picture end.png right]\n",
+                                                    &problems);
+    CHECK(pages.size() == 5);
+    CHECK((pages.size() == 5 &&
+           pages[0] == StoryPage{"dawn.png", PicturePlace::kAbove, "The sun came up.\nIt was warm."}));
+    CHECK((pages.size() == 5 && pages[1] == StoryPage{"", PicturePlace::kAbove, "No picture here."}));
+    CHECK((pages.size() == 5 && pages[2] == StoryPage{"hill.png", PicturePlace::kLeft, "Beside."}));
+    CHECK((pages.size() == 5 && pages[3] == StoryPage{"sky.png", PicturePlace::kFull, ""}));
+    CHECK((pages.size() == 5 && pages[4] == StoryPage{"end.png", PicturePlace::kRight, ""}));
+    CHECK((problems ==
+           std::vector<std::string>{"line 10: a picture is [picture <file>.png], then above, left, right or full",
+                                    "line 11: a picture is [picture <file>.png], then above, left, right or full",
+                                    "line 12: a picture is [picture <file>.png], then above, left, right or full"}));
 }
 
 // The sample is fine by Check, each level and the game as a whole, and its tunes are MIDI files.
@@ -794,6 +826,7 @@ static const reluva::test::Suite
                {"text file", [](const std::filesystem::path &) { testTextFile(); }},
                {"bad file names", [](const std::filesystem::path &tmp) { testBadFileNames(tmp); }},
                {"sample", [](const std::filesystem::path &) { testSample(); }},
+               {"story", [](const std::filesystem::path &) { testStory(); }},
                {"music instruments", [](const std::filesystem::path &tmp) { testMusicInstruments(tmp); }},
                {"check level", [](const std::filesystem::path &) { testCheckLevel(); }},
                {"check locks", [](const std::filesystem::path &) { testCheckLocks(); }},

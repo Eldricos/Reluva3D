@@ -6,6 +6,7 @@
 // ruler, the text box for long text, and its Art panel and the art and
 // sound Check finds the engine passes over (docs/engines/platformer/systems/editor.md).
 
+#include "audio/mixer.h"
 #include "common/stream.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/editor/reach.h"
@@ -55,8 +56,8 @@ std::vector<uint8_t> png(int w, int h, Color c) {
     return image::encodePng(img);
 }
 
-// A WAV of a few frames of silence, 16-bit mono.
-std::vector<uint8_t> wav() {
+// A WAV of 16-bit mono samples at 8000 a second; by default a few frames of silence.
+std::vector<uint8_t> wav(const std::vector<int16_t> &samples = {0, 0, 0, 0}) {
     std::vector<uint8_t> out;
     const auto text = [&](const char *t) { out.insert(out.end(), t, t + 4); };
     const auto u32 = [&](uint32_t v) {
@@ -67,8 +68,9 @@ std::vector<uint8_t> wav() {
         out.push_back(uint8_t(v));
         out.push_back(uint8_t(v >> 8));
     };
+    const auto bytes = uint32_t(samples.size() * 2);
     text("RIFF");
-    u32(36 + 8);
+    u32(36 + bytes);
     text("WAVE");
     text("fmt ");
     u32(16);
@@ -79,10 +81,41 @@ std::vector<uint8_t> wav() {
     u16(2);
     u16(16);
     text("data");
-    u32(8);
-    u32(0);
-    u32(0);
+    u32(bytes);
+    for (const int16_t v : samples)
+        u16(uint16_t(v));
     return out;
+}
+
+// A square wave's samples, loud enough to hear.
+std::vector<int16_t> square(int frames) {
+    std::vector<int16_t> out;
+    for (int i = 0; i < frames; ++i)
+        out.push_back(int16_t(i / 10 % 2 ? 8000 : -8000));
+    return out;
+}
+
+// A four-channel MOD of one pattern, a square-wave note at its start.
+std::vector<uint8_t> mod() {
+    constexpr int kSampleBytes = 400;
+    std::vector<uint8_t> b(1084 + 1024);
+    std::memcpy(b.data(), "tune", 4);
+    b[42] = kSampleBytes / 2 >> 8;
+    b[43] = kSampleBytes / 2 & 255; // its length, in words
+    b[45] = 64;                     // volume
+    b[47] = 0;                      // loop from the start
+    b[48] = kSampleBytes / 2 >> 8;
+    b[49] = kSampleBytes / 2 & 255; // for all of it
+    b[950] = 1;                     // one order
+    b[951] = 127;
+    std::memcpy(b.data() + 1080, "M.K.", 4);
+    constexpr int kPeriod = 428;
+    b[1084] = uint8_t(kPeriod >> 8);
+    b[1085] = uint8_t(kPeriod & 255);
+    b[1086] = 1 << 4; // sample 1
+    for (int i = 0; i < kSampleBytes; ++i)
+        b.push_back(uint8_t(i / 8 % 2 ? 60 : -60));
+    return b;
 }
 
 // Zoom steps from 400% to 25% and no further; at 25% a click still draws on the tile under it.
@@ -448,9 +481,14 @@ void testMediaCheck(const std::filesystem::path &tmp) {
     CHECK(writeFile(game / kSoundsFolder / "pogo.wav", wav()));
     CHECK(writeFile(game / kSoundsFolder / "jumps.wav", wav()));
     CHECK(writeFile(game / kSoundsFolder / "jump.wav", {'n', 'o', 'p', 'e'}));
-    CHECK(writeFile(game / kSoundsFolder / "land.ogg", wav()));
+    CHECK(writeFile(game / kSoundsFolder / "land.ogg", wav())); // read by what it holds, not its name
+    CHECK(writeFile(game / kSoundsFolder / "pogo.ogg", wav()));
+    CHECK(writeFile(game / kSoundsFolder / "jump.txt", wav()));
     CHECK(writeFile(game / kMusicFolder / "broken.mid", {'n', 'o', 'p', 'e'}));
     CHECK(writeFile(game / kMusicFolder / "theme.ogg", {'n', 'o'}));
+    CHECK(writeFile(game / kMusicFolder / "song.xm", {'n', 'o'}));
+    CHECK(writeFile(game / kMusicFolder / "notes.txt", {'n', 'o'}));
+    CHECK(writeFile(game / kMusicFolder / "loop.wav", wav()));
     Art art;
     CHECK(art.load(game).empty());
     CHECK((art.unknownFrames() == std::vector<std::string>{"player.stnad", "zzzz"}));
@@ -464,11 +502,17 @@ void testMediaCheck(const std::filesystem::path &tmp) {
                                                                                       "draws, so it's never shown ("));
     CHECK(says("sounds/jumps.wav isn't named as one of the engine's sounds, so it's never played (jump.wav?)"));
     CHECK(says("sounds/jump.wav can't be played"));
-    CHECK(says("sounds/land.ogg isn't a .wav file"));
+    CHECK(says("sounds/pogo.ogg is passed over: sounds/pogo.wav is the one played"));
+    CHECK(says("sounds/jump.txt isn't a sound the engine plays"));
     CHECK(says("music/broken.mid can't be read as MIDI"));
-    CHECK(says("music/theme.ogg isn't a MIDI file"));
-    CHECK(!says("pogo.wav") && problems.size() == 7);
-    CHECK(hasOwnSound(game, Sfx::kPogo) && hasOwnSound(game, Sfx::kJump) && !hasOwnSound(game, Sfx::kLand));
+    CHECK(says("music/theme.ogg can't be played"));
+    CHECK(says("music/song.xm can't be read as a tracker module"));
+    CHECK(says("music/notes.txt isn't music the engine plays"));
+    CHECK(!says("sounds/pogo.wav isn't") && !says("land.ogg") && !says("loop.wav") && problems.size() == 10);
+    CHECK(hasOwnSound(game, Sfx::kPogo) && hasOwnSound(game, Sfx::kJump) && hasOwnSound(game, Sfx::kLand));
+    CHECK(ownSoundFile(game, Sfx::kPogo).filename() == "pogo.wav" &&
+          ownSoundFile(game, Sfx::kLand).filename() == "land.ogg");
+    CHECK(!hasOwnSound(game, Sfx::kShoot));
     CHECK(nearestName("jmup", {"jump", "land"}) == "jump");
     CHECK(nearestName("xyzzy", {"jump", "land"}).empty());
     CHECK(nearestName("ab", {"aa", "bb"}).empty()); // as near to either
@@ -486,6 +530,65 @@ void testMediaCheck(const std::filesystem::path &tmp) {
     CHECK(!writeNewGame(tmp / "sample", "Sample", false));
     Art sample;
     CHECK(sample.load(tmp / "sample").empty() && mediaProblems(tmp / "sample", sample).empty());
+}
+
+// Music is played as its extension says: MIDI, a tracker module played through to its loop, or a recording looped
+// whole; each through the mixer's music, held by pauseMusic. One that can't be read as its kind isn't played. A sound
+// is the game's own in any kind the decoder reads.
+void testMusicKinds(const std::filesystem::path &tmp) {
+    CHECK(!writeNewGame(tmp / "game", "Music", false));
+    const std::filesystem::path game = tmp / "game";
+    CHECK(writeFile(game / kMusicFolder / "tune.mod", mod()));
+    CHECK(writeFile(game / kMusicFolder / "tune.wav", wav(square(8000))));
+    CHECK(writeFile(game / kMusicFolder / "bad.xm", {'n', 'o'}));
+    CHECK(writeFile(game / kMusicFolder / "bad.ogg", {'n', 'o'}));
+    CHECK(writeFile(game / kMusicFolder / "tune.txt", wav(square(800))));
+    std::filesystem::create_directories(game / kSoundsFolder);
+    CHECK(writeFile(game / kSoundsFolder / "jump.flac", wav(square(800))));
+    audio::Mixer mixer(22050);
+    SoundPlayer sounds(&mixer, game);
+    std::vector<int16_t> out(2 * 4096);
+    const auto loud = [&] {
+        mixer.mix(out.data(), 4096);
+        return std::any_of(out.begin(), out.end(), [](int16_t v) { return v != 0; });
+    };
+    for (const std::string file : {"title.mid", "tune.mod", "tune.wav"}) {
+        sounds.music(file);
+        CHECK(sounds.playing() == file && mixer.isTypePlaying(audio::SoundType::kMusic));
+        if (file != "title.mid") {
+            CHECK(loud());
+            sounds.pauseMusic(true);
+            CHECK(!loud());
+            sounds.pauseMusic(false);
+            CHECK(loud());
+        }
+    }
+    // The recording loops: still playing after more than its second.
+    sounds.music("tune.wav");
+    for (int i = 0; i < 10; ++i)
+        mixer.mix(out.data(), 4096);
+    CHECK(mixer.isTypePlaying(audio::SoundType::kMusic) && loud());
+    for (const std::string file : {"bad.xm", "bad.ogg", "tune.txt", "none.mod"}) {
+        sounds.music(file);
+        CHECK(!mixer.isTypePlaying(audio::SoundType::kMusic));
+    }
+    sounds.music("");
+    CHECK(!mixer.isTypePlaying(audio::SoundType::kMusic));
+    // The game's jump, a FLAC by its name but a WAV within: played instead of the engine's.
+    CHECK(ownSoundFile(game, Sfx::kJump).filename() == "jump.flac");
+    sounds.play(Sfx::kJump);
+    CHECK(mixer.isTypePlaying(audio::SoundType::kEffects));
+
+    // The editor's lists of music have every kind, and Check passes the good ones.
+    Art art;
+    CHECK(art.load(game).empty());
+    const std::vector<std::string> problems = mediaProblems(game, art);
+    const auto says = [&](const std::string &text) {
+        return std::any_of(problems.begin(), problems.end(),
+                           [&](const std::string &p) { return p.find(text) != std::string::npos; });
+    };
+    CHECK(!says("tune.mod") && !says("tune.wav") && !says("jump.flac") && says("bad.xm") && says("bad.ogg") &&
+          says("tune.txt") && problems.size() == 3);
 }
 
 // The Art panel plays the game's sounds and its music, the music only while it's open, and shows the frames.
@@ -545,4 +648,5 @@ static const reluva::test::Suite
                {"message pages", [](const std::filesystem::path &tmp) { testMessagePages(tmp); }},
                {"media check", [](const std::filesystem::path &tmp) { testMediaCheck(tmp); }},
                {"art panel", [](const std::filesystem::path &tmp) { testArtPanel(tmp); }},
+               {"music kinds", [](const std::filesystem::path &tmp) { testMusicKinds(tmp); }},
            });

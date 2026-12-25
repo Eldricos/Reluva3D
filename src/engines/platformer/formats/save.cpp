@@ -68,7 +68,7 @@ std::string writeList(const std::set<std::string> &items, char separator) {
 Error parseProgress(std::string_view text, Progress &out) {
     out = Progress();
     std::vector<TextSection> sections;
-    if (Error err = splitSections(text, sections, 1u << 20))
+    if (Error err = splitSections(text, sections, kMaxSaveBytes))
         return err;
     if (sections.empty() || sections[0].name != "saved game")
         return Error::fail("it isn't a saved game");
@@ -120,6 +120,13 @@ Error parseProgress(std::string_view text, Progress &out) {
     }
     if (p.map.empty() && p.level.empty())
         return Error::fail("it says neither the map nor the level it was saved in");
+    // Whether a state can be used is the world's to say, as it reads it.
+    for (const TextSection &section : sections) {
+        if (section.name == "level state" && !p.level.empty())
+            p.levelState = section.lines;
+        else if (section.name == "checkpoint state" && !p.level.empty())
+            p.checkpointState = section.lines;
+    }
     out = std::move(p);
     return Error::success();
 }
@@ -140,6 +147,14 @@ std::string writeProgress(const Progress &p) {
     out += "done=" + writeList(p.done, ',') + "\n";
     out += "taken=" + writeList(p.taken, ' ') + "\n";
     out += text::format("assisted=%d\nsaved=%lld\n", int(p.assisted), static_cast<long long>(p.saved));
+    for (const auto &[name, lines] :
+         {std::pair{"level state", &p.levelState}, {"checkpoint state", &p.checkpointState}}) {
+        if (p.level.empty() || lines->empty())
+            continue;
+        out += std::string("\n[") + name + "]\n";
+        for (const std::string &line : *lines)
+            out += line + "\n";
+    }
     return out;
 }
 

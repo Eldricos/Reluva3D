@@ -24,6 +24,34 @@ constexpr const char *kSoundsFolder = "sounds";
 ///@}
 
 /**
+ * The files a game's sounds can be, as Reluva's sound decoder reads them
+ * (audio/decode.h): a sound is looked for with each in turn.
+ */
+constexpr std::array<const char *, 5> kSoundExtensions = {".wav", ".ogg", ".flac", ".mp3", ".voc"};
+/**
+ * The files a game's music can be, told by their extensions: MIDI, tracker
+ * modules, and recorded tunes, as audio/ reads each.
+ */
+///@{
+constexpr std::array<const char *, 2> kMidiExtensions = {".mid", ".midi"};
+constexpr std::array<const char *, 4> kTrackerExtensions = {".mod", ".s3m", ".xm", ".it"};
+constexpr std::array<const char *, 11> kMusicExtensions = {".mid", ".midi", ".mod", ".s3m", ".xm", ".it",
+                                                           ".ogg", ".flac", ".mp3", ".wav", ".voc"};
+///@}
+
+/** Whether a file's extension, in any case, is one of `extensions`. */
+template<size_t N>
+bool hasExtensionOf(const std::filesystem::path &file, const std::array<const char *, N> &extensions) {
+    std::string ext = file.extension().string();
+    for (char &c : ext)
+        c = char(c >= 'A' && c <= 'Z' ? c - 'A' + 'a' : c);
+    for (const char *e : extensions)
+        if (ext == e)
+            return true;
+    return false;
+}
+
+/**
  * How the player moves: speeds in 16ths of a pixel each of the game's
  * ticks (60 a second), accelerations in those each tick, times in ticks.
  * A game can change any of them in its game.ini's [player].
@@ -88,6 +116,7 @@ struct Project {
     int timeBonus = 10;     // points at a level's end for each second left of its par
     int secretBonus = 1000; // points at a level's end for each secret area found in it
     int itemsBonus = 0;     // points at a level's end for every item in it collected; 0: none
+    int demoWait = 20;      // seconds on the title screen before a demo plays; 0: none
     Tuning tuning;
     std::array<SkillTuning, 3> skills = kSkillDefaults; // by Skill
     UnusedLines unused; // [game]'s and [player]'s keys and the sections the engine doesn't know
@@ -120,8 +149,8 @@ std::string writeProject(const Project &project);
 Error loadProject(const std::filesystem::path &dir, Project &out);
 
 /**
- * The files in a game's levels/, music/ and own folder, of the kind it
- * reads from each (.lvl, .mid, .png), that it can't use for their names
+ * The files in a game's levels/, music/ and own folder, of the kinds it
+ * reads from each (.lvl, kMusicExtensions, .png), that it can't use for their names
  * (plainFileName), each with its folder (`levels/Level 2.lvl`), in order.
  */
 std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir);

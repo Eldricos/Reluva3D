@@ -22,7 +22,7 @@ play.text_inputs: 1
 saves.count: 1
 saves.slot1: Meadow test: Bramble Meadow, Normal, score 0
 resume.result: ok
-resume.shot0: 05f8507613547658
+resume.shot0: 8ccb978ab24aa737
 resume.missing: failed
 editor.result: ok
 editor.shot0: 2566ffb0359c8c1e
@@ -35,6 +35,6 @@ editor.shot6: 60cd7526479f4f97
 editor.shot7: b86a10344b4e3009
 editor.shot8: 259a0819fcb77504
 editor.shot9: 0229fefbcc97e898
-editor.shot10: 74d8476a404c7f7a
+editor.shot10: 0542a3a30332926b
 editor.title: Skyseed Valley - Level Editor
 editor.saved: readable

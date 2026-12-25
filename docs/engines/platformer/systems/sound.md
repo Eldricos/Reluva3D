@@ -4,8 +4,9 @@
 
 ## Overview
 
-The game makes a sound for each thing that happens, and plays MIDI
-music: a level's `music`, the map's and the title's from game.ini. The
+The game makes a sound for each thing that happens, and plays music
+(MIDI, tracker modules or recorded tunes): a level's `music`, the map's
+and the title's from game.ini. The
 main menu's Options sets how loud each is, or turns it off; the editor's
 level tried plays both at full, whatever the game's Options say.
 
@@ -13,8 +14,10 @@ level tried plays both at full, whatever the game's Options say.
 
 ### Sound effects
 
-Each sound has a name; a game's own `sounds/<name>.wav` is played where
-it has one, else the engine's. The engine's are made when the game starts,
+Each sound has a name; a game's own `sounds/<name>` is played where it
+has one, else the engine's. Its file can be `.wav`, `.ogg`, `.flac`,
+`.mp3` or `.voc`, in any case, looked for in that order: with two of
+the same name, the first is played. The engine's are made when the game starts,
 of square waves stepped and swept in pitch, as a PC's speaker would play
 them:
 
@@ -28,28 +31,43 @@ them:
 | `die` | Losing a life |
 | `menu-move`, `menu-pick` | The menus |
 
-A WAV can be any Reluva's sound decoder reads (`src/audio/decode.h`); one
+What's in the file is read by what it holds, whatever its extension:
+any of the kinds Reluva's sound decoder reads (`src/audio/decode.h`); one
 it can't is logged, and the engine's played instead. Each sound plays one
 at a time, as a speaker would: made again, it starts over.
 
 Check ([objects.md](objects.md#checking-a-game)) names a file in
-`sounds/` the engine never plays: one that isn't a `.wav` (the only kind
-it looks for), one not named as a sound, with the name meant when one is
-a letter or two from it ("jumps.wav ... (jump.wav?)"), and one it can't
-read; and in `music/`, a file that isn't a `.mid` or can't be read as
-MIDI. The editor's Art panel plays each sound and tune
+`sounds/` the engine never plays: one without an extension it looks for,
+one not named as a sound, with the name meant when one is a letter or
+two from it ("jumps.wav ... (jump.wav?)"), one passed over for another of
+its name earlier in the order, and one it can't read; and in `music/`, a
+file without one of the extensions below, or that can't be read as what
+its extension says. The editor's Art panel plays each sound and tune
 ([editor.md](editor.md#the-art-panel)).
 
 ### Music
 
-`.mid` files in the game's `music/`, standard MIDI files of type 0 or 1,
-played looping on the instruments the player chooses with the
-launcher's Music Instruments, a sound font (`.sf2`) or DLS file, for all
-the engine's games or for one; left empty, on Reluva's FM synthesiser.
+Files in the game's `music/`, each played by what its extension (in any
+case) says it is, looping:
+
+| Extension | What | How it loops |
+|---|---|---|
+| `.mid`, `.midi` | A standard MIDI file of type 0 or 1 | From its start, at its end |
+| `.mod`, `.s3m`, `.xm`, `.it` | A tracker module, read by `src/audio/tracker.h` | Played through once when it starts, to where the song goes back to a row it has played; then that stretch over and over. A song that never comes back round is played for at most five minutes, then again from its start |
+| `.ogg`, `.flac`, `.mp3`, `.wav`, `.voc` | A recorded tune, read by Reluva's sound decoder | Whole, or between its loop points where the file has them (a WAV's sampler loop) |
+
+MIDI plays on the instruments the player chooses with the launcher's
+Music Instruments, a sound font (`.sf2`) or DLS file, for all the
+engine's games or for one; left empty, on Reluva's FM synthesiser.
 Instruments that can't be read are said to be, in a message, as the game
 starts, and the music plays on the FM synthesiser instead; so does a
-level tried from the editor. The same tune going on from one screen to
-the next isn't started again.
+level tried from the editor. A module or a recording is played as it is,
+at the mixer's rate. The same tune going on from one screen to the next
+isn't started again; the last three modules and recordings played are
+kept ready, so that the title's and the map's, which come round again
+and again, aren't played through again each time. A file that can't be
+read as its kind is logged, and there's no music. A module is played
+through as it starts, which for a long one is a pause of a moment.
 
 The sample game's four tunes are written in its source, as notes, and
 saved as MIDI files when the game is made ([sample-game.md](sample-game.md)).
@@ -57,9 +75,13 @@ saved as MIDI files when the game is made ([sample-game.md](sample-game.md)).
 ## In Reluva
 
 `SoundPlayer` (`src/engines/platformer/audio/sound.cpp`) plays both through
-Reluva's mixer; `makeBuiltinSound` makes the engine's sounds. The MIDI
+Reluva's mixer; `makeBuiltinSound` makes the engine's sounds, and
+`ownSoundFile` finds a game's own. The extensions are
+`kSoundExtensions`, `kMidiExtensions`, `kTrackerExtensions` and
+`kMusicExtensions` (`src/engines/platformer/formats/project.h`). The MIDI
 files are read and played by `src/audio/midi_file.h` and
-`src/audio/midi_player.h`. The engine's option is
+`src/audio/midi_player.h`; modules by `audio::loadTrackerModule` and
+`audio::renderTrackerModule`; recordings by `audio::decodeSound`. The engine's option is
 `settings::kMidiInstruments` (`engineOptions` in
 `src/engines/platformer/platformer.cpp`); the engine reads the file once
 with `audio::loadInstruments` and gives it to the game and the editor.
@@ -73,8 +95,14 @@ with `audio::loadInstruments` and gives it to the game and the editor.
   volumes are the mixer's for effects and music, set to full again by the
   next player on the same mixer, as the editor's after the game; the engine
   test's `music instruments` case runs a game with a file that can't be
-  read, which is said to be, and the game goes on. How they sound was not
-  tested, nor a real sound font.
+  read, which is said to be, and the game goes on.
+  `platformer.unit.editortools`'s `music kinds` plays a MIDI file, a MOD
+  and a WAV through a mixer, the last two heard, held by a pause and
+  looping, refuses a module and a recording that can't be read and a
+  file of no kind, and plays a FLAC-named sound that is a WAV within; its
+  `media check` sees Check name each kind of sound and music problem. How
+  they sound was not tested, nor a real sound font, nor a real module or
+  Ogg Vorbis file.
 
 ## Open questions
 

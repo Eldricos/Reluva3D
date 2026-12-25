@@ -35,11 +35,12 @@ no comment but its own first line.
 | `ammo` | Shots at the start, 0 to 99 | 5 |
 | `goal_count` | Goal items that win the game, up to 1000: a level left by its exit with all of them collected wins it; 0: the levels win it | 0 |
 | `goal_name` | What the goal items are called in the status window | goal items |
-| `title_music`, `map_music` | `.mid` files in `music/` for the title screen and the world map | None |
+| `title_music`, `map_music` | Files in `music/` for the title screen and the world map: MIDI, a tracker module or a recording ([sound.md](../systems/sound.md#music)) | None |
 | `editor` | `0` keeps the Level Editor out of the main menu | `1` |
 | `time_bonus` | Points at a level's exit for each second left of its `par` ([lvl.md](lvl.md#level)), up to 10000 | 10 |
 | `secret_bonus` | Points at a level's exit for each secret area found in it, up to 1000000 | 1000 |
 | `items_bonus` | Points at a level's exit for every item in it collected, up to 1000000; 0 for none | 0 |
+| `demo_wait` | Seconds on the title screen before a demo plays ([front-end.md](../systems/front-end.md#demos)), up to 3600; 0 for never. Written only when it isn't 20 | 20 |
 
 `start`, `title_music` and `map_music` are file names as the game takes
 them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
@@ -97,9 +98,43 @@ range refuses the file; only those that aren't the default are written,
 and a section only when one is, or it holds a key the engine doesn't
 know.
 
+### Story and ending
+
+`story.txt` (the main menu's Story) and `ending.txt` (shown when the
+game is won) are plain text, beside game.ini, in UTF-8. A file of text
+alone is shown as one page, its lines wrapped to the window. Two kinds of
+line, each alone on its line, make it pages
+([front-end.md](../systems/front-end.md#the-story-and-the-ending)):
+
+| Line | What |
+|---|---|
+| `[page]` | The next lines are a new page |
+| `[picture <file>]`, `[picture <file> <place>]` | A new page with a picture: a PNG in the game's folder, named as the game takes names ([lvl.md](lvl.md#overview)), drawn `above` the text (the default), to its `left` or `right`, or `full` behind it. It's the page's own, not a new page's, when nothing is on the page yet |
+
+```text
+[picture valley.png]
+The valley was green once.
+
+[picture seed.png left]
+Then the sky seeds were lost, one by one,
+and the flowers closed.
+
+[page]
+Only you can find them.
+```
+
+Blank lines at a page's start and end are left out. A page with neither
+text nor a picture isn't one. A `[picture]` line that isn't as above (no
+file, one named otherwise, a place that isn't one of the four) is left
+out; Check names its line, and a picture that isn't there or can't be
+read ([objects.md](../systems/objects.md#checking-a-game)). Any other
+line, one in brackets too, is text.
+
 ## In Reluva
 
-`parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`).
+`parseProject` and `writeProject` (`src/engines/platformer/formats/project.cpp`);
+`parseStory` (`src/engines/platformer/formats/story.cpp`) for the story
+and the ending.
 The launcher's detection and Verify Game Files read it
 (`src/engines/platformer/platformer.cpp`); Verify Game Files also reads
 `start`'s level. The editor's Game panel sets every key
@@ -110,5 +145,6 @@ The launcher's detection and Verify Game Files read it
 - **Where the facts come from:** the engine's own design.
 - **How it was checked:** `platformer.unit.formats` writes it and reads
   it back the same, the difficulties' sections and the bonuses among it,
-  and refuses values out of range;
+  and refuses values out of range; its `story` case reads a plain story as
+  one page, and one with every kind of line, the wrong ones named;
   `platformer.unit.detection` finds games by it.

@@ -19,6 +19,9 @@
 
 #include "common/headless_system.h"
 #include "common/settings.h"
+#include "common/stream.h"
+#include "common/text.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
@@ -28,6 +31,8 @@
 #include "engines/platformer/render/canvas.h"
 #include "engines/platformer/sample/sample_game.h"
 #include "engines/registry.h"
+#include "graphics/font.h"
+#include "image/image.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -916,6 +921,223 @@ void testSaveSlots(const std::filesystem::path &tmp) {
     CHECK(canvas::textWidth(detail + "x") > caves.game.screen().w - 8 - 40);
 }
 
+// A game saved in a level goes on from where it was: the player, what was taken, the clock, and the checkpoint
+// touched, which the next life lost goes back to. A save without the level's state, or one of a level changed since,
+// goes on from the level's start.
+void testSaveInLevel(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.objects.push_back({"points", 4, 11, 1, 1, {{"value", "100"}}});
+    one.objects.push_back({"checkpoint", 6, 10, 1, 2, {}});
+    one.objects.push_back({"points", 9, 11, 1, 1, {{"value", "200"}}});
+    for (int x = 16; x < 18; ++x)
+        one.setTile(kFrontPlane, x, 11, tile::kSpikes);
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    Clocked c(target, 60);
+    Script &s = c.script;
+    c.newGame();
+    s.hold(key::kRight, 1700).wait(300);
+    s.press(key::kEscape).press(key::kDown).press(key::kDown).press(key::kDown).press(key::kReturn);
+    s.press(key::kReturn).type("Mid").press(key::kReturn); // "Game saved.", the level waiting behind it
+    c.runScript();
+    const World *played = c.game.world();
+    if (!played)
+        return test::fail("the game's level didn't start");
+    CHECK(played->player().x > 10 * kTileUnits && played->player().x < 15 * kTileUnits);
+    CHECK(played->carried().score == 300);
+    const std::vector<std::string> state = played->saveState();
+    std::string text;
+    Progress saved;
+    CHECK(readText(saveFile(target.savePath, 1), text) && !parseProgress(text, saved));
+    CHECK(saved.levelState == state && !saved.checkpointState.empty());
+    CHECK(saved.score == 0); // the level's start, as the state is the level's own
+
+    target.resumeSave = "slot1";
+    Clocked r(target, 60);
+    r.runTo(kClockStart + 200);
+    const World *loaded = r.game.world();
+    if (!loaded)
+        return test::fail("the saved game didn't go on");
+    CHECK(loaded->saveState() == state);
+    CHECK(r.game.lines().empty() || joined(r.game.lines()).find("changed") == std::string::npos);
+    CHECK(r.game.progress().levelState.empty());
+    // On into the spikes, and Try Again: back at the checkpoint, its points kept.
+    r.script.wait(1600).hold(key::kRight, 2500).wait(2500); // after the card
+    r.runScript();
+    CHECK(r.game.world() && r.game.world()->outcome() == Outcome::kDied);
+    r.script.press(key::kReturn, 500);
+    r.runScript();
+    CHECK(r.game.world() && r.game.world()->player().x == 6 * kTileUnits + kTileUnits / 2);
+    CHECK(r.game.world() && r.game.world()->carried().score == 100);
+
+    // Without the state, as an older save is: the level's start.
+    Progress old = saved;
+    old.levelState.clear();
+    old.checkpointState.clear();
+    writeSave(target, 2, old);
+    target.resumeSave = "slot2";
+    Clocked o(target, 60);
+    o.runTo(kClockStart + 200);
+    int x = 0;
+    int y = 0;
+    CHECK(o.game.world() && (o.game.world()->startPosition(x, y), o.game.world()->player().x == x));
+    CHECK(o.game.world() && o.game.world()->carried().score == 0);
+
+    // The level changed since: its start, and the player told why.
+    one.setTile(kFrontPlane, 30, 5, tile::kGrass);
+    CHECK(!saveLevel(target.path / kLevelsFolder / "one.lvl", one));
+    target.resumeSave = "slot1";
+    Clocked changed(target, 60);
+    changed.runTo(kClockStart + 200);
+    CHECK(changed.game.world() && changed.game.world()->player().x == x);
+    CHECK(joined(changed.game.lines()).find("changed since the game was saved") != std::string::npos);
+}
+
+// A picture of one colour, as a game's PNG.
+std::vector<uint8_t> flatPicture(int w, int h, Color c) {
+    image::Image img;
+    img.w = w;
+    img.h = h;
+    for (int i = 0; i < w * h; ++i)
+        img.rgba.insert(img.rgba.end(), {c.r, c.g, c.b, 255});
+    return image::encodePng(img);
+}
+
+// The colour of the screen's pixel at (x, y).
+Color pixelAt(const Surface &s, int x, int y) {
+    const uint8_t *p = s.pixels.data() + (size_t(y) * size_t(s.w) + size_t(x)) * 4;
+    return {p[0], p[1], p[2]};
+}
+
+// A story with pictures shows a page at a time: above the text, beside it (the text wrapped narrower) and behind it;
+// Enter and Right turn the pages, Left turns back, and Enter on the last leaves. An ending's last page goes on to
+// the high scores.
+void testStoryPictures(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.final = true;
+    one.objects.push_back({"exit", 2, 10, 1, 2, {}});
+    const GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    CHECK(writeFile(target.path / "top.png", flatPicture(100, 60, {255, 0, 0})));
+    CHECK(writeFile(target.path / "side.png", flatPicture(80, 120, {0, 255, 0})));
+    CHECK(writeFile(target.path / "back.png", flatPicture(400, 300, {0, 0, 255})));
+    CHECK(!writeText(target.path / "story.txt",
+                     "[picture top.png]\nThe first page.\n[picture side.png left]\nThe second page, beside its "
+                     "picture, is wrapped to the room left by it.\n[picture back.png full]\nThe third.\n"));
+    CHECK(!writeText(target.path / "ending.txt", "You won.\n[page]\nThe very end.\n"));
+    Clocked c(target, 60);
+    Script &s = c.script;
+    s.press(key::kReturn);
+    for (int i = 0; i < 4; ++i)
+        s.press(key::kDown);
+    s.press(key::kReturn);
+    c.runScript();
+    const Surface &screen = c.game.screen();
+    CHECK((c.game.lines() == std::vector<std::string>{"The first page."}));
+    CHECK((pixelAt(screen, screen.w / 2, 30) == Color{255, 0, 0}));
+    s.press(key::kReturn);
+    c.runScript();
+    CHECK(c.game.lines().size() > 2);
+    for (const std::string &line : c.game.lines())
+        CHECK(int(line.size()) * font::kAdvance + 28 <= screen.w - 80 - 4);
+    CHECK((pixelAt(screen, 40, screen.h / 2) == Color{0, 255, 0}));
+    CHECK((pixelAt(screen, screen.w - 40, screen.h / 2) != Color{0, 255, 0}));
+    s.press(key::kRight);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"The third."}));
+    CHECK((pixelAt(screen, 2, 2) == Color{0, 0, 255}));
+    s.press(key::kLeft);
+    c.runScript();
+    CHECK(c.game.lines().size() > 2 && c.game.menuText().empty());
+    s.press(key::kRight).press(key::kReturn);
+    c.runScript();
+    CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
+
+    // The ending, in two pages without pictures; after it, the game is won.
+    s.press(key::kEscape).press(key::kEscape).press(key::kReturn).press(key::kReturn).press(key::kReturn).wait(1800);
+    s.press(key::kUp, 3000);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"You won."}));
+    s.press(key::kReturn);
+    c.runScript();
+    CHECK((c.game.lines() == std::vector<std::string>{"The very end."}));
+    s.press(key::kReturn).press(key::kReturn);
+    c.runScript();
+    CHECK(!c.game.world() && !c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
+
+    // Check names a picture that isn't there, and a line it can't follow.
+    CHECK(!writeText(target.path / "ending.txt", "[picture gone.png]\n[picture x.png sideways]\nEnd.\n"));
+    Art art;
+    art.load(target.path);
+    const std::vector<std::string> problems = mediaProblems(target.path, art);
+    CHECK((problems == std::vector<std::string>{
+                           "ending.txt: line 2: a picture is [picture <file>.png], then above, left, right or full",
+                           "ending.txt: the picture gone.png isn't in the game's folder"}));
+}
+
+// After twenty seconds on the title, a demo plays: the engine's own player in the first level, or the game's own
+// demos in turn. A key goes back to the title, not on to the menu; a demo's end does too, and the next waits its
+// twenty seconds. Each plays the same each time. With demo_wait=0 there's none.
+void testTitleDemo(const std::filesystem::path &tmp) {
+    Level one = flatLevel("One");
+    one.music = "none.mid";
+    GameTarget target = writeGame(tmp, {{"one.lvl", one}});
+    {
+        Clocked c(target, 60);
+        c.runTo(kClockStart + 19500);
+        CHECK(!c.game.demo());
+        c.runTo(kClockStart + 20500);
+        CHECK(c.game.demo() && c.game.demo()->file() == "one.lvl" && c.game.sounds().playing() == "none.mid");
+        c.runTo(kClockStart + 22000);
+        int x = 0;
+        int y = 0;
+        CHECK(c.game.demo() && (c.game.demo()->startPosition(x, y), c.game.demo()->player().x > x + 4 * kTileUnits));
+        c.script.wait(kClockStart + 22100 - c.script.at()).press(key::kSpace);
+        c.runScript();
+        CHECK(!c.game.demo() && c.game.menuText().empty() && !c.game.world());
+        CHECK(c.game.sounds().playing().empty()); // the title's music: none in this game
+        c.script.press(key::kReturn);
+        c.runScript();
+        CHECK(!c.game.menuText().empty() && c.game.menuText()[0] == "Main Menu");
+    }
+    // The game's own demos, in turn, each back to the title at its end; the same screens each time.
+    std::filesystem::create_directories(target.path / kDemosFolder);
+    Demo walk;
+    walk.level = "one.lvl";
+    walk.ticks.assign(120, kPressRight);
+    Demo jump = walk;
+    jump.ticks.assign(60, uint8_t(kPressRight | kPressJump));
+    CHECK(!writeText(target.path / kDemosFolder / "a-walk.txt", writeDemo(walk)));
+    CHECK(!writeText(target.path / kDemosFolder / "b-jump.txt", writeDemo(jump)));
+    CHECK(!writeText(target.path / kDemosFolder / "c-broken.txt", "[demo]\nlevel=gone.lvl\n[presses]\n9 R\n"));
+    const auto watch = [&] {
+        Clocked c(target, 60);
+        std::vector<std::string> seen;
+        for (const uint64_t at : {20500, 21900, 22500, 42500, 44000, 63500}) {
+            c.runTo(kClockStart + at);
+            const World *demo = c.game.demo();
+            seen.push_back(demo ? text::format("%d,%d", demo->player().x, demo->player().y) : "title");
+            seen.push_back(Hash().bytes(c.game.screen().pixels).hex());
+        }
+        return seen;
+    };
+    const std::vector<std::string> seen = watch();
+    CHECK(seen == watch());
+    // The walk, still walking, then its end; the jump, in the air, then its end; then the walk again, the broken one
+    // passed over.
+    CHECK((seen.size() == 12 && seen[0] != "title" && seen[2] != "title" && seen[4] == "title"));
+    CHECK((seen.size() == 12 && seen[6] != "title" && !seen[6].ends_with(",3072") && seen[8] == "title"));
+    CHECK((seen.size() == 12 && seen[10] != "title" && seen[10].ends_with(",3072")));
+
+    // None at all.
+    Project quiet;
+    quiet.title = "Test Game";
+    quiet.start = "one.lvl";
+    quiet.demoWait = 0;
+    CHECK(!writeText(target.path / kProjectFile, writeProject(quiet)));
+    Clocked none(target, 60);
+    none.runTo(kClockStart + 60000);
+    CHECK(!none.game.demo());
+}
+
 // Instruments that can't be used are said to be, and the game still runs, its music on the FM synthesizer.
 void testInstruments(const std::filesystem::path &tmp) {
     const GameTarget target = writeGame(tmp, {{"one.lvl", flatLevel("One")}});
@@ -1174,6 +1396,9 @@ static const reluva::test::Suite
                {"skill lives", [](const std::filesystem::path &tmp) { testSkillLives(tmp); }},
                {"tally", [](const std::filesystem::path &tmp) { testTally(tmp); }},
                {"save slots", [](const std::filesystem::path &tmp) { testSaveSlots(tmp); }},
+               {"save in a level", [](const std::filesystem::path &tmp) { testSaveInLevel(tmp); }},
+               {"story pictures", [](const std::filesystem::path &tmp) { testStoryPictures(tmp); }},
+               {"title demo", [](const std::filesystem::path &tmp) { testTitleDemo(tmp); }},
                {"widescreen", [](const std::filesystem::path &tmp) { testWidescreen(tmp); }},
                {"level done", [](const std::filesystem::path &tmp) { testLevelDone(tmp); }},
                {"fades", [](const std::filesystem::path &tmp) { testFades(tmp); }},

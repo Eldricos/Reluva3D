@@ -7,6 +7,7 @@
 #include "audio/fm_synth.h"
 #include "audio/midi_file.h"
 #include "audio/midi_player.h"
+#include "audio/tracker.h"
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/stream.h"
@@ -111,8 +112,15 @@ const char *sfxName(Sfx sfx) {
     return size_t(sfx) < size_t(Sfx::kCount) ? kNames[size_t(sfx)] : "";
 }
 
+std::filesystem::path ownSoundFile(const std::filesystem::path &gameDir, Sfx sfx) {
+    for (const char *extension : kSoundExtensions)
+        if (const auto file = fs::findFile(gameDir, std::string(kSoundsFolder) + "/" + sfxName(sfx) + extension))
+            return *file;
+    return {};
+}
+
 bool hasOwnSound(const std::filesystem::path &gameDir, Sfx sfx) {
-    return fs::findFile(gameDir, std::string(kSoundsFolder) + "/" + sfxName(sfx) + ".wav").has_value();
+    return !ownSoundFile(gameDir, sfx).empty();
 }
 
 std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir) {
@@ -132,15 +140,22 @@ std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir)
     };
     for (const std::filesystem::path &file : files(kSoundsFolder)) {
         const std::string shown = std::string(kSoundsFolder) + "/" + file.filename().string();
-        if (text::toLower(file.extension().string()) != ".wav") {
-            problems.push_back(shown + " isn't a .wav file, the only kind of sound the engine plays");
+        if (!hasExtensionOf(file, kSoundExtensions)) {
+            problems.push_back(shown + " isn't a sound the engine plays: .wav, .ogg, .flac, .mp3 or .voc");
             continue;
         }
         const std::string stem = text::toLower(file.stem().string());
-        if (std::find(names.begin(), names.end(), stem) == names.end()) {
+        const auto named = std::find(names.begin(), names.end(), stem);
+        if (named == names.end()) {
             const std::string near = nearestName(stem, names);
             problems.push_back(shown + " isn't named as one of the engine's sounds, so it's never played" +
-                               (near.empty() ? std::string() : " (" + near + ".wav?)"));
+                               (near.empty() ? std::string() : " (" + near + file.extension().string() + "?)"));
+            continue;
+        }
+        const std::filesystem::path played = ownSoundFile(gameDir, Sfx(named - names.begin()));
+        if (!played.empty() && played.filename() != file.filename()) {
+            problems.push_back(shown + " is passed over: " + kSoundsFolder + "/" + played.filename().string() +
+                               " is the one played");
             continue;
         }
         std::vector<uint8_t> bytes;
@@ -152,16 +167,27 @@ std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir)
     }
     for (const std::filesystem::path &file : files(kMusicFolder)) {
         const std::string shown = std::string(kMusicFolder) + "/" + file.filename().string();
-        if (text::toLower(file.extension().string()) != ".mid") {
-            problems.push_back(shown + " isn't a MIDI file (.mid), the only kind of music the engine plays");
+        if (!hasExtensionOf(file, kMusicExtensions)) {
+            problems.push_back(shown + " isn't music the engine plays: MIDI (.mid), a tracker module (.mod, .s3m, "
+                                       ".xm, .it) or a recording (.ogg, .flac, .mp3, .wav, .voc)");
             continue;
         }
         std::vector<uint8_t> bytes;
-        audio::MidiFile midi;
-        if (!readFile(file, bytes))
+        if (!readFile(file, bytes)) {
             problems.push_back(shown + " can't be read");
-        else if (const Error e = audio::readMidi(bytes, midi))
-            problems.push_back(shown + " can't be read as MIDI: " + e.message);
+        } else if (hasExtensionOf(file, kMidiExtensions)) {
+            audio::MidiFile midi;
+            if (const Error e = audio::readMidi(bytes, midi))
+                problems.push_back(shown + " can't be read as MIDI: " + e.message);
+        } else if (hasExtensionOf(file, kTrackerExtensions)) {
+            audio::TrackerModule module;
+            if (const Error e = audio::loadTrackerModule(bytes, module))
+                problems.push_back(shown + " can't be read as a tracker module: " + e.message);
+        } else {
+            audio::Sound sound;
+            if (const Error e = audio::decodeSound(bytes, sound))
+                problems.push_back(shown + " can't be played: " + e.message);
+        }
     }
     return problems;
 }
@@ -199,14 +225,14 @@ SoundPlayer::SoundPlayer(audio::Mixer *mixer, const std::filesystem::path &gameD
         return;
     for (size_t i = 0; i < size_t(Sfx::kCount); ++i) {
         const Sfx sfx = Sfx(i);
-        if (const auto file = fs::findFile(_dir, std::string(kSoundsFolder) + "/" + sfxName(sfx) + ".wav")) {
+        if (const std::filesystem::path file = ownSoundFile(_dir, sfx); !file.empty()) {
             std::vector<uint8_t> bytes;
             auto own = std::make_shared<audio::Sound>();
-            if (readFile(*file, bytes) && !audio::decodeSound(bytes, *own)) {
+            if (readFile(file, bytes) && !audio::decodeSound(bytes, *own)) {
                 _sounds[i] = std::move(own);
                 continue;
             }
-            log::warning("Platformer: %s can't be played, so the engine's own is", file->string().c_str());
+            log::warning("Platformer: %s can't be played, so the engine's own is", file.string().c_str());
         }
         _sounds[i] = std::make_shared<audio::Sound>(makeBuiltinSound(sfx, _mixer->outputRate()));
     }
@@ -262,9 +288,19 @@ void SoundPlayer::startMusic() {
     if (wanted.empty() || !plainFileName(wanted))
         return;
     const auto path = fs::findFile(_dir, std::string(kMusicFolder) + "/" + wanted);
+    if (path && (hasExtensionOf(*path, kTrackerExtensions) || hasExtensionOf(*path, kSoundExtensions))) {
+        const std::shared_ptr<const audio::Sound> sound = tune(*path, hasExtensionOf(*path, kTrackerExtensions));
+        if (!sound) {
+            log::warning("Platformer: the music %s can't be played", wanted.c_str());
+            return;
+        }
+        if (_mixer)
+            _musicHandle = _mixer->play(sound, audio::SoundType::kMusic, audio::kMaxVolume, 0, true);
+        return;
+    }
     std::vector<uint8_t> bytes;
     auto midi = std::make_shared<audio::MidiFile>();
-    if (!path || !readFile(*path, bytes) || audio::readMidi(bytes, *midi)) {
+    if (!path || !hasExtensionOf(*path, kMidiExtensions) || !readFile(*path, bytes) || audio::readMidi(bytes, *midi)) {
         log::warning("Platformer: the music %s can't be played", wanted.c_str());
         return;
     }
@@ -278,9 +314,46 @@ void SoundPlayer::startMusic() {
     _musicHandle = _mixer->playOutput(_music, audio::SoundType::kMusic);
 }
 
+std::shared_ptr<const audio::Sound> SoundPlayer::tune(const std::filesystem::path &path, bool tracker) {
+    // Played through to its loop at most this long: a module that never comes back round ends there, and is played
+    // again from its start.
+    constexpr double kLongestTune = 300;
+    constexpr size_t kTunesKept = 3;
+    const std::string key = path.string();
+    for (size_t i = 0; i < _tunes.size(); ++i)
+        if (_tunes[i].first == key) {
+            auto found = _tunes[i];
+            _tunes.erase(_tunes.begin() + std::ptrdiff_t(i));
+            _tunes.insert(_tunes.begin(), found);
+            return found.second;
+        }
+    std::vector<uint8_t> bytes;
+    auto sound = std::make_shared<audio::Sound>();
+    if (!readFile(path, bytes))
+        return nullptr;
+    if (tracker) {
+        audio::TrackerModule module;
+        if (audio::loadTrackerModule(bytes, module))
+            return nullptr;
+        // Without a mixer, nothing is heard: that it reads is enough.
+        if (_mixer && audio::renderTrackerModule(module, _mixer->outputRate(), 0, kLongestTune, *sound))
+            return nullptr;
+        if (!_mixer)
+            return sound;
+    } else if (audio::decodeSound(bytes, *sound)) {
+        return nullptr;
+    }
+    _tunes.insert(_tunes.begin(), {key, sound});
+    if (_tunes.size() > kTunesKept)
+        _tunes.pop_back();
+    return sound;
+}
+
 void SoundPlayer::pauseMusic(bool paused) {
     if (_music)
         _music->setPaused(paused);
+    else if (_mixer && _musicHandle != audio::kNoSound)
+        _mixer->setPaused(_musicHandle, paused);
 }
 
 } // namespace reluva::platformer

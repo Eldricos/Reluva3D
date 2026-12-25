@@ -99,6 +99,10 @@ public:
     const EditHistory &history() const { return _history; }
     /** Whether a level is being tried out. */
     bool testing() const { return _test.has_value(); }
+    /** The level being tried out; null when none is. */
+    const World *trial() const { return _test ? &*_test : nullptr; }
+    /** Whether the trial's presses are being recorded for a demo (F9). */
+    bool recording() const { return _recording; }
     /** The screen as last drawn. */
     const Surface &screen() const { return _screen; }
     /** What the status line says now. */
@@ -431,6 +435,7 @@ private:
     // named as the game takes them (plainFileName), the only ones offered.
     std::vector<std::string> allFiles(const char *folder, const char *extension) const;
     std::vector<std::string> gameFiles(const char *folder, const char *extension) const;
+    std::vector<std::string> musicFiles() const; // of every kind the game plays
     bool saveTiles();
     bool saveSprites();
     // The game's art read again after a save, what's not saved kept as it's been made.
@@ -479,7 +484,10 @@ private:
     void drawPixelPanel(int x, int y, int w, int h);
 
     // Trying a level.
+    void startTest();
     void stopTest(const std::string &why);
+    void recordDemo();
+    std::string saveDemo(); // what's said of it
     void testEvent(const Event &ev);
     void testFrame();
 
@@ -644,7 +652,13 @@ private:
     Camera _testCamera;
     Surface _testScreen;
     std::string _testMessage;
-    int _testPage = 0; // the message's page shown
+    int _testPage = 0;          // the message's page shown
+    bool _testFromSpot = false; // tried from the mouse, at (_testX, _testY), the world's units
+    int _testX = 0;
+    int _testY = 0;
+    bool _recording = false;    // the trial's presses kept for a demo
+    std::vector<uint8_t> _demo; // a tick each, DemoPress bits
+    std::string _testNotice;    // said along the trial's foot in place of its keys
     int _testSkill = 1;
     int _backdrop = 0; // the backdrop layer the Level panel shows, by its place in Level::backdrops
     int _gamePage = 0; // which of the Game panel's settings show: the player's, the tiles', each Skill's, the bonuses

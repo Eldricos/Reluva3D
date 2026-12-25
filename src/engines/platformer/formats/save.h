@@ -16,11 +16,15 @@ namespace reluva::platformer {
 
 /** How many saved games a game keeps, each in a slot of its own. */
 constexpr int kSaveSlots = 6;
+/** The largest saved game read: a big level's state can be long. */
+constexpr size_t kMaxSaveBytes = 16u << 20;
 
 /**
  * Where a game being played has got to: what a saved game holds
  * (docs/engines/platformer/formats/sav.md). A game saved during a level
- * goes on from that level's start, as it was when the level began.
+ * goes on from where it was, by the level's state; without one (an older
+ * save, or a level changed since), from the level's start, the rest as it
+ * was when the level began.
  */
 struct Progress {
     std::string name; // the label the player gave it
@@ -40,6 +44,9 @@ struct Progress {
     std::set<std::string> taken; // goal items collected, as "<level>#<x>,<y>", by the goal's tile
     bool assisted = false;       // a life kept by Lives Never Run Out, so no high score
     int64_t saved = 0;           // Unix seconds (UTC); 0 unknown
+    // The level as it was saved, and as at its last checkpoint touched: World::saveState's lines; empty for none.
+    std::vector<std::string> levelState;
+    std::vector<std::string> checkpointState;
 
     /** Equal when every field is. */
     bool operator==(const Progress &) const = default;

@@ -192,7 +192,7 @@ a step of its own to undo.
 | Button | Panel |
 |---|---|
 | Level | The level's file, name, kind, width and height (with buttons to add or take away rows and columns at each side), music, sky colour, backdrop, next level and whether it wins the game, a level's par in seconds, its backdrop layers ([below](#backdrop-layers)), and the difficulty to try it at |
-| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); and the level's end's bonuses (Bonuses) ([game-ini.md](../formats/game-ini.md)) |
+| Game | Game.ini: title, author, first level, lives, extra life, drops for a life, shots, goal count and name, title and map music, whether the main menu has the editor, then a page of settings chosen by its Settings row: the player's numbers (Player); the conveyors', springs' and water's (Tiles), each shown with its unit, speeds in 16ths of a pixel a tick, the rest in ticks; each difficulty's extra lives and shots, enemy speed, shots to stun and dart interval (Easy, Normal, Hard); the level's end's bonuses (Bonuses); and the seconds on the title screen before a demo, Demo After (Title) ([game-ini.md](../formats/game-ini.md)) |
 | Open | The game's levels, to open (Ctrl+O), and New Level, New Map, Save As; Rename, Duplicate and Delete for the level right-clicked, or the one open ([below](#renaming-duplicating-and-deleting-levels)) |
 | Check | What's wrong with the game: each level, the level open as it is, game.ini as it is, the art and sounds, and the files whose names the game can't use ([objects.md](objects.md#checking-a-game)) |
 | Help | The keys (F1) |
@@ -252,8 +252,10 @@ The Art panel has three pages, chosen by its Show row:
   ([sprites-ini.md](../formats/sprites-ini.md)).
 - **Sounds**: each of the engine's sounds, the game's own or the
   engine's; a click plays it.
-- **Music**: the files in `music/`; a click plays one, again stops it.
-  The music stops when the panel closes.
+- **Music**: the files in `music/` of every kind the game plays (MIDI,
+  tracker modules, recordings: [sound.md](sound.md#music)); a click plays
+  one, again stops it. The music stops when the panel closes. The Level
+  and Game panels' music rows offer the same files.
 
 ### Tiles
 
@@ -459,11 +461,21 @@ aren't counted. Esc, or reaching the exit, goes back to editing where it
 was; on a map, an entrance says which level it would go into, and the
 map goes on.
 
+F9 in a level being tried records a demo for the title screen
+([front-end.md](front-end.md#demos)): the level starts again from where
+the trial did, nothing held, and each tick's controls are kept from
+there; the foot of the screen says it's recording. F9 again, Esc, or the
+exit reached saves it as `demos/<level>.txt` ([demo.md](../formats/demo.md)),
+over one of that name, and says so; one of ten minutes is saved then by
+itself. A message read pauses the recording as it pauses the trial. A map
+isn't recorded: a demo is of a level.
+
 ## In Reluva
 
 `Editor` (`src/engines/platformer/editor/editor.cpp`, the screen in
 `src/engines/platformer/editor/editor_draw.cpp`) edits a `Level` in memory
-and writes it with `saveLevel`; trying a level runs the game's own `World`.
+and writes it with `saveLevel`; trying a level runs the game's own `World`,
+and a demo recorded is written with `writeDemo`.
 `reachPaths` (`src/engines/platformer/editor/reach.cpp`) runs a copy of
 the `World` for each path; `TextEdit` (`text_edit.cpp`) is the text
 being typed with its cursor; `level_files.cpp` finds and changes the
@@ -501,4 +513,6 @@ the next step.
   levels; `platformer.unit.pixels` draws, fills, picks, flips and
   undoes on a tile and on frames through the mouse and the keys, saves
   them, reads the PNGs and sprites.ini back, and asks before saving over
-  files it couldn't read.
+  files it couldn't read; `platformer.unit.demo` records a trial with F9,
+  reads the demo saved and plays it back to where the trial got to, and
+  records over it, saved by Esc.

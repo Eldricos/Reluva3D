@@ -6,6 +6,7 @@
 #include "common/fs.h"
 #include "common/log.h"
 #include "common/text.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
@@ -323,7 +324,9 @@ void Game::update() {
     // At most five ticks a frame: after a long wait (the window moved, say), the game goes on from where it was.
     int ticks = 0;
     const bool ticking = _screenNow == Screen::kPlay || _screenNow == Screen::kCard || _screenNow == Screen::kTitle ||
-                         _screenNow == Screen::kTally;
+                         _screenNow == Screen::kTally || _screenNow == Screen::kDemo;
+    if (_screenNow != Screen::kTitle)
+        _titleTicks = 0;
     while (_behind >= kTickTime && ticks < 5) {
         _behind -= kTickTime;
         ++ticks;
@@ -336,6 +339,16 @@ void Game::update() {
             _screenNow = Screen::kPlay;
         else if (_screenNow == Screen::kTally && --_cardTicks <= 0)
             levelDone();
+        else if (_screenNow == Screen::kTitle && _project.demoWait > 0 &&
+                 ++_titleTicks >= _project.demoWait * kTicksPerSecond)
+            startDemo();
+        else if (_screenNow == Screen::kDemo && _demo) {
+            const bool going = _demo->tick();
+            playSounds(_demo->world());
+            _camera.follow(_demo->world(), _screen.w, _screen.h, false);
+            if (!going)
+                endDemo();
+        }
     }
     if (_behind >= 5 * kTickTime)
         _behind = 0;
@@ -344,6 +357,11 @@ void Game::update() {
     case Screen::kTitle:
         if (_input.anyPressed())
             openMainMenu();
+        break;
+    case Screen::kDemo:
+        // Back to the title, not on to the menu: the key was for leaving the demo.
+        if (_input.anyPressed())
+            endDemo();
         break;
     case Screen::kPlay:
         if (_input.menuPressed()) {
@@ -377,12 +395,23 @@ void Game::update() {
                 _screenNow = _world ? Screen::kPlay : Screen::kTitle;
         }
         break;
-    case Screen::kText:
-        if (_input.pressed(MenuKey::kDown))
-            _textTop = std::min(_textTop + 1, std::max(0, int(_lines.size()) - kTextLines));
-        else if (_input.pressed(MenuKey::kUp))
+    case Screen::kText: {
+        const int rows = _pages.empty() ? kTextLines : pageLayout().rows;
+        // A story's pages turn with Accept, or Right and Left; Back leaves them at once.
+        const bool turn =
+            int(_pages.size()) > 1 && (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kRight));
+        if (_input.pressed(MenuKey::kDown)) {
+            _textTop = std::min(_textTop + 1, std::max(0, int(_lines.size()) - rows));
+        } else if (_input.pressed(MenuKey::kUp)) {
             _textTop = std::max(_textTop - 1, 0);
-        else if (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack)) {
+        } else if (turn && _page + 1 < int(_pages.size())) {
+            showPage(_page + 1);
+            _sounds.play(Sfx::kMenuMove);
+        } else if (_input.pressed(MenuKey::kLeft) && _page > 0 && !_pages.empty()) {
+            showPage(_page - 1);
+            _sounds.play(Sfx::kMenuMove);
+        } else if (_input.pressed(MenuKey::kAccept) || _input.pressed(MenuKey::kBack)) {
+            _pages.clear();
             if (_pending == Pending::kAfterText) {
                 _pending = Pending::kNone;
                 gameOver(true);
@@ -393,6 +422,7 @@ void Game::update() {
             }
         }
         break;
+    }
     case Screen::kScores:
         if (_input.anyPressed()) {
             _scorePlace = -1;
@@ -619,7 +649,7 @@ void Game::choose(const Menu &menu, const MenuItem &item) {
         showControls();
         break;
     case kStory:
-        showText("Story", readGameText("story.txt"));
+        showStory("Story", readGameText("story.txt"));
         break;
     case kScores:
         _scorePlace = -1;
@@ -710,7 +740,80 @@ void Game::showText(const std::string &title, const std::string &text) {
     _textTitle = title;
     _lines = wrapWords(text, kTextColumns);
     _textTop = 0;
+    _pages.clear();
     _screenNow = Screen::kText;
+}
+
+void Game::showStory(const std::string &title, const std::string &text) {
+    std::vector<StoryPage> pages = parseStory(text);
+    if (pages.size() <= 1 && (pages.empty() || pages[0].picture.empty())) {
+        showText(title, pages.empty() ? std::string() : pages[0].text);
+        return;
+    }
+    _textTitle = title;
+    _pages = std::move(pages);
+    showPage(0);
+    _screenNow = Screen::kText;
+}
+
+void Game::showPage(int page) {
+    _page = std::clamp(page, 0, int(_pages.size()) - 1);
+    _lines = wrapWords(_pages[size_t(_page)].text, size_t(pageLayout().columns));
+    _textTop = 0;
+}
+
+Game::PageLayout Game::pageLayout() const {
+    const Surface &s = _screen;
+    PageLayout l;
+    l.areaW = s.w;
+    l.areaH = s.h;
+    l.columns = kTextColumns;
+    l.rows = kTextLines;
+    const StoryPage *page = _page < int(_pages.size()) ? &_pages[size_t(_page)] : nullptr;
+    l.picture = page ? _art.backdrop(page->picture) : nullptr;
+    if (!l.picture)
+        return l;
+    constexpr int kMargin = 4;
+    const bool text = !page->text.empty();
+    // A window's height for so many rows of text, with its title and the line saying there's more.
+    const int titleRows = _textTitle.empty() ? 0 : 2;
+    const auto windowH = [&](int rows) { return (rows + titleRows + 1) * font::kLineHeight + 16; };
+    const image::Image &p = *l.picture;
+    switch (page->place) {
+    case PicturePlace::kAbove:
+        l.w = std::min(p.w, s.w - 2 * kMargin);
+        l.h = std::min(p.h, text ? s.h - windowH(3) - 3 * kMargin : s.h - 2 * kMargin);
+        l.x = (s.w - l.w) / 2;
+        l.y = text ? kMargin : (s.h - l.h) / 2;
+        l.areaY = l.y + l.h + kMargin;
+        l.areaH = s.h - l.areaY;
+        l.rows = std::clamp((l.areaH - 16) / font::kLineHeight - titleRows - 1, 1, kTextLines);
+        break;
+    case PicturePlace::kLeft:
+    case PicturePlace::kRight:
+        l.w = std::min(p.w, text ? s.w / 2 : s.w - 2 * kMargin);
+        l.h = std::min(p.h, s.h - 2 * kMargin);
+        l.y = (s.h - l.h) / 2;
+        l.x = !text ? (s.w - l.w) / 2 : page->place == PicturePlace::kLeft ? kMargin : s.w - kMargin - l.w;
+        l.areaW = s.w - l.w - kMargin;
+        l.areaX = page->place == PicturePlace::kLeft ? l.x + l.w : 0;
+        l.columns = std::max(8, (l.areaW - 8 - 20) / font::kAdvance);
+        break;
+    case PicturePlace::kFull:
+        l.w = std::min(p.w, s.w);
+        l.h = std::min(p.h, s.h);
+        l.x = (s.w - l.w) / 2;
+        l.y = (s.h - l.h) / 2;
+        // The text kept to the screen's foot, leaving the picture to be seen.
+        l.rows = 4;
+        l.areaH = windowH(l.rows) + 2 * kMargin;
+        l.areaY = s.h - l.areaH;
+        break;
+    }
+    // The middle of a picture larger than its place.
+    l.fromX = (p.w - l.w) / 2;
+    l.fromY = (p.h - l.h) / 2;
+    return l;
 }
 
 void Game::showControls() {
@@ -829,6 +932,7 @@ bool Game::enter(const std::string &file, bool fromMap) {
         return false;
     }
     _checkpoint.reset();
+    _resumed = false;
     startFade();
     _world.emplace(level, file, _art.tiles(), _project, _progress.skill, carriedFromProgress(), _progress.taken,
                    _progress.done);
@@ -872,15 +976,78 @@ void Game::drawFade() {
     canvas::shade(_screen, 0, 0, _screen.w, _screen.h, {0, 0, 0}, dark * 255 / kHalf);
 }
 
-void Game::playSounds() {
-    for (const Sfx sfx : _world->takeSounds())
+void Game::playSounds(World &world) {
+    for (const Sfx sfx : world.takeSounds())
         _sounds.play(sfx);
+}
+
+bool Game::readLevel(const std::string &file, Level &out) const {
+    const std::filesystem::path path = levelPath(file);
+    return !path.empty() && !loadLevel(path, out, _art.tiles().count());
+}
+
+void Game::startDemo() {
+    _titleTicks = 0;
+    // As the editor's try starts a level, which is where a demo is recorded.
+    Carried carried;
+    carried.lives = std::max(1, _project.lives);
+    carried.ammo = std::max(0, _project.ammo);
+    carried.nextLife = _project.extraLife;
+    Level level;
+    // The game's own demos in turn; else the engine's player in the first level, or the first a map leads to.
+    const std::vector<std::string> files = demoFiles(_dir);
+    const auto folder = fs::findDirectory(_dir, kDemosFolder);
+    for (size_t tries = 0; tries < files.size() && folder; ++tries) {
+        const std::string &file = files[_demoTurn++ % files.size()];
+        std::string text;
+        Demo demo;
+        if (!readText(*folder / file, text, 1u << 22) || parseDemo(text, demo) || !readLevel(demo.level, level) ||
+            level.kind == LevelKind::kMap || demo.ticks.empty()) {
+            log::warning("Platformer: the demo %s can't be played", file.c_str());
+            continue;
+        }
+        World world(level, demo.level, _art.tiles(), _project, demo.skill, carried);
+        if (demo.fromSpot)
+            world.startAt(demo.startX, demo.startY);
+        _demo.emplace(std::move(world), std::move(demo.ticks));
+        break;
+    }
+    if (!_demo) {
+        std::string file = _project.start;
+        if (!readLevel(file, level))
+            return;
+        if (level.kind == LevelKind::kMap) {
+            const auto entrance = std::find_if(level.objects.begin(), level.objects.end(), [](const LevelObject &o) {
+                return o.type == "entrance" && !objectProp(o, "level").empty();
+            });
+            if (entrance == level.objects.end())
+                return;
+            file = objectProp(*entrance, "level");
+            if (!readLevel(file, level) || level.kind == LevelKind::kMap)
+                return;
+        }
+        _demo.emplace(World(level, file, _art.tiles(), _project, kNormal, carried), std::vector<uint8_t>());
+    }
+    startFade();
+    _camera.follow(_demo->world(), _screen.w, _screen.h, true);
+    _sounds.music(_demo->world().level().music);
+    _screenNow = Screen::kDemo;
+    _input.clear();
+}
+
+void Game::endDemo() {
+    startFade();
+    _demo.reset();
+    _titleTicks = 0;
+    _sounds.music(_project.titleMusic);
+    _screenNow = Screen::kTitle;
+    _input.clear();
 }
 
 void Game::tickPlay() {
     World &world = *_world;
     world.tick(_input.takeControls());
-    playSounds();
+    playSounds(world);
     if (world.takeCheckpoint())
         _checkpoint = world;
     _camera.follow(world, _screen.w, _screen.h, false);
@@ -946,7 +1113,7 @@ void Game::levelDone() {
         startFade();
         _world.reset();
         _sounds.music(_project.titleMusic);
-        showText("The End", ending.empty() ? "Well done: you have finished " + _project.title + "!" : ending);
+        showStory("The End", ending.empty() ? "Well done: you have finished " + _project.title + "!" : ending);
         return;
     }
     // The exit's own way on first; else a game with a map goes back to it, one without on to the level's next; with
@@ -1065,7 +1232,7 @@ void Game::gameOver(bool won) {
 std::optional<Progress> Game::readSlot(int slot) const {
     std::string text;
     Progress p;
-    if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, 1u << 20) ||
+    if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, kMaxSaveBytes) ||
         parseProgress(text, p))
         return std::nullopt;
     return p;
@@ -1074,11 +1241,14 @@ std::optional<Progress> Game::readSlot(int slot) const {
 bool Game::loadSlot(int slot) {
     std::string text;
     Progress p;
-    if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, 1u << 20) ||
+    if (_target.savePath.empty() || !readText(saveFile(_target.savePath, slot), text, kMaxSaveBytes) ||
         parseProgress(text, p))
         return false;
     const Progress before = _progress;
     _progress = p;
+    // The world holds it from here on, and saves it afresh.
+    _progress.levelState.clear();
+    _progress.checkpointState.clear();
     _inGame = true;
     _menus.clear();
     const std::string file = p.level.empty() ? p.map : p.level;
@@ -1087,13 +1257,29 @@ bool Game::loadSlot(int slot) {
         _inGame = _world.has_value();
         return false;
     }
+    if (_world->isMap() || p.levelState.empty())
+        return true;
+    // Its checkpoint first, on the level as it began, then the level as it was saved.
+    const World start = *_world;
+    if (!_world->loadState(p.levelState)) {
+        log::warning("Platformer: the level %s isn't as it was saved", file.c_str());
+        showMessage("This level has been changed since the game was saved, so it starts again from its beginning.");
+        return true;
+    }
+    if (!p.checkpointState.empty()) {
+        World checkpoint = start;
+        if (checkpoint.loadState(p.checkpointState))
+            _checkpoint = std::move(checkpoint);
+    }
+    _resumed = true;
+    _camera.follow(*_world, _screen.w, _screen.h, true);
     return true;
 }
 
 bool Game::saveSlot(int slot, const std::string &name) {
     if (_target.savePath.empty() || !_world)
         return false;
-    // On the map, from where the player stands; in a level, from its start.
+    // On the map, from where the player stands; in a level, as it is, with the checkpoint to go back to.
     Progress p = _progress;
     p.name = name;
     p.place = _world->level().name;
@@ -1101,6 +1287,10 @@ bool Game::saveSlot(int slot, const std::string &name) {
     if (_world->isMap()) {
         p.mapX = _world->player().x / kUnit;
         p.mapY = _world->player().y / kUnit;
+    } else if (_world->outcome() == Outcome::kPlaying) {
+        p.levelState = _world->saveState();
+        if (_checkpoint)
+            p.checkpointState = _checkpoint->saveState();
     }
     std::error_code ec;
     std::filesystem::create_directories(saveFile(_target.savePath, slot).parent_path(), ec);
@@ -1128,7 +1318,12 @@ void Game::saveScores() {
 
 void Game::draw() {
     Surface &s = _screen;
-    if (_world && _screenNow != Screen::kTitle) {
+    if (_screenNow == Screen::kDemo && _demo) {
+        drawWorld(s, _demo->world(), _art, _camera, _prefs.keySymbols);
+        if (_prefs.scoreBox)
+            drawScoreBox(s, _demo->world(), _art);
+        drawBossBar(s, _demo->world(), _camera);
+    } else if (_world && _screenNow != Screen::kTitle) {
         drawWorld(s, *_world, _art, _camera, _prefs.keySymbols);
         if (_prefs.scoreBox)
             drawScoreBox(s, *_world, _art);
@@ -1143,6 +1338,11 @@ void Game::draw() {
         if (_millis / 500 % 2)
             centred(s, 176, "Press a Key", kWhite);
         break;
+    case Screen::kDemo:
+        centred(s, s.h - 24, "Demo", kYellow);
+        if (_millis / 500 % 2)
+            centred(s, s.h - 12, "Press a Key", kWhite);
+        break;
     case Screen::kMenu:
         if (!_menus.empty())
             drawMenu(_menus.back());
@@ -1154,21 +1354,14 @@ void Game::draw() {
         drawWindow("", messagePage(_lines, _messagePage), 0);
         break;
     case Screen::kCard:
-        drawWindow("", {"Entering", _world ? _world->level().name : ""}, 0);
+        drawWindow("", {_resumed ? "Back in" : "Entering", _world ? _world->level().name : ""}, 0);
         break;
     case Screen::kTally:
         drawWindow(_world ? _world->level().name : "", _lines, 30);
         break;
-    case Screen::kText: {
-        std::vector<std::string> page;
-        for (int i = _textTop; i < std::min(int(_lines.size()), _textTop + kTextLines); ++i)
-            page.push_back(_lines[size_t(i)]);
-        if (int(_lines.size()) > kTextLines)
-            page.push_back(text::format("(%d of %d: up and down to read on)",
-                                        std::min(_textTop + kTextLines, int(_lines.size())), int(_lines.size())));
-        drawWindow(_textTitle, page, kTextColumns);
+    case Screen::kText:
+        drawText();
         break;
-    }
     case Screen::kScores:
         drawScores();
         break;
@@ -1211,17 +1404,46 @@ void Game::drawTitle() {
     drawSprite(s, _art, "walker0", s.w / 2 + 100, 160, true, 2);
 }
 
+void Game::drawText() {
+    Surface &s = _screen;
+    const PageLayout l =
+        _pages.empty() ? PageLayout{nullptr, 0, 0, 0, 0, 0, 0, 0, 0, s.w, s.h, kTextColumns, kTextLines} : pageLayout();
+    if (l.picture)
+        canvas::picture(s, *l.picture, l.fromX, l.fromY, l.w, l.h, l.x, l.y);
+    const int pages = int(_pages.size());
+    if (_lines.empty() && pages > 0)
+        return;
+    std::vector<std::string> shown;
+    for (int i = _textTop; i < std::min(int(_lines.size()), _textTop + l.rows); ++i)
+        shown.push_back(_lines[size_t(i)]);
+    const bool more = int(_lines.size()) > l.rows;
+    // What else there is to read, as short as the window needs it.
+    if (pages > 1 && l.columns >= 38)
+        shown.push_back(text::format("(page %d of %d%s)", _page + 1, pages, more ? ", up and down to read on" : ""));
+    else if (pages > 1)
+        shown.push_back(text::format("(%d of %d)", _page + 1, pages));
+    else if (more)
+        shown.push_back(text::format("(%d of %d: up and down to read on)",
+                                     std::min(_textTop + l.rows, int(_lines.size())), int(_lines.size())));
+    drawWindowIn(_textTitle, shown, l.columns, l.areaX, l.areaY, l.areaW, l.areaH);
+}
+
 void Game::drawWindow(const std::string &title, const std::vector<std::string> &lines, int width) {
+    drawWindowIn(title, lines, width, 0, 0, _screen.w, _screen.h);
+}
+
+void Game::drawWindowIn(const std::string &title, const std::vector<std::string> &lines, int width, int ax, int ay,
+                        int aw, int ah) {
     Surface &s = _screen;
     int columns = width;
     for (const std::string &line : lines)
         columns = std::max(columns, int(line.size()));
     columns = std::max(columns, int(title.size()));
-    const int w = std::min(s.w - 8, columns * font::kAdvance + 20);
+    const int w = std::min(aw - 8, columns * font::kAdvance + 20);
     const int rows = int(lines.size()) + (title.empty() ? 0 : 2);
     const int h = rows * font::kLineHeight + 16;
-    const int x = (s.w - w) / 2;
-    const int y = (s.h - h) / 2;
+    const int x = ax + (aw - w) / 2;
+    const int y = ay + (ah - h) / 2;
     canvas::panel(s, x, y, w, h);
     int ty = y + 9;
     if (!title.empty()) {

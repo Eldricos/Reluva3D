@@ -10,6 +10,7 @@
 
 #include <array>
 #include <cstdint>
+#include <memory>
 #include <random>
 #include <set>
 #include <string>
@@ -273,6 +274,21 @@ public:
     /** Moves the world on one tick. */
     void tick(const Controls &in);
 
+    /**
+     * What has changed since the level began, as lines of text for a saved
+     * game's [level state] (docs/engines/platformer/formats/sav.md): the
+     * tiles, the things in it and the player, what's carried, the clock and
+     * the random numbers' place. Taken back by loadState, it plays on the same.
+     */
+    std::vector<std::string> saveState() const;
+    /**
+     * Puts back what saveState wrote, on a world just made from the same
+     * level, skill and project.
+     * @return false when the lines are for another level (or the level has
+     *     been changed since), or can't be read; the world is then as it was.
+     */
+    bool loadState(const std::vector<std::string> &lines);
+
     /** The level as it is now: its tiles opened, bridged and cleared. */
     const Level &level() const { return _level; }
     /** Its file's name. */
@@ -424,6 +440,13 @@ private:
     void add(const Actor &a) { _spawned.push_back(a); }
     void sound(Sfx sfx) { _sounds.push_back(sfx); }
     uint32_t below(uint32_t n);
+    uint64_t fingerprint() const;
+
+    // The level's tiles and things as it began, shared by its copies: what saveState tells the changes from.
+    struct Start {
+        std::array<std::vector<uint16_t>, kPlanes> planes;
+        std::vector<Actor> actors;
+    };
 
     Level _level;
     std::string _file;
@@ -454,6 +477,7 @@ private:
     int _secretsFound = 0;
     int _respawnX = 0;
     int _respawnY = 0;
+    std::shared_ptr<const Start> _start;
 };
 
 } // namespace reluva::platformer

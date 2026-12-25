@@ -8,8 +8,10 @@
 #include "common/stream.h"
 #include "common/text.h"
 #include "engines/platformer/editor/level_files.h"
+#include "engines/platformer/formats/demo.h"
 #include "engines/platformer/formats/save.h"
 #include "engines/platformer/formats/text_file.h"
+#include "engines/platformer/frontend/demo.h"
 #include "engines/platformer/frontend/game.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
@@ -1836,6 +1838,15 @@ std::vector<std::string> Editor::allFiles(const char *folder, const char *extens
     return files;
 }
 
+std::vector<std::string> Editor::musicFiles() const {
+    std::vector<std::string> files;
+    for (const char *extension : kMusicExtensions)
+        for (const std::string &file : gameFiles(kMusicFolder, extension))
+            files.push_back(file);
+    std::stable_sort(files.begin(), files.end());
+    return files;
+}
+
 std::vector<std::string> Editor::gameFiles(const char *folder, const char *extension) const {
     std::vector<std::string> files = allFiles(folder, extension);
     std::erase_if(files, [](const std::string &file) { return !plainFileName(file); });
@@ -2587,15 +2598,26 @@ int Editor::paletteCell(int sx, int sy) const {
 void Editor::playtest(bool fromMouse) {
     if (_field.active)
         endField();
+    int tx = 0;
+    int ty = 0;
+    _testFromSpot = fromMouse && toTile(_mouseX, _mouseY, tx, ty) && _level.inside(tx, ty);
+    _testX = tx * kTileUnits + kTileUnits / 2;
+    _testY = (ty + 1) * kTileUnits;
+    _recording = false;
+    _testNotice.clear();
+    startTest();
+    _sounds.music(!_level.music.empty() ? _level.music : _level.kind == LevelKind::kMap ? _project.mapMusic : "");
+}
+
+void Editor::startTest() {
+    // As the title screen's demo starts its level, so that one recorded here plays the same there.
     Carried carried;
     carried.lives = std::max(1, _project.lives);
     carried.ammo = std::max(0, _project.ammo);
     carried.nextLife = _project.extraLife;
     _test.emplace(_level, _file, _art.tiles(), _project, _testSkill, carried);
-    int tx = 0;
-    int ty = 0;
-    if (fromMouse && toTile(_mouseX, _mouseY, tx, ty) && _level.inside(tx, ty))
-        _test->startAt(tx * kTileUnits + kTileUnits / 2, (ty + 1) * kTileUnits);
+    if (_testFromSpot)
+        _test->startAt(_testX, _testY);
     _testCamera.follow(*_test, _testScreen.w, _testScreen.h, true);
     _input.setPlaying(true);
     _input.clear();
@@ -2603,10 +2625,50 @@ void Editor::playtest(bool fromMouse) {
     _testBehind = 0;
     _testMessage.clear();
     _testPage = 0;
-    _sounds.music(!_level.music.empty() ? _level.music : _level.kind == LevelKind::kMap ? _project.mapMusic : "");
+}
+
+void Editor::recordDemo() {
+    if (_recording) {
+        _recording = false;
+        _testNotice = saveDemo();
+        return;
+    }
+    if (_level.kind == LevelKind::kMap) {
+        _testNotice = "A demo is of a level, not a map";
+        return;
+    }
+    // From the trial's start again, with nothing held: a demo plays from a level just begun.
+    startTest();
+    _recording = true;
+    _demo.clear();
+    _testNotice.clear();
+}
+
+std::string Editor::saveDemo() {
+    if (_demo.empty())
+        return "No demo saved: nothing was played";
+    Demo demo;
+    demo.level = _file;
+    demo.skill = _testSkill;
+    demo.fromSpot = _testFromSpot;
+    demo.startX = _testX;
+    demo.startY = _testY;
+    demo.ticks = std::move(_demo);
+    _demo.clear();
+    const auto folder = fs::findDirectory(_dir, kDemosFolder);
+    const std::filesystem::path dir = folder ? *folder : _dir / kDemosFolder;
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    const std::string name = std::filesystem::path(_file).stem().string() + ".txt";
+    if (const Error e = writeText(dir / name, writeDemo(demo)))
+        return "The demo couldn't be saved: " + e.message;
+    return std::string("Demo saved as ") + kDemosFolder + "/" + name;
 }
 
 void Editor::stopTest(const std::string &why) {
+    // A demo being recorded is kept, as F9 would keep it.
+    const std::string demo = _recording ? "; " + saveDemo() : std::string();
+    _recording = false;
     _test.reset();
     _input.setPlaying(false);
     _sounds.music("");
@@ -2614,12 +2676,17 @@ void Editor::stopTest(const std::string &why) {
     _leftDown = _rightDown = _middleDown = false;
     _inStroke = false;
     newStroke();
-    message(why);
+    message(why + demo);
 }
 
 void Editor::testEvent(const Event &ev) {
     if (ev.type == EventType::kKeyDown && ev.key == key::kEscape && !ev.repeat) {
         stopTest("Back from trying the level");
+        return;
+    }
+    if (ev.type == EventType::kKeyDown && ev.key == key::kF1 + 8 && !ev.repeat) { // F9
+        recordDemo();
+        _input.clear();
         return;
     }
     if (!_testMessage.empty()) {
@@ -2651,7 +2718,14 @@ void Editor::testFrame() {
         if (!_testMessage.empty())
             continue;
         World &world = *_test;
-        world.tick(_input.takeControls());
+        const Controls in = _input.takeControls();
+        world.tick(in);
+        if (_recording)
+            _demo.push_back(demoPresses(in));
+        if (_recording && int(_demo.size()) >= kMaxDemoTicks) {
+            _recording = false;
+            _testNotice = saveDemo();
+        }
         for (const Sfx sfx : world.takeSounds())
             _sounds.play(sfx);
         world.takeCheckpoint();

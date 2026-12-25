@@ -1,6 +1,6 @@
 # Platformer: saved games, high scores and preferences (`.sav`)
 
-> **Status:** decoded · **Code:** `src/engines/platformer/formats/save.cpp`, `src/engines/platformer/frontend/game.cpp` · **Checked on:** the unit tests' and the engine test's saves · **Confidence:** Reluva's own
+> **Status:** decoded · **Code:** `src/engines/platformer/formats/save.cpp`, `src/engines/platformer/game/world_state.cpp`, `src/engines/platformer/frontend/game.cpp` · **Checked on:** the unit tests' and the engine test's saves · **Confidence:** Reluva's own
 
 ## Overview
 
@@ -28,7 +28,7 @@ One `[saved game]` section:
 | `score`, `next_life` | The score, and the score of the next extra life |
 | `lives`, `ammo`, `drops`, `goals` | What the player has |
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
-| `level` | The level the player is in: going on starts it again |
+| `level` | The level the player is in: going on goes on from its state ([below](#level-state)), or else starts it again |
 | `done` | The levels finished, and the marks of the exits they were left by ([objects.md](../systems/objects.md#the-world-map)), between commas |
 | `taken` | Goal items collected, each `<level>#<x>,<y>`, the goal's tile, between spaces |
 | `place` | The name of the level or map it was saved in, as the menus and the launcher show it |
@@ -42,6 +42,40 @@ isn't one. The name and the place are kept to their first 40 characters,
 as they're written and as they're read, cut between characters, not in
 one. A save without `place` is shown with its level's file name, or its
 map's; one without `assisted` wasn't helped.
+
+### Level state
+
+A game saved in a level has two sections more after `[saved game]`:
+`[level state]`, the level as it was saved, and `[checkpoint state]`,
+the level as it was at the last checkpoint touched (none if there
+wasn't one). Each holds what has changed since the level began, a line
+for each kind of thing, its first word saying which, then `key=value`
+words (a value with spaces in double quotes, as in [lvl.md](lvl.md#objects)):
+
+| Line | What |
+|---|---|
+| `world fingerprint=<16 hex digits> ticks= respawn_x= respawn_y= items_taken= secrets_found= bonus_given= exit=` | The level it is, by a fingerprint of its tiles and things as it began and the difficulty; the ticks played (the tally's clock); where a lost life puts the player back (world units, 16 to a pixel); the items collected and secrets found, for the tally; whether the bonus has been given; the exit gone in at, -1 none |
+| `carried score= next_life= lives= ammo= drops= goals=` | What the player has |
+| `keys <red> <blue> <green> <yellow>` | Key gems held |
+| `taken <x>,<y> ...` | This level's goal items collected, by their tiles |
+| `random <numbers>` | Where the level's random numbers have got to: the generator's state as C++'s `std::mt19937` writes it |
+| `player <field>=...` | Every field of the player: place, speed, state, timers |
+| `controls left= right= up= down= jump= pogo= shoot=` | The controls of the last tick, from which what's newly pressed is told |
+| `tile <plane> <x> <y> <tile>` | A tile changed (plane 0 behind, 1 in front): opened, bridged, broken or found |
+| `actors <count>` | How many things there are, those of the level's objects first |
+| `actor <n> <field>=...` | A thing whose fields aren't as they were as the level began, with those fields only; one made in play (a shot, a dart, a flash, points rising, a broken tile's pieces) with its `type` and those that aren't a new thing's |
+
+Going on, the level is made afresh from its file, at the saved
+difficulty, and the state put on it. It is used only whole: if the
+fingerprint isn't the level's (the level has changed since, or it's
+another), or a line can't be read, or would make something the level
+can't have (a thing of the level's another type or from another object,
+its area changed, a thing made in play of a kind that isn't, a tile out
+of the level or the tileset, the player on a thing there isn't), the
+level starts again from its beginning instead, and the player is told
+why. A line of a kind it doesn't know is passed over, for a later
+version's. The state is the same text for the same level played the same
+way, and played on from, the same as if it had never been saved.
 
 ### scores.txt
 
@@ -74,9 +108,14 @@ and 100% where there's no `sound_volume` or `music_volume`.
 Saved on the map, a game goes on from where the player stood, while that
 spot is still inside the map and out of its walls (tiles solid all
 round); if the map has changed so that it isn't, from the map's start.
-Saved in a level, it goes on from that level's start with what the player
-had when they came in
-([front-end.md](../systems/front-end.md#saved-games)). The launcher's
+Saved in a level, it goes on from where it was, the level as it was
+then, a "Back in" card first; a life lost goes back to its last
+checkpoint as it would have. An older save, without the level's state,
+or one whose level has changed since, goes on from that level's start
+with what the player had when they came in
+([front-end.md](../systems/front-end.md#saved-games)). The other keys,
+the score and lives among them, stay as the level began: the level's
+state holds what's carried as it is now. The launcher's
 Continue Game lists a saved game only while its map or level is still in
 the game, as its name (or "Saved Game") and, after a colon, its place,
 difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200".
@@ -84,7 +123,9 @@ difficulty and score: "Before the cave: Cave Mouth, Hard, score 1200".
 ## In Reluva
 
 `parseProgress`, `writeProgress`, `parseHighScores` and `writeHighScores`
-(`src/engines/platformer/formats/save.cpp`); `loadPreferences` and
+(`src/engines/platformer/formats/save.cpp`); `World::saveState` and
+`World::loadState` (`src/engines/platformer/game/world_state.cpp`), the
+fields of each line written and read by one list; `loadPreferences` and
 `savePreferences` (`src/engines/platformer/frontend/game.cpp`). Files are
 written to a new file and then put in place. `savedGames`
 (`src/engines/platformer/platformer.cpp`) lists them for the launcher.
@@ -96,6 +137,12 @@ written to a new file and then put in place. `savedGames`
   a saved game, with and without `place` and `assisted`, and the scores,
   and writes settings.ini and reads it back, reads one with the old
   `sound` and `music`, one with a volume between the levels and one with
-  values it can't have; `platformer.unit.detection` lists saves as the
-  launcher does; the engine test saves from the menu and goes on with it,
-  and sees settings.ini written from Options.
+  values it can't have; `platformer.unit.state` plays each of the sample's
+  levels a while, saves its state, loads it on a new world and plays both
+  on with the same presses to the same state, and refuses states of
+  other levels, other difficulties, changed levels and damaged lines;
+  `platformer.unit.detection` lists saves as the launcher does; the engine
+  test saves in a level from the menu and goes on with it there, and sees
+  settings.ini written from Options; its `save in a level` case goes on
+  after the checkpoint, loses a life back to it, and goes on with an older
+  save and a changed level from the start.

@@ -147,6 +147,8 @@ Error parseProject(std::string_view text, Project &out) {
                     good = parseNumber(value, p.secretBonus, 0, 1000000);
                 else if (key == "items_bonus")
                     good = parseNumber(value, p.itemsBonus, 0, 1000000);
+                else if (key == "demo_wait")
+                    good = parseNumber(value, p.demoWait, 0, 3600);
                 else if (key != "engine")
                     p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
@@ -189,6 +191,8 @@ std::string writeProject(const Project &p) {
         out += "map_music=" + p.mapMusic + "\n";
     out += std::string("editor=") + (p.editor ? "1" : "0") + "\n";
     out += text::format("time_bonus=%d\nsecret_bonus=%d\nitems_bonus=%d\n", p.timeBonus, p.secretBonus, p.itemsBonus);
+    if (p.demoWait != Project().demoWait)
+        out += text::format("demo_wait=%d\n", p.demoWait);
     out += p.unused.keysOf("game");
     const Tuning defaults;
     std::string player;
@@ -223,8 +227,11 @@ Error loadProject(const std::filesystem::path &dir, Project &out) {
 std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir) {
     const struct {
         const char *folder;
-        const char *extension;
-    } kinds[] = {{kLevelsFolder, ".lvl"}, {kMusicFolder, ".mid"}, {"", ".png"}};
+        bool (*read)(const std::filesystem::path &);
+    } kinds[] = {
+        {kLevelsFolder, [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".lvl"; }},
+        {kMusicFolder, [](const std::filesystem::path &f) { return hasExtensionOf(f, kMusicExtensions); }},
+        {"", [](const std::filesystem::path &f) { return text::toLower(f.extension().string()) == ".png"; }}};
     std::vector<std::string> bad;
     for (const auto &kind : kinds) {
         const auto dir = kind.folder[0] ? fs::findDirectory(gameDir, kind.folder) : std::optional(gameDir);
@@ -234,8 +241,7 @@ std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir) {
         std::error_code ec;
         for (const auto &entry : std::filesystem::directory_iterator(*dir, ec)) {
             const std::string name = entry.path().filename().string();
-            if (entry.is_regular_file(ec) && text::toLower(entry.path().extension().string()) == kind.extension &&
-                !plainFileName(name))
+            if (entry.is_regular_file(ec) && kind.read(entry.path()) && !plainFileName(name))
                 files.push_back((kind.folder[0] ? std::string(kind.folder) + "/" : std::string()) + name);
         }
         std::stable_sort(files.begin(), files.end());

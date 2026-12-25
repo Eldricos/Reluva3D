@@ -1534,6 +1534,8 @@ void testNewSettings(const std::filesystem::path &tmp) {
     for (int i = 0; i < 3; ++i)
         click(settingsY); // Bonuses
     setRow(firstY, "20");
+    click(settingsY); // Title
+    setRow(firstY, "45");
     click(settingsY);
     click(settingsY); // Tiles
     setRow(firstY, "30");
@@ -1541,7 +1543,7 @@ void testNewSettings(const std::filesystem::path &tmp) {
     Project project;
     CHECK(!loadProject(e.target.path, project));
     CHECK(project.skills[kEasy].extraLives == 4 && project.skills[kNormal] == SkillTuning{});
-    CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30);
+    CHECK(project.timeBonus == 20 && project.tuning.conveyor == 30 && project.demoWait == 45);
     Level saved;
     CHECK(!loadLevel(e.target.path / kLevelsFolder / "level1.lvl", saved));
     CHECK(saved.par == 75);

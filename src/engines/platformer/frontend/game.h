@@ -10,7 +10,9 @@
 #include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/project.h"
 #include "engines/platformer/formats/save.h"
+#include "engines/platformer/formats/story.h"
 #include "engines/platformer/frontend/controls.h"
+#include "engines/platformer/frontend/demo.h"
 #include "engines/platformer/game/world.h"
 #include "engines/platformer/render/view.h"
 
@@ -117,6 +119,8 @@ public:
     const std::vector<std::string> &lines() const { return _lines; }
     /** The level or map playing, if any. */
     const World *world() const { return _world ? &*_world : nullptr; }
+    /** The demo playing on the title screen, if one is. */
+    const World *demo() const { return _demo ? &_demo->world() : nullptr; }
     /** Where the game has got to. */
     const Progress &progress() const { return _progress; }
     /** The sounds and music. */
@@ -131,7 +135,7 @@ public:
     std::vector<std::string> menuText() const;
 
 private:
-    enum class Screen { kTitle, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };
+    enum class Screen { kTitle, kDemo, kMenu, kPlay, kStatus, kMessage, kCard, kTally, kText, kScores, kNameEntry };
     enum class Pending { kNone, kAfterText };
     struct MenuItem {
         std::string label;
@@ -154,6 +158,9 @@ private:
     void drawMenu(const Menu &menu);
     void drawStatus();
     void drawWindow(const std::string &title, const std::vector<std::string> &lines, int width);
+    void drawWindowIn(const std::string &title, const std::vector<std::string> &lines, int width, int x, int y, int w,
+                      int h);
+    void drawText();
     void drawScores();
     void drawEntrance();
     const std::string &levelName(const std::string &file);
@@ -168,6 +175,27 @@ private:
     void applyPreferences();
     void showMessage(const std::string &text);
     void showText(const std::string &title, const std::string &text);
+    void showStory(const std::string &title, const std::string &text);
+    void showPage(int page);
+    // Where a story page's picture and its text go on the screen.
+    struct PageLayout {
+        const image::Image *picture = nullptr;
+        // The part of the picture shown, where on the screen, and its top left in the picture.
+        int x = 0;
+        int y = 0;
+        int w = 0;
+        int h = 0;
+        int fromX = 0;
+        int fromY = 0;
+        // What the text's window is put in the middle of.
+        int areaX = 0;
+        int areaY = 0;
+        int areaW = 0;
+        int areaH = 0;
+        int columns = 0;
+        int rows = 0; // of text shown at a time
+    };
+    PageLayout pageLayout() const;
     void showControls();
     void typeName(const std::string &prompt, const std::string &start, int purpose);
     void nameForSave(int slot);
@@ -185,7 +213,10 @@ private:
     void cantRead(const std::string &message);
     Carried carriedFromProgress() const;
     void takeCarried(const Carried &carried);
-    void playSounds();
+    void playSounds(World &world);
+    void startDemo();
+    void endDemo();
+    bool readLevel(const std::string &file, Level &out) const;
     void startFade();
     void drawFade();
 
@@ -215,6 +246,8 @@ private:
     int _messagePage = 0;            // the message's page shown
     std::string _textTitle;
     int _textTop = 0;
+    std::vector<StoryPage> _pages; // a story's or an ending's with pictures or pages; empty for plain text
+    int _page = 0;
     Pending _pending = Pending::kNone;
     std::string _name; // being typed
     std::string _namePrompt;
@@ -232,8 +265,12 @@ private:
 
     std::optional<World> _world;
     std::optional<World> _checkpoint;
-    Progress _progress;   // carried from level to level, as at this level's start
-    bool _inGame = false; // a game started, to go back to from the menu
+    std::optional<DemoPlay> _demo;
+    int _titleTicks = 0;   // on the title screen without a key, towards a demo
+    size_t _demoTurn = 0;  // the game's own demo to play next, by its place in demoFiles()
+    Progress _progress;    // carried from level to level, as at this level's start
+    bool _resumed = false; // the level gone on with from a saved game's state, not from its start
+    bool _inGame = false;  // a game started, to go back to from the menu
     Camera _camera;
     int _cardTicks = 0;
     int _cardLength = 0;  // the tally's whole time, for when keys start to end it

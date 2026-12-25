@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::platformer {
@@ -50,17 +51,24 @@ enum class Sfx {
     kCount
 };
 
-/** A sound's name: its file's in a game's sounds/ folder, without ".wav". */
+/** A sound's name: its file's in a game's sounds/ folder, without its extension. */
 const char *sfxName(Sfx sfx);
 
-/** Whether a game has its own sound for `sfx`, sounds/<name>.wav, in any case, readable or not. */
+/**
+ * A game's own file for `sfx`: sounds/<name> with the first of
+ * kSoundExtensions there is, in any case, readable or not; empty for none.
+ */
+std::filesystem::path ownSoundFile(const std::filesystem::path &gameDir, Sfx sfx);
+
+/** Whether a game has its own sound for `sfx` (ownSoundFile). */
 bool hasOwnSound(const std::filesystem::path &gameDir, Sfx sfx);
 
 /**
  * What in a game's sounds/ and music/ folders the engine passes over, a
- * sentence each, for Check: a sound file not named as a sound
- * (with the name it's nearest, if one is near), one that isn't a WAV or
- * that can't be played, music that isn't MIDI or can't be read as it.
+ * sentence each, for Check: a sound file not named as a sound (with the
+ * name it's nearest, if one is near), of a kind the engine doesn't read,
+ * passed over for another of the same name, or that can't be played; music
+ * of a kind it doesn't play, or that can't be read as its kind.
  */
 std::vector<std::string> soundFileProblems(const std::filesystem::path &gameDir);
 
@@ -72,8 +80,10 @@ audio::Sound makeBuiltinSound(Sfx sfx, int rate);
 
 /**
  * The game's sound and music, through the mixer: each sound the game's own
- * (sounds/<name>.wav) or else the engine's, and MIDI music (.mid files in music/)
- * on the player's instruments or the FM synthesizer. Without a mixer, as in
+ * (ownSoundFile) or else the engine's; and music from music/, told by its
+ * extension: MIDI on the player's instruments or the FM synthesizer, a
+ * tracker module played through once to a loop, or a recorded tune looped
+ * whole (docs/engines/platformer/systems/sound.md). Without a mixer, as in
  * the tests, it's silent but for counting what it was asked to play.
  */
 class SoundPlayer {
@@ -117,6 +127,7 @@ public:
 
 private:
     void startMusic();
+    std::shared_ptr<const audio::Sound> tune(const std::filesystem::path &path, bool tracker);
 
     audio::Mixer *_mixer;
     std::filesystem::path _dir;
@@ -125,6 +136,9 @@ private:
     std::array<int, size_t(Sfx::kCount)> _played{};
     std::array<audio::SoundHandle, size_t(Sfx::kCount)> _handles{};
     std::shared_ptr<audio::MidiPlayer> _music;
+    // The tunes last played, by file: a tracker module takes a while to play through, and the title's and map's
+    // come round again and again.
+    std::vector<std::pair<std::string, std::shared_ptr<const audio::Sound>>> _tunes;
     audio::SoundHandle _musicHandle = audio::kNoSound;
     std::string _wanted;    // what the game asked for, played while the music is on
     std::string _musicFile; // what's playing

@@ -55,6 +55,7 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
             _platforms.push_back(int(i));
     startPosition(_respawnX, _respawnY);
     placePlayer(_respawnX, _respawnY);
+    _start = std::make_shared<const Start>(Start{_level.planes, _actors});
 }
 
 uint32_t World::below(uint32_t n) {

@@ -25,10 +25,13 @@ the title in it. The engine runs any number of them.
 
 ## Where it stands
 
-- **Playing:** the title screen, the main menu (new game at three
-  difficulties, six saved games with where and when each was saved,
+- **Playing:** the title screen, with a demo after a while on it, the
+  game's own recorded or the engine's player's; the main menu (new game at three
+  difficulties, six saved games with where and when each was saved, a
+  level saved part way gone on with from there,
   options for sound and music levels, the game's speed and a help that
   keeps the last life, the controls as bound, the story, high scores),
+  a story and an ending in pages with pictures,
   the world map with level entrances that show their level's name, gates
   that need several levels, a count of them or goal items, and
   teleporters; exits that lead somewhere of their own and open a way of
@@ -59,11 +62,13 @@ the title in it. The engine runs any number of them.
   groups that pick a ground's top, edges and ends by their neighbours as
   they're painted, the engine's own grounds, poles, lava and water among
   them; and a tile's or a sprite frame's pixels drawn, with its own undo,
-  saved as the game's tiles.png or sprites.png
-  ([editor.md](systems/editor.md)).
-- **Sound:** sound effects of the engine's own or the game's WAV files,
-  and MIDI music through Reluva's FM synthesiser, or a SoundFont or DLS
-  file chosen as the engine's Music Instruments ([sound.md](systems/sound.md)).
+  saved as the game's tiles.png or sprites.png; and a trial recorded as
+  a demo for the title screen ([editor.md](systems/editor.md)).
+- **Sound:** sound effects of the engine's own or the game's (WAV, Ogg
+  Vorbis, FLAC, MP3 or VOC), and music: MIDI through Reluva's FM
+  synthesiser, or a SoundFont or DLS file chosen as the engine's Music
+  Instruments; tracker modules (MOD, S3M, XM, IT); and recorded tunes
+  ([sound.md](systems/sound.md)).
 - **Not yet:** see [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-yet-as-the-original).
   No game has been played through by a person.
 
@@ -107,7 +112,7 @@ step by step, from an empty folder to one to share.
 | Page | What's in it |
 |---|---|
 | This page | The games, where the engine stands, how to use it |
-| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md) |
+| [formats/](formats/) | The game's files: [game-ini.md](formats/game-ini.md), [lvl.md](formats/lvl.md), [tiles-ini.md](formats/tiles-ini.md), [sprites-ini.md](formats/sprites-ini.md), [sav.md](formats/sav.md), [demo.md](formats/demo.md) |
 | [systems/](systems/) | How it plays: [physics.md](systems/physics.md), [objects.md](systems/objects.md), [front-end.md](systems/front-end.md), [editor.md](systems/editor.md), [art.md](systems/art.md), [sound.md](systems/sound.md), [sample-game.md](systems/sample-game.md), and making a first game, step by step: [making-a-game.md](systems/making-a-game.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | What it doesn't do yet, and what it adds |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked by a person playing |
@@ -119,9 +124,9 @@ step by step, from an empty folder to one to share.
 | Path | What |
 |---|---|
 | `platformer.cpp` | The `MetaEngine` (finding a game by its game.ini, saved games, options, Music Instruments, Screen Shape) and the `Engine`, going between the game and the editor |
-| `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `text_file` (what they share) |
-| `game/` | The game's rules: `world` (a level or map being played), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
-| `frontend/` | `game` (the screens and menus, saves, high scores, Options) and `controls` (the launcher's bindings, and their names for the Controls page) |
+| `formats/` | The files: `level`, `project` (game.ini), `tileset` (tiles.ini, sprites.ini), `save` (saved games, high scores), `story` (story.txt and ending.txt in pages), `demo` (demos), `text_file` (what they share) |
+| `game/` | The game's rules: `world` (a level or map being played), `world_state` (it as text, for a game saved in a level), `player`, `actors` (everything else in it), `objects` (the object types and their settings) |
+| `frontend/` | `game` (the screens and menus, saves, high scores, Options), `demo` (a demo played on the title screen, and the engine's own player) and `controls` (the launcher's bindings, and their names for the Controls page) |
 | `editor/` | The level editor: `editor` (editing, files, trying a level), `editor_draw` (its screen), `edit_history` (undo and redo), `reach` (where a jump goes, by the game's physics), `text_edit` (text typed, with a cursor), `level_files` (a level's names in the game, renamed), `autotile` (painting with tile groups), `pixel_edit` (pictures drawn pixel by pixel, and frames put in a sheet) and `editor_pixels` (the Pixels panel) |
 | `render/` | `canvas` (drawing into the screen), `art` (the engine's own tiles and sprites, drawn in code), `view` (the camera, the world and its backdrop layers, and the score box) |
 | `audio/` | `sound`: the engine's own sound effects, and playing a game's sounds and music |

@@ -18,17 +18,21 @@ reluva_add_engine(platformer
         editor/pixel_edit.cpp
         editor/reach.cpp
         editor/text_edit.cpp
+        formats/demo.cpp
         formats/level.cpp
         formats/project.cpp
         formats/save.cpp
+        formats/story.cpp
         formats/text_file.cpp
         formats/tileset.cpp
         frontend/controls.cpp
+        frontend/demo.cpp
         frontend/game.cpp
         game/actors.cpp
         game/objects.cpp
         game/player.cpp
         game/world.cpp
+        game/world_state.cpp
         render/art.cpp
         render/canvas.cpp
         render/view.cpp
@@ -47,6 +51,7 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/platformer)
 reluva_add_engine_tests(platformer
     SOURCES
         ${tests}/unit/autotile.cpp
+        ${tests}/unit/demo.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/editor.cpp
         ${tests}/unit/editortools.cpp
@@ -55,8 +60,9 @@ reluva_add_engine_tests(platformer
         ${tests}/unit/gameplay.cpp
         ${tests}/unit/physics.cpp
         ${tests}/unit/pixels.cpp
+        ${tests}/unit/state.cpp
         ${tests}/unit/view.cpp
         ${tests}/unit/worldmap.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.autotile unit.detection unit.editor unit.editortools unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.view unit.worldmap engine)
+        unit.autotile unit.demo unit.detection unit.editor unit.editortools unit.formats unit.levelfiles unit.gameplay unit.physics unit.pixels unit.state unit.view unit.worldmap engine)

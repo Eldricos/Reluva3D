@@ -14,10 +14,11 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
   packed binary files ([lvl.md](formats/lvl.md)). The editor writes back
   the keys and sections it doesn't know, but not comments
   ([lvl.md](formats/lvl.md#other-sections)).
-- **Saving in a level goes back to its start.** A saved game keeps where
-  the player was on the map, but in a level only which level; loaded, the
-  level starts again, with what the player had when they came in
-  ([sav.md](formats/sav.md)).
+- **Saving anywhere.** A saved game keeps where the player was on the
+  map, or in a level the whole level as it was, its checkpoint with it,
+  and goes on from there. A level changed in the editor since it was
+  saved starts again, with what the player had when they came in
+  ([sav.md](formats/sav.md#level-state)).
 - **A checkpoint keeps the level as it was.** Losing a life after
   touching one goes back to the level as it was then, with one life fewer,
   not to the level's start ([objects.md](systems/objects.md#the-player)).
@@ -48,7 +49,8 @@ Not applicable: there is no original.
 ## Not yet as the original
 
 - **No scripted cut scenes.** The story and ending are pages of text
-  ([front-end.md](systems/front-end.md)).
+  and still pictures, turned by the player; nothing in them moves
+  ([front-end.md](systems/front-end.md#the-story-and-the-ending)).
 - **No custom enemy types.** A game chooses from the engine's seven kinds
   of enemy and sets their numbers; it can't add behaviour of its own
   ([objects.md](systems/objects.md#enemies)).
@@ -68,7 +70,13 @@ Not applicable: there is no original.
   neighbour is the group's or not, never which tile it is: the sample's
   levels have dirt under a pole's base where its grass group puts grass
   ([editor.md](systems/editor.md#tile-groups)).
-- **Sounds are WAV and music MIDI only** ([sound.md](systems/sound.md)).
+- **A tracker module is played through before it plays.** It's turned
+  into sound whole as it starts, which takes a moment for a long one, and
+  at most five minutes of it; it isn't played as it goes
+  ([sound.md](systems/sound.md#music)).
+- **The engine's own demo player is simple.** It runs right, jumping and
+  shooting at what's ahead; a game shows itself better with demos of its
+  own ([front-end.md](systems/front-end.md#demos)).
 
 ## Additions outside the game
 

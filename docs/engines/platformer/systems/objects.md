@@ -242,11 +242,15 @@ In the game as a whole:
   that can't be read;
 - the art and sounds the engine passes over: a frame in sprites.ini the
   engine never draws ([sprites-ini.md](../formats/sprites-ini.md)), a file
-  in `sounds/` that isn't a `.wav`, isn't named as one of the engine's
-  sounds or can't be played ([sound.md](sound.md)), and a file in
-  `music/` that isn't a `.mid` or can't be read as MIDI. A name one or two
+  in `sounds/` that isn't a kind the engine plays, isn't named as one of
+  the engine's sounds, is passed over for another of its name, or can't
+  be played ([sound.md](sound.md)), and a file in `music/` that isn't a
+  kind the engine plays or can't be read as its kind. A name one or two
   letters from one the engine knows, and nearer it than any other, is
-  given: "(jump.wav?)".
+  given: "(jump.wav?)";
+- a line of `story.txt` or `ending.txt` the game can't follow, and a
+  picture either names that isn't in the game's folder or can't be read
+  ([game-ini.md](../formats/game-ini.md#story-and-ending)).
 
 `reluva-tool platformer check` says after them how many sprite frames and
 sounds are the game's own, of how many the engine has.

@@ -994,7 +994,7 @@ void Editor::drawLevelProps(int x, int y, int w) {
             _level.*field = v;
         };
     };
-    const std::vector<std::string> music = files(gameFiles(kMusicFolder, ".mid"));
+    const std::vector<std::string> music = files(musicFiles());
     y = row(
         x, y, w, "Music", _level.music.empty() ? "None" : _level.music,
         [=, this] { cycler(music, _level.music, setter(&Level::music), 1); },
@@ -1192,7 +1192,7 @@ void Editor::drawGameProps(int x, int y, int w) {
     y = row(x, y, w, "Goal Count", std::to_string(p.goalCount),
             number("Goal items that win the game (0: the levels do)", &p.goalCount, 0, 1000));
     y = row(x, y, w, "Goal Name", p.goalName, text("What the goal items are called", &Project::goalName, true));
-    const std::vector<std::string> music = gameFiles(kMusicFolder, ".mid");
+    const std::vector<std::string> music = musicFiles();
     const auto titleMusic = cycle(music, &p.titleMusic, true);
     y = row(
         x, y, w, "Title Music", p.titleMusic.empty() ? "None" : p.titleMusic, [titleMusic] { titleMusic(1); },
@@ -1207,8 +1207,8 @@ void Editor::drawGameProps(int x, int y, int w) {
     });
     y += 4;
     // The rest a page at a time: there isn't room for all.
-    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses"};
-    constexpr int kPages = 6;
+    const char *const pages[] = {"Player", "Tiles", "Easy", "Normal", "Hard", "Bonuses", "Title"};
+    constexpr int kPages = 7;
     const int page = std::clamp(_gamePage, 0, kPages - 1);
     y = row(
         x, y, w, "Settings", pages[page], [this] { _gamePage = (_gamePage + 1) % kPages; },
@@ -1236,6 +1236,9 @@ void Editor::drawGameProps(int x, int y, int w) {
                 number("Points for each secret area found", &p.secretBonus, 0, 1000000));
         y = row(x, y, w, "Every Item", std::to_string(p.itemsBonus),
                 number("Points for collecting every item in a level (0: none)", &p.itemsBonus, 0, 1000000));
+    } else if (page == 6) {
+        y = row(x, y, w, "Demo After", p.demoWait > 0 ? std::to_string(p.demoWait) + " s" : "Never",
+                number("Seconds on the title screen before a demo plays (0: never)", &p.demoWait, 0, 3600));
     }
     if (page >= 2) {
         if (_projectDirty)
@@ -1502,7 +1505,7 @@ void Editor::drawArt(int x, int y, int w, int h) {
             });
         });
     } else {
-        const std::vector<std::string> music = gameFiles(kMusicFolder, ".mid");
+        const std::vector<std::string> music = musicFiles();
         canvas::text(_screen, x, y, music.empty() ? "No music in music/" : "Click plays, or stops", kLabelColour);
         y += kRowH + 2;
         list(int(music.size()), [&](int i, int ry) {
@@ -1911,7 +1914,11 @@ void Editor::drawTest() {
         for (int x = 0; x < kEditorW; ++x)
             to[x] = from[x * s.w / kEditorW];
     }
-    canvas::shadowText(_screen, 4, kEditorH - 12, "Trying the level: Esc goes back to the editor", kWhite);
+    const std::string foot = _recording ? "Recording a demo: F9 saves it, Esc saves it and goes back"
+                             : !_testNotice.empty()
+                                 ? _testNotice
+                                 : "Trying the level: Esc goes back to the editor, F9 records a demo";
+    canvas::shadowText(_screen, 4, kEditorH - 12, foot, _recording ? kYellow : kWhite);
 }
 
 } // namespace reluva::platformer

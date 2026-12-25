@@ -196,7 +196,7 @@ public:
             const std::filesystem::path file = saveFile(target.savePath, slot);
             std::string text;
             Progress p;
-            if (!readText(file, text, 1u << 20) || parseProgress(text, p))
+            if (!readText(file, text, kMaxSaveBytes) || parseProgress(text, p))
                 continue;
             // Only one this game can go on with: its level or map still there.
             const std::string where = p.level.empty() ? p.map : p.level;

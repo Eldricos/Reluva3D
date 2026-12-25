@@ -28,7 +28,7 @@ with the line's number.
 | `kind` | `level`, or `map` for a world map | `level` |
 | `width`, `height` | In tiles, 1 to 1024 | Needed: the file is refused |
 | `sky` | The colour behind every tile, `#rrggbb` | `#000000` |
-| `music` | A `.mid` file in `music/` | None; a map plays game.ini's `map_music` |
+| `music` | A file in `music/`: MIDI, a tracker module or a recording ([sound.md](../systems/sound.md#music)) | None; a map plays game.ini's `map_music` |
 | `backdrop` | A layer of the backdrop: a `.png` in the game's folder, then its settings ([below](#backdrops)); one line a layer, up to 8, the farthest first | None |
 | `next` | The level after it, in a game without a world map | None |
 | `final` | `1`: leaving it by its exit wins the game | `0` |
