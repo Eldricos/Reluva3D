@@ -438,6 +438,7 @@ void World::kill(int target, int source) {
         _player.terminal = 0;
         return;
     }
+    noteDeath(target);
     if (!d.drop.empty())
         if (const int drop = _catalog.find(d.drop); drop >= 0) {
             const int k = spawn(drop, t.pos, t.z + 8, 0);
@@ -449,6 +450,17 @@ void World::kill(int target, int source) {
         setState(target, d.death);
     else
         remove(target);
+}
+
+void World::noteDeath(int actor) {
+    const Actor &a = _actors[size_t(actor)];
+    if (a.tag == 0 || _catalog[a.def].kind != ThingKind::kMonster)
+        return;
+    for (const Actor &o : _actors)
+        if (o.tag == a.tag && !(o.flags & (actorflag::kCorpse | actorflag::kRemoved)) &&
+            _catalog[o.def].kind == ThingKind::kMonster)
+            return;
+    _deaths.push_back(a.tag);
 }
 
 void World::splash(int center, int source, int radius, int amount) {

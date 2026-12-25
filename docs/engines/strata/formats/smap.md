@@ -110,6 +110,7 @@ for none. The keys may come in any order on the line.
 | `walk_once`, `walk_repeat` | The player crossing the wall |
 | `use_once`, `use_repeat` | The player using it |
 | `shoot_once`, `shoot_repeat` | A shot of the player's hitting it or passing through it |
+| `killed` | The last living monster with the wall's tag dying, once; its `key=` does nothing |
 | `none` | Nothing: a scroll's, which scrolls from the start |
 
 A `_once` trigger is used up the first time its special does something;
@@ -155,7 +156,7 @@ know: a map written now may be refused there, or play otherwise.
 | Key | What |
 |---|---|
 | `flags=` | Any of `easy`, `medium`, `hard` (the skills it's on: [gameplay.md](../systems/gameplay.md#skills)) and `ambush` (a monster that waits to see the player, whatever it hears); without it, every skill |
-| `tag=` | For a terminal, its message; for a teleport destination, the teleporters that go to it |
+| `tag=` | For a terminal, its message; for a teleport destination, the teleporters that go to it; for a monster, the walls with `trigger=killed` its death, with the others so tagged, sets off |
 
 The types are the engine's ([things.md](things.md)); angles are 0 east,
 90 north.

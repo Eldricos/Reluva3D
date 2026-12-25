@@ -58,6 +58,7 @@ constexpr std::array<Named, size_t(Trigger::kCount)> kTriggers = {{
     {"use_repeat", "Use"},
     {"shoot_once", "Shoot Once"},
     {"shoot_repeat", "Shoot"},
+    {"killed", "Tagged Monsters Killed"},
 }};
 
 struct ActionInfo {

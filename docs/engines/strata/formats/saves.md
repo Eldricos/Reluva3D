@@ -56,7 +56,9 @@ Textures are kept by name because their numbers depend on what the
 project's `textures/` holds and on the order maps were read in; a
 texture gone since leaves that wall as its map has it. Actors' states
 are numbers in the engine's own list, which only a new version of the
-format changes.
+format changes. A wall set off when its tagged monsters die needs nothing
+more: it goes off within the tick they die in, so a save has the deaths
+and the used-up special, or neither.
 
 ### `options.ini`
 

@@ -31,20 +31,21 @@ grunt.
 What a wall does: an action, set off by a trigger, perhaps wanting a
 keycard, in any combination, named in its map by `special=`, `trigger=`
 and `key=` ([smap.md](../formats/smap.md#specials)). *Use* triggers are
-set off by using the wall, *walk* ones by the player crossing it, *shoot*
-ones by a shot of the player's hitting it or passing through it; a
-*once* trigger is used up the first time its special does something, a
-*repeat* one stays. A special that wants a keycard the player doesn't
-carry does nothing, and says which it wants. A wall used or shot with a
-`SWITCH_OFF` texture turns it to `SWITCH_ON`, and back a second later
-for a repeat trigger. A special with no tag works the sector on the
-wall's far side from whoever set it off; with one, every sector so
-tagged. A door special used from inside an open door works that door,
-not the room beyond it: the door is told from the room by its ceiling,
-below every neighbour's when it's open, so a closet whose only way in is
-the door isn't taken for one. A door's openings need not all have its
-special; one made before the room beyond it was drawn has none on that
-side.
+set off by using the wall, *walk* ones by the player crossing it,
+*shoot* ones by a shot of the player's hitting it or passing through it,
+and *killed* ones by the death of the monsters with its tag
+([below](#when-tagged-monsters-die)); a *once* trigger is used up the
+first time its special does something, a *repeat* one stays. A special
+that wants a keycard the player doesn't carry does nothing, and says
+which it wants. A wall used or shot with a `SWITCH_OFF` texture turns it
+to `SWITCH_ON`, and back a second later for a repeat trigger. A special
+with no tag works the sector on the wall's far side from whoever set it
+off; with one, every sector so tagged. A door special used from inside
+an open door works that door, not the room beyond it: the door is told
+from the room by its ceiling, below every neighbour's when it's open, so
+a closet whose only way in is the door isn't taken for one. A door's
+openings need not all have its special; one made before the room beyond
+it was drawn has none on that side.
 
 | Action | What it does |
 |---|---|
@@ -82,6 +83,26 @@ coming up to it.
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
 what it presses 10 points every four ticks until it's out of the way.
+
+#### When tagged monsters die
+
+A wall with the *killed* trigger goes off when the last living monster
+with its tag dies, however it dies: shot, caught in an explosion,
+crushed, telefragged or by the Kill Every Monster cheat. It works the
+sectors with that tag, as any tagged special does: a teleport sends the
+player to the `teleport_dest` so tagged, and a message shows as a line.
+Only things in the editor's Monsters group count, so a barrel or a lamp
+with the tag doesn't. It goes off at the end of the tick the monster
+died in, after everything has moved; what it sets off can kill more, a
+teleport's telefrag, and their walls go off in the same tick. It goes
+off once, and is used up even if it did nothing then, such as a floor
+already down, as its monsters can't die again. It asks for no key, as
+the player needn't be the killer.
+
+A killed wall with tag 0, or with a tag no monster on the skill played
+has, never goes off: the editor's checks say so. A saved game keeps
+nothing more for it, as it goes off before the tick ends: its monsters'
+deaths and the wall's used-up special are saved as anything else.
 
 ### Sectors
 
@@ -178,5 +199,6 @@ key, every monster killed, the whole map) are for trying maps.
 - **How it was checked:** `strata.unit.world` plays the demo's doors,
   keys, lifts, switches, teleporters, secrets, pickups, floors, weapons,
   monsters and skills; `strata.unit.specials` sets off every action by
-  every trigger, with and without keys
+  every trigger, with and without keys, times walls' own speeds and
+  waits, and kills tagged monsters every way there is
   ([TESTING.md](../TESTING.md#unit-tests)).

@@ -302,6 +302,11 @@ private:
     void hitscan(int shooter, float angle, float slope, float range, int damage);
     void damage(int target, int inflictor, int source, int amount);
     void kill(int target, int source);
+    // Notes a monster's death that leaves none living with its tag, for fireDeaths().
+    void noteDeath(int actor);
+    // Sets off the walls whose tagged monsters are all dead, once the tick's moves are done: a death within
+    // them, under a crusher, mustn't start a mover midway.
+    void fireDeaths();
     void splash(int center, int source, int radius, int amount);
     int fireProjectile(int shooter, const std::string &projectile, float angle, float slope);
     void explodeProjectile(int actor);
@@ -361,6 +366,7 @@ private:
     };
     std::vector<SwitchBack> _switchBacks;
     std::vector<SoundEvent> _sounds;
+    std::vector<int> _deaths;          // tags noteDeath() found the last of, empty but within a tick: not saved
     std::vector<int> _near;            // scratch for wallsNear
     mutable std::vector<int> _scratch; // the same, for the const traces
     int _teleports = 0;                // counted, so a move that set off a teleport stops there

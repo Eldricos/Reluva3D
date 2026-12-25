@@ -370,6 +370,254 @@ void testBadSavedPace(const std::filesystem::path &) {
     }
 }
 
+// The west wall of the player's room, one-sided: a wall nothing crosses, to set off by killing.
+int westWall(const Rooms &r) {
+    for (size_t i = 0; i < r.level.walls.size(); ++i)
+        if (r.level.start(r.level.walls[i]).x == 0 && r.level.end(r.level.walls[i]).x == 0)
+            return int(i);
+    return kNone;
+}
+
+// Whether every monster with `tag` is dead.
+bool allDead(const World &world, int tag) {
+    for (const Actor &a : world.actors())
+        if (a.tag == tag && world.catalog()[a.def].kind == ThingKind::kMonster &&
+            !(a.flags & (actorflag::kCorpse | actorflag::kRemoved)))
+            return false;
+    return true;
+}
+
+// Rooms with grunts tagged 1, facing away from the player so they keep still, and the west wall set off when
+// they're killed to raise the target's floor, sunk to -64.
+struct KillRooms : Rooms {
+    int killed = kNone;
+
+    explicit KillRooms(std::initializer_list<Vec2> grunts) {
+        for (const Vec2 at : grunts)
+            level.things.push_back(thing("grunt", at.x, at.y, 1));
+        killed = westWall(*this);
+        CHECK(killed != kNone);
+        level.walls[size_t(killed)].special = {Trigger::kKilled, Action::kFloorRaise};
+        level.walls[size_t(killed)].tag = 1;
+        sector(target).floorZ = -64;
+    }
+
+    void start() {
+        Rooms::start();
+        world->god = true;
+    }
+    bool fired() { return sector(target).floorZ > -64; }
+    bool armed() { return bool(level.walls[size_t(killed)].special); }
+};
+
+// Every action is set off by its tagged monsters all dying, and only by that: once, and used up. A key does
+// nothing, as the player needn't be the killer.
+void testKilledPairing(const std::filesystem::path &) {
+    for (const Effect &e : kEffects) {
+        Rooms r;
+        r.special().special = {Trigger::kKilled, e.action, KeyColor::kRed};
+        r.special().tag = 1;
+        r.level.things.push_back(thing("grunt", 448, 100, 1));
+        e.setUp(r);
+        r.start();
+        for (const Trigger t : {Trigger::kWalkOnce, Trigger::kUseOnce, Trigger::kShoot})
+            r.setOff(t);
+        r.run(30);
+        if (e.done(r) || !r.special().special)
+            test::fail(std::string(actionName(e.action)) + " went off with its monster alive");
+        r.world->placePlayer({100, 64}, kEast);
+        r.world->killAll();
+        CHECK(!r.special().special);
+        r.run(30);
+        if (!e.done(r))
+            test::fail(std::string(actionName(e.action)) + " by killed did nothing");
+    }
+}
+
+// However the last tagged monster dies, its walls go off; not before.
+void testKilledCauses(const std::filesystem::path &) {
+    {
+        // A lamp tagged 1 is no monster, so it needn't die.
+        KillRooms r({{448, 64}});
+        r.level.things.push_back(thing("lamp", 300, 16, 1));
+        r.start();
+        for (int i = 0; i < 20 * kTicRate && !allDead(*r.world, 1); ++i) {
+            TickInput in;
+            in.fire = true;
+            r.world->tick(in);
+            if (!allDead(*r.world, 1))
+                CHECK(r.armed());
+        }
+        CHECK(allDead(*r.world, 1));
+        r.run(30);
+        if (!r.fired())
+            test::fail("shot dead: nothing");
+    }
+    {
+        // The barrel's tag 1 doesn't count: it's no monster.
+        KillRooms r({{448, 104}});
+        r.level.things.push_back(thing("barrel", 400, 64, 1));
+        r.start();
+        TickInput in;
+        in.fire = true;
+        for (int i = 0; i < 5 * kTicRate && !allDead(*r.world, 1); ++i) {
+            r.world->tick(in);
+            if (!allDead(*r.world, 1))
+                CHECK(r.armed());
+        }
+        CHECK(allDead(*r.world, 1));
+        r.run(30);
+        if (!r.fired())
+            test::fail("splash: nothing");
+    }
+    {
+        KillRooms r({{448, 64}});
+        r.sector(r.beyond).tag = 2;
+        r.special().special = {Trigger::kUseOnce, Action::kCrusher};
+        r.special().tag = 2;
+        r.start();
+        r.setOff(Trigger::kUseOnce);
+        for (int i = 0; i < 20 * kTicRate && !allDead(*r.world, 1); ++i) {
+            r.run(1);
+            if (!allDead(*r.world, 1))
+                CHECK(r.armed());
+        }
+        CHECK(allDead(*r.world, 1));
+        r.run(30);
+        if (!r.fired())
+            test::fail("crushed: nothing");
+    }
+    {
+        KillRooms r({{448, 64}});
+        r.level.things.push_back(thing("teleport_dest", 448, 64, 2));
+        r.special().special = {Trigger::kWalkOnce, Action::kTeleport};
+        r.special().tag = 2;
+        r.start();
+        r.setOff(Trigger::kWalkOnce);
+        CHECK(length(r.world->player().pos - Vec2{448, 64}) < 1);
+        CHECK(allDead(*r.world, 1));
+        r.run(30);
+        if (!r.fired())
+            test::fail("telefragged: nothing");
+    }
+}
+
+// Two tagged monsters: the first death sets nothing off, the second does. A killed wall can set off another,
+// its teleport's telefrag killing the next tag's last.
+void testKilledLast(const std::filesystem::path &) {
+    KillRooms r({{448, 64}, {300, 100}});
+    r.sector(r.beyond).tag = 2;
+    r.special().special = {Trigger::kUseOnce, Action::kCrusher};
+    r.special().tag = 2;
+    r.start();
+    r.setOff(Trigger::kUseOnce);
+    const Actor &first = r.world->actors()[1];
+    for (int i = 0; i < 20 * kTicRate && !(first.flags & actorflag::kCorpse); ++i)
+        r.run(1);
+    CHECK(first.flags & actorflag::kCorpse);
+    r.run(30);
+    CHECK(!r.fired());
+    CHECK(r.armed());
+    r.world->killAll();
+    r.run(30);
+    CHECK(r.fired());
+
+    // Grunt 2 dies by a teleport the death of grunt 1 sets off; that sets off the floor.
+    KillRooms c({{200, 104}});
+    c.level.things.push_back(thing("grunt", 448, 64, 2));
+    c.level.things.push_back(thing("teleport_dest", 448, 64, 1));
+    c.level.walls[size_t(c.killed)].tag = 2;
+    c.sector(c.target).tag = 2;
+    c.special().special = {Trigger::kKilled, Action::kTeleport};
+    c.special().tag = 1;
+    c.start();
+    TickInput in;
+    in.fire = true;
+    c.world->placePlayer({100, 104}, kEast);
+    for (int i = 0; i < 20 * kTicRate && !allDead(*c.world, 1); ++i)
+        c.world->tick(in);
+    CHECK(allDead(*c.world, 1));
+    CHECK(length(c.world->player().pos - Vec2{448, 64}) < 1);
+    CHECK(allDead(*c.world, 2));
+    CHECK(!c.armed());
+    c.run(30);
+    CHECK(c.fired());
+
+    // One that does nothing then, a floor already down, is used up all the same.
+    KillRooms d({{448, 64}});
+    d.level.walls[size_t(d.killed)].special.action = Action::kFloorLower;
+    d.start();
+    d.world->killAll();
+    CHECK(!d.armed());
+}
+
+// With no monster tagged so, at the skill played, a killed wall never goes off; nor for another tag's.
+void testKilledNever(const std::filesystem::path &) {
+    {
+        KillRooms r({});
+        r.level.things.push_back(thing("barrel", 400, 64, 1));
+        r.level.things.push_back(thing("grunt", 448, 104, 2));
+        r.start();
+        TickInput in;
+        in.fire = true;
+        r.run(3 * kTicRate, in);
+        r.world->killAll();
+        r.run(30);
+        CHECK(!r.fired());
+        CHECK(r.armed());
+    }
+    {
+        KillRooms r({{448, 64}});
+        r.level.things.back().flags = thingflag::kHard;
+        r.start();
+        CHECK(allDead(*r.world, 1));
+        r.world->killAll();
+        r.run(30);
+        CHECK(!r.fired());
+    }
+}
+
+// Saved with one of two tagged monsters dead, the game goes off when the other dies after loading; saved after,
+// it's used up.
+void testKilledSaved(const std::filesystem::path &) {
+    KillRooms a({{448, 64}, {300, 100}});
+    a.sector(a.beyond).tag = 2;
+    a.special().special = {Trigger::kUseOnce, Action::kCrusher};
+    a.special().tag = 2;
+    KillRooms b({});
+    b.level = a.level;
+    KillRooms c({});
+    c.level = a.level;
+    a.start();
+    b.start();
+    c.start();
+    a.setOff(Trigger::kUseOnce);
+    for (int i = 0; i < 20 * kTicRate && !(a.world->actors()[1].flags & actorflag::kCorpse); ++i)
+        a.run(1);
+    CHECK(a.world->actors()[1].flags & actorflag::kCorpse);
+    auto copy = [&](KillRooms &to) {
+        MemoryWriteStream out;
+        Serializer save(nullptr, &out);
+        a.world->sync(save);
+        MemoryReadStream in(out.data());
+        Serializer load(&in, nullptr);
+        to.world->sync(load);
+        CHECK(!load.err());
+    };
+    copy(b);
+    CHECK(b.armed());
+    b.run(30);
+    CHECK(!b.fired());
+    b.world->killAll();
+    b.run(30);
+    CHECK(b.fired());
+
+    a.world->killAll();
+    copy(c);
+    CHECK(!c.armed());
+    CHECK(c.sector(c.target).floorZ == a.sector(a.target).floorZ);
+}
+
 // A one-room map with `keys` on its first wall.
 Error readWall(const std::string &keys, Level &out) {
     return parseMap("strata-map 1\nvertex 0 0\nvertex 64 0\nvertex 64 64\nvertex 0 64\n"
@@ -457,6 +705,9 @@ void testNewForm(const std::filesystem::path &) {
     CHECK(level.walls[0].special == made(Trigger::kWalkOnce, Action::kDoor));
     CHECK(!readWall("special=none", level));
     CHECK(!level.walls[0].special);
+    CHECK(!readWall("special=lights_off trigger=killed", level));
+    CHECK(level.walls[0].special == made(Trigger::kKilled, Action::kLightsOff));
+    CHECK(writtenAs(level) == "special=lights_off trigger=killed");
     // Its own speed and wait, to their least and most.
     CHECK(!readWall("special=door speed=240 wait=1.5", level));
     CHECK(level.walls[0].special == made(Trigger::kUseRepeat, Action::kDoor, KeyColor::kNone, 240, 1.5f));
@@ -571,6 +822,42 @@ void testChecks(const std::filesystem::path &) {
     CHECK(!has(problems, solid, "moves nothing"));
 }
 
+// Whether a problem about `wall` has `text`, and is an error.
+bool hasError(const std::vector<Problem> &problems, int wall, const char *text) {
+    return std::any_of(problems.begin(), problems.end(), [&](const Problem &p) {
+        return p.where == Problem::Where::kWall && p.index == wall && p.text.find(text) != std::string::npos &&
+               p.severity == Problem::Severity::kError;
+    });
+}
+
+// The editor's checks of walls set off by killing: an error where they never can be, a warning for a skill
+// they can't be on, and for a key, which does nothing.
+void testKilledChecks(const std::filesystem::path &) {
+    KillRooms r({});
+    const int k = r.killed;
+    r.level.walls[size_t(k)].tag = 0;
+    CHECK(hasError(checkMap(r.level, r.textures, r.things), k, "has tag 0"));
+    r.level.walls[size_t(k)].tag = 1;
+    r.level.things.push_back(thing("barrel", 400, 64, 1));
+    r.level.things.push_back(thing("grunt", 448, 64, 2));
+    r.level.things.push_back(thing("grunt", 448, 100));
+    CHECK(hasError(checkMap(r.level, r.textures, r.things), k, "none has it"));
+    r.level.things.push_back(thing("grunt", 300, 100, 1));
+    r.level.things.back().flags = thingflag::kEasy;
+    auto problems = checkMap(r.level, r.textures, r.things);
+    CHECK(!has(problems, k, "none has it"));
+    CHECK(!has(problems, k, "the easy skills"));
+    CHECK(has(problems, k, "never goes off on Standard issue"));
+    CHECK(has(problems, k, "never goes off on the hard skills"));
+    CHECK(!hasError(problems, k, "Wall"));
+    r.level.things.push_back(thing("grunt", 300, 64, 1));
+    r.level.things.back().flags = thingflag::kMedium | thingflag::kHard;
+    problems = checkMap(r.level, r.textures, r.things);
+    CHECK(!has(problems, k, "Wall"));
+    r.level.walls[size_t(k)].special.key = KeyColor::kBlue;
+    CHECK(has(checkMap(r.level, r.textures, r.things), k, "has a key"));
+}
+
 // The editor's new action keeps the trigger and key it can, and gives one where there was none.
 void testSetAction(const std::filesystem::path &) {
     Special s{Trigger::kShoot, Action::kDoor, KeyColor::kRed, 200, 2};
@@ -604,7 +891,13 @@ static const reluva::test::Suite
                {"speed", [](const std::filesystem::path &tmp) { testSpeed(tmp); }},
                {"wait", [](const std::filesystem::path &tmp) { testWait(tmp); }},
                {"mover saved", [](const std::filesystem::path &tmp) { testMoverSaved(tmp); }},
+               {"killed pairing", [](const std::filesystem::path &tmp) { testKilledPairing(tmp); }},
+               {"killed causes", [](const std::filesystem::path &tmp) { testKilledCauses(tmp); }},
+               {"killed last", [](const std::filesystem::path &tmp) { testKilledLast(tmp); }},
+               {"killed never", [](const std::filesystem::path &tmp) { testKilledNever(tmp); }},
+               {"killed saved", [](const std::filesystem::path &tmp) { testKilledSaved(tmp); }},
                {"bad saved pace", [](const std::filesystem::path &tmp) { testBadSavedPace(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
+               {"killed checks", [](const std::filesystem::path &tmp) { testKilledChecks(tmp); }},
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
            });

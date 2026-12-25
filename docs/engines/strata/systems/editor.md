@@ -101,7 +101,8 @@ at fault and goes to it.
 | A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step |
 | A wall of no length, with no front, or solid without a texture | A key door with no keycard on the map |
 | A teleporter with no destination; a special's tag no sector has | No exit |
-| | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
+| A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
+| | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 
 ### Undo, saving and testing
 

@@ -21,6 +21,7 @@ enum class Trigger {
     kUseRepeat,   // pressing Use at it, every time
     kShoot,       // a shot hitting it, the first time
     kShootRepeat, // a shot hitting it, every time
+    kKilled,      // the last monster with the wall's tag dying, once
     kCount
 };
 

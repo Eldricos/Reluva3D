@@ -164,7 +164,7 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
         if (!door && !teleporter)
             return false;
     }
-    if (sp.key != KeyColor::kNone && actor == 0 && !_player.keys[size_t(int(sp.key) - 1)]) {
+    if (sp.key != KeyColor::kNone && actor == 0 && how != Trigger::kKilled && !_player.keys[size_t(int(sp.key) - 1)]) {
         message(std::string("You need the ") + keyName(sp.key) + " keycard for this.");
         sound(Sound::kNoWay, 0);
         return false;
@@ -268,6 +268,20 @@ bool World::activate(int wall, int actor, Trigger how, int sideSector) {
     if (!repeats(sp.trigger))
         w.special = {};
     return true;
+}
+
+void World::fireDeaths() {
+    // What these set off can kill more, a teleport's telefrag: their tags join the end.
+    for (size_t i = 0; i < _deaths.size(); ++i)
+        for (size_t wi = 0; wi < _level.walls.size(); ++wi) {
+            Wall &w = _level.walls[wi];
+            if (w.special.trigger != Trigger::kKilled || w.tag != _deaths[i])
+                continue;
+            activate(int(wi), 0, Trigger::kKilled, w.front);
+            // Used up even if it did nothing, a door already open: its monsters can't die again.
+            w.special = {};
+        }
+    _deaths.clear();
 }
 
 bool World::startMover(const Mover &m) {

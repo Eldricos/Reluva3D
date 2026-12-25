@@ -262,6 +262,7 @@ void World::tick(const TickInput &input) {
             tickActor(int(i));
     tickMovers();
     tickSectors();
+    fireDeaths();
 }
 
 void World::tickActor(int actor) {
@@ -718,6 +719,7 @@ void World::killAll() {
         }
     }
     message(std::to_string(killed) + " monsters killed.");
+    fireDeaths();
 }
 
 namespace {

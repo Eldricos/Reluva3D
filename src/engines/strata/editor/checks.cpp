@@ -69,6 +69,38 @@ void checkCombinations(const Level &level, std::vector<Problem> &out) {
     }
 }
 
+// The walls set off when their tagged monsters die, at each skill only if a monster with the tag is on it.
+void checkKilled(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    std::map<int, uint32_t> skills; // by tag: the thingflag skill bits its monsters are on
+    for (const Thing &t : level.things)
+        if (const int def = things.find(t.type); def != kNone && things[def].kind == ThingKind::kMonster && t.tag != 0)
+            skills[t.tag] |= t.flags & thingflag::kAllSkills;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.special.trigger != Trigger::kKilled || !w.special)
+            continue;
+        const std::string name = "Wall " + std::to_string(i) + " (" + specialLabel(w.special) + ")";
+        auto add = [&](Problem::Severity sev, const std::string &text) {
+            out.push_back({sev, Problem::Where::kWall, int(i), middle(level, w), name + text});
+        };
+        const uint32_t on = skills[w.tag];
+        if (w.tag == 0)
+            add(Problem::Severity::kError, " is set off when its tagged monsters die, but has tag 0, so it never is.");
+        else if (on == 0)
+            add(Problem::Severity::kError,
+                " is set off when the monsters with tag " + std::to_string(w.tag) + " die, but none has it.");
+        else
+            for (const auto &[bit, skill] :
+                 {std::pair{thingflag::kEasy, "the easy skills"}, std::pair{thingflag::kMedium, "Standard issue"},
+                  std::pair{thingflag::kHard, "the hard skills"}})
+                if (!(on & bit))
+                    add(Problem::Severity::kWarning, std::string(" never goes off on ") + skill +
+                                                         ", where no monster has tag " + std::to_string(w.tag) + ".");
+        if (w.special.key != KeyColor::kNone)
+            add(Problem::Severity::kWarning, " has a key, but monsters dying set it off whoever holds what.");
+    }
+}
+
 } // namespace
 
 std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things) {
@@ -239,6 +271,7 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
 
     checkCombinations(level, out);
+    checkKilled(level, things, out);
 
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
