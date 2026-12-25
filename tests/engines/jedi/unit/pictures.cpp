@@ -61,6 +61,12 @@ void testBitmap(const std::filesystem::path &) {
     Bytes dot = bitmapHeader(1, 1, 0, 0x36, 0, 1);
     dot.push_back(7);
     CHECK(!parseBitmap(dot, bitmap) && rows(bitmap.parts[0].picture) == "7");
+    // One without a size can't be drawn.
+    for (const size_t at : {4, 6}) {
+        Bytes none = file;
+        none[at] = 0;
+        CHECK(parseBitmap(none, bitmap));
+    }
 }
 
 void testPackedBitmap(const std::filesystem::path &) {

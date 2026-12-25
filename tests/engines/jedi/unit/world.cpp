@@ -11,6 +11,7 @@
 #include "engines/jedi/world/sorting.h"
 #include "tests/engines/jedi/install.h"
 #include "tests/engines/jedi/levels.h"
+#include "tests/support/damage.h"
 #include "tests/support/test.h"
 
 #include <algorithm>
@@ -288,6 +289,43 @@ void testEverywhere(const std::filesystem::path &tmp) {
     }
 }
 
+void testDamagedFiles(const std::filesystem::path &tmp) {
+    // Whatever can still be read can be drawn.
+    MadeUpLevel made;
+    made.hasFence = made.hasSign = true;
+    made.objects = "CLASS: 3D DATA: 0 X: 5.00 Y: -3.00 Z: 9.00 PCH: 30.00 YAW: 40.00 ROL: 50.00 DIFF: 1\n";
+    made.count = 1;
+    const std::vector<Packed> level = makeLevel(made);
+    int drawn = 0;
+    for (size_t i = 0; i < level.size(); ++i) {
+        std::vector<Packed> changed = level;
+        // A texture without a width, or a height.
+        for (const size_t at : {4, 6}) {
+            if (!level[i].name.ends_with(".BM"))
+                break;
+            changed[i].data = level[i].data;
+            changed[i].data[at] = 0;
+            Scene scene;
+            if (!load(tmp, changed, scene))
+                (void)Shot(scene, cameraAtStart(scene));
+        }
+        eachDamaged(level[i].data, 25, [&](const Bytes &data) {
+            changed[i].data = data;
+            Scene scene;
+            if (load(tmp, changed, scene))
+                return;
+            Camera camera = cameraAtStart(scene);
+            camera.sector = std::max(camera.sector, 0);
+            for (const int yaw : {0, 1000, kFullTurn / 2}) {
+                camera.yaw = yaw;
+                (void)Shot(scene, camera);
+                ++drawn;
+            }
+        });
+    }
+    CHECK(drawn > 0);
+}
+
 } // namespace
 
 static const test::Suite kSuite("jedi.unit.world", {{"numbers", testNumbers},
@@ -299,4 +337,5 @@ static const test::Suite kSuite("jedi.unit.world", {{"numbers", testNumbers},
                                                     {"openings", testOpenings},
                                                     {"light", testLight},
                                                     {"models", testModels},
-                                                    {"everywhere", testEverywhere}});
+                                                    {"everywhere", testEverywhere},
+                                                    {"damaged files", testDamagedFiles}});

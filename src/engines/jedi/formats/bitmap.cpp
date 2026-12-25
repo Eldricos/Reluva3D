@@ -43,6 +43,8 @@ Error parseParts(const std::vector<uint8_t> &data, Bitmap &out) {
         part.flags = data[at + kPartFlagsAt];
         if (!takePixels(data, at + kPartHeaderSize, part.picture))
             return Error::fail("picture " + std::to_string(i) + " runs past the end");
+        if (part.picture.pixels.empty())
+            return Error::fail("picture " + std::to_string(i) + " has no size");
         out.parts.push_back(std::move(part));
     }
     return Error::success();
@@ -102,6 +104,8 @@ Error parseBitmap(const std::vector<uint8_t> &data, Bitmap &out) {
     } else {
         return Error::fail("packing " + std::to_string(packing) + " isn't known");
     }
+    if (part.picture.pixels.empty())
+        return Error::fail("it has no size");
     out.parts.push_back(std::move(part));
     return Error::success();
 }
