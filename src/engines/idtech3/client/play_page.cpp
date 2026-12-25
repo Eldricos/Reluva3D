@@ -480,7 +480,7 @@ bool PlayPage::finishDownload(const std::string &name, const std::vector<uint8_t
     if (!_downloads.empty())
         _client->download(_downloads.front().first);
     else
-        _client->addClientCommand("donedl"); // the game state again
+        _client->finishDownloads();
     return true;
 }
 

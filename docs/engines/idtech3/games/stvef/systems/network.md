@@ -619,7 +619,9 @@ Quake III's; 5 is never sent in protocol 24 (the message just ends).
   The server ignores a packet with a different one (after a map change)
   and, if the client isn't active and has acknowledged a message later
   than the game state, sends the game state again. Ids between the last
-  map_restart's and the current one are ignored quietly.
+  map_restart's and the current one are ignored quietly. A client that's
+  downloading is heard whatever its id (0x430968), as it's sent no
+  snapshots to learn the new one from (Downloads, below).
 - **Client commands** are sent until acknowledged (by the reliable
   acknowledge in snapshots): every unacknowledged one in every packet.
   The server ignores numbers it has executed and drops a client that
@@ -751,6 +753,34 @@ and characters...) except for files read from every pak (`.shader`,
 outside the game's own folder (a mod's). Reluva's also lists those
 holding `vm/cgame.qvm` and `vm/ui.qvm`, which the original does only
 when pure. All in search order.
+
+#### Downloads
+
+A player whose client lacks some of the level's paks asks for them one by
+one (`download`), then for the game state again (`donedl`), and loads the
+level from that. In the original's server (`stvoyHM.exe`):
+
+- `download` closes any pak still open; the new one is opened, and
+  checked against the level's paks, when its first block is due
+  (0x42fff0);
+- `donedl` is always answered, even to a client a map_restart has made
+  active meanwhile (0x42feb0);
+- a pak begun goes on through a map_restart or a level change, as the
+  client is heard whatever its level id (above).
+
+Reluva does the same, and more so that nobody is left waiting or thrown
+out ("the server won't send it") when the level changes:
+
+- the server forgets a pak not yet begun when the level changes, and
+  doesn't read what follows a pak's end in a message with an older id:
+  the client is sent the new game state instead, and asks again from it;
+- a pak asked for again while it's sent starts again from its first
+  block, and `nextdl` is ignored for one not yet begun;
+- the client drops its download, and its unacknowledged `donedl`, when a
+  game state comes: they were about the one before, but would be read as
+  about this one;
+- the client asks again if a snapshot acknowledges its `donedl` and no
+  game state has come: it was lost, and the server doesn't know.
 
 ### Configstrings and info keys the engine uses
 

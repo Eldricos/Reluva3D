@@ -252,6 +252,10 @@ void NetServer::levelStarted() {
             c.nextSnapshotTime = 0;
             c.begun = false;
             c.pureAnswered = c.pureValid = false; // answered again for this level's feed
+            // One not begun is checked against this level's paks, and
+            // refused: they're sent the game state to ask again from.
+            if (!c.download.opened)
+                c.download = Client::Download{};
         }
 }
 
@@ -517,8 +521,11 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
     if (acked.message == c.messageAcknowledge && acked.sentMs)
         c.ping = int(now - acked.sentMs);
     // Commands from before the level it has: the game state again once
-    // it has had a message since the last one.
-    if (serverId != _cvars.integer("sv_serverid")) {
+    // it has had a message since the last one. One downloading is heard
+    // whatever level it has, as in the original (0x430968): it's sent no
+    // snapshots to learn of another from.
+    const bool otherLevel = serverId != _cvars.integer("sv_serverid");
+    if (otherLevel && c.download.name.empty()) {
         // From before a map_restart of this level: ignored, as the
         // original does, until the client hears of the new id.
         if (_restartedIds.count(serverId))
@@ -552,6 +559,9 @@ Error NetServer::packet(Client &c, const std::vector<uint8_t> &datagram, uint64_
             if (Error err = clientCommand(c, text))
                 return err;
             if (c.state == State::kZombie)
+                return Error::success();
+            // Downloaded: what follows may be the other level's next pak.
+            if (otherLevel && c.download.name.empty())
                 return Error::success();
         } else if (waiting) {
             break;
@@ -636,14 +646,21 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
     // next frame on), the client's acknowledgement of each block, stopping,
     // and done (the game state again, with any players who joined meanwhile).
     if (verb == "download") {
+        const std::string name = words.size() > 1 ? words[1] : std::string();
+        if (c.download.opened && name == c.download.name) {
+            // Asked for again, it's sent again from the start, blocks of it
+            // still on their way being the same.
+            c.download.clientBlock = c.download.xmitBlock = 0;
+            return Error::success();
+        }
         c.download = Client::Download{};
-        c.download.name = words.size() > 1 ? words[1] : std::string();
+        c.download.name = name;
         return Error::success();
     }
     if (verb == "nextdl") {
         const int block = words.size() > 1 ? std::atoi(words[1].c_str()) : -1;
-        if (c.download.name.empty())
-            return Error::success();
+        if (!c.download.opened)
+            return Error::success(); // of one before
         if (block != c.download.clientBlock)
             return drop(c, "broken download", _lastNow);
         if (block + 1 >= downloadBlocks(c.download.data.size())) {
@@ -661,8 +678,8 @@ Error NetServer::clientCommand(Client &c, const std::string &text) {
         return Error::success();
     }
     if (verb == "donedl") {
-        if (c.state != State::kActive)
-            sendGamestate(c, _lastNow);
+        // Even to one a map_restart has made active, as the original (0x42feb0).
+        sendGamestate(c, _lastNow);
         return Error::success();
     }
     // The pure check (cp): on a pure server, a wrong answer drops the

@@ -82,10 +82,37 @@ using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
 
+// Whether what a LossySocket receives, and what it sends, is lost.
+struct Losing {
+    bool in = false;
+    bool out = false;
+};
+
+class LossySocket : public net::UdpSocket {
+public:
+    LossySocket(std::unique_ptr<net::UdpSocket> socket, const Losing &losing)
+        : _socket(std::move(socket)), _losing(losing) {}
+    uint16_t port() const override { return _socket->port(); }
+    bool send(const net::Address &to, const std::vector<uint8_t> &data) override {
+        return _losing.out || _socket->send(to, data);
+    }
+    bool receive(net::Address &from, std::vector<uint8_t> &data) override {
+        while (_socket->receive(from, data))
+            if (!_losing.in)
+                return true;
+        return false;
+    }
+
+private:
+    std::unique_ptr<net::UdpSocket> _socket;
+    const Losing &_losing;
+};
+
 // Downloads: a pak the level uses (here the one with its map, not one of
 // Raven's) sent to a player who asks, block by block, when
 // sv_allowDownload is on; refused when it's off. A pak holding only the
 // server's game code isn't one the level uses, as the original counts.
+// Nor do restarts, level changes or lost messages leave a player waiting.
 static void testDownloads(const std::filesystem::path &tmp) {
     namespace ef = eliteforce;
     std::filesystem::remove_all(tmp);
@@ -99,6 +126,7 @@ static void testDownloads(const std::filesystem::path &tmp) {
                         {"maps/borg2.bsp", {1, 2, 3, 4}, {}},
                         {"filler.dat", filler, {}}}));
     test::writeFile(tmp / "BaseEF" / "zz_code.pk3", test::buildZip({{"vm/qagame.qvm", {5, 6, 7}, {}}}));
+    test::writeFile(tmp / "BaseEF" / "zz_next.pk3", test::buildZip({{"maps/borg3.bsp", {1, 2, 3, 4}, {}}}));
     std::vector<uint8_t> pakBytes;
     {
         std::ifstream in(tmp / "BaseEF" / "zz_custom.pk3", std::ios::binary);
@@ -161,13 +189,143 @@ static void testDownloads(const std::filesystem::path &tmp) {
     }
     CHECK(done && name == "BaseEF/zz_custom.pk3" && data == pakBytes);
     // Done: the game state again.
-    client.addClientCommand("donedl");
-    bool again = false;
-    for (int i = 0; i < 40 && !again; ++i) { // the client sends a packet a second while loading
-        tick(client);
-        again = client.takeNewGamestate();
+    auto stateAgain = [&](ef::NetClient &c) {
+        c.finishDownloads();
+        for (int i = 0; i < 80; ++i) { // the client sends a packet a second while loading
+            tick(c);
+            if (c.takeNewGamestate())
+                return true;
+        }
+        return false;
+    };
+    CHECK(stateAgain(client));
+    // Players on ports of their own again, who have had the game state.
+    uint16_t nextPort = 30001;
+    Losing losing;
+    auto join = [&] {
+        const uint16_t port = nextPort++;
+        auto late = std::make_unique<ef::NetClient>(std::make_unique<LossySocket>(network->open(port), losing),
+                                                    net::Address{0x7f000001u, 27960}, "\\name\\Late", port);
+        for (int i = 0; i < 40 && late->state() != ef::NetClient::State::kPrimed; ++i)
+            tick(*late);
+        CHECK(late->takeNewGamestate());
+        return late;
+    };
+    auto finish = [&](ef::NetClient &c) {
+        for (int i = 0; i < 100; ++i) {
+            tick(c);
+            if (c.takeDownload(name, data))
+                return true;
+        }
+        return false;
+    };
+    auto leave = [&](ef::NetClient &c) {
+        CHECK(c.state() == ef::NetClient::State::kPrimed);
+        c.disconnect();
+        tick(c);
+    };
+    // The level starting over before one, during it, or once it's here.
+    for (const int restartAt : {-1, 5, 1000}) {
+        auto late = join();
+        if (restartAt < 0) {
+            CHECK(!game.serverCommand("map_restart 0"));
+            tick(*late);
+        }
+        late->download("BaseEF/zz_custom.pk3");
+        for (int i = 0; i < restartAt && late->downloading(); ++i)
+            tick(*late);
+        CHECK(late->takeDownload(name, data) == (restartAt == 1000));
+        if (restartAt >= 0)
+            CHECK(!game.serverCommand("map_restart 0"));
+        if (restartAt == 1000)
+            tick(*late);
+        else
+            CHECK(finish(*late));
+        CHECK(data == pakBytes);
+        CHECK(stateAgain(*late));
+        leave(*late);
     }
-    CHECK(again);
+    // Asked for again as its first blocks are on their way, or later: whole
+    // all the same.
+    for (const int after : {1, 2, 5}) {
+        auto late = join();
+        late->download("BaseEF/zz_custom.pk3");
+        for (int i = 0; i < after; ++i)
+            tick(*late);
+        CHECK(late->downloading());
+        late->download("BaseEF/zz_custom.pk3");
+        CHECK(finish(*late) && data == pakBytes);
+        leave(*late);
+    }
+    {
+        // An answer about one before doesn't count for one not begun.
+        auto late = join();
+        late->download("BaseEF/zz_custom.pk3");
+        late->addClientCommand("nextdl 0");
+        CHECK(finish(*late) && data == pakBytes);
+        // The game state after it lost on the way: asked for again.
+        late->finishDownloads();
+        losing.in = true;
+        for (int i = 0; i < 30; ++i)
+            tick(*late);
+        losing.in = false;
+        CHECK(!late->takeNewGamestate());
+        bool again = false;
+        for (int i = 0; i < 80 && !again; ++i) {
+            tick(*late);
+            again = late->takeNewGamestate();
+        }
+        CHECK(again);
+        leave(*late);
+    }
+    // The level changing to one that uses another pak: before the pak asked
+    // for is begun, as it's sent (its end and the next pak's name in one
+    // message), once it's here and the next is asked for, or once all are.
+    // Each time one game state tells of the new level's paks, and the old
+    // one's next isn't refused: that would end the player's game.
+    enum class Change { kBefore, kDuring, kAfter, kFinished };
+    for (const Change change : {Change::kBefore, Change::kDuring, Change::kAfter, Change::kFinished}) {
+        auto late = join();
+        late->download("BaseEF/zz_custom.pk3");
+        if (change == Change::kBefore) {
+            late->frame(now += 1000);
+            CHECK(!server.receive(now));
+        }
+        const bool here = change == Change::kAfter || change == Change::kFinished;
+        for (int i = 0; i < 40 && change == Change::kDuring && !late->downloadCount(); ++i)
+            tick(*late);
+        CHECK(!here || finish(*late));
+        CHECK(late->downloading() == !here);
+        auto changeTo = [&](const std::string &level) {
+            std::vector<int32_t> players;
+            CHECK(!game.changeLevel(level, map, int32_t(now), players));
+            server.levelStarted();
+        };
+        changeTo("borg3");
+        CHECK(infoValue(game.configstrings().at(1), "sv_referencedPakNames") == "BaseEF/zz_next ");
+        if (change == Change::kAfter)
+            late->download("BaseEF/zz_code.pk3");
+        if (change == Change::kFinished)
+            late->finishDownloads();
+        int told = 0;
+        for (int i = 0; i < 160; ++i) {
+            losing.out = late->downloadCount() + 20000 > pakBytes.size();
+            tick(*late);
+            losing.out = false;
+            if (late->takeDownload(name, data)) {
+                CHECK(change == Change::kDuring && data == pakBytes);
+                late->download("BaseEF/zz_code.pk3");
+            }
+            told += late->takeNewGamestate();
+        }
+        CHECK(told == 1 && !late->downloading());
+        CHECK(infoValue(late->configstrings().at(1), "sv_referencedPakNames") == "BaseEF/zz_next ");
+        late->download("BaseEF/zz_next.pk3");
+        CHECK(finish(*late) && name == "BaseEF/zz_next.pk3" && !data.empty());
+        CHECK(stateAgain(*late));
+        leave(*late);
+        changeTo("borg2");
+    }
     std::filesystem::remove_all(tmp);
 }
 
