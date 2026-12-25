@@ -48,8 +48,10 @@ public:
         while (!_screens.empty()) {
             controls.beginFrame();
             bool changed = false;
+            bool touched = false;
             Event ev;
             while (!_screens.empty() && _sys.pollEvent(ev)) {
+                touched = true;
                 if (ev.type == EventType::kQuit || ev.type == EventType::kReturnToLauncher) {
                     if (mayLeave(ctx, ev.type == EventType::kReturnToLauncher))
                         return Error::success();
@@ -62,6 +64,11 @@ public:
             const uint64_t now = clock();
             const int ticks = int(std::min(now - last, kMostTicks));
             last = now;
+            // Between two ticks, nothing moves unless there's an event.
+            if (ticks == 0 && !touched) {
+                _sys.delayMillis(1);
+                continue;
+            }
             controls.endFrame(_sys, ticks);
             if (_screens.empty())
                 break;
