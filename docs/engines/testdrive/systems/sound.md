@@ -19,11 +19,15 @@ timed by the 100 ticks a second of
 - **The engine's note** follows the revs: they move by up to 64 a tick
   towards the car's, and every 64 of them have a divisor in the table at
   `DS:0x2077` (`0x3b43`).
+- **The tyres:** the driving says at each step whether they're quiet,
+  spinning or skidding, as one of three numbers at `DS:0x64fe`: -1,
+  `0x474` and `0x8e8`.
 - **Ctrl-Q** stops the sound, and **Ctrl-S** starts it again.
 
 ## In Reluva
 
-Not done yet.
+Not done yet. The driving has what the sound is to follow: the revs the
+engine is heard at, and what the tyres do.
 
 ## Sources and checks
 

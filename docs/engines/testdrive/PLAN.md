@@ -38,24 +38,20 @@ unknown releases by them; the commands and the data viewer
 ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)); and their
 tests ([TESTING.md](TESTING.md#automated-checks)).
 
-### 3. The driving, without a picture (next)
+### 3. The driving, without a picture (done)
 
-- The step at `0x3b1f` written anew: throttle, gears, clutch, revs, grip,
-  the road, traffic, police, potholes and crashes, with the original's
-  whole-number sums and its own random numbers
-  ([driving.md](systems/driving.md)).
-- Checked against the original's own, run alone in an emulator
-  ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#methods)). That check
-  stays a developer's tool, run on their own copy: the emulator isn't part
-  of Reluva, and no output that would reproduce the game is committed.
+The step at `0x3b1f` written anew ([driving.md](systems/driving.md)), and
+for each car and stage, over long scripts of keys, every value the same as
+the original's at every step
+([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-driving-compared)).
+That check stays a developer's tool, run on their own copy: the emulator
+isn't part of Reluva, and no output that would reproduce the game is
+committed.
 
-Done when: for each car and stage, over long scripts of keys, every
-value matches the original's at every step.
-
-### 4. The road, drawn
+### 4. The road, drawn (next)
 
 - The road's curves and slopes, cliffs, signs, oncoming and slower
-  traffic, the police car, the mirror, the dashboard with its needles or
+  traffic, the police car, potholes, the mirror, the dashboard with its needles or
   digits, the wheel, the gear lever, the cracked windscreen.
 - Compared with pictures taken from the original at the same step.
 

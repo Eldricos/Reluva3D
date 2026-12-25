@@ -24,13 +24,21 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `0x10d9` | Reads the car's `.BIN` to `DS:0x268f`, 1,238 bytes asked for |
 | `0x1370` | Reads `SCORES`; `0x1630` writes it |
 | `0x1e22`-`0x1e69` | The driving's drawing loop |
-| `0x1f4e`, `0x1f93` | Set up a stage |
+| `0x1ec0` | After a wreck |
+| `0x1f4e`, `0x1f93` | Set up a stage; a car at its place |
 | `0x2013` | Copies the driving's state for drawing |
 | `0x351a` | Draws or clears the gear lever |
 | `0x3653` | The mark on the steering wheel; from `0x36e0` the needles, from `0x37dd` the Corvette's digits |
 | `0x3b1f` | The driving's tick; its simulation from `0x3bea` |
 | `0x3bb4` | D and O while driving |
-| `0x4200` | The next stretch of road; `0x4241` looks 40 further on |
+| `0x3c10` | Clutch, lever, wheel, pedals; the wheel from `0x3d7d`, the lever from `0x3de5`, the engine from `0x3eaa` |
+| `0x3fad` | The revs for the speed |
+| `0x3fe8` | The car along the road; its grip from `0x4021`, across it from `0x40fe` |
+| `0x4200` | The next stretch of road; `0x4241` looks 40 further on, `0x467d` puts what's there on the road |
+| `0x428d`, `0x42f1` | Oncoming cars; cars going our way |
+| `0x438a` | The police car; `0x44a8` in front of us |
+| `0x455f` | Cars left behind; `0x45c9` the one furthest ahead |
+| `0x45e2` | The radar; `0x4616` sends the police car |
 | `0x4b98` | Clears the screen |
 | `0x4bd0` | Draws text; `0x9507` in the middle, `0x6c85` sets its colours |
 | `0x4d84` | Sets a palette |
@@ -58,24 +66,33 @@ Entry at `0xa50c`, stack `14a5:0800`, 47 relocations.
 | `DS:0x2a8`, `DS:0x2b2` | Five words each, a stage's good and slow times? (98, 134, 131, 123, 153 and 250, 233, 291, 333, 375) |
 | `DS:0x8be` | The gear lever is shown (D) |
 | `DS:0x906` | Place on the road: a pointer to its stretch; `DS:0x912` how far into it, of 90 |
+| `DS:0x90a`, `DS:0x90c` | Heading, and where the car points |
 | `DS:0x910` | Place across the road |
 | `DS:0x914` | Steering, kept within 3,776 each way |
+| `DS:0x916` | The gear's ratio |
 | `DS:0x919` | The road's curve here, times 64 |
 | `DS:0x91b` | Revs; `DS:0x91d` the revs the engine's note is at |
 | `DS:0x921` | The joystick moves the gear lever itself (O) |
 | `DS:0x927` | Speed; its high byte in miles an hour |
 | `DS:0x929` | Driving 0, left 1, stage ended 2, crashed or blown up 3 |
 | `DS:0x93a` | Ticks |
-| `DS:0x945`, `DS:0x96d` | Oncoming cars, and cars going our way: 8 bytes each |
-| `DS:0xa23` | What the police are doing |
+| `DS:0x941`, `DS:0x942` | How many oncoming cars, and cars going our way |
+| `DS:0x945`, `DS:0x96d` | Oncoming cars, and cars going our way: 8 bytes each. After them the radar trap (`DS:0x99d`) and the obstacle (`DS:0x9a5`) |
+| `DS:0xa15`, `DS:0xa1b` | The radar's speeds and the traffic's, by the limit at `DS:0xa21` |
+| `DS:0xa23` | What the police are doing; to `DS:0xa2f` the rest of theirs |
+| `DS:0xa46` | How far over the police car is as it goes round a car |
+| `DS:0xa77` | The clutch is down |
 | `DS:0xa78` | Gear |
+| `DS:0xac5` | The air's drag, by the speed |
 | `DS:0x2077` | The engine's note, by its revs |
+| `DS:0x2297` | Sines, for whole degrees up to 76 |
 | `DS:0x2b71` | The kinds of road |
 | `DS:0x6361` | Where each stage's road starts |
 | `DS:0x637c` | The EGA's usual palette |
 | `DS:0x6424` | Paused |
 | `DS:0x6452` | The notes, as the timer chip's divisors |
 | `DS:0x6520` | Place in the 256 random numbers at `DS:0x6522` |
+| `DS:0x64fe` | What the tyres do, for the sound |
 | `DS:0x690e`, `DS:0x6910` | The text's colours |
 | `DS:0x6b44` | The letters; `DS:0x6e2c` where each is |
 | `DS:0x66e8` | The joystick is on; `DS:0x66e9` it has been calibrated? |

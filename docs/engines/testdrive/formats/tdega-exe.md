@@ -49,6 +49,25 @@ the first road starts (`0x20cc`, `0x420e`):
 The car starts 45 stretches in. A stretch is 90 units long. What's 40
 stretches ahead is brought into play as it comes into reach (`0x4241`).
 
+### What stands or drives there
+
+A kind's last byte. For a sign it's the whole byte (`0x4221`), for the
+others its low six bits (`0x467d`):
+
+| Value | What |
+|---|---|
+| 1 | A radar trap, 40 stretches further on |
+| 5, 6, 7 | The sign for a speed limit of 30, 50 or 60 miles an hour |
+| `0x10` to `0x14` | An oncoming car, one of five |
+| `0x18` to `0x1c` | A car going our way, one of five |
+| `0x20` to `0x23` | On the road: oil, a pothole, gravel or a rock, by their pictures |
+| 2 to 4, 8 to `0x0e`, `0x85` to `0x8e` | Only the drawing uses them |
+
+The top two bits are how seldom a radar trap or a car is there: always, or
+three, two or one times in four. For what lies on the road, which is always
+there, they're its place across the road. What each does is in
+[driving.md](../systems/driving.md).
+
 ### The letters
 
 Letters of 8 by 8 pixels, a byte a row, the leftmost pixel in the top bit:
@@ -69,6 +88,12 @@ At `DS:0x6452`, the timer chip's divisor for each note a
 [tune](tdsnd-snd.md) can have, 16 bits each: 0 for silence, then 92 up by
 semitones. The last few are all 568.
 
+### The random numbers
+
+256 bytes at `DS:0x6522`, with the place in them at `DS:0x6520`: what the
+driving starts from, changed as it's used
+([driving.md](../systems/driving.md#random-numbers)).
+
 ### The disk check
 
 At `0x8dc7`: it looks for a sector of the game's own disk that ordinary
@@ -80,8 +105,9 @@ known.
 ## In Reluva
 
 Its start and size tell the release. `readProgram` finds the roads, their
-kinds, the letters, the colours and the notes by what they look like, not
-by these addresses, so that an unknown release reads too:
+kinds, the letters, the colours, the notes and the random numbers by what
+they look like, not by these addresses, so that an unknown release reads
+too:
 
 - **the roads** are five strings of bytes under 110, one after another,
   with a table after them of where each starts, which also tells where the
@@ -90,7 +116,9 @@ by these addresses, so that an unknown release reads too:
 - **the colours** are 16 bytes that could be colours, at least 14 of them
   different, and a black border, that aren't the EGA's usual ones;
 - **the notes** are a 0, and at least 71 numbers that each fall by a
-  semitone.
+  semitone;
+- **the random numbers** are where the code that takes one says, which is
+  found by its instructions.
 
 A folder whose program doesn't have all of them isn't taken for the game.
 None of it is in Reluva: it's read from the player's copy each time. The
@@ -109,5 +137,6 @@ isn't there.
 
 ## Open questions
 
-- What each value of a kind's last byte puts on the road, and what its
-  first byte is for.
+- What a kind's first byte is for.
+- What the drawing shows for the values that only it uses. Of `0x85`,
+  `0x86` and `0x87` there are as many in the roads as of 5, 6 and 7.

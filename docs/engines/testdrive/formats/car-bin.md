@@ -14,10 +14,10 @@ found by the addresses that use them.
 |---|---|---|
 | 0 | 2 | Forward gears: 4 or 5 |
 | 4 | 2 | The revs above which the engine blows: 7,100 to 9,200 |
-| 8 | 2 | Its hold on the road *(inferred)* |
-| 10 | 1 | How much a skid turns the car (`0x4126`), 0 to 30 *(inferred)* |
+| 8 | 2 | Its grip: the pull to the side above which it skids (`0x4021`) |
+| 10 | 1 | How far a skid turns the car (`0x4126`), in eighths of a degree, 0 to 30 |
 | 12 | 2, 2 | The middle of what the mark on the steering wheel goes round (`0x367e`) |
-| 18 | 2 each | A ratio for each gear, neutral first: 0 for it, and for those the car hasn't |
+| 18 | 2 each | A ratio for each gear, neutral first: the revs for 256 miles an hour. 0 for neutral, and for gears the car hasn't |
 | 32 | 4 each | Where the gear lever is on the screen, across and down: in neutral, then in each of six gears |
 | 60 | 4 each | Where it is at each of the 16 places the joystick can move it to |
 | 124 | 144 | Where the joystick moves it to: 16 bytes, by the place it's at, for each of 9 directions, none first |
@@ -49,8 +49,8 @@ is digital, and its file 816 bytes; what's in it from 366 on isn't used.
 `readCar` reads a file, and refuses one that's cut short, or has a gear or
 a place there can't be. The data viewer's page for cars shows the
 dashboard with its needles and lever, and the torque;
-`reluva-tool testdrive export` writes the figures as text. Nothing drives by
-them yet.
+`reluva-tool testdrive export` writes the figures as text. The driving goes by
+them ([driving.md](../systems/driving.md)).
 
 ## Sources and checks
 
@@ -59,7 +59,8 @@ them yet.
 - **How it was checked:** the engine blowing above the red line was seen in
   the running original with the Countach *(confirmed)*, and in its driving
   run alone with the Countach (9,157 revs over 9,100) and the Corvette
-  (7,173 over 7,100). In the viewer the needles turn about the dials'
+  (7,173 over 7,100). Reluva's driving gives the original's numbers by
+  these figures, with all five cars. In the viewer the needles turn about the dials'
   middles, pointing at the speeds and revs painted there.
 
 ## Open questions

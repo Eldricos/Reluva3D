@@ -29,7 +29,12 @@ start. It has no way to change its keys.
 A gear is changed by a direction with the joystick's button held, which is
 what A, Z and the numbers stand for (`0x5c67`, `0x5c77`, `DS:0x63c4`), so
 the number pad steers only with Num Lock off. In the demonstration any key
-leaves.
+leaves. Any other key does nothing, but for
+[a mistake in neutral](driving.md#the-originals-own-mistakes).
+
+With O on, the joystick's button and direction take the lever from one of
+16 places to the next, by the car's own list
+([car-bin.md](../formats/car-bin.md)).
 
 ### How keys are read
 
@@ -41,12 +46,17 @@ times a second. With no key typed, it reads the joystick.
 
 ## In Reluva
 
-Not done yet. Keys are to count for as long as they're held.
+The driving takes them as `Controls`: a direction, the button, and the
+rest. No key or stick gives them yet, as the game can't be played. Keys are
+to count for as long as they're held.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program. The arrows, A, Z, D and P
   are also given by
   [DOS Days](https://dosdays.co.uk/topics/Games/game_td.php).
-- **How it was checked:** the up arrow alone, held in DOSBox until the
-  engine blew.
+- **How it was checked:** the up arrow, held in DOSBox until the engine
+  blew. Every direction, A, Z, the numbers, O and Esc, and the joystick's
+  lever, were given to the original's driving run alone
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-driving-compared))
+  *(confirmed)*.
