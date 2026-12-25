@@ -14,6 +14,7 @@
 #include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world.h"
 #include "engines/strata/project.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
@@ -271,6 +272,89 @@ void testHeights(const std::filesystem::path &) {
     teleport.things.push_back({"teleport_dest", {216, 128}, 0, thingflag::kAllSkills, 1});
     teleport.rebuild();
     CHECK(high(k.check(teleport)) == 0);
+
+    // A floor with no tag raised as the player walks onto it, up to a ledge beside it: what it moves is the
+    // way there. Walked over once from the room, it moves nothing there, so a vent of the room is still said.
+    Level raise = k.room();
+    const int sill = edit::drawRectangle(raise, {256, 64}, {320, 192}, k.style(), error);
+    const int above = edit::drawRectangle(raise, {320, 0}, {512, 256}, k.style(64), error);
+    CHECK(sill != kNone && above != kNone);
+    CHECK(edit::drawRectangle(raise, {64, -32}, {192, 0}, k.style(0, 48), error) != kNone);
+    for (Wall &w : raise.walls)
+        if (w.twoSided() && (w.front == sill || w.back == sill) && w.other(sill) == 0)
+            w.special = *specialNamed("floor_raise_walk");
+    raise.rebuild();
+    CHECK(high(k.check(raise)) == 0);
+    CHECK(low(k.check(raise)) == 1);
+    {
+        Level play = raise;
+        World world(play, k.things, k.textures, kStandard, Inventory(), 1);
+        TickInput forward;
+        forward.forward = 1;
+        for (int t = 0; t < 400; ++t)
+            world.tick(forward);
+        CHECK(world.level().sectorAt(world.player().pos) == above);
+    }
+
+    // A door made before the room beyond it was drawn has its special on the first room's side only: it
+    // opens from there onto the room beyond.
+    Level early = k.room();
+    const int shut = edit::drawRectangle(early, {256, 64}, {272, 192}, k.style(), error);
+    edit::makeDoor(early, shut, k.textures);
+    const int beyond = edit::drawRectangle(early, {272, 0}, {528, 256}, k.style(), error);
+    CHECK(beyond != kNone);
+    early.rebuild();
+    CHECK(k.check(early).empty());
+    {
+        Level play = early;
+        World world(play, k.things, k.textures, kStandard, Inventory(), 1);
+        TickInput in;
+        in.forward = 1;
+        for (int t = 0; t < 400; ++t) {
+            in.use = t == 30;
+            world.tick(in);
+        }
+        CHECK(world.level().sectorAt(world.player().pos) == beyond);
+    }
+
+    // A lift with no tag up to a ledge, used from either side as often as the player likes, and the way up in
+    // play: it moves only itself, as no floor beside the room or the ledge is lower than theirs, so a vent of
+    // each, and a second ledge off the room with nothing up to it, are still said.
+    Level lifting = k.room();
+    const int shaft = edit::drawRectangle(lifting, {256, 64}, {320, 192}, k.style(64), error);
+    const int top = edit::drawRectangle(lifting, {320, 0}, {512, 256}, k.style(64), error);
+    const int shelf = edit::drawRectangle(lifting, {-64, 64}, {0, 192}, k.style(64), error);
+    CHECK(shaft != kNone && top != kNone && shelf != kNone);
+    CHECK(edit::drawRectangle(lifting, {64, -32}, {192, 0}, k.style(0, 48), error) != kNone);
+    CHECK(edit::drawRectangle(lifting, {384, 256}, {448, 288}, k.style(64, 112), error) != kNone);
+    for (Wall &w : lifting.walls)
+        if (w.twoSided() && (w.front == shaft || w.back == shaft) && w.other(shaft) == 0)
+            w.special = *specialNamed("lift");
+    lifting.rebuild();
+    const auto lifted = k.check(lifting);
+    CHECK(lifted.size() == 3);
+    CHECK(low(lifted) == 2);
+    CHECK(high(lifted) == 1);
+    CHECK(count(lifted, ("Sector " + std::to_string(shelf) + " is 64 up").c_str(), S::kWarning) == 1);
+    for (Wall &w : lifting.walls)
+        if (w.twoSided() && (w.front == shaft || w.back == shaft))
+            w.special = *specialNamed("lift");
+    const auto both = k.check(lifting);
+    CHECK(both.size() == 3);
+    CHECK(low(both) == 2);
+    CHECK(high(both) == 1);
+    CHECK(count(both, ("Sector " + std::to_string(shelf) + " is 64 up").c_str(), S::kWarning) == 1);
+    {
+        Level play = lifting;
+        World world(play, k.things, k.textures, kStandard, Inventory(), 1);
+        TickInput in;
+        in.forward = 1;
+        for (int t = 0; t < 400; ++t) {
+            in.use = t == 30;
+            world.tick(in);
+        }
+        CHECK(world.level().sectorAt(world.player().pos) == top);
+    }
 }
 
 // A wall with a sector behind it but none in front, which map files refuse: that's all that's said of it, as

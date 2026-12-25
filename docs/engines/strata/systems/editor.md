@@ -307,11 +307,21 @@ most, down any height, through openings 56 high, and by teleporters to
 their destinations. A sector reached across no opening but one too high
 to climb, which the player fits, is said once, at the first such wall.
 Jumps aren't counted, so a ledge meant to be jumped onto is warned of.
-Openings that are impassable are left out, as are those onto a sector a
-special moves (tagged by a door, lift, floor or crusher special) or with
-such a special and no tag: they're low or high until they move, and
-count as a way through. Making an opening impassable says it's meant to
-stop the player, as a window does.
+Openings that are impassable are left out, as are those with a door,
+lift, floor or crusher special and no tag, and those of a sector such a
+special moves: they're low or high until they move, and count as a way
+through. With a tag, a special moves the sectors tagged so. With none, a
+door moves the closed sector beside it, which it opens from the other
+side, and a lift, floor or crusher the sector across from where the walk
+can set it off, if play would move that sector from the heights the map
+gives it: a lift down to a floor beside it more than half a unit lower,
+a lowered floor to any lower one, a raised floor to a higher one, and a
+crusher's ceiling down to 8 above its floor. One that goes off once is
+used up the first time it moves something. So the room a special is set
+off from is still checked unless play can move it too: a lift used from
+on top finds nothing lower beside the room below to take it to. Making
+an opening impassable says it's meant to stop the player, as a window
+does.
 
 ### Undo, saving and testing
 

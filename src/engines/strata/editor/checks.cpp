@@ -282,45 +282,143 @@ bool moves(Action a) {
     return actsOnSectors(a) && a != Action::kLightsOn && a != Action::kLightsOff;
 }
 
+bool isDoor(Action a) {
+    return a == Action::kDoor || a == Action::kDoorOpen || a == Action::kDoorClose;
+}
+
 // Openings too low for the player to get through, and steps too high to climb where nothing else leads
 // up, as a player walking from the start finds them. Doors, lifts and the like are one or the other
-// until they move, so an opening onto a sector a special moves, or with a special that moves the
-// sector across it, is left out, and counts as a way through.
+// until they move, so the openings of a sector a special moves, and a wall whose special moves the
+// sector across it, are left out, and count as a way through.
 void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
     // A wall with a side in no sector is said to be wrong elsewhere, and leads nowhere.
     const auto valid = [&](int s) { return s >= 0 && size_t(s) < level.sectors.size(); };
     const auto between = [&](const Wall &w) {
         return w.twoSided() && w.front != w.back && valid(w.front) && valid(w.back);
     };
+    const auto gap = [&](const Wall &w) {
+        const Sector &f = level.sectors[size_t(w.front)];
+        const Sector &b = level.sectors[size_t(w.back)];
+        return std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ);
+    };
     std::vector<bool> moving(level.walls.size(), false);
+    std::vector<bool> moved(level.sectors.size(), false);
+    std::vector<bool> reached(level.sectors.size(), false);
+    std::vector<int> queue;
+    const auto reach = [&](int s) {
+        if (!reached[size_t(s)]) {
+            reached[size_t(s)] = true;
+            queue.push_back(s);
+        }
+    };
+    // Found moving partway through the walk, a sector is a way on from the sectors beside it already reached.
+    const auto move = [&](int s) {
+        if (moved[size_t(s)])
+            return;
+        moved[size_t(s)] = true;
+        for (int wi : level.sectors[size_t(s)].walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (!between(w))
+                continue;
+            moving[size_t(wi)] = true;
+            if (!(w.flags & wallflag::kImpassable) && (reached[size_t(w.front)] || reached[size_t(w.back)])) {
+                reach(w.front);
+                reach(w.back);
+            }
+        }
+    };
+
+    // With no tag, a door works the closed sector beside it, as World::doorBeyond() picks it; a lift, floor
+    // or crusher works the sector across from where it's set off, which the walk finds.
     std::set<int> tags;
     for (size_t i = 0; i < level.walls.size(); ++i) {
         const Wall &w = level.walls[i];
         const Special &sp = w.special;
         if (!sp || !moves(sp.action))
             continue;
-        if (w.tag == 0)
-            moving[i] = true;
-        else
+        if (w.tag != 0) {
             tags.insert(w.tag);
+            continue;
+        }
+        moving[i] = true;
+        if (isDoor(sp.action) && between(w))
+            for (int s : {w.front, w.back})
+                if (level.sectors[size_t(s)].ceilZ <= level.sectors[size_t(s)].floorZ)
+                    move(s);
     }
-    for (size_t i = 0; i < level.walls.size(); ++i) {
+    for (size_t s = 0; s < level.sectors.size(); ++s)
+        if (tags.contains(level.sectors[s].tag))
+            move(int(s));
+
+    // Where the player can walk to from the first start, stepping up kStepHeight at most and down any
+    // height, through openings the player fits, past what specials move, and by teleporters.
+    int start = kNone;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kPlayerStart) {
+            start = level.sectorAt(t.pos);
+            break;
+        }
+    }
+    std::map<int, std::vector<int>> destinations;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
+            if (const int s = level.sectorAt(t.pos); s != kNone)
+                destinations[t.tag].push_back(s);
+    }
+    const auto walkable = [&](size_t i, int from, int to) {
         const Wall &w = level.walls[i];
-        if (between(w) &&
-            (tags.contains(level.sectors[size_t(w.front)].tag) || tags.contains(level.sectors[size_t(w.back)].tag)))
-            moving[i] = true;
+        if (!between(w) || (w.flags & wallflag::kImpassable))
+            return false;
+        return moving[i] ||
+               (gap(w) >= rules::kPlayerHeight &&
+                level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ <= rules::kStepHeight);
+    };
+    // A lift, floor or crusher with no tag that the player sets off.
+    const auto worksAcross = [&](const Wall &w) {
+        const Special &sp = w.special;
+        return sp && moves(sp.action) && !isDoor(sp.action) && w.tag == 0 && between(w) &&
+               sp.trigger != Trigger::kNone && sp.trigger != Trigger::kKilled;
+    };
+    // Whether such a special moves sector `s` from the heights the map gives it, as World::activate() and
+    // startLift() decide: a lift used from on top finds nothing lower beside the room below.
+    const auto shifts = [&](Action a, int s) {
+        const Sector &sec = level.sectors[size_t(s)];
+        if (a == Action::kCrusher)
+            return sec.ceilZ > sec.floorZ + 8;
+        if (a == Action::kFloorRaise)
+            return level.nextHigherNeighbourFloor(s) > sec.floorZ;
+        if (a == Action::kLift)
+            return level.lowestNeighbourFloor(s) < sec.floorZ - 0.5f;
+        return level.lowestNeighbourFloor(s) < sec.floorZ;
+    };
+    std::vector<bool> setOff(level.walls.size(), false);
+    if (start != kNone)
+        reach(start);
+    for (size_t n = 0; n < queue.size(); ++n) {
+        const int s = queue[n];
+        for (int wi : level.sectors[size_t(s)].walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            const Special &sp = w.special;
+            if (sp && sp.action == Action::kTeleport)
+                for (int d : destinations[w.tag])
+                    reach(d);
+            // One that goes off once is used up the first time it moves something.
+            if (worksAcross(w) && (repeats(sp.trigger) || !setOff[size_t(wi)]) && shifts(sp.action, w.other(s))) {
+                setOff[size_t(wi)] = true;
+                move(w.other(s));
+            }
+            if (walkable(size_t(wi), s, w.other(s)))
+                reach(w.other(s));
+        }
     }
+
     // The openings anything but a special's moving could let the player through.
     const auto opening = [&](size_t i) {
         const Wall &w = level.walls[i];
         return between(w) && !(w.flags & wallflag::kImpassable) && !moving[i];
     };
-    const auto gap = [&](const Wall &w) {
-        const Sector &f = level.sectors[size_t(w.front)];
-        const Sector &b = level.sectors[size_t(w.back)];
-        return std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ);
-    };
-
     for (size_t i = 0; i < level.walls.size(); ++i) {
         if (!opening(i))
             continue;
@@ -333,54 +431,9 @@ void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Pr
                                " high, too low for the player (" + units(rules::kPlayerHeight) +
                                ") to get through: make it impassable if that's meant."});
     }
-
-    // Where the player can walk to from the first start, stepping up kStepHeight at most and down any
-    // height, through openings the player fits, past what specials move, and by teleporters.
-    int start = kNone;
-    for (const Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def != kNone && things[def].kind == ThingKind::kPlayerStart) {
-            start = level.sectorAt(t.pos);
-            break;
-        }
-    }
     if (start == kNone)
         return;
-    std::map<int, std::vector<int>> destinations;
-    for (const Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
-            if (const int s = level.sectorAt(t.pos); s != kNone)
-                destinations[t.tag].push_back(s);
-    }
-    std::vector<bool> reached(level.sectors.size(), false);
-    std::vector<int> queue;
-    const auto reach = [&](int s) {
-        if (!reached[size_t(s)]) {
-            reached[size_t(s)] = true;
-            queue.push_back(s);
-        }
-    };
-    const auto walkable = [&](size_t i, int from, int to) {
-        const Wall &w = level.walls[i];
-        if (!between(w) || (w.flags & wallflag::kImpassable))
-            return false;
-        return moving[i] ||
-               (gap(w) >= rules::kPlayerHeight &&
-                level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ <= rules::kStepHeight);
-    };
-    reach(start);
-    for (size_t n = 0; n < queue.size(); ++n) {
-        const int s = queue[n];
-        for (int wi : level.sectors[size_t(s)].walls) {
-            const Wall &w = level.walls[size_t(wi)];
-            if (const Special &sp = w.special; sp && sp.action == Action::kTeleport)
-                for (int d : destinations[w.tag])
-                    reach(d);
-            if (walkable(size_t(wi), s, w.other(s)))
-                reach(w.other(s));
-        }
-    }
+
     // Reached on one side of an opening the player fits and not on the other, the step up is too high: said
     // once for each sector so cut off.
     std::set<int> said;
