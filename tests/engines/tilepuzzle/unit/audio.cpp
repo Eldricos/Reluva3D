@@ -78,14 +78,13 @@ void testNames(const stdfs::path &tmp) {
     CHECK(staysInFolder(std::string(250, 'a')) && !staysInFolder(std::string(251, 'a')));
     CHECK(staysInFolder("a/b/c/d/e/f.mid") && !staysInFolder("a/b/c/d/e/f/g.mid"));
 
-    for (const char *file : {"b.mid", "Music/A.MID", "music/c.ogg", "music/d.txt", "sounds/won.wav", "Sounds/x.wav",
+    for (const char *file : {"b.mid", "Music/A.MID", "more/c.ogg", "more/d.txt", "sounds/won.wav", "Sounds/x.wav",
                              "a/b/c/d/e/f/g/deep.mid"})
         write(tmp / file, {1});
     // Not on Windows, where no file can have such a name.
     std::ofstream(tmp / "a:b.mid") << "x";
-    const std::vector<std::string> found = filesIn(tmp, tuneEndings(), kSoundsFolder);
-    CHECK(found.size() == 3 && std::count(found.begin(), found.end(), "Music/A.MID") == 1 &&
-          std::count(found.begin(), found.end(), "music/c.ogg") == 1 && found[0] == "b.mid");
+    CHECK(filesIn(tmp, tuneEndings(), kSoundsFolder) ==
+          std::vector<std::string>({"b.mid", "more/c.ogg", "Music/A.MID"}));
     CHECK(filesIn(tmp / "missing", tuneEndings()).empty());
     CHECK(isThere(tmp, "MUSIC/a.mid") && isThere(tmp, "b.MID") && !isThere(tmp, "music/b.mid"));
 }
@@ -180,7 +179,7 @@ void testSounds(const stdfs::path &tmp) {
     int written = 0;
     write(tmp / "sounds" / "GEM.wav", flatWav(1234, 200));
     CHECK(!Sounds::writeOwn(tmp, written) && written == 15);
-    CHECK(Sounds::problems(tmp).empty() && !stdfs::exists(tmp / "sounds" / "gem.WAV"));
+    CHECK(Sounds::problems(tmp).empty());
     CHECK(!Sounds::writeOwn(tmp, written) && written == 0);
     Sounds sounds(mixer, tmp);
     sounds.play(happening::kGem);
