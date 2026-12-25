@@ -587,7 +587,12 @@ bool Win32Process::provides(const std::string &dll, const std::string &name) con
 bool Win32Process::providesAny(const std::string &dll) const {
     const std::string key = dllKey(dll) + "!";
     auto it = _provided.lower_bound(key);
-    return it != _provided.end() && it->first.compare(0, key.size(), key) == 0;
+    if (it != _provided.end() && it->first.compare(0, key.size(), key) == 0)
+        return true;
+    if (!_loader.fullLookup)
+        return false;
+    auto lazy = _whenImported.lower_bound(key);
+    return lazy != _whenImported.end() && lazy->first.compare(0, key.size(), key) == 0;
 }
 
 uint32_t Win32Process::provided(const std::string &dll, const std::string &name) const {
@@ -603,25 +608,90 @@ void Win32Process::stdcall(const char *dll, const char *name, int args, std::fun
     });
 }
 
-uint32_t Win32Process::bind(const std::string &dll, const std::string &function, uint32_t ordinal) {
+std::optional<uint32_t> Win32Process::resolveExport(const std::string &dll, const std::string &function,
+                                                    uint32_t ordinal, std::vector<std::string> &chain) {
     const std::string name = function.empty() ? "#" + std::to_string(ordinal) : function;
     const std::string key = dllKey(dll) + "!" + name;
+    if (std::find(chain.begin(), chain.end(), key) != chain.end())
+        return std::nullopt;
+    chain.push_back(key);
     if (auto it = _provided.find(key); it != _provided.end())
         return it->second;
     if (const Module *m = module(dll))
         for (const PeImage::Export &e : m->image.exports)
-            if ((function.empty() ? e.ordinal == ordinal : e.name == function) && e.forwarder.empty())
-                return m->base + e.rva;
+            if (function.empty() ? e.ordinal == ordinal : e.name == function) {
+                if (e.forwarder.empty())
+                    return m->base + e.rva;
+                if (_loader.fullLookup)
+                    return forwarded(e.forwarder, chain);
+            }
     if (auto it = _whenImported.find(key); it != _whenImported.end())
         return provide(dll, name, it->second);
+    return std::nullopt;
+}
+
+std::optional<uint32_t> Win32Process::forwarded(const std::string &forwarder, std::vector<std::string> &chain) {
+    // The PE format's "MYDLL.expfunc" or "MYDLL.#27": the DLL's name has no
+    // extension, and a function's name no dot.
+    const size_t dot = forwarder.rfind('.');
+    if (dot == std::string::npos || dot == 0 || dot + 1 == forwarder.size())
+        return std::nullopt;
+    const std::string dll = forwarder.substr(0, dot);
+    const std::string function = forwarder.substr(dot + 1);
+    if (function[0] != '#')
+        return resolveExport(dll, function, 0, chain);
+    uint32_t ordinal = 0;
+    for (size_t i = 1; i < function.size(); ++i) {
+        if (function[i] < '0' || function[i] > '9' || ordinal > 0xffff)
+            return std::nullopt;
+        ordinal = ordinal * 10 + uint32_t(function[i] - '0');
+    }
+    if (function.size() == 1 || ordinal > 0xffff)
+        return std::nullopt;
+    return resolveExport(dll, std::string(), ordinal, chain);
+}
+
+uint32_t Win32Process::bind(const std::string &dll, const std::string &function, uint32_t ordinal) {
+    std::vector<std::string> chain;
+    if (const std::optional<uint32_t> address = resolveExport(dll, function, ordinal, chain))
+        return *address;
+    const std::string name = function.empty() ? "#" + std::to_string(ordinal) : function;
     _missing.push_back(dll + "!" + name);
     const std::string message = "call to " + dll + "!" + name + ", which isn't stood in for";
     const uint32_t address = _cpu.addNative(dll + "!" + name, [message](Cpu &c) {
         c.abort(message);
         return 0u;
     });
-    _provided[key] = address;
+    _provided[dllKey(dll) + "!" + name] = address;
+    _stubs.insert(address);
     return address;
+}
+
+uint32_t Win32Process::procAddress(uint32_t handle, uint32_t name) {
+    const bool byOrdinal = name < 0x10000;
+    const std::string function = byOrdinal ? std::string() : _cpu.string(name);
+    std::vector<std::string> chain;
+    std::optional<uint32_t> address;
+    if (handle >= kKernel32Handle && (handle - kKernel32Handle) % 0x1000 == 0 &&
+        (handle - kKernel32Handle) / 0x1000 <= _standInDlls.size()) {
+        const uint32_t i = (handle - kKernel32Handle) / 0x1000;
+        address = resolveExport(i == 0 ? "kernel32.dll" : _standInDlls[i - 1], function, name, chain);
+    } else if (const Module *m = moduleAt(handle)) {
+        for (const PeImage::Export &e : m->image.exports)
+            if (byOrdinal ? e.ordinal == name : e.name == function) {
+                if (e.forwarder.empty())
+                    address = m->base + e.rva;
+                else
+                    address = forwarded(e.forwarder, chain);
+                break;
+            }
+    }
+    if (address && *address && !_stubs.count(*address))
+        return *address;
+    _lastError = 127; // ERROR_PROC_NOT_FOUND
+    if (output)
+        output("GetProcAddress found no " + (byOrdinal ? "#" + std::to_string(name) : function) + "\n");
+    return 0;
 }
 
 Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out) {
@@ -1035,6 +1105,8 @@ void Win32Process::addStandIns() {
     stdcall(k, "GetProcAddress", 2, [this](Cpu &c) -> uint32_t {
         const uint32_t handle = c.arg(0);
         const uint32_t name = c.arg(1);
+        if (_loader.fullLookup)
+            return procAddress(handle, name);
         const bool byOrdinal = name < 0x10000;
         const std::string function = byOrdinal ? std::string() : c.string(name);
         if (handle >= kKernel32Handle && handle <= kKernel32Handle + 0x1000 * uint32_t(_standInDlls.size()) &&

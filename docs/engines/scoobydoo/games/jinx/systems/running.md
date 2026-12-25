@@ -294,9 +294,12 @@ Documents is `C:\My Documents`, among the game's saves.
 
 VERSION is another DLL the program names to load by name
 ([its files](../research/files.md)). A `LoadLibraryA` of it is refused
-(126), under any Windows version: VERSION.dll's
+(126) without a Windows version, as the engine tests' records were made:
+VERSION.dll's
 [functions](../../../../../common/x86/windows.md#files-versions-versiondll)
-are there only for a program that imports them. Whether the program
+are there then only for a program that imports them. Under a version,
+it's found, with all its functions
+([what GetProcAddress finds](../../../../../common/x86/windows.md#what-getprocaddress-finds)). Whether the program
 loads it, and when, hasn't been looked into. Its `.tls` section is, by
 its name, static thread-local storage *(inferred)*. Without a Windows
 version the process loads with `Loader{}`, which leaves the TLS

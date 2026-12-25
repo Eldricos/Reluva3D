@@ -4,8 +4,8 @@
 // VERSION.dll's stand-ins (docs/common/x86/windows.md#files-versions-versiondll),
 // called through the import table of a small program made here: they take
 // no native address till a program imports them, where a missing import
-// would have taken one, and VERSION.dll stays unloadable by name, as the
-// engine tests' records rest on. Then files found as Windows' loader finds
+// would have taken one, and under the default loader VERSION.dll stays
+// unloadable by name, as the engine tests' records rest on. Then files found as Windows' loader finds
 // a DLL, their values, and the languages' names.
 //
 //   reluva-tests common.unit.version_dll

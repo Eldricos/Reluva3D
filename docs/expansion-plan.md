@@ -413,11 +413,11 @@ it reports is implemented, and a test runs one instruction for each.
 | E4 | The cache's blocks carrying on across prefixes and 0F instructions (prefixes only while every segment base is zero, for [D3](#d-dos-games)) | M |
 | E5 | Counters of where the emulated instructions go, per game | S |
 | E6 | A Windows version profile, 95 to XP SP2, feeding `GetVersionEx`, `VerifyVersionInfo` and the runtimes. Done; the Windows folders, the registry and the environment are the same under every version ([windows.md](common/x86/windows.md#what-doesnt-follow-the-version)) | S |
-| E7 | VERSION.dll for every hosted game. Done, for a program that imports it; the system's DLLs have no version, and `LoadLibraryA("version.dll")` finds it only once something of it is imported, which is left to E11 | S |
+| E7 | VERSION.dll for every hosted game. Done; the system's DLLs have no version, and without a Windows version `LoadLibraryA("version.dll")` finds it only once something of it is imported (E11 finds it under a version) | S |
 | E8 | The registry's system defaults, `.reg` files read and written, the registry kept between runs, the environment block | M |
 | E9 | Static TLS, TLS callbacks, NT's thread block. Done, under a Windows version's loader; `DLL_PROCESS_DETACH` isn't sent ([windows.md](common/x86/windows.md#the-threads-block-and-static-tls)) | S |
 | E10 | Memory as a game expects: reported RAM, large reservations, 2 GB of address space, stack sizes; the emulated memory sized by the profile and committed as it's used on Windows, where it's all committed up front now | M |
-| E11 | Stand-ins found by `GetProcAddress`, forwarders, ordinals, a budget of natives | S |
+| E11 | Stand-ins found by `GetProcAddress`, forwarders, ordinals, a budget of natives. Done, under a Windows version's loader ([windows.md](common/x86/windows.md#what-getprocaddress-finds)); delay-loaded imports, a forwarder to a DLL not loaded yet and `LoadLibraryExA`'s flags are left out, and every library at once takes twice the natives' usual room, which no host makes yet ([the budget](common/x86/windows.md#the-budget-of-natives)) | S |
 
 **Phase 2: one host for every hosted game.**
 

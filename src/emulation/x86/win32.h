@@ -211,6 +211,11 @@ public:
         bool tlsSlots = false;
         // Each thread its own last error.
         bool perThreadLastError = false;
+        // GetProcAddress and LoadLibraryA find what Windows' would: a
+        // stand-in given an address only once imported gets one, a
+        // stand-in's ordinals are found, forwarded exports (imports too)
+        // lead to their targets, and a missing import's stub isn't one.
+        bool fullLookup = false;
         // How many indexes TlsAlloc gives, 64 to 1088: those from 64 in the
         // TlsExpansionSlots array at the block's 0xF94.
         uint32_t tlsIndexes = 64;
@@ -272,7 +277,10 @@ public:
     void provideSame(const std::string &dll, const std::string &otherName);
     /** Whether something is supplied for dll!name already. */
     bool provides(const std::string &dll, const std::string &name) const;
-    /** Whether anything is supplied for `dll`: LoadLibrary finds it then. */
+    /**
+     * Whether anything is supplied for `dll`: LoadLibrary finds it then, and
+     * under a Loader's fullLookup also for what provideWhenImported() gave.
+     */
     bool providesAny(const std::string &dll) const;
     /** The address supplied for dll!name (a function's or a variable's); 0 if none. */
     uint32_t provided(const std::string &dll, const std::string &name) const;
@@ -1306,6 +1314,18 @@ private:
     };
     std::map<uint32_t, Search> _searches;
     uint32_t bind(const std::string &dll, const std::string &function, uint32_t ordinal);
+    // dll's export (`function`, or `ordinal` if that's empty), as an import
+    // binds to it: what's provided, a loaded module's export (through its
+    // forwarder under fullLookup), or what's provided when imported, given
+    // its address now; none if there's none. `chain` holds the exports
+    // followed to here, so a cycle of forwarders ends.
+    std::optional<uint32_t> resolveExport(const std::string &dll, const std::string &function, uint32_t ordinal,
+                                          std::vector<std::string> &chain);
+    // A forwarder's target, "DLL.Function" or "DLL.#12", resolved.
+    std::optional<uint32_t> forwarded(const std::string &forwarder, std::vector<std::string> &chain);
+    // GetProcAddress's answer under fullLookup; `name` is a string's address, or an ordinal below 0x10000.
+    uint32_t procAddress(uint32_t handle, uint32_t name);
+    std::set<uint32_t> _stubs; // the missing imports' natives, which GetProcAddress doesn't give under fullLookup
     uint32_t moduleHandle(const std::string &name) const;
     // A DLL from the program's files, loaded and started (LoadLibraryA's).
     const Module *loadFromDisk(const std::string &name);

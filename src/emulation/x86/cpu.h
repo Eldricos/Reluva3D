@@ -96,8 +96,14 @@ public:
     static constexpr uint32_t OF = 1u << 11;
     static constexpr uint32_t kPageSize = 4096;
 
-    /** How many native functions there's room for, unless it's asked for otherwise. */
+    /**
+     * How many native functions there's room for, unless it's asked for
+     * otherwise: enough for a host's libraries, not for every library at once
+     * (docs/common/x86/windows.md#the-budget-of-natives).
+     */
     static constexpr uint32_t kUsualNatives = 4096;
+    /** Room for every library Reluva stands in for at once, with a fifth to spare. */
+    static constexpr uint32_t kMostNatives = 2 * kUsualNatives;
 
     /**
      * `memorySize` bytes of memory (a multiple of 4096), the top of it the
@@ -246,9 +252,17 @@ public:
      * The address a native function is called at (in a reserved range at
      * the top of memory, which holds HLT instructions).
      * @param name For logs, nativeName() and setWritesTracked().
-     * @return 0, with a warning, if the range is full.
+     * @return If the range is full, with a warning, an address whose
+     *         call stops the run naming the natives there was no room for.
      */
     uint32_t addNative(std::string name, Native fn);
+    /** How many natives addNative() has given out, and how many it has room for (the constructor's maxNatives). */
+    ///@{
+    uint32_t nativeCount() const { return uint32_t(_natives.size()); }
+    uint32_t maxNatives() const { return _maxNatives; }
+    ///@}
+    /** The names of the natives addNative() had no room for, in order. */
+    const std::vector<std::string> &nativesRefused() const { return _nativesRefused; }
     /**
      * Natives may write memory directly, so after one runs the cached
      * blocks check their code again; unless it's marked as one that writes
@@ -536,9 +550,13 @@ private:
         uint64_t calls = 0;
     };
     std::vector<NativeEntry> _natives;
+    std::vector<std::string> _nativesRefused;
     const uint32_t _maxNatives;
     uint32_t _nativeBase = 0; // natives are at _nativeBase + 16 * index
     static constexpr uint32_t kNativeStride = 16;
+    // What addNative() gives once it's full: halfway into the slot below the
+    // natives, whose start is call()'s return address.
+    uint32_t noRoom() const { return _nativeBase - kNativeStride / 2; }
     uint32_t _instructionStart = 0;
     uint64_t _executed = 0;
     uint64_t _limit = 0;

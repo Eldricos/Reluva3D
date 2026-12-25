@@ -46,6 +46,7 @@ Win32Process::Loader Win32Process::ntLoader() {
     l.staticLoadReserved = true;
     l.tlsSlots = true;
     l.perThreadLastError = true;
+    l.fullLookup = true;
     l.tlsIndexes = kMostIndexes;
     return l;
 }
@@ -56,6 +57,7 @@ Win32Process::Loader Win32Process::windows9xLoader() {
     // in statically loaded image files".
     Loader l;
     l.staticTls = true;
+    l.fullLookup = true;
     return l;
 }
 

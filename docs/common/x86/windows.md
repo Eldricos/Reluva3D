@@ -363,7 +363,8 @@ C++ library have pages of their own ([directx.md](directx.md),
     the turns.
 - `LoadLibraryA` loads a DLL from the program's files (through
   `mapPath`) and runs its start-up. `GetProcAddress` reports the names it
-  can't find to `output`.
+  can't find to `output`; what it finds is in
+  [what GetProcAddress finds](#what-getprocaddress-finds).
 
 ### Drives (`addDrive`)
 
@@ -449,6 +450,93 @@ executable's entry point on the main thread until it ends the process.
   exports' names: `src/emulation/x86/glide/glide2_x86.h` serves 3dfx's
   `glide2x.dll` so, reading the structures its arguments point at from
   guest memory ([the Glide stand-in](../graphics/glide.md)).
+
+### What GetProcAddress finds
+
+What `GetProcAddress` and `LoadLibraryA` find, and what an import binds
+to, is the loader's (`Loader::fullLookup`): on under a
+[Windows version](#windows-versions), NT's or 95's, and off under the
+default `Loader{}`, which answers as the engine tests' records were made
+with. On, as Microsoft's pages for [GetProcAddress][gpa] and the
+[PE format][pe-exports] give it:
+
+- **A stand-in given an address only once imported**
+  (`provideWhenImported`: [VERSION.dll](#files-versions-versiondll)'s
+  functions, MSVCRT's `_setjmp` and the like) gets one when
+  `GetProcAddress` asks for it: the next native, after every one there
+  already, so nothing given before moves. Its DLL is found by
+  `LoadLibraryA` and `GetModuleHandleA` with nothing of it imported, so
+  `LoadLibraryA("version.dll")` finds VERSION.dll.
+- **By ordinal**, a value below 0x10000 as the page says, a stand-in
+  finds the functions it has numbers for (DirectSound's, Winsock's, which
+  an import by ordinal binds to as "#n"); a loaded module, its export of
+  that ordinal (the export directory's base added, as the PE format has
+  it). An ordinal with no function is none: the page warns that Windows
+  can give a non-null address for a number its table skips, which isn't
+  done here.
+- **A forwarded export**, one whose address is in the export section and
+  names "MYDLL.expfunc" or "MYDLL.#27" (the PE format's examples), leads
+  to that DLL's export: a module loaded, or a stand-in. The DLL's name is
+  what comes before the last dot, ".dll" added *(inferred)*: the format
+  gives no other form. A module that isn't loaded isn't loaded for it, so
+  the forwarder leads nowhere then. A chain that comes back to an export
+  already followed, as a cycle does, leads nowhere either. An import
+  goes the same way; one that leads nowhere is a missing import under its
+  own DLL's name.
+- **A missing import's stub**, the native that ends the run, which an
+  import of something nothing stands in for is bound to, isn't what
+  `GetProcAddress` finds: it's none, as a program that looks for a
+  function to see if Windows has it expects.
+- **The errors**, from the [system error codes][errors]: none found is
+  `ERROR_PROC_NOT_FOUND` (127), and a DLL `LoadLibraryA` can't find
+  `ERROR_MOD_NOT_FOUND` (126). The page doesn't say which a handle that
+  is no module's gives; it's 127. Found, the last error is left as it was
+  *(inferred)*.
+
+Off, `GetProcAddress` finds a stand-in's functions by name alone, once
+they have an address (an import's missing stub among them), and a loaded
+module's exports but not its forwarders; an import of a forwarded export is
+missing; and a DLL is found by name only once something of it has an
+address.
+
+Left out: delay-loaded imports, a forwarder to a DLL not loaded yet,
+`GetProcAddress` with a null handle, and `LoadLibraryExA`'s flags.
+
+### The budget of natives
+
+Each native function (`Cpu::addNative`: a stand-in, a COM method, a
+missing import's stub) takes 16 bytes at the top of memory, in room the
+`Cpu` is made with: `Cpu::kUsualNatives` (4096) unless the engine asks for
+more, which every host leaves as it is, as more would move every native's
+address and shrink the program's memory. `nativeCount()` and
+`maxNatives()` say how much is used; past the room, each native added
+gets one address, with a warning naming it, whose call stops the run
+naming how many didn't fit and the first (`nativesRefused()`).
+
+What's used, as `windows_exports`' "every library" test counts it:
+
+| Process | Natives |
+|---|---|
+| `Win32Process` alone | 442 |
+| with MSVCRT | 592 |
+| and MediaLibraries' defaults (waveOut and MIDI with a mixer) | 3,232 |
+| and Windows XP's calls (`provideXpCalls`) | 3,504, an eighth of the usual room to spare |
+| MSVCR70 and MSVCR71 | 932 more |
+| Winsock | 79 more |
+| Direct3D 8 and the rest of DirectX 8 | 332 more |
+| A3D | 411 more |
+| Glide's DLLs, with a Voodoo2 | 694 more |
+| DirectMusic | 229 more |
+| DirectShow | 329 more |
+| Everything at once | 6,510 |
+
+So every library at once doesn't fit the usual room: it takes
+`Cpu::kMostNatives` (8192, a fifth to spare), as `reluva-tool
+media-needs`' scan has it. A host that offers all of them is to make its
+`Cpu` so.
+
+[gpa]: https://learn.microsoft.com/en-us/windows/win32/api/libloaderapi/nf-libloaderapi-getprocaddress
+[pe-exports]: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#export-address-table
 
 ### Files' versions (VERSION.dll)
 
@@ -568,11 +656,14 @@ Left out:
   have no file, so no version: 2, under every Windows version. A program
   that reads DirectX's version from `ddraw.dll`'s resource is told it
   hasn't one.
-- `LoadLibraryA("version.dll")` and `GetProcAddress` find VERSION.dll
-  only once the program imports something of it, as any DLL with an
-  import bound, and then only the functions imported. A program that
-  loads it by name alone is refused (126), as Jinx at the Sphinx would
-  be ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it)).
+- Under the default loader, `LoadLibraryA("version.dll")` and
+  `GetProcAddress` find VERSION.dll only once the program imports
+  something of it, as any DLL with an import bound, and then only the
+  functions imported. A program that loads it by name alone is refused
+  (126), as Jinx at the Sphinx is
+  ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md#playing-it)).
+  Under a Windows version's, both find all of it
+  ([what GetProcAddress finds](#what-getprocaddress-finds)).
 
 [gfvis]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfosizea
 [gfvi]: https://learn.microsoft.com/en-us/windows/win32/api/winver/nf-winver-getfileversioninfoa
@@ -759,6 +850,10 @@ the table has them.
   [`GetLastError`'s page][getlasterror] says, those that take turns too;
   it's kept outside the program's memory, not at the block's 0x34. With
   `Loader{}` there is one for the process.
+- **What's found by name and ordinal** (`fullLookup`), under 95's loader
+  and NT's alike: in [what GetProcAddress finds](#what-getprocaddress-finds).
+  That 95's follows forwarders is *(inferred)*: the PE format names no
+  Windows without them.
 
 [pe-tls]: https://learn.microsoft.com/en-us/windows/win32/debug/pe-format#the-tls-section
 [teb]: https://learn.microsoft.com/en-us/windows/win32/api/winternl/ns-winternl-teb
@@ -1197,6 +1292,11 @@ always at its end). Calling one names it as missing.
   `String`, `VarFileInfo`, `Var`), the DLL search order, the system error
   codes and [MS-LCID]'s language identifiers. What they don't give is
   marked there.
+- **[What GetProcAddress finds](#what-getprocaddress-finds)** is from
+  Microsoft's pages for `GetProcAddress`, `LoadLibrary` and the system
+  error codes, and the PE format's export address table and forwarder
+  RVAs; what they don't give is marked there. The natives' numbers are
+  counted by `windows_exports`' "every library" test.
 - **Visual C++ .NET's runtimes** are from Microsoft's C run-time library
   reference. Which names each DLL exports was checked against mingw-w64's
   lists of them (`msvcr70.def.in`, `msvcr71.def.in`). The type

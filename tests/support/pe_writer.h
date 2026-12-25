@@ -4,8 +4,10 @@
 #pragma once
 
 // 32-bit Windows images (PE32) made up for tests, laid out as the PE/COFF
-// specification gives them: imports by name, and a version resource.
+// specification gives them: imports by name, code, exports (forwarders
+// among them), and a version resource.
 
+#include <algorithm>
 #include <cstddef>
 #include <cstdint>
 #include <string>
@@ -20,13 +22,26 @@ struct TestPe {
     uint32_t base = 0x10000000; // where it asks to be; elsewhere if that's taken, as nothing marks it fixed
     // The DLLs it imports from, each with the functions it takes by name.
     std::vector<std::pair<std::string, std::vector<std::string>>> imports;
+    // Code, in a .text section of its own, for the exports to point into.
+    std::vector<uint8_t> code;
+    /** A function the image exports. */
+    struct Export {
+        std::string name; // empty: by its ordinal alone
+        uint32_t ordinal = 1;
+        uint32_t offset = 0;   // into `code`
+        std::string forwarder; // in its place, "DLL.Function" or "DLL.#12"
+    };
+    // Ordinals from 1 to the largest given; those not given are empty.
+    std::vector<Export> exports;
+    std::string exportName = "test.dll";
     // An RT_VERSION resource, number 1 in language 0x0409, if not empty.
     std::vector<uint8_t> version;
 };
 
 /**
  * The image: its headers, then .idata at RVA 0x1000 if it imports, then
- * .rsrc if it has a version, each section in a page of its own and 0x200
+ * .text if it has code, .edata if it exports and .rsrc if it has a
+ * version, each section in pages of its own and a multiple of 0x200
  * bytes of the file.
  */
 inline std::vector<uint8_t> writePe(const TestPe &pe) {
@@ -47,6 +62,7 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
         uint32_t rva;
         Bytes data;
         uint32_t characteristics;
+        int directory = -1; // its data directory's index, if it's one's
     };
     std::vector<Section> sections;
     uint32_t nextRva = 0x1000;
@@ -88,7 +104,52 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
                 set32(d, iats[i] + 4 * k, nextRva + uint32_t(hint));
             }
         }
-        sections.push_back({".idata", nextRva, d, 0xc0000040});
+        sections.push_back({".idata", nextRva, d, 0xc0000040, 1});
+        nextRva += uint32_t(up(d.size(), 0x1000));
+    }
+    const uint32_t textRva = nextRva;
+    if (!pe.code.empty()) {
+        sections.push_back({".text", nextRva, pe.code, 0x60000020});
+        nextRva += uint32_t(up(pe.code.size(), 0x1000));
+    }
+    if (!pe.exports.empty()) {
+        // The directory (40 bytes); the address table, a word per ordinal;
+        // the name pointers and their ordinals, sorted by name; the DLL's
+        // name, the names and the forwarders' strings.
+        std::vector<const TestPe::Export *> named;
+        uint32_t count = 0;
+        for (const TestPe::Export &e : pe.exports) {
+            count = std::max(count, e.ordinal);
+            if (!e.name.empty())
+                named.push_back(&e);
+        }
+        std::stable_sort(named.begin(), named.end(),
+                         [](const TestPe::Export *a, const TestPe::Export *b) { return a->name < b->name; });
+        const size_t functions = 40;
+        const size_t names = functions + 4 * size_t(count);
+        const size_t ordinals = names + 4 * named.size();
+        Bytes d(ordinals + 2 * named.size());
+        auto text = [&](const std::string &str) {
+            const auto at = uint32_t(d.size());
+            d.insert(d.end(), str.begin(), str.end());
+            d.push_back(0);
+            return nextRva + at;
+        };
+        set32(d, 12, text(pe.exportName));
+        set32(d, 16, 1); // the ordinals' base
+        set32(d, 20, count);
+        set32(d, 24, uint32_t(named.size()));
+        set32(d, 28, nextRva + uint32_t(functions));
+        set32(d, 32, nextRva + uint32_t(names));
+        set32(d, 36, nextRva + uint32_t(ordinals));
+        for (const TestPe::Export &e : pe.exports)
+            set32(d, functions + 4 * size_t(e.ordinal - 1),
+                  e.forwarder.empty() ? textRva + e.offset : text(e.forwarder));
+        for (size_t i = 0; i < named.size(); ++i) {
+            set32(d, names + 4 * i, text(named[i]->name));
+            set16(d, ordinals + 2 * i, named[i]->ordinal - 1);
+        }
+        sections.push_back({".edata", nextRva, d, 0x40000040, 0});
         nextRva += uint32_t(up(d.size(), 0x1000));
     }
     if (!pe.version.empty()) {
@@ -108,7 +169,7 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
         set32(r, 0x48 + 4, uint32_t(pe.version.size()));
         r.resize(0x58);
         r.insert(r.end(), pe.version.begin(), pe.version.end());
-        sections.push_back({".rsrc", nextRva, r, 0x40000040});
+        sections.push_back({".rsrc", nextRva, r, 0x40000040, 2});
         nextRva += uint32_t(up(r.size(), 0x1000));
     }
 
@@ -130,11 +191,11 @@ inline std::vector<uint8_t> writePe(const TestPe &pe) {
     set32(f, opt + 60, 0x400);
     set16(f, opt + 68, 2); // the Windows GUI subsystem
     set32(f, opt + 92, 16);
-    for (const Section &s : sections) {
-        const int directory = s.name[1] == 'i' ? 1 : 2;
-        set32(f, opt + 96 + 8 * size_t(directory), s.rva);
-        set32(f, opt + 96 + 8 * size_t(directory) + 4, uint32_t(s.data.size()));
-    }
+    for (const Section &s : sections)
+        if (s.directory >= 0) {
+            set32(f, opt + 96 + 8 * size_t(s.directory), s.rva);
+            set32(f, opt + 96 + 8 * size_t(s.directory) + 4, uint32_t(s.data.size()));
+        }
     for (size_t i = 0; i < sections.size(); ++i) {
         const Section &s = sections[i];
         const size_t h = opt + 224 + 40 * i;

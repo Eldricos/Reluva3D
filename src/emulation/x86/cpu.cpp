@@ -147,8 +147,10 @@ void Cpu::noteWrite(uint32_t address, uint32_t size) {
 
 uint32_t Cpu::addNative(std::string name, Native fn) {
     if (_natives.size() >= _maxNatives) {
-        log::warning("x86: no room for the native function %s", name.c_str());
-        return 0;
+        log::warning("x86: no room for the native function %s: all %u are given out (Cpu's maxNatives)", name.c_str(),
+                     _maxNatives);
+        _nativesRefused.push_back(std::move(name));
+        return noRoom();
     }
     _natives.push_back({std::move(name), std::move(fn)});
     return _nativeBase + uint32_t(_natives.size() - 1) * kNativeStride;
@@ -1286,6 +1288,9 @@ void Cpu::execute() {
 }
 
 void Cpu::callNative(uint32_t address) {
+    if (address == noRoom() && !_nativesRefused.empty())
+        fault("call to a native function there was no room for, one of " + std::to_string(_nativesRefused.size()) +
+              " (the first " + _nativesRefused.front() + "): there's room for " + std::to_string(_maxNatives));
     if (address < _nativeBase || (address - _nativeBase) % kNativeStride)
         fault("jump into the middle of native code");
     const uint32_t i = (address - _nativeBase) / kNativeStride;

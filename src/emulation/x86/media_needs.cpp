@@ -217,7 +217,7 @@ bool named(std::string_view data, const std::string &dll) {
 } // namespace
 
 struct MediaScanner::State {
-    Cpu cpu{16u << 20, 2 * Cpu::kUsualNatives}; // more than any one PC would have
+    Cpu cpu{16u << 20, Cpu::kMostNatives}; // every library, more than any one PC would have
     Win32Process process{cpu};
     audio::Mixer mixer{22050};
     MediaLibraries media{process, [this] {
