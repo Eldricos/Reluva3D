@@ -4,7 +4,7 @@
 #pragma once
 
 // What the game keeps in its program (TDEGA.EXE) rather than in files: the
-// roads, the letters, the colours and the notes. See
+// roads, the letters, the colours, the notes and the random numbers. See
 // docs/engines/testdrive/formats/tdega-exe.md.
 
 #include "common/types.h"
@@ -39,6 +39,8 @@ struct Program {
     std::array<uint8_t, 16> palette{};
     /** The timer chip's divisor for each note, up by semitones from 1; 0 is silence. */
     std::vector<uint16_t> noteDivisors;
+    /** The driving's random numbers, as they are before any is used (Driving::nextRandom). */
+    std::array<uint8_t, 256> randoms{};
 };
 
 /**

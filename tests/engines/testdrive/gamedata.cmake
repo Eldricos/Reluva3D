@@ -7,7 +7,9 @@
 #   files    every file read: how much is in each, with a checksum (check)
 #   viewer   the data viewer, headless: every page, then Esc, with a
 #            checksum of the screens shown (viewer-run)
-# SCORES is in neither, as it's the player's own.
+#   driving  every car over every stage by made-up drivers: how each went,
+#            with a checksum of the driving's numbers (drive-run)
+# SCORES is in none, as it's the player's own.
 include("${HELPERS}")
 gamedata_begin("the one holding TDEGA.EXE")
 
@@ -24,6 +26,8 @@ elseif(STEP STREQUAL "files")
     record_run(check "picture files" testdrive check "${game_dir}")
 elseif(STEP STREQUAL "viewer")
     record_run(viewer-run "left by" testdrive viewer-run "${game_dir}")
+elseif(STEP STREQUAL "driving")
+    record_run(drive-run "stages driven" testdrive drive-run "${game_dir}")
 endif()
 
 gamedata_end("${release}" "1.1-ega")

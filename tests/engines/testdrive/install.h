@@ -143,10 +143,16 @@ inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     data.resize(data.size() + 32 * 2);
     for (size_t i = 0; i < kLetters; ++i)
         addWord(data, letters + i * 8);
-    data.resize((data.size() + 256 + 15) / 16 * 16);
+    const size_t randoms = data.size();
+    for (int i = 0; i < 256; ++i)
+        data.push_back(uint8_t(i * 7));
+    data.resize((data.size() + 15) / 16 * 16);
 
     DosProgram program;
-    program.image.assign(size_t(segment) * 16, 0x90);
+    // The code that takes a random number: its table's place is the last word.
+    program.image = {0xff, 0x0e, 0, 0, 0x8b, 0x36, 0, 0, 0x81, 0xe6, 0xff, 0, 0x8a, 0x84};
+    addWord(program.image, randoms);
+    program.image.resize(size_t(segment) * 16, 0x90);
     program.relocations = {{0, 0x20}};
     program.entry = {0, 0x10};
     program.stack = {uint16_t(segment + data.size() / 16), 0x200};

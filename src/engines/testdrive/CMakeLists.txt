@@ -13,7 +13,9 @@ reluva_add_engine(testdrive
         formats/pictures.cpp
         formats/program.cpp
         formats/scores.cpp
-        formats/tunes.cpp)
+        formats/tunes.cpp
+        game/driving.cpp
+        game/traffic.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(testdrive
@@ -29,6 +31,7 @@ reluva_add_engine_viewers(testdrive
 # Its reluva-tool commands (reluva-tool help testdrive lists them).
 reluva_add_engine_tools(testdrive
     SOURCES
+        tools/driving.cpp
         tools/files.cpp
         tools/viewer.cpp)
 
@@ -39,15 +42,16 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/testdrive)
 reluva_add_engine_tests(testdrive
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/driving.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/program.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.program engine)
+        unit.detection unit.driving unit.formats unit.program engine)
 
 # Its engine test with the game's own files (docs/engines/testdrive/TESTING.md).
 reluva_add_gamedata_test(testdrive
     GAME testdrive
     ENV RELUVA_TESTDRIVE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files viewer)
+    STEPS release files viewer driving)

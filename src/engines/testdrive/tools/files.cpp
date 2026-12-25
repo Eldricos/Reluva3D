@@ -7,6 +7,7 @@
 
 #include "devtools/tool.h"
 #include "engines/testdrive/game_data.h"
+#include "engines/testdrive/tools/checksum.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -15,7 +16,6 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
-#include <initializer_list>
 #include <sstream>
 #include <string>
 #include <system_error>
@@ -26,30 +26,6 @@ namespace {
 using namespace reluva;
 using namespace reluva::tool;
 using namespace reluva::testdrive;
-
-// FNV-1a, 64 bits, over numbers, so the same on every machine.
-class Checksum {
-public:
-    void add(int64_t value) {
-        for (int i = 0; i < 8; ++i)
-            _hash = (_hash ^ (uint64_t(value) >> (8 * i) & 0xff)) * 0x100000001b3ull;
-    }
-    void add(std::initializer_list<int> values) {
-        for (const int value : values)
-            add(int64_t(value));
-    }
-    void add(Point point) { add({point.x, point.y}); }
-    template<class Numbers>
-    void addAll(const Numbers &numbers) {
-        add(int64_t(numbers.size()));
-        for (const auto number : numbers)
-            add(int64_t(number));
-    }
-    unsigned long long value() const { return _hash; }
-
-private:
-    uint64_t _hash = 0xcbf29ce484222325ull;
-};
 
 bool openGame(const char *dir, GameData &data) {
     const Error err = data.open(dir);
@@ -146,6 +122,9 @@ int cmdCheck(int argc, char **argv) {
     Checksum notes;
     notes.addAll(data.program.noteDivisors);
     std::printf("%zu notes, %016llx\n", data.program.noteDivisors.size(), notes.value());
+    Checksum randoms;
+    randoms.addAll(data.program.randoms);
+    std::printf("%zu random numbers, %016llx\n", data.program.randoms.size(), randoms.value());
     for (const Tune &tune : data.tunes) {
         Checksum sum;
         for (const TuneStep &step : tune.steps)

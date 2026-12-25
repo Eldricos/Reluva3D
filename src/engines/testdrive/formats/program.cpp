@@ -168,6 +168,30 @@ bool findNotes(Bytes data, Program &out) {
     return false;
 }
 
+// The driving's random numbers look like nothing else, so they're found by
+// the code that reads them (0x8bb0): it counts a word down, keeps the low
+// byte of that, and takes the number there from a table.
+bool findRandoms(Bytes image, Bytes data, Program &out) {
+    constexpr int kAny = -1;
+    constexpr std::array kCode = {0xff, 0x0e, kAny, kAny, 0x8b, 0x36, kAny, kAny,
+                                  0x81, 0xe6, 0xff, 0x00, 0x8a, 0x84, kAny, kAny};
+    constexpr size_t kPlace = 2;
+    constexpr size_t kPlaceAgain = 6;
+    constexpr size_t kTable = 14;
+    for (size_t at = 0; at + kCode.size() <= image.size(); ++at) {
+        const Bytes code = image.subspan(at, kCode.size());
+        if (!std::ranges::equal(code, kCode, [](uint8_t byte, int like) { return like == kAny || byte == like; }) ||
+            readLE16(&code[kPlace]) != readLE16(&code[kPlaceAgain]))
+            continue;
+        const size_t table = readLE16(&code[kTable]);
+        if (table + out.randoms.size() > data.size())
+            continue;
+        std::copy_n(&data[table], out.randoms.size(), out.randoms.begin());
+        return true;
+    }
+    return false;
+}
+
 } // namespace
 
 Error readProgram(std::span<const uint8_t> file, Program &out) {
@@ -178,8 +202,9 @@ Error readProgram(std::span<const uint8_t> file, Program &out) {
     Bytes data;
     if (!findRoads(program.image, out, data))
         return Error::fail("the roads aren't in the program");
-    if (!findLetters(data, out) || !findPalette(data, out) || !findNotes(data, out))
-        return Error::fail("the letters, colours or notes aren't in the program");
+    if (!findLetters(data, out) || !findPalette(data, out) || !findNotes(data, out) ||
+        !findRandoms(program.image, data, out))
+        return Error::fail("the letters, colours, notes or random numbers aren't in the program");
     return Error::success();
 }
 

@@ -37,6 +37,7 @@ void testTables() {
             CHECK(program.palette[7] == 0x16 && program.palette[15] == 0x17);
             CHECK(program.noteDivisors.size() == 82 && program.noteDivisors[0] == 0);
             CHECK(program.noteDivisors[1] == 61000 && program.noteDivisors[81] == 600);
+            CHECK(program.randoms[1] == 7 && program.randoms[255] == uint8_t(255 * 7));
         }
 }
 
@@ -63,9 +64,11 @@ void testMissing() {
     CHECK(spoilt(road + 60, 0) == noRoads);   // no end
     CHECK(spoilt(kinds + 1, 21) == noRoads);  // a curve too sharp
     CHECK(spoilt(kinds + 2, 9) == noRoads);   // a slope no road has
-    const std::string noOthers = "the letters, colours or notes aren't in the program";
+    const std::string noOthers = "the letters, colours, notes or random numbers aren't in the program";
     CHECK(spoilt(start({5, 7, 0x16, 0, 0x10}), 0x20) == noOthers);
     CHECK(spoilt(start({uint8_t(61000 & 0xff), uint8_t(61000 >> 8)}) + 1, 0) == noOthers);
+    CHECK(spoilt(start({0x81, 0xe6, 0xff}), 0x82) == noOthers);
+    CHECK(spoilt(start({0x8b, 0x36, 0, 0}) + 2, 1) == noOthers); // another word than is counted down
     Program program;
     CHECK(readProgram({}, program).message == "not a DOS program");
 }
