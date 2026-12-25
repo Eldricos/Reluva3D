@@ -28,7 +28,10 @@ Pairs of 16-bit numbers, in the program's data:
    wave; 0 is silence.
 2. **The length** in ticks. 0 ends the tune, and `0xffff` starts it again.
 
-Only one plays at a time: starting another ends the first.
+Only one plays at a time: starting another ends the first (`0x4c63`), and
+its first note comes with the next tick. The speaker's mode is set once, as
+a tune starts. After that the timer is only given each note's divisor
+(`0x4d0b`), so a note begins once the wave's half before it is over.
 
 | Offset | Notes | Ticks | Repeats | What |
 |---|---|---|---|---|
@@ -41,7 +44,8 @@ Only one plays at a time: starting another ends the first.
 
 ## In Reluva
 
-Not done yet.
+Not done yet. [pc-speaker.md](../../../common/audio/pc-speaker.md)'s code
+plays such tunes.
 
 ## Sources and checks
 

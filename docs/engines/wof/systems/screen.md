@@ -75,7 +75,11 @@ Her [pictures](../formats/pictures.md) are placed in steps of 4 pixels
 
 ## In Reluva
 
-Not done yet.
+Not done yet. What it needs from the rest of Reluva is there:
+[the colours](../../../common/graphics/cga.md),
+[the letters](../../../common/graphics/pc-font.md), which are Reluva's own
+and so differ from the PC's, and
+[the 4:3 shape](../../../common/graphics/screen-shape.md).
 
 ## Sources and checks
 

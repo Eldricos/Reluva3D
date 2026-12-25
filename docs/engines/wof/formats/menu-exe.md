@@ -72,7 +72,8 @@ the start-up code (`0x97ae`).
 ## In Reluva
 
 Not read yet. The text, tunes and tables will be read from the player's
-own copy.
+own copy, unpacked by [mz.md](../../../common/mz.md)'s code; `reluva-tool
+mz-info` does that by hand.
 
 ## Sources and checks
 

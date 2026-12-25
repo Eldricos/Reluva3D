@@ -43,7 +43,9 @@ Laid out as `src/common/` is, a page per component:
   [metafiles](common/graphics/metafile.md), on
   [GDI's shapes](common/graphics/shapes.md),
   [Windows' system palette](common/graphics/system-palette.md),
-  [WinG's halftones](common/graphics/halftone.md).
+  [WinG's halftones](common/graphics/halftone.md); and for DOS games,
+  [the CGA](common/graphics/cga.md), [an 8x8 font](common/graphics/pc-font.md)
+  and [pixels that aren't square](common/graphics/screen-shape.md).
 - **[audio/](common/audio/):** [WAV formats](common/audio/wav.md) and
   [Creative Voice files](common/audio/voc.md); [MIDI](common/audio/midi.md)
   on [an FM chip](common/audio/fm.md) or a
@@ -54,6 +56,7 @@ Laid out as `src/common/` is, a page per component:
   on instruments of its own too; [the tracker music player](common/audio/tracker.md)
   (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
   [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) sounds;
+  [the PC's speaker](common/audio/pc-speaker.md);
   [the mixer](common/audio/mixer.md)'s filters, reverb and muffling; and
   [environments](common/audio/environments.md), EAX's reverberating places.
 - **[video/](common/video/):** [Bink](common/video/bink.md),
@@ -89,6 +92,7 @@ Laid out as `src/common/` is, a page per component:
   `.Z` archives with PKWARE DCL compression.
 - **[setup-factory.md](common/setup-factory.md):** Setup Factory 5
   installers, taken apart without running them.
+- **[mz.md](common/mz.md):** DOS programs, and EXEPACK's unpacked.
 - **[ne.md](common/ne.md):** 16-bit Windows executables: their resources.
 - **[truetype.md](common/truetype.md):** TrueType fonts drawn as Windows
   draws them: their hinting programs run by Reluva's own interpreter.

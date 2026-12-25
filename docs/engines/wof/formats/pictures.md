@@ -65,7 +65,8 @@ in turn while the wheel spins.
 
 ## In Reluva
 
-Not read yet.
+Not read yet. The pixels are as [cga.md](../../../common/graphics/cga.md)'s
+code reads them.
 
 ## Sources and checks
 

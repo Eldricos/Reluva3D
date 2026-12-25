@@ -19,14 +19,18 @@ Each ends with something that runs, with its tests and docs.
 1. **The engine's start** (done). The game is recognised and its files are
    checked. The facts are on their pages, and the tools they came from in
    `tools/wof-re/`.
-2. **What Reluva lacks** (next), shared, each with a page in `docs/common/`:
-   - DOS programs: their header, and EXEPACK unpacked.
-   - The PC speaker: a square wave from the timer's divisors.
-   - An 8x8 font of our own, in the ROM font's style.
-   - CGA: its colours and 2-bit pictures.
-   - 320x200 shown at 4:3. Reluva shows square pixels today, which would
-     look squat.
-3. **The files read.** A reader for each format, commands in `reluva-tool`,
+2. **What Reluva lacked** (done), shared, each with a page in `docs/common/`:
+   - [DOS programs](../../common/mz.md): their header, and EXEPACK unpacked.
+   - [The PC speaker](../../common/audio/pc-speaker.md): a square wave from
+     the timer's divisors.
+   - [An 8x8 font](../../common/graphics/pc-font.md) of our own, in the ROM
+     font's style.
+   - [CGA](../../common/graphics/cga.md): its colours and 2-bit pictures.
+   - [320x200 shown at 4:3](../../common/graphics/screen-shape.md), as square
+     pixels look squat.
+
+   `reluva-viewer testbed` shows them: press D.
+3. **The files read** (next). A reader for each format, commands in `reluva-tool`,
    and data viewer pages for the wheel, wedges, hostess, tunes and
    puzzles. Text, tunes and tables are read from the player's `MENU.EXE`,
    never copied into our source.
