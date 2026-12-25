@@ -276,6 +276,27 @@ copy of the background (`Mad3D_BackBufferTexture`: `Cloaking`,
 `ScreenZoomMotionBlur`, `TranswarpPortal`, `Warp`), stencil,
 pretransformed vertices and fixed-function stages.
 
+### What each Graphics Detail picks
+
+The chooser (0x567050, the cap at 0x567104) applied to each effect as the
+PC preprocesses it, by a script written for this look *(inferred)*: it
+takes every technique to validate, as on a card with `ps_2_b`. A card
+without it falls lower for `Cloaking` and `DiffuseBumpSpecular` at every
+level *(inferred)*.
+
+| Change | Effects |
+|---|---|
+| Low against Medium (17) | `Diffuse` (`RenderDiffuse_noshadow`, ps_1_1, against `RenderDiffuse`, ps_2_0 with shadows); `DiffuseBump`, `DiffuseBumpDetail`, `DiffuseBumpSpecular` (`DiffuseBump` ps_1_1 against ps_2_0 or ps_2_b), `DiffuseBumpSpecularDetail`, `DiffuseDetail`, `DiffuseSpecular`, `DiffuseSpecularDetail`, `flatDiffuse`; `Cloaking` (`FixedDiffuse` against `cloaking`, ps_2_b); `Corona`; `NebulaPrelight`; `planet_lava`; `SelfIllumination`; `TranswarpPortal`; `BinkConversion` and `ScreenZoomMotionBlur`, which pick a technique with no passes at Low |
+| Medium against High | none: the two differ elsewhere *(inferred)* |
+| High against Very High | `PlanetCapture` alone (`PlanetCapture`, quality 4, against `PlanetCapture_Low`, 2) |
+| The same at every level (18) | `blackZFill`, `Damaged`, `Decal`, `Glow`, `Nebula`, `ScreenGeometry`, `ShieldBeam`, `ShieldBullet` (quality 2, ps_2_0), `Starfield`, the two stencil effects, `Warp` (quality 2), `ZWrite`, and the five post-process effects |
+
+1.2's post-process effects pick their ps_2_0 technique, now quality 1, at
+every level; the empty one it adds at 0 matters only where ps_2_0 fails
+to validate. Effects are chosen again when the settings change
+(0x56edc3), so a change shows at once *(from the code)*. What to record
+of each is in [to-record.md](to-record.md#2-the-effects).
+
 ## Sprites, cursors and layouts
 
 A `.spr` starts `sprite_table`; `#` starts a comment *(inferred)*.

@@ -1,0 +1,504 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/stlegacy/host/start_probe.h"
+
+#include "engines/stlegacy/detection.h"
+#include "engines/stlegacy/host/game_process.h"
+
+#include "common/detection.h"
+#include "common/fs.h"
+
+#include <chrono>
+#include <cstdio>
+#include <deque>
+#include <map>
+#include <optional>
+#include <string_view>
+#include <unordered_set>
+#include <utility>
+
+namespace reluva::stlegacy {
+
+namespace {
+
+using Module = x86::Win32Process::Module;
+
+constexpr uint32_t kMainThread = 0x104; // GetCurrentThreadId's, before the program's thread runs
+constexpr size_t kRecentCalls = 64;
+constexpr const char *kUnboundText = ", which isn't stood in for";
+constexpr const char *kLimitText = "instruction limit reached";
+
+std::string hex(uint32_t v) {
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "0x%08x", v);
+    return buf;
+}
+
+// An address as module+offset and in full; a stand-in by its name.
+std::string where(x86::Win32Process &p, uint32_t address) {
+    if (const std::string *name = p.cpu().nativeName(address))
+        return *name;
+    if (const Module *m = p.moduleContaining(address)) {
+        char buf[32];
+        std::snprintf(buf, sizeof buf, "+0x%x (", address - m->base);
+        return m->name + buf + hex(address) + ")";
+    }
+    return hex(address);
+}
+
+// Lines in order, one repeated at once counted.
+class Lines {
+public:
+    void add(const std::string &line) {
+        if (!_lines.empty() && _lines.back().first == line)
+            ++_lines.back().second;
+        else
+            _lines.emplace_back(line, 1);
+    }
+    std::vector<std::string> take() const {
+        std::vector<std::string> out;
+        for (const auto &[line, count] : _lines)
+            out.push_back(count == 1 ? line : line + " (" + std::to_string(count) + " times)");
+        return out;
+    }
+
+private:
+    std::vector<std::pair<std::string, uint64_t>> _lines;
+};
+
+// The calls the report follows, and how each one's arguments read.
+enum class Topic { kLibraries, kThreads, kLookedFor, kWindows, kVariables };
+using Arguments = std::string (*)(x86::Win32Process &, x86::Cpu &);
+
+std::string text(x86::Cpu &c, uint32_t at) {
+    if (!at)
+        return "null";
+    if (at < 0x10000) // an atom, or an ordinal
+        return "#" + std::to_string(at);
+    return "\"" + c.string(at, 260) + "\"";
+}
+
+std::string wide(x86::Cpu &c, uint32_t at) {
+    if (!at)
+        return "null";
+    if (at < 0x10000)
+        return "#" + std::to_string(at);
+    std::string s;
+    for (uint32_t i = 0; i < 260; ++i) {
+        const uint16_t ch = c.read16(at + 2 * i);
+        if (!ch)
+            break;
+        s += ch < 0x80 ? char(ch) : '?';
+    }
+    return "L\"" + s + "\"";
+}
+
+template<int N>
+std::string textArg(x86::Win32Process &, x86::Cpu &c) {
+    return text(c, c.arg(N));
+}
+template<int N>
+std::string wideArg(x86::Win32Process &, x86::Cpu &c) {
+    return wide(c, c.arg(N));
+}
+template<int A, int B>
+std::string twoTexts(x86::Win32Process &, x86::Cpu &c) {
+    return text(c, c.arg(A)) + ", " + text(c, c.arg(B));
+}
+template<int A, int B>
+std::string twoWides(x86::Win32Process &, x86::Cpu &c) {
+    return wide(c, c.arg(A)) + ", " + wide(c, c.arg(B));
+}
+template<int N>
+std::string startArg(x86::Win32Process &p, x86::Cpu &c) {
+    return "start " + where(p, c.arg(N));
+}
+std::string procedure(x86::Win32Process &p, x86::Cpu &c) {
+    const Module *m = p.moduleAt(c.arg(0));
+    return (m ? m->name : hex(c.arg(0))) + ", " + text(c, c.arg(1));
+}
+std::string folder(x86::Win32Process &, x86::Cpu &c) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "CSIDL 0x%x", c.arg(1));
+    return buf;
+}
+
+const std::map<std::string, std::pair<Topic, Arguments>, std::less<>> &watched() {
+    static const std::map<std::string, std::pair<Topic, Arguments>, std::less<>> kWatched = {
+        {"LoadLibraryA", {Topic::kLibraries, textArg<0>}},
+        {"LoadLibraryW", {Topic::kLibraries, wideArg<0>}},
+        {"LoadLibraryExA", {Topic::kLibraries, textArg<0>}},
+        {"LoadLibraryExW", {Topic::kLibraries, wideArg<0>}},
+        {"GetModuleHandleA", {Topic::kLibraries, textArg<0>}},
+        {"GetModuleHandleW", {Topic::kLibraries, wideArg<0>}},
+        {"GetProcAddress", {Topic::kLibraries, procedure}},
+        {"CreateThread", {Topic::kThreads, startArg<2>}},
+        {"_beginthreadex", {Topic::kThreads, startArg<2>}},
+        {"_beginthread", {Topic::kThreads, startArg<0>}},
+        {"GetFileAttributesA", {Topic::kLookedFor, textArg<0>}},
+        {"GetFileAttributesW", {Topic::kLookedFor, wideArg<0>}},
+        {"FindFirstFileA", {Topic::kLookedFor, textArg<0>}},
+        {"FindFirstFileW", {Topic::kLookedFor, wideArg<0>}},
+        {"FindFirstFileExA", {Topic::kLookedFor, textArg<0>}},
+        {"FindFirstFileExW", {Topic::kLookedFor, wideArg<0>}},
+        {"CreateDirectoryA", {Topic::kLookedFor, textArg<0>}},
+        {"CreateDirectoryW", {Topic::kLookedFor, wideArg<0>}},
+        {"SHGetFolderPathA", {Topic::kLookedFor, folder}},
+        {"SHGetFolderPathW", {Topic::kLookedFor, folder}},
+        {"CreateWindowExA", {Topic::kWindows, twoTexts<1, 2>}},
+        {"CreateWindowExW", {Topic::kWindows, twoWides<1, 2>}},
+        {"FindWindowA", {Topic::kWindows, twoTexts<0, 1>}},
+        {"FindWindowW", {Topic::kWindows, twoWides<0, 1>}},
+        {"SetEnvironmentVariableA", {Topic::kVariables, twoTexts<0, 1>}},
+        {"SetEnvironmentVariableW", {Topic::kVariables, twoWides<0, 1>}},
+        {"_putenv", {Topic::kVariables, textArg<0>}},
+    };
+    return kWatched;
+}
+
+// "KERNEL32.dll!LoadLibraryA" as the key it's matched by, the DLL's name in lower case.
+std::string importKey(std::string_view dll, std::string_view function) {
+    return fs::toLower(dll) + "!" + std::string(function);
+}
+
+// Each module's imports by DLL, those nothing stands in for named, and
+// the module that has the rest if one's loaded (else they're stand-ins).
+std::vector<std::string> listImports(x86::Win32Process &p, const GameProcess &game) {
+    std::unordered_set<std::string> missing;
+    for (const std::string &m : p.missingImports()) {
+        const size_t bang = m.find('!');
+        missing.insert(importKey(m.substr(0, bang), m.substr(bang + 1)));
+    }
+    std::vector<std::string> lines;
+    for (const Module *m : p.modules()) {
+        lines.push_back(m->name + ":");
+        for (const PeImage::ImportedDll &dll : m->image.imports) {
+            std::vector<std::string> unbound;
+            for (const PeImage::Import &f : dll.functions) {
+                const std::string name = f.name.empty() ? "#" + std::to_string(f.ordinal) : f.name;
+                if (missing.count(importKey(dll.name, name)))
+                    unbound.push_back(name);
+            }
+            std::string line = "  " + dll.name + ": " + std::to_string(dll.functions.size()) + " imported, " +
+                               std::to_string(unbound.size()) + " not stood in for";
+            if (const Module *loaded = p.module(dll.name)) {
+                const std::string file = game.fileOf(*loaded);
+                line += file.empty() ? "; loaded by the program" : "; the game's " + file + " is loaded";
+            }
+            lines.push_back(line);
+            for (const std::string &name : unbound)
+                lines.push_back("    " + name);
+        }
+    }
+    return lines;
+}
+
+std::string between(const std::string &s, const std::string &before, const std::string &after) {
+    const size_t from = s.find(before);
+    if (from == std::string::npos)
+        return {};
+    const size_t start = from + before.size();
+    const size_t end = s.find(after, start);
+    return end == std::string::npos ? std::string() : s.substr(start, end - start);
+}
+
+} // namespace
+
+StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions &options) {
+    StartReport report;
+    const std::string version = knownVersion(folderLookup(gameDir));
+    report.release = version.empty() ? "an unknown release" : "English " + version;
+    GameProcess::Options setUp;
+    setUp.ownDlls = options.ownDlls;
+    GameProcess game(gameDir, options.saveDir, setUp);
+    x86::Cpu &cpu = game.cpu();
+    x86::Win32Process &process = game.process();
+
+    // What happened, as it happened.
+    std::vector<const Module *> loaded;
+    std::unordered_set<std::string> missing; // as the functions that fail the run are named
+    process.moduleLoaded = [&](const Module &m) {
+        loaded.push_back(&m);
+        missing = {process.missingImports().begin(), process.missingImports().end()};
+    };
+    Lines libraries;
+    Lines threads;
+    Lines files;
+    Lines lookedFor;
+    Lines registry;
+    Lines windows;
+    Lines variables;
+    Lines output;
+    process.fileOpened = [&](const std::string &path, bool found) { files.add(path + (found ? "" : " (not found)")); };
+    process.registryRead = [&](const std::string &key, const std::string &name, bool found) {
+        registry.add("read " + key + " " + name + (found ? "" : " (not there)"));
+    };
+    process.registryWritten = [&](const std::string &key, const std::string &name) {
+        registry.add("written " + key + " " + name);
+    };
+    process.output = [&](const std::string &said) {
+        std::string line = said;
+        while (!line.empty() && (line.back() == '\n' || line.back() == '\r'))
+            line.pop_back();
+        output.add(line);
+    };
+    process.messageBox = [&](const std::string &caption, const std::string &said) {
+        output.add("message box \"" + caption + "\": " + said);
+    };
+
+    struct Call {
+        std::string name;
+        uint32_t from = 0;
+        uint32_t thread = 0;
+        uint64_t instructions = 0;
+    };
+    std::optional<Call> firstUnbound;
+    std::string threadStates;
+    std::deque<Call> recent;      // every native called, for a stand-in's caller
+    std::deque<std::string> last; // the stand-ins
+    auto threadId = [&process] {
+        const x86::Win32Process::Thread *t = process.currentThread();
+        return t ? t->id : kMainThread;
+    };
+    cpu.nativeTrace = [&](x86::Cpu &c, const std::string &name) {
+        // Called before the function runs, so the return address is on top.
+        const uint32_t from = c.read32(c.reg[x86::Cpu::ESP]);
+        Call call{name, from, threadId(), c.executed()};
+        if (options.log)
+            options.log(name + " from " + where(process, from));
+        if (missing.count(name)) {
+            if (!firstUnbound) {
+                firstUnbound = call;
+                threadStates = process.describeThreads();
+            }
+        } else {
+            ++report.standIns;
+            last.push_back(name);
+            if (last.size() > options.lastCalls)
+                last.pop_front();
+        }
+        recent.push_back(std::move(call));
+        if (recent.size() > kRecentCalls)
+            recent.pop_front();
+        // A call a stand-in makes of another (a UTF-16 form of its narrow
+        // twin) isn't the program's.
+        if (!process.moduleContaining(from))
+            return;
+        const size_t bang = name.find('!');
+        const auto it = watched().find(std::string_view(name).substr(bang == std::string::npos ? 0 : bang + 1));
+        if (it == watched().end())
+            return;
+        const std::string line =
+            name.substr(bang + 1) + "(" + it->second.second(process, c) + ") from " + where(process, from);
+        switch (it->second.first) {
+        case Topic::kLibraries:
+            libraries.add(line);
+            break;
+        case Topic::kThreads:
+            threads.add(line);
+            break;
+        case Topic::kLookedFor:
+            lookedFor.add(line);
+            break;
+        case Topic::kWindows:
+            windows.add(line);
+            break;
+        case Topic::kVariables:
+            variables.add(line);
+            break;
+        }
+    };
+
+    auto finish = [&] {
+        for (const Module *m : loaded)
+            report.modules.push_back({m->name, m->base, m->size, game.fileOf(*m)});
+        report.calls.assign(last.begin(), last.end());
+        report.libraries = libraries.take();
+        report.threads = threads.take();
+        report.files = files.take();
+        report.lookedFor = lookedFor.take();
+        report.registry = registry.take();
+        report.windows = windows.take();
+        report.variables = variables.take();
+        report.output = output.take();
+        // The hooks hold what's declared after the process, and gone before it.
+        cpu.nativeTrace = nullptr;
+        process.moduleLoaded = nullptr;
+        process.fileOpened = nullptr;
+        process.registryRead = nullptr;
+        process.registryWritten = nullptr;
+        process.output = nullptr;
+        process.messageBox = nullptr;
+        process.onSlice = nullptr;
+        return report;
+    };
+
+    if (Error e = game.load()) {
+        report.end = StartReport::End::kSetUp;
+        report.message = e.message;
+        return finish();
+    }
+    if (options.imports)
+        report.imports = listImports(process, game);
+
+    // The limits: on instructions exactly for each start-up and the
+    // program's thread (Cpu's limit counts from each), and on all of them
+    // and the time at each change of thread.
+    const auto began = std::chrono::steady_clock::now();
+    bool overLimit = false;
+    bool overTime = false;
+    auto within = [&](x86::Cpu &c) {
+        if (options.instructionLimit && c.executed() >= options.instructionLimit)
+            overLimit = true;
+        if (options.seconds > 0 &&
+            std::chrono::duration<double>(std::chrono::steady_clock::now() - began).count() >= options.seconds)
+            overTime = true;
+        return !overLimit && !overTime;
+    };
+    auto limitFromHere = [&] {
+        if (!options.instructionLimit)
+            return true;
+        if (cpu.executed() >= options.instructionLimit) {
+            overLimit = true;
+            return false;
+        }
+        cpu.setInstructionLimit(options.instructionLimit - cpu.executed());
+        return true;
+    };
+    process.onSlice = [&](x86::Cpu &c) {
+        if (!within(c))
+            process.requestExit();
+    };
+    Error stopped = Error::success();
+    for (const Module *dll : game.dlls()) {
+        report.stage = dll->name + "'s start-up";
+        if (!limitFromHere())
+            break;
+        cpu.setSlice(process.slice, within);
+        stopped = process.attach(*dll);
+        cpu.setSlice(0, nullptr);
+        if (stopped)
+            break;
+    }
+    if (!stopped && !overLimit) {
+        report.stage = game.program()->name;
+        if (limitFromHere())
+            stopped = process.run(*game.program(), report.exitCode);
+    }
+    process.onSlice = nullptr;
+    cpu.setInstructionLimit(0);
+
+    report.instructions = cpu.executed();
+    report.message = stopped.message;
+    const std::string called = between(stopped.message, "call to ", kUnboundText);
+    if (overTime) {
+        report.end = StartReport::End::kTime;
+    } else if (overLimit || stopped.message.find(kLimitText) != std::string::npos) {
+        report.end = StartReport::End::kLimit;
+        // The processor counts the instruction its limit stopped it at, which didn't run.
+        if (stopped.message.find(kLimitText) != std::string::npos)
+            --report.instructions;
+    } else if (firstUnbound) {
+        report.end = StartReport::End::kUnbound;
+        report.function = firstUnbound->name;
+        report.caller = firstUnbound->from;
+        report.thread = firstUnbound->thread;
+        report.instructions = firstUnbound->instructions;
+    } else if (!called.empty()) {
+        // A stand-in calling one of its own kind that isn't there: the
+        // caller is the stand-in's, the last call to it.
+        report.end = StartReport::End::kUnbound;
+        report.function = called;
+        report.by = between(stopped.message, kUnboundText + std::string(" (in "), ")");
+        for (auto it = recent.rbegin(); it != recent.rend(); ++it)
+            if (it->name == report.by) {
+                report.caller = it->from;
+                report.thread = it->thread;
+                break;
+            }
+    } else if (stopped) {
+        report.end = StartReport::End::kFault;
+        if (cpu.faultEip)
+            report.faultAt = where(process, cpu.faultEip);
+    } else {
+        report.end = StartReport::End::kExited;
+    }
+    if (report.caller)
+        report.callerAt = where(process, report.caller);
+    if (report.end == StartReport::End::kUnbound)
+        for (size_t at = 0; at < threadStates.size();) {
+            const size_t end = threadStates.find('\n', at);
+            report.threadStates.push_back(threadStates.substr(at, end - at));
+            at = end == std::string::npos ? threadStates.size() : end + 1;
+        }
+    return finish();
+}
+
+std::string describe(const StartReport &report) {
+    std::string out = "Star Trek: Legacy, " + report.release + "\n";
+    auto list = [&out](const std::string &title, const std::vector<std::string> &lines, const char *none = "none") {
+        if (lines.empty()) {
+            out += title + ": " + none + "\n";
+            return;
+        }
+        out += title + ":\n";
+        for (const std::string &line : lines)
+            out += "  " + line + "\n";
+    };
+    std::vector<std::string> modules;
+    for (const StartReport::Module &m : report.modules)
+        modules.push_back(m.name + " at " + hex(m.base) + ", " + std::to_string(m.size) +
+                          " bytes: " + (m.file.empty() ? "loaded by the program" : "the game's " + m.file));
+    list("modules", modules);
+    if (report.end == StartReport::End::kSetUp) {
+        out += "not started: " + report.message + "\n";
+        return out;
+    }
+
+    const std::string after = std::to_string(report.instructions) + " instructions";
+    switch (report.end) {
+    case StartReport::End::kUnbound:
+        out += "stopped in " + report.stage + ", after " + after +
+               ", at a call nothing stands in for: " + report.function +
+               (report.by.empty() ? "" : ", made by " + report.by) + " from " +
+               (report.callerAt.empty() ? "where isn't known" : report.callerAt) + ", on thread " +
+               std::to_string(report.thread) + "\n";
+        break;
+    case StartReport::End::kLimit:
+        out += "stopped in " + report.stage + ", after " + after + ", at the limit on instructions\n";
+        break;
+    case StartReport::End::kTime:
+        out += "stopped in " + report.stage + ", after " + after + ", at the limit on seconds\n";
+        break;
+    case StartReport::End::kFault:
+        out += "stopped in " + report.stage + ", after " + after + ", by a failure" +
+               (report.faultAt.empty() ? "" : " at " + report.faultAt) + ": " + report.message + "\n";
+        break;
+    case StartReport::End::kExited:
+        out += report.stage + " ended the process after " + after + ", with exit code " +
+               std::to_string(report.exitCode) + "\n";
+        break;
+    case StartReport::End::kSetUp:
+        break;
+    }
+    std::string calls = "stand-ins called: " + std::to_string(report.standIns);
+    for (size_t i = 0; i < report.calls.size(); ++i)
+        calls += (i ? ", " : "; the last: ") + report.calls[i];
+    out += calls + "\n";
+    list("libraries asked for", report.libraries);
+    list("threads started", report.threads);
+    list("files opened", report.files);
+    list("files and folders asked about", report.lookedFor);
+    list("registry", report.registry);
+    list("windows", report.windows);
+    list("environment set", report.variables);
+    list("output", report.output);
+    if (report.end == StartReport::End::kUnbound)
+        list("threads at that call", report.threadStates, "the main thread only");
+    if (!report.imports.empty())
+        list("imports", report.imports);
+    return out;
+}
+
+} // namespace reluva::stlegacy

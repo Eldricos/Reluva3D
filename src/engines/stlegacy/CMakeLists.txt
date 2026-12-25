@@ -7,12 +7,19 @@ reluva_add_engine(stlegacy
     ACCESSOR stlegacyMetaEngine
     SOURCES
         detection.cpp
+        host/game_process.cpp
+        host/start_probe.cpp
+        missions/fake_game.cpp
+        missions/mission_probe.cpp
+        missions/script_interface.cpp
         stlegacy.cpp)
 
 # Its reluva-tool commands (reluva-tool help stlegacy lists them).
 reluva_add_engine_tools(stlegacy
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/mission.cpp
+        tools/start.cpp)
 
 # Its tests (tests/engines/stlegacy/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -22,14 +29,18 @@ reluva_add_engine_tests(stlegacy
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/missions.cpp
+        ${tests}/unit/start.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import engine)
+        unit.detection unit.import unit.missions unit.start engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
-# Engine tests): what the game is, and what its import copies.
+# Engine tests): what the game is, what its import copies, how far its
+# program's start gets, and how the missions' DLLs run against the game's
+# objects made up.
 reluva_add_gamedata_test(stlegacy
     GAME stlegacy
     ENV RELUVA_STLEGACY
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release import)
+    STEPS release import start missions)

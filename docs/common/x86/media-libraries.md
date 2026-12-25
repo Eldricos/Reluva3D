@@ -126,5 +126,9 @@ theirs, as the last stand-in for a function is the one that's called.
 - **`sith`**, **`legoisland`**, **`scoobydoo`**, **`netimmerse`** (with A3D
   and no DirectSound) and **`yahtzee`** (no DirectSound, which its Miles
   library might choose over `waveOut`).
+- **`stlegacy`**: DirectInput 8 for Star Trek: Legacy's program, in a
+  probe of how far its start gets, and `reluva-tool media-needs -unbound`
+  for what its files call that nothing stands in for
+  ([running.md](../../engines/stlegacy/systems/running.md)).
 - `nfs` has a DirectX of its own
   ([its README](../../engines/nfs/games/nfs3/README.md)).

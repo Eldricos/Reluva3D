@@ -1,0 +1,383 @@
+# Star Trek: Legacy: running the game's own code
+
+> **Status:** partial · **Code:** `src/engines/stlegacy/host/`, `src/engines/stlegacy/missions/`, `src/engines/stlegacy/tools/` · **Checked against:** the program, its network library and the 38 mission DLLs of 1.0, 1.1 and 1.2, run in Reluva's x86 interpreter, never natively; nothing run on Windows · **Confidence:** confirmed unless marked
+
+## Overview
+
+The game is compiled code throughout: the program, `Legacy.exe`, its
+network library, `NetworkManager.dll`, and the missions, each a pair of
+DLLs. Whichever [way](../PLAN.md#two-ways-to-play-it) plays it, the
+missions run in Reluva's x86 interpreter; in way B the program does too.
+Phase 3's probes ran that code as far as it goes today, to size each way
+before the large shared work:
+
+- what each module imports that nothing in Reluva stands in for, counted
+  by the loader before anything runs;
+- the program and its network library loaded and started, the process
+  set up as a host would, until the first call nothing stands in for;
+- each mission's two DLLs loaded as the program loads them, against the
+  game's side made up, through the handshake, the rules registering and
+  the script's start.
+
+"Confirmed" on this page means seen running in the interpreter, which
+runs the game's own instructions; what the stand-ins answer (files, the
+registry, the made-up game) is Reluva's, not Windows'. Addresses are
+1.0's, unless a release is named.
+
+## How it works
+
+### What the program calls
+
+`Legacy.exe` and `NetworkManager.dll` import 671 functions in 1.0 (504
+and 167). Of them, with every stand-in of Reluva's shared code, these are
+bound to nothing, by `reluva-tool stlegacy start -imports` and
+`reluva-tool media-needs -unbound`, which agree (a host may add stand-ins
+of its own: `yahtzee`'s has comdlg32's three):
+
+| DLL | `Legacy.exe` imports | `NetworkManager.dll` imports | Not stood in for |
+|---|---|---|---|
+| MSVCP71 | 130 | 40 | all: 145 different functions, 25 of them in both |
+| d3dx9_27 | 23 | | all |
+| binkw32 | 10 | | all |
+| MSVCR71 | 120 | 72 (65 in 1.2) | the program's `system`; the library's `_execv` and `swscanf` |
+| USER32 | 89 (86 in 1.1 and 1.2) | | `GetIconInfo`, `DrawTextExA`, `SetSystemCursor` |
+| GDI32 | 25 | | `GetObjectW`, `EnumFontsA`, `DPtoLP` |
+| SHELL32 | 4 (3 in 1.1 and 1.2) | | `ShellExecuteExA`, `ExtractIconW`, and in 1.0 `ShellExecuteA` |
+| comdlg32 | 3 | | all: `GetOpenFileNameA`, `GetSaveFileNameA`, `CommDlgExtendedError` |
+| ole32 | 1 | 3 | the program's `CoCreateGuid` |
+| imagehlp | 1 | | `UnDecorateSymbolName` |
+| KERNEL32, ADVAPI32, WINMM | 56, 5, 9 | 18 (17 in 1.2), 5, 1 | none |
+| DINPUT8, DSOUND, COMCTL32, WS2_32 | 1, 1, 1, 5 | WS2_32 28 (25 in 1.2) | none |
+| NetworkManager | 20 | | none: they bind to the game's own DLL |
+| **All** | **504 (500)** | **167 (156)** | **220, 195 different, in 1.0; 219, 194 different, in 1.1 and 1.2** |
+
+- **Calls in Windows and the C runtime:** 17 in 1.0 (16 in 1.1 and 1.2):
+  three each of USER32's, GDI32's, SHELL32's (two in 1.1 and 1.2),
+  comdlg32's and MSVCR71's, `CoCreateGuid` and `UnDecorateSymbolName`.
+  comdlg32's three are the map editor's file boxes, which play doesn't
+  open *(inferred)*.
+- **What isn't imported:** Direct3D 9 is only named: the program loads
+  `d3d9.dll` from the system folder itself (0x66c250) *(from the code)*,
+  and nothing stands in for it. `AVIFIL32.dll` and `IMM32.dll` are names
+  among the import table's names (0x729db8) that no import descriptor
+  uses: left by the linker *(inferred)*, so Video for Windows isn't
+  needed.
+- **COM:** `NetworkManager.dll` holds the IDs of DirectPlay 8's peer,
+  its addresses and its TCP/IP and IPX providers, and of DirectPlay
+  Voice's client and server, ten in all, none of which Reluva has; they
+  are for network play. `Legacy.exe` holds DirectSound 3D's listener and
+  buffer and DirectInput 8's, which Reluva has. DirectInput 8 is there
+  only once the host asks for it (`provideVersion8`).
+- **The libraries beside the program,** if they ran: the game's own
+  `msvcp71.dll` imports 93 functions from MSVCR71, of which Reluva's
+  MSVCR71 lacks 17; `d3dx9_27.dll` 32 of its 166 imports have nothing
+  (12 of GDI32's, 19 of msvcrt's, one of KERNEL32's), and it holds the
+  IDs of Direct3D 9's texture and volume texture; `binkw32.dll`'s 122 all
+  bind, and its 18 delay-loaded imports of `mss32.dll`, the Miles Sound
+  System, which it would load when one is first called, are neither
+  stood in for nor in the install (from its delay-import table; none of
+  the other files has one).
+- **The missions:** each script imports 57 or 61 functions of KERNEL32,
+  all stood in for; each rule set the same 57 and 17 to 290 of its
+  script's exports, which bind once the script is loaded (all 19 pairs,
+  in every release).
+- **The setup's DirectX:** `DXSETUP.exe` 9 of its 129 imports,
+  `DSETUP.dll` 3 of 110 and `dsetup32.dll` 9 of 156. Reluva doesn't run
+  it.
+
+Direct3D 9 and D3DX9 are for the plan's phases 4 and 7, DirectPlay 8 and
+Voice for its phase 10 ([PLAN.md](../PLAN.md#phases)).
+
+### Loading and starting the program
+
+As `reluva-tool stlegacy start` sets it up: drive C: is the game's
+folder, holding the program, and the current folder; what the program
+writes goes to a save folder of the host's, where `My Documents` and
+`WINDOWS\TEMP` are made, as the program asks for My Documents without
+`CSIDL_FLAG_CREATE` (0x4679f0) *(from the code)*. HKLM
+`Software\Bethesda Softworks\Legacy\Settings` holds `ProductLanguage` =
+`EN`, as the setup writes it. There's no network: `WSAStartup` says so.
+The clock counts 50,000 instructions a millisecond, from a fixed date,
+so that each run goes the same way.
+
+`NetworkManager.dll` is loaded first, at its base, 0x10000000, and
+`Legacy.exe`, which has no relocations, at 0x400000; they take 348,160
+and 4,460,544 bytes of memory (1.1: 348,160 and 4,448,256; 1.2: 286,720
+and 4,448,256). As on Windows, the DLL's start-up runs before the
+program's:
+
+1. its C runtime start-up calls three stand-ins, `malloc`,
+   `__dllonexit` and `_initterm`;
+2. the first of its static constructors (0x10040d20) makes a
+   `std::string` holding `\` at 0x1004d15c, with MSVCP71's constructor
+   `basic_string(const char *)`, which nothing stands in for. The run
+   stops there, after 121 instructions; the call returns to 0x10040d30
+   (1.2's to 0x100364d0).
+
+That is the same in 1.0, 1.1 and 1.2, and is what the plan expected: the
+first call nothing stands in for is MSVCP71's, as `NetworkManager.dll`
+starts. No instruction of `Legacy.exe` has run by then.
+
+### Past MSVCP71, on the game's own runtimes
+
+`-own` loads the game's own copy of a DLL in Reluva's place, which the
+hosted game won't do ([PLAN.md](../PLAN.md#decisions)); it shows what
+comes after.
+
+- **The game's `msvcp71.dll`,** on Reluva's MSVCR71: its start-up stops
+  after 1,718 instructions and 48 stand-in calls, at MSVCR71's
+  `___unguarded_readlc_active_add_func` (returning to msvcp71.dll+0x167a),
+  in every release.
+- **The game's `msvcr71.dll` and `msvcp71.dll`:** the program's start
+  runs, as far as its splash window:
+  - the C runtime asks `GetProcAddress` for KERNEL32's `FlsAlloc` and
+    kin, `InitializeCriticalSectionAndSpinCount` and
+    `IsProcessorFeaturePresent`;
+  - the program's static constructor looks for three files,
+    `unsupportedextension_mapedit`, `unsupportedextension_voicechat` and
+    `hardcore`, in the current folder (`_access`, 0x47358c to 0x4735cf;
+    [program.md](../research/program.md#the-sync-log));
+  - `WinMain` looks for a window of class `LegacySplash` and one titled
+    "Star Trek: Legacy" (the calls returning to 0x4678f0 and 0x467905),
+    makes the splash (`CreateWindowExA`, to 0x467871), and looks again;
+  - it lists the folder it runs in, and every folder under it, from
+    0x66ab50;
+  - it asks for My Documents (`SHGetFolderPathA`, CSIDL 5, at 0x4679f0),
+    makes `STLSave` there, and looks for `shell.set` in it;
+  - it reads `ProductLanguage` eight times (0x623ab8, 0x623ad2), and sets
+    `PATH` to the old one with the current folder's `AI` and `Missions`
+    after it: `(null);C:\\AI;C:\\Missions;`, as the host has no `PATH`
+    and the current folder is `C:\`;
+  - it prints "NDEBUG defined." for a debugger.
+
+  It then stops at a fault, after 30,712,054 instructions (1.1 the same;
+  1.2 30,862,053): `mov esi,[ecx+8]` at 0x47220a (1.1 0x4722fa, 1.2
+  0x4729ba): ECX is the method's first argument, null, an object it
+  would look up "id" (0x6b5098) in *(from the code)*.
+  Nothing of the game's data was read: its listing of `C:\` held only
+  the save folder's `My Documents` and `WINDOWS`, not the game's files
+  (two `FindNextFileA` calls, in `-log`). That is Reluva's:
+  `Win32Process::hostPath` gives a folder's writable copy where one
+  exists, so a search of a folder the save folder has too lists that
+  copy alone (`src/emulation/x86/win32_files.cpp`), the gap
+  [windows.md](../../../common/x86/windows.md#drives-adddrive) describes.
+- **With that listing fixed,** in a build of its own for the experiment,
+  not in the tree: the program runs on, 144,058,271 instructions (1.1
+  139,287,995; 1.2 139,438,662), reading in this order the three
+  headers of `DbHdrs\` (`DbSoundDefs.h`, `DbMusicDefs.h`,
+  `DbSoundGroupDefs.h`), `config.cfg`, `db.pak`, the three string
+  tables (`Dynamic_Localized_Strings_EN.xml`, `LabelMap_EN.xml`,
+  `Objectives_Localized_Strings_EN.xml`), `RTS_CFG.h`, `ART_CFG.h`,
+  `ADLOG_CFG.h`, `game_cfg.h` and `input.map` (1.1 and 1.2 also look for
+  `dev_input.map`). It looks for `Legacy.map` beside the program,
+  `shell.set` and `user.map`, none there. It lists the folders of its
+  file system's table (the searches from 0x6289f2), the 20 of them again
+  under `sounds\voiceover\`, as the table is read past its end
+  ([program.md](../research/program.md#files-and-folders)). It calls
+  `DirectInput8Create` and `LoadImageA` five times, and stops at
+  `SetSystemCursor` (0x4788a9; 1.1 0x478a79, 1.2 0x4790a9), one of the
+  three USER32 calls nothing stands in for. No thread was started and
+  Direct3D 9 wasn't asked for by then. `myconfig.cfg`, absent, isn't
+  opened.
+
+### The missions' interface
+
+As `Legacy.exe` loads a mission *(from the code)*: the script
+(`<name>S.dsl`, at 0x41af70), then its `ScriptExtendInterface` called
+with the game's `ScriptInterface` and 0x54, cdecl (`add esp,8` at
+0x41b0c9), which must return 0x54 (0x41b0cf); then the rules
+(`<name>R.drl`, 0x41ac80), whose `DllMain` registers them; then the
+script's `ScriptInit` (0x41ae80), skipped if it isn't exported
+(0x41aebd). The rules' start-up reads `p_WORLD`, which only
+`ScriptExtendInterface` sets, so the order matters *(inferred)*.
+
+`reluva-tool stlegacy mission` does the same against the game's objects
+made up: the 420 slots of `ScriptInterface`, each popping what the
+game's method pops, and the small classes it hands out. For `STL13`:
+
+1. **The script's start-up:** 14,183 instructions, no call into the
+   game.
+2. **`ScriptExtendInterface`:** 98 calls, 475 instructions, and 0x54
+   returned. It registers a save callback (+0x530) and a load callback
+   (+0x538), makes 67 variables by name (37 `hot_int` with +0x000, 30
+   `timer_int` with +0x010, the first `MISSION_SUCCESS`), and takes 29 of
+   the game's own from the getters +0x020 to +0x090: the world
+   (`character`), `ALWAYS_EVALUATE` (a `dirty_int`), 19 `hot_int`
+   (`isCineractiveCancel`, `isCineractiveDone`, `band_selected`, and
+   eight each of `moons_team_N` and `tried_warp_team_N`) and eight
+   `hot_float` (`strength_team_N`).
+3. **The rules' start-up:** 184 calls, 15,247 instructions: for each of
+   44 rules, the world's +0x000 gives its rules' engine (`IIIE`), whose
+   +0x004 takes the condition, the action and a name (the first
+   `FreezeShipsRule`); then 96 subscriptions of a rule to a variable
+   (14 to `dirty_int`, 59 to `hot_int`, 23 to `timer_int`). `IIIE`'s
+   +0x000 would add a rule whose condition is given a team's value
+   (0x41a050) *(from the code)*; no mission calls it, or +0x008, so the
+   probe doesn't make them up, and a call to either stops the run.
+4. **`ScriptInit`:** its first call into the game is `ScriptInterface`
+   +0x1d8 with (1, 0), returning to 0x100035b0, 18 instructions in.
+   Answered, it returns after 46 calls and 226 instructions: +0x1d8 for
+   (1, 0) to (1, 3), +0x344 for seven object labels (`ship_tuerell`,
+   `station_gravenor`, `shipyard`, `ship_wave0_1` to `_4`), and 35 sets
+   (`hot_int` +0x01c) of 34 of its variables.
+
+With `-trial`, each of the 44 conditions is called once (2 are true),
+each of the 56 actions (making 56 scripts with 77 steps), each step
+(making 4 scripts and 4 steps more), then the save and load callbacks,
+118 calls to the stream each: 939 calls into the game. Over the whole
+run, 117 of the interface's slots are called. Unloaded, the rules'
+`DllMain` then the script's take back 44 rules, 96 subscriptions, 67
+variables and the 2 callbacks, in 253 calls. Every call came back with
+ESP where it was and the x87 stack empty. 1.1 and 1.2 give the same, as
+no patch changes a mission.
+
+All 19 pairs, the same in each release:
+
+| Mission | Made (`hot_int`, `timer_int`) | Rules | Subscriptions (`dirty_int`, `hot_int`, `timer_int`) | `ScriptInit`'s first call | Its calls | Conditions true | Save calls | Slots called |
+|---|---|---|---|---|---|---|---|---|
+| `CoopWave` | 19 (7, 12) | 16 | 26 (8, 5, 13) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(1) | 13 | 1 | 130 | 68 |
+| `escort`, `Raider`, `Vanguard` | 10 (6, 4) | 7 | 13 (5, 5, 3) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(1) | 18 | 1 | 30 | 63, 62, 62 |
+| `STL12` | 144 (42, 102) | 134 | 179 (36, 49, 94) | `ScriptInterface` +0x344("enterprise") | 89 | 3 | 245 | 127 |
+| `STL13` | 67 (37, 30) | 44 | 96 (14, 59, 23) | `ScriptInterface` +0x1d8(1, 0) | 46 | 2 | 118 | 117 |
+| `STL14` | 51 (42, 9) | 26 | 58 (20, 31, 7) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 62 | 7 | 92 | 109 |
+| `STL15` | 46 (24, 22) | 48 | 91 (26, 46, 19) | `MISSION_OVER` +0x01c(0) | 58 | 9 | 138 | 122 |
+| `STL16` | 45 (19, 26) | 45 | 68 (21, 24, 23) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 77 | 6 | 148 | 124 |
+| `STL21TheSqueeze` | 54 (37, 17) | 34 | 63 (15, 29, 19) | `OPENING_CINERACTIVE_NEEDS_TO_BE_PLAYED` +0x01c(1) | 70 | 5 | 126 | 114 |
+| `STL22` | 44 (27, 17) | 49 | 96 (30, 51, 15) | `OPENING_MOVIE` +0x01c(1) | 77 | 3 | 135 | 124 |
+| `STL23` | 64 (49, 15) | 27 | 62 (13, 37, 12) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 81 | 3 | 156 | 130 |
+| `STL24` | 76 (49, 27) | 38 | 113 (13, 76, 24) | `NEED_TO_BEGIN_MISSION` +0x01c(0) | 64 | 1 | 129 | 106 |
+| `STL25Fulg` | 48 (24, 24) | 45 | 92 (18, 51, 23) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 78 | 9 | 143 | 126 |
+| `STL31` | 63 (20, 43) | 59 | 82 (15, 26, 41) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 47 | 3 | 120 | 123 |
+| `STL32` | 56 (23, 33) | 47 | 83 (10, 42, 31) | `MISSION_SUCCESS` +0x01c(0) | 38 | 2 | 117 | 109 |
+| `STL33` | 53 (25, 28) | 49 | 82 (23, 33, 26) | `MISSION_OVER` +0x01c(0) | 58 | 5 | 127 | 107 |
+| `STL34` | 50 (25, 25) | 42 | 73 (21, 36, 16) | `WE_NEED_TO_BEGIN_MISSION` +0x01c(0) | 47 | 5 | 170 | 111 |
+| `STL35` | 73 (35, 38) | 49 | 119 (14, 73, 32) | `NEED_TO_BEGIN_MISSION` +0x01c(0) | 42 | 1 | 221 | 126 |
+| **All 19** | **983 (503, 480)** | **773** | **1,422 (312, 683, 427)** | | **1,001** | **68** | **2,405** | **206 different** |
+
+- Each pair takes the same 29 of the game's objects (551 in all) and
+  registers 2 callbacks. A `hot_int` first called is a set (+0x01c) of a
+  variable the script made.
+- The trial over all 19: 773 conditions and 825 actions called, the
+  actions making 824 scripts and 1,185 steps, and the steps run 34
+  scripts and 50 steps more: 858 scripts from 857 places in the code and
+  1,235 steps from 1,223. The extra script and 12 steps are `STL25Fulg`'s
+  `WORLD_BringDownShield`, a script of 12 steps made twice, by an action
+  and by a step (`STL25FulgS.dsl` 0x100076d1 to 0x10007757). The
+  research's counts of those places in the code
+  ([missions.md](../research/missions.md#the-mission-dlls)) are 850 and
+  1,225: one run reaches some the count missed and misses some branches
+  it found.
+- The interface: the 19 call 225 of its 420 slots, of which 206 were
+  reached in the trial. +0x240 (`STL16S.dsl` 0x10007dac) is one the
+  counts of the code missed, as the interface is put in ECX before a
+  jump to the call *(inferred)*. The 19 slots the code calls that the
+  trial didn't reach are +0x118, +0x128, +0x15c, +0x1c0, +0x204,
+  +0x20c, +0x250, +0x280, +0x35c, +0x3b0, +0x3b4, +0x3c8, +0x3d0,
+  +0x3d8, +0x514, +0x594, +0x5d8, +0x64c and +0x664.
+- **What each slot pops** is read from the `ret` ending each method in
+  `ScriptInterfaceImp`'s table (0x6ab314; 1.1 0x6a9304, 1.2 0x6a930c),
+  the same in all three releases: 418 of the 420 *(from the code)*. The
+  run bears them out for the slots it reached, each call leaving ESP
+  where it was. +0x2f0 and +0x2fc jump on through another object's table
+  (0x408f08, 0x408f98), so it isn't known; no mission calls either
+  *(from the code)*. 25 slots leave their
+  result on the x87 stack, of which the missions call 11 (+0x094,
+  +0x134, +0x138, +0x168 to +0x178, +0x180, +0x3c8, +0x5e8); +0x334 and
+  +0x338 are cdecl with `this` on the stack and a format and its
+  arguments (0x408c90, 0x408d50); +0x3b0 returns a `Vector3` in the
+  caller's buffer (`ret 8`, 0x409070) *(from the code)*. How these were
+  checked is in
+  [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#methods).
+- **The C runtime's start-up** in the 38 DLLs (each links its own) runs
+  with nothing missing, given host threads (its TLS calls) and Windows
+  XP's calls (`GetSystemTimeAsFileTime`), as the probe asks for both.
+
+### What this sizes
+
+- **Way B, the program hosted:** what it calls that nothing stands in for
+  is 220 imports, 195 different functions: MSVCP71's 145, D3DX9's 23,
+  Bink's 10, and 17 of Windows and the C runtime, of which 3 are only the
+  map editor's. Beside them, Direct3D 9, loaded by name, and DirectPlay 8
+  and Voice for network play. The first is met 121 instructions in. On
+  the game's own runtimes the program's start gets to its splash window
+  and, with Reluva's folder listing fixed, through reading its settings,
+  `db.pak` and its string tables, to its first missing USER32 call,
+  without a thread or Direct3D 9 yet. How fast it runs, the gate's
+  question, isn't measured: nothing has been drawn yet.
+- **Way A, a native engine:** the missions run in the interpreter as
+  they are, against a `ScriptInterface` of Reluva's: all 19 pairs load,
+  agree on the version, register their 773 rules and run their start and
+  one call of every condition, action and step without a fault. How
+  each of the 225 slots they call is called is known; what each does for
+  the game is still to be worked out. The made-up
+  game answers with nothing of the game's (no ships, no positions), which
+  a native engine would have to supply.
+- **Either way,** the mission side is the same work, as way B's program
+  hosts the same DLLs.
+
+## In Reluva
+
+Not played yet; these are probes, as `reluva-tool stlegacy` commands:
+
+- **`host/game_process.{h,cpp}`:** `GameProcess`, the program and its
+  network library in the x86 interpreter with the process set up as
+  [Loading and starting the program](#loading-and-starting-the-program)
+  says: Reluva's MSVCR71, the era's GDI, DirectInput 8, Winsock with no
+  network, Windows XP's calls and host threads; a save folder outside
+  the game's, which it refuses to start without; `Options::ownDlls` for
+  the game's own runtimes, each loaded after those it imports from.
+- **`host/start_probe.{h,cpp}`:** `probeStart`, which runs the start
+  until the first call nothing stands in for, a fault, an exit or a
+  limit, and reports what was asked for on the way; the instructions it
+  counts are those that ran, not the one a limit stopped at.
+  `reluva-tool stlegacy start <game folder>` runs it (`-imports`, `-own`,
+  `-save`, `-limit`, `-seconds`, `-calls`, `-log`;
+  [REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-tools)).
+- **`missions/script_interface.{h,cpp}`:** the interface's table as
+  `Legacy.exe` has it: what each slot pops, the x87 and variadic slots,
+  the getters, the small classes' tables.
+- **`missions/fake_game.{h,cpp}`:** `FakeGame`, the game's objects made
+  up, as tables of 467 thiscall natives that pop what the game's methods
+  pop: variables, rules and subscriptions, scripts and steps, the
+  callbacks, answering every other call with 0.
+- **`missions/mission_probe.{h,cpp}`:** `probeMission`, a pair loaded as
+  [The missions' interface](#the-missions-interface) says, each call
+  into the DLLs made through a stub that checks ESP and the x87 stack.
+  `reluva-tool stlegacy mission <game folder> [mission|all]` runs it
+  (`-calls`, `-trial`, `-unload`, `-log`, `-quiet`).
+- `reluva-tool media-needs <file> -unbound` is shared
+  ([media-libraries.md](../../../common/x86/media-libraries.md)).
+
+The listing fault met with the game's own runtimes is Reluva's, in the
+shared Windows stand-ins, not the game's.
+
+## Sources and checks
+
+- **Where the facts come from:** the probes' output on the English 1.0
+  install and on folders of 1.1 and 1.2 (the install with each patch's
+  files laid over it: [game-files.md](game-files.md)), and `Legacy.exe`
+  1.0's code for what the probes copy (the loading order, the slots'
+  pops), by a linear disassembly
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md)). The run past the
+  listing fault was made with `win32_files.cpp`'s search changed to list
+  the drive's own folder too, in a build kept apart from the tree's.
+- **How it was checked:** each probe run on the three releases, its
+  output compared between them; the game's folders checked unchanged
+  after each run (`find -newer`); `reluva-tool media-needs -unbound`
+  against `reluva-tool stlegacy start -imports`, which load the files
+  apart and agree; the mission probe's
+  counts against the research's, by mission; the game-files test's
+  `start` and `missions` steps and the unit suites
+  `stlegacy.unit.start` and `stlegacy.unit.missions`
+  ([TESTING.md](../TESTING.md)).
+
+## Open questions
+
+- What +0x2f0 and +0x2fc pop, and what each of the 225 slots the
+  missions call does in the game.
+- Whether the null at 0x47220a is only the missing listing *(inferred)*:
+  the run with the listing fixed passes it.
+- What the program does after `SetSystemCursor`: the next calls nothing
+  stands in for are found by standing in for each in turn.
+- How fast the hosted program runs, the gate's question
+  ([PLAN.md](../PLAN.md#the-gate)).

@@ -16,6 +16,13 @@
 #            (stlegacy verify)
 #   import   what Import Game would copy (import, with no destination):
 #            every file but DirectX/'s, counted against the folder's own
+#   start    how far the program's own start gets in the x86 interpreter
+#            (stlegacy start): to its first call nothing stands in for,
+#            what it writes going to the build's folder
+#   missions the missions' DLLs in the x86 interpreter, against the game's
+#            objects made up (stlegacy mission): each pair to ScriptInit's
+#            first call into the game; each run on, with every condition,
+#            action and step once, then unloaded; and STL13's every call
 # What each prints (the game's folder taken out) is checksummed, with a
 # summary line, into a record: tests/engines/stlegacy/data/gamedata/
 # <release>/<step>.txt. The step passes when its record is the same as the
@@ -65,6 +72,16 @@ elseif(STEP STREQUAL "import")
         message(FATAL_ERROR "${planned_files} files planned, of the folder's ${install_files}, "
                             "${directx_files} of them in DirectX/")
     endif()
+elseif(STEP STREQUAL "start")
+    # A fresh folder for what the program writes, so that a run doesn't
+    # find the last one's.
+    set(save "${OUTPUT}/${STEP}/save")
+    file(REMOVE_RECURSE "${save}")
+    record_run(start "(stopped in |ended the process)" stlegacy start "${game_dir}" -save "${save}")
+elseif(STEP STREQUAL "missions")
+    record_run(missions " missions: handshake " stlegacy mission "${game_dir}" all -quiet)
+    record_run(trial " missions: handshake " stlegacy mission "${game_dir}" all -quiet -trial -unload)
+    record_run(stl13 "STL13: handshake " stlegacy mission "${game_dir}" STL13 -log -trial -unload)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

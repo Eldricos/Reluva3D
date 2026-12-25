@@ -454,7 +454,8 @@ commonly do (`win32_xp.cpp`, `win32_xp_user.cpp`, and the registry's in
 `win32_registry.cpp`). An engine asks for it, after `addDrive`,
 `useHostThreads` and stand-ins of its own, and before it loads the
 program. Unasked, an import still says it's missing, and the addresses
-the engine tests' records hold stay as they are. No engine asks for it yet.
+the engine tests' records hold stay as they are. Only `stlegacy` asks for
+it so far, to probe Star Trek: Legacy's start and its missions.
 
 - **UTF-16 forms.** Each is its narrow twin's stand-in, called with the
   text in code page 1252 ('?' for what that lacks), so both do the same.
@@ -514,7 +515,8 @@ Programs built with Visual C++ .NET 2002 and 2003 import their C runtime
 from `MSVCR70.dll` or `MSVCR71.dll`, which came with each program.
 `addMsvcr70` and `addMsvcr71` (`msvcrt.h`) stand in for them; an engine
 asks for the one its program imports, after `addDrive`, `useHostThreads`
-and `provideXpCalls`. No engine asks for either yet.
+and `provideXpCalls`. Only `stlegacy` asks for one so far, MSVCR71, to
+probe Star Trek: Legacy's start.
 
 Both have all of MSVCRT's stand-in, under their own names and with state
 of their own (`rand`'s seed, `errno`, the open files), and the same
@@ -627,14 +629,18 @@ always at its end). Calling one names it as missing.
   the version and its comparison; text; files, INI files and times, with
   and without drives; the registry's two forms, a UTF-16 read told of
   once; windows, the display's modes and monitor; the keyboard; and
-  paths. No program has run on it yet.
+  paths. Only Star Trek: Legacy's start and its mission DLLs have run on
+  it (`reluva-tool stlegacy start`, `stlegacy mission`).
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to
   public, private and virtual bases; text; files by number and by `FILE`;
   numbers and time. A small program compiled by clang for Windows, with
-  the same kinds of casts, files and jumps, was also run on each; no game
-  has.
+  the same kinds of casts, files and jumps, was also run on each; of a
+  game, only Star Trek: Legacy's: its network library's start-up, which
+  stops at its first call into MSVCP71, and its own `msvcp71.dll`'s,
+  1,718 instructions until a locale call MSVCR71 doesn't have
+  (`reluva-tool stlegacy start`, with `-own msvcp71.dll`).
 - `tests/common/unit.cpp` (`common.unit.x86`, "binding") loads DLLs made
   in code (`tests/support/pe_writer.h`), checking that what `binding` says
   of each import before the load is what the load binds: an export by
@@ -661,3 +667,7 @@ always at its end). Calling one names it as missing.
 - **`scoobydoo`**: Jinx at the Sphinx's whole program, on drives, with
   host threads, each with its own windows and messages
   ([running.md](../../engines/scoobydoo/games/jinx/systems/running.md)).
+- **`stlegacy`**: Star Trek: Legacy's whole program, on drives, with host
+  threads, Windows XP's calls and MSVCR71, in a probe of how far its start
+  gets; and its mission DLLs, with host threads and Windows XP's calls
+  ([running.md](../../engines/stlegacy/systems/running.md)).

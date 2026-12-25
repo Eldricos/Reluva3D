@@ -37,7 +37,8 @@ Windows: other copies of the game, Reluva's or not.
   `Winsock::broadcastTo` can list each network's own broadcast address
   (`net::systemBroadcastAddresses`).
 
-No engine uses it yet. Need for Speed III has a Winsock 1.1 of its own
+Only `stlegacy` uses it so far, without a network, for Star Trek: Legacy's
+start. Need for Speed III has a Winsock 1.1 of its own
 (`src/engines/nfs/host/winsock.cpp`), with IPX carried over UDP and
 datagrams lost on purpose for its tests.
 
@@ -106,4 +107,8 @@ the error, the bytes and the flags; that's Reluva's own choice.
 
 ## Used by
 
-- Nothing yet: it's for an engine to make, before its program is loaded.
+It's for an engine to make, before its program is loaded.
+
+- **`stlegacy`**: Star Trek: Legacy's program and network library, with
+  no network, so that `WSAStartup` says there's none, in a probe of how
+  far its start gets ([running.md](../../engines/stlegacy/systems/running.md)).

@@ -12,6 +12,8 @@ files):
 |---|---|
 | `stlegacy.unit.detection` | Recognising the game's releases: each by its own signatures alone, a folder half patched or without the English marker as an unknown release, its files in any case, a folder lacking one of the three as not the game; the table; what the launcher says of it (each known release's title and an unknown one's, icon, documents, the reasons for what isn't offered); Verify Game Files naming a missing file |
 | `stlegacy.unit.import` | Importing a made-up install: everything but the top `DirectX/`, in any case, a deeper `directx` folder and a `DirectX.txt` kept; the copy found again, and passing Verify Game Files; an unknown release's warning; the DVD, as files, as an image with its long names in the primary volume (as the one seen has them) and as one with them in Joliet's beside 8.3 ones, waiting for the installed folder, and what *Add Installed Game...* takes and refuses |
+| `stlegacy.unit.start` | The program's start, on a made-up `Legacy.exe` and `NetworkManager.dll` written by the test: the stop at the first call nothing stands in for, in a DLL's start-up, in the program and on a thread it starts, and what it names (the function, who called it, the instructions run); the files, registry values, folders, libraries and windows asked for, a variable set and a line for a debugger; the limits on instructions (in a start-up and in the program, counting those run, not the one stopped at) and seconds; no network (`WSAStartup` refused); the game's own `msvcr71.dll` and `msvcp71.dll` loaded in Reluva's place, each after those it imports from whichever order they're given in, and the imports listed with and without them; what can't be set up, and the reason given (no program, no save folder or one in the game's, by its real path, a DLL given that Reluva stands in for or always loads, one missing); and that nothing is written in the game's folder |
+| `stlegacy.unit.missions` | The missions' interface, its table as the game has it (how many bytes each of the 420 slots pops, the two not known, the 25 x87 ones, the two variadic ones, the 29 getters, the classes' tables); the game's objects made up, called by code assembled in the test: ESP back where it was after each kind of method, x87 results taken off the stack (a `hot_float`'s, a timer's, the interface's), the variadic methods' texts formatted and their arguments left to the caller, a `Vector3` returned in the caller's buffer, variables set and got, the world's rules' engine, rules and where they're kept, subscriptions, scripts and steps, the callbacks; a call refused, one whose pops aren't known and one to a method not made up (`IIIE`'s +0x000) stopping the run; a made-up mission pair (the script keeping the interface and its variables, the rules importing them and registering two rules): the handshake, the rules registering, `ScriptInit` stopped at its first call into the game, after one, and run to its end, the log and the summary; the trial, every condition, action and step called and the save callback, what `ScriptInit` made not counted as the actions', and the DLLs unloaded; an action leaving ESP and the x87 stack wrong, caught; a wrong handshake, no `ScriptExtendInterface`, a mission missing or not a DLL; the missions listed in Windows' order, a script without its rules left out |
 
 The known releases are checked by their signatures, given to detection
 as a lookup: the game's own files are never in the tests.
@@ -52,13 +54,26 @@ Without the variable or a launcher entry the steps show as skipped.
 |---|---|
 | `stlegacy.gamedata.release` | What the game is (`detect`), and Verify Game Files (`stlegacy verify`) |
 | `stlegacy.gamedata.import` | What *Import Game...* would copy (`import`, with no destination): every file but `DirectX/`'s, counted against the folder's own |
+| `stlegacy.gamedata.start` | How far the program's start gets in the x86 interpreter (`stlegacy start`), with what it writes going to a folder in the build's (`build/gamedata/stlegacy/start/save`), never the game's |
+| `stlegacy.gamedata.missions` | The missions' DLLs in the x86 interpreter against the game's objects made up (`stlegacy mission`): every pair to `ScriptInit`'s first call into the game (`missions`); every pair run on, with each condition, action and step called once, then unloaded (`trial`); STL13's every call (`stl13`) |
 
 Each record (`tests/engines/stlegacy/data/gamedata/<release>/`) holds the
 output's checksum and a summary line: 1.0's says 14,489 files to copy,
 the install's 14,529 less the 40 in `DirectX/`. The import step checks
 that count against the folder's own without recording the folder's, so
 an import of the install, which has no `DirectX/`, passes with the
-install's records.
+install's records. The start stops in `NetworkManager.dll`'s start-up,
+after 121 instructions, at its first call into MSVCP71, which nothing
+stands in for (1.1's and 1.2's too, 1.2's from another address). It will
+stop further on as soon as Reluva stands in for more of what the program
+calls: that is the step's use, and its records are made again then. The
+missions' summaries are the same in the three releases, whose mission
+files are the same: the 19 pairs agree on the version (0x54), make 983
+variables (503 `hot_int`, 480 `timer_int`), register 773 rules with
+1,422 subscriptions, and run without a fault; STL13's `ScriptInit` makes
+46 calls. Only STL13's log differs, by the release it names. They change
+with what the game's objects made up answer, as they come to do more of
+the game.
 
 - **What they were made on.** 1.0's, a fresh install of the DVD that was
   never run: the game may write into its folder as it runs (where
@@ -73,8 +88,16 @@ install's records.
   baseline*, each found only the way it was made
   ([DEVELOPMENT.md](../../DEVELOPMENT.md#the-tests-window)). The same
   goes for a played install.
-- **Seen to fail:** the import step, and `stlegacy.unit.import`, with
-  `DirectX/` taken out of the import's skip list.
+- **Seen to fail**, each with the code broken on purpose: the import
+  step and `stlegacy.unit.import`, with `DirectX/` taken out of the
+  import's skip list; the start step, with the line it prints of the
+  threads at its stop changed; the missions step and
+  `stlegacy.unit.missions`, with the bytes `ScriptInterface` +0x1d8 pops
+  changed in the interface's table; `stlegacy.unit.start`, with the
+  game's own DLLs loaded in the order given, the instruction a limit
+  stopped at counted, or the game's own folder taken as a save folder;
+  `stlegacy.unit.missions`, with `IIIE`'s +0x000 answered, or the
+  trial's scripts counted from the loading.
 
 ### What the automated checks don't cover
 
@@ -83,6 +106,8 @@ install's records.
 - **Installs a patch made**, on Windows, and the editions not seen.
 - **Everything of playing**: focus, pause, display, mouse, sound and
   screenshots wait for the game to run.
+- **The original's look, sound and timings:** what to record of it is in
+  [research/to-record.md](research/to-record.md).
 
 ## A playthrough by hand
 
@@ -97,7 +122,26 @@ To come with the game's playing. Until then, with the game's own files:
    install and detected again.
 4. `reluva-tool import` on the DVD's files and on the folder holding its
    image: no files, and the note to install it.
-5. In the launcher: *Add Game...*, *Scan for Games* and *Locate Game* on
+5. `reluva-tool media-needs` on the install with `-all -unbound`, and on
+   `Legacy.exe` and `NetworkManager.dll` alone: what each module imports
+   that nothing stands in for, with every stand-in of Reluva's shared
+   code. For 1.0, 198 of `Legacy.exe`'s 504 (20 of them
+   `NetworkManager.dll`'s, which a file alone doesn't load) and 42 of
+   `NetworkManager.dll`'s 167; each mission's script none, its rules only
+   its script's.
+6. `reluva-tool stlegacy start` on the install: it stops in
+   `NetworkManager.dll`'s start-up at a call into MSVCP71; with
+   `-imports`, what each module imports that nothing stands in for; with
+   `-own msvcr71.dll -own msvcp71.dll`, given in either order, how far the
+   program gets on the game's own runtimes. Nothing in the game's folder
+   should change.
+7. `reluva-tool stlegacy mission` on the install: STL13's handshake
+   (0x54), the rules registering and `ScriptInit` stopped at its first
+   call, `ScriptInterface +0x1d8(1, 0)`; `all -quiet`, a line for each of
+   the 19 pairs and their totals (773 rules, 1,422 subscriptions);
+   `all -quiet -trial -unload`, none unbalanced or failed. Nothing in the
+   game's folder should change.
+8. In the launcher: *Add Game...*, *Scan for Games* and *Locate Game* on
    the install; *Import Game...* on it and on the DVD; the icon, the
    details panel and *Verify Game Files*; *Start*, which shows the reason
    it can't be played.
@@ -106,4 +150,7 @@ To come with the game's playing. Until then, with the game's own files:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 1 to 4 of [A playthrough by hand](#a-playthrough-by-hand), on a fresh install of the DVD, the DVD's files and image, and folders made of the install with each patch's files laid over it (1.1, 1.2, one with 1.2's `Legacy.exe` alone, one without the English marker: both an unknown release); the 1.0 install imported, 14,489 files and 3,326,444,911 bytes, the same sizes and a sample of 205 files' MD5s as the install; the game-files test on 1.0, 1.1 and 1.2, on a copy of the 1.0 install without `DirectX/`, as an import leaves it, and on the folder with 1.2's `Legacy.exe` alone, with records of its own. The launcher's windows (step 5) weren't tried |
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 5 to 7 again, for [running.md](systems/running.md): media-needs on each release's `Legacy.exe` and `NetworkManager.dll`, and on 1.0's whole install; the start, with `-imports`, `-own msvcp71.dll` and `-own msvcr71.dll -own msvcp71.dll` (with `-log` on 1.0); every mission pair, with `-trial` and with `ScriptInit` run to its end, and STL13 with `-calls all` and `-log`; on 1.0, every pair with `-log -trial -unload`. The counts on that page are from these runs. Nothing in the game's folders changed |
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 7 and the game-files test's missions step, on the 1.0 install and the folders of 1.1 and 1.2 (every pair, with and without the trial; STL13 call by call): nothing in them changed |
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Step 6 and the game-files test's start step, on the 1.0 install and the folders of 1.1 and 1.2: nothing in them changed |
+| 25 December 2026 | English 1.0, 1.1, 1.2 | Linux | Steps 1 to 4 of [A playthrough by hand](#a-playthrough-by-hand), on a fresh install of the DVD, the DVD's files and image, and folders made of the install with each patch's files laid over it (1.1, 1.2, one with 1.2's `Legacy.exe` alone, one without the English marker: both an unknown release); the 1.0 install imported, 14,489 files and 3,326,444,911 bytes, the same sizes and a sample of 205 files' MD5s as the install; the game-files test on 1.0, 1.1 and 1.2, on a copy of the 1.0 install without `DirectX/`, as an import leaves it, and on the folder with 1.2's `Legacy.exe` alone, with records of its own. The launcher's windows (step 8) weren't tried |

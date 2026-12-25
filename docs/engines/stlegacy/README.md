@@ -18,7 +18,13 @@ Recognised, as release 1.0, 1.1 or 1.2, and imported from an installed
 folder ([systems/game-files.md](systems/game-files.md)). It isn't played
 yet: started, it says so, and the launcher shows that. The first look at
 the game's files is done, and the plan made from it
-([PLAN.md](PLAN.md)): probes, to size what playing it needs, come next.
+([PLAN.md](PLAN.md)). The probes are done
+([systems/running.md](systems/running.md)): in Reluva's x86 interpreter,
+all 19 missions' DLLs load and run their start against the game's side
+made up, and the program's start stops at its first call into MSVCP71,
+one of 195 functions it and its network library import that nothing
+stands in for yet. The hosted spike and [the gate](PLAN.md#the-gate) come
+next.
 
 ## Using it
 
@@ -78,7 +84,9 @@ Then, in the launcher:
 | This page | The game, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The goal, the phases and the decisions |
 | [systems/game-files.md](systems/game-files.md) | The game's files: the install, its releases and how they're told apart, what an import copies |
-| [research/](research/README.md) | Working notes of the first look at the game's files: the program, the missions, the data, graphics, sound and movies, the disc and install, published sources |
+| [systems/running.md](systems/running.md) | The game's own code run in Reluva's x86 interpreter: what it calls that nothing stands in for, how far the program's start gets, the missions' interface |
+| [research/](research/README.md) | Working notes: the first look at the game's files (the program, the missions, the data, graphics, sound and movies, the disc and install, published sources), and what to record on the original |
+| [research/to-record.md](research/to-record.md) | What to record on the original, for a person with Windows and a Direct3D 9 card |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -94,12 +102,15 @@ on them is written.
 | `stlegacy.cpp` | The `MetaEngine` (name, what the launcher says of the game, making an `Engine`) and the `Engine`, which says the game can't be played yet |
 | `detection.cpp`, `detection.h` | The releases' table, an unknown release, the import from an installed folder or the DVD, and Verify Game Files' checks |
 | `metadata/` | The game's details for the launcher (`stlegacy.ini`) |
-| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them) |
+| `host/` | The program and its network library in the x86 interpreter, the process set up as a host would (`GameProcess`), and the probe of its start (`probeStart`) |
+| `missions/` | The missions' interface as `Legacy.exe` has it (`script_interface`), the game's objects made up (`FakeGame`), and the probe that loads and runs a mission's pair of DLLs (`probeMission`) |
+| `tools/` | `reluva-tool stlegacy` commands (`reluva-tool help stlegacy` lists them): `files`, `verify`, `start` and `mission` |
 
 ## Tests
 
-- `reluva-tests stlegacy` runs its unit tests and its engine test
-  (`tests/engines/stlegacy/`).
+- `reluva-tests stlegacy` runs its unit tests (detection, import, the
+  program's start and the missions, on files made in the tests) and its
+  engine test (`tests/engines/stlegacy/`).
 - Its game-files test, with your own install:
   [TESTING.md](TESTING.md#the-game-files-test).
 - What they cover, and what to check by hand: [TESTING.md](TESTING.md).

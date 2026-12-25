@@ -8,7 +8,17 @@ What Reluva does that hasn't been checked against the running original.
   drives at start-up and nothing reads the marks; no file of the game
   checks a disc. So an installed folder is added alone, without *Discs
   Needed*. Settled by the game running from a folder with no disc in the
-  drive ([systems/game-files.md](systems/game-files.md#where-the-game-looks)).
+  drive ([systems/game-files.md](systems/game-files.md#where-the-game-looks);
+  [to record](research/to-record.md#3-starting-the-menu-and-the-movies)).
+- **The missions load as the probe loads them.** The mission probe,
+  `reluva-tool stlegacy mission`, loads a mission's script, calls its
+  `ScriptExtendInterface` with the interface and version 0x54, loads its
+  rules, then calls `ScriptInit`, in the order `Legacy.exe` 1.0's code
+  does, and makes each of the interface's methods pop what the program's
+  code pops. All 19 pairs run that way without a fault, but the program
+  itself hasn't been seen loading one. Settled by the hosted program
+  loading a mission (phase 4;
+  [systems/running.md](systems/running.md#the-missions-interface)).
 
 ## Seen running, not traced in the code
 
@@ -24,7 +34,8 @@ None yet.
   program, so it's offered under *Manual and Documents* there. Settled by
   an install patched on Windows: its files' signatures, its file count
   (14,529 for 1.1, 14,530 for 1.2), and whether a patch removes anything
-  ([systems/game-files.md](systems/game-files.md#telling-releases-apart)).
+  ([systems/game-files.md](systems/game-files.md#telling-releases-apart);
+  [to record](research/to-record.md#1-the-machine-and-the-release)).
 - **The game never reads `DirectX/`.** Neither `Legacy.exe` nor
   `NetworkManager.dll` names the folder or its setup, so an import leaves
   it out; a path the program builds as it runs can't be ruled out that

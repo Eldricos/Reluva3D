@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "emulation/x86/cpu.h"
+#include "emulation/x86/media_libraries.h"
+#include "emulation/x86/win32.h"
+#include "emulation/x86/winsock.h"
+
+#include <cstdint>
+#include <filesystem>
+#include <memory>
+#include <string>
+#include <vector>
+
+namespace reluva::stlegacy {
+
+/**
+ * The game's own program, Legacy.exe, and its network library,
+ * NetworkManager.dll, which it imports, in the x86 interpreter, the
+ * process set up as a host would for this game
+ * (docs/engines/stlegacy/research/program.md). The game's folder is drive
+ * C:, the program in its root; what the program writes goes to the save
+ * folder, its My Documents there, never to the game's folder. There's no
+ * network (WSAStartup says so), its threads run on host threads, and its
+ * clock follows the instructions run, so that a run goes the same way
+ * each time. What nothing stands in for is listed by missingImports() and
+ * fails the run when called.
+ */
+class GameProcess {
+public:
+    /** How the process is set up. */
+    struct Options {
+        // DLLs of the game's folder loaded before NetworkManager.dll, each
+        // after those of them it imports from, else in this order:
+        // msvcr71.dll in place of Reluva's stand-in, or one nothing stands
+        // in for (msvcp71.dll, d3dx9_27.dll, binkw32.dll). Not the two
+        // above, which are always loaded.
+        std::vector<std::string> ownDlls;
+        uint32_t memoryMb = 1024;
+    };
+
+    /**
+     * Sets up the process; nothing is loaded until load().
+     * @param saveDir Where what the program writes on C: goes, and is read
+     *        back from first. Required, and outside the game's folder:
+     *        without one, a drive's writes go to the drive's own folder,
+     *        the game's. load() fails if it isn't so.
+     */
+    GameProcess(std::filesystem::path gameDir, std::filesystem::path saveDir, Options options);
+    ~GameProcess();
+    GameProcess(const GameProcess &) = delete;
+    GameProcess &operator=(const GameProcess &) = delete;
+
+    /**
+     * Reads and loads the DLLs Options names, NetworkManager.dll and
+     * Legacy.exe from the game's folder, in that order, as Windows binds
+     * a DLL's imports to those loaded before it.
+     */
+    Error load();
+    /**
+     * Starts the program as Windows would: each DLL's start-up (DllMain)
+     * in the order loaded, then the program's, until the process ends.
+     * @param exitCode The code it ended with.
+     */
+    Error start(uint32_t &exitCode);
+
+    /** The processor the program runs on. */
+    x86::Cpu &cpu() { return *_cpu; }
+    /** The Windows process the program runs in. */
+    x86::Win32Process &process() { return *_process; }
+    /** The DLLs load() loaded, in order: their start-ups run in this order. */
+    const std::vector<const x86::Win32Process::Module *> &dlls() const { return _dlls; }
+    /** Legacy.exe, once loaded; else null. */
+    const x86::Win32Process::Module *program() const { return _program; }
+    /** The file a module load() loaded came from, relative to the game's folder; empty for any other. */
+    std::string fileOf(const x86::Win32Process::Module &module) const;
+    /**
+     * Whether `path` is `folder` or inside it, by their real paths (links
+     * followed, `..` taken out), so that it isn't written to.
+     */
+    static bool within(const std::filesystem::path &folder, const std::filesystem::path &path);
+
+private:
+    std::filesystem::path _gameDir;
+    std::filesystem::path _saveDir;
+    Options _options;
+    std::unique_ptr<x86::Cpu> _cpu;
+    std::unique_ptr<x86::Win32Process> _process;
+    std::unique_ptr<x86::MediaLibraries> _media;
+    std::unique_ptr<x86::Winsock> _winsock;
+    uint64_t _idleMs = 0;
+    std::vector<const x86::Win32Process::Module *> _dlls;
+    const x86::Win32Process::Module *_program = nullptr;
+    std::vector<std::pair<const x86::Win32Process::Module *, std::string>> _files;
+    Error _setUp = Error::success();
+
+    Error loadFile(const std::string &name, const x86::Win32Process::Module *&out);
+    // The DLLs load() loads, in its order (Options::ownDlls).
+    std::vector<std::string> loadOrder() const;
+};
+
+} // namespace reluva::stlegacy

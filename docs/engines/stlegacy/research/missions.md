@@ -10,7 +10,10 @@ too few: `STL12S.dsl` has a switch table at 0x1000d83e, and its mission
 code goes on to 0x10010339). Facts about files as files (sizes, dates,
 exports, map records, XML) are from readers written for this look, run
 over every file of the kind: confirmed in the sense of
-[README.md](README.md), as each section says.
+[README.md](README.md), as each section says. The probes ran all 19 pairs
+in Reluva's x86 interpreter since, against the game's side made up
+([running.md](../systems/running.md#the-missions-interface)); where a
+run and the code's counts differ, both are given.
 
 ## The mission DLLs
 
@@ -51,7 +54,20 @@ from the code.
   151,842.
 - Rules are `IIIE` +0x04 calls in R; scripts and steps `character` +0x04
   and `script` +0x00 calls in S; actions the S exports `void f(void)`; calls
-  those through `g_pSI`. Entry points are (class, slot) pairs; new ones,
+  those through `g_pSI`. Run, with each condition, action and step called
+  once (`reluva-tool stlegacy mission all -trial`), the rules (773) and
+  the actions (825) agree with the table, and the variables made (503
+  `hot_int`, 480 `timer_int`) with the sites that save them
+  ([Inside the DLLs](#inside-the-dlls)) *(confirmed)*; scripts and
+  steps were made from 857 and 1,223 places (858 and 1,235 calls), against
+  the 850 and 1,225 counted: a run follows one branch of each `if`, and
+  reaches code the count missed *(inferred)*. By mission, run against counted:
+  `CoopWave` 21 and 22 (24, 25), `STL12` 136 and 160 (135, 159), `STL13` 60
+  and 81 (62, 83), `STL14` 29 and 48 (28, 47), `STL16` 52 and 102 (51,
+  101), `STL25Fulg` 47 and 89 (47, 89; it makes `WORLD_BringDownShield`, a
+  script of 12 steps, twice: by an action and by a step), `STL31` 64
+  and 100 (53, 89), `STL34` 51 and 92 (54, 104), `STL35` 46 and 52 (45, 51);
+  the others the same. Entry points are (class, slot) pairs; new ones,
   those no row above calls. `STL12`, the gate's mission, needs 155 of the
   242, the campaign 230.
 - S exports over all 19: 1,252 `int`, 864 `hot_int*`, 825 actions, 480
@@ -123,11 +139,11 @@ The DLLs reach the game only through virtual calls on objects it owns;
 
 | Class | Type descriptor | Vtable | Slots | Called: offset (sites) | Role *(inferred)* |
 |---|---|---|---|---|---|
-| `ScriptInterfaceImp` | 0x72fff4 | 0x6ab314 | 420 | 224 slots (18,484) | the scripting interface |
+| `ScriptInterfaceImp` | 0x72fff4 | 0x6ab314 | 420 | 224 slots (18,484; 18,482 by a second count), and +0x240 seen running | the scripting interface |
 | `hot_int` | 0x7310e0 | 0x6ad120 | 9 | +0x04 (683), +0x08 (683), +0x1c (1,374), +0x20 (1,087) | subscribe, unsubscribe, set (0x419c80), get (0x419c50) |
 | `dirty_int` | 0x7310f8 | 0x6ad0c0 | 9 | +0x04 (312), +0x08 (312), +0x20 (310) | `ALWAYS_EVALUATE`: its rules run every pass |
 | `hot_float` | 0x731110 | 0x6ad0f8 | 9 | none | 152 pointers kept, never called |
-| `timer_int` | 0x731358 | 0x6ad304 | 13 | +0x04 (427), +0x08 (427), +0x20 (150), +0x24 (746), +0x28 (112), +0x30 (2) | subscribe, unsubscribe, expired, start (float seconds), stop, unknown |
+| `timer_int` | 0x731358 | 0x6ad304 | 13 | +0x04 (427), +0x08 (427), +0x20 (150), +0x24 (746), +0x28 (112), +0x30 (2) | subscribe, unsubscribe, expired, start (float seconds; 0x41b460), stop, a float of its own (+0x24) left on the x87 stack (0x41b2d0, from the code) |
 | `character` (`p_WORLD`) | 0x7310b0 | 0x6ad0b4 | 2 | +0x00 (1,546, R), +0x04 (850, S) | the rule engine; a new named script (0x419820) |
 | `IIIE` | 0x731128 | 0x6ad168 | 4 | +0x04 (773), +0x0c (773) | add a rule, remove it |
 | `script` | 0x731340 | 0x6ad2f8 | 1 | +0x00 (1,225) | append a step |
@@ -143,15 +159,22 @@ The DLLs reach the game only through virtual calls on objects it owns;
   or suspended (0, count at +0x80): a call that waits suspends its script
   until the game resumes it *(inferred)*.
 - The interface: 411 distinct targets; slot 0 (0x4077a0) makes a 0x24-byte
-  `hot_int`, 4 (0x407860) a `timer_int`; 2, 3, 6, 7 are never called; 8 to
-  36 are each `mov eax, imm32; ret`. 224 slots are called, 4 only by R (72,
-  74, 160, 409), the highest 419; 49 by all 19 S DLLs, 29 by one. 214 of
+  `hot_int`, 4 (0x407860) a `timer_int`, 2 (0x407800) a `dirty_int`
+  (vtable 0x6ad0c0, by 0x419ac0) and 6 (0x4078c0) a `hot_float` (0x6ad0f8,
+  by 0x419b40); 1, 3, 5 and 7 are one method (0x407920), which deletes the
+  object through its own vtable's slot 0 *(from the code)*. 2, 3, 6 and 7
+  are never called; 8 to 36 are each `mov eax, imm32; ret`. 224 slots are
+  called, 4 only by R (72, 74, 160, 409), the highest 419; 49 by all 19 S
+  DLLs, 29 by one. A 225th, +0x240, is called by `STL16S.dsl` (0x10007dac,
+  `call [edx+0x240]`), seen running; the count missed it. 214 of
   the 224 methods are 6 to 230 bytes. Calls are thiscall, but the variadic
   +0x334 and +0x338 take `this` on the stack.
 - The DLLs read back three pointers: +0x350 (0x40b790, an object's +0xe8
   or a zero vector; 50 sites), +0x34c (a 12-byte path point) and +0x3b0 (a
-  `Vector3` by hidden buffer). Eleven slots return an x87 float (+0x094,
-  +0x134, +0x138, +0x168 to +0x180, +0x3c8, +0x5e8).
+  `Vector3` by hidden buffer). 25 of the 420 methods leave an x87 float;
+  the missions call 11 of them: +0x094, +0x134, +0x138, +0x168, +0x16c,
+  +0x170, +0x174, +0x178, +0x180, +0x3c8 and +0x5e8 (+0x17c, between them,
+  has no call). 10 were reached running; +0x3c8 wasn't.
 
 ### The most used slots
 
@@ -176,13 +199,18 @@ literals pushed before each call, still to be checked in the methods
 ## What Reluva's emulator has for them
 
 - KERNEL32: all 61 names imported are stand-ins in `src/emulation/x86/`,
-  by a search for each quoted name (a made-up one isn't found); how each
-  suits the C runtime's start-up isn't tested. `GetProcAddress` gives 0
-  for names it lacks, such as the `FlsAlloc` the runtime may ask for.
-- `Crt7::thiscall` (`src/emulation/x86/crt7.h`) takes `this` from ECX, but
-  nothing builds a vtable of thiscall natives yet (`ComHost` is stdcall).
+  by a search for each quoted name (a made-up one isn't found). Run, the C
+  runtime's start-up in all 38 DLLs goes through, given host threads for its
+  TLS calls and Windows XP's calls for `GetSystemTimeAsFileTime`
+  *(confirmed)*. `GetProcAddress` gives 0 for names it lacks, such as the
+  `FlsAlloc` the runtime may ask for.
+- `Crt7::thiscall` (`src/emulation/x86/crt7.h`) takes `this` from ECX. The
+  mission probe's `FakeGame` builds the game's tables of thiscall natives,
+  467 of them, popping what each of `Legacy.exe`'s methods pops.
   `Win32Process::bind` (`src/emulation/x86/win32.cpp`) binds imports to
-  modules already loaded, so an R DLL binds once its S DLL is in.
+  modules already loaded, so an R DLL binds once its S DLL is in
+  *(confirmed)*: the R DLL is moved, to 0x420000, as its S DLL holds
+  0x10000000.
 - `LoadLibraryA` looks in the program's folder or where the name says,
   never on `PATH`.
   `FreeLibrary` returns 1 and unloads nothing, so a mission loaded again is
@@ -199,12 +227,14 @@ literals pushed before each call, still to be checked in the methods
   first trial ([README.md](../../../common/x86/README.md)); Elite Force's
   game DLLs run hosted alike
   ([single-player.md](../../idtech3/games/stvef/systems/single-player.md)).
+  `reluva-tool stlegacy mission` does it for a pair as the game loads it
+  ([running.md](../systems/running.md#the-missions-interface)).
 
-Writing the missions again instead needs the same 242 entry points, then
-825 actions, 1,225 steps, 773 conditions and 18,484 calls from 751 KB of
-code by hand, saving designed again, and players' missions left out; and
-it puts the game's logic in the repository, against
-[CONTRIBUTING.md](../../../../CONTRIBUTING.md).
+Writing the missions again instead needs the same 242 entry points (243
+with +0x240), then 825 actions, 1,225 steps, 773 conditions and 18,484
+calls from 751 KB of code by hand, saving designed again, and players'
+missions left out; and it puts the game's logic in the repository,
+against [CONTRIBUTING.md](../../../../CONTRIBUTING.md).
 
 ## Maps
 

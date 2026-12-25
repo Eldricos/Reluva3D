@@ -33,8 +33,18 @@ extended. The facts themselves are on their pages, each with its source.
   inside it is used
   ([public-sources.md](research/public-sources.md#the-mission-editor),
   [PLAN.md](PLAN.md#decisions)).
-- **Not yet:** the original running. Nothing was run, the game, its setup
-  or the patches, on any machine.
+- **The game's program in Reluva's x86 interpreter,** as far as its start
+  gets (`stlegacy start`, in [The tools](#the-tools)): never natively, and
+  with no network.
+- **The missions' DLLs in Reluva's x86 interpreter,** each pair against
+  the game's objects made up (`stlegacy mission`, in
+  [The tools](#the-tools)): never natively, with no network and no folder
+  to open files in.
+- **Not yet:** the original running on Windows; its setup and the
+  patches, run on any machine. What to record of it is
+  [listed](research/to-record.md); recordings, once they come, are listed
+  here with who made them, the release, the machine and card, their
+  length and date.
 
 ## Methods
 
@@ -67,7 +77,68 @@ extended. The facts themselves are on their pages, each with its source.
   a sample of their MD5s
   ([systems/game-files.md](systems/game-files.md#sources-and-checks)).
 - `reluva-tool media-needs` on the install, for what of DirectX and
-  Windows the program asks for that the x86 emulator has.
+  Windows the program asks for that the x86 emulator has; with
+  `-all -unbound`, on each release's `Legacy.exe` and `NetworkManager.dll`
+  and on the install, what the loader leaves unbound with every stand-in
+  of Reluva's shared code, checked against
+  `reluva-tool stlegacy start -imports`
+  ([systems/running.md](systems/running.md#what-the-program-calls)).
+- **The program's start,** with `reluva-tool stlegacy start` on the
+  install and the folders of 1.1 and 1.2: `Legacy.exe` and
+  `NetworkManager.dll` loaded in the x86 interpreter, the process set up
+  as a host would, and run until the first call nothing stands in for;
+  `-own` loads the game's own `msvcr71.dll` and `msvcp71.dll` instead, to
+  see how far the program gets past that. What the program wrote went to
+  a folder of the tool's, never the game's (checked: nothing in the game's
+  folders changed). One run went further for the look alone: a copy of
+  `src/emulation/x86/win32_files.cpp` whose folder search also lists the
+  drive's own folder, built and linked into a `reluva-tool` of its own
+  outside the tree, on the game's own runtimes
+  ([systems/running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)).
+  That change isn't in the tree.
+- **The missions,** with `reluva-tool stlegacy mission`, on all 19 pairs
+  of the install and of the folders of 1.1 and 1.2 (whose 38 mission files
+  are 1.0's, byte for byte): each pair loaded as `Legacy.exe` loads it, the
+  game's side made up (`src/engines/stlegacy/missions/`), and every call
+  into it logged. How many bytes each of the interface's 420 methods pops,
+  and which return on the x87 stack, came from `Legacy.exe`'s own code,
+  three ways:
+  - the `ret` that ends each method in the interface's table, found from
+    its RTTI in each release (0x6ab314 in 1.0, 0x6a9304 in 1.1, 0x6a930c
+    in 1.2), by a walk that follows jumps and steps over calls, written
+    twice, apart. The two walks and the three releases agree, slot for
+    slot. Two slots, +0x2f0 and +0x2fc, jump on through another object's
+    table, so what they pop isn't known: the tool stops if one is called,
+    and no mission calls either;
+  - the result's use at the 17,840 sites in the 38 DLLs where the slot
+    called can be read from the code (218 slots): after a call to one of
+    the 11 x87 slots among them, the result is taken off the x87 stack, by
+    the caller's next floating-point instruction or the C runtime's
+    conversion to an integer that it calls next; after any other, no
+    floating-point instruction uses it. The 14 x87 slots no mission calls
+    rest on their code alone;
+  - at run time: each call into the missions' code is made through a stub
+    that notes ESP before and after, and the x87 stack has to be empty at
+    the end. Over the 19 pairs, from loading to unloading, every call came
+    back balanced.
+
+  The classes the interface hands out (`hot_int` and its kin, `character`,
+  `IIIE`, `script`) were walked the same way, in each release. The probe's
+  counts were then set against the first look's, mission by mission, and
+  the slots it reached against those the code was counted to call
+  ([research/missions.md](research/missions.md#the-mission-dlls)).
+- **What each Graphics Detail picks:** each effect read as the PC
+  preprocesses it, and the cap on its techniques' quality (0x567104)
+  applied, by a script written for the look, taking every technique to
+  validate *(inferred)*
+  ([research/graphics.md](research/graphics.md#what-each-graphics-detail-picks)).
+- **The sync log, replays and screenshots:** read in the linear
+  disassembly from their strings (the log's file names, the screenshot's
+  name and message, the replay's save type) to the code that uses them,
+  and from there to what sets it going (the command line's switches, the
+  setting read before `config.cfg`, the key bindings in `Input.map` and
+  `ui/controls.xml`) *(from the code)*
+  ([research/program.md](research/program.md#the-sync-log)).
 
 ## The tools
 
@@ -77,6 +148,8 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `files` | Lists a game folder's files, with their sizes |
+| `mission` | A mission's two DLLs (`STL13` unless another is named; `all`, each) in the x86 interpreter, against the game's objects made up, as `Legacy.exe` loads them: `ScriptExtendInterface` given the interface and version 0x54, the rules' `DllMain`, then `ScriptInit` up to its first call into the game; every call logged with its arguments, texts and result, and a summary of what was made, taken and registered. `-calls` answers more of `ScriptInit`'s calls (`all`, to its end); `-trial` then calls each condition, action and step once, and the save and load callbacks; `-unload` calls each `DllMain` to detach; `-limit` caps each call into the mission's code, above 0; `-log` prints every call, `-first` the first few of each stage, `-quiet` the summary alone |
+| `start` | `Legacy.exe` and `NetworkManager.dll` in the x86 interpreter, the process set up as a host would, run until the first call nothing stands in for (or a limit: `-limit`, instructions in all, 0 for none; `-seconds`): where it stopped, called from where, after how many instructions, and the modules, threads, files, registry values and windows asked for; `-imports` lists each module's imports, `-own` loads the game's own copy of a DLL, each after those it imports from, `-save` keeps what it writes, never in the game's folder; `-calls` names that many of the last stand-ins called. The name `run` is kept for running the game |
 | `verify` | Verify Game Files, as the launcher runs it: whether the files detection knows the game by are there |
 
 `reluva-tool detect <folder>` and
@@ -92,3 +165,13 @@ launcher finds in a folder, and what it would import from one.
   `reluva-tool pe-disasm`.
 - **The unpacked cabinets and patches**, made again from your own DVD and
   patches with 7-Zip until Reluva's import can do it (phase 6).
+- **The probes' output**, made again with the commands on your own copy;
+  the gamedata records keep its checksums
+  ([TESTING.md](TESTING.md#the-game-files-test)).
+- **The experiment's build** with the folder listing changed, and the
+  script that applied the effects' quality cap: made again from the
+  descriptions in [Methods](#methods).
+- **Recordings, saves and screenshots of the original,** when they come:
+  they stay with whoever received them, as the game's pictures, sound and
+  data ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is
+  written into these pages.

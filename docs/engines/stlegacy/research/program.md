@@ -6,7 +6,10 @@
 Unless marked, from the code of `Legacy.exe` and `NetworkManager.dll` 1.0:
 headers, tables, resources, RTTI, strings, and a linear disassembly of each
 whole `.text`. A second reader, written apart, derived the load-bearing facts
-again. Nothing was run.
+again. Nothing was run for the first look. The probes since ran the program in
+Reluva's x86 interpreter ([running.md](../systems/running.md)); what they saw
+is added here as "seen in the interpreter", and what they measured replaces
+the counts of [What the x86 emulator covers](#what-the-x86-emulator-covers).
 
 ## Files and build
 
@@ -57,6 +60,10 @@ Beside them, stock by their version resources: `binkw32.dll` (Bink 1.8k),
 | MSVCP71, MSVCR71 | 130, 120 | Strings, streams, locales; the C runtime, x87 helpers, `_putenv` |
 | COMCTL32, imagehlp | 1, 1 | Ordinal 17, `InitCommonControls`; `UnDecorateSymbolName` |
 
+- **Two names are left over**: `AVIFIL32.dll` and `IMM32.dll` are among the
+  import names (0x729db8) but no import descriptor is theirs, so the program
+  imports from 18 DLLs and doesn't use Video for Windows *(confirmed)*; left
+  by the linker *(inferred)*.
 - **Direct3D 9 is loaded, not imported**: 0x66c250 loads the system folder's
   `d3d9.dll` and gets `Direct3DCreate9` (kept at 0x831270) and seven
   `D3DPERF_` functions, as DXUT does *(inferred)*.
@@ -102,6 +109,19 @@ libpng or STLport, by their strings; the XML reader is `LXMLDocument`.
   at 0x7cf6e8; its only references are those writes (0x61f019, 0x61f039):
   Armada II's check, left *(inferred)*. No `GetVolumeInformation`,
   `DeviceIoControl`, CD audio or disc prompt in any of the game's binaries.
+- **Seen in the interpreter**, on the game's own `msvcr71.dll` and
+  `msvcp71.dll` and with Reluva's folder listing fixed for the run
+  ([running.md](../systems/running.md#past-msvcp71-on-the-games-own-runtimes)):
+  before `config.cfg` it reads `DbHdrs\DbSoundDefs.h`, `DbMusicDefs.h` and
+  `DbSoundGroupDefs.h`; then `db.pak`, the three string tables, `RTS_CFG.h`,
+  `ART_CFG.h`, `ADLOG_CFG.h`, `game_cfg.h` and `input.map`. It looks, by
+  `_access` in the current folder, for files named
+  `unsupportedextension_mapedit`, `unsupportedextension_voicechat` and
+  `hardcore` (0x6b5330, 0x6b5310, 0x6b5304), whose use isn't traced; for
+  `Legacy.map` beside itself, `shell.set` in `STLSave` and `user.map`;
+  and, in 1.1 and 1.2, for `dev_input.map`, which no release installs.
+  `config.cfg` is opened from the current folder; `myconfig.cfg`, absent,
+  isn't opened. `ProductLanguage` is read eight times (0x623ab8, 0x623ad2).
 - **Command line**: `_stricmp` by a chain 0x622370..0x622bd0, names at
   0x6e8be0..0x6e8d08; each one's effect is read from its name *(guessed)*.
 
@@ -127,6 +147,10 @@ libpng or STLport, by their strings; the XML reader is `LXMLDocument`.
   9,690 files; one bare name is in two, `psbeamsparks.odf` (`odf\explosions`,
   `odf\other`) *(confirmed)*. Which wins is to test. Nothing installed is in
   a zip; `zips\` (0x761898) has no reference found.
+- Seen in the interpreter: the table's folders are searched from 0x6289f2,
+  and the 20 again under `sounds\voiceover\`, as the code reads. Before that,
+  0x66ab50 lists the whole folder and every folder under it, `DirectX\`
+  included, opening none of their files.
 
 ## Arithmetic and random numbers
 
@@ -164,6 +188,141 @@ libpng or STLport, by their strings; the XML reader is `LXMLDocument`.
 - `CreateThread` at five places (0x45b9d1, 0x4cc9a2, 0x60e384, 0x61ece5,
   0x63d4f5): Bink, input, the campaign list, the `AsynchScheduler`, streamed
   sound, by their source files *(seen, not traced)*.
+
+The rest of this section was read in the linear disassembly for phase 3, to
+say what a recording on the original can give
+([to-record.md](to-record.md)); *(from the code)* unless marked.
+
+### The sync log
+
+- **The switch can't be turned off by setting it.** `cfg_sync_log`, an int at
+  0x73621c, default 1, is registered at 0x69b170 (`Program.cpp`) and isn't in
+  `config.cfg`. It is read once, by the `Program` object's static constructor
+  (0x69b190 → 0x473580, read at 0x4735b2), into `Program`+0x22 (0x765d2e),
+  before `config.cfg` and `myconfig.cfg` are read, so setting it there does
+  nothing *(inferred)*. 1.2: 0x73421c, registered at 0x699530, read at
+  0x473e52. The same constructor sets `Program`+0x20, +0x21 and +0x23 by
+  whether `unsupportedextension_mapedit`, `unsupportedextension_voicechat`
+  and `hardcore` exist in the current folder (`_access`, 0x47358c-0x4735cf);
+  what they turn on isn't traced.
+- **The command line.** The tokenizer (0x622bd0) takes words starting `/` or
+  `-` as switches, compared with `_stricmp`. 0x622370 also matches 20 named
+  flags (the table at 0x5aa140; the flags at [0x7cf7dc]+0xec+i):
+  `SHOW_NET_STATS`, `VIRTUAL_MODEM`, `SYNC`, `SYNC_FIXED_GAMECYCLE`,
+  `SYNC_AI`, `SYNC_CRAFT`, `SYNC_CRAFT_COLLISION`, `SYNC_WEAPON`,
+  `SYNC_GAMEOBJECT`, `SYNC_MOTION`, `SYNC_FILE_30MB`, `SYNC_FILE_90MB`,
+  `SYNC_LOG_TO_FILE` (0x6db4a4), and `SPARE_7` to `SPARE_1`. `-synchost`
+  (0x6e8c20, at 0x622326) sets `SYNC`, `SYNC_GAMEOBJECT`, `SYNC_MOTION` and
+  `SYNC_FILE_30MB`.
+- **Game setup** (0x5ae200-0x5ae292) copies the flags, and turns `SYNC` on if
+  the command line set it, if `Program`+0x22 is set (0x5ae221), which is the
+  default, or if any of flags 3 to 12 is. `cfg_HARDCORE_SYNC` (int 0x7a3dfc,
+  default 0, registered at 0x6a15d0) copies `SYNC` into flags 4 to 9
+  (0x5ae266); the flags' getter is 0x5a9310.
+- **What `SYNC` does: a ring in memory, kept in every game** *(inferred)*.
+  `SyncManager`'s start (0x5baaf0) makes a ring of 0x8000 records of 0x8c
+  bytes; `SYNC_FILE_30MB` makes it 0x3c000 records, `SYNC_FILE_90MB`
+  0xb4000 (0x5babe2-0x5bac09). The categories' flags are cached from
+  0x7a411d.
+- **It is written only on an out-of-sync.** 0x5bb070 compares up to eight
+  nodes' CRCs a round. The first time one differs ([0x7a4138]) it logs "CRC
+  For node %d is %08x", then writes the ring to
+  `Logs\SYNC_LOG_%d_%s_(%02d_%02d)_(%02d_%02d)%02d.txt` (0x5bac80, the
+  format at 0x6dc784: a number, the Windows user name by `GetUserNameA`,
+  month, day, hour, minute, second), its lines `[%8d::%8s::%4d]%s`
+  (0x6dc770); writes `Logs\SYNC_DUMP_….txt` (0x473660, 0x6b538c), the sync
+  generator's state and three objects' dumps; and shows
+  `MULTIPLAYER_SYNC_ERROR`, "This network game is out of sync. You are
+  advised to exit the game.", at most every 45 seconds (0xafc8 ms,
+  0x5bb20b). So it takes a network game of two PCs, and an out-of-sync
+  *(inferred)*: one PC can't run two copies (`FindWindowA` at 0x4678ee).
+- **The folder.** The paths are relative to the current folder, normally the
+  install *(inferred)*, which has no `Logs` *(confirmed)*. No `_mkdir` of
+  `Logs` was found; those seen make `STLSave` (0x610557 and others) or are a
+  helper's (0x651ffb). A file that can't be opened shows "Unable to open file
+  %s", titled "OOS Log Output" in 1.0 (0x6b5350; at 0x47381d and 0x5baeca),
+  untitled in 1.1 and 1.2.
+- **`-SYNC_LOG_TO_FILE`** opens `logs\syncresults.txt` "wt" at the start
+  (0x5bab6d-0x5bab80, the stream at 0x7a4114). The only other uses of the
+  stream close it (0x5baf46-0x5baf65), so 1.0 leaves it empty, unless the
+  stream is reached some other way.
+- **`log.cfg`** (0x6b40b0, read after `STLSave` is made, at 0x467ab8) isn't
+  shipped, and its syntax isn't traced; there are 78 log channels. A balance
+  log goes to `.\Logs\Actual_Balance_%s_….txt` (0x6b425c), on a path not
+  traced.
+
+For checking a native engine against the hosted one, the ring is better read
+from the hosted program's memory than from logs the retail build writes only
+on an out-of-sync.
+
+### Replays
+
+- A saved file's type is at +4, compared in the save list (0x610031): `RPLY`
+  is `game_type_replay` (0x6e7070), labelled "Replay of - "
+  (`save_gamegame_type_replay`); `INST` (instant action), `MLTY`
+  (multiplayer) and `NONE`; anything else is "No Known Description" or
+  can't be loaded.
+- `Input.map` 1.0:143 binds `chapter_save` to Ctrl+R, "mark replay recording
+  chapter"; it shows `REPLAY_CHAPTER_CREATED`, "Replay Chapter Created."
+  (0x6dbe70, at 0x5b2432, for nodes 0 to 7). The chapter marks are globals
+  at 0x7a409c and 0x7a40b8.
+- `GUI_MPS_REPLAY_ON` and `GUI_MPS_REPLAY_OFF` ("Replay", "No Replay") are
+  only in `Dynamic_Localized_Strings_EN.xml`: no `ui/*.xml` and no string of
+  `Legacy.exe` uses them *(confirmed, by searching)*. "Replay Mission" in
+  `ui/AdmiralsLog.xml` plays a campaign mission again; it isn't a recording.
+- So recorded replays have no way in from the interface *(inferred)*. How one
+  is recorded and played isn't traced; Ctrl+R in a network game is the only
+  lead.
+
+### Screenshots
+
+- 0x4d1b50 takes the first free `Snapshot%.3d.bmp` (0x6c3d44) in the current
+  folder, saves it (0x562cd0) and says "Took screen shot %s" (0x6c3d30).
+- Its key does nothing in this build: the handle at [0x790aa4] is bound to
+  "INVALID" (0x6c4038) at 0x4d377a. `Input.map`'s `snapshot`, Alt+P (lines
+  451-457, "Disabled in Code in Release mode"), does nothing.
+- The save path (0x4dc320) calls it with "bmp" (0x6c5168), for each save's
+  picture *(inferred)*.
+- 0x548a70 is the UI modes' slot +0x174, dispatched for `UI_TAKE_SCREENSHOT`
+  (registered at 0x69e680). `ui/controls.xml`:1946 binds it in PauseMode to
+  `<APress>`, and `ControllerConfig.xml` maps A to a pad's button 1; so on a
+  PC, pause and press a game pad's first button *(inferred)*.
+- `toggleHideInterface`, Alt+A, is bound (0x6c4010 → [0x790b04]); it is
+  `Input.map` 1.0:1293 (1.1 and 1.2: 464-469), and gives the effects' shots
+  without the interface. Pause is the Pause key (1.0:1351; 1.1 and 1.2: 515)
+  and shows a pop-up; `cheat_:Pause`, without one (1.0:1402-1407), is
+  compiled out.
+
+### Console, cheats and developer settings
+
+- Four console commands are registered with 0x664780: `WriteMessage`
+  (0x4d8c50), `ShowCircleGrid` (0x4dabc0), `FileSystemRescan` (0x652540) and
+  `TranslateAddress` (0x66df70). No way to open a console was found.
+- `cfg_cheats` (0x79b774, default 0, `GameHud.cpp`) gates keys of the HUD
+  (0x53f545 and on). `Input.map`'s 25 `cheat_` bindings are "#defined out in
+  release" ([data-files.md](data-files.md)).
+- `cfg_FullSave` (0x7cf1e8, default 0, not in `config.cfg`) shows the
+  SaveGame and FreeCam buttons ([missions.md](missions.md)). A free camera
+  would make the effects' shots repeatable, but changes the original, so the
+  list leaves it out.
+- `config.cfg` has `cfg_DEBUG_TARGET = 1`, `cfg_NOINTRO = 0` and
+  `g_checkingCRC = 0`.
+
+### Files the program writes
+
+- Saves, `*.sav` and `Autosave.sav` (0x6e6b6c), in `My Documents\STLSave`
+  (0x4679ea, 0x467a2d).
+- `Admiral.PRF` and `VOICE.PRF` are opened by bare name with MSVCP71's
+  `ifstream` and `ofstream` (0x5a5e10, 0x5a5f9c, 0x5a5ec2), so in the current
+  folder *(inferred)*.
+- It also names `Settings.prf` (0x6e535c), `user.map` (0x6c2bb8),
+  `myconfig.cfg` and `log.cfg`; and looks for `shell.set` in `STLSave`
+  (seen in the interpreter).
+- `Legacy.exe` 1.0 and 1.2 have no manifest (resource types 3, 5, 14, 16 and
+  240; subsystem 4.0) *(confirmed)*, so on Windows Vista and later, under
+  `Program Files`, what it writes beside itself goes to
+  `%LOCALAPPDATA%\VirtualStore` *(inferred, by Windows' rule for programs
+  without one)*.
 
 ## Classes and size
 
@@ -276,24 +435,31 @@ bound: a few may differ only in how the compiler scheduled them.
 
 For hosting it all ([way B](../PLAN.md#two-ways-to-play-it)): imports checked
 by name against `src/emulation/x86/`, with [`provideXpCalls`](../../../common/x86/windows.md#windows-xps-calls-providexpcalls)'s
-UTF-16 forms. A name there doesn't say it does what this game needs.
+UTF-16 forms. A name there doesn't say it does what this game needs. The
+probes measured it since, by loading (`reluva-tool media-needs -unbound`,
+`reluva-tool stlegacy start -imports`): 220 imports unbound in 1.0, 195
+different (MSVCP71 145, D3DX9 23, Bink 10, Windows and the C runtime 17);
+219 and 194 in 1.1 and 1.2, which don't import `ShellExecuteA`
+([running.md](../systems/running.md#what-the-program-calls)). The table
+agrees, with these corrections.
 
 | Need | Reluva has | Missing |
 |---|---|---|
 | Processor | Interpreter, cache, JIT; x87 in doubles, 24-bit precision followed; no SSE, none needed | |
-| Loading | An EXE at 0x400000 without relocations; DLLs bound to those loaded first (scripts before rules, 0x410312, 0x41032f) | `_putenv` doesn't reach `LoadLibraryA` |
-| KERNEL32, WINMM, ADVAPI32, WS2_32; threads | All, the file and folder calls once drives are added (`addDrive`: `SetFileAttributesA`, `GetSystemDirectoryW`; the DLL's `GetTempPathA`, `GetDiskFreeSpaceExA`); [host threads](../../../common/x86/windows.md#host-threads-usehostthreads) | |
+| Loading | An EXE at 0x400000 without relocations; DLLs bound to those loaded first (scripts before rules, 0x410312, 0x41032f); seen loading, `NetworkManager.dll` at 0x10000000; in the mission probe, which loads no `Legacy.exe`, a rules DLL moved (to 0x420000 there), as its script holds 0x10000000 | `_putenv` doesn't reach `LoadLibraryA`; the host has no `PATH`, so the program sets it to `(null);C:\\AI;C:\\Missions;` (seen) |
+| KERNEL32, WINMM, ADVAPI32, WS2_32; threads | All, the file and folder calls once drives are added (`addDrive`: `SetFileAttributesA`, `GetSystemDirectoryW`; the DLL's `GetTempPathA`, `GetDiskFreeSpaceExA`); [host threads](../../../common/x86/windows.md#host-threads-usehostthreads) | A search of a folder the save folder also has lists only the save folder's copy (`hostPath` gives the copy), so the root's listing misses the game's files and the program faults at 0x47220a (seen) |
 | USER32, GDI32 | 86 of 89, 22 of 25 (6 of them, `CreateBitmap` and `Polyline` among them, only with `useEraGdi`) | `GetIconInfo`, `DrawTextExA`, `SetSystemCursor`; `GetObjectW`, `EnumFontsA`, `DPtoLP` |
-| SHELL32, ole32, COMCTL32, comdlg32, imagehlp | `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`) | `ShellExecuteA`/`ExA`, `ExtractIconW`, `CoCreateGuid`, the file boxes, `UnDecorateSymbolName` |
+| SHELL32, ole32, COMCTL32, comdlg32, imagehlp | `SHGetFolderPathA` (with drives); `InitCommonControls` by name and ordinal 17 (`src/emulation/x86/win32_user.cpp`) | `ShellExecuteA` (1.0 only)/`ExA`, `ExtractIconW`, `CoCreateGuid`, the file boxes, `UnDecorateSymbolName` |
 | MSVCR71 | [119 of 120](../../../common/x86/windows.md#visual-c-nets-runtimes-msvcr70-and-msvcr71) | `system`; the DLL's `_execv`, `swscanf` |
-| MSVCP71 | None; [MSVCP60](../../../common/x86/msvcp60.md), rebuilt with its layouts, is the model | 145 over both files |
-| Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it | The device, shader models 2 and 3, D3DX's 23 |
-| DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound | No game has run on DirectInput 8 yet |
+| MSVCP71 | None; [MSVCP60](../../../common/x86/msvcp60.md), rebuilt with its layouts, is the model | 145 over both files; the first call made, 121 instructions in, in `NetworkManager.dll`'s start-up. The game's own `msvcp71.dll` needs 17 of MSVCR71's that Reluva's lacks |
+| Direct3D 9, D3DX9 | [Direct3D 8](../../../common/x86/directx.md#direct3d-8), shaders 1.1 to 1.4, no game run on it | The device, shader models 2 and 3, D3DX's 23; the game's `d3dx9_27.dll`, if it ran, has 32 of its 166 imports unbound (GDI32 12, msvcrt 19) |
+| DirectInput 8, DirectSound 3D | Both, by name and ordinal; DirectSound plays Jedi Knight's and Need for Speed III's sound; DirectInput 8 only when the host asks for it (`provideVersion8`) | No game has run on DirectInput 8 yet; `DirectInput8Create` is called, seen |
 | binkw32 | `src/video/bink.cpp`, revisions f to i (these are i) | A stand-in for its 10 |
 
 Odd cases to document and test: `setlocale` knows only "C", so "English" gets
 NULL (numbers read the same; its use isn't traced); My Documents is
-`C:\My Documents` under drives, to map to the save folder; `ProductLanguage`
-to be seeded as `EN`; `fsin` and `fcos` use [maths](../../../common/maths.md),
-the same on every host, a last bit maybe not a Pentium's *(inferred)*; the
-map editor is unsupported.
+`C:\My Documents` under drives, to map to the save folder, and is asked for
+without `CSIDL_FLAG_CREATE`, so it must exist; `ProductLanguage` to be
+seeded as `EN` (the probe's `GameProcess` does both); `fsin` and `fcos` use
+[maths](../../../common/maths.md), the same on every host, a last bit maybe
+not a Pentium's *(inferred)*; the map editor is unsupported.

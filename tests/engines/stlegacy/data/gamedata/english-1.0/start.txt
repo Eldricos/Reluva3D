@@ -1,0 +1,1 @@
+start: ced4ece6947f782f | stopped in NetworkManager.dll's start-up, after 121 instructions, at a call nothing stands in for: MSVCP71.dll!??0?$basic_string@DU?$char_traits@D@std@@V?$allocator@D@2@@std@@QAE@PBD@Z from NetworkManager.dll+0x40d30 (0x10040d30), on thread 260

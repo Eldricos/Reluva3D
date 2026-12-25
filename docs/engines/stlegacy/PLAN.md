@@ -110,32 +110,51 @@ Shared code goes on `common/...` branches and pull requests of its own
    Game...* from an installed folder copies it, `DirectX/` left out
    (`addFolderToImport`); the DVD is recognised, and its import waits for
    the installed folder.
-3. **Probes** (next), cheap, to size what each
-   [way](#two-ways-to-play-it) needs before the large shared work:
-   - `reluva-tool media-needs` learns the libraries it doesn't know yet
-     (Direct3D 9, D3DX9, DirectInput 8, DirectPlay 8, MSVCP71 and
-     `binkw32.dll`), and to ask the loader what it leaves unbound with the
-     process set up as a host sets it up
-     (`src/emulation/x86/media_needs.cpp`). Of `Legacy.exe` it names only
-     DirectSound, Windows multimedia and Video for Windows today.
-   - One mission's pair of DLLs (`STL13S.dsl`, `STL13R.drl`) loaded in the
-     interpreter against a `ScriptInterface` that logs each call: the
-     version handshake, the rules registering, the script's start up to
-     its first call into the game.
-   - `Legacy.exe` and `NetworkManager.dll` loaded and run up to the first
-     call nothing stands in for: MSVCP71's, as `NetworkManager.dll`
-     starts *(from the code)*.
-   - A list for a person with Windows and a Direct3D 9 card of what to
-     record on the original: screenshots and videos of each effect, saves,
-     and the program's own sync log if it can be switched on.
-4. **The hosted spike and [the gate](#the-gate)**: `Legacy.exe` in the
-   x86 interpreter, with Windows stood in for as far as it asks. That
+3. **Probes** (done, [systems/running.md](systems/running.md)), cheap,
+   to size what each [way](#two-ways-to-play-it) needs before the large
+   shared work, each run on 1.0, 1.1 and 1.2:
+   - `reluva-tool media-needs` knows Direct3D 9, D3DX9, DirectInput 8,
+     DirectPlay 8, MSVCP71 and `binkw32.dll`, and with `-unbound` asks the
+     loader what it leaves unbound with every stand-in of Reluva's shared
+     code (`src/emulation/x86/media_needs.cpp`). Of `Legacy.exe` and
+     `NetworkManager.dll` that is 220 imports in 1.0, 195 different
+     functions: MSVCP71's 145, D3DX9's 23, Bink's 10, and 17 of Windows
+     and the C runtime (16 in 1.1 and 1.2). Direct3D 9 is loaded by name,
+     and DirectPlay 8 and its Voice are COM, for network play.
+   - Each mission's pair of DLLs, `STL13S.dsl` and `STL13R.drl` first,
+     loaded in the interpreter as the program loads them, against the
+     game's objects made up, which log each call
+     (`reluva-tool stlegacy mission`): all 19 agree on version 0x54,
+     register their rules (773 in all) and their 1,422 subscriptions, and
+     get to their first call into the game (`STL13`'s is
+     `ScriptInterface` +0x1d8). With each call answered, they run their
+     start and one call of every condition, action and step without a
+     fault, calling 206 of the interface's 420 slots (their code calls
+     225).
+   - `Legacy.exe` and `NetworkManager.dll` loaded and run
+     (`reluva-tool stlegacy start`), up to the first call nothing stands
+     in for: MSVCP71's `std::string` constructor, 121 instructions into
+     `NetworkManager.dll`'s start-up. On the game's own C runtimes, for
+     the probe only, the program gets as far as its splash window, then
+     faults, as Reluva's folder listing leaves out the game's files.
+   - A [list](research/to-record.md) for a person with Windows and a
+     Direct3D 9 card of what to record on the original: each effect at
+     each Graphics Detail, the start and the menus, the cameras, the frame
+     rates, saves and the files it writes. The program's sync log is
+     written only when a network game goes out of sync
+     ([program.md](research/program.md#the-sync-log)), so it is asked for
+     only from a LAN game of two PCs.
+4. **The hosted spike and [the gate](#the-gate)** (next): `Legacy.exe` in
+   the x86 interpreter, with Windows stood in for as far as it asks. That
    means MSVCP71, built as Reluva's own DLL as MSVCP60 is
-   ([msvcp60.md](../../common/x86/msvcp60.md)); about 20 Windows and C
-   runtime calls not there yet
-   ([program.md](research/program.md#what-the-x86-emulator-covers)); and
-   the ten functions of `binkw32.dll` it calls, answered by Reluva's Bink
-   decoder. It also needs D3DX9's texture functions, on a shared DDS
+   ([msvcp60.md](../../common/x86/msvcp60.md)), for the 145 functions the
+   two files call; the 17 Windows and C runtime calls not there yet (16
+   in 1.1 and 1.2; [running.md](systems/running.md#what-the-program-calls)),
+   and the folder listing fixed to show a drive's own files beside the
+   save folder's
+   ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes));
+   and the ten functions of `binkw32.dll` it calls, answered by Reluva's
+   Bink decoder. It also needs D3DX9's texture functions, on a shared DDS
    reader (2D, cube and volume; DXT1, DXT3, DXT5 and 32-bit; mipmaps)
    with the emulator's DXT block decoder moved beside it, and a Direct3D 9
    device that only records what it is asked to draw. Its effects are read for their parameters and techniques,
@@ -202,7 +221,7 @@ Shared code goes on `common/...` branches and pull requests of its own
 | | A: a native engine, the missions hosted | B: the retail program hosted |
 |---|---|---|
 | What runs | Reluva's own engine; the 38 mission DLLs in the x86 interpreter | `Legacy.exe`, `NetworkManager.dll` and the mission DLLs in the x86 interpreter |
-| What Reluva writes | The whole engine, from reverse engineering about 2.6 MB of compiled C++, a third of it interface and renderer; the 242 entry points the missions call | Stand-ins: Direct3D 9, the part of D3DX9 it uses (23 functions, effects among them), MSVCP71 (145 functions over both files), DirectPlay 8 for network play, `binkw32.dll`'s ten functions, and about 20 Windows calls not there yet |
+| What Reluva writes | The whole engine, from reverse engineering about 2.6 MB of compiled C++, a third of it interface and renderer; the 243 entry points the missions call (225 of the interface's slots, 18 of its small classes'), with what each pops known; and the game's side they ask about | Stand-ins: Direct3D 9, the part of D3DX9 it uses (23 functions, effects among them), MSVCP71 (145 functions over both files), DirectPlay 8 and its Voice for network play, `binkw32.dll`'s ten functions, and 17 Windows and C runtime calls not there yet, 3 of them the map editor's: 195 functions, by loading it ([running.md](systems/running.md#what-this-sizes)) |
 | Shared with other games | The renderer's extensions | All the stand-ins: every Direct3D 9 game of the time needs them |
 | Speed | Native | Unknown: the reason for the gate. The game asks for a 2.66 GHz Pentium 4 |
 | Plays as the original | As far as the reverse engineering is right | By construction, its rules, AI, interface, saves and lockstep included |
@@ -247,17 +266,23 @@ missions run on.
   (the game's cycle and the order things update in, ships' systems,
   weapons, the AI, the cameras) isn't traced yet. Single player seems to
   run on the same orders and rounds as network play *(inferred)*. The
-  program's own sync log and replays could check a native engine against
-  the hosted one, if they work in the retail build *(seen, not traced)*.
+  program keeps a sync ring in every game *(inferred)*, and writes it
+  only when a network game goes out of sync; recorded replays have no
+  way in from the interface *(from the code)*. The hosted program's ring
+  can be read from its memory to check a native engine
+  ([program.md](research/program.md#the-sync-log)).
 - **The effects' look.** They are rewritten by hand, so screenshots of
-  the original on a Direct3D 9 card are needed to compare them.
+  the original on a Direct3D 9 card are needed to compare them, each
+  effect at each Graphics Detail
+  ([to-record.md](research/to-record.md#2-the-effects)).
 - **Determinism for network play (A).** Lockstep needs the original's x87
   arithmetic and its sync random generator exactly. B gets both by
   construction.
 - **The original has to be seen running**: a Windows machine with a
   Direct3D 9 card, or recordings. Without them, timings, camera feel and
   the effects stay in [UNCONFIRMED.md](UNCONFIRMED.md). The saves, too,
-  need files made by the original.
+  need files made by the original. What to record is
+  [listed](research/to-record.md).
 
 ### Open questions
 
@@ -295,3 +320,6 @@ missions run on.
 | December 2026 | An import leaves out the install's `DirectX/` | It is Microsoft's DirectX setup, which the game's setup runs; Reluva stands in for DirectX, and the game doesn't read the folder *(inferred)* |
 | December 2026 | Until the DVD can be unpacked (phase 6), it is recognised by its file names and gives a plan of no files that waits for the installed folder (*Add Installed Game...*) | *Add Game...* on it would otherwise say no game was found there; the plan says what to do, as Birth of the Federation's and LEGO Alpha Team's CDs do alone |
 | December 2026 | Started before it can be played, the game ends at once with the reason, rather than showing an empty screen | The player is told at once, rather than facing a black window; no play time is counted; it can be tested without a window |
+| December 2026 | What only the original running can show is asked for in [a list](research/to-record.md), and none of what comes back is committed | The game's pictures, sound and saves are its own ([CONTRIBUTING.md](../../../CONTRIBUTING.md)); what they show is written into these pages |
+| December 2026 | Phase 3's probes are `reluva-tool stlegacy start` and `reluva-tool stlegacy mission`; `run` is kept for phase 4's hosted program | A probe stops at the first call nothing stands in for, or answers the missions with a made-up game; `run` is to play, and to say how far and how fast |
+| December 2026 | The start probe's `-own` loads the game's own copy of a DLL in Reluva's place, to see what comes after the first call nothing stands in for; the hosted game never does | The decision to stand in for the Microsoft DLLs holds for play; the probe's runs on the game's C runtimes sized phase 4 past MSVCP71 ([running.md](systems/running.md#past-msvcp71-on-the-games-own-runtimes)) |

@@ -38,3 +38,7 @@ None yet.
 
 - `reluva-tool stlegacy verify`, Verify Game Files from the command line
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
+- `reluva-tool stlegacy start`, how far the program's start gets in the
+  x86 interpreter, and `reluva-tool stlegacy mission`, the missions' DLLs
+  run against the game's objects made up: probes, not play
+  ([systems/running.md](systems/running.md#in-reluva)).

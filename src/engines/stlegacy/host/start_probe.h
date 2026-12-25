@@ -1,0 +1,110 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include <cstddef>
+#include <cstdint>
+#include <filesystem>
+#include <functional>
+#include <string>
+#include <vector>
+
+namespace reluva::stlegacy {
+
+/** What a probe of the program's start asks for (reluva-tool stlegacy start). */
+struct StartOptions {
+    // Where what the program writes goes (GameProcess's save folder).
+    std::filesystem::path saveDir;
+    // The game's own DLLs to load as well (GameProcess::Options::ownDlls).
+    std::vector<std::string> ownDlls;
+    // Instructions to run in all, the DLLs' start-ups included, before it's
+    // stopped; 0, no limit.
+    uint64_t instructionLimit = 4000000000ull;
+    // Seconds of this machine's time before it's stopped; 0, no limit.
+    double seconds = 0;
+    // How many of the last stand-ins called the report names.
+    size_t lastCalls = 10;
+    // The report lists each module's imports, by what they're bound to.
+    bool imports = false;
+    // Told of each stand-in called, as it is: its name, and where from.
+    std::function<void(const std::string &line)> log;
+};
+
+/**
+ * What a probe of the program's start found: how far Legacy.exe got, the
+ * process set up as a host would set it up, and what it asked for on the
+ * way. Addresses are given as module+offset, then in full; files and
+ * registry keys as the program named them.
+ */
+struct StartReport {
+    /** How the run ended. */
+    enum class End {
+        kSetUp,   // it couldn't be set up: a file missing or not loaded (`message`)
+        kUnbound, // at a call nothing stands in for (`function`)
+        kLimit,   // at the limit on instructions
+        kTime,    // at the limit on seconds
+        kFault,   // at another failure: a fault, or a stand-in's own (`message`)
+        kExited,  // the program ended the process itself (`exitCode`)
+    };
+    End end = End::kSetUp;
+    std::string message; // why, as the interpreter put it
+    std::string release; // "English 1.0", or "an unknown release"
+    // Where it was: a DLL's start-up ("NetworkManager.dll's start-up") or the program's ("Legacy.exe").
+    std::string stage;
+    uint64_t instructions = 0; // run in all; for kUnbound, up to that call
+    uint32_t exitCode = 0;
+    // kUnbound: the import ("MSVCP71.dll!..."), where it was called from
+    // (the return address), on which thread (as GetCurrentThreadId gives
+    // it), and the stand-in that called it if the program didn't (`by`).
+    std::string function;
+    std::string by;
+    uint32_t caller = 0;
+    std::string callerAt;
+    uint32_t thread = 0;
+    // kFault: the instruction it stopped at.
+    std::string faultAt;
+    /** A module loaded, and the file it came from in the game's folder (empty: the program loaded it). */
+    struct Module {
+        std::string name;
+        uint32_t base = 0;
+        uint32_t size = 0;
+        std::string file;
+    };
+    std::vector<Module> modules;
+    uint64_t standIns = 0;          // stand-ins called
+    std::vector<std::string> calls; // the last of them
+    // What the program asked for, a line each, in order, a line repeated
+    // at once counted rather than repeated.
+    std::vector<std::string> libraries; // LoadLibrary, GetModuleHandle, GetProcAddress
+    std::vector<std::string> threads;   // threads started, and where
+    std::vector<std::string> files;     // files opened, and whether they were there
+    std::vector<std::string> lookedFor; // files and folders looked for, and special folders
+    std::vector<std::string> registry;  // values read and written
+    std::vector<std::string> windows;   // windows made, and looked for
+    std::vector<std::string> variables; // environment variables set
+    // What it wrote for a debugger or to its console, its message boxes,
+    // and what stand-ins said of what they don't do.
+    std::vector<std::string> output;
+    // kUnbound: each thread as it was at that call (Win32Process::describeThreads).
+    std::vector<std::string> threadStates;
+    // With StartOptions::imports: each module's imports by DLL, and what
+    // nothing stands in for.
+    std::vector<std::string> imports;
+
+    /** Whether the probe did its work: false for kSetUp and kFault. */
+    bool reached() const { return end != End::kSetUp && end != End::kFault; }
+};
+
+/**
+ * Sets up the program's process (GameProcess) on the game's folder, runs
+ * its start (the DLLs' start-ups, then the program's) until the first
+ * call nothing stands in for, a limit, a failure or its end, and reports
+ * what happened. It never writes into the game's folder.
+ */
+StartReport probeStart(const std::filesystem::path &gameDir, const StartOptions &options);
+
+/** The report as reluva-tool prints it: what it stopped at first, then the rest. */
+std::string describe(const StartReport &report);
+
+} // namespace reluva::stlegacy
