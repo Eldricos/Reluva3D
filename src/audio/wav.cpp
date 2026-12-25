@@ -5,6 +5,7 @@
 
 #include "audio/adpcm.h"
 #include "audio/ima.h"
+#include "audio/mp3.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -87,11 +88,34 @@ Error decodeWavData(const WavFormat &f, std::span<const uint8_t> d, size_t frame
             predictors.emplace_back(f.coefficients[i], f.coefficients[i + 1]);
         return decodeMsAdpcm(d.data(), d.size(), f.channels, f.rate, f.blockAlign, frameLimit,
                              predictors.empty() ? msAdpcmPredictors() : predictors, out);
+    } else if (f.tag == kWaveMpegLayer3) {
+        // The frames say their own rate and channels; a file that says
+        // others than they do is refused.
+        if (Error err = decodeMp3({d.begin(), d.end()}, out))
+            return err;
+        if (out.rate != f.rate || out.channels != f.channels)
+            return Error::fail("MP3 of " + std::to_string(out.rate) + " Hz in a WAVE file of " +
+                               std::to_string(f.rate) + " Hz");
+        // At most as many frames as "fact" says the file holds.
+        if (frameLimit && out.frames() > frameLimit)
+            out.samples.resize(frameLimit * size_t(out.channels));
     } else {
         return Error::fail("WAVE format " + std::to_string(f.tag) + " with " + std::to_string(f.bits) +
                            " bits isn't supported");
     }
     return Error::success();
+}
+
+int wavFormatTag(std::span<const uint8_t> d) {
+    if (d.size() < 12 || std::memcmp(d.data(), "RIFF", 4) != 0 || std::memcmp(d.data() + 8, "WAVE", 4) != 0)
+        return 0;
+    for (size_t p = 12; p + 8 <= d.size();) {
+        const size_t size = u32(d, p + 4);
+        if (std::memcmp(d.data() + p, "fmt ", 4) == 0)
+            return size >= 2 && p + 10 <= d.size() ? u16(d, p + 8) : 0;
+        p += 8 + size + (size & 1);
+    }
+    return 0;
 }
 
 Error decodeWav(const std::vector<uint8_t> &d, Sound &out) {

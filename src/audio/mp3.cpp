@@ -6,6 +6,8 @@
 #define MINIMP3_IMPLEMENTATION
 #include "minimp3.h"
 
+#include <algorithm>
+#include <cstring>
 #include <string>
 
 namespace reluva::audio {
@@ -47,6 +49,104 @@ Error decodeMp3(const std::vector<uint8_t> &data, Sound &out) {
     if (out.channels == 0)
         return Error::fail("no MP3 frames found");
     return Error::success();
+}
+
+bool isMpegRate(int rate) {
+    for (const int r : {48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000})
+        if (rate == r)
+            return true;
+    return false;
+}
+
+int mpegFrameSamples(int rate) {
+    return rate >= 32000 ? 1152 : 576;
+}
+
+struct Mp3Stream::Decoder {
+    mp3dec_t state;
+};
+
+Mp3Stream::Mp3Stream() : _decoder(std::make_unique<Decoder>()) {
+    reset();
+}
+
+Mp3Stream::~Mp3Stream() = default;
+
+void Mp3Stream::reset() {
+    mp3dec_init(&_decoder->state);
+    _bytes.clear();
+    _at = 0;
+    _following = false;
+    _rate = _channels = 0;
+}
+
+void Mp3Stream::feed(std::span<const uint8_t> data, std::vector<int16_t> &out) {
+    _bytes.insert(_bytes.end(), data.begin(), data.end());
+    decode(false, out);
+}
+
+void Mp3Stream::finish(std::vector<int16_t> &out) {
+    decode(true, out);
+    _bytes.clear();
+    _at = 0;
+}
+
+// Each frame goes to minimp3 on its own, which decodes a buffer that is
+// exactly one frame as it would that frame in the whole stream. A frame
+// that follows the last one is taken once it's whole; a new start, as
+// minimp3 takes one, only if the header after it agrees, or if it ends the
+// stream exactly. (minimp3 given the whole checks the next header of a
+// frame that follows too, so a last frame with something else after it,
+// such as an ID3v1 tag, is decoded here and not by decodeMp3.)
+void Mp3Stream::decode(bool end, std::vector<int16_t> &out) {
+    mp3d_sample_t pcm[MINIMP3_MAX_SAMPLES_PER_FRAME];
+    while (_bytes.size() - _at >= HDR_SIZE) {
+        const uint8_t *at = _bytes.data() + _at;
+        const size_t left = _bytes.size() - _at;
+        const size_t size = hdr_valid(at) ? size_t(hdr_frame_bytes(at, 0) + hdr_padding(at)) : 0;
+        if (!size || HDR_IS_FREE_FORMAT(at)) {
+            ++_at;
+            _following = false;
+            continue;
+        }
+        if (size > left) {
+            if (end)
+                _at = _bytes.size();
+            break;
+        }
+        const bool follows = _following && hdr_compare(_last, at);
+        if (!follows && !(end && size == left)) {
+            if (size + HDR_SIZE > left) {
+                if (!end)
+                    break; // the header after it is still to come
+                ++_at;
+                continue;
+            }
+            if (!hdr_compare(at, at + size)) {
+                ++_at;
+                _following = false;
+                continue;
+            }
+        }
+        mp3dec_frame_info_t info{};
+        const int samples = mp3dec_decode_frame(&_decoder->state, at, int(size), pcm, &info);
+        std::memcpy(_last, at, HDR_SIZE);
+        _following = true;
+        _at += size;
+        if (samples <= 0)
+            continue; // the bit reservoir doesn't reach back far enough yet
+        if (!_channels) {
+            _channels = info.channels;
+            _rate = info.hz;
+        }
+        if (info.channels == _channels && info.hz == _rate)
+            out.insert(out.end(), pcm, pcm + size_t(samples) * size_t(info.channels));
+    }
+    // What's been decoded is let go now and then, not each time.
+    if (_at > 65536 || _at == _bytes.size()) {
+        _bytes.erase(_bytes.begin(), _bytes.begin() + ptrdiff_t(_at));
+        _at = 0;
+    }
 }
 
 } // namespace reluva::audio

@@ -17,6 +17,7 @@
 #include "tests/common/data/tone440_mp3.h"
 #include "tests/common/data/tone440_ogg.h"
 #include "tests/common/data/x86_testdll.h"
+#include "tests/common/mp3_wave.h"
 #include "common/archive.h"
 #include "image/bmp.h"
 #include "common/bytes.h"
@@ -384,6 +385,41 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+}
+
+// The tone decoded a piece at a time, in pieces of every size, is the tone
+// decoded whole; and the same in a WAVE file.
+static void testMp3Stream() {
+    using namespace reluva::audio;
+    const std::vector<uint8_t> tone = reluva::test::mp3Tone();
+    Sound whole;
+    CHECK(!decodeMp3(tone, whole));
+    Mp3Stream stream;
+    for (const size_t piece : {size_t(1), size_t(7), size_t(100), size_t(104), size_t(333), tone.size()}) {
+        stream.reset();
+        std::vector<int16_t> got;
+        for (size_t at = 0; at < tone.size(); at += piece)
+            stream.feed(std::span(tone).subspan(at, std::min(piece, tone.size() - at)), got);
+        // Each frame is out once it's whole: the end adds nothing.
+        CHECK(got == whole.samples);
+        stream.finish(got);
+        CHECK(got == whole.samples && stream.rate() == 22050 && stream.channels() == 1 && stream.kept() == 0);
+    }
+    // Something before it that isn't a frame is passed over, and starts nothing.
+    std::vector<uint8_t> after = {0xff, 0xf3, 1, 2, 3};
+    after.insert(after.end(), tone.begin(), tone.end());
+    std::vector<int16_t> got;
+    stream.reset();
+    stream.feed(after, got);
+    stream.finish(got);
+    CHECK(got == whole.samples);
+
+    const std::vector<uint8_t> wave = reluva::test::mp3ToneWave();
+    Sound s;
+    CHECK(wavFormatTag(wave) == kWaveMpegLayer3 && wavFormatTag(tone) == 0);
+    CHECK(!decodeWav(wave, s) && s.samples == whole.samples && s.format == kFormatMp3);
+    CHECK(!decodeSound(wave, s) && s.rate == 22050);
+    CHECK(isMpegRate(11025) && !isMpegRate(11000) && mpegFrameSamples(44100) == 1152 && mpegFrameSamples(8000) == 576);
 }
 
 // The same tone as Ogg Vorbis and as FLAC: their rate, length and
@@ -2061,6 +2097,7 @@ static const reluva::test::Suite
                     {"ima without a header", [](const std::filesystem::path &) { testImaWithoutHeader(); }},
                     {"aiff", [](const std::filesystem::path &) { testAiff(); }},
                     {"mp3", [](const std::filesystem::path &) { testMp3(); }},
+                    {"mp3 stream", [](const std::filesystem::path &) { testMp3Stream(); }},
                     {"vorbis and flac", [](const std::filesystem::path &) { testVorbisAndFlac(); }},
                     {"mixer", [](const std::filesystem::path &) { testMixer(); }},
                     {"streams", [](const std::filesystem::path &) { testAudioStreams(); }},

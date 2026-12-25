@@ -4,7 +4,8 @@
 
 The sound formats of Windows' `.wav` files, which AVI movies' sound tracks
 use too. Decoded by `src/audio/wav.cpp`: `decodeWav` for a file,
-`readWavFormat` and `decodeWavData` for data with its format apart.
+`readWavFormat` and `decodeWavData` for data with its format apart,
+`wavFormatTag` for a file's format tag alone.
 
 ## What Reluva supports
 
@@ -17,11 +18,18 @@ Mono and stereo, at any rate:
 | 6 | A-law | 8 |
 | 7 | mu-law | 8 |
 | 0x11 | IMA ADPCM | 4 |
+| 0x55 | [MP3](mp3.md) | any |
 
 A `smpl` chunk's first loop is kept; a `fact` chunk's length cuts the
-padding off ADPCM's last block.
+padding off ADPCM's last block, and MP3's last frame. MP3 whose frames are
+of another rate or number of channels than the format says is refused.
 
 ## The format
+
+**MP3** (`MPEGLAYER3WAVEFORMAT`) adds, after the usual fields and their
+size (12), an ID, padding flags, a block's size, frames a block and the
+encoder's delay; the data is frames as an MP3 file has them, and is decoded
+whole, so those are passed over.
 
 **A-law and mu-law** are ITU-T G.711's: a byte is a sign, a power of 2 and 4
 bits after it.
@@ -41,8 +49,10 @@ turn, is a signed code:
 ## Sources and checks
 
 - **Confidence:** published: Microsoft's *New Multimedia Data Types and Data
-  Techniques* (1994) for the ADPCM formats, ITU-T G.711 for the others.
-- **Checked** by `common.unit.midi`, and by hand against FFmpeg 6 on 1.3
+  Techniques* (1994) for the ADPCM formats, Microsoft's documentation of
+  `MPEGLAYER3WAVEFORMAT` for MP3's, ITU-T G.711 for the others.
+- **Checked** by `common.unit.midi`, `common.unit.audio`'s "mp3 stream"
+  (a WAVE file of MP3), and by hand against FFmpeg 6 on 1.3
   seconds of tones and noise it had encoded, mono and stereo: Microsoft
   ADPCM, A-law and mu-law came out the same in every sample.
 
