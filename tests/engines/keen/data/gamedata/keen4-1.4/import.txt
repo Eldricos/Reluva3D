@@ -1,0 +1,3 @@
+found: keen/keen4: Commander Keen 4: Secret of the Oracle (English, 1.4) (en, dos)
+verify: nothing wrong
+files: fd8cbecb6d05c846 | 4 of 4 files whole

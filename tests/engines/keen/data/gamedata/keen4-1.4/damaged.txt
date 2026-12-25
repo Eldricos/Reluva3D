@@ -1,0 +1,4 @@
+missing: A file the game needs is missing or damaged: / AUDIO.CK4 is missing
+import: The game can't be played without files this folder lacks: AUDIO.CK4.
+changed: A file the game needs is missing or damaged: / GAMEMAPS.CK4: is 27 bytes long, not 99040
+program: A file the game needs is missing or damaged: / KEEN4E.EXE: isn't a DOS program

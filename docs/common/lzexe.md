@@ -82,4 +82,5 @@ is worked out to be as much in all as the packed one asks for.
 
 ## Used by
 
-- No engine yet; `reluva-tool unlzexe`.
+- **`keen`**: its programs hold text, tables and sounds
+  ([files.md](../engines/keen/formats/files.md#in-the-programs)).

@@ -1,0 +1,2 @@
+release: Commander Keen 5: The Armageddon Machine (English, 1.4) (en, dos)
+files: aa6d6597dc57378c | 4 of 4 files whole

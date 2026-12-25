@@ -1,0 +1,41 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Commander Keen, episodes 1 to 5 (docs/engines/keen/). See the main README
+# (Adding an engine) and docs/ADDING_AN_ENGINE.md.
+reluva_add_engine(keen
+    ACCESSOR keenMetaEngine
+    SOURCES
+        detection.cpp
+        keen.cpp
+        releases.cpp)
+
+# Its reluva-tool commands (reluva-tool help keen lists them).
+reluva_add_engine_tools(keen
+    SOURCES
+        tools/files.cpp)
+
+# Its tests (tests/engines/keen/), in reluva-tests: the unit tests by
+# topic, and the engine test, without game files (its record in
+# data/engine-record.txt). See docs/DEVELOPMENT.md (Tests).
+set(tests ${PROJECT_SOURCE_DIR}/tests/engines/keen)
+reluva_add_engine_tests(keen
+    SOURCES
+        ${tests}/unit/detection.cpp
+        ${tests}/unit/import.cpp
+        ${tests}/engine.cpp
+    TOPICS
+        unit.detection unit.import engine)
+
+# Its engine test with the games' own files, a game at a time
+# (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
+# ctest -L gamedata, and so on to RELUVA_KEEN5. See docs/DEVELOPMENT.md
+# (Engine tests).
+foreach(episode RANGE 1 5)
+    reluva_add_gamedata_test(keen
+        NAME keen.keen${episode}
+        GAME keen${episode}
+        ENV RELUVA_KEEN${episode}
+        SCRIPT ${tests}/gamedata.cmake
+        STEPS release import damaged)
+endforeach()

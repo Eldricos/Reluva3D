@@ -1,0 +1,22 @@
+# The record of keen.engine (tests/engines/keen/engine.cpp).
+# Written by `reluva-tests keen.engine --update`; review its diff before committing.
+keen1.import.files: 31
+keen1.detect: Commander Keen 1: Marooned on Mars (unknown release)
+keen1.verify: passes
+keen1.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.
+keen2.import.files: 24
+keen2.detect: Commander Keen 2: The Earth Explodes (unknown release)
+keen2.verify: passes
+keen2.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.
+keen3.import.files: 24
+keen3.detect: Commander Keen 3: Keen Must Die! (unknown release)
+keen3.verify: passes
+keen3.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.
+keen4.import.files: 4
+keen4.detect: Commander Keen 4: Secret of the Oracle (unknown release)
+keen4.verify: passes
+keen4.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.
+keen5.import.files: 4
+keen5.detect: Commander Keen 5: The Armageddon Machine (unknown release)
+keen5.verify: passes
+keen5.run: Commander Keen can't be played in Reluva yet: it's only recognised and imported.

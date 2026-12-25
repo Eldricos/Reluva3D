@@ -1,0 +1,4 @@
+missing: A file the game needs is missing or damaged: / LEVEL05.CK1 is missing
+import: The game can't be played without files this folder lacks: LEVEL05.CK1.
+changed: A file the game needs is missing or damaged: / EGALATCH.CK1: is 27 bytes long, not 57065
+program: A file the game needs is missing or damaged: / KEEN1.EXE: isn't a DOS program

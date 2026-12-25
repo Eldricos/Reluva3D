@@ -1,0 +1,43 @@
+# Keen Must Die! (Commander Keen 3)
+
+Episode 3 of the series and part of *Invasion of the Vorticons*, by id Software,
+published by Apogee Software in 1990. Game id `keen3`, on the
+[Commander Keen engine](../../README.md).
+
+## Releases
+
+| Release | Program | State |
+|---|---|---|
+| English 1.31, DOS, from a later CD of the five games | `KEEN3.EXE`, 61,599 bytes, MD5 `441f21f7b045a8446f8067bb84afb75d` | Recognised, imported and every file checked |
+
+A folder with another `KEEN3.EXE` and the game's main data files is
+taken for an unknown release. Other releases are published: 1.0, 1.1 and
+1.32 ([KeenWiki](https://keenwiki.shikadi.net/wiki/Keen_3_Versions)).
+None has been at hand.
+
+## Where it stands
+
+Recognised, imported and its files checked. It can't be played yet:
+starting it says so. It's phase 5 of the [plan](../../PLAN.md#phases).
+
+## Using it
+
+*Import Game...* and choose the CD or a folder with the game's files:
+the game's 24 files, and any games saved among them, are copied into a
+folder of their own. *Add Game...* uses them where they are. [The
+engine's page](../../README.md#using-it) says how the CD's five games
+are offered.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The game's releases, where it stands, how to add it |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |
+
+What it shares with the other games is in the engine's folder: [the
+files](../../formats/files.md). Its sounds and texts are inside its
+program.

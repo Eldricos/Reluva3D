@@ -270,6 +270,11 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
+                                                            {"keen", "keen1"},
+                                                            {"keen", "keen2"},
+                                                            {"keen", "keen3"},
+                                                            {"keen", "keen4"},
+                                                            {"keen", "keen5"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
@@ -358,6 +363,11 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"keen", "keen1", "Commander Keen 1: Marooned on Mars"},
+        {"keen", "keen2", "Commander Keen 2: The Earth Explodes"},
+        {"keen", "keen3", "Commander Keen 3: Keen Must Die!"},
+        {"keen", "keen4", "Commander Keen 4: Secret of the Oracle"},
+        {"keen", "keen5", "Commander Keen 5: The Armageddon Machine"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +416,12 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Each can redefine its keys, which isn't reviewed until it's played.
+        {"keen", "keen1", Group::kUnreviewed},
+        {"keen", "keen2", Group::kUnreviewed},
+        {"keen", "keen3", Group::kUnreviewed},
+        {"keen", "keen4", Group::kUnreviewed},
+        {"keen", "keen5", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -542,8 +558,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age",        "awe", "idtech3",   "ishell", "keen",
+                                           "netimmerse", "nfs", "phoenixvr", "sith",   "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

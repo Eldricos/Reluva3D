@@ -20,23 +20,15 @@ The engine leaves room for them, and for the games' other releases.
 
 ### What the files show
 
-From a first look at the CD's two folders, `k1inst` (episodes 1 to 3) and
-`k4inst` (episodes 4 and 5), with throwaway readers. Each fact moves to
-its own page, with its source, in phases 1 and 2.
+From a first look at the CD's files with throwaway readers.
+[files.md](formats/files.md) says which there are and what each is; the rest
+moves to its own pages, with its sources, in phase 2.
 
-- **The set is complete.** The files are loose, with no installer to take
-  apart. Episodes 2 and 3 have no sound or help files because theirs are
-  inside `KEEN2.EXE` and `KEEN3.EXE`; episode 1's are beside it.
 - **They are two engines.** Episodes 1 to 3 share one, and episodes 4 and 5
   another, with hardly a file format in common. The first makes sound on
   the PC speaker only; the second has AdLib sounds and music too.
-- **Every program is packed with LZEXE 0.91,** and unpacks whole. Unpacked,
-  episodes 4 and 5 are the sizes published for Apogee's 1.4 releases
-  (263,488 and 266,096 bytes), not GT Interactive's.
-- **Much of each game's data is in its program:** the tiles' properties
-  and the text screens in all five; the sounds in episodes 2 and 3; the
-  graphics' index and dictionary, the maps' index and tiles' properties
-  and the sounds' index and dictionary in episodes 4 and 5.
+- **Much of each game's data is in its program,** packed
+  ([files.md](formats/files.md#in-the-programs)).
 - **The published layouts hold for every data file,** but for one point.
   Everything below unpacks to the size its own tables give:
 
@@ -61,13 +53,9 @@ its own page, with its source, in phases 1 and 2.
 - **The code to read** is about 280 to 310 functions in each of episodes 1
   to 3, and about 750 in each of 4 and 5, Borland's C library among them
   (counted by how functions start, so roughly).
-- **`ckhint.exe` and `gghint.exe`** are the publisher's hints in a shareware
-  text reader; `orderfrm.txt` is an order form of March 2001. No game uses
-  them.
 
 ### What Reluva hasn't got yet
 
-- An LZEXE unpacker, or a reader for DOS programs.
 - EGA's planar pictures and 16-colour palette.
 - The PC speaker.
 - A way to write an AdLib's registers. The chip is there (Nuked OPL3),
@@ -79,15 +67,14 @@ its own page, with its source, in phases 1 and 2.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template
-   (`cmake/NewEngine.cmake`, engine `keen`, "Commander Keen") in the
-   family layout, with a folder for each game; the standard pages; the
-   rows in the READMEs' tables. An LZEXE unpacker in `src/common/`. All
-   five recognised, alone or several to a folder as on the CD, and each
-   imported into a folder of its own.
-   Gate: the CD's two folders give five games in the launcher, and a
-   damaged or missing file is named by Verify Game Files.
-2. **The files:** a reader and a format page for each format, with unit
+1. **The engine's start** (done): the engine in the family layout, with a
+   folder for each game; an [LZEXE unpacker](../../common/lzexe.md) in
+   `src/common/`; all five recognised, alone or several to a folder as on
+   the CD, and each imported into a folder of its own; every file checked by
+   Verify Game Files.
+   Gate: the CD's two folders give five games, and a damaged or missing
+   file is named by Verify Game Files. The game-files tests hold it to that.
+2. **The files** (next): a reader and a format page for each format, with unit
    tests on data made in code; `reluva-tool` commands that check every
    file; the data viewer's pages for tiles, sprites, levels, pictures,
    text, sounds and music. In shared code, EGA pictures, the PC speaker

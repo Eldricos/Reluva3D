@@ -1348,7 +1348,9 @@ The titles, and why each is where it is:
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic has no group.
+The testbed diagnostic has no group. Nor have the Commander Keen games
+yet: each can change its own keys, which will be reviewed once they can be
+played.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -2268,6 +2270,10 @@ be recorded where an install has it, not guessed.
     installer, not copied out.
   - **Clue:** its readme is quoted in the docs, but its name isn't
     recorded.
+  - **Commander Keen:** `orderfrm.txt` on its CD is a publisher's order
+    form, and the hints are in DOS programs of their own (`ckhint.exe`,
+    `gghint.exe`). The games' help is in the games
+    ([files.md](engines/keen/formats/files.md#files-that-arent-the-games)).
 - **Tested** by gui.unit.library_maintenance's "game documents", which
   covers these games, and Readme was seen listed in the details
   panel for a made-up Orient Express folder.

@@ -1,0 +1,75 @@
+# The Commander Keen engine
+
+id Software's platform games of 1990 and 1991, in which an eight-year-old
+in a football helmet defends the Earth: levels run and jumped through,
+chosen from a map. Reluva is to play episodes 1 to 5. Engine id `keen`, in
+`src/engines/keen/`.
+
+## Games
+
+| Game | Game id | Publisher, year | Platform | Releases recognised | State |
+|---|---|---|---|---|---|
+| [Marooned on Mars](games/keen1/README.md) | `keen1` | Apogee Software, 1990 | DOS | English 1.31 | Recognised and imported |
+| [The Earth Explodes](games/keen2/README.md) | `keen2` | Apogee Software, 1990 | DOS | English 1.31 | Recognised and imported |
+| [Keen Must Die!](games/keen3/README.md) | `keen3` | Apogee Software, 1990 | DOS | English 1.31 | Recognised and imported |
+| [Secret of the Oracle](games/keen4/README.md) | `keen4` | Apogee Software, 1991 | DOS | English 1.4, EGA | Recognised and imported |
+| [The Armageddon Machine](games/keen5/README.md) | `keen5` | Apogee Software, 1991 | DOS | English 1.4, EGA | Recognised and imported |
+
+Episodes 1 to 3 are *Invasion of the Vorticons*, and 4 and 5 *Goodbye,
+Galaxy!* The launcher names each by the series, its number and its own
+title: "Commander Keen 1: Marooned on Mars".
+
+The two sets run on two different programs, with hardly a file format in
+common. One Reluva engine serves both, as they share a CD, the EGA and the
+launcher's side. Episode 6 (*Aliens Ate My Baby Sitter!*) and *Keen Dreams*
+aren't recognised.
+
+## Where it stands
+
+All five are recognised, imported and their files checked. None can be
+played yet: starting one says so. What comes next is in
+[PLAN.md](PLAN.md).
+
+## Using it
+
+- **From the CD:** *Import Game...*, and choose the CD, a copy of it, or
+  either of the folders its games are in. The window lists every game
+  found: choose one, and it's copied into a folder of its own. Do it again
+  for the next.
+- **From a folder on the computer:** *Add Game...*. With several of the
+  games in the folder, the launcher asks which.
+
+Each game is an entry of its own in the library.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The engine and its games |
+| [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [formats/](formats/) | What the games share: [their files](formats/files.md), by game |
+| [games/](games/) | A folder per game, for what was worked out from it |
+
+A page goes in a game's folder when it was worked out from that game, and
+moves up to this folder once another game is found to share it.
+
+## Code
+
+| Path | What |
+|---|---|
+| `keen.cpp` | The `MetaEngine` (name, making an `Engine`) and the `Engine` |
+| `releases.cpp` | The five games, and each file of the release Reluva knows |
+| `detection.cpp` | Recognising the games, importing them, and checking their files |
+| `metadata/` | What the launcher says of each game |
+| `tools/` | `reluva-tool keen` commands (`reluva-tool help keen` lists them) |
+
+The programs are packed; shared code [unpacks them](../../common/lzexe.md).
+
+## Tests
+
+- `reluva-tests keen` runs the unit tests and the engine test
+  (`tests/engines/keen/`), on made-up files.
+- A test on your own copy of each game: `RELUVA_KEEN1=<folder>` to
+  `RELUVA_KEEN5=<folder>`, then `ctest --test-dir build -L gamedata`.
+- What they cover, and what to check by hand, is in each game's
+  `TESTING.md` ([episode 1's](games/keen1/TESTING.md)).

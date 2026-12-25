@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/keen/releases.h"
+
+#include <algorithm>
+
+namespace reluva::keen {
+
+const std::vector<Game> &games() {
+    // From a later CD of the five games. Episodes 1 to 3 state their version; 4's and 5's are told by the size of
+    // their programs unpacked (docs/engines/keen/formats/files.md).
+    static const std::vector<Game> kGames = {
+        {"keen1",
+         "Commander Keen 1: Marooned on Mars",
+         "1.31",
+         ".ck1",
+         "7e0e80ac21bbc31dbd435f493a88abc1",
+         {
+             {"KEEN1.EXE", 51190, "8b2b1f335bb49e0b81ad66af582de2ef"},
+             {"EGAHEAD.CK1", 15568, "b1e632ee0483b66c2f1dff487547753b"},
+             {"EGALATCH.CK1", 57065, "80a5870d9b48970333837fa0293561ed"},
+             {"EGASPRIT.CK1", 17633, "ed9a0d1736034c155555543263939fe7"},
+             {"ENDTEXT.CK1", 942, "3d9b5805e21a7cc7b248664b0b8f6494"},
+             {"FINALE.CK1", 8565, "a44bcb798f931dc392903dcc5446c068"},
+             {"HELPTEXT.CK1", 1859, "476301a5a6ac41e39ea18d900e1c8e02"},
+             {"LEVEL01.CK1", 1368, "075a98e05b6d5bbed80ec21420577582"},
+             {"LEVEL02.CK1", 724, "2d6b634fbce4aa357375d62300fb3e07"},
+             {"LEVEL03.CK1", 3474, "956f2bbf2ad4fe7c52ad90962bd92166"},
+             {"LEVEL04.CK1", 1720, "57b24d48be8748362a0c5e2277d2d859"},
+             {"LEVEL05.CK1", 810, "1b6cd04bffb03fe26b722260da3316f9"},
+             {"LEVEL06.CK1", 928, "7859497ced955aa87b4a935b43ae15b8"},
+             {"LEVEL07.CK1", 5650, "337259268ca2338ee4d16818cbcd59d4"},
+             {"LEVEL08.CK1", 3416, "51b099927527e88f8450163d05c2ca39"},
+             {"LEVEL09.CK1", 1638, "de0e0de6b46474e2f4f06fc9abfd3e61"},
+             {"LEVEL10.CK1", 2086, "0bb9ac865cdcbd46bdcacd493669d499"},
+             {"LEVEL11.CK1", 1636, "b341dd49e84d7580a9eb4280827a7251"},
+             {"LEVEL12.CK1", 2178, "edf1eb3db5a424360996e82ecf1dba93"},
+             {"LEVEL13.CK1", 9908, "0cb4b321cdbb2d69682c258788ce8e4b"},
+             {"LEVEL14.CK1", 7024, "5d6d6814d7e7bf91dde2ec1792d45976"},
+             {"LEVEL15.CK1", 2234, "09b0dc88bdb234d6b2efd5b8ac973dc0"},
+             {"LEVEL16.CK1", 5818, "6ee167a36e7517320ff7ae6138f22e9d"},
+             {"LEVEL80.CK1", 5638, "bfe6781e44056cbc248701ae192122ac"},
+             {"LEVEL81.CK1", 758, "b86086e33b4fb169f96abdf002fd64e3"},
+             {"LEVEL90.CK1", 1262, "dd1a09d6e332e0ae13c78670763ed891"},
+             {"PREVIEW2.CK1", 27886, "c8c4b2ce09a1d19d2763493c7e7ad44a"},
+             {"PREVIEW3.CK1", 25429, "eaff03166eba1d1d5da749b0d687b3a6"},
+             {"PREVIEWS.CK1", 2160, "c480310fb66b36854b293264dbf6d8ff"},
+             {"SOUNDS.CK1", 8898, "c726f4948d49c5b212cc6f6bc8a72247"},
+             {"STORYTXT.CK1", 3504, "0f6e2c7fc0ec2df428757386b072b071"},
+         }},
+        {"keen2",
+         "Commander Keen 2: The Earth Explodes",
+         "1.31",
+         ".ck2",
+         "f9b1da70e22455bbcd10493f3b664ad7",
+         {
+             {"KEEN2.EXE", 58335, "ebb6a4a7df66063510996ebacc527fa7"},
+             {"EGAHEAD.CK2", 17488, "0311f19326f87f4bcd95472d3a5f8e19"},
+             {"EGALATCH.CK2", 129856, "11369fa63d5219ec9acba66f405a8781"},
+             {"EGASPRIT.CK2", 35120, "2247c907e819be12fcb510d4d48b0a28"},
+             {"FINALE.CK2", 12060, "0b409a80da8b8883f48c7742014d62f9"},
+             {"LEVEL01.CK2", 1248, "6f5537332f39059d0e52e912a7e74a41"},
+             {"LEVEL02.CK2", 2334, "b9ed4769f2a61d13885695d24f4cf970"},
+             {"LEVEL03.CK2", 2316, "be0263f823071224055c42b3a5c12345"},
+             {"LEVEL04.CK2", 3430, "bab08532f4ba08aada35474638d7d419"},
+             {"LEVEL05.CK2", 2618, "1cf3b6bce9c81b035d0258143d91e9a4"},
+             {"LEVEL06.CK2", 2936, "403329b71eeeb9c4779228c7016e4a93"},
+             {"LEVEL07.CK2", 2636, "20448c54ba554785fd479263055a8774"},
+             {"LEVEL08.CK2", 3852, "62089b7d0bb4cc42cb8a0d8cdd6a32f4"},
+             {"LEVEL09.CK2", 3352, "b6b5d0d1c839ff7c2f4bd7fea5177e6f"},
+             {"LEVEL10.CK2", 4352, "a3bb533ac0081d5af7f303de3f9ace2a"},
+             {"LEVEL11.CK2", 2792, "c0a33cd02ad8d04e9585d5b7973df61c"},
+             {"LEVEL12.CK2", 3882, "9776199572df8db0e9d69157c9e20118"},
+             {"LEVEL13.CK2", 2504, "2544ec5775dedfa8aa759ceec7ea9970"},
+             {"LEVEL14.CK2", 2182, "c202b8ee85e53b8c075f9f0e45bee6c7"},
+             {"LEVEL15.CK2", 3620, "00e702807a84301b080df1523262b7a6"},
+             {"LEVEL16.CK2", 4318, "14c93e7541131a9e7d1e6fb4f57c6ecf"},
+             {"LEVEL80.CK2", 5460, "a84553d13129d9dad84e04044c83e83d"},
+             {"LEVEL81.CK2", 742, "d314118e316d393060e9fa4906b8026b"},
+             {"LEVEL90.CK2", 1334, "88c826e6c27b2762e482b2c732eade38"},
+         }},
+        {"keen3",
+         "Commander Keen 3: Keen Must Die!",
+         "1.31",
+         ".ck3",
+         "c5745b384e2873a03e50e7caf861aa44",
+         {
+             {"KEEN3.EXE", 61599, "441f21f7b045a8446f8067bb84afb75d"},
+             {"EGAHEAD.CK3", 19216, "3f7c08d71323b77707e0a771dcee3eaa"},
+             {"EGALATCH.CK3", 116800, "de588c164eae25403a144e2b6f53b4b7"},
+             {"EGASPRIT.CK3", 43840, "815739653172d23c3fc839e80c111126"},
+             {"FINALE.CK3", 18480, "47ec73f0d727e756c9158b988a3f9a08"},
+             {"LEVEL01.CK3", 1830, "c5ea5d1e9797c14182afbc18aba63ba8"},
+             {"LEVEL02.CK3", 2366, "a85b95783ad529fca87d07a7dcf7a23e"},
+             {"LEVEL03.CK3", 2572, "8cc6b40384d9c31b280a2aa0f025f958"},
+             {"LEVEL04.CK3", 5978, "76c92ee97b119c416fd692e8fe40a00c"},
+             {"LEVEL05.CK3", 5252, "95ccd6db3c44e6758145136eb8138299"},
+             {"LEVEL06.CK3", 1226, "ffb27e921840f672ad1b4af19eda1c1d"},
+             {"LEVEL07.CK3", 3074, "b7f4590036b56ad6fbeeba1ecb520651"},
+             {"LEVEL08.CK3", 7226, "e1a736a399c001b271d894ef1b380aae"},
+             {"LEVEL09.CK3", 9288, "40ece39678d0f0379bee8f2f6529b0ae"},
+             {"LEVEL10.CK3", 2736, "e7e63cecf3e04600b359181e66b8a5e2"},
+             {"LEVEL11.CK3", 1624, "9b8429fd7aea5a458f2bd45339a87fb7"},
+             {"LEVEL12.CK3", 3048, "0c5217fda750948f21b940a537acccf2"},
+             {"LEVEL13.CK3", 6172, "2537f8cec4914b40515e2deb70e82b9b"},
+             {"LEVEL14.CK3", 3130, "1da7d7388b4e284fd71c16b229c8b689"},
+             {"LEVEL15.CK3", 11018, "8a0d0903810b5a3fc704f6bfbf86b2a8"},
+             {"LEVEL16.CK3", 944, "dd7716d8f6ff4f0f44d2a923fc7278f3"},
+             {"LEVEL80.CK3", 6054, "6082480ce083fe86663fea3753feea5c"},
+             {"LEVEL81.CK3", 320, "11af6e2eeeeffe639fe48707c4757aba"},
+             {"LEVEL90.CK3", 1424, "9e2ef055188ec4fbee75a9ead1cfc1c9"},
+         }},
+        {"keen4",
+         "Commander Keen 4: Secret of the Oracle",
+         "1.4",
+         ".ck4",
+         "0965fd3c4e1ac5dae06d81f94ec3b965",
+         {
+             {"KEEN4E.EXE", 105108, "56de6f7f48300a0774e194f7ed98811d"},
+             {"AUDIO.CK4", 33325, "125c93a549a3e5b2ab4c6c6ec1ad3e7d"},
+             {"EGAGRAPH.CK4", 520581, "e38064818169e365bcff61dbaec55aef"},
+             {"GAMEMAPS.CK4", 99040, "9e1811deb429f7edc6bffa5bb786ebb4"},
+         }},
+        {"keen5",
+         "Commander Keen 5: The Armageddon Machine",
+         "1.4",
+         ".ck5",
+         "fed19aa12356e992b8ff70ac6b155864",
+         {
+             {"KEEN5E.EXE", 106417, "075194c6617abf14e07cd78ea44e3266"},
+             {"AUDIO.CK5", 101990, "d080b7c53b0b374813a7479b559d4eb4"},
+             {"EGAGRAPH.CK5", 573664, "d5598dcda25b02e61aeac17fcac9437b"},
+             {"GAMEMAPS.CK5", 73721, "33ffac175c3fb8e33fc3dbdc0ab6b965"},
+         }},
+    };
+    return kGames;
+}
+
+const Game *findGame(const std::string &gameId) {
+    const auto found = std::ranges::find_if(games(), [&](const Game &game) { return gameId == game.id; });
+    return found == games().end() ? nullptr : &*found;
+}
+
+} // namespace reluva::keen

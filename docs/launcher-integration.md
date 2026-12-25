@@ -215,7 +215,8 @@ the CD, not broken, and how to get it.
 - For a CD of several games, `planImport` returns a plan for each, with its
   own files alone, and Import Game lists them for the player to choose one
   (`importGames`, `common/detection.h`). Each is imported into a folder of
-  its own. `reluva-tool import` takes the one named by `--game`.
+  its own (Commander Keen's CD, with five). `reluva-tool import` takes the
+  one named by `--game`.
 - `addToImport(plan, file, message)`: adds a patch, an expansion or a disc
   to a plan, or says why the file isn't one the engine knows. Import Game
   uses it, and so do *Apply Patch...* and *Add Expansion...* on a game

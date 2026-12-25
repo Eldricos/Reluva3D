@@ -1,0 +1,2 @@
+release: Commander Keen 4: Secret of the Oracle (English, 1.4) (en, dos)
+files: fd8cbecb6d05c846 | 4 of 4 files whole
