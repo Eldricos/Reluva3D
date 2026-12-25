@@ -63,6 +63,7 @@ struct SeatClass {
     float firstPersonFov = 0.837758f; ///< Radians, both (0x4b1610).
     float thirdPersonFov = 0.837758f;
     std::string firstPerson; ///< The inside, as seen from the eye.
+    float insideTension = 0; ///< How fast that turns after the view, a second; 0 for with it.
 
     std::string turretNode; ///< What turns with it; empty for the vehicle itself.
     AimLimits limits{{0, 0}, {0, 0}};

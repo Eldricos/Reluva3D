@@ -17,7 +17,6 @@ None yet.
 ## Not yet as the original
 
 - **Natives do only what soldiers do.**
-- **Cockpits don't sway** with a walker's steps.
 - **The computer's soldiers follow rules of Reluva's own** where the
   original's haven't been read ([computer-soldiers.md](systems/computer-soldiers.md)).
 - **Enemies show on the map for a second after they shoot**, by a rule of

@@ -179,6 +179,13 @@ soldiers or shots from within. It has a strength of 100000 and loses as much
 each second, and the other beast's weapon refills it within its
 `LockOnRange` of 50. So it's on while both live *(inferred)*.
 
+### The inside
+
+In the first person a seat with a `FirstPerson` model shows it round the
+eye. It turns after the view, by 1 − e^(−`CockpitTension` · *t*) of the way
+in *t* seconds (0x43d79b), and in a walker it moves by a fifth of how far
+`bone_root` has moved since they got in (0x43d8f8).
+
 ### Sounds
 
 `EngineSound` is heard while somebody drives, by its speed, between
@@ -221,5 +228,5 @@ within a third of a second, and as high, from `TurretYawSoundPitch` and
   `HydraulicSoundHeight`, presumably.
 - Whether enough shots at once bring a fambaa's shield down before it's
   refilled. In Reluva none do.
-- What `CockpitTension` and `ScanningRange` do.
+- What `ScanningRange` does.
 - `all_fly_kwing` names a model that isn't among the files.

@@ -67,6 +67,15 @@ private:
         bool resting = false;
     };
 
+    // The inside, as it was drawn last.
+    struct Inside {
+        const Vehicle *of = nullptr;
+        const SeatClass *seat = nullptr;
+        gfx::Mat4 turn{};
+        gfx::Vec3 root{}; // where the vehicle's root was as they got in, in its model
+        float since = 0;  // seconds
+    };
+
     Craft &craftOf(const Vehicle &vehicle);
     void updateEffects(const Battle &battle, const Vehicle &vehicle, Craft &craft);
     void updateChunks(float seconds, const Battle &battle);
@@ -83,6 +92,7 @@ private:
     std::mt19937 _random;
     std::map<int, Craft> _crafts;
     std::vector<Chunk> _chunks;
+    Inside _inside;
 };
 
 } // namespace reluva::zero

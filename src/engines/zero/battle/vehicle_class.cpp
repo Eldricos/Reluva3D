@@ -199,6 +199,9 @@ private:
         case hashName("TrackOffset"):
             out.offset = vector(value);
             return true;
+        case hashName("CockpitTension"):
+            out.insideTension = number(value);
+            return true;
         case hashName("TiltValue"):
             out.tilt = degrees(value);
             return true;
@@ -622,9 +625,9 @@ private:
         case hashName("HurtSound"):
             return text(_out.hurtSound);
         case hashName("AmbientSound"):
-            // After the side it's for, which is the same for all.
-            if (const std::vector<std::string> given = words(value); given.size() >= 2)
-                _out.ambientSound = given[1];
+            // After the side it's for, if any, which is the same for all.
+            if (const std::vector<std::string> given = words(value); !given.empty())
+                _out.ambientSound = given[given.size() >= 2 && given[0].size() == 3 ? 1 : 0];
             return;
         case hashName("VehicleCollisionSound"):
             return text(_out.collisionSound);

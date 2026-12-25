@@ -37,6 +37,26 @@ gfx::Mat4 turnAbout(size_t axis, float angle) {
     return out;
 }
 
+// A part of the way from one frame's axes to another's, without its place.
+gfx::Mat4 turnedTowards(const gfx::Mat4 &from, const gfx::Mat4 &to, float share) {
+    const auto mixed = [&](size_t axis) {
+        gfx::Vec3 out;
+        for (size_t i = 0; i < 3; ++i)
+            out[i] = from[axis * 4 + i] + (to[axis * 4 + i] - from[axis * 4 + i]) * share;
+        return out;
+    };
+    const gfx::Vec3 z = unit(mixed(2), {0, 0, 1});
+    const gfx::Vec3 x = unit(cross(mixed(1), z), {1, 0, 0});
+    const gfx::Vec3 y = cross(z, x);
+    gfx::Mat4 out = gfx::identity();
+    for (size_t i = 0; i < 3; ++i) {
+        out[i] = x[i];
+        out[4 + i] = y[i];
+        out[8 + i] = z[i];
+    }
+    return out;
+}
+
 // Where a node of one's model is in the world, or its middle without it.
 gfx::Mat4 nodeOf(const Vehicle &vehicle, const std::string &node, const gfx::Vec3 &offset = {}) {
     const int bone = node.empty() ? -1 : vehicle.type().skeleton.find(node);
@@ -69,6 +89,7 @@ void VehicleScene::clear() {
         release(craft);
     _crafts.clear();
     _chunks.clear();
+    _inside = {};
 }
 
 VehicleScene::Craft &VehicleScene::craftOf(const Vehicle &vehicle) {
@@ -136,6 +157,7 @@ void VehicleScene::updateEffects(const Battle &battle, const Vehicle &vehicle, C
 }
 
 void VehicleScene::update(float seconds, const Battle &battle) {
+    _inside.since += seconds;
     std::erase_if(_crafts, [&](auto &item) {
         if (battle.vehicle(item.first))
             return false;
@@ -267,7 +289,24 @@ void VehicleScene::drawInside(const Vehicle &vehicle, const Seat &seat, const gf
     if (!model)
         return;
     constexpr gfx::Vec3 kEye{0, 1.5f, 1.5f}; // in every such model (0x43d70b)
-    const gfx::Mat4 place = gfx::multiply(eye, translated(times(kEye, -1)));
+    constexpr float kSways = 0.2f;           // of how a walker's steps move its root (0x43d8e9)
+    const int bone = vehicle.type().skeleton.find("bone_root");
+    const bool walks = vehicle.type().kind == VehicleClass::Kind::kWalker && bone >= 0;
+    const gfx::Vec3 root = walks ? gfx::transformPoint(vehicle.pose()[size_t(bone)], {}) : gfx::Vec3{};
+    const bool same = _inside.of == &vehicle && _inside.seat == seat.type;
+    // It turns after the view (0x43d79b).
+    float share = 1;
+    if (same && seat.type->insideTension > 0)
+        share = 1 - maths::exp(-seat.type->insideTension * _inside.since);
+    if (!same)
+        _inside = {&vehicle, seat.type, without(eye), root, 0};
+    _inside.since = 0;
+    _inside.turn = turnedTowards(_inside.turn, eye, share);
+    gfx::Mat4 stands = _inside.turn;
+    const gfx::Vec3 sway = gfx::transformPoint(without(vehicle.frame()), times(minus(root, _inside.root), kSways));
+    for (size_t i = 0; i < 3; ++i)
+        stands[12 + i] = eye[12 + i] + sway[i];
+    const gfx::Mat4 place = gfx::multiply(stands, translated(times(kEye, -1)));
     Light near = light;
     near.fadeNear = near.fadeFar = near.showFrom = 0;
     for (const Pass pass : {Pass::kOpaque, Pass::kTranslucent})
