@@ -107,10 +107,11 @@ class Original:
         self._write(self.program.data + (at & 0xFFFF), value)
 
     def place(self, column, row):
-        """Puts Keen, and the view around him, at a tile of a level; episodes 1 to 3."""
+        """Puts Keen at a tile of a level, and in episodes 1 to 3 the view around him: later ones follow by themselves."""
         p = self.program
         if p.far:
-            raise Stuck("Keen can't be put elsewhere in episodes 4 and 5")
+            self._shift(self.number(p.objects), column, row)
+            return
         tile = 4096
         width, height = (self.number(at) for at in p.size)
         self.set_data(p.objects + 4, struct.pack("<2i", column * tile, row * tile))
@@ -119,6 +120,18 @@ class Original:
         view_y = max(2 * tile, min((row - 5) * tile, (height - 15) * tile + tile // 2))
         for (_, at, size), value in zip(p.numbers, (view_x, view_y)):
             self.set_data(at, value.to_bytes(size, "little", signed=True))
+
+    def _shift(self, at, column, row):
+        """Moves an object of episodes 4 and 5 by whole tiles, its boxes with it."""
+        place, box, tiles = 10, 34, 44
+        x, y = struct.unpack("<2H", self.data(at + place, 4))
+        columns, rows = column - (x >> 8), row - (y >> 8)
+        self.set_data(at + place, struct.pack("<2H", x + columns * 256, y + rows * 256))
+        for start, unit in ((box, 256), (tiles, 1)):
+            left, top, right, bottom, middle = struct.unpack("<5H", self.data(at + start, 10))
+            moved = (left + columns * unit, top + rows * unit, right + columns * unit, bottom + rows * unit,
+                     middle + columns * unit)
+            self.set_data(at + start, struct.pack("<5H", *moved))
 
     def number(self, at, size=2, signed=False):
         """A number of the data segment."""
