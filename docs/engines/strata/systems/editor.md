@@ -152,8 +152,13 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp`, and
 the checks in `src/engines/strata/editor/checks.cpp`.
-`reluva-tool strata check` runs the checks on every map of a project,
-exiting with 1 if a map doesn't read or has an error.
+`reluva-tool strata check` runs the same checks on a project and every
+map in it, through `checkAll()`: it lists first what of the project's
+textures, sprites, sounds and `things.ini` couldn't be used (as
+warnings, which the editor doesn't list), then the project's problems,
+then each map's, and exits with 1 if a map doesn't read or there's an
+error. Given `demo`, it checks the demo's maps as built, with only
+Strata's own music.
 
 ## Sources and checks
 
@@ -162,6 +167,8 @@ exiting with 1 if a map doesn't read or has an error.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
   maps with the editor's operations; `strata.unit.checks` makes a map
   for each of the checks of shapes, heights and names, and one too big
-  to check pair by pair, and checks a project's episodes and frames; `strata.engine` draws a room in the
+  to check pair by pair, and checks a project's episodes and frames,
+  and what `reluva-tool strata check` lists of a project made to have
+  a problem of each kind, and of the demo; `strata.engine` draws a room in the
   editor with the mouse and saves it; `reluva-tool strata tour` pictures
   the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).

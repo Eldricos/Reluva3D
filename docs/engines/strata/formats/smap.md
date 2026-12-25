@@ -118,7 +118,7 @@ new file first and then over the old one, so a failed save leaves the
 map as it was. A map that doesn't read is refused with the line at
 fault. The editor saves a map with errors too, as work in progress, and
 says how many its checks found ([editor.md](../systems/editor.md#checks)). `reluva-tool strata check`
-lists a project's problems, map by map, and `reluva-tool strata plan`
+lists a project's problems and each map's, and `reluva-tool strata plan`
 draws a map from above.
 
 ## Sources and checks

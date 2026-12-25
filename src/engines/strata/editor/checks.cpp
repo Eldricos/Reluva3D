@@ -10,8 +10,10 @@
 #include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/game/world_rules.h"
+#include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
@@ -723,6 +725,56 @@ std::vector<Problem> checkMapInProject(const Level &level, const Content &conten
         return a.severity == Problem::Severity::kError && b.severity != Problem::Severity::kError;
     });
     return out;
+}
+
+Error checkAll(const std::string &where, CheckReport &out) {
+    out = {};
+    Content content;
+    std::vector<std::pair<std::string, Level>> demo;
+    ProjectFacts facts;
+    if (where == "demo") {
+        // Its one episode starts at its first map, and its music is all Strata's own.
+        demo = Demo::build(content.textures).maps;
+        for (const auto &[name, level] : demo)
+            facts.maps.push_back(name);
+    } else {
+        Project project;
+        if (Error e = Project::load(where, project))
+            return e;
+        content.load(project);
+        facts = projectFacts(project);
+    }
+
+    for (const std::string &w : content.warnings)
+        out.lines.push_back("warning: " + w);
+    const auto say = [&](const std::string &before, const Problem &p) {
+        const bool error = p.severity == Problem::Severity::kError;
+        out.errors += error ? 1 : 0;
+        out.lines.push_back(before + (error ? "error: " : "warning: ") + p.text);
+    };
+    for (const Problem &p : checkProject(facts, content.things, content.sprites))
+        say("", p);
+    const auto check = [&](const std::string &name, const Level &level) {
+        const std::vector<Problem> problems = checkMap(level, content.textures, content.things, &facts);
+        for (const Problem &p : problems)
+            say(name + ": ", p);
+        if (problems.empty())
+            out.lines.push_back(name + ": no problems");
+    };
+    for (const auto &[name, level] : demo)
+        check(name, level);
+    if (where == "demo")
+        return Error::success();
+    for (const std::string &name : facts.maps) {
+        Level level;
+        if (Error e = loadMap(content.project.mapFile(name), content.textures, level)) {
+            out.lines.push_back(name + ": error: " + e.message);
+            ++out.errors;
+            continue;
+        }
+        check(name, level);
+    }
+    return Error::success();
 }
 
 } // namespace reluva::strata

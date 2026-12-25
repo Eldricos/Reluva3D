@@ -372,6 +372,49 @@ void testInProject(const std::filesystem::path &tmp) {
     CHECK(problems.size() == 3);
 }
 
+// reluva-tool strata check: the project's problems and each map's, a map that doesn't load among them, and
+// what of the content couldn't be used; and none of the demo's.
+void testTool(const std::filesystem::path &tmp) {
+    CheckReport demo;
+    CHECK(!checkAll("demo", demo));
+    CHECK(demo.errors == 0);
+    const std::vector<std::string> quiet{"map01: no problems", "map02: no problems", "map03: no problems"};
+    CHECK(demo.lines == quiet);
+
+    const std::filesystem::path dir = tmp / "game";
+    CHECK(!writeStarterProject(dir, false));
+    Project project;
+    CHECK(!Project::load(dir, project));
+    project.episodes.push_back({"More", "map07"});
+    CHECK(!project.save());
+    Palette palette;
+    TextureSet textures(palette);
+    Level map;
+    CHECK(!loadMap(project.mapFile("map01"), textures, map));
+    map.info.next = "map09";
+    CHECK(!saveMap(project.mapFile("map01"), map, textures));
+    std::ofstream(dir / "maps" / "broken.smap") << "strata-map 1\nvertex 0\n";
+    std::ofstream(dir / "textures" / "BAD.png") << "not a picture";
+
+    CheckReport report;
+    CHECK(!checkAll(dir.string(), report));
+    CHECK(report.lines.size() == 6);
+    CHECK(report.errors == 3);
+    const auto said = [&](const std::string &start) {
+        return std::count_if(report.lines.begin(), report.lines.end(),
+                             [&](const std::string &line) { return line.rfind(start, 0) == 0; });
+    };
+    CHECK(said("warning: ") == 1);
+    CHECK(said("error: Episode 2, More, starts at map07, which isn't in maps/.") == 1);
+    CHECK(said("broken: error: broken.smap, line 2") == 1);
+    CHECK(said("map01: error: The map's next map, map09, isn't in maps/") == 1);
+    CHECK(said("map02: no problems") == 1);
+    CHECK(said("map03: no problems") == 1);
+
+    CHECK(checkAll((tmp / "nothing").string(), report));
+    CHECK(report.lines.empty());
+}
+
 // A map of n by n square rooms `size` across, each open onto the next, but for every seventh, which is a
 // pillar: built straight, as drawing so many with the editor's operations would take minutes.
 Level gridMap(const Kit &k, int n, float size) {
@@ -442,5 +485,6 @@ static const reluva::test::Suite
                                      {"names", [](const std::filesystem::path &tmp) { testNames(tmp); }},
                                      {"project", [](const std::filesystem::path &tmp) { testProject(tmp); }},
                                      {"in the project", [](const std::filesystem::path &tmp) { testInProject(tmp); }},
+                                     {"tool", [](const std::filesystem::path &tmp) { testTool(tmp); }},
                                      {"big map", [](const std::filesystem::path &tmp) { testBigMap(tmp); }},
                                  });

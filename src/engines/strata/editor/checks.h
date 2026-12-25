@@ -72,4 +72,20 @@ std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function
 /** checkMap() in the content's project, then checkProject(): what the editor lists for a map, errors first. */
 std::vector<Problem> checkMapInProject(const Level &level, const Content &content);
 
+/** What `reluva-tool strata check` says of a project: a line for each problem, and how many are errors. */
+struct CheckReport {
+    std::vector<std::string> lines;
+    int errors = 0;
+};
+
+/**
+ * Checks a project and every map in it, for `reluva-tool strata check`.
+ * The lines are what of the project's content couldn't be used, the
+ * project's problems, then each map's problems, or that it has none,
+ * after the map's name; a map that doesn't load is an error.
+ * @param where A project's folder, or "demo" for Strata's demo as built.
+ * @return An error, with no lines, if no project can be read there.
+ */
+Error checkAll(const std::string &where, CheckReport &out);
+
 } // namespace reluva::strata
