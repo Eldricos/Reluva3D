@@ -223,6 +223,22 @@ was played to the end, Ewan again the culprit. What changed:
   `RH_BRAD_HELMET`), not one; the final clue and the ending were the
   same.
 
+At the middle level, *Spookier* (`Difficulty=1`), it was played to
+the end once more, Ewan again the culprit, with the crest's order 2,
+3, 1, 4 and the skulls' combo 3, 0, 3, 2. Between the other two:
+
+- Maria's trays had two plates, two bowls and four cups, so a plate,
+  a bowl and two cups a side; Ewan asked four questions.
+- The hedge maze had no way back out to the garden on the walk to the
+  centre.
+- The magic mirror took three snacks (the save's `SnacksGiven=3` in
+  `ROOM_P07_Royal_Gallery`).
+- The gargoyle's fire went out after three snacks, the level plus 2,
+  and not before *(confirmed)*.
+- Two of the five clues were red herrings, as at the hardest level,
+  but not the same two: `RH_JESTER_TAP_SHOES` and `RH_WIZARD_POTION`,
+  with `EWAN_BELLOWS`, `EWAN_COUPON` and `EWAN_K`.
+
 - **Maria's trays** (from the code): each dish is made with a colour
   (`G`, `R`, `Y`) and a kind, which gives its weight (0x427add): a cup
   (`C`) weighs 1, a bowl (`B`) 2 and a plate (`P`) 4, as the scroll
@@ -275,8 +291,8 @@ was played to the end, Ewan again the culprit. What changed:
   eaten in it before something opens. Each snack eaten counts
   (0x40b610, 0x40b68e, with `EAT_SNACK`) against the room's need
   (`+0x24`), which the secret passage sets to the level plus 2
-  (0x416f30): two at the easiest level and four at the hardest, both
-  played; clicked before then, its fire plays a hint scene
+  (0x416f30): two at the easiest level, three at the middle and four
+  at the hardest, all played; clicked before then, its fire plays a hint scene
   (`Treasury.360A_`), and after, it goes out (0x416f03).
 - **The culprit** (from the code): drawn when a game is begun, one of
   the five by `rand() % 5` (0x42e91b), and kept in the save as

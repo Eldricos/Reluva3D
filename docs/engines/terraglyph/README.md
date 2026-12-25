@@ -37,10 +37,9 @@ gardener's crest, the hedge maze and its fountain, the blue ball,
 the grease, the rope, the castle balcony, the wizard's skulls and his
 game, the maze map and the yellow ball, the ruby, the treasury, the
 final clue and the culprit's unmasking: played to its end at the
-easiest level and again at the hardest. A save loads, back to the
+easiest, middle and hardest levels. A save loads, back to the
 room it was made in ([systems/running.md](systems/running.md)). A wrong accusation
-has been tried too. The middle level hasn't been played through, and
-only Ewan has been drawn as the culprit. The plan is in [PLAN.md](PLAN.md).
+has been tried too. Only Ewan has been drawn as the culprit. The plan is in [PLAN.md](PLAN.md).
 
 ## Using it
 
