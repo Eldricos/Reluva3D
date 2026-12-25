@@ -15,7 +15,8 @@ extended. The facts themselves are on their pages, each with its source.
 
 - **The game's files:** release 1.4 from a later CD of the five games.
 - **The program,** `KEEN5E.EXE`, unpacked by `reluva-tool unlzexe` and read for
-  its text, and disassembled where it differs from episode 4's.
+  its text, and disassembled. Most functions are episode 4's at other places: a
+  script paired them by their code, and the rest were read.
 - **The original running** in DOSBox 0.74: played step by step, its demos
   too, and its screens and its sound recorded.
 - **Published write-ups,** as for
@@ -25,6 +26,14 @@ extended. The facts themselves are on their pages, each with its source.
 
 As for [episode 1](../keen1/REVERSE_ENGINEERING.md#methods).
 
+- **How the game runs** was tried on the records of its demos ([how episodes 4
+  and 5 run](../../systems/galaxy-steps.md#sources-and-checks)).
+- **How the game plays** was read from each function that the
+  [states](../../systems/galaxy-steps.md#states) name, then tried: lists of
+  keys made up by chance were played by the original and by Reluva, and the
+  first step that differed showed what had been misread ([the
+  lists](../../systems/galaxy-keen.md#sources-and-checks)).
+- **What it shows** was compared with DOSBox's screen, pixel for pixel.
 - **The release** was told by the version it states as it starts, its
   program's unpacked size, and its ordering pages, which name Apogee
   ([files.md](../../formats/files.md#telling-the-releases-apart)).

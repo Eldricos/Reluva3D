@@ -1,6 +1,6 @@
 # Commander Keen: Keen in a level, episodes 4 and 5
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/keen.cpp`, `movement.cpp` · **Checked against:** episode 4 running, step by step · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/keen.cpp`, `movement.cpp` · **Checked against:** both episodes running, step by step · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -9,26 +9,26 @@ shoots. This page has his rules, and what the tiles do to him, in the terms of
 [how the games run](galaxy-steps.md): places are in 256ths of a tile, 16 to a
 pixel, and a speed is for one tick.
 
-It was worked out from episode 4, and addresses are its. Episode 5's program
-hasn't been read for it yet. How he swims is with
-[the water level](../games/keen4/systems/creatures.md#the-well-of-wishes).
+Addresses are episode 4's, unless a table says otherwise; episode 5's program
+has the same code elsewhere. How he swims is with [the water
+level](../games/keen4/systems/creatures.md#the-well-of-wishes).
 
 ## How it works
 
 What he does is a [state](galaxy-steps.md#states), and its think function reads
 the controls:
 
-| What he does | Address |
-|---|---|
-| Stands | `0x0bb95` |
-| Reads his book | `0x0bc5c` |
-| Looks up, looks down | `0x0bc9a`, `0x0bce2` |
-| Walks | `0x0be2c` |
-| Is in the air | `0x0c35b` |
-| Rides the pogo | `0x0c4f5` |
-| Is on a pole, climbs, slides | `0x0c6d3`, `0x0c789`, `0x0c81c` |
-| Hangs from a ledge | `0x0c8e0` |
-| Dies | `0x0cbb9` |
+| What he does | Episode 4 | Episode 5 |
+|---|---|---|
+| Stands | `0x0bb95` | `0x0af5d` |
+| Reads his book | `0x0bc5c` | `0x0b021` |
+| Looks up, looks down | `0x0bc9a`, `0x0bce2` | `0x0b05f`, `0x0b0a7` |
+| Walks | `0x0be2c` | `0x0b1f1` |
+| Is in the air | `0x0c35b` | `0x0b779` |
+| Rides the pogo | `0x0c4f5` | `0x0b913` |
+| Is on a pole, climbs, slides | `0x0c6d3`, `0x0c789`, `0x0c81c` | `0x0baf1`, `0x0bba7`, `0x0bc3a` |
+| Hangs from a ledge | `0x0c8e0` | `0x0bcfe` |
+| Dies | `0x0cbb9` | `0x0bfd7` |
 
 ### Standing and walking
 
@@ -96,12 +96,12 @@ way lets go.
 ### What tiles do
 
 The front layer's sixth list says what a tile is to him, in its lowest seven
-bits (`0x0d0e9`):
+bits (`0x0d0e9`; `0x0c3fc` in episode 5):
 
 | Number | What |
 |---|---|
 | 1 | a pole |
-| 2, 32 | a door, two tiles wide |
+| 2 | a door, two tiles wide, or in episode 5 a teleporter |
 | 3 | kills |
 | 4 | a drop of water: the hundredth gives a life |
 | 5, 6 | a switch, for a platform's block |
@@ -110,6 +110,8 @@ bits (`0x0d0e9`):
 | 15 | a switch that builds a bridge, or takes it away |
 | 16 | a moon |
 | 21 to 28 | 100, 200, 500, 1,000, 2,000 or 5,000 points, a life, ammunition |
+| 32 | in episode 5, a door that takes [the keycard](../games/keen5/systems/creatures.md#doors); in 4 as 2 |
+| 57, as ground | in episode 5, [a fuse](../games/keen5/systems/creatures.md#fuses) |
 
 - **Doors and switches** are used with up; he walks to the middle first. What
   they work on is in the [info layer](../formats/galaxy-levels.md), a byte
@@ -130,7 +132,7 @@ rows he dies too, and by its sides he leaves it as through its exit.
 
 ## In Reluva
 
-As the original. The states and their pictures are read from the player's
+As the originals. The states and their pictures are read from the player's
 program; what the functions do is written here, each found by its address in
 the state's line.
 
@@ -139,15 +141,19 @@ them has killed him, which changes it; so does Reluva (`touchTiles`).
 
 ## Sources and checks
 
-- **Where the facts come from:** `KEEN4E.EXE`, at the addresses given.
-- **Demos 0 to 3** of episode 4 were played by the original and by Reluva: the
-  same objects, tiles, progress and random numbers at each of 812, 687, 749 and
-  645 steps.
-- **Keys made up by chance** were played in both for all 17 levels, nine lists
-  each, begun wherever a program found that Keen could stand: each the same,
-  step for step.
-- **A whole game** from its start to its ending, 2,469 steps, was the same. It
-  starts each level near its end, with the harness's `place`, so it isn't
-  a playthrough.
+- **Where the facts come from:** `KEEN4E.EXE` and `KEEN5E.EXE`, at the
+  addresses given.
+- **The demos** were played by the original and by Reluva: the same objects,
+  tiles, progress and random numbers at each step. Demos 0 to 3 of episode 4
+  have 812, 687, 749 and 645; the five of episode 5 have 842, 1,024, 1,381,
+  1,267 and 703.
+- **Keys made up by chance** were played in both, begun wherever a program
+  found that Keen could stand: nine lists for each of episode 4's 17 levels,
+  and 520 for episode 5's 13. Each was the same, step for step, but for ten in
+  episode 5: in nine he went above the map's top row, where the original reads
+  other memory, and in one he began inside a wall.
+- **A whole game** of each from its start to its ending, 2,469 steps in episode
+  4 and 3,085 in 5, was the same. It starts each level near its end, with the
+  harness's `place`, so it isn't a playthrough.
 - `keen.unit.episode4` has him walk, stop at a wall, jump and die in made-up
-  levels.
+  levels, and `keen.unit.episode5` walk and be pushed.

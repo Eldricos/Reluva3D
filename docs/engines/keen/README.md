@@ -2,7 +2,7 @@
 
 id Software's platform games of 1990 and 1991, in which an eight-year-old in a
 football helmet defends the Earth: levels run and jumped through, chosen from a
-map. Reluva plays episodes 1 to 4, and is to play 5. Engine id `keen`, in
+map. Reluva plays episodes 1 to 5. Engine id `keen`, in
 `src/engines/keen/`.
 
 ## Games
@@ -13,7 +13,7 @@ map. Reluva plays episodes 1 to 4, and is to play 5. Engine id `keen`, in
 | [The Earth Explodes](games/keen2/README.md) | `keen2` | Apogee Software, 1990 | DOS | English 1.31 | Playable |
 | [Keen Must Die!](games/keen3/README.md) | `keen3` | Apogee Software, 1990 | DOS | English 1.31 | Playable |
 | [Secret of the Oracle](games/keen4/README.md) | `keen4` | Apogee Software, 1991 | DOS | English 1.4, EGA | Playable |
-| [The Armageddon Machine](games/keen5/README.md) | `keen5` | Apogee Software, 1991 | DOS | English 1.4, EGA | Recognised and imported |
+| [The Armageddon Machine](games/keen5/README.md) | `keen5` | Apogee Software, 1991 | DOS | English 1.4, EGA | Playable |
 
 Episodes 1 to 3 are *Invasion of the Vorticons*, and 4 and 5 *Goodbye,
 Galaxy!* The launcher names each by the series, its number and its own
@@ -29,9 +29,9 @@ aren't recognised.
 All five are recognised, imported and their files checked, and everything in
 the files can be looked at and listened to. Episodes
 [1](games/keen1/README.md), [2](games/keen2/README.md),
-[3](games/keen3/README.md) and [4](games/keen4/README.md) can be played from
-title to ending. Episode 5 can't yet: starting it says so. What comes next is
-in [PLAN.md](PLAN.md).
+[3](games/keen3/README.md), [4](games/keen4/README.md) and
+[5](games/keen5/README.md) can be played from title to ending. What comes next
+is in [PLAN.md](PLAN.md).
 
 ## Using it
 
@@ -57,9 +57,9 @@ Each game is an entry of its own in the library.
 |---|---|
 | This page | The engine and its games |
 | [PLAN.md](PLAN.md) | The plan, its risks and decisions |
-| [systems/](systems/) | How the games run: the clock, a step's order, objects and random numbers, for [episodes 1 to 3](systems/vorticons-steps.md) and [4 and 5](systems/galaxy-steps.md); and what else episodes 1 to 3 share: [Keen](systems/vorticons-keen.md), [tiles](systems/vorticons-tiles.md), [the map](systems/vorticons-map.md), [menus](systems/vorticons-menus.md), [the screen](systems/vorticons-screen.md); [episode 1's creatures](systems/vorticons-creatures.md). What 4 and 5 share besides, worked out from 4: [Keen](systems/galaxy-keen.md), [a game from start to end](systems/galaxy-session.md), [the title and help](systems/galaxy-title.md), [menus](systems/galaxy-control-panel.md), [windows](systems/galaxy-windows.md) |
+| [systems/](systems/) | How the games run: the clock, a step's order, objects and random numbers, for [episodes 1 to 3](systems/vorticons-steps.md) and [4 and 5](systems/galaxy-steps.md); and what else episodes 1 to 3 share: [Keen](systems/vorticons-keen.md), [tiles](systems/vorticons-tiles.md), [the map](systems/vorticons-map.md), [menus](systems/vorticons-menus.md), [the screen](systems/vorticons-screen.md); [episode 1's creatures](systems/vorticons-creatures.md). What 4 and 5 share besides: [Keen](systems/galaxy-keen.md), [a game from start to end](systems/galaxy-session.md), [the title and help](systems/galaxy-title.md), [menus](systems/galaxy-control-panel.md), [windows](systems/galaxy-windows.md) |
 | [formats/](formats/) | The files, a page to each kind; [files.md](formats/files.md) says which there are, and leads to the rest |
-| [games/](games/) | A folder per game, for what was worked out from it: [2's](games/keen2/README.md#this-folder), [3's](games/keen3/README.md#this-folder) and [4's](games/keen4/README.md#this-folder) creatures, maps and endings are there |
+| [games/](games/) | A folder per game, for what was worked out from it: [2's](games/keen2/README.md#this-folder), [3's](games/keen3/README.md#this-folder), [4's](games/keen4/README.md#this-folder) and [5's](games/keen5/README.md#this-folder) creatures, maps and endings are there |
 
 A page goes in a game's folder when it was worked out from that game, and
 moves up to this folder once another game is found to share it.
@@ -73,7 +73,7 @@ moves up to this folder once another game is found to share it.
 | `detection.cpp` | Recognising the games, importing them, and checking their files |
 | `picture.cpp`, `rlew.cpp`, `dos_screen.cpp`, `files.cpp` | What all five share: pictures, runs of words, text screens, finding a game's files |
 | `vorticons/` | Reading episodes 1 to 3's files (`data.h` has all of a game's), and playing them: `console` is the computer, `scene` and `windows` draw, `world` is a level, `overworld` the map, `title` and `cutscene` the rest. `episode1/` to `episode3/` have what each has of its own |
-| `galaxy/` | The same for episodes 4 and 5 (`data.h`, `console`, `scene`, `world`), where `keen` is what he does, `objects` and `movement` run and move everything, `canvas` has windows and words, `control_panel` the menus, `session` a game and `title` what's before it. `episode4/` has what's 4's own |
+| `galaxy/` | The same for episodes 4 and 5 (`data.h`, `console`, `scene`, `world`), where `keen` is what he does, `objects` and `movement` run and move everything, `canvas` has windows and words, `control_panel` the menus, `session` a game and `title` what's before it. `episode4/` and `episode5/` have what each has of its own |
 | `pages/` | The data viewer, and the list of everything in a game that it and `export` go through |
 | `metadata/` | What the launcher says of each game |
 | `tools/` | `reluva-tool keen` commands (`reluva-tool help keen` lists them) |
@@ -92,7 +92,7 @@ were worked out with, one of which plays an original step by step.
   (`tests/engines/keen/`), on made-up files.
 - A test on your own copy of each game: `RELUVA_KEEN1=<folder>` to
   `RELUVA_KEEN5=<folder>`, then `ctest --test-dir build -L gamedata`.
-- What they cover, and what to check by hand, is in each game's
-  `TESTING.md` (episodes [1](games/keen1/TESTING.md),
-  [2](games/keen2/TESTING.md), [3](games/keen3/TESTING.md) and
-  [4](games/keen4/TESTING.md)'s for those that play).
+- What they cover, and what to check by hand, is in each game's `TESTING.md`
+  (episodes [1](games/keen1/TESTING.md), [2](games/keen2/TESTING.md),
+  [3](games/keen3/TESTING.md), [4](games/keen4/TESTING.md) and
+  [5](games/keen5/TESTING.md)).

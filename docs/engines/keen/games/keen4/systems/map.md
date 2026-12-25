@@ -65,7 +65,9 @@ As the original.
 
 - **Where the facts come from:** `KEEN4E.EXE`, at the addresses in the code's
   list, and the map's own numbers.
-- **Checked:** keys made up by chance, 16 lists of them, played in both, gave
-  the same steps: four of those swim with the wetsuit. So did [a whole
+- **Checked:** keys made up by chance, 16 lists of them, were played in both:
+  four of those swim with the wetsuit. 15 gave the same steps. In the other he
+  began inside a wall, which pushed him above the map, where the original reads
+  other memory. So did [a whole
   game](../../../systems/galaxy-keen.md#sources-and-checks), whose flags and
   gates come as in the original.

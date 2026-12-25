@@ -1,13 +1,13 @@
 # Commander Keen: windows and typing, episodes 4 and 5
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/canvas.cpp`, `status.cpp`, `level_keys.cpp`, `src/engines/keen/galaxy/episode4/messages.cpp` · **Checked against:** episode 4 running, by its screens · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/canvas.cpp`, `status.cpp`, `level_keys.cpp`, `src/engines/keen/galaxy/episode4/messages.cpp`, `src/engines/keen/galaxy/episode5/messages.cpp` · **Checked against:** both episodes running, by their screens · **Confidence:** confirmed unless marked
 
 ## Overview
 
 What's put over a level: small windows with words, the status, messages with a
-face beside them, and a line being typed. The menus have
-[their own page](galaxy-control-panel.md). Worked out from episode 4, whose
-addresses these are.
+face beside them, and a line being typed. The menus have [their own
+page](galaxy-control-panel.md). Addresses are episode 4's; episode 5's program
+has the same code elsewhere.
 
 ## How it works
 
@@ -39,9 +39,10 @@ A board 192 by 152 pixels comes down on ropes, 8 pixels a tick, with a sound,
 and goes up again at a key (`0x07bf1`, `0x080f3`). It has:
 
 - the level's name, the score and the score for the next life;
-- who has been rescued, and how hard the game is;
+- in episode 4, who has been rescued;
+- how hard the game is;
 - the gems, the shots, the lives and the drops of water;
-- whether he has the wetsuit.
+- whether he has the wetsuit, or in episode 5 the keycard.
 
 ### Messages
 
@@ -80,8 +81,10 @@ As the original, but not all its cheats:
 
 ## Sources and checks
 
-- **Where the facts come from:** `KEEN4E.EXE`, at the addresses given.
-- **Checked** against episode 4 in DOSBox: the windows of a rescue, the
-  council's words and a name typed among the high scores match pixel for
-  pixel.
-- `keen.engine` plays a made-up episode 4 whose windows are held to a record.
+- **Where the facts come from:** `KEEN4E.EXE` and `KEEN5E.EXE`, at the
+  addresses given.
+- **Checked** in DOSBox: the windows of a rescue, the council's words, and of
+  episode 5 those of a level's start, a life lost and a fuse; the status, and a
+  name typed among the high scores, all match pixel for pixel.
+- `keen.engine` plays a made-up game of each, whose windows are held to a
+  record.

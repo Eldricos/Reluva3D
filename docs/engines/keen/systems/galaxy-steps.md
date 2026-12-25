@@ -1,6 +1,6 @@
 # Commander Keen: how episodes 4 and 5 run
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/world.cpp`, `level.cpp`, `movement.cpp`, `objects.cpp`, `scene.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** confirmed for episode 4, from the code for 5, unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/world.cpp`, `level.cpp`, `movement.cpp`, `objects.cpp`, `scene.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -11,8 +11,9 @@ lasts, how it moves and what comes next.
 
 This page has the clock, the order of a step, objects and their states, how the
 map stops them, the picture, random numbers, and how the demos are kept in
-time. [Keen](galaxy-keen.md) has a page, and so have
-[episode 4's creatures](../games/keen4/systems/creatures.md).
+time. [Keen](galaxy-keen.md) has a page, and so have the creatures of [episode
+4](../games/keen4/systems/creatures.md) and
+[5](../games/keen5/systems/creatures.md).
 
 ## How it works
 
@@ -28,6 +29,8 @@ says otherwise; those called data are places in its data segment.
 | Reading the controls | `0x08b17` | `0x08a93` |
 | Running an object | `0x0ae57` | `0x0a17f` |
 | Spending ticks on a state | `0x0acae` | `0x09fd6` |
+| The view follows Keen | `0x0869d` | `0x08619` |
+| The same on the map | `0x08553` | `0x084cf` |
 | A random number | `0x1d04a` | `0x1dfe6` |
 | Reading a demo | `0x14fbe` | `0x15f5b` |
 | The title's screens | `0x03b9b` | `0x03b95` |
@@ -61,8 +64,7 @@ In a level (`0x08d96`), and on the world map, which is level 0:
 6. An object that reached the map's last row is removed, or loses Keen a
    life if it's them. Each one that moved or changed its picture is given
    to the screen by its state's drawing function.
-7. The view follows Keen (`0x0869d`; on the map, and in episode 4's level
-   17, `0x08553`).
+7. The view follows Keen, as on the map in episode 4's level 17 too.
 8. The score box is redrawn (`0x0da3f`).
 9. The screen is refreshed, and the step function waits.
 10. The keys are seen to: status, menus and cheats (`0x078a5`). A demo is
@@ -100,9 +102,9 @@ A list, each object 76 bytes. Places are in 256ths of a tile.
 
 - **Waking:** an object asleep wakes when its box is within a tile of the
   view, 21 tiles by 14.
-- **Sleeping:** one awake (1) and more than 4 tiles outside the view sleeps
-  only when a random number is under twice the step's ticks, so most stay
-  awake for a while. One of 3 is removed at once.
+- **Sleeping:** one awake (1) and more than 4 tiles outside the view, or 6 in
+  episode 5, sleeps only when a random number is under twice the step's ticks,
+  so most stay awake for a while. One of 3 is removed at once.
 
 ### States
 
@@ -159,6 +161,8 @@ below the tile's top it is at each side, in 256ths of a tile.
 
 - **On a slope** the object's middle is what counts. Keen alone is kept on one,
   or under one, where it ends.
+- **Without a state** an object is pressed to the ground: the program takes the
+  first bytes of its data for one.
 - **Pressed to the ground** and gone over an edge, an object stays at its
   height, so that its function can turn it back.
 - **By a box of its kind** an object is tried across first, then down, and is
@@ -170,8 +174,10 @@ below the tile's top it is at each side, in 256ths of a tile.
 ### The picture
 
 - **The view** is 20 tiles by 12.5, and scrolls by 2 pixels across and 1 down.
-  It keeps Keen between 9 and 12 tiles from the left, and on the ground 140
-  pixels from the top. It never shows the map's outer two tiles.
+  How far it has to go is counted in signed words, so from 128 tiles or more
+  away it sets off the wrong way. It keeps Keen between 9 and 12 tiles from the
+  left, and on the ground 140 pixels from the top. It never shows the map's
+  outer two tiles.
 - **Tiles that move** are changed all over the view when their time is up, each
   by what the two tables have. Out of view they stand still.
 - **Sprites** are in four layers, drawn one after another. Before the last, the
@@ -215,7 +221,7 @@ with it isn't taken for a bounce.
 
 ## In Reluva
 
-Episode 4 plays by it; [phase 7](../PLAN.md#phases) brings 5.
+Both episodes play by it.
 
 - **States** are read from the player's program. Their functions are written
   here, and found by the addresses in a state's line; one that isn't known
@@ -243,7 +249,7 @@ Episode 4 plays by it; [phase 7](../PLAN.md#phases) brings 5.
   the rule gave the state and the ticks spent in it for 50,828 of 51,048
   steps of an object. In 202 of the others a function had set another state,
   and in 18, two creatures' in episode 4, the ticks alone.
-- **Reluva's steps against the original's,** in episode 4: the same in all that
+- **Reluva's steps against the originals':** the same in all that
   [Keen's page](galaxy-keen.md#sources-and-checks) lists.
 - **The same demo twice** gave the same record, for the title's four in
   each episode.

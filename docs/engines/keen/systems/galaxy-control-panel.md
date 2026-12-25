@@ -1,12 +1,13 @@
 # Commander Keen: the menus, episodes 4 and 5
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/control_panel.cpp` · **Checked against:** episode 4 running, by its screens · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/control_panel.cpp` · **Checked against:** both episodes running, by their screens · **Confidence:** confirmed unless marked
 
 ## Overview
 
-Keen's wrist computer: a new game, saving and loading, the settings, and a
-game of its own, Paddle War. Any key at the title opens it, as do Escape and F2
-to F7 in a level. Worked out from episode 4, whose addresses these are.
+Keen's wrist computer: a new game, saving and loading, the settings, and a game
+of its own, Paddle War. Any key at the title opens it, as do Escape and F2 to
+F7 in a level. Addresses are episode 4's; episode 5's program has the same code
+elsewhere.
 
 ## How it works
 
@@ -57,7 +58,8 @@ Keen's paddle is below, the computer's above, and the first to 21 wins
 
 ## Sources and checks
 
-- **Where the facts come from:** `KEEN4E.EXE`, at the addresses given.
-- **Checked** against episode 4 in DOSBox: the first menu, the options, the
+- **Where the facts come from:** `KEEN4E.EXE` and `KEEN5E.EXE`, at the
+  addresses given.
+- **Checked** against both in DOSBox: the first menu, the options, the
   settings and a loaded game's message match pixel for pixel.
 - `keen.engine` goes through it in a made-up game.

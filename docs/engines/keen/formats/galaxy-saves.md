@@ -1,12 +1,12 @@
-# Commander Keen: what episodes 4 and 5 write (`SAVEGAM?.CK4`, `CONFIG.CK4`)
+# Commander Keen: what episodes 4 and 5 write (`SAVEGAM?.CK4` and `.CK5`, `CONFIG.CK4` and `.CK5`)
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/saves.cpp`, `scores.cpp` · **Checked on:** files written by episode 4 and by Reluva, each read by the other · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/keen/galaxy/saves.cpp`, `scores.cpp` · **Checked on:** files written by both episodes and by Reluva, each read by the other · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Saved games, and a file with the high scores and the settings. Numbers are
-words, low byte first, unless said otherwise. Worked out from episode 4;
-episode 5's haven't been looked at.
+words, low byte first, unless said otherwise. Episode 5's are the same but
+where it's said.
 
 ## Layout
 
@@ -19,12 +19,12 @@ The start, 42 bytes:
 
 | Bytes | What |
 |---|---|
-| 0–3 | "CK4" and a 0 |
-| 4–5 | 0xA537 |
+| 0–3 | "CK4" or "CK5", and a 0 |
+| 4–5 | 0xA537, or 0x9B9F in episode 5 |
 | 6–7 | 1, the place is used |
 | 8–41 | the name, ended by a 0 |
 
-The progress, 86 bytes:
+The progress, 86 bytes, or 88 in episode 5:
 
 | Bytes | What |
 |---|---|
@@ -34,8 +34,9 @@ The progress, 86 bytes:
 | 58–61 | the score that gives the next life, the same |
 | 62–63 | shots |
 | 64–65 | drops of water |
-| 66–67 | 1 with the wetsuit |
+| 66–67 | 1 with the wetsuit, or the keycard |
 | 68–69 | council members rescued |
+| | in episode 5, two bytes more here: the fuses left in the level |
 | 70–77 | gems, by colour |
 | 78–79 | the level he's in; 0 is the map |
 | 80–81 | lives |
@@ -57,7 +58,7 @@ as long as the next one's isn't 0.
 
 | Bytes | What |
 |---|---|
-| 0–3 | "CK4" and a 0 |
+| 0–3 | "CK4" or "CK5", and a 0 |
 | 4–5 | 4, its version |
 | 6–517 | eight high scores of 64 bytes: the name, at 58 the score (a double word), at 62 how many were rescued |
 | 518–519 | sounds: 0 none, 1 the speaker, 2 AdLib |
@@ -91,9 +92,11 @@ as long as the next one's isn't 0.
 
 ## Sources and checks
 
-- **Where the facts come from:** `KEEN4E.EXE`, and files it wrote.
-- **Checked** in DOSBox: a game saved by Reluva was loaded by the original and
-  played on, and one saved by the original by Reluva. The settings that the
-  original wrote, read by Reluva and written again, are the same to the byte.
+- **Where the facts come from:** `KEEN4E.EXE` and `KEEN5E.EXE`, and files they
+  wrote.
+- **Checked** in DOSBox, for each episode: a game saved by Reluva was loaded by
+  the original and played on, and one saved by the original by Reluva. The
+  settings that episode 4 wrote, read by Reluva and written again, are the same
+  to the byte.
 - `keen.unit.episode4` saves a made-up game, reads it back, and cuts and
-  changes it.
+  changes it; `keen.unit.episode5` has what's its own.

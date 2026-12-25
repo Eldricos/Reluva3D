@@ -38,11 +38,12 @@ Unpacked, a layer has a word for each tile, rows from the top:
 | 2 | the front's tiles, 0 for none, drawn over the back's |
 | 3 | what's there: creatures, things to take, where doors lead |
 
-The third's numbers are [what starts
-where](../games/keen4/systems/creatures.md#numbers-in-a-level) in episode 4,
-and where a door or a switch leads; [the
-map's](../games/keen4/systems/map.md#numbers) are its own. Episode 5's come
-with its playing.
+The third's numbers are what starts where, in [episode
+4](../games/keen4/systems/creatures.md#numbers-in-a-level) and in
+[5](../games/keen5/systems/creatures.md#numbers-in-a-level), and where a door
+or a switch leads. The maps have numbers of their own:
+[4's](../games/keen4/systems/map.md#numbers),
+[5's](../games/keen5/systems/map.md#numbers).
 
 ## In Reluva
 

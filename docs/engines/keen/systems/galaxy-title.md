@@ -1,19 +1,20 @@
 # Commander Keen: the title, the help and the ending, episodes 4 and 5
 
-> **Status:** partial · **Code:** `src/engines/keen/galaxy/title.cpp`, `help.cpp`, `texts.cpp` · **Checked against:** episode 4 running, by its screens · **Confidence:** confirmed unless marked
+> **Status:** done · **Code:** `src/engines/keen/galaxy/title.cpp`, `help.cpp`, `texts.cpp` · **Checked against:** both episodes running, by their screens · **Confidence:** confirmed unless marked
 
 ## Overview
 
 What's shown when nobody plays, and the pages of text: help and the ending.
-Worked out from episode 4, whose addresses these are.
+Addresses are episode 4's; episode 5's program has the same code elsewhere.
 
 ## How it works
 
 ### The round
 
-It goes round until a game starts (`0x03b9b`): the opening, demo 0, the story,
-demo 1, the high scores, demo 2, demo 3. A key opens
-[the menus](galaxy-control-panel.md), and F1 the help. After a game come the
+It goes round until a game starts (`0x03b9b`; `0x03b95` in episode 5): the
+opening, demo 0, the story, demo 1, the high scores, demo 2, demo 3. A key
+opens [the menus](galaxy-control-panel.md), and F1 the help; but after an
+opening cut short, F1 at the title opens the menus too. After a game come the
 high scores, then the title for 420 ticks.
 
 ### The opening
@@ -30,27 +31,31 @@ A key skips to the title.
 
 ### The story
 
-The text goes up over a picture and leans away: each row of the screen
-shows a wider row of the text, drawn narrower (`0x052b4`). It moves a row every
-4 ticks, to song 12, in letters of its own font.
+The text goes up over a picture and leans away: each row of the screen shows a
+wider row of the text, drawn narrower (`0x052b4`). It moves a row every 4
+ticks, to level 12's song, or in episode 5 level 17's, in letters of its own
+font.
 
 ### High scores
 
-Level 19 with the names written on its tiles, in which demo 4 waits. An entry
-has a name, a face for each council member rescued, and the score. It goes by
-the score, then by who was rescued.
+A level of its own, 19 or in episode 5 15, with the names written on its tiles,
+in which demo 4 plays. An entry has a name, in episode 4 a face for each
+council member rescued, and the score. It goes by the score, then by how many
+were rescued.
 
 ### Help
 
-Four texts to choose from with a hand, then their
+Four texts, or episode 5's five, to choose from with a hand, then their
 [pages](../formats/galaxy-texts.md). Up, left and Page Up go back, down, right
 and Page Down on; Escape leaves. The page's number stands below.
 
 ### The ending
 
-The last text, page by page, to level 7's song (`0x09c7d`). Two pictures of a
-key take turns every 70 of the monitor's pictures. Some pictures come after
-a time, and the page is drawn bit by bit for them. The high scores follow.
+The last text, page by page, to level 7's song (`0x09c7d`), or in episode 5
+level 14's (`0x0ebf7`). Episode 5 has two, one for when the fuse on the moon
+was broken as well. Two pictures of a key take turns every 70 of the monitor's
+pictures. Some pictures come after a time, and the page is drawn bit by bit for
+them. The high scores follow.
 
 ## In Reluva
 
@@ -61,8 +66,10 @@ a time, and the page is drawn bit by bit for them. The high scores follow.
 
 ## Sources and checks
 
-- **Where the facts come from:** `KEEN4E.EXE`, at the addresses given.
-- **Checked** against episode 4 in DOSBox: the title, a name entered and the
-  nine pages of the ending match pixel for pixel.
+- **Where the facts come from:** `KEEN4E.EXE` and `KEEN5E.EXE`, at the
+  addresses given.
+- **Checked** in DOSBox: the title, a name entered and the ending of each
+  episode, nine pages in 4 and in both of 5's, match pixel for pixel; and of
+  episode 5 the menu of its help and the first page of each text.
 - `keen.engine` shows a made-up game's title and scores; `keen.unit.galaxy`
   covers pages drawn bit by bit, and `keen.unit.episode4` the scores' order.

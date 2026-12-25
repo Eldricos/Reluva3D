@@ -73,7 +73,7 @@ in 4 and 5.
 ### The same keys in Reluva
 
 `reluva-tool keen record <game's folder> <game id> <keys> <record> <seed>` plays
-the list in Reluva, for `keen1` to `keen4`, and writes the record that
+the list in Reluva, for `keen1` to `keen5`, and writes the record that
 `record.py` does. Give both the same `--seed`, then see where they part:
 
     python3 -I harness/compare.py /tmp/original /tmp/reluva

@@ -1346,13 +1346,11 @@ The titles, and why each is where it is:
 | LEGO Island (hosted) | Launcher only | it reads the arrows and the mouse as they are; its setup (CONFIG.EXE) only turns the joystick on or off, an engine option here. No Game Controls, so its controls are fixed |
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | Commander Keen 1 to 3 | Limited | its keyboard window (F3) has one key for each way and button, kept in `CTLPANEL.CK1` to `.CK3` (its formats/vorticons-saves.md); they work beside the launcher's, and neither changes the other |
-| Commander Keen 4 | Limited | its control panel has one key for each way and button, kept in `CONFIG.CK4` (its formats/galaxy-saves.md); they work beside the launcher's, and neither changes the other |
+| Commander Keen 4 and 5 | Limited | the control panel has one key for each way and button, kept in `CONFIG.CK4` and `.CK5` (its formats/galaxy-saves.md); they work beside the launcher's, and neither changes the other |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
 
-The testbed diagnostic has no group. Nor has Commander Keen episode 5
-yet: it can change its own keys, which will be reviewed once it can be
-played.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1782,7 +1780,7 @@ remains open.
 | id Tech 3 (Elite Force) | Yes | Start and single-player pages | 60–120 |
 | NetImmerse (Alpha Team) | No | Cooperative guest pause | Native 60 Hz |
 | Commander Keen 1 to 3 | Yes | Everywhere | Its own steps, about 24 a second |
-| Commander Keen 4 | Yes | Everywhere | Its own steps, at most 35 a second |
+| Commander Keen 4 and 5 | Yes | Everywhere | Its own steps, at most 35 a second |
 | New Worlds | No (the game has no saves) | Local gameplay | 30–60 |
 | NFS II SE / III | No | Explicit offline mode | Native timing |
 | Sith (JK / MotS) | No | Explicit offline mode | Native frame-rate setting |

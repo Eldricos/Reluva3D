@@ -15,6 +15,7 @@ They cover all five games:
 | `keen.unit.vorticons` | Episodes 1 to 3's formats, each on small data of its own, then a whole made-up game; every file cut short and changed |
 | `keen.unit.galaxy` | The same for episodes 4 and 5 |
 | `keen.unit.episode4` | How episodes 4 and 5 run, and Keen in episode 4, on a small made-up game: the list of objects, a button, demos, the high scores; walking, walls, jumping, dying; saves cut short and changed, the settings |
+| `keen.unit.episode5` | What episode 5 has of its own, on another: Keen walking and pushed, fuses, its saves |
 
 The shared code has its own: unpacking the program in `common.unit.lzexe`,
 pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
@@ -26,9 +27,9 @@ pictures in `common.unit.ega`, sound in `common.unit.pc_speaker` and
 `keen.engine` (`tests/engines/keen/engine.cpp`), without the games' files: a
 made-up CD of the five, each imported, recognised, verified and started, and
 the data viewer taken through every page of a made-up game of each, against its
-record (`data/engine-record.txt`). A made-up episode 4 is played: from the
-opening through the menus to the map, a saved game, the help and a level; then
-on from the saved game to a level that kills; then left alone, through its
+record (`data/engine-record.txt`). Made-up episodes 4 and 5 are played: from
+the opening through the menus to the map, a saved game, the help and a level;
+then on from the saved game to a level that kills; then left alone, through its
 demos and high scores.
 
 ### The game-files test, with your own copy of the game
