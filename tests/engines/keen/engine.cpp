@@ -9,9 +9,10 @@
 //
 //   reluva-tests keen.engine [--update]
 //
-// So far a game is found, imported and its files checked, running one says
-// that it can't be played, and the data viewer goes through made-up games'
-// data. Add steps as the engine learns to run its games (see
+// Each game is found, imported and its files checked; the data viewer goes
+// through made-up games' data; and a made-up episode 1 is played: the title,
+// the map, a level, a saved game gone back to, the high scores. The others
+// say that they can't be played. Add steps as the engine learns to run its games (see
 // tests/engines/idtech3/engine.cpp), then --update and review the record.
 
 #include "common/headless_system.h"
@@ -25,6 +26,7 @@
 
 #include <algorithm>
 #include <cstdlib>
+#include <map>
 #include <string>
 #include <utility>
 #include <vector>
@@ -116,6 +118,100 @@ void viewerTest(const std::filesystem::path &tmp, test::Record &rec) {
     rec.add("viewer.missing", viewer->create(system, target)->run().message);
 }
 
+// Presses keys at their times, and sums up what's shown at others.
+class PlayingSystem : public HeadlessSystem {
+public:
+    struct Press {
+        uint64_t from;
+        uint64_t to;
+        uint32_t key;
+    };
+    explicit PlayingSystem(const std::vector<Press> &presses, uint64_t end) : _end(end) {
+        for (const Press &press : presses) {
+            _events.emplace(press.from, key(press.key));
+            Event up = key(press.key);
+            up.type = EventType::kKeyUp;
+            _events.emplace(press.to, up);
+        }
+    }
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        _screen = screen;
+    }
+    bool pollEvent(Event &event) override {
+        const uint64_t now = getMillis();
+        if (!_events.empty() && _events.begin()->first <= now) {
+            event = _events.begin()->second;
+            _events.erase(_events.begin());
+            return true;
+        }
+        event = {};
+        event.type = EventType::kQuit;
+        return now >= _end && !std::exchange(_left, true);
+    }
+    void delayMillis(uint32_t ms) override {
+        HeadlessSystem::delayMillis(ms);
+        while (!looks.empty() && getMillis() >= looks.begin()->first) {
+            test::Hash hash;
+            hash.bytes(_screen.pixels.data(), _screen.pixels.size());
+            seen.emplace_back(looks.begin()->second, hash.hex());
+            looks.erase(looks.begin());
+        }
+    }
+
+    std::map<uint64_t, std::string> looks; // names for what's shown at a time
+    std::vector<std::pair<std::string, std::string>> seen;
+
+private:
+    std::multimap<uint64_t, Event> _events;
+    Surface _screen;
+    uint64_t _end;
+    bool _left = false;
+};
+
+void playTest(const std::filesystem::path &tmp, const MetaEngine &engine, test::Record &rec) {
+    keen::test::makeEpisode1(tmp / "played");
+    std::filesystem::create_directories(tmp / "saves");
+    GameTarget target;
+    target.gameId = "keen1";
+    target.description = "Keen";
+    target.path = tmp / "played";
+    target.savePath = tmp / "saves";
+    const auto play = [&](const std::string &name, PlayingSystem &system) {
+        const Error err = engine.create(system, target)->run();
+        rec.add(name + ".ended", err ? "error: " + err.message : std::string("ok"));
+        for (const auto &[what, hash] : system.seen)
+            rec.add(name + "." + what, hash);
+        for (const SavedGameInfo &save : engine.savedGames(target))
+            rec.add(name + ".save." + save.id, save.label);
+    };
+
+    // Past the credits, a new game, a save, then through the first level.
+    PlayingSystem first({{2500, 2600, key::kSpace},
+                         {5000, 5100, key::kReturn},
+                         {11000, 11100, key::kF1 + 4},
+                         {12000, 12100, uint32_t('3')},
+                         {13000, 13100, key::kReturn},
+                         {14000, 24000, key::kRight},
+                         {14450, 14550, key::kLCtrl}},
+                        32000);
+    first.looks = {{4900, "title"},  {4950, "menu"},   {10900, "map"}, {11900, "asked"},
+                   {12900, "saved"}, {18000, "level"}, {31000, "done"}};
+    play("play", first);
+
+    // From the save: the status, then out to the title, by way of the high scores.
+    target.resumeSave = "3";
+    PlayingSystem again(
+        {{6000, 6100, key::kSpace}, {7000, 7100, key::kSpace}, {8000, 8100, key::kEscape}, {9000, 9100, uint32_t('t')}},
+        20000);
+    again.looks = {{5900, "map"}, {6900, "status"}, {8900, "asked"}, {13000, "over"}, {19000, "scores"}};
+    play("resume", again);
+
+    target.resumeSave = "4";
+    PlayingSystem missing({}, 1000);
+    play("missing", missing);
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("keen");
@@ -136,6 +232,7 @@ void engineTest(const std::filesystem::path &tmp) {
         rec.add(id + ".run", engine->create(system, target)->run().message);
     }
     viewerTest(tmp, rec);
+    playTest(tmp, *engine, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/keen/data/engine-record.txt", "keen.engine",
               "tests/engines/keen/engine.cpp");
 }

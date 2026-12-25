@@ -23,13 +23,17 @@ reluva_add_engine(keen
         vorticons/common_keys.cpp
         vorticons/console.cpp
         vorticons/data.cpp
+        vorticons/ending.cpp
         vorticons/episode1_creatures.cpp
+        vorticons/episode1_game.cpp
         vorticons/game.cpp
+        vorticons/game_over.cpp
         vorticons/graphics.cpp
         vorticons/keys.cpp
         vorticons/level.cpp
         vorticons/lzw.cpp
         vorticons/movement.cpp
+        vorticons/overworld.cpp
         vorticons/page.cpp
         vorticons/program.cpp
         vorticons/progress.cpp
@@ -40,6 +44,7 @@ reluva_add_engine(keen
         vorticons/screen.cpp
         vorticons/sounds.cpp
         vorticons/text.cpp
+        vorticons/title.cpp
         vorticons/windows.cpp
         vorticons/world.cpp
         vorticons/world_keen.cpp
@@ -69,12 +74,13 @@ reluva_add_engine_tests(keen
     SOURCES
         ${tests}/fake_data.cpp
         ${tests}/unit/detection.cpp
+        ${tests}/unit/episode1.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
         ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.vorticons unit.galaxy engine)
+        unit.detection unit.import unit.vorticons unit.episode1 unit.galaxy engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>

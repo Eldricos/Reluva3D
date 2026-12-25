@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
+#include <map>
 #include <initializer_list>
 #include <string>
 #include <vector>
@@ -55,6 +56,12 @@ Bytes packWithDictionary(const Bytes &bytes);
 
 /** A level file of episodes 1 to 3: `tiles` and `objects` row by row. */
 Bytes makeLevel(int width, const std::vector<uint16_t> &tiles, const std::vector<uint16_t> &objects);
+
+/** The same from drawings: each character's code is its tile, but those in `objects` start something in the air. */
+Bytes makeLevel(const std::vector<std::string> &rows, const std::map<char, uint16_t> &objects);
+
+/** Episode 1's whole game as makeVorticons() has it, but with levels, tiles and pictures enough to be played. */
+void makeEpisode1(const std::filesystem::path &dir);
 
 /** One of episodes 1 to 3's whole games, or 4 or 5's, in `dir`. */
 ///@{

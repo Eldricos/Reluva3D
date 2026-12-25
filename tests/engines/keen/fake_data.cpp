@@ -5,13 +5,17 @@
 
 #include "common/bytes.h"
 #include "engines/keen/galaxy/program.h"
+#include "engines/keen/vorticons/episode1_words.h"
 #include "tests/support/lzexe_writer.h"
 #include "tests/support/zip_writer.h"
 
 #include <algorithm>
 #include <array>
+#include <functional>
 
 namespace reluva::keen::test {
+
+namespace words = vorticons::words;
 
 namespace {
 
@@ -88,11 +92,17 @@ Bytes makeSounds() {
     return table;
 }
 
-// EGAHEAD, EGALATCH and EGASPRIT of a few of each thing.
-void makeVorticonsGraphics(const std::filesystem::path &dir, int episode) {
+/** How many of each thing there are to draw. */
+struct Pictures {
+    size_t tiles = 8;
+    std::vector<int> widths = {24, 40}; // the pictures'
+    std::vector<int> spriteHeights = {8, 24};
+};
+
+// EGAHEAD, EGALATCH and EGASPRIT.
+void makeVorticonsGraphics(const std::filesystem::path &dir, int episode, const Pictures &counts = {}) {
     const std::string ending = ".CK" + std::to_string(episode);
     constexpr size_t kGlyphs = 256;
-    constexpr size_t kTiles = 8;
     std::array<Bytes, ega::kPlanes> latch;
     const auto addLatch = [&](const Picture &picture) {
         const Bytes planes = toPlanes(picture, Mask::kNone);
@@ -104,11 +114,11 @@ void makeVorticonsGraphics(const std::filesystem::path &dir, int episode) {
     for (size_t i = 0; i < kGlyphs; ++i)
         addLatch(makePicture(8, 8, int(i)));
     const size_t tilesAt = latch[0].size();
-    for (size_t i = 0; i < kTiles; ++i)
+    for (size_t i = 0; i < counts.tiles; ++i)
         addLatch(makePicture(16, 16, int(i)));
     const size_t picturesAt = latch[0].size();
     Bytes pictures;
-    for (const int width : {24, 40}) {
+    for (const int width : counts.widths) {
         add16(pictures, width / 8);
         add16(pictures, 10);
         add32(pictures, latch[0].size() - picturesAt);
@@ -117,7 +127,7 @@ void makeVorticonsGraphics(const std::filesystem::path &dir, int episode) {
     }
     std::array<Bytes, ega::kPlanes + 1> sprit;
     Bytes sprites;
-    for (const int height : {8, 24}) {
+    for (const int height : counts.spriteHeights) {
         for (auto &plane : sprit)
             plane.resize((plane.size() + 15) / 16 * 16);
         add16(sprites, 2);
@@ -143,7 +153,7 @@ void makeVorticonsGraphics(const std::filesystem::path &dir, int episode) {
     add32(head, 0);
     add16(head, 0);
     add32(head, 0);
-    add16(head, int(kTiles));
+    add16(head, int(counts.tiles));
     add32(head, tilesAt);
     add16(head, int(pictures.size() / 16));
     add32(head, picturesAt);
@@ -386,6 +396,45 @@ Bytes makeGameMaps(std::vector<size_t> &headers) {
     return file;
 }
 
+// What a tile does, as the program has it: its frames, behaviour, and top, right, bottom and left.
+using TileWords = std::array<int, 6>;
+
+// A whole game but for its pictures and levels.
+void makeVorticonsProgram(const std::filesystem::path &dir, int episode,
+                          const std::function<TileWords(size_t tile)> &info,
+                          const std::vector<std::pair<uint16_t, std::string>> &words = {}) {
+    const std::string ending = ".CK" + std::to_string(episode);
+    const VorticonsPlaces &at = kVorticons[size_t(episode - 1)];
+    Bytes image(at.size);
+    for (size_t tile = 0; tile < at.tileCount; ++tile) {
+        const TileWords words = info(tile);
+        for (size_t list = 0; list < words.size(); ++list)
+            writeLE16(&image[at.tiles + (list * at.tileCount + tile) * 2], uint16_t(words[list]));
+    }
+    put(image, at.exitScreen, makeDosScreen('V'));
+    constexpr size_t kData = 0x13050;
+    for (const auto &[place, text] : words)
+        put(image, kData + place, fromText(text));
+    const Bytes sounds = makeSounds();
+    const std::array<std::pair<const char *, size_t>, 4> texts = {
+        {{"HELPTEXT", at.help}, {"STORYTXT", at.story}, {"ENDTEXT", at.ending}, {"PREVIEWS", at.previews}}};
+    if (at.sounds)
+        put(image, at.sounds, sounds);
+    else
+        writeFile(dir / ("SOUNDS" + ending), sounds);
+    for (const auto &[name, place] : texts)
+        if (place)
+            put(image, place, fromText(kHelp));
+        else
+            writeFile(dir / (name + ending), fromText(kHelp));
+    writeFile(dir / ("KEEN" + std::to_string(episode) + ".EXE"), makePlainLzexe(image));
+    for (const char *screen : {"FINALE", "PREVIEW2", "PREVIEW3"})
+        writeFile(dir / (screen + ending), makeScreen());
+}
+
+constexpr std::array<const char *, 19> kLevels = {"01", "02", "03", "04", "05", "06", "07", "08", "09", "10",
+                                                  "11", "12", "13", "14", "15", "16", "80", "81", "90"};
+
 } // namespace
 
 void add16(Bytes &bytes, int value) {
@@ -544,34 +593,97 @@ Bytes makeLevel(int width, const std::vector<uint16_t> &tiles, const std::vector
 }
 
 void makeVorticons(const std::filesystem::path &dir, int episode) {
-    const std::string ending = ".CK" + std::to_string(episode);
-    const VorticonsPlaces &at = kVorticons[size_t(episode - 1)];
-    Bytes image(at.size);
-    for (size_t list = 0; list < 6; ++list)
-        for (size_t tile = 0; tile < at.tileCount; ++tile)
-            writeLE16(&image[at.tiles + (list * at.tileCount + tile) * 2],
-                      uint16_t(list == 0 ? (tile == 5 ? 2 : 1) : tile * list % 5));
-    put(image, at.exitScreen, makeDosScreen('V'));
-    const Bytes sounds = makeSounds();
-    const std::array<std::pair<const char *, size_t>, 4> texts = {
-        {{"HELPTEXT", at.help}, {"STORYTXT", at.story}, {"ENDTEXT", at.ending}, {"PREVIEWS", at.previews}}};
-    if (at.sounds)
-        put(image, at.sounds, sounds);
-    else
-        writeFile(dir / ("SOUNDS" + ending), sounds);
-    for (const auto &[name, place] : texts)
-        if (place)
-            put(image, place, fromText(kHelp));
-        else
-            writeFile(dir / (name + ending), fromText(kHelp));
-    writeFile(dir / ("KEEN" + std::to_string(episode) + ".EXE"), makePlainLzexe(image));
+    makeVorticonsProgram(dir, episode, [](size_t tile) {
+        const int t = int(tile);
+        return TileWords{tile == 5 ? 2 : 1, t % 5, t * 2 % 5, t * 3 % 5, t * 4 % 5, 0};
+    });
     makeVorticonsGraphics(dir, episode);
-    for (const char *level : {"01", "02", "03", "04", "05", "06", "07", "08", "09", "10", "11", "12", "13", "14", "15",
-                              "16", "80", "81", "90"})
-        writeFile(dir / ("LEVEL" + std::string(level) + ending),
+    for (const std::string level : kLevels)
+        writeFile(dir / ("LEVEL" + level + ".CK" + std::to_string(episode)),
                   makeLevel(5, {1, 1, 1, 1, 1, 1, 5, 5, 5, 1, 2, 3, 4, 3, 2}, {0, 0, 0, 0, 0, 0, 255, 0, 7}));
-    for (const char *screen : {"FINALE", "PREVIEW2", "PREVIEW3"})
-        writeFile(dir / (screen + ending), makeScreen());
+}
+
+Bytes makeLevel(const std::vector<std::string> &rows, const std::map<char, uint16_t> &objects) {
+    std::vector<uint16_t> tiles;
+    std::vector<uint16_t> starts;
+    for (const std::string &row : rows)
+        for (const char c : row) {
+            const auto object = objects.find(c);
+            starts.push_back(object == objects.end() ? 0 : object->second);
+            tiles.push_back(uint16_t(object == objects.end() ? c : ' '));
+        }
+    return makeLevel(int(rows[0].size()), tiles, starts);
+}
+
+void makeEpisode1(const std::filesystem::path &dir) {
+    // A tile for each character, at its code.
+    makeVorticonsProgram(
+        dir, 1,
+        [](size_t tile) {
+            const auto touching = [](int behaviour) { return TileWords{1, behaviour, 0, 0, 0, 0}; };
+            switch (tile) {
+            case '#':
+                return TileWords{1, 0, 1, 1, 1, 1};
+            case '!':
+                return touching(1);
+            case 'D':
+                return touching(2);
+            case '$':
+                return touching(6);
+            case 'P':
+                return touching(11);
+            case 'r':
+                return touching(15);
+            case 'p':
+                return touching(16);
+            case 'E':
+                return touching(17);
+            case 'k':
+                return touching(18);
+            case 'S':
+                return touching(22);
+            case 'T':
+                return touching(24);
+            case '~': // in front of sprites
+                return touching(-1);
+            default:
+                return touching(0);
+            }
+        },
+        {{words::kMenu, std::string("  begin\n\0  go on\n\0  3\n\0  4\n\0  5\n\0  6\n\0  7\n\0  8\n", 50)},
+         {words::kFirstNames, "one"},
+         {words::kFirstNames + 15, "two"},
+         {words::kFirstNames + 30, "three"},
+         {words::kWhichSave, "Which?"},
+         {words::kEnterName, "Name:"}});
+    Pictures counts;
+    counts.tiles = kVorticons[0].tileCount;
+    counts.widths.assign(18, 24);
+    counts.spriteHeights.assign(119, 24);
+    // Shots are smaller than who shoots them.
+    std::fill_n(counts.spriteHeights.begin() + 108, 4, 8);
+    makeVorticonsGraphics(dir, 1, counts);
+    const std::string wall(40, '#');
+    const std::string air = "##" + std::string(36, ' ') + "##";
+    std::vector<std::string> rows(20, air);
+    for (const size_t row : {0, 1, 17, 18, 19})
+        rows[row] = wall;
+    const std::map<char, uint16_t> objects = {{'K', 255}, {'Y', 1}, {'G', 2}};
+    for (const std::string level : kLevels)
+        writeFile(dir / ("LEVEL" + level + ".CK1"), makeLevel(rows, objects));
+    // The first has something of each kind on its floor, and the way out beyond them.
+    rows[15] = "##    K         D            EE       ##";
+    rows[16] = "##      $ p r k D  P  ~~     EE       ##";
+    writeFile(dir / "LEVEL01.CK1", makeLevel(rows, objects));
+    rows[15] = "##    K                               ##";
+    rows[16] = "##             !                      ##";
+    writeFile(dir / "LEVEL02.CK1", makeLevel(rows, objects));
+    // The map: the first level, the second, which is in the way, and the ship.
+    rows[15] = air;
+    rows[16] = air;
+    rows[8] = "##          K  1    2                 ##";
+    rows[10] = "##    s                               ##";
+    writeFile(dir / "LEVEL80.CK1", makeLevel(rows, {{'K', 255}, {'1', 1}, {'2', 0x8002}, {'s', 0x14}}));
 }
 
 void makeGalaxy(const std::filesystem::path &dir, int episode) {
