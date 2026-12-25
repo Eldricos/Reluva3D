@@ -35,7 +35,10 @@ None yet.
 
 ## Guessed
 
-None yet.
+- That the wheel's way of following the player's, and what's bound to a pad to
+  begin with, suit the hand ([controls.md](systems/controls.md#in-reluva)).
+  They've been tested only with made-up controllers. Driving with real ones
+  would settle it.
 
 ## Settled
 

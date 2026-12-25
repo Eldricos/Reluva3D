@@ -77,7 +77,7 @@ The speaker's square wave is in the shared code, for other DOS games
 is given what the original gives it
 ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-sound-compared)).
 
-### 7. The launcher (next)
+### 7. The launcher (done)
 
 The checklist's items, as they stand for this game:
 
@@ -89,16 +89,19 @@ The checklist's items, as they stand for this game:
 | Import | Not offered: the floppies' files are played from the folder they're in ([Decisions](#decisions)) |
 | Discs Needed, Missing content | Don't apply: nothing is left on a disk |
 | Patches and expansions, documents | None known |
-| Game Controls | Every control, on any key, pad or wheel; the game has no key menu of its own, so *Launcher only* once it's played |
-| Driving devices | Wheel, pedals and H-pattern shifter: the game's joystick can move the gear lever itself ([controls.md](systems/controls.md)) |
+| Game Controls | Done: every control, on any key, pad or wheel; the game has no key menu of its own, so *Launcher only* |
+| Driving devices | Done: wheel, pedals and H-pattern shifter ([controls.md](systems/controls.md#in-reluva)) |
 | Continue Game | Done: explained, as the game has no saves |
-| Pause | To be offered: the driving has one clock to stop |
-| Frame rate | A cap can be offered: drawing doesn't change the driving |
+| Pause | Done: everything goes by one clock, which stops |
+| Frame rate | Not offered, and explained: the driving has 12.5 pictures a second, fewer than any cap, so a cap would change nothing in it |
 
-Done when: each item is done or its reason written, and checked by hand.
+Done when: each item is done or its reason written. Checking them by hand,
+with real devices, is part of the next.
 
-### 8. Checking
+### 8. Checking (next)
 
+- The controls by hand: Game Controls, a pad, and a wheel and a shifter if
+  there's one to try.
 - A playthrough by a person of all five stages, and a drive in each car.
 - [TESTING.md](TESTING.md), [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md)
   and [UNCONFIRMED.md](UNCONFIRMED.md) brought up to date, and the row in

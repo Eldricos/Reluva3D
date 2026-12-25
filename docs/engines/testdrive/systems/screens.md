@@ -203,7 +203,8 @@ original's, picture for picture and tick for tick, with these differences
   name as it is.
 - Ctrl-Q, Ctrl-S and Ctrl-P count when they're pressed, also on a screen that
   isn't waiting for a key.
-- Ctrl-J and Ctrl-K do nothing yet, as there's no joystick.
+- Ctrl-J and Ctrl-K do nothing: a controller needs no choosing
+  ([controls.md](controls.md#in-reluva)).
 
 `reluva-tool testdrive screens` goes through them by a script and prints
 each picture's tick and checksum; `reluva-tool testdrive play-run` plays the

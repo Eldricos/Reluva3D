@@ -456,8 +456,8 @@ F11/F12, Ctrl+F5 and Alt+Enter are the launcher's.
   (`axis:4`, `axis:5`) and the clutch as `GamepadState::clutch`; forces go
   to `System::setGamepadForce`.
 - The transmission settings (`settings::transmissionProfile` in
-  `src/common/settings.h`) are read by the engine: `nfs` and `age`
-  (Midtown Madness 2) do, for player 1. Another driving engine reads them
+  `src/common/settings.h`) are read by the engine: `nfs`, `age`
+  (Midtown Madness 2) and `testdrive` do, for player 1. Another driving engine reads them
   itself, and is added to the engines `src/gui/launcher_settings.cpp`
   names; until then the launcher says it doesn't use them.
 - See [Controller assignments](gameplay-integration.md#controller-assignments-players-and-driving-devices).

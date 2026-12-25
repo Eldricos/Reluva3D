@@ -1,6 +1,6 @@
 # Test Drive: controls
 
-> **Status:** partial · **Code:** `src/engines/testdrive/game/driving_keys.cpp`, `player_driver.cpp`, `display.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
+> **Status:** done · **Code:** `src/engines/testdrive/game/player_input.cpp`, `driving_keys.cpp`, `player_driver.cpp`, `display.cpp` · **Checked against:** the code only · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -57,29 +57,63 @@ The program asks the BIOS for keys typed (`0x5c24`), on each step of the
 driving ([driving.md](driving.md#the-clock)). It takes the last one typed
 and drops the rest, and never learns that a key was let go. A direction
 held down works by the keyboard's own repeat: once, a wait, then many
-times a second. With no key typed, it reads the joystick.
+times a second. With no key typed, it reads the joystick: a direction of
+eight and either button (`0xa12f`). On the other screens the joystick's
+directions are the arrows, and its button is Enter, once each time it's
+moved or pressed (`0x6906`).
 
 ## In Reluva
 
-`DrivingKeys` makes a step's `Controls` of the keyboard, and `Display` gives
-the other screens their keys. All the keys above work but those for the
-joystick, which isn't there yet, and these differ
-([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md)):
+Every control is in Game Controls, for any key, button, stick, wheel or
+shifter. `PlayerInput` makes the game's acts of what's bound to them;
+`DrivingKeys` makes a step's `Controls` of those, and `Display` gives the
+other screens their keys. The keys above are what each has to begin with,
+and the pad's are Reluva's own:
 
-- **The directions,** by the arrows, the keys round them and the number pad
-  whatever Num Lock says, count for as long as they're held, and two at
-  once. One let go before the next step counts for that step.
-- **A gear key** counts once each time it's pressed, for one step, as one
-  typed does. The direction held with it counts again from the next.
-- **A direction held since before a drive** counts in it, once the keyboard
-  repeats it.
-- **Any other key** goes to the driving as the original would have it, for
-  the mistake in neutral.
-- **P** pauses, and any key goes on, but for Ctrl-Q and Ctrl-S.
-- **Ctrl-P in a pause** ends it, as any key does. In the original it takes two
-  keys more, and the sound is back after the first.
+| Driving | Pad | Other screens | Pad |
+|---|---|---|---|
+| Accelerate, brake | Right and left triggers, or the direction pad | Up, down, left, right | Left stick, direction pad |
+| Steer | Left stick, or the direction pad | Select | A, Start |
+| Gear up, down | Right and left shoulder buttons | Leave | B, Back |
+| Hold to move the gear lever | A | Answer yes | Y |
+| Show the gear lever; joystick gear lever (O) | Y; X | | |
+| Pause; leave | Start; Back | | |
+
+The buttons are named as on an Xbox pad. How it goes:
+
+- **The directions** count for as long as they're held, by whatever holds
+  them, and two at once. One let go before the next step counts for that step.
+- **A gear up or down** counts once each time it's pressed, for one step, as a
+  key typed does. The direction held with it counts again from the next.
+- **The button for the gear lever** is the original joystick's: while it's
+  held, the clutch is down, and a direction moves the lever, from place to
+  place with O on.
+- **A stick** steers as the original's joystick did, left, right or not at
+  all, from halfway. A pedal, too, is down from halfway.
+- **A racing wheel** is followed: at each step the car's wheel is steered
+  towards where the player's is, by the original's own steps, so it gets
+  there at the speed a key would. A key or button that steers takes over until
+  the wheel is turned again.
+- **An H-pattern shifter** sends the lever straight to its gear, through
+  neutral. The engine meets the car's speed once, in the new gear. It counts
+  once it has been in neutral, in each stage and with each car, and a gear the
+  car hasn't got does nothing. With *Require Clutch* a change without the pedal
+  goes to neutral.
+- **A key whose control is moved** to another is any key from then on. One
+  that never had a control goes to the driving as the original would have it,
+  for the mistake in neutral.
+- **A direction key held since before a drive** counts in it once the keyboard
+  repeats it; a pad's at once.
+- **P** pauses, and anything pressed goes on, but for the sound's keys. So
+  does Ctrl-P, which in the original takes two keys more, with the sound
+  back after the first.
+- **Pause/Break,** the launcher's *Manual Pause*, stops the game whole, its
+  clock and sound with it.
 - **On the other screens** the number pad's arrows, Insert and Delete are those
-  keys whatever Num Lock says; in a name it types its digits.
+  keys whatever Num Lock says. While a name's typed, keys are letters and what
+  they always were; a pad moves the cursor and ends it, but types nothing.
+- **Ctrl-J and Ctrl-K** do nothing: a controller works once it's connected, and
+  is calibrated in the launcher.
 
 ## Sources and checks
 
@@ -90,4 +124,6 @@ joystick, which isn't there yet, and these differ
   blew. Every direction, A, Z, the numbers, O, Esc, Ctrl-Q and Ctrl-S, and the
   joystick's lever, were given to the original's driving run alone
   ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-driving-compared))
-  *(confirmed)*.
+  *(confirmed)*. The pad, the wheel and the shifter are tested with made-up
+  ones (`testdrive.unit.input`), the shifter also in each of the game's five
+  cars, from every gear to every other. No real one has been tried.

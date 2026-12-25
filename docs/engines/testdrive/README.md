@@ -8,7 +8,7 @@ game. Engine id `testdrive`, in `src/engines/testdrive/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | It can be played from the intro to the score table, by the keyboard, with its sound; no joystick yet |
+| Test Drive | `testdrive` | Accolade, 1987 | DOS | 1.1, English, the EGA disk | It can be played from the intro to the score table, by the keyboard, a pad or a wheel, with its sound |
 
 Another release for EGA is taken as *unknown release*, if its files' names
 are there and its program has the game's roads, words, letters, colours, notes and random numbers
@@ -51,7 +51,8 @@ are past those bytes)*.
   `SCORES`, which is never written.
 - The speaker plays what the original has it play, tick for tick: the tunes,
   the engine, the tyres and the radar detector ([sound.md](systems/sound.md)).
-- The joystick isn't there yet.
+- Every control can be changed in Game Controls, and a pad, a racing wheel,
+  pedals and an H-pattern shifter work ([controls.md](systems/controls.md#in-reluva)).
 
 The plan is in [PLAN.md](PLAN.md).
 
@@ -76,7 +77,7 @@ that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 | [systems/driving.md](systems/driving.md) | The driving: the car, the road, the traffic and the police |
 | [systems/road-drawing.md](systems/road-drawing.md) | The view through the windscreen and in the mirror, wrecks, and the dealership |
 | [systems/dashboard.md](systems/dashboard.md) | The car from inside: needles, digits, wheel, gear lever, radar detector |
-| [systems/controls.md](systems/controls.md) | The keys and the joystick |
+| [systems/controls.md](systems/controls.md) | The keys, the joystick, and other controllers |
 | [systems/sound.md](systems/sound.md) | The speaker: the tunes, the engine, the tyres and the radar detector |
 | [research/addresses.md](research/addresses.md) | Where things are in `TDEGA.EXE` |
 | [PLAN.md](PLAN.md) | The plan, its phases and decisions |
@@ -93,7 +94,7 @@ that asks which screen the computer has, isn't needed, and nor is `SCORES`.
 | `game_files.cpp` | The files the game needs, and whether each is whole |
 | `game_data.cpp` | All of them, read |
 | `formats/` | A reader for each kind of file |
-| `game/` | `game.cpp`, the way through the game; its screens (`intro.cpp`, `car_pages.cpp`, `gas_station.cpp`, `score_screens.cpp`); the driving (`driving.cpp`, `traffic.cpp`), its picture (`driving_screen.cpp` and what it's made of), and `player_driver.cpp`, which has the player drive; the sound (`sound.cpp`, `tune_player.cpp`) |
+| `game/` | `game.cpp`, the way through the game; its screens (`intro.cpp`, `car_pages.cpp`, `gas_station.cpp`, `score_screens.cpp`); the driving (`driving.cpp`, `traffic.cpp`), its picture (`driving_screen.cpp` and what it's made of), and `player_driver.cpp`, which has the player drive; what the player does (`player_input.cpp`, `driving_keys.cpp`); the sound (`sound.cpp`, `tune_player.cpp`) |
 | `pages/` | The data viewer |
 | `metadata/` | The details the launcher shows |
 | `tools/` | `reluva-tool testdrive` commands (`reluva-tool help testdrive` lists them) |

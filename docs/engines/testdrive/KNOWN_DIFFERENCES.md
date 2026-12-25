@@ -11,6 +11,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Keys count while they're held,** and two directions at once. The
   original had the keyboard's own repeat, one key at a time:
   [controls.md](systems/controls.md#in-reluva).
+- **A controller** works without being chosen by Ctrl-J, and the screen that
+  sets up a joystick isn't there: the launcher calibrates it.
+- **7, 9, 1 and 3** are only a gear up or down. In the original, with a
+  joystick that moves the gear lever itself, they push it aslant, as its
+  button and a direction still do.
 - **The scores** are written to Reluva's folder for the game. The install's
   `SCORES` is only read, for the first ones; without it the table is empty,
   where the original stops: [scores.md](formats/scores.md#in-reluva).
@@ -50,7 +55,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- There's no joystick.
 - The sound is the wave that the speaker was given. A PC's own, small and in
   its case, would have made it thinner:
   [pc-speaker.md](../../common/audio/pc-speaker.md).
@@ -59,6 +63,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Additions outside the game
 
+- Every control can be put on any key, button, stick or wheel. The original's
+  were fixed: [controls.md](systems/controls.md#in-reluva).
+- A racing wheel that the car's wheel follows, and an H-pattern shifter that
+  sends the gear lever straight to its gear.
+- *Manual Pause* (Pause/Break), which stops everything, on any screen.
 - Closing the game while a name's being typed keeps the score.
 - Verify Game Files, which names each file that's missing or damaged. The
   original checks only the scores.

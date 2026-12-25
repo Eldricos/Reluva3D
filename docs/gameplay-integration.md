@@ -1347,9 +1347,9 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
+| Test Drive | Launcher only | its keys are fixed; it only chose between them and a joystick (its systems/controls.md) |
 
-The testbed diagnostic has no group, and nor has Test Drive until it has
-Game Controls.
+The testbed diagnostic has no group.
 
 A *Launcher only* game without Game Controls (LEGO Island, Ultimate
 Yahtzee) shows "None: its controls are fixed" in the details panel, not
@@ -1784,6 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
+| Test Drive | No (the game has no saves) | Everywhere | Its own 12.5 pictures a second |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 
@@ -2477,7 +2478,7 @@ drive.
   (nfs3 PLAN.md, Player 2's joystick). The testbed has 2 as well, to check two
   controllers.
 - A game says whether it uses pedals, a shifter and a transmission
-  (`drivingControls`): NFS II SE, NFS III and Midtown Madness 2 do, and
+  (`drivingControls`): NFS II SE, NFS III, Midtown Madness 2 and Test Drive do, and
   the testbed, which shows them.
 - Game Settings shows a game what it has. *All <engine> Games* covers its
   engine's games, so All Need for Speed Games has the driving devices
