@@ -114,6 +114,10 @@ README's [games table](../README.md#games).
 [Ultimate Yahtzee](engines/yahtzee/README.md) has notes on the retail
 executable and checks for recording all five game modes.
 
+[Strata](engines/strata/README.md) is Reluva's own engine, not a
+reimplementation: its pages describe its own formats and rules, and its
+level editor.
+
 ## Adding docs
 
 Every page follows [DOCUMENTATION_STANDARD.md](DOCUMENTATION_STANDARD.md):

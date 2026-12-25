@@ -34,6 +34,7 @@ Each engine is a module that can run a family of games.
 | `ishell` | The Crystal Key (English 1.1, Windows, two CDs); later, perhaps other iShell titles | Imported from its CDs; plays from a new game to its ending, compared in part with a recording of the original | [docs/engines/ishell](docs/engines/ishell/README.md) |
 | `scoobydoo` | Scooby-Doo! Jinx at the Sphinx (English, Windows); later, perhaps the series' other mysteries | Playable: the retail game hosted, from its logos and Sign In through a whole mystery to the credits, at each of its three levels, with its saves and settings; a data viewer of its files | [docs/engines/scoobydoo](docs/engines/scoobydoo/README.md) |
 | `simant` | SimAnt (1.34, English, Windows 3.1) | Partial: the retail 16-bit program hosted; the tutorial, quick, full and experimental games start and play, with music, sound effects, saving, loading and its help; none played to a win yet | [docs/engines/simant](docs/engines/simant/README.md) |
+| `strata` | Reluva's own engine for first-person shooters on maps of sectors, with a level editor; its games are folders of their own, and a three-map demo comes with it | Playable: a whole game from its title to its ending, saves, the editor in 2D and 3D with playing from it; no network play | [docs/engines/strata](docs/engines/strata/README.md) |
 | `testbed` | A test pattern, no game | For checking a system's graphics, sound and input | — |
 
 ## Requirements
