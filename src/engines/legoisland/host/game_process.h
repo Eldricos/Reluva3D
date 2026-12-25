@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -64,8 +65,23 @@ public:
      * the original does (systems/running.md); on unless set. Before load().
      */
     void setTurningByTime(bool on) { _turningByTime = on; }
+    /** Where LEGO1.DLL is loaded, after load(); 0 if it isn't. */
+    uint32_t libraryBase() const { return _dll ? _dll->base : 0; }
     /** Whether the player turns by time: asked for, and LEGO1.DLL as expected. After load(). */
     bool turningByTime() const { return _turnedByTime; }
+
+    /**
+     * For a game played fair: its makers' keys are taken out
+     * (leaveOutMakersKeys), and what was saved in the game's own folder is
+     * left out. load() then fails for a LEGO1.DLL that isn't known.
+     */
+    void setFairPlay(bool on) { _fairPlay = on; }
+    /**
+     * Called on the game's own thread as it's about to take up a saved
+     * player's progress; never, for a LEGO1.DLL that isn't known. Before
+     * load().
+     */
+    void setPlayerLoading(std::function<void()> loading) { _playerLoading = std::move(loading); }
 
     /** Reads and loads LEGO1.DLL, then ISLE.EXE, from the game folder. */
     Error load();
@@ -107,6 +123,8 @@ private:
     const x86::Win32Process::Module *_exe = nullptr;
     bool _turningByTime = true;
     bool _turnedByTime = false;
+    bool _fairPlay = false;
+    std::function<void()> _playerLoading;
 };
 
 } // namespace reluva::legoisland

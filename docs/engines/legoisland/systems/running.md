@@ -356,7 +356,9 @@ of the game's picture at a frame, `-drag <frame>@<x>,<y>:<x>,<y>,<frames>`
 the left button pressed at one point and let go at the other so many
 frames later, the pointer moved between, and `-key <frame>@<key>,<frames>` a key
 (`up`, `down`, `left`, `right`, `space`, `return`, `escape` or a
-character) held from a frame for so many. With `-log`, the file calls' handles, positions and
+character) held from a frame for so many. `-progress` prints what [achievements](achievements.md) are judged by,
+as it changes, and those earned; `-fair` takes the makers' keys out, as a
+fair session does. With `-log`, the file calls' handles, positions and
 sizes are printed too. `reluva-tool pe-disasm` shows `LEGO1.DLL`'s
 instructions at an address ([disasm.md](../../../common/x86/disasm.md)).
 

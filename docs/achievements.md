@@ -5,10 +5,10 @@
 > ([common/achievements.md](common/achievements.md)); the rest is proposed.
 > Harbinger, Need for Speed III, Need for Speed II SE, Murder on the Orient
 > Express, And Then There Were None, The Mystery of the Mummy, Star Trek:
-> Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx and LEGO Alpha Team
-> have first sets, not final, and have been checked for fair play; the testbed
-> has a made-up one. The rules of RetroAchievements quoted here were read in
-> December 2026.
+> Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO Alpha Team
+> and LEGO Island have first sets, not final, and have been checked for fair
+> play; the testbed has a made-up one. The rules of RetroAchievements quoted
+> here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
 fair play, and how [RetroAchievements](https://retroachievements.org) (RA
@@ -195,6 +195,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `yahtzee` | None found ([its page](engines/yahtzee/systems/achievements.md#cheats)). A match loaded from a save earns nothing, as it could be loaded until the dice were kind |
 | `jinx` | None found ([its page](engines/scoobydoo/games/jinx/systems/achievements.md#cheats)). Its makers' `Scooby.ini`, and Reluva's settings for it, can name the culprit, so they are refused |
 | `legoalphateam` | A password that turns on its makers' Puzzle Editor, which can't be typed in a fair session, and settings of theirs in `Config.txt`, which are refused ([its page](engines/netimmerse/games/legoalphateam/systems/achievements.md#cheats)) |
+| `legoisland` | A word that turns on its makers' keys, `OGEL`, and three keys of theirs that work without it ([its page](engines/legoisland/systems/achievements.md#cheats)). They do nothing in a fair session |
 | The others | Not looked for |
 
 ### Game files
@@ -222,6 +223,7 @@ engine does and counted, not only hashed one by one.
 | `yahtzee` | English, French and German CD editions | [achievements.md](engines/yahtzee/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `jinx` | English CD | [achievements.md](engines/scoobydoo/games/jinx/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `legoalphateam` | English CD, installed | [achievements.md](engines/netimmerse/games/legoalphateam/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `legoisland` | English 1.0, imported from its CD | [achievements.md](engines/legoisland/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -314,7 +316,8 @@ Each is useful without the next, and only the last needs anything of RA.
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested. Begun with `motoe`, `attwn`, `shmummy`,
    `stgenerations` and `clue` (rewritten), and `nfs2se`, `yahtzee`,
-   `jinx` and `legoalphateam` (in the emulator), which have first sets
+   `jinx`, `legoalphateam` and `legoisland` (in the emulator), which have
+   first sets
    ([motoe](engines/awe/games/motoe/systems/achievements.md),
    [attwn](engines/awe/games/attwn/systems/achievements.md),
    [shmummy](engines/phoenixvr/games/shmummy/systems/achievements.md),
@@ -323,7 +326,8 @@ Each is useful without the next, and only the last needs anything of RA.
    [nfs2se](engines/nfs/games/nfs2se/systems/achievements.md),
    [yahtzee](engines/yahtzee/systems/achievements.md),
    [jinx](engines/scoobydoo/games/jinx/systems/achievements.md),
-   [legoalphateam](engines/netimmerse/games/legoalphateam/systems/achievements.md)).
+   [legoalphateam](engines/netimmerse/games/legoalphateam/systems/achievements.md),
+   [legoisland](engines/legoisland/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.
 

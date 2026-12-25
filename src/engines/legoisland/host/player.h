@@ -11,11 +11,16 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <utility>
 #include <vector>
+
+namespace reluva::achievements {
+class Session;
+} // namespace reluva::achievements
 
 namespace reluva::audio {
 class Mixer;
@@ -24,6 +29,7 @@ class Mixer;
 namespace reluva::legoisland {
 
 class GameProcess;
+class IslandProgress;
 
 /**
  * Holds frames to a rate: when each may be shown. A frame that came late
@@ -60,6 +66,13 @@ public:
     /** Stops the game and waits for its thread. */
     ~Player();
 
+    /**
+     * What to judge by how the player registered is getting on, on the
+     * game's thread, once for each frame. While it is played fair, so is
+     * the game (GameProcess::setFairPlay).
+     * @param session May be null. It must outlive this; set it before start().
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
     /** One of the program's registry settings (GameProcess::setSetting); before start. */
     void setSetting(const std::string &name, const std::string &value) { _settings.emplace_back(name, value); }
     /** Whether the player turns by time (GameProcess::setTurningByTime); before start. */
@@ -102,11 +115,15 @@ public:
 
 private:
     void work();
-    void drain(); // on the game's thread: applies the queued input
+    // On the game's thread:
+    void drain(); // applies the queued input
+    void judge();
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
+    achievements::Session *_achievements = nullptr;
+    std::unique_ptr<IslandProgress> _progress; // the game thread's, while it runs
     bool _joystick = false;
     x86::Joysticks::State _pad;                           // the joystick as its events have left it
     std::vector<std::pair<uint32_t, uint32_t>> _heldKeys; // the game thread's: virtual key, scan code

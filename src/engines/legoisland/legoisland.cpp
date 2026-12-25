@@ -10,6 +10,8 @@
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/legoisland/detection.h"
+#include "engines/legoisland/host/island_progress.h"
+#include "engines/legoisland/host/play_files.h"
 #include "engines/legoisland/host/player.h"
 #include "engines/legoisland/play_settings.h"
 
@@ -58,6 +60,7 @@ private:
         player.setGpu(settings.gpu);
         for (const auto &[name, value] : settings.registry)
             player.setSetting(name, value);
+        player.setAchievements(_target.achievements);
         player.start();
         // Losing focus stops the program and its clock, which run on a
         // thread of their own, not only the frames shown.
@@ -196,9 +199,14 @@ public:
                                 "focus pauses it.";
         caps.fpsRestriction = "Use the engine's own Frame rate setting: with turning by frame, the frame rate sets "
                               "how fast the player turns.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        caps.achievementFacts = IslandProgress::facts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != kGameId)
+            return MetaEngine::fairPlayProblems(target);
+        return alteredPlayFiles(playFiles(target.path, target.savePath), playReleases());
     }
 
     // The CD's readme, which the installer and an import copy beside the

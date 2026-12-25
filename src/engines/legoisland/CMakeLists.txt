@@ -12,7 +12,10 @@ reluva_add_engine(legoisland
         formats/gph.cpp
         formats/si.cpp
         formats/wdb.cpp
+        host/fair_play.cpp
         host/game_process.cpp
+        host/island_progress.cpp
+        host/play_files.cpp
         host/player.cpp
         host/turning.cpp
         legoisland.cpp
@@ -48,6 +51,7 @@ reluva_add_engine_tools(legoisland WITH_SDL
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/legoisland)
 reluva_add_engine_tests(legoisland
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/characters.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/dta.cpp
@@ -59,7 +63,8 @@ reluva_add_engine_tests(legoisland
         ${tests}/unit/wdb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.characters unit.detection unit.dta unit.import unit.obj unit.scene unit.si unit.turning unit.wdb engine)
+        unit.achievements unit.characters unit.detection unit.dta unit.import unit.obj unit.scene unit.si
+        unit.turning unit.wdb engine)
 
 # Its engine test with the game's own files (tests/engines/legoisland/
 # gamedata.cmake; docs/DEVELOPMENT.md, Engine tests).
@@ -67,4 +72,5 @@ reluva_add_gamedata_test(legoisland
     GAME legoisland
     ENV RELUVA_LEGOISLAND
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release scripts world animations island turning build elevator players act2 act3)
+    STEPS release scripts world animations island turning build elevator players act2 act3 play-files
+        progress)

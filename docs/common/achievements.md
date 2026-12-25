@@ -38,7 +38,7 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-Eleven games have achievements so far, first sets, and have been checked for
+Twelve games have achievements so far, first sets, and have been checked for
 fair play: Harbinger (`ds9harbinger`,
 [its page](../engines/stharbinger/systems/achievements.md)), Need for
 Speed III (`nfs3`, [its page](../engines/nfs/games/nfs3/systems/achievements.md)),
@@ -55,9 +55,11 @@ Star Trek: Generations (`stgenerations`,
 (`clue`, [its page](../engines/clue/systems/achievements.md)), Ultimate
 Yahtzee (`yahtzee`, [its page](../engines/yahtzee/systems/achievements.md)),
 Jinx at the Sphinx (`jinx`,
-[its page](../engines/scoobydoo/games/jinx/systems/achievements.md)) and
+[its page](../engines/scoobydoo/games/jinx/systems/achievements.md)),
 LEGO Alpha Team (`legoalphateam`,
-[its page](../engines/netimmerse/games/legoalphateam/systems/achievements.md)).
+[its page](../engines/netimmerse/games/legoalphateam/systems/achievements.md))
+and LEGO Island (`legoisland`,
+[its page](../engines/legoisland/systems/achievements.md)).
 The testbed has a made-up set and a cheat, to try them with.
 
 ## The format
@@ -180,6 +182,6 @@ choice of fair play. Fair play needs a build without developer features
 
 The testbed, Harbinger, Need for Speed III, Need for Speed II SE, Murder on
 the Orient Express, And Then There Were None, The Mystery of the Mummy,
-Star Trek: Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx and LEGO
-Alpha Team.
+Star Trek: Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO
+Alpha Team and LEGO Island.
 Every other game says in the launcher why it has none.

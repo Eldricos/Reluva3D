@@ -5,12 +5,15 @@
 // x86 interpreter (docs/engines/legoisland/systems/running.md).
 
 #include "backends/graphics/sdl3/sdl_compute.h"
+#include "common/achievements.h"
 #include "common/events.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
 #include "emulation/x86/com.h"
 #include "image/image.h"
+#include "engines/achievement_sets.h"
 #include "engines/legoisland/host/game_process.h"
+#include "engines/legoisland/host/island_progress.h"
 #include "engines/legoisland/play_settings.h"
 
 #include <algorithm>
@@ -22,6 +25,8 @@
 #include <deque>
 #include <filesystem>
 #include <map>
+#include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -47,12 +52,55 @@ std::string where(GameProcess &game, uint32_t a) {
 // Loads ISLE.EXE and LEGO1.DLL, runs the DLL's start-up and the program,
 // and says how far they got: what nothing stands in for, the stand-ins
 // called, the frames shown, and where a failure happened.
+// -progress: what achievements are judged by, as it changes, and each one earned.
+class ProgressReport {
+public:
+    ProgressReport(const x86::Cpu &cpu, uint32_t dllBase) : _progress(cpu, dllBase) {
+        achievements::AchievementSet set;
+        if (Error e = builtInAchievements("legoisland", "legoisland", set))
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        _session = std::make_unique<achievements::Session>(
+            "legoisland/legoisland", std::move(set), achievements::Play::kCasual, _store,
+            [this](const achievements::Event &event) {
+                if (event.achievement)
+                    std::printf("[earned] %s, frame %llu\n", event.achievement->id.c_str(),
+                                static_cast<unsigned long long>(_frame));
+            },
+            [] { return 1; });
+    }
+
+    void playerLoading() {
+        std::printf("[progress] a player loaded, frame %llu\n", static_cast<unsigned long long>(_frame));
+        _session->interrupt();
+    }
+
+    void judge(uint64_t frame) {
+        _frame = frame;
+        for (const std::string &name : IslandProgress::facts()) {
+            const auto now = _progress.fact(name);
+            if (auto &before = _facts[name]; now != before) {
+                std::printf("[progress] %s: %s, frame %llu\n", name.c_str(),
+                            now ? std::to_string(*now).c_str() : "none", static_cast<unsigned long long>(frame));
+                before = now;
+            }
+        }
+        _session->tick([this](const std::string &name) { return _progress.fact(name); });
+    }
+
+private:
+    IslandProgress _progress;
+    achievements::UnlockStore _store;
+    std::unique_ptr<achievements::Session> _session;
+    std::map<std::string, std::optional<int64_t>> _facts;
+    uint64_t _frame = 0;
+};
+
 int cmdRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
             stderr,
             "usage: reluva-tool legoisland run <game folder> [-log] [-files] [-limit instructions] "
-            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-set setting=value]...\n");
+            "[-trace count] [-calls count] [-memory MB] [-save folder] [-shots folder] [-every frames] [-at address]... [-watch address,bytes] [-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... [-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] [-progress] [-fair] [-set setting=value]...\n");
         return 2;
     }
     // A line at a time: a long run is often stopped, and what it said so far is wanted.
@@ -125,6 +173,8 @@ int cmdRun(int argc, char **argv) {
     // time is its instructions, so a route's turns would hang on which
     // frames are slow.
     bool turnByFrame = false;
+    bool showProgress = false; // -progress: see ProgressReport
+    bool fair = false;         // -fair: as in a fair session (GameProcess::setFairPlay)
     // -set: an engine setting, as the launcher's (playSettings), for trying
     // each: those of the registry, the joystick, turning and who draws.
     std::map<std::string, std::string> settings;
@@ -157,6 +207,10 @@ int cmdRun(int argc, char **argv) {
             presentLate = true;
         } else if (arg == "-turn-by-frame") {
             turnByFrame = true;
+        } else if (arg == "-progress") {
+            showProgress = true;
+        } else if (arg == "-fair") {
+            fair = true;
         } else if (arg == "-gpu") {
             gpu = true;
         } else if (arg == "-speed" && a + 1 < argc) {
@@ -207,6 +261,10 @@ int cmdRun(int argc, char **argv) {
     GameProcess game(argv[2], memoryMb);
     game.directX().presentLate = presentLate;
     game.setTurningByTime(!turnByFrame);
+    game.setFairPlay(fair);
+    std::unique_ptr<ProgressReport> progress;
+    if (showProgress)
+        game.setPlayerLoading([&progress] { progress->playerLoading(); });
     if (gpu) {
         gfx::setComputeFactory(makeSdlCompute);
         game.directX().drawThreads = x86::DirectX::DrawThreads::kGpu;
@@ -247,6 +305,8 @@ int cmdRun(int argc, char **argv) {
     uint64_t speedInstructions = 0;
     game.directX().presented = [&](const x86::DirectX::Frame &f) {
         frames++;
+        if (progress)
+            progress->judge(frames);
         if (speedEvery && frames % speedEvery == 0) {
             const auto now = std::chrono::steady_clock::now();
             const double seconds = std::max(std::chrono::duration<double>(now - speedFrom).count(), 1e-6);
@@ -412,6 +472,8 @@ int cmdRun(int argc, char **argv) {
         std::fprintf(stderr, "%s\n", e.message.c_str());
         return 1;
     }
+    if (showProgress)
+        progress = std::make_unique<ProgressReport>(cpu, game.libraryBase());
     for (const auto *m : process.modules())
         if (m->size)
             std::printf("%-12s at 0x%08x, %u bytes\n", m->name.c_str(), m->base, m->size);
@@ -468,9 +530,10 @@ const reluva::tool::Commands kCommands(
          "<game folder> [-log] [-files] [-limit instructions] [-trace count] [-calls count] [-shots folder] "
          "[-click frame@x,y]... [-drag frame@x,y:x,y,frames]... [-key frame@key,frames]... "
          "[-fixed-clock instructions-per-ms] [-until frame] [-speed frames] [-present-late] [-gpu] [-turn-by-frame] "
-         "[-set setting=value]...",
+         "[-progress] [-fair] [-set setting=value]...",
          "run ISLE.EXE and LEGO1.DLL in the x86 interpreter, and say how far they get: what nothing "
-         "stands in for, the stand-ins called, the frames shown, where a failure was",
+         "stands in for, the stand-ins called, the frames shown, where a failure was; with -progress, what achievements are judged "
+         "by and those earned; with -fair, without its makers' keys",
          cmdRun},
     });
 

@@ -78,6 +78,10 @@ Island doesn't have in Reluva, and why:
 ## Additions outside the game
 
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
+- **Achievements** of Reluva's own, and a fair play mode for them, in
+  which its makers' keys do nothing and players saved in the game's own
+  folder aren't seen ([systems/achievements.md](systems/achievements.md)).
+  In the launcher's *More...*.
 - **Importing** from the CD into one folder, so the game runs without
   it ([systems/game-files.md](systems/game-files.md#importing-it)).
 - **The data viewer** and `reluva-tool legoisland` commands, for the SI

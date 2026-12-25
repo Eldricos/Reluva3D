@@ -7,6 +7,7 @@
 
 #include "devtools/tool.h"
 #include "engines/legoisland/detection.h"
+#include "engines/legoisland/host/play_files.h"
 
 #include <cstdio>
 #include <filesystem>
@@ -53,11 +54,25 @@ int cmdVerify(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("legoisland",
-                         {
-                             {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-                             {"verify", "<game folder>",
-                              "Verify Game Files: each file the game needs, and whether it's whole", cmdVerify},
-                         });
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool legoisland play-files <game folder>\n");
+        return 2;
+    }
+    const std::vector<reluva::PlayFiles> files = reluva::legoisland::playFiles(argv[2], {});
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-10s %3zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const reluva::PlayRelease *release = reluva::playRelease(files, reluva::legoisland::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
+const Commands kCommands(
+    "legoisland",
+    {
+        {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+        {"verify", "<game folder>", "Verify Game Files: each file the game needs, and whether it's whole", cmdVerify},
+        {"play-files", "<game folder>", "the files fair play checks, and the release they are", cmdPlayFiles},
+    });
 
 } // namespace

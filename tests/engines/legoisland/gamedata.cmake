@@ -37,6 +37,13 @@
 #               player taken from the register book, Act 2's opening (the
 #               Brickster's escape) and its play, a few steps walked; Act
 #               3's opening and the helicopter, a pizza thrown
+#   play-files  the files fair play checks, and the release they are
+#               (play-files)
+#   progress    what achievements are judged by, as it changes, and those
+#               earned (run -progress): fair, a player registered, the
+#               makers' keys typed for to no use and the game quit; the
+#               player loaded again; then those keys taking a casual game to
+#               Act 3
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line, into a record, with a
 # checksum of each frame kept and of the save files written:
@@ -230,6 +237,36 @@ if(STEP STREQUAL "act3")
     # The helicopter's opening, then its cockpit by 6000: up, and a pizza
     # thrown.
     record_from_save(act3 9000 -every 500 -key 7000@up,200 -click 8000@150,444)
+endif()
+
+if(STEP STREQUAL "play-files")
+    record_run(play-files "release: English" legoisland play-files "${game_dir}")
+endif()
+
+# The game run to frame `until` with `ARGN`, on the step's one save folder: what achievements are judged by, and those
+# earned, are the record.
+function(record_progress name until)
+    run_tool(out legoisland run "${game_dir}" -limit 0 -fixed-clock 20000 -until ${until} -progress
+             -save "${OUTPUT}/${STEP}/save" -click 60@320,240 -click 1500@330,350 -click 2000@323,306 ${ARGN})
+    string(REGEX MATCHALL "\\[(progress|earned)\\][^\n]*" lines "${out}")
+    if(NOT lines)
+        message(FATAL_ERROR "${name}: nothing was judged:\n${out}")
+    endif()
+    list(TRANSFORM lines PREPEND "${name}: ")
+    list(JOIN lines "\n" lines)
+    set(record "${record}${lines}\n" PARENT_SCOPE)
+endfunction()
+
+if(STEP STREQUAL "progress")
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}/save")
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}/save")
+    set(sign_in -click 2400@168,130 -click 2500@196,130 -click 2700@524,136)
+    set(makers_act_3 -key 3000@o,3 -key 3020@g,3 -key 3040@e,3 -key 3060@l,3 -key 3100@g,3 -key 3120@3,3)
+    record_progress(fair 9000 -fair ${sign_in} ${makers_act_3} -click 4200@590,240 -click 5200@235,385)
+    record_progress(loaded 3200 -click 3000@520,162)
+    file(REMOVE_RECURSE "${OUTPUT}/${STEP}/save")
+    file(MAKE_DIRECTORY "${OUTPUT}/${STEP}/save")
+    record_progress(casual 5500 ${sign_in} ${makers_act_3})
 endif()
 
 gamedata_end("${release}" "${slug}")

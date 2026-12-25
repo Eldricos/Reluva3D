@@ -4,8 +4,10 @@
 #include "engines/legoisland/host/player.h"
 
 #include "engines/legoisland/host/game_process.h"
+#include "engines/legoisland/host/island_progress.h"
 
 #include "audio/mixer.h"
+#include "common/achievements.h"
 
 #include <algorithm>
 #include <memory>
@@ -98,6 +100,11 @@ void Player::work() {
     if (!_saveDir.empty())
         game.setSaveFolder(_saveDir);
     game.setJoystick(_joystick);
+    if (_achievements) {
+        game.setFairPlay(_achievements->play() == achievements::Play::kFair);
+        // What a player loaded had done before isn't done again.
+        game.setPlayerLoading([this] { _achievements->interrupt(); });
+    }
     // A frame is shown once the next is given, its drawing done meanwhile.
     game.directX().presentLate = true;
     if (_gpu)
@@ -124,6 +131,7 @@ void Player::work() {
             _height = f.height;
             ++_frameNumber;
         }
+        judge();
         drain();
     };
     process.idle = [this] { drain(); };
@@ -137,6 +145,8 @@ void Player::work() {
     const audio::SoundHandle sound =
         _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
     Error e = game.load();
+    if (!e && _achievements)
+        _progress = std::make_unique<IslandProgress>(game.cpu(), game.libraryBase());
     if (!e)
         e = game.attach();
     uint32_t exitCode = 0;
@@ -144,12 +154,18 @@ void Player::work() {
         e = game.run(exitCode);
     if (_mixer)
         _mixer->stop(sound);
+    _progress.reset(); // it reads the program's memory
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;
     _ended = !e || process.exited.has_value();
     if (e && !_ended && !_stopping)
         _error = e.message;
+}
+
+void Player::judge() {
+    if (_progress)
+        _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
 }
 
 void Player::drain() {

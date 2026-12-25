@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `legoisland.unit.achievements` | What achievements are judged by, in a game made up in the program's memory: every fact, the whole set earned, both endings, nothing earned by a player loaded; the makers' keys taken out, and left where the code isn't as expected; what fair play refuses, and players in the game's own folder left out |
 | `legoisland.unit.detection` | Recognising the game's releases: an unknown release by its files' names, in any case; `LEGO1.DLL` without the world database isn't the game |
 | `legoisland.unit.obj` | The SI files' 3D objects, built in the test: an animation with and without the camera, textures with old bytes after a name, a model taking a part's LODs, a path of two faces with a trigger; an object's data without its last 0 |
 | `legoisland.unit.scene` | The data viewer placing an animation's nodes: keys between and outside their times, a turn the short way round, a child moved and turned with its parent, a showing key hiding a node |
@@ -74,6 +75,8 @@ other records. Without it those two steps are skipped.
 | `build` | A player registered, Pepper dropped on the boat: the lifeguard hut, its baseplate clicked, the jet-ski's build screen, a piece clicked (its colours and decals offered) and one dragged, to frame 14500 |
 | `elevator` | The elevator ridden from the lobby to the observation deck, to frame 6000 |
 | `players` | A player registered and the game quit through its door (the green brick): its saves written, the credits, its end; then on the same save folder a second player registered, the first's save moved along (`G0.GS` to `G1.GS`, checked) |
+| `play-files` | The files fair play checks, and the release they are (`play-files`) |
+| `progress` | What achievements are judged by, as it changes, and those earned (`run -progress`), in the record as they are: a player registered in a fair game, where the makers' keys do nothing; that player loaded again, earning nothing; and those keys taking a casual game to Act 3 |
 | `act2` | From a tester's save just after the Brickster's escape: the first player taken from the register book, Act 2's opening (the escape, the police and the islanders) and Pepper on the jail's island, a few steps walked |
 | `act3` | From a tester's save at the helicopter's start: Act 3's opening and its cockpit over the island, flown up, a pizza thrown |
 
@@ -201,6 +204,7 @@ engine, by a tester), or *to try*.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | English 1.0 | Linux, `run -progress`, and `reluva` on a virtual display (Xvfb) | The achievements, and what a fair session refuses ([systems/achievements.md](systems/achievements.md#sources-and-checks)) |
 | December 2026 | English 1.0 | Linux | The CD imported: its readme copied beside the program; `reluva-tool legoisland verify` on the import, all 30 files whole, then an archive cut short and another's header overwritten, each named, and an install alone missing the CD's 25. The program paused and let go on five times through `Player::pause`, as the focus pause does: each acknowledged at once, no frame shown in 1.5 s paused, play going on after. Every game-files step passing again |
 | December 2026 | English 1.0 | Linux | The island, the race car's build room and Acts 2 and 3 with every stand-in call logged: no fog, decals, material or sort modes or texture colour keys asked for, so nothing of Retained Mode left unchecked there. The sky against the recording: the game's own default (`backgroundcolor` "set 56 54 68") gives exactly the colour drawn; the recording's sky, bluer, is a changed setting |
 | December 2026 | English 1.0 | A tester's machine | Played in the engine: Act 2's bricks' chirps again, after the 3D sound's rolloff was fixed: much better, the near and far ones told apart |

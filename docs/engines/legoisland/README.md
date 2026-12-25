@@ -41,6 +41,8 @@ is still to try (the races to their end), is in [TESTING.md](TESTING.md);
 what isn't supported is in [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported).
 The plan is in [PLAN.md](PLAN.md).
 
+It has [achievements](systems/achievements.md) of Reluva's own.
+
 ## Using it
 
 *Import Game...* in the launcher, with the CD (or a copy of it), copies
@@ -97,7 +99,7 @@ each with its reason in the details panel
 | This page | The games, where the engine stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | A page per file format: [si.md](formats/si.md) (the SI archives), [wdb.md](formats/wdb.md) (the world database), [dta.md](formats/dta.md) (the worlds' animation lists), [obj.md](formats/obj.md) (the SI files' 3D objects), [characters.md](formats/characters.md) (the characters' looks, in `LEGO1.DLL`) |
-| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [running.md](systems/running.md) (its own code in the x86 interpreter) |
+| [systems/](systems/) | How the game behaves: [game-files.md](systems/game-files.md) (its files, and telling releases apart), [running.md](systems/running.md) (its own code in the x86 interpreter), [achievements.md](systems/achievements.md) (Reluva's achievements) |
 | `research/` | Working notes: address maps, raw findings, notes on recordings |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
@@ -114,6 +116,7 @@ each with its reason in the details panel
 | `formats/gph.cpp` | The SI files' paths: the ground characters and vehicles move on |
 | `formats/si.cpp` | The SI archives: their objects, their chunks, and their media as standard files |
 | `host/game_process.cpp` | `ISLE.EXE` and `LEGO1.DLL` loaded and run in the x86 interpreter |
+| `host/island_progress.cpp`, `host/fair_play.cpp`, `host/play_files.cpp` | What achievements are judged by, and what fair play takes out and checks |
 | `formats/wdb.cpp` | The world database: its worlds, parts, models and textures; and the SI files' animations, models and textures, laid out as its |
 | `pages/` | The data viewer (`reluva-viewer` only): `si_viewer.cpp`, the SI files' page; `wdb_viewer.cpp`, the world database's textures and models; `si_scene_viewer.cpp`, the SI files' models and animations; `scene.cpp`, drawing and placing models for both; `dta_viewer.cpp`, the worlds' animation lists |
 | `tools/` | `reluva-tool legoisland` commands (`reluva-tool help legoisland` lists them) |

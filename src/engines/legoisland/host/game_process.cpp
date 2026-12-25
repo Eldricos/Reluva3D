@@ -3,6 +3,7 @@
 
 #include "engines/legoisland/host/game_process.h"
 
+#include "engines/legoisland/host/fair_play.h"
 #include "engines/legoisland/host/turning.h"
 #include "engines/legoisland/play_settings.h"
 
@@ -45,6 +46,13 @@ constexpr std::pair<const char *, const char *> kSetupValues[] = {
     {"Music", "YES"},
     {"JoystickIndex", "-1"},
 };
+
+// Whether a file of the install folder is one the game saves: the players, their scores, and each one's progress,
+// G0.GS and on (0x10039ef0).
+bool savedFile(const std::string &name) {
+    const std::filesystem::path file = fs::toLower(name);
+    return file == "players.gsi" || file == "history.gsi" || file.extension() == ".gs";
+}
 
 // `path` with `prefix` taken off, '/' between folders, if it starts with it.
 std::optional<std::string> under(const std::string &path, const std::string &prefix) {
@@ -115,6 +123,8 @@ std::optional<std::filesystem::path> GameProcess::mapPath(const std::string &pat
     if (!_saveDir.empty())
         if (auto file = fs::findFile(_saveDir, *rest))
             return file;
+    if (_fairPlay && savedFile(*rest))
+        return std::nullopt;
     if (auto file = fs::findFile(_dir, *rest))
         return file;
     return fs::findDirectory(_dir, *rest);
@@ -140,6 +150,11 @@ Error GameProcess::load() {
     }
     if (_turningByTime)
         _turnedByTime = turnByTime(*_cpu, _dll->base);
+    if (_playerLoading)
+        if (Error e = watchLoading(*_cpu, *_process, _dll->base, _playerLoading); e && _fairPlay)
+            return e;
+    if (_fairPlay)
+        return leaveOutMakersKeys(*_cpu, _dll->base);
     return Error::success();
 }
 

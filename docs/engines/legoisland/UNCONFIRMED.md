@@ -7,7 +7,9 @@ it (a recording, a screenshot, a trace), with a link to its page. -->
 
 ## Read from the code, not seen running
 
-None yet.
+- **Achievements:** the facts for the two endings, the builds, and a job or
+  race scored in play. Earning those achievements by hand would settle it
+  ([systems/achievements.md](systems/achievements.md#sources-and-checks)).
 
 ## Seen running, not traced in the code
 
