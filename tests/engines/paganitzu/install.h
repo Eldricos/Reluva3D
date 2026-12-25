@@ -15,16 +15,38 @@
 
 namespace reluva::test {
 
-/** The smallest file that reads as `content`. */
-inline std::vector<uint8_t> makeContent(paganitzu::Content content) {
+/** Part 1's, to be played: enough messages, and two rooms, the first with a way out and some of most things. */
+///@{
+inline std::vector<uint8_t> makePlayedMessages() {
+    constexpr int kMessages = 420;
+    FileWriter file;
+    for (int i = 0; i < kMessages; ++i)
+        file.padTo(size_t(i) * 56).u16(4 + 2).u8(60 + i % 20 * 10).u8(10 + i % 16 * 8).text("AeAB");
+    return file.data;
+}
+
+inline std::vector<uint8_t> makePlayedRooms() {
+    return makeBsave(makeRooms({{},
+                                makeRoom({"Ak.O.~.G.b....", "D############~", "S.....#Z.O...~", "......#......^",
+                                          "......###r####", "gg............"}),
+                                makeRoom({"...A.."})}));
+}
+///@}
+
+/** The smallest file that reads as `content`; Part 1's can be played with. */
+inline std::vector<uint8_t> makeContent(int part, paganitzu::Content content) {
     switch (content) {
     case paganitzu::Content::kProgram:
-        return FileWriter().text("MZ made up").data;
+        return part == 1 ? makeProgram() : FileWriter().text("MZ made up").data;
     case paganitzu::Content::kFont:
         return makeFont();
     case paganitzu::Content::kMessages:
+        if (part == 1)
+            return makePlayedMessages();
         return FileWriter().u16(6).u8(0).u8(0).text("AeHI").data;
     case paganitzu::Content::kRooms: {
+        if (part == 1)
+            return makePlayedRooms();
         paganitzu::Room room{};
         for (size_t cell = 0; cell < room.size(); ++cell)
             room[cell] = uint16_t(cell % 40);
@@ -53,7 +75,7 @@ inline void makePaganitzu(const std::filesystem::path &dir, const std::string &g
                 const auto content = paganitzu::contentOf(part, std::filesystem::path(file.name).extension().string());
                 if (!content)
                     continue;
-                const std::vector<uint8_t> data = makeContent(*content);
+                const std::vector<uint8_t> data = makeContent(part, *content);
                 std::ofstream(dir / file.name, std::ios::binary)
                     .write(reinterpret_cast<const char *>(data.data()), std::streamsize(data.size()));
             }

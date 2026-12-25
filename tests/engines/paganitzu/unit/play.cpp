@@ -1,0 +1,145 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Paganitzu's unit tests: what Part 1 is played by, its controls and its
+// speaker, and the texts read from its program.
+
+#include "engines/paganitzu/audio/speaker.h"
+#include "engines/paganitzu/formats/program.h"
+#include "engines/paganitzu/game/rules.h"
+#include "engines/paganitzu/ui/controls.h"
+
+#include "tests/engines/paganitzu/files.h"
+#include "tests/support/test.h"
+
+#include <cstdint>
+#include <string>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::paganitzu;
+
+namespace {
+
+Event keyEvent(EventType type, uint32_t key, bool repeat = false) {
+    Event event;
+    event.type = type;
+    event.key = key;
+    event.repeat = repeat;
+    return event;
+}
+
+Event down(uint32_t key, bool repeat = false) {
+    return keyEvent(EventType::kKeyDown, key, repeat);
+}
+
+Event up(uint32_t key) {
+    return keyEvent(EventType::kKeyUp, key);
+}
+
+void testSteps() {
+    Controls controls({});
+    CHECK(controls.step() == 0);
+    controls.event(down(key::kLeft));
+    CHECK(controls.step() == kStepLeft);
+    controls.event(down(key::kUp)); // of two held, up comes before left
+    CHECK(controls.step() == kStepUp);
+    controls.event(up(key::kUp));
+    CHECK(controls.step() == kStepLeft);
+    controls.event(up(key::kLeft));
+    CHECK(controls.step() == 0);
+}
+
+void testCommands() {
+    Controls controls({});
+    controls.controller(nullptr);
+    controls.event(down(key::kF1));
+    CHECK(controls.isHeld(Command::kMenu) && controls.take(Command::kMenu) && !controls.take(Command::kMenu));
+    controls.event(up(key::kF1));
+    CHECK(!controls.isHeld(Command::kMenu));
+
+    // In the menu the same keys do other things, and what was pressed before it doesn't count.
+    controls.event(down('p'));
+    controls.setInBox(true);
+    CHECK(!controls.take(Command::kPause));
+    controls.event(up('p'));
+    controls.event(down(key::kDown));
+    CHECK(controls.step() == 0 && controls.take(Command::kDown));
+    controls.event(up(key::kDown));
+    // A key held as the box closes isn't pressed again by its repeats.
+    controls.event(down(key::kEscape));
+    CHECK(controls.take(Command::kBack));
+    controls.setInBox(false);
+    controls.event(down(key::kEscape, true));
+    CHECK(!controls.take(Command::kMenu));
+    controls.event(up(key::kEscape));
+    controls.event(down(key::kEscape));
+    CHECK(controls.take(Command::kMenu));
+}
+
+void testCodeKeys() {
+    Controls controls({});
+    for (const uint32_t key : {uint32_t(key::kLCtrl), uint32_t('a')})
+        controls.event(down(key));
+    CHECK(!controls.codeKeysHeld());
+    controls.event(down('l'));
+    CHECK(controls.codeKeysHeld());
+    controls.event(up('a'));
+    CHECK(!controls.codeKeysHeld() && !controls.takeDigit());
+    controls.event(down('7'));
+    controls.event(down('7', true));
+    controls.event(down(key::kKp0 + 4));
+    CHECK(controls.takeDigit() == 7 && controls.takeDigit() == 4 && !controls.takeDigit());
+}
+
+void testSpeaker() {
+    Speaker speaker;
+    // Till the first tune a beep waits for the one before it.
+    CHECK(speaker.play(SoundEffect::kStop, 0) > 0);
+    speaker = {};
+    const uint64_t later = 1'000'000'000;
+    CHECK(speaker.play(SoundEffect::kFanfare, 0) == 0);
+    CHECK(speaker.play(SoundEffect::kStop, later) == later);
+    CHECK(speaker.play(SoundEffect::kStep, later) == later);
+    // Then only one that finds too many waiting.
+    int played = 0;
+    while (speaker.play(SoundEffect::kStep, later) == later && played < 100)
+        ++played;
+    CHECK(played > 30 && played < 40);
+
+    speaker.setOn(false);
+    CHECK(!speaker.isOn() && speaker.play(SoundEffect::kStep, 5) == 5);
+}
+
+void testProgramTexts() {
+    ProgramTexts texts;
+    const std::vector<uint8_t> program = test::makeProgram();
+    CHECK(!texts.read(program));
+    const std::span<const MessageLine> shut = texts.text(ProgramText::kDoorShut);
+    CHECK(shut.size() == 3 && texts.text(ProgramText::kUsed).size() == 1);
+    if (shut.size() != 3)
+        return;
+    CHECK(shut[0].text == std::string(29, 'E') && shut[0].x == 82 && shut[0].y == 10 && !shut[0].last);
+    CHECK(shut[2].text == std::string(19, 'G') && shut[2].y == 26 && shut[2].last && shut[2].egaColor == 15);
+
+    std::vector<uint8_t> other = program;
+    other.back() = 7; // no character
+    CHECK(texts.read(other) && texts.text(ProgramText::kDoorShut).empty());
+    CHECK(texts.read(std::span(program).first(program.size() - 1)));
+    other = program;
+    other.insert(other.begin() + 60, 0); // all of them a byte further on
+    CHECK(texts.read(other));
+    CHECK(texts.read({}));
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("paganitzu.unit.play",
+           {
+               {"steps", [](const std::filesystem::path &) { testSteps(); }},
+               {"commands", [](const std::filesystem::path &) { testCommands(); }},
+               {"code keys", [](const std::filesystem::path &) { testCodeKeys(); }},
+               {"speaker", [](const std::filesystem::path &) { testSpeaker(); }},
+               {"the program's texts", [](const std::filesystem::path &) { testProgramTexts(); }},
+           });

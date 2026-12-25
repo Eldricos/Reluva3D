@@ -1,6 +1,6 @@
 # Paganitzu: Al, and what he walks into
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -90,7 +90,10 @@ from then on.
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Rules::alTurn` and what it calls. Which way he's to go comes from
+[Game Controls](menu.md#in-reluva): the arrows, or a controller's stick or
+pad. A pad whose room has no other one does nothing; none of the game's rooms
+has such a pad.
 
 ## Sources and checks
 
@@ -98,7 +101,7 @@ Not done yet: phase 4 of [the plan](../PLAN.md#phases).
 - **How it was checked:** made-up rooms, with each number of the table in
   Al's way, were played with the same keys in the original and in a model of
   these rules, and the saved games compared
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original)).
+  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
   Walking off the top of a made-up room stops the original with an error.
 
 ## Open questions

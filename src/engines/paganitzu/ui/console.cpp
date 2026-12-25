@@ -1,0 +1,105 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/paganitzu/ui/console.h"
+
+#include "audio/pc_speaker.h"
+#include "common/settings.h"
+#include "engines/paganitzu/formats/pictures.h"
+
+#include <algorithm>
+
+namespace reluva::paganitzu {
+
+namespace {
+
+constexpr uint64_t kFrameMs = 16;  // between two pictures shown, at least
+constexpr uint64_t kLongestMs = 5; // between two looks at the controls
+
+} // namespace
+
+Console::Console(System &system, const GameTarget &target, const Surface &screen)
+    : _system(system), _target(target), _screen(screen), _mixer(system.audioRate()), _controls(target.settings) {
+    _mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
+}
+
+Console::~Console() {
+    if (_isHeard)
+        _system.stopAudio();
+}
+
+Error Console::open() {
+    if (Error err = _system.initGraphics(_screen.w, _screen.h, PixelFormat::kCLUT8))
+        return err;
+    const std::span<const Color> colors = displayColors(Display::kEga);
+    _system.setPalette(colors.data(), 0, int(colors.size()));
+    _system.setWindowTitle("Reluva - " + _target.description);
+    _isHeard = !audio::startMixerOutput(_system, _mixer);
+    if (_isHeard)
+        _speaker.playThrough(_mixer);
+    return Error::success();
+}
+
+uint64_t Console::clock() const {
+    return _system.getMillis() * uint64_t(audio::kPcTimerClock) / 1000;
+}
+
+void Console::waitForClock(uint64_t clock) {
+    while (true) {
+        readControls();
+        if (_leaving)
+            return;
+        show();
+        const uint64_t now = this->clock();
+        if (now >= clock)
+            return;
+        const uint64_t left = ((clock - now) * 1000 + audio::kPcTimerClock - 1) / audio::kPcTimerClock;
+        _system.delayMillis(uint32_t(std::min(left, kLongestMs)));
+    }
+}
+
+void Console::pause(int milliseconds) {
+    waitForClock(clock() + uint64_t(milliseconds) * audio::kPcTimerClock / 1000);
+}
+
+void Console::waitForKey(int ticks) {
+    const uint64_t until = tick() + uint64_t(ticks);
+    _controls.forget();
+    while (!_leaving && !_controls.take(Command::kSelect) && !_controls.take(Command::kBack) &&
+           (ticks == 0 || tick() < until))
+        pause(int(kLongestMs));
+}
+
+void Console::play(SoundEffect effect) {
+    const uint64_t now = clock();
+    if (const uint64_t goesOn = _speaker.play(effect, now); goesOn > now)
+        waitForClock(goesOn);
+}
+
+void Console::readControls() {
+    GamepadState pad;
+    _controls.controller(_system.readGamepad(pad) ? &pad : nullptr);
+    Event event;
+    while (_system.pollEvent(event)) {
+        if (event.type != EventType::kQuit && event.type != EventType::kReturnToLauncher) {
+            _controls.event(event);
+            continue;
+        }
+        const bool toLauncher = event.type == EventType::kReturnToLauncher;
+        if (_system.confirmQuit(_target.description +
+                                    " is still running. Anything since you last saved will be lost.\n\n" +
+                                    (toLauncher ? "Return to the launcher anyway?" : "Quit anyway?"),
+                                toLauncher))
+            _leaving = true;
+    }
+}
+
+void Console::show() {
+    const uint64_t now = _system.getMillis();
+    if (_shownAt && now < _shownAt + kFrameMs)
+        return;
+    _system.updateScreen(_screen);
+    _shownAt = std::max<uint64_t>(now, 1);
+}
+
+} // namespace reluva::paganitzu

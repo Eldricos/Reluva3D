@@ -1,6 +1,6 @@
 # Paganitzu: a room, from its start to its end
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp`, `src/engines/paganitzu/ui/game.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -63,7 +63,10 @@ The game (`0000:0b23`) goes round in passes, each of two halves:
 ### Dying
 
 At `0000:284a`. Al's state becomes 100 and he can't move, but the creatures
-go on, a half step every 2 ticks, and so do the gems and the water. Then:
+go on, a half step every 2 ticks, and so do the gems and the water. After a
+snake's shot a half takes 1 tick instead, and smoke rises from what's left of
+Al: each half his cell's picture moves a row up, with a grey pixel under it
+(`0000:2691`). Then:
 
 - Enter, Space or F6 starts the room again, with one
   life less. The score stays.
@@ -98,7 +101,33 @@ same halves give the same room.
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Rules` (`game/`) has the rules, half step by half step, and knows nothing of
+time or the screen. It tells a `Show` what happens as it does: `Stage`
+(`ui/stage.cpp`) draws and plays it. `Game` (`ui/game.cpp`) runs the passes,
+waits between the halves and reads the keys.
+
+- **A half** ends 2 ticks after the tick it began in, by the system's clock,
+  however long its drawing took, as the original's does.
+- **Water** moves 8 times in a second half. On DOSBox the original's moves as
+  often as the cycles allow.
+- **What the original does as fast as the PC manages** has a pace of its own
+  here, close to the original's on DOSBox at 8,000 cycles, by a film of its
+  screen:
+
+| What | Here |
+|---|---|
+| The old room vanishing | 1.5 ms a cell |
+| The new one appearing | 3 ms a cell |
+| A box opening | 4 ms a step |
+| Points being counted | 6 ms for each 35, or each 1 |
+| Al carried up by a spear | 7 ms a cell |
+| Room 15's water draining | 22 ms, twice |
+
+- **Chance:** the wig has a generator of its own, apart from the gems' and the
+  drops', so what only shows never changes a game.
+- **After the last life** a new game starts, and after room 20 the game ends,
+  as the title and the ending are for phase 5 of
+  [the plan](../PLAN.md#phases).
 
 ## Sources and checks
 
@@ -106,7 +135,7 @@ Not done yet: phase 4 of [the plan](../PLAN.md#phases).
 - **How it was checked:** the rules were written as a small model, apart
   from the engine, and compared with the original's
   [saved games](../formats/saves.md), all 815 words of each: see
-  [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original).
+  [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
   Each of the 20 rooms was started in both and left to run for 10 to 15
   passes, with no difference but the water's place in its list. The length
   of a half was measured from how far the bonus had fallen, at three speeds
@@ -114,6 +143,10 @@ Not done yet: phase 4 of [the plan](../PLAN.md#phases).
 - **The two releases:** the code of 1.02's game is 1.01's, byte for byte
   but for addresses and one test: in the dark room, 1.02 doesn't draw a
   boulder as it's pushed.
+
+- **Reluva** was compared with the same model over 9,600 random games, half of
+  them in made-up rooms, and with the original's saved games and its screen:
+  see [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
 
 ## Open questions
 

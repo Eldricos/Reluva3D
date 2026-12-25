@@ -50,7 +50,8 @@ that aren't in the repository. Confidence: confirmed unless marked.
 | PCX pictures | [Read](../../common/graphics/pcx.md), EGA's and CGA's among them |
 | PC speaker sound | [Made](../../common/audio/pc-speaker.md), with BASIC's timing |
 | The game's own files | [Read](formats/), all but some of the variables in Parts 2 and 3's saved games |
-| The rules | [Known](systems/) for Part 1, not yet written in the engine |
+| The programs' own texts | [Read](formats/programs.md) for Part 1, out of its [LZEXE](../../common/lzexe.md) packing |
+| The rules | [Known](systems/) and played for Part 1 |
 
 ## Phases
 
@@ -72,13 +73,14 @@ Each phase ends with something that runs, is tested and is committed.
    what each does. The notes are in [research/](research/README.md), the
    results on the [systems/](systems/) pages. *Gate:* every room code that
    Part 1 uses is explained.
-4. **Part 1 played** (next): moving and pushing, keys and doors, gems,
+4. **Part 1 played** (done): moving and pushing, keys and doors, gems,
    creatures and their shots, water and pipes, deaths, the bonus, messages and hints,
-   the F1 menu, room codes, saving and loading. *Gate:* the same keys,
-   played in Reluva and in the original, give the same saved game (see
+   the F1 menu, room codes, saving and loading, and the sounds of all that.
+   *Gate:* the same keys, played in Reluva and in the original, give the same
+   saved game (see
    [Checking against the original](#checking-against-the-original)).
-5. **Part 1 whole:** the title, story scenes, sounds, high scores and
-   ending. *Gate:* played from title to ending.
+5. **Part 1 whole** (next): the title, story scenes, high scores and ending.
+   *Gate:* played from title to ending.
 6. **Part 2,** the same way: only what differs is read and written.
 7. **Part 3,** the same way, with its separate ending.
 8. **CGA and the joystick,** as settings: CGA is the same game with its
@@ -95,7 +97,8 @@ Each phase ends with something that runs, is tested and is committed.
   variables, so a save made by the same keys in both can be compared field
   by field. The wig's falling off is the only random thing that a save shows,
   and is left out.
-- **Screenshots** check the drawing, and recordings the sounds.
+- **Films of its screen,** which DOSBox records, check the drawing and its
+  pace, picture by picture; recordings are to check the sounds.
 
 ### The launcher checklist, in short
 
@@ -106,9 +109,9 @@ Each phase ends with something that runs, is tested and is committed.
 | Name, metadata, verify, saves | As every game. The ESRB began in 1994, so the rating stays blank |
 | Icon | The programs are DOS ones with no icon: the generated one |
 | Remapping controls | Every key and the joystick. The game has no controls menu |
-| Continue Game | From its five saved games |
+| Continue Game | From its five saved games: done for Part 1 |
 | Options | Graphics (EGA, CGA) and sound, in place of `PAGA1.EXE`'s questions |
-| Pause, frame rate | To be decided in phase 4: all but the water goes by the clock's ticks, which should make both safe *(inferred)* |
+| Pause, frame rate | Both offered for Part 1: everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
 
 ### Risks
 
@@ -134,8 +137,8 @@ Each phase ends with something that runs, is tested and is committed.
   the CTPAX-X Team. Each was checked on the files. The 193-word room and
   its unused word 0 aren't on the level page.
 - Cosmodoc's [LZEXE](https://cosmodoc.org/topics/lzexe/) article, for
-  unpacking the programs to read them. The engine doesn't need it, as it
-  never runs them.
+  unpacking the programs, to read them and for
+  [their texts](formats/programs.md). The engine never runs them.
 - Microsoft's published BASIC documentation, for `SOUND`, `DRAW`, `GET`
   and `BSAVE`.
 

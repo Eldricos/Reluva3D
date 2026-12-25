@@ -121,18 +121,25 @@ int soundCount(int part) {
     return int(effects(part).size());
 }
 
-audio::Sound makeSound(int part, int number) {
+Notes makeNotes(int part, int number) {
+    Notes made;
     if (number < 1 || number > soundCount(part))
-        return {};
+        return made;
     const Effect &effect = effects(part)[size_t(number - 1)];
     audio::BasicSound basic;
-    std::vector<audio::SpeakerNote> notes;
-    if (!effect.play.empty())
-        basic.play(effect.play, notes);
+    if (!effect.play.empty()) {
+        basic.play(effect.play, made.notes);
+        made.isTune = true;
+    }
     for (const Beep &beep : effect.beeps)
         if (beep.ticks > 0)
-            basic.sound(beep.frequency, beep.ticks, notes);
-    return audio::renderSpeaker(notes);
+            basic.sound(beep.frequency, beep.ticks, made.notes);
+    return made;
+}
+
+audio::Sound makeSound(int part, int number) {
+    const Notes made = makeNotes(part, number);
+    return made.notes.empty() ? audio::Sound() : audio::renderSpeaker(made.notes);
 }
 
 } // namespace reluva::paganitzu

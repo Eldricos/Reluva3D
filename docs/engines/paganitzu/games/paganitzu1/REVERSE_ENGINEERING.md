@@ -47,9 +47,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **The rules were checked** by writing them again as a small model, in a
   script, and playing the same in both: the original's saved game after a
   few seconds has to be one the model passes through, word for word.
-  [TESTING.md](TESTING.md#the-rules-against-the-original) has what was
+  [TESTING.md](TESTING.md#against-the-original) has what was
   tried. The one difference in a rule was found this way, in the codes: the
   program's numbers are 100 more than what's typed.
+- **What it draws, and how fast,** was compared by films: DOSBox recorded the
+  original's screen from a made-up saved game on, Reluva drew the same, and a
+  script looked for each of one's pictures among the other's.
 - **1.02's game** was compared with 1.01's byte by byte, leaving out the
   addresses that DOS or the linker sets.
 
@@ -66,6 +69,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool paganitzu text` | Prints the messages, or draws one |
 | `reluva-tool paganitzu screens` | Draws every room and message, with checksums |
 | `reluva-tool paganitzu sounds` | Makes every sound, with checksums |
+| `reluva-tool paganitzu play` | Plays Part 1's rules without a screen, from a room or a saved game, by keys for each half step, and saves |
+| `reluva-tool paganitzu run` | Runs Part 1 whole, its menu too, by keys at given times, and takes pictures |
 
 ## Working files not included
 

@@ -1,6 +1,6 @@
 # Paganitzu: keys, menu and codes
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/ui/menu.cpp`, `src/engines/paganitzu/ui/controls.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -68,7 +68,29 @@ Codes last until a new game. Any other number does nothing. The wall of room
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Menu` has the menu, and `Controls` the keys. The game has no list of its own
+to change them in, so Game Controls does, with these to start with:
+
+| Action | Keys | Controller |
+|---|---|---|
+| Up, Down, Left, Right | The arrows | D-pad, left stick |
+| Game Menu | F1, Esc | Start |
+| Pause | P | Back |
+| Give Up a Life and Start the Room Again | F6 | Top button |
+| Start the Room Again Once Dead | Enter, Space | Bottom button |
+| Menu Up, Menu Down | The arrows | D-pad, left stick |
+| The Other Answer | Tab | |
+| Select, or Close a Message | Enter, Space | Bottom button |
+| Go Back, or Close a Message | Esc | Right button |
+
+- **Ctrl, A and L, and a code's digits** are the keyboard's own and can't be
+  moved. The digits of the number pad do as well.
+- **A press is never missed.** The original doesn't look at F1, Esc, P or F6
+  while an arrow is down (`0000:29cb`), and misses a press too short for its
+  half.
+- **Quit** ends the game, as there's no title yet.
+- **"Saving" and "Loading"** stay for 0.15 seconds, or nobody would see them.
+- **Ctrl, Alt and Del** do nothing.
 
 ## Sources and checks
 

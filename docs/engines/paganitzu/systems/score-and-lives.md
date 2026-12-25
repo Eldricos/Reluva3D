@@ -1,6 +1,6 @@
 # Paganitzu: score, lives and bonus
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -54,14 +54,15 @@ are counted: 16,000.
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Rules::addScore` and `Rules::countPoints`, with the score a number rather than
+digits. Room 20's extra 1,000 are kept.
 
 ## Sources and checks
 
 - **Where the facts come from:** `paga1.002` at the addresses above.
 - **How it was checked:** each kind of points, scores across 5,000, 10,000
   and 990,000, and lives across 9 were tried from made-up saved games
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original)).
+  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
   Room 20 was left twice: from a score of 0 with 297 of the bonus left, for
   16,297, and from 1,000 with none, for 17,000.
 

@@ -1,6 +1,6 @@
 # Paganitzu: creatures
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/creatures.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -77,7 +77,9 @@ three or more below.
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Rules::creaturesTurn` and what it calls. It leaves out the
+[hang](#slips-in-the-original): once a spear has taken Al, no other does. A
+spider can't leave the room, as what's outside counts as wall.
 
 ## Sources and checks
 
@@ -87,7 +89,7 @@ Not done yet: phase 4 of [the plan](../PLAN.md#phases).
   spiders in corridors, bends, dead ends and the open, trapped ones among
   every number they change, a snake, and spikes at 2, 3 and 8 rows, were run
   in the original and in a model of these rules, and the saved games compared
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original)).
+  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
 
 ### Slips in the original
 

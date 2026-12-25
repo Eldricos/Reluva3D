@@ -1,6 +1,6 @@
 # Paganitzu: the rooms' own events
 
-> **Status:** partial · **Code:** none yet · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/game/room_events.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -75,7 +75,9 @@ kind (35), and the water in cells 147 to 154, 131, 115 and 99 drains away.
   73 and 76 slide two cells to the right, onto those four cells, the one in 79
   is drawn in, and the one in 26 goes too. The cells they leave are floor.
 
-The slides take a few seconds, in which nothing else moves.
+The slides take a few seconds, in which nothing else moves. The wall that
+goes into the room's edge drags a copy of its first column along, a slip of the
+program's (`0000:1a0b`).
 
 ### Room 17: the dark
 
@@ -96,7 +98,9 @@ restored, until a key or 15 seconds. *(from the code)*
 
 ## In Reluva
 
-Not done yet: phase 4 of [the plan](../PLAN.md#phases).
+`Rules::roomEvent` and what it calls. The hints of rooms 4 and 5, the shut
+way out's and the one on Al's hair are the
+[program's own texts](../formats/programs.md).
 
 ## Sources and checks
 
@@ -104,7 +108,7 @@ Not done yet: phase 4 of [the plan](../PLAN.md#phases).
 - **How it was checked:** each event but those marked was set off in the
   original from a made-up saved game, and the game it saved next compared
   with the rules here
-  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#the-rules-against-the-original)).
+  ([Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original)).
 
 ## Open questions
 

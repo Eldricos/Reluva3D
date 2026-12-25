@@ -79,26 +79,6 @@ void plot(Surface &out, Point at, uint8_t color) {
         *draw::at(out, at.x, at.y) = color;
 }
 
-/**
- * A straight line, both ends drawn, with the pixels BASIC's has: it goes
- * from left to right, and is in the next row (or column, when it's steep)
- * from a quarter of the way there (1068:3d07 in paga1.002).
- */
-void drawLine(Surface &out, Point from, Point to, uint8_t color) {
-    if (from.x > to.x)
-        std::swap(from, to);
-    const int dx = to.x - from.x;
-    const int dy = std::abs(to.y - from.y);
-    const int down = to.y < from.y ? -1 : 1;
-    const int64_t longer = std::max({dx, dy, 1});
-    const int64_t shorter = std::min(dx, dy);
-    for (int i = 0; i <= std::max(dx, dy); ++i) {
-        const int across = int((4 * i * shorter + 3 * longer) / (4 * longer));
-        plot(out, dx > dy ? Point(from.x + i, from.y + down * across) : Point(from.x + across, from.y + down * i),
-             color);
-    }
-}
-
 // The glyphs that are in the programs rather than the file (0986:3865 in paga1.002, 0cee:53e9 in paga2.002, 0bc7:4e41 in
 // paga3.002). Each part has those its messages use, alike in every part.
 const std::string &signGlyph(char character) {
@@ -121,6 +101,22 @@ const std::string &signGlyph(char character) {
 }
 
 } // namespace
+
+// The next row or column from a quarter of the way there, by 1068:3d07 in paga1.002.
+void drawLine(Surface &out, Point from, Point to, uint8_t color) {
+    if (from.x > to.x)
+        std::swap(from, to);
+    const int dx = to.x - from.x;
+    const int dy = std::abs(to.y - from.y);
+    const int down = to.y < from.y ? -1 : 1;
+    const int64_t longer = std::max({dx, dy, 1});
+    const int64_t shorter = std::min(dx, dy);
+    for (int i = 0; i <= std::max(dx, dy); ++i) {
+        const int across = int((4 * i * shorter + 3 * longer) / (4 * longer));
+        plot(out, dx > dy ? Point(from.x + i, from.y + down * across) : Point(from.x + across, from.y + down * i),
+             color);
+    }
+}
 
 Error drawString(Surface &out, std::string_view commands, Point &pen, uint8_t &color) {
     Commands scan(commands);

@@ -16,6 +16,9 @@
 #   files      every numbered file read, with what it holds (files)
 #   screens    every room and message drawn, for EGA and CGA (screens)
 #   sounds     every sound made (sounds)
+# and, for Part 1, which can be played:
+#   rooms      the same keys played in each room, by the rules alone (play)
+#   run        some of the game with its screen, menu and saved games (run)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/paganitzu/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -50,6 +53,26 @@ elseif(STEP STREQUAL "screens")
     record_run(screens "messages drawn" paganitzu screens "${game_dir}")
 elseif(STEP STREQUAL "sounds")
     record_run(sounds "sounds made" paganitzu sounds "${game_dir}")
+elseif(STEP STREQUAL "rooms")
+    foreach(room RANGE 1 20)
+        record_run(room${room} "half steps" paganitzu play "${game_dir}" ${room}
+                   "R9 D9 L9 U9 .20 F D20 R20 U20 L20 F L15 D7 R15 U7 .40")
+    endforeach()
+elseif(STEP STREQUAL "run")
+    set(saves "${OUTPUT}/saves")
+    file(REMOVE_RECURSE "${saves}")
+    file(MAKE_DIRECTORY "${saves}")
+    # Room 1's hint and a few steps; each of the menu's pages; a pause; the game saved in the fifth place.
+    record_run(new "the end" paganitzu run "${game_dir}" "${saves}" 0
+               1500 =starts 1500 =hint Enter 500 +Right 900 -Right =moved +Left 300 =left -Left
+               P 600 =pause Enter 300
+               F1 1500 Down Down Enter 1500 =help Escape 1000
+               F1 1500 Down Down Down Enter 1000 =sound Escape 1000
+               F1 1500 =menu Enter 1500 Down Down Down Down Enter 1500 =saved)
+    # The code for room 17, which is dark; and a life given up.
+    record_run(resumed "the end" paganitzu run "${game_dir}" "${saves}" 5
+               1000 =resumed F1 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000
+               +7 100 -7 100 +1 100 -1 100 +7 100 -7 3000 Enter 1000 =dark F6 3000 Enter 1000 =again)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

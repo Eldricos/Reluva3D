@@ -66,7 +66,10 @@ rounded, so octave 2's A is 440 Hz. E and B have no sharp, C and F no flat.
 
 With `MB`, up to 38 notes wait to be played, silences too; a `PLAY` or
 `SOUND` that needs room waits for it. With `MF`, a `SOUND` waits for the
-one before to end.
+one before to end. A `PLAY` looks at which it is only once all its notes
+are waiting (`1068:4dcc`), so a tune that starts with `MF` and ends with `MB`
+doesn't hold the program. A program starts with `MF`, and what a tune sets
+stays.
 
 ## Sources and checks
 

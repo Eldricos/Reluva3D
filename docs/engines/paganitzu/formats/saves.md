@@ -1,6 +1,6 @@
 # Paganitzu: saved games and high scores (`.SAV`, `.SCO`)
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/formats/saves.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/formats/saves.cpp`, `src/engines/paganitzu/game/saved_game.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -81,8 +81,17 @@ stay until something writes over them.
 
 ## In Reluva
 
+`readState` and `writeState` read and write Part 1's saved games, every
+variable of them, so each of Reluva and the original loads the other's. Reluva
+refuses a file of another length, or with Al or the way out outside the room.
+Words the program doesn't use are written as 0.
+
+`SaveSlots` has the menu's five places. Reluva writes in its own folder of
+saves, never beside the game's files. A place empty there shows the original's
+saved game of that number, if the game's folder has one, and can load it.
+
 `readSavedGame` reads what the three parts share and the room's cells, and
-`readHighScores` the scores; Reluva writes neither yet.
+`readHighScores` the scores, which Reluva doesn't write yet.
 `reluva-tool paganitzu room` draws the room of a saved game and prints the
 rest.
 
@@ -96,6 +105,9 @@ rest.
   About 70 saved games of Part 1 were then made up, loaded in the original,
   played for a moment and saved again; every word came out as
   [the rules](../systems/game-loop.md) say.
+- **Reluva's own:** `paganitzu.unit.saved_games`, which also changes every word
+  of a file in turn, and
+  [Part 1's TESTING.md](../games/paganitzu1/TESTING.md#against-the-original).
 
 ## Open questions
 

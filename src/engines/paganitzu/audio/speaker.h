@@ -1,0 +1,44 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "audio/mixer.h"
+#include "engines/paganitzu/game/show.h"
+
+#include <cstdint>
+#include <deque>
+#include <map>
+#include <memory>
+
+namespace reluva::paganitzu {
+
+/**
+ * Part 1's sounds as BASIC plays them: one after another, waiting their
+ * turn (docs/common/audio/pc-speaker.md). Times are in the PC timer's
+ * clocks (audio::kPcTimerClock a second), and pass the same unheard.
+ */
+class Speaker {
+public:
+    /** Has the sounds heard, through a mixer that outlives it. */
+    void playThrough(audio::Mixer &mixer);
+
+    bool isOn() const { return _on; }
+    /** Turned off, it plays nothing, and nothing waits for it. */
+    void setOn(bool on) { _on = on; }
+    /**
+     * Has a sound played after those that wait.
+     * @return When the game goes on: later than `now` for a beep that waits
+     *     for the one before, or a sound that has no room yet.
+     */
+    uint64_t play(SoundEffect effect, uint64_t now);
+
+private:
+    bool _on = true;
+    bool _inBackground = false; // from the first tune on; till then each beep waits for the one before
+    std::deque<uint64_t> _ends; // of the note playing and of those that wait
+    std::shared_ptr<audio::SoundQueue> _queue;
+    std::map<SoundEffect, std::shared_ptr<const audio::Sound>> _sounds;
+};
+
+} // namespace reluva::paganitzu

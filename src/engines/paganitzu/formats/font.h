@@ -17,6 +17,13 @@
 namespace reluva::paganitzu {
 
 /**
+ * A straight line, both ends drawn, with the pixels BASIC's has: it goes
+ * from left to right, and is in the next row (or column, when it's steep)
+ * from a quarter of the way there. Only what's on the surface is drawn.
+ */
+void drawLine(Surface &out, Point from, Point to, uint8_t color);
+
+/**
  * Draws what BASIC's DRAW statement would on a CLUT8 surface, as the game
  * does its letters and frames
  * (docs/engines/paganitzu/formats/font.md). Knows the moves and the colour,

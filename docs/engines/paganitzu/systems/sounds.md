@@ -1,6 +1,6 @@
 # Paganitzu: sounds
 
-> **Status:** done · **Code:** `src/engines/paganitzu/game/sounds.cpp` · **Checked against:** the code only · **Confidence:** from the code
+> **Status:** done · **Code:** `src/engines/paganitzu/game/sounds.cpp`, `src/engines/paganitzu/audio/speaker.cpp` · **Checked against:** the code only · **Confidence:** from the code
 
 ## Overview
 
@@ -64,20 +64,26 @@ looked at.
 
 ### Tunes
 
-A tune with `mb` plays on while the game does; the fanfare, with `mf`, holds
-it until its end.
+None holds the game: they all play on while it does, the fanfare too, as its
+`mf` has given way to `mb` by its end
+([the PC speaker's page](../../../common/audio/pc-speaker.md)). *(confirmed)*
+Until the game's first tune, though, a beep waits for the one before it to
+end. *(from the code)*
 
 ## In Reluva
 
-`makeSound` gives a sound by its part and number. The data viewer's fourth
-page plays each, and `reluva-tool paganitzu sounds` lists their lengths.
-Nothing plays them in a game yet.
+`makeNotes` gives a sound's notes by its part and number, and `makeSound` the
+sound of them. In Part 1's game `Speaker` plays them one after another, and
+holds the game where the original would wait. The data viewer's fourth page
+plays each, and `reluva-tool paganitzu sounds` lists their lengths.
 
 ## Sources and checks
 
 - **Where the facts come from:** the routines above.
 - **How it was checked:** each routine's table was followed for every
-  number. The sounds haven't been compared with the original's.
+  number. That the fanfare doesn't hold the game was seen in a film of the
+  original: the points are counted while it plays. The sounds themselves haven't
+  been compared with the original's.
 
 ## Open questions
 

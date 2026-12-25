@@ -1,0 +1,43 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "engines/paganitzu/formats/messages.h"
+
+#include <array>
+#include <cstdint>
+#include <span>
+#include <vector>
+
+namespace reluva::paganitzu {
+
+/** The texts that Part 1's game program holds itself, rather than the file of messages. */
+enum class ProgramText {
+    kTrapSpiders,
+    kUseBoulders,
+    kDoorShut,
+    kHairGrows,
+    kPaused,
+    kBonusPoints,
+    kFile, ///< Written before a saved game's number, and kUsed after it: neither has a place.
+    kUsed,
+    kCount,
+};
+
+/**
+ * Those texts, read from the player's own copy of the program, PAGA1.002
+ * (docs/engines/paganitzu/formats/programs.md).
+ */
+class ProgramTexts {
+public:
+    /** Fails, leaving every text empty, unless the program is one whose texts are where they're known to be. */
+    Error read(std::span<const uint8_t> file);
+    std::span<const MessageLine> text(ProgramText which) const { return _texts.at(size_t(which)); }
+
+private:
+    std::array<std::vector<MessageLine>, size_t(ProgramText::kCount)> _texts;
+};
+
+} // namespace reluva::paganitzu

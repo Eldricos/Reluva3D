@@ -1,0 +1,20 @@
+room1: 3cb51c8e969b7637 | 222 half steps: room 1, Al in cell 19, score 0, lives 2, bonus 486, sum 344e59c8f0feb9e4
+room2: 252960c60c57c148 | 222 half steps: room 2, Al dead in cell 50, score 300, lives 2, bonus 493, sum 401eef86f4dfdb29
+room3: 91c4720709c7bef3 | 222 half steps: room 3, Al in cell 98, score 0, lives 2, bonus 486, sum 201e540a1c85c2bb
+room4: 45569d56d7d48457 | 222 half steps: room 4, Al dead in cell 54, score 0, lives 2, bonus 493, sum 2f11630ed237040e
+room5: 22741823d14da49d | 222 half steps: room 5, Al in cell 66, score 10, lives 2, bonus 486, sum 793d4fb6d397c884
+room6: 0e661f67f9f7089a | 222 half steps: room 6, Al in cell 24, score 0, lives 2, bonus 486, sum bfb96cd9ddbf5c42
+room7: 978135328ccf4ddd | 222 half steps: room 7, Al in cell 158, score 20, lives 2, bonus 486, sum 9a74395c832cf004
+room8: a07de73bef176bbb | 222 half steps: room 8, Al in cell 28, score 0, lives 2, bonus 486, sum a1c1cb5ff57fd0fb
+room9: 7db04c42399a3d6e | 222 half steps: room 9, Al in cell 88, score 0, lives 2, bonus 486, sum be242e4c7814e087
+room10: 56fe530c61f85c83 | 222 half steps: room 10, Al in cell 100, score 0, lives 2, bonus 486, sum df0ef52a354a1bbb
+room11: 2c57856c275c35f4 | 222 half steps: room 11, Al in cell 38, score 0, lives 2, bonus 486, sum d6f4adf24c1965f0
+room12: 8baf7183b26ac7c2 | 222 half steps: room 12, Al in cell 176, score 0, lives 2, bonus 486, sum cb0b19bd60f196a1
+room13: 7d5eac4c78d5d24b | 222 half steps: room 13, Al in cell 25, score 300, lives 2, bonus 486, sum e5899864bf3b0b81
+room14: 2ebed2e092b8c351 | 222 half steps: room 14, Al dead in cell 23, score 0, lives 2, bonus 495, sum 2230abf0c3f956ab
+room15: 1aa899259d3d0570 | 222 half steps: room 15, Al in cell 25, score 0, lives 2, bonus 486, sum 9c595dead9799714
+room16: 74d15b14c7479a74 | 222 half steps: room 16, Al in cell 104, score 0, lives 2, bonus 486, sum cdb6c05d5c23dad0
+room17: 00b8baa708560dbb | 222 half steps: room 17, Al dead in cell 69, score 60, lives 2, bonus 496, sum ab61478a63a74a92
+room18: 5edd7607f3924d86 | 222 half steps: room 18, Al in cell 20, score 0, lives 2, bonus 486, sum 17a89e63c3bf3700
+room19: 7568764efd2c9717 | 222 half steps: room 19, Al dead in cell 85, score 300, lives 2, bonus 493, sum 305cc65dab00d312
+room20: 1582c9d64cb9ca63 | 222 half steps: room 20, Al dead in cell 56, score 650, lives 2, bonus 496, sum 5ac3caa2c2e28f28

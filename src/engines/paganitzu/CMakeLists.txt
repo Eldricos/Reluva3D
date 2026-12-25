@@ -6,6 +6,7 @@
 reluva_add_engine(paganitzu
     ACCESSOR paganitzuMetaEngine
     SOURCES
+        audio/speaker.cpp
         detection.cpp
         formats/bsave.cpp
         formats/files.cpp
@@ -13,10 +14,23 @@ reluva_add_engine(paganitzu
         formats/messages.cpp
         formats/picture_library.cpp
         formats/pictures.cpp
+        formats/program.cpp
         formats/rooms.cpp
         formats/saves.cpp
+        game/creatures.cpp
+        game/room_events.cpp
+        game/rules.cpp
+        game/saved_game.cpp
         game/sounds.cpp
-        paganitzu.cpp)
+        paganitzu.cpp
+        render/artwork.cpp
+        render/painter.cpp
+        ui/boxes.cpp
+        ui/console.cpp
+        ui/controls.cpp
+        ui/game.cpp
+        ui/menu.cpp
+        ui/stage.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(paganitzu
@@ -32,6 +46,8 @@ reluva_add_engine_viewers(paganitzu
 reluva_add_engine_tools(paganitzu
     SOURCES
         tools/files.cpp
+        tools/play.cpp
+        tools/run.cpp
         tools/screens.cpp)
 
 # Its tests (tests/engines/paganitzu/), in reluva-tests: the unit tests by
@@ -42,19 +58,27 @@ reluva_add_engine_tests(paganitzu
     SOURCES
         ${tests}/unit/detection.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/play.cpp
+        ${tests}/unit/rules.cpp
+        ${tests}/unit/saved_games.cpp
         ${tests}/unit/texts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.texts engine)
+        unit.detection unit.pictures unit.play unit.rules unit.saved_games
+        unit.texts engine)
 
 # Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),
 # one for each part: RELUVA_PAGANITZU1=<the part's folder> ctest -L gamedata.
 # See docs/DEVELOPMENT.md (Engine tests).
 foreach(part 1 2 3)
+    set(steps release files screens sounds)
+    if(part EQUAL 1)
+        list(APPEND steps rooms run)
+    endif()
     reluva_add_gamedata_test(paganitzu
         NAME paganitzu.paganitzu${part}
         GAME paganitzu${part}
         ENV RELUVA_PAGANITZU${part}
         SCRIPT ${tests}/gamedata.cmake
-        STEPS release files screens sounds)
+        STEPS ${steps})
 endforeach()

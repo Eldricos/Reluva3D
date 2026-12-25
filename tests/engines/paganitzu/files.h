@@ -5,10 +5,14 @@
 
 #include "engines/paganitzu/formats/rooms.h"
 
+#include <algorithm>
+#include <array>
 #include <cstddef>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::test {
@@ -63,6 +67,41 @@ inline std::vector<uint8_t> makeCgaTile(int color) {
     return tile.padTo(138).data;
 }
 
+/**
+ * A room of Part 1's that's all wall but for `rows`, whose first letter is
+ * for the second cell of the room's second row, number 18. `.` is a floor,
+ * `#` a wall, and the rest as the function has them.
+ */
+inline paganitzu::Room makeRoom(std::initializer_list<std::string_view> rows) {
+    constexpr std::array<std::pair<char, int>, 18> kThings{{{'.', 0},
+                                                            {'#', 1},
+                                                            {'G', 5}, // a wall with a gem in it
+                                                            {'b', 7}, // one that breaks
+                                                            {'k', 9},
+                                                            {'g', 10},
+                                                            {'O', 11},
+                                                            {'~', 29},
+                                                            {'S', 38}, // spiders: off to the right, and to the left
+                                                            {'s', 40},
+                                                            {'D', 42},
+                                                            {'^', 43},
+                                                            {'Z', 44},
+                                                            {'r', 46},
+                                                            {'A', 47},
+                                                            {'W', 48},
+                                                            {'p', 71}, // pads, of two pairs
+                                                            {'q', 72}}};
+    paganitzu::Room room;
+    room.fill(1);
+    size_t start = paganitzu::kRoomColumns + 1;
+    for (const std::string_view row : rows) {
+        for (size_t i = 0; i < row.size(); ++i)
+            room.at(start + i) = uint16_t(std::ranges::find(kThings, row[i], &std::pair<char, int>::first)->second);
+        start += paganitzu::kRoomColumns;
+    }
+    return room;
+}
+
 /** The memory of 24 rooms: `rooms` from number 0 on, then empty ones, with the game's three tables. */
 inline std::vector<uint8_t> makeRooms(const std::vector<paganitzu::Room> &rooms) {
     constexpr size_t kRoomBytes = 193 * 2;
@@ -90,6 +129,35 @@ inline std::vector<uint8_t> makeFont() {
     FileWriter file;
     for (int i = 0; i < 72; ++i)
         file.text(i == 0 ? "\"U1BR2BD1\"" : i == 26 ? "\"R1BR1\"" : "\"BR" + std::to_string(i) + "\"").text("\r\n");
+    return file.data;
+}
+
+/**
+ * A program with texts where Part 1's has its own: how far each is from the
+ * name before them, and how long. The first is all A, the next all B.
+ */
+inline std::vector<uint8_t> makeProgram() {
+    constexpr std::array<std::pair<size_t, int>, 14> kTexts{{{0xea, 29},
+                                                             {0x118, 21},
+                                                             {0x140, 27},
+                                                             {0x16c, 15},
+                                                             {0x322, 29},
+                                                             {0x350, 28},
+                                                             {0x37c, 19},
+                                                             {0x3a8, 29},
+                                                             {0x3d6, 27},
+                                                             {0x402, 19},
+                                                             {0x63c, 11},
+                                                             {0x678, 12},
+                                                             {0x7b8, 4},
+                                                             {0x80a, 4}}};
+    FileWriter file;
+    file.text("MZ made up").padTo(32);
+    const size_t start = file.data.size();
+    file.text("PAGA1.003");
+    char letter = 'A';
+    for (const auto &[offset, length] : kTexts)
+        file.padTo(start + offset - 4).u16(length).u16(0).text(std::string(size_t(length), letter++));
     return file.data;
 }
 

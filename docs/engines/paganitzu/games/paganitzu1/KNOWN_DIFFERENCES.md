@@ -5,18 +5,38 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **Keys are never missed.** The original doesn't look at F1, Esc, P or F6
+  while an arrow is held ([menu](../../systems/menu.md#in-reluva)).
+- **Square pixels.** The picture is 320x200 with pixels as wide as they're
+  high; a screen of the time made them a little taller.
+- **One pace on every computer.** What the original does as fast as the PC
+  manages (the water, boxes opening, a room appearing) goes at a set one
+  ([the loop](../../systems/game-loop.md#in-reluva)).
+- **"Saving" and "Loading"** can be read, for 0.15 seconds.
+- **Saved games** go to Reluva's own folder, in the original's format; those in
+  the game's folder are only read ([saves](../../formats/saves.md#in-reluva)).
+- **1.01 plays as 1.02** in the dark room, where a boulder isn't drawn as it's
+  pushed. In 1.01 it's seen.
 
 ## Bugs fixed
 
-None yet.
+- **Spikes right below Al** can't stop the game for good
+  ([creatures](../../systems/creatures.md#slips-in-the-original)).
+- **Nothing outside the room** is looked at as if it were in it: a wall is all
+  round it. A made-up room without walls stops the original with an error.
 
 ## Not yet as the original
 
-- **The game can't be played.** Starting it says so
-  ([PLAN.md](../../PLAN.md#phases)).
+- **No title, story scenes, high scores or ending** (phase 5 of
+  [the plan](../../PLAN.md#phases)). *Quit* and the end of room 20 return to
+  the launcher, and "Game over" starts a new game.
+- **EGA only,** and a controller needs none of the original's calibration:
+  CGA and the joystick are phase 8's.
+- **Sound is on** as the game starts, as `PAGA1.EXE`'s questions aren't asked;
+  the menu turns it off.
 
 ## Additions outside the game
 
 - *Verify Game Files* and the other things the launcher does for each game
   ([README.md](../../README.md#in-the-launcher)).
+- A controller works without setting it up, and every key can be changed.

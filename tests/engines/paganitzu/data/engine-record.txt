@@ -3,15 +3,21 @@
 paganitzu1.games: 1
 paganitzu1.description: Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.verify: whole
-paganitzu1.run: Reluva recognises Paganitzu, but can't play it yet.
-paganitzu1.viewer: 12 a617bd6619b32107
+paganitzu1.played: 21421 ms, 1ae0cef1be9b4c69
+paganitzu1.resumed: 16030 ms, a3a65bec1c11845d
+paganitzu1.saved.2: File 2: room 1, 60 points
+paganitzu1.saved.3: File 3: room 2, 1545 points
+paganitzu1.run: ended
+paganitzu1.title: Reluva - Paganitzu Part 1: Romancing the Rose (unknown release)
+paganitzu1.no save: paganitzu: no saved game 4
+paganitzu1.viewer: 12 130fc18c32548947
 paganitzu2.games: 1
 paganitzu2.description: Paganitzu Part 2: Quest for the Silver Dagger (unknown release)
 paganitzu2.verify: whole
-paganitzu2.run: Reluva recognises Paganitzu, but can't play it yet.
+paganitzu2.run: Reluva recognises Paganitzu, but can only play its Part 1 yet.
 paganitzu2.viewer: 12 d5679164006e81f7
 paganitzu3.games: 1
 paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
 paganitzu3.verify: whole
-paganitzu3.run: Reluva recognises Paganitzu, but can't play it yet.
+paganitzu3.run: Reluva recognises Paganitzu, but can only play its Part 1 yet.
 paganitzu3.viewer: 12 305e4b25db90a55d

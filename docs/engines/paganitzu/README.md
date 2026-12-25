@@ -9,7 +9,7 @@ game anew rather than run its programs. Engine id `paganitzu`, in
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Part 1: Romancing the Rose](games/paganitzu1/README.md) | `paganitzu1` | Apogee Software, 1991 | DOS | 1.01, 1.02 | Recognised |
+| [Part 1: Romancing the Rose](games/paganitzu1/README.md) | `paganitzu1` | Apogee Software, 1991 | DOS | 1.01, 1.02 | Its rooms played, without title or ending yet |
 | [Part 2: Quest for the Silver Dagger](games/paganitzu2/README.md) | `paganitzu2` | Apogee Software, 1991 | DOS | 1.02 | Recognised |
 | [Part 3: Jewel of the Yucatan](games/paganitzu3/README.md) | `paganitzu3` | Apogee Software, 1991 | DOS | 1.02 | Recognised |
 
@@ -17,9 +17,10 @@ game anew rather than run its programs. Engine id `paganitzu`, in
 
 The launcher recognises each part and checks its files, and all of them can
 be read: the data viewer shows the rooms, the pictures, the messages and
-the sounds. How Part 1 plays has been read from its program and checked
-against it running. No part can be played yet: starting one says so. What
-comes next is in [PLAN.md](PLAN.md).
+the sounds. Part 1 can be played, all 20 rooms of it, with its menu, codes,
+saved games and sounds, as the original plays; its title, story scenes, high
+scores and ending are still to come. Parts 2 and 3 can't be played yet:
+starting one says so. What comes next is in [PLAN.md](PLAN.md).
 
 ### In the launcher
 
@@ -35,8 +36,8 @@ comes next is in [PLAN.md](PLAN.md).
   A damaged program that still starts as one therefore isn't named: it makes
   the release an unknown one.
 - **The icon** is one the launcher draws, as the DOS programs hold none.
-- **Not offered yet,** as the game can't be played: Game Controls,
-  Continue Game, the launcher's pause and the frame cap.
+- **Game Controls, Continue Game, the launcher's pause and the frame cap**
+  are for Part 1. The other two don't offer them, as they can't be played yet.
 
 ## Using it
 
@@ -56,6 +57,7 @@ Each part's page says which folder to add:
 | [formats/picture-libraries.md](formats/picture-libraries.md) | The large pictures' libraries |
 | [formats/messages.md](formats/messages.md) | Every line of text, its place and colours |
 | [formats/font.md](formats/font.md) | The letters, drawn by BASIC's `DRAW` |
+| [formats/programs.md](formats/programs.md) | The few texts that are in the programs |
 | [formats/saves.md](formats/saves.md) | Saved games and high scores |
 | [formats/bsave.md](formats/bsave.md) | The files BASIC saved from memory, which several of these are |
 | [systems/game-loop.md](systems/game-loop.md) | A room from its start to its end, and the order in which things move |
@@ -78,7 +80,10 @@ page on what they share goes in this folder.
 | `paganitzu.cpp` | The `MetaEngine` (the parts' names, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The parts and their releases, and checking their files |
 | `formats/` | A reader for each kind of file; `files.cpp` knows which each part has |
-| `game/` | The game itself: only its sounds so far |
+| `game/` | Part 1's rules and its state, its saved games, and the parts' sounds; nothing of time or the screen |
+| `render/` | The pictures play needs, and drawing with them |
+| `audio/` | The PC's speaker, a sound after another |
+| `ui/` | Part 1 played: its passes, what's shown of them, the menu and the keys |
 | `metadata/` | What the launcher says of each part |
 | `pages/` | The data viewer: rooms, pictures, messages and sounds |
 | `tools/` | `reluva-tool paganitzu` commands (`reluva-tool help paganitzu` lists them) |

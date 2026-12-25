@@ -2,21 +2,79 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Paganitzu: the engine's MetaEngine (its three parts and the releases it
-// recognises) and its Engine, which can't play them yet.
+// recognises) and its Engine, which plays Part 1.
 
 #include "engines/engine.h"
 #include "engines/paganitzu/detection.h"
+#include "engines/paganitzu/game/saved_game.h"
+#include "engines/paganitzu/render/artwork.h"
+#include "engines/paganitzu/ui/controls.h"
+#include "engines/paganitzu/ui/game.h"
+
+#include <algorithm>
+#include <chrono>
+#include <memory>
+#include <random>
+#include <string>
+#include <system_error>
+#include <vector>
 
 namespace reluva::paganitzu {
 
 namespace {
 
-const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can't play it yet.";
+const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can only play its Part 1 yet.";
 
-/** The game running: for now, the reason it can't. */
+bool isPlayed(const Part *part) {
+    return part && part->number == 1;
+}
+
+/** The saved games the menu's five places hold; one that can't be read isn't among them. */
+std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
+    std::vector<SavedGameInfo> saves;
+    const SaveSlots slots(target.savePath, target.path);
+    for (int slot = 1; slot <= SaveSlots::kCount; ++slot) {
+        const std::optional<std::filesystem::path> file = slots.find(slot);
+        State state;
+        if (!file || slots.load(slot, state))
+            continue;
+        SavedGameInfo save;
+        save.id = std::to_string(slot);
+        save.label = "File " + save.id + ": room " + std::to_string(state.roomNumber) + ", " +
+                     std::to_string(state.score) + " points";
+        std::error_code failed;
+        const auto written = std::filesystem::last_write_time(*file, failed);
+        if (!failed)
+            save.modified = std::chrono::duration_cast<std::chrono::seconds>(
+                                (written - std::filesystem::file_time_type::clock::now()) +
+                                std::chrono::system_clock::now().time_since_epoch())
+                                .count();
+        saves.push_back(std::move(save));
+    }
+    return saves;
+}
+
+/** The game running. */
 class PaganitzuEngine : public Engine {
 public:
-    Error run() override { return Error::fail(kNotPlayedYet); }
+    PaganitzuEngine(System &system, const GameTarget &target) : _system(system), _target(target) {}
+
+    Error run() override {
+        const Part *part = findPart(_target.gameId);
+        if (!isPlayed(part))
+            return Error::fail(kNotPlayedYet);
+        const std::string &save = _target.resumeSave;
+        if (!save.empty() && std::ranges::none_of(listSaves(_target), [&](const auto &s) { return s.id == save; }))
+            return Error::fail("paganitzu: no saved game " + save);
+        Artwork art;
+        if (Error err = art.load(*part, _target.path))
+            return err;
+        return Game(_system, _target, art, std::random_device()()).run();
+    }
+
+private:
+    System &_system;
+    GameTarget _target;
 };
 
 /**
@@ -56,16 +114,34 @@ public:
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
         GameplayCapabilities caps;
-        if (!findPart(gameId))
+        const Part *part = findPart(gameId);
+        if (!part)
             return caps;
+        if (isPlayed(part)) {
+            caps.nativeControls = NativeControls::kLauncherOnly;
+            caps.actionBindings = true;
+            caps.resume = true;
+            // Everything goes by the system's clock, which the pause stops.
+            caps.manualPause = true;
+            caps.maximumSafeFps = 240;
+            return caps;
+        }
         caps.resumeRestriction = kNotPlayedYet;
         caps.pauseRestriction = kNotPlayedYet;
         caps.fpsRestriction = kNotPlayedYet;
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<PaganitzuEngine>();
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        return isPlayed(findPart(target.gameId)) ? listSaves(target) : std::vector<SavedGameInfo>{};
+    }
+
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return isPlayed(findPart(gameId)) ? playActions() : std::vector<InputAction>{};
+    }
+
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<PaganitzuEngine>(system, target);
     }
 };
 

@@ -1,14 +1,14 @@
 # Paganitzu Part 1: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-Reluva doesn't play the part yet, so nothing it does in play is listed.
 What the files show, and how sure each fact is, is on their own pages
 ([formats/](../../formats/)).
 
 ## Read from the code, not seen running
 
 - **The sounds** ([sounds](../../systems/sounds.md)): their notes and
-  timing haven't been compared with the original's, nor when each is played.
+  timing haven't been compared with the original's, nor when each is played,
+  but for the fanfare, which doesn't hold the game.
 - **The wig falling off** ([Al](../../systems/al.md#the-wig)): 1 time in 75,
   and only on a step to the right.
 - **The joystick** ([Al](../../systems/al.md#which-way)): which way counts
@@ -23,6 +23,9 @@ What the files show, and how sure each fact is, is on their own pages
   it's missed when Al's step falls in a pass's first half.
 - **The score at 1,000,000** ([score](../../systems/score-and-lives.md#points)):
   that it goes back to 0.
+- **The text on Al's hair** after room 20
+  ([rooms' events](../../systems/room-events.md#after-room-20-als-hair)): how it
+  looks.
 - **Codes 643 and 723** ([menu](../../systems/menu.md#codes)), which turn two
   others off, and room 16's wall killing in spite of 642.
 
