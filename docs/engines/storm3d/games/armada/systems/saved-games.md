@@ -1110,10 +1110,20 @@ fields, and there was no saved game of the program's to check one on.
   Reluva's stopped at once. Going on, Reluva's cruiser stops at
   (4306, 1567) at 486, is sent on at 504 and is by the turret at 552,
   so turret 24 falls at 613.8 and the yard at 752.7 *(confirmed)*. The
-  program's two cruisers there at 522, `bcruise120` 187 from the
-  turret and `bcruise221` 343, are dead by 567 with the turret
-  standing, in reach of `moonbase`; Reluva's stands 293 from it and
-  lives to 580 *(confirmed)*. The other
+  program's cruiser there, `bcruise120`, stands off the turret as
+  Reluva's does: with `RTS_CFG.h`'s morass limits of 1 every fight
+  without the Director's Cut is the one that stops within the weapon's
+  300 (0x42a950, 0x42b240) *(from the code)*. Its remade save at 522.4,
+  played again with dumps each second, has it fighting `fturret27` on
+  the hunt; at 524.6 the computer sends it and `bcruise221` on in
+  formation (order 9, 0x427340), and at 566.7 it is alive with no
+  shields and 195 crew, bound for (1647, 4915) by the west yard
+  *(confirmed)*. From that save Reluva's stood and was destroyed at
+  533: its loader made the computer's attack a script's order, which
+  the computer never sends on. Loaded as the computer's, the squad
+  bids for the moon's (5800, 5000) attack at 12000, over the west
+  yard's (1400, 4600) at 11000, and stays; what made the program's
+  plan send it west is open *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2

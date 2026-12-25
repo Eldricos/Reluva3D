@@ -614,14 +614,19 @@ Error MissionView::loadProgram(gfx::Renderer3D *renderer, const ProgramSave &sav
                 ScriptOrder o;
                 o.kind = p.command == kComputersAttack ? ScriptOrder::Kind::kHunt : ScriptOrder::Kind::kAttack;
                 o.point = gfx::Vec3{p.destination[0], p.destination[1], p.destination[2]};
+                o.byComputer = p.command == kComputersAttack;
                 headFor(i, *o.point);
                 _ships[i].waiting = Movement::kSetOff;
                 _scriptOrders[i] = o;
             } else if (p.command == kComputersAttack) {
                 // The computer's attack hunts on once its target's gone, and
                 // bids for its side's special weapon: Reluva's AI_Attack.
+                // Its player still sends it on: A Line in the Sand's Borg
+                // cruisers, hunting at the moon's turret at 522.4, were
+                // sent in formation at the yard to the west two seconds on.
                 ScriptOrder o;
                 o.kind = ScriptOrder::Kind::kHunt;
+                o.byComputer = true;
                 if (target != byHandle.end()) {
                     o.target = p.target;
                     o.hostile = hostile(_scene.units()[i].slot, _scene.units()[target->second].slot);
