@@ -123,6 +123,22 @@ inline std::vector<std::string> carShapes(bool needles) {
 }
 ///@}
 
+/** The same of those that the intro and a car's page are drawn with. */
+///@{
+inline std::vector<std::string> titleShapes() {
+    std::vector<std::string> out = {"tdrv", "fob", "tmar", "car"};
+    for (const auto &part : {withEnds({"frm", "rrm"}, "12345"), withEnds({"wnd"}, "123456789ABCDEFGHIJKLMNOPQR")})
+        out.insert(out.end(), part.begin(), part.end());
+    return out;
+}
+inline std::vector<std::string> pageShapes() {
+    std::vector<std::string> out = {"car", "name", "stat", "gcar", "wndA", "wndB"};
+    const std::vector<std::string> wheels = withEnds({"frm", "rrm"}, "ABC");
+    out.insert(out.end(), wheels.begin(), wheels.end());
+    return out;
+}
+///@}
+
 /** Tunes: a note three times over, one short of its length, and a silence. */
 inline TdBytes makeTunes() {
     const TdBytes tune = {0xfe, 2, 0xfd, 2, 0, 20, 100, 0, 0xf7, 0, 50, 0, 0xfa, 0xff};
@@ -162,7 +178,79 @@ inline TdBytes makeCar(int gears, bool needles) {
     return out;
 }
 
-/** The program's image, its data at `segment`, from 8: roads of a few stretches, and the rest of its tables. */
+/** Puts texts in a program's data, and code like the original's that says where they are in its code. */
+class TdTexts {
+public:
+    TdTexts(TdBytes &code, TdBytes &data) : _code(code), _data(data) {}
+
+    void addAll() {
+        addCentred(99, "Leave?");
+        addCentred(90, "The same");
+        addCentred(100, "Another");
+        addCentred(190, "Keys");
+        addCentred(150, "Good");
+        addCentred(160, "Well done");
+        addCode({0xb8, 180, 0, 0x50, 0xb8, 20, 0, 0x50}, "Who?", {0x50, 0xe8, 0, 0, 0x83, 0xc4, 6, 0xb8, 0xff, 0xff});
+        addCentred(0, "BEST");
+        addCode({0xff, 0x36, 0, 0, 0xff, 0x36, 0, 0}, "You: %ld", {0x50, 0x8d, 0x46, 0xb0, 0x50, 0xe8, 0, 0});
+        for (const int y : {0, 40, 80, 120})
+            addCentred(y, "Heading");
+        addCentred(10, "Somebody");
+        for (const char *pace : {"slowest", "fastest", "fast", "neither", "slow"})
+            addRemarks(pace);
+        const TdBytes afterPrinted = {0x50, 0x8d, 0x46, 0xac, 0x50, 0xe8};
+        addCode({}, "At %d,", afterPrinted);
+        addCode({}, "%2d minutes %02d", afterPrinted);
+        addCode({0x50}, "%2d minute %02d", {0xeb});
+        addCode({}, "%2d seconds", afterPrinted);
+        addCode({}, "makes", afterPrinted);
+        addCode({}, "%ld points", afterPrinted);
+        addTable({0xd1, 0xe3, 0xff, 0xb7}, {"mind", "mind out", "mind that"});
+        addCode({0x83, 0xc4, 2}, "A key", {0x50, 0xe8});
+        // At the end of a stage, and of the last.
+        for (const char *arrival : {"GAS", "CARS"}) {
+            addBytes(_code, {0xb8, 0, 0, 0x50, 0xb8, 3, 0, 0x50, 0xe8, 0, 0, 0x83, 0xc4, 4});
+            addCentred(80, arrival);
+        }
+    }
+
+private:
+    size_t place(const std::string &text) {
+        const size_t at = _data.size();
+        _data.insert(_data.end(), text.begin(), text.end());
+        _data.push_back(0);
+        return at;
+    }
+    void addCode(const TdBytes &before, const std::string &text, const TdBytes &after) {
+        addBytes(_code, before);
+        _code.push_back(0xb8);
+        addWord(_code, place(text));
+        addBytes(_code, after);
+    }
+    void addCentred(int y, const std::string &text) {
+        constexpr size_t kDraw = 0x18; // where the code that draws them would be
+        addCode(y == 0 ? TdBytes{0x2b, 0xc0, 0x50} : TdBytes{0xb8, uint8_t(y), 0, 0x50}, text, {0x50, 0xe8});
+        addWord(_code, kDraw - (_code.size() + 2));
+    }
+    void addTable(const TdBytes &before, const std::vector<std::string> &texts) {
+        std::vector<size_t> places;
+        for (const std::string &text : texts)
+            places.push_back(place(text));
+        addBytes(_code, before);
+        addWord(_code, _data.size());
+        for (const size_t at : places)
+            addWord(_data, at);
+    }
+    void addRemarks(const std::string &pace) {
+        addTable({0xd1, 0xe6, 0x8b, 0x84}, {pace + " 1", pace + " 2", pace + " 3"});
+        addTable({0x89, 0x46, 0xfe, 0x8b, 0x84}, {"and more", "", "and more"});
+    }
+
+    TdBytes &_code;
+    TdBytes &_data;
+};
+
+/** The program's image, its data at `segment`, from 0x38: roads of a few stretches, and the rest of its tables. */
 inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     constexpr size_t kLetters = 93;
     TdBytes data(0x31, 1);
@@ -205,15 +293,10 @@ inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     const size_t lists = data.size();
     for (size_t i = 0; i < testdrive::Program::kCracks; ++i)
         addWord(data, i == 0 ? cracksAt : cracksAt + 6);
-    const size_t gas = data.size();
-    addBytes(data, {'G', 'A', 'S', 0});
-    const size_t dealer = data.size();
-    addBytes(data, {'C', 'A', 'R', 'S', 0});
-    data.resize((data.size() + 15) / 16 * 16);
 
     DosProgram program;
-    // The code that takes a random number, a mark, the cracks and the two
-    // texts, with where each one's table is.
+    // The code that takes a random number, a mark and the cracks, with
+    // where each one's table is.
     program.image = {0xff, 0x0e, 0, 0, 0x8b, 0x36, 0, 0, 0x81, 0xe6, 0xff, 0, 0x8a, 0x84};
     addWord(program.image, randoms);
     addBytes(program.image, {0x83, 0xe3, 0x1e, 0x8b, 0x87});
@@ -223,12 +306,8 @@ inline DosProgram makeProgramImage(uint16_t segment = 0x40) {
     addBytes(program.image, {0x32, 0xf6, 0xd1, 0xe3, 0x8b, 0x9f});
     addWord(program.image, lists);
     addBytes(program.image, {0xbe, 0, 0});
-    for (const size_t text : {gas, dealer}) {
-        addBytes(program.image,
-                 {0xb8, 0, 0, 0x50, 0xb8, 3, 0, 0x50, 0xe8, 0, 0, 0x83, 0xc4, 4, 0xb8, 0x50, 0, 0x50, 0xb8});
-        addWord(program.image, text);
-        addBytes(program.image, {0x50, 0xe8});
-    }
+    TdTexts(program.image, data).addAll();
+    data.resize((data.size() + 15) / 16 * 16);
     program.image.resize(size_t(segment) * 16, 0x90);
     program.relocations = {{0, 0x20}};
     program.entry = {0, 0x10};
@@ -253,9 +332,13 @@ inline void makeTestDrive(const std::filesystem::path &dir) {
     write("TDEGA.EXE", writePackedDosProgram(makeProgramImage(), 0x20));
     write("TDSND.SND", makeTunes());
     writeText("CARS.TXT", "alpha\r\nbeta\r\n\x1a");
-    for (const char *name :
-         {"ACCOLADE.PES", "SLOGO.PES", "LLOGO.PES", "TESTDRV.PES", "GAS.PES", "ALPHASB.PES", "BETASB.PES"})
-        write(name, makePictures());
+    write("ACCOLADE.PES", makePictures({"acc", "pres", "copy", "bull"}));
+    write("TESTDRV.PES", makePictures(titleShapes()));
+    write("GAS.PES", makePictures({"gas", "don", "john", "kevn", "tony"}));
+    for (const char *name : {"SLOGO.PES", "LLOGO.PES"})
+        write(name, makePictures({"alph", "beta"}));
+    for (const char *name : {"ALPHASB.PES", "BETASB.PES"})
+        write(name, makePictures(pageShapes()));
     write("XROADA.PES", makePictures(roadShapes()));
     write("XROADB.PES", makePictures(trafficShapes({"rig", "rx7", "vnf", "sed"}, {"rg", "rx", "vf", "sd"})));
     std::vector<std::string> away =

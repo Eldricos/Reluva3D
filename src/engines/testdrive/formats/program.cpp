@@ -5,6 +5,7 @@
 
 #include "common/bytes.h"
 #include "common/dos_exe.h"
+#include "engines/testdrive/formats/code_search.h"
 
 #include <algorithm>
 #include <cstdlib>
@@ -168,21 +169,8 @@ bool findNotes(Bytes data, Program &out) {
     return false;
 }
 
-// Some tables look like nothing else, so they're found by the code that
-// reads them, in which kAny is a byte that could be anything.
-constexpr int kAny = -1;
-
-// The next code in `image` like that, and what's after it is left there; empty if there's none.
-Bytes nextCode(Bytes &image, std::span<const int> like) {
-    for (; image.size() >= like.size(); image = image.subspan(1)) {
-        const Bytes code = image.first(like.size());
-        if (std::ranges::equal(code, like, [](uint8_t byte, int as) { return as == kAny || byte == as; })) {
-            image = image.subspan(like.size());
-            return code;
-        }
-    }
-    return {};
-}
+// The tables from here on look like nothing else, so they're found by the
+// code that reads them.
 
 // The driving's random numbers (0x8bb0): it counts a word down, keeps the
 // low byte of that, and takes the number there from a table.
@@ -244,27 +232,6 @@ bool findCracks(Bytes image, Bytes data, Program &out) {
     return true;
 }
 
-// By 0x34d9 and 0x34fd: each is put in the middle of a row of the road's
-// picture, in colour 3 on 0.
-bool findArrivals(Bytes image, Bytes data, Program &out) {
-    constexpr std::array kCode = {0xb8, 0, 0,    0x50, 0xb8, 3,    0,    0x50, 0xe8, kAny, kAny, 0x83,
-                                  0xc4, 4, 0xb8, 0x50, 0,    0x50, 0xb8, kAny, kAny, 0x50, 0xe8};
-    constexpr size_t kText = 19;
-    constexpr size_t kLongest = 40; // the screen's width
-    for (std::string *text : {&out.toGasStation, &out.toDealership}) {
-        const Bytes code = nextCode(image, kCode);
-        if (code.empty() || readLE16(&code[kText]) >= data.size())
-            return false;
-        const Bytes start = data.subspan(readLE16(&code[kText]));
-        const auto end = std::ranges::find(start, 0);
-        if (end == start.end() || end - start.begin() > ptrdiff_t(kLongest) ||
-            std::any_of(start.begin(), end, [&](uint8_t letter) { return letter >= out.letters.size(); }))
-            return false;
-        text->assign(start.begin(), end);
-    }
-    return true;
-}
-
 } // namespace
 
 Error readProgram(std::span<const uint8_t> file, Program &out) {
@@ -278,9 +245,10 @@ Error readProgram(std::span<const uint8_t> file, Program &out) {
     if (!findLetters(data, out) || !findPalette(data, out) || !findNotes(data, out) ||
         !findRandoms(program.image, data, out))
         return Error::fail("the letters, colours, notes or random numbers aren't in the program");
-    if (!findCliffMarks(program.image, data, out) || !findCracks(program.image, data, out) ||
-        !findArrivals(program.image, data, out))
+    if (!findCliffMarks(program.image, data, out) || !findCracks(program.image, data, out))
         return Error::fail("what's drawn along the road isn't in the program");
+    if (!findTexts(program.image, data, out.texts))
+        return Error::fail("what's said on the screens isn't in the program");
     return Error::success();
 }
 

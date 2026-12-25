@@ -7,5 +7,5 @@ run.title: Test Drive
 run.screens: 4 bb48e44af2250065
 viewer.result: ok
 viewer.left: by Esc
-viewer.screens: 25 1d2320daa7ff9341
+viewer.screens: 25 bfd22a21a42f6f3f
 viewer.damaged: BETA.SS is missing

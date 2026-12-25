@@ -19,9 +19,34 @@ using testdrive::Program;
 
 namespace {
 
+void testTexts(const testdrive::ProgramTexts &texts) {
+    const auto is = [](const testdrive::CentredLine &line, int y, const char *text) {
+        return line.y == y && line.text == text;
+    };
+    CHECK(is(texts.leave, 99, "Leave?") && is(texts.sameCar, 90, "The same") && is(texts.newCar, 100, "Another"));
+    CHECK(is(texts.joystickKeys, 190, "Keys") && is(texts.qualified[1], 160, "Well done"));
+    CHECK(is(texts.bestScores, 0, "BEST") && texts.enterName == "Who?" && texts.yourScore == "You: %ld");
+    CHECK(texts.creditHeadings.size() == 4 && is(texts.creditHeadings[0], 0, "Heading"));
+    CHECK(texts.credits.size() == 1 && is(texts.credits[0], 10, "Somebody"));
+    CHECK(texts.remarks[0][0][0] == "fastest 1" && texts.remarks[4][2][0] == "slowest 3");
+    CHECK(texts.remarks[3][1][0] == "slow 2" && texts.remarks[3][1][1].empty() && texts.remarks[2][2][1] == "and more");
+    CHECK(texts.average == "At %d," && texts.minutes == "%2d minutes %02d" && texts.oneMinute == "%2d minute %02d");
+    CHECK(texts.seconds == "%2d seconds" && texts.worth == "makes" && texts.points == "%ld points");
+    CHECK(texts.warnings[1] == "mind out" && texts.pressKey == "A key");
+    CHECK(texts.toGasStation == "GAS" && texts.toDealership == "CARS");
+}
+
+void testNumbers() {
+    using testdrive::withNumbers;
+    CHECK(withNumbers("%d and %ld.", {3, 40000}) == "3 and 40000.");
+    CHECK(withNumbers("%2d minutes %02d", {1, 5}) == " 1 minutes 05" && withNumbers("%2d%02d", {100, 200}) == "100200");
+    CHECK(withNumbers("no number", {1}) == "no number" && withNumbers("5%", {1}) == "5%");
+    CHECK(withNumbers("%d%d", {1}) == "1" && withNumbers("%5d", {-12}) == "  -12");
+}
+
 void testTables() {
     // Wherever its data is, packed or not.
-    for (const uint16_t segment : {uint16_t(8), uint16_t(0x40), uint16_t(0x1234)})
+    for (const uint16_t segment : {uint16_t(0x38), uint16_t(0x40), uint16_t(0x1234)})
         for (const bool packed : {false, true}) {
             DosProgram image = test::makeProgramImage(segment);
             image.relocations.clear();
@@ -44,7 +69,7 @@ void testTables() {
             CHECK(program.cracks[0][0].to == Point(180, 50) && program.cracks[0][1].to == Point(140, 100));
             CHECK(program.cracks[2].empty() && program.cracks[6].size() == 1);
             CHECK(program.cracks[6][0].from == Point(40, 30) && program.cracks[6][0].to == Point(80, 50));
-            CHECK(program.toGasStation == "GAS" && program.toDealership == "CARS");
+            testTexts(program.texts);
         }
 }
 
@@ -81,7 +106,11 @@ void testMissing() {
     CHECK(spoilt(start({0x83, 0xe3, 0x1e}) + 6, 0xff) == nothingAlong); // a table past the data's end
     CHECK(spoilt(start({0x32, 0xf6, 0xd1}), 0x33) == nothingAlong);
     CHECK(spoilt(start({2, 1, 0, 1, 1, 1, 1}) + 6, 255) == nothingAlong); // more cracks than there's room for
-    CHECK(spoilt(start({'C', 'A', 'R', 'S', 0}), 0x80) == nothingAlong);  // no letter
+    const std::string nothingSaid = "what's said on the screens isn't in the program";
+    CHECK(spoilt(start({'C', 'A', 'R', 'S', 0}), 0x80) == nothingSaid); // no letter
+    CHECK(spoilt(start({0x89, 0x46, 0xfe}), 0x8a) == nothingSaid);
+    CHECK(spoilt(start({0xd1, 0xe3, 0xff, 0xb7}) + 5, 0xff) == nothingSaid); // a table past the data's end
+    CHECK(spoilt(start({'H', 'e', 'a', 'd'}), 0x80) == nothingSaid);         // too few in the middle of a row
     Program program;
     CHECK(readProgram({}, program).message == "not a DOS program");
 }
@@ -110,6 +139,7 @@ void testColours() {
 
 static const test::Suite kSuite("testdrive.unit.program",
                                 {{"tables", [](const std::filesystem::path &) { testTables(); }},
+                                 {"numbers in texts", [](const std::filesystem::path &) { testNumbers(); }},
                                  {"tables missing", [](const std::filesystem::path &) { testMissing(); }},
                                  {"damaged", [](const std::filesystem::path &) { testDamaged(); }},
                                  {"colours", [](const std::filesystem::path &) { testColours(); }}});

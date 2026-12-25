@@ -4,10 +4,11 @@
 #pragma once
 
 // What the game keeps in its program (TDEGA.EXE) rather than in files: the
-// roads, the letters, the colours, the notes and the random numbers. See
-// docs/engines/testdrive/formats/tdega-exe.md.
+// roads, the letters, the colours, the notes, the random numbers and the
+// texts. See docs/engines/testdrive/formats/tdega-exe.md.
 
 #include "common/types.h"
+#include "engines/testdrive/formats/program_texts.h"
 #include "graphics/draw.h"
 
 #include <array>
@@ -61,8 +62,7 @@ struct Program {
     std::array<CliffMark, 16> cliffMarks;
     /** How the windscreen breaks: the cracks that come at each moment. */
     std::array<std::vector<Line>, kCracks> cracks;
-    std::string toGasStation; ///< What's said at the end of every stage but the last.
-    std::string toDealership; ///< And of that.
+    ProgramTexts texts;
 };
 
 /**

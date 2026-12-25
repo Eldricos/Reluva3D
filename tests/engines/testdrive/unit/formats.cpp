@@ -201,6 +201,26 @@ void testScores() {
     for (size_t i = 0; i < 9; ++i)
         nine += scoreLines("X", "alpha", 100, i);
     CHECK(readScores(bytesOf(nine)).size() == 8);
+
+    // Written as they're read, filled up to 8.
+    const std::vector<uint8_t> written = writeScores(scores);
+    CHECK(std::string(written.begin(), written.end()).starts_with(first));
+    const std::vector<Score> again = readScores(written);
+    CHECK(again.size() == kMostScores && again[0].driver == "A DRIVER" && again[1].points == 5);
+    CHECK(again[7].driver.empty() && again[7].car.empty() && again[7].points == 0);
+}
+
+void testBestScores() {
+    std::vector<Score> scores;
+    CHECK(isBestScore(scores, 1) && !isBestScore(scores, 0));
+    for (const char *driver : {"a", "b", "c", "d", "e", "f", "g", "h"})
+        addScore(scores, {driver, "alpha", 100});
+    CHECK(scores.size() == kMostScores && !isBestScore(scores, 100) && isBestScore(scores, 101));
+    addScore(scores, {"i", "beta", 200});
+    addScore(scores, {"j", "beta", 100});
+    CHECK(scores.size() == kMostScores && scores[0].driver == "i" && scores[7].driver == "g");
+    addScore(scores, {"k", "beta", 150});
+    CHECK(scores[1].driver == "k" && scores[2].driver == "a" && scores[7].driver == "f");
 }
 
 test::Case plain(const std::string &name, void (*run)()) {
@@ -213,4 +233,5 @@ static const test::Suite kSuite("testdrive.unit.formats",
                                 {plain("pictures", testPictures), plain("pictures, damaged", testPicturesDamaged),
                                  plain("list of cars", testCarList), plain("car", testCar),
                                  plain("car's page", testPageAnimation), plain("tunes", testTunes),
-                                 plain("tunes, damaged", testTunesDamaged), plain("scores", testScores)});
+                                 plain("tunes, damaged", testTunesDamaged), plain("scores", testScores),
+                                 plain("best scores", testBestScores)});

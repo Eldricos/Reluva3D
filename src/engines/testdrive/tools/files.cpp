@@ -53,6 +53,44 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
+/** The program's words, a line each, by what they're for. */
+std::vector<std::string> textLines(const ProgramTexts &texts) {
+    std::vector<std::string> out;
+    const auto add = [&](const std::string &what, const std::string &text) { out.push_back(what + ": " + text); };
+    const auto addCentred = [&](const std::string &what, const CentredLine &line) {
+        add(what + ", at " + std::to_string(line.y), line.text);
+    };
+    addCentred("leaving", texts.leave);
+    addCentred("the same car", texts.sameCar);
+    addCentred("a new car", texts.newCar);
+    addCentred("joystick or keys", texts.joystickKeys);
+    for (const CentredLine &line : texts.qualified)
+        addCentred("a place in the table", line);
+    add("the name", texts.enterName);
+    addCentred("the table", texts.bestScores);
+    add("the score", texts.yourScore);
+    for (const CentredLine &line : texts.creditHeadings)
+        addCentred("a heading of the credits", line);
+    for (const CentredLine &line : texts.credits)
+        addCentred("the credits", line);
+    add("a stage's end", texts.toGasStation);
+    add("the last stage's end", texts.toDealership);
+    for (size_t pace = 0; pace < ProgramTexts::kPaces; ++pace)
+        for (const auto &remark : texts.remarks[pace])
+            for (const std::string &line : remark)
+                add("a remark on pace " + std::to_string(pace + 1), line);
+    add("the average", texts.average);
+    add("minutes", texts.minutes);
+    add("one minute", texts.oneMinute);
+    add("seconds", texts.seconds);
+    add("the points", texts.worth);
+    add("the points", texts.points);
+    for (const std::string &line : texts.warnings)
+        add("a warning", line);
+    add("the way on", texts.pressKey);
+    return out;
+}
+
 // Reads every file, and says how much is in each. Used by the game-files
 // test (tests/engines/testdrive/gamedata.cmake).
 int cmdCheck(int argc, char **argv) {
@@ -125,6 +163,11 @@ int cmdCheck(int argc, char **argv) {
     Checksum randoms;
     randoms.addAll(data.program.randoms);
     std::printf("%zu random numbers, %016llx\n", data.program.randoms.size(), randoms.value());
+    Checksum texts;
+    const std::vector<std::string> lines = textLines(data.program.texts);
+    for (const std::string &line : lines)
+        texts.addAll(line);
+    std::printf("%zu texts, %016llx\n", lines.size(), texts.value());
     for (const Tune &tune : data.tunes) {
         Checksum sum;
         for (const TuneStep &step : tune.steps)
@@ -186,6 +229,13 @@ std::string carText(const GameData::Car &car) {
         out << "\n";
     }
     return out.str();
+}
+
+std::string joinLines(const std::vector<std::string> &lines) {
+    std::string out;
+    for (const std::string &line : lines)
+        out += line + "\n";
+    return out;
 }
 
 std::string roadText(const Program &program) {
@@ -268,10 +318,11 @@ int cmdExport(int argc, char **argv) {
         if (!writeFile(root / (car.name + ".txt"), carText(car)))
             return 1;
     if (!writeFile(root / "roads.csv", roadText(data.program)) ||
+        !writeFile(root / "texts.txt", joinLines(textLines(data.program.texts))) ||
         !writeFile(root / "tunes.txt", tuneText(data.tunes)) || !writeFile(root / "scores.txt", scoreText(data.scores)))
         return 1;
-    std::printf("%zu pictures, %zu cars, the roads, the tunes and the scores, in %s\n", pictures, data.cars.size(),
-                argv[3]);
+    std::printf("%zu pictures, %zu cars, the roads, the texts, the tunes and the scores, in %s\n", pictures,
+                data.cars.size(), argv[3]);
     return 0;
 }
 
@@ -281,7 +332,8 @@ const Commands kCommands(
         {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
         {"check", "<game folder>", "read every file, and say how much is in each, with a checksum of it", cmdCheck},
         {"export", "<game folder> <new folder>",
-         "write every picture as a PNG, and the cars, the roads, the tunes and the scores as text", cmdExport},
+         "write every picture as a PNG, and the cars, the roads, the texts, the tunes and the scores as text",
+         cmdExport},
     });
 
 } // namespace

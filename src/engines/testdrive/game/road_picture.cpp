@@ -485,7 +485,8 @@ void RoadPicture::drawFrame(const DrivingState &state) {
     if (state.outcome != Outcome::kRoadEnd)
         return;
     const Program &program = _data.program;
-    const std::string &text = state.stage + 1 < Program::kStages ? program.toGasStation : program.toDealership;
+    const std::string &text =
+        state.stage + 1 < Program::kStages ? program.texts.toGasStation : program.texts.toDealership;
     const int start = (kWidth - int(text.size()) * kLetter) / 2;
     _canvas.drawText(program, text, {start - start % kLetter, kTextRow}, kTextColor, kNoPlanes);
 }

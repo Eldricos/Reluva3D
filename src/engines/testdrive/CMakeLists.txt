@@ -12,6 +12,7 @@ reluva_add_engine(testdrive
         formats/car.cpp
         formats/pictures.cpp
         formats/program.cpp
+        formats/program_texts.cpp
         formats/scores.cpp
         formats/tunes.cpp
         game/canvas.cpp
