@@ -438,7 +438,8 @@ void World::switchTexture(int wall, int sideSector, bool repeat) {
 }
 
 void World::enterSector(int sector) {
-    if (sector == kNone)
+    // A dead player's body still slides, but finds nothing: dying starts the map again.
+    if (sector == kNone || _actors[0].health <= 0)
         return;
     Sector &s = _level.sectors[size_t(sector)];
     if ((s.flags & sectorflag::kSecret) && !(s.flags & sectorflag::kSecretFound)) {

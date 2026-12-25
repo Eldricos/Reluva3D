@@ -666,6 +666,57 @@ void testDeadPlayer(const std::filesystem::path &) {
     }
 }
 
+// Set off by a player who dies in the same tick, here crossing a walk exit into a room that kills at once, an
+// exit doesn't end the map: dying starts it again.
+void testExitAsDying(const std::filesystem::path &) {
+    for (const bool dies : {false, true}) {
+        Rooms r;
+        r.special().special = {Trigger::kWalkOnce, Action::kExit};
+        r.sector(r.level.sectorAt({192, 64})).damage = 1000;
+        Inventory inv;
+        inv.health = 1;
+        r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+        r.world->god = !dies;
+        r.world->placePlayer({100, 64}, kEast);
+        TickInput in;
+        in.forward = 1;
+        for (int i = 0; i < kTicRate && r.world->player().pos.x < 128; ++i)
+            r.world->tick(in);
+        CHECK(r.world->player().pos.x >= 128);
+        CHECK((r.world->player().health <= 0) == dies);
+        if ((r.world->exit() != Exit::kNone) == dies)
+            test::fail(dies ? "the exit ended the map for a player who died crossing it" : "the exit didn't go off");
+    }
+}
+
+// A dead player's body sliding into a secret room finds nothing; alive, the same slide finds it.
+void testDeadSecret(const std::filesystem::path &) {
+    for (const bool dead : {false, true}) {
+        Rooms r;
+        const int secret = r.level.sectorAt({192, 64});
+        r.sector(secret).flags |= sectorflag::kSecret;
+        r.sector(r.level.sectorAt({64, 64})).damage = 1000;
+        Inventory inv;
+        inv.health = 1;
+        r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+        r.world->god = true;
+        r.world->placePlayer({20, 64}, kEast);
+        TickInput in;
+        in.forward = 1;
+        in.run = true;
+        for (int i = 0; i < kTicRate && r.world->player().pos.x < 80; ++i)
+            r.world->tick(in);
+        r.world->god = !dead;
+        r.run(1);
+        CHECK((r.world->player().health <= 0) == dead);
+        CHECK(r.world->player().pos.x < 128);
+        r.run(2 * kTicRate);
+        CHECK(r.world->player().pos.x > 136);
+        if ((r.world->playerState().secrets == 1) == dead)
+            test::fail(dead ? "the dead player's body found a secret" : "the player didn't find the secret");
+    }
+}
+
 // With no monster tagged so, at the skill played, a killed wall never goes off; nor for another tag's.
 void testKilledNever(const std::filesystem::path &) {
     {
@@ -1050,6 +1101,8 @@ static const reluva::test::Suite
                {"killed causes", [](const std::filesystem::path &tmp) { testKilledCauses(tmp); }},
                {"killed last", [](const std::filesystem::path &tmp) { testKilledLast(tmp); }},
                {"killed player dead", [](const std::filesystem::path &tmp) { testKilledPlayerDead(tmp); }},
+               {"exit as dying", [](const std::filesystem::path &tmp) { testExitAsDying(tmp); }},
+               {"dead secret", [](const std::filesystem::path &tmp) { testDeadSecret(tmp); }},
                {"dead player", [](const std::filesystem::path &tmp) { testDeadPlayer(tmp); }},
                {"killed never", [](const std::filesystem::path &tmp) { testKilledNever(tmp); }},
                {"killed saved", [](const std::filesystem::path &tmp) { testKilledSaved(tmp); }},

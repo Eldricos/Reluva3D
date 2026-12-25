@@ -272,6 +272,9 @@ void World::tick(const TickInput &input) {
     tickMovers();
     tickSectors();
     fireDeaths();
+    // Dying starts the map again, so an exit the player set off this tick before dying counts for nothing.
+    if (_actors[0].health <= 0)
+        _exit = Exit::kNone;
     // Only a teleport moves the player's previous place in a tick: the view jumps, so all of it is drawn
     // as the tick left it.
     if (_actors[0].prevPos != from)

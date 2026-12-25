@@ -82,7 +82,9 @@ by crossing it, and a door with a use trigger that wants no key, by
 coming up to it. While the player lies dead no other special goes off,
 as dying starts the map again: not a walk exit or teleport the body
 slides over, a shoot wall hit by a shot of the player's still in
-flight, or a killed wall ([below](#when-tagged-monsters-die)).
+flight, or a killed wall ([below](#when-tagged-monsters-die)). An
+exit the player sets off in the tick they die doesn't end the map
+either.
 
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
@@ -117,7 +119,8 @@ deaths and the wall's used-up special are saved as anything else.
 A sector's `lightfx` flickers it at random, strobes it fast or slow, or
 glows it up and down; `damage` hurts the player standing on it, that
 many points a second, unless they wear the hazard suit; a `secret`
-counts as found the first time it's entered, with a sound and a message.
+counts as found the first time the living player enters it, with a
+sound and a message.
 
 ### Weapons
 
