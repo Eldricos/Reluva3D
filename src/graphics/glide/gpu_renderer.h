@@ -49,4 +49,15 @@ struct FrameComparison {
 std::unique_ptr<Renderer> makeComparingRenderer(std::unique_ptr<Renderer> tested,
                                                 std::function<void(const FrameComparison &)> onSwap);
 
+/**
+ * Has `pipeline` draw as `drawing` says, from its first open
+ * (Pipeline::makeRenderer), which makes the GPU device then.
+ * @param drawnBy Told then what draws: "GPU (device name)", ", compared
+ *        with the software reference" after it for kCompared, or "software
+ *        (no GPU: why)". Not called for kProcessor.
+ * @param onComparison kCompared's comparison of each frame.
+ */
+void drawAs(Pipeline &pipeline, Drawing drawing, std::function<void(const std::string &drawnBy)> drawnBy,
+            std::function<void(const FrameComparison &)> onComparison = {});
+
 } // namespace reluva::glide

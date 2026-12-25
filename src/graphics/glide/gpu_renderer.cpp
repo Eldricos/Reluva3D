@@ -890,4 +890,32 @@ std::unique_ptr<Renderer> makeComparingRenderer(std::unique_ptr<Renderer> tested
     return std::make_unique<ComparingRenderer>(std::move(tested), std::move(onSwap));
 }
 
+void drawAs(Pipeline &pipeline, Drawing drawing, std::function<void(const std::string &drawnBy)> drawnBy,
+            std::function<void(const FrameComparison &)> onComparison) {
+    if (drawing == Drawing::kProcessor) {
+        pipeline.makeRenderer = nullptr;
+        return;
+    }
+    pipeline.makeRenderer = [drawing, drawnBy = std::move(drawnBy),
+                             onComparison = std::move(onComparison)]() -> std::unique_ptr<Renderer> {
+        std::string error;
+        std::unique_ptr<gfx::Compute> gpu = gfx::createCompute(error);
+        const std::string device = gpu ? gpu->deviceName() : std::string();
+        std::unique_ptr<Renderer> renderer = gpu ? makeGpuRenderer(std::move(gpu), error) : nullptr;
+        if (!renderer) {
+            if (drawnBy)
+                drawnBy("software (no GPU: " + error + ")");
+            return nullptr;
+        }
+        std::string said = "GPU (" + device + ")";
+        if (drawing == Drawing::kCompared) {
+            renderer = makeComparingRenderer(std::move(renderer), onComparison);
+            said += ", compared with the software reference";
+        }
+        if (drawnBy)
+            drawnBy(said);
+        return renderer;
+    };
+}
+
 } // namespace reluva::glide

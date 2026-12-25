@@ -89,6 +89,8 @@ public:
      * it. Set before the page is first shown.
      */
     void setBroadcast(std::string to) { _broadcast = std::move(to); }
+    /** On Glide: the player's options for the board (glide::playerOptions). */
+    void setGlideOptions(std::string options) { _glideOptions = std::move(options); }
     /**
      * The program to run: "nfs3.exe" unless set, from `file` if given (NFS
      * II SE's CD's), else from the install folder. Only NFS III's draws
@@ -216,6 +218,7 @@ private:
     bool _glideSoftware = false; // ... in its software rasterizer rather than its GPU backend
     std::string _glideDll;       // ... with this THRASH DLL file instead of the install's
     std::string _glideBoard;     // ... on this board
+    std::string _glideOptions;   // ... held to these
     bool _direct3d = false;      // the game told of d3da.dll (its Direct3D look)
     nfs3::ThrashGpu _gpuDraw;    // on the engine's thread
     // THRASH's frames not drawn yet, in order: each is drawn (some add to
@@ -262,7 +265,8 @@ private:
  * reluva.ini: renderscale (1-4, the frame against the game's 640x480; 2
  * if not set), texturefilter (point: point-sampled textures; bilinear
  * otherwise), renderer (glide, direct3d; THRASH drawn natively
- * otherwise), glide (software), glidedll, glideboard, joystick (off: a
+ * otherwise), glide (software), glidedll, glideboard and the other glide_
+ * keys (common/settings.h, glide::playerOptions), joystick (off: a
  * game controller isn't offered to the game), forcefeedback (off),
  * wheelpedals, network (off), serial, modem, movielines (keep) and
  * positionalupdates (on: network races with positional updates).

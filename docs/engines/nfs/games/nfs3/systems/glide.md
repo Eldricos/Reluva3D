@@ -53,15 +53,18 @@ THRASH, so it sends the same calls either way.
 For comparisons, `reluva-tool nfs host -glidecompare out.csv` also draws every THRASH
 call natively beside the DLL and compares the two frames of each flip,
 and `-glidefilter point|bilinear` holds the texture filter whatever the
-DLL asks (thrash.md, The Glide stand-in).
+DLL asks (thrash.md, The Glide stand-in), as the player's
+`glide_texture_filter` does
+([glide.md](../../../../../common/graphics/glide.md#the-players-overrides)).
 
 `Options::glideGpu` picks what draws: the GPU backend when there is a
 device (the Play page's default with `renderer=glide`; nfs host
 `-glidegpu`), else the software reference (`glide=software`), or both
 compared (`-glidegpucompare out.csv`, a row per frame: the swap, the mean
 difference, the pixels differing, those off by more than 24, the largest
-difference). A device of its own each time (`gfx::createCompute`), on the
-game's thread.
+difference). A device of its own each time (`gfx::createCompute`), made
+when the game opens the board, on its thread (`glide::drawAs`), and said
+then: "Glide drawn by GPU (device)".
 
 ### NFS III's Voodoo3 patch DLL (Glide 3)
 
@@ -127,11 +130,14 @@ The DLLs run unchanged: `GameHost` loads them on the stand-in
 host` runs them with `-glide`, `-glidedll` and `-glideboard`, on the GPU
 with `-glidegpu`, and compares them with `-glidecompare` and
 `-glidegpucompare`; the Play page with `renderer=glide`, `glidedll=` and
-`glideboard=`. On a Voodoo2 or Voodoo3 board, `,filter=on` (as in
-`glideboard=voodoo2,filter=on`) shows the frame through the board's video
-filter, which smooths the dither away (glide.md, Video filter); with
-`,filter=game` it filters when the game's Glide asks for smoothing (Glide
-3's is on unless the game turns it off).
+`glideboard=`. On a Voodoo2 or Voodoo3 board, `glide_video_filter=on`
+(or `,filter=on` in the board's name, as in `glideboard=voodoo2,filter=on`)
+shows the frame through the board's video filter, which smooths the dither
+away (glide.md, Video filter); with `game` it filters when the game's
+Glide asks for smoothing (Glide 3's is on unless the game turns it off).
+The other `glide_` settings hold its filter, dither and gamma
+([glide.md](../../../../../common/graphics/glide.md#the-players-overrides));
+nfs host takes them as `-glideoptions`.
 
 ## Sources and checks
 

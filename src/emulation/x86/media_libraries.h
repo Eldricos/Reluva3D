@@ -85,6 +85,10 @@ public:
         // The Voodoo in the PC, and with it Glide; none, and a game that
         // looks for one finds no Glide library.
         std::optional<glide::Board> voodoo;
+        // Where it draws (glide::drawAs; kCompared's comparisons go to
+        // Voodoo::onComparison). The processor's drawing is the same on
+        // every machine, as tests' records need.
+        glide::Drawing voodooDrawing = glide::Drawing::kProcessor;
     };
     /**
      * Provides the libraries to `process`. They have to outlive the

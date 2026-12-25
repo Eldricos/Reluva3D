@@ -5,17 +5,33 @@
 
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/win32.h"
+#include "graphics/glide/gpu_renderer.h"
+#include "common/settings.h"
 
+#include <array>
 #include <fstream>
 #include <iterator>
+#include <utility>
 
 namespace reluva::glide {
 
-Voodoo::Voodoo(x86::Win32Process &process, x86::DirectX &directX, const Board &board)
+Voodoo::Voodoo(x86::Win32Process &process, x86::DirectX &directX, const Board &board, Drawing drawing)
     : _process(process), _directX(directX), _glide21(process.cpu(), process.memory(), board),
       _glide2(process.cpu(), process.memory(), board), _glide3(process.cpu(), process.memory(), board) {
-    for (GlideDll *library : libraries())
+    for (GlideDll *library : libraries()) {
         setUp(*library);
+        // Said in the program's output, as DirectX says where it draws.
+        drawAs(
+            library->core().pipeline(), drawing,
+            [this](const std::string &drawnBy) {
+                if (_process.output)
+                    _process.output("Reluva: Glide drawn by " + drawnBy + "\n");
+            },
+            [this](const FrameComparison &f) {
+                if (onComparison)
+                    onComparison(f);
+            });
+    }
 }
 
 void Voodoo::setUp(GlideDll &library) {
@@ -60,6 +76,25 @@ void Voodoo::show(GlideDll &library) {
         _process.drawIntoWindow(core.window(), 0, 0, _picture.w, _picture.h, _pixels.data());
     else
         _directX.showScreen(_pixels.data(), _picture.w, _picture.h);
+}
+
+std::string playerOptions(const std::map<std::string, std::string> &settings) {
+    // As boardOptions names them, each set one in turn.
+    static constexpr std::array<std::pair<const char *, const char *>, 5> kOptions = {{
+        {settings::kGlideVideoFilter, "filter"},
+        {settings::kGlideTextureFilter, "texfilter"},
+        {settings::kGlideLodBias, "lodbias"},
+        {settings::kGlideDither, "dither"},
+        {settings::kGlideGamma, "gamma"},
+    }};
+    std::string options;
+    for (const auto &[key, option] : kOptions) {
+        const auto it = settings.find(key);
+        if (it == settings.end() || it->second.empty())
+            continue;
+        options += (options.empty() ? "" : ",") + std::string(option) + "=" + it->second;
+    }
+    return options;
 }
 
 } // namespace reluva::glide

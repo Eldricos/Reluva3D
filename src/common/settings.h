@@ -256,6 +256,16 @@ constexpr const char *kMasterVolume = "master_volume"; // percent, 0..200 (defau
 // A sound font (.sf2) or DLS file MIDI music plays on, for the engines that
 // have it as an option; "" (default): the FM synthesizer.
 constexpr const char *kMidiInstruments = "midi_instruments";
+// A hosted Voodoo, for the engines that host Glide: the board, read by the
+// host, then the player's overrides (glide::playerOptions). Unset, the
+// engine's own board, its video filter as glideboard's name says (off), the
+// rest as the game's Glide asks:
+constexpr const char *kGlideBoard = "glideboard";                   // glide::boardByName's: "voodoo2,sli=on"...
+constexpr const char *kGlideVideoFilter = "glide_video_filter";     // "off" (default), "on", "game"
+constexpr const char *kGlideTextureFilter = "glide_texture_filter"; // "game" (default), "point", "bilinear"
+constexpr const char *kGlideLodBias = "glide_lod_bias";             // added to the game's, -8..7.75 (default "0")
+constexpr const char *kGlideDither = "glide_dither";                // "game" (default), "off", "2x2", "4x4"
+constexpr const char *kGlideGamma = "glide_gamma";                  // "game" (default), or the gamma, above 0 to 20
 
 /** The display settings in `settings`, each one unset at its default. A flag is on for any value but "0". */
 DisplayOptions display(const std::map<std::string, std::string> &settings);

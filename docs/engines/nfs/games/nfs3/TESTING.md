@@ -22,7 +22,9 @@ readable first page, pokes), `common.unit.mmx`, `common.unit.drives`
 (drives, a serial port), `common.unit.mixer`, `common.unit.ea_audio`,
 `common.unit.prologic`, DirectSound 3D's model in `common.unit.windows`,
 and the Glide stand-in's `common.unit.glide`,
-`glide_more`, `glide_boards` and `glide_gpu`.
+`glide_more`, `glide_boards`, `glide_gpu` and `glide_player` (the
+player's overrides, `-glidefilter`'s among them, and the GPU made at the
+board's first open).
 
 ### The basic engine test
 

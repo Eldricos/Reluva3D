@@ -34,7 +34,7 @@ Read from the source in December 2026.
 | The processor ([cpu.md](common/x86/cpu.md)) | 32-bit integer instructions with CMOV and CMPXCHG8B, the x87 with FCOMI and FCMOV, MMX; a JIT on x86-64 Windows and Linux; about 135 million instructions a second interpreted in NFS III, 200 to 500 million with the JIT in Jedi Knight's start-up | SSE, SSE2, 3DNow!, FXSAVE. CPUID reports the Pentium MMX's family and model, without MMX unless an engine asks (NFS III's host can) |
 | Windows ([windows.md](common/x86/windows.md)) | Most of KERNEL32, USER32 and GDI32, the registry, COM, exceptions, the Visual C++ 6 and 7 runtimes, Winsock; XP-era calls opt-in (`src/emulation/x86/win32_xp.cpp`); the version XP RTM by default (NFS III and Yahtzee answer 98 and 95 with stand-ins of their own) | A generic host: each of the seven hosting engines writes its own process and player. Static TLS, VERSION.dll for every host (NFS III has its own), MSVCR80 and MSVCP71, OLEAUT32, overlapped I/O on files (serial ports' reads have it), TrueType text in GDI |
 | Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (`MediaLibraries::Machine::directX8` has it, with DirectInput 8 and DirectSound 8, but no host turns it on yet), Direct3D 9, multisampling |
-| Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU, and the Voodoo2 and 3's video filter (`filter=` in the board's name) | Higher resolution, FSAA; only NFS offers it, with its board in `reluva.ini` only |
+| Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU, and the Voodoo2 and 3's video filter; the player's board, filter, dither and gamma in the launcher | Higher resolution, FSAA; only NFS offers it |
 | Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed, stretched, filled or whole multiples; sharp, nearest or smooth, 3D frames too; window 1x to 8x | Any post-processing stage; aspect correction; overscan crop. A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
 | Higher resolution and anti-aliasing | Only in engines that do it themselves: render scale in Sith and NFS (their 2D enlarged on the processor), multisampling in Sith and AWE; Jedi Knight's Direct3D scenes replayed on the GPU at 1x to 4x (`src/engines/sith/render/scene_gpu.h`) | Anything shared: every hosted Direct3D, OpenGL and Glide game draws at its own resolution |
 | Choosing the graphics API | NFS's own `renderer` choice; nothing shared | A per-game choice for hosted games, card profiles |
@@ -84,8 +84,8 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, A1, F1 and C1 are done (December 2026); what is left of each
-is under its section.
+another. E1, A1, F1, C1, C2 and C3 are done; what is left of each is
+under its section.
 
 | Item | What it gives | Effort |
 |---|---|---|
@@ -93,7 +93,7 @@ is under its section.
 | [A1](#a-the-picture-scaling-and-crt-filters) Pixels and Fit | "Sharp" reaching 3D frames, a Nearest choice, stretch and fill, window sizes to 8x | S |
 | [F1](#f-xp-era-games-graphics-sound-films-and-installers) An XP-era PC | Direct3D 8, DirectInput 8 and DirectSound 8 offered through `MediaLibraries::Machine`, and `reluva-tool media-needs` checking with them (it reports Direct3D 8 games as missing `Direct3DCreate8` today) | S |
 | [C1](#c-choosing-the-graphics-api-and-the-voodoo-look) Voodoo video filter | The Voodoo2 and 3's output smoothing of the dither, asked for by `GR_VIDEO_SMOOTHING` | S |
-| [C2](#c-choosing-the-graphics-api-and-the-voodoo-look), [C3](#c-choosing-the-graphics-api-and-the-voodoo-look) Glide for players | The board (with SLI), forced filtering, LOD bias, dither and gamma in the launcher; one Glide set-up for every host, on the GPU | S each |
+| [C2](#c-choosing-the-graphics-api-and-the-voodoo-look), [C3](#c-choosing-the-graphics-api-and-the-voodoo-look) Glide for players | The board (with SLI), forced filtering, dither and gamma in the launcher, LOD bias in `reluva.ini`; one Glide set-up for every host, on the GPU | S each |
 | [B2](#b-higher-resolution-and-anti-aliasing) Any-size overlay | The HUD drawn at its own size over a larger 3D picture, so Sith and NFS stop enlarging it on the processor | S |
 | [B3](#b-higher-resolution-and-anti-aliasing) More display modes | Widescreen and higher modes offered to hosted games: the cheapest higher resolution of all, for games that already support it, with their own HUD layout | S |
 | [E2](#e-xp-era-games-the-processor-and-windows), [E6](#e-xp-era-games-the-processor-and-windows), [E7](#e-xp-era-games-the-processor-and-windows), [E9](#e-xp-era-games-the-processor-and-windows) Machine identity | CPU profiles, a Windows version profile, VERSION.dll, static TLS | S each |
@@ -244,8 +244,8 @@ program to start, each fact from the game's files.
 | Item | What | Effort | Needs |
 |---|---|---|---|
 | C1 | The Voodoo2, Banshee and Voodoo3 video output filter, at the board's native resolution, before any scaling; off by default. The registers that define it are cited from 3dfx's specifications first; where they don't give the kernel, it's Reluva's reading, marked so. Done ([glide.md](common/graphics/glide.md), Video filter), but for the 4x1 tap filter, whose weights aren't given | S | |
-| C2 | Glide's overrides for players, at Glide's state choke points: the board as a choice list (with SLI), forced filtering, LOD bias, dither, gamma. NFS's held `grTexFilterMode` becomes one of them | S | |
-| C3 | One Glide card set-up for every host, the hosted Voodoo on the GPU, made lazily at the first `grSstWinOpen` | S | |
+| C2 | Glide's overrides for players, at Glide's state choke points: the board as a choice list (with SLI), forced filtering, LOD bias, dither, gamma. NFS's held `grTexFilterMode` becomes one of them. Done ([glide.md](common/graphics/glide.md#the-players-overrides)). NFS leaves the LOD bias to `reluva.ini`, as NFS III's textures have one level. SLI is told to the program and doubles the memory the checks allow, but draws nothing differently | S | |
+| C3 | One Glide card set-up for every host, the hosted Voodoo on the GPU, made lazily at the first `grSstWinOpen`. Done: `glide::drawAs` and `Machine::voodooDrawing`; NFS III's host keeps its own one library, as its records need | S | |
 | C4 | The renderers a program offers, found from what it imports and names, as a section of the compatibility scan ([E13](#e-xp-era-games-the-processor-and-windows)) | S | E13 |
 | C5 | The shared "Graphics API / 3D card" choice for hosted games, offered only where a game's record says it has more than one; NFS and LEGO Island moved onto it with their records unchanged | L | C3, C4, B1 |
 | C6 | Direct3D's own 16-bit look: `D3DRENDERSTATE_DITHERENABLE` as an ordered dither into 16-bit targets, the same on the processor's paths and the GPU's | M | |

@@ -82,7 +82,10 @@ feedback plays once the wheel is the game's controller: in *options*,
 *controls*, *setup*, re-map steering and the pedals by moving them. The game's
 *Renderer* setting picks its program: *Voodoo on Glide*
 (`renderer=glide` in `reluva.ini`) its 3dfx one, drawn on the GPU (or in
-software with `glide=software`), the others its software one. Of the engine's other settings, *Textures*
+software with `glide=software`), the others its software one; the
+*Glide* settings choose its board (a Voodoo Graphics unless another is
+chosen) and [hold its Glide](../../../../common/graphics/glide.md#the-players-overrides)
+to a filter, dither or gamma. Of the engine's other settings, *Textures*
 is the data viewer's alone, as both programs draw their own; *Dolby
 Surround*, *Game Controller*, *Force Feedback* and *Network Play* are
 the game's too; *Movies' Black Lines* fills a picture only where every

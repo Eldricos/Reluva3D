@@ -5,7 +5,9 @@
 
 #include "common/fs.h"
 #include "common/net.h"
+#include "emulation/x86/glide/voodoo.h"
 #include "graphics/glide/pipeline.h"
+#include "common/settings.h"
 #include "image/image.h"
 #include "engines/nfs/host/game_host.h"
 #include "engines/nfs/ui/page_draw.h"
@@ -579,6 +581,7 @@ void PlayPage::start() {
     options.glideGpu = _glideSoftware ? 0 : 1;
     options.glideDll = _glideDll;
     options.glideBoard = _glideBoard;
+    options.glideOptions = _glideOptions;
     // A Voodoo Rush shares its memory with the desktop its window is on:
     // this machine's, unless reluva.ini's glideboard= names one
     // (glide::setDesktop; one the Rush couldn't have had is made one it
@@ -1053,9 +1056,10 @@ std::unique_ptr<PlayPage> makePlayPage(const GameFolders &folders, const std::fi
         setting("joystick") != "off", setting("forcefeedback") != "off", setting("wheelpedals"),
         setting("network") != "off", setting("movielines") != "keep", setting("serial"), setting("modem"),
         setting("renderer") == "glide", setting("renderer") == "direct3d", setting("glide") == "software",
-        setting("glidedll"), setting("glideboard"));
+        setting("glidedll"), setting(settings::kGlideBoard));
     play->setPositionalUpdates(setting("positionalupdates") == "on");
     play->setBroadcast(setting("broadcast"));
+    play->setGlideOptions(glide::playerOptions(settings));
     if (!program.empty()) {
         // By its name in lower case (the CD's is NFS2SEA.EXE); from where
         // it is unless that's the install.

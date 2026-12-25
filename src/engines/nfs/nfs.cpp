@@ -21,6 +21,7 @@
 #include "common/fs.h"
 #include "common/verify.h"
 #include "common/native_binding_sync.h"
+#include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/nfs/folders.h"
 #include "engines/nfs/formats/mus.h"
@@ -456,8 +457,11 @@ public:
 
     // The settings both games read (ui/play_page.cpp, makePlayPage): the
     // first choice of each is what the engine does when it's set nowhere.
-    // The others (cdpath, serial, modem, broadcast, wheelpedals, glidedll,
-    // glideboard) name things of the machine's, and are set in reluva.ini.
+    // The others (cdpath, serial, modem, broadcast, wheelpedals, glidedll)
+    // name things of the machine's, and are set in reluva.ini, as is
+    // glide_lod_bias: NFS III's textures have one level each, which the
+    // bias doesn't change (thrash.md, Texture filtering), and NFS II SE's
+    // haven't been looked at.
     std::vector<GameOption> engineOptions() const override {
         auto choice = [](const char *key, const char *label, const char *tooltip,
                          std::vector<std::pair<std::string, std::string>> choices) {
@@ -476,8 +480,36 @@ public:
                    {{"voodoo2", "Voodoo 2"}, {"direct3d", "Direct3D"}, {"glide", "Voodoo on Glide"}}),
             choice("texturefilter", "Textures",
                    "Filtered as the game's renderers ask, or point-sampled: NFS III's in play, and the data viewer's "
-                   "pages.",
+                   "pages. On Glide, Glide Textures says.",
                    {{"bilinear", "Filtered"}, {"point", "Point-Sampled"}}),
+            choice(settings::kGlideBoard, "Glide Board",
+                   "With Voodoo on Glide, and for NFS II SE's 3dfx program: the 3dfx board the game finds. As the "
+                   "renderer expects: NFS III's Voodoo2 (a Voodoo3 for the CD's patch), NFS II SE's Voodoo Graphics. "
+                   "Two Voodoo2s in SLI have twice the frame buffer memory.",
+                   {{"", "As the Renderer Expects"},
+                    {"voodoo1", "Voodoo Graphics"},
+                    {"rush", "Voodoo Rush"},
+                    {"voodoo2", "Voodoo2"},
+                    {"voodoo2,sli=on", "Two Voodoo2s in SLI"},
+                    {"banshee", "Voodoo Banshee"},
+                    {"voodoo3", "Voodoo3"}}),
+            choice(settings::kGlideVideoFilter, "Glide Video Filter",
+                   "On Glide: the Voodoo2's, Banshee's or Voodoo3's filter over the dither, as the picture leaves "
+                   "the board. Off, as Reluva has always shown it; on, every frame; or when the game's Glide asks "
+                   "(Glide 3 does unless told not to). The Voodoo Graphics and Rush have none.",
+                   {{"off", "Off"}, {"on", "On"}, {"game", "As the Game Asks"}}),
+            choice(settings::kGlideTextureFilter, "Glide Textures",
+                   "On Glide: textures filtered as the game asks, or held to point-sampled or bilinear whatever it "
+                   "asks.",
+                   {{"game", "As the Game Asks"}, {"point", "Point-Sampled"}, {"bilinear", "Bilinear"}}),
+            choice(settings::kGlideDither, "Glide Dither",
+                   "On Glide: how the board dithers its colours to 16 bits. As the game asks; not at all, with "
+                   "bands where colours change slowly; or the 2x2 or 4x4 pattern.",
+                   {{"game", "As the Game Asks"}, {"off", "Off"}, {"2x2", "2x2"}, {"4x4", "4x4"}}),
+            choice(settings::kGlideGamma, "Glide Gamma",
+                   "On Glide: the gamma the board's picture is shown with, in place of the game's. Above 1 is "
+                   "brighter.",
+                   {{"game", "As the Game Asks"}, {"1.0", "1.0"}, {"1.3", "1.3"}, {"1.7", "1.7"}, {"2.2", "2.2"}}),
             choice("surround", "Dolby Surround",
                    "The game's Dolby Surround mode through a model of a Pro Logic decoder: to a 4.0 or 5.1 "
                    "device, the passive matrix alone, or folded back to stereo for headphones.",

@@ -142,6 +142,9 @@ void GameHost::addGlide() {
     glide::Board board = glide3 ? glide::voodoo3Board() : glide::voodoo2Board();
     if (!_options.glideBoard.empty() && !glide::boardByName(_options.glideBoard, board))
         say("  unknown Glide board " + _options.glideBoard + ": the default");
+    std::string refused;
+    if (!glide::boardOptions(_options.glideOptions, board, nullptr, &refused))
+        say("  Glide option " + refused + " not taken (glide::boardOptions)");
     if (glide3)
         _glide = std::make_unique<glide::Glide3Dll>(*_cpu, _process->memory(), board);
     else
@@ -156,30 +159,25 @@ void GameHost::addGlide() {
         bytes.assign(std::istreambuf_iterator<char>(in), {});
         return true;
     };
-    // The GPU backend, if asked for and there's a GPU (Options::glideGpu).
-    if (_options.glideGpu) {
-        std::string error;
-        std::unique_ptr<gfx::Compute> gpu = gfx::createCompute(error);
-        const std::string device = gpu ? gpu->deviceName() : std::string();
-        std::unique_ptr<glide::Renderer> renderer = gpu ? glide::makeGpuRenderer(std::move(gpu), error) : nullptr;
-        if (renderer) {
-            _glideRenderer = "GPU (" + device + ")";
-            if (_options.glideGpu == 2) {
-                renderer = glide::makeComparingRenderer(std::move(renderer), [this](const glide::FrameComparison &f) {
-                    if (onGlideComparison)
-                        onGlideComparison(f);
-                });
-                _glideRenderer += ", compared with the software reference";
-            }
-            g.pipeline().setRenderer(std::move(renderer));
-        } else {
-            say("  Glide on the GPU: " + error + "; drawn in software");
-        }
-    }
+    // The GPU backend, if asked for and there's a GPU (Options::glideGpu),
+    // made when the game opens the board, on its thread.
+    const glide::Drawing drawing = _options.glideGpu == 2   ? glide::Drawing::kCompared
+                                   : _options.glideGpu == 1 ? glide::Drawing::kGpu
+                                                            : glide::Drawing::kProcessor;
+    glide::drawAs(
+        g.pipeline(), drawing,
+        [this](const std::string &drawnBy) {
+            _glideRenderer = drawnBy;
+            say("  Glide drawn by " + drawnBy);
+        },
+        [this](const glide::FrameComparison &f) {
+            if (onGlideComparison)
+                onGlideComparison(f);
+        });
     static const char *const kGenerations[] = {"Voodoo Graphics", "Voodoo Rush", "Voodoo2", "Voodoo Banshee",
                                                "Voodoo3"};
-    say("  " + _glide->dllName() + " stood in for on a " + kGenerations[int(board.generation)] + ", drawn by " +
-        _glideRenderer);
+    say("  " + _glide->dllName() + " stood in for on a " + kGenerations[int(board.generation)] +
+        (drawing == glide::Drawing::kProcessor ? ", drawn by software" : ""));
     g.onSwap = [this] {
         _glide->core().pipeline().present(_frame);
         if (onFrame)
@@ -189,15 +187,6 @@ void GameHost::addGlide() {
     addNativeModule(_glide->dllName(), handle);
     for (const auto &[name, address] : _glide->exports())
         _nativeExports[handle][name] = address;
-    // For comparisons: the texture filter held to one mode whatever the
-    // DLL asks (it asks for bilinear, thrash.md, Texture filtering).
-    if (_options.glideFilter >= 0)
-        _nativeExports[handle]["_grTexFilterMode@12"] =
-            _cpu->addNative(_glide->dllName() + " grTexFilterMode (held)", [this](Cpu &c) {
-                _glide->core().texFilterMode(int(c.arg(0)), _options.glideFilter, _options.glideFilter);
-                c.reg[Cpu::EAX] = 0;
-                return 12u;
-            });
 }
 
 void GameHost::mirrorNative(const std::string &name, const std::vector<uint32_t> &args) {

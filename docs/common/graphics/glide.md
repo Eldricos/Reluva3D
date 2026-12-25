@@ -55,7 +55,8 @@ edges included, are carried out too.
   (`GR_TEXFMT_ARGB_CMP_FXT1`...) aren't offered, each logged once if
   asked for; the chroma range's other modes (the registers' exclusive
   ranges and unions) have no Glide 3.0 constant.
-- **Boards**: SLI is a flag for the memory checks only. The Rush's
+- **Boards**: SLI (`sli=on`) is told to the program and doubles the
+  memory the checks allow; nothing is drawn differently. The Rush's
   desktop is a fixed size (`desktop=`), not the host's. `Board::fogTableEntries` is where a board
   with a larger fog table would go (Glide 3's front end resamples to the
   core's 64).
@@ -507,9 +508,18 @@ program uses one of them. A frame is shown at `grBufferSwap` through
 `DirectX::showScreen`, over the whole screen as the card's own video
 output was; a Voodoo Rush opened in a window draws into the window. What's
 drawn straight to the front buffer shows at the next clear, frame buffer
-write or wait for the board, not after each triangle. It draws in
-software; a host puts it on the GPU with `Pipeline::setRenderer`, on the
-core of the library its game uses.
+write or wait for the board, not after each triangle. It draws where
+`Machine::voodooDrawing` says (`Drawing`: the processor, the default, the
+same on every machine; the GPU; or the GPU compared with the software
+reference). `drawAs` (`gpu_renderer.h`) sets that up for a pipeline:
+the GPU device is made at the first `grSstWinOpen` that opens the board
+(`Pipeline::makeRenderer`), on the thread the program runs on, so only
+the library a game uses gets one, and where there's no GPU the processor
+draws. With the GPU asked for, which draws is said once, at that open,
+in the program's output ("Reluva: Glide drawn by GPU (device)" or
+"software (no GPU: why)"); on the processor nothing is said. NFS III's host,
+which makes the one library its renderer loads, sets its own up with
+`drawAs` too.
 
 ### The Glide 3 front end
 
@@ -816,8 +826,10 @@ bytes, as the names say.
 
 `Board` and its makers (`voodoo1Board()`, `voodooRushBoard()`,
 `voodoo2Board()`, `bansheeBoard()`, `voodoo3Board()`; `boardByName("voodoo1,
-tmu=4")` with `tmu=`, `fb=` (MB), `tmus=`, `tmurev=`, `desktop=`, and
-`filter=` for the video filter below):
+tmu=4")` with `boardOptions`' options: `tmu=`, `fb=` (MB), `tmus=`,
+`tmurev=`, `sli=`, `desktop=`, `filter=` for the
+[video filter](#video-filter), and the
+[player's overrides](#the-players-overrides)):
 
 | | Voodoo Graphics | Voodoo Rush | Voodoo2 | Banshee | Voodoo3 |
 |---|---|---|---|---|---|
@@ -1000,7 +1012,8 @@ their picture its smoother look.
   "4x4 dither subtract followed by 4x1 tap filter (for 3d only)", or
   bilinear scaling; `vidMaxRgbDelta`). The Voodoo Graphics and Voodoo Rush
   specifications have no filter.
-- **When** (`Board::videoFilter`, `boardByName`'s `filter=`): `off`, the
+- **When** (`Board::videoFilter`, `boardByName`'s `filter=`, the
+  `glide_video_filter` setting): `off`, the
   default, as Reluva has always shown the frame; `on`, every frame; `game`,
   when the game asks: Glide 3's `GR_VIDEO_SMOOTHING` (on unless the game
   turns it off: the Programming Guide's table 12.4 gives its default as
@@ -1039,6 +1052,49 @@ their picture its smoother look.
 Over flat colours dithered 2x2 the filter comes within 1 of 255 of the
 colour asked for, and dithered 4x4 within 2, against 7 and 8 unfiltered
 (`common.unit.glide_more`).
+
+### The player's overrides
+
+`Board::overrides`, Reluva's own settings, not the hardware's: what the
+player holds a program's Glide to, whatever it asks. Each is as the
+program asks unless set; the board options and the shared settings that
+set them (`common/settings.h`; `playerOptions` turns the settings into
+the options, which a host applies to its board after the one
+`glideboard` names, or its own):
+
+| | Option | Setting | Held at |
+|---|---|---|---|
+| Texture filter | `texfilter=game\|point\|bilinear` | `glide_texture_filter` | `grTexFilterMode`, `guTexSource` and every open: both filters of every TMU |
+| LOD bias | `lodbias=N` (-8 to 7.75) | `glide_lod_bias` | `grTexLodBiasValue`, `guTexSource` and every open: added to the program's before the board's range and quarters |
+| Dither | `dither=game\|off\|2x2\|4x4` | `glide_dither` | `grDitherMode` and every open |
+| Gamma | `gamma=game\|N` (above 0, to 20) | `glide_gamma` | `present`: in place of the program's value and its loaded table |
+
+- **One place each.** Glide 2.1, 2 and 3 set the filter, the bias and the
+  dither through the one core (`Glide2`), and both renderers and the video
+  filter read them from the pipeline's state; the gamma is applied in
+  `Pipeline::present`, where every library's frame is shown. So the
+  overrides hold for all three libraries, the software reference and the
+  GPU alike. A state saved with `grGlideGetState` and restored with
+  `grGlideSetState` keeps what's held.
+- **Gamma on any board.** The player's gamma applies on the Voodoo Rush
+  too, which has no gamma table: it's the player's, not the board's.
+- **What changes nothing.** The bias moves only the choice between a
+  texture's levels and between minifying and magnifying; with one level
+  and the same filter both ways, as NFS III draws, it changes nothing.
+- **Chroma-key.** The key is tested on the filtered texel, so a program
+  that point-samples its keyed sprites, held to bilinear, may show their
+  edges *(inferred)*.
+- **The board.** `glideboard` is a board's name and options. SLI
+  (`sli=on`, not on the Rush, whose `GrSst96Config_t` has no SLI flag) is
+  told to the program, as `grSstQueryHardware`'s `sliDetect` and Glide 3's
+  `GR_NUM_FB` of 2, and doubles the frame buffer memory the checks allow;
+  a program may then choose larger modes or more memory (NFS III's DLLs
+  read both). Nothing is drawn differently. The Voodoo2 specification's
+  account of SLI hasn't been read for anything more: which boards were
+  sold in pairs, the resolutions, the interleaving.
+
+`reluva-tool nfs host -glideoptions` takes the options, and
+`-glidefilter point|bilinear` is `texfilter=`.
 
 ### Clip coordinates
 
@@ -1202,7 +1258,23 @@ through `MediaLibraries`: a triangle drawn and shown through `glide.dll`,
 the switch between the cards, the pointers kept from frame to frame, their
 formats, origins and pixel pipeline, regions, the memory `grSstOpen` needs;
 frames from `glide2x.dll` and `glide3x.dll`, a Voodoo Rush's in a window;
+the player's overrides through `glide3x.dll`; nothing said of the drawing
+on the processor, and with the GPU asked for, one line at the first open;
 and exactly which functions still do nothing.
+
+`tests/common/glide_player.cpp` (`common.unit.glide_player`): the board
+options (SLI, refused on the Rush; each override, and values out of
+range), options over a board already chosen with the one refused named,
+`playerOptions` from the settings; the overrides held from the open,
+over the program's calls and the texture manager's, again at the next
+open, through Glide 3's open too, and without them as asked; the
+player's gamma in place of the program's value and table, on the Rush
+too; `Pipeline::makeRenderer` called only at the first open that
+succeeds (a null one keeping the software renderer, which draws), and
+`drawAs` on the processor and the GPU; a bilinear checker downloaded
+before the board opens, drawn by the GPU renderer made at the open, alone
+and compared, against the processor's frame (on a machine without a GPU,
+the processor's fallback is checked in its place).
 
 - Glide 2.1's functions are from 3dfx's own pages at gamers.org: its
   [Glide reference](https://www.gamers.org/dEngine/xf3D/glide/glideref.htm)

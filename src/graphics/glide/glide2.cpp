@@ -446,7 +446,7 @@ void Glide2::disableAllEffects() {
 }
 
 void Glide2::ditherMode(int mode) {
-    _pipeline.state().dither = mode;
+    _pipeline.state().dither = _board.overrides.dither >= 0 ? _board.overrides.dither : mode;
 }
 void Glide2::fogColorValue(uint32_t color) {
     _pipeline.state().fogColor = toArgb(color) & 0xffffff;
@@ -734,13 +734,15 @@ void Glide2::texDetailControl(int tmu, int lodBias, int detailScale, float detai
 void Glide2::texFilterMode(int tmu, int minFilter, int magFilter) {
     if (tmu < 0 || tmu >= kMaxTmus)
         return;
+    if (_board.overrides.textureFilter >= 0)
+        minFilter = magFilter = _board.overrides.textureFilter;
     _pipeline.state().tmus[size_t(tmu)].minFilter = minFilter;
     _pipeline.state().tmus[size_t(tmu)].magFilter = magFilter;
 }
 
 void Glide2::texLodBiasValue(int tmu, float bias) {
-    if (tmu >= 0 && tmu < kMaxTmus) // rounded to the nearest quarter
-        _pipeline.state().tmus[size_t(tmu)].lodBias = std::round(std::clamp(bias, -8.0f, 7.75f) * 4) / 4;
+    if (tmu >= 0 && tmu < kMaxTmus)
+        _pipeline.state().tmus[size_t(tmu)].lodBias = lodBias(bias + _board.overrides.lodBias);
 }
 
 void Glide2::texMipMapMode(int tmu, int mode, bool lodBlend) {

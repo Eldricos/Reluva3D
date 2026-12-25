@@ -5,10 +5,14 @@
 
 #include "emulation/x86/glide/glide21_x86.h"
 #include "emulation/x86/glide/glide3_x86.h"
+#include "graphics/glide/gpu_renderer.h"
 #include "common/types.h"
 
 #include <array>
 #include <cstdint>
+#include <functional>
+#include <map>
+#include <string>
 #include <vector>
 
 namespace reluva::x86 {
@@ -26,8 +30,17 @@ namespace reluva::glide {
  */
 class Voodoo {
 public:
-    /** Both have to outlive it. Made before the program is loaded. */
-    Voodoo(x86::Win32Process &process, x86::DirectX &directX, const Board &board);
+    /**
+     * Both have to outlive it. Made before the program is loaded.
+     * @param drawing Where each library draws, from its first
+     *        grSstWinOpen (glide::drawAs); on the GPU, said then in the
+     *        program's output.
+     */
+    Voodoo(x86::Win32Process &process, x86::DirectX &directX, const Board &board,
+           Drawing drawing = Drawing::kProcessor);
+
+    /** With Drawing::kCompared: each frame's difference from the software reference, at its swap. */
+    std::function<void(const FrameComparison &)> onComparison;
 
     /** The libraries, oldest first. */
     std::array<GlideDll *, 3> libraries() { return {&_glide21, &_glide2, &_glide3}; }
@@ -44,5 +57,14 @@ private:
     Surface _picture;
     std::vector<uint32_t> _pixels; // _picture's, as DirectX and windows take them
 };
+
+/**
+ * The player's options for a hosted Voodoo's board, from the shared
+ * settings (settings::kGlideVideoFilter and the other glide_ keys) as
+ * boardOptions takes them: "filter=on,texfilter=point". A host applies
+ * them to its board after the one settings::kGlideBoard names, or its own.
+ * Empty when none is set.
+ */
+std::string playerOptions(const std::map<std::string, std::string> &settings);
 
 } // namespace reluva::glide

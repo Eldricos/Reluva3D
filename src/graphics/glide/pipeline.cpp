@@ -106,6 +106,10 @@ Board bansheeBoard() {
     return b;
 }
 
+float lodBias(float bias) {
+    return std::round(std::clamp(bias, -8.0f, 7.75f) * 4) / 4;
+}
+
 bool hasVideoFilter(const Board &board) {
     return board.generation == Generation::kVoodoo2 || board.generation == Generation::kBanshee ||
            board.generation == Generation::kVoodoo3;
@@ -116,11 +120,8 @@ bool boardByName(const std::string &spec, Board &out, bool *desktopClamped) {
     // 6 MB card) or the desktop.
     if (desktopClamped)
         *desktopClamped = false;
-    const std::string name = spec.substr(0, spec.find(','));
-    int desktop = -1; // -1: the board's own
-    int desktopW = 0;
-    int desktopH = 0;
-    int desktopBits = 0;
+    const size_t comma = spec.find(',');
+    const std::string name = spec.substr(0, comma);
     if (name == "voodoo1" || name == "voodoo" || name == "sst1")
         out = voodoo1Board();
     else if (name == "rush" || name == "sst96")
@@ -133,49 +134,99 @@ bool boardByName(const std::string &spec, Board &out, bool *desktopClamped) {
         out = voodoo3Board();
     else
         return false;
-    for (size_t at = spec.find(','); at != std::string::npos; at = spec.find(',', at + 1)) {
-        const std::string option = spec.substr(at + 1, spec.find(',', at + 1) - at - 1);
+    // An empty option after the comma is refused, as boardOptions takes an empty list.
+    return comma == std::string::npos ||
+           (comma + 1 < spec.size() && boardOptions(spec.substr(comma + 1), out, desktopClamped));
+}
+
+namespace {
+
+// A number with nothing after it.
+bool readNumber(const std::string &text, float &out) {
+    char *end = nullptr;
+    out = std::strtof(text.c_str(), &end);
+    return !text.empty() && end == text.c_str() + text.size() && std::isfinite(out);
+}
+
+// One option other than "desktop=".
+bool boardOption(const std::string &key, const std::string &v, Board &out) {
+    const int value = std::atoi(v.c_str());
+    float number = 0;
+    if (key == "tmu" && value > 0 && value <= 16)
+        out.tmuMemory = uint32_t(value) << 20;
+    else if (key == "fb" && value > 0 && value <= 16)
+        out.frameBufferMemory = uint32_t(value) << 20;
+    else if (key == "tmus" && value >= 1 && value <= kMaxTmus)
+        out.tmus = value;
+    else if (key == "tmurev" && value >= 0) {
+        out.tmuRevision = value;
+        out.palette = value >= 1 && out.generation != Generation::kVoodooRush;
+    } else if (key == "sli" && (v == "on" || v == "off") && out.generation != Generation::kVoodooRush)
+        out.sli = v == "on"; // the Rush's GrSst96Config_t has no SLI flag
+    else if (key == "filter" && v == "off")
+        out.videoFilter = VideoFilter::kOff;
+    else if (key == "filter" && v == "on")
+        out.videoFilter = VideoFilter::kOn;
+    else if (key == "filter" && v == "game")
+        out.videoFilter = VideoFilter::kGame;
+    else if (key == "texfilter" && (v == "game" || v == "point" || v == "bilinear"))
+        out.overrides.textureFilter = v == "point" ? kFilterPoint : v == "bilinear" ? kFilterBilinear : -1;
+    else if (key == "lodbias" && readNumber(v, number) && number >= -8 && number <= 7.75f)
+        out.overrides.lodBias = number;
+    else if (key == "dither" && (v == "game" || v == "off" || v == "2x2" || v == "4x4"))
+        out.overrides.dither = v == "off" ? kDitherDisable : v == "2x2" ? kDither2x2 : v == "4x4" ? kDither4x4 : -1;
+    else if (key == "gamma" && v == "game")
+        out.overrides.gamma = 0;
+    else if (key == "gamma" && readNumber(v, number) && number > 0 && number <= 20)
+        out.overrides.gamma = number; // grGammaCorrectionValue's range
+    else
+        return false;
+    return true;
+}
+
+} // namespace
+
+bool boardOptions(const std::string &options, Board &out, bool *desktopClamped, std::string *refused) {
+    if (desktopClamped)
+        *desktopClamped = false;
+    int desktop = -1; // -1: the board's own
+    int desktopW = 0;
+    int desktopH = 0;
+    int desktopBits = 0;
+    for (size_t at = 0; at <= options.size() && !options.empty();) {
+        const size_t end = std::min(options.find(',', at), options.size());
+        const std::string option = options.substr(at, end - at);
+        at = end + 1;
         const size_t eq = option.find('=');
-        if (eq == std::string::npos)
-            return false;
         const std::string key = option.substr(0, eq);
-        const int value = std::atoi(option.c_str() + eq + 1);
-        if (key == "tmu" && value > 0 && value <= 16)
-            out.tmuMemory = uint32_t(value) << 20;
-        else if (key == "fb" && value > 0 && value <= 16)
-            out.frameBufferMemory = uint32_t(value) << 20;
-        else if (key == "tmus" && value >= 1 && value <= kMaxTmus)
-            out.tmus = value;
-        else if (key == "tmurev" && value >= 0) {
-            out.tmuRevision = value;
-            out.palette = value >= 1 && out.generation != Generation::kVoodooRush;
-        } else if (key == "filter") {
-            const std::string v = option.substr(eq + 1);
-            if (v == "off")
-                out.videoFilter = VideoFilter::kOff;
-            else if (v == "on")
-                out.videoFilter = VideoFilter::kOn;
-            else if (v == "game")
-                out.videoFilter = VideoFilter::kGame;
-            else
-                return false;
-        } else if (key == "desktop") {
+        const std::string v = eq == std::string::npos ? std::string() : option.substr(eq + 1);
+        bool taken = eq != std::string::npos;
+        if (taken && key == "desktop") {
             // WxHxBITS, or 0 for none: set after the loop, so against the
             // memory "fb=" gives in whatever order they come.
-            const std::string v = option.substr(eq + 1);
             if (v == "0")
                 desktop = 0;
             else if (std::sscanf(v.c_str(), "%dx%dx%d", &desktopW, &desktopH, &desktopBits) == 3)
                 desktop = 1;
             else
-                return false;
-        } else
+                taken = false;
+        } else if (taken) {
+            taken = boardOption(key, v, out);
+        }
+        if (!taken) {
+            if (refused)
+                *refused = option;
             return false;
+        }
     }
     if (desktop == 0)
         out.desktopWidth = out.desktopHeight = out.desktopBits = 0;
-    else if (desktop == 1 && !setDesktop(out, desktopW, desktopH, desktopBits, desktopClamped))
+    else if (desktop == 1 && !setDesktop(out, desktopW, desktopH, desktopBits, desktopClamped)) {
+        if (refused)
+            *refused = "desktop=" + std::to_string(desktopW) + "x" + std::to_string(desktopH) + "x" +
+                       std::to_string(desktopBits);
         return false;
+    }
     return true;
 }
 
@@ -282,6 +333,12 @@ bool Pipeline::open(int width, int height, int colorBuffers, int auxBuffers, boo
     windowed = windowed && _board.windowed;
     if (!fits(width, height, colorBuffers, auxBuffers, windowed))
         return false;
+    if (makeRenderer) {
+        const std::function<std::unique_ptr<Renderer>()> make = std::move(makeRenderer);
+        makeRenderer = nullptr;
+        if (std::unique_ptr<Renderer> made = make())
+            _renderer = std::move(made);
+    }
     colorBuffers = std::clamp(colorBuffers, 1, 3);
     const uint64_t need = bufferBytes(width, height, colorBuffers, auxBuffers, false);
     _width = width;
@@ -322,8 +379,16 @@ void Pipeline::resetState() {
     _state.gamma = gamma;
     _state.clip[2] = _width;
     _state.clip[3] = _height;
-    for (int i = 0; i < kMaxTmus; ++i)
-        _state.tmus[size_t(i)] = TmuState{};
+    const Overrides &held = _board.overrides;
+    if (held.dither >= 0)
+        _state.dither = held.dither;
+    for (int i = 0; i < kMaxTmus; ++i) {
+        TmuState &t = _state.tmus[size_t(i)];
+        t = TmuState{};
+        if (held.textureFilter >= 0)
+            t.minFilter = t.magFilter = held.textureFilter;
+        t.lodBias = lodBias(held.lodBias);
+    }
 }
 
 void Pipeline::swap() {
@@ -684,11 +749,12 @@ void Pipeline::present(Surface &out) {
     if (out.w != _width || out.h != _height || out.format != PixelFormat::kRGBA32)
         out.create(_width, _height, PixelFormat::kRGBA32);
     GammaTables gamma{};
+    const float held = _board.overrides.gamma; // the player's, over the program's value or table
     for (size_t ch = 0; ch < 3; ++ch) {
-        const double g = _state.gamma[ch] > 0 ? _state.gamma[ch] : 1.0;
+        const double g = held > 0 ? held : _state.gamma[ch] > 0 ? _state.gamma[ch] : 1.0;
         for (int i = 0; i < 256; ++i)
             gamma[ch][size_t(i)] = uint8_t(std::clamp(std::lround(maths::pow(i / 255.0, 1.0 / g) * 255.0), 0L, 255L));
-        if (_gammaLoaded) {
+        if (_gammaLoaded && held <= 0) {
             const std::vector<uint8_t> &t = _gammaTable[ch];
             const int n = int(t.size());
             for (int i = 0; i < 256; ++i) {

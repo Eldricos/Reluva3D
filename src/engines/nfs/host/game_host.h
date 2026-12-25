@@ -132,9 +132,6 @@ public:
         // into a buffer of the host's, each page flip giving that frame
         // (onCompareFrame) after the Glide one (onFrame), of the same state.
         bool glideCompare = false;
-        // With glide, for comparisons: the texture filter held to this
-        // (0 point-sampled, 1 bilinear) whatever the DLL asks; -1 as asked.
-        int glideFilter = -1;
         // With glide: a THRASH DLL file outside the install (a host path)
         // run in voodoo2a.dll's place, as the CD's Voodoo3 patch DLL
         // (Patch/Voodoo3/voodoo2a.dll). One that loads glide3x.dll gets the
@@ -145,6 +142,10 @@ public:
         // "voodoo1", "rush", "voodoo2", "banshee", "voodoo3"); empty for the
         // DLL's own (a Voodoo2 for Glide 2, a Voodoo3 for Glide 3).
         std::string glideBoard;
+        // With glide: options for whichever board it is, after
+        // glideBoard's (glide::boardOptions; glide::playerOptions gives
+        // the player's), as "texfilter=point".
+        std::string glideOptions;
         // With glide: what draws Glide's pixels. 0 the software reference
         // rasterizer; 1 the GPU backend (graphics/glide/gpu_renderer.h) when
         // there's a GPU, else the software one; 2 the GPU, with every call
@@ -283,7 +284,7 @@ public:
      * software reference, at its buffer swap.
      */
     std::function<void(const glide::FrameComparison &)> onGlideComparison;
-    /** What draws Glide's pixels ("software", or the GPU device's name). */
+    /** What draws Glide's pixels: "software", or once the board is opened, glide::drawAs's. */
     const std::string &glideRenderer() const { return _glideRenderer; }
     /** Called after each page flip with the frame drawn so far, as RGBA. */
     std::function<void(const Surface &frame)> onFrame;

@@ -30,13 +30,17 @@ struct GlideProgram : test::ComProgram {
     x86::MediaLibraries media;
     x86::DirectX::Frame shown;
 
-    explicit GlideProgram(const Board &board = voodoo1Board())
+    std::string output; // the program's output, Reluva's lines among it
+
+    explicit GlideProgram(const Board &board = voodoo1Board(), Drawing drawing = Drawing::kProcessor)
         : media(process, [&] {
               x86::MediaLibraries::Machine machine;
               machine.voodoo = board;
+              machine.voodooDrawing = drawing;
               return machine;
           }()) {
         media.directX().presented = [this](const x86::DirectX::Frame &f) { shown = f; };
+        process.output = [this](const std::string &text) { output += text; };
     }
     uint32_t operator()(const std::string &dll, const std::string &name, const std::vector<uint32_t> &args = {}) {
         const std::string decorated = "_" + name + "@" + std::to_string(4 * args.size());
@@ -232,6 +236,34 @@ void testLibraries() {
         CHECK(!plain.process.providesAny(dll));
 }
 
+void testPlayer() {
+    // The player's overrides hold through the x86 library too.
+    Board held = voodoo3Board();
+    held.overrides.textureFilter = kFilterBilinear;
+    held.overrides.dither = kDitherDisable;
+    GlideProgram p(held);
+    CHECK(p("glide3x.dll", "grSstWinOpen", {0, 8, 0, 0, 0, 2, 1}) != 0);
+    p("glide3x.dll", "grTexFilterMode", {0, kFilterPoint, kFilterPoint});
+    p("glide3x.dll", "grDitherMode", {kDither4x4});
+    const State &s = p.media.voodoo()->libraries()[2]->core().pipeline().state();
+    CHECK(s.tmus[0].minFilter == kFilterBilinear && s.tmus[0].magFilter == kFilterBilinear &&
+          s.dither == kDitherDisable);
+    // On the processor nothing is said; on the GPU, once, at the first
+    // open of the library the program uses, which draws either way.
+    CHECK(p.output.find("Reluva: Glide drawn by") == std::string::npos);
+    GlideProgram gpu(voodoo2Board(), Drawing::kGpu);
+    CHECK(gpu.output.empty());
+    CHECK(gpu("glide2x.dll", "grSstWinOpen", {0, 7, 0, 0, 0, 2, 1}) == 1);
+    const size_t said = gpu.output.find("Reluva: Glide drawn by ");
+    CHECK(said != std::string::npos && gpu.output.find("Reluva: Glide drawn by ", said + 1) == std::string::npos);
+    gpu("glide2x.dll", "grBufferClear", {0x0000ff00u, 0, 0xffff});
+    gpu("glide2x.dll", "grBufferSwap", {1});
+    CHECK(gpu.pixel(0, 0) == kGreen);
+    gpu("glide2x.dll", "grSstWinClose");
+    CHECK(gpu("glide2x.dll", "grSstWinOpen", {0, 7, 0, 0, 0, 2, 1}) == 1);
+    CHECK(gpu.output.find("Reluva: Glide drawn by ", said + 1) == std::string::npos);
+}
+
 void testWindow() {
     // A Voodoo Rush draws in the program's window, at its size.
     GlideProgram p(voodooRushBoard());
@@ -255,6 +287,7 @@ void testWindow() {
 
 const test::Suite kSuite("common.unit.glide_process",
                          {{"drawing", [](const std::filesystem::path &) { testDrawing(); }},
+                          {"player", [](const std::filesystem::path &) { testPlayer(); }},
                           {"frame buffer", [](const std::filesystem::path &) { testFrameBuffer(); }},
                           {"pixel pipeline", [](const std::filesystem::path &) { testPixelPipeline(); }},
                           {"regions", [](const std::filesystem::path &) { testRegions(); }},

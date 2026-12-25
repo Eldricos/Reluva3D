@@ -243,6 +243,11 @@ the CD, not broken, and how to get it.
   Labels in Title Case; `tools/check-labels.py` checks them.
 - An engine that plays MIDI offers `settings::kMidiInstruments` and gives
   the file to `audio::loadInstruments`, as SimAnt does.
+- An engine that hosts Glide offers `settings::kGlideBoard` and those of
+  the other `glide_` keys that change something for its games, and applies
+  `glide::playerOptions` to its board, as NFS does (it leaves
+  `glide_lod_bias` to `reluva.ini`:
+  [the player's overrides](common/graphics/glide.md#the-players-overrides)).
 - The engine reads every setting from `GameTarget::settings`, already
   merged: the game's, then the engine's, then every game's.
 

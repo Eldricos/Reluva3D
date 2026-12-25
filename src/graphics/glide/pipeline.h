@@ -44,6 +44,25 @@ enum class VideoFilter {
 /** Glide 3's extensions a board's hardware has (Board::extensions' bits). */
 enum Extension : uint32_t { kExtChromaRange = 1, kExtTexMirror = 2, kExtPalette6666 = 4 };
 
+/** Where a hosted Voodoo draws. */
+enum class Drawing {
+    kProcessor, ///< the software reference
+    kGpu,       ///< the GPU backend, or the processor where there's no GPU
+    kCompared   ///< the GPU backend, each call drawn by the software reference too, compared at each swap
+};
+
+/**
+ * What the player holds a program's Glide to, over what it asks: Reluva's
+ * settings, not the board's (docs/common/graphics/glide.md, The player's
+ * overrides). Each is as the program asks unless set.
+ */
+struct Overrides {
+    int textureFilter = -1; ///< kFilterPoint or kFilterBilinear for every TMU, both ways; -1 as asked
+    float lodBias = 0;      ///< added to every TMU's bias, before the board's range and quarters
+    int dither = -1;        ///< a DitherMode in place of grDitherMode's; -1 as asked
+    float gamma = 0;        ///< the gamma every frame is shown with, in place of the program's; 0 as asked
+};
+
 /** A Voodoo board's configuration. The default is the Voodoo2 (voodoo2Board()). */
 struct Board {
     Generation generation = Generation::kVoodoo2;
@@ -115,6 +134,7 @@ struct Board {
     // formats (e.g., Voodoo Rush)").
     bool lfbPixelPipeline = true;
     bool lfbFormats = true;
+    Overrides overrides;
     // Glide 3's extensions the board's hardware has (Glide 3.0 Programming
     // Guide, chapter 13), each from its specification: kExtChromaRange
     // (the chromaRange register: Voodoo2, Banshee, Voodoo3),
@@ -159,19 +179,35 @@ Board voodoo3Board();
  * Voodoo3 (vidProcCfg's filter modes), by their specifications.
  */
 bool hasVideoFilter(const Board &board);
+/** A TMU's LOD bias as the board holds it: -8 to 7.75, to the nearest quarter. */
+float lodBias(float bias);
 /**
  * A board by name: "voodoo1" (or "voodoo", "sst1"), "rush" (or "sst96"),
- * "voodoo2", "banshee", "voodoo3", then optionally ",tmu=MB", ",fb=MB"
- * (each 1-16), ",tmus=N", ",tmurev=N", ",desktop=WxHxBITS" (the Rush's 2D
- * desktop as setDesktop takes it, applied after the other options;
- * "desktop=0" for none), ",filter=off|on|game" (Board::videoFilter), as in
- * "voodoo1,tmu=4".
+ * "voodoo2", "banshee", "voodoo3", then optionally boardOptions' options,
+ * as in "voodoo1,tmu=4".
  * @param desktopClamped If not null, set when setDesktop didn't take the
  *        desktop as given.
  * @return False for another name, an option it doesn't know, or a desktop
  *         setDesktop refuses.
  */
 bool boardByName(const std::string &spec, Board &out, bool *desktopClamped = nullptr);
+/**
+ * Options applied to a board, comma-separated: "tmu=MB", "fb=MB" (each
+ * 1-16), "tmus=N", "tmurev=N", "sli=on|off" (Board::sli; not on the Voodoo
+ * Rush), "desktop=WxHxBITS" (the Rush's 2D desktop as setDesktop takes it,
+ * applied after the others; "desktop=0" for none), "filter=off|on|game"
+ * (Board::videoFilter), and the player's overrides: "texfilter=game|point|
+ * bilinear", "lodbias=N" (-8 to 7.75), "dither=game|off|2x2|4x4",
+ * "gamma=game|N" (above 0, up to 20). An empty list changes nothing.
+ * @param desktopClamped If not null, set when setDesktop didn't take the
+ *        desktop as given.
+ * @param refused If not null, the first option not taken.
+ * @return False for an option it doesn't know or a value out of range, the
+ *         options before it applied but for a desktop, which comes last; or
+ *         for a desktop setDesktop refuses.
+ */
+bool boardOptions(const std::string &options, Board &board, bool *desktopClamped = nullptr,
+                  std::string *refused = nullptr);
 /**
  * The 2D desktop a windowed board (the Voodoo Rush) shares its memory
  * with, as the host's desktop is: width x height at `bits` per pixel (8,
@@ -361,7 +397,8 @@ std::unique_ptr<Renderer> makeSoftwareRenderer();
 
 /**
  * A Voodoo board's state, frame buffer and texture memory, drawing through
- * a Renderer: the software one unless setRenderer gives another.
+ * a Renderer: the software one unless setRenderer or makeRenderer gives
+ * another.
  */
 class Pipeline {
 public:
@@ -383,6 +420,12 @@ public:
     void setRenderer(std::unique_ptr<Renderer> renderer) { _renderer = std::move(renderer); }
     /** The renderer drawing now. */
     Renderer &renderer() { return *_renderer; }
+    /**
+     * Called once, at the first open() that succeeds, on the thread that
+     * opens: its renderer, if not null, takes the place of the one drawing
+     * then. So a device is made only for a board a program opens.
+     */
+    std::function<std::unique_ptr<Renderer>()> makeRenderer;
 
     // The display.
 

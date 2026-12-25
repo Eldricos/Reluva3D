@@ -54,7 +54,7 @@ to the install; it loads them from its own menus. It plays its
 own movies (Esc skips the intro), and races run at about real time. With a GPU
 the game is drawn with it, at twice its 640x480 unless `renderscale=` (1 to 4) in
 the game's section of `reluva.ini` says otherwise. Its textures are filtered, as
-the game's renderers ask for; `texturefilter=point` point-samples them instead. The game is told it has a Voodoo 2 and draws as for one (with fog);
+the game's renderers ask for; `texturefilter=point` point-samples them instead (on Glide, `glide_texture_filter` does). The game is told it has a Voodoo 2 and draws as for one (with fog);
 `renderer=direct3d` tells it it has its Direct3D renderer instead, and it draws its
 Direct3D look (no fog, flatter clouds, filtered textures), and `renderer=glide` runs
 its own Voodoo 2 renderer on Reluva's Glide stand-in (or, with the Classic CD's
@@ -149,13 +149,18 @@ linear order. For movies, **Up/Down** pick one, **Space** pauses, **Left/Right**
 seconds and **PageUp/PageDown** step a frame.
 
 The settings with a few choices (`renderer`, `texturefilter`,
-`surround`, `joystick`, `forcefeedback`, `network`, `movielines`) are in
-the launcher, under **Settings...** for all Need for Speed games and with
-the game; `renderscale` and `positionalupdates`, which NFS II SE has no
-use for, with the game alone; the ones
-naming something of the machine's (`cdpath`, `serial`, `modem`,
-`wheelpedals`, `glidedll`, `glideboard`) go in the game's section of
-`reluva.ini`. The master volume is the launcher's, as every engine's.
+`surround`, `joystick`, `forcefeedback`, `network`, `movielines`, and on
+Glide `glideboard`, `glide_video_filter`, `glide_texture_filter`,
+`glide_dither` and `glide_gamma`,
+[the player's overrides](../../../../common/graphics/glide.md#the-players-overrides))
+are in the launcher, under **Settings...** for all Need for Speed games
+and with the game; `renderscale` and `positionalupdates`, which NFS II SE
+has no use for, with the game alone; the ones naming something of the
+machine's (`cdpath`, `serial`, `modem`, `wheelpedals`, `glidedll`) go in
+the game's section of `reluva.ini`, as does `glide_lod_bias`, which
+changes nothing for the game's textures of one level. A `glideboard` with
+options (`voodoo1,tmu=4`) is kept as typed. The master volume is the
+launcher's, as every engine's.
 
 ## This folder
 

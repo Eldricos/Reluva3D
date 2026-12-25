@@ -23,7 +23,9 @@ reads which of them a program needs before it's run.
   [OpenGL drivers](opengl.md), DirectSound unless it's said not to: a program, or a sound
   library it came with, chooses between them by which it finds. So does
   [Glide](../graphics/glide.md): `Machine::voodoo` is the board, and with one
-  there are `glide.dll`, `glide2x.dll` and `glide3x.dll`.
+  there are `glide.dll`, `glide2x.dll` and `glide3x.dll`, drawn where
+  `Machine::voodooDrawing` says (the processor unless a host asks for the
+  GPU, [made at the first open](../graphics/glide.md#glide-in-a-hosted-program)).
 - **An XP-era PC** (`Machine::directX8`): DirectX 8's
   [Direct3D](directx.md#direct3d-8) (`D3D8.dll`), DirectInput (`DINPUT8.dll`, and
   its class to `CoCreateInstance`) and DirectSound (`DirectSoundCreate8`,
