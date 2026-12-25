@@ -76,7 +76,7 @@ void testErrors(const std::filesystem::path &) {
 
 void testMerge(const std::filesystem::path &) {
     ScriptHost host;
-    CHECK(!host.runText("t = {a = 1, b = 2}"));
+    CHECK(!host.runText("t = {a = 1, b = 2, f = function() called = 1 end}"));
     ScriptValue table = ScriptValue::table();
     table.fields["b"] = 5;
     host.mergeGlobal("t", table);
@@ -84,6 +84,10 @@ void testMerge(const std::filesystem::path &) {
     CHECK(host.global("t").fields["a"].number == 1);
     CHECK(host.global("t").fields["b"].number == 5);
     CHECK(host.global("new").fields["b"].number == 5);
+    // Its functions are still its own after a table of it has been kept and put back.
+    host.mergeGlobal("t", host.global("t"));
+    CHECK(!host.runText("t.f()"));
+    CHECK(host.global("called").number == 1);
 }
 
 // What a mission's script does, in a few lines of the same functions.

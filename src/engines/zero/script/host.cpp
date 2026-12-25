@@ -103,11 +103,15 @@ ScriptValue valueAt(lua_State *state, int at, int depth) {
     return out;
 }
 
-// Sets a table's fields in the one on top of the stack.
+// Sets a table's fields in the one on top of the stack; but not its functions, which aren't kept in it.
 void merge(lua_State *state, const ScriptValue &table) {
     const int target = lua_gettop(state);
     const auto set = [state, target](const ScriptValue &value) {
         // The key is on top.
+        if (value.kind == ScriptValue::Kind::kOther) {
+            lua_pop(state, 1);
+            return;
+        }
         if (value.kind == ScriptValue::Kind::kTable) {
             lua_pushvalue(state, -1);
             lua_gettable(state, target);
