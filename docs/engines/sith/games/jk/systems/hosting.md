@@ -681,11 +681,11 @@ where the player points on it, within the game's window
   clock in whole MHz, 1 to 4000, and a
   [release of Windows](../../../../../common/x86/windows.md#windows-versions),
   given to the process as `GameProcess` makes it, before the program
-  and `SMACKW32.DLL` load. Unset, it's told Reluva's usual:
-  a processor of no profile at 1000 MHz and Windows XP's numbers. Its `RDTSC`
-  counts the instructions run, whatever the clock, so the clock reaches
-  only the registry's `CentralProcessor\0` `~MHz`, which there is only
-  with a profile.
+  and `SMACKW32.DLL` load. Unset, it's told Reluva's usual: a
+  processor of no profile and of no clock, and Windows XP's numbers. Its
+  `RDTSC` counts the instructions run, whatever the clock, so a clock
+  reaches only the registry's `CentralProcessor\0` `~MHz`, which there
+  is only with a profile.
   Whether the game reads `RDTSC`, `CPUID`, that key or its Windows
   version at all hasn't been looked into, and it hasn't been played
   under any but Reluva's usual. Mysteries of the Sith's are the same.
@@ -754,6 +754,12 @@ in a second copy, with a save folder of its own, joins it. `reluva-tool sith dis
   and the host of the joiner's leaving, 15 seconds after it stopped.
 - **How it was checked:** each run's stop explained by the code where
   it stopped, as above.
+- **The machine:** `sith.unit.machine` checks the launcher's rows, the
+  shared ones with the clock's tooltip for a count of instructions, and
+  the process unset and set: with no profile, version or loader, then
+  the profile, clock, version and its loader asked for, with the
+  registry's `~MHz`, and `RDTSC` left counting instructions in both. The
+  game under any of them hasn't been run.
 
 ## Open questions
 

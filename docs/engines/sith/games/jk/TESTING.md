@@ -17,6 +17,7 @@ files):
 | `sith.unit.gob` | Reading `.gob` archives (names with either separator and in any case), refusing broken ones, and the install's set of them |
 | `sith.unit.import` | Importing from CD 1 and adding CD 2, what's copied and where, what isn't imported from, and that the result is recognised and finds its CDs |
 | `sith.unit.folders` | Telling the CDs apart by `JK_.CD`, and finding them in and beside an install and by the settings |
+| `sith.unit.machine` | The machine the program is told of: the launcher's rows, the shared ones with the clock's tooltip for a count of instructions; the process unset (no profile, version or loader) and set (the profile, clock and version asked for, the version's loader, the registry's `~MHz`), `RDTSC` counting instructions in both |
 
 ### The basic engine test
 

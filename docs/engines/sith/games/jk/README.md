@@ -192,8 +192,8 @@ Player*, any level of any episode to start from, and *Advanced* in
 step 25). Mysteries of the Sith's is the same.
 
 *Processor*, *Processor Clock (MHz)* and *Windows Version* are the
-machine the program is told it runs on, Reluva's usual (its own
-processor at 1000 MHz, Windows XP's numbers) unless set: a processor's
+machine the program is told it runs on, Reluva's usual (a processor of
+no profile and no clock, Windows XP's numbers) unless set: a processor's
 `CPUID` and Windows' answers about it, and a release's version numbers
 and the way its modules and thread storage are set up. The game's
 `RDTSC` counts the instructions it runs, whatever the clock, so the
