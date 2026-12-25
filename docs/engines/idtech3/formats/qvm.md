@@ -102,6 +102,9 @@ counted rather than timed so that a slow computer or disk never stops a
 game that works. A loop of slow system calls takes longer to be stopped:
 half a minute or so for one listing files, and longer for the slowest that
 count only as 256 (the bots' routes, say). The original has no such limit.
+The heaviest call seen in Elite Force's Holomatch (December 2026: 1.2 and
+the Expansion Pack, all 33 maps with six bots) counts 60 million, the
+server's game loading a level; in play, the heaviest frame counts under 2.
 
 The tables `switch` statements jump through are found when a program is
 loaded (the compiler's pattern: `CONST 2, LSH, CONST base, ADD, LOAD4,
