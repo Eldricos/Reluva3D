@@ -59,6 +59,9 @@ public:
     /** Saves the map to the project's maps folder. */
     Error save();
 
+    /** Where a point of the map is in the 2D view, as last drawn: for tests that click on the map. */
+    Vec2 toScreen(Vec2 p) const;
+
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
     enum class Tool { kSelect, kPolygon, kRectangle };
@@ -93,8 +96,9 @@ private:
 
     // editor.cpp: the map, changes, undo.
     void loadDefaults();
-    void change();  // before a change: what undo goes back to
-    void changed(); // after one: rebuilt, unsaved
+    void change();          // before a change: what undo goes back to
+    void changed();         // after one: rebuilt, unsaved
+    void forgetGonePicks(); // the 3D view's picks, if what they name is gone
     void undo();
     void redo();
     void setMode(Mode m);
@@ -120,7 +124,6 @@ private:
     void key3D(const Event &e);
     void popupKey(const Event &e);
     Vec2 toMap(float sx, float sy) const;
-    Vec2 toScreen(Vec2 p) const;
     Vec2 snapped(Vec2 p) const;
     int nearestVertex(Vec2 p, float pixels) const;
     int nearestWall(Vec2 p, float pixels) const;
@@ -128,6 +131,7 @@ private:
     int hovered() const;
     void boxSelect(Vec2 a, Vec2 b, bool add);
     void startDrag(Vec2 at);
+    void cancelDrag(); // Escape mid-drag: everything back where it was
     bool inMapView(int x, int y) const;
     void move3D(float dt);
 
@@ -152,6 +156,7 @@ private:
     void chooseTexture(std::function<void(int)> then, bool flats);
     void chooseThing(std::function<void(const std::string &)> then);
     void chooseSpecial(std::function<void(int)> then);
+    void openMapInfo(); // the Map popup, its messages scrolled to the top
     void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
     void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
 
@@ -233,7 +238,11 @@ private:
     std::optional<Typing> _typing;
     Popup _popup = Popup::kNone;
     std::string _filter; // typed to narrow a popup's list
-    int _scroll = 0;     // a popup's or the panel's list, scrolled
+    int _scroll = 0;     // a popup's list, scrolled
+    // The panel's rows scrolled, for the selection it was scrolled for.
+    int _panelScroll = 0;
+    std::set<int> _panelFor;
+    Mode _panelMode = Mode::kVertices;
     bool _flatsOnly = false;
     std::function<void(int)> _onTexture;
     std::function<void(const std::string &)> _onThing;

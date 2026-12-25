@@ -24,7 +24,8 @@ nothing selects what's in its box, and a drag on what's selected moves
 it, snapped to the grid (G turns snapping off, `[` and `]` make the grid
 finer and coarser). A vertex dropped on another joins them. What's
 dragged stops whole at the map's edge, 32768 from 0 each way, keeping
-its shape. Ctrl+A
+its shape; Escape in the middle of a drag puts it back, and other keys
+wait until it's dropped. Ctrl+A
 selects everything. The right or middle button drags the view; the wheel
 zooms.
 

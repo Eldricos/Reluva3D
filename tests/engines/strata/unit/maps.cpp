@@ -140,6 +140,99 @@ void testDragToEdge(const std::filesystem::path &) {
     CHECK(clampMove(Box(), {5, 5}) == Vec2(5, 5));
 }
 
+// Deleting several walls at once deletes those, though the first merges away openings numbered before the
+// others; splitting walls in half splits each at its middle.
+void testManyWalls(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    const int a = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int b = edit::drawRectangle(level, {256, 0}, {512, 256}, k.style(), error);
+    const int c = edit::drawRectangle(level, {0, 256}, {256, 512}, k.style(), error);
+    CHECK(a != kNone && b != kNone && c != kNone);
+    // The A|B opening, split in two by a vertex at its middle.
+    int ab = kNone;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.twoSided() && level.start(w).x == 256 && level.end(w).x == 256)
+            ab = int(i);
+    }
+    CHECK(ab != kNone);
+    const std::vector<int> made = edit::splitInHalf(level, {ab});
+    CHECK(made.size() == 1);
+    CHECK(level.vertices[size_t(made[0])] == Vec2(256, 128));
+    level.rebuild();
+    std::vector<int> halves;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.twoSided() && level.start(w).x == 256 && level.end(w).x == 256)
+            halves.push_back(int(i));
+    }
+    CHECK(halves.size() == 2);
+    const size_t sectors = level.sectors.size();
+    std::stable_sort(halves.begin(), halves.end(), [](int x, int y) { return x > y; });
+    CHECK(edit::deleteWalls(level, halves, error) == 0);
+    level.rebuild();
+    // A and B are one; C is still its own, through its opening onto them.
+    CHECK(level.sectors.size() == sectors - 1);
+    CHECK(countTwoSided(level) == 1);
+    // Too short to split: left alone.
+    Level tiny;
+    CHECK(edit::drawSector(tiny, {{0, 0}, {0.9f, 0}, {0, 20}}, k.style(), error) != kNone);
+    int shortWall = kNone;
+    for (size_t i = 0; i < tiny.walls.size(); ++i)
+        if (length(tiny.end(tiny.walls[i]) - tiny.start(tiny.walls[i])) < 1)
+            shortWall = int(i);
+    CHECK(shortWall != kNone);
+    const size_t vertices = tiny.vertices.size();
+    const size_t walls = tiny.walls.size();
+    CHECK(edit::splitInHalf(tiny, {shortWall}).empty());
+    CHECK(tiny.vertices.size() == vertices && tiny.walls.size() == walls);
+
+    // A vertex deleted though another, not joined to it, is in the same place: the one asked for goes.
+    Level two;
+    edit::drawRectangle(two, {0, 0}, {256, 256}, k.style(), error);
+    edit::drawRectangle(two, {1000, 0}, {1256, 256}, k.style(), error);
+    const auto at = [&two](Vec2 p) { return int(std::count(two.vertices.begin(), two.vertices.end(), p)); };
+    for (Vec2 &v : two.vertices)
+        if (v == Vec2(1000, 0))
+            v = {256, 128};
+    two.rebuild();
+    int right = kNone;
+    for (size_t i = 0; i < two.walls.size(); ++i)
+        if (two.start(two.walls[i]).x == 256 && two.end(two.walls[i]).x == 256)
+            right = int(i);
+    CHECK(right != kNone);
+    const int split = edit::splitWall(two, right, {256, 128});
+    CHECK(at({256, 128}) == 2);
+    CHECK(edit::deleteVertices(two, {split}, error) == 0);
+    CHECK(at({256, 128}) == 1);
+    int rights = 0;
+    for (const Wall &w : two.walls)
+        rights += two.start(w).x == 256 && two.end(w).x == 256 ? 1 : 0;
+    CHECK(rights == 1); // the room's side whole again
+}
+
+// Removing a message renumbers what shows the ones after it; what showed it shows none.
+void testRemoveMessage(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    level.info.messages = {"one", "two", "three"};
+    level.things.push_back({"terminal", {64, 64}, 0, thingflag::kAllSkills, 3});
+    level.things.push_back({"terminal", {96, 64}, 0, thingflag::kAllSkills, 2});
+    level.things.push_back({"teleport_dest", {128, 64}, 0, thingflag::kAllSkills, 3});
+    level.walls[0].special = lineSpecialId("message");
+    level.walls[0].tag = 3;
+    edit::removeMessage(level, 1, k.things);
+    CHECK(level.info.messages == std::vector<std::string>({"one", "three"}));
+    CHECK(level.things[0].tag == 2);
+    CHECK(level.things[1].tag == 0);
+    CHECK(level.things[2].tag == 3); // not a terminal: its tag is a teleporter's
+    CHECK(level.walls[0].tag == 2);
+}
+
 // things.ini: what's out of range, the wrong way round or naming nothing is left as it was, with a warning.
 void testThingsIni(const std::filesystem::path &tmp) {
     ThingCatalog things;
@@ -331,6 +424,8 @@ static const reluva::test::Suite
                {"door and lift", [](const std::filesystem::path &tmp) { testDoorAndLift(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
+               {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
+               {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
            });

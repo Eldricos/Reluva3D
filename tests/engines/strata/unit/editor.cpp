@@ -1,0 +1,207 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// Strata's level editor driven by events, as the mouse and keys drive it:
+// a drag that keys can't change under it, Escape putting it back, and the
+// 3D view's picks once the map they name has changed; and the renderer's
+// picks, which the 3D view edits by.
+
+#include "common/headless_system.h"
+#include "engines/strata/app/canvas.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/editor/editor.h"
+#include "engines/strata/project.h"
+#include "engines/strata/render/renderer.h"
+#include "engines/strata/starter/demo.h"
+
+#include "tests/support/test.h"
+
+#include <algorithm>
+#include <memory>
+#include <vector>
+
+using namespace reluva;
+using namespace reluva::strata;
+
+namespace {
+
+// The editor on the demo's map01, drawn after every event as a frame would be.
+struct Kit {
+    HeadlessSystem sys;
+    Content content;
+    Canvas canvas;
+    Surface screen;
+    std::unique_ptr<Editor> editor;
+
+    explicit Kit(const std::filesystem::path &tmp) {
+        const auto dir = tmp / "game";
+        CHECK(!writeStarterProject(dir, false));
+        Project p;
+        CHECK(!Project::load(dir, p));
+        content.load(p);
+        CHECK(!canvas.init());
+        screen.create(1280, 800, PixelFormat::kRGBA32);
+        editor = std::make_unique<Editor>(sys, content, canvas);
+        editor->open("map01");
+        frame();
+    }
+
+    void frame() {
+        editor->update(sys.getMillis());
+        editor->draw(screen);
+    }
+
+    void send(const Event &e) {
+        editor->event(e);
+        frame();
+    }
+
+    void key(uint32_t k, uint16_t mods = 0) {
+        Event e;
+        e.type = EventType::kKeyDown;
+        e.key = k;
+        e.mods = mods;
+        send(e);
+        e.type = EventType::kKeyUp;
+        send(e);
+    }
+
+    // The mouse at a point of the map, in the 2D view.
+    void mouse(EventType type, Vec2 at) {
+        const Vec2 s = editor->toScreen(at);
+        Event e;
+        e.type = type;
+        e.button = MouseButton::kLeft;
+        e.mouseX = int(s.x + 0.5f);
+        e.mouseY = int(s.y + 0.5f);
+        e.clicks = 1;
+        send(e);
+    }
+
+    // The mouse at a pixel of the screen.
+    void click(int x, int y) {
+        Event e;
+        e.button = MouseButton::kLeft;
+        e.mouseX = x;
+        e.mouseY = y;
+        e.clicks = 1;
+        e.type = EventType::kMouseMove;
+        send(e);
+        e.type = EventType::kMouseDown;
+        send(e);
+        e.type = EventType::kMouseUp;
+        send(e);
+    }
+
+    bool hasVertex(Vec2 p) const {
+        const auto &v = editor->level().vertices;
+        return std::find(v.begin(), v.end(), p) != v.end();
+    }
+};
+
+// The hall dragged 128 to the right, with Delete and Ctrl+Z pressed on the way: they do nothing mid-drag.
+void testKeysMidDrag(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const size_t sectors = k.editor->level().sectors.size();
+    CHECK(k.hasVertex({0, 0}));
+    k.mouse(EventType::kMouseMove, {100, 100});
+    k.mouse(EventType::kMouseDown, {100, 100});
+    k.mouse(EventType::kMouseMove, {164, 100});
+    const std::vector<Vec2> moved = k.editor->level().vertices;
+    k.key(key::kDelete);
+    CHECK(k.editor->level().sectors.size() == sectors);
+    CHECK(k.editor->level().vertices == moved);
+    k.mouse(EventType::kMouseMove, {196, 100});
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->level().sectors.size() == sectors);
+    k.mouse(EventType::kMouseMove, {228, 100});
+    k.mouse(EventType::kMouseUp, {228, 100});
+    CHECK(k.editor->level().sectors.size() == sectors);
+    CHECK(!k.hasVertex({0, 0}));
+    CHECK(k.hasVertex({128, 0}));
+    // Undone, it's back.
+    k.key('z', keymod::kCtrl);
+    CHECK(k.hasVertex({0, 0}));
+    CHECK(k.editor->level().sectors.size() == sectors);
+}
+
+// Escape mid-drag puts everything back, with nothing left to undo for it.
+void testEscapeCancelsDrag(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const std::vector<Vec2> before = k.editor->level().vertices;
+    k.mouse(EventType::kMouseMove, {100, 100});
+    k.mouse(EventType::kMouseDown, {100, 100});
+    k.mouse(EventType::kMouseMove, {228, 100});
+    CHECK(k.editor->level().vertices != before);
+    k.key(key::kEscape);
+    CHECK(k.editor->level().vertices == before);
+    k.mouse(EventType::kMouseMove, {300, 100});
+    k.mouse(EventType::kMouseUp, {300, 100});
+    CHECK(k.editor->level().vertices == before);
+    CHECK(!k.editor->unsaved());
+}
+
+// What the 3D view picked, then the map changed under it: by undo, and by opening a new, empty map.
+void testPicksAfterChange(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    // A platform drawn in front of the player's start, its floor then picked in 3D.
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {144, 32});
+    k.mouse(EventType::kMouseDown, {144, 32});
+    k.mouse(EventType::kMouseMove, {336, 208});
+    k.mouse(EventType::kMouseUp, {336, 208});
+    const size_t sectors = k.editor->level().sectors.size();
+    k.key(key::kTab);
+    k.click(470, 760);
+    k.key('c', keymod::kCtrl);
+    // Undone in 3D, the platform is gone, and what was picked with it: pasting onto it, and drawing what's
+    // picked, reach for nothing past the map's sectors.
+    k.key('z', keymod::kCtrl);
+    CHECK(k.editor->level().sectors.size() == sectors - 1);
+    k.key('v', keymod::kCtrl);
+    k.key(key::kPageUp);
+    CHECK(k.editor->level().sectors.size() == sectors - 1);
+    k.key(key::kTab);
+    // A new map, with nothing in it to have picked.
+    k.editor->open("newmap");
+    CHECK(k.editor->level().walls.empty());
+    k.key(key::kTab);
+    k.key('v', keymod::kCtrl);
+    k.key(key::kPageUp);
+    CHECK(k.editor->level().sectors.empty());
+}
+
+// A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
+void testWallPick(const std::filesystem::path &) {
+    Palette palette;
+    TextureSet textures(palette);
+    Level level;
+    for (auto &[name, l] : Demo::build(textures).maps)
+        if (name == "map01")
+            level = std::move(l);
+    Renderer r(palette, textures);
+    r.picking = true;
+    Camera cam;
+    cam.pos = {100, 100};
+    cam.angle = kPi; // west, at the hall's west wall
+    cam.sector = level.sectorAt(cam.pos);
+    Frame frame;
+    frame.create(320, 200);
+    r.render(level, cam, {}, 0, frame);
+    const Pick p = r.pick(160, 100);
+    CHECK(p.kind == Pick::kMiddle || p.kind == Pick::kUpper || p.kind == Pick::kLower);
+    CHECK(p.sector == cam.sector);
+    const Pick floor = r.pick(160, 199);
+    CHECK(floor.kind == Pick::kFloor && floor.sector == floor.index);
+}
+
+} // namespace
+
+static const reluva::test::Suite
+    kSuite("strata.unit.editor",
+           {
+               {"keys mid-drag", [](const std::filesystem::path &tmp) { testKeysMidDrag(tmp); }},
+               {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
+               {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
+               {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
+           });

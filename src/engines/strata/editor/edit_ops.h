@@ -10,7 +10,8 @@
 
 namespace reluva::strata {
 class TextureSet;
-}
+class ThingCatalog;
+} // namespace reluva::strata
 
 namespace reluva::strata::edit {
 
@@ -90,6 +91,30 @@ void makeLift(Level &level, int sector, const TextureSet &textures);
  * upper or lower texture where there's a step and none was set.
  */
 void fillOpeningTextures(Level &level, int wall, int upper, int lower);
+
+/**
+ * Deletes the walls, as deleteWall() does each: each still to go followed
+ * through the renumbering the ones before make, as deleting one renumbers
+ * the others and can take more with it.
+ * @return How many couldn't be deleted, with the last reason in `error`.
+ */
+int deleteWalls(Level &level, const std::vector<int> &walls, std::string &error);
+
+/** Deletes the vertices, as deleteVertex() does each, followed as deleteWalls() follows walls. */
+int deleteVertices(Level &level, const std::vector<int> &vertices, std::string &error);
+
+/**
+ * Splits each wall at its own middle, leaving out any shorter than twice
+ * kMerge.
+ * @return The vertices made.
+ */
+std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls);
+
+/**
+ * Removes the map's message `index` (from 0), renumbering the terminals'
+ * and message walls' tags after it; those that showed it get tag 0.
+ */
+void removeMessage(Level &level, size_t index, const ThingCatalog &things);
 
 /** The signed area of a polygon: positive counter-clockwise. */
 float polygonArea(const std::vector<Vec2> &points);

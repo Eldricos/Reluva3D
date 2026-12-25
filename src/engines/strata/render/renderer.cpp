@@ -287,8 +287,12 @@ void Renderer::drawPlane(int x, int y0, int y1, float planeZ, int texIndex, int 
 void Renderer::drawSky(int x, int y0, int y1, uint32_t pickId) {
     const int w = _out->w;
     if (_skyTex == kNone) {
-        for (int y = y0; y < y1; ++y)
-            _out->px[size_t(y) * size_t(w) + size_t(x)] = rampIndex(kBlue, 8);
+        for (int y = y0; y < y1; ++y) {
+            const size_t at = size_t(y) * size_t(w) + size_t(x);
+            _out->px[at] = rampIndex(kBlue, 8);
+            if (picking)
+                _pick[at] = pickId;
+        }
         return;
     }
     const Texture &tex = _textures[_skyTex];
@@ -389,8 +393,13 @@ Pick Renderer::pick(int x, int y) const {
     p.index = p.kind == Pick::kNothing ? kNone : int((v & 0x0fffffffu) >> 1);
     p.backSide = (v & 1) != 0;
     p.depth = _depth[at];
-    if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling)
+    if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling) {
         p.sector = p.index;
+    } else if (p.kind != Pick::kSprite && p.kind != Pick::kNothing && _level &&
+               size_t(p.index) < _level->walls.size()) {
+        const Wall &w = _level->walls[size_t(p.index)];
+        p.sector = p.backSide ? w.back : w.front;
+    }
     return p;
 }
 

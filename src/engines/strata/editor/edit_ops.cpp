@@ -4,9 +4,11 @@
 #include "engines/strata/editor/edit_ops.h"
 
 #include "engines/strata/content/textures.h"
+#include "engines/strata/game/things.h"
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
+#include <cstddef>
 #include <cmath>
 #include <utility>
 
@@ -45,14 +47,85 @@ void renumberSectorsAfterRemoving(Level &level, int removed) {
     level.sectors.erase(level.sectors.begin() + removed);
 }
 
-void eraseWalls(Level &level, std::vector<int> walls) {
+// Erases `walls`, giving each wall's number after: the others keep their order.
+std::vector<int> eraseWalls(Level &level, std::vector<int> walls) {
+    std::vector<int> where(level.walls.size(), 0);
+    for (int w : walls)
+        where[size_t(w)] = kNone;
+    int n = 0;
+    for (int &w : where)
+        if (w != kNone)
+            w = n++;
     std::stable_sort(walls.begin(), walls.end(), [](int a, int b) { return a > b; });
     walls.erase(std::unique(walls.begin(), walls.end()), walls.end());
     for (int w : walls)
         level.walls.erase(level.walls.begin() + w);
+    return where;
+}
+
+// Numbers still to be done, moved as `where` says, kNone for those gone.
+void follow(std::vector<int> &numbers, const std::vector<int> &where) {
+    for (int &n : numbers)
+        n = n >= 0 && size_t(n) < where.size() ? where[size_t(n)] : kNone;
+}
+
+// removeUnusedVertices(), giving each vertex's number after.
+std::vector<int> sweepVertices(Level &level) {
+    std::vector<int> remap(level.vertices.size(), kNone);
+    for (const Wall &w : level.walls) {
+        remap[size_t(w.v1)] = 0;
+        remap[size_t(w.v2)] = 0;
+    }
+    std::vector<Vec2> kept;
+    for (size_t i = 0; i < level.vertices.size(); ++i)
+        if (remap[i] == 0) {
+            remap[i] = int(kept.size());
+            kept.push_back(level.vertices[i]);
+        }
+    for (Wall &w : level.walls) {
+        w.v1 = remap[size_t(w.v1)];
+        w.v2 = remap[size_t(w.v2)];
+    }
+    level.vertices = std::move(kept);
+    return remap;
 }
 
 } // namespace
+
+std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls) {
+    std::vector<int> made;
+    for (int i : walls) {
+        if (i < 0 || size_t(i) >= level.walls.size())
+            continue;
+        const Vec2 a = level.start(level.walls[size_t(i)]);
+        const Vec2 b = level.end(level.walls[size_t(i)]);
+        // Splitting adds walls at the end, so the others keep their numbers.
+        if (length(b - a) >= 2 * kMerge)
+            made.push_back(splitWall(level, i, (a + b) * 0.5f));
+    }
+    return made;
+}
+
+void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
+    if (index >= level.info.messages.size())
+        return;
+    level.info.messages.erase(level.info.messages.begin() + std::ptrdiff_t(index));
+    const int gone = int(index) + 1;
+    const auto renumber = [gone](int &tag) {
+        if (tag == gone)
+            tag = 0;
+        else if (tag > gone)
+            --tag;
+    };
+    for (Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def >= 0 && things[def].kind == ThingKind::kTerminal)
+            renumber(t.tag);
+    }
+    for (Wall &w : level.walls)
+        if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kMessage)
+            renumber(w.tag);
+}
 
 float polygonArea(const std::vector<Vec2> &points) {
     float area = 0;
@@ -266,22 +339,7 @@ int drawRectangle(Level &level, Vec2 a, Vec2 b, const SectorStyle &style, std::s
 }
 
 void removeUnusedVertices(Level &level) {
-    std::vector<int> remap(level.vertices.size(), kNone);
-    for (const Wall &w : level.walls) {
-        remap[size_t(w.v1)] = 0;
-        remap[size_t(w.v2)] = 0;
-    }
-    std::vector<Vec2> kept;
-    for (size_t i = 0; i < level.vertices.size(); ++i)
-        if (remap[i] == 0) {
-            remap[i] = int(kept.size());
-            kept.push_back(level.vertices[i]);
-        }
-    for (Wall &w : level.walls) {
-        w.v1 = remap[size_t(w.v1)];
-        w.v2 = remap[size_t(w.v2)];
-    }
-    level.vertices = std::move(kept);
+    sweepVertices(level);
 }
 
 void deleteSector(Level &level, int sector, int wall) {
@@ -311,19 +369,22 @@ void deleteSector(Level &level, int sector, int wall) {
     level.rebuild();
 }
 
-bool deleteWall(Level &level, int wall, std::string &error) {
+namespace {
+
+// deleteWall(), giving in `where` each wall's number after, kNone for those gone.
+bool deleteWallFollowed(Level &level, int wall, std::string &error, std::vector<int> &where) {
     const Wall w = level.walls[size_t(wall)];
     if (!w.twoSided()) {
         error = "A solid wall can't be deleted: its sector would be left open. Delete the sector instead.";
         return false;
     }
     if (w.front == w.back) {
-        eraseWalls(level, {wall});
+        where = eraseWalls(level, {wall});
         removeUnusedVertices(level);
         level.rebuild();
         return true;
     }
-    // The two sectors become the front one.
+    // The lower numbered of the two sectors takes in the other, keeping its own settings.
     const int keep = std::min(w.front, w.back);
     const int gone = std::max(w.front, w.back);
     std::vector<int> internal;
@@ -336,14 +397,15 @@ bool deleteWall(Level &level, int wall, std::string &error) {
         if (x.front == keep && x.back == keep && x.frontSide.middle == kNone && x.backSide.middle == kNone)
             internal.push_back(int(i));
     }
-    eraseWalls(level, internal);
+    where = eraseWalls(level, internal);
     renumberSectorsAfterRemoving(level, gone);
     removeUnusedVertices(level);
     level.rebuild();
     return true;
 }
 
-bool deleteVertex(Level &level, int vertex, std::string &error) {
+// deleteVertex(), giving in `where` each vertex's number after, kNone for those gone.
+bool deleteVertexFollowed(Level &level, int vertex, std::string &error, std::vector<int> &where) {
     int into = kNone;
     int outOf = kNone;
     int count = 0;
@@ -359,7 +421,7 @@ bool deleteVertex(Level &level, int vertex, std::string &error) {
         }
     }
     if (count == 0) {
-        removeUnusedVertices(level);
+        where = sweepVertices(level);
         level.rebuild();
         return true;
     }
@@ -375,9 +437,53 @@ bool deleteVertex(Level &level, int vertex, std::string &error) {
     }
     a.v2 = b.v2;
     eraseWalls(level, {outOf});
-    removeUnusedVertices(level);
+    where = sweepVertices(level);
     level.rebuild();
     return true;
+}
+
+// Each of `numbers` deleted by `remove`, followed through the renumbering each delete makes.
+template<class Remove>
+int deleteEach(std::vector<int> numbers, size_t count, Remove remove) {
+    for (int &n : numbers)
+        if (n < 0 || size_t(n) >= count)
+            n = kNone;
+    int failed = 0;
+    // By number, as follow() changes those after.
+    for (size_t i = 0; i < numbers.size(); ++i) {
+        // Gone already: an opening an earlier delete merged away, or a vertex it left unused.
+        if (numbers[i] == kNone)
+            continue;
+        std::vector<int> where;
+        if (remove(numbers[i], where))
+            follow(numbers, where);
+        else
+            ++failed;
+    }
+    return failed;
+}
+
+} // namespace
+
+bool deleteWall(Level &level, int wall, std::string &error) {
+    std::vector<int> where;
+    return deleteWallFollowed(level, wall, error, where);
+}
+
+bool deleteVertex(Level &level, int vertex, std::string &error) {
+    std::vector<int> where;
+    return deleteVertexFollowed(level, vertex, error, where);
+}
+
+int deleteWalls(Level &level, const std::vector<int> &walls, std::string &error) {
+    return deleteEach(walls, level.walls.size(),
+                      [&](int wall, std::vector<int> &where) { return deleteWallFollowed(level, wall, error, where); });
+}
+
+int deleteVertices(Level &level, const std::vector<int> &vertices, std::string &error) {
+    return deleteEach(vertices, level.vertices.size(), [&](int vertex, std::vector<int> &where) {
+        return deleteVertexFollowed(level, vertex, error, where);
+    });
 }
 
 void flipWall(Level &level, int wall) {

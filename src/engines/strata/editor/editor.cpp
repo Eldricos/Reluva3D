@@ -64,6 +64,8 @@ void Editor::open(const std::string &name) {
     _selection.clear();
     _polygon.clear();
     _drag = {};
+    _pick = {};
+    _picked = {};
     _problems.clear();
     _popup = Popup::kNone;
     _typing.reset();
@@ -141,12 +143,22 @@ void Editor::changed() {
     }
     for (auto it = _selection.begin(); it != _selection.end();)
         it = size_t(*it) >= count ? _selection.erase(it) : std::next(it);
-    // A sprite's pick is its thing's index plus one.
-    const size_t limit = _picked.kind == Pick::kSprite                                    ? _level.things.size() + 1
-                         : _picked.kind == Pick::kFloor || _picked.kind == Pick::kCeiling ? _level.sectors.size()
-                                                                                          : _level.walls.size();
-    if (_picked.kind != Pick::kNothing && size_t(_picked.index) >= limit)
+    forgetGonePicks();
+}
+
+void Editor::forgetGonePicks() {
+    const auto gone = [this](const Pick &p) {
+        // A sprite's pick is its thing's index plus one.
+        const size_t limit = p.kind == Pick::kSprite                              ? _level.things.size() + 1
+                             : p.kind == Pick::kFloor || p.kind == Pick::kCeiling ? _level.sectors.size()
+                                                                                  : _level.walls.size();
+        return p.kind != Pick::kNothing && (p.index < 0 || size_t(p.index) >= limit ||
+                                            (p.sector != kNone && size_t(p.sector) >= _level.sectors.size()));
+    };
+    if (gone(_picked))
         _picked = {};
+    if (gone(_pick))
+        _pick = {};
 }
 
 void Editor::undo() {
@@ -160,6 +172,7 @@ void Editor::undo() {
     _level.rebuild();
     _dirty = true;
     _selection.clear();
+    forgetGonePicks();
     status("Undone.");
 }
 
@@ -174,6 +187,7 @@ void Editor::redo() {
     _level.rebuild();
     _dirty = true;
     _selection.clear();
+    forgetGonePicks();
     status("Redone.");
 }
 
@@ -217,14 +231,10 @@ void Editor::deleteSelection() {
     std::vector<int> order(_selection.rbegin(), _selection.rend());
     switch (_mode) {
     case Mode::kVertices:
-        for (int v : order)
-            if (size_t(v) < _level.vertices.size() && !edit::deleteVertex(_level, v, error))
-                ++failed;
+        failed = edit::deleteVertices(_level, order, error);
         break;
     case Mode::kWalls:
-        for (int w : order)
-            if (size_t(w) < _level.walls.size() && !edit::deleteWall(_level, w, error))
-                ++failed;
+        failed = edit::deleteWalls(_level, order, error);
         break;
     case Mode::kSectors:
         for (int s : order)

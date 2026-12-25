@@ -190,6 +190,20 @@ void Editor::startDrag(Vec2 at) {
     change();
 }
 
+void Editor::cancelDrag() {
+    if (!_drag.box) {
+        for (size_t i = 0; i < _drag.vertices.size(); ++i)
+            _level.vertices[size_t(_drag.vertices[i])] = _drag.vertexFrom[i];
+        for (size_t i = 0; i < _drag.things.size(); ++i)
+            _level.things[size_t(_drag.things[i])].pos = _drag.thingFrom[i];
+        _level.rebuild();
+        if (!_undo.empty())
+            _undo.pop_back();
+    }
+    _drag = {};
+    status("Left as it was.");
+}
+
 void Editor::event(const Event &e) {
     if (e.type == EventType::kMouseMove) {
         _mouseX = float(e.mouseX);
@@ -204,11 +218,12 @@ void Editor::event(const Event &e) {
     }
     if (_typing || _popup != Popup::kNone) {
         if (e.type == EventType::kTextInput) {
-            if (_typing)
+            if (_typing) {
                 _typing->text += e.text;
-            else
+            } else {
                 _filter += e.text;
-            _scroll = 0;
+                _scroll = 0; // a new filter's list starts at its top; a field typed in stays where it is
+            }
         } else if (e.type == EventType::kKeyDown) {
             popupKey(e);
         } else if (e.type == EventType::kMouseDown && e.button == MouseButton::kLeft) {
@@ -250,7 +265,7 @@ void Editor::event(const Event &e) {
                 return;
             }
         if (e.mouseX >= _w - _panelW) {
-            _scroll = std::max(0, _scroll - e.wheelY * 2);
+            _panelScroll = std::max(0, _panelScroll - e.wheelY * 2);
             return;
         }
         if (!_3d && inMapView(e.mouseX, e.mouseY)) {
@@ -262,6 +277,12 @@ void Editor::event(const Event &e) {
         }
         break;
     case EventType::kKeyDown:
+        // The drag holds vertex and thing numbers: the map mustn't change under it.
+        if (_drag.active) {
+            if (e.key == key::kEscape)
+                cancelDrag();
+            break;
+        }
         if (_3d)
             key3D(e);
         else
@@ -421,7 +442,8 @@ void Editor::mouseUp(const Event &e) {
         return;
     }
     if (!d.moved) {
-        _undo.pop_back(); // the change() startDrag made, for a move that didn't happen
+        if (!_undo.empty())
+            _undo.pop_back(); // the change() startDrag made, for a move that didn't happen
         return;
     }
     // Vertices dropped onto others become one.
@@ -636,7 +658,7 @@ void Editor::keyDown(const Event &e) {
         }
         return;
     case 'h':
-        _popup = Popup::kMapInfo;
+        openMapInfo();
         return;
     case key::kPageUp:
     case key::kPageDown:

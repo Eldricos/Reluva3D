@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <set>
+#include <vector>
 
 namespace reluva::strata {
 
@@ -94,7 +96,7 @@ void Editor::drawToolbar() {
     add(_dirty ? "Save*" : "Save", 54, [this] { save(); });
     add("Test", 48, [this] { testPlay(_3d); });
     add("Checks", 64, [this] { runChecks(); });
-    add("Map", 44, [this] { _popup = Popup::kMapInfo; });
+    add("Map", 44, [this] { openMapInfo(); });
     add("Project", 66, [this] {
         _popup = Popup::kMaps;
         _filter.clear();
@@ -210,6 +212,11 @@ void Editor::chooseSpecial(std::function<void(int)> then) {
     _sys.setTextInput(true);
 }
 
+void Editor::openMapInfo() {
+    _popup = Popup::kMapInfo;
+    _scroll = 0;
+}
+
 void Editor::confirm(const std::string &text, std::function<void()> yes, std::function<void()> no) {
     _confirmText = text;
     _onYes = std::move(yes);
@@ -222,9 +229,23 @@ void Editor::drawPanel() {
     const int x = _w - _panelW;
     _canvas.fill(x, _toolbarH, _panelW, _h - _toolbarH - _statusH, kBack);
     _canvas.fill(x, _toolbarH, 1, _h - _toolbarH - _statusH, kLine);
-    int y = _toolbarH + int(6 * _u) - _scroll * int(26 * _u);
+    if (_selection != _panelFor || _mode != _panelMode) {
+        _panelScroll = 0;
+        _panelFor = _selection;
+        _panelMode = _mode;
+    }
+    const int rowH = int(26 * _u);
+    const int top = _toolbarH + int(6 * _u);
+    int y = top - _panelScroll * rowH;
+    // Scrolled no further than its last row reaching the panel's bottom.
+    const auto clampScroll = [&] {
+        const int content = y - (top - _panelScroll * rowH);
+        const int shown = _h - _statusH - top;
+        _panelScroll = std::clamp(_panelScroll, 0, std::max(0, (content - shown + rowH - 1) / rowH));
+    };
     if (_selection.empty()) {
         panelMap(y);
+        clampScroll();
         return;
     }
     switch (_mode) {
@@ -241,6 +262,7 @@ void Editor::drawPanel() {
         panelThings(y);
         break;
     }
+    clampScroll();
 }
 
 void Editor::panelMap(int &y) {
@@ -396,13 +418,18 @@ void Editor::panelWalls(int &y) {
                    }},
                   {"Split",
                    [this] {
-                       const int i = *_selection.begin();
-                       const Wall &x = _level.walls[size_t(i)];
+                       // At each wall's own middle: snapped, it could leave the wall or land on its end.
                        change();
-                       const int v = edit::splitWall(_level, i, snapped((_level.start(x) + _level.end(x)) * 0.5f));
+                       const std::vector<int> made =
+                           edit::splitInHalf(_level, std::vector<int>(_selection.begin(), _selection.end()));
+                       if (made.empty()) {
+                           _undo.pop_back();
+                           status("Too short to split.");
+                           return;
+                       }
                        changed();
                        setMode(Mode::kVertices);
-                       _selection = {v};
+                       _selection = std::set<int>(made.begin(), made.end());
                    }},
                   {"Delete", [this] { deleteSelection(); }}});
 }
@@ -548,7 +575,7 @@ void Editor::panelThings(int &y) {
     if (def != kNone && _content.things[def].kind == ThingKind::kTerminal) {
         const size_t m = size_t(t.tag);
         field(y, "Shows", m >= 1 && m <= _level.info.messages.size() ? _level.info.messages[m - 1] : "(no message)",
-              [this] { _popup = Popup::kMapInfo; });
+              [this] { openMapInfo(); });
     }
     buttonRow(y, {{"Delete", [this] { deleteSelection(); }}});
 }
@@ -764,14 +791,21 @@ void Editor::drawPopup() {
         y += int(10 * _u);
         c.text(px + pad, y, "Messages, shown by terminals and message walls by their tag ('|' starts a line):", size,
                kAccent, true);
+        button(px + pw - pad - int(150 * _u), y - int(4 * _u), int(150 * _u), int(28 * _u), "Add a message", [this] {
+            change();
+            _level.info.messages.emplace_back("A new message.");
+            changed();
+        });
         y += int(28 * _u);
-        for (size_t i = 0; i < info.messages.size(); ++i) {
+        // The wheel scrolls the messages: the rows above them stay.
+        _scroll = std::min(_scroll, std::max(0, int(info.messages.size()) - 1));
+        for (size_t i = size_t(_scroll); i < info.messages.size(); ++i) {
             const std::string label = "Message " + std::to_string(i + 1);
             const bool typing = _typing && _typing->label == label;
             std::string shown = typing ? _typing->text + "_" : info.messages[i];
             while (shown.size() > 1 && c.textWidth(label + ":  " + shown, size) > pw - pad * 2 - int(110 * _u))
                 shown.erase(typing ? 0 : shown.size() - 1, 1);
-            row(label + ":  " + shown, "", typing ? kAccent : kText, [this, i, label] {
+            const bool shownRow = row(label + ":  " + shown, "", typing ? kAccent : kText, [this, i, label] {
                 startTyping(label, _level.info.messages[i], [this, i](const std::string &s) {
                     change();
                     if (i < _level.info.messages.size())
@@ -779,17 +813,14 @@ void Editor::drawPopup() {
                     changed();
                 });
             });
+            if (!shownRow)
+                break;
             button(px + pw - pad - int(90 * _u), y - int(26 * _u), int(90 * _u), int(24 * _u), "Remove", [this, i] {
                 change();
-                _level.info.messages.erase(_level.info.messages.begin() + long(i));
+                edit::removeMessage(_level, i, _content.things);
                 changed();
             });
         }
-        button(px + pad, y + int(6 * _u), int(150 * _u), int(28 * _u), "Add a message", [this] {
-            change();
-            _level.info.messages.emplace_back("A new message.");
-            changed();
-        });
         break;
     }
     case Popup::kMaps: {
