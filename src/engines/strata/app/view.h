@@ -12,8 +12,9 @@
 namespace reluva::strata {
 
 /**
- * The player's view of a World between two ticks (`frac` 0 at the last,
- * 1 at the next), so it moves smoothly at any frame rate.
+ * The player's view of a World between two ticks, so it moves smoothly at
+ * any frame rate: `frac` 0 draws it as the last tick began, 1 as it left
+ * it. Its place, eye, angle (the short way round) and pitch all move so.
  */
 Camera playerCamera(const World &world, float frac);
 

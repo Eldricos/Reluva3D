@@ -100,6 +100,7 @@ World::World(Level &level, const ThingCatalog &catalog, const TextureSet &textur
             ++_totalItems;
     }
     enterSector(_actors[0].sector);
+    keepPrevious();
 }
 
 int World::spawn(int def, Vec2 pos, float z, float angle) {
@@ -252,16 +253,28 @@ void World::runAct(int actor, Act act) {
 
 void World::tick(const TickInput &input) {
     ++_time;
-    for (Actor &a : _actors) {
-        a.prevPos = a.pos;
-        a.prevZ = a.z;
-    }
+    keepPrevious();
+    const Vec2 from = _actors[0].prevPos;
     tickPlayer(input);
     for (size_t i = 1; i < _actors.size(); ++i)
         if (!(_actors[i].flags & actorflag::kRemoved))
             tickActor(int(i));
     tickMovers();
     tickSectors();
+    // Only a teleport moves the player's previous place in a tick: the view jumps, so all of it is drawn
+    // as the tick left it.
+    if (_actors[0].prevPos != from)
+        keepPrevious();
+}
+
+void World::keepPrevious() {
+    for (Actor &a : _actors) {
+        a.prevPos = a.pos;
+        a.prevZ = a.z;
+    }
+    _player.prevAngle = _actors[0].angle;
+    _player.prevPitch = _player.pitch;
+    _player.prevViewZ = viewZ();
 }
 
 void World::tickActor(int actor) {
@@ -685,13 +698,14 @@ void World::placePlayer(Vec2 pos, float angle) {
     const int sector = _level.sectorAt(pos, p.sector);
     if (sector == kNone)
         return;
-    p.pos = p.prevPos = pos;
+    p.pos = pos;
     p.angle = angle;
     p.vel = {};
     p.sector = sector;
     heightsAt(p, pos, p.floorZ, p.ceilZ);
-    p.z = p.prevZ = p.floorZ;
+    p.z = p.floorZ;
     p.flags |= actorflag::kOnFloor;
+    keepPrevious();
 }
 
 void World::giveAll() {
@@ -908,6 +922,7 @@ void World::sync(Serializer &s) {
     if (s.isLoading()) {
         p.useHeld = true;
         _sounds.clear();
+        keepPrevious();
     }
 }
 

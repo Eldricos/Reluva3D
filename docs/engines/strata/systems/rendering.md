@@ -58,6 +58,26 @@ strobe or glow ([gameplay.md](gameplay.md#sectors)).
 The view's pitch moves the horizon up or down the picture, up to 45% of
 its height either way, so that verticals stay vertical.
 
+### Between ticks
+
+The world moves 60 ticks a second ([gameplay.md](gameplay.md#how-it-works)),
+and each frame is drawn between what the last tick began with and what
+it left, by how far the clock has gone towards the next tick: the
+player's place, eye, angle and pitch, and each thing's place and height,
+move smoothly at any frame rate. The view is so drawn up to a tick
+(1/60 s) behind the world, all of it by the same clock. The angle goes
+the short way round, past west as anywhere else. The eye moves as a
+whole, not only the feet under it, so its bob and its easing back after
+a step or a landing are smooth too.
+
+A jump is drawn at once, not swept to: the map's start, a loaded game,
+the player put somewhere (the editor's test play from its view), and a
+tick that teleports the player, after which everything is drawn as that
+tick left it until the next.
+
+Only the picture moves so: the world's rules see only the world's own
+state, so a map plays out the same at any frame rate.
+
 ### Picking
 
 For the editor's 3D view, the renderer can keep what each pixel shows
@@ -70,6 +90,9 @@ click selects it ([editor.md](editor.md#the-3d-view)).
 `Frame` of palette indices; the game turns it into the window's colours
 at its *Detail* (640 by 400, 320 by 200 or the whole window), with the
 palette's tints for damage, pickups, the hazard suit and the shield.
+`playerCamera` and `worldSprites` (`src/engines/strata/app/view.cpp`)
+place the view and the things between ticks, from the previous state the
+`World` keeps for drawing (and never saves).
 `reluva-tool strata render` draws a map's view to a PNG.
 
 ## Sources and checks

@@ -3,11 +3,12 @@
 
 // Strata's game rules, played on the demo's maps and on small rooms built
 // here: doors, keys, lifts, switches, teleporters, secrets, pickups,
-// terminals, fighting, damaging floors, and a saved game going on as the
-// game it was saved from.
+// terminals, fighting, damaging floors, a saved game going on as the
+// game it was saved from, and the view drawn between ticks.
 
 #include "common/serializer.h"
 #include "common/stream.h"
+#include "engines/strata/app/view.h"
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/edit_ops.h"
@@ -403,6 +404,88 @@ void testKnockback(const std::filesystem::path &) {
     CHECK(furthest < 256);
 }
 
+bool nearly(float a, float b) {
+    return std::fabs(a - b) < 1e-3f;
+}
+
+// The same way, the short way round.
+bool sameWay(float a, float b) {
+    return std::fabs(wrapAngle(a - b)) < 1e-3f;
+}
+
+// Drawn the same from a tick's start to its end: nothing swept to.
+bool still(const World &world) {
+    const Camera from = playerCamera(world, 0);
+    const Camera to = playerCamera(world, 1);
+    return from.pos == to.pos && from.z == to.z && from.angle == to.angle && from.pitch == to.pitch;
+}
+
+// Halfway between ticks, the view is halfway turned (the short way, past west), looked up and bobbed; the last
+// frame before a tick is the first after it, so nothing moves in steps of a tick.
+void testViewBetweenTicks(const std::filesystem::path &) {
+    Play p({1024}, 0, {thing("player1", 960, 178)});
+    TickInput in;
+    in.forward = 1;
+    in.turn = 0.02f;
+    in.look = 0.01f;
+    bool pastWest = false;
+    for (int i = 0; i < 40; ++i) {
+        const Camera last = playerCamera(*p.world, 1);
+        p.run(1, in);
+        const Camera from = playerCamera(*p.world, 0);
+        const Camera half = playerCamera(*p.world, 0.5f);
+        const Camera to = playerCamera(*p.world, 1);
+        CHECK(length(from.pos - last.pos) < 1e-3f);
+        CHECK(sameWay(from.angle, last.angle));
+        CHECK(nearly(from.pitch, last.pitch));
+        CHECK(nearly(from.z, last.z));
+        CHECK(sameWay(half.angle, from.angle + in.turn / 2));
+        CHECK(nearly(half.pitch, (from.pitch + to.pitch) / 2));
+        CHECK(nearly(half.z, (from.z + to.z) / 2));
+        CHECK(sameWay(to.angle, p.world->player().angle));
+        CHECK(nearly(to.pitch, p.world->playerState().pitch));
+        CHECK(nearly(to.z, p.world->viewZ()));
+        pastWest = pastWest || p.world->player().angle < 0;
+    }
+    CHECK(pastWest);
+    CHECK(p.world->playerState().bob > 1); // walking: the eye bobbed all along
+}
+
+// The map's start, the player put somewhere, a teleport and a load are drawn at once, not swept to.
+void testViewJumps(const std::filesystem::path &) {
+    Play p("map02");
+    CHECK(still(*p.world));
+    TickInput turn;
+    turn.turn = 0.3f;
+    turn.look = 0.05f;
+    p.run(3, turn);
+    CHECK(!still(*p.world));
+    p.at(384, 1420, kNorth);
+    CHECK(still(*p.world));
+    // The reactor's pad, walked onto facing north, puts the player in the hub facing east.
+    for (int i = 0; i < 30 && length(p.world->player().pos - Vec2{64, 960}) >= 32; ++i)
+        p.walk(1);
+    CHECK(length(p.world->player().pos - Vec2{64, 960}) < 32);
+    CHECK(sameWay(p.world->player().angle, kEast));
+    CHECK(still(*p.world));
+    p.run(1, turn);
+    CHECK(!still(*p.world));
+
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    p.world->sync(save);
+    Play b("map02");
+    b.run(3, turn);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    CHECK(still(*b.world));
+    const Camera saved = playerCamera(*p.world, 1);
+    const Camera loaded = playerCamera(*b.world, 0);
+    CHECK(loaded.pos == saved.pos && loaded.z == saved.z && sameWay(loaded.angle, saved.angle));
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -557,6 +640,8 @@ static const reluva::test::Suite
                {"reaction", [](const std::filesystem::path &tmp) { testReaction(tmp); }},
                {"brute splash", [](const std::filesystem::path &tmp) { testBruteSplash(tmp); }},
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
+               {"view between ticks", [](const std::filesystem::path &tmp) { testViewBetweenTicks(tmp); }},
+               {"view jumps", [](const std::filesystem::path &tmp) { testViewJumps(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},

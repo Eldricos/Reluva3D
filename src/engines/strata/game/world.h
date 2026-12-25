@@ -145,6 +145,10 @@ struct PlayerState {
     float bob = 0;         // the view's and weapon's sway
     float bobPhase = 0;
     float pitch = 0;
+    // The view as the last tick began, drawn moving on to the current one: never saved.
+    float prevAngle = 0; // the actor's
+    float prevPitch = 0;
+    float prevViewZ = 0;   // World::viewZ()'s
     float floorDamage = 0; // health still to lose to a damaging floor, under 1
     bool useHeld = false;
     bool jumpHeld = false;
@@ -262,6 +266,9 @@ private:
     void tickProjectile(int actor);
     void tickSectors();
     void tickMovers();
+    // What drawing between ticks moves from, made what is now: as a tick begins, and after a jump (the start,
+    // a load, a teleport, the player put somewhere), so the jump isn't drawn as a sweep.
+    void keepPrevious();
 
     // Movement.
     bool tryMove(int actor, Vec2 to, bool monster);

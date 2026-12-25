@@ -16,11 +16,10 @@ Camera playerCamera(const World &world, float frac) {
     const PlayerState &ps = world.playerState();
     Camera cam;
     cam.pos = p.prevPos + (p.pos - p.prevPos) * frac;
-    const float dz = p.z - p.prevZ;
-    // The eye from the interpolated feet: viewZ() is the last tick's eye.
-    cam.z = world.viewZ() - dz * (1 - frac);
-    cam.angle = p.angle;
-    cam.pitch = ps.pitch;
+    // The whole eye between ticks, not the feet alone: its bob and its easing after a step move smoothly too.
+    cam.z = ps.prevViewZ + (world.viewZ() - ps.prevViewZ) * frac;
+    cam.angle = ps.prevAngle + wrapAngle(p.angle - ps.prevAngle) * frac;
+    cam.pitch = ps.prevPitch + (ps.pitch - ps.prevPitch) * frac;
     cam.sector = p.sector;
     return cam;
 }
