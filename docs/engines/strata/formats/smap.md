@@ -127,11 +127,13 @@ for none. The keys may come in any order on the line.
 |---|---|
 | `walk_once`, `walk_repeat` | The player crossing the wall |
 | `use_once`, `use_repeat` | The player using it |
-| `shoot_once`, `shoot_repeat` | A shot of the player's hitting it or passing through it |
+| `shoot_once`, `shoot_repeat` | A shot of the player's hitting it, or a hit-scan shot (not a bolt or rocket) passing through it |
 | `killed` | The last living monster with the wall's tag dying, once; its `key=` does nothing |
 | `none` | Nothing: a scroll's, which scrolls from the start |
 
-A `_once` trigger is used up the first time its special does something;
+While the player lies dead, none goes off but a teleport or door a
+monster sets off ([gameplay.md](../systems/gameplay.md#specials)). A
+`_once` trigger is used up the first time its special does something;
 a `_repeat` one stays. Without `speed=` or `wait=`, a special moves and
 waits as its action does
 ([gameplay.md](../systems/gameplay.md#specials)); `speed=0`, `wait=0`

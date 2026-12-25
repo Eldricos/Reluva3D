@@ -19,6 +19,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
 #include <limits>
 #include <memory>
 #include <string>
@@ -185,6 +186,40 @@ void testEveryPairing(const std::filesystem::path &) {
             if (!e.done(r))
                 test::fail(std::string(actionName(e.action)) + " by " + triggerName(t) + " did nothing");
             CHECK(bool(r.special().special) == repeats(t));
+        }
+}
+
+// A shoot wall is set off by a hit-scan shot of the player's passing through its opening, but by a bolt or
+// rocket only hitting it: here above the opening, the room past it brought down to 16 high.
+void testShotThrough(const std::filesystem::path &) {
+    for (const int weapon : {int(kPistol), int(kPlasmaGun), int(kLauncher)})
+        for (const bool through : {true, false}) {
+            Rooms r;
+            r.special().special = {Trigger::kShoot, Action::kDoorOpen};
+            r.special().tag = 1;
+            r.sector(r.target).ceilZ = 0;
+            if (!through)
+                r.sector(r.level.sectorAt({192, 64})).ceilZ = 16;
+            Inventory inv;
+            inv.weapons.fill(true);
+            inv.ammo.fill(50);
+            inv.weapon = weapon;
+            r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+            r.world->deafMonsters = true;
+            r.world->god = true;
+            r.world->placePlayer({100, 64}, kEast);
+            TickInput in;
+            in.fire = true;
+            r.run(1, in);
+            const auto &actors = r.world->actors();
+            CHECK(weapon == kPistol || std::any_of(actors.begin(), actors.end(), [&](const Actor &a) {
+                      return r.world->catalog()[a.def].kind == ThingKind::kProjectile;
+                  }));
+            r.run(60);
+            const bool opened = r.sector(r.target).ceilZ > 0;
+            if (opened != (weapon == kPistol || !through))
+                test::fail("weapon " + std::to_string(weapon) + (through ? " through" : " at") +
+                           " the opening: " + (opened ? "opened" : "nothing"));
         }
 }
 
@@ -551,6 +586,86 @@ void testKilledLast(const std::filesystem::path &) {
     CHECK(!d.armed());
 }
 
+// Dying starts the map again, so a death while the player lies dead sets nothing off: a killed exit doesn't
+// end the map, nor a killed teleport move the body.
+void testKilledPlayerDead(const std::filesystem::path &) {
+    for (const Action action : {Action::kExit, Action::kTeleport}) {
+        KillRooms r({{448, 64}});
+        r.level.walls[size_t(r.killed)].special = {Trigger::kKilled, action};
+        r.level.things.push_back(thing("teleport_dest", 448, 32, 1));
+        r.sector(r.level.sectorAt({64, 64})).damage = 1000;
+        r.Rooms::start();
+        for (int i = 0; i < 5 * kTicRate && r.world->player().health > 0; ++i)
+            r.run(1);
+        CHECK(r.world->player().health <= 0);
+        const Vec2 at = r.world->player().pos;
+        r.world->killAll();
+        r.run(30);
+        CHECK(allDead(*r.world, 1));
+        if (r.world->exit() != Exit::kNone)
+            test::fail("a killed exit ended the map with the player dead");
+        if (length(r.world->player().pos - at) > 1)
+            test::fail("a killed teleport moved the dead player");
+    }
+}
+
+// Nothing else goes off for a dead player either: not its body sliding over a walk exit or teleport, nor a
+// bolt fired as it died hitting a shoot exit. Alive, the same slide and bolt set them off.
+void testDeadPlayer(const std::filesystem::path &) {
+    auto make = [](Rooms &r, int weapon) {
+        r.sector(r.level.sectorAt({64, 64})).damage = 1000;
+        Inventory inv;
+        inv.health = 1;
+        inv.weapons.fill(true);
+        inv.ammo.fill(50);
+        inv.weapon = weapon;
+        r.world = std::make_unique<World>(r.level, r.things, r.textures, kStandard, inv, 1234);
+        r.world->god = true;
+    };
+    for (const Action action : {Action::kExit, Action::kTeleport})
+        for (const bool dead : {false, true}) {
+            Rooms r;
+            r.special().special = {Trigger::kWalkOnce, action};
+            r.special().tag = 1;
+            r.level.things.push_back(thing("teleport_dest", 448, 64, 1));
+            make(r, kPistol);
+            r.world->placePlayer({20, 64}, kEast);
+            TickInput in;
+            in.forward = 1;
+            in.run = true;
+            for (int i = 0; i < kTicRate && r.world->player().pos.x < 80; ++i)
+                r.world->tick(in);
+            r.world->god = !dead;
+            r.run(1);
+            CHECK((r.world->player().health <= 0) == dead);
+            CHECK(r.world->player().pos.x < 128);
+            r.run(2 * kTicRate);
+            const bool sent = r.world->player().pos.x > 384;
+            if (!sent)
+                CHECK(r.world->player().pos.x > 136);
+            if ((r.world->exit() != Exit::kNone || sent) != !dead)
+                test::fail(std::string("walk ") + actionName(action) +
+                           (dead ? " went off for the sliding body" : " didn't go off for the player"));
+        }
+    for (const bool dead : {false, true}) {
+        Rooms r;
+        r.special().special = {Trigger::kShoot, Action::kExit};
+        // Low enough beyond that the bolt hits the wall, as one through the opening sets nothing off.
+        r.sector(r.level.sectorAt({192, 64})).ceilZ = 16;
+        make(r, kPlasmaGun);
+        r.world->god = !dead;
+        r.world->placePlayer({20, 64}, kEast);
+        TickInput in;
+        in.fire = true;
+        r.run(1, in);
+        CHECK((r.world->player().health <= 0) == dead);
+        CHECK(r.world->exit() == Exit::kNone);
+        r.run(60);
+        if ((r.world->exit() != Exit::kNone) != !dead)
+            test::fail(dead ? "a bolt ended the map after the player died" : "a bolt didn't end the map");
+    }
+}
+
 // With no monster tagged so, at the skill played, a killed wall never goes off; nor for another tag's.
 void testKilledNever(const std::filesystem::path &) {
     {
@@ -858,6 +973,45 @@ void testKilledChecks(const std::filesystem::path &) {
     CHECK(has(checkMap(r.level, r.textures, r.things), k, "has a key"));
 }
 
+// A thing counts for a killed wall by its kind, whatever heading the editor lists it under: a guard under
+// Guards is a monster, checked for and waited for; a statue made from a grunt as a decoration, under
+// Monsters, is neither, and its death sets nothing off.
+void testKilledByKind(const std::filesystem::path &tmp) {
+    std::ofstream(tmp / "things.ini") << "[guard]\nbase=grunt\ncategory=Guards\n"
+                                         "[statue]\nbase=grunt\nkind=decoration\n";
+    ThingCatalog mine;
+    CHECK(mine.applyOverrides(tmp / "things.ini").empty());
+    CHECK(mine[mine.find("guard")].category == "Guards");
+    CHECK(mine[mine.find("statue")].category == "Monsters");
+
+    KillRooms r({});
+    r.level.things.push_back(thing("statue", 448, 64, 1));
+    CHECK(hasError(checkMap(r.level, r.textures, mine), r.killed, "none has it"));
+    r.level.things.push_back(thing("guard", 448, 100, 1));
+    CHECK(!has(checkMap(r.level, r.textures, mine), r.killed, "none has it"));
+    r.world = std::make_unique<World>(r.level, mine, r.textures, kStandard, Inventory(), 1234);
+    r.world->deafMonsters = true;
+    r.world->god = true;
+    r.world->killAll();
+    r.run(30);
+    CHECK(r.fired());
+    CHECK(r.world->actors()[1].def == mine.find("statue") && r.world->actors()[1].health > 0);
+
+    // The statue alone, shot down from the player's room.
+    KillRooms s({});
+    s.level.things.push_back(thing("statue", 448, 64, 1));
+    s.world = std::make_unique<World>(s.level, mine, s.textures, kStandard, Inventory(), 1234);
+    s.world->god = true;
+    CHECK(s.world->actors()[1].def == mine.find("statue"));
+    TickInput in;
+    in.fire = true;
+    for (int i = 0; i < 20 * kTicRate && s.world->actors()[1].health > 0; ++i)
+        s.world->tick(in);
+    CHECK(s.world->actors()[1].health <= 0);
+    s.run(30);
+    CHECK(!s.fired());
+}
+
 // The editor's new action keeps the trigger and key it can, and gives one where there was none.
 void testSetAction(const std::filesystem::path &) {
     Special s{Trigger::kShoot, Action::kDoor, KeyColor::kRed, 200, 2};
@@ -882,6 +1036,7 @@ static const reluva::test::Suite
     kSuite("strata.unit.specials",
            {
                {"every pairing", [](const std::filesystem::path &tmp) { testEveryPairing(tmp); }},
+               {"shot through", [](const std::filesystem::path &tmp) { testShotThrough(tmp); }},
                {"repeats", [](const std::filesystem::path &tmp) { testRepeats(tmp); }},
                {"keys", [](const std::filesystem::path &tmp) { testKeys(tmp); }},
                {"old names", [](const std::filesystem::path &tmp) { testOldNames(tmp); }},
@@ -894,10 +1049,13 @@ static const reluva::test::Suite
                {"killed pairing", [](const std::filesystem::path &tmp) { testKilledPairing(tmp); }},
                {"killed causes", [](const std::filesystem::path &tmp) { testKilledCauses(tmp); }},
                {"killed last", [](const std::filesystem::path &tmp) { testKilledLast(tmp); }},
+               {"killed player dead", [](const std::filesystem::path &tmp) { testKilledPlayerDead(tmp); }},
+               {"dead player", [](const std::filesystem::path &tmp) { testDeadPlayer(tmp); }},
                {"killed never", [](const std::filesystem::path &tmp) { testKilledNever(tmp); }},
                {"killed saved", [](const std::filesystem::path &tmp) { testKilledSaved(tmp); }},
                {"bad saved pace", [](const std::filesystem::path &tmp) { testBadSavedPace(tmp); }},
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"killed checks", [](const std::filesystem::path &tmp) { testKilledChecks(tmp); }},
+               {"killed by kind", [](const std::filesystem::path &tmp) { testKilledByKind(tmp); }},
                {"set action", [](const std::filesystem::path &tmp) { testSetAction(tmp); }},
            });

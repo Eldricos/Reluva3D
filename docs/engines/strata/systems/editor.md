@@ -136,8 +136,12 @@ time: what it **Does**, what it's **Set off by** and the **Key** it
 wants, each clicked, or turned with the wheel, through its choices
 ([gameplay.md](gameplay.md#specials)), and its **Speed** and **Wait**,
 typed or turned, where its action has them: typed as 0, the action's
-own. A new action keeps what of these it can use, gives a special that
-had no trigger the action's own, and a scroll none.
+own. With several walls selected, they show the lowest numbered's
+special, and a trigger, key, speed or wait set goes on each of the
+others only if its own action has one: not a speed on an exit, a trigger
+or key on a scroll, nor anything on a wall with no special. A new action
+keeps what of these it can use, gives a special that had no trigger the
+action's own, and a scroll none.
 
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.

@@ -33,8 +33,8 @@ What a wall does: an action, set off by a trigger, perhaps wanting a
 keycard, in any combination, named in its map by `special=`, `trigger=`
 and `key=` ([smap.md](../formats/smap.md#specials)). *Use* triggers are
 set off by using the wall, *walk* ones by the player crossing it,
-*shoot* ones by a shot of the player's hitting it or passing through it,
-and *killed* ones by the death of the monsters with its tag
+*shoot* ones by a shot of the player's hitting it, or passing through it
+if hit-scan, and *killed* ones by the death of the monsters with its tag
 ([below](#when-tagged-monsters-die)); a *once* trigger is used up the
 first time its special does something, a *repeat* one stays. A special
 that wants a keycard the player doesn't carry does nothing, and says
@@ -79,7 +79,10 @@ wall changes after; others take neither.
 
 Monsters set off two kinds of special: a teleport with a walk trigger,
 by crossing it, and a door with a use trigger that wants no key, by
-coming up to it.
+coming up to it. While the player lies dead no other special goes off,
+as dying starts the map again: not a walk exit or teleport the body
+slides over, a shoot wall hit by a shot of the player's still in
+flight, or a killed wall ([below](#when-tagged-monsters-die)).
 
 A closing door that meets something opens again, and a rising lift goes
 back down; a floor waits until it can move; a crusher holds, hurting
@@ -92,13 +95,17 @@ with its tag dies, however it dies: shot, caught in an explosion,
 crushed, telefragged or by the Kill Every Monster cheat. It works the
 sectors with that tag, as any tagged special does: a teleport sends the
 player to the `teleport_dest` so tagged, and a message shows as a line.
-Only things in the editor's Monsters group count, so a barrel or a lamp
-with the tag doesn't. It goes off at the end of the tick the monster
-died in, after everything has moved; what it sets off can kill more, a
-teleport's telefrag, and their walls go off in the same tick. It goes
+Only things of the monster kind count, Strata's and those `things.ini`
+makes so ([things.md](../formats/things.md#new-things)), whatever
+heading the editor lists them under: a barrel or a lamp with the tag
+doesn't. It goes off at the end of the tick the monster died in, after
+everything has moved; what it sets off can kill more, a teleport's
+telefrag, and their walls go off in the same tick. It goes
 off once, and is used up even if it did nothing then, such as a floor
 already down, as its monsters can't die again. It asks for no key, as
-the player needn't be the killer.
+the player needn't be the killer. A death while the player lies dead
+sets nothing off, as dying starts the map again: a killed exit doesn't
+end the map won, nor a teleport move the body.
 
 A killed wall with tag 0, or with a tag no monster on the skill played
 has, never goes off: the editor's checks say so. A saved game keeps
