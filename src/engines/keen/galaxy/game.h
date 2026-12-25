@@ -67,7 +67,9 @@ struct Game {
     Game(const Game &) = delete;
     Game &operator=(const Game &) = delete;
 
-    /** A level by its number. */
+    /** Whether there's a level of a number; they have gaps. */
+    bool hasLevel(int number) const;
+    /** A level by its number, which it has. */
     const Map &map(int number) const;
     /** A picture of what moves, by its chunk. */
     const Sprite &sprite(int picture) const { return data.graphics.sprites[size_t(picture - firstSprite)]; }

@@ -111,8 +111,10 @@ struct World {
     void addScore(int points);
     /** Whether an object would touch no tile that stops anything if it had a state's picture. */
     bool fits(Object &object, uint16_t state);
-    /** Whether an object is in the part of the level that's kept up to date. */
-    bool inView(const Object &object) const;
+    /** Whether an object touches no tile that stops anything. */
+    bool isClear(const Object &object) const;
+    /** Whether an object is in the part of the level that's kept up to date, or so many tiles from it. */
+    bool inView(const Object &object, int range = 0) const;
 
     // Ways to move, for all the ticks of a step (movement.cpp).
 
@@ -132,6 +134,8 @@ struct World {
     ///@}
     /** Comes to a stop by 1 at every other tick. */
     void slowDown(Object &object);
+    /** Has an object's box be where its picture is by now. */
+    void setBox(Object &object) const;
     /** Moves an object by goX and goY, as far as the map lets it. */
     ///@{
     void move(Object &object);      ///< By its picture's box, or not stopped at all.
@@ -144,6 +148,8 @@ struct World {
     void standOn(Object &object, Object &other);
     /** Stops an object at another's side. */
     void blockBy(Object &object, Object &other);
+    /** Moves an object out of another's side: episode 5's way, which only sees sides. */
+    void pushAside(Object &object, const Object &other);
 
     Game &game;
     Level level;
@@ -200,11 +206,9 @@ private:
     void touchAll();
     void drawAll();
     void ride();
-    void setBox(Object &object) const;
     static void setTiles(Object &object);
     void shiftX(Object &object, int by) const;
     void shiftY(Object &object, int by) const;
-    bool clear(const Object &object) const;
     void limitGo(int mostDown);
     // What the object being clipped was before, in tiles, and how far its box has gone.
     struct Before {

@@ -78,7 +78,8 @@ bool cheat(World &world) {
         constexpr int kMost = 8;
         game.extraFrames = askNumber(game, 30, words.extraFrames, kMost).value_or(game.extraFrames);
     } else if (held(scan::kW)) {
-        if (const auto level = askNumber(game, 26, words.warp, game.episode.lastLevel); level && *level > 0) {
+        constexpr int kMost = 18; // in episode 5 too, whose numbers have gaps
+        if (const auto level = askNumber(game, 26, words.warp, kMost); level && *level > 0 && game.hasLevel(*level)) {
             game.progress.level = *level;
             world.leaving = Leaving::kReplay;
         }

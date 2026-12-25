@@ -22,8 +22,11 @@ void clearDoneLevels(World &world, void (*addFlag)(World &world, int level, int 
 /** What states' functions do. In Object::own is his way, his step, and how far he still has to go. */
 namespace map_actions {
 
+/** Keen's two on the map: until a direction's held, and as he goes. */
+///@{
 void stand(World &world, Object &keen);
 void walk(World &world, Object &keen);
+///@}
 
 } // namespace map_actions
 

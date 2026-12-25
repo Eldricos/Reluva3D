@@ -28,7 +28,6 @@ std::string markOf(int episode) {
 // slot was used before, and the name.
 constexpr size_t kStartSize = 42;
 constexpr size_t kSign = 4;
-constexpr uint16_t kIsGame = 0xa537;
 constexpr size_t kUsed = 6;
 constexpr size_t kName = 8;
 
@@ -168,7 +167,7 @@ std::vector<uint8_t> packGame(const World &world, const std::string &name) {
     const std::string mark = markOf(game.data.episode);
     std::vector<uint8_t> file(kStartSize);
     std::copy_n(mark.begin(), kMarkSize, file.begin());
-    writeLE16(&file[kSign], kIsGame);
+    writeLE16(&file[kSign], game.episode.saveSign);
     writeLE16(&file[kUsed], 1);
     std::copy_n(name.begin(), std::min(name.size(), kLongestSaveName), file.begin() + ptrdiff_t(kName));
     Writer writer(file);
@@ -191,7 +190,7 @@ std::vector<uint8_t> packGame(const World &world, const std::string &name) {
 bool unpackStart(const std::vector<uint8_t> &file, int episode, SavedGame &out) {
     const std::string mark = markOf(episode);
     if (file.size() < kStartSize + progressSize(episode) || !std::equal(mark.begin(), mark.end(), file.begin()) ||
-        readLE16(&file[kSign]) != kIsGame)
+        readLE16(&file[kSign]) != episodeOf(episode).saveSign)
         return false;
     const auto name = file.begin() + ptrdiff_t(kName);
     out.name = std::string(name, std::find(name, name + ptrdiff_t(kLongestSaveName), uint8_t(0)));

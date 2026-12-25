@@ -102,9 +102,8 @@ void sinkerWait(World &world, Object &platform) {
 }
 
 void sinkerSink(World &world, Object &platform) {
-    constexpr int kMost = 0xf0;
     world.fall(platform);
-    world.goY = std::min(world.goY, kMost);
+    world.goY = std::min(world.goY, states(world).most);
     const int tile = uint16_t(platform.box.bottom + world.goY) >> 8;
     if (platform.tiles.bottom == tile || world.level.info(platform.tiles.left, tile) != kBlock)
         return;

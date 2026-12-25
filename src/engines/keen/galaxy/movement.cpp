@@ -245,7 +245,8 @@ void World::keepUnderSlope(Object &object, int topMoved) const {
 void World::move(Object &object) {
     const uint16_t x = object.x;
     const uint16_t y = object.y;
-    const bool pressed = object.state && known(object.state).state.pressed;
+    // Without a state it is too: the program takes what its data starts with for one.
+    const bool pressed = !object.state || known(object.state).state.pressed;
     const bool carried = pressed && object.ground == kCarried;
     if (pressed) {
         constexpr int kCarriedDown = 0x91;
@@ -280,7 +281,7 @@ void World::move(Object &object) {
     object.moveY = int16_t(object.moveY + object.y - y);
 }
 
-bool World::clear(const Object &object) const {
+bool World::isClear(const Object &object) const {
     for (int row = object.tiles.top; row <= object.tiles.bottom; ++row)
         for (int column = object.tiles.left; column <= object.tiles.right; ++column) {
             const FrontTile &tile = level.frontTile(column, row);
@@ -308,15 +309,15 @@ void World::moveWhole(Object &object) {
     object.tiles.middle = middle;
     object.wallRight = object.ceiling = object.wallLeft = object.ground = 0;
     const auto side = [&] { (goX > 0 ? object.wallRight : object.wallLeft) = 1; };
-    if (!clear(object)) {
+    if (!isClear(object)) {
         shiftX(object, -goX);
-        if (clear(object)) {
+        if (isClear(object)) {
             side();
         } else {
             (goY > 0 ? object.ground : object.ceiling) = 1;
             shiftX(object, goX);
             shiftY(object, -goY);
-            if (!clear(object)) {
+            if (!isClear(object)) {
                 shiftX(object, -goX);
                 side();
             }
@@ -397,6 +398,22 @@ void World::blockBy(Object &object, Object &other) {
         goY = inTop;
         move(object);
         object.ceiling = kCarried;
+    }
+}
+
+void World::pushAside(Object &object, const Object &other) {
+    const int moved = int16_t(other.moveX - object.moveX);
+    const int inLeft = int16_t(other.box.right - object.box.left);
+    const int inRight = int16_t(object.box.right - other.box.left);
+    // goY is still what the last object run had.
+    if (inLeft > 0 && inLeft <= moved) {
+        goX = inLeft;
+        move(object);
+        object.wallLeft = 1;
+    } else if (inRight > 0 && inRight <= -moved) {
+        goX = -inRight;
+        move(object);
+        object.wallRight = 1;
     }
 }
 

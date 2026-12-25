@@ -93,6 +93,7 @@ struct PlatformStates {
     uint16_t waits = 0;
     uint16_t sinks = 0;
     uint16_t rises = 0;
+    int most = 0x7fff; ///< How far one sinks in a step, if it falls further.
 };
 
 /** Keen on the map. */
@@ -146,7 +147,7 @@ struct Episode {
     int16_t stunnedKind = 0;              ///< What Object::kind has for a creature with stars over it.
     int awakeRange = 0;                   ///< How far from the view things stay awake, in tiles.
     int waterLevel = -1;                  ///< One that Keen swims in.
-    int lastLevel = 0;                    ///< The last there's a way into.
+    uint16_t saveSign = 0;                ///< What says that a file is a saved game.
     bool keepsGear = false;               ///< From level to level.
     int holderSound = 0;                  ///< A key's holder being filled.
     size_t story = 0;                     ///< Where the story is in the whole program.

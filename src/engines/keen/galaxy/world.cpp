@@ -256,13 +256,13 @@ bool World::fits(Object &object, uint16_t state) {
     object.picture = object.facingX > 0 ? next.right : next.left;
     setBox(object);
     setTiles(object);
-    return clear(object);
+    return isClear(object);
 }
 
-bool World::inView(const Object &object) const {
+bool World::inView(const Object &object, int range) const {
     const Box &tiles = object.tiles;
-    return tiles.right >= level.viewLeft() && tiles.bottom >= level.viewTop() && tiles.left <= level.viewRight() &&
-           tiles.top <= level.viewBottom();
+    return tiles.right >= level.viewLeft() - range && tiles.bottom >= level.viewTop() - range &&
+           tiles.left <= level.viewRight() + range && tiles.top <= level.viewBottom() + range;
 }
 
 // A step.
@@ -542,14 +542,15 @@ void World::followOnMap() {
     if (viewHeld)
         return;
     const auto beyond = [](int least, int low, int high, int most) {
-        return low < least ? low - least : high > most ? high - most : 0;
+        return int16_t(low < least ? low - least : high > most ? high - most : 0);
     };
-    int x = beyond(level.viewX() + 0x900, keen.box.left, keen.box.right, level.viewX() + 0xc00);
-    const int y = beyond(level.viewY() + 0x500, keen.box.top, keen.box.bottom, level.viewY() + 0x700);
+    // As the program counts, so from too far he's followed the wrong way.
+    int16_t x = beyond(level.viewX() + 0x900, keen.box.left, keen.box.right, level.viewX() + 0xc00);
+    const int16_t y = beyond(level.viewY() + 0x500, keen.box.top, keen.box.bottom, level.viewY() + 0x700);
     if (x > 0)
-        x += kPixel;
+        x = int16_t(x + kPixel);
     if (x != 0 || y != 0)
-        level.scrollBy(std::clamp(x, -kMostScroll, kMostScroll), std::clamp(y, -kMostScroll, kMostScroll));
+        level.scrollBy(std::clamp(int(x), -kMostScroll, kMostScroll), std::clamp(int(y), -kMostScroll, kMostScroll));
 }
 
 void World::followKeen() {
@@ -595,19 +596,20 @@ void World::followKeen() {
         const int off = keen.box.bottom - (level.viewY() + y + lookPlace * kPixel);
         if (off != 0) {
             const int distance = std::abs(off);
-            int by = std::min((distance << 4) >> 7, 0x30) * ticks;
+            int by = std::min(int16_t(distance << 4) >> 7, 0x30) * ticks;
             if (by < kPixel)
                 by = std::min(distance, kPixel);
             y += off < 0 ? -by : by;
         }
     }
-    // Never too near the top or the bottom.
+    // Never too near the top or the bottom. From so far that the numbers go round he's followed the wrong way.
     constexpr int kNear = 0x200;
     constexpr int kScreen = 0xc80;
-    y += std::min(keen.box.bottom - kNear - (level.viewY() + y), 0);
-    y += std::max(keen.box.bottom + kNear - (level.viewY() + y + kScreen), 0);
+    y += std::min(int(int16_t(keen.box.bottom - kNear - (level.viewY() + y))), 0);
+    y += std::max(int(int16_t(keen.box.bottom + kNear - (level.viewY() + y + kScreen))), 0);
     if (x != 0 || y != 0)
-        level.scrollBy(std::clamp(int(x), -kMostScroll, kMostScroll), std::clamp(y, -kMostScroll, kMostScroll));
+        level.scrollBy(std::clamp(int(x), -kMostScroll, kMostScroll),
+                       std::clamp(int(int16_t(y)), -kMostScroll, kMostScroll));
 }
 
 void World::updateScoreBox() {

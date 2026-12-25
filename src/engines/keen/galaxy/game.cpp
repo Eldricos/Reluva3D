@@ -46,6 +46,10 @@ void Game::startRandom() {
     random.setPlace(demo.demo ? 0 : seed.value_or(uint8_t(console.hundredths())));
 }
 
+bool Game::hasLevel(int number) const {
+    return std::ranges::find(data.maps, number, &Map::number) != data.maps.end();
+}
+
 const Map &Game::map(int number) const {
     return *std::ranges::find(data.maps, number, &Map::number);
 }

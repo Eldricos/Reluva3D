@@ -13,6 +13,8 @@ namespace reluva::keen::galaxy::keen_actions {
 // His states' functions.
 
 void stand(World &world, Object &keen);
+/** On what moves: he doesn't wait. */
+void standUp(World &world, Object &keen);
 void read(World &world, Object &keen);
 void lookUp(World &world, Object &keen);
 void lookDown(World &world, Object &keen);

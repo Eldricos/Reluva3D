@@ -128,7 +128,7 @@ void standCarried(const World &world, Object &keen) {
 }
 
 // What the buttons do as he stands.
-void standUp(World &world, Object &keen) {
+void useButtons(World &world, Object &keen) {
     standCarried(world, keen);
     if (world.controls.x != 0) {
         keen.state = states(world).walk[0];
@@ -212,6 +212,10 @@ void usePole(World &world, Object &keen) {
 
 namespace keen_actions {
 
+void standUp(World &world, Object &keen) {
+    useButtons(world, keen);
+}
+
 void stand(World &world, Object &keen) {
     standCarried(world, keen);
     int16_t &waited = keen.own[0];
@@ -220,7 +224,7 @@ void stand(World &world, Object &keen) {
         stage = 0;
         waited = 0;
         keen.state = states(world).stand;
-        standUp(world, keen);
+        useButtons(world, keen);
         return;
     }
     if ((keen.ground & ~7) != 0x18)
@@ -262,7 +266,7 @@ void lookUp(World &world, Object &keen) {
         !buttons.shoot.held)
         return;
     keen.state = states(world).stand;
-    standUp(world, keen);
+    useButtons(world, keen);
 }
 
 void lookDown(World &world, Object &keen) {
@@ -297,7 +301,7 @@ void walk(World &world, Object &keen) {
     const KeenStates &states = galaxy::states(world);
     if (world.controls.x == 0) {
         keen.state = states.stand;
-        standUp(world, keen);
+        useButtons(world, keen);
         return;
     }
     keen.facingX = int16_t(world.controls.x);
@@ -704,7 +708,7 @@ void stopInAir(World &world, Object &keen) {
         keen.x = uint16_t(keen.tiles.middle * kTile - 0x20);
     } else if (keen.ceiling && !world.freeJumps) {
         world.sound(sound::kHitHead);
-        keen.speedY = keen.ceiling > 1 ? int16_t(std::min(keen.speedY + 0x10, 0)) : int16_t(0);
+        keen.speedY = keen.ceiling > 1 ? int16_t(std::max(keen.speedY + 0x10, 0)) : int16_t(0);
         world.rise = 0;
     }
 }

@@ -29,11 +29,16 @@ void movePlatform(World &world, Object &platform, int column);
 /** What states' functions do. */
 namespace thing_actions {
 
+/** Goes through an item's pictures. */
 void itemShow(World &world, Object &item);
+/** Has a platform go to and fro. */
 void platformGo(World &world, Object &platform);
+/** A sinking platform's three: where it belongs, going down, and going back up. */
+///@{
 void sinkerWait(World &world, Object &platform);
 void sinkerSink(World &world, Object &platform);
 void sinkerRise(World &world, Object &platform);
+///@}
 
 } // namespace thing_actions
 
