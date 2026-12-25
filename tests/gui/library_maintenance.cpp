@@ -476,6 +476,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"netimmerse", "legoalphateam"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"nightfire", "nightfire"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
                                                             {"ishell", "crystalkey"},

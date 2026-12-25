@@ -21,7 +21,17 @@ None yet.
 ## Not yet as the original
 
 <!-- Known gaps: behaviour not done yet, or done differently for now. -->
-None yet.
+Reluva doesn't run the game yet: it recognises and imports it.
+
+### Not supported
+
+- **Importing from disc 1:** no image of it has been seen, so what it
+  holds, and how, isn't known, and Reluva doesn't run its setup. Install
+  the game with its own setup, then import that folder.
+- **CD 2's image as an `.mds` and `.mdf`:** Reluva doesn't read that
+  pair yet, so the import doesn't take it, from its folder or as the file.
+  A copy of CD 2's files, an `.iso` or a cue sheet is taken instead.
+- **Patches:** the import offers none; the 1.1 patch hasn't been seen.
 
 ## Additions outside the game
 

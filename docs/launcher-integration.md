@@ -194,9 +194,10 @@ the CD, not broken, and how to get it.
 - **What the engine does:** says what's missing (music, movies, modes only
   the CD has) and how to add it.
 - **Used by** Birth of the Federation (music and movies), Clue (music),
-  Jedi Knight and Mysteries of the Sith (music), Midtown Madness 2 (all
-  but one of each city's announcers) and Ultimate Yahtzee (movies, and
-  every mode but Classic). The rules are in
+  James Bond 007: Nightfire (the mission movies), Jedi Knight and
+  Mysteries of the Sith (music), Midtown Madness 2 (all but one of each
+  city's announcers) and Ultimate Yahtzee (movies, and every mode but
+  Classic). The rules are in
   [Missing content](gameplay-integration.md#missing-content-what-a-game-plays-without).
 
 ### Import, patches and expansions
@@ -260,10 +261,10 @@ viewer, or says where the game shows the document itself. Tested by
   some installs lack does no harm; anything about it that's only
   inferred is marked so in the game's UNCONFIRMED.md.
 - Offered now: Midtown Madness 2, both Agatha Christie games, Birth of the
-  Federation, Elite Force, Jedi Knight, LEGO Alpha Team, LEGO Island,
-  Mysteries of the Sith, Need for Speed III, New Worlds, SimAnt, Star Trek:
-  Generations, Harbinger, The Fallen and Ultimate Yahtzee. What other
-  games ship and why it isn't offered is in
+  Federation, Elite Force, James Bond 007: Nightfire, Jedi Knight, LEGO
+  Alpha Team, LEGO Island, Mysteries of the Sith, Need for Speed III, New
+  Worlds, SimAnt, Star Trek: Generations, Harbinger, The Fallen and
+  Ultimate Yahtzee. What other games ship and why it isn't offered is in
   [Manuals](gameplay-integration.md#manuals-the-games-ship).
 
 ## Files and saves

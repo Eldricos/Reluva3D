@@ -2184,6 +2184,12 @@ and the games that still need one, are in
     Missing when none of `track02` to `track05` (`.wav` or `.mp3`) is
     among the game's files, run from the CD or an install. It names
     `reluva-tool cue-rip`.
+  - **James Bond 007: Nightfire:** an install may leave the 35 mission
+    movies on CD 2 ([README.md](engines/nightfire/README.md#using-it)).
+    Missing when any of them isn't in the install's `bond/movies`, by
+    name in any case. It says how many, and to copy them from the CD or
+    import again with CD 2. Tested by nightfire.unit.import's "missing
+    content".
   - **Jedi Knight and Mysteries of the Sith:** the music is the audio
     tracks of the CD in the drive, played from those beside a CD copy's
     files: a cue sheet's, or ripped as `track02` and on
@@ -2259,6 +2265,11 @@ be recorded where an install has it, not guessed.
     file, by listings of a retail install and CD
     ([mm2](engines/age/games/mm2/README.md#the-install-and-the-cd)). The
     CD has the first two at its top, which its import copies too.
+  - **James Bond 007: Nightfire:** `EA Support/readme.txt`, which the
+    setup installs and the import keeps at the same path, by a listing
+    of a retail 1.0 install
+    ([README.md](engines/nightfire/README.md#using-it)).
+    The rest of `EA Support/` is EA's, not the game's, and isn't copied.
 - **Not added, and why:**
   - **LEGO Island's `W95TECHS.HLP`:** on the CD only, Mindscape's
     Windows 95 troubleshooting guide for its games, not the game's.
@@ -2276,7 +2287,7 @@ be recorded where an install has it, not guessed.
 ## Import for more games
 
 *Import Game...* copies a game into Reluva's library folder from its CD
-and install, so the entry plays from one folder of its own. Four more
+and install, so the entry plays from one folder of its own. Five more
 games have it, each copying only files recorded in its docs. The folder
 copy they share (`addFolderToImport`, `common/detection.h`) keeps the
 spelling of a folder already in the plan, so a CD in capitals merged
@@ -2307,6 +2318,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
   The game finds them beside it, so Missing Content goes. The CD alone
   is incomplete (Reluva doesn't install the game); an install alone
   isn't, as it plays silent, but its note asks for the CD.
+- **James Bond 007: Nightfire:** the install but SafeDisc's, Wise's and
+  EA's files (its readme kept); from CD 2, its mission movies into
+  `bond/movies/`. Without the install the plan is incomplete; one
+  without all the mission movies says how many are missing. Its button
+  is *Add CD 2 or Installed Game...*
+  ([README.md](engines/nightfire/README.md#using-it)).
 - **Not added: The Fallen.** Which of its files are on the CD only, and
   where, isn't recorded, so there's nothing to copy that wouldn't be a
   guess.
@@ -2316,10 +2333,12 @@ into a mixed-case install makes one folder, not two, and drops the CD's
 - **Tested** by common.unit.files' "folder into an import" (the merged
   spelling, `;1`, a folder skipped), age.unit.detection's "import",
   netimmerse.unit.import, nfs.unit.detection's "import" and "nfs2se
-  import" (the folder then played from: its tracks and 3dfx program found), and
-  botf.unit.detection's "import": each with made-up files, from the
-  install and the CD apart and together, then imported and found again.
-  None has been tried with a real CD.
+  import" (the folder then played from: its tracks and 3dfx program found),
+  botf.unit.detection's "import", and nightfire.unit.import: each with
+  made-up files, from the install and the CD apart and together, then
+  imported and found again. Only Nightfire's has been tried on a real
+  CD's files: planned from disc 2's image, and from a copy of its files
+  ([TESTING.md](engines/nightfire/TESTING.md#last-checked)).
 
 ## Patches and versions
 

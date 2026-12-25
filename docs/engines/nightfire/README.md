@@ -12,20 +12,35 @@ Engine id `nightfire`, in `src/engines/nightfire/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| James Bond 007: Nightfire | `nightfire` | Electronic Arts, 2002 | Windows | English 1.0 (`engine.dll`, the two game DLLs, `assets.007`); any other by its files' names, as an unknown release | Recognised; not played yet |
+| James Bond 007: Nightfire | `nightfire` | Electronic Arts, 2002 | Windows | English 1.0 (`engine.dll`, the two game DLLs, `assets.007`); any other by its files' names, as an unknown release | Recognised and imported; not played yet |
 
 ## Where it stands
 
 <!-- What works now, in a few lines, kept up to date. Plans, phases and
 dated progress go in PLAN.md (docs/templates/plan.md), not here. -->
 Started from the template: it recognises the game in the folder it was
-installed to, and shows an empty screen.
+installed to, imports it from there and CD 2, and shows an empty screen.
 
 ## Using it
 
 <!-- What a player needs: which folder to add (or import from a CD), any
 settings, the keys. On an engine for a family of games, where each game's
 README says this, a line pointing to them. -->
+Install the game with its own setup, then add the folder it was installed
+to (the one with `Bond.exe`), or import it from there.
+
+- **CD 2's movies.** CD 2 holds only the 35 mission movies, in
+  `Nightfire/bond/movies/`. An install without them is added all the
+  same, and Missing Content, under Installation in its details, says how
+  many are missing. Import Game copies the install with them: add CD 2
+  with *Add CD 2 or Installed Game...*, as a copy of its files or as an
+  `.iso` or cue sheet of it, or keep it in the folder the import starts
+  from, beside the install.
+- **What the import leaves out:** SafeDisc's four files, the installer's
+  uninstaller and its log (`UNWISE.EXE`, `INSTALL.LOG`), and `EA Support/`
+  but for its `readme.txt`, which Manual and Documents offers as Readme.
+- **Not read:** disc 1, and images as `.mds` and `.mdf`
+  ([KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#not-supported)).
 
 ## This folder
 
@@ -52,6 +67,7 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 | Path | What |
 |---|---|
 | `nightfire.cpp` | The `MetaEngine` (name, detection table, the library's details, making an `Engine`) and the `Engine` |
+| `import.cpp` | Import Game: the install and CD 2's movies, and what an install without them lacks |
 | `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 

@@ -2,13 +2,15 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // James Bond 007: Nightfire: the engine's MetaEngine (its name, the releases it recognises,
-// what the launcher's library shows and checks of them, making an Engine to
-// run one) and its Engine. Started from the template (cmake/NewEngine.cmake):
-// so far it recognises the game and shows an empty screen.
+// what the launcher's library shows and checks of them, importing them, making
+// an Engine to run one) and its Engine. Started from the template
+// (cmake/NewEngine.cmake): so far it recognises and imports the game, and
+// shows an empty screen.
 
 #include "common/detection.h"
 #include "common/verify.h"
 #include "engines/engine.h"
+#include "engines/nightfire/import.h"
 
 namespace reluva::nightfire {
 
@@ -81,8 +83,8 @@ private:
 
 /**
  * The engine as the launcher sees it: its name, the releases it
- * recognises, their name, icon, files and capabilities in the library, and
- * making a NightfireEngine to run one.
+ * recognises and imports, their name, icon, files, documents and
+ * capabilities in the library, and making a NightfireEngine to run one.
  */
 class NightfireMetaEngine : public MetaEngine {
 public:
@@ -107,6 +109,29 @@ public:
             title.language = "English";
         }
         return title;
+    }
+
+    // The installed game, and CD 2's mission movies for an install that
+    // left them there (import.h).
+    std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
+        return nightfire::planImport(*this, source);
+    }
+
+    bool addToImport(ImportPlan &plan, const std::filesystem::path &source, std::string &message) const override {
+        return nightfire::addToImport(*this, plan, source, message);
+    }
+
+    // The movies are cut scenes, so the game is added without them; whether
+    // it plays on without them isn't known (UNCONFIRMED.md).
+    std::string missingContent(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return gameId == "nightfire" ? missingMovies(dir) : std::string();
+    }
+
+    // The readme the setup puts in EA Support, where the import keeps it.
+    std::vector<GameDocument> documents(const std::string &gameId) const override {
+        if (gameId != "nightfire")
+            return {};
+        return {{"EA Support/readme.txt", "Readme", ""}};
     }
 
     // Bond.exe's icon is in its resources, which SafeDisc leaves plain;
