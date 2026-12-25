@@ -79,6 +79,16 @@ public:
         pick((_picked + by + _count) % _count);
         ctx.sounds.tick();
     }
+    // Beside a list that's too long, shows which part of it is on the screen.
+    void drawBar(Surface &out) const {
+        if (_count <= rows())
+            return;
+        const int height = rows() * _rowHeight;
+        const int top = height * _first / _count;
+        const int bottom = height * last() / _count;
+        draw::fillRect(out, _area.right + 2, _area.top, 3, height, ega::kDarkGrey);
+        draw::fillRect(out, _area.right + 2, _area.top + top, 3, bottom - top, ega::kLightCyan);
+    }
 
 private:
     int rows() const { return _area.height() / _rowHeight; }
@@ -117,6 +127,7 @@ public:
     void draw(const Context &ctx, Surface &out) const override {
         drawFrame(ctx.art, out, _clock);
         text::drawCentred(out, out.w / 2, 22, "Choose a level", ega::kYellow);
+        _menu.drawBar(out);
         for (int i = _menu.first(); i < _menu.last(); ++i) {
             const Pack::Entry &e = ctx.pack.levels[size_t(i)];
             const Rect r = _menu.row(i);
