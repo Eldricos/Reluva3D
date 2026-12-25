@@ -50,6 +50,14 @@ std::vector<SavedGameInfo> listSaves(int part, const GameTarget &target) {
     return saves;
 }
 
+constexpr const char *kGraphics = "graphics";
+constexpr const char *kCga = "cga";
+
+Display displayOf(const GameTarget &target) {
+    const auto set = target.settings.find(kGraphics);
+    return set != target.settings.end() && set->second == kCga ? Display::kCga : Display::kEga;
+}
+
 /** The game running. */
 class PaganitzuEngine : public Engine {
 public:
@@ -64,7 +72,7 @@ public:
             std::ranges::none_of(listSaves(part->number, _target), [&](const auto &s) { return s.id == save; }))
             return Error::fail("paganitzu: no saved game " + save);
         Artwork art;
-        if (Error err = art.load(*part, _target.path))
+        if (Error err = art.load(*part, _target.path, displayOf(_target)))
             return err;
         return Game(_system, _target, art, std::random_device()()).run();
     }
@@ -107,6 +115,19 @@ public:
 
     Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
         return paganitzu::verifyGameFiles(gameId, dir);
+    }
+
+    // What the games' own setup asks, but for its sound and joystick: the menu and the controls have those.
+    std::vector<GameOption> options(const std::string &gameId, const std::filesystem::path & /*dir*/) const override {
+        if (!findPart(gameId))
+            return {};
+        GameOption graphics;
+        graphics.key = kGraphics;
+        graphics.label = "Graphics";
+        graphics.tooltip =
+            "Which of the game's two sets of pictures to play it with: EGA's in 16 colours, or CGA's in 4.";
+        graphics.choices = {{"ega", "EGA"}, {kCga, "CGA"}};
+        return {graphics};
     }
 
     GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {

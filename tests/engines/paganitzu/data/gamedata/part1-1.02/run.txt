@@ -2,4 +2,6 @@ title: 73ebadf887fb0ba9 | 47402 ms  the end
 new: 93fc04591c517c53 | 23063 ms  the end
 resumed: a1b7b560fbe4d846 | 12462 ms  the end
 won: 3693c2646cda86fd | 308792 ms  the end
+cga-title: 1e7adcb6bcf17743 | 54022 ms  the end
+cga-won: 196c26e5f83894bc | 307463 ms  the end
 scores: ONE,TWO,AB-,THREE,FOUR, 50000 , 4000 , 3050 , 300 , 20 ,

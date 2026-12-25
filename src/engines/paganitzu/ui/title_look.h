@@ -47,6 +47,13 @@ struct TitleLook {
 
     const char *title;
     int makers;
+    /** CGA's own texts for the title's window, straight on the screen. */
+    struct CgaWindows {
+        int menu;
+        int scores;
+        int makers;
+    };
+    CgaWindows cga;
     std::vector<GleamStep> gleam;
     bool gleamRests; ///< Clears its star away after the last step, and starts again only now and then.
     const char *letterPictures = nullptr; ///< Of `letters`.
@@ -58,7 +65,6 @@ struct TitleLook {
     std::vector<int> about;
     int newScore;
     Rect nameBox; ///< What a name for it is typed in, on the page.
-    Painter::Edges nameBoxEdges;
 
     int cheats; ///< The first page on ordering, and the others.
     std::vector<OrderPage> order;

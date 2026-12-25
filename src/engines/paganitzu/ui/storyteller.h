@@ -19,10 +19,11 @@ class Storyteller {
 protected:
     explicit Storyteller(Scene &scene);
 
+    /** Fades out to an empty screen; on CGA Parts 2 and 3 wipe theirs in lines, and Part 1's goes at once. */
+    void clearAway();
     /** The next picture of the ending's library, alone on the screen. */
     void still(std::string_view picture, Point at);
-    static Surface load(const Scene &scene, std::string_view picture);
-    Surface load(std::string_view picture) const { return load(_scene, picture); }
+    Surface load(std::string_view picture) const { return _scene.load(_scene.art().ending, picture); }
 
     void say(int message) { write(message, false); }
     void unsay(int message) { write(message, true); }

@@ -23,6 +23,7 @@ public:
 
 private:
     void alEnters();
+    void takeAlAway();
     void skullSays(std::initializer_list<int> messages);
     /** So many times six pictures of the flames beside the skull. */
     void burn(int times);

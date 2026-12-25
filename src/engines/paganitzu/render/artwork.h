@@ -8,17 +8,20 @@
 #include "engines/paganitzu/formats/font.h"
 #include "engines/paganitzu/formats/messages.h"
 #include "engines/paganitzu/formats/picture_library.h"
+#include "engines/paganitzu/formats/pictures.h"
 #include "engines/paganitzu/formats/program.h"
 #include "engines/paganitzu/formats/rooms.h"
 
 #include <filesystem>
+#include <string_view>
 #include <vector>
 
 namespace reluva::paganitzu {
 
-/** What a part is drawn with, for an EGA screen. */
+/** What a part is drawn with, on the display it was loaded for. */
 struct Artwork {
     int part = 1; ///< 1 to 3.
+    Display display = Display::kEga;
     Rooms rooms;
     std::vector<Surface> tiles;     ///< A room's.
     std::vector<Surface> digits;    ///< 0 to 9.
@@ -29,7 +32,7 @@ struct Artwork {
     std::vector<Surface> faceTiles;        ///< Part 2's: the face that tells the hints,
     std::vector<Surface> mouthTiles;       ///< and beside it, with its mouths.
     std::vector<Surface> dreamTiles;
-    std::vector<Surface> sceneTiles; ///< Part 2's, in its middle scene: flames, and Al's eyes.
+    std::vector<Surface> sceneTiles; ///< Part 2's, in its middle scene: flames, and Al's eyes. EGA alone has them.
     ///@}
     std::vector<Surface> otherTiles; ///< Part 3's: `tiles` as its other world has them.
     Font font;
@@ -44,8 +47,11 @@ struct Artwork {
     PictureLibrary title;   ///< The title, and the pages from its menu.
     PictureLibrary ending;
 
+    /** The display's kind of a picture that `name` is EGA's of, in one of the libraries above; null if it isn't there. */
+    const PictureLibrary::Entry *find(const PictureLibrary &library, std::string_view name) const;
+
     /** Fails for a file that's missing or can't be read, naming it. */
-    Error load(const Part &part, const std::filesystem::path &dir);
+    Error load(const Part &part, const std::filesystem::path &dir, Display display = Display::kEga);
 };
 
 } // namespace reluva::paganitzu

@@ -12,9 +12,10 @@
 // Each part is played: the story and the title gone through, moved in,
 // saved from the menu, gone on with in the next room, quit, and won by a
 // code, with a name for the high scores; and in Part 2 Al's dream and the
-// middle scene, and in Part 3 the other world and the curse besides. Every
-// part's files are gone through in the data viewer. Add steps as the engine
-// learns more of its games, then --update and review the record.
+// middle scene, and in Part 3 the other world and the curse besides. Most of
+// it is played again in CGA's colours. Every part's files are gone through in
+// the data viewer. Add steps as the engine learns more of its games, then
+// --update and review the record.
 
 #include "common/headless_system.h"
 #include "common/stream.h"
@@ -146,7 +147,9 @@ private:
 std::string played(PlayingSystem &system, const GameTarget &target) {
     constexpr uint32_t kSeed = 1;
     paganitzu::Artwork art;
-    if (const Error err = art.load(*paganitzu::findPart(target.gameId), target.path))
+    const bool isCga = target.settings.contains("graphics");
+    if (const Error err = art.load(*paganitzu::findPart(target.gameId), target.path,
+                                   isCga ? paganitzu::Display::kCga : paganitzu::Display::kEga))
         return err.message;
     if (const Error err = paganitzu::Game(system, target, art, kSeed).run())
         return err.message;
@@ -218,7 +221,7 @@ void win(test::Record &rec, const GameTarget &target, std::string_view code, std
 
 void addSaves(test::Record &rec, const MetaEngine &engine, const GameTarget &target) {
     for (const SavedGameInfo &save : engine.savedGames(target))
-        rec.add(target.gameId + ".saved." + save.id, save.label);
+        rec.add(target.gameId + (target.settings.contains("graphics") ? ".cga" : "") + ".saved." + save.id, save.label);
 }
 
 void playPart1(test::Record &rec, const MetaEngine &engine, GameTarget target) {
@@ -449,6 +452,48 @@ void playPart3(test::Record &rec, const MetaEngine &engine, GameTarget target) {
     win(rec, target, "689", ending, "P3_HIGH.SCO");
 }
 
+/** The title, the story, a little of a room and what's told, each once more in CGA's four colours. */
+void playInCga(test::Record &rec, const MetaEngine &engine, GameTarget target) {
+    target.settings["graphics"] = "cga";
+    target.savePath /= "cga"; // with high scores of its own
+    std::filesystem::create_directories(target.savePath);
+    const bool isPart3 = target.gameId == "paganitzu3";
+    std::vector<Press> toPlay(12, kOpen);
+    toPlay.insert(toPlay.end(), {kEscape, kDown, kOpen, kEscape, kDown, kOpen, kEnter, kOpen, kUp, kUp, kOpen, kEnter});
+    PlayingSystem titled(kStart, toPlay);
+    addPlayed(rec, target, "cga.titled", titled);
+
+    const std::string_view code = isPart3 ? "813" : target.gameId == "paganitzu2" ? "710" : "702";
+    std::vector<Press> presses{{key::kEscape, kTap, 500},
+                               {key::kEscape, kTap, 3000},
+                               {key::kReturn, kTap, kRoom},
+                               kOpen,
+                               {key::kRight, 2500},
+                               kMenu,
+                               kOpen,
+                               kOpen}; // saved in the first place
+    PlayingSystem played(kStart, presses);
+    addPlayed(rec, target, "cga.played", played);
+    addSaves(rec, engine, target);
+    target.resumeSave = "1";
+    PlayingSystem further =
+        withCode(code, {thenWait(5000), {key::kLeft, kStep, isPart3 ? 8000U : 500U}, {key::kRight, 1200, 200'000}});
+    addPlayed(rec, target, "cga.further", further);
+
+    // Part 3's ending has 48 pages, and Part 1's and 2's go on by themselves.
+    std::vector<Press> ending(isPart3 ? 60 : 0, {'x', kTap, 3000});
+    ending.insert(ending.begin(), thenWait(isPart3 ? 3000 : 330'000));
+    if (!isPart3)
+        ending.push_back(kNoMore);
+    PlayingSystem won = withCode(isPart3 ? "689" : "589", ending);
+    addPlayed(rec, target, "cga.won", won);
+
+    target.resumeSave.clear();
+    PlayingSystem launched(kStart, {kEnter});
+    const Error err = engine.create(launched, target)->run();
+    rec.add(target.gameId + ".cga.run", err ? err.message : "ended");
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
     const MetaEngine *engine = findEngine("paganitzu");
@@ -478,6 +523,7 @@ void engineTest(const std::filesystem::path &tmp) {
         } else {
             playPart3(rec, *engine, target);
         }
+        playInCga(rec, *engine, target);
 
         // The room in CGA, with its cells' numbers; the first pictures and the last; the message; two sounds.
         ViewingSystem viewing({'c', 'n', key::kTab, key::kRight, key::kEnd, key::kTab, 'c', key::kTab, key::kRight,

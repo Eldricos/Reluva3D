@@ -30,11 +30,12 @@ public:
     const Artwork &art() const { return _screen.art(); }
     std::mt19937 &random() { return _random; }
 
-    /** A picture of a library's; an empty one, with a warning, when it isn't there. */
-    static Surface load(const PictureLibrary &library, std::string_view name);
+    /** A picture of one of the art's libraries (Artwork::find); an empty one, with a warning, when it isn't there. */
+    Surface load(const PictureLibrary &library, std::string_view name) const;
     /**
      * A picture put on the screen. The original's library only knows whole
-     * bytes, so one at 43 is put at 40.
+     * bytes, so one at 43 is put at 40, and on CGA, with two bits to a pixel,
+     * one at 102 at 100.
      */
     ///@{
     void put(const Surface &picture, Point at);
@@ -48,11 +49,13 @@ public:
 
     /** Every colour black at once, so that what's drawn next isn't seen. */
     void darken();
-    /** From the screen's own colours to black and back, a tick to a step. */
+    /** From the screen's own colours to black and back, a tick to a step; nothing on CGA, whose colours stay. */
     ///@{
     void fadeOut();
     void fadeIn();
     ///@}
+    /** Blackens every fifth line, and then the ones beside them, a tick at a time: CGA's fading out. */
+    void wipe();
     /** Fades out, and starts on an empty screen. */
     void startAnew();
 
@@ -62,6 +65,10 @@ public:
 
 private:
     static constexpr int kGrain = 8;
+    static constexpr int kCgaByte = 4; // pixels
+
+    /** Where the original's library starts a picture it's asked to draw there: at a whole byte. */
+    Point placeOf(Reveal way, const Surface &picture, Point at) const;
 
     Painter &_screen;
     Console &_console;

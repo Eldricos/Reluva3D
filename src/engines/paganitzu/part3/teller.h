@@ -26,6 +26,8 @@ protected:
     /** The same till so many seconds after `start`, which no key ends. */
     void hold(uint64_t start, int seconds);
     void waitForAnyKey();
+    /** The three pages under "The End", each till a key. */
+    void lastPages();
 
     /** Types a message, rests, and takes it away as it came. */
     void tell(int message, int seconds);
@@ -46,6 +48,8 @@ protected:
     static Surface piece(const Surface &sheet, Rect area);
     /** A figure without its background: `mask` is white where it is, and `picture` has its colours' opposites. */
     static void figure(Painter &onto, const Surface &picture, const Surface &mask, Point at);
+
+    static constexpr int kPressAnyKey = 713;
 
     Painter &_page;
 };

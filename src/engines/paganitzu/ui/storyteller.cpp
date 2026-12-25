@@ -15,12 +15,32 @@ namespace reluva::paganitzu {
 Storyteller::Storyteller(Scene &scene) : _scene(scene), _console(scene.console()), _screen(scene.screen()) {
 }
 
-Surface Storyteller::load(const Scene &scene, std::string_view picture) {
-    return Scene::load(scene.art().ending, picture);
+// 0x599 in paga3.018, for Part 3
+void Storyteller::clearAway() {
+    if (!_screen.isCga() || _scene.art().part == 1) {
+        _scene.startAnew();
+        return;
+    }
+    if (_scene.art().part == 2) {
+        _scene.wipe();
+        return;
+    }
+    const auto wipe = [&](int y) { _screen.fill({0, y, 320, y + 1}, ega::kBlack); };
+    constexpr int kLinesAtOnce = 20;
+    for (int y = 0; y < 200; y += 2) {
+        wipe(y);
+        wipe(199 - y);
+        if (y % kLinesAtOnce == 0)
+            _console.pause(kSeenMs);
+    }
 }
 
 void Storyteller::still(std::string_view picture, Point at) {
-    _scene.startAnew();
+    clearAway();
+    if (_screen.isCga()) {
+        _scene.appear(_scene.art().part == 1 ? Reveal::kFromRight : Reveal::kScattered, load(picture), at);
+        return;
+    }
     _screen.picture(load(picture), at);
     _scene.fadeIn();
 }
@@ -30,7 +50,8 @@ void Storyteller::write(int message, bool erases) {
     for (const MessageLine &line : _scene.art().messages.message(size_t(message))) {
         Point pen(line.x, line.y);
         for (const char letter : line.text) {
-            _screen.write(std::string(1, letter), pen, erases ? ega::kBlack : uint8_t(line.egaColor));
+            _screen.write(std::string(1, letter), pen,
+                          erases ? Ink(ega::kBlack) : Ink(uint8_t(line.egaColor), uint8_t(line.cgaColor)));
             if (letter >= 'A' && letter <= 'Z')
                 _console.delay(1);
         }
@@ -86,10 +107,10 @@ void Storyteller::flash() {
     std::array<Beep, size_t(kCrackles) * 2> beeps;
     for (size_t i = 0; i < beeps.size(); ++i)
         beeps.at(i) = {(i % 2 ? 350 : 140) + int(random::below(_scene.random(), 100)), 0.05f};
-    _console.setColor(ega::kBlack, ega::kWhite);
+    _console.lightUp(true);
     _console.pause(kSeenMs);
     _console.play(beeps);
-    _console.setColor(ega::kBlack, ega::kBlack);
+    _console.lightUp(false);
 }
 
 // 0755:2455

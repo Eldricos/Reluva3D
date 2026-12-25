@@ -8,6 +8,7 @@
 #include "engines/engine.h"
 #include "engines/paganitzu/audio/speaker.h"
 #include "engines/paganitzu/game/part_show.h"
+#include "engines/paganitzu/formats/pictures.h"
 #include "engines/paganitzu/ui/controls.h"
 
 #include <array>
@@ -36,7 +37,7 @@ public:
      * @param part The one (1-3) whose sounds it plays.
      * @param screen What's shown, as it is at the time.
      */
-    Console(System &system, const GameTarget &target, int part, const Surface &screen);
+    Console(System &system, const GameTarget &target, int part, const Surface &screen, Display display = Display::kEga);
     ~Console();
     Console(const Console &) = delete;
     Console &operator=(const Console &) = delete;
@@ -64,7 +65,7 @@ public:
     /** The same for any key, which goes on unless it goes back; one pressed before and not taken yet will do. */
     Answer nextKey(int ticks = 0);
 
-    /** Which of the display's colours each of the 16 is shown as, as PALETTE changes them. */
+    /** Which of EGA's colours each of the 16 is shown as, as PALETTE changes them; CGA can't. */
     ///@{
     using Colors = std::array<uint8_t, 16>;
     static constexpr Colors kOwnColors{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
@@ -72,6 +73,13 @@ public:
     const Colors &colors() const { return _colors; }
     void setColor(int which, int shownAs);
     ///@}
+    /** Which three colours CGA shows besides its background, as COLOR and SCREEN choose them. */
+    ///@{
+    enum class CgaColors { kBright, kPale, kPlay }; ///< Cyan, magenta and white, bright or not; green, red and brown.
+    void setCgaColors(CgaColors colors);
+    ///@}
+    /** The background shown white, or black again. */
+    void lightUp(bool on);
 
     void play(SoundEffect effect);
     void play(std::span<const Beep> beeps);
@@ -88,6 +96,7 @@ private:
     Answer wait(int ticks, bool forAnyKey);
     void readControls();
     void show();
+    void showCgaColors(uint8_t background);
 
     System &_system;
     const GameTarget &_target;
@@ -95,7 +104,9 @@ private:
     audio::Mixer _mixer;
     Speaker _speaker;
     Controls _controls;
+    Display _display;
     Colors _colors = kOwnColors;
+    CgaColors _cgaColors = CgaColors::kPlay;
     bool _isHeard = false;
     bool _leaving = false;
     uint64_t _shownAt = 0; // in milliseconds

@@ -18,7 +18,6 @@ namespace {
 
 constexpr Point kPictureAt(35, 27);
 constexpr int kAlsY = 82;
-constexpr int kPressAnyKey = 713;
 constexpr Rect kAlsPicture(115, 0, 229, 88); // in EGAALSP2, his ghost's, with its mask below
 constexpr Rect kAlsMask(115, 90, 229, 178);
 constexpr Rect kAlivePicture(0, 0, 114, 88);
@@ -398,20 +397,12 @@ void Ending::backInTime() {
 // 0x7ae0 in paga3.001, before it comes to the scores
 void Ending::theEnd() {
     constexpr Rect kWords(0, 64, 269, 120);
-    constexpr Rect kPrompt(0, 193, 320, 200);
     _scene.darken();
     _screen.clear();
     _screen.picture(piece(load("FINALSP.PCC"), kWords), {30, 5});
     _scene.fadeIn();
     _console.delay(Scene::ticksIn(2));
-    for (const auto &[message, clearedFrom] : {std::pair(714, 75), std::pair(724, 65), std::pair(747, 0)}) {
-        _screen.message(message);
-        _screen.message(kPressAnyKey);
-        waitForAnyKey();
-        _screen.fill(kPrompt, ega::kBlack);
-        if (clearedFrom != 0)
-            _screen.fill({0, clearedFrom, 320, 200}, ega::kBlack);
-    }
+    lastPages();
     _scene.fadeOut();
     _screen.clear();
 }

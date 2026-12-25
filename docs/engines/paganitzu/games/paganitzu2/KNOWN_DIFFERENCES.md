@@ -28,6 +28,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 - **Saved games and high scores** go to Reluva's own folder, in the original's
   format; those in the game's folder are only read
   ([saves](../../formats/saves.md#in-reluva)).
+- **The joystick** needn't be held still first for its middle to be found, and
+  plays along with the keyboard, not in its place.
+- **CGA's name for the high scores** is in the game's own letters too.
 
 ## Bugs fixed
 
@@ -38,8 +41,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **EGA only,** and a controller needs none of the original's calibration:
-  CGA and the joystick are for phase 8 of [the plan](../../PLAN.md#phases).
 - **Sound is on** as the game starts, as `PAGA2.EXE`'s questions aren't asked;
   the menu turns it off.
 

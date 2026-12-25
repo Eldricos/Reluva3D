@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <initializer_list>
+#include <utility>
 
 namespace reluva::paganitzu::part3 {
 
@@ -32,6 +33,18 @@ void Teller::waitForAnyKey() {
     _console.controls().forget();
     _console.nextKey();
     _console.controls().forget();
+}
+
+void Teller::lastPages() {
+    constexpr Rect kPrompt(0, 193, 320, 200);
+    for (const auto &[message, clearedFrom] : {std::pair(714, 75), std::pair(724, 65), std::pair(747, 0)}) {
+        _screen.message(message);
+        _screen.message(kPressAnyKey);
+        waitForAnyKey();
+        _screen.fill(kPrompt, ega::kBlack);
+        if (clearedFrom != 0)
+            _screen.fill({0, clearedFrom, 320, 200}, ega::kBlack);
+    }
 }
 
 void Teller::tell(int message, int seconds) {

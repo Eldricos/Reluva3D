@@ -88,7 +88,7 @@ in Part 3 (`437e`):
 
 The name is written in the letters the PC's screen has built in, with a dot for
 each place that's left and a line at the next, shown and hidden for 4 ticks
-each. The [title](title.md#the-title) then opens on the table.
+each, on CGA as well. The [title](title.md#the-title) then opens on the table.
 
 ## In Reluva
 

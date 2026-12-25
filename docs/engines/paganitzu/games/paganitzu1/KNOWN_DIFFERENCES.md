@@ -29,6 +29,11 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   pushed. In 1.01 it's seen.
 - **1.02 has 1.01's four screens** on how to order. Its own program leaves out
   the second.
+- **The joystick** needn't be held still first for its middle to be found, and
+  plays along with the keyboard, not in its place.
+- **A controller's first button** only selects, closes a message and starts a
+  room again. In the original either button of the joystick opens the menu.
+- **CGA's name for the high scores** is in the game's own letters too.
 
 ## Bugs fixed
 
@@ -39,8 +44,6 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## Not yet as the original
 
-- **EGA only,** and a controller needs none of the original's calibration:
-  CGA and the joystick are for phase 8 of [the plan](../../PLAN.md#phases).
 - **Sound is on** as the game starts, as `PAGA1.EXE`'s questions aren't asked;
   the menu turns it off.
 

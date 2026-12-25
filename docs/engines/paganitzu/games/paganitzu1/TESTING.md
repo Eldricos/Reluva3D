@@ -16,7 +16,7 @@ files). They cover all three parts:
 | `paganitzu.unit.part2_rules` | The same of Part 2's, with its lava, amulets, burners and levers, crawlers and wraiths, hints and dream |
 | `paganitzu.unit.part3_rules` | The same of Part 3's: balls, ooze, one-way passages and statues, worms, shooters, the other world and its devils, the curse; and its saved games |
 | `paganitzu.unit.saved_games` | The saved games of Parts 1 and 2 written and read back, and with each word damaged in turn; the five places |
-| `paganitzu.unit.play` | The controls, typing among them; a key pressed at any moment of a wait; the speaker's waiting; the texts out of the games' programs |
+| `paganitzu.unit.play` | The controls, typing and a joystick among them; a key pressed at any moment of a wait; the speaker's waiting; the texts out of the games' programs |
 | `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |
 | `paganitzu.unit.title` | The texts out of the titles' programs; the table of high scores; the ways a picture appears |
 
@@ -30,7 +30,8 @@ of its menu; keys, a boulder, a wall, the pause, the menu, saving, *Continue
 Game*, the way out and the room after it, and a life given up; the ending, by
 its code, a name typed for the high scores, and out. Part 2 is played in the
 same way, with its hint, its amulets, the scene after room 10, the dream and its
-own ending. So is Part 3, with its other world and its ending.
+own ending. So is Part 3, with its other world and its ending. Most of it is
+played once more on CGA.
 
 ### The game-files test
 
@@ -51,7 +52,7 @@ RELUVA_PAGANITZU1=/path/to/part1 ctest --test-dir build -R paganitzu1.gamedata
 | `sounds` | Every sound (`reluva-tool paganitzu sounds`) |
 | `rooms` | The same keys played in each of its rooms, by the rules alone (`reluva-tool paganitzu play`) |
 | `whole` | All the 20 rooms, played one after another to the end by the rules alone, with the keys in `tests/engines/paganitzu/data/part1-keys.txt` and its likes; in Part 3 also room 13 by way of its other world, with `part3-other-world-keys.txt` |
-| `run` | The game with a checksum of its screen and colours at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its end, and the file of scores it leaves. [Part 2's](../paganitzu2/TESTING.md#automated-checks) and [Part 3's](../paganitzu3/TESTING.md#automated-checks) have scenes of their own |
+| `run` | The game with a checksum of its screen and colours at each step (`reluva-tool paganitzu run`): the story, the title and its pages; the hint, moving, the pause, the menu's pages, saving, *Continue Game*, a code and a life given up; *Quit*, a name typed for the high scores, the ending from its start to its end, and the file of scores it leaves; on CGA the story, the title and the ending. [Part 2's](../paganitzu2/TESTING.md#automated-checks) and [Part 3's](../paganitzu3/TESTING.md#automated-checks) have scenes of their own |
 
 Records are kept of 1.01 and 1.02 of Part 1, and 1.02 of Parts 2 and 3.
 
@@ -118,6 +119,15 @@ frames, a tick of the clock, among Reluva's:
 Those of the logos, the story and the name were compared where they stand still,
 and are the same but for the [name's letters](KNOWN_DIFFERENCES.md#by-choice).
 
+**CGA.** The same scripts filmed each part on CGA: the story, the title and its
+pages, a name typed, several rooms, and the ending, with Part 2's scene after
+room 10. All that stays on the screen is in Reluva's film, but for what's random
+or falls at another moment, and the letters of a name.
+
+**The joystick.** DOSBox's own was moved by a script in Part 1's room 1: Al goes
+sideways first where a corner is held, the second button opens the menu, and up
+and down move in it.
+
 **The whole game.** A script searched each room for a way through, by the rules
 alone, and wrote it down as keys. With those, Reluva was played from its start:
 the logos and the story, skipped, the title, the 20 rooms one after another
@@ -159,6 +169,8 @@ With a copy of the part:
 - [ ] F1 opens the menu. A game saved there can be loaded again, there and by
   *Continue Game*.
 - [ ] The sounds are heard, and *Sound* in the menu turns them off.
+- [ ] With *Graphics* set to CGA, the story, the title, a room and the menu show
+  in four colours, and can be read.
 - [ ] A key changed in Game Controls works, in play and in the menu.
 - [ ] Pause/Break stops the game with its sound, and it goes on as it was.
 
@@ -174,3 +186,4 @@ With a copy of the part:
 | 25 December 2026 | 1.01 and 1.02 | Linux | The game-files test |
 | 25 December 2026 | 1.01 | Linux | [Saved games, random games and films](#against-the-original) against the original in DOSBox |
 | 25 December 2026 | 1.01 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
+| 25 December 2026 | 1.01 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox; its joystick |

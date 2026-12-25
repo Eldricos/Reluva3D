@@ -18,9 +18,9 @@ constexpr uint64_t kLongestMs = 5; // between two looks at the controls
 
 } // namespace
 
-Console::Console(System &system, const GameTarget &target, int part, const Surface &screen)
+Console::Console(System &system, const GameTarget &target, int part, const Surface &screen, Display display)
     : _system(system), _target(target), _screen(screen), _mixer(system.audioRate()), _speaker(part),
-      _controls(part, target.settings) {
+      _controls(part, target.settings), _display(display) {
     _mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
 }
 
@@ -33,6 +33,7 @@ Error Console::open() {
     if (Error err = _system.initGraphics(_screen.w, _screen.h, PixelFormat::kCLUT8))
         return err;
     setColors(kOwnColors);
+    setCgaColors(CgaColors::kPlay);
     _system.setWindowTitle("Reluva - " + _target.description);
     _isHeard = !audio::startMixerOutput(_system, _mixer);
     if (_isHeard)
@@ -85,6 +86,8 @@ Console::Answer Console::wait(int ticks, bool forAnyKey) {
 }
 
 void Console::setColors(const Colors &colors) {
+    if (_display == Display::kCga)
+        return;
     _colors = colors;
     std::array<Color, 16> shown;
     std::ranges::transform(colors, shown.begin(), [](uint8_t color) { return displayColors(Display::kEga)[color]; });
@@ -96,6 +99,29 @@ void Console::setColor(int which, int shownAs) {
     colors.at(size_t(which)) = uint8_t(shownAs);
     if (colors != _colors)
         setColors(colors);
+}
+
+void Console::setCgaColors(CgaColors colors) {
+    _cgaColors = colors;
+    showCgaColors(0);
+}
+
+void Console::showCgaColors(uint8_t background) {
+    if (_display != Display::kCga)
+        return;
+    std::array<uint8_t, 4> shown{background, 2, 4, 6}; // of EGA's
+    if (_cgaColors != CgaColors::kPlay)
+        shown = _cgaColors == CgaColors::kBright ? std::array<uint8_t, 4>{background, 11, 13, 15}
+                                                 : std::array<uint8_t, 4>{background, 3, 5, 7};
+    std::array<Color, 4> colors;
+    std::ranges::transform(shown, colors.begin(), [](uint8_t color) { return displayColors(Display::kEga)[color]; });
+    _system.setPalette(colors.data(), 0, int(colors.size()));
+}
+
+void Console::lightUp(bool on) {
+    const uint8_t background = on ? 15 : 0;
+    setColor(0, background);
+    showCgaColors(background);
 }
 
 void Console::play(SoundEffect effect) {

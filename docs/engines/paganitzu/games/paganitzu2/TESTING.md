@@ -95,3 +95,4 @@ for its creatures and rooms, and with a copy of this part:
 | 25 December 2026 | 1.02 | Linux, in a window (Xvfb) | Started from the launcher's list: the logos, the story, the title, room 1 and the menu; a game saved, *Quit*, back to the launcher, and *Continue Game*. By script, not by a person |
 | 25 December 2026 | 1.02 | Linux | [Saved games and films](#against-the-original) against the original in DOSBox |
 | 25 December 2026 | 1.02 | Linux | [The whole game](#against-the-original), from the title to the ending, by script |
+| 25 December 2026 | 1.02 | Linux | On CGA, [films](#against-the-original) of the story, the title, play and the ending against the original in DOSBox |

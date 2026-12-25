@@ -22,6 +22,8 @@ private:
     void tell();
     void alAndOmigosh();
     void daggerFlies();
+    void takeDagger();
+    void daggerLeaves();
     void daggerHangs();
     void bob();
     void daggerStrikes();

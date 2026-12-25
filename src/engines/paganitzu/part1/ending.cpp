@@ -28,8 +28,7 @@ constexpr std::string_view kLongLightning = "ff.f.f.f.f.ffft.f.f.f.f.fffft";
 
 } // namespace
 
-Ending::Ending(Scene &scene)
-    : Storyteller(scene), _sphere{load(scene, "OMI1.PCC"), load(scene, "OMI2.PCC"), load(scene, "OMI3.PCC")} {
+Ending::Ending(Scene &scene) : Storyteller(scene), _sphere{load("OMI1.PCC"), load("OMI2.PCC"), load("OMI3.PCC")} {
 }
 
 void Ending::play() {
@@ -138,7 +137,8 @@ void Ending::sphereTalks() {
     constexpr std::array<int, 5> kAlsColors{4, 6, 7, 8, 12};
     constexpr std::array<std::array<int, 5>, 5> kLights{
         {{0, 0, 0, 0, 0}, {0, 1, 0, 0, 0}, {0, 4, 0, 0, 0}, {0, 6, 8, 0, 4}, {4, 6, 7, 8, 12}}};
-    for (size_t light = 0; light < kLights.size(); ++light) {
+    const size_t lights = _screen.isCga() ? 1 : kLights.size();
+    for (size_t light = 0; light < lights; ++light) {
         for (size_t i = 0; i < kAlsColors.size(); ++i)
             _console.setColor(kAlsColors.at(i), kLights.at(light).at(i));
         if (light == 0)

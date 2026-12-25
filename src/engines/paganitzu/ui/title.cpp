@@ -48,14 +48,18 @@ std::string sixDigits(int score) {
 void blink(Painter &screen, Point left, Point right, uint64_t ticks) {
     constexpr int kLitTicks = 8;
     constexpr int kBlinkTicks = 10;
-    screen.arrows(left, right, ticks % kBlinkTicks < kLitTicks ? ega::kYellow : ega::kGreen);
+    constexpr Ink kLit{ega::kYellow, 3};
+    constexpr Ink kDim{ega::kGreen, 2};
+    screen.arrows(left, right, ticks % kBlinkTicks < kLitTicks ? kLit : kDim);
 }
 
 } // namespace
 
 Title::Title(Scene &scene, ScoreTable &scores) : _look(titleLook(scene.art().part)), _scene(scene), _scores(scores) {
+    if (scene.screen().isCga())
+        return; // nothing gleams there
     for (const GleamStep &step : _look.gleam)
-        _gleam.push_back(Scene::load(scene.art().title, step.picture));
+        _gleam.push_back(scene.load(scene.art().title, step.picture));
     if (_look.letterPictures)
         cutLetters();
 }
@@ -66,7 +70,7 @@ void Title::cutLetters() {
     constexpr Rect kPicture(0, 0, 25, 25);
     Painter &page = _scene.page();
     page.clear();
-    page.picture(Scene::load(_scene.art().title, _look.letterPictures), {});
+    page.picture(_scene.load(_scene.art().title, _look.letterPictures), {});
     for (const GleamLetter &letter : _look.letters)
         for (int i = 0; i < kLetterPictures; ++i) {
             Rect place = kPicture;
@@ -115,39 +119,60 @@ Title::Choice Title::run() {
 void Title::draw() {
     constexpr Rect kWindows(0, 0, 241, 131);
     constexpr Rect kScoresTitle(40, 140, 200, 151); // within the window's copy
-    constexpr int kPlaceX = 35;
-    constexpr int kNameX = 60;
-    constexpr int kScoreX = 171;
-    constexpr int kFirstY = 93;
-    constexpr int kLineHeight = 7;
-    constexpr std::array<std::string_view, 5> kPlaces{"1ST", "2ND", "3RD", "4TH", "5TH"};
     Painter &screen = _scene.screen();
     Painter &page = _scene.page();
     const PictureLibrary &library = _scene.art().title;
     screen.clear();
+    if (screen.isCga()) {
+        const Surface title = _scene.load(library, _look.title);
+        _scene.appear(_scene.art().part == 3 ? Reveal::kSpiral : Reveal::kFromRight, title, {});
+        showWindow(Window::kMenu);
+        return;
+    }
     _scene.darken();
-    screen.picture(Scene::load(library, _look.title), {});
+    screen.picture(_scene.load(library, _look.title), {});
     page.clear();
-    page.part(Scene::load(library, "P2BAKTIT.PCC"), kWindows, {});
+    page.part(_scene.load(library, "P2BAKTIT.PCC"), kWindows, {});
     Rect scores = kWindow;
     scores.translate(0, kNextWindow);
     page.picture(page.grab(scores), {scores.left, scores.top + kNextWindow});
     page.fill(kScoresTitle, ega::kBlack);
     page.message(_look.makers);
-    for (size_t i = 0; i < kPlaces.size(); ++i) {
-        const HighScore &score = _scores.scores().at(i);
-        const int y = kFirstY + int(i) * kLineHeight;
-        Point pen(kPlaceX, y);
-        page.write(kPlaces.at(i), pen, ega::kGreen);
-        pen = {kNameX, y};
-        page.write(score.name, pen, ega::kGreen);
-        pen = {kScoreX, y};
-        page.write(sixDigits(score.score), pen, ega::kGreen);
-    }
+    writeScores(page, {35, 93}, ega::kGreen);
     _scene.fadeIn();
 }
 
+void Title::writeScores(Painter &onto, Point at, Ink ink) {
+    constexpr int kNameX = 25;
+    constexpr int kScoreX = 136;
+    constexpr int kLineHeight = 7;
+    constexpr std::array<std::string_view, 5> kPlaces{"1ST", "2ND", "3RD", "4TH", "5TH"};
+    for (size_t i = 0; i < kPlaces.size(); ++i, at.y += kLineHeight) {
+        const HighScore &score = _scores.scores().at(i);
+        Point pen = at;
+        onto.write(kPlaces.at(i), pen, ink);
+        pen = {at.x + kNameX, at.y};
+        onto.write(score.name, pen, ink);
+        pen = {at.x + kScoreX, at.y};
+        onto.write(sixDigits(score.score), pen, ink);
+    }
+}
+
+// 0x1b3a, 0x1f5e and 0x24b0
+void Title::showCgaWindow(Window window) {
+    constexpr std::array<Rect, 3> kCleared{{{65, 142, 256, 194}, {70, 142, 250, 194}, {67, 142, 255, 194}}};
+    Painter &screen = _scene.screen();
+    screen.fill(kCleared.at(size_t(window)), ega::kBlack);
+    screen.message(std::array{_look.cga.menu, _look.cga.scores, _look.cga.makers}.at(size_t(window)));
+    if (window == Window::kScores)
+        writeScores(screen, {75, 162}, 2);
+}
+
 void Title::showWindow(Window window) {
+    if (_scene.screen().isCga()) {
+        showCgaWindow(window);
+        return;
+    }
     Rect part = kWindow;
     part.translate(0, int(window) * kNextWindow);
     _scene.showPage(part, kWindowAt);
@@ -200,6 +225,8 @@ bool Title::readWindow(Window window, int ticks) {
 
 /** The next step of the gleam that runs over the part's name and ends in a star, when it's time. */
 void Title::moveGleam() {
+    if (_gleam.empty())
+        return;
     const int lastStep = int(_gleam.size()) + int(_look.gleamRests);
     constexpr int kStepTicks = 2;
     constexpr int kOdds = 40; // of its starting again, a step
@@ -245,13 +272,13 @@ void Title::moveLetters() {
 
 /** Al's portrait, the dagger or the skull, with an empty page for what's beside it. */
 void Title::showBesideText() {
-    constexpr int kStride = 8;
-    constexpr int kStepUs = 11'700; // about, on the PCs the game was made for
     Console &console = _scene.console();
     Painter &screen = _scene.screen();
+    const int kStride = screen.isCga() ? 4 : 8;
+    const int kStepUs = screen.isCga() ? 5850 : 11'700; // about, on the PCs the game was made for
     screen.clear();
     _scene.fadeIn();
-    const Surface picture = Scene::load(_scene.art().title, _look.besideText);
+    const Surface picture = _scene.load(_scene.art().title, _look.besideText);
     Point at = _look.besideTextAt;
     _scene.appear(Reveal::kFromRight, picture, at);
     uint64_t next = console.clock();
@@ -268,6 +295,13 @@ void Title::showBesideText() {
 void Title::about() {
     showBesideText();
     for (const int message : _look.about) {
+        if (_scene.screen().isCga()) {
+            _scene.screen().fill({10, 5, 192, 200}, ega::kBlack);
+            _scene.screen().message(message);
+            if (!waitForEnter())
+                return;
+            continue;
+        }
         _scene.page().clear();
         _scene.page().message(message);
         _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
@@ -282,8 +316,12 @@ void Title::order() {
     constexpr Rect kAbove(0, 0, 320, 105);
     constexpr Rect kBeside(0, 105, 174, 200);
     constexpr int kBelowTitle = 7;
-    Painter &page = _scene.page();
-    const auto show = [&] { _scene.showPage({0, 0, page.screen().w, page.screen().h}, {}, kPageGrain); };
+    const bool isCga = _scene.screen().isCga(); // where it's all drawn straight on the screen
+    Painter &page = isCga ? _scene.screen() : _scene.page();
+    const auto show = [&] {
+        if (!isCga)
+            _scene.showPage({0, 0, page.screen().w, page.screen().h}, {}, kPageGrain);
+    };
     page.clear();
     page.message(_look.cheats);
     _scene.fadeIn();
@@ -291,7 +329,7 @@ void Title::order() {
     if (!waitForEnter())
         return;
     page.clear();
-    page.picture(Scene::load(_scene.art().title, "CARDSE.PCC"), kCardsAt);
+    page.picture(_scene.load(_scene.art().title, "CARDSE.PCC"), kCardsAt);
     for (const OrderPage &shown : _look.order) {
         page.fill({kAbove.left, shown.hasLastTitle ? kBelowTitle : kAbove.top, kAbove.right, kAbove.bottom},
                   ega::kBlack);
@@ -333,19 +371,34 @@ void Title::enterScore(int score) {
     if (!_scores.takes(score))
         return;
     showBesideText();
-    Painter &page = _scene.page();
+    const bool isCga = _scene.screen().isCga();
+    Painter &page = isCga ? _scene.screen() : _scene.page();
     page.message(_look.newScore);
     Point pen = kScoreAt;
     page.write(_scene.art().titleTexts.yourScore + sixDigits(score) + ".", pen, ega::kLightCyan);
-    page.box(_look.nameBox, _look.nameBoxEdges);
-    _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
+    page.box(_look.nameBox);
+    if (!isCga)
+        _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
     const std::string name = typeName();
     if (_scene.console().isLeaving())
         return;
     if (const Error err = _scores.add(name, score))
         log::warning("paganitzu: %s", err.message.c_str());
     _scoreIsNew = true;
-    _scene.fadeOut();
+    if (isCga && _scene.art().part == 3)
+        _scene.wipe();
+    else
+        _scene.fadeOut();
+}
+
+/** CGA's sign for a letter still to come, 8 pixels by 5. */
+static void drawAsterisk(Painter &screen, Point at) {
+    for (const int y : {at.y, at.y + 4}) {
+        screen.fill({at.x + 1, y, at.x + 3, y + 1}, ega::kWhite);
+        screen.fill({at.x + 5, y, at.x + 7, y + 1}, ega::kWhite);
+    }
+    screen.fill({at.x + 2, at.y + 1, at.x + 6, at.y + 4}, ega::kWhite);
+    screen.fill({at.x, at.y + 2, at.x + 8, at.y + 3}, ega::kWhite);
 }
 
 std::string Title::typeName() {
@@ -387,6 +440,8 @@ std::string Title::typeName() {
                 screen.write(name.substr(i, 1), pen, ega::kWhite);
             else if (i == name.size() && cursor)
                 screen.fill({x + 1, kTop + 4, x + 7, kTop + 7}, ega::kWhite);
+            else if (screen.isCga())
+                drawAsterisk(screen, {x, kTop + 1});
             else
                 screen.fill({x + 3, kTop + 3, x + 5, kTop + 5}, ega::kWhite);
         }

@@ -12,6 +12,19 @@ namespace {
 
 constexpr uint8_t kWhite = 15;
 
+/** The colours of Part 2's amulets and Part 3's balls, as their drawings for CGA have them. */
+uint8_t cgaOf(int color) {
+    switch (color) {
+    case 4:
+    case 12:
+        return 2;
+    case 6:
+        return 3;
+    default:
+        return 1;
+    }
+}
+
 Point directionOf(char command) {
     switch (command) {
     case 'U':
@@ -37,7 +50,7 @@ Point directionOf(char command) {
 
 } // namespace
 
-void basicDraw(Surface &screen, std::string_view commands, Point at) {
+void basicDraw(Surface &screen, std::string_view commands, Point at, Display display) {
     constexpr int kFarthest = 999;
     uint8_t color = kWhite;
     bool isBlank = false;
@@ -56,7 +69,7 @@ void basicDraw(Surface &screen, std::string_view commands, Point at) {
         };
         const int number = readNumber();
         if (command == 'C') {
-            color = uint8_t(number);
+            color = display == Display::kCga ? cgaOf(number) : uint8_t(number);
         } else if (command == 'B') {
             isBlank = true;
         } else if (command == 'M') { // only after a B: no line is drawn to it

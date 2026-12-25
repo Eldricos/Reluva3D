@@ -11,8 +11,6 @@ What the files show, and how sure each fact is, is on their own pages
   but for the fanfare, which doesn't hold the game.
 - **The wig falling off** ([Al](../../systems/al.md#the-wig)): 1 time in 75,
   and only on a step to the right.
-- **The joystick** ([Al](../../systems/al.md#which-way)): which way counts
-  first, and its button.
 - **Two arrows held at once** ([Al](../../systems/al.md#which-way)): the
   order in which they count.
 - **A spider and the room's sides**
@@ -39,7 +37,6 @@ What the files show, and how sure each fact is, is on their own pages
 None yet.
 
 ## Inferred
-
 - **The original's hang** at spikes
   ([creatures](../../systems/creatures.md#slips-in-the-original)): seen in a
   made-up room; that one of its own rooms allows it, with a boulder, hasn't

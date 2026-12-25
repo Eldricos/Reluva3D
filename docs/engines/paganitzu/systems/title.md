@@ -138,7 +138,30 @@ The [name typed](score-and-lives.md#the-high-scores) is in a box of another
 colour in each part: blue, red and magenta, and Part 3's begins 3 pixels further
 left.
 
+### On CGA
+
+The programs are the same, and take another way where they draw. Which library a
+part has its pictures in is on [their page](../formats/picture-libraries.md).
+
+| | EGA | CGA |
+|---|---|---|
+| Colours | 16 | 4. Black, green, red and brown in play, and in Part 1's ending and the title after it; elsewhere black, bright cyan, bright magenta and white. In Parts 2 and 3 the title is in the dim ones of these after the story |
+| A screen goes | By fading | At once in Part 1. In Parts 2 and 3 every fifth line turns black, then the ones beside them, in five steps of a tick (`0746:43f3` in `paga2.001`) |
+| Pictures and boxes | Start at whole bytes, 8 pixels apart | The same, a byte being 4 pixels |
+| The title's window | 40, 136 | Black, with places of its own for each page |
+| The gleam | Runs over the name | None |
+| Letters | Outlined in black | The same, in the [message's own colour for CGA](../formats/messages.md) |
+| Part 3's walls and worlds, as they change | The colours flash | The background is black and white by turns for half a second (`0000:9135` in `paga3.002`) *(from the code)* |
+
+Messages have places of their own for CGA where EGA's wouldn't fit: 291, 296 and
+297 are Part 1's three pages under the title, 73, 78 and 79 Part 2's, and 62, 67
+and 68 Part 3's.
+
 ## In Reluva
+
+*Graphics* in the game's options has `Artwork` load one set of pictures or the
+other. What's drawn asks `Artwork` which it is, and has a colour for each
+(`Ink`).
 
 `TitleLook` has what differs from part to part. `Game` goes from `playStory` to
 `Title`, the game, `Ending` and the title again, in place of the two programs
@@ -174,6 +197,10 @@ appears, in order.
   TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)). What isn't
   in Reluva's is the gleam, which comes by chance, and moments at which the
   original was still drawing.
+
+- **CGA's** were filmed in each part: the story, the title and all its pages,
+  and a name typed. Every picture that stays is in Reluva's, but for the arrows'
+  blinking, the scores themselves and the name's letters.
 
 ## Open questions
 

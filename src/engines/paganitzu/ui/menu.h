@@ -55,7 +55,7 @@ private:
     void clear();
     std::optional<int> choose(List list, int item);
     Answer ask(int firstTile, int secondTile);
-    Point writeFile(int slot, uint8_t color);
+    Point writeFile(int slot, Ink ink);
     void showFiles(int message);
     std::optional<int> chooseFile(int item, int message);
     void sayBeside(int message);

@@ -52,7 +52,7 @@ that aren't in the repository. Confidence: confirmed unless marked.
 | The game's own files | [Read](formats/) |
 | The programs' own texts | [Read](formats/programs.md), out of their [LZEXE](../../common/lzexe.md) packing |
 | The rules | [Known](systems/) and played |
-| Title, story, high scores, ending | [Known](systems/title.md) and shown; Part 3's ending on CGA is read in part |
+| Title, story, high scores, ending | [Known](systems/title.md) and shown |
 
 ## Phases
 
@@ -89,10 +89,12 @@ Each phase ends with something that runs, is tested and is committed.
    ([TESTING.md](games/paganitzu2/TESTING.md#against-the-original)).
 7. **Part 3** (done), the same way, with its separate ending. *Gate:* as Part
    2's ([TESTING.md](games/paganitzu3/TESTING.md#against-the-original)).
-8. **CGA and the joystick** (next), as settings: CGA is the same game with its
-   other set of pictures.
-9. **The launcher checklist and playthroughs:** a whole playthrough of each
-   part by a person.
+8. **CGA and the joystick** (done): CGA is a setting, the same game with its
+   other set of pictures and another ending in Part 3. A controller plays as the
+   original's joystick. *Gate:* films of the original on CGA, and one played
+   with a joystick, show the same.
+9. **The launcher checklist and playthroughs** (next): a whole playthrough of
+   each part by a person.
 
 ### Checking against the original
 
@@ -116,7 +118,7 @@ Each phase ends with something that runs, is tested and is committed.
 | Icon | The programs are DOS ones with no icon: the generated one |
 | Remapping controls | Every key and the joystick. The game has no controls menu |
 | Continue Game | From its five saved games: done |
-| Options | Graphics (EGA, CGA) and sound, in place of `PAGA1.EXE`'s questions |
+| Options | Graphics (EGA, CGA): done. Sound is in the game's menu |
 | Pause, frame rate | Both offered: everything goes by the system's clock, which the pause stops, and nothing by the screen's rate |
 
 ### Risks
@@ -124,7 +126,6 @@ Each phase ends with something that runs, is tested and is committed.
 - **Keys against the clock.** A key counts only as a half step starts, so the
   same keys give the same game only if they fall in the same halves. Comparing
   with the original means trying the few ways they can have fallen.
-- **CGA's palettes** may change by scene: only the rooms' has been seen.
 - **PCX** is on the `engine/stacademy-start` branch too, whose reader this
   one adds to. Whichever is merged second has to take the first's.
 

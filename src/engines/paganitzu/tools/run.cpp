@@ -145,12 +145,13 @@ private:
 
 int cmdRun(int argc, char **argv) {
     if (argc < 5)
-        return usage("run <game folder> <saves folder> <saved game, or 0> <moves>...");
+        return usage("run <game folder> <saves folder> <saved game, or 0> [cga] <moves>...");
     const Folder folder(argv[2]);
     if (!folder.part)
         return 1;
     MovesSystem system;
-    for (int i = 5; i < argc; ++i)
+    const bool isCga = argc > 5 && std::string(argv[5]) == "cga";
+    for (int i = isCga ? 6 : 5; i < argc; ++i)
         if (!system.read(argv[i]))
             return fail(
                 std::string("a move is a time in milliseconds, a key, +key, -key, :text or =picture.png, not ") +
@@ -165,7 +166,7 @@ int cmdRun(int argc, char **argv) {
     if (std::atoi(argv[4]))
         target.resumeSave = argv[4];
     Artwork art;
-    if (Error err = art.load(*folder.part, folder.root))
+    if (Error err = art.load(*folder.part, folder.root, isCga ? Display::kCga : Display::kEga))
         return fail(err.message);
     if (Error err = Game(system, target, art, kSeed).run())
         return fail(err.message);
@@ -175,7 +176,7 @@ int cmdRun(int argc, char **argv) {
 
 const Commands kCommands("paganitzu",
                          {
-                             {"run", "<game folder> <saves folder> <saved game, or 0> <moves>...",
+                             {"run", "<game folder> <saves folder> <saved game, or 0> [cga] <moves>...",
                               "run a part, its menu too: a move is a wait in ms, a key pressed (Up, F1, "
                               "Enter, p), +key held (+7 for a digit's), -key let go, :TEXT typed, or =picture.png",
                               cmdRun},

@@ -19,7 +19,7 @@ constexpr int kHalfTicks = 2;
 
 Game::Game(System &system, const GameTarget &target, const Artwork &art, uint32_t seed)
     : _target(target), _slots(art.part, target.savePath, target.path), _scores(art.part, target.savePath, target.path),
-      _painter(art), _console(system, target, art.part, _painter.screen()),
+      _painter(art), _console(system, target, art.part, _painter.screen(), art.display),
       _play(makePlay(art.part, _painter, _console, seed)), _state(_play->state()), _rules(_play->rules()),
       _stage(_play->stage()), _menu(_painter, _console, _slots, _state, seed + 2),
       _scene(_painter, _console, seed + 3) {
@@ -39,6 +39,9 @@ Error Game::run() {
     } else {
         _console.controls().setInBox(true);
         playStory(_scene);
+        // The other parts set the palette once more after their stories, which takes its brightness.
+        if (_painter.art().part != 1)
+            _console.setCgaColors(Console::CgaColors::kPale);
         if (!visitTitle())
             return Error::success();
     }
@@ -47,8 +50,12 @@ Error Game::run() {
             continue;
         _console.controls().setInBox(true);
         _console.startProgram(true);
-        if (std::exchange(_isWon, false))
+        _console.setCgaColors(Console::CgaColors::kBright);
+        if (std::exchange(_isWon, false)) {
+            if (_painter.art().part == 1)
+                _console.setCgaColors(Console::CgaColors::kPlay);
             playEnding(_painter.art().part, _scene);
+        }
         if (!visitTitle())
             break;
     }
@@ -68,6 +75,7 @@ bool Game::visitTitle() {
 }
 
 void Game::startGame() {
+    _console.setCgaColors(Console::CgaColors::kPlay);
     _state.clear();
     _stage.openPanel();
     _rules.startGame();
@@ -110,7 +118,9 @@ bool Game::goesOn(Outcome outcome) {
     if (outcome == Outcome::kMiddleScene) {
         _console.controls().setInBox(true);
         _console.startProgram(true);
+        _console.setCgaColors(Console::CgaColors::kBright);
         playMiddleScene(_painter.art().part, _scene);
+        _console.setCgaColors(Console::CgaColors::kPlay);
         _console.startProgram(false);
         _console.controls().setInBox(false);
         _stage.openPanel();

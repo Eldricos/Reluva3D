@@ -154,15 +154,21 @@ In `paga3.018`, segment `0000`, and from the spirit on `08dd`.
 - **Its last pages** are shown by the title's program, which goes on to the
   [high scores](score-and-lives.md#the-high-scores).
 
-On CGA it's told otherwise, in still pictures (`P3CGA`..., in `.009`) with
-messages 751 to 952, 17 seconds a page *(from the code)*.
+### On CGA
+
+- **Part 1's** is the same, with one step of light where EGA has several.
+- **Part 2's** middle scene and ending are the same, but that Al doesn't blink,
+  and his coat behind the skull is a black box.
+- **Part 3's** is told otherwise, by the game's own program: still pictures
+  (`P3CGA`..., in `.009`) with messages 751 to 952, 17 seconds a page or until a
+  key. "The End" follows, as on EGA, with `CGAEND`.
 
 ## In Reluva
 
-Each part's `Ending` tells it, with `Battle` for Part 3's fight, and
-`MiddleScene` the other, on `Storyteller`, which has the typing, the lightning
-and the question. `Scene` has the pictures and `Console` the time, the colours
-and the speaker.
+Each part's `Ending` tells it, with `Battle` for Part 3's fight and `CgaEnding`
+for what it has on CGA, and `MiddleScene` the other, on `Storyteller`, which has
+the typing, the lightning and the question. `Scene` has the pictures and
+`Console` the time, the colours and the speaker.
 
 - **Every move and letter is a tick here.** On DOSBox at 8,000 cycles the
   original falls 1 to 2% behind, as its drawing takes some of them.
@@ -194,8 +200,10 @@ and the speaker.
   others are three pages that a key cut short at another moment, steps in the
   middle of a change, and the two fires, whose flicker goes by the clock ([Part
   3's TESTING.md](../games/paganitzu3/TESTING.md#against-the-original)).
+- **On CGA** each part's ending, and Part 2's middle scene, was filmed whole and
+  compared alike. All that isn't in Reluva's is Part 1's stars, some letters
+  half drawn, and one picture of Part 3's, taken after its end.
 - **The sounds** were only read. *(from the code)*
 
 ## Open questions
 
-- Part 3's ending on CGA is for phase 8 of [the plan](../PLAN.md#phases).

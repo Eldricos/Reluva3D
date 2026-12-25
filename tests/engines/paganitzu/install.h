@@ -59,24 +59,34 @@ inline std::vector<uint8_t> makePlayedRooms3() {
     return makeBsave(makeRooms(rooms));
 }
 
-/** With the pictures of the title, the story and what's told later all in one. */
+/** With the pictures of the title, the story and what's told later all in one, EGA's and then CGA's. */
 inline std::vector<uint8_t> makePlayedLibrary1() {
     return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "P1_BACKE", "P1_TITEG", "P2BAKTIT",
                         "P1_ROSE1", "P1_ROSE2", "P1_ROSE3", "P1_ROSE4", "P1SPARK1", "P1SPARK2", "P1SPARK3",
                         "P1ALSPIE", "CARDSE",   "AL_NORM",  "PILLAR1",  "AL_HAPPY", "PILLAR2",  "OMI1",
-                        "OMI2",     "OMI3",     "AL_DUMB",  "AL_HURT",  "AL_POOR",  "AL_MAD"});
+                        "OMI2",     "OMI3",     "AL_DUMB",  "AL_HURT",  "AL_POOR",  "AL_MAD"},
+                       {"P2APOCGA.PCC", "P2SOFCGA.PCC", "P2PROCGA.PCC", "P2PRECGA.PCC", "P1_BACKC.PCC", "P1_TITCG.PCC",
+                        "P1ALSPIC.PCC", "CARDSC.PCC", "AL_NORM.CGA", "PILLAR1.CGA", "AL_HAPPY.CGA", "PILLAR2.CGA",
+                        "OMI1.CGA", "OMI2.CGA", "OMI3.CGA", "AL_DUMB.CGA", "AL_HURT.CGA", "AL_POOR.CGA", "AL_MAD.CGA"});
 }
 inline std::vector<uint8_t> makePlayedLibrary2() {
     return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "P2IMAGE3", "P2ALFALE", "P2DOORE",
                         "P2TITLE",  "P2BAKTIT", "P2SHIN1",  "P2SHIN2",  "P2SHIN3",  "P2SHIN4",  "P2_DAG3E",
                         "CARDSE",   "ALTALKE",  "ALSBACKE", "BACK2",    "BLUEAL",   "BLUEOMI",  "ALDEAD",
-                        "OMIDAG",   "OMIALDAG", "BLUEDIE",  "ALAWE"});
+                        "OMIDAG",   "OMIALDAG", "BLUEDIE",  "ALAWE"},
+                       {"P2APOCGA.PCC", "P2SOFCGA.PCC", "P2PROCGA.PCC", "P2PRECGA.PCC", "P2IMAGC3.PCC", "P2ALFALC.PCC",
+                        "P2DOORC.PCC",  "P2TITLC.PCC",  "P2_DAG3C.PCC", "CARDSC.PCC",   "ALTALKC.PCC",  "ALSBACKC.PCC",
+                        "BLUEALC.PCC",  "BLUEOMIC.PCC", "ALDEADC.PCC",  "OMIDAGC.PCC",  "OMIALDAC.PCC", "BLUEDIEC.PCC",
+                        "ALAWEC.PCC",   "BLDAG1.PCC",   "BLDAG2.PCC",   "BLDAG3.PCC",   "BLDAG4.PCC"});
 }
 inline std::vector<uint8_t> makePlayedLibrary3() {
-    return makeLibrary({"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "ALDEAD",   "GUTS1E",  "P3TITE",
-                        "P3TITANI", "OMISKULL", "P2BAKTIT", "CARDSE",   "EGAALSP2", "EGASKSM", "COSMO",
-                        "PAGANITZ", "OMICLOSE", "EXTHUT",   "HUTINT2",  "OMISHOW2", "NIGHT",   "ENDBL1",
-                        "ENDBL2",   "FINALSP",  "SKARENA",  "SUNSET1"});
+    return makeLibrary(
+        {"P2APOEGA", "P2SOFEGA", "P2PROEGA", "P2PREEGA", "ALDEAD",  "GUTS1E",   "P3TITE",   "P3TITANI", "OMISKULL",
+         "P2BAKTIT", "CARDSE",   "EGAALSP2", "EGASKSM",  "COSMO",   "PAGANITZ", "OMICLOSE", "EXTHUT",   "HUTINT2",
+         "OMISHOW2", "NIGHT",    "ENDBL1",   "ENDBL2",   "FINALSP", "SKARENA",  "SUNSET1"},
+        {"P2APOCGA.PCC", "P2SOFCGA.PCC", "P2PROCGA.PCC", "P2PRECGA.PCC", "ALDEADC.PCC", "GUTS1C.PCC", "P3TITC.PCC",
+         "OMISKULC.PCC", "CARDSC.PCC", "P3CGAP1.PCC", "P3CGAP2.PCC", "P3CGAP3.PCC", "P3CGAP4.PCC", "P3CGAP5.PCC",
+         "P3CGAP6.PCC", "P3CGAP7.PCC", "P3CGASHO.PCC", "P3CGANIG.PCC", "CGAEND.PCC"});
 }
 ///@}
 

@@ -8,6 +8,7 @@
 #include "engines/paganitzu/part1/stage.h"
 #include "engines/paganitzu/part1/state.h"
 #include "engines/paganitzu/part2/ending.h"
+#include "engines/paganitzu/part3/cga_ending.h"
 #include "engines/paganitzu/part3/ending.h"
 #include "engines/paganitzu/part2/middle_scene.h"
 #include "engines/paganitzu/part2/rules.h"
@@ -65,6 +66,8 @@ void playEnding(int part, Scene &scene) {
         part1::Ending(scene).play();
     else if (part == 2)
         part2::Ending(scene).play();
+    else if (scene.art().display == Display::kCga)
+        part3::CgaEnding(scene).play();
     else
         part3::Ending(scene).play();
 }

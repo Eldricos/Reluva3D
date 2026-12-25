@@ -102,6 +102,10 @@ constexpr Rect kUnderPicture(57, 99, 307, 183);
 
 constexpr int kMessageMs = 150; // "Saving" and "Loading" would be gone too soon to read
 
+constexpr Ink kLitArrow{ega::kYellow, cga::kGreen};
+constexpr Ink kDimArrow{ega::kGreen, cga::kRed};
+constexpr Ink kFileInk{ega::kLightCyan, cga::kGreen};
+
 constexpr int kLineHeight = 8;
 constexpr int kItemsTop = 99;
 constexpr int kFilesTop = 119;
@@ -205,7 +209,7 @@ std::optional<int> Menu::choose(List list, int item) {
             blinkedAt = now;
         }
         const uint64_t phase = (now - blinkedAt) % kBlinkTicks;
-        _painter.arrowRight({kArrowX, list.top + item * kLineHeight}, phase < kLitTicks ? ega::kYellow : ega::kGreen);
+        _painter.arrowRight({kArrowX, list.top + item * kLineHeight}, phase < kLitTicks ? kLitArrow : kDimArrow);
         _console.pause(1);
     }
     return std::nullopt;
@@ -242,13 +246,13 @@ Menu::Answer Menu::ask(int firstTile, int secondTile) {
 }
 
 /** Writes a saved game's name in the list; the pen is left after it. */
-Point Menu::writeFile(int slot, uint8_t color) {
+Point Menu::writeFile(int slot, Ink ink) {
     constexpr int kFilesX = 87;
     constexpr int kFirstFileY = 130;
     Point pen(kFilesX, kFirstFileY + (slot - 1) * kLineHeight);
     for (const MessageLine &line : _painter.art().program.text(ProgramText::kFile))
-        _painter.write(line.text, pen, color);
-    _painter.write(" " + std::to_string(slot), pen, color);
+        _painter.write(line.text, pen, ink);
+    _painter.write(" " + std::to_string(slot), pen, ink);
     return pen;
 }
 
@@ -256,13 +260,13 @@ void Menu::showFiles(int message) {
     _painter.message(_texts.selectFile);
     _painter.message(message);
     for (int slot = 1; slot <= SaveSlots::kCount; ++slot) {
-        Point pen = writeFile(slot, ega::kLightCyan);
+        Point pen = writeFile(slot, kFileInk);
         if (!_slots.find(slot))
             continue;
-        _painter.arrowLeft({pen.x + 2, pen.y - 3}, ega::kLightCyan);
+        _painter.arrowLeft({pen.x + 2, pen.y - 3}, kFileInk);
         pen.x += 9;
         for (const MessageLine &line : _painter.art().program.text(ProgramText::kUsed))
-            _painter.write(line.text, pen, ega::kLightCyan);
+            _painter.write(line.text, pen, kFileInk);
     }
     _painter.message(_texts.keys);
 }
@@ -328,24 +332,22 @@ std::optional<int> Menu::typeCode() {
     constexpr int kBlinkTicks = 10;
     Controls &controls = _console.controls();
     _painter.message(_texts.enterCode);
-    draw::frameRect(_painter.screen(), kCodeArea.left, kCodeArea.top, kCodeArea.width(), kCodeArea.height(),
-                    ega::kCyan);
+    _painter.outline(kCodeArea, {ega::kCyan, cga::kGreen});
     controls.forget();
     int code = 0;
     for (int i = 0; i < kDigits && !_console.isLeaving(); ++i) {
         Rect box = kFirstDigit;
         box.translate(i * kDigitWidth, 0);
-        const auto cursor = [&](uint8_t outer, uint8_t inner) {
-            Surface &screen = _painter.screen();
-            draw::frameRect(screen, box.left, box.top, box.width(), box.height(), outer);
-            draw::frameRect(screen, box.left + 1, box.top + 1, box.width() - 2, box.height() - 2, inner);
+        const auto cursor = [&](Ink outer, Ink inner) {
+            _painter.outline(box, outer);
+            _painter.outline({box.left + 1, box.top + 1, box.right - 1, box.bottom - 1}, inner);
         };
         std::optional<int> digit;
         while (!digit && !_console.isLeaving()) {
             if (controls.take(Command::kBack))
                 return std::nullopt;
             if (_console.tick() % kBlinkTicks < kBlinkTicks / 2)
-                cursor(ega::kYellow, ega::kLightGreen);
+                cursor(ega::kYellow, {ega::kLightGreen, cga::kGreen});
             else
                 cursor(ega::kBlack, ega::kBlack);
             _console.pause(1);

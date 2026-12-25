@@ -39,6 +39,7 @@ reluva_add_engine(paganitzu
         part2/saved_game.cpp
         part2/stage.cpp
         part3/battle.cpp
+        part3/cga_ending.cpp
         part3/creatures.cpp
         part3/ending.cpp
         part3/room_events.cpp

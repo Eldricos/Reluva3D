@@ -15,6 +15,7 @@ TitleLook makeLook1() {
     look.story = {{"P1_BACKE.PCC", {5, 5}, {5, 5, 320, 200}, {0, 0, 320, 192}, {0, 5}, {228, 236, 245, 254, 263, 274}}};
     look.title = "P1_TITEG.PCC";
     look.makers = 285;
+    look.cga = {291, 296, 297};
     // 0x3220
     look.gleam = {{"P1_ROSE2.PCC", kNameAt}, {"P1_ROSE3.PCC", kNameAt}, {"P1_ROSE4.PCC", kNameAt},
                   {"P1_ROSE1.PCC", kNameAt}, {"P1SPARK1.PCC", kStarAt}, {"P1SPARK2.PCC", kStarAt},
@@ -26,7 +27,6 @@ TitleLook makeLook1() {
     look.about = {303, 320};
     look.newScore = 408;
     look.nameBox = {11, 146, 151, 165};
-    look.nameBoxEdges = {ega::kBlue, ega::kLightBlue};
     look.cheats = 339;
     look.order = {{{396, 389}, false}, {{358}, false}, {{380}, true}};
     look.pressAKey = 407;
@@ -46,6 +46,7 @@ TitleLook makeLook2() {
                   {"P2DOORE.PCC", {}, kAll, kRightOfAl, {kRightOfAl.left, kRightOfAl.top}, {40, 53, 63}}};
     look.title = "P2TITLE.PCC";
     look.makers = 67;
+    look.cga = {73, 78, 79};
     look.gleam = {
         {"P2SHIN1.PCC", kNameAt}, {"P2SHIN2.PCC", kNameAt}, {"P2SHIN3.PCC", kNameAt}, {"P2SHIN4.PCC", kNameAt}};
     look.gleamRests = false;
@@ -55,7 +56,6 @@ TitleLook makeLook2() {
     look.about = {85, 102};
     look.newScore = 121;
     look.nameBox = {11, 146, 151, 165};
-    look.nameBoxEdges = {ega::kRed, ega::kLightRed};
     look.cheats = 132;
     look.order = {{{151}, false}, {{173}, true}};
     look.pressAKey = 200;
@@ -76,6 +76,7 @@ TitleLook makeLook3() {
                   {"GUTS1E.PCC", {}, kAll, kInWall, {kInWall.left, kInWall.top}, {28, 39, 49}}};
     look.title = "P3TITE.PCC";
     look.makers = 56;
+    look.cga = {62, 67, 68};
     look.gleamRests = false;
     look.letterPictures = "P3TITANI.PCC";
     look.letters = {
@@ -86,7 +87,6 @@ TitleLook makeLook3() {
     look.about = {74, 91};
     look.newScore = 179;
     look.nameBox = {8, 146, 151, 165};
-    look.nameBoxEdges = {ega::kMagenta, ega::kLightMagenta};
     look.cheats = 110;
     look.order = {{{129}, false}, {{151}, true}};
     look.pressAKey = 178;

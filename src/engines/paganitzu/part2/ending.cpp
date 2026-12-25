@@ -41,7 +41,7 @@ void Ending::tell() {
     sayOnce(611, 5);
     still("ALDEAD.PCC", {30, 120});
     sayOnce(614, 5);
-    _scene.startAnew();
+    clearAway();
     _scene.fadeIn();
 }
 
@@ -56,6 +56,13 @@ void Ending::alAndOmigosh() {
     sayOnce(570, 2);
     still("BLUEOMI.PCC", kOmigoshAt);
     sayOnce(571, 5);
+    if (_screen.isCga()) {
+        still("BLUEAL.PCC", {156, 39});
+        sayOnce(583, 5);
+        still("BLUEOMI.PCC", kOmigoshAt);
+        sayOnce(590, 5);
+        return;
+    }
     _scene.page().clear();
     _scene.page().picture(load("BLUEAL.PCC"), kAlAt);
     _scene.turnPage();
@@ -66,7 +73,10 @@ void Ending::alAndOmigosh() {
 
 /** The dagger leaves Al's hand (0x26d4). */
 void Ending::daggerFlies() {
-    constexpr Rect kHand(151, 54, 170, 66);
+    if (_screen.isCga()) {
+        takeDagger();
+        return;
+    }
     const Surface struck = load("BLUEDIE.PCC");
     const Surface al = load("ALAWE.PCC");
     _scene.startAnew();
@@ -89,7 +99,29 @@ void Ending::daggerFlies() {
     _alStruck = page.grab({12, 60, 211, 200});
     page.fill({256, 0, 320, 200}, ega::kBlack);
     sayOnce(600, 2);
+    daggerLeaves();
+}
 
+/** On CGA the dagger has pictures of its own, and Al doesn't speak again before it goes. */
+void Ending::takeDagger() {
+    constexpr Rect kAlsWords(205, 60, 320, 200);
+    still("ALAWE.PCC", {125, 54});
+    _daggerDown = load("BLDAG4.PCC");
+    _daggerTurning = load("BLDAG2.PCC");
+    _daggerUp = load("BLDAG3.PCC");
+    _daggerFlying = load("BLDAG1.PCC");
+    sayFor(596, 3);
+    _screen.fill(kAlsWords, ega::kBlack);
+    lightning(kLightning);
+    Painter &page = _scene.page();
+    page.clear();
+    page.picture(load("BLUEDIE.PCC"), {12, 60});
+    _alStruck = page.grab({12, 60, 211, 200}); // with room beside him, to clear where he was
+    daggerLeaves();
+}
+
+void Ending::daggerLeaves() {
+    constexpr Rect kHand(151, 54, 170, 66);
     _screen.fill(kHand, ega::kBlack);
     for (int y = 48; y >= 46; --y) {
         move(_daggerDown, {kDaggerX, y});
@@ -149,7 +181,8 @@ void Ending::bob() {
 void Ending::daggerStrikes() {
     constexpr int kStopsAtX = 145;
     constexpr Rect kLeftOver(204, 60, 211, 200);
-    constexpr Rect kSinking(6, 60, 205, 198);
+    // What moves down brings the empty rows over his hat along; only EGA's picture has them itself.
+    const Rect sinking(6, _screen.isCga() ? 58 : 60, 205, 198);
     constexpr std::array<Beep, 2> kStroke{{{100, 0.5f}, {40, 0.5f}}};
     for (int y = 4; y <= 35; y += 4) {
         _screen.picture(_daggerUp, {kDaggerX, y});
@@ -171,7 +204,7 @@ void Ending::daggerStrikes() {
     _screen.fill(kLeftOver, ega::kBlack);
     _scene.wait(1);
     for (int i = 0; i < 21; ++i) {
-        _screen.picture(_screen.grab(kSinking), {kSinking.left, kSinking.top + 2});
+        _screen.picture(_screen.grab(sinking), {sinking.left, sinking.top + 2});
         _console.delay(2);
     }
 }

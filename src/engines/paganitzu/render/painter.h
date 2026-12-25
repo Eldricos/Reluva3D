@@ -9,6 +9,7 @@
 #include "engines/paganitzu/render/artwork.h"
 #include "graphics/draw.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <span>
 #include <string_view>
@@ -35,6 +36,26 @@ constexpr uint8_t kYellow = 14;
 constexpr uint8_t kWhite = 15;
 } // namespace ega
 
+/** CGA's, by what they are in play; elsewhere they're cyan, magenta and white (CgaColors). */
+namespace cga {
+constexpr uint8_t kGreen = 1;
+constexpr uint8_t kRed = 2;
+constexpr uint8_t kBrown = 3;
+} // namespace cga
+
+/** What something is drawn in on either display. */
+struct Ink {
+    uint8_t ega = 0;
+    uint8_t cga = 0;
+
+    constexpr Ink() = default;
+    /** BASIC draws a colour CGA hasn't got as its last (seen in films). */
+    constexpr Ink(uint8_t color) : Ink(color, std::min(color, kLastCga)) {} // NOLINT(google-explicit-constructor)
+    constexpr Ink(uint8_t onEga, uint8_t onCga) : ega(onEga), cga(onCga) {}
+
+    static constexpr uint8_t kLastCga = 3;
+};
+
 enum class PanelNumber { kRoom, kScore, kLives, kBonus, kKeys };
 
 /** How BASIC's PUT brings a picture's colours together with the screen's. */
@@ -44,7 +65,7 @@ enum class Put { kOr, kAnd, kXor };
 struct PanelLook {
     int left;    ///< Its box's left edge, in pixels.
     int message; ///< Its labels.
-    uint8_t color;
+    Ink color;
     int key; ///< The room tile of one.
 };
 
@@ -59,6 +80,9 @@ public:
 
     Surface &screen() { return _screen; }
     const Artwork &art() const { return _art; }
+    bool isCga() const { return _art.display == Display::kCga; }
+    /** What a pixel of it is on this display. */
+    uint8_t shade(Ink ink) const { return isCga() ? ink.cga : ink.ega; }
 
     /** Where a cell's top left corner is. */
     static Point placeOf(int cell);
@@ -85,40 +109,40 @@ public:
     /** A number in so many digits, its ones' picture at `ones`. */
     void number(int value, int digits, Point ones);
 
-    void text(std::span<const MessageLine> lines) { text(lines, -1); }
-    /** The same, in another colour than its own unless `color` is -1. */
-    void text(std::span<const MessageLine> lines, int color);
+    void text(std::span<const MessageLine> lines);
+    /** The same, in another colour than its own. */
+    void text(std::span<const MessageLine> lines, Ink ink);
     void message(int number) { text(_art.messages.message(size_t(number))); }
     /** Writes on, from `pen`, its place after it. */
-    void write(std::string_view text, Point &pen, uint8_t color) { _art.font.write(_screen, text, pen, color); }
+    void write(std::string_view text, Point &pen, Ink ink) { _art.font.write(_screen, text, pen, shade(ink)); }
 
     struct Edges {
-        uint8_t dark;
-        uint8_t bright;
+        Ink dark;
+        Ink bright;
     };
     /** The part's own for its boxes. */
     Edges edges() const;
     /** An empty box. */
     void box(Rect area) { box(area, edges()); }
     void box(Rect area, Edges edges);
-    void fill(Rect area, uint8_t color);
-    void line(Point from, Point to, uint8_t color);
+    void fill(Rect area, Ink ink);
+    void line(Point from, Point to, Ink ink);
     /** The area's edges, a pixel each. */
-    void outline(Rect area, uint8_t color);
+    void outline(Rect area, Ink ink);
     /** An arrow, its point at `tip`. */
     ///@{
-    void arrowRight(Point tip, uint8_t color);
-    void arrowDown(Point tip, uint8_t color);
-    void arrowLeft(Point tip, uint8_t color);
+    void arrowRight(Point tip, Ink ink);
+    void arrowDown(Point tip, Ink ink);
+    void arrowLeft(Point tip, Ink ink);
     ///@}
 
     void clear() { fill({0, 0, _screen.w, _screen.h}, ega::kBlack); }
     /** The lines with each letter's edge in black, to be read over a picture. */
     void outlined(std::span<const MessageLine> lines);
     /** A line's two arrows, their points towards it. */
-    void arrows(Point left, Point right, uint8_t color);
+    void arrows(Point left, Point right, Ink ink);
     /** A cross of five pixels each way. */
-    void star(Point middle, uint8_t color);
+    void star(Point middle, Ink ink);
 
     /** A picture, or a part of one, and a part of the screen as a picture. */
     ///@{

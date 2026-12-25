@@ -19,7 +19,7 @@ The launcher recognises each part and checks its files, and all of them can be
 read: the data viewer shows the rooms, the pictures, the messages and the
 sounds. All three can be played whole, as the originals play: their story and
 title, all 20 rooms, the ending and the high scores, with the menu, codes, saved
-games and sounds. What comes next is in [PLAN.md](PLAN.md).
+games and sounds, on EGA or CGA. What comes next is in [PLAN.md](PLAN.md).
 
 ### In the launcher
 
@@ -35,6 +35,7 @@ games and sounds. What comes next is in [PLAN.md](PLAN.md).
   A damaged program that still starts as one therefore isn't named: it makes
   the release an unknown one.
 - **The icon** is one the launcher draws, as the DOS programs hold none.
+- **Graphics** in a part's options is EGA or CGA, which its own setup asks.
 - **Game Controls, Continue Game, the launcher's pause and the frame cap**
   are offered for each part.
 

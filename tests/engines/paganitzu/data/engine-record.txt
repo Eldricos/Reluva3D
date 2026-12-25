@@ -17,7 +17,13 @@ paganitzu1.score.1545: AA
 paganitzu1.run: ended
 paganitzu1.title: Reluva - Paganitzu Part 1: Romancing the Rose (unknown release)
 paganitzu1.no save: paganitzu: no saved game 4
-paganitzu1.viewer: 12 a44aee3d209cb087
+paganitzu1.cga.titled: 28420 ms, ff32119d98f3669d
+paganitzu1.cga.played: 15510 ms, 1fddf9a019ca2763
+paganitzu1.cga.saved.1: File 1: room 1, 60 points
+paganitzu1.cga.further: 213071 ms, 3f79b9ffc923d100
+paganitzu1.cga.won: 337750 ms, e6cd122ee6051b92
+paganitzu1.cga.run: ended
+paganitzu1.viewer: 12 f4a5e8699d56f137
 paganitzu2.games: 1
 paganitzu2.description: Paganitzu Part 2: Quest for the Silver Dagger (unknown release)
 paganitzu2.verify: whole
@@ -35,19 +41,31 @@ paganitzu2.score.4444: QQQQQQQQQQQQQQ
 paganitzu2.score.3333: RRRRRRRRRR
 paganitzu2.score.2222: SSSSSSS
 paganitzu2.score.2093: AA
-paganitzu2.viewer: 12 514233231c2e214f
+paganitzu2.cga.titled: 28420 ms, 30ac539c5644d0d6
+paganitzu2.cga.played: 15510 ms, e402ba81a1a7e2f0
+paganitzu2.cga.saved.1: File 1: room 1, 90 points
+paganitzu2.cga.further: 213071 ms, f4fe617b7c3922c8
+paganitzu2.cga.won: 337750 ms, e4d7129f29b2af93
+paganitzu2.cga.run: ended
+paganitzu2.viewer: 12 fdf998ff7a0ef9bf
 paganitzu3.games: 1
 paganitzu3.description: Paganitzu Part 3: Jewel of the Yucatan (unknown release)
 paganitzu3.verify: whole
-paganitzu3.titled: 51321 ms, 0ac093ca2d69797b
-paganitzu3.played: 23773 ms, 91999d1ae38b8dcf
-paganitzu3.warped: 59080 ms, 1117237df3262cbc
+paganitzu3.titled: 51321 ms, 9ce19833a9e409e3
+paganitzu3.played: 23773 ms, 2d1d981a6114191f
+paganitzu3.warped: 59080 ms, 598f811e60d6da15
 paganitzu3.saved.2: File 2: room 1, 30 points
 paganitzu3.saved.3: File 3: room 14, 5519 points
-paganitzu3.won: 978650 ms, 87693530d48dcab4, ended by itself
+paganitzu3.won: 978650 ms, 8716577cc3207308, ended by itself
 paganitzu3.score.5555: PPPPPPPPPPPPP
 paganitzu3.score.5519: AA
 paganitzu3.score.4444: QQQQQQQQQQQQQQ
 paganitzu3.score.3333: RRRRRRRRRR
 paganitzu3.score.2222: SSSSSSS
-paganitzu3.viewer: 12 0c76593a71623045
+paganitzu3.cga.titled: 28420 ms, 69f356b24cba1c1b
+paganitzu3.cga.played: 15510 ms, d9e89efbec9b41d5
+paganitzu3.cga.saved.1: File 1: room 1, 30 points
+paganitzu3.cga.further: 220571 ms, 1deb5dd5d57c7f6b
+paganitzu3.cga.won: 191020 ms, 5aca8d8e956f41cb
+paganitzu3.cga.run: ended
+paganitzu3.viewer: 12 6782574d5b4d9705

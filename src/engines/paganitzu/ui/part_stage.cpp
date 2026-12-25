@@ -43,7 +43,7 @@ void PartStage::stateLoaded() {
 }
 
 void PartStage::openPanel() {
-    draw::fill(_painter.screen(), ega::kBlack);
+    _painter.clear();
     openBox(_painter, _console, {_look.panel.left, 0, 51, 192});
     _painter.panel(_look.panel);
 }
@@ -204,9 +204,11 @@ void PartStage::pointsWon(int points) {
     const Point topLeft = Painter::placeOf(kFirstCell);
     const Point end = Painter::placeOf(kLastCell);
     openBox(_painter, _console, {topLeft.x + 10, topLeft.y + 10, end.x + 6, end.y + 6});
+    const Ink lit(ega::kYellow, _look.part == 1 ? cga::kBrown : cga::kGreen);
+    constexpr Ink kDim(ega::kRed, cga::kRed);
     _painter.number(points, kPointsDigits, kPointsAt);
     for (int i = 0; i < kFlashTicks; ++i) {
-        _painter.text(_painter.art().program.text(pointsTitle()), i % 2 ? ega::kRed : ega::kYellow);
+        _painter.text(_painter.art().program.text(pointsTitle()), i % 2 ? kDim : lit);
         _console.delay(1);
     }
 }

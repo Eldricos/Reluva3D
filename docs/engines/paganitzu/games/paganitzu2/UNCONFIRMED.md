@@ -8,8 +8,8 @@ What the files show, and how sure each fact is, is on their own pages
 
 - **The sounds** ([sounds](../../systems/sounds.md)): their notes and
   timing haven't been compared with the original's, nor when each is played.
-- **The joystick** ([Al](../../systems/al.md#which-way)): which way counts
-  first, and its button, which puts down an amulet.
+- **The joystick's buttons** ([menu](../../systems/menu.md#the-joystick)): that
+  the first puts down an amulet. Part 1's were tried.
 - **Two arrows held at once** ([Al](../../systems/al.md#which-way)): the
   order in which they count.
 - **Most hints' cells** ([rooms'
@@ -28,7 +28,6 @@ What the files show, and how sure each fact is, is on their own pages
 None yet.
 
 ## Inferred
-
 - **The black lines across the dagger**
   ([ending](../../systems/ending.md#part-2s)): that they're a slip of the
   program's. They're drawn as it draws them.

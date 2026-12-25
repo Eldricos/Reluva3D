@@ -110,8 +110,10 @@ bool Stage::isFlowing(int what) const {
 
 void Stage::drawShaft(int cell, int top, int bottom) {
     const Point at = Painter::placeOf(cell);
+    const int apart = _painter.isCga() ? 2 : 1; // dotted there (0x54ff)
     for (const int x : {4, 8, 12})
-        _painter.line({at.x + x, at.y + top}, {at.x + x, at.y + bottom}, ega::kCyan);
+        for (int y = top + apart - 1; y <= bottom; y += apart)
+            _painter.fill({at.x + x, at.y + y, at.x + x + 1, at.y + y + 1}, {ega::kCyan, cga::kGreen});
 }
 
 void Stage::endPass() {
@@ -120,7 +122,7 @@ void Stage::endPass() {
     if (_state.roomNumber != kArrowRoom || _state.cell(_state.exit) != thing::kOpenDoor ||
         _state.cell(_state.exit + kStepUp) != thing::kFloor)
         return;
-    _painter.arrowDown({172, 171}, _creatureStep < kLitSteps ? ega::kYellow : ega::kBlack);
+    _painter.arrowDown({172, 171}, _creatureStep < kLitSteps ? Ink(ega::kYellow, cga::kGreen) : Ink(ega::kBlack));
 }
 
 void Stage::roomWarmsUp() {
@@ -151,8 +153,9 @@ void Stage::lieDead() {
     constexpr int kSmokeDown = 10;
     Surface &screen = _painter.screen();
     const Point at = Painter::placeOf(_state.al);
-    std::fill_n(draw::at(screen, at.x + kSmokeLeft, at.y + kSmokeDown), kSmokeRight - kSmokeLeft + 1, ega::kBlack);
-    *draw::at(screen, at.x + _smokeAt, at.y + kSmokeDown) = ega::kGray;
+    std::fill_n(draw::at(screen, at.x + kSmokeLeft, at.y + kSmokeDown), kSmokeRight - kSmokeLeft + 1,
+                _painter.shade(ega::kBlack));
+    *draw::at(screen, at.x + _smokeAt, at.y + kSmokeDown) = _painter.shade(ega::kGray);
     for (int y = at.y; y < at.y + kSmokeDown; ++y)
         std::copy_n(draw::at(screen, at.x, y + 1), kCellSize, draw::at(screen, at.x, y));
     if (_smokeAt + _smokeStep < kSmokeLeft || _smokeAt + _smokeStep > kSmokeRight)
@@ -270,7 +273,7 @@ void Stage::bleed(int left, int width, int top, int rows, int drops) {
         for (int i = 0; i < drops; ++i) {
             const int x = left + int(random::below(generator(), width));
             if (y >= 0 && x >= 0 && x < _painter.screen().w)
-                *draw::at(_painter.screen(), x, y) = ega::kRed;
+                *draw::at(_painter.screen(), x, y) = _painter.shade({ega::kRed, cga::kRed});
         }
 }
 

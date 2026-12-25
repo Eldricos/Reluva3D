@@ -33,7 +33,10 @@ private:
     enum class Window { kMenu, kScores, kMakers };
 
     void draw();
+    /** The five scores, a line each. */
+    void writeScores(Painter &onto, Point at, Ink ink);
     void showWindow(Window window);
+    void showCgaWindow(Window window);
     Answer choose();
     bool readWindow(Window window, int ticks);
     void moveGleam();

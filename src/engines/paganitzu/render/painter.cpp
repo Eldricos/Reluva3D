@@ -72,13 +72,14 @@ void Painter::tile(int number, int cell, Put how) {
 
 void Painter::invert(Rect area) {
     area.clip({0, 0, _screen.w, _screen.h});
+    const uint8_t opposite = shade(ega::kWhite);
     for (int y = area.top; y < area.bottom; ++y)
         for (int x = area.left; x < area.right; ++x)
-            *draw::at(_screen, x, y) ^= ega::kWhite;
+            *draw::at(_screen, x, y) ^= opposite;
 }
 
-void Painter::line(Point from, Point to, uint8_t color) {
-    drawLine(_screen, from, to, color);
+void Painter::line(Point from, Point to, Ink ink) {
+    drawLine(_screen, from, to, shade(ink));
 }
 
 // 0986:2c9d in paga1.002, 0xa50c in paga2.002
@@ -126,10 +127,15 @@ void Painter::number(int value, int digits, Point ones) {
         picture(_art.digits, size_t(value % 10), {ones.x - i * kDigitWidth, ones.y});
 }
 
-void Painter::text(std::span<const MessageLine> lines, int color) {
+void Painter::text(std::span<const MessageLine> lines) {
+    for (const MessageLine &line : lines)
+        text({&line, 1}, {uint8_t(line.egaColor), uint8_t(line.cgaColor)});
+}
+
+void Painter::text(std::span<const MessageLine> lines, Ink ink) {
     for (const MessageLine &line : lines) {
         Point pen(line.x, line.y);
-        write(line.text, pen, uint8_t(color < 0 ? line.egaColor : color));
+        write(line.text, pen, ink);
     }
 }
 
@@ -140,19 +146,21 @@ void Painter::outlined(std::span<const MessageLine> lines) {
     }
 }
 
-void Painter::fill(Rect area, uint8_t color) {
-    draw::fillRect(_screen, area.left, area.top, area.width(), area.height(), color);
+void Painter::fill(Rect area, Ink ink) {
+    draw::fillRect(_screen, area.left, area.top, area.width(), area.height(), shade(ink));
 }
 
-void Painter::outline(Rect area, uint8_t color) {
-    draw::frameRect(_screen, area.left, area.top, area.width(), area.height(), color);
+void Painter::outline(Rect area, Ink ink) {
+    draw::frameRect(_screen, area.left, area.top, area.width(), area.height(), shade(ink));
 }
 
 // 0986:2ef9
 Painter::Edges Painter::edges() const {
     if (_art.part == 1)
         return {ega::kBlue, ega::kLightBlue};
-    return {ega::kRed, ega::kLightRed};
+    if (_art.part == 2)
+        return {{ega::kRed, cga::kRed}, ega::kLightRed};
+    return {{ega::kMagenta, cga::kRed}, {ega::kLightMagenta, cga::kGreen}};
 }
 
 void Painter::box(Rect area, Edges edges) {
@@ -176,7 +184,7 @@ void Painter::box(Rect area, Edges edges) {
     line({r, b}, {r - 1, b - 1}, ega::kBlack);
 }
 
-void Painter::arrowRight(Point tip, uint8_t color) {
+void Painter::arrowRight(Point tip, Ink ink) {
     const auto [x, y] = tip;
     const std::array<Point, 8> corners{{{x, y},
                                         {x - 3, y - 3},
@@ -187,12 +195,12 @@ void Painter::arrowRight(Point tip, uint8_t color) {
                                         {x - 3, y + 3},
                                         tip}};
     for (size_t i = 1; i < corners.size(); ++i)
-        line(corners.at(i - 1), corners.at(i), color);
+        line(corners.at(i - 1), corners.at(i), ink);
 }
 
 // DRAW's strings at 0x2df3 and 0x2e89 in paga1.001.
-void Painter::arrows(Point left, Point right, uint8_t color) {
-    arrowRight(left, color);
+void Painter::arrows(Point left, Point right, Ink ink) {
+    arrowRight(left, ink);
     const auto [x, y] = right;
     const std::array<Point, 8> corners{{{x, y},
                                         {x + 3, y - 3},
@@ -203,29 +211,29 @@ void Painter::arrows(Point left, Point right, uint8_t color) {
                                         {x + 3, y + 3},
                                         right}};
     for (size_t i = 1; i < corners.size(); ++i)
-        line(corners.at(i - 1), corners.at(i), color);
+        line(corners.at(i - 1), corners.at(i), ink);
 }
 
-void Painter::star(Point middle, uint8_t color) {
+void Painter::star(Point middle, Ink ink) {
     constexpr int kArm = 2;
     const auto [x, y] = middle;
-    line({x - kArm, y}, {x + kArm, y}, color);
-    line({x, y - kArm}, {x, y + kArm}, color);
+    line({x - kArm, y}, {x + kArm, y}, ink);
+    line({x, y - kArm}, {x, y + kArm}, ink);
 }
 
-void Painter::arrowDown(Point tip, uint8_t color) {
+void Painter::arrowDown(Point tip, Ink ink) {
     const auto [x, y] = tip;
     const std::array<Point, 8> corners{
         {{x, y}, {x - 3, y - 3}, {x - 1, y - 3}, {x - 1, y - 8}, {x + 1, y - 8}, {x + 1, y - 3}, {x + 3, y - 3}, tip}};
     for (size_t i = 1; i < corners.size(); ++i)
-        line(corners.at(i - 1), corners.at(i), color);
+        line(corners.at(i - 1), corners.at(i), ink);
 }
 
-void Painter::arrowLeft(Point tip, uint8_t color) {
+void Painter::arrowLeft(Point tip, Ink ink) {
     const auto [x, y] = tip;
-    line(tip, {x + 2, y - 2}, color);
-    line(tip, {x + 2, y + 2}, color);
-    line(tip, {x + 4, y}, color);
+    line(tip, {x + 2, y - 2}, ink);
+    line(tip, {x + 2, y + 2}, ink);
+    line(tip, {x + 4, y}, ink);
 }
 
 void Painter::part(const Surface &picture, Rect part, Point at) {

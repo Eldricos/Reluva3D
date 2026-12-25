@@ -239,6 +239,17 @@ inline std::vector<uint8_t> makePcx(bool cga) {
     return pcx.u8(0xc1).u8(0xff).u8(0).u8(0x0f).u8(0).u8(0).u8(0).u8(0x01).u8(0).data;
 }
 
+/** One of 64x40 for CGA, in stripes of colours that start with `color`. */
+inline std::vector<uint8_t> makeStripedCgaPcx(int color) {
+    constexpr int kLineBytes = 16;
+    FileWriter pcx;
+    pcx.u8(10).u8(5).u8(1).u8(2).u16(0).u16(0).u16(63).u16(39);
+    pcx.padTo(65).u8(1).u16(kLineBytes).padTo(128);
+    for (int y = 0; y < 40; ++y)
+        pcx.u8(0xc0 + kLineBytes).u8(uint8_t((color + y / 8) % 4 * 0x55));
+    return pcx.data;
+}
+
 /** One of 64x40 for EGA, in stripes of colours that start with `color`. */
 inline std::vector<uint8_t> makeStripedPcx(int color) {
     constexpr int kLineBytes = 8;
@@ -251,14 +262,15 @@ inline std::vector<uint8_t> makeStripedPcx(int color) {
     return pcx.data;
 }
 
-/** A library of the first two, SKULLE.PCC for EGA and SKULLC.PCC for CGA, and striped ones by the names given. */
-inline std::vector<uint8_t> makeLibrary(std::initializer_list<std::string_view> striped = {}) {
+/** A library of the first two, SKULLE.PCC for EGA and SKULLC.PCC for CGA, and striped ones by the names given, CGA's whole. */
+inline std::vector<uint8_t> makeLibrary(std::initializer_list<std::string_view> striped = {},
+                                        std::initializer_list<std::string_view> stripedCga = {}) {
     FileWriter file;
     file.text("pcxLib").padTo(122);
-    const auto add = [&](std::string name, const std::vector<uint8_t> &picture) {
+    const auto add = [&](std::string name, const std::vector<uint8_t> &picture, std::string_view extension = ".PCC") {
         const size_t start = file.data.size();
         name.resize(8, ' ');
-        file.u8(1).text(name).text(".PCC").u8(0).u32(uint32_t(picture.size()));
+        file.u8(1).text(name).text(extension).u8(0).u32(uint32_t(picture.size()));
         file.padTo(start + 84).add(picture);
     };
     add("SKULLE", makePcx(false));
@@ -266,6 +278,10 @@ inline std::vector<uint8_t> makeLibrary(std::initializer_list<std::string_view> 
     int color = 1;
     for (const std::string_view name : striped)
         add(std::string(name), makeStripedPcx(color++));
+    for (const std::string_view name : stripedCga) {
+        const size_t dot = name.find('.');
+        add(std::string(name.substr(0, dot)), makeStripedCgaPcx(color++), name.substr(dot));
+    }
     return file.data;
 }
 

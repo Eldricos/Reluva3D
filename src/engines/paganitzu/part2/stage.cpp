@@ -45,7 +45,7 @@ constexpr int kFloor = 99;
 constexpr std::array<int, 11> kSparkle{21, 22, 23, 47, 48, 32, 33, 34, 48, 47, tile::kGem};
 
 constexpr PartLook kLook{.part = 2,
-                         .panel = {.left = 0, .message = 222, .color = ega::kBrown, .key = tile::kKey},
+                         .panel = {.left = 0, .message = 222, .color = {ega::kBrown, cga::kRed}, .key = tile::kKey},
                          .gem = thing::kGem,
                          .floor = tile::kFloor,
                          .door = tile::kDoor,
@@ -95,7 +95,7 @@ void Stage::drawAmulets() {
     _painter.fill({kLeft, 0, screen.w, screen.h}, ega::kBlack);
     for (const MessageLine &line : _painter.art().program.text(ProgramText::kAmuletDrawing))
         for (int i = 0; i < _state.amulets; ++i)
-            basicDraw(screen, line.text, {kLeft, i * kApart});
+            basicDraw(screen, line.text, {kLeft, i * kApart}, _painter.art().display);
 }
 
 void Stage::drawCell(int cell) {

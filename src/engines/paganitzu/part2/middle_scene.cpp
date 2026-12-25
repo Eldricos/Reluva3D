@@ -59,12 +59,17 @@ void MiddleScene::play() {
     if (!goesOn())
         return;
     _screen.picture(load("SKULLE.PCC"), {});
+    if (_screen.isCga())
+        takeAlAway();
     for (const auto &[message, times] : {std::pair(550, 5), std::pair(553, 8)}) {
         say(message);
         burn(times);
         unsay(message);
     }
-    _scene.fadeOut();
+    if (_screen.isCga())
+        clearAway();
+    else
+        _scene.fadeOut();
     _console.setColor(13, 12);
     sayFor(556, 3);
     lightning(kLightning);
@@ -85,6 +90,14 @@ void MiddleScene::alEnters() {
     sayFor(616, 3);
     _scene.fadeOut();
     _screen.clear();
+    if (_screen.isCga()) {
+        _screen.picture(alsBack, {kAlsBackX, kAlsBackY});
+        _scene.wait(1);
+        _scene.appear(Reveal::kScattered, load("SKULLE.PCC"), {});
+        _scene.page().clear();
+        _scene.page().picture(alsFace, kAlsFaceAt);
+        return;
+    }
     _screen.picture(load("SKULLE.PCC"), {});
     _console.setColors(kInTheDark);
     for (int from = 198; from >= 128 && goesOn(); from -= kStride) {
@@ -122,6 +135,18 @@ void MiddleScene::alEnters() {
     for (const uint8_t color : {4, 6, 8, 9, 10, 11, 12, 13, 14, 15})
         colors.at(color) = color;
     _console.setColors(colors);
+}
+
+/** CGA's picture of the skull has Al before it: his back, drawn as the opposite of itself, leaves none of him. */
+void MiddleScene::takeAlAway() {
+    constexpr Rect kHisCoat(160, 180, 320, 200);
+    const Surface alsBack = load("ALSBACKE.PCC");
+    Surface shown = _screen.grab({kAlsBackX, kAlsBackY, kAlsBackX + alsBack.w, kAlsBackY + alsBack.h});
+    for (int y = 0; y < shown.h; ++y)
+        for (int x = 0; x < shown.w; ++x)
+            *draw::at(shown, x, y) ^= *draw::at(alsBack, x, y);
+    _screen.picture(shown, {kAlsBackX, kAlsBackY});
+    _screen.fill(kHisCoat, ega::kBlack);
 }
 
 void MiddleScene::skullSays(std::initializer_list<int> messages) {
@@ -164,7 +189,7 @@ void MiddleScene::think(int message, int seconds) {
     say(message);
     const uint64_t until = _console.tick() + uint64_t(Scene::ticksIn(seconds));
     while (_console.tick() < until && goesOn()) {
-        if (random::below(_scene.random(), kTicksBetweenBlinks) != 0) {
+        if (_screen.isCga() || random::below(_scene.random(), kTicksBetweenBlinks) != 0) {
             _console.delay(1);
             continue;
         }

@@ -65,6 +65,7 @@ protected:
     ProgramText pointsTitle() const override;
 
 private:
+    void flicker();
     void drawBall();
     void drawTail(const Creature &worm);
     /** Waits so many seconds at most for a message to be read, while the statue in `cell`, if any, speaks it. */

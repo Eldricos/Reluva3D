@@ -3,6 +3,7 @@
 
 #include "engines/paganitzu/part3/stage.h"
 
+#include "audio/pc_speaker.h"
 #include "common/random.h"
 #include "engines/paganitzu/part3/warble.h"
 #include "engines/paganitzu/render/basic_draw.h"
@@ -42,7 +43,7 @@ constexpr int kFloor = 99;
 constexpr std::array<int, 7> kSparkle{27, 28, 29, 28, 27, 26, tile::kGem};
 
 constexpr PartLook kLook{.part = 3,
-                         .panel = {.left = 0, .message = 213, .color = ega::kCyan, .key = tile::kGem},
+                         .panel = {.left = 0, .message = 213, .color = {ega::kCyan, cga::kRed}, .key = tile::kGem},
                          .gem = thing::kGem,
                          .floor = tile::kFloor,
                          .door = tile::kDoor,
@@ -116,7 +117,7 @@ void Stage::drawBall() {
         return;
     const auto drawing = _state.hasRedBall ? ProgramText::kRedBallDrawing : ProgramText::kBlueBallDrawing;
     for (const MessageLine &line : _painter.art().program.text(drawing))
-        basicDraw(screen, line.text, {});
+        basicDraw(screen, line.text, {}, _painter.art().display);
 }
 
 void Stage::drawCell(int cell) {
@@ -369,6 +370,10 @@ void Stage::worldTurns() {
     if (_state.world == World::kWon)
         _console.delay(kSecond);
     _console.play(warble(isOther, generator()));
+    if (_painter.isCga()) {
+        flicker();
+        return;
+    }
     Console::Colors colors = Console::kOwnColors;
     for (size_t i = 0; i < kHalf; ++i)
         colors.at(i) = uint8_t(i + kHalf);
@@ -382,8 +387,22 @@ void Stage::worldTurns() {
     _console.setColors(colors);
 }
 
+/** The background is white and black by turns, which is all that CGA shows of it (0x9135). */
+void Stage::flicker() {
+    constexpr uint64_t kLength = audio::kPcTimerClock / 2;
+    constexpr int kFrameMs = 14; // the original turns it far faster than a screen shows
+    const uint64_t end = _console.clock() + kLength;
+    for (bool isLit = true; _console.clock() < end && !_console.isLeaving(); isLit = !isLit) {
+        _console.lightUp(isLit);
+        _console.pause(kFrameMs);
+    }
+    _console.lightUp(false);
+}
+
 // 0x0c38
 void Stage::worldSettles() {
+    if (_painter.isCga())
+        return;
     constexpr int kHalf = 8;
     Console::Colors colors;
     colors.fill(ega::kWhite);

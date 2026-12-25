@@ -23,7 +23,7 @@
 #   run        some of the game with its screen, menu and saved games, and all
 #              that's around it: story, title, ending and high scores, and in
 #              Part 2 its scenes with the skull and Al's dream, in Part 3 an
-#              other world (run)
+#              other world; and the story, title and ending in CGA (run)
 # What each prints is checksummed, with a summary line, into a record:
 # tests/engines/paganitzu/data/gamedata/<release>/<step>.txt. The step passes
 # when its record is the same as the committed one. Records so far, made on
@@ -206,6 +206,31 @@ elseif(STEP STREQUAL "run")
                    1000 =room3 ${quits} ${wins} ${ending} ${after}
                    Enter 2000 =thanks Enter 2000 =goodbye Enter 4000 =title Escape 500 Escape)
     endif()
+    # In CGA's colours: the story, the title and its pages, a room, the menu, and the ending by a code.
+    set(story "")
+    set(last_page 6)
+    if(part EQUAL 2)
+        set(last_page 7)
+    elseif(part EQUAL 3)
+        set(last_page 9)
+    endif()
+    foreach(page RANGE 2 ${last_page})
+        list(APPEND story Enter 1500 =story${page})
+    endforeach()
+    record_run(cga-title "the end" paganitzu run "${game_dir}" "${saves}" 0 cga
+               400 =logo 3100 =story1 ${story} Enter 3000 =title 12000 =scores 8000 =makers 8000 =menu
+               Down 200 Down 200 Enter 2500 =about1 Enter 1500 =about2 Enter 2000
+               Up 200 Up 200 Enter 1500 =order1 Enter 500 =order2 Enter 500 =order3 Enter 2000 =title2 Escape)
+    set(ending "")
+    if(part EQUAL 3)
+        foreach(page RANGE 1 50)
+            list(APPEND ending 2500 =ending${page} Space)
+        endforeach()
+    else()
+        watch(ending ending 10000 300000)
+    endif()
+    record_run(cga-won "the end" paganitzu run "${game_dir}" "${saves}" 5 cga
+               1000 =resumed Enter 500 F1 1500 =menu Escape 1000 ${wins} ${ending})
     file(READ "${saves}/P${part}_HIGH.SCO" scores)
     string(REGEX REPLACE "[\r\n]+" "," scores "${scores}")
     string(APPEND record "scores: ${scores}\n")

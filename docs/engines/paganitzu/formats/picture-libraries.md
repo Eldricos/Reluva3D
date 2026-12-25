@@ -44,12 +44,18 @@ plane for CGA. Three are of version 2, and the others of version 5.
 ## Behaviour
 
 A picture's own palette isn't used: the game shows EGA's in the 16 fixed
-colours and CGA's in black, green, red and brown. Some of the palettes in
-the files would look wrong.
+colours and CGA's in [the scene's four](../systems/title.md#on-cga). Some of the
+palettes in the files would look wrong.
 
-The library's code, in each program, can also have a picture
-[appear in many ways](../systems/title.md#how-pictures-appear), and puts it only
-at whole bytes of the screen, 8 pixels apart.
+**On CGA** the programs ask for another picture where there is one: `P2APOCGA`
+for `P2APOEGA`, or a `C` where EGA's name has an `E`. Part 1's ending has its
+own under the same name, `.CGA` in place of `.PCC`, and in `.009` rather than
+`.006`. A picture made for both, such as the dagger's gleam, has one name.
+
+The library's code, in each program, can also have a picture [appear in many
+ways](../systems/title.md#how-pictures-appear), and puts it only at whole bytes
+of the screen, 8 pixels apart, or 4 on CGA. Where a CGA picture's place isn't at
+a whole byte, most ways of appearing start it a byte further left.
 
 ## In Reluva
 
