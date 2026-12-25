@@ -628,6 +628,63 @@ void testRemoveMessage(const std::filesystem::path &) {
     CHECK(level.walls[0].tag == 2);
 }
 
+// A killed message's tag names its monsters too: removing a message before it renumbers them with it, but not
+// the monsters of another killed wall; removing its own leaves it tag 0 and its monsters theirs, unless another
+// killed message wall's group moves onto it.
+void testRemoveMessageKilled(const std::filesystem::path &) {
+    Kit k;
+    Level level;
+    std::string error;
+    edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    level.info.messages = {"first", "The guards are down."};
+    level.things.push_back({"grunt", {64, 64}, 0, thingflag::kAllSkills, 2});
+    level.things.push_back({"grunt", {96, 64}, 0, thingflag::kAllSkills, 3});
+    level.walls[0].special = {Trigger::kKilled, Action::kMessage};
+    level.walls[0].tag = 2;
+    level.walls[1].special = {Trigger::kKilled, Action::kExit};
+    level.walls[1].tag = 3;
+    edit::removeMessage(level, 0, k.things);
+    CHECK(level.walls[0].tag == 1 && level.things[0].tag == 1);
+    CHECK(level.walls[1].tag == 3 && level.things[1].tag == 3);
+    edit::removeMessage(level, 0, k.things);
+    CHECK(level.walls[0].tag == 0 && level.things[0].tag == 1);
+
+    // Two killed message groups in turn: the first's message removed, the second's wall and grunt move onto its
+    // number, and the first's grunt takes one of its own rather than join them.
+    Level rooms;
+    edit::drawRectangle(rooms, {0, 0}, {256, 256}, k.style(), error);
+    rooms.info.messages = {"first", "second"};
+    for (int g = 1; g <= 2; ++g) {
+        rooms.walls[size_t(g - 1)].special = {Trigger::kKilled, Action::kMessage};
+        rooms.walls[size_t(g - 1)].tag = g;
+        rooms.things.push_back({"grunt", {float(64 * g), 64}, 0, thingflag::kAllSkills, g});
+    }
+    Level kept = rooms;
+    edit::removeMessage(rooms, 0, k.things);
+    CHECK(rooms.walls[0].tag == 0 && rooms.walls[1].tag == 1 && rooms.things[1].tag == 1);
+    CHECK(rooms.things[0].tag > 2);
+    // Where a killed exit keeps that number, the first's grunt stays with it.
+    kept.walls[2].special = {Trigger::kKilled, Action::kExit};
+    kept.walls[2].tag = 1;
+    edit::removeMessage(kept, 0, k.things);
+    CHECK(kept.things[0].tag == 1);
+
+    // A grunt whose death sets off a floor and a message, which can't keep one tag: it keeps the lower numbered
+    // wall's.
+    for (const bool floorFirst : {true, false}) {
+        Level both;
+        edit::drawRectangle(both, {0, 0}, {256, 256}, k.style(), error);
+        both.sectors[0].tag = 2;
+        both.info.messages = {"first", "The guards are down."};
+        both.things.push_back({"grunt", {64, 64}, 0, thingflag::kAllSkills, 2});
+        both.walls[floorFirst ? 0 : 1].special = {Trigger::kKilled, Action::kFloorRaise};
+        both.walls[floorFirst ? 1 : 0].special = {Trigger::kKilled, Action::kMessage};
+        both.walls[0].tag = both.walls[1].tag = 2;
+        edit::removeMessage(both, 0, k.things);
+        CHECK(both.things[0].tag == (floorFirst ? 2 : 1));
+    }
+}
+
 // Whether one of `warnings` starts with `start`.
 bool warned(const std::vector<std::string> &warnings, const std::string &start) {
     return std::any_of(warnings.begin(), warnings.end(), [&](const std::string &w) { return w.rfind(start, 0) == 0; });
@@ -1285,6 +1342,139 @@ void testPasteKilled(const std::filesystem::path &) {
     CHECK(level.things.size() == 2 && level.things[0].tag == 5 && level.things[1].tag == tag);
 }
 
+// The tags of the walls `l`'s monsters' deaths set off, and of its grunts, from x `from` on.
+std::pair<std::vector<int>, std::vector<int>> killedTags(const Level &l, float from = -1e9f) {
+    std::pair<std::vector<int>, std::vector<int>> out;
+    for (const Wall &w : l.walls)
+        if (w.special.trigger == Trigger::kKilled && l.start(w).x >= from)
+            out.first.push_back(w.tag);
+    for (const Thing &t : l.things)
+        if (t.type == "grunt" && t.pos.x >= from)
+            out.second.push_back(t.tag);
+    return out;
+}
+
+// A killed teleport's or message's tag names its monsters too: copied and pasted, in the same map and another,
+// the wall and its grunt keep one tag, the copy's apart from the original's, and the wall still shows its text or
+// has its destination. A grunt whose death sets off a floor and a teleport keeps one tag for both.
+void testPasteKilledTags(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const std::string down = "The guards are down.";
+    for (const Action action : {Action::kTeleport, Action::kMessage}) {
+        Level level;
+        const int room = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+        const int tag = action == Action::kTeleport ? 5 : 2;
+        for (Wall &w : level.walls)
+            if (level.start(w).y == 0 && level.end(w).y == 0) {
+                w.special = {Trigger::kKilled, action};
+                w.tag = tag;
+            }
+        level.info.messages = {"first", down};
+        level.things.push_back({"grunt", {32, 32}, 0, thingflag::kAllSkills, tag});
+        if (action == Action::kTeleport)
+            level.things.push_back({"teleport_dest", {200, 200}, 0, thingflag::kAllSkills, tag});
+        level.rebuild();
+
+        const Level copy = edit::copySectors(level, {room}, k.things, k.textures.find("SUPPORT"));
+        const auto copied = killedTags(copy);
+        CHECK(copied.first.size() == 1 && copied.second == copied.first);
+
+        Level other;
+        other.info.messages = {"a", "b", "c"};
+        CHECK(edit::pasteSectors(other, copy, {1000, 0}, k.things, error).size() == 1);
+        CHECK(edit::pasteSectors(level, copy, {1000, 0}, k.things, error).size() == 1);
+        for (Level *l : {&other, &level}) {
+            const auto pasted = killedTags(*l, 1000);
+            CHECK(pasted.first.size() == 1 && pasted.second == pasted.first);
+            if (pasted.first.empty())
+                continue;
+            const int now = pasted.first[0];
+            if (action == Action::kMessage)
+                CHECK(now >= 1 && size_t(now) <= l->info.messages.size() && l->info.messages[size_t(now) - 1] == down);
+            else
+                CHECK(std::count_if(l->things.begin(), l->things.end(), [now](const Thing &t) {
+                          return t.type == "teleport_dest" && t.tag == now && t.pos.x >= 1000;
+                      }) == 1);
+        }
+        const auto original = killedTags(level);
+        CHECK(original.first.size() == 2 && original.first[0] == tag && original.first[1] != tag);
+        CHECK(std::count(original.second.begin(), original.second.end(), tag) == 1);
+    }
+
+    // Two groups, their messages the same text: pasted, still two.
+    Level twice;
+    edit::drawRectangle(twice, {0, 0}, {256, 256}, k.style(), error);
+    twice.info.messages = {down, down};
+    for (int g = 1; g <= 2; ++g) {
+        twice.walls[size_t(g)].special = {Trigger::kKilled, Action::kMessage};
+        twice.walls[size_t(g)].tag = g;
+        twice.things.push_back({"grunt", {float(64 * g), 64}, 0, thingflag::kAllSkills, g});
+    }
+    twice.rebuild();
+    Level empty;
+    CHECK(edit::pasteSectors(empty, twice, {0, 0}, k.things, error).size() == 1);
+    const auto groups = killedTags(empty);
+    CHECK(groups.first.size() == 2 && groups.first[0] != groups.first[1] && groups.second == groups.first);
+    for (int t : groups.first)
+        CHECK(t >= 1 && size_t(t) <= empty.info.messages.size() && empty.info.messages[size_t(t) - 1] == down);
+
+    // A map whose killed exits' groups have the numbers the text would take: the text added past them. Where a
+    // copy of the text has a number no group has, that one shows it, and nothing is added.
+    Level piece;
+    edit::drawRectangle(piece, {0, 0}, {256, 256}, k.style(), error);
+    piece.info.messages = {down};
+    piece.walls[0].special = {Trigger::kKilled, Action::kMessage};
+    piece.walls[0].tag = 1;
+    piece.things.push_back({"grunt", {64, 64}, 0, thingflag::kAllSkills, 1});
+    piece.rebuild();
+    for (const bool spare : {false, true}) {
+        Level taken;
+        edit::drawRectangle(taken, {0, 0}, {256, 256}, k.style(), error);
+        taken.info.messages = spare ? std::vector<std::string>{down, down} : std::vector<std::string>{"a"};
+        const std::vector<int> exits = spare ? std::vector<int>{1} : std::vector<int>{2, 3};
+        for (size_t g = 0; g < exits.size(); ++g) {
+            taken.walls[g].special = {Trigger::kKilled, Action::kExit};
+            taken.walls[g].tag = exits[g];
+            taken.things.push_back({"grunt", {float(64 + 32 * g), 64}, 0, thingflag::kAllSkills, exits[g]});
+        }
+        taken.rebuild();
+        CHECK(edit::pasteSectors(taken, piece, {1000, 0}, k.things, error).size() == 1);
+        const auto pasted = killedTags(taken, 1000);
+        CHECK(pasted.first.size() == 1 && pasted.second == pasted.first);
+        for (int t : pasted.first) {
+            CHECK(std::find(exits.begin(), exits.end(), t) == exits.end());
+            CHECK(t >= 1 && size_t(t) <= taken.info.messages.size() && taken.info.messages[size_t(t) - 1] == down);
+        }
+        if (spare)
+            CHECK(taken.info.messages.size() == 2);
+    }
+
+    // One grunt, tag 4, setting off a floor raising the bridge and a teleport to the destination.
+    Level both;
+    const int room = edit::drawRectangle(both, {0, 0}, {256, 256}, k.style(), error);
+    const int bridge = edit::drawRectangle(both, {96, 96}, {160, 160}, k.style(-64), error);
+    both.sectors[size_t(bridge)].tag = 4;
+    for (Wall &w : both.walls) {
+        if (!w.twoSided() && both.start(w).y == 0 && both.end(w).y == 0)
+            w.special = {Trigger::kKilled, Action::kFloorRaise};
+        if (!w.twoSided() && both.start(w).y == 256 && both.end(w).y == 256)
+            w.special = {Trigger::kKilled, Action::kTeleport};
+        if (w.special)
+            w.tag = 4;
+    }
+    both.things.push_back({"grunt", {32, 32}, 0, thingflag::kAllSkills, 4});
+    both.things.push_back({"teleport_dest", {200, 200}, 0, thingflag::kAllSkills, 4});
+    both.rebuild();
+    const Level copy = edit::copySectors(both, {room, bridge}, k.things, k.textures.find("SUPPORT"));
+    CHECK(edit::pasteSectors(both, copy, {512, 0}, k.things, error).size() == 2);
+    const auto pasted = killedTags(both, 512);
+    CHECK(pasted.first.size() == 2 && pasted.second.size() == 1);
+    for (int t : pasted.first)
+        CHECK(t != 4 && pasted.second == std::vector<int>({t}));
+    CHECK(both.sectors[size_t(both.sectorAt({640, 128}))].tag == pasted.second[0]);
+}
+
 // Pasting a wall's look part by part: a solid wall keeps a texture, an opening its upper and lower and its back;
 // pasting everything takes its special, tag and flags too. A sector's look is its floor and ceiling.
 void testPasteLook(const std::filesystem::path &) {
@@ -1371,6 +1561,7 @@ static const reluva::test::Suite
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"paste collapses", [](const std::filesystem::path &tmp) { testPasteCollapses(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
+               {"remove message killed", [](const std::filesystem::path &tmp) { testRemoveMessageKilled(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
                {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
@@ -1382,5 +1573,6 @@ static const reluva::test::Suite
                {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
                {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
                {"paste killed", [](const std::filesystem::path &tmp) { testPasteKilled(tmp); }},
+               {"paste killed tags", [](const std::filesystem::path &tmp) { testPasteKilledTags(tmp); }},
                {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
            });

@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <cmath>
 #include <map>
+#include <set>
 #include <utility>
 
 namespace reluva::strata::edit {
@@ -105,27 +106,6 @@ std::vector<int> splitInHalf(Level &level, const std::vector<int> &walls) {
             made.push_back(splitWall(level, i, (a + b) * 0.5f));
     }
     return made;
-}
-
-void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
-    if (index >= level.info.messages.size())
-        return;
-    level.info.messages.erase(level.info.messages.begin() + std::ptrdiff_t(index));
-    const int gone = int(index) + 1;
-    const auto renumber = [gone](int &tag) {
-        if (tag == gone)
-            tag = 0;
-        else if (tag > gone)
-            --tag;
-    };
-    for (Thing &t : level.things) {
-        const int def = things.find(t.type);
-        if (def >= 0 && things[def].kind == ThingKind::kTerminal)
-            renumber(t.tag);
-    }
-    for (Wall &w : level.walls)
-        if (w.special.action == Action::kMessage)
-            renumber(w.tag);
 }
 
 float polygonArea(const std::vector<Vec2> &points) {
@@ -602,7 +582,7 @@ TagOf wallTag(const Wall &w) {
 }
 
 // A thing's tag names its message for a terminal, else its teleporters for a destination; kSectors for the rest:
-// a monster's names the walls its death sets off, which act on the sectors with that tag.
+// a monster's names the walls its death sets off, which act with that tag on what their action does.
 TagOf thingTag(const Thing &t, const ThingCatalog &things) {
     const int def = things.find(t.type);
     if (def != kNone && things[def].kind == ThingKind::kTerminal)
@@ -617,6 +597,38 @@ int messageTag(int tag, const std::vector<int> &to) {
     return tag >= 1 && size_t(tag) <= to.size() ? to[size_t(tag) - 1] : 0;
 }
 
+// Of a sector's, a wall's or a thing's: one past it is a tag nothing in `l` has.
+int highestTag(const Level &l) {
+    int top = 0;
+    for (const Sector &s : l.sectors)
+        top = std::max(top, s.tag);
+    for (const Wall &w : l.walls)
+        top = std::max(top, w.tag);
+    for (const Thing &t : l.things)
+        top = std::max(top, t.tag);
+    return top;
+}
+
+bool killedWall(const Wall &w) {
+    return w.special && w.special.trigger == Trigger::kKilled;
+}
+
+// Wall `w`, renumbered from tag `was`: if its monsters' deaths set it off, they're to follow it, as its tag names
+// them too. Where walls with one tag are renumbered apart, the first decides; one left with tag 0 takes none.
+void noteKilled(const Wall &w, int was, std::map<int, int> &killedTo) {
+    if (killedWall(w) && w.tag != 0)
+        killedTo.try_emplace(was, w.tag);
+}
+
+// Gives a monster the tag noteKilled() saw the walls its death sets off take; false if it saw none.
+bool followKilled(Thing &t, const ThingCatalog &things, const std::map<int, int> &killedTo) {
+    const auto it = killedTo.find(t.tag);
+    if (thingTag(t, things) != TagOf::kSectors || it == killedTo.end())
+        return false;
+    t.tag = it->second;
+    return true;
+}
+
 // Whether `p` lies inside one of `piece`'s sectors, further than kMerge from its walls.
 bool covered(const Level &piece, Vec2 p) {
     if (!piece.bounds().contains(p))
@@ -628,6 +640,38 @@ bool covered(const Level &piece, Vec2 p) {
 }
 
 } // namespace
+
+void removeMessage(Level &level, size_t index, const ThingCatalog &things) {
+    if (index >= level.info.messages.size())
+        return;
+    level.info.messages.erase(level.info.messages.begin() + std::ptrdiff_t(index));
+    const int gone = int(index) + 1;
+    const auto renumber = [gone](int &tag) {
+        if (tag == gone)
+            tag = 0;
+        else if (tag > gone)
+            --tag;
+    };
+    const int top = highestTag(level);
+    std::map<int, int> killedTo;
+    bool onto = false;
+    for (Wall &w : level.walls) {
+        const int was = w.tag;
+        if (wallTag(w) == TagOf::kMessage)
+            renumber(w.tag);
+        noteKilled(w, was, killedTo);
+        onto = onto || (killedWall(w) && w.tag == gone && was != gone);
+    }
+    // Monsters left on the number removed, no killed wall keeping it, would join the group of a killed message wall
+    // moving onto it: they take a number no tag has, together.
+    for (Thing &t : level.things) {
+        const TagOf kind = thingTag(t, things);
+        if (kind == TagOf::kMessage)
+            renumber(t.tag);
+        else if (!followKilled(t, things, killedTo) && kind == TagOf::kSectors && onto && t.tag == gone)
+            t.tag = top + 1;
+    }
+}
 
 Level copySectors(const Level &level, const std::vector<int> &sectors, const ThingCatalog &things, int wall) {
     Level out;
@@ -690,12 +734,18 @@ Level copySectors(const Level &level, const std::vector<int> &sectors, const Thi
             out.info.messages.push_back(level.info.messages[m]);
             messageTo[m] = int(out.info.messages.size());
         }
-    for (Wall &w : out.walls)
+    std::map<int, int> killedTo;
+    for (Wall &w : out.walls) {
+        const int was = w.tag;
         if (wallTag(w) == TagOf::kMessage)
             w.tag = messageTag(w.tag, messageTo);
+        noteKilled(w, was, killedTo);
+    }
     for (Thing &t : out.things)
         if (thingTag(t, things) == TagOf::kMessage)
             t.tag = messageTag(t.tag, messageTo);
+        else
+            followKilled(t, things, killedTo);
     out.rebuild();
     return out;
 }
@@ -732,23 +782,7 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
     const size_t w0 = work.walls.size();
     // New tags count on from the highest of any kind, the piece's too, so none can be taken for another's nor
     // for one the piece keeps (a switch naming a sector not copied).
-    int top = 0;
-    for (const Level *l : {&work, &moved}) {
-        for (const Sector &s : l->sectors)
-            top = std::max(top, s.tag);
-        for (const Wall &w : l->walls)
-            top = std::max(top, w.tag);
-        for (const Thing &t : l->things)
-            top = std::max(top, t.tag);
-    }
-    std::map<int, int> sectorTags;
-    std::map<int, int> destinationTags;
-    for (const Sector &s : moved.sectors)
-        if (s.tag != 0 && !sectorTags.contains(s.tag))
-            sectorTags[s.tag] = ++top;
-    for (const Thing &t : moved.things)
-        if (t.tag != 0 && thingTag(t, things) == TagOf::kDestination && !destinationTags.contains(t.tag))
-            destinationTags[t.tag] = ++top;
+    int top = std::max(highestTag(work), highestTag(moved));
     std::vector<int> messageTo;
     for (const std::string &m : moved.info.messages) {
         const auto same = std::find(work.info.messages.begin(), work.info.messages.end(), m);
@@ -757,6 +791,49 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         if (same == work.info.messages.end())
             work.info.messages.push_back(m);
     }
+    // A message wall set off by its monsters' deaths has the message's number as their tag too: where that's
+    // already a group's (the map's own, the room copied pasted back; or another pasted with the same text), it
+    // shows another message with the text, or the text added as often as it takes, at a number no group has, so
+    // the groups stay apart. New tags count on past it.
+    std::set<int> groups;
+    for (const Wall &w : work.walls)
+        if (killedWall(w))
+            groups.insert(w.tag);
+    for (const Thing &t : work.things)
+        if (thingTag(t, things) == TagOf::kSectors)
+            groups.insert(t.tag);
+    std::vector<char> killedShows(messageTo.size(), 0);
+    for (const Wall &w : moved.walls)
+        if (killedWall(w) && wallTag(w) == TagOf::kMessage && w.tag >= 1 && size_t(w.tag) <= messageTo.size())
+            killedShows[size_t(w.tag) - 1] = 1;
+    std::vector<int> killedMessageTo = messageTo;
+    for (size_t m = 0; m < killedShows.size(); ++m) {
+        if (!killedShows[m])
+            continue;
+        int &to = killedMessageTo[m];
+        const std::string &text = moved.info.messages[m];
+        for (size_t i = 0; groups.contains(to) && i < work.info.messages.size(); ++i)
+            if (work.info.messages[i] == text)
+                to = int(i) + 1;
+        while (groups.contains(to)) {
+            work.info.messages.push_back(text);
+            to = int(work.info.messages.size());
+        }
+        groups.insert(to);
+        top = std::max(top, to);
+    }
+    // A sector and a destination with the same tag keep sharing one, as a monster whose death sets off walls
+    // naming either can have only one.
+    std::map<int, int> sectorTags;
+    std::map<int, int> destinationTags;
+    for (const Sector &s : moved.sectors)
+        if (s.tag != 0 && !sectorTags.contains(s.tag))
+            sectorTags[s.tag] = ++top;
+    for (const Thing &t : moved.things)
+        if (t.tag != 0 && thingTag(t, things) == TagOf::kDestination && !destinationTags.contains(t.tag)) {
+            const auto shared = sectorTags.find(t.tag);
+            destinationTags[t.tag] = shared != sectorTags.end() ? shared->second : ++top;
+        }
     const auto retag = [](int tag, const std::map<int, int> &to) {
         const auto it = to.find(tag);
         return it == to.end() ? tag : it->second;
@@ -767,12 +844,14 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         s.tag = retag(s.tag, sectorTags);
         work.sectors.push_back(s);
     }
+    std::map<int, int> killedTo;
     for (Wall w : moved.walls) {
         w.v1 += v0;
         w.v2 += v0;
         w.front += s0;
         if (w.back != kNone)
             w.back += s0;
+        const int was = w.tag;
         switch (wallTag(w)) {
         case TagOf::kSectors:
             w.tag = retag(w.tag, sectorTags);
@@ -781,9 +860,10 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             w.tag = retag(w.tag, destinationTags);
             break;
         case TagOf::kMessage:
-            w.tag = messageTag(w.tag, messageTo);
+            w.tag = messageTag(w.tag, killedWall(w) ? killedMessageTo : messageTo);
             break;
         }
+        noteKilled(w, was, killedTo);
         work.walls.push_back(w);
     }
     for (Thing t : moved.things) {
@@ -792,7 +872,7 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
             t.tag = messageTag(t.tag, messageTo);
         else if (kind == TagOf::kDestination)
             t.tag = retag(t.tag, destinationTags);
-        else
+        else if (!followKilled(t, things, killedTo))
             t.tag = retag(t.tag, sectorTags);
         work.things.push_back(t);
     }
