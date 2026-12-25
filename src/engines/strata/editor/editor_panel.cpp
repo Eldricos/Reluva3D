@@ -936,7 +936,7 @@ void Editor::drawPopup() {
             {"= and -", "Light up or down (sectors), zoom (otherwise)"},
             {", and .", "Turn the things selected"},
             {"F (walls), O (sectors), J", "Flip walls, make a door, make a lift"},
-            {"Ctrl+C, Ctrl+V", "Copy and paste settings (in 3D: textures)"},
+            {"Ctrl+C, Ctrl+V, Ctrl+E", "Copy settings; paste only the look (textures), or everything"},
             {"Ctrl+Z, Ctrl+Y", "Undo, redo"},
             {"Ctrl+S, Ctrl+O, H", "Save, the project and its maps, the map's settings"},
             {"F5, F9, Shift+F9", "Checks, test from the start, test from the 3D camera"},

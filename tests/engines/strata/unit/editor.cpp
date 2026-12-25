@@ -3,8 +3,8 @@
 
 // Strata's level editor driven by events, as the mouse and keys drive it:
 // a drag that keys can't change under it, Escape putting it back, and the
-// 3D view's picks once the map they name has changed; and the renderer's
-// picks, which the 3D view edits by.
+// 3D view's picks once the map they name has changed; pasting settings;
+// and the renderer's picks, which the 3D view edits by.
 
 #include "common/headless_system.h"
 #include "engines/strata/app/canvas.h"
@@ -195,6 +195,113 @@ void testWallPick(const std::filesystem::path &) {
     CHECK(floor.kind == Pick::kFloor && floor.sector == floor.index);
 }
 
+// A wall's middle, in Walls mode, clicked (with Shift, added to what's selected).
+void clickWall(Kit &k, int wall, bool add = false) {
+    const Level &level = k.editor->level();
+    const Wall &w = level.walls[size_t(wall)];
+    const Vec2 s = k.editor->toScreen((level.start(w) + level.end(w)) * 0.5f);
+    Event e;
+    e.button = MouseButton::kLeft;
+    e.mouseX = int(s.x + 0.5f);
+    e.mouseY = int(s.y + 0.5f);
+    e.mods = add ? keymod::kShift : 0;
+    e.clicks = 1;
+    for (EventType type : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+        e.type = type;
+        k.send(e);
+    }
+}
+
+// Walls at least 48 long whose middles no other wall comes within 8 of, so a click there picks them.
+std::vector<int> clearWalls(const Level &level) {
+    std::vector<int> clear;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Vec2 mid = (level.start(w) + level.end(w)) * 0.5f;
+        bool alone = length(level.end(w) - level.start(w)) >= 48;
+        for (size_t j = 0; j < level.walls.size() && alone; ++j)
+            alone = j == i || distanceToSegment(mid, level.start(level.walls[j]), level.end(level.walls[j])) > 8;
+        if (alone)
+            clear.push_back(int(i));
+    }
+    return clear;
+}
+
+// Ctrl+V pastes the look and Ctrl+E everything: an opening's onto a solid wall leaves it a texture, a solid
+// wall's onto an opening keeps its back and puts no grate in it; a sector's look is its floor and ceiling.
+void testSettingsPaste(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    int opening = kNone;
+    int solid = kNone;
+    for (int i : clearWalls(level)) {
+        const Wall &w = level.walls[size_t(i)];
+        if (w.twoSided() && w.front != w.back && w.frontSide.middle == kNone &&
+            (w.frontSide.upper != kNone || w.frontSide.lower != kNone) && opening == kNone)
+            opening = i;
+        if (!w.twoSided() && w.frontSide.middle != kNone && solid == kNone)
+            solid = i;
+    }
+    CHECK(opening != kNone && solid != kNone);
+    if (opening == kNone || solid == kNone)
+        return;
+    const Wall o = level.walls[size_t(opening)];
+    const Wall s = level.walls[size_t(solid)];
+    k.key('2');
+    clickWall(k, opening);
+    k.key('c', keymod::kCtrl);
+    clickWall(k, solid);
+    k.key('v', keymod::kCtrl);
+    const int look = o.frontSide.upper != kNone ? o.frontSide.upper : o.frontSide.lower;
+    CHECK(level.walls[size_t(solid)].frontSide.middle == look);
+    k.key('e', keymod::kCtrl);
+    CHECK(level.walls[size_t(solid)].frontSide.middle == look);
+    CHECK(level.walls[size_t(solid)].special == o.special && level.walls[size_t(solid)].tag == o.tag);
+    k.key('z', keymod::kCtrl);
+    k.key('z', keymod::kCtrl);
+    CHECK(level.walls[size_t(solid)].frontSide.middle == s.frontSide.middle);
+
+    clickWall(k, solid);
+    k.key('c', keymod::kCtrl);
+    clickWall(k, opening);
+    k.key('v', keymod::kCtrl);
+    const Wall &pasted = level.walls[size_t(opening)];
+    CHECK(pasted.frontSide.middle == kNone);
+    CHECK(pasted.backSide.upper == s.frontSide.middle && pasted.backSide.lower == s.frontSide.middle);
+
+    // Two sectors of different floors: the look takes the floor's texture, not its height.
+    int from = kNone;
+    int to = kNone;
+    std::vector<Vec2> inside(level.sectors.size());
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        const Box &b = level.sectors[i].bounds;
+        inside[i] = (b.min + b.max) * 0.5f;
+        if (level.sectorAt(inside[i]) != int(i))
+            continue;
+        for (size_t j = 0; j < i && from == kNone; ++j)
+            if (level.sectorAt(inside[j]) == int(j) && level.sectors[j].floorZ != level.sectors[i].floorZ &&
+                level.sectors[j].floorTex != level.sectors[i].floorTex) {
+                from = int(j);
+                to = int(i);
+            }
+    }
+    CHECK(from != kNone);
+    if (from == kNone)
+        return;
+    const float toFloor = level.sectors[size_t(to)].floorZ;
+    k.key('3');
+    for (int sector : {from, to}) {
+        k.mouse(EventType::kMouseMove, inside[size_t(sector)]);
+        k.mouse(EventType::kMouseDown, inside[size_t(sector)]);
+        k.mouse(EventType::kMouseUp, inside[size_t(sector)]);
+        k.key(sector == from ? 'c' : 'v', keymod::kCtrl);
+    }
+    CHECK(level.sectors[size_t(to)].floorTex == level.sectors[size_t(from)].floorTex);
+    CHECK(level.sectors[size_t(to)].floorZ == toFloor);
+    k.key('e', keymod::kCtrl);
+    CHECK(level.sectors[size_t(to)].floorZ == level.sectors[size_t(from)].floorZ);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -204,4 +311,5 @@ static const reluva::test::Suite
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
+               {"settings paste", [](const std::filesystem::path &tmp) { testSettingsPaste(tmp); }},
            });

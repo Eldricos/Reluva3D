@@ -8,6 +8,7 @@
 #include "engines/strata/app/content.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/world/level.h"
 
@@ -114,7 +115,7 @@ private:
     void leave(Request then);
     edit::SectorStyle styleAt(Vec2 p) const;
     void copyProperties();
-    void pasteProperties();
+    void pasteProperties(bool everything); // the look (textures, a thing's kind), or every setting
 
     // editor_input.cpp: the mouse and the keys.
     void mouseDown(const Event &e);

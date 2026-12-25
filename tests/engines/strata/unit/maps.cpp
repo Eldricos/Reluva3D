@@ -9,6 +9,7 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/project.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 
 using namespace reluva;
@@ -411,6 +413,90 @@ void testChecks(const std::filesystem::path &) {
         CHECK(checkMap(map, k.textures, k.things).empty());
 }
 
+// Two rooms side by side, opening onto each other at x 200: the first 200 by 120, its floor 0 and ceiling 128;
+// the second 130 by 120, its floor 16 and ceiling 160.
+Level twoRooms(const Kit &k, int &a, int &b) {
+    Level level;
+    std::string error;
+    a = edit::drawRectangle(level, {0, 0}, {200, 120}, k.style(), error);
+    b = edit::drawRectangle(level, {200, 0}, {330, 120}, k.style(16, 160), error);
+    CHECK(a != kNone && b != kNone);
+    return level;
+}
+
+int wallFrom(const Level &level, Vec2 from, Vec2 to) {
+    for (size_t i = 0; i < level.walls.size(); ++i)
+        if (level.start(level.walls[i]) == from && level.end(level.walls[i]) == to)
+            return int(i);
+    CHECK(false);
+    return 0;
+}
+
+// Pasting a wall's look part by part: a solid wall keeps a texture, an opening its upper and lower and its back;
+// pasting everything takes its special, tag and flags too. A sector's look is its floor and ceiling.
+void testPasteLook(const std::filesystem::path &) {
+    Kit k;
+    int a = kNone;
+    int b = kNone;
+    const Level level = twoRooms(k, a, b);
+    const int tech = k.textures.find("TECH");
+    const int step = k.textures.find("STEP");
+    const int metal = k.textures.find("METAL");
+    const int grate = k.textures.find("GRATE");
+    const Wall solid = level.walls[size_t(wallFrom(level, {0, 0}, {200, 0}))];
+    Wall opening = level.walls[size_t(wallFrom(level, {200, 0}, {200, 120}))];
+    CHECK(opening.frontSide.lower == step && opening.backSide.upper == metal);
+
+    Wall w = solid;
+    edit::pasteWall(w, opening, false);
+    CHECK(w.frontSide.middle == step);
+    Wall bare = opening;
+    bare.frontSide = Side();
+    bare.frontSide.offsetX = 5;
+    w = solid;
+    edit::pasteWall(w, bare, false);
+    CHECK(w.frontSide.middle == tech && w.frontSide.offsetX == 5);
+
+    opening.frontSide.middle = grate;
+    w = opening;
+    Wall from = solid;
+    from.frontSide.offsetY = 3;
+    edit::pasteWall(w, from, false);
+    CHECK(w.frontSide.upper == tech && w.frontSide.lower == tech && w.frontSide.middle == grate);
+    CHECK(w.backSide.upper == tech && w.backSide.lower == tech && w.backSide.offsetY == 3);
+    CHECK(w.front == opening.front && w.back == opening.back);
+
+    // Opening onto opening: each side's, but none for a part that has one; the grate as it is.
+    w = opening;
+    from = level.walls[size_t(wallFrom(level, {200, 0}, {200, 120}))];
+    from.backSide.upper = kNone;
+    from.frontSide.lower = tech;
+    edit::pasteWall(w, from, false);
+    CHECK(w.backSide.upper == metal && w.frontSide.lower == tech && w.frontSide.middle == kNone);
+
+    from = opening;
+    from.special = lineSpecialId("door");
+    from.tag = 3;
+    from.flags = wallflag::kBlockMonsters;
+    w = solid;
+    edit::pasteWall(w, from, false);
+    CHECK(w.special == 0 && w.tag == 0 && w.flags == 0);
+    edit::pasteWall(w, from, true);
+    CHECK(w.special == from.special && w.tag == 3 && w.flags == wallflag::kBlockMonsters);
+    CHECK(w.frontSide.middle == step);
+
+    Sector s = level.sectors[size_t(a)];
+    Sector like = level.sectors[size_t(b)];
+    like.floorTex = k.textures.find("DIRT");
+    like.ceilTex = kNone;
+    like.tag = 4;
+    edit::pasteSector(s, like, false);
+    CHECK(s.floorTex == like.floorTex && s.ceilTex == level.sectors[size_t(a)].ceilTex);
+    CHECK(s.floorZ == 0 && s.ceilZ == 128 && s.tag == 0);
+    edit::pasteSector(s, like, true);
+    CHECK(s.floorZ == 16 && s.ceilZ == 160 && s.tag == 4 && s.ceilTex != kNone);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -428,4 +514,5 @@ static const reluva::test::Suite
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
+               {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
            });

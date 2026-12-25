@@ -530,7 +530,10 @@ void Editor::keyDown(const Event &e) {
             copyProperties();
             return;
         case 'v':
-            pasteProperties();
+            pasteProperties(false);
+            return;
+        case 'e':
+            pasteProperties(true);
             return;
         case 'o':
             _popup = Popup::kMaps;
@@ -711,7 +714,9 @@ void Editor::key3D(const Event &e) {
         if (k == 'c')
             copyProperties();
         else if (k == 'v')
-            pasteProperties();
+            pasteProperties(false);
+        else if (k == 'e')
+            pasteProperties(true);
         else if (k == 'z')
             shift(e) ? redo() : undo();
         else if (k == 'y')

@@ -60,8 +60,35 @@ all, which a typed filter narrows.
 
 PageUp and PageDown move the selected floors by 8 (Shift: by 1; Alt: the
 ceilings); `=` and `-` change their light; `,` and `.` turn things.
-Ctrl+C and Ctrl+V copy one sector's, wall's or thing's settings to
-others.
+
+### Copying and pasting settings
+
+Ctrl+C copies the settings of what's selected (the lowest numbered, if
+several are); in 3D, also the texture of the surface last clicked.
+There are two pastes, onto everything selected:
+
+- **Ctrl+V, the look:** a wall's textures and offsets; a sector's floor
+  and ceiling textures; a thing's kind. In 3D, on a surface clicked, the
+  texture copied from a surface.
+- **Ctrl+E, everything:** the look, and a wall's flags, special and tag;
+  a sector's heights, light, light changes, damage, flags and tag; a
+  thing's facing, skills, ambush flag and tag.
+
+A wall's look goes on part by part, as it fits the wall it's pasted on:
+
+| Copied from | Pasted on a solid wall | Pasted on an opening |
+|---|---|---|
+| A solid wall | Its texture | Its texture as each side's upper and lower; the opening's grate, if it has one, stays |
+| An opening | The front's upper as its texture, or the lower if there's no upper | Each side's parts on the same side; the grate as it is, none included |
+
+Neither paste puts none where a texture is: a part copied with no
+texture leaves the one there, so a solid wall keeps its texture and an
+opening its upper and lower parts. The one exception is an opening's
+grate, where none is a look of its own; but a wall inside one sector,
+which shows only its grate, keeps that too. A wall's offsets go with its
+textures; its pegging is among its flags. An opening's front goes on the
+other's front, whichever way round the two were drawn; a wall inside one
+sector, drawn from both sides by its front, gives its front to both.
 
 ### The map's and the project's settings
 
@@ -76,8 +103,9 @@ W, A, S and D move it, Space and C up and down, the right button looks
 around; a click picks the wall part, floor, ceiling or thing under the
 mouse, and the panel shows it. In 3D, PageUp and PageDown move the floor
 or ceiling under the mouse, the arrows shift a wall's texture, T chooses
-its texture, U unpegs it, Ctrl+C and Ctrl+V copy textures, and Enter
-plays from the camera. Tab or Escape goes back to the map.
+its texture, U unpegs it, Ctrl+C and Ctrl+V copy and paste a surface's
+texture, and Enter plays from the camera. Tab or Escape goes back to the
+map.
 
 ### Checks
 
@@ -107,8 +135,10 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_draw.cpp`, its input in
 `src/engines/strata/editor/editor_input.cpp` and its panel and popups in
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
-which the tests use too, in `src/engines/strata/editor/edit_ops.cpp`, and
-the checks in `src/engines/strata/editor/checks.cpp`.
+which the tests use too, in `src/engines/strata/editor/edit_ops.cpp` and,
+for pasting a wall's or a sector's look,
+`src/engines/strata/editor/texture_ops.cpp`, and the checks in
+`src/engines/strata/editor/checks.cpp`.
 `reluva-tool strata check` runs the checks on every map of a project,
 exiting with 1 if a map doesn't read or has an error.
 
@@ -117,6 +147,8 @@ exiting with 1 if a map doesn't read or has an error.
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations; `strata.engine` draws a room in the
-  editor with the mouse and saves it; `reluva-tool strata tour` pictures
-  the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).
+  maps with the editor's operations, and pastes walls' and sectors'
+  looks with them; `strata.unit.editor` pastes settings with the keys;
+  `strata.engine` draws a room in the editor with the mouse and saves
+  it; `reluva-tool strata tour` pictures the editor in 2D and 3D
+  ([TESTING.md](../TESTING.md#automated-checks)).

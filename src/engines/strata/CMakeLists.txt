@@ -34,6 +34,7 @@ reluva_add_engine(strata
         editor/editor_draw.cpp
         editor/editor_input.cpp
         editor/editor_panel.cpp
+        editor/texture_ops.cpp
         game/things.cpp
         game/world.cpp
         game/world_move.cpp
