@@ -24,12 +24,18 @@ constexpr uint32_t kBankOuter = 0x5e262256;
 
 Data madeBank() {
     const auto h = [](const char *name) { return hashName(name); };
-    const Data info = u32s(
-        {h("Name"),      h("tones"), h("Format"), kFormatPcm,     h("SampleInfo"), //
-         h("Sample"),    h("ID"),    h("low"),    h("Frequency"), 22050,           h("Size"), 4, h("Padding"),   4,
-         h("SampleEnd"), //
-         h("Sample"),    h("ID"),    h("high"),   h("Frequency"), 11025,           h("Size"), 6, h("SampleEnd"), 0});
-    const Data sound = join({u16s({1, 2}), u32s({0}), u16s({100, 200, 300})});
+    const Data info = u32s({h("Name"),      h("tones"), h("Format"), kFormatPcm,     h("SampleInfo"), //
+                            h("Sample"),    h("ID"),    h("low"),    h("Frequency"), 22050,           h("Size"), 4,
+                            h("Padding"),   4,
+                            h("SampleEnd"), //
+                            h("Sample"),    h("ID"),    h("high"),   h("Frequency"), 11025,           h("Size"), 6,
+                            h("SampleEnd"), //
+                            h("Sample"),    h("ID"),    h("again"),  h("Frequency"), 11025,           h("Size"), 6,
+                            h("Alias"),     h("high"),
+                            h("SampleEnd"), //
+                            h("Sample"),    h("ID"),    h("last"),   h("Frequency"), 11025,           h("Size"), 2,
+                            h("SampleEnd"), 0});
+    const Data sound = join({u16s({1, 2}), u32s({0}), u16s({100, 200, 300, 400})});
     return chunk(tag("ucfb"),
                  chunk(kBankOuter, chunk(h("SampleBank"), join({chunk(h("Info"), info), chunk(h("Data"), sound)}))));
 }
@@ -51,12 +57,18 @@ void testBank(const std::filesystem::path &tmp) {
         return;
     const Pack &pack = packs[0];
     CHECK(pack.kind == Pack::Kind::kBank && pack.hasData && pack.name == hashName("tones"));
-    CHECK(pack.items.size() == 2);
+    CHECK(pack.items.size() == 4);
     const PackItem *high = pack.find(hashName("high"));
     audio::Sound sound;
     CHECK(high && !loadPackSound(pack, *high, sound));
     CHECK(sound.rate == 11025);
     CHECK((sound.samples == std::vector<int16_t>{100, 200, 300}));
+    const PackItem *again = pack.find(hashName("again"));
+    CHECK(again && !loadPackSound(pack, *again, sound));
+    CHECK((sound.samples == std::vector<int16_t>{100, 200, 300}));
+    const PackItem *last = pack.find(hashName("last"));
+    CHECK(last && !loadPackSound(pack, *last, sound));
+    CHECK((sound.samples == std::vector<int16_t>{400}));
     CHECK(pack.find(hashName("none")) == nullptr);
 
     Pack broken;

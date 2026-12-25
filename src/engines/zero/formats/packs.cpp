@@ -118,6 +118,7 @@ Error readPackInfo(const UcfbChunk &info, Pack &out) {
     bool inItem = false;
     uint64_t at = 0;
     uint32_t padding = 0;
+    uint32_t alias = 0;
     for (size_t pos = 0; pos + 4 <= info.size;) {
         const uint32_t key = info.u32(pos);
         pos += 4;
@@ -129,12 +130,20 @@ Error readPackInfo(const UcfbChunk &info, Pack &out) {
         if (key == hashName("Sample") || key == hashName("Segment")) {
             item = {};
             padding = 0;
+            alias = 0;
             inItem = true;
             continue;
         }
         if (key == hashName("SampleEnd") || key == hashName("SegmentEnd")) {
-            item.offset = at;
-            at += uint64_t(item.size) + padding;
+            // Another's data under a second name takes no room of its own (0x5e17ab).
+            if (const PackItem *other = alias ? out.find(alias) : nullptr) {
+                item.offset = other->offset;
+                item.size = other->size;
+                item.frames = other->frames;
+            } else {
+                item.offset = at;
+                at += uint64_t(item.size) + padding;
+            }
             out.items.push_back(item);
             inItem = false;
             continue;
@@ -154,6 +163,8 @@ Error readPackInfo(const UcfbChunk &info, Pack &out) {
                 item.frames = value;
             else if (key == hashName("Padding"))
                 padding = value;
+            else if (key == hashName("Alias"))
+                alias = value;
         } else if (key == hashName("Name")) {
             out.name = value;
         } else if (key == hashName("Format")) {
