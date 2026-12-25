@@ -8,7 +8,9 @@
 #include "tests/support/test.h"
 #include "tests/support/verify.h"
 
+#include <string>
 #include <tuple>
+#include <utility>
 
 using namespace reluva;
 
@@ -67,10 +69,26 @@ void testVerify(const std::filesystem::path &tmp) {
     }
 }
 
+// An archive that starts as it should and is cut short is told as well.
+void testCutShort(const std::filesystem::path &tmp) {
+    test::makeDarkForces(tmp);
+    for (const auto &[name, whole] : {std::pair{"DARK.GOB", test::makeGob({{"A.TXT", test::bytesOf("a")}})},
+                                      std::pair{"LFD/LOGO.LFD", test::makeLfd({{"a.DELT", test::bytesOf("a")}})},
+                                      std::pair{"LOCAL.MSG", test::bytesOf("MSG 1.0\nMSGS 1\n0 0: \"A\"\nEND")}}) {
+        test::writeBytes(tmp / name, whole);
+        CHECK(!engine().verifyGameFiles("darkforces", tmp));
+        test::writeBytes(tmp / name, test::Bytes(whole.begin(), whole.end() - 1));
+        const Error err = engine().verifyGameFiles("darkforces", tmp);
+        CHECK(err && err.message.find(std::string(name) + ": ") != std::string::npos);
+        test::writeBytes(tmp / name, whole);
+    }
+}
+
 } // namespace
 
 static const test::Suite kSuite("jedi.unit.detection", {{"detection", testDetection},
                                                         {"title", testTitle},
                                                         {"not the game", testNotTheGame},
                                                         {"names in small letters", testSmallLetters},
-                                                        {"verify game files", testVerify}});
+                                                        {"verify game files", testVerify},
+                                                        {"verify archives cut short", testCutShort}});

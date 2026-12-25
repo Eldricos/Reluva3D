@@ -4,9 +4,11 @@
 #include "engines/jedi/detection.h"
 
 #include "common/fs.h"
+#include "common/stream.h"
 #include "common/verify.h"
+#include "engines/jedi/formats/archives.h"
+#include "engines/jedi/formats/lists.h"
 
-#include <fstream>
 #include <iterator>
 #include <string_view>
 #include <system_error>
@@ -119,26 +121,28 @@ FileTest sameAs(const WholeFile &known) {
     };
 }
 
-/** What the files of `name`'s kind begin with; empty for a kind with no mark of its own. */
-std::string_view markOf(std::string_view name) {
-    if (name.ends_with(".EXE"))
-        return "MZ";
-    if (name.ends_with(".GOB"))
-        return "GOB\n";
-    if (name.ends_with(".LFD"))
-        return "RMAP";
-    return {};
-}
-
-FileTest beginsWith(std::string_view mark) {
-    if (mark.empty())
-        return {};
-    return [mark](const std::filesystem::path &file) -> std::string {
-        std::string start(mark.size(), '\0');
-        std::ifstream in(file, std::ios::binary);
-        if (!in.read(start.data(), std::streamsize(start.size())) || start != mark)
-            return "damaged, or not one of the game's";
-        return {};
+/**
+ * Whether a file of another release is whole, as far as its kind can tell:
+ * an archive is walked to its end, and the messages read to theirs.
+ */
+FileTest isWhole(std::string_view name) {
+    return [name](const std::filesystem::path &file) -> std::string {
+        Error err;
+        if (name.ends_with(".GOB")) {
+            err = GobArchive().open(file);
+        } else if (name.ends_with(".LFD")) {
+            err = LfdArchive().open(file);
+        } else {
+            std::vector<uint8_t> data;
+            std::vector<Message> messages;
+            if (!readFile(file, data))
+                return "can't be read";
+            if (name.ends_with(".MSG"))
+                err = parseMessages(data, messages);
+            else if (data.size() < 2 || data[0] != 'M' || data[1] != 'Z')
+                err = Error::fail("not a program");
+        }
+        return err ? "damaged, or not one of the game's" : "";
     };
 }
 
@@ -163,7 +167,7 @@ Error verifyGame(const std::filesystem::path &dir) {
     std::vector<FileCheck> checks;
     checks.reserve(std::size(kFiles));
     for (const WholeFile &file : kFiles)
-        checks.push_back({file.name, known ? sameAs(file) : beginsWith(markOf(file.name))});
+        checks.push_back({file.name, known ? sameAs(file) : isWhole(file.name)});
     return verifyFiles(dir, checks);
 }
 
