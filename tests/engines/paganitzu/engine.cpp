@@ -9,20 +9,54 @@
 //
 //   reluva-tests paganitzu.engine [--update]
 //
-// Starting a part only says why it can't be played yet: add steps as the
-// engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
+// Starting a part only says why it can't be played yet; its files are gone
+// through in the data viewer. Add steps as the engine learns to run its
+// games, then --update and review the record.
 
 #include "common/headless_system.h"
 #include "engines/registry.h"
+#include "engines/viewer_registry.h"
 
 #include "tests/engines/paganitzu/install.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
+#include <stdexcept>
+#include <utility>
+
 using namespace reluva;
 
 namespace {
+
+// The headless System with someone at its keys, one pressed for each screen shown, whose checksum it keeps.
+class ViewingSystem : public HeadlessSystem {
+public:
+    explicit ViewingSystem(std::vector<uint32_t> keys) : _keys(std::move(keys)) {}
+
+    test::Hash screens;
+
+    void updateScreen(const Surface &screen) override {
+        HeadlessSystem::updateScreen(screen);
+        screens.bytes(screen.pixels);
+        _waiting = true;
+    }
+    bool pollEvent(Event &ev) override {
+        if (!_waiting)
+            return false;
+        if (_next == _keys.size())
+            throw std::runtime_error("the viewer never ended");
+        _waiting = false;
+        ev = {};
+        ev.type = EventType::kKeyDown;
+        ev.key = _keys[_next++];
+        return true;
+    }
+
+private:
+    std::vector<uint32_t> _keys;
+    size_t _next = 0;
+    bool _waiting = false;
+};
 
 void engineTest(const std::filesystem::path &tmp) {
     test::Record rec;
@@ -47,6 +81,13 @@ void engineTest(const std::filesystem::path &tmp) {
         target.savePath = tmp / "saves";
         const Error err = engine->create(system, target)->run();
         rec.add(id + ".run", err ? err.message : "ended");
+
+        // The room in CGA, with its cells' numbers; the first pictures and the last; the message; two sounds.
+        ViewingSystem viewing({'c', 'n', key::kTab, key::kRight, key::kEnd, key::kTab, 'c', key::kTab, key::kRight,
+                               key::kSpace, key::kTab, key::kEscape});
+        const Error viewed = findViewer("paganitzu")->create(viewing, target)->run();
+        rec.add(id + ".viewer",
+                viewed ? viewed.message : std::to_string(viewing.frames()) + " " + viewing.screens.hex());
     }
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/paganitzu/data/engine-record.txt", "paganitzu.engine",
               "tests/engines/paganitzu/engine.cpp");

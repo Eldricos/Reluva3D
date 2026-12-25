@@ -16,16 +16,19 @@ high scores and saved games, and every item of the
 
 ### What the files show
 
-From a first look at the three folders, with prototypes that aren't in the
-repository. Each fact moves to its own page, with its source, as its phase
-is done. Confidence: confirmed on every file of its kind unless marked.
+Each fact is on its own page, with its source, once its phase is done: the
+files' are in [formats/](formats/), and the sounds in
+[systems/sounds.md](systems/sounds.md). What's left here is from a first
+look, with prototypes that aren't in the repository. Confidence: confirmed
+unless marked.
 
 - **Each part is a chain of DOS programs.** `PAGA1.EXE` (Turbo C, 17 KB
   unpacked) asks for the graphics, the controller and sound, and starts
   `PAGA1.001`: the title, the story and the menus. That starts
   `PAGA1.002`, the game. Part 3 has `PAGA3.018` as well, its ending. They
-  pass choices on in `PAGA1.TMP`, where only the graphics' (`-E`) has been
-  seen. *(from the code)*
+  pass choices on in `PAGA1.TMP`, a line of text: `-E` or `-C` for the
+  graphics, `-Q` for no sound, and `-KS` and more for the keys or the
+  joystick. *(from the code)*
 - **All are packed with LZEXE 0.91,** and unpack whole.
 - **The game itself is compiled Microsoft BASIC.** Its messages, its
   runtime's error texts and its data files (`BSAVE`, `DRAW` strings) all
@@ -35,29 +38,6 @@ is done. Confidence: confirmed on every file of its kind unless marked.
   instructions in Part 2's game, addresses and numbers aside, 35% (its
   first module) and 55% (its second) are in Part 1's too; from Part 3 to
   Part 2 it's 40% and 74%.
-- **Rooms** (`.007`) are 16 x 12 cells, a 16-bit code each. A room is 193
-  words, as BASIC's arrays start from 0; what word 0 holds isn't part of
-  the room *(inferred)*. Parts 1 and 2 have rooms 1 to 23, and Part 3 has
-  0 to 29. A code is a kind of thing (a wall, a gem, a spider), not a
-  tile's number.
-- **Tiles** (`.008` to `.021`, as each part has them) are 16 x 16 pictures
-  in BASIC's `GET` layout, 96 or 100 to a file, and digits of 5 x 6. Each
-  set comes twice: EGA's 16 colours and CGA's 4. Part 2's `.009` is one
-  odd picture, not worked out yet.
-- **Large pictures** are PCX files in Genus' `pcxLib` libraries, in both
-  EGA (4 planes) and CGA (2 bits) form. All 10 libraries read to their end.
-- **Messages** (`.005`) are 56-byte records: a length, the place on the
-  screen, a colour, a letter that marks a message's last line, and the
-  text. What's after the text is left over from the author's editor.
-  *(inferred)*
-- **The font** (`.003`) is text: a `DRAW` string for each character, the
-  same file in every part.
-- **Saved games** (`P1_GAME1.SAV`) are the game's variables written out
-  with `BSAVE`: 1,630 bytes in Part 1, 1,898 in Part 2 and 2,974 in
-  Part 3. The room as it stands is among them. High scores are text.
-- **Sound is the PC speaker's,** through BASIC's runtime. No tune for its
-  `PLAY` statement was found in any program, though the statement is linked
-  in, so the sounds are likely `SOUND`'s. *(inferred)*
 - **The game keeps time by the PC's clock,** 18.2 ticks a second, not by
   the processor's speed. In DOSBox at 3,000, 8,000 and 20,000 cycles the
   bonus in room 1 read 497, 484 and 472 at the same three moments: about
@@ -74,9 +54,9 @@ is done. Confidence: confirmed on every file of its kind unless marked.
 | Needed | Where it stands |
 |---|---|
 | 8-bit drawing, palettes, the mixer, streams, input actions | In `src/graphics/`, `src/audio/` and `src/common/` |
-| PCX pictures | Not on `main`. The `engine/stacademy-start` branch has a reader, of 256 colours and 24 bits; it needs EGA's 4 planes and CGA's 2 bits as well |
-| PC speaker sound | Missing: square waves with BASIC's timing. Shared code, as other DOS games need it |
-| `pcxLib` libraries, `BSAVE` files, `GET` pictures | Missing. Kept in the engine until another game needs them |
+| PCX pictures | [Read](../../common/graphics/pcx.md), EGA's and CGA's among them |
+| PC speaker sound | [Made](../../common/audio/pc-speaker.md), with BASIC's timing |
+| The game's own files | [Read](formats/), all but some of a saved game's variables |
 
 ## Phases
 
@@ -88,12 +68,12 @@ Each phase ends with something that runs, is tested and is committed.
    [`paganitzu3`](games/paganitzu3/README.md) as its games; detection of the
    four releases, with anything else taken as an unknown release. *Gate:*
    **Add Game...** finds each part in its folder, and the tests pass.
-2. **The files** (next): a reader for each format, with its page, its unit
+2. **The files** (done): a reader for each format, with its page, its unit
    tests on made-up data, a `reluva-tool` command that checks it, and
-   pages in the data viewer. PCX and the PC speaker go in as `common/`
+   pages in the data viewer. PCX and the PC speaker went in as `common/`
    work of their own. *Gate:* every file of the three parts reads, and
    each room drawn matches the original's screen.
-3. **Part 1's program, read:** the BASIC runtime's calls named, the game's
+3. **Part 1's program, read** (next): the BASIC runtime's calls named, the game's
    variables and subroutines mapped, and a table of the room codes with
    what each does. The notes go in `research/`, the results on the
    `systems/` pages. *Gate:* every room code that Part 1 uses is explained.
@@ -108,8 +88,8 @@ Each phase ends with something that runs, is tested and is committed.
 7. **Part 3,** the same way, with its separate ending.
 8. **CGA and the joystick,** as settings: CGA is the same game with its
    other set of pictures.
-9. **The launcher checklist and playthroughs:** the game-files test, and a
-   whole playthrough of each part by a person.
+9. **The launcher checklist and playthroughs:** a whole playthrough of each
+   part by a person.
 
 ### Checking against the original
 
@@ -142,9 +122,9 @@ Each phase ends with something that runs, is tested and is committed.
 - **BASIC's arithmetic.** The code uses floating point in places, and
   `maths::` and `random::` may round or draw differently. BASIC's own
   random numbers have a published formula, to be written in the engine.
-- **CGA's palettes** may change by scene; not looked at yet.
-- **PCX** is being added on another branch. Whichever is merged second
-  has to take the first's.
+- **CGA's palettes** may change by scene: only the rooms' has been seen.
+- **PCX** is on the `engine/stacademy-start` branch too, whose reader this
+  one adds to. Whichever is merged second has to take the first's.
 
 ### Sources
 

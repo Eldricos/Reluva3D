@@ -17,3 +17,4 @@ the same as for
 |---|---|---|---|
 | 25 December 2026 | 1.02 | Linux, in a window (Xvfb) | `reluva-tool detect`; *Add Game...*, listed with its name |
 | 25 December 2026 | 1.02 | Linux | Every file against the table of releases; in a copy, a missing file, one cut short and one changed near its start, each named |
+| 25 December 2026 | 1.02 | Linux | Its 20 rooms against the original's in DOSBox, two of them in CGA too; the game-files test |

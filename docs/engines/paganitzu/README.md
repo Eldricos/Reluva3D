@@ -15,8 +15,9 @@ game anew rather than run its programs. Engine id `paganitzu`, in
 
 ## Where it stands
 
-The launcher recognises each part and checks its files. None can be played
-yet: starting one says so. What comes next is in [PLAN.md](PLAN.md).
+The launcher recognises each part and checks its files, and all of them can
+be read: the data viewer shows the rooms, the pictures, the messages and
+the sounds. No part can be played yet: starting one says so. What comes next is in [PLAN.md](PLAN.md).
 
 ### In the launcher
 
@@ -28,8 +29,9 @@ yet: starting one says so. What comes next is in [PLAN.md](PLAN.md).
   (`.007`). A folder with other versions of these is taken for an unknown
   release.
 - **Verify Game Files** checks each file's size and start for a release it
-  knows, and that each file is there for one it doesn't. A damaged program
-  or rooms file therefore isn't named: it makes the release an unknown one.
+  knows. For one it doesn't, it reads each file whole, but for the programs.
+  A damaged program that still starts as one therefore isn't named: it makes
+  the release an unknown one.
 - **The icon** is one the launcher draws, as the DOS programs hold none.
 - **Not offered yet,** as the game can't be played: Game Controls,
   Continue Game, the launcher's pause and the frame cap.
@@ -46,7 +48,15 @@ Each part's page says which folder to add:
 | Page | What's in it |
 |---|---|
 | This page | The engine and its games |
-| [PLAN.md](PLAN.md) | What the files show so far, the plan, its risks and decisions |
+| [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [formats/rooms.md](formats/rooms.md) | The rooms, and what each number in them is |
+| [formats/tiles.md](formats/tiles.md) | Tiles, digits and other small pictures |
+| [formats/picture-libraries.md](formats/picture-libraries.md) | The large pictures' libraries |
+| [formats/messages.md](formats/messages.md) | Every line of text, its place and colours |
+| [formats/font.md](formats/font.md) | The letters, drawn by BASIC's `DRAW` |
+| [formats/saves.md](formats/saves.md) | Saved games and high scores |
+| [formats/bsave.md](formats/bsave.md) | The files BASIC saved from memory, which several of these are |
+| [systems/sounds.md](systems/sounds.md) | The sounds |
 | [games/](games/) | A folder per part, for what is that part's own |
 
 The parts are revisions of one program, with the same kinds of file, so a
@@ -58,13 +68,16 @@ page on what they share goes in this folder.
 |---|---|
 | `paganitzu.cpp` | The `MetaEngine` (the parts' names, making an `Engine`) and the `Engine` |
 | `detection.cpp` | The parts and their releases, and checking their files |
+| `formats/` | A reader for each kind of file; `files.cpp` knows which each part has |
+| `game/` | The game itself: only its sounds so far |
 | `metadata/` | What the launcher says of each part |
+| `pages/` | The data viewer: rooms, pictures, messages and sounds |
 | `tools/` | `reluva-tool paganitzu` commands (`reluva-tool help paganitzu` lists them) |
 
 ## Tests
 
 `reluva-tests paganitzu` runs its unit tests and its engine test
-(`tests/engines/paganitzu/`). What they cover, and what to check by hand:
+(`tests/engines/paganitzu/`), and ctest its game-files test for each part. What they cover, and what to check by hand:
 [Part 1's TESTING.md](games/paganitzu1/TESTING.md).
 
 ## Terms

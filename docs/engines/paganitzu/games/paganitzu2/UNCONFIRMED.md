@@ -2,12 +2,13 @@
 
 What Reluva does that hasn't been checked against the running original.
 Reluva doesn't play the part yet, so nothing it does in play is listed.
-What the files show so far, and how sure each fact is, is in
-[PLAN.md](../../PLAN.md#what-the-files-show).
+What the files show, and how sure each fact is, is on their own pages
+([formats/](../../formats/)).
 
 ## Read from the code, not seen running
 
-None yet.
+- **The sounds** ([sounds](../../systems/sounds.md)): their notes and
+  timing haven't been compared with the original's.
 
 ## Seen running, not traced in the code
 

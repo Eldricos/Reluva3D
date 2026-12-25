@@ -18,6 +18,16 @@ reluva_add_engine(paganitzu
         game/sounds.cpp
         paganitzu.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(paganitzu
+    ACCESSOR paganitzuMetaViewer
+    SOURCES
+        pages/picture_viewer.cpp
+        pages/room_viewer.cpp
+        pages/sound_viewer.cpp
+        pages/text_viewer.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help paganitzu lists them).
 reluva_add_engine_tools(paganitzu
     SOURCES
