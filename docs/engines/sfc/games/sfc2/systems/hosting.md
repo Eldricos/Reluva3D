@@ -4933,6 +4933,37 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     the Hydrans, the debriefing told of a working Psionic Engine.
   - Saved by hand after DONE: 14,396 prestige, `Uni_11Wedding` named
     at 400.
+- **White Wedding** (`Uni_11Wedding`, written at 1,000) as the Lyrans,
+  with the Scimitar alone: won, the story's end *(confirmed)*.
+  - The fleet was at (365, 260) on the map. All four moves tried,
+    (450, 305), (365, 350), (290, 305) and (450, 215), offered it.
+    Taken from (450, 305): MISSIONS at 13,500, ACCEPT (544, 203) at
+    14,000, READY (598, 501) at 17,000. The battle had begun by 19,400,
+    laid out as for the Hydrans. The five allies were Lyran
+    (Thunderclaw, Powerclaw, Scalp Hunter, Shadow, Vulgar), with the
+    flagship 1030 and the planetoid 1029. The Scimitar began at 0.55,
+    unrepaired since Claw's Edge.
+  - The pilot set to board (`-pilot 19450 -board "Mirak Admiral's
+    Flagship" -unshield 8`) would have sent the marines at 26,703,
+    from 1.7 out. Held from 26,100 (`-hold 26100 45000`, A thirty
+    times six frames apart), the Scimitar beamed nothing and lived,
+    at 0.27. Held from 26,300 or 26,500, it was lost about 32,000,
+    and the mission with it. The allies destroyed the four escorts by
+    35,501. The flagship was still Mirak at 36,000, worn to 0.17 by
+    the allies. By 61,900 it was theirs (slot 4, relation 2).
+  - From a snapshot at 62,000, the First Officer's panel opened
+    (165, 113) and the pilot's hail of the planetoid (`-hail '#1029'
+    -reach 19.5 -hail-slow 20`) reached 19.2 at 67,804. Held from
+    67,806, A ten times from 67,810 stopped it.
+  - N at 68,300, the figure under BEAM OUT (52, 430) at 68,500 and
+    ENERGIZE (62, 380) at 68,540 and 68,700: "First Officer: The Mirak
+    Admiral has been transported to the planet", then the ground
+    team's lines.
+  - "Astounding Victory!" at 33:57, 300 prestige, none of ours lost:
+    "The Mirak are defeated! You've done well". The allies lost 792.
+  - Saved by hand after DONE: 14,696 prestige. The save names no story
+    mission after it (none, 0). The saved games screen then asked to
+    "Hit spacebar to continue...".
 
 A skirmish is played through DirectPlay, single-player too: starting
 one, the game throws a `TLogicError` naming `fDirectPlayObject` each
