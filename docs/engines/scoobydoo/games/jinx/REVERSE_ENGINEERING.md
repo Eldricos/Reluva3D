@@ -45,6 +45,7 @@ extended. The facts themselves are on their pages, each with its source.
 | Command | What it does |
 |---|---|
 | `reluva-tool scoobydoo files <game folder>` | Lists the game folder's files |
+| `reluva-tool scoobydoo play-files <game folder>` | The files fair play checks, and the release they are ([systems/achievements.md](systems/achievements.md#the-files-that-decide-how-the-game-plays)) |
 | `reluva-tool scoobydoo mmfw-list <file>` | A resource file's header and entries |
 | `reluva-tool scoobydoo mmfw-extract <file> <folder>` | A resource file's entries, written out as files |
 | `reluva-tool scoobydoo mmfw-check <file>...` | Checks resource files' checksums |

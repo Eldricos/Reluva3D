@@ -3,6 +3,7 @@
 
 #include "engines/scoobydoo/host/preferences.h"
 
+#include "common/fs.h"
 #include "common/stream.h"
 
 #include <system_error>
@@ -10,19 +11,13 @@
 
 namespace reluva::scoobydoo {
 
-namespace {
-
-// Beside the program, which is at C:\ (0x445690, by GetModuleFileNameA).
-constexpr const char *kIniName = "Scooby.ini";
-
-} // namespace
-
 Error writePreferences(const std::filesystem::path &saveDir, const Preferences &preferences) {
     std::string text;
     for (const auto &[key, value] : preferences)
         if (!value.empty())
             text += key + "=" + value + "\r\n";
-    const std::filesystem::path path = saveDir / kIniName;
+    // The program finds it whatever its case.
+    const std::filesystem::path path = fs::findFile(saveDir, kIniName).value_or(saveDir / kIniName);
     std::error_code ec;
     if (text.empty()) {
         std::filesystem::remove(path, ec);

@@ -6,9 +6,13 @@
 // picture saved when asked.
 
 #include "audio/mixer.h"
+#include "common/achievements.h"
 #include "common/stream.h"
 #include "devtools/tool.h"
+#include "engines/achievement_sets.h"
+#include "engines/scoobydoo/detection.h"
 #include "engines/scoobydoo/host/game_process.h"
+#include "engines/scoobydoo/host/mystery_progress.h"
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
 #include "image/image.h"
@@ -20,6 +24,9 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <map>
+#include <memory>
+#include <optional>
 #include <sstream>
 #include <string>
 #include <thread>
@@ -191,6 +198,39 @@ bool parseStep(const std::vector<std::string> &args, size_t &a, double base, std
     return true;
 }
 
+// -progress: what achievements are judged by, as it changes, and each one earned.
+class ProgressReport {
+public:
+    ProgressReport() {
+        achievements::AchievementSet set;
+        if (Error e = builtInAchievements("scoobydoo", kJinxId, set))
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        _session = std::make_unique<achievements::Session>(
+            "scoobydoo/jinx", std::move(set), achievements::Play::kCasual, _store,
+            [](const achievements::Event &event) {
+                if (event.achievement)
+                    std::printf("earned: %s\n", event.achievement->id.c_str());
+            },
+            [] { return 1; });
+    }
+
+    achievements::Session *session() { return _session.get(); }
+    void judged(const MysteryProgress &progress) {
+        for (const std::string &name : MysteryProgress::facts()) {
+            const auto now = progress.fact(name);
+            if (auto &before = _facts[name]; now != before) {
+                std::printf("%s: %s\n", name.c_str(), now ? std::to_string(*now).c_str() : "none");
+                before = now;
+            }
+        }
+    }
+
+private:
+    achievements::UnlockStore _store;
+    std::unique_ptr<achievements::Session> _session;
+    std::map<std::string, std::optional<int64_t>> _facts;
+};
+
 int cmdPlay(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
@@ -198,7 +238,7 @@ int cmdPlay(int argc, char **argv) {
             "usage: reluva-tool scoobydoo play <game folder> [-save folder] [-log file] [-wav file] [-for seconds] "
             "[-shot seconds file.tga] [-move seconds x y] [-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] "
             "[-key seconds return|escape|backspace] [-commands file] [-ini Key=VALUE] "
-            "[-fixed-clock instructions-per-ms] [-watch address]...\n");
+            "[-fixed-clock instructions-per-ms] [-progress] [-watch address]...\n");
         return 2;
     }
     std::string saveDir;
@@ -209,6 +249,7 @@ int cmdPlay(int argc, char **argv) {
     std::vector<uint32_t> watch; // instructions whose registers are printed as each is reached
     uint64_t instructionsPerMs = 0;
     Preferences preferences;
+    std::unique_ptr<ProgressReport> progress;
     std::vector<Step> steps;
     const std::vector<std::string> args(argv, argv + argc);
     for (int a = 3; a < argc; ++a) {
@@ -223,6 +264,8 @@ int cmdPlay(int argc, char **argv) {
             seconds = std::atof(argv[++a]);
         } else if (arg == "-watch" && a + 1 < argc) {
             watch.push_back(uint32_t(std::strtoul(argv[++a], nullptr, 16)));
+        } else if (arg == "-progress") {
+            progress = std::make_unique<ProgressReport>();
         } else if (arg == "-commands" && a + 1 < argc) {
             commandsFile = argv[++a];
         } else if (arg == "-fixed-clock" && a + 1 < argc) {
@@ -271,6 +314,10 @@ int cmdPlay(int argc, char **argv) {
     // done on the game's thread as it takes input, so that the run
     // repeats: without the sound, which is mixed by the host's clock.
     Player player(argv[2], saveDir, instructionsPerMs ? nullptr : &mixer);
+    if (progress) {
+        player.setAchievements(progress->session());
+        player.setOnJudged([&progress](const MysteryProgress &p) { progress->judged(p); });
+    }
     std::atomic<uint32_t> programMs{0};
     if (instructionsPerMs) {
         player.setFixedClock(instructionsPerMs);
@@ -427,10 +474,10 @@ const reluva::tool::Commands kCommands(
         {"play",
          "<game folder> [-save folder] [-log file] [-wav file] [-for seconds] [-shot seconds file.tga] [-move seconds x y] "
          "[-click seconds x y] [-drag seconds x1 y1 x2 y2] [-type seconds text] [-key seconds return|escape|backspace] "
-         "[-commands file] [-ini Key=VALUE] [-fixed-clock instructions-per-ms]",
+         "[-commands file] [-ini Key=VALUE] [-fixed-clock instructions-per-ms] [-progress]",
          "play the game as the engine does, with no window: input at the times given, the picture saved "
          "when asked, and Scooby.ini's preferences given; on a fixed clock, by the program's seconds, a run "
-         "repeats exactly",
+         "repeats exactly; with -progress, what achievements are judged by, as it changes, and those earned",
          cmdPlay},
     });
 

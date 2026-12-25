@@ -6,13 +6,16 @@
 // file to reluva_add_engine_tools in the engine's CMakeLists.txt.
 
 #include "devtools/tool.h"
+#include "engines/scoobydoo/host/play_files.h"
 
 #include <cstdio>
 #include <filesystem>
 #include <system_error>
+#include <vector>
 
 namespace {
 
+using namespace reluva;
 using namespace reluva::tool;
 
 // Every file in a game's folder, with its size: where to start.
@@ -34,9 +37,24 @@ int cmdFiles(int argc, char **argv) {
     return 0;
 }
 
-const Commands kCommands("scoobydoo",
-                         {
-                             {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-                         });
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool scoobydoo play-files <game folder>\n");
+        return 2;
+    }
+    const std::vector<PlayFiles> files = scoobydoo::playFiles(argv[2], {});
+    for (const PlayFiles &f : files)
+        std::printf("%-14s %3zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const PlayRelease *release = playRelease(files, scoobydoo::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
+const Commands
+    kCommands("scoobydoo",
+              {
+                  {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                  {"play-files", "<game folder>", "the files fair play checks, and the release they are", cmdPlayFiles},
+              });
 
 } // namespace

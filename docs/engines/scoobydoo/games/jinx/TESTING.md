@@ -10,6 +10,7 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `scoobydoo.unit.achievements` | On a made-up mystery in the emulator's memory: every fact, no value before a level is chosen, mistakes counted and forgotten, the whole set earned and nothing by loading, a program that isn't known, and what fair play refuses |
 | `scoobydoo.unit.controls` | The controls as bound: the mouse and Escape by default, the button and Escape from other keys with the mouse's button and Escape off, the pointer moved by a stick at its speed and clamped, a stick held at the start ignored, and everything let go on losing focus |
 | `scoobydoo.unit.detection` | Recognising the game in a folder it runs from, by its files' names; not the program alone, nor the CD's root |
 | `scoobydoo.unit.mmfw` | MMFW resource files built in the test: the header, the names and times, an entry's bytes, the checksum (and its value for `123456789`), and files that are refused; Verify Game Files on a game folder built of them, whole, with a file missing and with one damaged |
@@ -52,6 +53,8 @@ RELUVA_JINX=/path/to/Jinx ctest --test-dir build -L gamedata
 | `new_game` | `Scooby.exe` on a fixed clock from a new save folder: the logos, FRED signed in, Spooky, the opening film skipped, the statue taken, and the game quit from the Main Menu, as in steps 1 to 6 below; its pictures at set seconds, and its save, as checksums, and the save read (`play -fixed-clock 20000`, `save-dump`) |
 | `load` | The same, then again on that save folder: FRED picked, the camp, and the van's toolbar with the statue in it (step 7) |
 | `viewer_saves` | The `new_game` run, then the data viewer's Scenes page on its save folder: FRED picked on the Sign In screen, back in the camp, the van's toolbar with the statue in it; then VELMA made at *Spookier*, and her save read (`page -saves`, `save-dump`) |
+| `play_files` | The files fair play checks, and the release they are (`play-files`) |
+| `progress` | What achievements are judged by, as it changes, and those earned (`play -progress`): the `new_game` run; that save loaded, the Snack given and Starry's computer done at the first test (steps 10 to 12), and the game quit there; and that save loaded again, which earns nothing |
 
 The records, in `tests/engines/scoobydoo/data/gamedata/english/`, hold
 only checksums, counts and summary lines. The runs' clock follows the
@@ -236,3 +239,4 @@ At *Spooktacular*, the same way
 | December 2026 | English | Linux, `reluva` and the launcher on a virtual display (Xvfb) | Game Controls lists the six controls with their defaults. At Sign In, with Click / Drag bound to Space, the mouse's click on Quit did nothing, F was typed, and Space opened the *Quit?* screen; unbound, the click opened it |
 | December 2026 | English | Linux, the launcher on a virtual display (Xvfb) | The library lists the game by its name with `Scooby.exe`'s icon (Scooby's head on its own white square); the details panel shows its record; More's Verify Game Files finds every file whole |
 | December 2026 | English | Linux, `reluva-tool scoobydoo play -wav` | The sound, listened to by a person: the start, the opening film, the fruit stall, the bottle game and the Sound screen ([systems/running.md](systems/running.md#the-sound-listened-to)) |
+| December 2026 | English | Linux, `reluva-tool scoobydoo play -progress`, and `reluva` on a virtual display (Xvfb) | The achievements, and what a fair session refuses ([systems/achievements.md](systems/achievements.md#sources-and-checks)) |

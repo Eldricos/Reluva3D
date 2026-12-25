@@ -81,6 +81,10 @@ game does; developer builds add **Developer: Start At**, to start past
 the logos. Both are the game's own `Scooby.ini` choices
 ([systems/running.md](systems/running.md#scoobyini-and-the-sound-screen)).
 The volumes are the game's Sound screen's, kept with each player.
+
+It has [achievements](systems/achievements.md) of Reluva's own. A fair
+session of them needs *Culprit* left to chance.
+
 `reluva-tool scoobydoo save-dump <file.sav>` shows a player's save
 ([formats/sav.md](formats/sav.md)).
 
@@ -158,7 +162,7 @@ page shows it.
 | This page | Where it stands, how to use it |
 | [PLAN.md](PLAN.md) | The plan, its phases and the decisions taken |
 | [formats/](formats/) | The game's own files, a page each: [MMFW resource files](formats/mmfw.md), [pictures](formats/mmp.md), [sounds](formats/mma.md), [films](formats/mmf.md), [scripts](formats/mms.md), [the scripts' classes](formats/mms-classes.md), [EPAC, the sounds' codec](formats/epac.md), [saved games](formats/sav.md) |
-| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md), [the menus](systems/menus.md) |
+| [systems/](systems/) | How the game behaves, a page per part: [the game's files](systems/game-files.md), [running the game's own program](systems/running.md), [Reluva's achievements](systems/achievements.md), [the scripts](systems/scripts.md), [the board, the diary and the map](systems/screens.md), [the puzzles and games](systems/activities.md), [the menus](systems/menus.md) |
 | [research/](research/README.md) | Working notes: [the files on the CD](research/files.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

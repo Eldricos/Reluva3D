@@ -11,6 +11,9 @@
 
 namespace reluva::scoobydoo {
 
+/** The file's name: beside the program, which is at `C:\` (0x445690, by GetModuleFileNameA). */
+inline constexpr const char *kIniName = "Scooby.ini";
+
 /**
  * What `Scooby.ini`'s `[Preferences]` can set, by its keys (`Culprit`,
  * `StartingScene`, `StartingLevel`) and with the program's own names for

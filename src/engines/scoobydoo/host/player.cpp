@@ -4,8 +4,12 @@
 #include "engines/scoobydoo/host/player.h"
 
 #include "engines/scoobydoo/host/game_process.h"
+#include "engines/scoobydoo/host/mystery_progress.h"
+#include "engines/scoobydoo/host/progress_watch.h"
 
 #include "audio/mixer.h"
+#include "common/achievements.h"
+#include "common/log.h"
 
 #include <algorithm>
 #include <atomic>
@@ -22,6 +26,8 @@ constexpr uint32_t kMainThread = 0x104;
 // (scripts.md), as its idle handler reads the input only between them
 // (0x4110e9).
 constexpr uint32_t kChangeGapMs = 100;
+// How often the game is judged, at most: it moves on every 33 ms, and finds no message far oftener.
+constexpr uint32_t kJudgeGapMs = 10;
 
 // The date and time a fixed clock's runs all see: noon on Monday the 1st
 // of October 2001, UTC, with no time zone.
@@ -172,7 +178,11 @@ void Player::work() {
     };
     // Its message loop never waits: when it finds no message, it moves the
     // game on (running.md).
-    process.idle = [this] { drain(true); };
+    process.idle = [this] {
+        if (_progress)
+            judge(_game->process().milliseconds());
+        drain(true);
+    };
     std::atomic<uint64_t> idleMs{0};
     if (_instructionsPerMs) {
         process.milliseconds = [&game, &idleMs, ipm = _instructionsPerMs] {
@@ -194,11 +204,14 @@ void Player::work() {
         _mixer ? _mixer->playOutput(game.directSound().output(), audio::SoundType::kEffects) : audio::kNoSound;
     Error e = game.load();
     if (!e) {
+        if (_achievements || _onJudged)
+            follow(game);
         uint32_t exitCode = 0;
         e = game.run(exitCode);
     }
     if (_mixer)
         _mixer->stop(sound);
+    _progress.reset(); // it reads the program's memory
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _pause->close();
@@ -210,6 +223,29 @@ void Player::work() {
     // (0x401077). What went wrong is in a message box before it exits.
     else if (_ended)
         _error = _lastMessage;
+}
+
+void Player::follow(GameProcess &game) {
+    _progress = std::make_unique<MysteryProgress>(game.cpu());
+    const auto signingIn = [this] {
+        if (_achievements)
+            _achievements->interrupt();
+    };
+    if (Error e = watchProgress(game.cpu(), game.process(), *_progress, signingIn)) {
+        log::warning("No achievements: %s", e.message.c_str());
+        _progress.reset();
+    }
+}
+
+void Player::judge(uint32_t ms) {
+    if (ms - _judgedAt < kJudgeGapMs)
+        return;
+    _judgedAt = ms;
+    _progress->update();
+    if (_onJudged)
+        _onJudged(*_progress);
+    if (_achievements)
+        _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
 }
 
 void Player::compose() {

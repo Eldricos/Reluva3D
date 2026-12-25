@@ -24,8 +24,11 @@ reluva_add_engine(scoobydoo
         game/screens.cpp
         host/controls.cpp
         host/game_process.cpp
+        host/mystery_progress.cpp
+        host/play_files.cpp
         host/player.cpp
-        host/preferences.cpp)
+        host/preferences.cpp
+        host/progress_watch.cpp)
 
 # Its reluva-tool commands (reluva-tool help scoobydoo lists them).
 reluva_add_engine_tools(scoobydoo
@@ -64,6 +67,7 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/epac.cpp
         ${tests}/unit/films.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/mmfw.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/progress.cpp
@@ -71,7 +75,8 @@ reluva_add_engine_tests(scoobydoo
         ${tests}/unit/scripts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.animation unit.controls unit.detection unit.epac unit.films unit.import unit.mmfw unit.pictures unit.progress unit.saves unit.scripts engine)
+        unit.achievements unit.animation unit.controls unit.detection unit.epac unit.films unit.import unit.mmfw
+        unit.pictures unit.progress unit.saves unit.scripts engine)
 
 # Its engine test with the game's own files (docs/DEVELOPMENT.md, Engine
 # tests): RELUVA_JINX=<an import of Jinx at the Sphinx>.
@@ -79,4 +84,5 @@ reluva_add_gamedata_test(scoobydoo
     GAME jinx
     ENV RELUVA_JINX
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files pictures sounds films scripts scenes viewer new_game load viewer_saves)
+    STEPS release files pictures sounds films scripts scenes viewer new_game load viewer_saves play_files
+          progress)

@@ -226,7 +226,9 @@ window: `-move`, `-click`, `-drag`, `-type` and `-key` give input at the
 seconds given, `-shot` saves the picture, and it says how loud the sound
 got; `-wav` writes the sound to a file; `-ini Key=VALUE` gives a
 `Scooby.ini` preference (with `-save`); `-log` writes the files the
-program opens and the stand-ins it calls. `-commands` names a file whose
+program opens and the stand-ins it calls; `-progress` prints what
+[achievements](achievements.md) are judged by, as it changes, and those
+earned. `-commands` names a file whose
 lines, each of the same options, are taken as they are written to it,
 their seconds counted from then: for a puzzle laid out differently in
 each game, the next move can be chosen from the last shot. A name typed

@@ -19,6 +19,10 @@
 #include <thread>
 #include <vector>
 
+namespace reluva::achievements {
+class Session;
+} // namespace reluva::achievements
+
 namespace reluva::audio {
 class Mixer;
 } // namespace reluva::audio
@@ -26,6 +30,7 @@ class Mixer;
 namespace reluva::scoobydoo {
 
 class GameProcess;
+class MysteryProgress;
 
 /**
  * Jinx at the Sphinx played: its program (GameProcess) on a thread of its
@@ -69,6 +74,13 @@ public:
     void setOnTurn(std::function<bool(uint32_t ms, const std::vector<uint32_t> &picture)> onTurn) {
         _onTurn = std::move(onTurn);
     }
+    /**
+     * Has `session`, which must outlive the player, judge the game as it
+     * goes, on the game's thread. Before start().
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
+    /** Called on the game's thread each time the game is judged, for tools. Before start(). */
+    void setOnJudged(std::function<void(const MysteryProgress &)> onJudged) { _onJudged = std::move(onJudged); }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
     /**
@@ -115,6 +127,9 @@ private:
     };
 
     void work();
+    // On the game's thread: what achievements are judged by, followed from here on.
+    void follow(GameProcess &game);
+    void judge(uint32_t ms);
     // On the game's thread: the picture made again from every window
     // shown, parents under their children.
     void compose();
@@ -128,9 +143,13 @@ private:
     std::function<void(GameProcess &)> _setup;
     uint64_t _instructionsPerMs = 0;
     std::function<bool(uint32_t, const std::vector<uint32_t> &)> _onTurn;
-    GameProcess *_game = nullptr;       // the game thread's, while it runs
-    std::map<uint32_t, Drawn> _windows; // the game thread's
-    std::vector<uint32_t> _picture;     // the game thread's
+    achievements::Session *_achievements = nullptr;
+    std::function<void(const MysteryProgress &)> _onJudged;
+    std::unique_ptr<MysteryProgress> _progress; // the game thread's, while its program is followed
+    uint32_t _judgedAt = 0;                     // the program's milliseconds
+    GameProcess *_game = nullptr;               // the game thread's, while it runs
+    std::map<uint32_t, Drawn> _windows;         // the game thread's
+    std::vector<uint32_t> _picture;             // the game thread's
     // The game thread's: a button or key was given that the game hasn't
     // polled for yet (it keeps only the latest state, LazyPollInputStrategy
     // at 0x431610, and polls when it finds no message).

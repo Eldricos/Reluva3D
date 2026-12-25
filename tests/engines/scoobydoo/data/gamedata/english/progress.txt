@@ -1,0 +1,15 @@
+new_game: 15c2f8038544871c | the game exited after 137.76 s of the program's
+new_game.fred.sav: d178cbe541133b7a
+new_game.fred.sav.dump: 5e912712ee64c0ea
+clue: 21b95a55092f9ce4 | the game exited after 493.76 s of the program's
+clue.130.tga: 86f876011f3ce61c
+clue.230.tga: 9b9d9198d9fb69a2
+clue.348.tga: 2388e8669518d717
+clue.385.tga: 7f105739af8cc018
+clue.455.tga: 154cb22bfab8ff68
+clue.fred.sav: e08a321f67fc797e
+clue.fred.sav.dump: 677f62add616b23f
+again: bbe0228fa6362f6d | stopped after 100 s of the program's
+again.95.tga: 7225df73893f99af
+again.fred.sav: e08a321f67fc797e
+again.fred.sav.dump: 677f62add616b23f

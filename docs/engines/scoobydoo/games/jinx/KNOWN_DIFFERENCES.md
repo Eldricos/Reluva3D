@@ -30,5 +30,6 @@ None yet.
 <!-- What Reluva adds around the game: viewers, tools, settings. -->
 | Addition | Where |
 |---|---|
+| Achievements of Reluva's own, and a fair play mode for them, in which the culprit can't be chosen. In the launcher's *More...*. | [systems/achievements.md](systems/achievements.md) |
 | The game's controls (the pointer, its button and Escape) bound to any key, mouse button or controller input, the pointer moved by keys or a stick. In the launcher's Game Controls. | [systems/running.md](systems/running.md#in-reluva) |
 | A viewer of the game's data: the scenes played with any sequence run in them, the films, the pictures, the sounds with their lips, and the scripts' entries and records. In `reluva-viewer`, not in the game. | [README.md](README.md#using-it) |

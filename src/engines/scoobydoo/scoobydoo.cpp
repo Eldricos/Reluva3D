@@ -7,10 +7,13 @@
 
 #include "audio/mixer.h"
 #include "common/developer.h"
+#include "common/fs.h"
 #include "common/settings.h"
 #include "engines/engine.h"
 #include "engines/scoobydoo/detection.h"
 #include "engines/scoobydoo/host/controls.h"
+#include "engines/scoobydoo/host/mystery_progress.h"
+#include "engines/scoobydoo/host/play_files.h"
 #include "engines/scoobydoo/host/player.h"
 #include "engines/scoobydoo/host/preferences.h"
 
@@ -75,6 +78,7 @@ public:
 private:
     Error play() {
         Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
+        player.setAchievements(_target.achievements);
         Controls controls(_target.settings, [&player](const Event &ev) { player.input(ev); });
         player.start();
         // The launcher's pause holds the program too: its own threads would
@@ -207,9 +211,23 @@ public:
                                 "hasn't been tried with it yet.";
         caps.fpsRestriction = "The game's own program paces itself, moving on every 33 ms; a shared frame cap hasn't "
                               "been tested with it.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        caps.achievementFacts = MysteryProgress::facts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != kJinxId)
+            return MetaEngine::fairPlayProblems(target);
+        std::vector<std::string> problems = alteredPlayFiles(playFiles(target.path, target.savePath), playReleases());
+        if (!setting(target, kCulprit).empty())
+            problems.push_back("Its Culprit setting names who the mummy is: choose \"Chosen at Random\".");
+        // Read from reluva.ini whatever the build.
+        if (!setting(target, kStartingScene).empty())
+            problems.push_back("Its starting_scene setting is set, in reluva.ini.");
+        // The save folder's is Reluva's own to write or take away; the game's own folder has none.
+        if (fs::findFile(target.path, kIniName))
+            problems.push_back("The game's folder has a Scooby.ini, its makers' file for choosing the culprit.");
+        return problems;
     }
 
     std::vector<ImportPlan> planImport(const std::filesystem::path &source) const override {
