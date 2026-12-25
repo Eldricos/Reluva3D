@@ -12,6 +12,8 @@
 // reluva-viewer.
 
 #include "engines/engine.h"
+#include "engines/netimmerse/alphateam/mission_progress.h"
+#include "engines/netimmerse/alphateam/play_files.h"
 #include "engines/netimmerse/alphateam/player.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "engines/netimmerse/pointer_input.h"
@@ -107,6 +109,7 @@ private:
     Error play() {
         netimmerse::alphateam::Player player(_target.path, _target.savePath, _audioOut ? _mixer.get() : nullptr);
         netimmerse::PointerInput<netimmerse::alphateam::Player> input(_target.settings);
+        player.setAchievements(_target.achievements);
         player.start();
         struct PauseHandshakeScope {
             System &sys;
@@ -379,9 +382,21 @@ public:
             caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.fpsRestriction = "LEGO Alpha Team uses its native 60 Hz virtual display pacing.";
         caps.resumeRestriction = "Reluva runs the game's own program; load saved games from its own menu.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        caps.achievementFacts = netimmerse::alphateam::MissionProgress::facts();
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != "legoalphateam")
+            return MetaEngine::fairPlayProblems(target);
+        namespace alphateam = netimmerse::alphateam;
+        std::vector<std::string> problems =
+            alteredPlayFiles(alphateam::playFiles(target.path, target.savePath), alphateam::playReleases());
+        for (const std::string &name : alphateam::looseFiles(target.path, target.savePath))
+            problems.push_back("There is a " + name + " the game could read in place of its own.");
+        for (const std::string &name : alphateam::makersSettings(target.path, target.savePath))
+            problems.push_back("The game's Config.txt sets " + name + ", which isn't one of the installer's settings.");
+        return problems;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

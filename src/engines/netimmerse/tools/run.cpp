@@ -11,10 +11,14 @@
 //   reluva-tool netimmerse at-sweep <game folder> <out folder> [options] [mission...]
 //       runs many missions at once (an at-run each), solved or not
 
+#include "common/achievements.h"
 #include "common/fs.h"
 #include "engines/netimmerse/alphateam/game_process.h"
+#include "engines/netimmerse/alphateam/mission_progress.h"
+#include "engines/netimmerse/alphateam/play_files.h"
 #include "engines/netimmerse/formats/pac_archive.h"
 #include "devtools/tool.h"
+#include "engines/achievement_sets.h"
 
 #include <algorithm>
 #include <atomic>
@@ -29,6 +33,7 @@
 #include <fstream>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <sstream>
 #include <string>
@@ -344,6 +349,65 @@ int cmdAtSweep(int argc, char **argv) {
     return passed == missions.size() ? 0 : 1;
 }
 
+// -progress: what achievements are judged by, as it changes, and each one earned.
+class ProgressReport {
+public:
+    explicit ProgressReport(const reluva::x86::Cpu &cpu) : _progress(cpu) {
+        namespace achievements = reluva::achievements;
+        achievements::AchievementSet set;
+        if (reluva::Error e = reluva::builtInAchievements("netimmerse", "legoalphateam", set))
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        _session = std::make_unique<achievements::Session>(
+            "netimmerse/legoalphateam", std::move(set), achievements::Play::kCasual, _store,
+            [this](const achievements::Event &event) {
+                if (event.achievement)
+                    std::printf("frame %llu: earned: %s\n", (unsigned long long)_frame, event.achievement->id.c_str());
+            },
+            [] { return 1; });
+    }
+
+    void judge(uint64_t frame) {
+        _frame = frame;
+        _progress.update();
+        for (const std::string &name : Progress::facts()) {
+            const auto now = _progress.fact(name);
+            if (auto &before = _facts[name]; now != before) {
+                std::printf("frame %llu: %s: %s\n", (unsigned long long)frame, name.c_str(),
+                            now ? std::to_string(*now).c_str() : "none");
+                before = now;
+            }
+        }
+        _session->tick([this](const std::string &name) { return _progress.fact(name); });
+    }
+
+private:
+    using Progress = reluva::netimmerse::alphateam::MissionProgress;
+
+    Progress _progress;
+    reluva::achievements::UnlockStore _store;
+    std::unique_ptr<reluva::achievements::Session> _session;
+    std::map<std::string, std::optional<int64_t>> _facts;
+    uint64_t _frame = 0;
+};
+
+int cmdPlayFiles(int argc, char **argv) {
+    namespace alphateam = reluva::netimmerse::alphateam;
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool netimmerse play-files <game folder>\n");
+        return 2;
+    }
+    const std::vector<reluva::PlayFiles> files = alphateam::playFiles(argv[2], {});
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-10s %3zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    for (const std::string &name : alphateam::looseFiles(argv[2], {}))
+        std::printf("read in place of the game's own: %s\n", name.c_str());
+    for (const std::string &name : alphateam::makersSettings(argv[2], {}))
+        std::printf("set in Config.txt: %s\n", name.c_str());
+    const reluva::PlayRelease *release = reluva::playRelease(files, alphateam::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 int cmdAtRun(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(
@@ -351,7 +415,7 @@ int cmdAtRun(int argc, char **argv) {
             "usage: reluva-tool netimmerse at-run <game folder> [-v] [-limit instructions] [-trace count] "
             "[-memory MB] [-log] [-files] [-save folder] [-from frame] [-profile from-to] [-profile-addresses] [-present-late] [-shots folder] [-every frames] [-click frame[@x,y]]... [-move frame@dx,dy]... "
             "[-key frame@vk]... [-quit frame] [-fixed-clock] [-clock-rate frame@n] [-watch dll!export]... [-point frame@x,y]... "
-            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance]\n");
+            "[-calls frame@dll!export] [-dump frame@address,bytes]... [-solved space] [-until-advance] [-progress]\n");
         return 2;
     }
     bool verbose = false;
@@ -371,6 +435,7 @@ int cmdAtRun(int argc, char **argv) {
     // -until-advance: stop once the save (in -save's folder) shows the
     // first Adventure on a mission other than the one it started at.
     bool untilAdvance = false;
+    bool showProgress = false; // -progress: see ProgressReport
     uint64_t advancedAt = 0;
     // -from: -watch, -calls, -log and -step look from this frame on (the
     // instructions are traced only from then, which is much slower).
@@ -507,6 +572,8 @@ int cmdAtRun(int argc, char **argv) {
             solvedSpace = argv[++a];
         else if (arg == "-until-advance")
             untilAdvance = true;
+        else if (arg == "-progress")
+            showProgress = true;
         else if (arg == "-fixed-clock")
             fixedClock = true;
         else if (arg == "-profile-addresses")
@@ -585,6 +652,7 @@ int cmdAtRun(int argc, char **argv) {
     using reluva::x86::Cpu;
     GameProcess game(argv[2], std::min<uint32_t>(memoryMb, 3072));
     Cpu &cpu = game.cpu();
+    std::unique_ptr<ProgressReport> progress = showProgress ? std::make_unique<ProgressReport>(cpu) : nullptr;
     if (!saveDir.empty())
         game.setSaveFolder(saveDir);
     cpu.setInstructionLimit(limit);
@@ -688,6 +756,8 @@ int cmdAtRun(int argc, char **argv) {
     game.directX().presentLate = presentLate;
     game.directX().presented = [&](const reluva::x86::DirectX::Frame &f) {
         ++framesShown;
+        if (progress)
+            progress->judge(f.number);
         if (profileFrom && framesShown == profileFrom && !profiler.joinable()) {
             profiling = true;
             profiler = std::thread([&] {
@@ -1185,12 +1255,14 @@ const reluva::tool::Commands kCommands(
         {"at-run", "<game folder> [options]",
          "run LEGO Alpha Team's own code in the x86 emulator, headless: with -fixed-clock and scripted input "
          "(-click, -point, -key) a run repeats exactly; -shots saves frames, -watch, -calls, -trace, -log, -files "
-         "and -dump show what the game does. Run it without arguments for every option.",
+         "and -dump show what the game does, -progress what achievements are judged by and those earned. "
+         "Run it without arguments for every option.",
          cmdAtRun},
         {"at-sweep", "<game folder> <out folder> [-jobs n] [-quit frame] [-shots] [-solved] [mission...]",
          "run every mission (or those named) past Go, several at once (an at-run each), and report which ran to "
          "the end; with -solved, each with its solved layout until the Adventure moves on",
          cmdAtSweep},
+        {"play-files", "<game folder>", "the files fair play checks, and the release they are", cmdPlayFiles},
     });
 
 } // namespace

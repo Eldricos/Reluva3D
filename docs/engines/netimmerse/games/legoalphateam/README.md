@@ -9,6 +9,8 @@ the GO signal, and Dash, the one Alpha Team agent still free, works
 through them into Ogel's bases (Ogel is the villain). So the game's
 briefing has it (`BRIEFING_EN.TXT` in `Locale_en.pac`).
 
+It has [achievements](systems/achievements.md) of Reluva's own.
+
 ## Releases
 
 | Release | Recognised by | State |
@@ -145,7 +147,7 @@ and [systems/training.md](systems/training.md).
 |---|---|
 | This page | What the install shows, where it stands, how to use it, the developer tools |
 | [formats/](formats/) | The game's files: [the install and the CD](formats/install.md), [`.pac` archives](formats/pac.md), [`.FIN` models](formats/fin.md) (with their animation, morphs, lights and glows), [`.DDF` fonts](formats/ddf.md), [the intro movie](formats/intro-movie.md) |
-| [systems/](systems/) | How the game runs, and each part of it: [running the game's own code](systems/running.md), [detection, the archives and the data viewer](systems/data-viewer.md), [input](systems/input.md), [sound](systems/sound.md), [options](systems/options.md), [saving](systems/saves.md), [into a mission and the training tour](systems/training.md), [every mission](systems/missions.md), [Mission One and the camera](systems/camera.md) |
+| [systems/](systems/) | How the game runs, and each part of it: [running the game's own code](systems/running.md), [detection, the archives and the data viewer](systems/data-viewer.md), [input](systems/input.md), [sound](systems/sound.md), [options](systems/options.md), [saving](systems/saves.md), [into a mission and the training tour](systems/training.md), [every mission](systems/missions.md), [Reluva's achievements](systems/achievements.md), [Mission One and the camera](systems/camera.md) |
 | [research/](research/) | Working notes: [speed, as it went](research/speed.md) |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where it behaves differently from the original, and why |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been checked against the original yet |

@@ -46,6 +46,12 @@ public:
     void setSaveFolder(std::filesystem::path dir) { _saveDir = std::move(dir); }
 
     /**
+     * Keeps the progress saved in the game's own folder from the program,
+     * which then starts without any the save folder doesn't have.
+     */
+    void leaveOutEarlierProgress() { _ownProgress = false; }
+
+    /**
      * Reads and loads LEGOATeam.exe and every DLL it needs from the game
      * folder, in an order where each comes after those it imports from.
      * Our stand-in for Visual C++ 6's C++ library is loaded before them.
@@ -72,6 +78,7 @@ public:
 private:
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
+    bool _ownProgress = true;
     std::unique_ptr<x86::Cpu> _cpu;
     std::unique_ptr<x86::Win32Process> _process;
     std::unique_ptr<x86::DirectX> _directX;

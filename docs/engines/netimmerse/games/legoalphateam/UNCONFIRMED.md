@@ -31,8 +31,8 @@ would confirm it. Known differences are in
   played.
 - **Instant Replay, Next Mission and Start Over** have been seen working
   on Mission One and M1085 only.
-- **Hints:** the hint menu and its counter ("Hints left: 2") have been
-  seen; using hints hasn't been checked.
+- **Hints:** a hint taken in an automated run of M1030 lowered the
+  counter from 6 to 5. What each hint shows hasn't been compared.
 - **The ending** (M4070 solved: "The Victory Party" and the credits) has
   been seen in an automated run's frames, not played or heard.
 

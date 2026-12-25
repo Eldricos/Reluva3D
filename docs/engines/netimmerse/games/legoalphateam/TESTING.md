@@ -19,6 +19,12 @@ Run by `ctest` (and CI) with everything else, or alone with
 - **`netimmerse.unit.import`** (`tests/engines/netimmerse/unit/import.cpp`):
   the install, then the CD's movie, readme and licence added; both in one
   folder, and the CD alone, which is incomplete.
+- **`netimmerse.unit.achievements`**
+  (`tests/engines/netimmerse/unit/achievements.cpp`), on missions made up
+  in the emulator's memory: every fact, what is kept by starting over and
+  forgotten once solved, a training finished and skipped, the streak, the
+  whole set earned; what fair play
+  refuses, and the game's own `Game.txt` left out.
 - What the game runs on is tested with the shared code:
   `common.unit.jit` (the x86 instructions with the decoded-instruction
   cache and the JIT on and off, 3000 random instruction sequences compared
@@ -66,6 +72,8 @@ what the game saves goes into the build folder.
 | `start` | The game's own code from a new install's save to frame 300: the logos and the attract sequence, a frame kept every 100 | about 15 s |
 | `mission-one` | Mission One (M1010) at 640x480x16: from an Adventure saved there, through the menus and its fly-over, Go with the parts where its solved layout has them, to frame 3300 (its solution running), a frame kept every 300 | about a minute |
 | `mission-one-1024` | The same at 1024x768x32 | about 2 minutes |
+| `play-files` | The files fair play checks, and the release they are (`play-files`) | a second |
+| `progress` | What achievements are judged by, as it changes, and those earned (`at-run -progress`): M1010 solved and its instant replay, which isn't another try, then M1030 with a hint taken and the crew caught | about 3 minutes |
 
 The runs are `reluva-tool netimmerse at-run` with `-fixed-clock`: the
 game's clock follows the instructions run, and the input is scripted
@@ -226,6 +234,7 @@ before M3010, M0040 before M3060.
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
 | November 2026 | English retail CD, installed | Windows (Visual Studio 2022) | `reluva-tests` all pass; the game-files test passes against a baseline of its own (`RELUVA_GAMEDATA_RECORDS`) |
+| December 2026 | English retail CD, installed | Linux, `at-run -progress`, and `reluva` on a virtual display (Xvfb) | The achievements, and what a fair session refuses ([systems/achievements.md](systems/achievements.md#sources-and-checks)) |
 | 2026-11-07 | English retail CD, installed | Linux (GCC) | All tests pass; the game-files test's records made, and its six steps repeat exactly; M1010, M1020, M2010 and M3010 solved by `at-sweep -solved` |
 | Not recorded | English retail CD, installed | Windows | Mission One played through by hand ([The missions](#the-missions)) |
 | Not recorded | English retail CD, installed | Linux | Every mission run past Go, and every Adventure mission solved by its solved layout, by `at-sweep` |

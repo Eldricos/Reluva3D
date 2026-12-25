@@ -119,7 +119,9 @@ reports a Pentium, so any CPU-specific paths stay off).
     `GetProcAddress`. NiDirect3d finds `DirectDrawCreateEx` that way.
 - `at-run -shots <folder>` saves the frames shown (TGA). How fast the
   game runs is in [Where it stands](../README.md#where-it-stands) and
-  [speed.md](../research/speed.md).
+  [speed.md](../research/speed.md). `at-run -progress` prints what
+  [achievements](achievements.md) are judged by, as it changes, and those
+  earned.
 
 ## In Reluva
 

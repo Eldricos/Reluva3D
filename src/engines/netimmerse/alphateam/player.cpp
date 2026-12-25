@@ -4,11 +4,22 @@
 #include "engines/netimmerse/alphateam/player.h"
 
 #include "engines/netimmerse/alphateam/game_process.h"
+#include "engines/netimmerse/alphateam/mission_progress.h"
+
+#include "common/achievements.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace reluva::netimmerse::alphateam {
+
+namespace {
+
+// The ` key, which begins a word typed for the interface code: NIBLIK and Enter turn its makers' Puzzle Editor on
+// or off (0x10027ed8 and 0x10027cb5 in PE0300.DLL). The game has no other use for it.
+constexpr uint32_t kTypingKey = 0xc0; // VK_OEM_3
+
+} // namespace
 
 Player::Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer)
     : _dir(std::move(gameDir)), _saveDir(std::move(saveDir)), _mixer(mixer) {
@@ -83,6 +94,10 @@ std::string Player::takeOutput() {
 void Player::work() {
     GameProcess game(_dir);
     game.setSaveFolder(_saveDir);
+    if (fairPlay())
+        game.leaveOutEarlierProgress();
+    if (_achievements)
+        _progress = std::make_unique<MissionProgress>(game.cpu());
     game.a3d().mixer = _mixer;
     x86::Win32Process &process = game.process();
     process.output = [this](const std::string &text) {
@@ -117,6 +132,7 @@ void Player::work() {
             _width = f.width, _height = f.height;
             ++_frameNumber;
         }
+        judge();
         drain();
     };
     process.idle = [this] { drain(); };
@@ -134,12 +150,24 @@ void Player::work() {
     if (!e)
         e = game.run(exitCode);
     process.closeSuspension();
+    _progress.reset(); // it reads the program's memory
     std::lock_guard<std::mutex> lock(_mutex);
     _game = nullptr;
     _finished = true;
     _ended = !e || process.exited.has_value();
     if (e && !_ended && !_stopping)
         _error = e.message;
+}
+
+void Player::judge() {
+    if (!_progress)
+        return;
+    _progress->update();
+    _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
+}
+
+bool Player::fairPlay() const {
+    return _achievements && _achievements->play() == achievements::Play::kFair;
 }
 
 void Player::drain() {
@@ -183,7 +211,7 @@ void Player::drain() {
         case EventType::kKeyUp: {
             uint32_t vk = 0;
             uint32_t scan = 0;
-            if (x86::windowsKey(ev.key, vk, scan))
+            if (x86::windowsKey(ev.key, vk, scan) && !(vk == kTypingKey && fairPlay()))
                 p.key(vk, scan, ev.type == EventType::kKeyDown);
             break;
         }

@@ -9,6 +9,8 @@ reluva_add_engine(netimmerse
     SOURCES
         netimmerse.cpp
         alphateam/game_process.cpp
+        alphateam/mission_progress.cpp
+        alphateam/play_files.cpp
         alphateam/player.cpp
         formats/data.cpp
         formats/ddf.cpp
@@ -37,11 +39,12 @@ reluva_add_engine_tools(netimmerse
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/netimmerse)
 reluva_add_engine_tests(netimmerse
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/import.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.formats unit.import engine)
+        unit.achievements unit.formats unit.import engine)
 
 # Its engine test with the game's own files (tests/engines/netimmerse/
 # gamedata.cmake): RELUVA_ALPHATEAM=<the game's folder> ctest -L gamedata.
@@ -50,4 +53,4 @@ reluva_add_gamedata_test(netimmerse
     GAME legoalphateam
     ENV RELUVA_ALPHATEAM
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives models start mission-one mission-one-1024)
+    STEPS release archives models start mission-one mission-one-1024 play-files progress)

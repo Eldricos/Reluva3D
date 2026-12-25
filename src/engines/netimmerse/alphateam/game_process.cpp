@@ -67,6 +67,8 @@ GameProcess::GameProcess(std::filesystem::path gameDir, uint32_t memoryMb) : _di
         if (!_saveDir.empty())
             if (auto file = fs::findFile(_saveDir, rest))
                 return file;
+        if (!_ownProgress && fs::toLower(rest) == "game.txt")
+            return std::nullopt;
         if (auto file = fs::findFile(_dir, rest))
             return file;
         return fs::findDirectory(_dir, rest);

@@ -24,6 +24,11 @@
 #                 every change to the emulator, the JIT and the drawing is
 #                 checked against (TESTING.md)
 #   mission-one-1024  the same at 1024x768x32
+#   play-files    the files fair play checks, and the release they are
+#                 (play-files)
+#   progress      what achievements are judged by, as it changes, and those
+#                 earned: M1010 solved and its instant replay, then M1030
+#                 with a hint taken and the crew caught (at-run -progress)
 # A command that fails fails the step. What each prints (the game's folder
 # taken out) is checksummed, with a summary line (the instructions run, for
 # the runs), into a record, with a checksum of each frame kept:
@@ -106,6 +111,15 @@ function(mission_one name width height bpp)
     set(record "${record}" PARENT_SCOPE)
 endfunction()
 
+# From an Adventure saved at `mission`, through the menus as far as it, by
+# its fly-over, with what achievements are judged by printed.
+function(progress name mission)
+    record_game(${name} "##  Game.txt;;P0Space  ${mission};P0Time  1793119257;;##  End;" -progress -present-late
+                -every 500 -click 25 -point 1510@320,128 -click 1512 -point 1600@180,124 -click 1602 -click 2400
+                -click 2500 -click 3000 ${ARGN})
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
+
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
 elseif(STEP STREQUAL "archives")
@@ -130,6 +144,14 @@ elseif(STEP STREQUAL "mission-one")
     mission_one(m1010-640 640 480 16)
 elseif(STEP STREQUAL "mission-one-1024")
     mission_one(m1010-1024 1024 768 32)
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release:" netimmerse play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    # Go, and Instant Replay! once it's solved.
+    progress(m1010 M1010 -solved M1010 -point 3196@572,434 -click 3200 -point 3496@320,214 -click 3500 -quit 3600)
+    # The first tile's menu and its hint button, then Go.
+    progress(m1030 M1030 -point 3036@385,256 -click 3040 -point 3078@442,191 -click 3080 -point 3300@572,434
+             -click 3302 -quit 3500)
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

@@ -10,10 +10,15 @@
 #include <cstdint>
 #include <deque>
 #include <filesystem>
+#include <memory>
 #include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
+
+namespace reluva::achievements {
+class Session;
+} // namespace reluva::achievements
 
 namespace reluva::audio {
 class Mixer;
@@ -22,6 +27,7 @@ class Mixer;
 namespace reluva::netimmerse::alphateam {
 
 class GameProcess;
+class MissionProgress;
 
 /**
  * LEGO Alpha Team played: its program (GameProcess) run on a thread of its
@@ -38,6 +44,14 @@ public:
     Player(std::filesystem::path gameDir, std::filesystem::path saveDir, audio::Mixer *mixer = nullptr);
     /** Stops the game and waits for its thread. */
     ~Player();
+
+    /**
+     * What to judge by the missions played, on the game's thread, once for
+     * each frame. While it is played fair, its makers' Puzzle Editor can't
+     * be typed for, and progress saved in the game's own folder is left out.
+     * @param session May be null. It must outlive this; set it before start().
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
 
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
@@ -67,12 +81,17 @@ public:
 
 private:
     void work();
-    void drain(); // on the game's thread: applies the queued input
+    // On the game's thread:
+    void drain(); // applies the queued input
+    void judge();
+    bool fairPlay() const;
 
     std::filesystem::path _dir;
     std::filesystem::path _saveDir;
     audio::Mixer *_mixer;
-    GameProcess *_game = nullptr; // the game thread's, while it runs
+    achievements::Session *_achievements = nullptr;
+    std::unique_ptr<MissionProgress> _progress; // the game thread's, while it runs
+    GameProcess *_game = nullptr;               // the game thread's, while it runs
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;

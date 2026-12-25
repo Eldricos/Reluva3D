@@ -151,6 +151,7 @@ in `src/engines/netimmerse/tools/` (`reluva-tool netimmerse <command>`;
 | `netimmerse fin-check` | read every model and tally classes and fields |
 | `netimmerse at-run` | run the game headless, with scripted input, tracing and frames |
 | `netimmerse at-sweep` | run many missions at once, solved or not |
+| `netimmerse play-files` | the files fair play checks, and the release they are ([systems/achievements.md](systems/achievements.md#the-files-that-decide-how-the-game-plays)) |
 
 ## Working files not included
 

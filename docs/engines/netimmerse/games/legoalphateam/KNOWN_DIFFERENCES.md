@@ -105,5 +105,9 @@ SDK documentation, through Reluva's mixer:
 
 ## Additions outside the game
 
+- Achievements of Reluva's own, and a fair play mode for them, in which
+  the makers' Puzzle Editor can't be typed for and an Adventure saved in
+  the game's own folder isn't seen ([systems/achievements.md](systems/achievements.md)).
+  In the launcher's *More...*.
 - Reluva's data viewer, which the original doesn't have: a separate
   program, `reluva-viewer`, which the game doesn't open.
