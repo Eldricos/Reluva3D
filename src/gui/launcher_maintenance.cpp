@@ -1475,10 +1475,14 @@ void Launcher::drawImport() {
         ImGui::Bullet();
         ImGui::TextWrapped("%s", note.c_str());
     }
-    if (!plan.incomplete.empty())
+    if (!plan.incomplete.empty()) {
+        ImGui::PushTextWrapPos();
         ImGui::TextColored(ImVec4(1.0f, 0.75f, 0.3f, 1), "%s", plan.incomplete.c_str());
+        ImGui::PopTextWrapPos();
+    }
     ImGui::Spacing();
-    ImGui::Text("%zu files, %.0f MB, %s:", plan.files.size(), double(plan.totalBytes()) / (1024 * 1024),
+    const double megabytes = double(plan.totalBytes()) / (1024 * 1024);
+    ImGui::Text("%zu files, %.*f MB, %s:", plan.files.size(), megabytes < 10 ? 1 : 0, megabytes,
                 patching ? "written into the game's folder" : "copied to");
     ImGui::TextWrapped("%s", _importDest.string().c_str());
     if (!patching && !_importRunning &&
