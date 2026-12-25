@@ -92,9 +92,10 @@ elseif(STEP STREQUAL "whole")
 elseif(STEP STREQUAL "run")
     set(saves "${OUTPUT}/saves")
     file(REMOVE_RECURSE "${saves}")
-    # High scores of its own, whatever the copy's are.
-    file(WRITE "${saves}/P${part}_HIGH.SCO"
-         "ONE\r\nTWO\r\nTHREE\r\nFOUR\r\n\r\n 50000 \r\n 4000 \r\n 300 \r\n 20 \r\n 1 \r\n")
+    # High scores of its own, whatever the copy's are, with DOS's line ends on every system.
+    file(MAKE_DIRECTORY "${saves}")
+    file(CONFIGURE OUTPUT "${saves}/P${part}_HIGH.SCO"
+         CONTENT "ONE\nTWO\nTHREE\nFOUR\n\n 50000 \n 4000 \n 300 \n 20 \n 1 \n" @ONLY NEWLINE_STYLE DOS)
     set(code_starts 1500 +Ctrl +A +L 300 -L -A -Ctrl 1000)
     set(wins F1 ${code_starts} +5 100 -5 100 +8 100 -8 100 +9 100 -9)
     # From the menu: quit, a name typed for the scores, and another game.

@@ -59,7 +59,7 @@ void testScoreTable(const std::filesystem::path &tmp) {
     CHECK(again.scores() == table.scores());
 
     // The original's own, till there's one here that can be read; it's never written to.
-    std::ofstream(game / kFileName) << "A\r\nB\r\nC\r\nD\r\nE\r\n 5 \r\n 4 \r\n 3 \r\n 2 \r\n 1 \r\n";
+    std::ofstream(game / kFileName, std::ios::binary) << "A\r\nB\r\nC\r\nD\r\nE\r\n 5 \r\n 4 \r\n 3 \r\n 2 \r\n 1 \r\n";
     again.load(kFirstPlayers);
     CHECK(again.scores()[0].score == 60000);
     std::ofstream(saves / kFileName) << "damaged";
