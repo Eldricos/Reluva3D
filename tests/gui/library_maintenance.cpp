@@ -270,6 +270,7 @@ void testMetadata(const fs::path &) {
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
                                                             {"ishell", "crystalkey"},
+                                                            {"jedi", "darkforces"},
                                                             {"legoisland", "legoisland"},
                                                             {"netimmerse", "legoalphateam"},
                                                             {"newworlds", "newworlds"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"jedi", "darkforces", "Star Wars: Dark Forces"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Can't be played yet.
+        {"jedi", "darkforces", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -475,6 +479,7 @@ void testDocuments(const fs::path &tmp) {
                                                             {"phoenixvr", "shmummy"},
                                                             {"simant", "simant"},
                                                             {"ishell", "crystalkey"},
+                                                            {"jedi", "darkforces"},
                                                             {"stgenerations", "stgenerations"},
                                                             {"stharbinger", "ds9harbinger"},
                                                             {"unreal", "ds9fallen"},
@@ -542,8 +547,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age",        "awe", "idtech3",   "ishell", "jedi",
+                                           "netimmerse", "nfs", "phoenixvr", "sith",   "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

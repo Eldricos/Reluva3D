@@ -1,0 +1,57 @@
+# Dark Forces: how it was worked out
+
+How the facts in these pages were found, so they can be checked again or
+extended. The facts themselves are on their pages, each with its source.
+
+## Ground rules
+
+- **All of Reluva's code is new.** Nothing is taken from the game's code.
+- **The game's code, text and assets stay in the player's copy.** Nothing
+  of them is in this repository.
+- **Other rebuilds of the game aren't read,** for facts or for code: they
+  follow `DARK.EXE`'s own ([PLAN.md](PLAN.md#decisions)).
+- See [CONTRIBUTING.md](../../../../../CONTRIBUTING.md) for what may and may
+  not be used.
+
+## Sources
+
+- **A player's copy:** the English release with levels a fan has changed.
+  What's changed in it, and what's as it was sold, is in
+  [game-files.md](systems/game-files.md#a-copy-with-changed-levels).
+- **`DARK.EXE`:** 1,172,219 bytes, MD5 `43f1d2f9aed67613515a15de03ab4d35`,
+  a 32-bit DOS/4GW program (LE), not packed. The digital edition's is the
+  same file.
+- **The original running,** in DOSBox, with scripted keys and screenshots.
+- **Published listings** of a later CD
+  ([DOS Days](https://dosdays.co.uk/topics/Games/game_dark.php)) and of the
+  digital edition
+  ([GOG Database](https://www.gogdb.org/product/1421404433)): their files'
+  names, sizes and dates or MD5s, and nothing of what they hold.
+- **The [Unofficial Specifications](https://bitcores.neocities.org/df_specs/df_specs)**
+  (Borckmans, Kok, Novikov, Lovejoy), for the files' layouts: facts only,
+  in our own words, each checked on the files. Their text may not be copied.
+
+## Methods
+
+- **Addresses** in these pages are `DARK.EXE`'s own, as its header has it
+  loaded: code from `0x10000`.
+- **The program** was read with a disassembler, once its two parts were
+  loaded and relocated as the header says.
+- **Which file the original opens** is in the list it keeps with `dark -g`
+  ([game-files.md](systems/game-files.md#finding-a-file)). Copies differing
+  by one file show which of two it takes.
+
+## The tools
+
+`reluva-tool help jedi` lists the engine's commands
+(`src/engines/jedi/tools/`).
+
+| Command | What it does |
+|---|---|
+| `files <game folder>` | Lists every file in the folder, with its size |
+
+## Working files not included
+
+The disassembly, the scripts that read the files, DOSBox's settings and the
+screenshots. Any disassembler that loads LE programs makes the first again
+from a copy of `DARK.EXE`.

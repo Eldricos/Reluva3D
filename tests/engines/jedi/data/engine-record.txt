@@ -1,0 +1,5 @@
+# The record of jedi.engine (tests/engines/jedi/engine.cpp).
+# Written by `reluva-tests jedi.engine --update`; review its diff before committing.
+detect.empty: 0
+detect.games: 1
+run.frames: 0
