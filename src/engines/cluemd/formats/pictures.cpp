@@ -49,16 +49,6 @@ void addPlane(const uint8_t *bytes, int plane, int width, uint8_t *pixels) {
         pixels[x] |= uint8_t((bytes[x / 8] >> (7 - x % 8) & 1) << plane);
 }
 
-// A picture held plane by plane, each whole before the next.
-Surface planarPicture(const uint8_t *bytes, int planes, int w, int h) {
-    Surface s;
-    s.create(w, h, PixelFormat::kCLUT8);
-    for (int plane = 0; plane < planes; ++plane)
-        for (int y = 0; y < h; ++y, bytes += w / 8)
-            addPlane(bytes, plane, w, s.row(y));
-    return s;
-}
-
 // A CGA picture: two bits a pixel, its lines in order.
 Surface cgaPicture(const uint8_t *bytes, int w, int h) {
     Surface s;
@@ -96,6 +86,15 @@ Error readEgaScreen(const std::vector<uint8_t> &file, Surface &out) {
 }
 
 } // namespace
+
+Surface planarPicture(const uint8_t *bytes, int planes, int w, int h) {
+    Surface s;
+    s.create(w, h, PixelFormat::kCLUT8);
+    for (int plane = 0; plane < planes; ++plane)
+        for (int y = 0; y < h; ++y, bytes += w / 8)
+            addPlane(bytes, plane, w, s.row(y));
+    return s;
+}
 
 std::span<const Color> palette(Display display) {
     if (display == Display::kEga)

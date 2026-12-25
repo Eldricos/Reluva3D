@@ -63,26 +63,11 @@ public:
             _outlines = !_outlines;
     }
 
-    // As the game finds a place: a square by its position, else the rooms'
-    // rectangles (0498:00e9).
     void handleClick(int x, int y) override {
-        const int column = x / kSquare;
-        const int row = (y - kTop) / kSquare;
         if (y < kTop)
             return;
-        for (int i = 0; i < Board::kFirstRoom; ++i)
-            if (_data.board.places[size_t(i)].position == row * Board::kColumns + column) {
-                _current = i;
-                return;
-            }
-        for (size_t i = 0; i < _data.board.areas.size(); ++i) {
-            const Board::Area &area = _data.board.areas[i];
-            if (column >= area.first % Board::kColumns && column <= area.last % Board::kColumns &&
-                row >= area.first / Board::kColumns && row <= area.last / Board::kColumns) {
-                _current = Board::kFirstRoom + int(i);
-                return;
-            }
-        }
+        if (const int place = _data.board.placeAt((y - kTop) / kSquare * Board::kColumns + x / kSquare); place >= 0)
+            _current = place;
     }
 
 private:

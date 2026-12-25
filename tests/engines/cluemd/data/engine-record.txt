@@ -9,5 +9,5 @@ closed.result: ok
 closed.screens: 1 5bd90b0c927612d5
 closed.title: Clue: Master Detective
 viewer.result: ok
-viewer.screens: 17 fa1173a5ffd7d6d0
+viewer.screens: 17 8254a4dffc38cf92
 viewer.title: Reluva - Clue: Master Detective - Board

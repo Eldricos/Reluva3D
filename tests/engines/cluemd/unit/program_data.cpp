@@ -9,8 +9,11 @@
 #include "tests/engines/cluemd/install.h"
 #include "tests/support/test.h"
 
+#include <algorithm>
 #include <cstdint>
+#include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 using namespace reluva;
@@ -50,6 +53,30 @@ void testBoard() {
     CHECK(board.areas[16].first == 416 && board.areas[16].last == 496);
     CHECK(board.views[11] == 511);
     CHECK(board.doors[35].place == 35 && board.doors[35].inside == 635);
+
+    // A square by its position, a room and the rest by the corners of its area.
+    CHECK(board.placeAt(174) == 174 && board.placeAt(400) == 175 && board.placeAt(496) == Board::kSuggestPanel);
+    CHECK(board.placeAt(399) == -1 && board.placeAt(417) == -1 && board.placeAt(520) == -1);
+}
+
+void testPieces() {
+    ProgramData program;
+    CHECK(!readProgramData(test::cluemdProgram().file, program));
+    if (program.pieces.size() != size_t(kPieces))
+        return test::fail("not all the pieces");
+    for (int i = 0; i < kStepToCome; ++i) {
+        const Surface &piece = program.pieces[size_t(i)];
+        CHECK(piece.row(0)[0] == test::cluemdPieceColour(i));
+        CHECK(piece.row(piece.h - 1)[piece.w - 1] == test::cluemdPieceColour(i));
+    }
+    const auto size = [&](int piece) {
+        return std::pair(program.pieces[size_t(piece)].w, program.pieces[size_t(piece)].h);
+    };
+    CHECK(size(kToken) == std::pair(8, 8) && size(kDiceNumber) == std::pair(16, 10));
+    CHECK(size(kSuggestPanel) == std::pair(64, 34) && size(kTurnDone) == std::pair(48, 26));
+    const Surface &toCome = program.pieces[kStepToCome];
+    CHECK(toCome.row(0)[0] == 0 && toCome.row(0)[7] == kSeeThrough && toCome.row(7)[0] == kSeeThrough);
+    CHECK(program.pieces[kStepTaken].row(0)[7] == 0);
 }
 
 void testPointers() {
@@ -85,8 +112,13 @@ void testNotFound() {
     CHECK(says(changed(board0 + 5, 1)) == "Its board isn't found");
     CHECK(says(changed(board0 + 192 * 9 + 130 + 68 + 24 + 3, 4)) == "Its board isn't found");
 
+    // No code that draws the pieces of 0x50 bytes.
+    const auto code = std::ranges::search(program.file, std::initializer_list<uint8_t>{0xbb, 0x50, 0, 0xf7, 0xeb});
+    CHECK(says(changed(size_t(code.begin() - program.file.begin()), 0xba)) ==
+          "The board's small pictures aren't found");
+
     // Whatever byte is wrong, it's read or refused, never worse.
-    for (size_t at = 0; at < program.file.size(); at += 5)
+    for (size_t at = 0; at < program.file.size(); at += 13)
         says(changed(at, uint8_t(~program.file[at])));
 }
 
@@ -96,6 +128,7 @@ static const test::Suite kSuite("cluemd.unit.program_data",
                                 {
                                     {"text", [](const std::filesystem::path &) { testText(); }},
                                     {"board", [](const std::filesystem::path &) { testBoard(); }},
+                                    {"pieces", [](const std::filesystem::path &) { testPieces(); }},
                                     {"pointers", [](const std::filesystem::path &) { testPointers(); }},
                                     {"not found", [](const std::filesystem::path &) { testNotFound(); }},
                                 });

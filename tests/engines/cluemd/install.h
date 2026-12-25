@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <tuple>
 #include <utility>
 #include <vector>
 
@@ -24,18 +25,51 @@ constexpr const char *kCluemdQuit = "[3][|Enough ?|][Yes|No]";
 constexpr const char *kCluemdExit = "[ Back ]";
 constexpr const char *kCluemdStart = "[ Begin ]";
 constexpr const char *kCluemdTooFew = "[3][|Not enough|of you.][Fine]";
+constexpr const char *kCluemdAccuse = "[3][|Is it so ?|][Yes|No]";
+constexpr const char *kCluemdStopBehind = "|Wait for ";
+constexpr const char *kCluemdStopBehindEnd = " there?][Yes|No]";
+constexpr const char *kCluemdStartsGame = "|goes first.][Ok]";
+constexpr const char *kCluemdYourTurn = "|goes on.][Ok]";
+constexpr const char *kCluemdWrong = "[0][|It is not.][Ok]";
+constexpr const char *kCluemdReplyByHand = "|picks a card.][Ok]";
+constexpr const char *kCluemdNobody = "Not one|";
+constexpr const char *kCluemdPassedCard = "of you knows.][Ok]";
+constexpr const char *kCluemdCongratulations = "[0][|Well done|";
+constexpr const char *kCluemdSolved = "|It is indeed.][Ok]";
 inline std::string cluemdMessage(int i) {
     switch (i) {
     case 1:
         return kCluemdNewGame;
     case 2:
         return kCluemdQuit;
+    case 3:
+        return kCluemdAccuse;
     case 4:
         return kCluemdExit;
     case 7:
         return kCluemdStart;
     case 14:
         return kCluemdTooFew;
+    case 15:
+        return kCluemdStopBehind;
+    case 16:
+        return kCluemdStopBehindEnd;
+    case 17:
+        return kCluemdStartsGame;
+    case 18:
+        return kCluemdYourTurn;
+    case 19:
+        return kCluemdWrong;
+    case 21:
+        return kCluemdReplyByHand;
+    case 22:
+        return kCluemdNobody;
+    case 23:
+        return kCluemdPassedCard;
+    case 37:
+        return kCluemdCongratulations;
+    case 38:
+        return kCluemdSolved;
     default:
         return "message " + std::to_string(i);
     }
@@ -43,9 +77,31 @@ inline std::string cluemdMessage(int i) {
 ///@}
 
 /**
- * A made-up EGACLUE.EXE: strings named after their table ("suspect 3"), and
- * a board of places at positions 0 to 191, each with a way to the next.
+ * A made-up EGACLUE.EXE: strings named after their table ("suspect 3"), the
+ * board's small pictures each all of colour cluemdPieceColour, and a board
+ * of places at positions 0 to 191, each with a way to the next, but for
+ * those of cluemdWays.
  */
+inline uint8_t cluemdPieceColour(int piece) {
+    return uint8_t(piece % 15 + 1);
+}
+/** From the Cloak Room (187) along a line of squares, past a room (175) and a place to snoop (166). */
+inline std::vector<uint8_t> cluemdWays(size_t place) {
+    switch (place) {
+    case 187:
+        return {120};
+    case 122:
+        return {123, 175};
+    case 123:
+        return {122, 124, 166};
+    case 166:
+        return {123, 125};
+    case 175:
+        return {122, 126};
+    default:
+        return {uint8_t((place + 1) % 192)};
+    }
+}
 struct CluemdProgram {
     std::vector<uint8_t> file;
     size_t menusAt = 0; // in the file
@@ -85,9 +141,29 @@ inline CluemdProgram cluemdProgram() {
         for (int i = 0; i < count; ++i)
             addString(code, "Item " + std::to_string(item++));
     }
+
+    // The board's small pictures, but for the tokens: what loads each kind
+    // has its size, or shifts by it, and then where it starts.
+    Bytes data = {3, 0};
+    const auto addPiece = [&](int piece, size_t bytes) {
+        for (int plane = 0; plane < 4; ++plane)
+            data.insert(data.end(), bytes / 4, cluemdPieceColour(piece) >> plane & 1 ? 0xff : 0);
+    };
+    const std::tuple<int, int, size_t> sized[] = {{22, 7, 80}, {29, 2, 1088}, {31, 6, 624}};
+    for (const auto &[first, count, size] : sized) {
+        code.push_back(0xbb);
+        add16(code, size);
+        code.insert(code.end(), {0xf7, 0xeb, 0x8c, 0xdb, 0xb9});
+        add16(code, data.size());
+        for (int i = 0; i < count; ++i)
+            addPiece(first + i, size);
+    }
+    code.insert(code.end(), {0xb1, 3, 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
+    add16(code, data.size());
+    for (const uint8_t mark : {0x7f, 0xfe}) // black at the top left, and at the top right
+        data.insert(data.end(), {mark, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff});
     code.resize(kDataSegment * 16);
 
-    Bytes data = {3, 0};
     std::vector<size_t> relocated; // in the data
     const std::pair<const char *, int> tables[] = {{"about", 19}, {"player", 5}, {"screen", 4},
                                                    {"prompt", 7}, {"intro", 10}, {"suspect", 10},
@@ -111,10 +187,15 @@ inline CluemdProgram cluemdProgram() {
             addString(data, cluemdMessage(message));
         if (std::string(name) != "prompt")
             continue;
+        for (int piece = 0; piece < 22; ++piece)
+            addPiece(piece, 32);
         boardAt = data.size();
         for (size_t i = 0; i < 192; ++i) {
+            const std::vector<uint8_t> ways = cluemdWays(i);
             add16(data, i);
-            data.insert(data.end(), {1, uint8_t((i + 1) % 192), 0, 0, 0, 0, 0});
+            data.push_back(uint8_t(ways.size()));
+            data.insert(data.end(), ways.begin(), ways.end());
+            data.resize(data.size() + 6 - ways.size());
         }
         for (int i = 0; i < 13 * 10; ++i)
             data.push_back(uint8_t(i % 2 ? i % 10 : -(i % 10)));

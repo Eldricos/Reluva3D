@@ -1,11 +1,11 @@
-# Clue: Master Detective: the text, the board and the pointers (`EGACLUE.EXE`)
+# Clue: Master Detective: the text, the board and the small pictures (`EGACLUE.EXE`)
 
 > **Status:** decoded · **Code:** `src/engines/cluemd/formats/program_data.h` · **Checked on:** the English release's three programs · **Confidence:** confirmed unless marked
 
 ## Overview
 
-The game has no files for its text, its board or its mouse pointers: they're
-in the program.
+The game has no files for its text, its board, or the small pictures on it
+and the mouse pointers: they're in the program.
 Reluva reads them from the player's own `EGACLUE.EXE` each time.
 `CGACLUE.EXE` and `TDYCLUE.EXE` hold the same, at other addresses.
 
@@ -55,6 +55,24 @@ bytes (drawn at 0ca8:06ef):
 | 0 | 16 × 4 words | For each row, a word for each bit of its pixels' colours, the highest first. The leftmost pixel is the word's highest bit |
 | 128 | 16 words | For each row, which pixels are drawn. The leftmost is the highest bit of the word's **low** byte |
 
+### The board's small pictures
+
+Drawn by 0152:213a, which numbers them as here. Each is held as
+[a card](pictures.md) is, a bit of its colours at a time, the lowest
+first, but for the marks:
+
+| Numbers | Address | Size | What |
+|---|---|---|---|
+| 0 to 9 | ds:0a42 | 8 × 8 | Each suspect's token |
+| 10 to 19 | | 8 × 8 | The same, for whose turn it is |
+| 20 | | 8 × 8 | In a room, a step of the way to come |
+| 21 | | 8 × 8 | What a token flashes with. The board is right after it |
+| 22 to 28 | ds:336c | 16 × 10 | What a die shows: 0 to 6 |
+| 29, 30 | ds:187a | 64 × 34 | The panel under the dice; the one to suggest |
+| 31 to 35 | ds:20fa | 48 × 26 | The dice rolling; the last is two dice with nothing on them |
+| 36 | | 48 × 26 | *NEXT PLAYER* |
+| 37, 38 | ds:334c | 8 × 8 | Marks over a square: a step to come, and one taken. One bit a pixel: 0 is black, 1 is left as it was |
+
 ### The board
 
 At ds:0d02, 192 places, then four tables for the rooms. A **position** is a
@@ -76,8 +94,8 @@ Each place is 9 bytes:
 | 175 to 186 | The rooms, in their order |
 | 187 | The Cloak Room, where everyone starts |
 | 188 | The gate by the courtyard, a step from square 81 at the foot of the Cloak Room's stairs |
-| 189 | Those stairs. Nothing leads to it: a click there counts as 81 *(from the code)* |
-| 190, 191 | No places to be, but parts of the screen to click: the dice, and choosing a suspect and a weapon *(from the code)* |
+| 189 | Those stairs. Nothing leads to it: a click there counts as 81 |
+| 190, 191 | No places to be, but parts of the screen to click: the dice, and suggesting |
 
 Every way goes both ways, but the two from the stairs, to 81 and 188.
 
@@ -95,10 +113,12 @@ Kitchen with the Library.
 
 ## In Reluva
 
-- **Read** by `readProgramData`, into a `GameText`, a `Board` and the
-  pointers. It uses no address: the tables are found by the relocations and
-  known by their lengths, the menus and the board by their shape, and the
-  pointers by the menus. So another release may have them elsewhere. If one
+- **Read** by `readProgramData`, into a `GameText`, a `Board`, the small
+  pictures and the pointers. It uses no address: the tables are found by the
+  relocations and known by their lengths, the menus and the board by their
+  shape, the pointers by the menus, the tokens by the board, and the rest of
+  the small pictures by the code that draws them, which has each kind's size
+  just before its address. So another release may have them elsewhere. If one
   isn't found, *Verify Game Files* says which.
 - **The strings in no table** are kept in the program's order: each with
   three letters in a row, outside the board. The game finds the ones it needs
@@ -108,7 +128,8 @@ Kitchen with the Library.
   ways from the one chosen, and where people stand and come in if it's a
   room.
 - **Commands:** `reluva-tool cluemd text` and `reluva-tool cluemd board`
-  print them; `reluva-tool cluemd pictures` draws the pointers.
+  print them; `reluva-tool cluemd pictures` draws the pointers and the small
+  pictures.
 
 ## Sources and checks
 
@@ -122,8 +143,3 @@ Kitchen with the Library.
   every pixel ([interface.md](../systems/interface.md#sources-and-checks)). The test `cluemd.unit.program_data` reads a program
   made in the test, and changes its bytes. `cluemd.gamedata.data` reads the
   game's own.
-
-## Open questions
-
-- What the 12 pairs of numbers for each room at ds:320a are. They're used
-  with a random number at 0ad1:000b.

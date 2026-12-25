@@ -78,6 +78,15 @@ int cmdPictures(int argc, char **argv) {
         return 1;
     sheets.push_back(
         {"pointers", {program.pointers.begin(), program.pointers.end()}, palette(Display::kEga), kPointerShapes});
+    const auto pieces = [&](const char *name, int first, int count, int columns) {
+        const auto start = program.pieces.begin() + first;
+        sheets.push_back({name, {start, start + count}, palette(Display::kEga), columns});
+    };
+    pieces("tokens", kToken, kDiceNumber, kSuspects);
+    pieces("numbers", kDiceNumber, kDicePanel - kDiceNumber, kDicePanel - kDiceNumber);
+    pieces("panels", kDicePanel, kRollingDice - kDicePanel, 1);
+    pieces("dice", kRollingDice, kStepToCome - kRollingDice, kStepToCome - kRollingDice);
+    pieces("steps", kStepToCome, kPieces - kStepToCome, kPieces - kStepToCome);
 
     if (argc > 3) {
         std::error_code ec;
@@ -144,7 +153,7 @@ int cmdBoard(int argc, char **argv) {
     ProgramData program;
     if (failed(loadProgramData(argv[2], program)))
         return 1;
-    const auto &[text, board, pointers] = program;
+    const auto &[text, board, pieces, pointers] = program;
     for (int i = 0; i < Board::kPlaces; ++i) {
         const Board::Place &place = board.places[size_t(i)];
         std::printf("%3d %-14s at %5s, ways to", i, placeName(text, i).c_str(), at(place.position).c_str());

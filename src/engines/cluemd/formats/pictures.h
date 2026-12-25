@@ -55,6 +55,9 @@ constexpr int kArmed = 10;       // one with each weapon
 /** The display's colours, by number: EGA's 16, or the 4 the CGA program chooses. */
 std::span<const Color> palette(Display display);
 
+/** A picture held plane by plane, the lowest bit's first, each whole before the next; `w` is a multiple of 8. */
+Surface planarPicture(const uint8_t *bytes, int planes, int w, int h);
+
 /** Reads TITLE, ALIVE, DEAD or BOARD. */
 Error readScreen(const std::vector<uint8_t> &file, Display display, Surface &out);
 

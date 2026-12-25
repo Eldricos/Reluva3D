@@ -11,7 +11,7 @@
 #include <vector>
 
 // What the game keeps in its program rather than in files of its own: its
-// text, its board and its pointers (docs/engines/cluemd/formats/program-data.md).
+// text, its board, and the small pictures that go on it (docs/engines/cluemd/formats/program-data.md).
 // Read from the player's own EGACLUE.EXE, since none is Reluva's to ship.
 
 namespace reluva::cluemd {
@@ -59,6 +59,17 @@ struct Board {
     static constexpr int kFirstOther = 188; // the gate, a step from the stairs; the stairs; and two panels to click
     static constexpr int kPlaces = 192;
     ///@}
+    static constexpr int kStairs = 81;
+    static constexpr int kStairsArea = 189; // chosen, it's kStairs
+    static constexpr int kDonePanel = 190;
+    static constexpr int kSuggestPanel = 191;
+
+    /** Whether a place is a room: many can stand there, and the Cloak Room counts. */
+    static bool isRoom(int place) { return place >= kFirstRoom && place < kFirstOther; }
+    /** Whether it's where one player looks at another's card. */
+    static bool isSnoop(int place) { return place >= kFirstSnoop && place < kFirstRoom; }
+    /** The place at a position, a square's or an area's (0498:00e9); -1 if there's none. */
+    int placeAt(int position) const;
 
     /** Somewhere to be, and the places one step from it. */
     struct Place {
@@ -94,10 +105,27 @@ enum PointerShape : uint8_t { kMagnifyingGlass, kArrow, kPointerShapes };
 constexpr int kPointerSize = 16;
 ///@}
 
+/** The board's small pictures, by number as the game draws them (0152:213a). */
+///@{
+constexpr int kToken = 0;         // a suspect's; one for each
+constexpr int kCurrentToken = 10; // the same, for whose turn it is
+constexpr int kRoomToCome = 20;   // in a room the way goes to
+constexpr int kEmptyToken = 21;   // what a token flashes with
+constexpr int kDiceNumber = 22;   // 0 to 6
+constexpr int kDicePanel = 29;
+constexpr int kSuggestPanel = 30;
+constexpr int kRollingDice = 31; // 5, the last without numbers
+constexpr int kTurnDone = 36;
+constexpr int kStepToCome = 37; // over a square, black where it isn't kSeeThrough
+constexpr int kStepTaken = 38;
+constexpr int kPieces = 39;
+///@}
+
 /** All that's read from the program. */
 struct ProgramData {
     GameText text;
     Board board;
+    std::vector<Surface> pieces; // kPieces
     std::array<Surface, kPointerShapes> pointers;
 };
 

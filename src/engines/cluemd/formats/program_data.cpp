@@ -8,6 +8,7 @@
 #include "engines/cluemd/formats/pictures.h"
 
 #include <algorithm>
+#include <initializer_list>
 #include <optional>
 #include <span>
 
@@ -217,6 +218,57 @@ bool readRooms(const uint8_t *bytes, Board &out) {
     return ok;
 }
 
+// The board's small pictures (0152:213a). The tokens are just before the
+// board; the code that draws the others has each kind's size, by which it
+// multiplies a picture's number, and then where they start.
+bool readPieces(Bytes image, Bytes data, size_t boardAt, std::vector<Surface> &out) {
+    struct Kind {
+        int first;
+        int count;
+        int width;
+        int height;
+    };
+    constexpr Kind kTokens = {kToken, kDiceNumber, 8, 8};
+    constexpr Kind kSized[] = {{kDiceNumber, 7, 16, 10}, {kDicePanel, 2, 64, 34}, {kRollingDice, 6, 48, 26}};
+    constexpr int kPlanes = 4;
+    constexpr size_t kMarkSize = 8; // a bit for each pixel
+
+    out.resize(kPieces);
+    const auto read = [&](const Kind &kind, size_t at) {
+        const size_t size = size_t(kind.width) * size_t(kind.height) / 2;
+        if (at > data.size() || size * size_t(kind.count) > data.size() - at)
+            return false;
+        for (int i = 0; i < kind.count; ++i)
+            out[size_t(kind.first + i)] = planarPicture(&data[at + size * size_t(i)], kPlanes, kind.width, kind.height);
+        return true;
+    };
+    const size_t tokensSize = size_t(kTokens.count) * size_t(kTokens.width) * size_t(kTokens.height) / 2;
+    if (boardAt < tokensSize || !read(kTokens, boardAt - tokensSize))
+        return false;
+
+    // MOV BX, size; IMUL BX, or for the marks SHL AX, 3; then MOV BX, DS; MOV CX, where.
+    const auto startAfter = [&](std::initializer_list<uint8_t> code) -> size_t {
+        const auto found = std::ranges::search(image, code);
+        const size_t end = size_t(found.end() - image.begin());
+        return found.empty() || end + 2 > image.size() ? data.size() : readLE16(&image[end]);
+    };
+    for (const Kind &kind : kSized) {
+        const int size = kind.width * kind.height / 2;
+        if (!read(kind, startAfter({0xbb, uint8_t(size), uint8_t(size >> 8), 0xf7, 0xeb, 0x8c, 0xdb, 0xb9})))
+            return false;
+    }
+    const size_t marks = startAfter({0xb1, 3, 0xd3, 0xe0, 0x8c, 0xdb, 0xb9});
+    if (marks + kMarkSize * 2 > data.size())
+        return false;
+    for (const int mark : {kStepToCome, kStepTaken}) {
+        Surface &picture = out[size_t(mark)];
+        picture = planarPicture(&data[marks + kMarkSize * size_t(mark - kStepToCome)], 1, kLetterSize, kLetterSize);
+        for (uint8_t &pixel : picture.pixels)
+            pixel = pixel ? kSeeThrough : 0;
+    }
+    return true;
+}
+
 // Where the board is in the program's data.
 std::optional<size_t> findBoard(Bytes data, Board &out) {
     for (size_t at = 0; at + kBoardSize <= data.size(); ++at)
@@ -226,6 +278,19 @@ std::optional<size_t> findBoard(Bytes data, Board &out) {
 }
 
 } // namespace
+
+int Board::placeAt(int position) const {
+    for (int place = 0; place < kFirstRoom; ++place)
+        if (places[size_t(place)].position == position)
+            return place;
+    const int column = position % kColumns;
+    const int row = position / kColumns;
+    for (size_t i = 0; i < areas.size(); ++i)
+        if (column >= areas[i].first % kColumns && column <= areas[i].last % kColumns &&
+            row >= areas[i].first / kColumns && row <= areas[i].last / kColumns)
+            return kFirstRoom + int(i);
+    return -1;
+}
 
 Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out) {
     out = {};
@@ -272,6 +337,8 @@ Error readProgramData(const std::vector<uint8_t> &file, ProgramData &out) {
     const std::optional<size_t> boardAt = findBoard(data, out.board);
     if (!boardAt)
         return Error::fail("Its board isn't found");
+    if (!readPieces(program.image, data, *boardAt, out.pieces))
+        return Error::fail("The board's small pictures aren't found");
     text.messages = looseStrings(data, tables, *boardAt);
     return Error::success();
 }
