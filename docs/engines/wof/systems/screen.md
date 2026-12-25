@@ -91,8 +91,8 @@ rows.
 3. She turns to it: 16 ticks from the left, 32 from the right. Then the letter
    shows, and 64 ticks after she turned she goes on.
 4. She leaves by the nearer side: left from a step below 37, right from
-   any other (`0x274d`). There she faces the front for 8 ticks, then holds an
-   arm out to the board.
+   any other (`0x274d`), walking a step on the spot if she's there already.
+   There she faces the front for 8 ticks, then holds an arm out to the board.
 5. After a called letter, there or not, 32 ticks more.
 
 In the bonus round, for the player's six letters, the ding comes first and

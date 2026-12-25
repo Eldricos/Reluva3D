@@ -321,9 +321,9 @@ Steps Screen::spin(int round, int first) {
 
 // The hostess's walks. A letter's times are from when she turns to it (0x248d, 0x262b).
 
-void Screen::walk(Steps &steps, int from, int to) {
-    const int by = to < from ? -1 : 1;
-    const int first = to < from ? kWalkLeft : kWalkRight;
+void Screen::walk(Steps &steps, int from, int to, bool left) {
+    const int by = left ? -1 : 1;
+    const int first = left ? kWalkLeft : kWalkRight;
     for (int place = from; place != to + by; place += by)
         steps.push_back({[this, place, pose = HostessPose(first + place % 2)] { _hostess.draw(_surface, pose, place); },
                          kStepTicks});
@@ -332,7 +332,7 @@ void Screen::walk(Steps &steps, int from, int to) {
 void Screen::leave(Steps &steps, int from) {
     const bool left = from < kNearerRight;
     const int to = left ? Hostess::kLeft : Hostess::kRight;
-    walk(steps, from, to);
+    walk(steps, from, to, left);
     steps.push_back({[this, left, to] {
                          _hostess.stopAt(to);
                          _hostess.draw(_surface, left ? kFrontAtLeft : kFrontAtRight, to);
@@ -379,7 +379,7 @@ Steps Screen::reveal(const std::array<std::string, kBoardRows> &rows, std::strin
             // She stops with the square just beside her.
             const int to = column * 4 + (fromLeft ? 8 : 17);
             if (to != place)
-                walk(steps, place, to);
+                walk(steps, place, to, to < place);
             place = to;
             const HostessPose turned = HostessPose((fromLeft ? kTurnFromLeft : kTurnFromRight) + row);
             const int turning = fromLeft ? 16 : 32;

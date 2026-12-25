@@ -140,7 +140,7 @@ public:
 private:
     void light(int column, int row);
     void drawLetter(int column, int row, char letter);
-    void walk(Steps &steps, int from, int to);
+    void walk(Steps &steps, int from, int to, bool left);
     void leave(Steps &steps, int from);
     void drawName(const Players &players, int player, bool current);
     void drawNumber(int right, int y, int number);

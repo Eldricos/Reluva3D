@@ -165,7 +165,17 @@ void testReveal(const std::filesystem::path &tmp) {
 
     // One that isn't there: she stays if it was called, and steps aside if not.
     CHECK(ticksOf(screen.reveal(kRows, "Q", Reveal::kCalled)) == 32);
-    CHECK(ticksOf(screen.reveal(kRows, "", Reveal::kRest)) == 16);
+    const Steps aside = screen.reveal(kRows, "", Reveal::kRest);
+    CHECK(ticksOf(aside) == 16);
+    // Facing away from the board, at either side: each made-up picture of her is all one colour, its number's.
+    const auto facing = [&screen](const Steps &steps, int place) {
+        steps[0].draw();
+        return pixelAt(screen, place * 4, 34);
+    };
+    drawBoard(screen);
+    CHECK(facing(screen.leaveBoard(), Hostess::kLeft) == (kWalkLeft & 3));
+    run(screen.reveal(kRows, "A", Reveal::kCalled));
+    CHECK(facing(screen.leaveBoard(), Hostess::kRight) == (kWalkRight & 3));
 }
 
 void testSpin(const std::filesystem::path &tmp) {
