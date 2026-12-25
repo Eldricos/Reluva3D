@@ -107,8 +107,12 @@
 4ec2 drawText
 4f15 drawChar
 5141 textWidth
+53db patternRect
+59a3 round
 5a0b setMode
-5b03 setPalette
+5b03 setShape
+6391 getPicture
+646c putPicture
 976e checkStack
 9784 close
 98f1 exit

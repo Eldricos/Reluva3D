@@ -21,7 +21,8 @@ reluva_add_engine(wof
 reluva_add_engine_tools(wof
     SOURCES
         tools/data.cpp
-        tools/files.cpp)
+        tools/files.cpp
+        tools/screens.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
 reluva_add_engine_viewers(wof

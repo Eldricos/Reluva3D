@@ -295,8 +295,9 @@ def code(key):
     return KEYS[key] if key in KEYS else (ord(key), 0)
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+def main(make=Pc, description=__doc__, **defaults):
+    """Runs the program on `make`'s machine, with what the command line says."""
+    parser = argparse.ArgumentParser(description=description, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument('out')
     parser.add_argument('keys')
     parser.add_argument('seconds', type=float)
@@ -306,13 +307,14 @@ def main():
     # About what the 4.77 MHz 8088 of the first PCs runs.
     parser.add_argument('--speed', type=int, default=330000)
     parser.add_argument('--font', default='/usr/share/fonts/truetype/dejavu/DejaVuSansMono-Bold.ttf')
+    parser.set_defaults(**defaults)
     options = parser.parse_args()
     os.makedirs(options.out, exist_ok=True)
 
     turns = collections.deque(options.keys[1:].split(',') if options.keys[:1] == '+' else [])
     timed = [] if turns else [k.split(':') for k in options.keys.split(',') if k]
     timed = collections.deque((float(at), key) for at, key in timed)
-    pc = Pc(options.out, options)
+    pc = make(options.out, options)
     waited, shots = 0.0, 0
     while pc.time < options.seconds and not pc.ended:
         typed = None

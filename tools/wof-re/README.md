@@ -26,6 +26,7 @@ the repository.
 | `program.py <image file>` | Unpacks `MENU.EXE`; the others build on it. |
 | `disasm.py [<from> <to>]` | Lists its functions, by the names in `docs/engines/wof/research/functions.txt`. |
 | `pc.py <out folder> <keys> <seconds>` | Runs it on a stand-in for a PC, typing the keys: pictures, a log, what the speaker was told, and the memory at the end. |
+| `screens.py <out folder> <keys> <seconds> --font <font file>` | The same, keeping what each of its drawing functions was given and every screen it showed, for `reluva-tool wof screens` to compare Reluva's with. |
 | `wholegame.py [<game>]` | Prints the keys of a whole game by three people, for `pc.py`. |
 
 A whole game, about four minutes of the game's time:
@@ -33,6 +34,9 @@ A whole game, about four minutes of the game's time:
 ```sh
 python3 -I tools/wof-re/pc.py /tmp/wof "$(python3 -I tools/wof-re/wholegame.py)" 400
 ```
+
+Reluva's screen compared with the original's:
+[TESTING.md](../../docs/engines/wof/TESTING.md#comparing-the-screen-with-the-originals).
 
 `pc.py`'s first lines say what it takes. Its letters aren't a PC's, and
 it has no sound: `sound.txt` lists the speaker's divisors and when each
