@@ -189,6 +189,13 @@ void engineTest(const std::filesystem::path &tmp) {
         player.look("beaten");
         player.press(key::kReturn);
         player.look("proven");
+        // A door in the way, with no key, and what's said of it.
+        player.click(swatch(Ground::kDoorBlue).x, swatch(Ground::kDoorBlue).y);
+        player.click(cell(5, 5).x, cell(5, 5).y);
+        player.press(key::kF1 + 3);
+        player.look("problems");
+        player.press(key::kEscape);
+        player.press('z', 40, keymod::kCtrl);
         player.press('s', 40, keymod::kCtrl);
         // Escape leaves the editor, but not the title behind it.
         player.press(key::kEscape);

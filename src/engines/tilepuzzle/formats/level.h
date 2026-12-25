@@ -20,6 +20,14 @@ constexpr int kMinLevelSize = 3;
 constexpr int kMaxLevelSize = 128;
 ///@}
 
+/** A place in a level: its column and row, from 0. */
+struct Cell {
+    int x = 0;
+    int y = 0;
+    /** Equal when both are. */
+    bool operator==(const Cell &) const = default;
+};
+
 /** The most moves a win can take for each medal; all 0 to go by the level's solution (game/medals.h). */
 struct MedalMoves {
     int gold = 0;

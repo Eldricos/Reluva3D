@@ -77,8 +77,12 @@ int cmdCheck(int argc, char **argv) {
                                                              : "ITS SOLUTION DOESN'T WORK";
         std::printf("%-32s %-28s %s\n", e.file.c_str(), e.level.title.c_str(), state.c_str());
         bad += proof.solved ? 0 : 1;
-        for (const Problem &p : checkLevel(e.level))
-            std::printf("    %s%s\n", p.fatal ? "can't be won: " : "", p.text.c_str());
+        for (const Problem &p : checkLevel(e.level)) {
+            std::string where;
+            for (const Cell &c : p.cells)
+                where += (where.empty() ? " At " : "; ") + std::to_string(c.x) + "," + std::to_string(c.y);
+            std::printf("    %s%s%s\n", p.fatal ? "can't be won: " : "", p.text.c_str(), where.c_str());
+        }
     }
     std::printf("%zu levels, %d without a solution that works\n", pack.levels.size(), bad);
     return bad ? 1 : 0;

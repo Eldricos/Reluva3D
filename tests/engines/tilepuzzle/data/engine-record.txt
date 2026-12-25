@@ -1,11 +1,12 @@
 # The record of tilepuzzle.engine (tests/engines/tilepuzzle/engine.cpp).
 # Written by `reluva-tests tilepuzzle.engine --update`; review its diff before committing.
 screen.title: 320x200 ec3dd51887ee7f4b
-screen.editor: 640x480 7b7551924c16f87e
+screen.editor: 640x480 486ee29ed2e8e68c
 screen.setup: 640x480 cabad72bede5caad
-screen.drawn: 640x480 5921d33b5b4eedb1
+screen.drawn: 640x480 35006ddf262bbc6b
 screen.beaten: 320x200 dedf5923fb6399eb
-screen.proven: 640x480 5f420629cc20b5e7
+screen.proven: 640x480 4f107cb211ce3a8d
+screen.problems: 640x480 eb6d44309cfd9de8
 screen.title again: 320x200 837aa410c82123cb
 editor.ended: well
 editor.questions: 0

@@ -70,6 +70,11 @@ After each change the level is looked over, and its solution is played again:
 - a sign with nothing to say, and a hint without a sign;
 - things inside a wall.
 
+The line at the bottom has the first of them. F4, or a click on that line,
+lists them all over the level, and shows where the first one is; F4 again, or
+a click on a problem, goes on to the next place. The list stays while they're
+put right, and Escape closes it.
+
 Those in red make the level impossible: the first two. The rest may
 be meant. That none is found doesn't prove a level can be beaten: only its
 solution does.

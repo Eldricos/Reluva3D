@@ -218,6 +218,12 @@ void testChecks() {
     buried.setThing(0, 0, defaultThing(ThingKind::kGem));
     buried.gemsNeeded = 0;
     CHECK(finds(buried, "inside a wall", false));
+    // Each says where.
+    const auto cells = [](const Level &level) { return checkLevel(level).front().cells; };
+    CHECK(cells(levelOf({"######", "#@|/X#", "######"})) == std::vector<Cell>({{2, 1}, {3, 1}}));
+    CHECK(cells(levelOf({"#######", "#@X#*.#", "#######"})) == std::vector<Cell>({{4, 1}}));
+    CHECK(cells(levelOf({"#####", "#@#X#", "#####"})) == std::vector<Cell>({{3, 1}}));
+    CHECK(cells(levelOf({"#####", "#@*.#", "#####"})).empty());
     // The fatal ones come first.
     CHECK(checkLevel(levelOf({"#####", "#@r.#", "#####"})).front().fatal);
 }

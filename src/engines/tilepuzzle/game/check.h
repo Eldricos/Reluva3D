@@ -13,7 +13,8 @@ namespace reluva::tilepuzzle {
 /** Something wrong with a level, as a sentence for the person designing it. */
 struct Problem {
     std::string text;
-    bool fatal = false; // it can't be won; else it may be meant
+    bool fatal = false;        // it can't be won; else it may be meant
+    std::vector<Cell> cells{}; // where, by rows; none if it's about something that isn't there
 };
 
 /**

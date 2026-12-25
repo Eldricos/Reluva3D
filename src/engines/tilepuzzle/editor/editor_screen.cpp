@@ -14,7 +14,9 @@
 
 #include <algorithm>
 #include <iterator>
+#include <string>
 #include <utility>
+#include <vector>
 
 namespace reluva::tilepuzzle {
 
@@ -38,6 +40,8 @@ constexpr int kToolColumns = 4;
 constexpr int kHelpTop = kToolsTop + 2 * 15 + 4;
 constexpr int kMiniTop = kMap.bottom - kMaxLevelSize - 2; // the small map's room: a pixel for each cell at most
 constexpr int kMostMiniScale = 4;
+constexpr int kListRow = 12; // of the problems' list, over the map
+constexpr size_t kMostListed = 6;
 
 enum class Tool { kDraw, kLine, kRectangle, kOutline, kFill, kPick, kCopy, kPaste, kCount };
 struct ToolInfo {
@@ -48,7 +52,7 @@ constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Bo
                                {"Fill", 'f'}, {"Pick", 'i'}, {"Copy", 'c'}, {"Paste", 'v'}};
 static_assert(std::size(kTools) == size_t(Tool::kCount));
 
-constexpr const char *kButtons[] = {"F1 Help", "F2 Setup", "F3 Levels", "F5 Play", "Undo", "Redo", "Save"};
+constexpr const char *kButtons[] = {"F1 Help", "F2 Setup", "F3 Levels", "F4 Check", "F5 Play", "Undo", "Redo", "Save"};
 
 Rect paletteCell(int top, int i) {
     const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
@@ -165,6 +169,8 @@ public:
     void draw(const Context &ctx, Surface &out) const override {
         draw::fill(out, ega::kBlack);
         drawMap(ctx, out);
+        if (_listing)
+            drawList(out);
         drawPanel(ctx, out);
         drawBar(ctx, out);
         drawStatus(ctx, out);
@@ -184,6 +190,11 @@ private:
     void review() {
         _problems = checkLevel(level());
         _proof = prove(level());
+        if (_problems.empty())
+            _listing = false;
+        else
+            _problem = std::min(_problem, _problems.size() - 1);
+        _place = 0;
     }
 
     void say(std::string message) { _message = std::move(message); }
@@ -192,9 +203,60 @@ private:
         _index = std::min(index, ctx.pack.levels.size() - 1);
         _edit = LevelEdit(ctx.pack.levels[_index].level);
         _stroke = Stroke::kNone;
+        _listing = false;
         lookAtPlayer();
         review();
         say({});
+    }
+
+    // The list of problems
+
+    // Opens the list, or goes on to the next place it has to show.
+    void showProblems() {
+        if (_problems.empty())
+            return say("Nothing is wrong that can be seen without playing the level.");
+        if (!_listing) {
+            _listing = true;
+            showProblem(0);
+        } else if (_place + 1 < _problems[_problem].cells.size()) {
+            ++_place;
+            showPlace();
+        } else {
+            showProblem((_problem + 1) % _problems.size());
+        }
+    }
+
+    void showProblem(size_t index) {
+        _problem = index;
+        _place = 0;
+        showPlace();
+    }
+
+    void showPlace() {
+        const std::vector<Cell> &cells = _problems[_problem].cells;
+        if (cells.empty())
+            return;
+        lookAt(cells[_place].x, cells[_place].y);
+        // Out of the way of what it shows.
+        _listOnTop = cellArea(cells[_place]).top - kMap.top > kMap.height() / 2;
+    }
+
+    size_t firstListed() const { return _problem < kMostListed ? 0 : _problem - kMostListed + 1; }
+
+    Rect listArea() const {
+        const int height = 6 + int(std::min(_problems.size(), kMostListed)) * kListRow;
+        const int top = _listOnTop ? kMap.top : kMap.bottom - height;
+        return {kMap.left, top, kMap.right, top + height};
+    }
+
+    bool overList(Point p) const { return _listing && listArea().contains(p); }
+
+    void pressList() {
+        const size_t row = firstListed() + size_t(std::max(0, _mouse.y - listArea().top - 3) / kListRow);
+        if (row == _problem)
+            showProblems();
+        else if (row < _problems.size())
+            showProblem(row);
     }
 
     // The view
@@ -229,7 +291,12 @@ private:
     }
     bool overCell() const {
         const Point c = cellAt(_mouse);
-        return kMap.contains(_mouse) && level().inside(c.x, c.y);
+        return kMap.contains(_mouse) && !overList(_mouse) && level().inside(c.x, c.y);
+    }
+    Rect cellArea(const Cell &c) const {
+        const Point origin = view().origin;
+        return {origin.x + c.x * kTileSize, origin.y + c.y * kTileSize, origin.x + (c.x + 1) * kTileSize,
+                origin.y + (c.y + 1) * kTileSize};
     }
 
     // The mouse
@@ -238,9 +305,13 @@ private:
         if (_stroke != Stroke::kNone)
             return;
         say({});
-        if (kMap.contains(_mouse)) {
+        if (kMap.contains(_mouse) && !overList(_mouse)) {
             pressMap(ctx, ev);
         } else if (ev.button == MouseButton::kLeft) {
+            if (overList(_mouse))
+                return pressList();
+            if (_mouse.y >= kMap.bottom)
+                return showProblems();
             for (int i = 0; i < int(std::size(kButtons)); ++i)
                 if (buttonArea(i).contains(_mouse))
                     return button(ctx, i);
@@ -399,7 +470,7 @@ private:
 
     void button(Context &ctx, int i) {
         Event ev;
-        constexpr uint32_t kKeys[] = {key::kF1, key::kF1 + 1, key::kF1 + 2, key::kF1 + 4, 'z', 'y', 's'};
+        constexpr uint32_t kKeys[] = {key::kF1, key::kF1 + 1, key::kF1 + 2, key::kF1 + 3, key::kF1 + 4, 'z', 'y', 's'};
         static_assert(std::size(kKeys) == std::size(kButtons));
         ev.key = kKeys[i];
         ev.mods = ev.key < 128 ? keymod::kCtrl : uint16_t(0);
@@ -427,6 +498,10 @@ private:
             return controlKey(ctx, ev.key);
         switch (ev.key) {
         case key::kEscape:
+            if (_listing) {
+                _listing = false;
+                return;
+            }
             return leave(ctx);
         case key::kF1:
             return ctx.push(makeEditorHelp());
@@ -434,6 +509,8 @@ private:
             return ctx.push(setupForm(ctx));
         case key::kF1 + 2:
             return ctx.push(makeLevelList(_index, [this](Context &c, size_t index) { open(c, index); }));
+        case key::kF1 + 3:
+            return showProblems();
         case key::kF1 + 4:
             return test(ctx, false);
         case key::kF1 + 5:
@@ -591,6 +668,8 @@ private:
             for (int y = kMap.top + (v.origin.y - kMap.top) % kTileSize; y < kMap.bottom; y += kTileSize)
                 draw::fillRect(out, 0, y, kMap.width(), 1, ega::kDarkGrey);
         }
+        if (_listing)
+            drawPlaces(out);
         if (_stroke == Stroke::kPan || (!overCell() && _stroke != Stroke::kSelect))
             return;
         // What a click would touch.
@@ -610,6 +689,41 @@ private:
         draw::frameRect(out, r.left, r.top, r.width(), r.height(), ega::kWhite);
     }
 
+    // Frames every place of the problem picked, the one shown the most.
+    void drawPlaces(Surface &out) const {
+        const std::vector<Cell> &cells = _problems[_problem].cells;
+        for (size_t i = 0; i < cells.size(); ++i) {
+            const Rect r = cellArea(cells[i]);
+            draw::frameRect(out, r.left, r.top, r.width(), r.height(), ega::kLightRed);
+            if (i != _place)
+                continue;
+            draw::frameRect(out, r.left - 1, r.top - 1, r.width() + 2, r.height() + 2, ega::kYellow);
+            draw::frameRect(out, r.left - 2, r.top - 2, r.width() + 4, r.height() + 4, ega::kLightRed);
+        }
+    }
+
+    void drawList(Surface &out) const {
+        const Rect area = listArea();
+        draw::fillRect(out, area.left, area.top, area.width(), area.height(), ega::kBlue);
+        draw::frameRect(out, area.left, area.top, area.width(), area.height(), ega::kLightBlue);
+        const size_t first = firstListed();
+        for (size_t i = first; i < std::min(_problems.size(), first + kMostListed); ++i) {
+            const Problem &p = _problems[i];
+            const int y = area.top + 3 + int(i - first) * kListRow;
+            const bool picked = i == _problem;
+            if (picked)
+                draw::fillRect(out, area.left + 2, y, area.width() - 4, kListRow, ega::kCyan);
+            std::string places;
+            if (p.cells.size() > 1)
+                places =
+                    (picked ? std::to_string(_place + 1) + " of " : "") + std::to_string(p.cells.size()) + " places";
+            text::draw(out, area.right - 6 - text::width(places), y + 2, places, picked ? ega::kWhite : ega::kGrey);
+            draw::fillRect(out, area.left + 6, y + 4, 4, 4, p.fatal ? ega::kLightRed : ega::kYellow);
+            text::draw(out, area.left + 16, y + 2, text::fitted(p.text, area.width() - 40 - text::width(places)),
+                       ega::kWhite);
+        }
+    }
+
     bool hasColor(int x, int y, int color) const {
         const Thing t = level().thing(x, y);
         return (isLinked(level().ground(x, y)) && level().linkColor(x, y) == color) ||
@@ -618,11 +732,9 @@ private:
 
     // Frames everything of a link colour that's in view.
     void drawLinks(Surface &out, int color) const {
-        const Point origin = view().origin;
         for (int y = 0; y < level().height(); ++y)
             for (int x = 0; x < level().width(); ++x) {
-                const Rect r(origin.x + x * kTileSize, origin.y + y * kTileSize, origin.x + (x + 1) * kTileSize,
-                             origin.y + (y + 1) * kTileSize);
+                const Rect r = cellArea({x, y});
                 if (hasColor(x, y, color) && kMap.contains(r.left, r.top))
                     draw::frameRect(out, r.left, r.top, r.width(), r.height(), linkBright(color));
             }
@@ -748,7 +860,7 @@ private:
         if (text.empty() && !_problems.empty()) {
             text = _problems.front().text;
             if (_problems.size() > 1)
-                text += " (and " + std::to_string(_problems.size() - 1) + " more)";
+                text += " (and " + std::to_string(_problems.size() - 1) + " more: F4)";
             color = _problems.front().fatal ? ega::kRed : ega::kBrown;
         } else if (text.empty() && _proof.solved) {
             text = "Can be beaten: its solution takes " + movesText(_proof.moves) + ", " + timeText(_proof.ticks) + ".";
@@ -765,6 +877,10 @@ private:
     size_t _index;
     LevelEdit _edit;
     std::vector<Problem> _problems;
+    bool _listing = false; // they're listed over the map
+    bool _listOnTop = false;
+    size_t _problem = 0; // the one picked in the list,
+    size_t _place = 0;   // and which of its cells is shown
     Proof _proof;
     std::string _message;
     std::string _solution; // from a test, until the next update
