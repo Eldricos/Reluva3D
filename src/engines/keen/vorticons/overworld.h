@@ -42,6 +42,8 @@ private:
     void restore();
     void step();
     void walk(const Controls &controls);
+    /** Keeps where he and the view are, for the next level's end and for saving. */
+    void notePlace();
     Entrance entranceUnderKeen();
     /** Goes into one that isn't a level's; false for a level's. */
     bool useEntrance(const Entrance &entrance);

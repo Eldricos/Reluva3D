@@ -38,7 +38,7 @@ A button pressed on one uses it (`0xae1c`):
 - **The ship** shows which of its parts are missing.
 - **The teleporters** at (28, 6) and (36, 5) lead to each other, with 16 steps
   of flicker at each end. The one in level 13 leads to a third, at (62, 37),
-  which has no number, and so no way back.
+  which leads on to the one at (36, 5).
 
 Holding Tab and left Shift lets Keen through the levels in his way.
 

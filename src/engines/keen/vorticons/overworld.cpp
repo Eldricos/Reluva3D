@@ -146,12 +146,16 @@ void Overworld::restore() {
 void Overworld::step() {
     _console.step();
     walk(_console.controls());
+    notePlace();
+    commonKeys(_game, kMapLevel);
+}
+
+void Overworld::notePlace() {
     Progress &progress = _game.progress;
     progress.mapX = _keen.x;
     progress.mapY = _keen.y;
     progress.mapViewX = _view.x;
     progress.mapViewY = _view.y;
-    commonKeys(_game, kMapLevel);
 }
 
 // (0xaa95)
@@ -247,11 +251,6 @@ void Overworld::teleportFromLevel() {
     _keen.picture = sprite::kMapDown;
     const Teleporter &there = kTeleporters[kFromLevel];
     moveKeen(there.x, there.y);
-    Progress &progress = _game.progress;
-    progress.mapX = _keen.x;
-    progress.mapY = _keen.y;
-    progress.mapViewX = _view.x;
-    progress.mapViewY = _view.y;
     _console.step();
     draw();
     _console.fadeIn();
@@ -267,7 +266,8 @@ void Overworld::flicker(int x, int y, bool light) {
     constexpr uint16_t kStillLight = 0x63;
     for (int i = 0; i < kSteps; ++i) {
         _console.step();
-        tileAt(x, y) = uint16_t((light ? kWorkingLight : kWorking) + (i / 2 + 1) % 4);
+        // The original never says where it starts: it was the first each time it was seen (0xaf8a).
+        tileAt(x, y) = uint16_t((light ? kWorkingLight : kWorking) + i / 2 % 4);
         draw();
     }
     tileAt(x, y) = light ? kStillLight : kStill;
@@ -320,6 +320,7 @@ void Overworld::moveKeen(int32_t x, int32_t y) {
     _keen.y = y;
     _view.x = x - kAroundX;
     _view.y = y - kAroundY;
+    notePlace();
 }
 
 void Overworld::drawKeen(int picture) {
