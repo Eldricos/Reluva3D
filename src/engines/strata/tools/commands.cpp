@@ -174,55 +174,20 @@ int cmdSprites(int argc, char **argv) {
     return writePng(palette, sheet, argv[2]) ? 0 : 1;
 }
 
-// check <project folder|demo>: every map's problems, as the editor's Checks lists them.
+// check <project folder|demo>: the project's problems and every map's, as the editor's Checks lists them.
 int cmdCheck(int argc, char **argv) {
     if (argc < 3) {
         std::fprintf(stderr, "usage: reluva-tool strata check <project folder|demo>\n");
         return 2;
     }
-    Palette palette;
-    TextureSet textures(palette);
-    ThingCatalog things;
-    std::vector<std::pair<std::string, Level>> maps;
-    int errors = 0;
-    if (std::strcmp(argv[2], "demo") == 0) {
-        maps = Demo::build(textures).maps;
-    } else {
-        Project project;
-        if (Error e = Project::load(argv[2], project)) {
-            std::fprintf(stderr, "%s\n", e.message.c_str());
-            return 1;
-        }
-        std::vector<std::string> warnings;
-        textures.loadFolder(project.folder(kTexturesFolder), warnings);
-        const auto thingsFile = project.dir / kThingsFile;
-        std::error_code ec;
-        if (std::filesystem::is_regular_file(thingsFile, ec))
-            for (const std::string &w : things.applyOverrides(thingsFile))
-                warnings.push_back(w);
-        for (const std::string &w : warnings)
-            std::printf("warning: %s\n", w.c_str());
-        for (const std::string &name : project.maps()) {
-            Level level;
-            if (Error e = loadMap(project.mapFile(name), textures, level)) {
-                std::printf("%s: error: %s\n", name.c_str(), e.message.c_str());
-                ++errors;
-                continue;
-            }
-            maps.emplace_back(name, std::move(level));
-        }
+    CheckReport report;
+    if (Error e = checkAll(argv[2], report)) {
+        std::fprintf(stderr, "%s\n", e.message.c_str());
+        return 1;
     }
-    for (const auto &[name, level] : maps) {
-        const auto problems = checkMap(level, textures, things);
-        for (const Problem &p : problems) {
-            const bool error = p.severity == Problem::Severity::kError;
-            errors += error ? 1 : 0;
-            std::printf("%s: %s: %s\n", name.c_str(), error ? "error" : "warning", p.text.c_str());
-        }
-        if (problems.empty())
-            std::printf("%s: no problems\n", name.c_str());
-    }
-    return errors > 0 ? 1 : 0;
+    for (const std::string &line : report.lines)
+        std::printf("%s\n", line.c_str());
+    return report.errors > 0 ? 1 : 0;
 }
 
 // plan <project folder|demo> <map> <out.png> [scale]: the map from above, as the editor draws it, in 8 bits.
@@ -424,18 +389,19 @@ int cmdTour(int argc, char **argv) {
     return 0;
 }
 
-const tool::Commands kCommands(
-    "strata",
-    {
-        {"new", "<folder> [empty]", "make a project to start from: the demo game, or one room", cmdNew},
-        {"render", "<project folder|demo> <map> <out.png> [x y z angle pitch [w h]]",
-         "draw a map from the player's start, or from a place given", cmdRender},
-        {"sprites", "<out.png> [scale]", "draw every built-in sprite on one sheet", cmdSprites},
-        {"check", "<project folder|demo>", "list every map's problems, as the editor's Checks does", cmdCheck},
-        {"plan", "<project folder|demo> <map> <out.png> [pixels a unit]",
-         "draw a map from above: walls, openings, specials and things", cmdPlan},
-        {"tour", "<project folder> <out folder>",
-         "run a project through its title, a map and the editor, with pictures", cmdTour},
-    });
+const tool::Commands
+    kCommands("strata",
+              {
+                  {"new", "<folder> [empty]", "make a project to start from: the demo game, or one room", cmdNew},
+                  {"render", "<project folder|demo> <map> <out.png> [x y z angle pitch [w h]]",
+                   "draw a map from the player's start, or from a place given", cmdRender},
+                  {"sprites", "<out.png> [scale]", "draw every built-in sprite on one sheet", cmdSprites},
+                  {"check", "<project folder|demo>",
+                   "list the project's problems and every map's, as the editor's Checks does", cmdCheck},
+                  {"plan", "<project folder|demo> <map> <out.png> [pixels a unit]",
+                   "draw a map from above: walls, openings, specials and things", cmdPlan},
+                  {"tour", "<project folder> <out folder>",
+                   "run a project through its title, a map and the editor, with pictures", cmdTour},
+              });
 
 } // namespace

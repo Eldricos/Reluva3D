@@ -33,8 +33,8 @@ with care.
   draw views to look at while changing the renderer, the content and the
   front end.
 - **Maps:** `reluva-tool strata plan` draws a map from above and
-  `reluva-tool strata check` lists its problems, as the editor's Checks
-  does.
+  `reluva-tool strata check` lists its problems and its project's, as
+  the editor's Checks does.
 - **Rules:** the unit tests play the demo's maps tick by tick
   ([TESTING.md](TESTING.md#unit-tests)).
 
@@ -46,7 +46,7 @@ with care.
 | Command | What it does |
 |---|---|
 | `reluva-tool strata new <folder> [empty]` | Makes a project: the demo, or one room to start from; not in a folder that has one |
-| `reluva-tool strata check <project folder\|demo>` | Lists every map's problems; exits 1 if any map doesn't read or has an error |
+| `reluva-tool strata check <project folder\|demo>` | Lists the project's problems and every map's; exits 1 if any map doesn't read or there's an error |
 | `reluva-tool strata plan <project folder\|demo> <map> <out.png>` | Draws a map from above: walls, openings, specials and things |
 | `reluva-tool strata render <project folder\|demo> <map> <out.png>` | Draws a map's view from its player start, or from a place given |
 | `reluva-tool strata sprites <out.png>` | Draws every built-in sprite on one sheet |

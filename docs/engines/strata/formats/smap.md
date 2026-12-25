@@ -102,7 +102,10 @@ order: the engine finds which walls bound each sector by their `front=`
 and `back=`. A sector may have holes (a pillar is a hole in a room's
 floor), and may be more than one piece. Where a texture is named that
 neither the engine nor the project has, the wall shows a checkerboard,
-and the name is kept and written back as it was. A line or a key the
+and the name is kept and written back as it was; the editor's checks
+count it an error, as they do a sky that's no texture, a next map that
+isn't in `maps/` and music that's nowhere
+([editor.md](../systems/editor.md#checks)). A line or a key the
 engine doesn't know is skipped, so that a map from a later version
 still reads; a typo in a key's name is skipped the same way, without a
 word.
@@ -115,7 +118,7 @@ new file first and then over the old one, so a failed save leaves the
 map as it was. A map that doesn't read is refused with the line at
 fault. The editor saves a map with errors too, as work in progress, and
 says how many its checks found ([editor.md](../systems/editor.md#checks)). `reluva-tool strata check`
-lists a project's problems, map by map, and `reluva-tool strata plan`
+lists a project's problems and each map's, and `reluva-tool strata plan`
 draws a map from above.
 
 ## Sources and checks

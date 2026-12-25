@@ -67,7 +67,9 @@ could have. A single episode titled as the game is written as
 read and write `strata.ini`; detection, Verify Game Files and the title
 the launcher shows all start there (`src/engines/strata/strata.cpp`).
 Verify Game Files fails where an episode's first map isn't there or any
-map doesn't read. The editor's **Project** panel changes the title,
+map doesn't read; the editor's checks and `reluva-tool strata check`
+count an episode's missing first map an error too
+([editor.md](../systems/editor.md#checks)). The editor's **Project** panel changes the title,
 author, version, description and episodes, and makes new maps.
 `reluva-tool strata new` makes a project: the demo, or with `empty` one
 room to start from, each with its `icon.png` and `readme.txt`; it

@@ -81,17 +81,60 @@ plays from the camera. Tab or Escape goes back to the map.
 
 ### Checks
 
-F5 lists the map's problems, errors first; choosing one selects what's
-at fault and goes to it.
+F5 lists the map's problems, then its project's, errors first; choosing
+one selects what's at fault and goes to it.
 
 | Error: the map can't be played right | Warning: likely a mistake |
 |---|---|
-| No player start, or more than one | A thing on no skill |
+| No player start | More than one player start; a thing on no skill |
 | A thing of no kind Strata has, or outside the map | A thing stuck in a wall or too big for its sector |
 | A sector with no walls, or whose floor is above its ceiling | A terminal's message missing |
-| A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step |
-| A wall of no length, with no front, or solid without a texture | A key door with no keycard on the map |
+| A sector not closed (a vertex with an odd number of its walls) | A missing lower or upper texture on a step; a sector with no floor or ceiling texture |
+| A wall of no length, or with no front | A solid wall with no texture; a key door with no keycard on the map |
 | An unknown special; a teleporter with no destination; a special's tag no sector has | No exit |
+| Walls that cross, or lie along each other | Two vertices in the same place but not joined; a vertex on a wall that isn't split there |
+| A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
+| A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
+| A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
+| The project's: an episode starting at a map that isn't in `maps/`; a frame a thing or a weapon shows that's neither Strata's own nor a picture in `sprites/` | |
+
+A name that names nothing is an error, as a thing or special Strata
+doesn't know is: it's never meant, and play makes do without it (a
+warning pattern, the first sky, silence, the episode's end). Maps and
+music files are found in any case, as play finds them. A music file
+that's there but can't be played isn't found by the checks. Today every
+frame comes with Strata, as its things and weapons are its own, but the
+check keeps that so as the project's things change.
+
+The shapes are checked as the editor joins them: points within 0.5 of
+each other are in the same place, and a vertex within 0.5 of a wall is
+on it. Walls lie along each other when the shorter's ends are within
+0.5 of the longer's line and they share more than 0.5 of it; they cross
+when each has its ends either side of the other and no end on it. A
+wall's sides are tested a little beside its middle, a quarter of a unit
+or a quarter of its length out, whichever is less. Sectors that aren't
+closed, or have walls crossing or on each other, aren't tested for which
+side of their walls they're on, as their inside means nothing until
+that's mended. Each wall is compared only with those in the same cells
+of the map's wall grid, so a map of 45,000 walls is checked in about a
+twentieth of a second in a release build, where comparing every pair of
+its walls takes about twenty seconds.
+
+The heights are checked for the player
+([gameplay.md](gameplay.md#the-player)). An opening is too low when the
+space between its higher floor and its lower ceiling is less than 56,
+though its floors are within a step of each other; with a sill too high
+to climb as well, it's a window, which the player can't reach to try.
+A step is found by walking the map from the first player start: up 24 at
+most, down any height, through openings 56 high, and by teleporters to
+their destinations. A sector reached across no opening but one too high
+to climb, which the player fits, is said once, at the first such wall.
+Jumps aren't counted, so a ledge meant to be jumped onto is warned of.
+Openings that are impassable are left out, as are those onto a sector a
+special moves (tagged by a door, lift, floor or crusher special) or with
+such a special and no tag: they're low or high until they move, and
+count as a way through. Making an opening impassable says it's meant to
+stop the player, as a window does.
 
 ### Undo, saving and testing
 
@@ -109,14 +152,23 @@ editor as it was. Quitting with the map unsaved asks first.
 `src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp`, and
 the checks in `src/engines/strata/editor/checks.cpp`.
-`reluva-tool strata check` runs the checks on every map of a project,
-exiting with 1 if a map doesn't read or has an error.
+`reluva-tool strata check` runs the same checks on a project and every
+map in it, through `checkAll()`: it lists first what of the project's
+textures, sprites, sounds and `things.ini` couldn't be used (as
+warnings, which the editor doesn't list), then the project's problems,
+then each map's, and exits with 1 if a map doesn't read or there's an
+error. Given `demo`, it checks the demo's maps as built, with only
+Strata's own music.
 
 ## Sources and checks
 
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations; `strata.engine` draws a room in the
+  maps with the editor's operations; `strata.unit.checks` makes a map
+  for each of the checks of shapes, heights and names, and one too big
+  to check pair by pair, and checks a project's episodes and frames,
+  and what `reluva-tool strata check` lists of a project made to have
+  a problem of each kind, and of the demo; `strata.engine` draws a room in the
   editor with the mouse and saves it; `reluva-tool strata tour` pictures
   the editor in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).

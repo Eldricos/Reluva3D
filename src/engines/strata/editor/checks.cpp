@@ -3,14 +3,25 @@
 
 #include "engines/strata/editor/checks.h"
 
+#include "common/fs.h"
+#include "common/text.h"
+#include "engines/strata/app/content.h"
+#include "engines/strata/content/sounds.h"
+#include "engines/strata/content/sprites.h"
 #include "engines/strata/content/textures.h"
+#include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
+#include "engines/strata/game/world_rules.h"
+#include "engines/strata/starter/demo.h"
 #include "engines/strata/world/specials.h"
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <map>
 #include <set>
+#include <utility>
 
 namespace reluva::strata {
 
@@ -42,9 +53,458 @@ Vec2 centre(const Sector &s) {
     return (s.bounds.min + s.bounds.max) * 0.5f;
 }
 
+// Shorter, a wall has no length: the walls' check says so, and the others leave it out.
+constexpr float kNoLength = 0.01f;
+
+using Pair = std::pair<int, int>; // two walls or two vertices, the lower number first
+
+Pair pairOf(int a, int b) {
+    return {std::min(a, b), std::max(a, b)};
+}
+
+// Where sector `s` has an odd number of its walls, so isn't closed; kNone if it's closed. A wall with it on
+// both sides is inside it, so takes no part.
+int looseEnd(const Level &level, int s) {
+    std::map<int, int> ends;
+    for (int wi : level.sectors[size_t(s)].walls) {
+        const Wall &w = level.walls[size_t(wi)];
+        if (w.front == s && w.back == s)
+            continue;
+        ++ends[w.v1];
+        ++ends[w.v2];
+    }
+    for (const auto &[v, n] : ends)
+        if (n % 2 != 0)
+            return v;
+    return kNone;
+}
+
+// How far `p` is to the left of the line through `a` and `b`, going from a to b; negative on the right.
+float leftOf(Vec2 p, Vec2 a, Vec2 b) {
+    return cross(b - a, p - a) / length(b - a);
+}
+
+// Walls that cross, or lie along each other: either way the sectors beside them overlap. Each pair is
+// found once, through the wall grid, so a wall costs as much in a big map as in a small one. The pairs
+// lying along each other go in `along`, and the sectors beside any of them are marked in `tangled`.
+void checkCrossings(const Level &level, std::vector<Problem> &out, std::set<Pair> &along, std::vector<bool> &tangled) {
+    std::vector<int> near;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        if (length(b - a) < kNoLength)
+            continue;
+        level.wallsAlong(a, b, near);
+        for (int j : near) {
+            if (j <= int(i))
+                continue;
+            const Wall &o = level.walls[size_t(j)];
+            const Vec2 c = level.start(o);
+            const Vec2 d = level.end(o);
+            if (length(d - c) < kNoLength)
+                continue;
+            // Along each other: the shorter's ends within kMerge of the longer's line, sharing more than kMerge of it.
+            const bool firstLonger = length(b - a) >= length(d - c);
+            const Vec2 p = firstLonger ? a : c;
+            const Vec2 q = firstLonger ? b : d;
+            const Vec2 r = firstLonger ? c : a;
+            const Vec2 s = firstLonger ? d : b;
+            std::string what;
+            Vec2 at;
+            if (std::fabs(leftOf(r, p, q)) < edit::kMerge && std::fabs(leftOf(s, p, q)) < edit::kMerge) {
+                const float len = length(q - p);
+                const Vec2 dir = (q - p) * (1 / len);
+                const float t0 = dot(r - p, dir);
+                const float t1 = dot(s - p, dir);
+                const float from = std::max(0.0f, std::min(t0, t1));
+                const float to = std::min(len, std::max(t0, t1));
+                if (to - from <= edit::kMerge)
+                    continue;
+                along.insert(pairOf(int(i), j));
+                what = " lie along each other, where one wall should be.";
+                at = p + dir * ((from + to) / 2);
+            } else {
+                const float sc = leftOf(c, a, b);
+                const float sd = leftOf(d, a, b);
+                const float sa = leftOf(a, c, d);
+                const float sb = leftOf(b, c, d);
+                if (!(sc * sd < 0 && sa * sb < 0))
+                    continue;
+                // An end within kMerge of the other wall is a vertex on it, which checkVertices() says.
+                if (distanceToSegment(c, a, b) < edit::kMerge || distanceToSegment(d, a, b) < edit::kMerge ||
+                    distanceToSegment(a, c, d) < edit::kMerge || distanceToSegment(b, c, d) < edit::kMerge)
+                    continue;
+                what = " cross, so the sectors beside them overlap.";
+                at = a + (b - a) * (sa / (sa - sb));
+            }
+            for (int sector : {w.front, w.back, o.front, o.back})
+                if (sector >= 0 && size_t(sector) < tangled.size())
+                    tangled[size_t(sector)] = true;
+            out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), at,
+                           "Walls " + std::to_string(i) + " and " + std::to_string(j) + what});
+        }
+    }
+}
+
+// Vertices that should be joined to what's there: another in the same place (within kMerge, as the
+// editor joins them), or a wall going past without being split there. Unused vertices are left out.
+void checkVertices(const Level &level, const std::set<Pair> &along, std::vector<Problem> &out) {
+    std::vector<std::vector<int>> wallsAt(level.vertices.size());
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        wallsAt[size_t(w.v1)].push_back(int(i));
+        if (w.v2 != w.v1)
+            wallsAt[size_t(w.v2)].push_back(int(i));
+    }
+    std::set<Pair> close;
+    std::vector<int> near;
+    for (size_t v = 0; v < level.vertices.size(); ++v) {
+        if (wallsAt[v].empty())
+            continue;
+        const Vec2 p = level.vertices[v];
+        // A vertex near this one is the end of a wall whose grid cells take it in.
+        level.wallsNear(p, edit::kMerge, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (w.v1 == int(v) || w.v2 == int(v))
+                continue;
+            int other = kNone;
+            for (int e : {w.v1, w.v2})
+                if (length(level.vertices[size_t(e)] - p) < edit::kMerge)
+                    other = e;
+            if (other != kNone) {
+                if (close.insert(pairOf(int(v), other)).second)
+                    out.push_back({Problem::Severity::kWarning, Problem::Where::kVertex, int(v), p,
+                                   "Vertices " + std::to_string(std::min(int(v), other)) + " and " +
+                                       std::to_string(std::max(int(v), other)) +
+                                       " are in the same place but not joined: drag one onto the other to join them."});
+                continue;
+            }
+            if (distanceToSegment(p, level.start(w), level.end(w)) >= edit::kMerge)
+                continue;
+            // One of its walls lying along this one is checkCrossings()'s error already.
+            if (std::any_of(wallsAt[v].begin(), wallsAt[v].end(), [&](int x) { return along.contains(pairOf(x, wi)); }))
+                continue;
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kVertex, int(v), p,
+                           "Vertex " + std::to_string(v) + " is on wall " + std::to_string(wi) +
+                               ", which isn't split there, so the walls at it aren't joined to that wall."});
+        }
+    }
+}
+
+// The sectors holding `p`, counted as Level::insideSector() counts them, by the walls the line east of
+// it crosses: through the wall grid, so it costs a row of cells rather than every sector.
+void sectorsAt(const Level &level, Vec2 p, std::vector<int> &near, std::vector<int> &out) {
+    out.clear();
+    level.wallsAlong(p, {level.bounds().max.x + 1, p.y}, near);
+    for (int wi : near) {
+        const Wall &w = level.walls[size_t(wi)];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        if (w.front == w.back || (a.y > p.y) == (b.y > p.y) || a.x + (p.y - a.y) * (b.x - a.x) / (b.y - a.y) <= p.x)
+            continue;
+        for (int s : {w.front, w.back}) {
+            if (s == kNone)
+                continue;
+            const auto it = std::find(out.begin(), out.end(), s);
+            if (it == out.end())
+                out.push_back(s);
+            else
+                out.erase(it);
+        }
+    }
+}
+
+// Walls whose sectors aren't on the sides level.h says: the front on the left going from v1 to v2, and
+// on the right the back, or for a solid wall no sector at all. Inside means nothing for the sectors in
+// `skip`: open ones, and those with walls crossing.
+void checkSides(const Level &level, const std::vector<bool> &skip, std::vector<Problem> &out) {
+    const auto valid = [&](int s) { return s >= 0 && size_t(s) < level.sectors.size(); };
+    std::vector<int> near;
+    std::vector<int> holding;
+    std::set<Pair> over; // sectors on others, front sector first, said once each
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        const float len = length(b - a);
+        if (!valid(w.front) || skip[size_t(w.front)] || len < kNoLength)
+            continue;
+        // Close enough beside its middle that no other wall comes between, unless it's within kMerge.
+        const float off = std::min(edit::kMerge / 2, len / 4);
+        const Vec2 middle = (a + b) * 0.5f;
+        const Vec2 left = Vec2{a.y - b.y, b.x - a.x} * (off / len);
+        const std::string name = "Wall " + std::to_string(i);
+        const std::string way = " going from vertex " + std::to_string(w.v1) + " to " + std::to_string(w.v2) + ".";
+        if (!level.insideSector(w.front, middle + left)) {
+            out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                           name + "'s front sector, " + std::to_string(w.front) + ", isn't on its left" + way});
+        } else if (valid(w.back)) {
+            if (!skip[size_t(w.back)] && !level.insideSector(w.back, middle - left))
+                out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                               name + "'s back sector, " + std::to_string(w.back) + ", isn't on its right" + way});
+        } else {
+            // A sector behind a solid wall doesn't have it, so doesn't draw it: one sector lies on another.
+            sectorsAt(level, middle - left, near, holding);
+            for (int x : holding)
+                if (x != w.front && valid(x) && !skip[size_t(x)] && over.insert({w.front, x}).second) {
+                    out.push_back({Problem::Severity::kError, Problem::Where::kWall, int(i), middle,
+                                   name + " is solid, but sector " + std::to_string(x) + " is behind it: sector " +
+                                       std::to_string(w.front) + " lies on it rather than being cut out of it."});
+                    break;
+                }
+        }
+    }
+}
+
+// The checks of how the map's shapes fit together.
+void checkGeometry(const Level &level, std::vector<Problem> &out) {
+    std::set<Pair> along;
+    std::vector<bool> skip(level.sectors.size(), false);
+    checkCrossings(level, out, along, skip);
+    checkVertices(level, along, out);
+    for (size_t s = 0; s < level.sectors.size(); ++s)
+        if (looseEnd(level, int(s)) != kNone)
+            skip[s] = true;
+    checkSides(level, skip, out);
+}
+
+// A height in map units, written short: 32, or 32.5.
+std::string units(float v) {
+    char text[32];
+    std::snprintf(text, sizeof text, "%g", double(v));
+    return text;
+}
+
+// Whether a special raises or lowers the floors or ceilings it acts on, rather than their lights.
+bool moves(Action a) {
+    return actsOnSectors(a) && a != Action::kLightsOn && a != Action::kLightsOff;
+}
+
+// Openings too low for the player to get through, and steps too high to climb where nothing else leads
+// up, as a player walking from the start finds them. Doors, lifts and the like are one or the other
+// until they move, so an opening onto a sector a special moves, or with a special that moves the
+// sector across it, is left out, and counts as a way through.
+void checkHeights(const Level &level, const ThingCatalog &things, std::vector<Problem> &out) {
+    std::vector<bool> moving(level.walls.size(), false);
+    std::set<int> tags;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        const LineSpecial *sp = lineSpecial(w.special);
+        if (!sp || !moves(sp->action))
+            continue;
+        if (w.tag == 0)
+            moving[i] = true;
+        else
+            tags.insert(w.tag);
+    }
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if (w.twoSided() && w.front != w.back &&
+            (tags.contains(level.sectors[size_t(w.front)].tag) || tags.contains(level.sectors[size_t(w.back)].tag)))
+            moving[i] = true;
+    }
+    // The openings anything but a special's moving could let the player through.
+    const auto opening = [&](size_t i) {
+        const Wall &w = level.walls[i];
+        return w.twoSided() && w.front != w.back && !(w.flags & wallflag::kImpassable) && !moving[i];
+    };
+    const auto gap = [&](const Wall &w) {
+        const Sector &f = level.sectors[size_t(w.front)];
+        const Sector &b = level.sectors[size_t(w.back)];
+        return std::min(f.ceilZ, b.ceilZ) - std::max(f.floorZ, b.floorZ);
+    };
+
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        if (!opening(i))
+            continue;
+        const Wall &w = level.walls[i];
+        const float step = std::fabs(level.sectors[size_t(w.front)].floorZ - level.sectors[size_t(w.back)].floorZ);
+        // With a step too high as well, it's a window: the player can't reach it to try.
+        if (gap(w) < rules::kPlayerHeight && step <= rules::kStepHeight)
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),
+                           "Wall " + std::to_string(i) + "'s opening is " + units(std::max(0.0f, gap(w))) +
+                               " high, too low for the player (" + units(rules::kPlayerHeight) +
+                               ") to get through: make it impassable if that's meant."});
+    }
+
+    // Where the player can walk to from the first start, stepping up kStepHeight at most and down any
+    // height, through openings the player fits, past what specials move, and by teleporters.
+    int start = kNone;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kPlayerStart) {
+            start = level.sectorAt(t.pos);
+            break;
+        }
+    }
+    if (start == kNone)
+        return;
+    std::map<int, std::vector<int>> destinations;
+    for (const Thing &t : level.things) {
+        const int def = things.find(t.type);
+        if (def != kNone && things[def].kind == ThingKind::kTeleportDest)
+            if (const int s = level.sectorAt(t.pos); s != kNone)
+                destinations[t.tag].push_back(s);
+    }
+    std::vector<bool> reached(level.sectors.size(), false);
+    std::vector<int> queue;
+    const auto reach = [&](int s) {
+        if (!reached[size_t(s)]) {
+            reached[size_t(s)] = true;
+            queue.push_back(s);
+        }
+    };
+    const auto walkable = [&](size_t i, int from, int to) {
+        const Wall &w = level.walls[i];
+        if (!w.twoSided() || w.front == w.back || (w.flags & wallflag::kImpassable))
+            return false;
+        return moving[i] ||
+               (gap(w) >= rules::kPlayerHeight &&
+                level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ <= rules::kStepHeight);
+    };
+    reach(start);
+    for (size_t n = 0; n < queue.size(); ++n) {
+        const int s = queue[n];
+        for (int wi : level.sectors[size_t(s)].walls) {
+            const Wall &w = level.walls[size_t(wi)];
+            if (const LineSpecial *sp = lineSpecial(w.special); sp && sp->action == Action::kTeleport)
+                for (int d : destinations[w.tag])
+                    reach(d);
+            if (walkable(size_t(wi), s, w.other(s)))
+                reach(w.other(s));
+        }
+    }
+    // Reached on one side of an opening the player fits and not on the other, the step up is too high: said
+    // once for each sector so cut off.
+    std::set<int> said;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        if (!opening(i) || gap(level.walls[i]) < rules::kPlayerHeight)
+            continue;
+        const Wall &w = level.walls[i];
+        for (const auto &[from, to] : {std::pair(w.front, w.back), std::pair(w.back, w.front)}) {
+            if (!reached[size_t(from)] || reached[size_t(to)] || !said.insert(to).second)
+                continue;
+            const float step = level.sectors[size_t(to)].floorZ - level.sectors[size_t(from)].floorZ;
+            out.push_back({Problem::Severity::kWarning, Problem::Where::kWall, int(i), middle(level, w),
+                           "Sector " + std::to_string(to) + " is " + units(step) + " up from sector " +
+                               std::to_string(from) + " at wall " + std::to_string(i) +
+                               ", higher than the player can step (" + units(rules::kStepHeight) +
+                               "), and nothing else leads up to it."});
+        }
+    }
+}
+
+// An error of the whole project, with nowhere on a map to go to.
+Problem projectError(std::string text) {
+    return {Problem::Severity::kError, Problem::Where::kMap, kNone, {}, std::move(text)};
+}
+
+// Whether the project has a map of this name, in any case, as Project::mapFile() finds it.
+bool hasMap(const ProjectFacts &project, const std::string &name) {
+    return std::any_of(project.maps.begin(), project.maps.end(),
+                       [&](const std::string &m) { return text::equalsIgnoreCase(m, name); });
+}
+
+// Names that name nothing: textures no file provides, the sky, and with the project, the maps an exit
+// goes to and the music; and a secret exit with nowhere of its own to go.
+void checkNames(const Level &level, const TextureSet &textures, const ProjectFacts *project,
+                std::vector<Problem> &out) {
+    using S = Problem::Severity;
+    using W = Problem::Where;
+    const auto add = [&](S sev, W where, int index, Vec2 at, std::string text) {
+        out.push_back({sev, where, index, at, std::move(text)});
+    };
+
+    // Each texture no file provides, once, where it's first used.
+    struct Use {
+        W where;
+        int index;
+        Vec2 at;
+        int more = 0;
+    };
+    std::map<int, Use> uses;
+    std::vector<int> order;
+    const auto use = [&](int tex, W where, int index, Vec2 at) {
+        if (tex < 0 || tex >= textures.size() || !textures[tex].missing)
+            return;
+        const auto [it, first] = uses.try_emplace(tex, Use{where, index, at});
+        if (first)
+            order.push_back(tex);
+        else
+            ++it->second.more;
+    };
+    for (size_t i = 0; i < level.sectors.size(); ++i) {
+        const Sector &s = level.sectors[i];
+        use(s.floorTex, W::kSector, int(i), centre(s));
+        use(s.ceilTex, W::kSector, int(i), centre(s));
+    }
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        // A solid wall's back is never drawn, and map files don't keep it.
+        for (const Side *side : {&w.frontSide, w.twoSided() ? &w.backSide : nullptr})
+            if (side)
+                for (int tex : {side->upper, side->middle, side->lower})
+                    use(tex, W::kWall, int(i), middle(level, w));
+    }
+    for (int tex : order) {
+        const Use &u = uses[tex];
+        std::string where = (u.where == W::kWall ? "wall " : "sector ") + std::to_string(u.index);
+        if (u.more)
+            where += " and " + std::to_string(u.more) + (u.more == 1 ? " more place" : " more places");
+        add(S::kError, u.where, u.index, u.at,
+            "Texture " + textures.name(tex) + ", on " + where +
+                ", is neither one of Strata's own nor a picture in textures/, so it shows as a warning pattern.");
+    }
+
+    const MapInfo &info = level.info;
+    const int sky = textures.find(info.sky);
+    if (sky == kNone || textures[sky].missing)
+        add(S::kError, W::kMap, kNone, {},
+            (info.sky.empty() ? std::string("The map names no sky")
+                              : "The map's sky, " + info.sky + ", is no texture") +
+                ", so SKY1 shows where its ceilings are the sky.");
+
+    bool secretExit = false;
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const LineSpecial *sp = lineSpecial(level.walls[i].special);
+        if (!sp || sp->action != Action::kSecretExit)
+            continue;
+        secretExit = true;
+        if (info.secretNext.empty())
+            add(S::kWarning, W::kWall, int(i), middle(level, level.walls[i]),
+                "Wall " + std::to_string(i) +
+                    " is a secret exit, but the map has no secret next map, so it goes where the exit does.");
+    }
+    if (!secretExit && !info.secretNext.empty())
+        add(S::kWarning, W::kMap, kNone, {},
+            "The map's secret next map is " + info.secretNext + ", but the map has no secret exit to it.");
+
+    if (!project)
+        return;
+    // Play goes on to a map that doesn't load as if there were none: the episode's end.
+    if (!info.next.empty() && !hasMap(*project, info.next))
+        add(S::kError, W::kMap, kNone, {},
+            "The map's next map, " + info.next + ", isn't in maps/, so its exit ends the episode.");
+    if (!info.secretNext.empty() && !hasMap(*project, info.secretNext))
+        add(S::kError, W::kMap, kNone, {},
+            "The map's secret next map, " + info.secretNext + ", isn't in maps/, so its secret exit ends the episode.");
+    if (!info.music.empty()) {
+        const std::vector<std::string> own = builtInMusic();
+        const bool found = std::find(own.begin(), own.end(), info.music) != own.end() ||
+                           (!project->musicFolder.empty() && fs::findFile(project->musicFolder, info.music));
+        if (!found)
+            add(S::kError, W::kMap, kNone, {},
+                "The map's music, " + info.music +
+                    ", is neither one of Strata's own nor a file in music/, so the map is silent.");
+    }
+}
+
 } // namespace
 
-std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things) {
+std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, const ThingCatalog &things,
+                              const ProjectFacts *project) {
     std::vector<Problem> out;
     auto add = [&](Problem::Severity sev, Problem::Where where, int index, Vec2 at, std::string text) {
         out.push_back({sev, where, index, at, std::move(text)});
@@ -125,22 +585,10 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
         if (s.floorTex == kNone || s.ceilTex == kNone)
             add(S::kWarning, W::kSector, int(i), centre(s),
                 "Sector " + std::to_string(i) + " has no floor or ceiling texture.");
-        // Closed: every corner of it has as many of its walls going in as out.
-        std::map<int, int> ends;
-        for (int wi : s.walls) {
-            const Wall &w = level.walls[size_t(wi)];
-            if (w.front == int(i) && w.back == int(i))
-                continue;
-            ++ends[w.v1];
-            ++ends[w.v2];
-        }
-        for (const auto &[v, n] : ends)
-            if (n % 2 != 0) {
-                add(S::kError, W::kVertex, v, level.vertices[size_t(v)],
-                    "Sector " + std::to_string(i) + " isn't closed: it has a loose end at vertex " + std::to_string(v) +
-                        ".");
-                break;
-            }
+        if (const int v = looseEnd(level, int(i)); v != kNone)
+            add(S::kError, W::kVertex, v, level.vertices[size_t(v)],
+                "Sector " + std::to_string(i) + " isn't closed: it has a loose end at vertex " + std::to_string(v) +
+                    ".");
     }
 
     // Walls.
@@ -214,11 +662,119 @@ std::vector<Problem> checkMap(const Level &level, const TextureSet &textures, co
     else if (!exit)
         add(S::kWarning, W::kMap, kNone, {}, "The map has no exit, so " + level.info.next + " is never reached.");
 
+    checkGeometry(level, out);
+    checkHeights(level, things, out);
+    checkNames(level, textures, project, out);
+
     // Errors first, each kind in the order found.
     std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
         return a.severity == S::kError && b.severity != S::kError;
     });
     return out;
+}
+
+ProjectFacts projectFacts(const Project &project) {
+    return {project.maps(), project.episodes, project.folder(kMusicFolder)};
+}
+
+std::vector<Problem> checkFrames(const ThingCatalog &things, const std::function<bool(std::string_view)> &has) {
+    std::vector<Problem> out;
+    std::set<std::string> said;
+    const auto frame = [&](std::string_view name, const std::string &by) {
+        if (!name.empty() && !has(name) && said.insert(text::toUpper(name)).second)
+            out.push_back(projectError("Frame " + std::string(name) + ", shown by " + by +
+                                       ", is neither one of Strata's own nor a picture in sprites/, so a warning "
+                                       "picture shows instead."));
+    };
+    const std::vector<State> &states = things.states();
+    // A thing's picture in the editor is its first state's.
+    for (const ThingDef &d : things.defs()) {
+        // Each of its runs of states, to where it stops or comes round again.
+        for (int first : {d.spawn, d.see, d.melee, d.missile, d.pain, d.death}) {
+            std::set<int> seen;
+            for (int s = first; s >= 0 && size_t(s) < states.size() && seen.insert(s).second;
+                 s = states[size_t(s)].next)
+                frame(states[size_t(s)].frame ? states[size_t(s)].frame : "", d.label);
+        }
+    }
+    for (int w = 0; w < kWeapons; ++w)
+        for (const char *f : weaponDef(w).frames)
+            frame(f, std::string("the ") + weaponDef(w).name);
+    return out;
+}
+
+std::vector<Problem> checkProject(const ProjectFacts &project, const ThingCatalog &things, const SpriteSet &sprites) {
+    std::vector<Problem> out;
+    for (size_t i = 0; i < project.episodes.size(); ++i) {
+        const Episode &e = project.episodes[i];
+        if (!hasMap(project, e.start))
+            out.push_back(projectError("Episode " + std::to_string(i + 1) + ", " + e.title + ", starts at " + e.start +
+                                       ", which isn't in maps/."));
+    }
+    for (Problem &p : checkFrames(things, [&](std::string_view f) { return sprites.has(f); }))
+        out.push_back(std::move(p));
+    return out;
+}
+
+std::vector<Problem> checkMapInProject(const Level &level, const Content &content) {
+    const ProjectFacts facts = projectFacts(content.project);
+    std::vector<Problem> out = checkMap(level, content.textures, content.things, &facts);
+    for (Problem &p : checkProject(facts, content.things, content.sprites))
+        out.push_back(std::move(p));
+    std::stable_sort(out.begin(), out.end(), [](const Problem &a, const Problem &b) {
+        return a.severity == Problem::Severity::kError && b.severity != Problem::Severity::kError;
+    });
+    return out;
+}
+
+Error checkAll(const std::string &where, CheckReport &out) {
+    out = {};
+    Content content;
+    std::vector<std::pair<std::string, Level>> demo;
+    ProjectFacts facts;
+    if (where == "demo") {
+        // Its one episode starts at its first map, and its music is all Strata's own.
+        demo = Demo::build(content.textures).maps;
+        for (const auto &[name, level] : demo)
+            facts.maps.push_back(name);
+    } else {
+        Project project;
+        if (Error e = Project::load(where, project))
+            return e;
+        content.load(project);
+        facts = projectFacts(project);
+    }
+
+    for (const std::string &w : content.warnings)
+        out.lines.push_back("warning: " + w);
+    const auto say = [&](const std::string &before, const Problem &p) {
+        const bool error = p.severity == Problem::Severity::kError;
+        out.errors += error ? 1 : 0;
+        out.lines.push_back(before + (error ? "error: " : "warning: ") + p.text);
+    };
+    for (const Problem &p : checkProject(facts, content.things, content.sprites))
+        say("", p);
+    const auto check = [&](const std::string &name, const Level &level) {
+        const std::vector<Problem> problems = checkMap(level, content.textures, content.things, &facts);
+        for (const Problem &p : problems)
+            say(name + ": ", p);
+        if (problems.empty())
+            out.lines.push_back(name + ": no problems");
+    };
+    for (const auto &[name, level] : demo)
+        check(name, level);
+    if (where == "demo")
+        return Error::success();
+    for (const std::string &name : facts.maps) {
+        Level level;
+        if (Error e = loadMap(content.project.mapFile(name), content.textures, level)) {
+            out.lines.push_back(name + ": error: " + e.message);
+            ++out.errors;
+            continue;
+        }
+        check(name, level);
+    }
+    return Error::success();
 }
 
 } // namespace reluva::strata
