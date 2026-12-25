@@ -8,6 +8,7 @@
 // The host keeps the clock, says when it's over, and runs the gold. See
 // docs/engines/age/games/mm2/systems/multiplayer.md.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/age/ui/screen.h"
 
@@ -129,7 +130,7 @@ void RaceScreen::startNetGame() {
     // Where each starts: the race's grid; in a cruise spread over the
     // city's Cops & Robbers places; in Cops & Robbers by their side's base.
     std::vector<Waypoint> points;
-    loadGoldPoints(_ctx.files, map, points);
+    log::warnIfFailed(loadGoldPoints(_ctx.files, map, points), "no places to start from");
     _places = points;
     if (set.mode == NetMode::kCopsRobbers)
         _gold.start(set, points, session->seed());
@@ -238,8 +239,8 @@ void RaceScreen::startNetGame() {
     _engine.stop();
     _sounds.stop();
     if (_ctx.mixer) {
-        _engine.start(*_ctx.mixer, _ctx.files, base);
-        _sounds.start(*_ctx.mixer, _ctx.files, base, set.weather == 3);
+        log::warnIfFailed(_engine.start(*_ctx.mixer, _ctx.files, base), "no engine sound");
+        log::warnIfFailed(_sounds.start(*_ctx.mixer, _ctx.files, base, set.weather == 3), "some of the car's sounds");
         if (Error err = _music.start(_ctx.files, *_ctx.mixer, racing, session->seed()))
             _error = "music: " + err.message;
     }

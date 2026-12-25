@@ -353,22 +353,26 @@ void menus(const SearchSet &set, Record &rec) {
     if (Error e = ui.call(ef::UiHost::kInit, {}, r))
         return rec.fail("menus.init", e.message);
     rec.add("menus.init", std::to_string(r) + ", printed " + std::to_string(ui.log().size()) + " characters");
-    ui.call(ef::UiHost::kSetActiveMenu, {1});
+    const auto call = [&](int function, const std::vector<int32_t> &args) {
+        if (Error e = ui.call(function, args, r))
+            rec.fail("menus.call", e.message);
+    };
+    call(ef::UiHost::kSetActiveMenu, {1});
     Hash pictures;
     for (int frame = 0; frame < 5; ++frame) {
-        ui.call(ef::UiHost::kMouseEvent, {7, 3});
-        ui.call(ef::UiHost::kRefresh, {1000 + frame * 50}, r);
+        call(ef::UiHost::kMouseEvent, {7, 3});
+        call(ef::UiHost::kRefresh, {1000 + frame * 50});
         for (const auto &p : ui.pictures())
             pictures.f32(p.x).f32(p.y).f32(p.w).f32(p.h).f32(p.s1).f32(p.t1).f32(p.s2).f32(p.t2).text(
                 ui.shaders().name(p.shader));
     }
     rec.add("menus.drawn", pictures.hex());
     for (int key : {'R' | 1024, 'e' | 1024, 'l' | 1024})
-        ui.call(ef::UiHost::kKeyEvent, {key, 1});
-    ui.call(27, {}, r);
+        call(ef::UiHost::kKeyEvent, {key, 1});
+    call(27, {});
     rec.add("menus.typed", r);
     cvars.set("ui_number", "16");
-    ui.call(24, {}, r);
+    call(24, {});
     rec.add("menus.cvar", r);
 }
 

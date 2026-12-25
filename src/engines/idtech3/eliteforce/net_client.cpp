@@ -31,7 +31,6 @@ constexpr uint64_t kTimeoutMs = 200000; // cl_timeout
 constexpr int kMaxPackets = 43;         // Elite Force's cl_maxpackets
 constexpr size_t kMaxPacketCommands = 32;
 constexpr int32_t kMaxConfigstrings = 1024;
-constexpr size_t kMaxBigString = 1 << 16; // of one in pieces: many times the most a game state holds
 
 } // namespace
 
@@ -267,12 +266,29 @@ void NetClient::parseGamestate(wire::MessageReader &r) {
     _haveSnapshot = false;
     _commands.clear();
     _commandsInLastPacket = 0;
+    // What it's still sending from before this would be taken as about this
+    // level: a pure server drops it for the last one's answer. Commands are
+    // numbered, so something harmless goes in their place.
+    for (int32_t i = _reliableAcknowledge + 1; i <= _reliableSequence; ++i) {
+        std::string &text = _reliable[size_t(i & 63)];
+        if (text.rfind("cp ", 0) == 0 || text == "donedl")
+            text = "stopdl";
+    }
+    if (downloading()) { // a pak this level may not use
+        addClientCommand("stopdl");
+        _downloadName.clear();
+        _downloadData.clear();
+    }
+    _finishSequence = 0;
 }
 
 void NetClient::parseSnapshot(wire::MessageReader &r, uint64_t now) {
     const int32_t acknowledged = r.longValue();
     if (acknowledged <= _reliableSequence && acknowledged > _reliableAcknowledge)
         _reliableAcknowledge = acknowledged;
+    // The game state is sent before any snapshot that acknowledges this: lost.
+    if (_finishSequence && _reliableAcknowledge >= _finishSequence)
+        finishDownloads();
     Snap snap;
     snap.message = _incoming;
     snap.serverTime = r.longValue();
@@ -341,6 +357,11 @@ void NetClient::download(const std::string &remoteName) {
     _downloadSize = -1;
     _downloadBlock = 0;
     addClientCommand("download " + remoteName);
+}
+
+void NetClient::finishDownloads() {
+    addClientCommand("donedl");
+    _finishSequence = _reliableSequence;
 }
 
 bool NetClient::takeDownload(std::string &name, std::vector<uint8_t> &data) {

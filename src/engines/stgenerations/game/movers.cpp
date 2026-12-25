@@ -7,7 +7,7 @@
 #include <cmath>
 
 #include "common/maths.h"
-#include "common/serializer.h"
+#include "engines/stgenerations/game/savedvalue.h"
 #include "engines/stgenerations/game/walker.h"
 
 namespace reluva::stgenerations {
@@ -506,9 +506,9 @@ void Movers::sync(Serializer &s, Walker &player, std::vector<int> &moved) {
     for (Mover &mover : _movers) {
         if (s.err())
             return;
-        s.syncAsInt(mover.position);
-        s.syncAsInt(mover.state);
-        s.syncAsInt(mover.lastState);
+        syncRange(s, mover.position, -kOpenPosition, kOpenPosition);
+        syncRange(s, mover.state, kIdle, kClosingBack);
+        syncRange(s, mover.lastState, kIdle, kClosingBack);
         s.syncAsUint32(mover.counter);
         s.syncAsUint32(mover.flags);
     }

@@ -56,6 +56,7 @@
 #include "tests/engines/idtech3/data/qvm/test_vm_qvm.h"
 #include "engines/idtech3/vm/vm_services.h"
 #include "tests/engines/idtech3/fixtures.h"
+#include "tests/engines/idtech3/qvm_asm.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
 
@@ -64,6 +65,7 @@
 #include <cstdio>
 #include <cstring>
 #include <fstream>
+#include <functional>
 #include <iterator>
 #include <map>
 #include <random>
@@ -77,47 +79,6 @@ using namespace reluva;
 using namespace reluva::idtech3;
 namespace q3 = reluva::idtech3;
 using namespace reluva::idtech3::fixtures;
-
-// Builds a QVM from instructions, initialised data and literals.
-struct QvmAsm {
-    std::vector<std::pair<uint8_t, int32_t>> code;
-    std::vector<uint8_t> data;
-    std::vector<uint8_t> lit;
-    int32_t bss = 0;
-    int add(uint8_t op, int32_t operand = 0) {
-        code.emplace_back(op, operand);
-        return int(code.size()) - 1;
-    }
-    std::vector<uint8_t> build(int32_t magic = 0x12721444) const {
-        std::vector<uint8_t> bytes;
-        for (const auto &[op, v] : code) {
-            bytes.push_back(op);
-            const int n = qvmop::operandSize(op);
-            for (int i = 0; i < n; ++i)
-                bytes.push_back(uint8_t(uint32_t(v) >> (8 * i)));
-        }
-        while (bytes.size() % 4)
-            bytes.push_back(0);
-        std::vector<uint8_t> out;
-        auto i32 = [&](int32_t x) {
-            for (int i = 0; i < 4; ++i)
-                out.push_back(uint8_t(uint32_t(x) >> (8 * i)));
-        };
-        const int32_t header = 32;
-        i32(magic);
-        i32(int32_t(code.size()));
-        i32(header);
-        i32(int32_t(bytes.size()));
-        i32(header + int32_t(bytes.size()));
-        i32(int32_t(data.size()));
-        i32(int32_t(lit.size()));
-        i32(bss);
-        out.insert(out.end(), bytes.begin(), bytes.end());
-        out.insert(out.end(), data.begin(), data.end());
-        out.insert(out.end(), lit.begin(), lit.end());
-        return out;
-    }
-};
 
 static void testQvm() {
     using namespace qvmop;
@@ -265,6 +226,337 @@ static void testQvm() {
     CHECK(!bad.load(f.build(0x12721445))); // the second version's magic
 }
 
+// A call that would never end fails, whatever fills its time: its own
+// instructions, copies, or system calls; and one that fits doesn't.
+static void testQvmLimit(const std::filesystem::path &tmp) {
+    using namespace qvmop;
+    constexpr int32_t kBig = 1 << 20;
+    int32_t r = 0;
+    // `body` for ever, in a program with 1 MB to fill twice.
+    auto endless = [&](const std::vector<std::pair<uint8_t, int32_t>> &body, uint64_t limit, uint64_t &executed) {
+        QvmAsm a;
+        a.bss = 4 * kBig;
+        a.add(kEnter, 32);
+        const int start = int(a.code.size());
+        a.code.insert(a.code.end(), body.begin(), body.end());
+        a.add(kConst, start), a.add(kJump);
+        Qvm vm;
+        CHECK(!vm.load(a.build()));
+        vm.setSystemCall([](Qvm &v, int number, const int32_t *args) {
+            int32_t result = 0;
+            commonSystemCall(v, number, args, result);
+            return result;
+        });
+        vm.setInstructionLimit(limit);
+        const Error err = vm.call(0, {}, r);
+        executed = vm.executed();
+        return err ? err.message : std::string();
+    };
+    uint64_t executed = 0;
+    CHECK(endless({}, 100'000, executed).find("instruction limit") != std::string::npos && executed == 100'001);
+    // 1 MB copied by one instruction, or filled by one system call: far
+    // fewer instructions run before it's over.
+    CHECK(endless({{kConst, kBig}, {kConst, 0}, {kBlockCopy, kBig}}, 1'000'000, executed).find("instruction limit") !=
+          std::string::npos);
+    CHECK(executed < 1000);
+    CHECK(endless({{kConst, 0},
+                   {kArg, 8},
+                   {kConst, 0},
+                   {kArg, 12},
+                   {kConst, kBig},
+                   {kArg, 16},
+                   {kConst, -1 - 100},
+                   {kCall, 0},
+                   {kPop, 0}},
+                  1'000'000, executed)
+              .find("instruction limit") != std::string::npos);
+    CHECK(executed < 1000);
+    // Files listed or opened over and over: the program does next to
+    // nothing, the engine goes through every name, or the whole file.
+    {
+        SearchSet set;
+        std::vector<test::ZipFile> items;
+        items.push_back({"big.dat", std::vector<uint8_t>(100'000), {}});
+        for (int i = 0; i < 1000; ++i)
+            items.push_back({"models/" + std::to_string(i) + ".md3", {}, {}});
+        test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip(items));
+        std::vector<std::string> warnings;
+        CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+        VmFiles files(set);
+        QvmAsm a;
+        a.bss = 1024;
+        a.add(kEnter, 32), a.add(kConst, -1), a.add(kCall), a.add(kPop), a.add(kConst, 1), a.add(kJump);
+        for (const bool list : {true, false}) {
+            Qvm vm;
+            CHECK(!vm.load(a.build()));
+            vm.writeString(16, "big.dat", 16);
+            int calls = 0;
+            vm.setSystemCall([&](Qvm &v, int, const int32_t *) {
+                ++calls;
+                return list ? files.list(v, 0, 0, 64, 64) : files.open(v, 16, 0, 0);
+            });
+            vm.setInstructionLimit(1'000'000);
+            const Error err = vm.call(0, {}, r);
+            CHECK(err && err.message.find("instruction limit") != std::string::npos);
+            CHECK(calls > 1 && calls < 100);
+        }
+    }
+    // System calls that do little count too (106: a square root).
+    CHECK(endless({{kConst, 0}, {kArg, 8}, {kConst, -1 - 106}, {kCall, 0}, {kPop, 0}}, 1'000'000, executed)
+              .find("instruction limit") != std::string::npos);
+    CHECK(executed < 100'000);
+
+    // Every program has the limit unless told otherwise, each call from
+    // the start again; what a system call runs in it counts with it.
+    QvmAsm a;
+    a.add(kEnter, 16);
+    a.add(kLocal, 24), a.add(kLoad4), a.add(kConst, 0);
+    const int ne = a.add(kNe, 0);
+    a.add(kConst, -1), a.add(kCall), a.add(kLeave, 16); // command 0: system call 0
+    a.code[size_t(ne)].second = int32_t(a.code.size());
+    const int loop = int(a.code.size());
+    a.add(kConst, loop), a.add(kJump); // any other: for ever
+    Qvm vm;
+    CHECK(vm.instructionLimit() == Qvm::kCallLimit);
+    CHECK(!vm.load(a.build()));
+    int nested = 0;
+    vm.setSystemCall([&](Qvm &v, int, const int32_t *) {
+        int32_t ignored = 0;
+        nested += v.call(1, {}, ignored) ? 1 : 0;
+        return 0;
+    });
+    vm.setInstructionLimit(10'000);
+    CHECK(vm.call(0, {}, r) && nested == 1);
+    vm.setSystemCall(nullptr);
+    for (int i = 0; i < 100; ++i)
+        CHECK(!vm.call(0, {}, r));
+}
+
+// A system call over and over.
+static void endlessCalls(QvmAsm &a, int32_t number, const std::vector<int32_t> &args) {
+    const int loop = int(a.code.size());
+    systemCall(a, number, args);
+    a.add(qvmop::kConst, loop), a.add(qvmop::kJump);
+}
+
+static void endlessLoop(QvmAsm &a) {
+    const int loop = int(a.code.size());
+    a.add(qvmop::kConst, loop), a.add(qvmop::kJump);
+}
+
+static bool stoppedAtLimit(const Error &err) {
+    return err && err.message.find("instruction limit") != std::string::npos;
+}
+
+// The programs' hosts keep the limit, and whatever part of the game's code
+// never ends stops the level's frame, or the command it was run for, with
+// an error, rather than each frame from then on taking as long as the
+// limit lets it.
+static void testHostsKeepLimit(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    constexpr int32_t kAddBot = 99;
+    constexpr int32_t kSetup = 200;       // system calls: BotLibSetup
+    constexpr int32_t kAllocate = 34;     // BotAllocateClient
+    constexpr int32_t kUserCommand = 211; // BotUserCommand
+    constexpr int32_t kCommand = 407;     // EA_Command
+    constexpr int32_t kSendConsoleCommand = 14;
+    constexpr int32_t kLocateGameData = 15;
+    constexpr int32_t kSendServerCommand = 17;
+    constexpr int32_t kLinkEntity = 30;
+    constexpr int32_t kCommandText = 64;
+    using Commands = std::vector<std::pair<int32_t, std::function<void(QvmAsm &)>>>;
+    auto addBot = [&](QvmAsm &a) { systemCall(a, kSetup, {}), systemCall(a, kAllocate, {}); };
+    auto queueCommand = [&](QvmAsm &a) { systemCall(a, kSendConsoleCommand, {0, kCommandText}); };
+
+    SearchSet set;
+    CvarStore cvars;
+    std::unique_ptr<ef::GameHost> game;
+    // A level started with this game code, the limit then lowered.
+    auto start = [&](const Commands &commands) {
+        game.reset();
+        set = SearchSet{};
+        std::filesystem::remove_all(tmp);
+        test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/qagame.qvm", commandProgram(commands), {}}}));
+        std::vector<std::string> warnings;
+        CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+        game = std::make_unique<ef::GameHost>(set, cvars);
+        CHECK(!game->load() && !game->startLevel("borg2", collisionMap()));
+        game->vm().setInstructionLimit(100'000);
+        game->vm().writeString(kCommandText, "nothing much", 64);
+    };
+
+    start({{ef::GameHost::kBotAiStartFrame, endlessLoop}, {kAddBot, addBot}});
+    CHECK(!game->runFrame()); // no bots yet
+    int32_t ignored = 0;
+    CHECK(!game->call(kAddBot, {}, ignored) && stoppedAtLimit(game->runFrame()));
+
+    // A console command, typed at the server or queued by the game itself.
+    start({{ef::GameHost::kConsoleCommand, endlessLoop}});
+    CHECK(!game->runFrame() && stoppedAtLimit(game->serverCommand("nothing much")));
+    start({{ef::GameHost::kRunFrame,
+            [&](QvmAsm &a) {
+                // Once the level has settled.
+                a.add(qvmop::kLocal, 64 + 12), a.add(qvmop::kLoad4), a.add(qvmop::kConst, 1000);
+                const int late = a.add(qvmop::kGei, 0);
+                a.add(qvmop::kConst, 0), a.add(qvmop::kLeave, 64);
+                a.code[size_t(late)].second = int32_t(a.code.size());
+                queueCommand(a);
+            }},
+           {ef::GameHost::kConsoleCommand, endlessLoop}});
+    Error err;
+    for (int i = 0; i < 100 && !err; ++i)
+        err = game->runFrame();
+    CHECK(stoppedAtLimit(err) && game->consoleCommands().empty());
+
+    // The engine's own commands that run the game's code.
+    start({{ef::GameHost::kShutdown, endlessLoop}});
+    CHECK(stoppedAtLimit(game->serverCommand("map_restart 0")));
+    start({{ef::GameHost::kClientDisconnect, endlessLoop}, {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && stoppedAtLimit(game->serverCommand("clientkick 0")));
+
+    // Whatever else is wrong with what a bot has the game do for it stops it as well.
+    const auto fault = [](QvmAsm &a) { a.add(qvmop::kConst, 1 << 20), a.add(qvmop::kJump); };
+    start({{ef::GameHost::kBotAiStartFrame, [&](QvmAsm &a) { systemCall(a, kUserCommand, {0, kCommandText}); }},
+           {ef::GameHost::kClientThink, fault},
+           {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && bool(game->runFrame()));
+    start({{ef::GameHost::kBotAiStartFrame, [&](QvmAsm &a) { systemCall(a, kCommand, {0, kCommandText}); }},
+           {ef::GameHost::kClientCommand, fault},
+           {kAddBot, addBot}});
+    CHECK(!game->call(kAddBot, {}, ignored) && bool(game->runFrame()));
+
+    // What the engine keeps for the program counts by its size: sent to
+    // the players over and over, a long command stops it sooner than a
+    // short one, and neither has taken more than a 16th of the limit in
+    // bytes.
+    constexpr uint64_t kLimit = 10'000'000;
+    size_t queued[2] = {};
+    for (const size_t length : {1, 1000}) {
+        start({{ef::GameHost::kConsoleCommand,
+                [&](QvmAsm &a) { endlessCalls(a, kSendServerCommand, {-1, kCommandText}); }}});
+        game->vm().writeString(kCommandText, std::string(length, 'a'), 1024);
+        game->vm().setInstructionLimit(kLimit);
+        CHECK(stoppedAtLimit(game->serverCommand("nothing much")));
+        const size_t n = game->serverCommands().size();
+        CHECK(n > 100 && n * (length + sizeof(std::string)) < kLimit / 16);
+        queued[length > 1] = n;
+    }
+    CHECK(queued[1] * 8 < queued[0]);
+
+    // Only so many of its console commands wait to be run, whether it
+    // queues them over and over or a variable's text runs itself.
+    const auto waiting = [&] {
+        size_t characters = 0;
+        for (const std::string &c : game->consoleCommands())
+            characters += c.size();
+        return characters;
+    };
+    start(
+        {{ef::GameHost::kConsoleCommand, [&](QvmAsm &a) { endlessCalls(a, kSendConsoleCommand, {0, kCommandText}); }}});
+    game->vm().setInstructionLimit(kLimit);
+    CHECK(stoppedAtLimit(game->serverCommand("nothing much")) && waiting() > 1000 && waiting() <= 16384);
+    start({});
+    std::string itself = "vstr itself";
+    for (int i = 0; i < 100; ++i)
+        itself += ";vstr itself";
+    cvars.set("itself", itself);
+    CHECK(!game->serverCommand("vstr itself"));
+    for (int i = 0; i < 3; ++i)
+        CHECK(!game->runFrame() && waiting() > 1000 && waiting() <= 16384);
+    // A map cycle, the next map's command unquoted as players write it.
+    start({});
+    cvars.set("d1", "map borg2 ; set nextmap vstr d2");
+    CHECK(!game->serverCommand("vstr d1") && !game->runFrame());
+    CHECK(game->takeRequestedMap() == "borg2" && cvars.string("nextmap") == "vstr d2");
+    // A level that restarts itself as it starts does so once a frame.
+    start({{ef::GameHost::kInit, [&](QvmAsm &a) {
+                const std::string text = "map_restart 0";
+                for (size_t c = 0; c < text.size(); ++c)
+                    a.add(qvmop::kConst, kCommandText + int32_t(c)), a.add(qvmop::kConst, text[c]),
+                        a.add(qvmop::kStore1);
+                queueCommand(a);
+            }}});
+    const int restarts = game->restarts();
+    CHECK(!game->runFrame() && game->restarts() == restarts + 1 && !game->consoleCommands().empty());
+
+    // Entities and clients the original has no room for are ignored.
+    start({{ef::GameHost::kConsoleCommand, [&](QvmAsm &a) {
+                systemCall(a, kLocateGameData, {0, 1 << 20, 4, 0, 0});
+                systemCall(a, kLinkEntity, {4 * 1023});
+                systemCall(a, kLinkEntity, {4 * 1024});
+            }}});
+    CHECK(!game->serverCommand("nothing much") && game->linked() == std::set<int32_t>{1023});
+
+    ef::CgameHost cgame(set, cvars);
+    ef::UiHost ui(set, cvars);
+    CHECK(ef::GameHost(set, cvars).vm().instructionLimit() == Qvm::kCallLimit &&
+          cgame.vm().instructionLimit() == Qvm::kCallLimit && ui.vm().instructionLimit() == Qvm::kCallLimit);
+    std::filesystem::remove_all(tmp);
+}
+
+// The client game's and the menus' pictures and entities count as what's kept too.
+static void testDrawnCountsTowardsLimit(const std::filesystem::path &tmp) {
+    namespace ef = eliteforce;
+    constexpr int32_t kDraw = 98;
+    constexpr int32_t kGetServerCommand = 53;
+    constexpr int32_t kArgv = 8;
+    constexpr uint64_t kLimit = 10'000'000;
+    struct Kept {
+        int32_t systemCall;
+        std::vector<int32_t> args;
+        size_t bytes; // of each, at the least
+    };
+    auto stops = [&](ef::CgameHost &cgame, const Kept &kept) {
+        Qvm &vm = cgame.vm();
+        CHECK(!vm.load(commandProgram({{kDraw, [&](QvmAsm &a) { endlessCalls(a, kept.systemCall, kept.args); }}})));
+        vm.setInstructionLimit(kLimit);
+        int32_t ignored = 0;
+        CHECK(stoppedAtLimit(vm.call(kDraw, {}, ignored)));
+        const size_t n = cgame.pictures().size() + cgame.scene().entities.size() + cgame.scene().polys.size() +
+                         cgame.scene().lights.size() + cgame.scene().views.size();
+        CHECK(n > 100 && n * kept.bytes < kLimit / 16);
+    };
+    std::filesystem::remove_all(tmp);
+    test::writeFile(tmp / "BaseEF" / "pak0.pk3", test::buildZip({{"vm/cgame.qvm", commandProgram({}), {}}}));
+    SearchSet set;
+    std::vector<std::string> warnings;
+    CHECK(!mountGameDir(set, tmp, "BaseEF", 0, warnings));
+    const Kept cases[] = {
+        {46, {0, 0, 0, 0, 0, 0, 0, 0, 1}, sizeof(Picture)}, // R_DrawStretchPic
+        {41, {64}, sizeof(SceneEntity) + kRefEntityKept},   // R_AddRefEntityToScene
+        {42, {1, 4, 64}, sizeof(Scene::Poly) + 4 * 24},     // R_AddPolyToScene
+        {43, {64, 0, 0, 0, 0}, sizeof(Scene::Light)},       // R_AddLightToScene
+        {44, {64}, sizeof(View) + kRefdefSize},             // R_RenderScene
+    };
+    for (const Kept &kept : cases) {
+        CvarStore cvars;
+        ef::CgameHost cgame(set, cvars);
+        CHECK(!cgame.load());
+        stops(cgame, kept);
+    }
+
+    // A configstring the server sends in endless pieces is cut short.
+    CvarStore cvars;
+    ef::CgameHost cgame(set, cvars);
+    CHECK(!cgame.load());
+    ef::ServerCommands commands;
+    commands.push("bcs1 5 " + std::string(1000, 'a'));
+    commands.push("bcs2 5 b");
+    cgame.setServerCommands(commands);
+    CHECK(!cgame.vm().load(commandProgram({{kDraw,
+                                            [](QvmAsm &a) {
+                                                for (int i = 0; i < 100; ++i)
+                                                    systemCall(a, kGetServerCommand, {1});
+                                                systemCall(a, kGetServerCommand, {2});
+                                                systemCall(a, kArgv, {2, 64, 100'000});
+                                            }}},
+                                          1 << 18)));
+    int32_t ignored = 0;
+    CHECK(!cgame.vm().call(kDraw, {}, ignored));
+    CHECK(cgame.vm().string(64, 100'000) == std::string(ef::kMaxBigString, 'a'));
+    std::filesystem::remove_all(tmp);
+}
+
 // tests/engines/idtech3/data/qvm/test_vm.c compiled by the Quake III compiler: every case
 // must give what the same program gives compiled natively.
 static void testCompiledQvm() {
@@ -378,10 +670,14 @@ static void testJumpTableGuard() {
     CHECK(!vm.call(32, {99}, r) && r == 0);
 }
 
-static const reluva::test::Suite
-    kSuite("idtech3.unit.qvm", {
-                                   {"qvm", [](const std::filesystem::path &) { testQvm(); }},
-                                   {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
-                                   {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
-                                   {"cvars", [](const std::filesystem::path &) { testCvars(); }},
-                               });
+static const reluva::test::Suite kSuite(
+    "idtech3.unit.qvm",
+    {
+        {"qvm", [](const std::filesystem::path &) { testQvm(); }},
+        {"limit", [](const std::filesystem::path &tmp) { testQvmLimit(tmp); }},
+        {"hosts keep the limit", [](const std::filesystem::path &tmp) { testHostsKeepLimit(tmp); }},
+        {"drawn counts towards the limit", [](const std::filesystem::path &tmp) { testDrawnCountsTowardsLimit(tmp); }},
+        {"compiled qvm", [](const std::filesystem::path &) { testCompiledQvm(); }},
+        {"jump table guard", [](const std::filesystem::path &) { testJumpTableGuard(); }},
+        {"cvars", [](const std::filesystem::path &) { testCvars(); }},
+    });

@@ -8,6 +8,7 @@
 // new code.
 
 #include "engines/idtech3/botlib/bot_library.h"
+#include "common/archive.h"
 
 #include <algorithm>
 #include <cmath>
@@ -41,14 +42,15 @@ Vec3f sub(const Vec3f &a, const Vec3f &b) {
 } // namespace
 
 std::shared_ptr<WeightConfig> BotLibrary::weights(const std::string &file) {
-    if (const auto it = _weightFiles.find(file); it != _weightFiles.end())
+    const std::string key = normalizeArchiveName(file);
+    if (const auto it = _weightFiles.find(key); it != _weightFiles.end())
         return it->second;
     std::string error;
     std::shared_ptr<WeightConfig> config = readWeightConfig(scriptLoader(), file, &error);
     if (!config && print)
         print("couldn't load weights " + file + ": " + error + "\n");
     if (config)
-        _weightFiles[file] = config;
+        _weightFiles[key] = config;
     return config;
 }
 
@@ -258,7 +260,8 @@ void BotLibrary::updateEntityItems() {
 
 int BotLibrary::allocGoalState(int client) {
     const int h = alloc(_goalStates);
-    _goalStates[size_t(h) - 1]->client = client;
+    if (h)
+        _goalStates[size_t(h) - 1]->client = client;
     return h;
 }
 

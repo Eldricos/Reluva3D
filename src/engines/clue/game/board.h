@@ -84,6 +84,8 @@ public:
 
     /** Whether a square is a corridor's. */
     bool isCorridor(const Square &s) const { return _corridor.count(s) != 0; }
+    /** Whether a point of the world is on the board, or within a square of its edges. */
+    bool isNear(int worldX, int worldY) const;
     /** The room a square is in; kNoRoom outside rooms. */
     int roomAt(const Square &s) const;
     /** Every corridor square. */
@@ -110,6 +112,9 @@ public:
 
 private:
     std::set<Square> _corridor;
+    // The first and last columns and rows with a square of it.
+    Square _first;
+    Square _last;
     std::map<Square, int> _rooms;
     std::array<std::vector<Square>, kRoomCount> _roomSquares;
     std::array<std::vector<Square>, kRoomCount> _standing;

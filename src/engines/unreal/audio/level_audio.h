@@ -11,6 +11,7 @@
 #include "audio/mixer.h"
 #include "engines/unreal/game/level_play.h"
 
+#include <cstdint>
 #include <map>
 #include <memory>
 #include <utility>
@@ -34,7 +35,7 @@ public:
     void update(LevelPlay &play, const Vec3f &listener, const Rotator &facing, float seconds);
     /**
      * Every sound stopped, and what it knew of the level forgotten (a level
-     * stopped or another started). The decoded sounds are kept.
+     * stopped or another started). The sounds read are kept.
      */
     void reset();
 
@@ -49,6 +50,16 @@ public:
 
 private:
     std::shared_ptr<const audio::Sound> load(const ObjectRef &ref);
+    // Music, or an ambient sound, ready to play: one of the MP3s decoded as
+    // it plays, so that starting it doesn't hold up the frame; any other
+    // loaded. Neither if it can't be read.
+    struct Track {
+        std::shared_ptr<const audio::Sound> sound;
+        std::shared_ptr<audio::Stream> stream;
+        explicit operator bool() const { return sound || stream; }
+    };
+    Track track(const ObjectRef &ref, bool loop, float startSeconds);
+    audio::SoundHandle start(Track track, audio::SoundType type, int volume, bool loop, float startSeconds);
     // As the game's audio driver: heard from `at` as far as `radius`,
     // how loud (0..1, before the volume settings: `volume` x (1 -
     // distance / radius), in hundredths, of the driver's 127) and to which
@@ -78,7 +89,8 @@ private:
 
     audio::Mixer &_mixer;
     const PackageSet &_packages;
-    std::map<std::pair<const Package *, int>, std::shared_ptr<const audio::Sound>> _sounds; // null: unreadable
+    std::map<std::pair<const Package *, int>, std::shared_ptr<const audio::Sound>> _sounds;       // null: unreadable
+    std::map<std::pair<const Package *, int>, std::shared_ptr<const std::vector<uint8_t>>> _mp3s; // null: not one
 
     Vec3f _listener{};
     Vec3f _right{0, 1, 0};

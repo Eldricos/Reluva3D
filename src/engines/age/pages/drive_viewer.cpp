@@ -5,6 +5,7 @@
 // mode. The car is Reluva's simulation (car.cpp) of the game's tuning;
 // the cameras follow the game's camera files.
 
+#include "common/log.h"
 #include "engines/age/pages/viewers.h"
 
 #include "graphics/font.h"
@@ -54,7 +55,8 @@ void DriveViewer::deactivate() {
 void DriveViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Drive page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -106,7 +108,7 @@ void DriveViewer::startLife() {
     AiMapSettings settings = _life.citySettings();
     std::vector<uint8_t> data;
     if (!_ctx.files.read("race/" + _cities[size_t(_city)].map + "/roam.aimap", data))
-        parseAiMap(std::string(data.begin(), data.end()), settings);
+        log::warnIfFailed(parseAiMap(std::string(data.begin(), data.end()), settings), "the cruise's aimap");
     CityLife::Options o;
     o.traffic = kTrafficLevels[_trafficLevel];
     o.peds = kPedLevels[_trafficLevel] * pedestrianShare();
@@ -141,9 +143,11 @@ void DriveViewer::loadCar(int index) {
     _siren.stop();
     _sirenOn = false;
     if (_ctx.mixer && _car.hasSiren())
-        _siren.load(*_ctx.mixer, _ctx.files,
-                    "aud/cardata/player/" + std::string(_cities[size_t(_city)].map == "london" ? "london" : "sf") +
-                        "policesiren.csv");
+        log::warnIfFailed(_siren.load(*_ctx.mixer, _ctx.files,
+                                      "aud/cardata/player/" +
+                                          std::string(_cities[size_t(_city)].map == "london" ? "london" : "sf") +
+                                          "policesiren.csv"),
+                          "no siren");
     _cameras = loadCarCameras(_ctx.files, car.base);
     _camera = std::min(_camera, int(_cameras.size()) - 1);
     _dash.load(_ctx.files, _scene->models(), _scene->textures(), car.base);
@@ -154,7 +158,8 @@ void DriveViewer::loadCar(int index) {
 void DriveViewer::startSounds() {
     _sounds.stop();
     if (_ctx.mixer)
-        _sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_carIndex)].base, _lighting % 4 == 3);
+        log::warnIfFailed(_sounds.start(*_ctx.mixer, _ctx.files, _cars[size_t(_carIndex)].base, _lighting % 4 == 3),
+                          "some of the car's sounds");
 }
 
 void DriveViewer::resetCar() {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
+#include "common/log.h"
 #include "common/save_replace.h"
 #include "engines/stgenerations/platform.h"
 
@@ -20,7 +21,7 @@ void Platform::initSize(int width, int height, Canvas::Format format) {
     if (_graphics && _screen.w == width && _screen.h == height && _screen.format() == format)
         return;
     const PixelFormat pf = format == Canvas::kClut8 ? PixelFormat::kCLUT8 : PixelFormat::kRGBA32;
-    _system.initGraphics(width, height, pf);
+    log::warnIfFailed(_system.initGraphics(width, height, pf), "no picture");
     _graphics = true;
     _screen.create(width, height, format);
     _frame.create(width, height, pf);

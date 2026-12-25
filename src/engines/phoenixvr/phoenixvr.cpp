@@ -455,7 +455,7 @@ public:
         return gameId == kGameId ? playActions() : std::vector<InputAction>{};
     }
 
-    // Each slot the game's own menus would list, read whole as a load reads it.
+    // Each slot the game's own menus would list, if its file is sound.
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
         std::vector<SavedGameInfo> saves;
         if (target.gameId != kGameId || target.savePath.empty())

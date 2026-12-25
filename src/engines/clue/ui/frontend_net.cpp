@@ -66,8 +66,7 @@ void FrontEnd::netShow(Screen s) {
                 _dialog->setVisible(id, false);
             // The row of boxes behind them is in the window's picture:
             // covered as it's drawn (FrontEnd::update).
-            _dialog->setText(0, _netMessage.empty() ? std::string() : _netMessage);
-            _netMessage.clear();
+            _dialog->setText(0, "");
         }
         _dialog->setText(1, _netName);
         _dialog->focus(0);

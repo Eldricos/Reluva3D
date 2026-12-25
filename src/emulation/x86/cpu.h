@@ -291,7 +291,8 @@ public:
      * Calls the emulated function at `address` with `args` pushed (cdecl
      * or stdcall), returning EAX in `result`; fails on a fault (bad memory,
      * division by zero, an instruction not implemented...), naming where.
-     * Native functions may call() back in.
+     * Native functions may call() back in; a fault in that ends the outer
+     * call, whose error it is.
      */
     Error call(uint32_t address, const std::vector<uint32_t> &args, uint32_t &result);
     /**

@@ -11,6 +11,7 @@
 
 #include "emulation/x86/com.h"
 
+#include <algorithm>
 #include <array>
 #include <chrono>
 #include <deque>
@@ -21,6 +22,7 @@
 #include <string>
 #include <string_view>
 #include <thread>
+#include <tuple>
 
 namespace reluva::x86 {
 
@@ -171,14 +173,6 @@ constexpr uint32_t kDataLocal = 1;          // DPSET_LOCAL and DPGET_LOCAL: this
 constexpr uint32_t kGroupsShortcut = 0x400; // DPENUMGROUPS_SHORTCUT: a group added to another
 constexpr uint32_t kTypeGroup = 0;          // DPPLAYERTYPE_GROUP
 constexpr uint32_t kTypePlayer = 1;
-// More than any game has, so what comes over the network can't use up the
-// memory: who's joined, the players and groups, the messages ahead of their
-// turn or not acknowledged, and the sessions found.
-constexpr size_t kMostLinks = 256;
-constexpr size_t kMostMembers = 4096;
-constexpr uint32_t kMostEarly = 4096;
-constexpr size_t kMostUnacked = 65536;
-constexpr size_t kMostFound = 256;
 constexpr uint32_t kSysCreate = 3;
 constexpr uint32_t kSysDestroy = 5;
 constexpr uint32_t kSysAddToGroup = 7;
@@ -196,22 +190,131 @@ constexpr uint32_t kSessionDescSize = 0x50;
 // What a message may hold: about what a UDP datagram carries unbroken,
 // less the protocol's header.
 constexpr uint32_t kMaxMessage = 1300;
+// The letters taken of a text the program gives: a name, a password, a chat.
+constexpr uint32_t kMostText = 256;
 
 // The protocol's timings, in milliseconds.
-constexpr uint64_t kResendMs = 250;
+constexpr uint64_t kResendMs = 250; // doubled each time to one that has gone quiet
+constexpr uint64_t kMostResendMs = 2000;
 constexpr uint64_t kKeepAliveMs = 1000;
 constexpr uint64_t kLostMs = 15000;
+// How long an event waits for one link while others wait for the room it
+// takes: less than the 2 * kLostMs an end that joined gives its host.
+constexpr uint64_t kMostHeldMs = 22500;
+constexpr uint64_t kStuckMs = 2000; // how long a link may take over an event before the others go on without it
 constexpr uint64_t kEnumEveryMs = 1000;
 constexpr uint64_t kFoundForMs = 5000;
 constexpr uint64_t kJoinResendMs = 500;
-constexpr uint64_t kJoinTimeoutMs = 5000;
-constexpr uint64_t kEnumWaitMs = 1500; // a synchronous EnumSessions' wait when it names none
+constexpr uint64_t kAskEveryMs = 50;      // how often those who haven't answered are gone through
+constexpr uint64_t kJoinTimeoutMs = 5000; // without the other end's first answer
+constexpr uint64_t kMostJoinMs = 120000;  // for all of it: twice what the largest takes on a poor line
+constexpr uint64_t kCloseMs = 2000;       // Close's wait for what's guaranteed to arrive
+constexpr uint64_t kEnumWaitMs = 1500;    // a synchronous EnumSessions' wait when it names none
 
-uint64_t nowMs() {
+// What's taken from the network, more than any game has: a stranger, or
+// hundreds of them, mustn't use up the memory or the time, nor keep others
+// out (docs/common/x86/dplay.md). First what there may be in all.
+constexpr size_t kMostLinks = 256;
+constexpr size_t kMostMembers = 2048; // with the next, what one who joins is sent: a few MB
+constexpr size_t kMostMemberships = 4096;
+constexpr size_t kMostFound = 256;
+constexpr size_t kMostJoining = 8192;    // twice what a system's buffer for a socket lets through in a quarter second
+constexpr std::ptrdiff_t kMostOfIP = 64; // links, or sessions found, with one IP: more than play behind one router
+// In bytes: what waits for Receive, which a program may leave for as long
+// as a level takes to load, guaranteed (and the system's) and not; and
+// what waits to be acknowledged, passed on for others.
+constexpr size_t kMostQueuedBytes = 16u << 20;
+constexpr size_t kMostLooseBytes = 8u << 20;
+constexpr size_t kMostPassedBytes = 8u << 20;
+// This end's own: past it, it waits.
+constexpr size_t kMostUnackedBytes = 1u << 20;
+// What's on its way to an end at once: what a system's buffer for a socket
+// holds. What's kept ahead of its turn, of all links', is much more, as ends
+// of the protocol's first form send all they have over and over.
+constexpr size_t kWindowBytes = 192u << 10;
+constexpr size_t kMostEarlyBytes = 4u << 20;
+// What an event counts for besides its bytes: its keep here, and that of
+// its datagram in the systems' buffers; and for each link it goes over.
+constexpr size_t kEventCost = 512;
+constexpr size_t kLinkCost = 40;
+constexpr size_t kMostEvent = 2048; // larger than any an end sends: a player with names and data
+// What's kept of the room for bytes for each link with little of its own:
+// some messages waiting for Receive, and one event passed on to every link.
+constexpr size_t kQueuedShare = 16u << 10;
+constexpr size_t kPassedShare = kMostEvent + kEventCost + kMostLinks * kLinkCost;
+// How many datagrams are sent again: some on trust, each time what's on
+// its way is late, and some for each event acknowledged. So a line that
+// loses many gets all it needs, and a slow one isn't filled with them.
+constexpr size_t kResentUnasked = 8;
+constexpr size_t kResentForEach = 4;
+constexpr size_t kMostResent = 1024; // some windows of small ones
+constexpr int kTries = 2;            // before a link has gone quiet: an acknowledgement may be lost too
+// The answer to a search is a datagram that goes unbroken. An address that
+// asks may be forged, so only so many a second list the players too.
+constexpr size_t kMostAnswer = kMaxMessage;
+constexpr uint32_t kMostAnswers = 64;
+// Nor is an IP sent more a second, in bytes, however many ask in its name.
+constexpr size_t kMostToIP = 16u << 10;
+constexpr size_t kMostIPs = 8192; // then all are counted afresh: to ask in so many names costs more than it gains
+// How long an update may go on, in ms; what's left waits for the next.
+constexpr uint64_t kUpdateMs = 15;
+// How long a guaranteed message is refused for want of room in the
+// program's queue: well within kLostMs, or its sender would give this end up.
+constexpr uint64_t kRefuseMs = kLostMs / 2;
+
+uint64_t steadyMs() {
     return uint64_t(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
             .count());
 }
+
+// Whether there's room for `cost` more of what there may be `most` of, of
+// which `all` is taken, `its()` by the link that asks. It goes to whoever
+// comes first, but a share more is kept for each link with little.
+template<typename Its>
+bool roomFor(size_t cost, size_t all, size_t most, size_t share, Its its) {
+    return all + cost <= most || (all + cost <= most + kMostLinks * share && its() + cost <= share);
+}
+
+/** How much is held of each link's, in bytes mostly, by its number. */
+class Held {
+public:
+    void add(uint32_t link, size_t much) {
+        _of[link] += much;
+        _all += much;
+    }
+    void remove(uint32_t link, size_t much) {
+        const auto it = _of.find(link);
+        it->second -= much;
+        _all -= much;
+        if (!it->second)
+            _of.erase(it);
+    }
+    size_t of(uint32_t link) const {
+        const auto it = _of.find(link);
+        return it == _of.end() ? 0 : it->second;
+    }
+    size_t all() const { return _all; }
+    /** The links with the most, as many as hold `much` together. */
+    std::set<uint32_t> largest(size_t much) const {
+        std::vector<std::pair<size_t, uint32_t>> links;
+        for (const auto &[link, held] : _of)
+            links.emplace_back(held, link);
+        std::stable_sort(links.rbegin(), links.rend());
+        std::set<uint32_t> most;
+        size_t held = 0;
+        for (auto l = links.begin(); l != links.end() && held < much; ++l) {
+            most.insert(l->second);
+            held += l->first;
+        }
+        return most;
+    }
+    void clear() { *this = {}; }
+
+private:
+    std::map<uint32_t, size_t> _of;
+    size_t _all = 0;
+};
 
 using Guid = std::array<uint8_t, 16>;
 
@@ -241,9 +344,9 @@ std::string readText(Cpu &c, uint32_t a, bool wide) {
     if (!a)
         return {};
     if (!wide)
-        return c.string(a, 256);
+        return c.string(a, kMostText);
     std::string s;
-    for (uint32_t i = 0; i < 256; ++i) {
+    for (uint32_t i = 0; i < kMostText; ++i) {
         const uint16_t ch = c.read16(a + 2 * i);
         if (!ch)
             break;
@@ -344,9 +447,10 @@ struct Reader {
         at += 16;
         return g;
     }
-    std::vector<uint8_t> bytes() {
+    // Bytes and text, no more than an end of ours sends: a longer one fails.
+    std::vector<uint8_t> bytes(uint32_t most = kMaxMessage) {
         const uint32_t n = u32();
-        if (!ok || n > b.size() - at) {
+        if (!ok || n > most || n > b.size() - at) {
             ok = false;
             return {};
         }
@@ -355,7 +459,7 @@ struct Reader {
         return v;
     }
     std::string text() {
-        const std::vector<uint8_t> v = bytes();
+        const std::vector<uint8_t> v = bytes(kMostText);
         return {v.begin(), v.end()};
     }
 };
@@ -394,29 +498,25 @@ struct SessionInfo {
     bool full() const { return maxPlayers && currentPlayers >= maxPlayers; }
 };
 
-/** A player or group of the session. */
-struct Member {
-    uint32_t id = 0;
+/** What a message or a list tells of a player or group. */
+struct MemberInfo {
+    uint32_t id = 0;   // its link, and a number in the low 16 bits
     uint32_t link = 0; // whose: the link it was made on
     bool group = false;
     std::string shortName;
     std::string longName;
-    std::vector<uint8_t> data;    // shared with everyone (DPSET_REMOTE)
-    uint32_t parent = 0;          // the group a group was made in (CreateGroupInGroup)
-    uint32_t flags = 0;           // as made: DPPLAYER_SPECTATOR, DPPLAYER_SERVERPLAYER...
-    std::set<uint32_t> members;   // a group's players
-    std::set<uint32_t> subgroups; // the groups added to a group (AddGroupToGroup)
-    // This end's alone, never sent.
-    std::vector<uint8_t> localData; // DPSET_LOCAL
-    uint32_t event = 0;             // a local player's Win32 event, set when a message comes for it
+    std::vector<uint8_t> data;      // shared with everyone (DPSET_REMOTE)
+    uint32_t parent = 0;            // the group a group was made in (CreateGroupInGroup)
+    uint32_t flags = 0;             // as made: DPPLAYER_SPECTATOR, DPPLAYER_SERVERPLAYER...
+    std::vector<uint8_t> localData; // DPSET_LOCAL: this end's alone, never sent
 
-    void write(Writer &w) const {
+    void write(Writer &w, bool withData = true) const {
         w.u32(id);
         w.u32(link);
         w.u8(group ? 1 : 0);
         w.text(shortName);
         w.text(longName);
-        w.bytes(data);
+        w.bytes(withData ? data : std::vector<uint8_t>());
     }
     void read(Reader &r) {
         id = r.u32();
@@ -428,39 +528,95 @@ struct Member {
     }
 };
 
+/** A player or group of the session. */
+struct Member : MemberInfo {
+    std::set<uint32_t> members;      // a group's players, and the groups added to it (AddGroupToGroup)
+    std::map<uint32_t, uint32_t> in; // the groups it's in, and the link that put it there
+    uint32_t event = 0;              // a local player's Win32 event, set when a message comes for it
+};
+
 /** A message waiting for Receive: the program's own, or the system's. */
 struct Message {
     uint32_t from = 0; // 0: the system's (DPID_SYSMSG)
     uint32_t to = 0;
     std::vector<uint8_t> data;
     uint32_t type = 0;  // a system message's DPSYS_ type
-    Member member;      // the player or group it's about
+    bool loose = false; // it wasn't guaranteed
+    uint32_t link = 0;  // whose doing it is: its sender's, or the link a guaranteed one came by
+    MemberInfo member;  // the player or group it's about
     uint32_t group = 0; // the group of a membership, or a chat's group
     uint32_t currentPlayers = 0;
     uint32_t chatTo = 0; // the player a chat was sent to, if it went to one
     std::string text;    // a chat's
     SessionInfo session; // DPSYS_SETSESSIONDESC's
+
+    /** The memory it takes, near enough. */
+    size_t held() const {
+        return sizeof *this + data.size() + member.shortName.size() + member.longName.size() + member.data.size() +
+               member.localData.size() + text.size() + session.name.size();
+    }
 };
+
+/** An event a link hasn't acknowledged. */
+struct Outgoing {
+    std::shared_ptr<const std::vector<uint8_t>> event; // shared by the links it goes over
+    uint32_t origin = 0;                               // the link whose it is
+    uint64_t queuedMs = 0;
+    uint64_t firstSentMs = 0;
+    uint64_t sentMs = 0;
+};
+
+/** What an event counts for, on its way or ahead of its turn. */
+size_t costOf(const std::vector<uint8_t> &event) {
+    return event.size() + kEventCost;
+}
 
 /** The other end of a session: the host, for one who joined; each who joined, for the host. */
 struct Link {
     net::Address address;
-    uint32_t nonce = 0; // the join it answered
-    uint32_t nextSend = 1;
+    bool answered = false; // it has acknowledged something, so its address isn't made up
+    uint32_t acked = 0;    // the last event it acknowledged; `unacked` holds those after it
+    std::deque<Outgoing> unacked;
+    Held waiting;       // their bytes, by whose they are
+    bool stuck = false; // it hasn't acknowledged one for kStuckMs, nor caught up since
+    size_t sent = 0;    // how many of them, from the first, are on their way, and their cost
+    size_t sentBytes = 0;
+    uint64_t resendMs = kResendMs;
+    size_t mayResend = 0; // how many datagrams may be sent again
+    int tries = 0;        // how often the first was late since it acknowledged anything
+    uint64_t tookMs = 0;  // when it last acknowledged something, or had nothing to
+    bool owed = false;    // an acknowledgement, of what has come
     uint32_t nextReceive = 1;
-    std::map<uint32_t, std::pair<std::vector<uint8_t>, uint64_t>> unacked; // sequence: the datagram, when sent
-    std::map<uint32_t, std::vector<uint8_t>> early;                        // arrived ahead of their turn
+    std::map<uint32_t, std::vector<uint8_t>> early; // arrived ahead of their turn, or waiting for room
+    size_t earlyBytes = 0;
     uint64_t heardMs = 0;
     uint64_t sentMs = 0;
     bool viaListen = false; // reached on a migrated host's second socket, DirectPlay's port
+    // One who joined: how far it has been told of the session.
+    enum class Told { kNothing, kPeers, kMembers, kMemberships, kAll } told = Told::kAll;
+    uint32_t toldTo = 0;   // the link, member or group
+    uint32_t toldToIn = 0; // of the group's members
+};
+
+/**
+ * One who was welcomed and hasn't answered yet. Its address may be made up,
+ * so it's no link till it does, and takes none of their room.
+ */
+struct Joining {
+    uint32_t nonce = 0; // its join's
+    uint32_t link = 0;  // the number it will have
+    uint64_t welcomedMs = 0;
+    uint64_t sentMs = 0;
+    bool viaListen = false; // as a Link's
 };
 
 /** A session found by EnumSessions. */
 struct Found {
     SessionInfo session;
-    std::vector<Member> players;
+    std::vector<MemberInfo> players;
     net::Address host;
     uint64_t heardMs = 0;
+    bool again = false; // heard of more than once
 };
 
 } // namespace
@@ -510,14 +666,24 @@ private:
     Role _role = Role::kNone;
     SessionInfo _session;
     std::map<uint32_t, Member> _members;
+    uint32_t _players = 0; // how many of them aren't groups
+    Held _memberships;     // how many each link made
     uint32_t _myLink = 0;
     uint32_t _hostLink = 0; // the host's link number; one who joined reaches it as _links[1]
-    uint32_t _nextLink = 2; // the first host is link 1
-    uint32_t _nextId = 1;
+    uint32_t _lastLink = 1; // the last given; the first host is link 1
+    uint32_t _lastId = 0;
+    // Events not acknowledged, by the link whose they are; each counts till
+    // the last link lets go of it, so it's here before them.
+    Held _unacked;
     std::map<uint32_t, Link> _links;
+    std::map<net::Address, Joining> _joining;
+    uint64_t _askedMs = 0; // when they were last asked again
     // One who joined: the others who joined, by link, as the host has them.
     std::map<uint32_t, net::Address> _peers;
     std::deque<Message> _queue;
+    Held _kept;               // the guaranteed messages in it and the system's, by the link whose they are
+    Held _loose;              // the others
+    uint64_t _refusingMs = 0; // since when there was no room for the first and nothing has been read; 0: something has
     bool _synced = false;
     bool _lost = false;
     // Joining: the nonce sent, the host, and its refusal if it refused.
@@ -529,6 +695,13 @@ private:
     uint64_t _enumSentMs = 0;
     bool _enumerating = false;
     Guid _enumApplication{};
+    // In the second _answersAt: how many searches were answered, and the
+    // bytes sent to addresses that may be made up, by their IP.
+    uint64_t _answersAt = 0;
+    uint32_t _answers = 0;
+    std::map<uint32_t, uint32_t> _sentToIPs;
+    bool _heldUp = false; // something waits for room among what isn't acknowledged
+    uint64_t _until = 0;  // when this update, or this call's sending, should end
 
     bool wide(const ComInterface &iface) const { return &iface == &s->directPlay3 || &iface == &s->directPlay2; }
     Win32Process &process() const { return s->com.process(); }
@@ -544,14 +717,13 @@ private:
     uint32_t close();
     uint32_t createMember(Cpu &c, bool wide, MemberKind kind, bool inGroup);
     uint32_t destroyMember(uint32_t id, bool group);
-    uint32_t groupMembership(uint32_t group, uint32_t player, bool join);
-    uint32_t subgroupMembership(uint32_t parent, uint32_t group, bool add);
+    uint32_t changeMembership(uint32_t group, uint32_t id, MemberKind kind, bool join);
     uint32_t enumPlayers(Cpu &c, bool wide);
     uint32_t enumGroups(Cpu &c, bool wide);
     uint32_t enumGroupsInGroup(Cpu &c, bool wide);
     uint32_t enumGroupPlayers(Cpu &c, bool wide);
     uint32_t enumerate(Cpu &c, bool wide, uint32_t callback, uint32_t context,
-                       const std::vector<std::pair<Member, uint32_t>> &list);
+                       const std::vector<std::pair<MemberInfo, uint32_t>> &list);
     uint32_t getSessionDesc(Cpu &c, bool wide);
     uint32_t setSessionDesc(Cpu &c, bool wide);
     uint32_t getCaps(Cpu &c);
@@ -571,9 +743,9 @@ private:
     uint32_t onlyGroup(uint32_t group);
 
     // Memory the program reads.
-    static uint32_t nameBytes(const Member &m, bool wide);
-    static void writeNameAt(Cpu &c, uint32_t a, const Member &m, bool wide);
-    uint32_t writeName(Cpu &c, const Member &m, bool wide); // a DPNAME, freed by the caller
+    static uint32_t nameBytes(const MemberInfo &m, bool wide);
+    static void writeNameAt(Cpu &c, uint32_t a, const MemberInfo &m, bool wide);
+    uint32_t writeName(Cpu &c, const MemberInfo &m, bool wide); // a DPNAME, freed by the caller
     uint32_t sessionDescBytes(const SessionInfo &d, bool wide) const;
     void writeSessionDesc(Cpu &c, uint32_t a, const SessionInfo &d, bool wide);
     SessionInfo readSessionDesc(Cpu &c, uint32_t a, bool wide);
@@ -586,26 +758,58 @@ private:
     bool viaListen(const net::Address &to) const;
     void sendBytes(const net::Address &to, const std::vector<uint8_t> &b, bool viaListen);
     void sendTo(const net::Address &to, const Writer &w);
-    void sendReliable(uint32_t link, const Writer &event);
-    void sendEventToAll(const Writer &event, uint32_t except);
+    // An event over `links`, counted as `origin`'s till they've acknowledged it.
+    void sendReliable(const std::vector<uint32_t> &links, const Writer &event, uint32_t origin);
+    void sendEventToAll(const Writer &event, uint32_t origin); // but `origin` itself
     void share(const Writer &event, uint32_t origin);
+    void transmit(Link &l, size_t index); // unacked[index]
+    void sendNext(Link &l);
+    void resend(Link &l); // what may have been lost
+    void acknowledged(Link &l, uint32_t upTo);
+    bool gone(const Link &l) const; // it's silent, or so slow that it holds everyone up
+    // Something small for an end to acknowledge before anything else goes to
+    // it, as the address may be made up: a peer event it passes over, being
+    // about itself or sent to a host.
+    void probe(uint32_t link, uint32_t number);
+    void probe(const net::Address &to, Joining &j);
+    void askAgain();                 // those who haven't answered yet
+    void tell(uint32_t id, Link &l); // more of the session, to one who joined
+    Writer nextToTell(Link &l) const;
     void receiveAll(net::UdpSocket *socket, bool listen);
     void handle(const net::Address &from, const std::vector<uint8_t> &packet);
+    void keepEvent(Link &l, uint32_t seq, std::vector<uint8_t> event);
+    // For an event of a link's ahead of its turn: whoever has the most of
+    // them gives up its last, which come again; false if that's the link itself.
+    bool makeEarlyRoom(const Link &l, size_t cost);
+    void takeEvents(uint32_t link); // those whose turn it is
+    // Whether there's room to take an event of a link's, and for one that costs so much to pass on.
+    bool canTake(uint32_t link, const std::vector<uint8_t> &event);
+    bool canPassOn(uint32_t link, size_t cost) const;
     void handleEvent(uint32_t link, const std::vector<uint8_t> &event);
     void handleJoin(const net::Address &from, Reader &r);
+    void letIn(const net::Address &from); // one who was welcomed and has answered
+    bool taken(uint32_t link) const;      // the number
+    uint32_t freeLink();
+    void answerSearch(const net::Address &from, Reader &r);
+    // To an address that may be made up; false if its IP has been sent enough this second.
+    bool answer(const net::Address &to, const Writer &w);
     void sessionFound(const net::Address &from, Reader &r);
     void route(uint32_t origin, uint32_t from, uint32_t to, const std::vector<uint8_t> &data, bool guaranteed,
                bool chat);
     void linkLost(uint32_t link);
     void migrate();
-    void addMember(const Member &m, uint32_t origin);
-    void removeMember(uint32_t id, uint32_t origin); // and, for a group, the groups in it
-    void removeOne(uint32_t id, uint32_t origin);
-    void membership(uint32_t group, uint32_t player, bool join, uint32_t origin);
-    void subgroup(uint32_t parent, uint32_t group, bool add, uint32_t origin);
+    bool addMember(const Member &m, uint32_t origin); // false if there's no room for it
+    void removeMember(uint32_t id, uint32_t origin);  // and, for a group, the groups in it
+    bool removeOne(uint32_t id, uint32_t origin);     // whether it was a group
+    // A player or group into or out of a group; false if there's no room for it, or no such two.
+    bool membership(uint32_t group, uint32_t id, MemberKind kind, bool join, uint32_t origin);
     void changed(uint8_t event, uint32_t id, uint32_t origin);
-    void post(const Message &m);
-    uint32_t countPlayers() const;
+    // To the program: `origin` is the link whose doing it is.
+    void post(const Message &m, uint32_t origin);
+    bool queueRoom(uint32_t link); // for a guaranteed message, or the system's
+    bool stoppedReading() const { return _refusingMs && nowMs() - _refusingMs > kRefuseMs; }
+    template<typename Which>
+    void dropMessages(Which which);
     uint32_t linkOf(const net::Address &a) const;
     const net::Address *addressOf(uint32_t link) const;
     void sendEnumRequests();
@@ -615,8 +819,24 @@ private:
         if (s->owner.log)
             s->owner.log(line);
     }
+    uint64_t nowMs() const { return s->owner.clock ? s->owner.clock() : steadyMs(); }
+    bool inTime() const { return nowMs() < _until; }
     bool open() const { return _role == Role::kHost || _role == Role::kJoined; }
-    bool local(const Member &m) const { return m.link == _myLink; }
+    // Whether it's open for a change of this end's, or a guaranteed message:
+    // waits, as DirectPlay's own calls did on TCP, while too many aren't
+    // acknowledged. A link that takes too few is lost, which ends it.
+    bool openForChange();
+    // Whether one more player, group or membership goes in, of what there
+    // may be `most` of. One who joined goes by what the host has let in.
+    template<typename Its>
+    bool mayAdd(size_t all, size_t most, uint32_t origin, Its its) const {
+        const size_t share = most / 4 / kMostLinks;
+        return _role == Role::kHost || origin == _myLink ? roomFor(1, all, most, share, its)
+                                                         : all < most + kMostLinks * share;
+    }
+    bool local(const MemberInfo &m) const { return m.link == _myLink; }
+    // No more players may be made; a session of no most (0) is never full.
+    bool full() const { return _session.maxPlayers && _players >= _session.maxPlayers; }
     uint32_t closed() const { return _lost ? kSessionLost : kNoConnection; }
     // The player or group `id`, if it's of `kind`; null if not.
     Member *find(uint32_t id, MemberKind kind);
@@ -652,7 +872,7 @@ uint32_t Play::enumConnections(Cpu &c, bool wide) {
     const uint32_t address = alloc(kConnectionBytes);
     ComHost::writeGuid(c, guid, kTcpIp);
     writeConnection(c, address, kConnectionBytes);
-    Member named;
+    MemberInfo named;
     named.shortName = "TCP/IP (Internet and local network)";
     const uint32_t name = writeName(c, named, wide);
     uint32_t keepGoing = 0;
@@ -694,7 +914,8 @@ bool Play::openSocket(uint16_t port) {
 bool Play::viaListen(const net::Address &to) const {
     if (const uint32_t l = linkOf(to))
         return _links.at(l).viaListen;
-    return _viaListen;
+    const auto j = _joining.find(to);
+    return j != _joining.end() ? j->second.viaListen : _viaListen;
 }
 
 void Play::sendBytes(const net::Address &to, const std::vector<uint8_t> &b, bool viaListen) {
@@ -746,8 +967,8 @@ uint32_t Play::enumSessions(Cpu &c, bool wide) {
     const uint64_t now = nowMs();
     std::erase_if(_found, [&](const auto &f) { return now - f.second.heardMs > kFoundForMs; });
     const Guid none{};
-    const uint32_t timeoutAt = alloc(4);
-    c.write32(timeoutAt, timeout);
+    // What's found may change while the callback runs, as the network is answered then too.
+    std::vector<SessionInfo> list;
     for (const auto &[instance, f] : _found) {
         const SessionInfo &d = f.session;
         if (_enumApplication != none && d.application != _enumApplication)
@@ -756,6 +977,11 @@ uint32_t Play::enumSessions(Cpu &c, bool wide) {
             continue;
         if ((d.flags & kSessionPasswordRequired) && !(flags & kEnumPasswordRequired))
             continue;
+        list.push_back(d);
+    }
+    const uint32_t timeoutAt = alloc(4);
+    c.write32(timeoutAt, timeout);
+    for (const SessionInfo &d : list) {
         const uint32_t a = alloc(sessionDescBytes(d, wide));
         writeSessionDesc(c, a, d, wide);
         uint32_t keepGoing = 0;
@@ -823,8 +1049,14 @@ uint32_t Play::open(Cpu &c, bool wide) {
     w.u32(_joinNonce);
     const uint64_t start = nowMs();
     uint64_t sent = 0;
+    uint64_t cameMs = start; // when the last of the session came
+    uint32_t next = 0;
     while (true) {
         const uint64_t now = nowMs();
+        if (const auto host = _links.find(1); host != _links.end() && host->second.nextReceive != next) {
+            next = host->second.nextReceive;
+            cameMs = now;
+        }
         if (_role == Role::kJoined && _synced) {
             // It was let in with it: a host by migration asks it of those still to join.
             _session.password = password;
@@ -832,7 +1064,8 @@ uint32_t Play::open(Cpu &c, bool wide) {
             log("joined \"" + _session.name + "\" at " + _joinHost.toString());
             return kSOk;
         }
-        if (_refusal || now - start > kJoinTimeoutMs) {
+        if (_refusal || now - cameMs > (_role == Role::kJoined ? kLostMs : kJoinTimeoutMs) ||
+            now - start > kMostJoinMs) {
             const uint32_t r = _refusal ? _refusal : kTimeout;
             if (_role == Role::kJoined) {
                 Writer bye(kBye);
@@ -865,34 +1098,57 @@ uint32_t Play::secureOpen(Cpu &c, bool wide) {
 void Play::reset() {
     _role = Role::kNone;
     _members.clear();
+    _players = 0;
+    _memberships.clear();
     _links.clear();
+    _joining.clear();
     _peers.clear();
     _listen.reset();
     _queue.clear();
+    _kept.clear();
+    _loose.clear();
+    _refusingMs = 0;
     _myLink = 0;
     _hostLink = 0;
-    _nextLink = 2;
+    _lastLink = 1;
     _synced = false;
     _joinNonce = 0;
 }
 
 uint32_t Play::close() {
+    // What was sent guaranteed by now has a little time to arrive, as the system gave it with TCP.
+    const uint64_t until = nowMs() + kCloseMs;
+    std::map<uint32_t, uint32_t> last;
+    for (const auto &[id, link] : _links)
+        last[id] = link.acked + uint32_t(link.unacked.size());
+    const auto onItsWay = [&](const auto &link) { return link.second.acked < last[link.first]; };
+    while (open() && std::any_of(_links.begin(), _links.end(), onItsWay) && nowMs() < until) {
+        wait();
+        update();
+    }
     if (open())
         log("left the session");
     Writer bye(kBye);
     for (const auto &[id, link] : _links)
         sendTo(link.address, bye);
+    for (const auto &[address, j] : _joining)
+        sendTo(address, bye);
     reset();
     _lost = false;
     _socket.reset();
     return kSOk;
 }
 
-uint32_t Play::countPlayers() const {
-    uint32_t n = 0;
-    for (const auto &[id, m] : _members)
-        n += m.group ? 0 : 1;
-    return n;
+bool Play::openForChange() {
+    _until = nowMs() + kUpdateMs;
+    // With no more room for what comes to it, the program has to get back to
+    // reading: ends that all send much at once would wait for each other.
+    while (open() && _unacked.of(_myLink) >= (_refusingMs ? kMostQueuedBytes : kMostUnackedBytes)) {
+        _heldUp = true;
+        wait();
+        update();
+    }
+    return open();
 }
 
 Member *Play::find(uint32_t id, MemberKind kind) {
@@ -914,16 +1170,21 @@ uint32_t Play::createMember(Cpu &c, bool wide, MemberKind kind, bool inGroup) {
     const uint32_t data = c.arg(group ? at + 2 : at + 3);
     const uint32_t size = c.arg(group ? at + 3 : at + 4);
     const uint32_t flags = c.arg(group ? at + 4 : at + 5);
-    if (!open())
+    if (!openForChange())
         return closed();
     if (!c.valid(out, 4) || (size && !c.valid(data, size)))
         return kEInvalidArg;
     if (inGroup && !find(c.arg(1), MemberKind::kGroup))
         return kInvalidGroup;
-    if (!group && _session.full())
+    if (!group && full())
         return kCantAddPlayer;
+    if (size > kMaxMessage)
+        return kSendTooBig;
+    do {
+        _lastId = _lastId % 0xffff + 1;
+    } while (_members.count(_myLink << 16 | _lastId));
     Member m;
-    m.id = _myLink << 16 | _nextId++;
+    m.id = _myLink << 16 | _lastId;
     m.link = _myLink;
     m.group = group;
     m.parent = inGroup ? c.arg(1) : 0;
@@ -934,12 +1195,11 @@ uint32_t Play::createMember(Cpu &c, bool wide, MemberKind kind, bool inGroup) {
     }
     for (uint32_t i = 0; i < size; ++i)
         m.data.push_back(c.read8(data + i));
-    if (event) {
-        // Tracked, so a wait on it finds it unset until a message comes.
-        m.event = event;
+    m.event = event;
+    if (!addMember(m, _myLink))
+        return kCantAddPlayer;
+    if (event) // tracked, so a wait on it finds it unset until a message comes
         process().trackEvent(event);
-    }
-    addMember(m, _myLink);
     c.write32(out, m.id);
     return kSOk;
 }
@@ -950,25 +1210,60 @@ void Play::share(const Writer &event, uint32_t origin) {
     if (_role == Role::kHost)
         sendEventToAll(event, origin);
     else if (origin == _myLink)
-        sendReliable(1, event);
+        sendReliable({1}, event, origin);
 }
 
-void Play::post(const Message &m) {
+template<typename Which>
+void Play::dropMessages(Which which) {
+    std::erase_if(_queue, [&](const Message &m) {
+        const bool drop = which(m);
+        if (drop)
+            (m.loose ? _loose : _kept).remove(m.link, m.held());
+        return drop;
+    });
+}
+
+bool Play::queueRoom(uint32_t link) {
+    const bool room = roomFor(sizeof(Message) + kMostEvent, _kept.all(), kMostQueuedBytes, kQueuedShare,
+                              [&] { return _kept.of(link); });
+    if (!room && !_refusingMs)
+        _refusingMs = nowMs();
+    return room;
+}
+
+void Play::post(const Message &m, uint32_t origin) {
+    // At an end that joined all come by the host's link, whoever sent them.
+    const uint32_t link = _members.count(m.from) ? m.from >> 16 : origin;
+    if (m.loose) {
+        // A flood pushes out its own: those of whoever has the most waiting,
+        // and enough of them that it isn't gone through again for each.
+        if (_loose.all() >= kMostLooseBytes) {
+            const std::set<uint32_t> most = _loose.largest(kMostLooseBytes / 16);
+            dropMessages([&](const Message &q) { return q.loose && most.count(q.link); });
+        }
+    } else if (!queueRoom(link)) {
+        if (origin == _myLink)
+            return;
+        // Others' were let in by canTake, or tell of a link's end, and are
+        // kept while the program may yet read them. Then they push out those
+        // of whoever has the most, as above.
+        if (stoppedReading()) {
+            const std::set<uint32_t> most = _kept.largest(kMostQueuedBytes / 16);
+            if (most.count(link))
+                return;
+            dropMessages([&](const Message &q) { return !q.loose && most.count(q.link); });
+        }
+    }
     _queue.push_back(m);
+    _queue.back().link = link;
+    (m.loose ? _loose : _kept).add(link, m.held());
     // A player's event is set by a message for it; the system's are for all.
-    for (const auto &[id, member] : _members)
-        if (member.event && local(member) && (m.to == 0 || m.to == id))
-            process().setEvent(member.event);
+    for (auto p = _members.lower_bound(_myLink << 16); p != _members.end() && local(p->second); ++p)
+        if (p->second.event && (m.to == 0 || m.to == p->first))
+            process().setEvent(p->second.event);
 }
 
-void Play::addMember(const Member &m, uint32_t origin) {
-    if (_members.count(m.id) || _members.size() >= kMostMembers)
-        return;
-    _members[m.id] = m;
-    log(std::string(m.group ? "group " : "player ") + std::to_string(m.id) + " \"" + m.shortName + "\" made" +
-        (origin == _myLink ? " here" : ""));
-    if (_role == Role::kHost)
-        _session.currentPlayers = countPlayers();
+Writer playerEvent(const Member &m) {
     // A group's parent and the flags follow the player as it was, which a
     // peer that doesn't know them passes over.
     Writer event;
@@ -976,18 +1271,69 @@ void Play::addMember(const Member &m, uint32_t origin) {
     m.write(event);
     event.u32(m.parent);
     event.u32(m.flags);
-    share(event, origin);
+    return event;
+}
+
+Writer destroyEvent(uint32_t id) {
+    Writer event;
+    event.u8(kEventDestroy);
+    event.u32(id);
+    return event;
+}
+
+Writer membershipEvent(uint32_t group, const Member &m, bool join) {
+    Writer event;
+    event.u8(m.group ? kEventSubgroup : join ? kEventJoinGroup : kEventLeaveGroup);
+    event.u32(group);
+    event.u32(m.id);
+    if (m.group)
+        event.u8(join ? 1 : 0);
+    return event;
+}
+
+Writer sessionEvent(const SessionInfo &session) {
+    Writer event;
+    event.u8(kEventSession);
+    session.write(event);
+    return event;
+}
+
+// Where another who joined is, for a new host should this one go.
+Writer peerEvent(uint32_t link, const net::Address &a) {
+    Writer event;
+    event.u8(kEventPeer);
+    event.u32(link);
+    event.u32(a.ip);
+    event.u32(a.port);
+    return event;
+}
+
+bool Play::addMember(const Member &m, uint32_t origin) {
+    const auto its = [&] {
+        return size_t(std::count_if(_members.begin(), _members.end(),
+                                    [&](const auto &other) { return other.second.link == m.link; }));
+    };
+    if (!mayAdd(_members.size(), kMostMembers, origin, its))
+        return false;
+    _members[m.id] = m;
+    _players += m.group ? 0 : 1;
+    log(std::string(m.group ? "group " : "player ") + std::to_string(m.id) + " \"" + m.shortName + "\" made" +
+        (origin == _myLink ? " here" : ""));
+    if (_role == Role::kHost)
+        _session.currentPlayers = _players;
+    share(playerEvent(m), origin);
     if (origin != _myLink && _synced) {
         Message msg;
         msg.type = kSysCreate;
         msg.member = m;
-        msg.currentPlayers = countPlayers();
-        post(msg);
+        msg.currentPlayers = _players;
+        post(msg, origin);
     }
+    return true;
 }
 
 uint32_t Play::destroyMember(uint32_t id, bool group) {
-    if (!open())
+    if (!openForChange())
         return closed();
     const Member *m = find(id, group ? MemberKind::kGroup : MemberKind::kPlayer);
     if (!m || !local(*m))
@@ -1002,7 +1348,8 @@ void Play::removeMember(uint32_t id, uint32_t origin) {
     while (!going.empty()) {
         const uint32_t next = going.back();
         going.pop_back();
-        removeOne(next, origin);
+        if (!removeOne(next, origin))
+            continue;
         const size_t from = going.size();
         for (const auto &[cid, child] : _members)
             if (child.group && child.parent == next)
@@ -1011,96 +1358,75 @@ void Play::removeMember(uint32_t id, uint32_t origin) {
     }
 }
 
-void Play::removeOne(uint32_t id, uint32_t origin) {
+bool Play::removeOne(uint32_t id, uint32_t origin) {
     const auto it = _members.find(id);
     if (it == _members.end())
-        return;
-    const Member m = it->second;
+        return false;
+    const Member m = std::move(it->second);
     _members.erase(it);
+    _players -= m.group ? 0 : 1;
     log(std::string(m.group ? "group " : "player ") + std::to_string(id) + " \"" + m.shortName + "\" gone");
-    for (auto &[gid, g] : _members) {
-        g.members.erase(id);
-        g.subgroups.erase(id);
+    for (const auto &[group, by] : m.in) {
+        _members.at(group).members.erase(id);
+        _memberships.remove(by, 1);
+    }
+    for (uint32_t member : m.members) {
+        const auto in = _members.at(member).in.extract(id);
+        _memberships.remove(in.mapped(), 1);
     }
     if (_role == Role::kHost)
-        _session.currentPlayers = countPlayers();
-    Writer event;
-    event.u8(kEventDestroy);
-    event.u32(id);
-    share(event, origin);
+        _session.currentPlayers = _players;
+    share(destroyEvent(id), origin);
     if (origin != _myLink && _synced) {
         Message msg;
         msg.type = kSysDestroy;
         msg.member = m;
-        post(msg);
+        post(msg, origin);
     }
-    std::erase_if(_queue, [&](const Message &q) { return q.type == 0 && q.to == id; });
+    if (local(m))
+        dropMessages([&](const Message &q) { return q.type == 0 && q.to == id; });
+    return m.group;
 }
 
-uint32_t Play::groupMembership(uint32_t group, uint32_t player, bool join) {
-    if (!open())
+uint32_t Play::changeMembership(uint32_t group, uint32_t id, MemberKind kind, bool join) {
+    if (!openForChange())
         return closed();
-    if (!find(group, MemberKind::kGroup))
+    const Member *g = find(group, MemberKind::kGroup);
+    if (!g)
         return kInvalidGroup;
-    if (!find(player, MemberKind::kPlayer))
-        return kInvalidPlayer;
-    membership(group, player, join, _myLink);
-    return kSOk;
+    if (!find(id, kind))
+        return kind == MemberKind::kGroup ? kInvalidGroup : kInvalidPlayer;
+    if (kind == MemberKind::kGroup && (group == id || (!join && !g->members.count(id))))
+        return kInvalidGroup;
+    return membership(group, id, kind, join, _myLink) ? kSOk : kCantAddPlayer;
 }
 
-void Play::membership(uint32_t group, uint32_t player, bool join, uint32_t origin) {
-    const auto g = _members.find(group);
-    if (g == _members.end())
-        return;
-    if (join)
-        g->second.members.insert(player);
-    else
-        g->second.members.erase(player);
-    Writer event;
-    event.u8(join ? kEventJoinGroup : kEventLeaveGroup);
-    event.u32(group);
-    event.u32(player);
-    share(event, origin);
+bool Play::membership(uint32_t group, uint32_t id, MemberKind kind, bool join, uint32_t origin) {
+    Member *g = find(group, MemberKind::kGroup);
+    Member *m = find(id, kind);
+    if (!g || !m || g == m)
+        return false;
+    if (join && !m->in.count(group)) {
+        if (!mayAdd(_memberships.all(), kMostMemberships, origin, [&] { return _memberships.of(origin); }))
+            return false;
+        g->members.insert(id);
+        m->in[group] = origin;
+        _memberships.add(origin, 1);
+    } else if (!join && m->in.count(group)) {
+        _memberships.remove(m->in[group], 1);
+        m->in.erase(group);
+        g->members.erase(id);
+    }
+    share(membershipEvent(group, *m, join), origin);
     if (origin != _myLink && _synced) {
         Message msg;
-        msg.type = join ? kSysAddToGroup : kSysDeleteFromGroup;
+        msg.type = m->group ? (join ? kSysAddGroupToGroup : kSysDeleteGroupFromGroup)
+                            : (join ? kSysAddToGroup : kSysDeleteFromGroup);
         msg.group = group;
-        msg.member.id = player;
-        post(msg);
+        msg.member.id = id;
+        post(msg, origin);
     }
-}
-
-uint32_t Play::subgroupMembership(uint32_t parent, uint32_t group, bool add) {
-    if (!open())
-        return closed();
-    const Member *p = find(parent, MemberKind::kGroup);
-    if (!p || !find(group, MemberKind::kGroup) || parent == group || (!add && !p->subgroups.count(group)))
-        return kInvalidGroup;
-    subgroup(parent, group, add, _myLink);
-    return kSOk;
-}
-
-void Play::subgroup(uint32_t parent, uint32_t group, bool add, uint32_t origin) {
-    const auto p = _members.find(parent);
-    if (p == _members.end() || !_members.count(group))
-        return;
-    if (add)
-        p->second.subgroups.insert(group);
-    else
-        p->second.subgroups.erase(group);
-    Writer event;
-    event.u8(kEventSubgroup);
-    event.u32(parent);
-    event.u32(group);
-    event.u8(add ? 1 : 0);
-    share(event, origin);
-    if (origin != _myLink && _synced) {
-        Message msg;
-        msg.type = add ? kSysAddGroupToGroup : kSysDeleteGroupFromGroup;
-        msg.group = parent;
-        msg.member.id = group;
-        post(msg);
-    }
+    return true;
 }
 
 void Play::changed(uint8_t event, uint32_t id, uint32_t origin) {
@@ -1122,15 +1448,15 @@ void Play::changed(uint8_t event, uint32_t id, uint32_t origin) {
         Message msg;
         msg.type = event == kEventName ? kSysSetName : kSysSetData;
         msg.member = m;
-        post(msg);
+        post(msg, origin);
     }
 }
 
-uint32_t Play::nameBytes(const Member &m, bool wide) {
+uint32_t Play::nameBytes(const MemberInfo &m, bool wide) {
     return 16 + textBytes(m.shortName, wide) + textBytes(m.longName, wide);
 }
 
-void Play::writeNameAt(Cpu &c, uint32_t a, const Member &m, bool wide) {
+void Play::writeNameAt(Cpu &c, uint32_t a, const MemberInfo &m, bool wide) {
     // DPNAME: size, flags, short name, long name; the names follow it.
     const uint32_t shortAt = a + 16;
     const uint32_t longAt = shortAt + textBytes(m.shortName, wide);
@@ -1142,7 +1468,7 @@ void Play::writeNameAt(Cpu &c, uint32_t a, const Member &m, bool wide) {
     writeText(c, longAt, m.longName, wide);
 }
 
-uint32_t Play::writeName(Cpu &c, const Member &m, bool wide) {
+uint32_t Play::writeName(Cpu &c, const MemberInfo &m, bool wide) {
     const uint32_t a = alloc(nameBytes(m, wide));
     writeNameAt(c, a, m, wide);
     return a;
@@ -1154,7 +1480,7 @@ uint32_t Play::enumPlayers(Cpu &c, bool wide) {
     const uint32_t callback = c.arg(2);
     const uint32_t context = c.arg(3);
     const uint32_t flags = c.arg(4);
-    std::vector<Member> list;
+    std::vector<MemberInfo> list;
     if (flags & kPlayersSession) {
         if (!c.valid(instance, 16))
             return kEInvalidArg;
@@ -1168,7 +1494,7 @@ uint32_t Play::enumPlayers(Cpu &c, bool wide) {
         for (const auto &[id, m] : _members)
             list.push_back(m);
     }
-    for (const Member &m : list) {
+    for (const MemberInfo &m : list) {
         const bool isLocal = !(flags & kPlayersSession) && local(m);
         if (m.group && !(flags & kPlayersGroup))
             continue;
@@ -1202,7 +1528,7 @@ uint32_t Play::enumGroupPlayers(Cpu &c, bool wide) {
     const std::set<uint32_t> ids = g->second.members;
     for (uint32_t id : ids) {
         const auto p = _members.find(id);
-        if (p == _members.end())
+        if (p == _members.end() || p->second.group)
             continue;
         const uint32_t name = writeName(c, p->second, wide);
         uint32_t keepGoing = 0;
@@ -1218,7 +1544,7 @@ uint32_t Play::enumGroupPlayers(Cpu &c, bool wide) {
 }
 
 uint32_t Play::enumerate(Cpu &c, bool wide, uint32_t callback, uint32_t context,
-                         const std::vector<std::pair<Member, uint32_t>> &list) {
+                         const std::vector<std::pair<MemberInfo, uint32_t>> &list) {
     // EnumPlayersCallback2(id, type, DPNAME*, flags, context), until it answers FALSE.
     for (const auto &[m, flags] : list) {
         const uint32_t name = writeName(c, m, wide);
@@ -1246,7 +1572,7 @@ uint32_t Play::enumGroups(Cpu &c, bool wide) {
     }
     if (!open())
         return closed();
-    std::vector<std::pair<Member, uint32_t>> list;
+    std::vector<std::pair<MemberInfo, uint32_t>> list;
     for (const auto &[id, m] : _members) {
         const bool isLocal = local(m);
         if (!m.group || m.parent || ((flags & kPlayersLocal) && !isLocal) || ((flags & kPlayersRemote) && isLocal))
@@ -1266,7 +1592,7 @@ uint32_t Play::enumGroupsInGroup(Cpu &c, bool wide) {
     const Member *g = find(group, MemberKind::kGroup);
     if (!g)
         return kInvalidGroup;
-    std::vector<std::pair<Member, uint32_t>> list;
+    std::vector<std::pair<MemberInfo, uint32_t>> list;
     auto add = [&](const Member &m, uint32_t extra) {
         const bool isLocal = local(m);
         if (((flags & kPlayersLocal) && !isLocal) || ((flags & kPlayersRemote) && isLocal))
@@ -1276,7 +1602,7 @@ uint32_t Play::enumGroupsInGroup(Cpu &c, bool wide) {
     for (const auto &[id, m] : _members)
         if (m.group && m.parent == group)
             add(m, 0);
-    for (uint32_t id : g->subgroups)
+    for (uint32_t id : g->members)
         if (const Member *m = find(id, MemberKind::kGroup))
             add(*m, kGroupsShortcut);
     return enumerate(c, wide, c.arg(3), c.arg(4), list);
@@ -1324,7 +1650,7 @@ uint32_t Play::getSessionDesc(Cpu &c, bool wide) {
         return kEInvalidArg;
     SessionInfo d = _session;
     d.password.clear();
-    d.currentPlayers = countPlayers();
+    d.currentPlayers = _players;
     d.flags |= _session.password.empty() ? 0 : kSessionPasswordRequired;
     const uint32_t need = sessionDescBytes(d, wide);
     if (!buffer || c.read32(sizeAt) < need || !c.valid(buffer, need)) {
@@ -1338,7 +1664,7 @@ uint32_t Play::getSessionDesc(Cpu &c, bool wide) {
 
 uint32_t Play::setSessionDesc(Cpu &c, bool wide) {
     const uint32_t desc = c.arg(1);
-    if (!open())
+    if (!openForChange())
         return closed();
     if (_role != Role::kHost)
         return kAccessDenied;
@@ -1350,10 +1676,7 @@ uint32_t Play::setSessionDesc(Cpu &c, bool wide) {
     _session.name = d.name;
     _session.password = d.password;
     _session.user = d.user;
-    Writer event;
-    event.u8(kEventSession);
-    _session.write(event);
-    sendEventToAll(event, 0);
+    sendEventToAll(sessionEvent(_session), _myLink);
     return kSOk;
 }
 
@@ -1423,7 +1746,7 @@ uint32_t Play::setData(Cpu &c, bool group) {
     const uint32_t flags = c.arg(4);
     if (size && !c.valid(data, size))
         return kEInvalidArg;
-    if (!open())
+    if (!openForChange())
         return closed();
     Member *m = find(c.arg(1), group ? MemberKind::kGroup : MemberKind::kPlayer);
     if (!m)
@@ -1471,7 +1794,7 @@ uint32_t Play::setName(Cpu &c, bool wide, bool group) {
     const uint32_t name = c.arg(2);
     if (name && !c.valid(name, 16))
         return kEInvalidArg;
-    if (!open())
+    if (!openForChange())
         return closed();
     Member *m = find(c.arg(1), group ? MemberKind::kGroup : MemberKind::kPlayer);
     if (!m)
@@ -1583,8 +1906,9 @@ uint32_t Play::send(Cpu &c) {
     const uint32_t flags = c.arg(3);
     const uint32_t data = c.arg(4);
     const uint32_t size = c.arg(5);
+    const bool guaranteed = (flags & kSendGuaranteed) != 0;
     update();
-    if (!open())
+    if (guaranteed ? !openForChange() : !open())
         return closed();
     const auto f = _members.find(from);
     if (f == _members.end() || f->second.group || !local(f->second))
@@ -1598,7 +1922,7 @@ uint32_t Play::send(Cpu &c) {
     std::vector<uint8_t> bytes(size);
     for (uint32_t i = 0; i < size; ++i)
         bytes[i] = c.read8(data + i);
-    route(_myLink, from, to, bytes, (flags & kSendGuaranteed) != 0, false);
+    route(_myLink, from, to, bytes, guaranteed, false);
     return kSOk;
 }
 
@@ -1611,7 +1935,7 @@ uint32_t Play::sendChat(Cpu &c, bool wide) {
     if (!c.valid(chat, 12) || c.read32(chat) < 12)
         return kEInvalidArg;
     update();
-    if (!open())
+    if (!openForChange())
         return closed();
     const Member *f = find(from, MemberKind::kPlayer);
     if (!f || !local(*f))
@@ -1628,46 +1952,47 @@ uint32_t Play::sendChat(Cpu &c, bool wide) {
 void Play::route(uint32_t origin, uint32_t from, uint32_t to, const std::vector<uint8_t> &data, bool guaranteed,
                  bool chat) {
     // Who it's for: everyone but the sender, a player, or a group's players.
-    std::vector<uint32_t> recipients;
+    std::vector<uint32_t> here;
+    std::vector<uint32_t> links;
+    const auto add = [&](const Member &m) {
+        // One who joined reaches the others through the host. Ids go up by
+        // link, so those of one come together.
+        const uint32_t link = _role == Role::kHost ? m.link : 1;
+        if (local(m))
+            here.push_back(m.id);
+        else if (link != origin && (links.empty() || links.back() != link))
+            links.push_back(link);
+    };
+    const auto t = _members.find(to);
+    const bool toGroup = t != _members.end() && t->second.group;
     if (to == 0) {
         for (const auto &[id, m] : _members)
             if (!m.group && id != from)
-                recipients.push_back(id);
-    } else if (const auto t = _members.find(to); t != _members.end()) {
-        if (t->second.group) {
-            for (uint32_t id : t->second.members)
-                if (id != from && _members.count(id))
-                    recipients.push_back(id);
-        } else {
-            recipients.push_back(to);
-        }
+                add(m);
+    } else if (toGroup) {
+        for (uint32_t id : t->second.members)
+            if (const Member *m = find(id, MemberKind::kPlayer); m && id != from)
+                add(*m);
+    } else if (t != _members.end()) {
+        add(t->second);
     }
-    std::set<uint32_t> links;
-    for (uint32_t id : recipients) {
-        const Member &m = _members[id];
-        if (local(m)) {
-            Message msg;
-            msg.to = id;
-            if (chat) {
-                // DPSYS_CHAT, from the system: who sent it, and to whom.
-                msg.type = kSysChat;
-                msg.member.id = from;
-                const auto t = _members.find(to);
-                const bool toGroup = t != _members.end() && t->second.group;
-                msg.chatTo = toGroup ? 0 : to;
-                msg.group = toGroup ? to : 0;
-                msg.text = std::string(data.begin(), data.end());
-            } else {
-                msg.from = from;
-                msg.data = data;
-            }
-            post(msg);
-        } else {
-            // One who joined reaches the others through the host.
-            links.insert(_role == Role::kHost ? m.link : 1);
-        }
+    Message msg;
+    msg.loose = !guaranteed;
+    if (chat) {
+        // DPSYS_CHAT, from the system: who sent it, and to whom.
+        msg.type = kSysChat;
+        msg.member.id = from;
+        msg.chatTo = toGroup ? 0 : to;
+        msg.group = toGroup ? to : 0;
+        msg.text = std::string(data.begin(), data.end());
+    } else {
+        msg.from = from;
+        msg.data = data;
     }
-    links.erase(origin);
+    for (uint32_t id : here) {
+        msg.to = id;
+        post(msg, origin);
+    }
     if (links.empty())
         return;
     Writer w;
@@ -1679,18 +2004,21 @@ void Play::route(uint32_t origin, uint32_t from, uint32_t to, const std::vector<
     w.u32(from);
     w.u32(to);
     w.bytes(data);
+    if (guaranteed) {
+        sendReliable(links, w, origin);
+        return;
+    }
     for (uint32_t link : links) {
-        if (guaranteed) {
-            sendReliable(link, w);
-        } else if (const auto l = _links.find(link); l != _links.end()) {
-            sendTo(l->second.address, w);
-            l->second.sentMs = nowMs();
-        }
+        const auto l = _links.find(link);
+        if (l == _links.end() || !l->second.answered)
+            continue;
+        sendTo(l->second.address, w);
+        l->second.sentMs = nowMs();
     }
 }
 
 uint32_t Play::systemBytes(const Message &m, bool wide) const {
-    const Member &p = m.member;
+    const MemberInfo &p = m.member;
     switch (m.type) {
     case kSysCreate:
         return 48 + uint32_t(p.data.size()) + textBytes(p.shortName, wide) + textBytes(p.longName, wide);
@@ -1717,7 +2045,7 @@ uint32_t Play::systemBytes(const Message &m, bool wide) const {
 
 void Play::writeSystem(Cpu &c, uint32_t a, const Message &m, bool wide) {
     const uint32_t size = systemBytes(m, wide);
-    const Member &p = m.member;
+    const MemberInfo &p = m.member;
     for (uint32_t i = 0; i + 4 <= size; i += 4)
         c.write32(a + i, 0);
     c.write32(a, m.type);
@@ -1835,8 +2163,11 @@ uint32_t Play::receive(Cpu &c, bool wide) {
                 c.write8(buffer + uint32_t(i), it->data[i]);
         }
         c.write32(sizeAt, need);
-        if (!(flags & kReceivePeek))
+        if (!(flags & kReceivePeek)) {
+            (it->loose ? _loose : _kept).remove(it->link, it->held());
             _queue.erase(it);
+            _refusingMs = 0;
+        }
         return kSOk;
     }
     return kNoMessages;
@@ -1857,26 +2188,196 @@ uint32_t Play::getMessageCount(Cpu &c) {
 
 // The network side.
 
-void Play::sendReliable(uint32_t link, const Writer &event) {
-    const auto l = _links.find(link);
-    if (l == _links.end())
-        return;
-    Writer w(kReliable);
-    w.u32(l->second.nextSend);
-    w.b.insert(w.b.end(), event.b.begin(), event.b.end());
-    const uint64_t now = nowMs();
-    l->second.unacked[l->second.nextSend++] = {w.b, now};
-    l->second.sentMs = now;
-    sendBytes(l->second.address, w.b, l->second.viaListen);
+void Play::sendReliable(const std::vector<uint32_t> &links, const Writer &event, uint32_t origin) {
+    const size_t cost = costOf(event.b) + links.size() * kLinkCost;
+    _unacked.add(origin, cost);
+    const std::shared_ptr<const std::vector<uint8_t>> shared(new std::vector<uint8_t>(event.b),
+                                                             [this, origin, cost](const std::vector<uint8_t> *b) {
+                                                                 delete b;
+                                                                 _unacked.remove(origin, cost);
+                                                             });
+    for (uint32_t id : links) {
+        if (const auto l = _links.find(id); l != _links.end()) {
+            std::deque<Outgoing> &unacked = l->second.unacked;
+            if (unacked.empty())
+                l->second.tookMs = nowMs();
+            unacked.push_back({shared, origin, nowMs()});
+            l->second.waiting.add(origin, costOf(event.b));
+            sendNext(l->second);
+        }
+    }
 }
 
-void Play::sendEventToAll(const Writer &event, uint32_t except) {
-    std::vector<uint32_t> ids;
+void Play::sendEventToAll(const Writer &event, uint32_t origin) {
+    std::vector<uint32_t> links;
     for (const auto &[id, link] : _links)
-        if (id != except)
-            ids.push_back(id);
-    for (uint32_t id : ids)
-        sendReliable(id, event);
+        if (id != origin && link.told != Link::Told::kNothing)
+            links.push_back(id);
+    sendReliable(links, event, origin);
+}
+
+void Play::transmit(Link &l, size_t index) {
+    Outgoing &o = l.unacked[index];
+    Writer w(kReliable);
+    w.u32(l.acked + 1 + uint32_t(index));
+    w.b.insert(w.b.end(), o.event->begin(), o.event->end());
+    sendBytes(l.address, w.b, l.viaListen);
+    o.sentMs = l.sentMs = nowMs();
+}
+
+void Play::sendNext(Link &l) {
+    // One at a time till it answers, as its address may be another's; and
+    // one always, however little time there is.
+    while (l.sent < l.unacked.size() && (l.sent == 0 || (l.answered && l.sentBytes < kWindowBytes && inTime()))) {
+        transmit(l, l.sent);
+        l.unacked[l.sent].firstSentMs = l.sentMs;
+        l.sentBytes += costOf(*l.unacked[l.sent].event);
+        ++l.sent;
+    }
+}
+
+void Play::resend(Link &l) {
+    if (!l.sent)
+        return;
+    const uint64_t now = nowMs();
+    const uint64_t after = l.resendMs;
+    if (now - l.unacked.front().sentMs >= after) {
+        // One that has gone quiet is sent less and less.
+        if (++l.tries > kTries) {
+            l.mayResend = 0;
+            l.resendMs = std::min(2 * after, l.answered ? kMostResendMs : kJoinResendMs);
+        }
+        l.mayResend = std::max(l.mayResend, kResentUnasked);
+    }
+    // The first always, however little time there is, as the others wait for it.
+    for (size_t i = 0; i < l.sent && l.mayResend && (i == 0 || inTime()); ++i) {
+        if (now - l.unacked[i].sentMs >= after) {
+            transmit(l, i);
+            --l.mayResend;
+        }
+    }
+}
+
+void Play::acknowledged(Link &l, uint32_t upTo) {
+    // What it wasn't sent it can't have.
+    const uint32_t more = upTo - l.acked;
+    if (!more || more > l.sent)
+        return;
+    l.answered = true;
+    l.tries = 0;
+    l.tookMs = nowMs();
+    l.resendMs = kResendMs;
+    l.mayResend = std::min(l.mayResend + kResentForEach * more, kMostResent);
+    while (l.acked != upTo) {
+        const Outgoing &o = l.unacked.front();
+        l.sentBytes -= costOf(*o.event);
+        l.waiting.remove(o.origin, costOf(*o.event));
+        l.unacked.pop_front();
+        --l.sent;
+        ++l.acked;
+    }
+    sendNext(l);
+}
+
+bool Play::gone(const Link &l) const {
+    const uint64_t now = nowMs();
+    // The ends of a session whose host has gone may notice as much as kLostMs apart.
+    const uint64_t most = l.answered ? kLostMs : 2 * kLostMs;
+    if (now - l.heardMs > most)
+        return true;
+    if (l.unacked.empty())
+        return false;
+    // One that sends but doesn't acknowledge is as good as gone too, and so
+    // is one so slow that it holds others up. A host has twice as long: it
+    // may be waiting for another to be lost.
+    const uint64_t times = _role == Role::kHost ? 1 : 2;
+    return now - l.tookMs > std::max(most, times * kLostMs) ||
+           (_heldUp && now - l.unacked.front().queuedMs > times * kMostHeldMs);
+}
+
+void Play::tell(uint32_t id, Link &l) {
+    const size_t cost = kMostEvent + kEventCost + kLinkCost;
+    if (l.told == Link::Told::kNothing && canPassOn(id, cost)) {
+        l.told = Link::Told::kPeers;
+        sendEventToAll(peerEvent(id, l.address), id);
+        sendReliable({id}, sessionEvent(_session), id); // as it is by now
+    }
+    // So much at a time that one who doesn't take it costs little. What the
+    // others change isn't counted, as that may never let up. One always
+    // goes, however little time there is.
+    while (l.told != Link::Told::kAll && l.waiting.of(id) < kWindowBytes && canPassOn(id, cost)) {
+        sendReliable({id}, nextToTell(l), id);
+        if (!inTime())
+            break;
+    }
+}
+
+Writer Play::nextToTell(Link &l) const {
+    // What changes meanwhile it's told as it happens: hearing of a player
+    // twice, or of a change to one it hasn't been told of, does nothing.
+    if (l.told == Link::Told::kPeers) {
+        for (auto p = _links.upper_bound(l.toldTo); p != _links.end(); ++p) {
+            l.toldTo = p->first;
+            if (p->second.told != Link::Told::kNothing)
+                return peerEvent(p->first, p->second.address);
+        }
+        l.told = Link::Told::kMembers;
+        l.toldTo = 0;
+    }
+    if (l.told == Link::Told::kMembers) {
+        if (const auto m = _members.upper_bound(l.toldTo); m != _members.end()) {
+            l.toldTo = m->first;
+            return playerEvent(m->second);
+        }
+        l.told = Link::Told::kMemberships;
+        l.toldTo = 0;
+    }
+    for (auto g = _members.lower_bound(l.toldTo); g != _members.end(); ++g) {
+        if (g->first != l.toldTo) {
+            l.toldTo = g->first;
+            l.toldToIn = 0;
+        }
+        if (const auto in = g->second.members.upper_bound(l.toldToIn); in != g->second.members.end()) {
+            l.toldToIn = *in;
+            return membershipEvent(g->first, _members.at(*in), true);
+        }
+    }
+    l.told = Link::Told::kAll;
+    Writer synced;
+    synced.u8(kEventSynced);
+    return synced;
+}
+
+void Play::probe(uint32_t link, uint32_t number) {
+    sendReliable({link}, peerEvent(number, _links[link].address), number);
+}
+
+void Play::probe(const net::Address &to, Joining &j) {
+    // The first event of the link it will have.
+    const Writer event = peerEvent(j.link, to);
+    Writer w(kReliable);
+    w.u32(1);
+    w.b.insert(w.b.end(), event.b.begin(), event.b.end());
+    answer(to, w);
+    j.sentMs = nowMs();
+}
+
+void Play::askAgain() {
+    // There may be thousands, and each call the program makes does an update.
+    const uint64_t now = nowMs();
+    if (now - _askedMs < kAskEveryMs)
+        return;
+    _askedMs = now;
+    std::erase_if(_joining, [&](const auto &j) { return now - j.second.welcomedMs > kJoinTimeoutMs; });
+    // The more there are the less often each is asked again, as they may all be made up.
+    const uint64_t after = std::max<uint64_t>(kJoinResendMs, kJoinResendMs * _joining.size() / kMostLinks);
+    for (auto &[address, j] : _joining) {
+        if (now - j.sentMs < after)
+            continue;
+        if (!inTime())
+            break;
+        probe(address, j);
+    }
 }
 
 uint32_t Play::linkOf(const net::Address &a) const {
@@ -1890,8 +2391,7 @@ void Play::receiveAll(net::UdpSocket *socket, bool listen) {
     net::Address from;
     std::vector<uint8_t> packet;
     // An answer goes back through the socket the datagram came to.
-    for (int n = 0; n < 1000 && socket == (listen ? _listen.get() : _socket.get()) && socket->receive(from, packet);
-         ++n) {
+    while (inTime() && socket == (listen ? _listen.get() : _socket.get()) && socket->receive(from, packet)) {
         ++s->traffic.received;
         _viaListen = listen;
         handle(from, packet);
@@ -1902,40 +2402,60 @@ void Play::receiveAll(net::UdpSocket *socket, bool listen) {
 void Play::update() {
     if (!_socket)
         return;
+    _until = nowMs() + kUpdateMs;
     receiveAll(_socket.get(), false);
     if (_listen)
         receiveAll(_listen.get(), true);
     if (!_socket)
         return;
-    const uint64_t now = nowMs();
     std::vector<uint32_t> lost;
+    std::vector<uint32_t> waited; // for room for its next event
     for (auto &[id, link] : _links) {
-        if (now - link.heardMs > kLostMs || link.unacked.size() > kMostUnacked) {
+        const uint64_t now = nowMs();
+        if (gone(link)) {
             lost.push_back(id);
             continue;
         }
-        for (auto &[seq, sent] : link.unacked) {
-            if (now - sent.second >= kResendMs) {
-                sendBytes(link.address, sent.first, link.viaListen);
-                sent.second = now;
-                link.sentMs = now;
-            }
-        }
+        resend(link);
+        link.stuck = link.sent &&
+                     now - (link.stuck ? link.unacked.front().queuedMs : link.unacked.front().firstSentMs) > kStuckMs;
+        tell(id, link);
+        sendNext(link);
         if (now - link.sentMs >= kKeepAliveMs) {
             Writer w(kKeepAlive);
             sendBytes(link.address, w.b, link.viaListen);
             link.sentMs = now;
         }
+        if (link.early.count(link.nextReceive))
+            waited.push_back(id);
     }
-    for (uint32_t id : lost)
+    _heldUp = false;
+    for (uint32_t id : waited)
+        takeEvents(id);
+    for (auto &[id, link] : _links) {
+        if (!link.owed)
+            continue;
+        Writer done(kAck);
+        done.u32(link.nextReceive - 1);
+        sendBytes(link.address, done.b, link.viaListen);
+        link.owed = false;
+    }
+    for (uint32_t id : lost) {
         linkLost(id);
-    if (_enumerating && now - _enumSentMs >= kEnumEveryMs)
+        if (!inTime())
+            break; // the others go at the next update
+    }
+    askAgain();
+    if (_enumerating && nowMs() - _enumSentMs >= kEnumEveryMs)
         sendEnumRequests();
 }
 
 void Play::linkLost(uint32_t link) {
-    if (!_links.erase(link))
+    const auto l = _links.find(link);
+    if (l == _links.end())
         return;
+    const bool known = l->second.told != Link::Told::kNothing;
+    _links.erase(l);
     log(_role == Role::kHost ? "lost link " + std::to_string(link) : std::string("lost the host"));
     if (_role == Role::kHost) {
         std::vector<uint32_t> gone;
@@ -1944,10 +2464,12 @@ void Play::linkLost(uint32_t link) {
                 gone.push_back(id);
         for (uint32_t id : gone)
             removeMember(id, link);
-        Writer event;
-        event.u8(kEventPeerGone);
-        event.u32(link);
-        sendEventToAll(event, 0);
+        if (known) {
+            Writer event;
+            event.u8(kEventPeerGone);
+            event.u32(link);
+            sendEventToAll(event, link);
+        }
         return;
     }
     const bool wasJoined = _role == Role::kJoined && _synced;
@@ -1961,7 +2483,7 @@ void Play::linkLost(uint32_t link) {
         _lost = true;
         Message msg;
         msg.type = kSysSessionLost;
-        post(msg);
+        post(msg, 0);
     }
 }
 
@@ -1988,26 +2510,26 @@ void Play::migrate() {
         host.address = _peers[next];
         host.heardMs = host.sentMs = now;
         _peers.erase(next);
+        probe(1, _myLink);
         return;
     }
     log("the host has gone; hosting");
     _role = Role::kHost;
-    _nextLink = std::max(old, _myLink) + 1;
+    _lastLink = std::max(old, _myLink);
     for (const auto &[link, address] : _peers) {
         Link &l = _links[link];
         l.address = address;
         l.heardMs = l.sentMs = now;
-        _nextLink = std::max(_nextLink, link + 1);
+        probe(link, link);
+        _lastLink = std::max(_lastLink, link);
     }
-    for (const auto &[id, m] : _members)
-        _nextLink = std::max(_nextLink, m.link + 1);
     _peers.clear();
-    _session.currentPlayers = countPlayers();
+    _session.currentPlayers = _players;
     if (_socket->port() != kDirectPlayPort && s->owner.network.open)
         _listen = s->owner.network.open(kDirectPlayPort);
     Message msg;
     msg.type = kSysHost;
-    post(msg);
+    post(msg, _myLink);
 }
 
 void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) {
@@ -2019,23 +2541,9 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
     if (link)
         _links[link].heardMs = nowMs();
     switch (packet[5]) {
-    case kEnumRequest: {
-        const Guid application = r.guid();
-        const Guid none{};
-        if (_role != Role::kHost || !r.ok || (application != none && application != _session.application))
-            return;
-        Writer w(kSessionFound);
-        _session.write(w);
-        uint32_t players = 0;
-        for (const auto &[id, m] : _members)
-            players += m.group ? 0 : 1;
-        w.u32(players);
-        for (const auto &[id, m] : _members)
-            if (!m.group)
-                m.write(w);
-        sendTo(from, w);
+    case kEnumRequest:
+        answerSearch(from, r);
         return;
-    }
     case kSessionFound:
         sessionFound(from, r);
         return;
@@ -2058,12 +2566,16 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
         const uint32_t hostLink = r.at < packet.size() ? r.u32() : 1;
         if (!r.ok || _role != Role::kJoining || nonce != _joinNonce || from != _joinHost)
             return;
+        // A link's number is part of its players' ids.
+        if (!myLink || myLink > 0xffff || myLink == hostLink)
+            return;
         _role = Role::kJoined;
         _myLink = myLink;
         _hostLink = hostLink;
         _session = session;
         Link &host = _links[1];
         host.address = from;
+        host.answered = true;
         host.heardMs = host.sentMs = nowMs();
         return;
     }
@@ -2073,36 +2585,17 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
         const uint32_t seq = r.u32();
         if (!r.ok)
             return;
-        Link &l = _links[link];
-        if (seq >= l.nextReceive && seq - l.nextReceive < kMostEarly)
-            l.early[seq] = std::vector<uint8_t>(packet.begin() + long(r.at), packet.end());
-        // Taken in order; an event may end the link.
-        while (true) {
-            const auto it = _links.find(link);
-            if (it == _links.end())
-                return;
-            const auto next = it->second.early.find(it->second.nextReceive);
-            if (next == it->second.early.end())
-                break;
-            const std::vector<uint8_t> event = std::move(next->second);
-            it->second.early.erase(next);
-            ++it->second.nextReceive;
-            handleEvent(link, event);
-        }
-        const auto it = _links.find(link);
-        if (it == _links.end())
-            return;
-        Writer done(kAck);
-        done.u32(it->second.nextReceive - 1);
-        sendTo(from, done);
+        _links[link].owed = true;
+        keepEvent(_links[link], seq, {packet.begin() + long(r.at), packet.end()});
+        takeEvents(link);
         return;
     }
     case kAck: {
         const uint32_t upTo = r.u32();
-        if (!link || !r.ok)
-            return;
-        auto &unacked = _links[link].unacked;
-        unacked.erase(unacked.begin(), unacked.upper_bound(upTo));
+        if (link && r.ok)
+            acknowledged(_links[link], upTo);
+        else if (r.ok && upTo == 1)
+            letIn(from);
         return;
     }
     case kData: {
@@ -2126,42 +2619,172 @@ void Play::handle(const net::Address &from, const std::vector<uint8_t> &packet) 
     }
 }
 
+void Play::keepEvent(Link &l, uint32_t seq, std::vector<uint8_t> event) {
+    if (event.size() > kMostEvent)
+        event.clear(); // no end's: passed over
+    if (seq < l.nextReceive || l.early.count(seq))
+        return;
+    const size_t cost = costOf(event);
+    // One there's no room for comes again, unacknowledged; but the next in turn is kept, or nothing would go on.
+    if (seq != l.nextReceive && !makeEarlyRoom(l, cost))
+        return;
+    l.early[seq] = std::move(event);
+    l.earlyBytes += cost;
+}
+
+bool Play::makeEarlyRoom(const Link &l, size_t cost) {
+    while (true) {
+        size_t all = cost;
+        Link *most = nullptr;
+        for (auto &[id, link] : _links) {
+            all += link.earlyBytes;
+            if (!most || link.earlyBytes > most->earlyBytes)
+                most = &link;
+        }
+        if (all <= kMostEarlyBytes)
+            return true;
+        if (most == &l)
+            return false;
+        const auto last = std::prev(most->early.end());
+        most->earlyBytes -= costOf(last->second);
+        most->early.erase(last);
+    }
+}
+
+void Play::takeEvents(uint32_t link) {
+    while (inTime()) {
+        const auto l = _links.find(link); // an event may end the link
+        if (l == _links.end())
+            break;
+        const auto next = l->second.early.find(l->second.nextReceive);
+        if (next == l->second.early.end() || !canTake(link, next->second))
+            break;
+        const std::vector<uint8_t> event = std::move(next->second);
+        l->second.early.erase(next);
+        l->second.earlyBytes -= costOf(event);
+        ++l->second.nextReceive;
+        l->second.owed = true;
+        handleEvent(link, event);
+    }
+}
+
+bool Play::canTake(uint32_t link, const std::vector<uint8_t> &event) {
+    if (_role == Role::kHost && !canPassOn(link, costOf(event) + _links.size() * kLinkCost)) {
+        _heldUp = true;
+        return false;
+    }
+    return queueRoom(link) || stoppedReading();
+}
+
+bool Play::canPassOn(uint32_t link, size_t cost) const {
+    // To others who may be slow to acknowledge what there is already. What
+    // the rest send waits behind it, so one has no more waiting than goes
+    // out at once. But a stuck link isn't waited for, or soon all would be
+    // held up by that one.
+    const auto its = [&] { return _unacked.of(link); };
+    const auto holdsUp = [&](const auto &l) { return !l.second.stuck && l.second.waiting.of(link) >= kWindowBytes; };
+    return its() < kMostUnackedBytes && (its() < kWindowBytes || std::none_of(_links.begin(), _links.end(), holdsUp)) &&
+           roomFor(cost, _unacked.all() - _unacked.of(_myLink), kMostPassedBytes, kPassedShare, its);
+}
+
+void Play::answerSearch(const net::Address &from, Reader &r) {
+    const Guid application = r.guid();
+    if (_role != Role::kHost || !r.ok || (application != Guid{} && application != _session.application))
+        return;
+    Writer w(kSessionFound);
+    _session.write(w);
+    // The players' names, which is all a list of a session's players shows, as far as they go in.
+    uint32_t players = 0;
+    Writer names;
+    if (nowMs() / 1000 != _answersAt || _answers < kMostAnswers) {
+        for (const auto &[id, m] : _members) {
+            if (m.group)
+                continue;
+            Writer name;
+            m.write(name, false);
+            if (w.b.size() + 4 + names.b.size() + name.b.size() > kMostAnswer)
+                break;
+            names.b.insert(names.b.end(), name.b.begin(), name.b.end());
+            ++players;
+        }
+    }
+    w.u32(players);
+    w.b.insert(w.b.end(), names.b.begin(), names.b.end());
+    if (answer(from, w))
+        ++_answers;
+}
+
+bool Play::answer(const net::Address &to, const Writer &w) {
+    if (const uint64_t second = nowMs() / 1000; second != _answersAt) {
+        _answersAt = second;
+        _answers = 0;
+        _sentToIPs.clear();
+    }
+    if (_sentToIPs.size() >= kMostIPs)
+        _sentToIPs.clear();
+    uint32_t &bytes = _sentToIPs[to.ip];
+    if (bytes + w.b.size() > kMostToIP)
+        return false;
+    bytes += uint32_t(w.b.size());
+    sendTo(to, w);
+    return true;
+}
+
 void Play::sessionFound(const net::Address &from, Reader &r) {
+    const uint64_t now = nowMs();
+    if (now - _enumSentMs > kFoundForMs)
+        return; // nobody was asked
     Found f;
     f.session.read(r);
     const uint32_t players = r.u32();
     for (uint32_t i = 0; r.ok && i < players && i < 256; ++i) {
-        Member m;
+        MemberInfo m;
         m.read(r);
         f.players.push_back(m);
     }
-    if (!r.ok || (_found.size() >= kMostFound && !_found.count(f.session.instance)))
+    if (!r.ok)
         return;
+    // An address has one session: the last it told of.
+    std::erase_if(_found,
+                  [&](const auto &other) { return other.second.host == from && other.first != f.session.instance; });
+    // With no room, of an IP's or in all, one makes way: one heard of only
+    // once, if there is any, as a host answers each second.
+    const auto ofIP = [&](const auto &other) { return other.second.host.ip == from.ip; };
+    const bool crowded = std::count_if(_found.begin(), _found.end(), ofIP) >= kMostOfIP;
+    f.again = _found.count(f.session.instance) != 0;
+    if (!f.again && (crowded || _found.size() >= kMostFound)) {
+        const auto place = [&](const auto &other) {
+            return std::tuple(crowded && !ofIP(other), other.second.again, other.second.heardMs);
+        };
+        _found.erase(std::min_element(_found.begin(), _found.end(),
+                                      [&](const auto &a, const auto &b) { return place(a) < place(b); }));
+    }
     f.host = from;
-    f.heardMs = nowMs();
+    f.heardMs = now;
     _found[f.session.instance] = f;
+}
+
+bool Play::taken(uint32_t link) const {
+    const auto m = _members.lower_bound(link << 16);
+    return link == _myLink || _links.count(link) || (m != _members.end() && m->second.link == link);
+}
+
+uint32_t Play::freeLink() {
+    // Only 16 bits of a player's id hold it, so numbers come round again.
+    do {
+        _lastLink = _lastLink < 0xffff ? _lastLink + 1 : 2;
+    } while (taken(_lastLink));
+    return _lastLink;
 }
 
 void Play::handleJoin(const net::Address &from, Reader &r) {
     const Guid instance = r.guid();
     const std::string password = r.text();
     const uint32_t nonce = r.u32();
-    if (!r.ok || _role != Role::kHost || instance != _session.instance)
+    if (!r.ok || _role != Role::kHost || instance != _session.instance || linkOf(from))
         return;
-    // The same join again: the welcome was lost.
-    if (const uint32_t known = linkOf(from); known) {
-        if (_links[known].nonce == nonce) {
-            Writer w(kWelcome);
-            w.u32(nonce);
-            w.u32(known);
-            _session.write(w);
-            w.u32(_myLink);
-            sendTo(from, w);
-        }
-        return;
-    }
     uint32_t refusal = 0;
-    if ((_session.flags & (kSessionNewPlayersDisabled | kSessionJoinDisabled)) || _links.size() >= kMostLinks)
+    if (_session.flags & (kSessionNewPlayersDisabled | kSessionJoinDisabled))
         refusal = kNoNewPlayers;
     else if (!_session.password.empty() && password != _session.password)
         refusal = kInvalidPassword;
@@ -2172,62 +2795,53 @@ void Play::handleJoin(const net::Address &from, Reader &r) {
         sendTo(from, w);
         return;
     }
-    const uint32_t id = _nextLink++;
-    Link &l = _links[id];
-    l.address = from;
-    l.nonce = nonce;
-    l.heardMs = l.sentMs = nowMs();
-    l.viaListen = _viaListen;
+    const uint64_t now = nowMs();
+    Joining j{nonce, 0, now, now, _viaListen};
+    // The same join again if the welcome was lost.
+    if (const auto known = _joining.find(from); known != _joining.end() && known->second.nonce == nonce)
+        j.link = known->second.link;
+    else
+        j.link = freeLink();
     Writer w(kWelcome);
     w.u32(nonce);
-    w.u32(id);
+    w.u32(j.link);
     _session.write(w);
     w.u32(_myLink);
-    sendTo(from, w);
-    // Where each other who joined is, for a new host should this one go.
-    auto peer = [](uint32_t link, const net::Address &a) {
-        Writer event;
-        event.u8(kEventPeer);
-        event.u32(link);
-        event.u32(a.ip);
-        event.u32(a.port);
-        return event;
-    };
-    sendEventToAll(peer(id, from), id);
-    for (const auto &[other, link] : _links)
-        if (other != id)
-            sendReliable(id, peer(other, link.address));
-    // The session as it is, then word that it has all come. A group comes
-    // after the one it was made in (its id is the larger, if both are one
-    // end's), but needn't: the parent is only a number.
-    for (const auto &[mid, m] : _members) {
-        Writer event;
-        event.u8(kEventPlayer);
-        m.write(event);
-        event.u32(m.parent);
-        event.u32(m.flags);
-        sendReliable(id, event);
+    if (!answer(from, w))
+        return;
+    if (_joining.size() >= kMostJoining) {
+        // The first half make way, so one who's there has some time to
+        // answer however many come, and they're gone through but rarely.
+        uint64_t first = now;
+        for (const auto &[address, other] : _joining)
+            first = std::min(first, other.welcomedMs);
+        std::erase_if(_joining,
+                      [&](const auto &other) { return other.second.welcomedMs <= first + (now - first) / 2; });
     }
-    for (const auto &[gid, g] : _members) {
-        for (uint32_t player : g.members) {
-            Writer event;
-            event.u8(kEventJoinGroup);
-            event.u32(gid);
-            event.u32(player);
-            sendReliable(id, event);
-        }
-        for (uint32_t group : g.subgroups) {
-            Writer event;
-            event.u8(kEventSubgroup);
-            event.u32(gid);
-            event.u32(group);
-            event.u8(1);
-            sendReliable(id, event);
-        }
+    probe(from, j);
+    _joining[from] = j;
+}
+
+void Play::letIn(const net::Address &from) {
+    const auto j = _joining.find(from);
+    if (j == _joining.end())
+        return;
+    // With no place, or its number given to another since, it waits: it's
+    // asked again, and answers again.
+    const uint32_t id = j->second.link;
+    const auto ofIP = [&](const auto &l) { return l.second.address.ip == from.ip; };
+    if (_links.size() >= kMostLinks || std::count_if(_links.begin(), _links.end(), ofIP) >= kMostOfIP || taken(id)) {
+        j->second.welcomedMs = nowMs();
+        return;
     }
-    Writer synced;
-    synced.u8(kEventSynced);
-    sendReliable(id, synced);
+    Link &l = _links[id];
+    l.address = from;
+    l.answered = true;
+    l.acked = 1;
+    l.heardMs = l.sentMs = nowMs();
+    l.viaListen = j->second.viaListen;
+    l.told = Link::Told::kNothing;
+    _joining.erase(j);
 }
 
 void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
@@ -2240,13 +2854,17 @@ void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
     case kEventPlayer: {
         Member m;
         m.read(r);
-        if (!r.ok || (_role == Role::kHost && m.link != link))
-            return;
-        if (r.at < event.size()) {
+        if (r.ok && r.at < event.size()) {
             m.parent = r.u32();
             m.flags = r.u32();
         }
-        addMember(m, link);
+        if (!r.ok || m.id >> 16 != m.link || (_role == Role::kHost ? m.link != link : local(m)) || _members.count(m.id))
+            return;
+        // Its end made it without asking, so with no room for it it's told that it's gone.
+        if (!(_role == Role::kHost && !m.group && full()) && addMember(m, link))
+            return;
+        if (_role == Role::kHost)
+            sendReliable({link}, destroyEvent(m.id), link);
         return;
     }
     case kEventDestroy: {
@@ -2262,20 +2880,23 @@ void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
         const uint32_t group = r.u32();
         const uint32_t player = r.u32();
         if (r.ok)
-            membership(group, player, event[0] == kEventJoinGroup, link);
+            membership(group, player, MemberKind::kPlayer, event[0] == kEventJoinGroup, link);
         return;
     }
     case kEventSession:
         if (_role == Role::kJoined) {
-            const std::string password = _session.password;
-            _session.read(r);
-            _session.password = password;
+            SessionInfo session;
+            session.read(r);
+            if (!r.ok)
+                return;
+            session.password = _session.password;
+            _session = session;
             if (_synced) {
                 Message msg;
                 msg.type = kSysSetSessionDesc;
                 msg.session = _session;
                 msg.session.password.clear();
-                post(msg);
+                post(msg, link);
             }
         }
         return;
@@ -2320,14 +2941,15 @@ void Play::handleEvent(uint32_t link, const std::vector<uint8_t> &event) {
         const uint32_t group = r.u32();
         const bool add = r.u8() != 0;
         if (r.ok)
-            subgroup(parent, group, add, link);
+            membership(parent, group, MemberKind::kGroup, add, link);
         return;
     }
     case kEventPeer: {
         const uint32_t peer = r.u32();
         const uint32_t ip = r.u32();
         const uint32_t port = r.u32();
-        if (r.ok && _role == Role::kJoined && peer != _myLink && port <= 0xffff)
+        if (r.ok && _role == Role::kJoined && peer != _myLink && port <= 0xffff &&
+            (_peers.size() < kMostLinks || _peers.count(peer)))
             _peers[peer] = net::Address{ip, uint16_t(port)};
         return;
     }
@@ -2367,9 +2989,9 @@ std::optional<uint32_t> Play::invoke(const ComInterface &iface, int index, Cpu &
     if (m == "CreateGroupInGroup")
         return createMember(c, w, MemberKind::kGroup, true);
     if (m == "AddGroupToGroup")
-        return subgroupMembership(c.arg(1), c.arg(2), true);
+        return changeMembership(c.arg(1), c.arg(2), MemberKind::kGroup, true);
     if (m == "DeleteGroupFromGroup")
-        return subgroupMembership(c.arg(1), c.arg(2), false);
+        return changeMembership(c.arg(1), c.arg(2), MemberKind::kGroup, false);
     if (m == "EnumGroups")
         return enumGroups(c, w);
     if (m == "EnumGroupsInGroup")
@@ -2401,9 +3023,9 @@ std::optional<uint32_t> Play::invoke(const ComInterface &iface, int index, Cpu &
     if (m == "DestroyGroup")
         return destroyMember(c.arg(1), true);
     if (m == "AddPlayerToGroup")
-        return groupMembership(c.arg(1), c.arg(2), true);
+        return changeMembership(c.arg(1), c.arg(2), MemberKind::kPlayer, true);
     if (m == "DeletePlayerFromGroup")
-        return groupMembership(c.arg(1), c.arg(2), false);
+        return changeMembership(c.arg(1), c.arg(2), MemberKind::kPlayer, false);
     if (m == "EnumPlayers")
         return enumPlayers(c, w);
     if (m == "EnumGroupPlayers")

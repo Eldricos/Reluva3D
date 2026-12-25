@@ -38,7 +38,8 @@ by elimination: the one card of a kind not known to be held (0x42D0B0;
 code there meant to use cards nobody holds tests constants instead and
 never does). With all three found it accuses, at once (0x42CE90,
 0x422220): only then, so never wrongly but for the wrong-accusation rule
-above.
+above. That rule can also leave it with two answers of one kind; Reluva's
+then never accuses (what `Clue.exe` does there hasn't been traced).
 
 **Its turn** (0x42C740, 0x422570). In a room it may suggest in, it
 suggests. Else it rolls and heads for a room: one neither known to be

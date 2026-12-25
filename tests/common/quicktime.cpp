@@ -77,7 +77,7 @@ void testMovie(const std::filesystem::path &tmp) {
             return;
         for (const quicktime::Track &t : movie.tracks()) {
             audio::Sound s;
-            movie.readSound(t, s);
+            (void)movie.readSound(t, s); // read or refused
         }
     });
     // Atoms in atoms, deeper than any movie's.

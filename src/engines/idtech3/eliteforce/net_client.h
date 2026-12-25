@@ -96,6 +96,11 @@ public:
      * meanwhile.
      */
     void download(const std::string &remoteName);
+    /**
+     * Every pak asked for is here: asks for the game state again, until
+     * it comes.
+     */
+    void finishDownloads();
     /** The download going on: whether there's one, its name, its size (-1 until known) and the bytes so far. */
     ///@{
     bool downloading() const { return !_downloadName.empty(); }
@@ -160,6 +165,7 @@ private:
     std::vector<uint8_t> _finishedData;
     int32_t _downloadSize = -1;
     int32_t _downloadBlock = 0;
+    int32_t _finishSequence = 0; // finishDownloads()' command, 0 once answered
     bool _finished = false;
     void serverCommand(int32_t sequence, const std::string &text);
     void sendPacket(uint64_t now);

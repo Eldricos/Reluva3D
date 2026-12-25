@@ -444,6 +444,24 @@ int getHealth() const;
 void processData(const std::string &name);
 ```
 
+### Errors
+
+A function that can fail returns an `Error` (`common/types.h`), or `bool` where there's nothing to say about why. The compiler warns when an `Error` is ignored. What to do with one, in this order:
+
+* **Return it**, if the caller can do something about it.
+* **Tell the player** what didn't work, as the game tells such things, if it's something they asked for: a save not written, a level that won't load.
+* **Log it**, if the game goes on without: `log::warnIfFailed(_roster.save(), "the drivers aren't saved");` (`common/log.h`). Not every frame.
+* **`(void)`**, only where failing is ordinary or can't matter, with a comment saying which. A file a game may not have isn't an error; one that's there but damaged is.
+```cpp
+// Bad
+_record.load(folder, name);
+
+// Good
+if (Error e = _record.load(folder, name))
+    return e;
+(void)readLooks(dll, _looks); // the plain ones without it
+```
+
 ---
 
 ## Comments

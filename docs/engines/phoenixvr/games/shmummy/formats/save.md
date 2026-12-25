@@ -86,6 +86,24 @@ gives the same bytes, apart from the header's three unset bytes, which it
 writes as zeros. What Reluva itself writes is in
 [saves.md](../systems/saves.md#in-reluva).
 
+A file cut short is refused, and so is one with a number that neither
+the original nor Reluva writes, and that couldn't be counted, looked up
+or drawn by:
+
+| Value | Taken |
+|---|---|
+| Variables; the loops; the carried sprite's place; an item's uses left | within 2^24 of 0, past which a float misses whole numbers |
+| Yaw and pitch | within about two turns of 0 (the game keeps them within 0 to 2π) |
+| Zoom | 0.5 to 2 radians (the game's is 45° to 100°) |
+| The volumes of the view and options | 0 to 1 |
+| A gauge shown: its two times; the time the torches burn | 0 to 2^24 seconds |
+| The torches' steps | 0 to 3 |
+| An item's column and row | −1 to 4 (−1 from older versions of Reluva), 0 to 2^24 |
+
+The rest is safe with any value: a filter past the last is taken as the
+last, as the game takes it (0x403cb5); a pointer, a sprite's frame, a
+message or a puzzle's mode that isn't there does nothing.
+
 ## Sources and checks
 
 - **Where the facts come from:** `game.exe`'s code, read with objdump:
@@ -94,7 +112,8 @@ writes as zeros. What Reluva itself writes is in
   ([research/game-exe.md](../research/game-exe.md#saving-and-loading)).
 - **How it was checked:** the unit tests (`phoenixvr.unit.save`): a file
   laid out byte by byte as the code reads one, read back and written
-  again the same; a bad header or version, and a file cut short, refused.
+  again the same; a bad header or version, a file cut short at any length
+  and values no save has refused, and every byte damaged in turn.
   In Reluva: a game saved in level 1's hall and loaded back in a new run.
   Against the original, run in Reluva's x86 emulator: saves made by each
   at the same places, in each level, the same to the byte but for what

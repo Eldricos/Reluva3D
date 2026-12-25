@@ -76,12 +76,14 @@ public:
     void levelStarted();
     /**
      * Reads and answers everything that has come; `now` in ms.
-     * @return An error if the game's code failed running a player's command.
+     * @return An error if the game's code failed over what a player did:
+     *         the game can't go on.
      */
     Error receive(uint64_t now);
     /**
      * After a frame of the game's: what changed, and snapshots to those
      * due one; players not heard from for sv_timeout seconds are dropped.
+     * @return As receive().
      */
     Error frame(uint64_t now);
 
@@ -115,6 +117,7 @@ private:
         std::string userinfo;
         std::string name;
         int snapMs = 50;
+        uint64_t connectedMs = 0;
         uint64_t lastReceived = 0;
         uint64_t zombieSince = 0;
         int32_t nextSnapshotTime = 0;
@@ -129,7 +132,8 @@ private:
         int32_t gamestateMessage = -1;
         uint64_t gamestateMs = 0;
         GameHost::UserCommand lastCommand;
-        bool begun = false; // put in the level (ClientBegin) since it last loaded
+        bool begun = false;         // put in the level (ClientBegin) since it last loaded
+        uint64_t nextCommandMs = 0; // when its next command is due (mustWait)
         // The rate (bytes a second; `unlimited` on the local network), the
         // last datagram sent, and those waiting for the rate.
         int rate = 3000;
@@ -159,20 +163,22 @@ private:
         bool pureValid = false;
     };
 
-    void outOfBand(const reluva::net::Address &from, const std::string &text, uint64_t now);
+    Error outOfBand(const reluva::net::Address &from, const std::string &text, uint64_t now);
     void sendText(const reluva::net::Address &to, const std::string &text);
-    void connect(const reluva::net::Address &from, const std::string &userinfo, uint64_t now);
+    Error connect(const reluva::net::Address &from, const std::string &userinfo, uint64_t now);
     std::string infoString(const std::string &challenge) const;
     Error packet(Client &c, const std::vector<uint8_t> &datagram, uint64_t now);
+    // Whether the command `verb` from `c` comes too soon after its last; if not, it counts.
+    bool mustWait(Client &c, const std::string &verb, uint64_t now) const;
     Error clientCommand(Client &c, const std::string &text);
-    void addReliable(Client &c, const std::string &text);
+    Error addReliable(Client &c, const std::string &text);
     void writeReliable(Client &c, wire::MessageWriter &w);
     void sendGamestate(Client &c, uint64_t now);
     void sendSnapshot(Client &c, uint64_t now);
     void transmit(Client &c, const wire::MessageWriter &w);
     void sendQueued(Client &c, uint64_t now, bool first);
     int rateWait(const Client &c, uint64_t now) const;
-    void drop(Client &c, const std::string &reason, uint64_t now);
+    Error drop(Client &c, const std::string &reason, uint64_t now);
     void finalMessage(Client &c, const std::string &reason, uint64_t now);
     void noteServerId();
     void writeDummySnapshot(Client &c, wire::MessageWriter &w);

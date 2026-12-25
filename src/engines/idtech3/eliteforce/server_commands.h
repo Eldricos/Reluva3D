@@ -12,6 +12,8 @@
 
 namespace reluva::idtech3::eliteforce {
 
+constexpr size_t kMaxBigString = 1 << 16; // of a configstring in pieces: many times the most a game state holds
+
 /**
  * The commands a server sent a client ("print ...", "cs 544 ..."), by their
  * numbers: 1 for the first, or on from a game state's. The last kKept are

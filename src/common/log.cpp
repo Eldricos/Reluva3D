@@ -71,6 +71,11 @@ void warning(const char *fmt, ...) {
     va_end(args);
 }
 
+void warnIfFailed(const Error &result, const char *what) {
+    if (result)
+        warning("%s: %s", what, result.message.c_str());
+}
+
 } // namespace reluva::log
 
 namespace reluva {

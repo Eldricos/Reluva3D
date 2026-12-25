@@ -4,6 +4,7 @@
 // The data viewer's Meshes page: one Mesh or LodMesh at a time, turning
 // in front of the camera, with its animations.
 
+#include "common/log.h"
 #include "common/maths.h"
 #include "engines/unreal/pages/viewers.h"
 
@@ -64,7 +65,8 @@ void MeshViewer::unload() {
 void MeshViewer::activate() {
     if (Error err = _ctx.sys.init3D(kFrameW, kFrameH, _renderer)) {
         _renderer = nullptr;
-        _ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32);
+        log::warnIfFailed(_ctx.sys.initGraphics(_ctx.screen.w, _ctx.screen.h, PixelFormat::kRGBA32),
+                          "nor a flat picture");
         clear(16, 18, 24);
         text(4, 4, "The Meshes page needs 3D rendering, which isn't available:", {255, 120, 120});
         text(4, 4 + font::kLineHeight, err.message);
@@ -182,8 +184,7 @@ void MeshViewer::pick(int choice) {
         _mesh.anims.resize(_ownAnimCount);
         _mesh.animFrames = _ownFrames;
         _mesh.verts.resize(size_t(_ownFrames) * size_t(_mesh.frameVerts));
-        const Package *pkg = _browser.package();
-        if (!pkg || !borrowNamedAnimation(*pkg, _browser.exportIndex(), _ctx.sets(), name, _mesh)) {
+        if (!borrowNamedAnimation(_ctx.sets(), name, _mesh)) {
             _anim = -1;
             return;
         }
