@@ -269,7 +269,7 @@ one selects what's at fault and goes to it.
 | A wall whose front sector isn't on its left, or back sector on its right; a solid wall with a sector behind it, which lies on that sector rather than being cut out of it | An opening too low for the player (56) to get through; a step up higher than the player can climb (24), where nothing else leads up |
 | A texture neither Strata's own nor a picture in `textures/`, said once with how many places have it; a sky that's no texture | A secret exit on a map with no secret next map, which goes where the exit does; a secret next map with no secret exit to it |
 | A next or secret next map that isn't in `maps/`, so the exit ends the episode; music neither Strata's own nor a file in `music/` | |
-| The project's: an episode starting at a map that isn't in `maps/`; a frame a thing or a weapon shows that's neither Strata's own nor a picture in `sprites/` | |
+| The project's: an episode starting at a map that isn't in `maps/`; a frame a thing or a weapon shows, in play or in the editor, that's neither Strata's own nor a picture in `sprites/` | |
 | A wall set off when its tagged monsters die with tag 0, or a tag no monster has | A special with no trigger; a walk trigger on a wall nothing can cross; a scroll with a trigger or key; a speed or wait its action doesn't use |
 | | A wall set off when its tagged monsters die on a skill none of them is on, or with a key |
 
@@ -279,9 +279,9 @@ warning pattern, the first sky, silence, the episode's end). Maps and
 music files are found in any case, as play finds them. A music file
 that's there but can't be played isn't found by the checks. Every frame
 of Strata's own things and weapons comes with it; the frames that can be
-missing are those `things.ini` gives a thing it makes or a weapon
-([things.md](../formats/things.md)), when `sprites/` has no picture of
-that name.
+missing are those `things.ini` gives a thing or a weapon, the thing's
+`editor_frame` among them ([things.md](../formats/things.md)), when
+`sprites/` has no picture of that name.
 
 The shapes are checked as the editor joins them: points within 0.5 of
 each other are in the same place, and a vertex within 0.5 of a wall is
