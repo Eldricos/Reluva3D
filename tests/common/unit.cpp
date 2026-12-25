@@ -29,6 +29,7 @@
 #include "common/dcl.h"
 #include "common/detection.h"
 #include "graphics/draw.h"
+#include "graphics/cell_font.h"
 #include "graphics/font.h"
 #include "common/fs.h"
 #include "common/headless_system.h"
@@ -74,6 +75,7 @@
 #include <array>
 #include <cstdio>
 #include <memory>
+#include <set>
 #include <fstream>
 #include <string>
 #include <string_view>
@@ -266,6 +268,27 @@ static void testFont() {
     constexpr font::RasterFont kCompact{5, 9, font::Spacing::kProportional};
     kCompact.draw(fitted, 12, 1, "N", {255, 255, 255}, {12, 1, 17, 13});
     CHECK(fitted.row(5)[13 * 4] == 255 && fitted.row(5)[15 * 4] == 255);
+}
+
+static void testCellFont() {
+    using namespace reluva;
+    CHECK(cell_font::cell(' ') == cell_font::Cell{});
+    CHECK(cell_font::cell('L')[0] == 0b11000000 && cell_font::cell('L')[6] == 0b11111110);
+    // None that a line of text has is like another, and only small letters
+    // and marks reach down to the last row.
+    std::set<cell_font::Cell> seen;
+    for (int c = ' '; c < 127; ++c)
+        CHECK(seen.insert(cell_font::cell(uint8_t(c))).second);
+    for (const char c : std::string_view("ABCXYZ0189akmz!?"))
+        CHECK(cell_font::cell(uint8_t(c))[7] == 0);
+    CHECK(cell_font::cell('g')[7] != 0);
+    CHECK(cell_font::cell(3) == cell_font::cell(200) && !seen.contains(cell_font::cell(3)));
+    Surface s;
+    s.create(12, 8, PixelFormat::kCLUT8);
+    cell_font::draw(s, 0, 0, "LL", 3, 1); // the second cut off
+    CHECK(s.row(0)[0] == 3 && s.row(0)[2] == 1 && s.row(6)[6] == 3 && s.row(7)[0] == 1 && s.row(6)[11] == 3);
+    cell_font::draw(s, -4, -6, uint8_t('L'), 5, 6);
+    CHECK(s.row(0)[0] == 5 && s.row(0)[3] == 6 && s.row(1)[0] == 6 && s.row(2)[0] == 3);
 }
 
 static void testWav() {
@@ -1929,6 +1952,7 @@ static const reluva::test::Suite
                                        {"utf16", [](const std::filesystem::path &) { testUtf16(); }},
                                        {"windows-1252", [](const std::filesystem::path &) { testWindows1252(); }},
                                        {"font", [](const std::filesystem::path &) { testFont(); }},
+                                       {"cell font", [](const std::filesystem::path &) { testCellFont(); }},
                                        {"strings", [](const std::filesystem::path &) { testTextHelpers(); }},
                                    });
 
