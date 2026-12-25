@@ -79,6 +79,20 @@ struct Level {
                   classOf(
                       tag("entc"), "powerupstation", "medic",
                       {{"GeometryName", "tank"}, {"MaxHealth", "80"}, {"PowerupDelay", "1"}, {"SoldierHealth", "15"}}),
+                  classOf(tag("entc"), "commandarmedanimatedbuilding", "keeper",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "900"},
+                           {"BUILDINGSECTION", "TURRET1"},
+                           {"AutoFire", "1"},
+                           {"WeaponName", "dome"}}),
+                  classOf(tag("entc"), "commandarmedanimatedbuilding", "feeder",
+                          {{"GeometryName", "tank"},
+                           {"MaxHealth", "900"},
+                           {"BUILDINGSECTION", "TURRET1"},
+                           {"AutoFire", "1"},
+                           {"WeaponName", "feed"}}),
+                  classOf(tag("wpnc"), "shield", "dome", {{"ShieldRadius", "60 30"}}),
+                  classOf(tag("wpnc"), "repair", "feed", {{"LockOnRange", "50"}}),
                   classOf(tag("wpnc"), "cannon", "gun", {{"OrdnanceName", "bolt"}, {"ShotDelay", "0.2"}}),
                   classOf(tag("ordc"), "bolt", "bolt",
                           {{"Velocity", "100"}, {"LifeSpan", "2"}, {"MaxDamage", "40"}, {"Damage", "40"}}),
@@ -222,6 +236,62 @@ void testRecharge(const std::filesystem::path &dir) {
     CHECK(!battle.mayEnter(man, *battle.vehicle(medic)));
 }
 
+// Shots stop at a dome from outside, as long as what feeds it lives.
+void testDome(const std::filesystem::path &dir) {
+    const Level level(dir);
+    Battle &battle = *level.battle;
+    const int keeper = battle.addVehicle("keeper", 0, 2, at(0, 0, 0));
+    const int feeder = battle.addVehicle("feeder", 0, 2, at(30, 0, 0));
+    CHECK(battle.vehicle(keeper)->seats().empty());
+    Fighter &man = *battle.fighter(battle.spawn("man", 0, 1, {0, 0, -100}, 0));
+    level.run(0.1f);
+    CHECK(battle.vehicle(keeper)->dome && battle.vehicle(keeper)->dome->shieldHeight == 30);
+    CHECK(battle.vehicle(feeder)->dome == nullptr);
+    CHECK(!battle.hurtVehicle(*battle.vehicle(feeder), 1, kPlain, man.id));
+    battle.hurtVehicle(*battle.vehicle(feeder), 1e6f, kPlain, man.id);
+    level.run(0.1f);
+    CHECK(battle.vehicle(keeper)->alive() && !battle.vehicle(keeper)->dome);
+}
+
+// Ten frames of nothing, by a name.
+Animation still(const char *name) {
+    Animation out;
+    out.name = hashAnimationName(name);
+    out.frames = 10;
+    return out;
+}
+
+void testTrap(const std::filesystem::path &dir) {
+    const Level level(dir);
+    VehicleClass type;
+    type.kind = VehicleClass::Kind::kBuilding;
+    type.maxHealth = 100;
+    type.motion = MotionClass{.act = "trigger", .mend = "reset", .isTrap = true, .strikesAt = 0.1f};
+    type.walk.animations = {still("trigger"), still("reset")};
+    Vehicle trap(1, type, *level.book, at(0, 0, 0));
+    const auto run = [&](int frames) {
+        for (int i = 0; i < frames; ++i)
+            trap.update(kStep, nullptr, level.world, std::nullopt);
+        return trap.takeEvents();
+    };
+    CHECK(trap.act() && !trap.act());
+    CHECK(run(2) == std::vector{VehicleEvent::kAct});
+    CHECK(run(3) == std::vector{VehicleEvent::kTrap});
+    CHECK(trap.alive() && trap.isSprung());
+    CHECK(run(10).empty());
+    CHECK(!trap.alive() && !trap.act());
+    CHECK(!trap.rebuild(60) && trap.rebuild(60));
+    CHECK(trap.alive() && !trap.isSprung() && trap.act());
+
+    // A machine is only at rest again.
+    type.motion->isTrap = false;
+    Vehicle machine(2, type, *level.book, at(0, 0, 0));
+    CHECK(machine.act());
+    for (int i = 0; i < 12; ++i)
+        machine.update(kStep, nullptr, level.world, std::nullopt);
+    CHECK(machine.alive() && machine.act());
+}
+
 void testSpawns(const std::filesystem::path &dir) {
     const Level level(dir);
     WorldObject object;
@@ -260,6 +330,8 @@ const test::Suite kSuite("zero.unit.vehicles", {
                                                    {"break", testBreak},
                                                    {"flight", testFlight},
                                                    {"recharge", testRecharge},
+                                                   {"dome", testDome},
+                                                   {"trap", testTrap},
                                                    {"spawns", testSpawns},
                                                    {"moving-post", testMovingPost},
                                                });

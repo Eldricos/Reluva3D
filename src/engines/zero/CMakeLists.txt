@@ -57,6 +57,7 @@ reluva_add_engine(zero
         render/map_scene.cpp
         render/particles.cpp
         render/plant_patch.cpp
+        render/shield_drawer.cpp
         render/soldier_animator.cpp
         render/sprite_batch.cpp
         render/vehicle_scene.cpp

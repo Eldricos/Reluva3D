@@ -76,6 +76,7 @@ struct SeatClass {
     std::string pose;
     bool isExposed = false; ///< Whether they can be shot.
     bool capturesPosts = false;
+    bool isAutomatic = false; ///< Whether its weapons work by themselves, and nobody sits there.
     std::vector<MountedWeapon> weapons;
 };
 
@@ -105,6 +106,27 @@ struct RechargeClass {
     float vehicleHealth = 0;
     float vehicleAmmo = 0; ///< these too.
     std::string sound;
+};
+
+/** How something that stands on a map moves: a beast, a trap or a machine. */
+struct MotionClass {
+    std::string idle;                   ///< The animation it does over and over,
+    std::string act;                    ///< what it does as something comes near,
+    std::string mend;                   ///< as it's made whole again,
+    std::string death;                  ///< and as it dies.
+    float pause = 0;                    ///< Seconds between two times of the first.
+    std::string node;                   ///< What has to be come near to; empty for its place,
+    float radius = 3;                   ///< how near, in metres (0x49233d),
+    float smallest = 0;                 ///< and how big they have to be: their radius.
+    std::array<std::string, 2> sides{}; ///< Who sets it off, and who can mend it: "imp"; empty or "all" for anyone.
+    bool isTrap = false;                ///< Whether it's spent once it has acted, until it's mended.
+    float strikesAt = 0;                ///< Seconds into that, when a trap kills those near.
+    std::string effect;
+    gfx::Vec3 effectOffset{};
+    std::string buildNode; ///< Where a trap is mended,
+    std::string buildSign; ///< and the class of what shows that.
+    std::string sound;
+    bool notWithClones = false; ///< Whether it stands still where the Republic or the CIS fights.
 };
 
 /** Where a flyer's thrust shows. */
@@ -139,6 +161,9 @@ struct VehicleClass {
     bool keepsForPlayer = false;  ///< Whether the computer's soldiers leave the last seat to the player.
     std::vector<SeatClass> seats; ///< The first is at its controls, but for buildings'.
     std::optional<RechargeClass> recharge;
+    std::optional<MotionClass> motion;
+    std::vector<std::string> ownWeapons; ///< Those it uses with nobody in it.
+    bool breaks = true;                  ///< Whether anything can hurt it.
 
     /** Which of its shapes stop what: a class's own settings, as the map's things have them. */
     ObjectClass settings;
@@ -222,6 +247,8 @@ struct VehicleClass {
     std::string takeoffSound;
     std::string landSound;
     std::string deathSound;
+    std::string hurtSound;
+    std::string ambientSound;
     std::string collisionSound;
     std::string stepSound;
 

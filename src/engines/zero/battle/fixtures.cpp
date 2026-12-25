@@ -3,6 +3,7 @@
 
 #include "engines/zero/battle/fixtures.h"
 
+#include "common/fs.h"
 #include "engines/zero/battle/settings.h"
 #include "engines/zero/battle/vectors.h"
 #include "engines/zero/formats/ucfb.h"
@@ -24,6 +25,15 @@ constexpr uint32_t kControlZone = 0x447c6db0;
 constexpr std::array<const char *, kSides> kSideClasses{"", "ClassAll", "ClassImp", "ClassRep", "ClassCIS", "ClassLoc"};
 constexpr const char *kHistorical = "ClassHis";
 constexpr std::array<const char *, 3> kForTeams{"", "ATK", "DEF"};
+
+constexpr float kRound = 0.5f; // a soldier's radius, in metres
+
+// Whether a side is one a setting names: "imp", or "all" for any.
+bool isOfSide(const std::string &setting, Side side) {
+    static constexpr std::array<const char *, kSides> kNames{"", "all", "imp", "rep", "cis", ""};
+    // "all" is also the Alliance, but no map sets a trap for only that.
+    return setting.empty() || fs::toLower(setting) == "all" || fs::toLower(setting) == kNames[size_t(side)];
+}
 
 constexpr float kStep = 1; // seconds between two looks at a vehicle left alone
 
@@ -86,10 +96,12 @@ Fixtures::Fixtures(Battle &battle, ClassBook &book, const Battlefield &field, Co
             _bays.push_back(std::move(bay));
         } else if (base == "powerupitem") {
             battle.drop(object.type, file, originOf(object.place));
-        } else if (base == "armedbuilding" || base == "powerupstation") {
+        } else if (base == "armedbuilding" || base == "powerupstation" || base == "trap" || base == "animatedprop") {
             const int id = battle.addVehicle(object.type, file, 0, object.place);
             if (const Vehicle *made = battle.vehicle(id); made && made->type().recharge)
                 _stations.push_back({id, made->type().recharge->delay});
+            else if (made && made->type().motion)
+                _movers.push_back(id);
         }
     }
 }
@@ -121,7 +133,34 @@ std::vector<std::string> Fixtures::vehiclesAt(int post) const {
     return out;
 }
 
+// By whoever comes near and is what it's for (0x493740, 0x481cb0).
+void Fixtures::setOff(Vehicle &what) {
+    const MotionClass &motion = *what.type().motion;
+    const bool clones = _conquest.sideOf(1) == Side::kRepublic || _conquest.sideOf(1) == Side::kCis;
+    if (motion.act.empty() || !what.alive() || (motion.notWithClones && clones))
+        return;
+    const gfx::Vec3 middle = what.nodeAt(motion.node);
+    const auto sets = [&](const gfx::Vec3 &place, float round, int team) {
+        return round > motion.smallest && length(minus(place, middle)) < motion.radius + round &&
+               isOfSide(motion.sides[0], _conquest.sideOf(team));
+    };
+    const bool near =
+        std::any_of(_battle.fighters().begin(), _battle.fighters().end(),
+                    [&](const auto &each) {
+                        return each->body.alive() && each->vehicle < 0 && sets(each->body.place(), kRound, each->team);
+                    }) ||
+        std::any_of(_battle.vehicles().begin(), _battle.vehicles().end(), [&](const auto &each) {
+            return each->alive() && !each->isEmpty() && !each->type().isBuilding() &&
+                   sets(each->middle(), each->type().radius, each->team);
+        });
+    if (near)
+        what.act();
+}
+
 void Fixtures::update(float seconds) {
+    for (const int id : _movers)
+        if (Vehicle *what = _battle.vehicle(id))
+            setOff(*what);
     for (Bay &bay : _bays)
         updateBay(bay, seconds);
     for (Station &station : _stations) {

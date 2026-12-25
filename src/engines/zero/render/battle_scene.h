@@ -144,9 +144,8 @@ private:
     EffectBook _effects;
     Particles _particles;
     SpriteBatch _sprites;
+    ShieldDrawer _shields;
     VehicleScene _vehicles;
-    gfx::MeshId _ball = 0; // as big as 1, for shields
-    uint32_t _ballIndices = 0;
     std::mt19937 _random;
     std::map<int, Actor> _actors;
     Arms _arms;

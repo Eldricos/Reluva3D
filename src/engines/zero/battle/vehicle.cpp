@@ -110,6 +110,8 @@ Vehicle::Vehicle(int id, const VehicleClass &type, ClassBook &book, const gfx::M
     }
     if (type.kind == VehicleClass::Kind::kWalker)
         _step = named(type.walk, "idle");
+    if (type.motion)
+        play(type.motion->idle);
     setFrame();
     setPose();
 }
@@ -153,7 +155,7 @@ float Vehicle::takeCrash() {
 }
 
 bool Vehicle::hurt(float amount) {
-    if (!alive())
+    if (!alive() || !_type->breaks)
         return false;
     _health = std::min(_health - amount, _type->maxHealth);
     if (_health > 0)
@@ -161,7 +163,9 @@ bool Vehicle::hurt(float amount) {
     _health = 0;
     _deadTime = 0;
     // Walkers fall over first, and what flies comes down.
-    const Animation *falls = _type->kind == VehicleClass::Kind::kWalker ? named(_type->walk, "death01") : nullptr;
+    const Animation *falls = _type->kind == VehicleClass::Kind::kWalker ? named(_type->walk, "death01")
+                             : _type->motion ? named(_type->walk, _type->motion->death.c_str())
+                                             : nullptr;
     _dying = falls != nullptr || (_type->kind == VehicleClass::Kind::kFlyer && _flight != Flight::kLanded);
     if (falls) {
         _step = falls;
@@ -190,7 +194,59 @@ void Vehicle::restore() {
     _rebuilt = 0;
     _health = _type->maxHealth;
     _dying = false;
+    if (_type->motion)
+        play(_type->motion->mend);
     setPose();
+}
+
+bool Vehicle::act() {
+    if (_acting || !alive() || !_type->motion || !named(_type->walk, _type->motion->act.c_str()))
+        return false;
+    play(_type->motion->act);
+    _acting = true;
+    _events.push_back(VehicleEvent::kAct);
+    return true;
+}
+
+gfx::Vec3 Vehicle::nodeAt(const std::string &node) const {
+    const int bone = node.empty() ? -1 : _type->skeleton.find(node);
+    return bone < 0 ? _place : gfx::transformPoint(_frame, originOf(_pose[size_t(bone)]));
+}
+
+void Vehicle::play(const std::string &animation) {
+    _step = animation.empty() ? nullptr : named(_type->walk, animation.c_str());
+    _stepAt = 0;
+}
+
+// What stands there and moves: over and over, or once as it's set off, or falls.
+void Vehicle::move(float seconds) {
+    const MotionClass &motion = *_type->motion;
+    if (!_step) {
+        _pause -= seconds;
+        if (_pause <= 0 && !motion.idle.empty())
+            play(motion.idle);
+        return;
+    }
+    const float from = _stepAt;
+    const float last = float(_step->frames - 1);
+    _stepAt = std::min(from + seconds * kFrameRate, last);
+    const float strikes = motion.strikesAt * kFrameRate;
+    if (_acting && motion.isTrap && from < strikes && _stepAt >= strikes)
+        _events.push_back(VehicleEvent::kTrap);
+    setPose();
+    if (_stepAt < last)
+        return;
+    if (_dying) {
+        _dying = false;
+        return;
+    }
+    if (std::exchange(_acting, false) && motion.isTrap) {
+        _health = 0;
+        _deadTime = 0;
+        return;
+    }
+    _step = nullptr;
+    _pause = motion.pause;
 }
 
 void Vehicle::push(const gfx::Vec3 &velocity) {
@@ -230,7 +286,9 @@ void Vehicle::update(float seconds, const Controls *controls, const Obstacles &w
         stride(seconds, by, world);
         break;
     case VehicleClass::Kind::kBuilding:
-        return; // only its riders move it
+        if (_type->motion)
+            move(seconds);
+        return; // or only its riders move it
     }
     // Legs aren't for swimming.
     if (alive() && _type->waterInterval > 0 && water && _place[1] < *water - 1) {
@@ -638,9 +696,9 @@ void Vehicle::setFrame() {
 
 void Vehicle::setPose() {
     const Skeleton &skeleton = _type->skeleton;
-    if (_step && _type->kind == VehicleClass::Kind::kWalker) {
+    if (_step) {
         std::vector<gfx::Mat4> locals = _step->locals(skeleton, _stepAt);
-        if (!locals.empty() && !_dying && alive()) {
+        if (_type->kind == VehicleClass::Kind::kWalker && !locals.empty() && !_dying && alive()) {
             // How far that goes is how far the whole of it has gone.
             gfx::Mat4 &root = locals[rootOf(skeleton)];
             root[12] = 0;

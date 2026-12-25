@@ -210,7 +210,8 @@ Effect readEffect(const ConfigItem &settings) {
     if (const ConfigItem *shield = settings.find("Shield")) {
         out.shield = {textIn(*shield, "Texture"),         colorIn(*shield),
                       numberIn(*shield, "Radius", 1),     numberIn(*shield, "Height", 1),
-                      numberIn(*shield, "TurnOnTime", 0), numberIn(*shield, "TurnOffTime", 0)};
+                      numberIn(*shield, "TurnOnTime", 0), numberIn(*shield, "TurnOffTime", 0),
+                      numberIn(*shield, "ScrollRate", 0)};
     }
     if (const ConfigItem *bolt = settings.find("LightningBolt"))
         out.bolt = {textIn(*bolt, "Texture"), colorIn(*bolt), numberIn(*bolt, "Width", 0.5f),

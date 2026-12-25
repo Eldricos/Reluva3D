@@ -54,6 +54,16 @@ std::string firstWord(const std::string &value) {
     return value.substr(0, value.find(' '));
 }
 
+std::vector<std::string> words(const std::string &value) {
+    std::vector<std::string> out;
+    for (size_t at = 0; (at = value.find_first_not_of(' ', at)) != std::string::npos;) {
+        const size_t end = std::min(value.find(' ', at), value.size());
+        out.push_back(value.substr(at, end - at));
+        at = end;
+    }
+    return out;
+}
+
 HealthType healthTypeOf(const std::string &value) {
     static constexpr const char *kNames[kHealthTypes] = {"person", "animal", "droid", "vehicle", "building"};
     for (size_t i = 0; i < kHealthTypes; ++i)

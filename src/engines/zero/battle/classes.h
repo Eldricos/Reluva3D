@@ -168,6 +168,7 @@ struct WeaponClass {
     float shieldOn = 0;                        ///< what it gains a second while on,
     float shieldOff = 0;                       ///< and while off.
     float shieldRadius = 1;
+    float shieldHeight = 1; ///< How far up it goes: its radius, but for those over a field.
     gfx::Vec3 shieldOffset{};
     std::string shieldEffect;
 

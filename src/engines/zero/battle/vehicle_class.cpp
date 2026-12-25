@@ -25,7 +25,8 @@ std::optional<VehicleClass::Kind> kindOf(const std::string &base) {
         return VehicleClass::Kind::kFlyer;
     if (name == "walker" || name == "commandwalker")
         return VehicleClass::Kind::kWalker;
-    if (name == "armedbuilding" || name == "powerupstation")
+    if (name == "armedbuilding" || name == "powerupstation" || name == "trap" || name == "animatedprop" ||
+        name == "commandarmedanimatedbuilding")
         return VehicleClass::Kind::kBuilding;
     return std::nullopt;
 }
@@ -56,17 +57,28 @@ public:
 
     void read(const ObjectClass &type) {
         _seat = &_out.seats.emplace_back();
-        if (fs::toLower(type.base) == "powerupstation")
+        const std::string base = fs::toLower(type.base);
+        if (base == "powerupstation")
             _out.recharge.emplace();
+        if (base == "trap" || base.find("animated") != std::string::npos)
+            _out.motion.emplace().isTrap = base == "trap";
+        _out.breaks = base != "animatedprop" && base != "trap";
         for (const auto &[property, value] : type.properties)
             if (!section(property, value) && !weapon(property, value) && !seat(property, value) &&
-                !movement(property, value) && !damage(property, value) && !recharge(property, value))
+                !movement(property, value) && !damage(property, value) && !recharge(property, value) &&
+                !motion(property, value))
                 whole(property, value);
         for (SeatClass &each : _out.seats)
             finish(each);
         // A building's body has no controls.
         if (_out.isBuilding())
             _out.seats.erase(_out.seats.begin());
+        std::erase_if(_out.seats, [&](const SeatClass &each) {
+            if (each.isAutomatic)
+                for (const MountedWeapon &weapon : each.weapons)
+                    _out.ownWeapons.push_back(weapon.weapon);
+            return each.isAutomatic;
+        });
     }
 
 private:
@@ -218,6 +230,9 @@ private:
         case hashName("IsPilotExposed"):
         case hashName("PilotExposed"):
             out.isExposed = truth(value);
+            return true;
+        case hashName("AutoFire"):
+            out.isAutomatic = truth(value);
             return true;
         case hashName("CapturePosts"):
             out.capturesPosts = truth(value);
@@ -451,6 +466,69 @@ private:
         }
     }
 
+    // Of a trap (0x492b60), and of a machine (0x4815c0).
+    bool motion(uint32_t property, const std::string &value) {
+        if (!_out.motion)
+            return false;
+        MotionClass &out = *_out.motion;
+        const auto text = [&](std::string &to) {
+            to = firstWord(value);
+            return true;
+        };
+        const auto set = [&](float &to) {
+            to = number(value);
+            return true;
+        };
+        switch (property) {
+        case hashName("IdleAnimation"):
+            return text(out.idle);
+        case hashName("Animation"):
+            return out.idle.empty() ? text(out.idle) : true;
+        case hashName("DeathAnimation"):
+            return text(out.death);
+        case hashName("TriggerAnimation"):
+            return text(out.act);
+        case hashName("BuildAnimation"):
+            return text(out.mend);
+        case hashName("AnimationTrigger"):
+            // The animation, the node, and how near.
+            if (const std::vector<std::string> given = words(value); given.size() >= 3) {
+                out.act = given[0];
+                out.node = given[1];
+                out.radius = number(given[2]);
+            }
+            return true;
+        case hashName("IdleDelay"):
+            return set(out.pause);
+        case hashName("TriggerRadius"):
+            return set(out.radius);
+        case hashName("MinEnemyRadius"):
+            return set(out.smallest);
+        case hashName("TriggerTeam"):
+            return text(out.sides[0]);
+        case hashName("ResetTeam"):
+            return text(out.sides[1]);
+        case hashName("DeathTime"):
+            return set(out.strikesAt);
+        case hashName("DeathEffect"):
+            return text(out.effect);
+        case hashName("DeathEffectOffset"):
+            out.effectOffset = vector(value);
+            return true;
+        case hashName("BuildPoint"):
+            return text(out.buildNode);
+        case hashName("BuildModelOdf"):
+            return text(out.buildSign);
+        case hashName("TriggerSound"):
+            return text(out.sound);
+        case hashName("DisableForCloneWars"):
+            out.notWithClones = truth(value);
+            return true;
+        default:
+            return false;
+        }
+    }
+
     void whole(uint32_t property, const std::string &value) {
         const auto text = [&](std::string &to) { to = firstWord(value); };
         switch (property) {
@@ -529,6 +607,13 @@ private:
             return text(_out.landSound);
         case hashName("DeathSound"):
             return text(_out.deathSound);
+        case hashName("HurtSound"):
+            return text(_out.hurtSound);
+        case hashName("AmbientSound"):
+            // After the side it's for, which is the same for all.
+            if (const std::vector<std::string> given = words(value); given.size() >= 2)
+                _out.ambientSound = given[1];
+            return;
         case hashName("VehicleCollisionSound"):
             return text(_out.collisionSound);
         case hashName("FootstepSound0"):
@@ -571,6 +656,9 @@ VehicleClass readVehicleClass(const ObjectClass &type) {
     out.settings = type;
     Reader(out).read(type);
     out.isPost = out.isPost && !out.spawns.empty();
+    // It's its own model that lies there.
+    if (out.motion)
+        out.wreck.clear();
     return out;
 }
 
@@ -651,7 +739,18 @@ void loadVehicleModel(const Catalog &catalog, VehicleClass &type) {
         solid.finish();
         type.wreckSolid = std::make_shared<const CollisionWorld>(std::move(solid));
     }
-    if (type.kind != VehicleClass::Kind::kWalker)
+    if (type.motion && !type.wreckSolid && !type.motion->isTrap)
+        type.wreckSolid = type.solid; // its body lies there
+    if (type.motion && !type.motion->buildSign.empty())
+        if (const CatalogEntry *entry = catalog.find(tag("entc"), type.motion->buildSign, type.file)) {
+            ObjectClass sign;
+            type.motion->buildSign.clear();
+            if (!catalog.load(*entry, loaded) && !readClass(loaded.chunk(), sign))
+                for (const auto &[property, value] : sign.properties)
+                    if (property == hashName("GeometryName"))
+                        type.motion->buildSign = value;
+        }
+    if (type.kind != VehicleClass::Kind::kWalker && !type.motion)
         return;
     if (const CatalogEntry *entry = catalog.find(tag("zaa_"), type.animations, type.file);
         entry && !catalog.load(*entry, loaded) && readAnimations(loaded.chunk(), type.walk))

@@ -90,7 +90,7 @@ struct EffectEmitter {
     std::vector<EffectEmitter> carried; ///< What a particle that's an emitter gives off.
 };
 
-/** An effect that isn't particles: the ball around a droideka. */
+/** An effect that isn't particles: the ball around a droideka, or the dome over a field. */
 struct EffectShield {
     std::string texture;
     std::array<float, 4> color{1, 1, 1, 1};
@@ -98,6 +98,7 @@ struct EffectShield {
     float height = 1;     ///< Half of it.
     float turnOnTime = 0; ///< Seconds it takes to show, and to go.
     float turnOffTime = 0;
+    float scrollRate = 0; ///< How often a second its texture goes over it.
 };
 
 /** Another: a stroke of lightning. */

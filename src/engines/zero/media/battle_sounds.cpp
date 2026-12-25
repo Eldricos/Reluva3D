@@ -159,11 +159,18 @@ void BattleSounds::takeVehicle(const Battle &battle, const BattleEvent &event) {
     const VehicleClass &type = vehicle->type();
     if (event.kind == BattleEvent::Kind::kVehicleBroken) {
         play(type.deathSound, event.place);
+    } else if (event.kind == BattleEvent::Kind::kVehicleHurt) {
+        play(type.hurtSound, event.place);
     } else if (event.kind == BattleEvent::Kind::kRecharge) {
         play(type.recharge ? type.recharge->sound : std::string(), event.place);
     } else if (event.kind == BattleEvent::Kind::kVehicle) {
-        const std::array<const std::string *, 4> sounds{&type.takeoffSound, &type.landSound, &type.collisionSound,
-                                                        &type.stepSound};
+        static const std::string kNone;
+        const std::array<const std::string *, 6> sounds{&type.takeoffSound,
+                                                        &type.landSound,
+                                                        &type.collisionSound,
+                                                        &type.stepSound,
+                                                        type.motion ? &type.motion->sound : &kNone,
+                                                        &kNone};
         play(*sounds[size_t(event.vehicleEvent)], event.place);
     }
 }
@@ -176,6 +183,8 @@ void BattleSounds::keepVehicles(const Battle &battle) {
             !type.isBuilding() && vehicle->alive() && (vehicle->driver() >= 0 || vehicle->flight() != Flight::kLanded);
         if (runs)
             keep(ofVehicle(vehicle->id()), type.engineSound, vehicle->place(), vehicle->velocity());
+        if (type.isBuilding() && vehicle->alive())
+            keep(ofVehicle(vehicle->id()), type.ambientSound, vehicle->place(), {});
         if (bool &was = _running[vehicle->id()]; was != runs) {
             was = runs;
             play(runs ? type.turnOnSound : type.turnOffSound, vehicle->place());
@@ -214,6 +223,7 @@ void BattleSounds::take(const Battle &battle, const BattleEvent &event) {
         play(event.ordnance ? event.ordnance->pickupSound : std::string(), event.place);
         break;
     case Kind::kVehicle:
+    case Kind::kVehicleHurt:
     case Kind::kVehicleBroken:
     case Kind::kRecharge:
         takeVehicle(battle, event);

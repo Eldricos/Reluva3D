@@ -25,6 +25,8 @@ gfx::Vec3 vector(const std::string &value);
 std::array<float, 4> color(const std::string &value);
 /** A sound's name, without what some have after it ("defer"). */
 std::string firstWord(const std::string &value);
+/** What's between spaces. */
+std::vector<std::string> words(const std::string &value);
 HealthType healthTypeOf(const std::string &value);
 
 } // namespace reluva::zero

@@ -261,7 +261,10 @@ void takeSpecial(uint32_t property, const std::string &value, WeaponClass &out) 
         out.shieldOff = number(value);
         break;
     case hashName("ShieldRadius"):
-        out.shieldRadius = number(value);
+        if (const std::vector<float> given = numbers(value); !given.empty()) {
+            out.shieldRadius = given.front();
+            out.shieldHeight = given.back();
+        }
         break;
     case hashName("ShieldOffset"):
         out.shieldOffset = vector(value);

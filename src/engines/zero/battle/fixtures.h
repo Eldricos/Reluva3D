@@ -65,6 +65,7 @@ private:
     void updateBay(Bay &bay, float seconds);
     bool isFree(const Bay &bay) const;
     void expire(Bay &bay, float seconds);
+    void setOff(Vehicle &what);
 
     Battle &_battle;
     ClassBook &_book;
@@ -73,6 +74,7 @@ private:
     size_t _file;
     std::vector<Bay> _bays;
     std::vector<Station> _stations;
+    std::vector<int> _movers; // traps and machines
 };
 
 } // namespace reluva::zero

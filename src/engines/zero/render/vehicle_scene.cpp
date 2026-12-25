@@ -77,7 +77,7 @@ VehicleScene::Craft &VehicleScene::craftOf(const Vehicle &vehicle) {
     if (!added)
         return craft;
     const VehicleClass &type = vehicle.type();
-    if (type.kind == VehicleClass::Kind::kWalker) {
+    if (type.kind == VehicleClass::Kind::kWalker || type.motion) {
         craft.own = _assets.ownModel(type.geometry, type.file);
         craft.model = craft.own.get();
     } else if (!type.geometry.empty()) {
@@ -85,6 +85,8 @@ VehicleScene::Craft &VehicleScene::craftOf(const Vehicle &vehicle) {
     }
     if (!type.wreck.empty())
         craft.wreck = _assets.model(type.wreck, type.file);
+    if (type.motion && !type.motion->buildSign.empty())
+        craft.sign = _assets.model(type.motion->buildSign, type.file);
     craft.thrusts.resize(type.thrusts.size());
     craft.damage.resize(type.damage.size());
     return craft;
@@ -146,6 +148,10 @@ void VehicleScene::update(float seconds, const Battle &battle) {
             if (Error err = _assets.bend(*craft.own, vehicle->pose()))
                 _assets.report(vehicle->type().geometry + ": " + err.message);
         updateEffects(battle, *vehicle, craft);
+        if (vehicle->dome)
+            craft.domeEffect = _effects.find(vehicle->dome->shieldEffect, vehicle->dome->file);
+        if (craft.domeEffect && craft.domeEffect->shield)
+            craft.dome = ShieldDrawer::shown(*craft.domeEffect->shield, craft.dome, vehicle->dome != nullptr, seconds);
     }
     updateChunks(seconds, battle);
 }
@@ -155,6 +161,10 @@ void VehicleScene::take(const Battle &battle, const BattleEvent &event) {
     if (!vehicle)
         return;
     const VehicleClass &type = vehicle->type();
+    if (event.kind == BattleEvent::Kind::kVehicle && event.vehicleEvent == VehicleEvent::kTrap)
+        if (const Effect *effect = _effects.find(type.motion->effect, type.file))
+            _particles.start(*effect, type.file,
+                             gfx::multiply(vehicle->frame(), translated(type.motion->effectOffset)));
     if (event.kind == BattleEvent::Kind::kVehicleGone)
         breakUp(*vehicle);
     if (event.kind == BattleEvent::Kind::kVehicle && event.vehicleEvent == VehicleEvent::kStep)
@@ -217,24 +227,38 @@ void VehicleScene::updateChunks(float seconds, const Battle &battle) {
     });
 }
 
-void VehicleScene::draw(const Battle &battle, int hidden, const Light &light, Pass pass) {
+void VehicleScene::draw(const Battle &battle, int hidden, const gfx::Vec3 &eye, const Light &light, Pass pass) {
     for (const auto &vehicle : battle.vehicles()) {
         const auto it = _crafts.find(vehicle->id());
         if (it == _crafts.end() || vehicle->id() == hidden)
             continue;
         const Craft &craft = it->second;
-        if (vehicle->alive() || vehicle->isDying()) {
+        if (craft.sign && !vehicle->alive())
+            _assets.draw(*craft.sign, translated(vehicle->nodeAt(vehicle->type().motion->buildNode)), craft.sign->rest,
+                         light, pass);
+        if (vehicle->alive() || vehicle->isDying() || vehicle->type().motion) {
             if (craft.model)
                 _assets.draw(*craft.model, vehicle->frame(), vehicle->pose(), light, pass);
         } else if (craft.wreck) {
             _assets.draw(*craft.wreck, vehicle->frame(), craft.wreck->rest, light, pass);
         }
     }
+    if (pass == Pass::kTranslucent)
+        for (const auto &vehicle : battle.vehicles())
+            if (const auto it = _crafts.find(vehicle->id()); it != _crafts.end() && it->second.dome > 0)
+                drawDome(*vehicle, it->second, eye, light);
     for (const Chunk &chunk : _chunks) {
         const gfx::Mat4 place = gfx::multiply(gfx::multiply(translated(chunk.place), chunk.turn),
                                               translated(times(chunk.model->centre, -1)));
         _assets.draw(*chunk.model, place, chunk.model->rest, light, pass);
     }
+}
+
+void VehicleScene::drawDome(const Vehicle &vehicle, const Craft &craft, const gfx::Vec3 &eye, const Light &light) {
+    const EffectShield &dome = *craft.domeEffect->shield;
+    const gfx::Vec3 off = minus(eye, vehicle.place());
+    const bool inside = maths::hypot(maths::hypot(off[0], off[2]) / dome.radius, off[1] / dome.height) < 1;
+    _shields.draw(dome, vehicle.type().file, translated(vehicle.place()), craft.dome, light, inside);
 }
 
 void VehicleScene::drawInside(const Vehicle &vehicle, const Seat &seat, const gfx::Mat4 &eye, const Light &light) {

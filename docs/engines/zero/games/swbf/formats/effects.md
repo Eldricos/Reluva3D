@@ -77,8 +77,12 @@ and a `Type`:
 ### Shields and lightning
 
 Two effects aren't particles. `Shield`, a droideka's, has a `Texture`, a
-`Color`, a `Radius`, a `Height`, and the seconds it takes to show and go,
-`TurnOnTime` and `TurnOffTime` (0x57df20). `LightningBolt`, an arc
+`Color`, a `Radius`, a `Height`, the seconds it takes to show and go,
+`TurnOnTime` and `TurnOffTime` (0x57df20), and `ScrollRate`, how often a
+second its texture goes down over it (0x58b2d5). With `Type` `fambaa` it's
+the dome over the Gungans' field, whose texture waves about it (0x58aa42).
+Reluva draws that without the waves, and has it fade in where the program
+draws the droideka's growing. `LightningBolt`, an arc
 caster's, has a `Texture`, a `Color`, a `Width` and a `FadeTime`.
 
 ## In Reluva
@@ -101,5 +105,5 @@ same effect always goes the same way.
 - Two rare ways to start particles, `#c091789a` and `#d8760e19`, in place
   of `Spread`. Reluva gives those particles no direction.
 - What `BLUR` looks like. Reluva leaves those particles out.
-- `Shield`'s `ScrollRate`, `#01e4aaf7` and `#b28af6f4`, and the lightning's
+- `Shield`'s `#01e4aaf7`, another colour, and `#b28af6f4`, and the lightning's
   branches: `MaxBranches`, `ChildColor`, `ChildWidth`.

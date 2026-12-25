@@ -292,6 +292,8 @@ void Battle::updateVehicle(Vehicle &what, float seconds) {
         what.update(seconds, nullptr, _world, _water);
         return;
     }
+    if (!what.type().ownWeapons.empty())
+        updateDome(what);
     const Fighter *driver = what.driver() < 0 || what.type().isBuilding() ? nullptr : fighter(what.driver());
     const bool wasDying = what.isDying();
     what.update(seconds, driver ? &driver->controls : nullptr, Surroundings(*this, what.id()), _water);
@@ -300,6 +302,8 @@ void Battle::updateVehicle(Vehicle &what, float seconds) {
         BattleEvent &told = tell(BattleEvent::Kind::kVehicle, what.place());
         told.vehicle = what.id();
         told.vehicleEvent = event;
+        if (event == VehicleEvent::kTrap)
+            crush(what);
     }
     if (wasDying && !what.isDying()) {
         blowUp(what);
@@ -319,6 +323,32 @@ void Battle::updateVehicle(Vehicle &what, float seconds) {
             rider->controls.turn = 0;
             rider->controls.look = 0;
         }
+}
+
+// A trap kills all that's near and big enough (0x494052).
+void Battle::crush(Vehicle &trap) {
+    const MotionClass &motion = *trap.type().motion;
+    const gfx::Vec3 middle = trap.nodeAt(motion.node);
+    for (const auto &each : _vehicles)
+        if (each.get() != &trap && each->type().radius > motion.smallest &&
+            length(minus(each->middle(), middle)) < motion.radius + each->type().radius)
+            hurtVehicle(*each, kLethal, kPlainScales, -1);
+}
+
+// A beast's dome is on while another that feeds it stands within its reach.
+void Battle::updateDome(Vehicle &what) const {
+    const auto weapon = [&](const Vehicle &of, WeaponKind kind) -> const WeaponClass * {
+        for (const std::string &name : of.type().ownWeapons)
+            if (const WeaponClass *found = _book.weapon(name, of.type().file); found && found->kind == kind)
+                return found;
+        return nullptr;
+    };
+    const WeaponClass *dome = what.alive() ? weapon(what, WeaponKind::kShield) : nullptr;
+    const bool fed = dome && std::any_of(_vehicles.begin(), _vehicles.end(), [&](const auto &each) {
+                         const WeaponClass *feeds = each->alive() ? weapon(*each, WeaponKind::kRepair) : nullptr;
+                         return feeds && length(minus(each->place(), what.place())) < feeds->lockRange;
+                     });
+    what.dome = fed ? dome : nullptr;
 }
 
 void Battle::rebuild(Vehicle &what, float amount) {

@@ -54,14 +54,13 @@ gfx::Mat4 onBone(const DrawnModel &model, const std::vector<gfx::Mat4> &pose, co
 
 BattleScene::BattleScene(gfx::Renderer3D &renderer, const Catalog &catalog, Assets &assets, size_t file)
     : _renderer(renderer), _catalog(catalog), _assets(assets), _file(file), _animations(catalog), _effects(catalog),
-      _particles(1), _sprites(renderer), _vehicles(assets, _effects, _particles, file), _random(1) {
+      _particles(1), _sprites(renderer), _shields(renderer, assets),
+      _vehicles(assets, _effects, _particles, _shields, file), _random(1) {
     _animations.addPeople(file);
 }
 
 BattleScene::~BattleScene() {
     clear();
-    if (_ball)
-        _renderer.destroyMesh(_ball);
 }
 
 void BattleScene::clear() {
@@ -255,8 +254,7 @@ void BattleScene::updateShield(float seconds, Actor &actor, const Fighter &fight
     if (!effect || !effect->shield)
         return;
     const bool on = shield->shieldOn() && fighter.body.alive();
-    const float time = on ? effect->shield->turnOnTime : -effect->shield->turnOffTime;
-    actor.shield = time == 0 ? float(on) : std::clamp(actor.shield + seconds / time, 0.0f, 1.0f);
+    actor.shield = ShieldDrawer::shown(*effect->shield, actor.shield, on, seconds);
 }
 
 void BattleScene::updateShots(const Battle &battle) {
@@ -360,58 +358,12 @@ void BattleScene::drawWeapon(const Actor &actor, const Fighter &fighter, const L
 void BattleScene::drawShield(const Actor &actor, const Fighter &fighter, const Light &light) {
     const Weapon *weapon = fighter.shield();
     const Effect *effect = weapon ? _effects.find(weapon->type().shieldEffect, weapon->type().file) : nullptr;
-    if (!effect || !effect->shield || actor.shield <= 0)
+    if (!effect || !effect->shield)
         return;
-    if (!_ball) {
-        constexpr uint32_t kAround = 24;
-        constexpr uint32_t kUp = 12;
-        std::vector<gfx::Vertex> vertices;
-        std::vector<uint32_t> indices;
-        for (uint32_t row = 0; row <= kUp; ++row) {
-            const float down = std::numbers::pi_v<float> * float(row) / float(kUp);
-            for (uint32_t column = 0; column <= kAround; ++column) {
-                const float way = 2 * std::numbers::pi_v<float> * float(column) / float(kAround);
-                gfx::Vertex vertex{};
-                vertex.pos[0] = vertex.normal[0] = maths::sin(down) * maths::sin(way);
-                vertex.pos[1] = vertex.normal[1] = maths::cos(down);
-                vertex.pos[2] = vertex.normal[2] = maths::sin(down) * maths::cos(way);
-                vertex.uv[0] = 2 * float(column) / float(kAround);
-                vertex.uv[1] = float(row) / float(kUp);
-                vertices.push_back(vertex);
-                const uint32_t at = row * (kAround + 1) + column;
-                if (row < kUp && column < kAround)
-                    for (const uint32_t corner :
-                         {at, at + kAround + 1, at + 1, at + 1, at + kAround + 1, at + kAround + 2})
-                        indices.push_back(corner);
-            }
-        }
-        _ballIndices = uint32_t(indices.size());
-        if (Error err = _renderer.createMesh(vertices, indices, _ball)) {
-            _assets.report("shield: " + err.message);
-            return;
-        }
-    }
-    const EffectShield &shield = *effect->shield;
-    const gfx::Mat4 frame = fighter.body.frame();
-    gfx::Shading shading = light.shading();
-    shading.ambientTop = shading.ambientBottom = {1, 1, 1};
-    shading.sun = {};
-    shading.fogColor = {};
-    gfx::DrawCall call;
-    call.mesh = _ball;
-    call.indexCount = _ballIndices;
-    call.texture = _assets.texture(shield.texture, weapon->type().file);
-    call.shading = &shading;
-    call.color = shield.color;
-    call.color[3] *= actor.shield;
-    call.model =
-        frameOf(times(axisOf(frame, 0), shield.radius), times(axisOf(frame, 1), shield.height),
-                times(axisOf(frame, 2), shield.radius), gfx::transformPoint(frame, weapon->type().shieldOffset));
-    call.state.src = gfx::Blend::kSrcAlpha;
-    call.state.dst = gfx::Blend::kOne;
-    call.state.depthWrite = false;
-    call.state.cull = gfx::Cull::kBack;
-    _renderer.draw(call);
+    gfx::Mat4 place = fighter.body.frame();
+    const gfx::Vec3 middle = gfx::transformPoint(place, weapon->type().shieldOffset);
+    std::copy(middle.begin(), middle.end(), place.begin() + 12);
+    _shields.draw(*effect->shield, weapon->type().file, place, actor.shield, light, false);
 }
 
 void BattleScene::drawShot(const Shot &shot, const BattleView &view, const Light &light, Pass pass) {
@@ -430,7 +382,7 @@ void BattleScene::drawShot(const Shot &shot, const BattleView &view, const Light
 
 void BattleScene::draw(const Battle &battle, const BattleView &view, const Light &light, Pass pass) {
     const Fighter *hidden = battle.fighter(view.hidden);
-    _vehicles.draw(battle, hidden ? hidden->vehicle : -1, light, pass);
+    _vehicles.draw(battle, hidden ? hidden->vehicle : -1, view.eye, light, pass);
     for (const auto &fighter : battle.fighters()) {
         const auto it = _actors.find(fighter->id);
         if (it == _actors.end() || !it->second.model || fighter->id == view.hidden)

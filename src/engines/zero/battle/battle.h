@@ -262,6 +262,8 @@ private:
     void runOver(Vehicle &vehicle);
     void blowUp(Vehicle &vehicle);
     void rebuild(Vehicle &vehicle, float amount);
+    void crush(Vehicle &trap);
+    void updateDome(Vehicle &vehicle) const;
     void tellWeapon(const Fighter &fighter, Weapon &weapon, const gfx::Vec3 &place);
     void updateFighter(Fighter &fighter, float seconds);
     void changeWeapons(Fighter &fighter) const;

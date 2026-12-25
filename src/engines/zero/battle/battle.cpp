@@ -332,6 +332,24 @@ gfx::Vec3 Battle::aimedAt(const Fighter &fighter) const {
     return dot(ahead, way) > 0.5f ? at : to;
 }
 
+// Where a way from outside a dome goes into it, as a part of it; 1 if it doesn't.
+float entersDome(const Vehicle &under, const gfx::Vec3 &from, const gfx::Vec3 &to) {
+    const auto scaled = [&](const gfx::Vec3 &at) {
+        const gfx::Vec3 off = minus(at, under.place());
+        const float across = under.dome->shieldRadius;
+        return gfx::Vec3{off[0] / across, off[1] / under.dome->shieldHeight, off[2] / across};
+    };
+    const gfx::Vec3 start = scaled(from);
+    const gfx::Vec3 way = minus(scaled(to), start);
+    const float a = dot(way, way);
+    const float b = dot(start, way);
+    const float c = dot(start, start) - 1;
+    const float inside = b * b - a * c;
+    if (c <= 0 || b >= 0 || inside < 0 || a <= 0)
+        return 1;
+    return std::min(1.0f, (-b - std::sqrt(inside)) / a);
+}
+
 std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &to, int owner, int but,
                                         bool water) const {
     const gfx::Vec3 way = minus(to, from);
@@ -349,6 +367,14 @@ std::optional<Battle::Met> Battle::meet(const gfx::Vec3 &from, const gfx::Vec3 &
     for (const auto &each : _vehicles) {
         if (each->id() == but)
             continue;
+        if (const float at = each->alive() && each->dome ? entersDome(*each, from, to) : 1;
+            at < 1 && (!best || at < best->fraction)) {
+            const gfx::Vec3 point = along(from, way, at);
+            best = Met{.fraction = at,
+                       .point = point,
+                       .normal = unit(minus(point, each->place()), {0, 1, 0}),
+                       .on = ImpactOn::kShield};
+        }
         const std::optional<RayHit> hit = each->ray(from, to, Stops::kShots);
         if (hit && (!best || hit->fraction < best->fraction))
             best = Met{.fraction = hit->fraction,
@@ -585,9 +611,14 @@ void Battle::repair(const Fighter &fighter, const Release &what) {
     constexpr float kReach = 2.5f;
     const gfx::Vec3 from = fighter.body.eye();
     const std::optional<Met> met = meet(from, along(from, fighter.body.aim(), kReach), fighter.id, -1, false);
+    const auto given = [&](HealthType type) { return what.type->repairs[size_t(type)] * what.type->shotDelay; };
+    // A trap that's been set off has nothing to aim at but where it's mended.
+    for (const auto &each : _vehicles)
+        if (each->isSprung() && !each->alive() &&
+            length(minus(each->nodeAt(each->type().motion->buildNode), from)) < kReach)
+            rebuild(*each, given(each->type().healthType));
     if (!met)
         return;
-    const auto given = [&](HealthType type) { return what.type->repairs[size_t(type)] * what.type->shotDelay; };
     if (met->fighter && areFriends(met->fighter->team, fighter.team))
         met->fighter->body.heal(given(met->fighter->body.type().healthType));
     if (met->vehicle && !areEnemies(met->vehicle->team, fighter.team))

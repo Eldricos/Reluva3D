@@ -7,6 +7,7 @@
 #include "engines/zero/formats/effects.h"
 #include "engines/zero/render/assets.h"
 #include "engines/zero/render/particles.h"
+#include "engines/zero/render/shield_drawer.h"
 
 #include <map>
 #include <memory>
@@ -23,8 +24,8 @@ namespace reluva::zero {
 class VehicleScene {
 public:
     /** All given must outlive it. @param file The map's, for what's everyone's. */
-    VehicleScene(Assets &assets, EffectBook &effects, Particles &particles, size_t file)
-        : _assets(assets), _effects(effects), _particles(particles), _file(file), _random(2) {}
+    VehicleScene(Assets &assets, EffectBook &effects, Particles &particles, ShieldDrawer &shields, size_t file)
+        : _assets(assets), _effects(effects), _particles(particles), _shields(shields), _file(file), _random(2) {}
     ~VehicleScene() { clear(); }
     VehicleScene(const VehicleScene &) = delete;
     VehicleScene &operator=(const VehicleScene &) = delete;
@@ -33,7 +34,7 @@ public:
     /** Takes note of what happened to one. */
     void take(const Battle &battle, const BattleEvent &event);
     /** Draws them all but `hidden`, which is seen from inside. */
-    void draw(const Battle &battle, int hidden, const Light &light, Pass pass);
+    void draw(const Battle &battle, int hidden, const gfx::Vec3 &eye, const Light &light, Pass pass);
     /**
      * Draws what a seat's rider sees of it, over all else.
      * @param eye Where the eye is, its x to the right, looking back along its z.
@@ -51,6 +52,9 @@ private:
         std::vector<int> damage;
         int wake = 0;
         int splash = 0;
+        const Effect *domeEffect = nullptr;
+        float dome = 0;                   // how much of it shows, 0 to 1
+        const DrawnModel *sign = nullptr; // where it can be mended
     };
     struct Chunk {
         const DrawnModel *model = nullptr;
@@ -69,10 +73,12 @@ private:
     void follow(int &effect, bool on, const std::string &name, size_t file, const gfx::Mat4 &place);
     void breakUp(const Vehicle &vehicle);
     void release(Craft &craft);
+    void drawDome(const Vehicle &vehicle, const Craft &craft, const gfx::Vec3 &eye, const Light &light);
 
     Assets &_assets;
     EffectBook &_effects;
     Particles &_particles;
+    ShieldDrawer &_shields;
     size_t _file;
     std::mt19937 _random;
     std::map<int, Craft> _crafts;

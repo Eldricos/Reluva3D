@@ -20,6 +20,8 @@ enum class VehicleEvent : uint8_t {
     kLand,
     kCrash, ///< Hit something hard enough to hurt.
     kStep,  ///< A walker put a foot down.
+    kAct,   ///< A trap or a machine was set off,
+    kTrap,  ///< and a trap hit what's below.
 };
 
 /** What's between a flyer and the ground. */
@@ -82,7 +84,8 @@ public:
     /** How hard its engine works, 0 to 1. */
     float thrust() const { return _thrust; }
 
-    int team = 0; ///< Its riders', or of who may take it.
+    const WeaponClass *dome = nullptr; ///< The shield round it, while that's on.
+    int team = 0;                      ///< Its riders', or of who may take it.
     std::vector<Seat> &seats() { return _seats; }
     const std::vector<Seat> &seats() const { return _seats; }
     /** Whether anybody's in it. */
@@ -125,11 +128,17 @@ public:
     void restore();
     /** Pushes it, as an explosion does. */
     void push(const gfx::Vec3 &velocity);
+    /** Sets a trap or a machine off. @return Whether it wasn't already. */
+    bool act();
+    /** Where a node of its model is now; its place without it. */
+    gfx::Vec3 nodeAt(const std::string &node) const;
     /** Puts it in the air, coming down to land. */
     void comeDown(float height);
 
     /** Whether it's still there: not once it has blown up, but for a wreck. */
-    bool isSolid() const { return alive() || isDying() || _type->wreckSolid != nullptr; }
+    bool isSolid() const { return !isSprung() && (alive() || isDying() || _type->wreckSolid != nullptr); }
+    /** Whether it's a trap that has been set off. */
+    bool isSprung() const { return _type->motion && _type->motion->isTrap && (_acting || !alive()); }
     /** Whether it's falling over, or down, before it blows up. */
     bool isDying() const { return _dying; }
     /** The same as Obstacles', of only this. */
@@ -150,6 +159,8 @@ private:
     void fly(float seconds, const Controls &controls, const Obstacles &world, std::optional<float> water);
     void stride(float seconds, const Controls &controls, const Obstacles &world);
     void nextStep(bool walking, float turn);
+    void move(float seconds);
+    void play(const std::string &animation);
     void bump(const Obstacles &world, bool ground);
     void lookTo(Seat &seat, float seconds, const Controls &controls) const;
     float heightOver(const Obstacles &world, std::optional<float> water, float reach) const;
@@ -197,6 +208,8 @@ private:
 
     const Animation *_step = nullptr;
     float _stepAt = 0; // frames into it
+    float _pause = 0;  // before it moves again by itself
+    bool _acting = false;
     enum class Stance : uint8_t { kIdle, kLeft, kRight } _stance = Stance::kIdle;
     std::vector<VehicleEvent> _events;
 };

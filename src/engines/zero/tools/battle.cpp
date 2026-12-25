@@ -47,6 +47,7 @@ struct Tally {
 struct Rides {
     int entered = 0;
     int broken = 0;
+    int acted = 0; // for traps and machines
 };
 
 void report(float time, const Battle &battle, const Conquest &conquest) {
@@ -127,11 +128,12 @@ int cmdBattle(int argc, char **argv) {
         conquest.update(kStep, events);
         fixtures.update(kStep);
         for (const BattleEvent &event : events) {
-            if (event.kind != BattleEvent::Kind::kEnter && event.kind != BattleEvent::Kind::kVehicleBroken)
+            const bool acts = event.kind == BattleEvent::Kind::kVehicle && event.vehicleEvent == VehicleEvent::kAct;
+            if (event.kind != BattleEvent::Kind::kEnter && event.kind != BattleEvent::Kind::kVehicleBroken && !acts)
                 continue;
             const Vehicle *what = std::as_const(battle).vehicle(event.vehicle);
             Rides &tally = rides[what ? what->type().name : "gone"];
-            ++(event.kind == BattleEvent::Kind::kEnter ? tally.entered : tally.broken);
+            ++(acts ? tally.acted : event.kind == BattleEvent::Kind::kEnter ? tally.entered : tally.broken);
         }
         const std::vector<ConquestEvent> news = conquest.takeEvents();
         minds.update(kStep, events, news);
@@ -161,7 +163,8 @@ int cmdBattle(int argc, char **argv) {
                         setup.teams[size_t(team)].name.c_str(), tally.spawned, tally.kills, tally.deaths,
                         tally.captures, tally.lost, tally.outside);
     for (const auto &[name, tally] : rides)
-        std::printf("  %s: got into %d times, broken %d times\n", name.c_str(), tally.entered, tally.broken);
+        std::printf("  %s: got into %d times, broken %d times, set off %d times\n", name.c_str(), tally.entered,
+                    tally.broken, tally.acted);
     if (conquest.winner() == 0) {
         std::printf("nobody won\n");
         return 1;

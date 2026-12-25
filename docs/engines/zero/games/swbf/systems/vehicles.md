@@ -19,6 +19,9 @@ are [classes](../formats/classes.md).
 | `walker`, `commandwalker` | AT-ST, spider walker, animals, AT-AT, AT-TE | Its own animations (0x499da0) |
 | `armedbuilding` | Fixed guns | Nothing |
 | `powerupstation` | Recharge droids | Nothing |
+| `commandarmedanimatedbuilding` | The Gungans' fambaas | Stands, with animations |
+| `trap` | Endor's logs that swing at an AT-ST | An animation, once set off |
+| `animatedprop` | Bespin's carbonite lift | An animation, as somebody comes |
 
 ### Hovers
 
@@ -124,6 +127,37 @@ vehicles' one, 15) `SoldierHealth` and `SoldierAmmo` clips, and vehicles
 `VehicleHealth` and `VehicleAmmo` (0x4fad30, 0x4fb700). It can be destroyed
 and mended.
 
+### Traps
+
+A `trap` (0x492b60, 0x493740) goes off when anything of `TriggerTeam` whose
+radius is over `MinEnemyRadius` is within `TriggerRadius` of it. It plays
+`TriggerAnimation`. `DeathTime` seconds into that, all that's so big and so
+near is destroyed, whichever side's, with `DeathEffect` at
+`DeathEffectOffset`. Then it's spent. A repair tool at `BuildPoint`, where a
+hologram of `BuildModelOdf` shows, arms it again once it has given it
+`MaxHealth`, and it plays `BuildAnimation`. Nothing else hurts it. Things
+pass through one that's spent; the program has them bump into it again
+after 10 seconds.
+
+### Machines
+
+An `animatedprop` (0x4815c0, 0x481cb0) plays the animation that
+`AnimationTrigger` names while a soldier is as near as it says to the node
+it names, then goes back to rest for `IdleDelay` seconds. One with
+`DisableForCloneWars` stands still where the Republic and the CIS fight.
+The program can also have one grab and kill whoever is there; the only one
+on a map has no settings for that.
+
+### Fambaas
+
+Two beasts come for the Gungans in Naboo's historical battle, as posts that
+move. They play `IdleAnimation`, and `DeathAnimation` as they die. Their
+weapons are nobody's (`PilotType` `self`, `AutoFire`). One has a shield 60
+metres to each side and 30 up. It stops shots from outside, but not
+soldiers or shots from within. It has a strength of 100000 and loses as much
+each second, and the other beast's weapon refills it within its
+`LockOnRange` of 50. So it's on while both live *(inferred)*.
+
 ### Sounds
 
 `EngineSound` is heard while somebody drives, by its speed, between
@@ -157,5 +191,7 @@ they say.
 - How far the original lets a soldier reach to get in.
 - When turrets' and walkers' legs' sounds are heard (`TurretYawSound`,
   `HydraulicSound`). Reluva leaves them out.
+- Whether enough shots at once bring a fambaa's shield down before it's
+  refilled. In Reluva none do.
 - What `CockpitTension` and `ScanningRange` do.
 - `all_fly_kwing` names a model that isn't among the files.
