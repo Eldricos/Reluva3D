@@ -85,6 +85,21 @@ The first three need the level as it was when the solution last worked. The
 editor remembers that until it's left, so a solution that was broken already
 when the editor was opened only shows how it ends.
 
+### Looking for a solution
+
+F8 searches for a way to beat the level. It suits small levels: of the starter
+game's fourteen, it solves eleven, each in a few seconds, and gives up the
+largest. It ends in one of these ways:
+
+- It finds a solution, and says in how many moves, and how many the level's
+  own takes. The one found can be watched, kept as the level's, or left. It's
+  seldom the shortest there is.
+- It has tried every way it knows. It waits only in steps of a twelfth of a
+  second, so a level that hangs on exact timing may be possible all the same.
+- It gives up, having used 512 MB of memory: the level has too many ways to
+  be played.
+- Escape stops it.
+
 ### What's checked
 
 After each change the level is looked over, and its solution is played again:
@@ -117,6 +132,8 @@ Escape and closing the window ask first if something isn't saved.
 ## In Reluva
 
 `LevelEdit` holds a level with its undo steps, apart from the screen.
+`Solver` (`src/engines/tilepuzzle/game/solver.h`) is a search in steps, a few
+of which run between two pictures; the search is the same as `reluva-tool`'s.
 `Reel` (`src/engines/tilepuzzle/game/playthrough.h`) goes to any place in a
 recording, from copies of the level kept along it. `findBreakage`
 (`src/engines/tilepuzzle/game/breakage.h`) plays the solution on the level
@@ -138,5 +155,5 @@ same checks, and more for making games outside the editor, are in
 - **Where the facts come from:** the editor is this engine's own.
 - **How it was checked:** `tilepuzzle.unit.editing` tries each change,
   `tilepuzzle.unit.solutions` breaks a solution in each of those ways, and
-  `tilepuzzle.engine` draws, beats, watches, breaks and saves a level by mouse
-  and keys.
+  `tilepuzzle.engine` draws, solves, beats, watches, breaks and saves a level
+  by mouse and keys.

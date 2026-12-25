@@ -183,7 +183,16 @@ void engineTest(const std::filesystem::path &tmp) {
         player.type("To the right!");
         player.press(key::kReturn);
         player.look("drawn");
-        // Beaten by walking right, which becomes its solution.
+        // A solution is looked for, watched and kept.
+        player.press(key::kF1 + 7);
+        player.look("found");
+        player.press(key::kReturn, 300);
+        player.look("found and watched");
+        player.press(key::kEscape);
+        player.press(key::kDown);
+        player.press(key::kReturn);
+        player.look("found and kept");
+        // Beaten by walking right, which becomes its solution instead.
         player.press(key::kF1 + 4);
         player.press(key::kRight, 2000);
         player.look("beaten");

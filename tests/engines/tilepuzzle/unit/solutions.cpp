@@ -240,7 +240,19 @@ void testSolver() {
     CHECK(solve(levelOf({"#####", "#@~X#", "#####"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"######", "#@O.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
     CHECK(solve(levelOf({"######", "#@(.X#", "######"}), 50000).outcome == Outcome::kUnsolvable);
-    CHECK(solve(levelOf({"#########", "#@.....X#", "#.......#", "#########"}), 3).outcome == Outcome::kGaveUp);
+    // A step at a time, it's the same search.
+    const Level small = levelOf({"########", "#@.O.~X#", "#..#.~##", "########"});
+    Solver solver(small);
+    CHECK(solver.result().outcome == Outcome::kUnfinished && solver.memory() > 0);
+    size_t looked = 0;
+    while (solver.step()) {
+        CHECK(solver.result().outcome == Outcome::kUnfinished && solver.result().states >= looked);
+        looked = solver.result().states;
+    }
+    CHECK(solver.result().outcome == Outcome::kSolved && !solver.step());
+    CHECK(solver.result().solution == solve(small, 50000).solution);
+
+    CHECK(solve(levelOf({"#########", "#@.....X#", "#.......#", "#########"}), 3).outcome == Outcome::kUnfinished);
 }
 
 void testStarterGame() {

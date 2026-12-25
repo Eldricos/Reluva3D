@@ -164,6 +164,8 @@ public:
     /** The blasts still to be seen; they've done their harm. */
     const std::vector<Blast> &blasts() const { return _blasts; }
 
+    /** How many bytes it takes, or a copy of it. */
+    size_t size() const;
     /** A hash of all that decides what can happen next, but for the time limit: for a search (solver.h). */
     uint64_t hash() const;
 

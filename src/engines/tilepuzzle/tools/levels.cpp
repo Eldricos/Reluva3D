@@ -141,9 +141,10 @@ int cmdSolve(int argc, char **argv) {
     const SolverResult result = solve(level, most);
     if (result.outcome == SolverResult::Outcome::kUnsolvable)
         return failed(argv[2], "can't be beaten: all " + std::to_string(result.states) + " positions were tried");
-    if (result.outcome == SolverResult::Outcome::kGaveUp)
+    if (result.outcome == SolverResult::Outcome::kUnfinished)
         return failed(argv[2], "no solution in the first " + std::to_string(result.states) + " positions");
-    std::printf("%d moves, %zu positions looked at\n%s\n", result.moves, result.states, result.solution.c_str());
+    std::printf("%s, %zu positions looked at\n%s\n", movesText(proveRun(level, result.solution).moves).c_str(),
+                result.states, result.solution.c_str());
     if (!write)
         return 0;
     level.solution = result.solution;

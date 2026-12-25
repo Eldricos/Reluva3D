@@ -126,8 +126,10 @@ afresh.
 
 ## In Reluva
 
-`World` holds a level being played, one `tick` at a time. `solve` searches
-for a way to beat a small level: `reluva-tool tilepuzzle solve <level file>`.
+`World` holds a level being played, one `tick` at a time. `Solver` searches
+for a way to beat a small level: in the
+[editor](editor.md#looking-for-a-solution), and as
+`reluva-tool tilepuzzle solve <level file>`.
 
 ## Sources and checks
 

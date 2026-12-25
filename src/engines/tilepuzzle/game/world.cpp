@@ -546,6 +546,12 @@ void World::updateBurrows() {
     }
 }
 
+size_t World::size() const {
+    const auto bytes = [](const auto &list) { return list.size() * sizeof(list[0]); };
+    return sizeof(World) + bytes(_ground) + bytes(_colors) + bytes(_items) + bytes(_occupants) + bytes(_plates) +
+           bytes(_teleports) + bytes(_burrows) + bytes(_movers) + bytes(_venom) + bytes(_blasts);
+}
+
 uint64_t World::hash() const {
     uint64_t h = 0xcbf29ce484222325ull;
     for (size_t i = 0; i < _ground.size(); ++i)

@@ -4,14 +4,10 @@
 #include "engines/tilepuzzle/game/solver.h"
 
 #include "engines/tilepuzzle/game/solution.h"
-#include "engines/tilepuzzle/game/world.h"
 
 #include <algorithm>
-#include <deque>
 #include <functional>
-#include <map>
 #include <queue>
-#include <unordered_set>
 #include <utility>
 #include <vector>
 
@@ -23,12 +19,7 @@ namespace {
 constexpr int kWaitTicks = 5;
 // Two rollers can hand the player back and forth for ever.
 constexpr int kLongestMove = 60 * kTicksPerSecond;
-
-struct Step {
-    size_t before;
-    Direction held;
-    int ticks;
-};
+constexpr int kTrust = 3; // in stillToDo: more finds a solution sooner, less a shorter one
 
 // Plays one move, up to when the player can make another.
 int play(World &world, Direction held) {
@@ -106,57 +97,69 @@ int stillToDo(const World &world) {
 
 } // namespace
 
-SolverResult solve(const Level &level, size_t maxStates) {
-    // Positions wait in lists by how good they look, each list oldest first.
-    struct Position {
-        World world;
-        size_t step;
-        int moves;
-    };
-    constexpr int kTrust = 3; // in stillToDo: more finds a solution sooner, less a shorter one
-    std::vector<Step> steps{{0, Direction::kNone, 0}};
-    std::unordered_set<uint64_t> seen;
-    std::map<int, std::deque<Position>> open;
-    const World first(level);
-    open[0].push_back({first, 0, 0});
-    seen.insert(first.hash());
-    SolverResult result;
-    while (!open.empty()) {
-        const auto best = open.begin();
-        const Position at = std::move(best->second.front());
-        best->second.pop_front();
-        if (best->second.empty())
-            open.erase(best);
-        for (Direction d : {Direction::kUp, Direction::kRight, Direction::kDown, Direction::kLeft, Direction::kNone}) {
-            World world = at.world;
-            const int ticks = play(world, d);
-            if (world.status() == Status::kDied || (world.status() == Status::kPlaying && !world.ready()))
-                continue;
-            if (!seen.insert(world.hash()).second)
-                continue;
-            steps.push_back({at.step, d, ticks});
-            result.states = seen.size();
-            if (world.status() == Status::kWon) {
-                std::vector<Step> way;
-                for (size_t i = steps.size() - 1; i != 0; i = steps[i].before)
-                    way.push_back(steps[i]);
-                Recording recording;
-                for (auto s = way.rbegin(); s != way.rend(); ++s)
-                    for (int i = 0; i < s->ticks; ++i)
-                        recording.add(s->held);
-                result.outcome = SolverResult::Outcome::kSolved;
-                result.solution = recording.text();
-                result.moves = int(way.size());
-                return result;
-            }
-            if (seen.size() >= maxStates)
-                return result;
-            const int moves = at.moves + 1;
-            open[moves + kTrust * stillToDo(world)].push_back({std::move(world), steps.size() - 1, moves});
-        }
+Solver::Solver(const Level &level) : _steps{{0, Direction::kNone, 0}} {
+    World world(level);
+    _worldSize = world.size();
+    _seen.insert(world.hash());
+    _open[0].push_back({std::move(world), 0, 0});
+    _waiting = 1;
+}
+
+bool Solver::step() {
+    if (_result.outcome != SolverResult::Outcome::kUnfinished)
+        return false;
+    if (_open.empty()) {
+        _result.outcome = SolverResult::Outcome::kUnsolvable;
+        return false;
     }
-    result.outcome = SolverResult::Outcome::kUnsolvable;
-    return result;
+    const auto best = _open.begin();
+    const Position at = std::move(best->second.front());
+    best->second.pop_front();
+    --_waiting;
+    if (best->second.empty())
+        _open.erase(best);
+    for (Direction d : {Direction::kUp, Direction::kRight, Direction::kDown, Direction::kLeft, Direction::kNone}) {
+        World world = at.world;
+        const int ticks = play(world, d);
+        if (world.status() == Status::kDied || (world.status() == Status::kPlaying && !world.ready()))
+            continue;
+        if (!_seen.insert(world.hash()).second)
+            continue;
+        _steps.push_back({at.step, d, ticks});
+        _result.states = _seen.size();
+        if (world.status() == Status::kWon) {
+            finish();
+            return false;
+        }
+        const int moves = at.moves + 1;
+        _open[moves + kTrust * stillToDo(world)].push_back({std::move(world), _steps.size() - 1, moves});
+        ++_waiting;
+    }
+    return true;
+}
+
+// The last step has won: writes down the way there.
+void Solver::finish() {
+    std::vector<Step> way;
+    for (size_t i = _steps.size() - 1; i != 0; i = _steps[i].before)
+        way.push_back(_steps[i]);
+    Recording recording;
+    for (auto s = way.rbegin(); s != way.rend(); ++s)
+        for (int i = 0; i < s->ticks; ++i)
+            recording.add(s->held);
+    _result.outcome = SolverResult::Outcome::kSolved;
+    _result.solution = recording.text();
+}
+
+size_t Solver::memory() const {
+    constexpr size_t kEachSeen = 48; // a hash with its place in the set
+    return _waiting * _worldSize + _seen.size() * kEachSeen + _steps.size() * sizeof(Step);
+}
+
+SolverResult solve(const Level &level, size_t maxStates) {
+    Solver solver(level);
+    while (solver.result().states < maxStates && solver.step()) {}
+    return solver.result();
 }
 
 } // namespace reluva::tilepuzzle

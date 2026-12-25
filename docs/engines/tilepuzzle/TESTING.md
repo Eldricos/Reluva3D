@@ -44,7 +44,8 @@ None: there are no original files. The starter game is checked by
 4. In *The Temple*, walk to each side: the view follows, and stops at the
    level's edges.
 5. In the editor, make a new level (F3, N), draw a room, put in a creature
-   and turn it, undo and redo, and copy a piece of it.
+   and turn it, undo and redo, and copy a piece of it. Let F8 look for a
+   solution, in this level and in *The Lower Halls*.
 6. Play it with F5 and win: the line at the bottom says that it can be
    beaten. Watch it with F7. Change something in the way: it says at which
    move the solution goes wrong, and F7 shows it. F4 lists what else is wrong.

@@ -12,6 +12,7 @@ reluva_add_engine(tilepuzzle
         editor/editor_screen.cpp
         editor/level_edit.cpp
         editor/solution_screen.cpp
+        editor/solver_screen.cpp
         formats/level.cpp
         formats/pack.cpp
         formats/text_file.cpp

@@ -283,6 +283,7 @@ public:
             {"F5", "play the level; winning keeps your moves as its solution"},
             {"F6", "play it from the cell under the mouse"},
             {"F7", "watch the solution, or see where it goes wrong now"},
+            {"F8", "look for a solution: for small levels"},
             {"F2  F3", "the level's title, hint, size and rules; the list of levels"},
             {"PgUp  PgDn", "the level before, the level after"},
             {"Ctrl+S", "save every level changed"},

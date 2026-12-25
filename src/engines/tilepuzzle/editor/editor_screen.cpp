@@ -6,6 +6,7 @@
 #include "engines/tilepuzzle/editor/dialogs.h"
 #include "engines/tilepuzzle/editor/level_edit.h"
 #include "engines/tilepuzzle/editor/solution_screen.h"
+#include "engines/tilepuzzle/editor/solver_screen.h"
 #include "engines/tilepuzzle/formats/text_file.h"
 #include "engines/tilepuzzle/game/breakage.h"
 #include "engines/tilepuzzle/game/check.h"
@@ -56,7 +57,7 @@ constexpr ToolInfo kTools[] = {{"Draw", 'b'}, {"Line", 'l'}, {"Rect", 'r'}, {"Bo
 static_assert(std::size(kTools) == size_t(Tool::kCount));
 
 constexpr const char *kButtons[] = {"F1 Help",  "F2 Setup", "F3 Levels", "F4 Check", "F5 Play",
-                                    "F7 Watch", "Undo",     "Redo",      "Save"};
+                                    "F7 Watch", "F8 Solve", "Undo",      "Redo",     "Save"};
 
 Rect paletteCell(int top, int i) {
     const int x = kPanelLeft + 8 + i % kPaletteColumns * kCell;
@@ -166,7 +167,7 @@ public:
         if (!_solution.empty()) {
             _edit.setSolution(std::exchange(_solution, {}));
             keep(ctx);
-            say("Beaten: your moves are kept as the level's solution. Ctrl+S saves it.");
+            say(_solutionNews);
         }
     }
 
@@ -483,7 +484,7 @@ private:
     void button(Context &ctx, int i) {
         Event ev;
         constexpr uint32_t kKeys[] = {key::kF1,     key::kF1 + 1, key::kF1 + 2, key::kF1 + 3, key::kF1 + 4,
-                                      key::kF1 + 6, 'z',          'y',          's'};
+                                      key::kF1 + 6, key::kF1 + 7, 'z',          'y',          's'};
         static_assert(std::size(kKeys) == std::size(kButtons));
         ev.key = kKeys[i];
         ev.mods = ev.key < 128 ? keymod::kCtrl : uint16_t(0);
@@ -530,8 +531,10 @@ private:
             return test(ctx, true);
         case key::kF1 + 6:
             if (level().solution.empty())
-                return say("There's no solution to watch yet: beat the level first, with F5.");
+                return say("There's no solution to watch yet: beat the level with F5, or look for one with F8.");
             return ctx.push(makeSolutionScreen(level(), level().solution, _breakage));
+        case key::kF1 + 7:
+            return solveLevel(ctx);
         case key::kPageUp:
             return open(ctx, _index > 0 ? _index - 1 : 0);
         case key::kPageDown:
@@ -621,7 +624,33 @@ private:
         }
         if (level().count(ThingKind::kPlayer) != 1)
             return say("Put a player in the level first.");
-        ctx.push(makeTestScreen(played, [this](const std::string &solution) { _solution = solution; }));
+        ctx.push(makeTestScreen(played, [this](const std::string &solution) {
+            _solution = solution;
+            _solutionNews = "Beaten: your moves are kept as the level's solution. Ctrl+S saves it.";
+        }));
+    }
+
+    void solveLevel(Context &ctx) {
+        if (!_problems.empty() && _problems.front().fatal)
+            return say("Put this right first: " + _problems.front().text);
+        ctx.push(makeSolverScreen(level(), [this](Context &c, const std::string &found) { offer(c, found); }));
+    }
+
+    // Asks what to do with a solution the search has found.
+    void offer(Context &ctx, const std::string &found) {
+        std::string text = "Found one, in " + movesText(proveRun(level(), found).moves) + ".";
+        if (_proof.solved)
+            text += " The level's own takes " + std::to_string(_proof.moves) + ".";
+        ctx.push(makeQuestion(text, {"Watch It", "Keep It", "Leave It"}, [this, found](Context &c, size_t answer) {
+            if (answer == 0) {
+                // The question is there again after it.
+                offer(c, found);
+                c.push(makeSolutionScreen(level(), found, {}));
+            } else if (answer == 1) {
+                _solution = found;
+                _solutionNews = "The moves found are kept as the level's solution. Ctrl+S saves it.";
+            }
+        }));
     }
 
     std::unique_ptr<Screen> signForm(Point at) {
@@ -883,7 +912,7 @@ private:
             text = "Can be beaten: its solution takes " + movesText(_proof.moves) + ", " + timeText(_proof.ticks) + ".";
             color = ega::kGreen;
         } else if (text.empty()) {
-            text = "Not beaten yet: play it with F5.";
+            text = "Not beaten yet: play it with F5, or let F8 look for a way.";
             color = ega::kDarkGrey;
         }
         text::draw(out, 5, top + 3, text::fitted(text, room), color);
@@ -902,7 +931,8 @@ private:
     // Each level as it last was when its solution beat it, by its file.
     std::map<std::string, Level> _worked;
     std::string _message;
-    std::string _solution; // from a test, until the next update
+    std::string _solution;     // from a test or a search, until the next update
+    std::string _solutionNews; // what's said of it then
     Brush _brush;
     Brush _eraser;
     Tool _tool = Tool::kDraw;
