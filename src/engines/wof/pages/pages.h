@@ -8,6 +8,7 @@
 
 #include "audio/pc_speaker.h"
 #include "common/types.h"
+#include "engines/wof/game/shapes.h"
 #include "engines/wof/game_data.h"
 
 #include <cstdint>
@@ -16,9 +17,6 @@
 #include <vector>
 
 namespace reluva::wof {
-
-/** The game's four colours, by their numbers in its pictures. */
-enum PageColor : uint8_t { kBlack, kGreen, kRed, kYellow };
 
 /** One page. Its keys are all but Tab and Esc, which are the viewer's. */
 class Page {
@@ -37,7 +35,7 @@ public:
 };
 
 /** Text at a letter's place on the page: 40 columns, 25 rows. */
-void drawText(Surface &screen, int column, int row, const std::string &text, PageColor color = kGreen);
+void drawText(Surface &screen, int column, int row, const std::string &text, Ink ink = kGreen);
 
 /** The pages, in the order Tab goes through them; what's given must outlive them. */
 std::vector<std::unique_ptr<Page>> makePages(Surface &screen, const GameData &data, audio::PCSpeaker &speaker);

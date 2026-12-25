@@ -20,8 +20,8 @@ namespace reluva {
 
 namespace wof {
 
-void drawText(Surface &screen, int column, int row, const std::string &text, PageColor color) {
-    pc_font::draw(screen, column * pc_font::kSize, row * pc_font::kSize, text, color);
+void drawText(Surface &screen, int column, int row, const std::string &text, Ink ink) {
+    pc_font::draw(screen, column * pc_font::kSize, row * pc_font::kSize, text, ink);
 }
 
 std::vector<std::unique_ptr<Page>> makePages(Surface &screen, const GameData &data, audio::PCSpeaker &speaker) {

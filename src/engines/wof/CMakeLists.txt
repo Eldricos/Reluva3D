@@ -11,7 +11,11 @@ reluva_add_engine(wof
         formats/champions.cpp
         formats/pictures.cpp
         formats/program.cpp
-        formats/puzzles.cpp)
+        formats/puzzles.cpp
+        game/hostess.cpp
+        game/screen.cpp
+        game/shapes.cpp
+        game/steps.cpp)
 
 # Its reluva-tool commands (reluva-tool help wof lists them).
 reluva_add_engine_tools(wof
@@ -39,9 +43,10 @@ reluva_add_engine_tests(wof
         ${tests}/install.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/screen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats engine)
+        unit.detection unit.formats unit.screen engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):

@@ -39,7 +39,7 @@ void testProgram() {
     CHECK(program.text(0x36) == program.categories[0] && program.text(0x37) == " CATEGORY 0 ");
     CHECK(program.text(1 << 20).empty());
     const auto texts = program.texts();
-    CHECK(texts.size() == 30 && texts[0].first == 0x36 && texts.back().second == program.consonants);
+    CHECK(texts.size() == 33 && texts[0].first == 0x36 && texts[29].second == program.consonants);
 }
 
 // Another release has its tables elsewhere, so each of them that isn't one is reason to refuse it.
