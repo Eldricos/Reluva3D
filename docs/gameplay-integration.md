@@ -1347,7 +1347,7 @@ The titles, and why each is where it is:
 | Ultimate Yahtzee (hosted) | Launcher only | Options → Game Settings holds advice, sound and scoring, no keys (systems/startup.md). No Game Controls, so its controls are fixed |
 | New Worlds | Launcher only | Game Options holds the volumes and the screen size alone; its keys, mouse buttons and wheel turns are fixed, so Game Controls moves them |
 | SimAnt (hosted) | Launcher only | its keys are fixed in its program; Reluva gives it those for what's bound (its systems/controls.md) |
-| Avoid the Noid | Launcher only | no controls menu: its keys are fixed, by the handler that reads them (`0525:00eb`). No Game Controls until it can be played |
+| Avoid the Noid | Launcher only | no controls menu: its keys are fixed, by the handler that reads them (`0525:00eb`). No Game Controls yet |
 
 The testbed diagnostic has no group.
 
@@ -1784,7 +1784,7 @@ remains open.
 | Generations | Yes | Local gameplay | Native cadence |
 | Harbinger | Yes | Local gameplay | 50–60 |
 | SimAnt (hosted) | No | Everywhere | Its program's pace |
-| Avoid the Noid | No (the game has no saves) | Not yet: it can't be played | Its own 9.1 a second |
+| Avoid the Noid | No (the game has no saves) | Not checked yet; its own pause is Esc | Its own 9.1 a second |
 | Unreal (The Fallen) | Yes | Local gameplay | 60–120 |
 | Testbed | No | Diagnostic | 15–360 |
 

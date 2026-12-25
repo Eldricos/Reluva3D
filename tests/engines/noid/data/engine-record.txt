@@ -7,4 +7,4 @@ verify.whole: 1
 unpack.man: d367d67b0a589d17
 unpack.music.parts: 2
 unpack.music: 0035ec2df2faaa19
-run: Reluva recognises Avoid the Noid and can check its files, but can't play it yet.
+run: NOID.EXE: isn't version 1.1's, the only one whose tables Reluva can find

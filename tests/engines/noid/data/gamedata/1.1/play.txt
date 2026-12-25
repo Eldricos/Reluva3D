@@ -1,0 +1,1 @@
+play: af7458463711b9ea | left after 420.0 s, on floor 0's storey 3 at 160, 138, with 1500 points

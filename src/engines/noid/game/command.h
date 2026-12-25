@@ -1,0 +1,27 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+namespace reluva::noid {
+
+/** What a key asks of the game (0525:00eb). Up and Down climb by a door, and jump and roll elsewhere. */
+enum class Command {
+    kOther, ///< A key with no use in play: still a key to a screen that waits for one.
+    kLeft,
+    kRight,
+    kUp,
+    kDown,
+    kJump, ///< The way the player faces, as kRoll.
+    kJumpLeft,
+    kJumpRight,
+    kRoll,
+    kRollLeft,
+    kRollRight,
+    kUse, ///< A door or a phone.
+    kHelp,
+    kPause,
+    kQuit,
+};
+
+} // namespace reluva::noid

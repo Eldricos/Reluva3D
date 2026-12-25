@@ -19,6 +19,10 @@ elseif(STEP STREQUAL "files")
     record_run(files "damaged" noid files "${game_dir}")
 elseif(STEP STREQUAL "contents")
     record_run(contents "pictures in all" noid check "${game_dir}")
+elseif(STEP STREQUAL "play")
+    # Up to the roof, and from there back to the street.
+    record_run(play "left after" noid play "${game_dir}" 4:space 6:space 10:right 10.3:right 220:right 220.3:right
+        420:quit)
 endif()
 
 gamedata_end("${release}" "1.1")

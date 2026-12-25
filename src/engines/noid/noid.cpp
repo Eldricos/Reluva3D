@@ -6,11 +6,14 @@
 
 #include "common/bytes.h"
 #include "common/stream.h"
+#include "common/system.h"
 #include "common/verify.h"
 #include "common/zip.h"
 #include "engines/engine.h"
 #include "engines/noid/formats/packed.h"
 #include "engines/noid/formats/program.h"
+#include "engines/noid/game/session.h"
+#include "engines/noid/game_data.h"
 
 #include <algorithm>
 #include <array>
@@ -93,12 +96,26 @@ std::vector<DetectedGame> detectIn(const std::filesystem::path &dir) {
     return found.empty() ? detectFromTable("noid", kFallback, dir) : found;
 }
 
-/** The game, which only says so far that it can't be played. */
+/** The game, from its title to the player leaving. */
 class NoidEngine : public Engine {
 public:
+    NoidEngine(System &system, GameTarget target) : _sys(system), _target(std::move(target)) {}
+
     Error run() override {
-        return Error::fail("Reluva recognises Avoid the Noid and can check its files, but can't play it yet.");
+        GameData data;
+        if (Error e = loadGameData(_target.path, data))
+            return e;
+        _sys.setWindowTitle("Avoid the Noid");
+        Console console(_sys);
+        if (Error e = console.open())
+            return e;
+        Session(console, data, uint16_t(_sys.getMillis())).run();
+        return Error::success();
     }
+
+private:
+    System &_sys;
+    GameTarget _target;
 };
 
 /** The engine as the launcher sees it. */
@@ -145,13 +162,13 @@ public:
             return caps;
         caps.nativeControls = NativeControls::kLauncherOnly; // its keys are fixed (0525:00eb)
         caps.resumeRestriction = "The game has no saves.";
-        caps.pauseRestriction = "The game can't be played in Reluva yet.";
+        caps.pauseRestriction = "Not checked with this game yet. Its own pause is Esc.";
         caps.fpsRestriction = "The game moves 9.1 times a second, by the PC's clock.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget & /*target*/) const override {
-        return std::make_unique<NoidEngine>();
+    std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {
+        return std::make_unique<NoidEngine>(system, target);
     }
 };
 

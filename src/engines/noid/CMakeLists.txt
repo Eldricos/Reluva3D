@@ -11,14 +11,20 @@ reluva_add_engine(noid
         formats/packed.cpp
         formats/picture.cpp
         formats/program.cpp
-        formats/speaker_sounds.cpp)
+        formats/speaker_sounds.cpp
+        game/console.cpp
+        game/fade.cpp
+        game/game.cpp
+        game/session.cpp
+        game/status_bar.cpp)
 
 # Its reluva-tool commands (reluva-tool help noid lists them).
 reluva_add_engine_tools(noid
     SOURCES
         tools/contents.cpp
         tools/files.cpp
-        tools/page.cpp)
+        tools/page.cpp
+        tools/play.cpp)
 
 # Its data viewer, in reluva-viewer (pages/viewer.cpp).
 reluva_add_engine_viewers(noid
@@ -38,17 +44,19 @@ set(tests ${PROJECT_SOURCE_DIR}/tests/engines/noid)
 reluva_add_engine_tests(noid
     SOURCES
         ${tests}/unit/detection.cpp
+        ${tests}/unit/game.cpp
         ${tests}/unit/packed.cpp
         ${tests}/unit/pages.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/program.cpp
+        ${tests}/unit/screens.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.packed unit.pictures unit.program unit.pages engine)
+        unit.detection unit.packed unit.pictures unit.program unit.pages unit.game unit.screens engine)
 
 # Its engine test with the game's own files (docs/engines/noid/TESTING.md).
 reluva_add_gamedata_test(noid
     GAME noid
     ENV RELUVA_NOID
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files contents)
+    STEPS release files contents play)

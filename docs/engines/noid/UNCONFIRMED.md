@@ -21,9 +21,13 @@ None yet.
 
 ## Inferred
 
-- **What the rarer animations are,** by their pictures
+- **What the Noids' rarer animations are,** by their pictures
   ([program.md](formats/program.md#animations)). The code that picks each,
-  read in phases 3 and 4, settles it.
+  read in phase 4, settles it.
+- **A held key repeats** as an AT keyboard's does by itself, after half a
+  second and 10.9 times a second
+  ([screens.md](systems/screens.md#open-questions)). DOSBox passes on the
+  repeats of the computer it runs on. A real PC of the time would settle it.
 - **Other releases hold the same kinds of files.** One that isn't listed is
   recognised by `NOID.EXE`, `MAN.XXZ` and `NOID.XXZ`, and the last two are
   taken to be packed as version 1.1's are ([packed.md](formats/packed.md)).
@@ -40,4 +44,8 @@ None yet.
 
 ## Settled
 
-None yet.
+- **What each of the player's animations is** (2026-12-25): read in the code
+  that picks them, and those of walking and leaping seen running
+  ([player.md](systems/player.md#animations)).
+- **The fades' speed** (2026-12-25): measured in DOSBox
+  ([screens.md](systems/screens.md#the-fades)).

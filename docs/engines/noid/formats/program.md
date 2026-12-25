@@ -59,9 +59,10 @@ The even one of each pair faces right, the odd one left *(confirmed)*.
 | 18, 19 | Turning from it | 22 | A water balloon |
 | 20, 21 | Hit by a water balloon | 23 | Its splash |
 
-What each is was seen in its pictures; which the program picks when was
-read for standing, walking, running and flying (`0069:10d2`), doors
-(`068b:03ad`), the rocket, balloon and plane. The rest is *(inferred)*.
+What each is was seen in its pictures. Which the program picks when was
+read for all of [the player's](../systems/player.md#animations). Of the
+Noids', it was read for standing, walking and flying (`0069:10d2`), the
+rocket, balloon and plane; the rest is *(inferred)*.
 
 ### Kinds
 
