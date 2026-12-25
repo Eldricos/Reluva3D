@@ -78,7 +78,13 @@ install open from 0.7 to 2.5 in 2 seconds.
   speed its wave was out by about 198, and the 20 missions played
   without orders came out further from the original's, 487 units'
   differences in their saves against 432, Assimilation's 63 against 46
-  *(confirmed)*. Within `ScaleEffectRange` it's stretched along its length
+  *(confirmed)*. Tried again against the remade saves of A Line in the
+  Sand, the impulse speed left its Borg destroyer on the same eastern
+  slot out of the transwarp gate and its counts of each kind of unit
+  alive at the 14 save times 148 apart from the original's, against
+  139 at the top speed; of the other 19 missions only A Good Day to
+  Die and Assimilation played differently *(confirmed)*. Within
+  `ScaleEffectRange` it's stretched along its length
   by `MaxScaleFactor` at the middle the same way (0x54dfd2). An order
   given meanwhile is held until it's out.
 - **Through:** at the curve's end the ship is put at the partner's
