@@ -212,6 +212,9 @@ std::optional<uint32_t> MissionView::scriptCall(const std::string &name, const M
                 hole = wormholeNear(*at);
             if (hole) {
                 sendThrough(*unit, *hole);
+                // Its move is to the object: so are those sent with it, and
+                // they don't steer round each other on the way (0x425c05).
+                _gotoObjects[*unit] = args.integer(1);
                 return 0u;
             }
             // After the object where it is each frame (0x426bc0).

@@ -4377,6 +4377,7 @@ void MissionView::handleEvent(const Event &ev) {
                     _chasing[size_t(i)] = false;
                     _transportTo.erase(size_t(i));
                     sendThrough(size_t(i), *hole);
+                    _gotoObjects[size_t(i)] = handleOfWormhole(*hole);
                 }
             stopWorking(obeying(_selection));
             return;

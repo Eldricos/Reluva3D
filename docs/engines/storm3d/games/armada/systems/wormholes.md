@@ -45,7 +45,16 @@ install open from 0.7 to 2.5 in 2 seconds.
   the nearest (0x451830), is an order through it (0x425b7e); a path the
   planner routes through a wormhole's link (cost 500) is too. Only
   ships go; a ship passing near without such an order isn't taken
-  *(inferred)*.
+  *(inferred)*. As every move to an object does, it sets the ship's
+  `GotoObject` (+0x7c) to the wormhole first (0x425c05), so the ships
+  sent to it neither steer round each other nor round it on their way
+  ([movement](movement.md)) *(from the code)*. A Line in the Sand's late
+  Borg wave, four sent together through `borg_gate1`, flew in a line
+  and went in heading west in the program's memory; Reluva's steered
+  round each other and the wormhole, and three went in heading
+  north-east, until it set the wormhole as theirs, when all four went
+  in heading west (−1.1 to −1.9 against the program's −0.8 to −1.9)
+  and came out within 50 of where the program's stand *(confirmed)*.
 - **Joining its queue:** the queue's point is 100 from the wormhole's
   middle towards the ship, or where the ship is if it's within 100
   (0x54dae0). When the move ends within the ship's `tooCloseToTurn` of

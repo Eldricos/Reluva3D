@@ -93,6 +93,13 @@ std::optional<size_t> MissionView::wormholeOfHandle(int32_t handle) const {
     return std::nullopt;
 }
 
+int32_t MissionView::handleOfWormhole(size_t hole) const {
+    const Wormhole &w = _wormholes[hole];
+    if (w.unit)
+        return handleOfUnit(*w.unit);
+    return w.object ? kObjectHandles + int32_t(*w.object) : 0;
+}
+
 std::optional<size_t> MissionView::wormholeNear(const gfx::Vec3 &point) const {
     // A move to within 5 of the nearest wormhole is a move into it (0x451830).
     std::optional<size_t> best;

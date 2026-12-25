@@ -1082,9 +1082,16 @@ fields, and there was no saved game of the program's to check one on.
   to 410 from that turret, take it as their target at 767.7, then the
   yard. Where the program's join the queue, on their way or once
   stopped, the dumps 2 seconds apart don't tell; Reluva's never come
-  within its 50 of their points before they turn *(confirmed)*. What
-  keeps the program's line apart and on its way, against Reluva's
-  avoidance, is open. The other
+  within its 50 of their points before they turn *(confirmed)*. They
+  steered round each other and round the wormhole, which the program's
+  don't, as the wormhole is the object each was sent to
+  ([wormholes](wormholes.md)); with that, Reluva's four go in heading
+  west and stand west of the far gate, taking nothing, and Reluva's
+  two Borg special ships take the turrets at about 653 and the yard at
+  776: on the computer's attacks on (5700, 5000) and (5800, 5000), they
+  fight turrets and yard from 647 on their way, where the program's two,
+  `bspecial30` and `bspecial31`, stand 640 to 660 from the yard from
+  699 to 965 *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2

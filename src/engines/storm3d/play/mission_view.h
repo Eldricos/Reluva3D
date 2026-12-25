@@ -1155,6 +1155,8 @@ private:
     };
     void addWormhole(const Odf &def, std::optional<size_t> unit, std::optional<size_t> object);
     std::optional<size_t> wormholeOfHandle(int32_t handle) const;
+    /** The handle scripts know a wormhole by: its unit's, or its map object's. */
+    int32_t handleOfWormhole(size_t hole) const;
     /** The wormhole a ship going to `to` is shorter through, if any. */
     std::optional<size_t> shortcutFor(size_t unit, const gfx::Vec3 &to) const;
     /** The map's wormhole under the pointer, if any: one a click there sends ships into. */
