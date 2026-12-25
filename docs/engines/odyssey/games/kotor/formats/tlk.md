@@ -177,8 +177,10 @@ How the program fetches a string by its reference (0x41ddf0):
   an MD5 of every string as `tlk` prints it, which the game-files test
   records.
 - `odyssey.unit.tables` (`tests/engines/odyssey/unit/tables.cpp`) builds
-  talk tables, reads them, fetches each kind of string and of reference,
-  and checks each reject.
+  talk tables and reads every field of each entry, the variances among
+  them. It fetches each kind of string and of reference, with strings
+  whose flags leave out their text, sound or length, and checks each
+  reject.
 
 ## Sources and checks
 

@@ -381,6 +381,8 @@ struct TestString {
     std::string sound;
     std::string text;
     float soundLength = 0.0f;
+    uint32_t volumeVariance = 0;
+    uint32_t pitchVariance = 0;
 };
 
 // A talk table with its strings' texts one after another, as dialog.tlk's are.
@@ -395,8 +397,8 @@ Bytes talkTable(const std::vector<TestString> &strings, uint32_t language = 0) {
         std::string sound = s.sound;
         sound.resize(16, '\0');
         append(out, sound);
-        append32(out, 0);
-        append32(out, 0);
+        append32(out, s.volumeVariance);
+        append32(out, s.pitchVariance);
         append32(out, at);
         append32(out, uint32_t(s.text.size()));
         append32(out, std::bit_cast<uint32_t>(s.soundLength));
@@ -407,19 +409,28 @@ Bytes talkTable(const std::vector<TestString> &strings, uint32_t language = 0) {
     return out;
 }
 
+// The variances differ, so that an entry read from the wrong offset shows.
 const std::vector<TestString> kStrings = {
-    {7, "n_sample_voice01", "Hello, <FullName>.\nWelcome.", 0.0f},
-    {6, "sample_voice02", "", 0.0f},
-    {0x8000, "", "", 0.0f},
-    {5, "ignored", "Text with a length", 2.5f},
-    {7, "sample_room01", "", 0.0f},
+    {7, "n_sample_voice01", "Hello, <FullName>.\nWelcome.", 0.0f, 11, 21},
+    {6, "sample_voice02", "", 0.0f, 12, 22},
+    {0x8000, "", "", 0.0f, 13, 23},
+    {5, "ignored", "Text with a length", 2.5f, 14, 24},
+    {7, "sample_room01", "", 0.0f, 15, 25},
+    {2, "sample_voice03", "Text not read", 1.5f, 16, 26},
+    {6, "sample_voice04", "Nor this", 3.25f, 17, 27},
 };
 
 void testTalkTable() {
     TalkTable tlk;
     CHECK(!tlk.load(talkTable(kStrings, 3)));
-    CHECK(tlk.size() == 5);
+    CHECK(tlk.size() == 7);
     CHECK(tlk.language() == 3);
+    for (uint32_t i = 0; i < tlk.size(); ++i) {
+        const TalkTable::Entry e = tlk.entry(i);
+        CHECK(e.flags == kStrings[i].flags && e.sound == kStrings[i].sound && e.text == kStrings[i].text);
+        CHECK(e.soundLength == kStrings[i].soundLength);
+        CHECK(e.volumeVariance == kStrings[i].volumeVariance && e.pitchVariance == kStrings[i].pitchVariance);
+    }
 
     const TalkTable::Entry first = tlk.entry(0);
     CHECK(first.flags == 7);
@@ -444,11 +455,17 @@ void testTalkTable() {
     // Flag 4 alone gives the length; with no flag 2 the sound isn't read.
     const TalkTable::String timed = tlk.fetch(3);
     CHECK(timed.found && timed.text == "Text with a length" && timed.soundLength == 2.5f && timed.sound.empty());
+    // With no flag 1 the text isn't read, and with no flag 4 the length.
+    const TalkTable::String soundOnly = tlk.fetch(5);
+    CHECK(soundOnly.found && soundOnly.sound == "sample_voice03" && soundOnly.text.empty() &&
+          soundOnly.soundLength == 0.0f);
+    const TalkTable::String noText = tlk.fetch(6);
+    CHECK(noText.found && noText.sound == "sample_voice04" && noText.text.empty() && noText.soundLength == 3.25f);
 
     // The top 8 bits are dropped; past the end is empty and not found, "none" empty and found.
     CHECK(tlk.fetch(0x01000000).text == first.text);
     CHECK(tlk.fetch(0xff000003).text == "Text with a length");
-    const TalkTable::String past = tlk.fetch(5);
+    const TalkTable::String past = tlk.fetch(7);
     CHECK(!past.found && past.text.empty());
     CHECK(!tlk.fetch(0x00ffffff).found);
     const TalkTable::String none = tlk.fetch(kNoStrRef);
@@ -476,13 +493,13 @@ void testTalkTableRejects(const std::filesystem::path &tmp) {
     Bytes v2 = good;
     std::memcpy(&v2[4], "V2.0", 4);
     fails(v2, "version V2.0, not V3.0");
-    fails(Bytes(good.begin(), good.begin() + 20 + 40 * 5 - 1), "5 entries run past the end");
+    fails(Bytes(good.begin(), good.begin() + 20 + 40 * 7 - 1), "7 entries run past the end");
     Bytes textAt = good;
     writeLE32(&textAt[16], uint32_t(good.size() + 1));
     fails(textAt, "its text starts past the end");
     writeLE32(&textAt[16], 0xffffffff);
     fails(textAt, "its text starts past the end");
-    fails(Bytes(good.begin(), good.end() - 1), "string 3's text runs past the end");
+    fails(Bytes(good.begin(), good.end() - 1), "string 6's text runs past the end");
     // Counts that would wrap round in 32 bits.
     Bytes huge = good;
     writeLE32(&huge[12], 0xffffffff);
@@ -501,7 +518,7 @@ void testTalkTableRejects(const std::filesystem::path &tmp) {
     CHECK(writeFile(path, good));
     TalkTable tlk;
     CHECK(!tlk.open(path));
-    CHECK(tlk.size() == 5 && tlk.fetch(3).text == "Text with a length");
+    CHECK(tlk.size() == 7 && tlk.fetch(3).text == "Text with a length");
     const Error err = tlk.open(tmp / "dialogf.tlk");
     CHECK(err && err.message.find("dialogf.tlk") != std::string::npos && tlk.size() == 0);
 }
