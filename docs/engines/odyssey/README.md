@@ -9,7 +9,7 @@ are in `games/`. Engine id `odyssey`, in `src/engines/odyssey/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| [Star Wars: Knights of the Old Republic](games/kotor/README.md) | `kotor` | BioWare, LucasArts, 2003 | Windows | None yet | Not yet recognised; its files surveyed |
+| [Star Wars: Knights of the Old Republic](games/kotor/README.md) | `kotor` | BioWare, LucasArts, 2003 | Windows | None yet | Not yet recognised; its archives, tables, strings and GFF structures read, and its order of search followed |
 
 Knights of the Old Republic II (Obsidian, 2004) is on the same engine
 (Wikipedia), and Jade Empire (BioWare, 2005) on a changed form of it
@@ -18,8 +18,11 @@ has been checked.
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The plan is in [games/kotor/PLAN.md](games/kotor/PLAN.md).
+It reads Knights of the Old Republic's archives, tables, strings and GFF
+structures, and finds a resource in the order the game's program does;
+each is checked over every file of the US 1.0 install. It recognises no
+game yet, and shows an empty screen. The plan is in
+[games/kotor/PLAN.md](games/kotor/PLAN.md).
 
 ## Using it
 
@@ -41,10 +44,15 @@ moves up to this folder once another game is found to share it.
 | Path | What |
 |---|---|
 | `odyssey.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
-| `tools/` | `reluva-tool odyssey` commands (`reluva-tool help odyssey` lists them) |
+| `formats/` | The family's formats, each read by a class of its own: the resource types (`resource_type.*`), the key and its BIFs (`key.*`), ERF (`erf_archive.*`) and RIM (`rim_archive.*`) archives on the base they share (`resource_archive.*`), GFF (`gff.*`), 2DA (`two_da.*`) and the string table (`talk_table.*`) |
+| `kotor/` | Knights of the Old Republic's own code: its order of search (`resources.*`), its aliases (`aliases.*`), its ini read as its program reads it (`game_ini.*`), and a folder as it lists one (`game_folder.*`) |
+| `tools/` | `reluva-tool odyssey` commands (`reluva-tool help odyssey` lists them); `checks.*` holds what they share |
 
 ## Tests
 
 `reluva-tests odyssey` runs its unit tests and its engine test
-(`tests/engines/odyssey/`). What they cover, and what to check by hand:
-[Knights of the Old Republic's TESTING.md](games/kotor/TESTING.md).
+(`tests/engines/odyssey/`); with the game's install in `RELUVA_KOTOR`,
+ctest runs the game-files test too
+(`tests/engines/odyssey/gamedata.cmake`). What they cover, and what to
+check by hand: [Knights of the Old Republic's
+TESTING.md](games/kotor/TESTING.md).

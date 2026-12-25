@@ -1,6 +1,6 @@
 # Knights of the Old Republic: the key and its archives (`.key`, `.bif`)
 
-> **Status:** partial · **Code:** `src/engines/odyssey/formats/key.cpp` · **Checked on:** US 1.0, `chitin.key` and its 26 BIFs (25,836 resources) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/odyssey/formats/key.cpp` · **Checked on:** US 1.0, `chitin.key` and its 26 BIFs (25,836 resources) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -14,6 +14,10 @@ textures and lip-sync in [ERF archives](erf.md).
 
 Both files are as BioWare's document for its Aurora engine has them, but
 for what [Against BioWare's document](#against-biowares-document) lists.
+The game asks the key after every other place a resource can lie, so a
+copy anywhere else wins
+([the order of search](resources.md#the-order-of-search))
+*(from the code)*.
 
 ## Layout
 
@@ -51,6 +55,12 @@ At 64, 12 bytes for each BIF:
 The names follow the table, from 376 to 847, end to end, each ending in a
 NUL. They're relative to the install's folder, with a backslash:
 `data\2da.bif`.
+
+The program keeps a BIF's name up to its first `.`, its type being `bif`
+(0x40fca7 to 0x40fce7, 0x40d57f), and refuses the key if a name has no
+`.` (0x40fcb8 to 0x40ff62). It looks for a BIF whose drives aren't 1,
+and which isn't found, under `CD0:` (0x40fd8e to 0x40fdb1)
+*(from the code)*.
 
 ### The resource table
 
@@ -106,10 +116,11 @@ At 20, 16 bytes for each resource:
   a signature start with it.
 - 387 resources are empty, all of them MDX: 368 in `models.bif` and 19 in
   `items.bif`.
-- The program reads a BIF's header and table once, when they're first
-  needed: the code that reads them returns at once if they're read
-  already (0x40d733). It then finds a resource by its index alone, and
-  reads neither the table's id nor its type (0x40d85d) *(from the code)*.
+- The program reads every BIF's header and table as it loads the key
+  (0x40fe2b), and only then: the code that reads them returns at once if
+  they're read already (0x40d733). It then finds a resource by its index
+  alone, and reads neither the table's id nor its type (0x40d85d)
+  *(from the code)*.
 
 ### What each BIF holds
 
@@ -155,9 +166,13 @@ come last.
   named `<resref>.<extension>` ([resources](resources.md#in-reluva)), so
   a `SearchSet` can hold it.
 - Only the tables are kept in memory. A BIF's is read the first time one
-  of its resources is, and each read opens the BIF and seeks to the
-  resource. A BIF's name is found under the key's folder with case
-  ignored; one that would reach out of it, with a `..`, isn't followed.
+  of its resources is, not as the key loads as the program's are, and
+  each read opens the BIF and seeks to the resource. A BIF's name is
+  found under the key's folder with case ignored, by its whole name; one
+  that would reach out of it, with a `..`, isn't followed. The drives
+  aren't used. [The program's way](#the-bif-table) differs only for a
+  name with no `.`, for which the program refuses the key, or with more
+  than one, or drives other than 1; the install has none of these.
 - An id is split as [the resource table](#the-resource-table) says, 12
   bits of BIF and 20 of index, not the program's 10 and 14: they differ
   only past 1,024 BIFs, or 16,384 resources in one.
@@ -200,5 +215,4 @@ come last.
 
 ## Open questions
 
-- Which copy the game takes of a resource that's in the key and somewhere
-  else too: see [resources](resources.md#open-questions).
+None.

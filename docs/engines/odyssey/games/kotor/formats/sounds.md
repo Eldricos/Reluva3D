@@ -103,7 +103,8 @@ or `n_` (`N_GDUROS_COMM1`), and 9 don't.
 
 The program holds `HD0:STREAMWAVES\%s\%s\%s` (0x7427e0) and
 `HD0:STREAMWAVES\%s` (0x7427cc) *(from the code)*. It finds a voice by its
-name, in the folders the name gives *(inferred)*.
+name, in the folders the name gives
+([resources](resources.md#opened-by-path)) *(from the code)*.
 
 32,853 of `dialog.tlk`'s 49,138 strings name a sound ([tlk.md](tlk.md)):
 19,621 of them a voice in `streamwaves/` (13,179 two deep, each in the

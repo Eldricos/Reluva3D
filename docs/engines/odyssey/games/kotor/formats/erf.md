@@ -1,6 +1,6 @@
 # Knights of the Old Republic: ERF archives (`.erf`, `.mod`)
 
-> **Status:** partial · **Code:** `src/engines/odyssey/formats/erf_archive.cpp` · **Checked on:** US 1.0, the 4 texture packs and 123 lip-sync MODs (29,659 resources) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/odyssey/formats/erf_archive.cpp` · **Checked on:** US 1.0, the 4 texture packs and 123 lip-sync MODs (29,659 resources) · **Confidence:** confirmed unless marked
 
 ## Overview
 

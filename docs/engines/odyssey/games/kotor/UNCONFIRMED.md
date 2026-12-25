@@ -1,9 +1,11 @@
 # Knights of the Old Republic: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-Reluva does nothing with the game yet, so these are what its pages take
-for granted that the engine will rest on. The original hasn't been run,
-so nothing has been seen running. Each page's Open questions hold the
+Reluva reads the game's archives, tables, strings and GFF structures,
+and finds a resource in the program's order; these are what it takes
+from the program's code or the files, and what its pages take for
+granted that the engine will rest on. The original hasn't been run, so
+nothing has been seen running. Each page's Open questions hold the
 rest.
 
 ## Read from the code, not seen running
@@ -14,10 +16,66 @@ rest.
   160 bytes, by the kind of archive opened, and no `SAV `
   ([erf.md](formats/erf.md)); `TLK ` ([tlk.md](formats/tlk.md)); `2DA `
   with `V2.b` or `V2.0` ([2da.md](formats/2da.md)); `LTR ` and `V1.0`
-  ([ltr.md](formats/ltr.md)). Reluva's readers will take the same. A
-  trace of each reader would settle what it does with the rest.
+  ([ltr.md](formats/ltr.md)). Reluva's key, BIF, ERF, 2DA and
+  string-table readers take the same, but for the few
+  [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice) lists; letter
+  tables aren't read yet. A trace of each reader would settle what it
+  does with the rest.
 - **The type table:** 86 type numbers with their extensions, filled by
-  the code ([resources.md](formats/resources.md#type-numbers)).
+  the code and read out of it whole, an extension looked up with A to Z
+  folded ([resources.md](formats/resources.md#the-programs-table)).
+- **How an archive's resource is found:** a key's ids kept to 30 bits,
+  the BIF from bits 20 to 29 and the index from bits 0 to 13
+  ([key.md](formats/key.md#the-resource-table)); every BIF's table read
+  as the key loads, a resource then found by its index alone
+  ([key.md](formats/key.md#a-bifs-resource-table)); an ERF's resource by
+  its id's low 14 bits ([erf.md](formats/erf.md#the-key-list)).
+- **How a table is read and looked up:** a label ends at a tab or a NUL,
+  the binary form's first line checked for `DEFAULT` too, its strings'
+  size unread; columns and rows found by label with case ignored, a row
+  or column the table lacks giving the default
+  ([2da.md](formats/2da.md#behaviour),
+  [the column labels](formats/2da.md#the-column-labels)). The text form
+  is read as the program's loader reads it, but only unit tests have
+  tried it: the game has no table in it
+  ([2da.md](formats/2da.md#the-text-form)).
+- **How a string is fetched:** by the reference's low 24 bits, `0xFFFFFFFF`
+  empty and found, an entry flagged `0x8000` passed over, up to seven
+  tables tried in turn with a feminine one beside each
+  ([tlk.md](formats/tlk.md#behaviour)). Reluva's `TalkTable` does the
+  part for one table.
+- **The order of search:** folders, then ERF-kind archives of flag 1,
+  RIMs, ERF-kind archives of flag 2 and keys, the last added of each
+  first. A module adds its lip-sync, its `_a`, `_adx` and `_s` RIMs or
+  its MOD, and its own RIM. Override isn't the first folder asked
+  ([resources.md](formats/resources.md#the-order-of-search)). Watching
+  which file the original opens for a resource in two places would
+  settle it.
+- **A container added again** is emptied and loaded in place, keeping
+  its place, and the add succeeds even if that fails; **an archive of no
+  resources isn't taken**, nor a key of no BIF and no resource, so nine
+  modules' lip-sync MODs are never asked
+  ([resources.md](formats/resources.md#archives)).
+- **Names are matched with case ignored**, a resref cut to 16 characters
+  and the type's number exact
+  ([resources.md](formats/resources.md#matching)). That the fold is to
+  lower case is inferred: it's in the runtime's encrypted pages.
+- **The ini is read by the program's own reader**, section and key with
+  their case kept and only the first section of a name searched; an alias
+  set to nothing isn't stored, and an alias is found by its start
+  ([files.md](formats/files.md#the-ini-files),
+  [resources.md](formats/resources.md#aliases)).
+- **Texture Quality picks a row of `texpacks.2da`**, and so the world
+  pack: none, or 4 and over, take row 0; under 4, its low byte is the
+  row, and a row past the end adds no pack; a change later puts the new
+  world pack first among flag 2's archives
+  ([resources.md](formats/resources.md#texture-packs)). Changing it in
+  the original and watching which pack it opens would settle it.
+- **A voice is found by its name**, its folders in `streamwaves/` the
+  name's characters 2 to 6 and 7 to 12, and the streams and films are
+  opened by their paths, not through the order of search
+  ([resources.md](formats/resources.md#opened-by-path),
+  [sounds.md](formats/sounds.md#the-voices-names)).
 - **Settings the shipped `swkotor.ini` lacks:** `RefreshRate`,
   `AllowWindowedMode` and `Disable Vertex Buffer Objects` are among the
   program's key names ([files.md](formats/files.md#the-ini-files)). What
@@ -37,17 +95,20 @@ None yet.
   guide and the names of the modules inside it
   ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-protections-sections)).
   So it isn't hosted.
-- **Resources' names are matched with case ignored**: every capitalised
-  name in `rims/` has a lower-case namesake of its type in the key
-  ([resources.md](formats/resources.md#resrefs)). Replacing a resource
-  with a capitalised one in `Override/` would settle it.
-- **A voice is found by its name:** its folders in `streamwaves/` are the
-  name's characters 2 to 6 and 7 to 12, by the files and one string in
-  the program ([resources.md](formats/resources.md#where-loose-resources-lie),
-  [sounds.md](formats/sounds.md#the-voices-names)).
-- **Texture Quality picks a row of `texpacks.2da`**, and so the world
-  pack ([tpc.md](formats/tpc.md#the-three-world-packs)). Changing it in
-  the original and watching which pack it opens would settle it.
+- **The module's file is copied into `currentgame/`** before it's
+  loaded, by the copy's arguments; that the call is a file copy is
+  inferred ([resources.md](formats/resources.md#a-modules-resources)).
+- **A folder is listed only at its top**: the listing goes through a
+  slot the protection fills (0x5e5a3d), taken for a find-first call, so
+  attribute 0x10 is a folder's; Reluva's `GameFolder` lists no subfolder
+  ([resources.md](formats/resources.md#folders)).
+- **`miniglobal.rim`, `subglobal.rim`, `legal.rim` and the `dx` twins
+  are never read**, nor `lips/` but for `localization.mod` and the
+  modules' `_loc.mod`: the program names only `global`, `mainmenu` and
+  `chargen` ([resources.md](formats/resources.md#a-modules-resources)).
+- **Texture Quality is read as C's `atoi` reads a number**: the
+  conversion is in the runtime's encrypted pages
+  ([resources.md](formats/resources.md#texture-packs)).
 - **Raw textures are R, G, B (and A), with rows from the bottom up**, by
   the fill textures' values and how a portrait and a font come out
   ([tpc.md](formats/tpc.md#pixel-formats)). A screenshot of the original
@@ -74,9 +135,7 @@ None yet.
   whose sources name only it ([ncs.md](formats/ncs.md#the-constants)).
 - **Lip-sync times are seconds**: a line's length matches its voice's at
   48 kbit/s. **A key's shape is numbered as `visemes.2da`'s
-  `visemeid`**, 0 to 15. **The lip-sync is
-  loaded from `localization.mod` and the module's `_loc.mod`**, by two
-  strings in the program ([lip.md](formats/lip.md)).
+  `visemeid`**, 0 to 15 ([lip.md](formats/lip.md)).
 - **A sound set's slot plays its string's sound**, and **a creature's
   `SoundSetFile` is a row of `soundset.2da`**, 65535 for none
   ([ssf.md](formats/ssf.md)).
@@ -103,6 +162,12 @@ None yet.
 - **A MOD's description holds leftovers**, so Reluva can ignore it;
   whether the program reads it is open
   ([erf.md](formats/erf.md#the-description)).
+- **A save is a MOD archive**: the reader that opens a `sav` wants `MOD `
+  ([erf.md](formats/erf.md#overview)). A save made by the original would
+  settle it.
+- **`SoundExists` was added to the conversations after the rest**:
+  numbered after every other field, though last in each struct
+  ([gff.md](formats/gff.md#the-order-of-the-records)).
 - **What the game writes:** saves in `saves`, each named by a number and
   a name, its logs and screenshots, and `swkotor.ini` itself, by its
   strings and its `[Alias]` section
@@ -111,6 +176,13 @@ None yet.
 
 ## Guessed
 
+- **A Texture Quality too big for a number wraps round**, as Reluva reads
+  it ([resources.md](formats/resources.md#texture-packs)).
+- **How Reluva writes what no GFF of the game has:** a negative CHAR or
+  SHORT as its own bytes with zeros above them, and a struct with no
+  fields with `0xffffffff` for its field
+  ([gff.md](formats/gff.md#in-reluva)). The order the program itself
+  lays its GFFs out in, as in its saves, is open too.
 - **The game in progress is kept in `currentgame`, `tempclient` and
   `temp`** ([files.md](formats/files.md#what-the-game-writes)).
 - **Script object constant 1 is `OBJECT_INVALID`**

@@ -167,7 +167,8 @@ all three; only the size differs:
 `mem` is 30, 60 and 128 MiB, but for row 1, which is 62,900,000 rather
 than 62,914,560. The install's `swkotor.ini` has `Texture Quality=2` in
 `[Graphics Options]`, and "Texture Quality" is an option's name in
-`dialog.tlk` (47964): the setting picks a row *(inferred)*. The program
+`dialog.tlk` (47964). The setting picks a row
+([resources](resources.md#texture-packs)) *(from the code)*. The program
 holds `TEXTUREPACKS:`, `Mem`, `DynMemRatio`, `Gui`, `Texture` and
 `texpacks` together (0x7462e8 to 0x746314) *(from the code)*.
 
@@ -252,6 +253,5 @@ Not read yet: [phase 4](../PLAN.md#phases).
 - **The small DXT1 textures' size field**: 16 where the level is 8 bytes,
   in 23. Whether the program reads the field at all is open.
 - **The cube maps' face order.**
-- **What `mem` and `dynmemratio` do**, and how a row is picked when the
-  setting is missing.
+- **What `mem` and `dynmemratio` do.**
 - **The 81 lightmaps no mesh names**: whether anything uses them.

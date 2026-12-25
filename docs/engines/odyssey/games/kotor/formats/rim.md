@@ -1,6 +1,6 @@
 # Knights of the Old Republic: RIM archives (`.rim`)
 
-> **Status:** partial · **Code:** `src/engines/odyssey/formats/rim_archive.cpp` · **Checked on:** US 1.0, all 246 RIM files (22,509 resources) · **Confidence:** confirmed unless marked
+> **Status:** decoded · **Code:** `src/engines/odyssey/formats/rim_archive.cpp` · **Checked on:** US 1.0, all 246 RIM files (22,509 resources) · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -122,6 +122,20 @@ The 234 files are 72,465,113 bytes, with 20,573 resources.
   `chargendx.rim`, `global.rim`, `globaldx.rim` and `miniglobal.rim`,
   where the key's namesakes are in lower case.
 
+### How the program reads one
+
+The program's RIM loader starts at 0x40f7f0.
+
+- It opens `<name>.rsv` (type 3009) if there is one, else `<name>.rim`
+  (0x40e659, 0x40e70c), and reads the whole file into memory (0x40e79e)
+  *(from the code)*.
+- It compares no signature or version: its code holds no `RIM ` and its
+  data no `RIM V1.0` *(from the code)*.
+- A RIM of no resources isn't taken (0x40f8c6) *(from the code)*.
+- It reads the table's 32-byte entries in turn from the offset at 16,
+  folds each resref to one case (0x405fe0), and adds each resource by its
+  name and type (0x40f9a4) *(from the code)*.
+
 ## In Reluva
 
 - `RIMArchive` (`src/engines/odyssey/formats/rim_archive.h`) reads the header and
@@ -134,8 +148,10 @@ The 234 files are 72,465,113 bytes, with 20,573 resources.
   two bytes are 0 in every file.
 - It refuses, with a message naming the file and why: a file shorter
   than the 120-byte header; a signature other than `RIM ` or a version
-  other than `V1.0`; a table or a resource that runs past the end of the
-  file. Where each resource starts, and the NULs between them, aren't
+  other than `V1.0`, which [the program doesn't
+  check](#how-the-program-reads-one); a table or a resource that runs
+  past the end of the file. It takes a RIM with no resources, which the
+  program's loader doesn't. Where each resource starts, and the NULs between them, aren't
   checked: [the rule](#the-resources-bytes) matters only for writing one.
 - `reluva-tool odyssey archives <game folder>` reads every resource of
   `modules/` and `rims/`. `reluva-tool odyssey list <archive file>` prints
@@ -163,9 +179,4 @@ The 234 files are 72,465,113 bytes, with 20,573 resources.
 
 - What the word at 20 means. It's 1 only in the dx twins, whose
   resources start on multiples of 128.
-- How the program reads a RIM. Its code compares no word with `RIM `, as
-  it does the key's, the BIFs' and the ERFs' signatures, and its data
-  holds no `RIM V1.0` *(from the code)*. One function opens a name as a
-  file of type 3002, `rim`, and reads it whole into memory (0x40e70c,
-  0x40e79e) *(from the code)*. Where its table is read isn't found.
 - When the game reads `miniglobal.rim` rather than `global.rim`.

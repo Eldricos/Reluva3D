@@ -199,7 +199,7 @@ matching the install's MD5.
 | Need | There now | To add |
 |---|---|---|
 | CD import | ISO 9660 and Joliet from `.cue` images; InstallShield 7's cabinets in folders | InstallShield 6's version word; a larger limit for `data1.hdr` (1.6 MiB) when it's read from an image; cabinets read inside images (on the Battlefront branch); a plan for four discs |
-| Archives | `Archive` and `SearchSet` | The key and BIF, ERF, RIM; the game's order of search |
+| Archives | The key and BIF, ERF, RIM; GFF, 2DA and the string table; the game's order of search (phase 2) | Saves' archives; the menus' RIMs |
 | Pictures | TGA; DXT, privately in the DirectX stand-in and the Unreal engine | TPC; one shared DXT decoder |
 | 3D | `src/graphics/gfx3d.h` on Vulkan and Metal: lightmaps by a second pass, fog, stencil, lights; draws of several textures with bump maps (on a branch) | Cube maps; the game's materials; skinning, dangling meshes, emitters |
 | Films | Bink revisions f to i, with sound | Nothing, once checked on the 63 films |
@@ -220,15 +220,20 @@ area to begin with.
    other standard pages; the row in the main README's table; the
    survey's facts on [their own pages](README.md#this-folder). Gate: it
    builds, its tests pass and `tools/check-docs.py` finds nothing.
-2. **Archives, tables and strings** (next): the key and BIF, ERF and
+2. **Archives, tables and strings** (done): the key and BIF, ERF and
    MOD, RIM; the resource types; GFF read and written; 2DA; the string table;
    the game's order of search between Override, the area's archives, the
    global ones, the world texture pack that Texture Quality picks
    (`texpacks.2da`), the interface's pack and the key, found in the
    program; and commands that check every file, and dump a GFF or a
    table. Gate: every resource and every GFF read, their counts the
-   first steps of the game-files test (`RELUVA_KOTOR`).
-3. **Detection and import**, the game's first code in its `kotor`
+   first steps of the game-files test (`RELUVA_KOTOR`). Done: the readers
+   in `src/engines/odyssey/formats/`; the order of search in
+   `src/engines/odyssey/kotor/`, the game's first code; `reluva-tool
+   odyssey` commands for each; the game-files test's steps `release`,
+   `archives`, `formats` and `resources`, with US 1.0's records
+   ([TESTING.md](TESTING.md#the-game-files-test)).
+3. **Detection and import** (next), with the game's code in its `kotor`
    folder: the 1.0 release recognised by its program, key and string
    table, and others (the 1.03 patch, the digital releases) found as
    unknown releases; the details, icon and title; the 1.03 patch named
@@ -367,3 +372,9 @@ is to hand; then Knights of the Old Republic II, and Jade Empire.
 | December 2026 | `launcher.exe`, `swconfig.exe` and `swupdate.exe` aren't run; `swkotor.ini` is kept in the save folder | As LEGO Island's `CONFIG.EXE`; the patcher would change the user's files; what the game writes goes under the save folder, so Backup and Restore takes it |
 | December 2026 | Full screen and V-Sync are the launcher's, written into `swkotor.ini` as the game starts. The window is the launcher's too, and the game's own resolution sets only the size it draws at. The launcher's master volume goes on the mixer, over the game's four volumes; the game's own options change the rest | The display and sound settings are the backend's for every game ([launcher integration](../../../../launcher-integration.md#display-mouse-sound-and-screenshots)); `swkotor.ini` has no master volume of its own; `KNOWN_DIFFERENCES.md` will say which of the game's options differ |
 | December 2026 | Sources as [Sources that may be used](#sources-that-may-be-used) says; none of the decompilations, nor any reimplementation's code | CONTRIBUTING.md, and the Jedi Knight and LEGO Island decisions on decompilations |
+| December 2026 | A resource is named `<resref>.<extension>` in every archive, `<resref>.<number>` for a type the program's table has no extension for, matched with case ignored | So the archives are `Archive`s, as the other engines' are; the number keeps two unknown types apart, and an extension of digits reads back as its number |
+| December 2026 | GFF written in one layout, the walk down the tree that 9,891 of the game's 11,136 files use, not each file's own | The engine needs the tree, not the layout; the rest differ only in their numbering, where their indices lie, or gaps, and read back as the same tree. The program's own order, for its saves, is still to be found |
+| December 2026 | The GFF reader turns away a struct or field reached twice, data shared between fields, and nesting deeper than 1,024 | No file of the game has any of them; a shared struct would be copied, a cycle would never end, shared data would let a file of a megabyte have the reader copy gigabytes, and the tree is read, written and freed by recursion |
+| December 2026 | The text 2DA form read as the program's loader reads it, by BioWare's document where the loader doesn't settle it | The program's check and loader take it (0x41d410, 0x4140a0), and a modder's table may be in it; none of the game's is, so only unit tests try it |
+| December 2026 | A module's own RIM read from `modules/`, at the place the game's copy in `currentgame/` has, and nothing copied | It's the same file in the same place in the order; copying would write into the install, or need a copy for each save. [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md#by-choice) says so |
+| December 2026 | Until Reluva recognises the game, the game-files test names the release by `chitin.key`'s MD5 | Detection is phase 3's, and the records need a release's name before then |

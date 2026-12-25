@@ -234,6 +234,15 @@ to 0x7981d8) and one ARB fragment program (`!!ARBfp1.0`, 0x784998). 20
 of the vertex programs (8 ARB, 12 NVIDIA) index their constants by a
 register, as skinning does *(inferred)*.
 
+#### The readers and the lookup
+
+The program's checks of each format's header, its table of resource
+types (0x5e3900 to 0x5e42f0), how it reads a 2DA and fetches a string
+(0x4140a0, 0x41ddf0), and how it finds a resource (0x4070d0) were read
+in `.text` *(from the code)*. Each format page gives its facts with
+their addresses; [research/search-order.md](research/search-order.md)
+has the lookup in full.
+
 ## Methods
 
 - **The files** were read with throwaway Python, run over every file of
@@ -247,6 +256,15 @@ register, as skinning does *(inferred)*.
   `.wmfgm` were disassembled linearly with GNU objdump, and each count of
   calls checked again by a scan of the bytes for the same encodings. The
   encrypted pages were left out of both.
+- **The game's own code** was followed from the strings it uses (a
+  signature, a folder's alias, a file's name) to the code that refers to
+  them, and on through its calls. The order of search was read so from
+  the lookup (0x4070d0) to start-up (0x5f4b58 to 0x5f5170) and a
+  module's load (0x4c3bc0, 0x409340), and each address read again by a
+  second reader ([the working note](research/search-order.md)); a review
+  of the code built on it read the program once more where the code
+  decided something. Nothing was run. `reluva-tool odyssey resources` and
+  `find` then gave its overlaps in the install.
 - **The modules in `.bheo`** were found by their `MZ` and `PE`, `NE` and
   `LE` headers, told apart by their headers' fields, and their sizes
   taken from those headers; the two pairs of drivers were compared byte
@@ -257,6 +275,13 @@ register, as skinning does *(inferred)*.
 | Command | What it does |
 |---|---|
 | `reluva-tool odyssey files <folder>` | lists every file, with its size |
+| `reluva-tool odyssey archives <game folder> [-hash]` | reads every resource of every archive, and counts them by archive and by type |
+| `reluva-tool odyssey list <archive file>`, `extract <archive file> <resref.ext> <out file>` | lists a key's, BIF's, ERF's or RIM's resources; writes one out |
+| `reluva-tool odyssey gff <file>`, `gff-check [--differing] <folder>...` | prints a GFF's tree; reads every GFF in some folders, writes each back and compares |
+| `reluva-tool odyssey 2da <file>`, `tlk <dialog.tlk> [strref...]`, `tables-check <folder or file>...` | prints a table or strings; counts tables and strings |
+| `reluva-tool odyssey formats <game folder> [-hash]` | decodes every GFF, 2DA and the string table of an install where they lie |
+| `reluva-tool odyssey resources <game folder> [-module <name>... \| -modules] [-hash]` | the aliases, and the containers in the game's order of search after start-up and with each module loaded, every resource they supply read |
+| `reluva-tool odyssey find <game folder> [-module <name>] <resref.ext>...` | where a resource is read from, and every other container that has it |
 
 ## Working files not included
 

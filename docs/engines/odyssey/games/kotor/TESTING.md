@@ -10,7 +10,11 @@ files):
 
 | Suite | What it checks |
 |---|---|
+| `odyssey.unit.archives` | The program's 86 resource types both ways, and the names `<resref>.<extension>` and `<resref>.<number>`; a key with two BIFs, ERF, MOD, HAK and RIM files built in the test and read back, with their tables where the headers put them, names matched ignoring case, a BIF read only when one of its resources is; each reader's refusals: too short, signature, version, a table, a name, a description or a resource past the end, counts and offsets that would wrap past 2^32, files cut short, an id or index past its table, a BIF name outside the key's folder |
 | `odyssey.unit.detection` | The engine is registered, and takes no empty folder for a game |
+| `odyssey.unit.gff` | A GFF built by hand with a field of every type, 0 to 17, its field and list indices after gaps; the writer's layout record by record; every type written and read back, NaNs and −0 kept; the getters' defaults; each thing the reader turns away (too short, a version, no structs, a section, offset or index past the end, an unknown type, a localised string too short for its header, a struct or field reached twice, fields whose data adds up to more than the field data, nesting too deep, counts and sizes of `0xffffffff`, the file cut short at every length) and the writer refuses |
+| `odyssey.unit.resources` | The order of search on a made-up install: each kind's place, the last added first, Override's place, a container added again in place, one whose file no longer reads left in place holding nothing, archives of no resources not taken, folders listed at their top with resrefs cut and folded and unknown extensions left out; the ini read as the program reads it (a line starting `]` too) and the aliases (case of section and key, empty values, defaults, `TEMP` and `TEMPCLIENT`, the `\` added); Texture Quality (2, none, 3, 4, -254, a change later); a module's archives loaded (a MOD before `_s`, `_a` and `_adx`, the lip-sync) and taken out; the streams' paths, nested voices too |
+| `odyssey.unit.tables` | 2DA tables in both forms, read and looked up by row and column label: binary, binary parted by NULs, and text with a default, quotes, `****` and short rows; the program's quirks in both (the `DEFAULT` line, quotes that run on), the cap on a text table's cells; talk tables read, each kind of string and reference fetched; each reject of both readers, 32-bit wraps among them |
 
 ### The basic engine test
 
@@ -20,11 +24,27 @@ game, against its record (`data/engine-record.txt`).
 
 ### The game-files test
 
-Not yet. It will take the game's folder from `RELUVA_KOTOR`.
+`tests/engines/odyssey/gamedata.cmake`, with the install in
+`RELUVA_KOTOR`; without it, every step is skipped. The launcher's entry
+for the game will do too, once Reluva recognises the game (phase 3). Each step is a test, `odyssey.gamedata.<step>`:
+
+| Step | What it records |
+|---|---|
+| `release` | The release, by `chitin.key`'s MD5 until Reluva recognises the game; another release fails, naming its MD5 |
+| `archives` | `reluva-tool odyssey archives <game folder> -hash`: every resource of every archive read, a checksum for each archive |
+| `formats` | `reluva-tool odyssey formats <game folder> -hash`: every GFF (written back and read again too), 2DA and the string table decoded, a checksum of each format's text |
+| `resources` | `reluva-tool odyssey resources <game folder> -modules -hash`: the containers in the order of search after start-up and with each of the 117 modules loaded, every resource they supply read, a checksum of where each comes from |
+
+The records, in `tests/engines/odyssey/data/gamedata/us-1.0/`, hold only
+counts, the game's file names and checksums; `RELUVA_GAMEDATA_UPDATE=1`
+makes them again. The four steps take about 20 seconds with the files
+cached.
 
 ### What the automated checks don't cover
 
-Everything a player would see: there's nothing to play yet.
+- Everything a player would see: there's nothing to play yet.
+- The order of search as the running game has it: it was read from the
+  code, and nothing was run.
 
 ## A playthrough by hand
 
@@ -34,4 +54,4 @@ Not yet.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
-| | | | |
+| December 2026 | US 1.0 | Linux | The unit tests; the game-files test's four steps, their records made and checked again |

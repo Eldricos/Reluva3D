@@ -1,7 +1,7 @@
 # Star Wars: Knights of the Old Republic
 
-Game id `kotor`, on the [Odyssey engine](../../README.md). It has no code
-of its own yet.
+Game id `kotor`, on the [Odyssey engine](../../README.md). Its own code
+so far is how it finds a resource, in `src/engines/odyssey/kotor/`.
 
 ## Releases
 
@@ -12,8 +12,12 @@ of its own yet.
 
 ## Where it stands
 
-Not recognised or played yet. Its files have been surveyed, and the plan
-is in [PLAN.md](PLAN.md).
+Not recognised or played yet. Its archives, tables, strings and GFF
+structures are read, and a resource is found in the order the program
+finds it, with its aliases, texture packs and modules; each was checked
+over every file of the install
+([resources.md](formats/resources.md#in-reluva)). The plan is in
+[PLAN.md](PLAN.md).
 
 ## Using it
 
