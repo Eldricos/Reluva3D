@@ -6,8 +6,10 @@
 
 #include "devtools/tool.h"
 
+#include "common/mz.h"
 #include "common/ne.h"
 #include "common/pe.h"
+#include "common/stream.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
 #include "emulation/x86/media_needs.h"
@@ -88,6 +90,43 @@ int cmdPeInfo(int argc, char **argv) {
             std::printf("    %s\n", line.c_str());
     }
     (void)all;
+    return 0;
+}
+
+// A DOS program's start, stack and size, and its image as it is once it has
+// unpacked itself, for studying it.
+int cmdMzInfo(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool mz-info <file> [image file]\n");
+        return 2;
+    }
+    Bytes d;
+    if (!readFile(argv[2], d))
+        return 1;
+    reluva::MzImage mz;
+    if (reluva::Error err = reluva::parseMz(d, mz)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+        return 1;
+    }
+    const auto print = [](const char *what, const reluva::MzImage &m) {
+        std::printf("%s: %zu bytes, starts at %04x:%04x, stack at %04x:%04x, %zu relocations\n", what, m.image.size(),
+                    m.entry.segment, m.entry.offset, m.stack.segment, m.stack.offset, m.relocations.size());
+    };
+    const bool packed = reluva::isExepacked(mz);
+    print(packed ? "packed by EXEPACK" : "program", mz);
+    if (packed) {
+        if (reluva::Error err = reluva::unpackExepack(mz)) {
+            std::fprintf(stderr, "%s: %s\n", argv[2], err.message.c_str());
+            return 1;
+        }
+        print("unpacked", mz);
+    }
+    if (d.size() > mz.fileSize)
+        std::printf("%zu bytes after it, from 0x%zx\n", d.size() - mz.fileSize, mz.fileSize);
+    if (argc > 3 && !reluva::writeFile(argv[3], mz.image)) {
+        std::fprintf(stderr, "can't write %s\n", argv[3]);
+        return 1;
+    }
     return 0;
 }
 
@@ -407,6 +446,9 @@ const Commands kCommands(
     {
         {"pe-info", "<file.dll|file.exe>",
          "what a Windows executable or DLL holds and needs: its sections, exports, imports and relocations", cmdPeInfo},
+        {"mz-info", "<file> [image file]",
+         "a DOS program's start, stack and size, unpacked if EXEPACK packed it; and saves the image DOS runs",
+         cmdMzInfo},
         {"ne-info", "<file>",
          "what a 16-bit Windows program, DLL or font file (.fon) holds and needs: its segments, imports, exports and resources",
          cmdNeInfo},
