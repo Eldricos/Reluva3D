@@ -349,6 +349,42 @@ void testJoining(const std::filesystem::path &) {
     CHECK(over.walls.size() == 8 && over.sectors.size() == 2);
 }
 
+// Only what moved is joined, with what it touches: two rooms elsewhere whose walls lie back to back, and vertices
+// no wall uses, are left as they are, when nothing moved (a thing dragged) and when a room is dropped on another.
+void testJoinOnlyMoved(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error);
+    edit::drawRectangle(level, {300, 0}, {428, 128}, k.style(), error);
+    const auto at = [&level](Vec2 p) {
+        for (size_t v = 0; v < level.vertices.size(); ++v)
+            if (level.vertices[v] == p)
+                return int(v);
+        return int(kNone);
+    };
+    // The second room's west corners made the first's east ones, leaving its own unused.
+    const int a0 = at({128, 0});
+    const int a1 = at({128, 128});
+    const int b0 = at({300, 0});
+    const int b1 = at({300, 128});
+    for (Wall &w : level.walls)
+        for (int *v : {&w.v1, &w.v2})
+            *v = *v == b0 ? a0 : *v == b1 ? a1 : *v;
+    level.rebuild();
+    CHECK(countTwoSided(level) == 0 && level.walls.size() == 8 && level.vertices.size() == 8);
+    const std::string before = writeMap(level, k.textures);
+    CHECK(!edit::joinMoved(level, {}).any());
+    CHECK(writeMap(level, k.textures) == before);
+
+    const int c = edit::drawRectangle(level, {0, 1000}, {128, 1128}, k.style(), error);
+    const int d = edit::drawRectangle(level, {200, 1000}, {328, 1128}, k.style(), error);
+    const edit::Joined joined = moveAndJoin(level, d, {-72, 0});
+    CHECK(joined.vertices == 2 && joined.openings == 1 && joined.removed == 0);
+    CHECK(twoSidedBetween(level, c, d) != kNone && countTwoSided(level) == 1);
+    CHECK(level.walls.size() == 15 && level.vertices.size() == 14);
+}
+
 // Copied sectors keep their walls, things and messages, an opening onto what isn't copied made solid; pasted,
 // they join what they touch, their own tags renumbered and the others kept; a paste that would cross or cover
 // what's there is refused, and one inside a room opens onto it.
@@ -1555,6 +1591,7 @@ static const reluva::test::Suite
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
+               {"joining only what moved", [](const std::filesystem::path &tmp) { testJoinOnlyMoved(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
                {"paste kept tag", [](const std::filesystem::path &tmp) { testPasteKeptTag(tmp); }},

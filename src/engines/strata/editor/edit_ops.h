@@ -96,8 +96,9 @@ struct Joined {
  * the move) the wall between that sector's neighbours, or nothing. The
  * wall kept is the lower numbered, with its flags, special and tag, or
  * the other's special and tag where it has none. A sector left with no
- * walls goes, and so do vertices no wall uses. Walls that cross aren't
- * joined.
+ * walls goes, and so do vertices the join leaves unused. Walls that cross
+ * aren't joined, nor walls elsewhere: only those that moved, the halves
+ * of those split, and those ending where a vertex merged.
  */
 Joined joinMoved(Level &level, const std::vector<int> &moved);
 

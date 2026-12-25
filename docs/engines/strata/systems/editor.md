@@ -33,7 +33,8 @@ zooms.
 ### Joining what's dropped
 
 Whatever is dragged, in any mode, is joined to what it touches where
-it's dropped, in the same undo step as the drag:
+it's dropped, in the same undo step as the drag (things dragged in
+Things mode join nothing):
 
 - A corner dropped within half a unit of another becomes that one.
 - A wall is split where a dropped corner lies on it, and a dropped wall
@@ -50,8 +51,10 @@ it's dropped, in the same undo step as the drag:
   special and tag, or the other's special and tag where it has none.
 
 Walls that cross aren't joined, nor two sectors dropped one over the
-other: their walls, facing the same way, stay two. The status line says
-what was joined.
+other: their walls, facing the same way, stay two. Nor is anything
+elsewhere, though it would join: two walls back to back that the drop
+doesn't touch stay two, and vertices no wall used before stay. The
+status line says what was joined.
 
 ### Drawing
 

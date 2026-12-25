@@ -71,8 +71,8 @@ void follow(std::vector<int> &numbers, const std::vector<int> &where) {
         n = n >= 0 && size_t(n) < where.size() ? where[size_t(n)] : kNone;
 }
 
-// removeUnusedVertices(), giving each vertex's number after.
-std::vector<int> sweepVertices(Level &level) {
+// removeUnusedVertices(), giving each vertex's number after; given `only`, of the vertices it marks.
+std::vector<int> sweepVertices(Level &level, const std::vector<char> *only = nullptr) {
     std::vector<int> remap(level.vertices.size(), kNone);
     for (const Wall &w : level.walls) {
         remap[size_t(w.v1)] = 0;
@@ -80,7 +80,7 @@ std::vector<int> sweepVertices(Level &level) {
     }
     std::vector<Vec2> kept;
     for (size_t i = 0; i < level.vertices.size(); ++i)
-        if (remap[i] == 0) {
+        if (remap[i] == 0 || (only && !(*only)[i])) {
             remap[i] = int(kept.size());
             kept.push_back(level.vertices[i]);
         }
@@ -446,6 +446,10 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
     std::vector<char> used(nv, 0);
     for (const Wall &w : level.walls)
         used[size_t(w.v1)] = used[size_t(w.v2)] = 1;
+    // Only what moved is joined, with what it touches: walls elsewhere are left as they are, joined or not.
+    const std::vector<char> usedBefore = used;
+    if (std::none_of(moved.begin(), moved.end(), [&](int v) { return v >= 0 && size_t(v) < nv && used[size_t(v)]; }))
+        return joined;
     const std::vector<int> wallsBefore = wallsPerSector(level);
 
     // Vertices onto vertices: each merged into `into`, followed to the end of the chain.
@@ -524,22 +528,28 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
         }
     }
 
-    // Walls of no length go; two between the same vertices become one, or none.
+    // Walls of no length go; two between the same vertices become one, or none. Of the walls the move changed:
+    // those that moved, the halves of those split, and those a vertex merged onto another ends.
+    std::vector<char> changed(level.walls.size(), 0);
+    for (size_t wi = 0; wi < level.walls.size(); ++wi) {
+        const Wall &w = level.walls[wi];
+        changed[wi] = touched[wi] || isMoved[size_t(w.v1)] || isMoved[size_t(w.v2)];
+    }
     std::vector<char> erased(level.walls.size(), 0);
     std::map<std::pair<int, int>, std::vector<int>> between;
     for (size_t wi = 0; wi < level.walls.size(); ++wi) {
         const Wall &w = level.walls[wi];
-        if (w.v1 == w.v2) {
+        if (w.v1 != w.v2)
+            between[{std::min(w.v1, w.v2), std::max(w.v1, w.v2)}].push_back(int(wi));
+        else if (changed[wi]) {
             erased[wi] = 1;
             ++joined.removed;
-        } else {
-            between[{std::min(w.v1, w.v2), std::max(w.v1, w.v2)}].push_back(int(wi));
         }
     }
     for (const auto &[ends, list] : between)
         for (size_t x = 0; x < list.size(); ++x)
             for (size_t y = x + 1; y < list.size() && !erased[size_t(list[x])]; ++y) {
-                if (erased[size_t(list[y])])
+                if (erased[size_t(list[y])] || (!changed[size_t(list[x])] && !changed[size_t(list[y])]))
                     continue;
                 const int merged = mergePair(level, list[x], list[y], joined);
                 if (merged >= 1)
@@ -562,7 +572,7 @@ Joined joinMoved(Level &level, const std::vector<int> &moved) {
             renumberSectorsAfterRemoving(level, s);
             joined.goneSectors.insert(joined.goneSectors.begin(), s);
         }
-    sweepVertices(level);
+    sweepVertices(level, &usedBefore);
     level.rebuild();
     return joined;
 }
