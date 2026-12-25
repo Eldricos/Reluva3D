@@ -295,6 +295,9 @@ unreal engines have theirs).
   - `reluva-tests` runs them directly: alone, every suite; with names, those
     suites, or every suite under a name (`reluva-tests idtech3`,
     `reluva-tests idtech3.unit`); `--list` lists the suites and their cases;
+    each run works in a folder of its own under the system's temporary
+    folder, `reluva_tests/<n>`, so runs at once don't clash, and removes
+    it when it ends;
   - in Visual Studio itself, pick `reluva-tests.exe` as the startup item, or
     use **Test > Test Explorer**.
 - **No game data needed,** but for the game-files tests ([below](#engine-tests)),

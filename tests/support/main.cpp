@@ -17,6 +17,7 @@
 #include <chrono>
 #include <cstring>
 #include <set>
+#include <string>
 
 namespace reluva::test {
 
@@ -95,7 +96,21 @@ int main(int argc, char **argv) {
         return 0;
     }
 
-    const std::filesystem::path root = std::filesystem::temp_directory_path() / "reluva_tests";
+    // A folder of this run's own, so that two runs at once don't delete each other's files: creating a folder
+    // that's there fails, so the first number free is one no other run has.
+    const std::filesystem::path runs = std::filesystem::temp_directory_path() / "reluva_tests";
+    std::filesystem::path root;
+    {
+        std::error_code ec;
+        std::filesystem::create_directories(runs, ec);
+        for (int n = 1; root.empty() && n < 100000; ++n)
+            if (std::filesystem::create_directory(runs / std::to_string(n), ec))
+                root = runs / std::to_string(n);
+        if (root.empty()) {
+            std::fprintf(stderr, "No folder for the tests could be made in %s\n", runs.string().c_str());
+            return 1;
+        }
+    }
     int ran = 0;
     for (const SuiteInfo &s : all) {
         if (!filters.empty() &&
@@ -118,6 +133,10 @@ int main(int argc, char **argv) {
         std::printf("%s %s (%zu cases, %lld ms)\n", failures() == before ? "ok    " : "FAILED", s.name.c_str(),
                     s.cases.size(), static_cast<long long>(ms.count()));
         ++ran;
+    }
+    {
+        std::error_code ec;
+        std::filesystem::remove_all(root, ec);
     }
     if (!ran) {
         std::fprintf(stderr, "No suite matches; reluva-tests --list lists them\n");
