@@ -172,6 +172,15 @@ public:
      */
     bool vertexBlending = false;
     /**
+     * Direct3D 8's user clip planes: its device says it has six
+     * (MaxUserClipPlanes), and the bits of CLIPPLANEENABLE clip what's drawn
+     * by the planes SetClipPlane gives. Off, it says it has none, and the
+     * planes are kept and clip nothing: a program reading the caps may draw
+     * another way, so the programs tested without it keep their records.
+     * Direct3D 7's planes clip either way.
+     */
+    bool userClipPlanes = false;
+    /**
      * Whether Direct3D 1 and 2 list the Ramp device, lit in one colour's
      * shades (it's made when asked for either way).
      */

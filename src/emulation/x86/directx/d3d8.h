@@ -13,6 +13,7 @@
 
 #include <array>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <memory>
 #include <optional>
@@ -125,6 +126,14 @@ struct PresentParameters {
  */
 class Device8 : public Device {
 public:
+    /** The buffers shown and drawn into, made together (CreateDevice, Reset, CreateAdditionalSwapChain). */
+    struct Chain {
+        PresentParameters p;
+        std::shared_ptr<Surface> front; // the display; windowed, the whole desktop; none for an additional chain's
+        std::vector<std::shared_ptr<Surface>> back;
+        std::shared_ptr<Surface> depth;
+    };
+
     std::shared_ptr<Direct3D8> parent;
     uint32_t focusWindow = 0;
     uint32_t deviceType = 1;
@@ -144,14 +153,15 @@ public:
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
+    /**
+     * Present(source rectangle, destination rectangle, window, dirty
+     * region) of an additional chain: its first back buffer shown in
+     * `window`'s client area, or the one the call names, as the device's
+     * own are in a window.
+     */
+    uint32_t presentAdditional(Cpu &c, Chain &chain, uint32_t window);
+
 private:
-    /** The buffers shown and drawn into, made together (CreateDevice, Reset). */
-    struct Chain {
-        PresentParameters p;
-        std::shared_ptr<Surface> front; // the display; windowed, the whole desktop
-        std::vector<std::shared_ptr<Surface>> back;
-        std::shared_ptr<Surface> depth;
-    };
     /** A vertex stream: a buffer and the bytes from one vertex to the next. */
     struct Stream {
         std::shared_ptr<Buffer8> buffer;
@@ -221,6 +231,13 @@ private:
     // The pixel shader set, with the states it takes, for the draws that follow.
     void bindPixelShader();
     uint32_t present(Cpu &c);
+    // The windowed (or COPY) part of Present: the first back buffer copied
+    // into the front's part for `window`, shown, and the back buffers turned.
+    uint32_t copyToFront(Cpu &c, Chain &chain, Surface &front, uint32_t window);
+    // CreateAdditionalSwapChain(D3DPRESENT_PARAMETERS*, out).
+    uint32_t createSwapChain(Cpu &c);
+    // ProcessVertices(first source vertex, first destination vertex, count, destination, flags).
+    uint32_t processVertices(Cpu &c);
     uint32_t copyRects(Cpu &c);
     uint32_t updateTexture(const Surface *from, Surface *to);
     uint32_t getFrontBuffer(Surface *to);
@@ -248,6 +265,13 @@ private:
     uint32_t drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,
                          uint32_t indices, bool wide, uint32_t base);
     std::array<Source, kStreams> sources() const;
+    // A layout's parts gathered from their streams as its FVF has them; nothing if any isn't in the process.
+    std::optional<std::vector<uint8_t>> gathered(const Layout8 &layout, const std::array<Source, kStreams> &from,
+                                                 uint32_t first, uint32_t count) const;
+    // Each vertex `used` (all with none) put through the layout's shader, and given to `each`.
+    uint32_t eachShaded(const Layout8 &layout, const std::array<Source, kStreams> &from, uint32_t first, uint32_t count,
+                        const std::vector<bool> *used,
+                        const std::function<void(uint32_t, const VertexShader::Output &)> &each);
     // The current palette given to the palettized textures set.
     void bindPalettes();
 
@@ -287,6 +311,19 @@ private:
     std::optional<Kept> _kept;
     bool _cursorShown = false;
     bool _inBlank = false; // as GetRasterStatus last said
+};
+
+/**
+ * An IDirect3DSwapChain8: back buffers of its own for a windowed device,
+ * shown in their window, or the device's, by Present.
+ */
+class SwapChain8 : public ComObject {
+public:
+    DirectX::State *s = nullptr;
+    std::weak_ptr<Device8> device; // the program's references hold it, as a chain has no GetDevice
+    Device8::Chain chain;
+    std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
+    const ComInterface *query(const std::string &iid) override;
 };
 
 } // namespace reluva::x86::dx

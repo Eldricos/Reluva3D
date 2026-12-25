@@ -526,6 +526,21 @@ public:
      */
     uint32_t processVertices(VertexBuffer &to, uint32_t first, uint32_t count, uint32_t fvf, const uint8_t *vertices,
                              uint32_t stride, uint32_t operations);
+    /** Where ProcessVertices writes: `count` vertices of the `fvf` layout at `memory`, in the process. */
+    struct ProcessedTo {
+        uint32_t memory = 0;
+        uint32_t fvf = 0;
+        uint32_t count = 0;
+        bool copyData = true; // what isn't processed copied too: Direct3D 8's D3DPV_DONOTCOPYDATA off
+        // A vertex outside the view volume left in clip space, as Direct3D 8
+        // does while CLIPPING is on.
+        bool keepOutside = false;
+    };
+    /** The same, into any vertices of the process's; Direct3D 8's ProcessVertices too. */
+    uint32_t processVertices(const ProcessedTo &to, uint32_t first, uint32_t count, uint32_t fvf,
+                             const uint8_t *vertices, uint32_t stride, uint32_t operations);
+    /** A processed vertex written at `to`'s `index`: its place, and its colours if `colors`. */
+    void writeProcessed(const ProcessedTo &to, uint32_t index, const ClipVertex &v, bool colors) const;
     std::optional<uint32_t> invoke(const ComInterface &iface, int index, Cpu &c) override;
     const ComInterface *query(const std::string &iid) override;
 
@@ -566,8 +581,12 @@ public:
     void depthFilled(uint32_t value);
 
 protected:
-    /** Before a draw's vertices: takes its states, and its textures. `projected` if they come transformed. */
-    void beginVertices(bool projected);
+    /**
+     * Before a draw's vertices: takes its states, and its textures.
+     * `projected` if they come transformed; `shaded` if a vertex shader
+     * made them, whose clip planes are in clip space, not the world.
+     */
+    void beginVertices(bool projected, bool shaded);
     /**
      * Draws vertices in clip space (or on the screen, as beginVertices was told), lit.
      * @param indices Into them; nullptr for all in turn.
@@ -624,7 +643,7 @@ private:
     uint32_t sphereVisibility(Cpu &c, bool legacy) const;
     Matrix worldToClip() const;
     std::vector<std::array<float, 4>> _clipPlanes; // in clip space, for this draw
-    void setClipPlanes();
+    void setClipPlanes(bool inClipSpace);
     // The scene kept for the target, made if need be; none if draws into it
     // are drawn here (DirectX::sceneCapture).
     DirectX::Scene *capturing();

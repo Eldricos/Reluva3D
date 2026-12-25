@@ -85,6 +85,10 @@ public:
         // by default, as a program that finds it may draw its models
         // another way: the tests' records keep theirs.
         bool vertexBlending = false;
+        // Direct3D 8's user clip planes (DirectX::userClipPlanes). Off by
+        // default, as a program that finds them may draw another way: the
+        // tests' records keep theirs.
+        bool userClipPlanes = false;
         // The Fraunhofer MPEG Layer-3 decoder Windows 98 and later ship:
         // MP3 among the Audio Compression Manager's drivers, and heard in
         // WAVE files and films (PlaySound, MCI, MCIWnd, DirectShow). Off by

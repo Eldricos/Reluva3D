@@ -54,7 +54,7 @@ void writeMode(Cpu &c, uint32_t p, int width, int height, int bits) {
 }
 
 // A D3DCAPS8: what's drawn, and nothing of what isn't (docs/common/x86/directx.md).
-void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, bool vertexBlending) {
+void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, const DirectX &owner) {
     const uint32_t v[53] = {
         deviceType,
         0,                 // the adapter
@@ -101,9 +101,9 @@ void writeCaps(Cpu &c, uint32_t p, uint32_t deviceType, bool vertexBlending) {
         8,                                                    // simultaneous textures
         0x1 | 0x2 | 0x8 | 0x10 | 0x20, // TEXGEN, MATERIALSOURCE7, directional and positional lights, LOCALVIEWER
         8,                             // active lights
-        0,                             // no user clip planes
-        vertexBlending ? 4u : 0u,      // world matrices blended
-        vertexBlending ? 255u : 0u,    // and the most an index names
+        owner.userClipPlanes ? uint32_t(Device::kClipPlanes) : 0u, // user clip planes
+        owner.vertexBlending ? 4u : 0u,                            // world matrices blended
+        owner.vertexBlending ? 255u : 0u,                          // and the most an index names
         asBits(kMaxPointSize),
         0xfffff, // primitives
         0xfffff, // vertex index
@@ -232,7 +232,7 @@ std::optional<uint32_t> Direct3D8::invoke(const ComInterface &iface, int index, 
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(3), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(3), c.arg(2), s->owner.vertexBlending);
+        writeCaps(c, c.arg(3), c.arg(2), s->owner);
         return kDDOk;
     }
     if (m == "CreateDevice") { // (adapter, type, focus window, behaviour, D3DPRESENT_PARAMETERS*, out)
@@ -519,10 +519,15 @@ uint32_t Device8::present(Cpu &c) {
     Surface &front = *_chain.front;
     if (!p.windowed && !copies)
         return front.flip(c, s->interfaces.surface8);
-    const Surface &back = *_chain.back.front();
+    return copyToFront(c, _chain, front, s->window);
+}
+
+uint32_t Device8::copyToFront(Cpu &c, Chain &chain, Surface &front, uint32_t window) {
+    const PresentParameters &p = chain.p;
+    const Surface &back = *chain.back.front();
     s->finishDrawsFor(&front, &back);
     Rect to = front.bounds();
-    const uint32_t window = std::exchange(s->window, c.arg(3) ? c.arg(3) : s->window);
+    const uint32_t before = std::exchange(s->window, c.arg(3) ? c.arg(3) : window);
     if (p.windowed)
         if (const auto area = s->process.clientArea(s->window))
             to = {(*area)[0], (*area)[1], (*area)[0] + (*area)[2], (*area)[1] + (*area)[3]};
@@ -533,15 +538,90 @@ uint32_t Device8::present(Cpu &c) {
     front.copy(back, c.arg(1) ? Rect::read(c, c.arg(1)) : back.bounds(), to, false, 0, 0);
     front.touched();
     s->present();
-    s->window = window;
-    if (_chain.back.size() > 1) { // the buffers take turns, as they do full screen
+    s->window = before;
+    if (chain.back.size() > 1) { // the buffers take turns, as they do full screen
         s->finishDraws();
-        for (size_t i = 0; i + 1 < _chain.back.size(); ++i)
-            std::swap(_chain.back[i]->d.memory, _chain.back[i + 1]->d.memory);
-        for (const auto &b : _chain.back)
+        for (size_t i = 0; i + 1 < chain.back.size(); ++i)
+            std::swap(chain.back[i]->d.memory, chain.back[i + 1]->d.memory);
+        for (const auto &b : chain.back)
             b->touched();
     }
     return kDDOk;
+}
+
+// The parameters as makeChain takes them, but in a window only, and with no
+// depth buffer, which D3DPRESENT_PARAMETERS's page has the device make for
+// itself: nothing of the display or of the device's own chain changes.
+uint32_t Device8::createSwapChain(Cpu &c) {
+    const uint32_t out = c.arg(2);
+    if (!c.valid(c.arg(1), 52) || !c.valid(out, 4))
+        return kD3DErrInvalidCall;
+    c.write32(out, 0);
+    PresentParameters p = PresentParameters::read(c, c.arg(1));
+    const bool copies = p.swapEffect == 3 || p.swapEffect == 4;
+    p.count = std::max(p.count, 1u);
+    // Shown on the desktop, which a full-screen device's front isn't.
+    if (!p.windowed || !_chain.p.windowed || p.swapEffect < 1 || p.swapEffect > 4 || p.count > 3 ||
+        (copies && p.count != 1) || p.multiSample)
+        return kD3DErrInvalidCall;
+    const uint32_t window = p.window ? p.window : focusWindow;
+    if (!p.width || !p.height) {
+        const auto area = s->process.clientArea(window);
+        if (!area)
+            return kD3DErrInvalidCall;
+        p.width = p.width ? p.width : uint32_t(std::max((*area)[2], 1));
+        p.height = p.height ? p.height : uint32_t(std::max((*area)[3], 1));
+    }
+    const std::optional<PixelFormat> format = formatOf(p.format);
+    if (!format || !isTarget(p.format) || std::max(p.width, p.height) > 4096 ||
+        !showsOn(p.format, displayFormat(s->process.screenBits)))
+        return kD3DErrInvalidCall;
+    auto made = std::make_shared<SwapChain8>();
+    made->s = s;
+    made->device = std::static_pointer_cast<Device8>(shared_from_this());
+    made->chain.p = p;
+    for (uint32_t i = 0; i < p.count; ++i) {
+        std::shared_ptr<Surface> back =
+            surface8(p.width, p.height, p.format, kUsageRenderTarget, kPoolDefault, kCapsBackBuffer | kCaps3DDevice);
+        if (!back)
+            return kD3DErrOutOfVideoMemory;
+        made->chain.back.push_back(std::move(back));
+    }
+    p.write(c, c.arg(1));
+    s->com.define(s->interfaces.swapChain8);
+    c.write32(out, s->com.pointer(made, s->interfaces.swapChain8));
+    return kDDOk;
+}
+
+uint32_t Device8::presentAdditional(Cpu &c, Chain &chain, uint32_t window) {
+    const bool copies = chain.p.swapEffect == 3 || chain.p.swapEffect == 4;
+    if (!_chain.p.windowed || (!copies && (c.arg(1) || c.arg(2)))) // the device Reset full screen since
+        return kD3DErrInvalidCall;
+    return copyToFront(c, chain, *_chain.front, window ? window : focusWindow);
+}
+
+const ComInterface *SwapChain8::query(const std::string &iid) {
+    return iid == s->interfaces.swapChain8.iid || iid == "{00000000-0000-0000-c000-000000000046}"
+               ? &s->interfaces.swapChain8
+               : nullptr;
+}
+
+std::optional<uint32_t> SwapChain8::invoke(const ComInterface &iface, int index, Cpu &c) {
+    const std::string_view m = iface.methods[size_t(index)].name;
+    const std::shared_ptr<Device8> on = device.lock();
+    if (m == "Present")
+        return on ? on->presentAdditional(c, chain, chain.p.window) : kD3DErrInvalidCall;
+    if (m == "GetBackBuffer") { // (index, type, out): the type is always D3DBACKBUFFER_TYPE_MONO
+        const uint32_t out = c.arg(3);
+        if (!c.valid(out, 4))
+            return kD3DErrInvalidCall;
+        c.write32(out, 0);
+        if (c.arg(1) >= chain.back.size())
+            return kD3DErrInvalidCall;
+        c.write32(out, s->com.hand(chain.back[c.arg(1)], s->interfaces.surface8));
+        return kDDOk;
+    }
+    return std::nullopt;
 }
 
 // CopyRects(source, RECT*, count, destination, POINT*): without conversion.
@@ -621,10 +701,11 @@ uint32_t Device8::setRenderTarget(Cpu &c) {
 
 std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cpu &c) {
     const std::string_view m = iface.methods[size_t(index)].name;
-    // What isn't stood in for ends the run, saying so, as anywhere else:
-    // these have methods of Direct3D 7's by their name, or none.
-    if (m == "ProcessVertices" || m == "CreateAdditionalSwapChain")
-        return std::nullopt;
+    // Not Direct3D 7's methods of the same name.
+    if (m == "ProcessVertices")
+        return processVertices(c);
+    if (m == "CreateAdditionalSwapChain")
+        return createSwapChain(c);
     for (const auto part : {&Device8::invokeDraws, &Device8::invokeStates, &Device8::invokeShaders,
                             &Device8::invokePixelShaders, &Device8::invokeBlocks, &Device8::invokeResources})
         if (std::optional<uint32_t> r = (this->*part)(m, c))
@@ -643,7 +724,7 @@ std::optional<uint32_t> Device8::invoke(const ComInterface &iface, int index, Cp
     if (m == "GetDeviceCaps") {
         if (!c.valid(c.arg(1), 212))
             return kD3DErrInvalidCall;
-        writeCaps(c, c.arg(1), deviceType, s->owner.vertexBlending);
+        writeCaps(c, c.arg(1), deviceType, s->owner);
         return kDDOk;
     }
     if (m == "GetDisplayMode") {
@@ -803,7 +884,19 @@ std::optional<uint32_t> Device8::invokeStates(std::string_view m, Cpu &c) {
             c.write32(c.arg(2) + 4 + 4 * i, asBits(v[i]));
         return kDDOk;
     }
-    if (m == "SetClipPlane" || m == "GetClipPlane") { // (index, float[4]): kept, not clipped by
+    // SetClipPlane or GetClipPlane(index, float[4]): with DirectX::userClipPlanes,
+    // Device's six, which clip; else any number, kept and not clipped by.
+    if ((m == "SetClipPlane" || m == "GetClipPlane") && s->owner.userClipPlanes) {
+        if (c.arg(1) >= clipPlanes.size() || !c.valid(c.arg(2), 16))
+            return kD3DErrInvalidCall;
+        for (uint32_t i = 0; i < 4; ++i)
+            if (m == "SetClipPlane")
+                clipPlanes[c.arg(1)][i] = std::bit_cast<float>(c.read32(c.arg(2) + 4 * i));
+            else
+                c.write32(c.arg(2) + 4 * i, asBits(clipPlanes[c.arg(1)][i]));
+        return kDDOk;
+    }
+    if (m == "SetClipPlane" || m == "GetClipPlane") {
         for (uint32_t i = 0; i < 4; ++i)
             if (m == "SetClipPlane")
                 _clipPlanes[c.arg(1)][i] = c.read32(c.arg(2) + 4 * i);
@@ -1211,29 +1304,23 @@ const uint8_t *Device8::vertexPart(const Source &from, uint32_t first, uint32_t 
     return s->cpu.memory().data() + start;
 }
 
-uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
-                             uint32_t first, uint32_t count, const std::vector<uint32_t> *order) {
+uint32_t Device8::eachShaded(const Layout8 &layout, const std::array<Source, kStreams> &from, uint32_t first,
+                             uint32_t count, const std::vector<bool> *used,
+                             const std::function<void(uint32_t, const VertexShader::Output &)> &each) {
     std::vector<const uint8_t *> parts;
     for (const Layout8::Element &e : layout.elements) {
         parts.push_back(vertexPart(from[e.stream], first, count, e.offset, kTypeBytes[e.type]));
         if (!parts.back())
             return kD3DErrInvalidCall;
     }
-    std::vector<bool> used(count, !order);
-    if (order)
-        for (const uint32_t i : *order)
-            used[i] = true;
     // The function's own constants go before the device's.
     VertexShader::Constants constants = _vertexConstants;
     for (const ShaderConstant &constant : layout.shader->defined)
         constants[constant.index] = constant.value;
-    beginVertices(false);
-    std::vector<ClipVertex> vertices(count);
-    std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
     std::array<ShaderValue, VertexShader::kInputs> inputs;
     inputs.fill({0, 0, 0, 1});
     for (uint32_t i = 0; i < count; ++i) {
-        if (!used[i])
+        if (used && !(*used)[i])
             continue;
         for (size_t k = 0; k < parts.size(); ++k) {
             const Layout8::Element &e = layout.elements[k];
@@ -1241,23 +1328,60 @@ uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const st
         }
         VertexShader::Output out;
         layout.shader->run(inputs, constants, out);
+        each(i, out);
+    }
+    return kDDOk;
+}
+
+uint32_t Device8::drawShaded(uint32_t primitive, const Layout8 &layout, const std::array<Source, kStreams> &from,
+                             uint32_t first, uint32_t count, const std::vector<uint32_t> *order) {
+    for (const Layout8::Element &e : layout.elements)
+        if (!vertexPart(from[e.stream], first, count, e.offset, kTypeBytes[e.type]))
+            return kD3DErrInvalidCall;
+    std::vector<bool> used(count, !order);
+    if (order)
+        for (const uint32_t i : *order)
+            used[i] = true;
+    beginVertices(false, true);
+    std::vector<ClipVertex> vertices(count);
+    std::vector<float> sizes(count, std::bit_cast<float>(renderStates[154])); // POINTSIZE
+    eachShaded(layout, from, first, count, &used, [&](uint32_t i, const VertexShader::Output &out) {
         ClipVertex &v = vertices[i];
         v.x = out.position[0], v.y = out.position[1], v.z = out.position[2], v.w = out.position[3];
         const ShaderValue &diffuse = out.colors[0];
         const ShaderValue &specular = out.colors[1];
         v.diffuse = {diffuse[0], diffuse[1], diffuse[2], diffuse[3]};
         v.specular = {specular[0], specular[1], specular[2], out.fog};
+        std::array<ShaderValue, 8> coordinates = out.coordinates;
         for (size_t st = 0; _pixelProgram && st < 8; ++st)
-            projectLast(out.coordinates[st], stageStates[st][24]);
+            projectLast(coordinates[st], stageStates[st][24]);
         if (_pixelProgram)
-            _pixelProgram->shader->pack(out.coordinates, specular[3], &v.tex[0][0]);
+            _pixelProgram->shader->pack(coordinates, specular[3], &v.tex[0][0]);
         else
-            placeCoordinates(out.coordinates, v);
+            placeCoordinates(coordinates, v);
         if (layout.shader->writesPointSize)
             sizes[i] = out.pointSize;
-    }
+    });
     drawClipVertices(primitive, std::move(vertices), order, sizes);
     return kDDOk;
+}
+
+std::optional<std::vector<uint8_t>> Device8::gathered(const Layout8 &layout, const std::array<Source, kStreams> &from,
+                                                      uint32_t first, uint32_t count) const {
+    const size_t size = size_t(VertexLayout(layout.fvf).size);
+    std::vector<uint8_t> vertices(size * count);
+    size_t to = 0;
+    for (const Layout8::Element &e : layout.elements) {
+        const Source &stream = from[e.stream];
+        const uint32_t bytes = kTypeBytes[e.type];
+        const uint8_t *part = vertexPart(stream, first, count, e.offset, bytes);
+        if (!part)
+            return std::nullopt;
+        for (uint32_t i = 0; i < count; ++i)
+            std::memcpy(vertices.data() + size * i + to, part + size_t(i) * stream.stride, bytes);
+        to += bytes;
+    }
+    return vertices;
 }
 
 uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStreams> &from, uint32_t first,
@@ -1277,22 +1401,61 @@ uint32_t Device8::drawStreams(uint32_t primitive, const std::array<Source, kStre
     const Layout8 &layout = _layouts.at(_vertexShader);
     if (layout.shader)
         return drawShaded(primitive, layout, from, first, count, order);
-    // The parts gathered from their streams, as an FVF has them.
-    const size_t size = size_t(VertexLayout(layout.fvf).size);
-    std::vector<uint8_t> vertices(size * count);
-    size_t to = 0;
-    for (const Layout8::Element &e : layout.elements) {
-        const Source &stream = from[e.stream];
-        const uint32_t bytes = kTypeBytes[e.type];
-        const uint8_t *part = vertexPart(stream, first, count, e.offset, bytes);
-        if (!part)
-            return kD3DErrInvalidCall;
-        for (uint32_t i = 0; i < count; ++i)
-            std::memcpy(vertices.data() + size * i + to, part + size_t(i) * stream.stride, bytes);
-        to += bytes;
-    }
-    drawVertices(primitive, layout.fvf, vertices.data(), uint32_t(size), count, order);
+    const std::optional<std::vector<uint8_t>> vertices = gathered(layout, from, first, count);
+    if (!vertices)
+        return kD3DErrInvalidCall;
+    drawVertices(primitive, layout.fvf, vertices->data(), uint32_t(VertexLayout(layout.fvf).size), count, order);
     return kDDOk;
+}
+
+// Microsoft's ProcessVertices pages: by the world, view and projection, the
+// viewport, and the lights if LIGHTING is on; a vertex outside the view
+// volume stays in clip space while CLIPPING is on, and primitives aren't
+// clipped. A vertex shader's outputs are written as its FVF has room for.
+// Texture coordinates are copied, not generated or transformed.
+uint32_t Device8::processVertices(Cpu &c) {
+    const uint32_t first = c.arg(1);
+    const uint32_t at = c.arg(2);
+    const uint32_t count = c.arg(3);
+    const std::shared_ptr<Buffer8> to = c.arg(4) ? s->com.shared<Buffer8>(c.arg(4)) : nullptr;
+    if (!to || to->resource.type != 6 || !_vertexShader || !count)
+        return kD3DErrInvalidCall;
+    const VertexLayout out(to->fvf);
+    if (!out.position || !out.rhw || uint64_t(at) + count > to->size / uint32_t(out.size))
+        return kD3DErrInvalidCall;
+    const Device::ProcessedTo where{to->memory, to->fvf, to->size / uint32_t(out.size),
+                                    !(c.arg(5) & 1),         // DONOTCOPYDATA
+                                    renderStates[136] != 0}; // CLIPPING
+    const std::array<Source, kStreams> from = sources();
+    const auto fixed = [&](uint32_t fvf, const uint8_t *vertices, uint32_t stride) {
+        if (!vertices)
+            return kD3DErrInvalidCall;
+        return Device::processVertices(where, at, count, fvf, vertices, stride, 0x401) == kDDOk // TRANSFORM, LIGHT
+                   ? kDDOk
+                   : kD3DErrInvalidCall;
+    };
+    if (!(_vertexShader & 1)) {
+        const uint32_t size = uint32_t(VertexLayout(_vertexShader).size);
+        return fixed(_vertexShader, from[0].stride >= size ? vertexPart(from[0], first, count, 0, size) : nullptr,
+                     from[0].stride);
+    }
+    const Layout8 &layout = _layouts.at(_vertexShader);
+    if (!layout.shader) {
+        const std::optional<std::vector<uint8_t>> vertices = gathered(layout, from, first, count);
+        return fixed(layout.fvf, vertices ? vertices->data() : nullptr, uint32_t(VertexLayout(layout.fvf).size));
+    }
+    return eachShaded(layout, from, first, count, nullptr, [&](uint32_t i, const VertexShader::Output &shaded) {
+        ClipVertex v{};
+        v.x = shaded.position[0], v.y = shaded.position[1], v.z = shaded.position[2], v.w = shaded.position[3];
+        const ShaderValue &diffuse = shaded.colors[0];
+        const ShaderValue &specular = shaded.colors[1];
+        v.diffuse = {diffuse[0], diffuse[1], diffuse[2], diffuse[3]};
+        v.specular = {specular[0], specular[1], specular[2], shaded.fog};
+        writeProcessed(where, at + i, v, true);
+        uint8_t *p = s->cpu.memory().data() + to->memory + size_t(out.size) * (at + i);
+        for (int t = 0; t < std::min(out.texSets, 8); ++t)
+            std::memcpy(p + out.texAt[t], shaded.coordinates[size_t(t)].data(), size_t(out.texSize[t]) * 4);
+    });
 }
 
 uint32_t Device8::drawIndexed(uint32_t primitive, uint32_t primitives, const std::array<Source, kStreams> &from,

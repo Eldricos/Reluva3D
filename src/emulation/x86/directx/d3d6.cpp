@@ -314,6 +314,11 @@ uint32_t Device::sphereVisibility(Cpu &c, bool legacy) const {
 
 uint32_t Device::processVertices(VertexBuffer &to, uint32_t first, uint32_t count, uint32_t fvf,
                                  const uint8_t *vertices, uint32_t stride, uint32_t operations) {
+    return processVertices({to.memory, to.fvf, to.count}, first, count, fvf, vertices, stride, operations);
+}
+
+uint32_t Device::processVertices(const ProcessedTo &to, uint32_t first, uint32_t count, uint32_t fvf,
+                                 const uint8_t *vertices, uint32_t stride, uint32_t operations) {
     const VertexLayout in(fvf);
     const VertexLayout out(to.fvf);
     if (!(operations & 1) || !in.position || in.rhw || !out.rhw || first + count > to.count) // D3DVOP_TRANSFORM
@@ -321,30 +326,42 @@ uint32_t Device::processVertices(VertexBuffer &to, uint32_t first, uint32_t coun
     const uint32_t lighting = renderStates[kRsLighting];
     if (!(operations & 0x400)) // D3DVOP_LIGHT
         renderStates[kRsLighting] = 0;
+    const bool lit = renderStates[kRsLighting] != 0;
     _projected = false;
     _stages = 0; // the coordinates are copied below
     std::vector<ClipVertex> v;
     transformAndLight(in, vertices, stride, count, v);
     renderStates[kRsLighting] = lighting;
-    auto packed = [](const Color &k) {
-        auto ch = [](float f) { return uint32_t(std::clamp(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
-        return ch(k.a) << 24 | ch(k.r) << 16 | ch(k.g) << 8 | ch(k.b);
-    };
     for (uint32_t i = 0; i < count; ++i) {
+        writeProcessed(to, first + i, v[i], to.copyData || lit);
+        if (!to.copyData)
+            continue;
         uint8_t *p = s->cpu.memory().data() + to.memory + size_t(out.size) * (first + i);
-        const ClipVertex on = v[i].w != 0 ? project(v[i]) : v[i];
-        const float place[4] = {on.x, on.y, on.z, on.w};
-        std::memcpy(p, place, 16);
-        const uint32_t colors[2] = {packed(v[i].diffuse), packed(v[i].specular)};
-        if (out.diffuse)
-            std::memcpy(p + out.diffuseAt, &colors[0], 4);
-        if (out.specular)
-            std::memcpy(p + out.specularAt, &colors[1], 4);
         for (int t = 0; t < std::min({in.texSets, out.texSets, 8}); ++t)
             std::memcpy(p + out.texAt[t], vertices + size_t(stride) * i + in.texAt[t],
                         size_t(std::min(in.texSize[t], out.texSize[t])) * 4);
     }
     return kDDOk;
+}
+
+void Device::writeProcessed(const ProcessedTo &to, uint32_t index, const ClipVertex &v, bool colors) const {
+    const VertexLayout out(to.fvf);
+    auto packed = [](const Color &k) {
+        auto ch = [](float f) { return uint32_t(std::clamp(f, 0.0f, 1.0f) * 255.0f + 0.5f); };
+        return ch(k.a) << 24 | ch(k.r) << 16 | ch(k.g) << 8 | ch(k.b);
+    };
+    uint8_t *p = s->cpu.memory().data() + to.memory + size_t(out.size) * index;
+    const bool outside = v.x < -v.w || v.x > v.w || v.y < -v.w || v.y > v.w || v.z < 0 || v.z > v.w;
+    const ClipVertex on = v.w != 0 && !(to.keepOutside && outside) ? project(v) : v;
+    const float place[4] = {on.x, on.y, on.z, on.w};
+    std::memcpy(p, place, 16);
+    if (!colors)
+        return;
+    const uint32_t both[2] = {packed(v.diffuse), packed(v.specular)};
+    if (out.diffuse)
+        std::memcpy(p + out.diffuseAt, &both[0], 4);
+    if (out.specular)
+        std::memcpy(p + out.specularAt, &both[1], 4);
 }
 
 // Immediate mode: Begin(type, layout, flags) or BeginIndexed(type, layout,

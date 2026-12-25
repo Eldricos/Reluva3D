@@ -41,6 +41,10 @@ reads which of them a program needs before it's run.
   with transform and lighting in hardware has it. Off by default: a
   program that finds it may draw its models another way, and the tests'
   records keep theirs. No host turns it on yet.
+- **User clip planes** (`Machine::userClipPlanes`): Direct3D 8's device
+  saying it has six, and clipping by those `CLIPPLANEENABLE` turns on
+  ([directx.md](directx.md#user-clip-planes)). Off by default, for the
+  same reason. No host turns it on yet.
 - **MP3 and the wave mapper** (`Machine::mp3Codec`, `Machine::waveMapper`):
   the MPEG Layer-3 decoder Windows 98 and later have, among the
   [Audio Compression Manager](acm.md)'s drivers, and with it WAVE files

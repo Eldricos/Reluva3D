@@ -531,6 +531,9 @@ struct Interfaces {
     ComInterface cubeTexture8;
     ComInterface vertexBuffer8;
     ComInterface indexBuffer8;
+    // Defined at the first CreateAdditionalSwapChain: its natives would move
+    // what's made after them in programs that never make one.
+    ComInterface swapChain8;
     Interfaces();
 };
 

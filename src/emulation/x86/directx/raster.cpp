@@ -837,12 +837,19 @@ TriangleSetup Device::setup() const {
 }
 
 // The clip planes in use, taken from the world to clip space: a plane goes
-// by the inverse of the matrix its points go by.
-void Device::setClipPlanes() {
+// by the inverse of the matrix its points go by. A vertex shader's are in
+// clip space already, as Microsoft's SetClipPlane page has it.
+void Device::setClipPlanes(bool inClipSpace) {
     _clipPlanes.clear();
     const uint32_t enabled = renderStates[kClipPlaneEnable];
     if (!enabled || _projected)
         return;
+    if (inClipSpace) {
+        for (size_t i = 0; i < kClipPlanes; ++i)
+            if (enabled >> i & 1)
+                _clipPlanes.push_back(clipPlanes[i]);
+        return;
+    }
     const auto back = inverse(multiply(multiply(transforms[2], transforms[3]), clipVolume));
     if (!back)
         return;
@@ -862,7 +869,7 @@ std::optional<float> Device::depthAt(uint32_t fvf, const uint8_t *vertices, uint
     const VertexLayout layout(fvf);
     _projected = layout.rhw;
     _stages = 0;
-    setClipPlanes();
+    setClipPlanes(false);
     std::vector<ClipVertex> v;
     for (const uint32_t corner : corners) {
         std::vector<ClipVertex> one;
@@ -910,7 +917,7 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     const VertexLayout layout(fvf);
     if (!layout.position || !target || !vertexCount)
         return;
-    beginVertices(layout.rhw);
+    beginVertices(layout.rhw, false);
     std::vector<ClipVertex> v;
     transformAndLight(layout, vertices, stride, vertexCount, v);
     std::vector<float> sizes;
@@ -919,7 +926,7 @@ void Device::drawVertices(uint32_t primitive, uint32_t fvf, const uint8_t *verti
     drawClipVertices(primitive, std::move(v), indices, sizes);
 }
 
-void Device::beginVertices(bool projected) {
+void Device::beginVertices(bool projected, bool shaded) {
     _projected = projected;
     _stages = _pixelProgram ? int(_pixelProgram->shader->stages) : 0;
     while (!_pixelProgram && _stages < 8 && stageStates[size_t(_stages)][kColorOp] != 1)
@@ -928,7 +935,7 @@ void Device::beginVertices(bool projected) {
         _bound[st] = texture(st);
     takePalette();
     configure();
-    setClipPlanes();
+    setClipPlanes(shaded);
 }
 
 void Device::drawClipVertices(uint32_t primitive, std::vector<ClipVertex> v, const std::vector<uint32_t> *indices,
@@ -1017,7 +1024,9 @@ void Device::drawPoints(const std::vector<ClipVertex> &points, const std::vector
     for (const uint32_t i : order) {
         ClipVertex p = points[i];
         if (!_projected) {
-            if (p.w <= 0 || p.z < 0 || p.z > p.w)
+            if (p.w <= 0 || p.z < 0 || p.z > p.w ||
+                std::any_of(_clipPlanes.begin(), _clipPlanes.end(),
+                            [&](const std::array<float, 4> &plane) { return planeDistance(p, plane) < 0; }))
                 continue;
             p = project(p);
         }

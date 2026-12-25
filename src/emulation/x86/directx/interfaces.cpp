@@ -561,6 +561,8 @@ Interfaces::Interfaces() {
                           {"Lock", 4},
                           {"Unlock", 0},
                           {"GetDesc", 1}})};
+    swapChain8 = {"IDirect3DSwapChain8", "{928c088b-76b9-4c6b-a536-a590853876cd}",
+                  with({{"Present", 4}, {"GetBackBuffer", 3}})};
 }
 
 } // namespace reluva::x86::dx

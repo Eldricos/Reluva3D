@@ -377,11 +377,121 @@ have in their tests' records. No engine asks for it yet.
 - **Refused**, with `D3DERR_INVALIDCALL`: volume textures, multisampling,
   and, without [vertex blending](#vertex-blending), declarations with
   blend weights or indices for the fixed function.
-- **Taken and not done:** clip planes, the hardware cursor, the level of
-  detail (`SetLOD`, `MIPMAPLODBIAS`), and line patterns. The device's
+- **Taken and not done:** the hardware cursor, the level of detail
+  (`SetLOD`, `MIPMAPLODBIAS`), line patterns, and, without
+  [user clip planes](#user-clip-planes), clip planes. The device's
   capabilities don't have them.
-- **Not stood in for:** `ProcessVertices`, `CreateAdditionalSwapChain` and
-  the curved surfaces' methods end the run, naming the method.
+- **Additional swap chains** (`CreateAdditionalSwapChain`, an
+  `IDirect3DSwapChain8`) are for a windowed device, as
+  [below](#additional-swap-chains).
+- **`ProcessVertices`** transforms and lights into an XYZRHW buffer, as
+  [below](#processvertices).
+- **Not stood in for:** the curved surfaces' methods end the run, naming
+  the method.
+
+### Additional swap chains
+
+`CreateAdditionalSwapChain` makes back buffers of their own, shown by the
+chain's `Present` in a window of the program's, as the device's own are
+in its window: for a program drawing several views, as an editor does.
+
+- **Its parameters** are `CreateDevice`'s, and are settled the same way:
+  no back buffers become one, and in a window no size becomes the client
+  area's, both written back, as Microsoft's page says. The window is
+  `hDeviceWindow`, or the device's focus window without one.
+- **Refused**, with `D3DERR_INVALIDCALL`: a chain full screen, any chain
+  of a full-screen device, multisampling, and what `CreateDevice` refuses
+  of the swap effect, the count and the format. A full-screen device's
+  front is the display, where a window's part can't be shown: Reluva's own
+  choice, as Microsoft's page says only that one chain at most is full
+  screen. A device `Reset` full screen since refuses the chain's
+  `Present`.
+- **No depth buffer** comes with a chain, whatever
+  `EnableAutoDepthStencil` says: `D3DPRESENT_PARAMETERS`'s page has the
+  device make it for itself *(inferred)*.
+- **Its back buffers** are render targets of the device's, for
+  `SetRenderTarget`; `GetBackBuffer(index, type, out)` gives them out as
+  the device's does. `Present(source, destination, window, region)`
+  copies the first into the window's part of the desktop, the window the
+  call names if it names one, and turns the buffers as the device's
+  `Present` does. The region is passed over.
+- **Its interface** is defined at the first chain made, not with the
+  device's: its five natives would move the addresses that later natives
+  get, in every program that never makes one.
+- `testSwapChains` in `tests/common/direct3d8_gaps.cpp`
+  (`common.unit.direct3d8_gaps`) makes a chain in a window beside the
+  device's, on one thread and with the GPU: its parameters written back,
+  its interface by its IID and `IUnknown`'s, a frame of each shown in its
+  own window and the chain's in the device's, two back buffers in turn,
+  and what's refused, with no natives added until a chain is made.
+
+### ProcessVertices
+
+`ProcessVertices(first source vertex, first destination, count,
+destination, flags)` puts the current vertices through the pipeline a
+draw would, and writes them into a vertex buffer whose FVF is XYZRHW, as
+Microsoft's `ProcessVertices` pages have it. It's Direct3D 7's
+`ProcessVertices` underneath (`dx::Device::processVertices`).
+
+- **By an FVF or a layout**, from the streams: transformed by the world
+  (blended, with [vertex blending](#vertex-blending)), view and
+  projection, put on the viewport, and lit while `LIGHTING` is on, fog in
+  the specular's alpha. A vertex outside the view volume is left in clip
+  space while `CLIPPING` is on, as the pages say; triangles aren't
+  clipped.
+- **By a vertex shader**: its position put on the viewport the same way,
+  its two colours, and as many of each set of its texture coordinates as
+  the destination's FVF has room for.
+- **`D3DPV_DONOTCOPYDATA`** (1): only what's worked out is written: the
+  place, and the colours if they're lit *(inferred)*: the pages say only
+  that what the processing doesn't touch isn't copied. Without it, the
+  colours and texture coordinates are copied too.
+- **Left out:** texture coordinates are copied as they are, not
+  generated or transformed by the stages' states; the clip codes the
+  pages say are kept with the buffer, which a program can't read; point
+  sizes. `D3DERR_INVALIDCALL` for a destination without XYZRHW or too
+  small, an XYZRHW source, no vertex shader or stream, or no vertices.
+  Real Direct3D 8 asks for a device of software vertex processing; this
+  one takes any *(inferred)*.
+- `testProcessVertices` in `tests/common/direct3d8_gaps.cpp` checks the
+  places on the screen to the bit, a vertex left in clip space and
+  projected with `CLIPPING` off, the colours and coordinates copied and
+  not, the colour lit by the ambient light, the world matrix, a vertex
+  shader's outputs, the refusals, and a triangle drawn from what was
+  processed.
+
+### User clip planes
+
+The planes `SetClipPlane` gives, each clipping while its bit of
+`CLIPPLANEENABLE` (152) is on: what's on its negative side, where
+Ax + By + Cz + Dw < 0, isn't drawn. They're there only with
+`DirectX::userClipPlanes` (`MediaLibraries::Machine::userClipPlanes`,
+[media-libraries.md](media-libraries.md)), off by default, as with
+[vertex blending](#vertex-blending): a program that reads the caps may
+draw another way when it finds planes, so the games hosted without it keep
+their tests' records. No host turns it on yet. Direct3D 7's planes clip
+whatever the switch says.
+
+- **What the device says:** `MaxUserClipPlanes` 6, as Direct3D 7's
+  device; 0 without the switch. `D3DPMISCCAPS_CLIPPLANESCALEDPOINTS`
+  isn't said, as a point is clipped by its centre.
+- **Where the planes are**, as Microsoft's `SetClipPlane` page has it: in
+  the world for the fixed function, taken to clip space by the inverse of
+  the view and projection, as Direct3D 7's are; in clip space for a
+  vertex shader, as they're given.
+- **What's clipped:** triangles cut along each plane, as the view volume
+  cuts them, then lines; a point not drawn when its centre is outside.
+  Vertices that come transformed (XYZRHW) aren't clipped.
+- **Without the switch,** `SetClipPlane` keeps any index's plane for
+  `GetClipPlane`, and nothing is clipped, as before the switch. With it,
+  an index past 5 is refused with `D3DERR_INVALIDCALL`.
+- **Left out:** state blocks don't record the planes, as Direct3D 7's
+  don't.
+- `testClipPlanes` in `tests/common/direct3d8_gaps.cpp` draws with the
+  switch off and on, on one thread and with the GPU: the caps, a plane
+  through the middle clipping half a square, the plane in the world
+  moving with the view, a vertex shader's in clip space whatever the
+  matrices, `CLIPPLANEENABLE` off, a line and two points.
 
 ### Vertex blending
 
@@ -649,6 +759,19 @@ drawn with, `D3DPAL_RESERVED` may not, and any other is free to be set.
   each face; the states Direct3D 7 hasn't got; points; render targets and
   copies; state blocks and lights. No game has run on
   it yet.
+- **Additional swap chains, `ProcessVertices` and user clip planes** are
+  from Microsoft's published Direct3D 9 pages
+  (`IDirect3DDevice9::CreateAdditionalSwapChain`, `ProcessVertices` and
+  `SetClipPlane`, `D3DPRESENT_PARAMETERS`), taken to be Direct3D 8's,
+  whose methods have the same arguments but for `ProcessVertices`'s
+  declaration *(inferred)*; and the DirectX 8 SDK's `d3d8.h` for
+  `IDirect3DSwapChain8`'s methods and its IID,
+  `{928c088b-76b9-4c6b-a536-a590853876cd}`. `D3DPV_DONOTCOPYDATA` (1) was
+  checked in Microsoft's Win32 metadata (`Direct3D9`, in
+  `microsoft/windows-rs`); `D3DRS_CLIPPING` (136) and
+  `D3DRS_CLIPPLANEENABLE` (152) are the numbers the device has for
+  Direct3D 7's states of the same names. `common.unit.direct3d8_gaps`
+  checks them. No game has used them yet.
 - **Vertex blending** is from Microsoft's published Direct3D 9 pages
   *Geometry Blending*, *Indexed Vertex Blending*, *Using Indexed Vertex
   Blending*, `D3DVERTEXBLENDFLAGS`, `D3DRENDERSTATETYPE`, `D3DFVF` and
