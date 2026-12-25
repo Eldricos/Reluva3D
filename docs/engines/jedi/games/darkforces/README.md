@@ -88,6 +88,7 @@ edition's folder.
 | Characters over the game | [`.fnt`](formats/fnt.md) |
 | Sounds and music | [`.voc`, `VOIC`](formats/voc.md), [`.gmd`](formats/gmd.md) |
 | Lists and texts | [`JEDI.LVL`](formats/lvl.md), [`CUTSCENE.LST`](formats/cutscene-lst.md), [`BRIEFING.LST`](formats/briefing-lst.md), [`CUTMUSE.TXT`](formats/cutmuse-txt.md), [`.msg`](formats/msg.md) |
+| The player's | [`DARKPILO.CFG`](formats/darkpilo-cfg.md), [`JEDI.CFG`](formats/jedi-cfg.md) |
 
 ## Terms
 

@@ -14,6 +14,7 @@
 | `jedi.unit.detection` | Recognising the game, by names in capitals or small letters, with and without the added opening scene's files; not taking the demo, or an install without its levels, for it; its title; Verify Game Files on a whole copy, a damaged one, one with a file missing, and one with an archive cut short |
 | `jedi.unit.films` | Films and music files: each as it should come out, cut short at each byte, and damaged |
 | `jedi.unit.pictures` | Textures, sprites, the cut scenes' pictures, fonts, palettes and sounds: each as it should come out, cut short at each byte, and damaged |
+| `jedi.unit.player_files` | The agents' file and the settings': written and read again, cut short at each byte, damaged, and with numbers out of their ranges; where each is read from, that the install's is never written, and a folder that can't be |
 | `jedi.unit.texts` | How lines and numbers are read; levels, objects, scripts, goals, models, paths, messages and lists: each as it should come out, wrong in ways the game would stop at, and damaged |
 
 ### The basic engine test

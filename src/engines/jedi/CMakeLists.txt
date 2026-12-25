@@ -9,6 +9,7 @@ reluva_add_engine(jedi
         detection.cpp
         game_files.cpp
         jedi.cpp
+        formats/agents.cpp
         formats/archives.cpp
         formats/bitmap.cpp
         formats/delta.cpp
@@ -20,12 +21,14 @@ reluva_add_engine(jedi
         formats/music.cpp
         formats/objects.cpp
         formats/palettes.cpp
+        formats/settings.cpp
         formats/sound.cpp
         formats/sprite.cpp
         formats/text.cpp
         game/cut_scenes.cpp
         game/film_player.cpp
         game/film_sounds.cpp
+        game/player_files.cpp
         game/scene_music.cpp
         game/text_crawl.cpp
         game/transition.cpp)
@@ -63,10 +66,12 @@ reluva_add_engine_tests(jedi
         ${tests}/unit/detection.cpp
         ${tests}/unit/films.cpp
         ${tests}/unit/pictures.cpp
+        ${tests}/unit/player_files.cpp
         ${tests}/unit/texts.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.archives unit.cut_scenes unit.detection unit.films unit.pictures unit.texts engine)
+        unit.archives unit.cut_scenes unit.detection unit.films unit.pictures unit.player_files
+        unit.texts engine)
 
 # Its engine test with the game's own files, a ctest test per step: skipped
 # unless RELUVA_DARKFORCES names the game's folder, or the launcher has the
