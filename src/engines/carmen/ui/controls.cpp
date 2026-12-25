@@ -101,8 +101,10 @@ Input Controls::take() {
 
 void Controls::gather(System &sys) {
     const uint64_t now = sys.getMillis();
+    bool changed = false;
     Event ev;
     while (sys.pollEvent(ev)) {
+        changed = true;
         const size_t before = _inputs.size();
         if (_typing && typing(ev))
             continue;
@@ -115,13 +117,19 @@ void Controls::gather(System &sys) {
         GamepadState pad;
         const bool there = sys.readGamepad(player, pad);
         _resolver.controller(player, there ? &pad : nullptr);
+        changed = changed || there;
     }
     // A stick held through a long pause, such as a window dragged about, moves the pointer no further than through a
     // short one.
     constexpr uint64_t kLongest = 100;
-    steer(float(std::min(now - _last, kLongest)) / 1000);
-    sample(now);
+    const float seconds = float(std::min(now - _last, kLongest)) / 1000;
     _last = now;
+    // Looking up what every action is bound to takes about a millisecond, so not if none of it can have changed.
+    if (!changed && !_active)
+        return;
+    const bool steered = steer(seconds);
+    sample(now);
+    _active = changed || steered || std::ranges::count(_held, true) > 0;
     _resolver.beginFrame();
 }
 
@@ -175,13 +183,16 @@ void Controls::event(const Event &ev) {
     _resolver.event(ev);
 }
 
-void Controls::steer(float seconds) {
+bool Controls::steer(float seconds) {
+    bool steered = false;
     const auto push = [&](const char *id) {
         const float amount = std::min(std::abs(_resolver.value(id)), 1.0f);
+        steered = steered || amount >= kDeadZone;
         return amount < kDeadZone ? 0.0f : amount * kStickSpeed * seconds;
     };
     _x = std::clamp(_x + push("pointer_right") - push("pointer_left"), 0.0f, float(kScreenWidth - 1));
     _y = std::clamp(_y + push("pointer_down") - push("pointer_up"), 0.0f, float(kScreenHeight - 1));
+    return steered;
 }
 
 void Controls::sample(uint64_t now) {

@@ -77,7 +77,8 @@ private:
 
     void event(const Event &ev);
     bool typing(const Event &ev);
-    void steer(float seconds);
+    /** Moves the pointer by the stick, if that's being pushed. */
+    bool steer(float seconds);
     void sample(uint64_t now);
 
     input::Resolver _resolver;
@@ -86,6 +87,7 @@ private:
     std::array<bool, kInputs> _held{};
     std::array<uint64_t, kInputs> _repeatAt{}; // in milliseconds, for those that repeat while held
     uint64_t _last = 0;                        // when gather() was last called
+    bool _active = false;                      // whether anything was held then, or had just changed
     bool _typing = false;
     std::string _typed;
     bool _leaving = false;
