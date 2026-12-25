@@ -86,4 +86,10 @@ inline int msvcRand(uint32_t &seed) {
     return int((seed >> 16) & 0x7fff);
 }
 
+/** Borland's and Turbo C's rand(), 0 to 32767, for games that draw from it. `seed` is as msvcRand()'s. */
+inline int borlandRand(uint32_t &seed) {
+    seed = seed * 0x015a4e35u + 1u;
+    return int((seed >> 16) & 0x7fff);
+}
+
 } // namespace reluva::random

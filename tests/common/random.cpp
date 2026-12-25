@@ -117,6 +117,13 @@ void testMsvcRand() {
         CHECK(random::msvcRand(seed) == wanted);
 }
 
+void testBorlandRand() {
+    // The well-known first numbers of a Turbo C program that calls srand(1).
+    uint32_t seed = 1;
+    for (const int wanted : {346, 130, 10982, 1090, 11656})
+        CHECK(random::borlandRand(seed) == wanted);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -124,4 +131,5 @@ static const reluva::test::Suite
                                      {"same everywhere", [](const std::filesystem::path &) { testSameEverywhere(); }},
                                      {"ranges", [](const std::filesystem::path &) { testRanges(); }},
                                      {"Visual C++'s", [](const std::filesystem::path &) { testMsvcRand(); }},
+                                     {"Borland's", [](const std::filesystem::path &) { testBorlandRand(); }},
                                  });
