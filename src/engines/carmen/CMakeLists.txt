@@ -17,7 +17,10 @@ reluva_add_engine(carmen
         formats/sound.cpp
         formats/text.cpp
         game/animate.cpp
+        game/game.cpp
+        game/lift.cpp
         game/screen.cpp
+        game/title.cpp
         game_data.cpp
         render/canvas.cpp
         render/lettering.cpp
@@ -39,7 +42,9 @@ reluva_add_engine_viewers(carmen
 reluva_add_engine_tools(carmen
     SOURCES
         tools/files.cpp
+        tools/keys.cpp
         tools/pages.cpp
+        tools/play.cpp
         tools/program.cpp
         tools/resources.cpp)
 
@@ -70,4 +75,4 @@ reluva_add_gamedata_test(carmen
     GAME carmentime
     ENV RELUVA_CARMEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release program resources viewer)
+    STEPS release program resources viewer play)

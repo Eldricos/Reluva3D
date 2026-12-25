@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+// reluva-tool's Carmen Sandiego command that plays the game without a
+// window, on a clock that moves only as the game waits, so that a run is
+// the same on every machine.
+
+#include "common/events.h"
+#include "common/stream.h"
+#include "devtools/tool.h"
+#include "engines/carmen/game/game.h"
+#include "engines/carmen/tools/keys.h"
+#include "engines/carmen/tools/player.h"
+#include "graphics/draw.h"
+#include "image/image.h"
+
+#include <algorithm>
+#include <cinttypes>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <string>
+#include <vector>
+
+namespace {
+
+using namespace reluva;
+using namespace reluva::carmen;
+using namespace reluva::tool;
+
+bool writeShot(const Player &player, const std::filesystem::path &file) {
+    const Surface &screen = player.screen();
+    image::Image image;
+    image.w = screen.w;
+    image.h = screen.h;
+    for (int y = 0; y < screen.h; ++y)
+        for (int x = 0; x < screen.w; ++x) {
+            const Color color = player.colors()[*draw::at(screen, x, y)];
+            image.rgba.insert(image.rgba.end(), {color.r, color.g, color.b, 255});
+        }
+    if (writeFile(file.string().c_str(), image::encodePng(image)))
+        return true;
+    std::fprintf(stderr, "cannot write %s\n", file.string().c_str());
+    return false;
+}
+
+// Plans one of the command's steps, such as 1500:click=10,20; false if it isn't one.
+bool plan(Player &player, const std::string &step, const std::filesystem::path &folder, bool &written) {
+    char *rest = nullptr;
+    const uint64_t when = std::strtoull(step.c_str(), &rest, 10);
+    if (rest == step.c_str() || *rest != ':')
+        return false;
+    const std::string what = rest + 1;
+    const size_t equals = what.find('=');
+    const std::string verb = what.substr(0, equals);
+    const std::string object = equals == std::string::npos ? "" : what.substr(equals + 1);
+    int x = 0;
+    int y = 0;
+    if (verb == "key") {
+        const bool ctrl = object.starts_with("ctrl+");
+        const uint32_t key = keyNamed(ctrl ? object.substr(5) : object);
+        player.press(when, key, ctrl ? keymod::kCtrl : 0);
+        return key != key::kUnknown;
+    }
+    if ((verb == "click" || verb == "move") && std::sscanf(object.c_str(), "%d,%d", &x, &y) == 2) {
+        if (verb == "click")
+            player.click(when, x, y);
+        else
+            player.move(when, x, y);
+        return true;
+    }
+    if (verb == "shot" && !object.empty()) {
+        player.at(when, [&player, &written, file = folder / (object + ".png")] {
+            written = writeShot(player, file) && written;
+        });
+        return true;
+    }
+    if (verb == "leave") {
+        player.leave(when);
+        return true;
+    }
+    return false;
+}
+
+int cmdPlay(int argc, char **argv) {
+    if (argc < 6) {
+        std::fprintf(stderr,
+                     "usage: reluva-tool carmen play <game folder> <output folder> <seed> <step>...\n"
+                     "  a step: how many milliseconds after the start, a colon, and one of\n"
+                     "    key=<name>, or key=ctrl+<name>: %s\n"
+                     "    click=<x>,<y>  move=<x>,<y>  shot=<name>  leave\n",
+                     kKeyNames);
+        return 2;
+    }
+    GameData data;
+    if (Error err = data.open(releases(), argv[2])) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    Player player;
+    bool written = true;
+    uint64_t last = 0;
+    for (int i = 5; i < argc; ++i) {
+        if (!plan(player, argv[i], argv[3], written)) {
+            std::fprintf(stderr, "no step %s\n", argv[i]);
+            return 2;
+        }
+        last = std::max(last, uint64_t(std::strtoull(argv[i], nullptr, 10)));
+    }
+    // So that a run without one ends too.
+    player.leave(last + 1000);
+    const Error err = play(player, data, {}, uint32_t(parseNumber(argv[4])));
+    std::printf("%s\n", err ? err.message.c_str() : "left");
+    std::printf("%d screens, %.1f seconds, checksum %016" PRIx64 "\n", player.frames(),
+                double(player.getMillis()) / 1000, player.checksum());
+    return err || !written ? 1 : 0;
+}
+
+const Commands kCommands(
+    "carmen",
+    {
+        {"play", "<game folder> <output folder> <seed> <step>...",
+         "the game played without a window: keys and clicks at the times given, and the screen as a PNG", cmdPlay},
+    });
+
+} // namespace

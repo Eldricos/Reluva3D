@@ -1,33 +1,38 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Carmen Sandiego: the engine's MetaEngine, and its Engine, which so far
-// only reads the game's files and says it can't be played.
+// Carmen Sandiego: the engine's MetaEngine, and its Engine, which opens
+// the game's files and plays the game.
 
 #include "engines/carmen/detection.h"
+#include "engines/carmen/game/game.h"
 #include "engines/carmen/game_data.h"
+#include "engines/carmen/ui/controls.h"
 #include "engines/engine.h"
+
+#include <random>
 
 namespace reluva::carmen {
 
 namespace {
 
-constexpr const char *kNotPlayable = "The game can't be played in Reluva yet.";
-
-/** The game, which can't be played yet: it's started only to say so. */
+/** The game, played from its title. */
 class CarmenEngine : public Engine {
 public:
-    explicit CarmenEngine(const GameTarget &target) : _target(target) {}
+    CarmenEngine(System &sys, const GameTarget &target) : _sys(sys), _target(target) {}
 
     Error run() override {
         GameData data;
         if (Error err = data.open(releases(), _target.path))
             return err;
-        return Error::fail(std::string(kNotPlayable) +
-                           " So far it checks the game's files, and its data viewer shows what's in them.");
+        _sys.setWindowTitle(("Reluva - " + _target.description).c_str());
+        // As wide as the original's, which is a timer's count as it starts.
+        const auto seed = uint16_t(std::random_device{}());
+        return play(_sys, data, _target.settings, seed);
     }
 
 private:
+    System &_sys;
     GameTarget _target;
 };
 
@@ -61,15 +66,23 @@ public:
         GameplayCapabilities caps;
         if (gameId != kGameId)
             return caps;
+        caps.actionBindings = true;
+        // Controls takes SDL's joystick events as they come, and polls the pads.
+        caps.joystickEventMode = JoystickEventMode::kRaw;
         caps.nativeControls = NativeControls::kLauncherOnly;
-        caps.resumeRestriction = kNotPlayable;
-        caps.pauseRestriction = kNotPlayable;
-        caps.fpsRestriction = kNotPlayable;
+        caps.resumeRestriction = "Its cases can't be played in Reluva yet, so there are none to go on with.";
+        caps.pauseRestriction = "Leaving the window pauses the game; Pause/Break hasn't been checked with it yet.";
+        caps.fpsRestriction =
+            "It draws only when its picture changes, by its own clock, so a cap would change nothing.";
         return caps;
     }
 
-    std::unique_ptr<Engine> create(System & /*system*/, const GameTarget &target) const override {
-        return std::make_unique<CarmenEngine>(target);
+    std::vector<InputAction> inputActions(const std::string &gameId) const override {
+        return gameId == kGameId ? playActions() : std::vector<InputAction>{};
+    }
+
+    std::unique_ptr<Engine> create(System &sys, const GameTarget &target) const override {
+        return std::make_unique<CarmenEngine>(sys, target);
     }
 };
 

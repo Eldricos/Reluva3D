@@ -115,16 +115,18 @@ that follow:
 
 - **Loading:** a set is loaded at 0857:1d4a and let go at 0857:1ebe, a
   palette loaded at 0857:af08, and a picture unpacked at 0857:ab63.
-- **Banks:** on VGA each palette takes 16 of the 256 colours, the first
-  bank that's free (0857:a942), so sets on the screen together keep their
-  own; the game stops with an error if there's none. The program's own
-  palette has bank 0 from the start (0857:252e).
+- **Banks:** on VGA each palette takes 16 of the 256 colours, so sets on
+  the screen together keep their own. A screen names the bank, from 1 to 8,
+  or has the first that's free from 9 on (0857:a942, 0857:a995); the game
+  stops with an error if there's none. The program's own palette has bank 0
+  from the start (0857:252e) *(confirmed)*.
 - **Colour 0** isn't moved into the palette's bank (0857:a285), so on
   screen it's always the first of VGA's 256: black, as it is in every
   palette of the game.
 - **What's see-through** is up to how a picture is drawn, and the picture
   doesn't say: one routine leaves out the pixels of colour 0 (0857:191d,
-  0857:3a26), another draws them.
+  0857:3a26), another draws them (0857:5204), and a third draws a shape in
+  one colour (0857:51fc).
 
 ## In Reluva
 

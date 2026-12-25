@@ -83,20 +83,25 @@ Each phase ends with something that runs, is tested and is committed.
    them, and viewer pages for places, pictures, texts and sounds.
    *Gate:* the check command passes all 927 resources, and every picture
    and place can be seen in the viewer.
-4. **The screen and its controls** (next). Pictures in palette banks, the font,
-   speech bubbles, text that types itself, buttons, dialogs, the pointer
-   by mouse, controller and arrow keys, and the palette's moving colours.
+4. **The screen and its controls** (done). Pictures in palette banks, the
+   font, speech bubbles, buttons, dialogs, the pointer by mouse, controller
+   and arrow keys, and the palette's moving colours
+   ([screen.md](systems/screen.md)), and on them the
+   [title](systems/title.md) and the [lift](systems/lift.md). The text that
+   seemed to type itself turned out to be the player's own typing, so that
+   comes with the form at Personnel.
    *Gate:* the title, the credits and the lift, each still screen equal
    pixel for pixel to one taken from the original in DOSBox.
-5. **Sound.** Digitised sounds; the PC speaker's square wave; tunes on
+5. **Sound** (next). Digitised sounds; the PC speaker's square wave; tunes on
    the shared OPL3 chip (`src/audio/fm_synth.h`) with the game's own
    instruments, which needs that synth to take a bank from an engine. A
    *Sound Device* option for the choices the original has on its command
-   line. Which sound plays when, and on which device, traced.
+   line. Which sound plays when, and on which device, traced, from the
+   title and the lift on; and Ctrl-S, which turns it on or off.
    *Gate:* each kind compared with a recording of the original.
 6. **Acme's building.** Personnel, the Lab, the Lounge, the Hall of Fame
    and the roster, written in the original's own formats under the
-   player's saves folder. *Gate:* a new agent signs in, is still there
+   player's saves folder; and typing a name. *Gate:* a new agent signs in, is still there
    after a restart, and gets the Chronoskimmer.
 7. **A case.** How the thief, the treasure, the trail and the hours are
    chosen; the alert; travel and its chart; witnesses, informants and the
@@ -127,7 +132,7 @@ and Covox sound; and other releases, as copies are found.
 | Import, Discs Needed, Missing content | None: Add Game on the folder is enough. A folder without a file the game needs isn't taken for the game: *Discs Needed*, which would name the file, needs an import to go on to |
 | Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
 | Saves | Roster, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
-| Controls | The original's keys, with the pointer, press and back as actions for any input. The original has no controls menu, as far as seen: `kLauncherOnly` |
+| Controls | Done: the original's keys, the pointer, choosing and going back, each an action for any input. The original has no controls menu: `kLauncherOnly` |
 | Options | *Sound Device*, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |
 | Documents | None in the files |
 | Continue Game | Each agent's saved case, listed by name, if resuming can start past the lift; otherwise its reason |
@@ -143,10 +148,9 @@ and Covox sound; and other releases, as copies are found.
   missed. The developers' [shortcuts](REVERSE_ENGINEERING.md#the-developers-shortcuts)
   make the original quicker to compare with: they show each clue's country
   and era, and start an agent near a promotion.
-- **Timing.** Text speed, screen changes and the moving colours have been
-  seen only in DOSBox, whose speed is a setting. What waits for the timer
-  and what only for the processor has to be traced; the second has no one
-  right speed.
+- **Timing.** The original has been seen only in DOSBox, whose speed is a
+  setting. All that has been traced so far waits for the timer; what waits
+  only for the processor or the disk has no one right speed.
 - **The AdLib tunes.** Six to nine tracks go to a chip of nine voices, by
   the sound driver's own choices of voice and volume. A recording of the
   original is needed to compare.

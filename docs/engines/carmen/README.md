@@ -9,19 +9,23 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Recognised and checked, its files shown in the data viewer; not playable yet |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Its title, credits and lift run; its rooms and cases aren't there yet, so it can't be played |
 
 ## Where it stands
 
 Reluva recognises the game, checks its files, and reads everything in them:
 all 927 resources, and the font and the palette in its program. The
-[data viewer](#the-data-viewer) shows them. Started, the game only says it
-can't be played yet. What comes next is in [PLAN.md](PLAN.md).
+[data viewer](#the-data-viewer) shows them.
+
+Started, the game goes from its [title and credits](systems/title.md),
+through Acme's building at night, to the [lift](systems/lift.md), which
+rides to every floor. Every screen compared so far is the original's to the
+pixel. The rooms behind the doors only say they aren't there yet, and
+there's no sound. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-There's nothing to play yet, but the game can be added, with *Add Game...*
-on the folder its files are in: an installed copy, or the files of its
+The game is added with *Add Game...* on the folder its files are in: an installed copy, or the files of its
 floppies together in one folder, which are the same. It needs no import,
 as the game's installer only copies its files.
 
@@ -33,6 +37,24 @@ or damaged. The three files it writes aren't looked at.
 Another version isn't recognised, as where its program keeps the texts and
 the font isn't known. To add one, unpack its program with `reluva-tool
 mz-info`, find those places, and list them with its files in `releases()`.
+
+### Controls
+
+Each can be changed in the launcher's *Game Controls*, to any key, mouse or
+controller input.
+
+| Control | At first |
+|---|---|
+| The pointer | The mouse, or a controller's left stick |
+| Choose | The left mouse button, Enter, or a controller's lower button |
+| Cancel | The right mouse button, Esc, or a controller's right button |
+| To the button at a side | The arrow keys, or a controller's d-pad |
+| To the next button | Space, or a controller's right shoulder |
+| Mouse or keyboard mode | Tab |
+| Show the version | Ctrl+V |
+| Quit | Ctrl+Q |
+
+How they work is in [systems/screen.md](systems/screen.md#choosing-something).
 
 ## The data viewer
 
@@ -65,6 +87,9 @@ cards are listed but not played yet
 | [formats/sounds.md](formats/sounds.md) | Sounds, tunes and instruments |
 | [formats/saves.md](formats/saves.md) | The roster, the Hall of Fame and saved cases |
 | [formats/program.md](formats/program.md) | The program: its packing, and the texts and font in it |
+| [systems/screen.md](systems/screen.md) | The screen, its windows and bubbles, the controls, time and chance |
+| [systems/title.md](systems/title.md) | The title, the credits and the building |
+| [systems/lift.md](systems/lift.md) | The hall and the lift |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
 | [TESTING.md](TESTING.md) | The tests, and what to check by hand |
@@ -77,7 +102,10 @@ cards are listed but not played yet
 | `carmen.cpp` | The `MetaEngine`, as the launcher sees the game, and the `Engine` |
 | `detection.cpp` | The releases: their files, and where their programs keep what Reluva reads; finding and verifying them |
 | `game_data.cpp` | The game's files opened together: what each resource is, and the colours of each picture |
-| `formats/` | Readers: the program and the font in it, the resource files, pictures and palettes, texts, places, sounds |
+| `formats/` | Readers: the program and what's in it (the font, the pointer, texts, an animation), the resource files, pictures and palettes, texts, places, sounds |
+| `game/` | The game as it's played: the screen and its time, the title, the lift, animations, chance |
+| `render/` | Drawing: pictures and text on a canvas |
+| `ui/` | The controls, the windows and the speech bubbles |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool carmen` commands (`reluva-tool help carmen` lists them) |

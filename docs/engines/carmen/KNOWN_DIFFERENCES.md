@@ -5,7 +5,14 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet. What's planned to differ is in [PLAN.md](PLAN.md#decisions).
+- **The mouse and controllers always move the pointer,** whether Tab has
+  the game in mouse or keyboard mode. So there's no joystick mode, which
+  Tab also goes to in the original if it finds one
+  ([systems/screen.md](systems/screen.md#in-reluva)).
+- **Loading takes no time,** where the original reads its disk
+  ([systems/lift.md](systems/lift.md#in-reluva)).
+
+What's planned to differ is in [PLAN.md](PLAN.md#decisions).
 
 ## Bugs fixed
 
@@ -13,8 +20,13 @@ None yet.
 
 ## Not yet as the original
 
-- **The game doesn't run yet:** started, it says so.
+- **The rooms and the cases** aren't there: the lift's doors say so.
+- **There's no sound,** and so no Ctrl-S to turn it off.
+- **The stars and the sparkles** of the title are as random as the
+  original's, but not the same from the same seed
+  ([systems/title.md](systems/title.md#in-reluva)).
 
 ## Additions outside the game
 
-None yet.
+- **Controllers,** and Game Controls, where every control can be put on any
+  input ([README.md](README.md#controls)).

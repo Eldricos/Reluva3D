@@ -39,6 +39,30 @@ elseif(STEP STREQUAL "viewer")
         run_tool(out carmen page "${game_dir}" ${page} "${dir}/${shot}.png" ${${shot}})
         record_file(${shot}.png "${dir}/${shot}.png")
     endforeach()
+elseif(STEP STREQUAL "play")
+    # Played from the title: by the lift to every floor, the question whether
+    # to leave, answered no, and the messages of two keys. The mouse is out of
+    # the way whenever the screen is kept.
+    set(dir "${OUTPUT}/${STEP}")
+    file(MAKE_DIRECTORY "${dir}")
+    set(off move=319,199)
+    set(shots crowns name credits building where hall lobby basement personnel lab lounge fame leave version keyboard)
+    record_run(run "checksum" carmen play "${game_dir}" "${dir}" 7
+        1000:shot=crowns 8000:shot=name 20000:shot=credits
+        21000:key=return 22500:shot=building 24500:shot=where
+        26000:${off} 26500:shot=hall
+        27000:click=252,120 27100:${off} 34000:shot=lobby
+        34500:click=255,175 34600:${off} 41000:shot=basement
+        41500:click=255,151 41600:${off} 50000:shot=personnel
+        50500:click=255,139 50600:${off} 56000:shot=lab
+        56500:click=255,127 56600:${off} 62000:shot=lounge
+        62500:click=255,115 62600:${off} 68000:shot=fame
+        68500:click=255,163 68600:${off} 78000:click=170,100 78100:${off} 78500:shot=leave
+        79000:click=200,108 79100:${off} 81000:key=ctrl+v 81500:shot=version
+        85000:key=tab 85500:shot=keyboard 86000:leave)
+    foreach(shot IN LISTS shots)
+        record_file(${shot}.png "${dir}/${shot}.png")
+    endforeach()
 endif()
 
 gamedata_end("${release}" "${version}")

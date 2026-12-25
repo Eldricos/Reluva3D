@@ -1,17 +1,23 @@
 # Carmen Sandiego: unconfirmed items
 
-What hasn't been checked against the running original. Nothing here is in
-Reluva's code yet, but for the colours, the sounds and the object below:
-the rest are facts it will rest on.
+What hasn't been checked against the running original. Of these, Reluva's
+code has the colours, the sounds, the bubbles' tails and the arrow keys'
+ways; the rest are facts it will rest on.
 
 ## Read from the code, not seen running
 
-- **Banks of colours:** each set of pictures takes 16 of VGA's 256
-  colours. The colours of a screen with several sets, captured from the
-  original, would settle it ([formats/pictures.md](formats/pictures.md)).
 - **The colours of the staff, the suspects and the objects:** which palette
-  each is drawn in. They look right in the data viewer; the same captures
-  would settle it.
+  each is drawn in. They look right in the data viewer; photographs of
+  their screens would settle it.
+- **A speech bubble's tail at its side**
+  ([systems/screen.md](systems/screen.md#speech-bubbles)). A photograph of
+  one would settle it.
+- **Where the arrow keys lead** from each of the lift's buttons
+  ([systems/lift.md](systems/lift.md#the-floors)). Pressing each in the
+  original would settle it; only a few were.
+- **An animation's steps** that the title's doesn't have
+  ([formats/program.md](formats/program.md#animations)). Each comes up
+  with the part of the game that plays it.
 - **The PC speaker's sounds:** the notes' frequencies and lengths, and the
   eight sounds that repeat. A recording of the original would settle them
   ([formats/sounds.md](formats/sounds.md)).
@@ -39,6 +45,9 @@ the rest are facts it will rest on.
 - **The shapes** of one bit a pixel are drawn in a colour the game chooses
   ([formats/pictures.md](formats/pictures.md#a-picture)).
 
+- **The 100 random numbers drawn before the title's stars** are for the
+  joins between the places ([systems/title.md](systems/title.md#in-reluva)).
+
 ## Guessed
 
 - **A copy never played** may have the three saved files empty, or not at
@@ -46,6 +55,9 @@ the rest are facts it will rest on.
 
 ## Settled
 
+- **Banks of colours:** the colours of the title, the hall and the lift, by
+  photographs that keep the original's own colour numbers
+  ([formats/pictures.md](formats/pictures.md#behaviour)).
 - **The object in a place's small picture** is the one its last text names
   tenth, by all 48 seen beside their names; it isn't the first of the eight
   the text lists ([formats/places.md](formats/places.md#layout)).
@@ -54,7 +66,6 @@ the rest are facts it will rest on.
 - **See-through pixels** are those of colour 0, where the drawing leaves
   them out; the pictures don't say
   ([formats/pictures.md](formats/pictures.md#behaviour)).
-
 - **The font's spacing**, by the code that draws it: the rows above, below
   and between lines, and one space after every character. What had been
   taken for each character's own space is how many bytes its rows are

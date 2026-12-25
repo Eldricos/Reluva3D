@@ -36,7 +36,13 @@ are: the names of files, C's own messages and some chance ones too.
 
 | Place | What |
 |---|---|
-| DS:1ee4 | The game's title and version, shown by Ctrl-V (0349:0108) *(from the code)* |
+| DS:1ee4 | The game's title and version, shown by Ctrl-V (0349:0108) |
+| DS:01a5 | The copyright on the title screen, after its © |
+| DS:00f0 | The line over the building |
+| DS:2014 | The question whether to leave the building |
+| DS:4985, DS:4989 | A question's two answers |
+| DS:42c4 | "Press any key to continue" |
+| DS:1ea0, DS:1ebb | What Tab says of the mouse and of the keyboard |
 
 ### The font
 
@@ -72,6 +78,53 @@ colours, loaded as the game starts (0857:252e) *(from the code)*. It's what
 is on the screen before any set of pictures, and the one `BUBBLE.DAT`'s
 pictures are drawn in.
 
+### The mouse pointer
+
+In a segment of its own, 1771, from its start:
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 each | the point in it that points: -1 rows down, then -1 columns across, so just outside its corner |
+| 4 | 2 each | 16 rows, 16 pixels each, the highest bit the leftmost: 0 where the arrow is, with its edge |
+| 36 | 2 each | 16 rows more: 1 inside the edge |
+
+It's drawn in black, then colour 14 inside.
+
+### The title's colours
+
+At DS:154, 26 colours of three bytes, red, green and blue from 0 to 63,
+which run through the title's letters
+([systems/title.md](../systems/title.md#the-name)).
+
+### Animations
+
+Scripts that move up to five sprites, whose pictures are a set's
+(0857:1524) *(from the code)*, but for the title's, at DS:14bc
+*(confirmed)*.
+
+| Offset | Size | Field |
+|---|---|---|
+| 0 | 2 each | the area of the screen it's in: top, left, bottom, right |
+| 8 | 1 | how the sprites are drawn: 2, without the pixels of colour 0 |
+| 9 | 1 | 0: over what the screen has; else the area is first filled with this colour less 1 |
+| 10 | 4 each | the steps: what to do, and three bytes for it. A 0 ends them |
+
+| Step | Then | What it does |
+|---|---|---|
+| 1 | sprite, first, last | Has the sprite go through these of the set's pictures, round and round |
+| 2 | sprite, `i16` | Puts its left side this far from the area's |
+| 3 | sprite, `i16` | Puts its foot this far above the area's |
+| 4 | sprite, `i8`, `i8` | Moves it so far right and up at each frame |
+| 5 | count, ticks | Shows so many frames, each for so many ticks |
+| 6 | count | How many times step 7 is to go back |
+| 7 | `i8` | Goes so many steps on or back, while there are times left |
+| 8 | `i16` | Waits so many ticks |
+| 9 | | Calls one of the program's functions |
+| 10 | | Has the next frame bring the whole area to the screen, not only what changed |
+| 11 | sprite, colour | 0: draws it with every pixel; -1: without those of colour 0; else as a shape, in this colour less 1 |
+| 12 | which, whether to wait | Plays a sound |
+| 13 | sprite, mode | Sets how its pixels are combined with those there |
+
 ### The suspects
 
 At DS:1154, 16 records of 8 bytes *(from the code)*:
@@ -96,17 +149,19 @@ first suspect's is 866 instead in a case at rank 6 (02fb:00ca).
   or after its last `-` (0857:55c5).
 - **For the display** the font is written out again as the game starts;
   for VGA, a byte for each pixel (0857:a778).
-- **Keys that work anywhere** (0349:0000), each with a message: Tab turns
-  between the keyboard, a mouse and a joystick, Ctrl-S turns the sound on
-  or off, and Ctrl-V shows the version.
+- **Where lines are broken** and set in their area is in
+  [systems/screen.md](../systems/screen.md#text-in-its-area), and the keys
+  that work anywhere are there too.
 
 ## In Reluva
 
-`carmen::Program` unpacks the program and takes the font, the palette and
-the texts from it by their places, which `releases()` in
-`src/engines/carmen/detection.cpp` holds for each release. So far only the
-text above has its place there: each is added with the part of the game
-that shows it, and so is each table. The suspects' isn't read yet.
+`carmen::Program` unpacks the program and takes the font, the palette, the
+pointer, the title's colours and animation, and the texts from it by their
+places, which `releases()` in `src/engines/carmen/detection.cpp` holds for
+each release. The texts above have theirs there: each of the others is
+added with the part of the game that shows it, and so is each table. The
+suspects' isn't read yet. `animate` plays the animations, but for steps 9,
+12 and 13.
 
 ## Sources and checks
 

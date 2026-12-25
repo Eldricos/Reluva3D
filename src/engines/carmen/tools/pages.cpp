@@ -9,6 +9,7 @@
 #include "common/text.h"
 #include "devtools/tool.h"
 #include "engines/carmen/pages/pages.h"
+#include "engines/carmen/tools/keys.h"
 #include "image/image.h"
 
 #include <algorithm>
@@ -22,23 +23,13 @@ using namespace reluva;
 using namespace reluva::carmen;
 using namespace reluva::tool;
 
-// A key by the name the command takes, or a letter.
-uint32_t keyNamed(const std::string &name) {
-    const std::pair<const char *, uint32_t> names[] = {
-        {"left", key::kLeft}, {"right", key::kRight}, {"up", key::kUp},
-        {"down", key::kDown}, {"pgup", key::kPageUp}, {"pgdn", key::kPageDown},
-        {"home", key::kHome}, {"end", key::kEnd},     {"space", key::kSpace}};
-    for (const auto &[known, key] : names)
-        if (name == known)
-            return key;
-    return name.size() == 1 ? uint32_t(uint8_t(name[0])) : key::kUnknown;
-}
-
 int cmdPage(int argc, char **argv) {
     if (argc < 5) {
-        std::fprintf(stderr, "usage: reluva-tool carmen page <game folder> <page> <out.png> [key...]\n"
-                             "  pages: places pictures texts sounds\n"
-                             "  keys: left right up down pgup pgdn home end space, or a letter\n");
+        std::fprintf(stderr,
+                     "usage: reluva-tool carmen page <game folder> <page> <out.png> [key...]\n"
+                     "  pages: places pictures texts sounds\n"
+                     "  keys: %s\n",
+                     kKeyNames);
         return 2;
     }
     GameData data;

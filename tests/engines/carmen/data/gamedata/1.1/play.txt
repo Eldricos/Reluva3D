@@ -1,0 +1,16 @@
+run: 21565dfc1e98161c | 615 screens, 86.0 seconds, checksum 5a996052b52769f5
+crowns.png: 9fb14535b087850c
+name.png: 0fd8539faf079504
+credits.png: 9981c01e4b06837e
+building.png: 906316c4b4d34ef7
+where.png: 0f5b1833f3221dfb
+hall.png: f9a800bb808aa4a9
+lobby.png: 9751d30d758a6fea
+basement.png: 9a938e0d6670f606
+personnel.png: 3430d99226e71029
+lab.png: 9be459a35a9bc4d7
+lounge.png: 5005e22492b77ccf
+fame.png: 7b9ec3b2af5eefa5
+leave.png: 51e6dfbf7985895b
+version.png: b8d3b161afff49c9
+keyboard.png: f992cbb02279fd0e
