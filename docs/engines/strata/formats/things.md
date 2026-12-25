@@ -96,6 +96,64 @@ base=dead_grunt
 frames=GUARD
 ```
 
+### States
+
+A thing's *states* are its animation: runs of steps, each a picture
+shown for a time, perhaps doing something as it begins. A thing has up
+to six runs: `spawn` (as it's placed; a monster waits in it), `see`
+(a monster chasing), `melee` (its close attack), `missile` (its attack
+from afar), `pain` (flinching) and `death`. A key named as a run gives
+the thing that run, Strata's own things as well as new ones: steps
+between commas, each a frame's name, the ticks it shows (1 to 3600, or
+-1 for ever), then perhaps what it does as it begins and `bright` (drawn
+at full brightness, as a muzzle flash). After the last step, perhaps
+where the run goes on to: `loop` (its first step), `stop` (the thing
+goes; or, after a step of -1 ticks, stays as it is), or another of its
+runs by name; with none, `stop`. `-` takes a run away: without `melee`,
+`missile` or `pain` a monster doesn't attack close, attack from afar or
+flinch; without `death` a thing vanishes as it dies.
+
+| Does | What |
+|---|---|
+| `look` | Waits for the player, and wakes into `see` on seeing or hearing them |
+| `chase` | Goes after its target, attacking when it can |
+| `face` | Turns to its target |
+| `melee` | Hits its target, if near, for `melee_min` to `melee_max` |
+| `shoot` | Its hit-scan attack at its target: `pellets` shots of `damage_min` to `damage_max`, spread by `spread` |
+| `missile` | Fires its `projectile` at its target |
+| `scream` | Its `death_sound` |
+| `fall` | No longer solid or shootable: a corpse |
+| `explode` | Damage round it, `splash` its reach and the most it does |
+| `pain` | Its `pain_sound` |
+
+```ini
+[guard]
+base=grunt
+frames=GUARD
+see=GUARD_RUN1 4 chase, GUARD_RUN2 4 chase, GUARD_RUN3 4 chase, loop
+missile=GUARD_AIM 10 face, GUARD_FIRE 6 shoot bright, GUARD_AIM 6, see
+```
+
+A run given replaces the one there was wherever the thing went to it:
+at the end of its other runs (the grunt's `missile` and `pain` go on to
+its `see`), and as another run that was the same one (the brute's
+`melee` is its `missile`, so a new `missile` is its `melee` too; one
+taken away leaves `melee` as it was). A thing of Strata's own given a
+run first gets copies of its states, so another that shared them keeps
+those it had: the stalker has the crawler's, a corpse its monster's
+last. A run's frames are as it names them, not renamed by `frames`.
+Given a `spawn` and no `editor_frame`, the editor shows the thing by the
+new `spawn`'s first frame.
+
+What a step does happens as the step begins, and can begin another run
+at once: a `look` that sees the player begins `see`, a `chase` with no
+one to chase begins `spawn`. So a step can lead back to itself as it
+begins; Strata's own do once at most, a `chase` that lost its target
+waking again into the same `chase`. A step begins inside itself only
+once: the second time, a `chase` in a `spawn` run with no one in sight,
+or a `look` in a `see` run, waits out its ticks instead of beginning
+itself without end.
+
 ### Weapons
 
 A `[weapon:<name>]` section changes one of the player's weapons:
@@ -169,9 +227,21 @@ for a new thing made from a projectile, an effect or a place: those
 keep theirs. Anything else wrong in a new thing's section is left out as
 in any other, the thing still made.
 
-Not supported: states of a new thing's own (its frames are its base's
-renamed, each shown as long and doing what its base's did); a new item
-giving something no built-in item gives (it gives what its base does,
+A run that can't be read is left out with a warning: a step that isn't
+a frame's name and its ticks, then perhaps one of the table's and
+`bright`; ticks out of their range; an ending that isn't `loop`, `stop`
+or a run's name; more than 64 steps. So is one that would leave the
+thing stuck: `spawn` taken away, or `see` from a thing that has one, a
+run going on to one the thing won't have, and a `look` in a thing that
+won't have a `see` (it would vanish as it woke); leaving one out may
+leave out another that went on to it. The player start's and the
+teleport destination's states stay as they are.
+
+Not supported: runs of other names, and going on into the middle of a
+run; changing one step of a run without giving the whole run; things a
+step does beyond the table's (playing a sound of its
+choosing, making a thing, changing a number); a new item giving
+something no built-in item gives (it gives what its base does,
 `amount` changing how much); a new player start or teleport
 destination; and renaming the frames of Strata's own things, whose
 pictures are replaced by putting ones of the same names in `sprites/`.
@@ -203,7 +273,8 @@ blow.
 things, their frames and their states, and the weapons
 (`WeaponDef`); `ThingCatalog::applyOverrides` reads `things.ini`, and
 `World::fireWeapon` (`src/engines/strata/game/world.cpp`) fires a
-weapon by its numbers. Each thing's frames are drawn by the engine
+weapon by its numbers, and `World::setState` begins a step, once at most
+inside itself. Each thing's frames are drawn by the engine
 ([content.md](../systems/content.md#sprites)) until the project's
 `sprites/` has one of the same name.
 

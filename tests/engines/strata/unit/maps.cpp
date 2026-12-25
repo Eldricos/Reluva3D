@@ -469,6 +469,105 @@ void testNewThingsRefused(const std::filesystem::path &tmp) {
     CHECK(things[things.find("player1")].flags == ThingCatalog()[things.find("player1")].flags);
 }
 
+// The states along a run: the run's first, then each it goes on to until one it's been at or the end.
+std::vector<const State *> along(const ThingCatalog &things, int run) {
+    std::vector<const State *> out;
+    std::vector<int> seen;
+    for (int st = run; st >= 0 && std::find(seen.begin(), seen.end(), st) == seen.end();
+         st = things.states()[size_t(st)].next) {
+        seen.push_back(st);
+        out.push_back(&things.states()[size_t(st)]);
+    }
+    return out;
+}
+
+// things.ini gives a thing runs of states of its own, new things and Strata's: each goes where its last says,
+// and what went to a run replaced goes to the new one.
+void testStatesInData(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[guard]\nbase=grunt\nframes=GUARD\n"
+                              "see=guard_run1 4 chase, GUARD_RUN2 4 chase bright, loop\n"
+                              "pain=GUARD_OUCH 3 pain, see\n"
+                              "melee=GUARD_KICK 6 face, GUARD_KICK2 6 melee, missile\n"
+                              "[grunt]\ndeath=GRUNT_POP 5 scream, GRUNT_GONE 5 fall, GRUNT_GONE -1\n"
+                              "[brute]\nmissile=BRUTE_AIM 10 face, BRUTE_FIRE 6 missile bright, see\n"
+                              "[blinker]\nbase=lamp\nspawn=BLINK_ON 10 bright, BLINK_OFF 10, loop\n"
+                              "[drone]\npain=-\n");
+    ThingCatalog things;
+    const ThingCatalog plain;
+    CHECK(things.applyOverrides(tmp / "things.ini").empty());
+    const auto &states = things.states();
+    const ThingDef &guard = things[things.find("guard")];
+    const auto see = along(things, guard.see);
+    CHECK(see.size() == 2 && see[0]->frame == "GUARD_RUN1" && see[1]->frame == "GUARD_RUN2");
+    CHECK(see.size() == 2 && see[0]->tics == 4 && see[0]->act == Act::kChase && !see[0]->bright && see[1]->bright);
+    CHECK(states[size_t(guard.see + 1)].next == guard.see);
+    const auto pain = along(things, guard.pain);
+    CHECK(pain.size() == 3 && pain[0]->frame == "GUARD_OUCH" && pain[0]->act == Act::kPain && pain[1] == see[0]);
+    const auto melee = along(things, guard.melee);
+    CHECK(melee.size() >= 3 && melee[1]->act == Act::kMelee && melee[2] == &states[size_t(guard.missile)]);
+    // The copied missile run, which went on to the grunt's see, goes on to the guard's new one.
+    const auto missile = along(things, guard.missile);
+    CHECK(missile.size() == 5 && missile[0]->frame == "GUARD_AIM" && missile[3] == see[0]);
+    for (int run : {guard.spawn, guard.see, guard.melee, guard.missile, guard.pain, guard.death})
+        for (const State *st : along(things, run))
+            CHECK(st >= &states[size_t(guard.firstState)] && st < &states[size_t(guard.firstState + guard.stateCount)]);
+
+    // Strata's grunt gets a death of its own; its corpse, which shared its states, keeps the one it had.
+    const auto death = along(things, things[things.find("grunt")].death);
+    CHECK(death.size() == 3 && death[2]->tics == -1 && death[2]->next == kNone && death[1]->act == Act::kFall);
+    CHECK(states[size_t(things[things.find("dead_grunt")].spawn)].frame == "GRUNT_DEAD");
+    // The brute's close attack was its missile: it's the new one too.
+    const ThingDef &brute = things[things.find("brute")];
+    CHECK(brute.melee == brute.missile && states[size_t(brute.missile)].frame == "BRUTE_AIM");
+    CHECK(states[size_t(brute.missile)].tics == 10 && brute.missile != plain[plain.find("brute")].missile);
+    const ThingDef &blinker = things[things.find("blinker")];
+    CHECK(blinker.editorFrame == "BLINK_ON" && along(things, blinker.spawn).size() == 2);
+    CHECK(things[things.find("drone")].pain == kNone);
+}
+
+// A run of states that can't be read, or would leave its thing stuck, is left out with a warning naming its line.
+void testStatesInDataRefused(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[x]\nbase=grunt\n"                                // 1-2
+                              "see=-\nspawn=-\n"                                 // 3-4
+                              "pain=GRUNT_A 5 dance\n"                           // 5
+                              "melee=GRUNT_A five\n"                             // 6
+                              "missile=GRUNT_A 0\n"                              // 7
+                              "death=GRUNT_A 5, nowhere\n"                       // 8
+                              "pain=, see\n"                                     // 9
+                              "melee=GRUNT_A 5 face face\n"                      // 10
+                              "[y]\nbase=lamp\nspawn=Y 5 look, loop\n"           // 11-13
+                              "[z]\nbase=lamp\nspawn=Z 5, Z2 5, pain\n"          // 14-16
+                              "[w]\nbase=lamp\npain=W 5, see\nspawn=W 5, pain\n" // 17-20
+                              "[v]\nbase=lamp\nsee=-\nspawn=V 5 bright bright\n" // 21-24
+                              "[player1]\nspawn=P 5\n");                         // 25-26
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 3: [x] see: a thing can't be without its see run"));
+    CHECK(warned(warnings, "things.ini line 4: [x] spawn: "));
+    CHECK(warned(warnings, "things.ini line 5: [x] pain: dance "));
+    CHECK(warned(warnings, "things.ini line 6: [x] melee: five "));
+    CHECK(warned(warnings, "things.ini line 7: [x] missile: 0 "));
+    CHECK(warned(warnings, "things.ini line 8: [x] death: nowhere "));
+    CHECK(warned(warnings, "things.ini line 9: [x] pain: "));
+    CHECK(warned(warnings, "things.ini line 10: [x] melee: face: a step does one thing"));
+    CHECK(warned(warnings, "things.ini line 13: [y] spawn: look "));
+    CHECK(warned(warnings, "things.ini line 16: [z] spawn: goes on to a pain run "));
+    // The lamp has no see run, so w's pain can't go on to one; then its spawn can't go on to that pain.
+    CHECK(warned(warnings, "things.ini line 19: [w] pain: goes on to a see run "));
+    CHECK(warned(warnings, "things.ini line 20: [w] spawn: goes on to a pain run "));
+    CHECK(warned(warnings, "things.ini line 24: [v] spawn: bright twice"));
+    CHECK(warned(warnings, "things.ini line 26: [player1] spawn: a place's states stay as they are"));
+    CHECK(warnings.size() == 14);
+    const ThingDef &grunt = things[things.find("grunt")];
+    for (const char *name : {"x", "y", "z", "w", "v"}) {
+        const ThingDef &d = things[things.find(name)];
+        const ThingDef &base = name[0] == 'x' ? grunt : things[things.find("lamp")];
+        CHECK(d.stateCount == base.stateCount);
+        CHECK(things.states()[size_t(d.spawn)].frame == things.states()[size_t(base.spawn)].frame);
+        CHECK(d.pain - d.firstState == base.pain - base.firstState || (d.pain < 0 && base.pain < 0));
+    }
+}
+
 // strata.ini: a lone episode's own title and keys Strata doesn't know survive a save, and a start
 // no map can have is refused.
 void testProjectFile(const std::filesystem::path &tmp) {
@@ -641,6 +740,8 @@ static const reluva::test::Suite
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},
+               {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
+               {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},

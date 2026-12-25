@@ -158,7 +158,15 @@ bool World::setState(int actor, int state) {
         const State &s = _catalog.states()[size_t(state)];
         a.state = state;
         a.tics = s.tics;
-        runAct(actor, s.act);
+        // A chase that finds no one begins the spawn run, whose look may wake into the see run's chase again, so a
+        // step may begin once inside itself; a chase in a spawn run, a look in a see run, or two monsters' pain
+        // runs hitting back would otherwise begin again without end.
+        const std::pair<int, int> step{actor, state};
+        if (std::count(_beginning.begin(), _beginning.end(), step) < 2) {
+            _beginning.push_back(step);
+            runAct(actor, s.act);
+            _beginning.pop_back();
+        }
         if (a.flags & actorflag::kRemoved)
             return false;
         if (a.state != state || s.tics != 0)

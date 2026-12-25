@@ -109,7 +109,8 @@ if it has a close attack, from afar at times. A hit may make it flinch,
 by its pain chance. A monster hurt by another turns on it for a while.
 Barrels explode when shot, hurting what's near. Walls flagged
 `blockmonsters` hold monsters, and their corpses, even when a blast
-throws them.
+throws them. What a monster does when is its states', which a project
+can change ([things.md](../formats/things.md#states)).
 
 ### Items
 

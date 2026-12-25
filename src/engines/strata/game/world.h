@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <deque>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva {
@@ -351,6 +352,8 @@ private:
     };
     std::vector<SwitchBack> _switchBacks;
     std::vector<SoundEvent> _sounds;
+    // Each actor and state whose act is under way: things.ini's states can lead back to one as it begins.
+    std::vector<std::pair<int, int>> _beginning;
     std::vector<int> _near;            // scratch for wallsNear
     mutable std::vector<int> _scratch; // the same, for the const traces
     int _teleports = 0;                // counted, so a move that set off a teleport stops there

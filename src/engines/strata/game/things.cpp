@@ -12,6 +12,7 @@
 #include <cstring>
 #include <fstream>
 #include <initializer_list>
+#include <iterator>
 #include <utility>
 
 namespace reluva::strata {
@@ -358,8 +359,120 @@ bool frameNamed(std::string_view value, std::string &frame) {
 constexpr std::array kAmmoNames = {"bullets", "shells", "cells", "rockets"};
 static_assert(kAmmoNames.size() == size_t(kAmmoTypes));
 
+// A thing's runs of states, as things.ini names them.
+constexpr const char *kRunNames[] = {"spawn", "see", "melee", "missile", "pain", "death"};
+constexpr int ThingDef::*kRuns[] = {&ThingDef::spawn,   &ThingDef::see,  &ThingDef::melee,
+                                    &ThingDef::missile, &ThingDef::pain, &ThingDef::death};
+constexpr int kRunCount = int(std::size(kRuns));
+
+constexpr std::pair<const char *, Act> kActNames[] = {
+    {"look", Act::kLook},       {"chase", Act::kChase},     {"face", Act::kFace},     {"melee", Act::kMelee},
+    {"shoot", Act::kShoot},     {"missile", Act::kMissile}, {"scream", Act::kScream}, {"fall", Act::kFall},
+    {"explode", Act::kExplode}, {"pain", Act::kPain},
+};
+
+// A run of states things.ini gives a thing: its steps, and where the last goes on to.
+struct RunSetting {
+    const IniValue *setting = nullptr;
+    int run = 0;          // in kRuns
+    bool removed = false; // "-": the thing has none
+    std::vector<State> steps;
+    int then = kStop; // kLoop, kStop, or a run, in kRuns
+};
+
+// A run's steps, "FRAME TICS [act] [bright]" between commas, perhaps ending with loop, stop or a run's name.
+bool parseRun(const std::string &value, RunSetting &out, std::string &problem) {
+    if (value == "-") {
+        out.removed = true;
+        return true;
+    }
+    const std::vector<std::string> items = text::split(value, ',');
+    for (size_t i = 0; i < items.size(); ++i) {
+        std::vector<std::string> words;
+        for (const std::string &w : text::split(text::trim(items[i]), ' '))
+            if (!w.empty())
+                words.push_back(w);
+        if (words.size() == 1 && i + 1 == items.size() && i > 0) {
+            const auto run = std::find(std::begin(kRunNames), std::end(kRunNames), words[0]);
+            if (words[0] == "loop")
+                out.then = kLoop;
+            else if (words[0] == "stop")
+                out.then = kStop;
+            else if (run != std::end(kRunNames))
+                out.then = int(run - std::begin(kRunNames));
+            else
+                problem = words[0] + " isn't loop, stop or a run's name";
+            return problem.empty();
+        }
+        State st{"", 0, Act::kNone, 0, false};
+        char *end = nullptr;
+        const long tics = words.size() >= 2 ? std::strtol(words[1].c_str(), &end, 10) : 0;
+        if (words.size() < 2 || words.size() > 4 || !frameNamed(words[0], st.frame)) {
+            problem = "\"" + text::trim(items[i]) + "\" isn't a frame's name and its ticks, then perhaps what it does";
+            return false;
+        }
+        if (*end != '\0' || (tics != -1 && (tics < 1 || tics > 3600))) {
+            problem = words[1] + " isn't -1 (for ever) or ticks from 1 to 3600";
+            return false;
+        }
+        st.tics = int(tics);
+        bool acted = false;
+        for (size_t w = 2; w < words.size(); ++w) {
+            const auto act = std::find_if(std::begin(kActNames), std::end(kActNames),
+                                          [&](const auto &a) { return words[w] == a.first; });
+            if (words[w] == "bright" && !st.bright) {
+                st.bright = true;
+            } else if (act != std::end(kActNames) && !acted) {
+                st.act = act->second;
+                acted = true;
+            } else {
+                problem = words[w] + (acted && act != std::end(kActNames) ? ": a step does one thing"
+                                      : words[w] == "bright"              ? " twice"
+                                                                          : " isn't something a step does, or bright");
+                return false;
+            }
+        }
+        out.steps.push_back(std::move(st));
+    }
+    if (out.steps.size() > 64)
+        problem = "more than 64 steps";
+    return problem.empty();
+}
+
+// Leaves out the runs that would leave the thing without its spawn or see run, go on to a run it won't have,
+// or wait for the player with no see run to wake into; dropping one can make another such, so until none is.
+void checkRuns(const ThingDef &d, std::vector<RunSetting> &runs, const std::string &file, const std::string &section,
+               std::vector<std::string> &warnings) {
+    for (bool dropped = true; dropped;) {
+        dropped = false;
+        std::array<bool, kRunCount> has{};
+        for (int k = 0; k < kRunCount; ++k)
+            has[size_t(k)] = d.*kRuns[k] >= 0;
+        for (const RunSetting &rs : runs)
+            has[size_t(rs.run)] = !rs.removed;
+        for (auto it = runs.begin(); it != runs.end(); ++it) {
+            std::string problem;
+            if (it->removed && (it->run == 0 || (it->run == 1 && d.see >= 0)))
+                problem = "a thing can't be without its " + std::string(kRunNames[it->run]) + " run";
+            else if (it->then >= 0 && !has[size_t(it->then)])
+                problem = "goes on to a " + std::string(kRunNames[it->then]) + " run it won't have";
+            else if (!has[1] && std::any_of(it->steps.begin(), it->steps.end(),
+                                            [](const State &st) { return st.act == Act::kLook; }))
+                problem = "look wakes into the see run, which it won't have";
+            if (!problem.empty()) {
+                Setting(*it->setting, file, section, warnings).warn(problem);
+                runs.erase(it);
+                dropped = true;
+                break;
+            }
+        }
+    }
+}
+
 // A section's settings for a thing: Strata's own, or a new one (`made`) whose base= and frames= are already used.
-void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool made) {
+// The runs of states it gives are checked and left in `runs`, for the catalog to make.
+void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool made, std::vector<RunSetting> &runs) {
+    bool editorFrame = false;
     const ThingDef before = d;
     const bool place = d.kind == ThingKind::kPlayerStart || d.kind == ThingKind::kTeleportDest;
     // Where each range's ends were last set, for a warning about the pair.
@@ -382,7 +495,23 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             d.message = value;
         } else if (key == "category") {
             d.category = value;
+        } else if (std::find(std::begin(kRunNames), std::end(kRunNames), key) != std::end(kRunNames)) {
+            if (place) {
+                set.warn("a place's states stay as they are");
+                continue;
+            }
+            RunSetting rs;
+            rs.setting = &v;
+            rs.run = int(std::find(std::begin(kRunNames), std::end(kRunNames), key) - std::begin(kRunNames));
+            std::string problem;
+            if (!parseRun(value, rs, problem)) {
+                set.warn(problem);
+                continue;
+            }
+            std::erase_if(runs, [&](const RunSetting &o) { return o.run == rs.run; });
+            runs.push_back(std::move(rs));
         } else if (key == "editor_frame") {
+            editorFrame = true;
             if (!frameNamed(value, d.editorFrame))
                 set.warn(value + " isn't a frame's name");
         } else if (key == "flags") {
@@ -454,6 +583,11 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             set.warn("no such setting");
         }
     }
+    checkRuns(d, runs, r.file, section.name, r.warnings);
+    // The editor shows a thing by its first frame unless it's told otherwise.
+    for (const RunSetting &rs : runs)
+        if (rs.run == 0 && !editorFrame)
+            d.editorFrame = rs.steps.front().frame;
     // A range the wrong way round would draw nonsense: both ends stay as they were.
     if (d.damageMin > d.damageMax) {
         Setting({"damage_min", "", damageLine}, r.file, section.name, r.warnings).warn("more than damage_max");
@@ -559,6 +693,44 @@ void applyWeapon(const Reading &r, WeaponDef &w, const IniSection &section) {
         w.damageMin = before.damageMin;
         w.damageMax = before.damageMax;
     }
+}
+
+// Makes a thing's runs of states from things.ini at the end of `states`. A run replaced is replaced wherever
+// the thing went to it: from the ends of its other runs, and as another run that was the same (the brute's
+// melee is its missile).
+void buildRuns(ThingDef &d, const std::vector<RunSetting> &runs, std::vector<State> &states) {
+    std::array<int, kRunCount> old{};
+    std::array<int, kRunCount> made{};
+    for (int k = 0; k < kRunCount; ++k)
+        old[size_t(k)] = made[size_t(k)] = d.*kRuns[k];
+    for (const RunSetting &rs : runs) {
+        made[size_t(rs.run)] = rs.removed ? -1 : int(states.size());
+        for (const State &st : rs.steps) {
+            states.push_back(st);
+            states.back().next = int(states.size());
+        }
+    }
+    for (const RunSetting &rs : runs) {
+        if (rs.removed)
+            continue;
+        const int first = made[size_t(rs.run)];
+        State &last = states[size_t(first) + rs.steps.size() - 1];
+        last.next = rs.then == kLoop ? first : rs.then == kStop ? kStop : made[size_t(rs.then)];
+    }
+    for (const RunSetting &rs : runs) {
+        const int was = old[size_t(rs.run)];
+        if (rs.removed || was < 0)
+            continue;
+        for (int i = d.firstState; i < d.firstState + d.stateCount; ++i)
+            if (states[size_t(i)].next == was)
+                states[size_t(i)].next = made[size_t(rs.run)];
+        for (int k = 0; k < kRunCount; ++k)
+            if (old[size_t(k)] == was &&
+                std::none_of(runs.begin(), runs.end(), [&](const RunSetting &o) { return o.run == k; }))
+                made[size_t(k)] = made[size_t(rs.run)];
+    }
+    for (int k = 0; k < kRunCount; ++k)
+        d.*kRuns[k] = made[size_t(k)];
 }
 
 ThingDef makeDef(std::string name, std::string label, std::string category, ThingKind kind, float radius,
@@ -1014,6 +1186,19 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
         return found;
     };
 
+    // A thing's section, and the runs of states it gives: a thing of Strata's own first gets states of its own
+    // to change, so that another sharing its states (the stalker a crawler's) keeps them.
+    const auto applyRuns = [&](const Reading &with, ThingDef &d, const IniSection &section, bool made) {
+        std::vector<RunSetting> runs;
+        applyThing(with, d, section, made, runs);
+        if (runs.empty())
+            return;
+        if (!made)
+            copyStates(d, "", "");
+        buildRuns(d, runs, _states);
+        measureStates(d);
+    };
+
     // Sections naming no thing there is make new ones, each from its base.
     struct Fresh {
         const IniSection *section;
@@ -1074,7 +1259,7 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
 
     for (const IniSection &section : ini)
         if (!isWeapon(section) && find(section.name) >= 0)
-            applyThing(r, _defs[size_t(find(section.name))], section, false);
+            applyRuns(r, _defs[size_t(find(section.name))], section, false);
     for (const Fresh *f : order) {
         const IniSection &section = *f->section;
         ThingDef d = _defs[size_t(find(f->base->value))];
@@ -1097,7 +1282,7 @@ std::vector<std::string> ThingCatalog::applyOverrides(const std::filesystem::pat
         }
         copyStates(d, from, to);
         _defs.push_back(std::move(d));
-        applyThing(r, _defs.back(), section, true);
+        applyRuns(r, _defs.back(), section, true);
     }
 
     for (const IniSection &section : ini) {

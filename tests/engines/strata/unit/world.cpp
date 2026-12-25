@@ -482,6 +482,59 @@ void testNewThingInPlay(const std::filesystem::path &tmp) {
     CHECK(own);
 }
 
+// A guard given a see run of its own in things.ini chases in it, and a save made then goes on as the world saved.
+void testStatesInPlay(const std::filesystem::path &tmp) {
+    const std::initializer_list<Thing> placed = {thing("player1", 64, 0), thing("guard", 400, 180)};
+    const std::string ini = "[guard]\nbase=grunt\nframes=GUARD\nsee=GUARD_RUN1 3 chase, GUARD_RUN2 3 chase, loop\n";
+    Play a({512}, 0, placed);
+    retune(a, tmp, ini);
+    a.world->god = true;
+    const Actor *guard = find(a, "guard");
+    CHECK(guard != nullptr);
+    if (!guard)
+        return;
+    bool ran = false;
+    for (int i = 0; i < kTicRate * 2; ++i) {
+        a.run(1);
+        ran = ran || a.things.states()[size_t(guard->state)].frame.rfind("GUARD_RUN", 0) == 0;
+    }
+    CHECK(ran);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+
+    Play b({512}, 0, placed);
+    retune(b, tmp, ini);
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    a.run(100);
+    b.run(100);
+    const Actor *other = find(b, "guard");
+    CHECK(other != nullptr && other->state == guard->state && length(other->pos - guard->pos) < 0.001f);
+}
+
+// A run that leads back to itself as it begins doesn't begin itself without end: a chase in a spawn run with no
+// one in sight to chase, and a look in a see run that sees the player, each waits out its step instead.
+void testStatesComingBack(const std::filesystem::path &tmp) {
+    Play p({256, 256}, 64, {thing("player1", 64, 0), thing("sleeper", 450, 0), thing("watcher", 200, 180)});
+    retune(p, tmp, "[sleeper]\nbase=grunt\nspawn=SLEEP 5 chase, loop\n[watcher]\nbase=grunt\nsee=WATCH 3 look, loop\n");
+    p.world->god = true;
+    const Actor *sleeper = find(p, "sleeper");
+    const Actor *watcher = find(p, "watcher");
+    CHECK(sleeper && watcher);
+    if (!sleeper || !watcher)
+        return;
+    bool watched = false;
+    for (int i = 0; i < 40; ++i) {
+        p.run(1);
+        CHECK(p.things.states()[size_t(sleeper->state)].frame == "SLEEP");
+        watched = watched || p.things.states()[size_t(watcher->state)].frame == "WATCH";
+    }
+    CHECK(watched);
+}
+
 // A terminal is read in reach, and not through a wall.
 void testTerminal(const std::filesystem::path &) {
     Play near({128}, 0, {thing("player1", 64, 0), thing("terminal", 110, 180, 1)});
@@ -678,6 +731,8 @@ static const reluva::test::Suite
                {"knockback", [](const std::filesystem::path &tmp) { testKnockback(tmp); }},
                {"weapons in data", [](const std::filesystem::path &tmp) { testWeaponsInData(tmp); }},
                {"new thing in play", [](const std::filesystem::path &tmp) { testNewThingInPlay(tmp); }},
+               {"states in play", [](const std::filesystem::path &tmp) { testStatesInPlay(tmp); }},
+               {"states coming back", [](const std::filesystem::path &tmp) { testStatesComingBack(tmp); }},
                {"terminal", [](const std::filesystem::path &tmp) { testTerminal(tmp); }},
                {"skills", [](const std::filesystem::path &tmp) { testSkills(tmp); }},
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
