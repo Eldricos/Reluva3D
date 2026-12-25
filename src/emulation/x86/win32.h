@@ -10,6 +10,7 @@
 #include "common/types.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/display_modes.h"
+#include "emulation/x86/reg_file.h"
 
 #include <array>
 #include <atomic>
@@ -948,6 +949,33 @@ public:
                                                       uint32_t *type = nullptr) const;
     ///@}
     std::function<void(const std::string &key, const std::string &name)> registryWritten;
+    /**
+     * Puts a .reg file's keys and values in the registry, and makes its
+     * deletions: a key's takes all the keys under it
+     * (docs/common/x86/reg-file.md). The engine isn't told of any.
+     * @param asProgram Count them as the program's own, which keepRegistry() keeps.
+     */
+    void applyRegFile(const RegFile &file, bool asProgram = false);
+    /** A key and all under it, as a .reg file of `form`; no key if it isn't there. */
+    RegFile registryFile(const std::string &key, RegFile::Form form = RegFile::Form::kRegedit4) const;
+    /**
+     * Keeps what the program writes in the registry between runs, in
+     * `file` (a REGEDIT4 .reg file): read now, if it's there, as the
+     * program's own, and written again each time the program changes a key
+     * or a value. Only the program's changes go there: its keys and values,
+     * and its deletions, not what the engine or the system's defaults put
+     * (docs/common/x86/windows.md#the-registry-kept-between-runs). It's for
+     * after setWindowsVersion() and the engine's own values, before the
+     * program runs.
+     * @return An error, keeping nothing, if the file is there but doesn't read.
+     */
+    Error keepRegistry(const std::filesystem::path &file);
+    /**
+     * The DirectX the PC has, as `HKLM\Software\Microsoft\DirectX`'s
+     * Version gives it ("4.07.00.0700"), which is there only under a
+     * Windows version. MediaLibraries gives it.
+     */
+    void setDirectXVersion(std::string version);
 
     // GDI's device contexts (win32_gdi.cpp).
 
@@ -1282,6 +1310,50 @@ private:
     std::map<std::string, RegistryKey> _registry; // by lower-case path
     std::map<uint32_t, std::string> _openKeys;    // handle -> lower-case path
     uint32_t _nextKey = 0x3000;
+    // What the program changed in the registry, for keepRegistry: by
+    // lower-case path (and name), the path (and name) as it gave them.
+    using ValueKey = std::pair<std::string, std::string>;
+    std::map<std::string, std::string> _programKeys;
+    std::map<ValueKey, ValueKey> _programValues;
+    std::map<std::string, std::string> _programDeletedKeys;
+    std::map<ValueKey, ValueKey> _programDeletedValues;
+    std::filesystem::path _keptRegistry; // empty: not kept
+    void programMadeKey(const std::string &path);
+    void programWroteValue(const std::string &path, const std::string &name);
+    void programDeletedKey(const std::string &path);
+    void programDeletedValue(const std::string &path, const std::string &name);
+    void saveKeptRegistry() const;
+    // Deletes a key and all under it.
+    void eraseRegistryKey(const std::string &path);
+    // The system's defaults under _windowsVersion (win32_profile.cpp): the
+    // registry's values put there, and the keys they made, to be taken
+    // back when the version changes.
+    struct RegistryDefault {
+        std::string key;
+        std::string name;
+        uint32_t type = 0;
+        std::vector<uint8_t> data;
+    };
+    std::vector<RegistryDefault> _installedDefaults;
+    std::vector<std::string> _defaultKeys; // lower-case paths
+    std::string _directXVersion;
+    std::vector<RegistryDefault> systemDefaults() const;
+    void installSystemDefaults();
+    void removeSystemDefaults();
+    // The shell's folder for a CSIDL under _windowsVersion; empty for one it hasn't.
+    std::string versionFolder(uint32_t csidl) const;
+    // The environment under _windowsVersion: its variables, sorted as
+    // Windows keeps them, made at their first use, so that they follow a
+    // processor profile given after the version.
+    std::vector<std::pair<std::string, std::string>> _variables;
+    bool _variablesMade = false;
+    std::set<uint32_t> _environmentBlocks; // GetEnvironmentStrings' under a version, till freed
+    std::vector<std::pair<std::string, std::string>> &variables();
+    std::optional<std::string> variable(const std::string &name);
+    void setVariable(const std::string &name, const std::optional<std::string> &value);
+    std::string expandVariables(const std::string &text);
+    uint32_t environmentBlock(bool wide);
+    void addEnvironmentCalls();
     uint32_t _nextEvent = 0;
     uint64_t _slept = 0;
     // RDTSC's last reading, and the instructions then

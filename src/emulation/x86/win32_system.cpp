@@ -192,7 +192,9 @@ void Win32Process::addSystemStandIns() {
     // SHGetSpecialFolderLocation(window, folder, list*) and
     // SHGetPathFromIDListA(list, path): the special folders as Windows XP
     // lays them out on C:, the list a block holding the folder's number.
-    const auto specialFolder = [](uint32_t folder) -> std::string_view {
+    const auto specialFolder = [this](uint32_t folder) -> std::string {
+        if (_windowsVersion)
+            return versionFolder(folder);
         switch (folder) {
         case 0x00:
             return "C:\\Documents and Settings\\User\\Desktop"; // CSIDL_DESKTOP
@@ -226,8 +228,8 @@ void Win32Process::addSystemStandIns() {
     stdcall("SHELL32.dll", "SHGetPathFromIDListA", 2, [specialFolder](Cpu &c) {
         if (!c.valid(c.arg(0), 8) || c.read32(c.arg(0)) != kListMark)
             return 0u;
-        const std::string_view path = specialFolder(c.read32(c.arg(0) + 4));
-        return !path.empty() && c.writeString(c.arg(1), std::string(path), 260) ? 1u : 0u;
+        const std::string path = specialFolder(c.read32(c.arg(0) + 4));
+        return !path.empty() && c.writeString(c.arg(1), path, 260) ? 1u : 0u;
     });
     constexpr uint32_t kEnglishUs = 0x0409;
     stdcall(k, "IsValidLocale", 2, [](Cpu &thread) { return thread.arg(0) == kEnglishUs ? 1u : 0u; });
@@ -552,8 +554,20 @@ void Win32Process::addSystemStandIns() {
         return 1u;
     });
 
-    // The environment stays empty: a variable set is accepted, not kept.
-    stdcall(k, "SetEnvironmentVariableA", 2, [](Cpu &) { return 1u; });
+    // SetEnvironmentVariableA(name, value): without a Windows version the
+    // environment stays empty, a variable set accepted, not kept. Under one,
+    // no value deletes it; a name can't be empty or hold an '='.
+    stdcall(k, "SetEnvironmentVariableA", 2, [this](Cpu &c) {
+        if (!_windowsVersion)
+            return 1u;
+        const std::string name = c.arg(0) ? c.string(c.arg(0), 32767) : std::string();
+        if (name.empty() || name.find('=') != std::string::npos) {
+            setLastError(87); // ERROR_INVALID_PARAMETER
+            return 0u;
+        }
+        setVariable(name, c.arg(1) ? std::optional(c.string(c.arg(1), 32767)) : std::nullopt);
+        return 1u;
+    });
     // lstrcpyA(to, from)
     auto copyString = [](Cpu &c) {
         for (uint32_t i = 0; i < (1u << 20); ++i) {

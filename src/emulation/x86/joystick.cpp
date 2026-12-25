@@ -53,7 +53,6 @@ constexpr const char *kConfigPath =
     "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\MediaResources\\Joystick\\";
 constexpr const char *kOemPath =
     "HKEY_LOCAL_MACHINE\\System\\CurrentControlSet\\Control\\MediaProperties\\PrivateProperties\\Joystick\\OEM\\";
-constexpr uint32_t kRegBinary = 3;
 
 // JOYREGHWSETTINGS's flags: the axes past Y, and the hat polled.
 constexpr uint32_t kHwsHasZ = 0x1;

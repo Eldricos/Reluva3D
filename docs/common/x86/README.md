@@ -21,6 +21,7 @@ documentation. It's all in `src/emulation/x86/`.
 | [win16-multimedia.md](win16-multimedia.md) | Its sound and music: `MMSYSTEM` |
 | [jit.md](jit.md) | Native code for the cache's blocks, on x86-64 |
 | [windows.md](windows.md) | A Windows process: loading, KERNEL32, files, files' versions, the C runtimes (MSVCRT, MSVCR70 and 71), USER32 and GDI32, the registry, COM, input, threads |
+| [reg-file.md](reg-file.md) | Registry Editor's .reg files, read and written, for the registry's stand-in |
 | [exceptions.md](exceptions.md) | Exceptions: C++'s, C's `__try`, `longjmp`, and the program's own faults |
 | [media-libraries.md](media-libraries.md) | The graphics, sound and input libraries given at once, and what a program needs of them |
 | [directx.md](directx.md) | DirectDraw, Direct3D 1 to 3, 7 and 8, and DirectInput, to version 8 |

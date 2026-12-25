@@ -80,6 +80,9 @@ MediaLibraries::MediaLibraries(Win32Process &process, const Machine &machine)
         if (_directSound)
             _directSound->provideVersion8();
     }
+    // The DirectX these make up, as its registry key gives it under a
+    // Windows version: 7.0's interfaces, and 8.0's with directX8.
+    process.setDirectXVersion(machine.directX8 ? "4.08.00.0400" : "4.07.00.0700");
     if (machine.displayModes.more) {
         process.displayModes = moreDisplayModes(std::move(process.displayModes), machine.displayModes.desktop);
         _directX->modes = moreDisplayModes(std::move(_directX->modes), machine.displayModes.desktop);

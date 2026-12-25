@@ -491,7 +491,13 @@ void Win32Process::setCpuProfile(const CpuProfile *profile, uint32_t mhz) {
 void Win32Process::setWindowsVersion(const WindowsVersion *version) {
     if (version == _windowsVersion)
         return;
+    removeSystemDefaults();
     _windowsVersion = version;
+    _variables.clear();
+    _variablesMade = false;
+    installSystemDefaults();
+    if (version)
+        addEnvironmentCalls();
     // The loader of NT 4.0's time had TLS_MINIMUM_AVAILABLE's 64 indexes alone (windows.md).
     Loader loader = !version ? Loader{} : version->nt() ? ntLoader() : windows9xLoader();
     if (version && version->nt() && version->major < 5)
@@ -1077,16 +1083,36 @@ void Win32Process::addStandIns() {
         return c.writeString(c.arg(0), c.string(c.arg(1), capacity - 1), capacity) ? c.arg(0) : 0u;
     });
     stdcall(k, "lstrlenA", 1, [](Cpu &c) { return c.arg(0) ? uint32_t(c.string(c.arg(0)).size()) : 0u; });
-    // The process: its command line, environment (empty), start-up details.
+    // The process: its command line, environment, start-up details. Without
+    // a Windows version the environment is empty, and every block is the
+    // same one; under one, it's the version's (win32_profile.cpp), each
+    // block made afresh, as FreeEnvironmentStrings frees it.
     stdcall(k, "GetCommandLineA", 0, [this](Cpu &) { return _commandLine; });
-    stdcall(k, "GetEnvironmentStrings", 0, [this](Cpu &) { return _environment; });
-    stdcall(k, "GetEnvironmentStringsA", 0, [this](Cpu &) { return _environment; });
-    stdcall(k, "GetEnvironmentStringsW", 0, [this](Cpu &) { return _environmentW; });
-    stdcall(k, "FreeEnvironmentStringsA", 1, [](Cpu &) { return 1u; });
-    stdcall(k, "FreeEnvironmentStringsW", 1, [](Cpu &) { return 1u; });
-    stdcall(k, "GetEnvironmentVariableA", 3, [this](Cpu &) {
-        _lastError = 203; // ERROR_ENVVAR_NOT_FOUND
-        return 0u;
+    stdcall(k, "GetEnvironmentStrings", 0,
+            [this](Cpu &) { return _windowsVersion ? environmentBlock(false) : _environment; });
+    stdcall(k, "GetEnvironmentStringsA", 0,
+            [this](Cpu &) { return _windowsVersion ? environmentBlock(false) : _environment; });
+    stdcall(k, "GetEnvironmentStringsW", 0,
+            [this](Cpu &) { return _windowsVersion ? environmentBlock(true) : _environmentW; });
+    const auto freeBlock = [this](Cpu &c) {
+        if (_environmentBlocks.erase(c.arg(0)))
+            _arena->free(c.arg(0));
+        return 1u;
+    };
+    stdcall(k, "FreeEnvironmentStringsA", 1, freeBlock);
+    stdcall(k, "FreeEnvironmentStringsW", 1, freeBlock);
+    // GetEnvironmentVariableA(name, out, room): the length written, or the
+    // room needed with the NUL.
+    stdcall(k, "GetEnvironmentVariableA", 3, [this](Cpu &c) {
+        const std::optional<std::string> value =
+            _windowsVersion && c.arg(0) ? variable(c.string(c.arg(0), 32767)) : std::nullopt;
+        if (!value) {
+            _lastError = 203; // ERROR_ENVVAR_NOT_FOUND
+            return 0u;
+        }
+        if (c.arg(2) <= value->size() || !c.writeString(c.arg(1), *value, c.arg(2)))
+            return uint32_t(value->size()) + 1;
+        return uint32_t(value->size());
     });
     stdcall(k, "GetStartupInfoA", 1, [](Cpu &c) {
         const uint32_t p = c.arg(0);

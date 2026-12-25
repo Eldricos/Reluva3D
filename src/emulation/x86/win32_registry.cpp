@@ -16,6 +16,8 @@
 #include <cctype>
 #include <cstdio>
 #include <cstring>
+#include <fstream>
+#include <iterator>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,7 +31,6 @@ constexpr uint32_t kErrorAccessDenied = 5;
 constexpr uint32_t kErrorInvalidHandle = 6;
 constexpr uint32_t kErrorMoreData = 234;
 constexpr uint32_t kErrorNoMoreItems = 259;
-constexpr uint32_t kRegSz = 1;
 constexpr uint32_t kClassNotRegistered = 0x80040154u; // REGDB_E_CLASSNOTREG
 
 std::string lower(std::string s) {
@@ -181,6 +182,7 @@ void Win32Process::addRegistryStandIns() {
             for (size_t at = path.find('\\'); at != std::string::npos; at = path.find('\\', at + 1))
                 _registry.emplace(lower(path.substr(0, at)), RegistryKey{path.substr(0, at), {}});
             _registry.emplace(lower(path), RegistryKey{path, {}});
+            programMadeKey(path);
         }
         c.write32(c.arg(7), open(path));
         if (c.arg(8))
@@ -206,6 +208,7 @@ void Win32Process::addRegistryStandIns() {
         if (sub != _registry.end() && sub->first.compare(0, below.size(), below) == 0)
             return kErrorAccessDenied;
         _registry.erase(it);
+        programDeletedKey(path);
         return 0u;
     });
     stdcall(a, "RegCloseKey", 1, [this](Cpu &c) {
@@ -222,6 +225,7 @@ void Win32Process::addRegistryStandIns() {
         const uint8_t *p = c.memory().data() + c.arg(4);
         const std::string path = k->path;
         setRegistryValue(path, name, c.arg(3), std::vector<uint8_t>(p, p + c.arg(5)));
+        programWroteValue(path, name);
         if (registryWritten)
             registryWritten(path, name);
         return 0u;
@@ -330,11 +334,13 @@ void Win32Process::addXpRegistryCalls() {
         const std::string path = pathOf(c.arg(0));
         if (path.empty())
             return kErrorInvalidHandle;
-        const std::string name = c.arg(1) ? lower(c.string(c.arg(1))) : std::string();
+        const std::string given = c.arg(1) ? c.string(c.arg(1)) : std::string();
+        const std::string name = lower(given);
         const auto key = _registry.find(lower(path));
         if (key == _registry.end() ||
             !std::erase_if(key->second.values, [&](const auto &value) { return lower(value.first) == name; }))
             return kErrorFileNotFound;
+        programDeletedValue(key->second.path, given);
         return 0u;
     });
     addWide(a, "RegDeleteValue", "-s");
@@ -496,6 +502,149 @@ void Win32Process::addXpRegistryCalls() {
             c.write32(c.arg(5), c.read32(type));
         return c.arg(7) || c.arg(6) ? giveData(c, c.read32(type), data, c.read32(size), c.arg(6), c.arg(7)) : 0u;
     });
+}
+
+// What the program changes, kept for keepRegistry. A key or value it
+// deletes stops being its own; one it makes again after a deletion is
+// written after the deletion, which the file keeps first.
+
+void Win32Process::programMadeKey(const std::string &path) {
+    _programKeys.emplace(lower(path), path);
+    saveKeptRegistry();
+}
+
+void Win32Process::programWroteValue(const std::string &path, const std::string &name) {
+    const ValueKey key{lower(path), lower(name)};
+    _programValues[key] = {path, name};
+    _programDeletedValues.erase(key);
+    saveKeptRegistry();
+}
+
+void Win32Process::programDeletedKey(const std::string &path) {
+    const std::string key = lower(path);
+    const auto under = [&](const std::string &other) { return other == key || other.starts_with(key + "\\"); };
+    std::erase_if(_programKeys, [&](const auto &entry) { return under(entry.first); });
+    std::erase_if(_programValues, [&](const auto &entry) { return under(entry.first.first); });
+    std::erase_if(_programDeletedValues, [&](const auto &entry) { return under(entry.first.first); });
+    _programDeletedKeys[key] = path;
+    saveKeptRegistry();
+}
+
+void Win32Process::programDeletedValue(const std::string &path, const std::string &name) {
+    const ValueKey key{lower(path), lower(name)};
+    _programValues.erase(key);
+    _programDeletedValues[key] = {path, name};
+    saveKeptRegistry();
+}
+
+void Win32Process::saveKeptRegistry() const {
+    if (_keptRegistry.empty())
+        return;
+    RegFile file;
+    for (const auto &[key, path] : _programDeletedKeys)
+        file.keys.push_back({path, true, {}});
+    // Each key the program made or wrote in, with its values as they are now.
+    std::map<std::string, RegFileKey> keys;
+    const auto keyOf = [&](const std::string &lowerPath, const std::string &path) -> RegFileKey & {
+        RegFileKey &key = keys[lowerPath];
+        if (key.path.empty()) {
+            const auto it = _registry.find(lowerPath);
+            key.path = it == _registry.end() ? path : it->second.path;
+        }
+        return key;
+    };
+    for (const auto &[lowerPath, path] : _programKeys)
+        if (_registry.count(lowerPath))
+            keyOf(lowerPath, path);
+    for (const auto &[at, given] : _programValues) {
+        uint32_t type = 0;
+        std::optional<std::vector<uint8_t>> data = registryValue(given.first, given.second, &type);
+        if (data)
+            keyOf(at.first, given.first).values.push_back({given.second, type, std::move(*data), false});
+    }
+    for (const auto &[at, given] : _programDeletedValues)
+        keyOf(at.first, given.first).values.push_back({given.second, 0, {}, true});
+    for (auto &[lowerPath, key] : keys)
+        file.keys.push_back(std::move(key));
+    const std::vector<uint8_t> bytes = file.write();
+    std::ofstream out(_keptRegistry, std::ios::binary | std::ios::trunc);
+    out.write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+}
+
+void Win32Process::eraseRegistryKey(const std::string &path) {
+    const std::string key = lower(path);
+    _registry.erase(key);
+    const std::string below = key + "\\";
+    for (auto it = _registry.lower_bound(below); it != _registry.end() && it->first.starts_with(below);)
+        it = _registry.erase(it);
+}
+
+void Win32Process::applyRegFile(const RegFile &file, bool asProgram) {
+    // Saved once at the end, not at each change.
+    const std::filesystem::path kept = std::exchange(_keptRegistry, {});
+    for (const RegFileKey &key : file.keys) {
+        if (key.remove) {
+            eraseRegistryKey(key.path);
+            if (asProgram)
+                programDeletedKey(key.path);
+            continue;
+        }
+        const bool existed = _registry.count(lower(key.path)) != 0;
+        if (!existed) {
+            for (size_t at = key.path.find('\\'); at != std::string::npos; at = key.path.find('\\', at + 1))
+                _registry.emplace(lower(key.path.substr(0, at)), RegistryKey{key.path.substr(0, at), {}});
+            _registry.emplace(lower(key.path), RegistryKey{key.path, {}});
+            if (asProgram)
+                programMadeKey(key.path);
+        }
+        for (const RegFileValue &value : key.values) {
+            if (!value.remove) {
+                setRegistryValue(key.path, value.name, value.type, value.data);
+                if (asProgram)
+                    programWroteValue(key.path, value.name);
+                continue;
+            }
+            auto &values = _registry.at(lower(key.path)).values;
+            std::erase_if(values, [&](const auto &v) { return lower(v.first) == lower(value.name); });
+            if (asProgram)
+                programDeletedValue(key.path, value.name);
+        }
+    }
+    _keptRegistry = kept;
+    if (asProgram)
+        saveKeptRegistry();
+}
+
+RegFile Win32Process::registryFile(const std::string &key, RegFile::Form form) const {
+    RegFile file;
+    file.form = form;
+    const auto add = [&file](const RegistryKey &k) {
+        RegFileKey out{k.path, false, {}};
+        for (const auto &[name, value] : k.values)
+            out.values.push_back({name, value.first, value.second, false});
+        file.keys.push_back(std::move(out));
+    };
+    const std::string top = lower(key);
+    if (const auto it = _registry.find(top); it != _registry.end())
+        add(it->second);
+    const std::string below = top + "\\";
+    for (auto it = _registry.lower_bound(below); it != _registry.end() && it->first.starts_with(below); ++it)
+        add(it->second);
+    return file;
+}
+
+Error Win32Process::keepRegistry(const std::filesystem::path &file) {
+    std::error_code ec;
+    if (std::filesystem::exists(file, ec)) {
+        std::ifstream in(file, std::ios::binary);
+        const std::vector<uint8_t> bytes((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+        RegFile kept;
+        if (Error e = RegFile::read(bytes, kept))
+            return Error::fail(file.string() + ": " + e.message);
+        applyRegFile(kept, true);
+    }
+    _keptRegistry = file;
+    return Error::success();
 }
 
 } // namespace reluva::x86

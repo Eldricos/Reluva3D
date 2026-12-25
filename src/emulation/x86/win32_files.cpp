@@ -908,9 +908,16 @@ void Win32Process::addDriveStandIns() {
     // SHFOLDER.DLL for it by name, as Scooby.exe does for its saves
     // (0x42a550), so it's there as well as in SHELL32.
     auto folderPath = [this, writable](Cpu &c) -> uint32_t {
-        const uint32_t create = 0x8000; // CSIDL_FLAG_CREATE
+        constexpr uint32_t kVersionsFolders = 0x100; // no CSIDL's
+        const uint32_t create = 0x8000;              // CSIDL_FLAG_CREATE
         std::string folder;
-        switch (c.arg(1) & 0xff) {
+        // Under a Windows version, the version's (win32_profile.cpp).
+        switch (_windowsVersion ? kVersionsFolders : c.arg(1) & 0xff) {
+        case kVersionsFolders:
+            folder = versionFolder(c.arg(1) & 0xff);
+            if (folder.empty())
+                return 0x80070057u;
+            break;
         case 0x05: // CSIDL_PERSONAL
             folder = "C:\\My Documents";
             break;

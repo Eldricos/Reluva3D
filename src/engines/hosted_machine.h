@@ -142,13 +142,15 @@ inline std::vector<GameOption> hostedMachineOptions(TimeStampCount count) {
     GameOption windows;
     windows.key = settings::kWindowsVersion;
     windows.label = "Windows Version";
-    windows.tooltip = "The release of Windows the game is told it runs on: what GetVersion, GetVersionEx and "
-                      "VerifyVersionInfo answer, what the Visual C++ .NET runtimes' version variables say, and how "
-                      "modules are loaded: a program's thread storage (TLS) set up as Windows 95 to Me or NT did "
-                      "it, and under NT's releases its TLS callbacks run, its DLLs told of each thread's start and "
-                      "end, and a last error kept for each thread. Windows' folders and registry are the same "
-                      "under every one. Reluva's Usual gives Windows XP's numbers with neither loader. How the "
-                      "game plays with any other hasn't been tried.";
+    windows.tooltip =
+        "The release of Windows the game is told it runs on: what GetVersion, GetVersionEx and "
+        "VerifyVersionInfo answer, what the Visual C++ .NET runtimes' version variables say, and how "
+        "modules are loaded: a program's thread storage (TLS) set up as Windows 95 to Me or NT did "
+        "it, and under NT's releases its TLS callbacks run, its DLLs told of each thread's start and "
+        "end, and a last error kept for each thread. The registry has the release's values, and the "
+        "environment and the shell's folders are the release's, though Windows' own folder is "
+        "C:\\WINDOWS under every one. Reluva's Usual gives Windows XP's numbers with neither loader, an empty environment and no such values. How the "
+        "game plays with any other hasn't been tried.";
     windows.choices = {{std::string(x86::kLegacyWindows), "Reluva's Usual"}};
     for (const x86::WindowsVersion &version : x86::windowsVersions())
         windows.choices.emplace_back(version.id, version.name);

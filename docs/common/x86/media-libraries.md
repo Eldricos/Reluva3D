@@ -32,7 +32,9 @@ reads which of them a program needs before it's run.
   its classes and position notifications). They're off by default: their
   interfaces take room in the process's memory, and a program of the
   1990s run without them keeps the addresses its tests' records have.
-  No host turns them on yet.
+  No host turns them on yet. Under a
+  [Windows version](windows.md#the-system-under-a-version) the
+  registry's DirectX key says 8.0 with them and 7.0 without.
 - **Vertex blending** (`Machine::vertexBlending`): Direct3D 7's and 8's
   devices saying they blend world matrices, and blending by
   `VERTEXBLEND` ([directx.md](directx.md#vertex-blending)), as a card

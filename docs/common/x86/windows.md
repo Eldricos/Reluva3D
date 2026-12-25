@@ -86,7 +86,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   holds nothing, so each key reads as its default. The time and the time zone are the
   host's (`GetLocalTime`, `GetSystemTime`, `GetTimeZoneInformation`,
   `FileTimeToLocalFileTime`, `FileTimeToSystemTime`). No console can be
-  made; what's written to one goes to `output`. The environment stays
+  made; what's written to one goes to `output`. Without a
+  [Windows version](#the-system-under-a-version) the environment stays
   empty: `SetEnvironmentVariableA` is accepted, not kept. There's one thread, so critical
   sections do nothing, `InterlockedExchange` is a plain exchange, `Sleep` returns at once and a wait on an event finds
   it signalled. No other program can be run: `WinExec` and `LoadModule`
@@ -313,7 +314,7 @@ C++ library have pages of their own ([directx.md](directx.md),
   chunks, and the direct buffer access of `mmioGetInfo`, `mmioSetInfo`
   and `mmioAdvance`, for reading only. SHELL32's special folders
   (`SHGetSpecialFolderLocation`, `SHGetPathFromIDListA`) give Windows XP's
-  folders under C:. `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
+  folders under C:, or a [version's](#the-system-under-a-version). `GetTempPathA` gives `C:\WINDOWS\TEMP\`, which the
   engine is to make where C:'s writes go; `GetShortPathNameA` gives the
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
@@ -321,7 +322,11 @@ C++ library have pages of their own ([directx.md](directx.md),
   a [profile](#the-processor). The engine can add an installer's
   values and hear of the program's writes. `RegDeleteKeyA` deletes a key
   and its values as Windows NT does, not one with keys under it
-  (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
+  (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion. A
+  [Windows version](#the-system-under-a-version) adds its defaults. An
+  engine can put a [.reg file](reg-file.md) in it (`applyRegFile`), take
+  a key out as one (`registryFile`), and keep the program's changes
+  [between runs](#the-registry-kept-between-runs).
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
   class is registered.
 - **`com.h`, `com.cpp`: COM objects.** An interface is a table of method
@@ -390,7 +395,9 @@ a host folder:
   `SHFOLDER.DLL` for programs that load it by name) are as on Windows 98
   with one user: My Documents is `C:\My Documents`, made among the
   writes when the call asks (`CSIDL_FLAG_CREATE`), and `S_FALSE` when
-  it's missing and not made; a folder it doesn't know is `E_INVALIDARG`;
+  it's missing and not made; a folder it doesn't know is `E_INVALIDARG`.
+  Under a [Windows version](#the-system-under-a-version) they're the
+  version's;
 - handles are kernel objects (`addHandle`, `object<T>`), from 0x10000000;
 - `COM1` to `COM9` are devices the engine provides (`openSerialPort`, a
   `DeviceObject`), read plainly or overlapped: an overlapped read with
@@ -1105,13 +1112,131 @@ The NT releases are the editions for a desktop: NT 4.0 Workstation,
   lists them as removed, with `GetVersion` and `GetVersionEx` to use
   instead.
 
+#### The system under a version
+
+A version brings more than its numbers (`win32_profile.cpp`): the
+registry's values installed programs read, the shell's folders, and the
+process's environment, each as the version's line and release lay them
+out. Without a version there are none of these: no key below, an empty
+environment, and the shell's folders as each call gives them
+([files](#drives-adddrive), [the rest](#what-reluva-supports)).
+
+The folders all follow those the stand-ins give under every version:
+`C:\WINDOWS`, `C:\WINDOWS\SYSTEM` and `C:\WINDOWS\TEMP` for the
+Windows, system and temporary folders, NT's too, and `User` and `RELUVA`
+for the user's and the computer's names (`GetUserNameA`,
+`GetComputerNameA`). The profiles' folders:
+
+| Folder | 95 to Me | NT 4.0 | 2000 and XP |
+|---|---|---|---|
+| The user's profile (`CSIDL_PROFILE`) | none | `C:\WINDOWS\Profiles\User` | `C:\Documents and Settings\User` |
+| Desktop (`CSIDL_DESKTOP`, `CSIDL_DESKTOPDIRECTORY`) | `C:\WINDOWS\Desktop` | the profile's `Desktop` | the profile's `Desktop` |
+| My Documents (`CSIDL_PERSONAL`) | `C:\My Documents` | the profile's `Personal` *(guessed)* | the profile's `My Documents` |
+| Application Data (`CSIDL_APPDATA`) | `C:\WINDOWS\Application Data` | the profile's `Application Data` | the profile's `Application Data` |
+| Local application data (`CSIDL_LOCAL_APPDATA`) | as Application Data | as Application Data *(guessed)* | the profile's `Local Settings\Application Data` |
+| All users' desktop, application data and documents (`CSIDL_COMMON_DESKTOPDIRECTORY`, `CSIDL_COMMON_APPDATA`, `CSIDL_COMMON_DOCUMENTS`) | as the user's | `C:\WINDOWS\Profiles\All Users`' `Desktop`, `Application Data`, `Documents` *(guessed)* | `C:\Documents and Settings\All Users`' `Desktop`, `Application Data`, `Documents` |
+| Program Files, Common Files, Windows, System | `C:\Program Files`, `C:\Program Files\Common Files`, `C:\WINDOWS`, `C:\WINDOWS\SYSTEM` | the same | the same |
+
+`SHGetFolderPathA` and `SHGetSpecialFolderLocation` (and the calls made
+of them, `SHGetSpecialFolderPathA` and the UTF-16 forms) give these for
+each of those CSIDLs, and `E_INVALIDARG` or `E_FAIL` for another.
+
+**The registry's defaults**, each a `REG_SZ`, put there when the version
+is given, but where the engine has put the value already:
+
+| Key | Value | Under | What |
+|---|---|---|---|
+| `HKLM\Software\Microsoft\Windows\CurrentVersion` | `ProgramFilesDir`, `CommonFilesDir` | every version | `C:\Program Files`, `C:\Program Files\Common Files` |
+| the same | `VersionNumber` | 95 to Me | the version, its minor number in two digits, and its build: `4.00.950`, `4.00.1111`, `4.10.1998`, `4.10.2222`, `4.90.3000` |
+| `HKLM\Software\Microsoft\Windows NT\CurrentVersion` | `CurrentVersion` | NT | `4.0`, `5.0`, `5.1` |
+| the same | `CurrentBuildNumber` | NT | the build, as `GetVersionEx`'s `dwBuildNumber`: `1381`, `2195`, `2600` |
+| the same | `CSDVersion` | NT with a service pack | `szCSDVersion`: `Service Pack 2`; not there without one *(guessed)* |
+| the same | `ProductName` | NT | `Microsoft Windows NT`, `Microsoft Windows 2000`, `Microsoft Windows XP` *(guessed)* |
+| the same | `SystemRoot` | NT | `C:\WINDOWS` |
+| `HKLM\Software\Microsoft\DirectX` | `Version` | every version | `4.07.00.0700` (DirectX 7.0), or `4.08.00.0400` (8.0) with [MediaLibraries](media-libraries.md)' `directX8`, as `setDirectXVersion` gives it; not there till it does |
+| `HKCU\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders` | `Desktop`, `Personal`, `AppData` | every version | the folders above |
+| the same | `Local AppData` | 2000 and XP | the folder above |
+| `HKLM\Software\Microsoft\Windows\CurrentVersion\Explorer\Shell Folders` | `Common Desktop`, `Common AppData`, `Common Documents` | NT | the folders above |
+
+A new version, or none, takes the last version's defaults away, and the
+keys they alone made, but for a value the program wrote over; it leaves
+the engine's values, and the program's. The processor's key is the
+[CPU profile's](cpu-profiles.md#what-windows-says), not the version's.
+
+**The environment** is the version's, its variables sorted by their names
+ignoring case, as Windows keeps them:
+
+| Variable | 95 to Me | NT |
+|---|---|---|
+| `windir` | `C:\WINDOWS` | `C:\WINDOWS` |
+| `winbootdir` | `C:\WINDOWS` | - |
+| `COMSPEC` (`ComSpec` on NT) | `C:\WINDOWS\COMMAND.COM` | `C:\WINDOWS\SYSTEM\cmd.exe` |
+| `PATH` (`Path` on NT) | `C:\WINDOWS;C:\WINDOWS\COMMAND` | `C:\WINDOWS\SYSTEM;C:\WINDOWS` |
+| `PROMPT` | `$p$g` | - |
+| `TEMP`, `TMP` | `C:\WINDOWS\TEMP` | `C:\WINDOWS\TEMP` |
+| `OS` | - | `Windows_NT` |
+| `SystemRoot`, `SystemDrive` | - | `C:\WINDOWS`, `C:` |
+| `COMPUTERNAME`, `USERNAME` | - | `RELUVA`, `User` |
+| `USERPROFILE`, `HOMEDRIVE`, `HOMEPATH` | - | the profile, `C:` and the profile without its drive |
+| `NUMBER_OF_PROCESSORS` | - | `1` |
+| `PATHEXT` | - | `.COM;.EXE;.BAT;.CMD`, and on 2000 and XP `;.VBS;.VBE;.JS;.JSE;.WSF;.WSH` |
+| `PROCESSOR_ARCHITECTURE` | - | `x86` |
+| `PROCESSOR_IDENTIFIER`, `PROCESSOR_LEVEL`, `PROCESSOR_REVISION` | - | as CPUID says, a profile's or not: `x86 Family 5 Model 4 Stepping 3, GenuineIntel`, `5`, `0403` (the model and the stepping, two hex digits each) |
+| `ALLUSERSPROFILE`, `APPDATA`, `CommonProgramFiles`, `ProgramFiles` | - | on 2000 and XP: the folders above |
+
+The environment is made when a program first asks for it, so it follows
+a CPU profile given after the version. The calls on it:
+
+- `GetEnvironmentStrings`, `GetEnvironmentStringsA` and
+  `GetEnvironmentStringsW` give a block of `name=value` strings, each
+  with its NUL and a NUL after the last, made afresh each time, which
+  `FreeEnvironmentStrings` frees;
+- `GetEnvironmentVariableA` finds a name ignoring its case, and gives the
+  length it wrote, or with too little room the room it needs, its NUL
+  counted, writing nothing; one that isn't there fails with
+  `ERROR_ENVVAR_NOT_FOUND` (203);
+- `SetEnvironmentVariableA` sets a variable, a new one where it sorts, an
+  old one keeping its name's case, and deletes it with no value; a name
+  that's empty or holds an `=` fails with `ERROR_INVALID_PARAMETER` (87)
+  *(guessed)*, deleting one that isn't there succeeds *(guessed)*;
+- `ExpandEnvironmentStringsA` and `W` put each `%name%`'s value in its
+  place, ignoring the name's case; a name that isn't there, `%%`, and a
+  `%` without its pair stay as they are, and the text goes on after the
+  second `%` of a pair *(inferred)*. They give the characters the
+  expanded text takes, its NUL counted, written only where they fit;
+- `GetEnvironmentVariableW` and `SetEnvironmentVariableW` do the same in
+  UTF-16, as code page 1252.
+
+The C runtimes' `getenv` ([MSVCR71's](#visual-c-nets-runtimes-msvcr70-and-msvcr71))
+asks `GetEnvironmentVariableA`, so it finds these too. Under a version,
+`ExpandEnvironmentStringsA` and `W` and the two UTF-16 forms are there
+as soon as a program imports them, or asks `GetProcAddress`; they take
+no address before, so a version still adds no function to a program
+that doesn't use them, and they stay once given, a version or none
+after acting on the environment there is then.
+
+#### The registry kept between runs
+
+`Win32Process::keepRegistry(file)` keeps what the program changes in the
+registry in a [REGEDIT4 file](reg-file.md): read when it's called, if
+it's there, and written again at each change the program makes. Only the
+program's changes go there, made through the registry's calls
+(`RegCreateKeyExA`, `RegSetValueExA`, `RegDeleteKeyA`,
+`RegDeleteValueA` and their other forms): the keys it made, the values
+it wrote, as they are, and its deletions, a deleted key's first, so
+that a default or an engine's value it deleted stays deleted in the
+next run. What the engine or a version puts there isn't kept. It's for
+after `setWindowsVersion` and the engine's own values, before the
+program runs; a file that doesn't read is an error, and nothing is kept.
+No host asks for it yet: the hosts of Jedi Knight and LEGO Island keep
+their games' values in their own records, which stay as they are.
+
 #### What doesn't follow the version
 
 - `GetWindowsDirectoryA` gives `C:\WINDOWS` and `GetSystemDirectoryA`
   `C:\WINDOWS\SYSTEM`, Windows 95's folders, under every version, NT's
-  too.
-- The registry has no `CurrentVersion` key for it, and the process's
-  environment block holds no version.
+  too, and `GetTempPathA` `C:\WINDOWS\TEMP\`; the environment and the
+  registry's defaults [follow them](#the-system-under-a-version).
 - [VERSION.dll's functions](#files-versions-versiondll), the UTF-16
   forms too, are the same under every version, and the system's DLLs
   have no version under any.
@@ -1276,6 +1401,54 @@ always at its end). Calling one names it as missing.
   `VerSetConditionMask`, its print system protocol, Windows Installer's
   property values and .NET's `PlatformID`; for 95 to Me, its Knowledge
   Base and Win32 reference of the time, read in archived copies.
+- **[The system under a version](#the-system-under-a-version):**
+  - the environment's calls are from Microsoft's pages for
+    `GetEnvironmentVariable`, `SetEnvironmentVariable`,
+    `ExpandEnvironmentStrings` and `GetEnvironmentStrings`, and its
+    "Environment Variables" and "Changing Environment Variables" (the
+    block's form, a name without `=`, the block sorted by name ignoring
+    case). Sorting by the names in capitals, which puts `_` after the
+    letters, is *(inferred)*: the page says "case-insensitive, Unicode
+    order";
+  - the variables are those of Microsoft's "Recognized environment
+    variables" for the User State Migration Tool (`ALLUSERSPROFILE`,
+    `APPDATA`, `COMMONPROGRAMFILES`, `PROGRAMFILES`, `SYSTEMDRIVE`,
+    `SYSTEMROOT`, `TEMP`, `TMP`, `USERPROFILE`, `WINDIR`, `HOMEPATH`),
+    with the folders of Windows XP's time from Microsoft's CSIDL pages
+    ("C:\Documents and Settings\username\My Documents" and the like).
+    Which variables each line has, `COMSPEC`'s, `PATH`'s, `PROMPT`'s,
+    `PATHEXT`'s and `winbootdir`'s values, their names' case, and that
+    `PROCESSOR_IDENTIFIER` is the processor key's `Identifier` with the
+    vendor after it, are *(guessed)*: common knowledge of those
+    releases, which no page of Microsoft's found lists;
+  - NT 4.0's profiles in `%SystemRoot%\Profiles\` are from Microsoft's
+    "Windows registry for advanced users" (KB 256986), which puts
+    `HKEY_CURRENT_USER`'s files in `%SystemRoot%\Profiles\Username`;
+    95 to Me's folders are those `SHGetFolderPathA` gave without a
+    version, `C:\WINDOWS\Desktop` added *(guessed)*;
+  - `ProgramFilesDir` under `Windows\CurrentVersion` is named in
+    Microsoft's KB 933700, on moving the Program Files folder, and its
+    Scripting Guy's reading of it; `CommonFilesDir` *(guessed)* beside
+    it, its folder from the CSIDL page's `CSIDL_PROGRAM_FILES_COMMON`;
+  - 98's `VersionNumber` of `4.10.1998` is from Microsoft's driver page
+    "Installation Issues for an Audio Driver in Windows 98", whose INF
+    reads it; the other releases' follow its form *(inferred)*, from
+    the builds of [the versions](#the-versions);
+  - `CurrentVersion` under `Windows NT\CurrentVersion` is from
+    Microsoft's Windows Server 2003 registry reference ("CurrentVersion
+    Entry"), and `CSDVersion` from its Ask the Performance Team blog
+    ("What OS / Service Pack am I running?"). `CurrentBuildNumber`,
+    `ProductName` and `SystemRoot` there, and their values but for the
+    build's, are *(guessed)*;
+  - the DirectX key, its `Version` value and its strings for 7.0 and 8.0
+    are from Microsoft's Scripting Guy post "How Can I Determine the
+    Version of DirectX Installed on a Computer?". That the stand-ins
+    make up 7.0 without `directX8` and 8.0 with it, not 8.1, is
+    *(inferred)* from the interfaces they have;
+  - the `Shell Folders` key is from Microsoft's "The long and sad story
+    of the Shell Folders key" (The Old New Thing), which says Windows 95
+    documented it for programs to read; its values' names are
+    *(guessed)*.
 - **[The thread's block and static TLS](#the-threads-block-and-static-tls)**
   are from the PE/COFF specification's `.tls` section, winternl.h's `TEB`
   and `PEB` as Microsoft's pages give them, winnt.h's `NT_TIB` as
@@ -1398,6 +1571,28 @@ always at its end). Calling one names it as missing.
   with none, what the calls leave, pinned: the memory free, the next
   functions' addresses and a hash of every byte of memory, the values
   the engine tests' records were made with.
+- `tests/common/windows_profile.cpp` (`common.unit.windows_profile`)
+  checks [the system under a version](#the-system-under-a-version), each
+  call made as a program makes it. First without one: no
+  `CurrentVersion`, DirectX or `Shell Folders` key, one empty block,
+  `GetEnvironmentVariableA` failing with 203 whatever was set, no
+  `ExpandEnvironmentStrings` even by `GetProcAddress`, and XP's shell
+  folders. Then each version: the defaults read by `RegOpenKeyExA` and
+  `RegQueryValueExA` against `GetVersionExA`'s numbers and
+  `szCSDVersion`, the `Shell Folders` against
+  `SHGetSpecialFolderLocation`, and DirectX once given; an engine's
+  value kept, a default the program wrote over kept when the version
+  changes, and every default gone with none. The environment: each
+  line's variables, the block in both forms sorted and as
+  `GetEnvironmentVariableA` gives each, the processor's variables,
+  `GetEnvironmentVariableA`'s sizes, a variable set, changed and
+  deleted, a name with `=`, `ExpandEnvironmentStrings` in both forms
+  with an unknown name, `%%` and a lone `%`, and fresh blocks freed.
+  `SHGetFolderPathA`'s XP folders, made on the drive when asked. Last,
+  the registry [kept between runs](#the-registry-kept-between-runs)
+  through a temporary file: a key, values and deletions kept, a default
+  deleted staying deleted, the engine's values not written, a key's
+  deletion kept, and a file that doesn't read refused.
 - `tests/common/windows_tls.cpp` (`common.unit.windows_tls`) checks the
   [loader](#the-threads-block-and-static-tls) on small images it makes,
   with a template, an index and callbacks, and code that reads its block
