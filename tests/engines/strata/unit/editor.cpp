@@ -652,13 +652,13 @@ void testReplacePanel(const std::filesystem::path &tmp) {
         return;
     const int texture = original.walls[size_t(one)].frontSide.middle;
     const std::string name = k.content.textures.name(texture);
-    const std::vector<int> using_ = edit::wallsUsing(original, texture);
+    const std::vector<int> withTexture = edit::wallsUsing(original, texture);
 
     k.click(1100, 227);
     chooseTexture(k, name.c_str());
     chooseTexture(k, "MARBLE");
     CHECK(edit::wallsUsing(k.editor->level(), texture).empty());
-    CHECK(edit::wallsUsing(k.editor->level(), k.content.textures.find("MARBLE")) == using_);
+    CHECK(edit::wallsUsing(k.editor->level(), k.content.textures.find("MARBLE")) == withTexture);
     k.key('z', keymod::kCtrl);
 
     k.key('2');
@@ -678,8 +678,8 @@ void testReplacePanel(const std::filesystem::path &tmp) {
             changed.push_back(int(i));
     }
     CHECK(!changed.empty());
-    CHECK(std::includes(using_.begin(), using_.end(), changed.begin(), changed.end()));
-    CHECK(edit::wallsUsing(k.editor->level(), texture).size() < using_.size());
+    CHECK(std::includes(withTexture.begin(), withTexture.end(), changed.begin(), changed.end()));
+    CHECK(edit::wallsUsing(k.editor->level(), texture).size() < withTexture.size());
 }
 
 } // namespace
