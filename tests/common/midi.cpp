@@ -2,8 +2,8 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // Windows 3.1's sound and music: Microsoft ADPCM, A-law and mu-law WAVs,
-// Creative Voice files, MIDI files, the sequencer, and MIDI on FM and on a
-// SoundFont's samples.
+// Creative Voice files, MIDI files, the sequencer, the FM chip, and MIDI on it
+// and on a SoundFont's samples.
 //
 //   reluva-tests common.unit.midi
 
@@ -11,6 +11,7 @@
 #include "audio/fm_synth.h"
 #include "audio/midi_file.h"
 #include "audio/midi_player.h"
+#include "audio/opl_chip.h"
 #include "audio/sample_synth.h"
 #include "audio/voc.h"
 #include "audio/wav.h"
@@ -164,7 +165,11 @@ void testMidiFile() {
         CHECK(file.events[0].kind() == 0xc0 && file.events[0].channel() == 1 && file.events[0].data1 == 5);
         CHECK(file.events[2].status == 0x91 && file.events[2].data2 == 0 && near(file.events[2].seconds, 0.5));
         CHECK(near(file.events[3].seconds, 1.25));
+        CHECK(file.events[0].track == 1);
     }
+    CHECK(file.exclusives.size() == 1);
+    for (const MidiExclusive &exclusive : file.exclusives)
+        CHECK(exclusive.tick == 200 && exclusive.track == 1 && exclusive.data == Bytes({1, 0xf7}));
     CHECK(near(file.seconds, 1.25) && near(file.secondsAt(250), 1.125) && near(file.tickAt(1.125), 250));
     // In a RIFF file; and by film frames: 25 a second, 40 ticks each.
     Bytes riff;
@@ -254,6 +259,37 @@ Tone measure(MidiSynth &synth, size_t frames) {
     if (rises > 1)
         t.frequency = double(rises - 1) * synth.rate() / double(last - first);
     return t;
+}
+
+// A program's own writes to the chip: a sine wave of 440 Hz, let go of and pressed again.
+void testOplChip() {
+    constexpr int kRate = 44100;
+    OplChip chip(OplChip::Model::kOpl2, kRate);
+    const auto heard = [&](int frames) {
+        int rises = 0;
+        int before = 0;
+        for (int i = 0; i < frames; ++i) {
+            const std::array<int16_t, 2> frame = chip.frame();
+            // The least there can be of a note that's gone is still something.
+            const int now = std::abs(int(frame[0])) > 8 ? frame[0] : before;
+            rises += before < 0 && now >= 0;
+            before = now;
+        }
+        return rises;
+    };
+    CHECK(heard(1000) == 0);
+    // The carrier alone: at once at its loudest, held, and gone at once.
+    for (const auto &[reg, value] : {std::pair(0x23, 0x21), {0x40, 0x3f}, {0x43, 0}, {0x63, 0xf0}, {0x83, 0x0f}})
+        chip.write(reg, uint8_t(value));
+    constexpr int kPitch = 580; // of 1,048,576 to 49,716 Hz, in the fourth octave
+    chip.write(0xa0, kPitch & 0xff);
+    chip.write(0xb0, 0x20 | 4 << 2 | kPitch >> 8);
+    CHECK(std::abs(heard(kRate) - 440) <= 1);
+    chip.write(0xb0, 4 << 2 | kPitch >> 8);
+    heard(1000);
+    CHECK(heard(1000) == 0);
+    chip.write(0xb0, 0x20 | 4 << 2 | kPitch >> 8);
+    CHECK(heard(4410) > 40);
 }
 
 void testFMSynth() {
@@ -467,6 +503,7 @@ static const reluva::test::Suite kSuite("common.unit.midi",
                                             {"VOC files", [](const std::filesystem::path &) { testVoc(); }},
                                             {"MIDI files", [](const std::filesystem::path &) { testMidiFile(); }},
                                             {"sequencer", [](const std::filesystem::path &) { testSequencer(); }},
+                                            {"FM chip", [](const std::filesystem::path &) { testOplChip(); }},
                                             {"FM synthesizer", [](const std::filesystem::path &) { testFMSynth(); }},
                                             {"SoundFont", [](const std::filesystem::path &) { testSoundFont(); }},
                                             {"a player's instruments", testLoadInstruments},

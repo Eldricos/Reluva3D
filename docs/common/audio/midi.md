@@ -21,8 +21,11 @@ programs play goes to [General MIDI instruments](general-midi.md) instead.
 - On either synthesizer: program, bank, volume, expression, pan, modulation,
   the sustain pedal, pitch bend and its range, and the resets.
 
-Left out: format 2, system exclusive messages, texts and lyrics, key and
-channel pressure, and the Roland GS and Yamaha XG extensions but for banks.
+- System exclusive messages, for a game whose own driver takes them, and
+  which track each message is from. The two synthesizers don't take them.
+
+Left out: format 2, texts and lyrics, key and channel pressure, and the
+Roland GS and Yamaha XG extensions but for banks.
 
 There's no setting for a player's own instrument file yet: it comes with
 the first game that plays MIDI.

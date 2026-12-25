@@ -5,10 +5,10 @@
 
 #include "audio/fm_instruments.h"
 #include "audio/midi_synth.h"
+#include "audio/opl_chip.h"
 
 #include <array>
 #include <cstdint>
-#include <memory>
 
 namespace reluva::audio {
 
@@ -21,7 +21,6 @@ class FMSynth : public MidiSynth {
 public:
     /** A chip rendering `rate` frames a second. */
     explicit FMSynth(int rate);
-    ~FMSynth() override;
     void render(float *out, size_t frames, float gain = 1) override;
     /** How many notes are held. */
     int voices() const;
@@ -34,7 +33,6 @@ protected:
     void cutNotes(int channel) override;
 
 private:
-    struct Chip;
     struct Voice {
         const FMInstrument *instrument = nullptr; // null: never used
         int channel = 0;
@@ -53,7 +51,7 @@ private:
     void cut(int voice);
     int freeVoice() const;
 
-    std::unique_ptr<Chip> _chip;
+    OplChip _chip;
     std::array<Voice, 18> _voices{};
     uint64_t _clock = 0; // counts notes started and let go
 };

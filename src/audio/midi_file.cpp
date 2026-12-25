@@ -75,7 +75,9 @@ struct TrackReader {
     }
 };
 
-Error readTrack(std::span<const uint8_t> data, MidiFile &out, std::vector<TempoChange> &tempos) {
+Error readTrack(std::span<const uint8_t> data, uint16_t track, MidiFile &out, std::vector<TempoChange> &tempos) {
+    constexpr uint8_t kExclusive = 0xf0;
+    constexpr uint8_t kExclusiveMore = 0xf7; // the rest of one, or anything else to be sent as it is
     constexpr uint8_t kMeta = 0xff;
     constexpr uint8_t kMetaEnd = 0x2f;
     constexpr uint8_t kMetaTempo = 0x51;
@@ -101,8 +103,10 @@ Error readTrack(std::span<const uint8_t> data, MidiFile &out, std::vector<TempoC
             }
             continue;
         }
-        if (status == 0xf0 || status == 0xf7) { // system exclusive
-            r.block();
+        if (status == kExclusive || status == kExclusiveMore) {
+            const auto body = r.block();
+            if (status == kExclusive && !r.bad)
+                out.exclusives.push_back({uint32_t(tick), track, {body.begin(), body.end()}});
             running = 0;
             continue;
         }
@@ -110,6 +114,7 @@ Error readTrack(std::span<const uint8_t> data, MidiFile &out, std::vector<TempoC
             return Error::fail("The MIDI file has a message that can't be in one");
         MidiEvent e;
         e.tick = uint32_t(tick);
+        e.track = track;
         if (status & 0x80) {
             running = status;
             e.data1 = r.byte();
@@ -175,9 +180,9 @@ Error readMidi(std::span<const uint8_t> data, MidiFile &out) {
         const size_t there = std::min(size, d.size() - body);
         // Chunks of other kinds are to be passed over.
         if (isTag(d, at, "MTrk")) {
-            ++tracks;
-            if (Error err = readTrack(d.subspan(body, there), out, tempos))
+            if (Error err = readTrack(d.subspan(body, there), uint16_t(tracks), out, tempos))
                 return err;
+            ++tracks;
         }
         at = body + there;
     }
@@ -187,6 +192,8 @@ Error readMidi(std::span<const uint8_t> data, MidiFile &out) {
     // Tracks in their order where they have messages at one time.
     std::stable_sort(out.events.begin(), out.events.end(),
                      [](const MidiEvent &a, const MidiEvent &b) { return a.tick < b.tick; });
+    std::stable_sort(out.exclusives.begin(), out.exclusives.end(),
+                     [](const MidiExclusive &a, const MidiExclusive &b) { return a.tick < b.tick; });
     std::stable_sort(tempos.begin(), tempos.end(),
                      [](const TempoChange &a, const TempoChange &b) { return a.tick < b.tick; });
     if (division & 0x8000) {
