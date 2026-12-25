@@ -4536,6 +4536,33 @@ White Wedding, each named in a copy of one save at 1,000:
     Lightningclaw was lost: "Draw", 75 prestige, "You managed to stop
     some of their shipment. Not enough, but it will have to do", at
     13:53 and 12:25.
+- **Convoy Raid, won by boarding** *(confirmed)*. A fresh snapshot from
+  the same save showed the same battle: five cargo ships, Death Howl and
+  Star Hunter.
+  - The script's grade (0x10003b00 in `Met_11ConvoyRaid.scr`) *(from the
+    code)*:
+    - It counts the freighters stopped, destroyed or captured. All of them
+      is Astounding Victory, more than half is Victory, two is a Draw,
+      one is Defeat and none is Devastating Defeat.
+    - The counts sit in a record at 0x10052610. Its +0x24 counts the
+      stopped freighters, +0x20 those that escaped and +0x18 all of
+      them. The handlers at 0x10001e90 and 0x10001f30 add to +0x24
+      when a freighter is destroyed or changes side.
+    - While any player ship is still in the battle (+0x4), every freighter
+      that hasn't escaped counts as stopped.
+  - The cargo ships run east and leave by about frame 43,300 to 48,700.
+    Fired on, Stang and Lightningclaw destroyed two at most in time.
+    Leaving at once by (-3,500, -400) didn't end the battle.
+  - Boarded (`-board` each, nearest first): Cargo VII, II and III were
+    captured, and the other two left: "Victory", 150 prestige and 270
+    bonus, at 18:14.
+  - With `-unshield 3` as well, each cargo ship's facing shield brought
+    down first: II and III were captured and VII, V and X destroyed, then
+    both escorts: "Astounding Victory", "You managed to destroy all of
+    the enemy freighters. Their line of supply has been cut. Well done."
+    That gave 300 prestige and 180 bonus, at 14:22, with no ship lost.
+  - Boarding the eastmost first lost them all, and capping the speed at
+    20 gave a Draw.
   - **Base Defense: not won.** Attacked in two orders, capped at 12, and
     held off at 12 to 20: both ships were lost by 28,500 to 33,500, and
     the two "Default" allies by 25,800.
