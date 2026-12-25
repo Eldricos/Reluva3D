@@ -37,7 +37,9 @@ public:
 
     /** Brings more of the new screen onto `screen`; false if there was no more to bring. */
     bool step(Picture &screen);
-    /** How long each step lasts, in microseconds. */
+    /** Whether all of it is there. */
+    bool done() const { return _step >= steps(); }
+    /** How long to wait before each step, in microseconds. */
     int stepMicros() const;
     /** Whether a key ends it, with all of the new screen there at once. */
     bool endsOnKey() const { return _kind == FadeKind::kTitle || _kind == FadeKind::kColumnsOutward; }

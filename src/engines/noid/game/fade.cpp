@@ -114,7 +114,7 @@ void Fade::interleave(Picture &screen) {
 }
 
 bool Fade::step(Picture &screen) {
-    if (_step >= steps())
+    if (done())
         return false;
     const auto area = [&](int x, int y, int w, int h) { copyArea(screen, *_to, x, y, w, h); };
     const int i = _step;

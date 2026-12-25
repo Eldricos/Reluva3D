@@ -69,14 +69,13 @@ void Session::run(std::optional<int> floor) {
 
 void Session::fadeTo(const Picture &to, FadeKind kind) {
     Fade fade(kind, to, _game.random());
-    while (!_console.left()) {
+    while (!_console.left() && !fade.done()) {
         _console.wait(fade.stepMicros());
         if (fade.endsOnKey() && _console.hasKey()) {
             _console.screen() = to;
             break;
         }
-        if (!fade.step(_console.screen()))
-            break;
+        fade.step(_console.screen());
     }
 }
 

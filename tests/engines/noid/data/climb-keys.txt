@@ -1,57 +1,57 @@
 # From the title of Avoid the Noid to its end, with no pizza lost: keys for
 # `reluva-tool noid play`, found by trying many on the game's own files.
 # The title, and the street
-4.005:space 6.002:space 8.666:right 8.666:right
+4.005:space 6.016:space 8.646:right 8.646:right
 # Floors 1 to 3
 21.986:space 24.952:right 25.281:home 25.501:enter 28.137:left 28.137:left
 30.334:space 33.190:enter 35.827:right 35.827:right
 # Floors 4 to 6
-46.208:space 47.965:space 49.503:space 50.272:right 50.492:home 50.712:enter
-53.348:left 53.348:left
+46.153:space 47.910:space 49.448:space 50.217:right 50.437:home 50.657:enter
+53.293:left 53.293:left
 # Floors 7 to 9
-66.695:right 67.134:left 67.244:space 69.661:ins 70.869:right 70.869:right
-72.737:ins 72.956:right 73.066:left 73.176:right 73.286:home 73.506:space
-73.616:right 73.616:right 73.835:left 73.945:left 74.055:left 74.165:right
-74.824:space 76.472:right 76.691:home 76.911:space 77.021:enter 79.657:left
-79.657:left 80.536:space 84.161:left 84.271:enter 85.258:space 91.659:right
+66.640:right 67.079:left 67.189:space 69.606:ins 70.814:right 70.814:right
+72.682:ins 72.902:right 73.011:left 73.121:right 73.231:home 73.451:space
+73.561:right 73.561:right 73.780:left 73.890:left 74.000:left 74.110:right
+74.769:space 76.417:right 76.636:home 76.856:space 76.966:enter 79.602:left
+79.602:left 80.481:space 84.106:left 84.216:enter 85.203:space 91.616:right
 # Floors 10 to 12
-97.783:ins 101.627:right 101.737:enter 102.729:space 106.997:left 107.175:r
-108.035:ins 109.097:ins 110.306:space 113.272:left 113.491:right 113.601:space
-115.908:enter 118.545:right 118.545:right
+97.618:ins 101.463:right 101.573:enter 102.569:space 106.815:left 106.955:r
+107.815:ins 108.878:ins 110.086:space 113.052:left 113.272:right 113.382:space
+115.688:enter 118.325:right 118.325:right
 # Floors 13 to 15
-127.333:ins 128.541:ins 130.079:right 130.189:left 130.408:space 131.946:space
-133.594:space 135.132:space 136.450:enter 139.087:right 139.087:right
+127.058:ins 128.266:ins 129.804:right 129.914:left 130.134:space 131.672:space
+133.319:space 134.857:space 136.176:enter 138.812:right 138.812:right
 # Floors 16 to 18
-147.710:right 147.710:right 147.930:left 147.930:left 148.369:space
-150.017:ins 153.422:right 153.862:home 154.191:space 154.301:enter
-156.937:left 156.937:left 158.256:space 159.903:space
+147.435:right 147.435:right 147.655:left 147.655:left 148.094:space
+149.742:ins 153.148:right 153.587:home 153.916:space 154.026:enter
+156.663:left 156.663:left 157.981:space 159.629:space
 # Floors 19 to 21
-172.371:space 174.129:space 177.425:left 177.534:right 178.194:space
-179.731:left 179.731:left 179.841:right 179.841:right 179.951:space
-181.489:space
+172.042:space 173.799:space 177.095:left 177.205:right 177.864:space
+179.402:left 179.402:left 179.512:right 179.512:right 179.622:space
+181.159:space
 # Floors 22 to 24
-187.091:space 190.716:ins 193.133:ins 194.342:space 196.099:space 197.637:ins
-199.065:space 201.592:left 201.702:ins 202.910:right 202.910:right
-203.020:right 203.789:r 204.649:enter 207.139:right 207.139:right
+186.762:space 190.387:ins 192.804:ins 194.012:space 195.770:space 197.308:ins
+198.736:space 201.262:left 201.372:ins 202.580:right 202.580:right
+202.690:right 203.459:r 204.319:enter 206.810:right 206.810:right
 # Floors 25 to 27
-215.927:ins 218.344:ins 219.552:space 223.068:space
+215.543:ins 217.959:ins 219.168:space 222.683:space
 # Floor 28 and its bonus
-233.009:left 233.119:enter 234.111:space 236.278:right 238.337:space
-240.644:ins 241.852:ins
+232.625:left 232.734:enter 233.730:space 235.893:right 237.952:space
+240.259:ins 241.468:ins
 # Floor 29: its computer, the key it gives, and the locked door
-243.060:right 243.170:right 243.170:right 243.280:enter 244.508:7 244.740:4
-244.972:7 245.205:enter 248.187:right 250.805:left 250.915:left 250.915:left
-251.025:enter 252.021:space 258.412:left 258.494:ins 259.703:ins 260.911:space
-261.351:enter 263.987:left 263.987:left
+242.676:right 242.786:right 242.786:right 242.896:enter 244.124:7 244.356:4
+244.588:7 244.820:enter 247.763:right 250.311:left 250.420:left 250.420:left
+250.530:enter 251.532:space 257.930:left 257.945:ins 259.154:ins 260.362:space
+260.801:enter 263.438:left 263.438:left
 # The roof and its three keys
-275.466:right 275.576:left 275.686:right 275.686:right 275.906:left
-275.906:left 276.016:space 277.773:space 278.652:right 278.652:right
-278.995:left 278.995:left 280.533:left 280.796:right 281.291:left 281.291:left
-283.076:right 283.076:right 283.705:left 283.705:left 283.815:left
-283.815:left 284.364:right 284.474:right 288.868:left 288.868:left
-289.088:pgup
+274.917:right 275.027:left 275.137:right 275.137:right 275.357:left
+275.357:left 275.466:space 277.224:space 278.103:right 278.103:right
+278.446:left 278.446:left 279.984:left 280.247:right 280.741:left 280.741:left
+282.527:right 282.527:right 283.156:left 283.156:left 283.266:left
+283.266:left 283.815:right 283.925:right 288.319:left 288.319:left
+288.539:pgup
 # Floor 30, whose door is the last
-295.318:ins 296.393:ins 297.711:right 297.821:enter 298.810:space
-306.550:enter 306.609:enter
+294.748:ins 295.844:ins 297.162:right 297.272:enter 298.261:space
+306.005:enter 306.005:enter
 # And from the last scene to the title
-331.321:space 340.000:quit
+330.840:space 340.000:quit
