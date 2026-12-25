@@ -377,6 +377,47 @@ void testPrefabPopup(const std::filesystem::path &tmp) {
     CHECK(writeMap(level, k.content.textures) == now);
 }
 
+// A prefab clicked while a name is being typed for one is inserted, and the name dropped: the next click on the
+// map saves nothing by it.
+void testPrefabNaming(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    k.key('3');
+    k.key('c', both);
+    const auto folder = tmp / "game" / "prefabs";
+    const auto typeIn = [&k](const char *name) {
+        k.click(kPrefabX, kSaveRowY);
+        Event e;
+        e.type = EventType::kTextInput;
+        std::snprintf(e.text, sizeof e.text, "%s", name);
+        k.send(e);
+    };
+    k.key('p', both);
+    typeIn("crate");
+    k.key(key::kReturn);
+    CHECK(std::filesystem::is_regular_file(folder / "crate.smap"));
+    k.key(key::kEscape);
+    // Over open ground, where the crate can go.
+    for (int i = 0; i < 8; ++i)
+        k.key(key::kLeft);
+    const size_t sectors = level.sectors.size();
+    k.key('p', both);
+    typeIn("door");
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(level.sectors.size() == sectors + 1);
+    k.mouse(EventType::kMouseMove, {-600, -600});
+    k.mouse(EventType::kMouseDown, {-600, -600});
+    k.mouse(EventType::kMouseUp, {-600, -600});
+    CHECK(!std::filesystem::exists(folder / "door.smap"));
+    CHECK(k.editor->statusText().find("door") == std::string::npos);
+}
+
 // A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
 void testWallPick(const std::filesystem::path &) {
     Palette palette;
@@ -699,4 +740,5 @@ static const reluva::test::Suite
                {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
                {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
+               {"prefab while naming", [](const std::filesystem::path &tmp) { testPrefabNaming(tmp); }},
            });
