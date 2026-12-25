@@ -3,6 +3,7 @@
 
 #include "engines/clue/translation.h"
 
+#include "audio/decode.h"
 #include "common/fs.h"
 #include "common/text.h"
 #include "engines/clue/formats/resi.h"
@@ -336,6 +337,24 @@ public:
         return Error::success();
     }
 
+    // The butler's: none of their words are on file, so a pack's are those of someone who listened (T18).
+    std::vector<SubtitleLine> subtitles(const Archive &files) const override {
+        std::vector<SubtitleLine> out;
+        for (const ButlerLine &said : butlerLines()) {
+            std::vector<uint8_t> bytes;
+            audio::Sound sound;
+            if (files.read(said.file, bytes) || audio::decodeSound(bytes, sound))
+                continue; // nor does the game play it
+            playAsClueExe(sound);
+            SubtitleLine line;
+            line.sound = subtitleSoundName(said.file);
+            line.speaker = "Butler";
+            line.length = sound.rate > 0 ? uint32_t(sound.frames() * 1000 / size_t(sound.rate)) : 0;
+            line.shownByGame = said.onTicker;
+            out.push_back(std::move(line));
+        }
+        return out;
+    }
     std::vector<std::string> packFiles(const Archive &pack, const Archive &game) const override {
         std::vector<std::string> out;
         for (const std::string &file : changeable(game)) {

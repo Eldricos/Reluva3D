@@ -1,10 +1,17 @@
-clue-export: dd3742933c0391fc | made up: 4508 lines
+clue-export: bfa853a3d748e4d3 | made up: 4508 lines
 clue check: translated: 4508 of the game's 4508 lines
 clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0
 clue check: not the game's text: 0
 clue check: letters its font can't draw: 4497
 clue check: too long for where it's drawn: 64
+clue check: subtitles: 28 of the game's 28 sounds with no words on file written
+clue check: subtitles not written: 0
+clue check: subtitles in English only (as an English pack's all are): 0
+clue check: subtitles from after their sound's end (never shown): 0
+clue check: subtitles for words the game shows itself (never shown): 0
+clue check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
+clue check: subtitles with letters their font can't draw: 0
 clue check: translation check: 4561 problem(s)
 clue game: screens: 7678 e8fd451eeec68644
 clue translated: character movement.txt, clue credits.txt, dialoginfo.res, disproving a suggestion.txt, eai_credits.txt, entering or leaving a room.txt, game variants.txt, making a suggestion.txt, making an accusation.txt, notepad.txt, reluva.txt, setup.txt, tickerstrings.txt

@@ -120,7 +120,11 @@ elseif(STEP STREQUAL "translation-play")
     file(GLOB tables RELATIVE "${pack}" "${pack}/*")
     foreach(name IN LISTS tables)
         file(READ "${pack}/${name}" text)
-        if(name MATCHES "\\.tsv$")
+        # subtitles.tsv has a sound, a span and a speaker before its English.
+        if(name STREQUAL "subtitles.tsv")
+            string(REGEX REPLACE "(\n[^\t\n]*\t[^\t\n]*\t[^\t\n]*\t[^\t\n]*\t)([^\t\n]*)\t[^\t\n]*"
+                "\\1\\2\t\\2" text "${text}")
+        elseif(name MATCHES "\\.tsv$")
             string(REGEX REPLACE "(\n[^\t\n]*\t[^\t\n]*\t[^\t\n]*\t)([^\t\n]*)\t[^\t\n]*" "\\1\\2\t\\2" text "${text}")
         endif()
         file(WRITE "${english}/${name}" "${text}")

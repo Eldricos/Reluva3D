@@ -105,7 +105,10 @@ void testTable() {
     CHECK(refused("a\t5\t5\t\tx\t\n", "from before to"));
     CHECK(refused("a\t-1\t5\t\tx\t\n", "from before to"));
     CHECK(refused("a\t1.5\t5\t\tx\t\n", "from before to"));
-    CHECK(refused("a\t\t\t\t\t\n", "no words"));
+    // A line with no words is a place for them: read, but no line the track holds.
+    const std::vector<SubtitleLine> place = parsed("a\t\t\t\t\t\n");
+    CHECK(place.size() == 1 && place[0].sound == "a" && place[0].text().empty());
+    CHECK(SubtitleTrack(place).size() == 0 && !SubtitleTrack(place).has("a"));
     CHECK(refused("\t\t\t\tx\t\n", "no sound"));
     CHECK(refused("a\t\t\tx\t\n", "5 cells, not 6"));
     CHECK(refused("a\t\t\t\tx\t\na.wav\t0\t10\t\ty\t\n", "said whole"));
@@ -532,6 +535,78 @@ void testGameLines(const std::filesystem::path &tmp) {
         CHECK(lacking[0].first == "com010/1" && lacking[0].second == U"\u00e9.");
 }
 
+// T18: a game's sounds whose words aren't on file, and a pack's words for them.
+void testUnwritten(const std::filesystem::path &tmp) {
+    std::vector<SubtitleLine> game(4);
+    game[0] = {"roll", 0, 0, "Butler", "", "", 0, 2000, false};
+    game[1] = {"turn", 0, 0, "Butler", "", "", 0, 1500, true};
+    game[2] = {"accuse", 0, 0, "Butler", "", "", 0, 3000, false};
+    game[3] = {"com/1", 0, 0, "Computer", "Hello", "", 0, 0, false};
+    const std::vector<SubtitleLine> pack = parsed("roll\t0\t1000\t\tRoll\tLancez\n"
+                                                  "roll\t1000\t2000\tValet\tthe die\t\n"
+                                                  "roll\t2000\t2500\t\tlate\t\n"
+                                                  "turn\t\t\t\tYour turn\t\n"
+                                                  "accuse\t\t\t\t\t\n"
+                                                  "com/1\t0\t500\t\tHi\tSalut\n"
+                                                  "other\t\t\t\tElse\t\n"
+                                                  "elsewhere\t\t\t\t\t\n");
+    CHECK(pack.size() == 8);
+
+    // Each span of the pack's for a sound with no words, the game's speaker where it names
+    // none; not the place, the line the game shows, nor a span of a line with words.
+    const std::vector<SubtitleLine> shown = shownSubtitleLines(game, pack);
+    std::vector<std::string> said;
+    for (const SubtitleLine &line : shown)
+        said.push_back(subtitleLineName(line) + " " + line.speaker + ": " + line.text());
+    CHECK(said == std::vector<std::string>({"roll 0-1000 Butler: Lancez", "roll 1000-2000 Valet: the die",
+                                            "roll 2000-2500 Butler: late", "com/1 Computer: Hello", "other : Else"}));
+
+    const SubtitleCheck check = checkSubtitles(pack, game);
+    CHECK(check.written == 1 && check.unwritten == std::vector<std::string>{"accuse"});
+    CHECK(check.englishOnly == std::vector<std::string>({"roll 1000-2000", "roll 2000-2500"}));
+    CHECK(check.pastEnd == std::vector<std::string>{"roll 2000-2500"});
+    CHECK(check.shownByGame == std::vector<std::string>{"turn"});
+    CHECK(check.added == std::vector<std::string>{"other"});
+    CHECK(check.unknown == std::vector<std::string>{"com/1 0-500"});
+    CHECK(check.translated == 0 && check.untranslated == std::vector<std::string>{"com/1"});
+
+    // Exported: a place with no words for each such sound, not for the line the game shows,
+    // and a table that reads back.
+    const std::vector<SubtitleLine> fresh = exportSubtitles(game, {});
+    CHECK(fresh.size() == 3);
+    if (fresh.size() == 3) {
+        CHECK(fresh[0].sound == "roll" && fresh[0].text().empty() && fresh[0].speaker == "Butler");
+        CHECK(fresh[0].length == 0 && fresh[1].sound == "accuse" && fresh[2].english == "Hello");
+    }
+    std::vector<SubtitleLine> reread;
+    CHECK(!parseSubtitleTable(formatSubtitleTable(fresh), "subtitles.tsv", reread) && reread.size() == 3);
+    const SubtitleCheck empty = checkSubtitles(reread, game);
+    CHECK(empty.written == 0 && empty.unwritten.size() == 2 && empty.added.empty());
+
+    // Started: places alone don't make the language one with subtitles.
+    const std::filesystem::path folder = tmp / "places";
+    std::filesystem::create_directories(folder);
+    const auto bytes = boxFont(letters());
+    std::ofstream(folder / "subtitles.ttf", std::ios::binary)
+        .write(reinterpret_cast<const char *>(bytes.data()), std::streamsize(bytes.size()));
+    const std::vector<SubtitleLine> unwritten(game.begin(), game.begin() + 3);
+    std::ofstream(folder / "subtitles.tsv", std::ios::binary) << formatSubtitleTable(exportSubtitles(unwritten, {}));
+    HeadlessSystem sys;
+    std::vector<std::string> log;
+    CHECK(!startSubtitles(sys, folder, "", &log, {.game = unwritten}) && log.empty());
+    CHECK(!startSubtitles(sys, folder, "on", &log, {.game = unwritten}));
+    CHECK(log == std::vector<std::string>{"Subtitles: on, but the language has none"});
+    log.clear();
+    // A pack's words for one: shown, and counted as the pack's.
+    std::ofstream(folder / "subtitles.tsv", std::ios::binary)
+        << kHeadings << "roll\t\t\t\tRoll\t\naccuse\t\t\t\t\t\nturn\t\t\t\tYour turn\t\n";
+    auto track = startSubtitles(sys, folder, "", &log, {.game = game});
+    CHECK(track && track->size() == 2 && track->has("roll") && !track->has("turn") && !track->has("accuse"));
+    CHECK(!log.empty() &&
+          log[0] == "Subtitles: 2 lines (0 translated; 1 the pack's for sounds whose words aren't on file), in the "
+                    "pack's subtitles.ttf");
+}
+
 void testProfile(const std::filesystem::path &tmp) {
     const auto root = std::filesystem::absolute(tmp / "profiles");
     StoredContentProfile profile{std::string(32, 'a'), std::string(32, 'b'), "Spoken", {}, {}};
@@ -563,16 +638,18 @@ void testProfile(const std::filesystem::path &tmp) {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("common.unit.subtitles", {
-                                        {"names", [](const std::filesystem::path &) { testNames(); }},
-                                        {"table", [](const std::filesystem::path &) { testTable(); }},
-                                        {"pack", [](const std::filesystem::path &) { testPack(); }},
-                                        {"choice", [](const std::filesystem::path &) { testChoice(); }},
-                                        {"timing", [](const std::filesystem::path &) { testTiming(); }},
-                                        {"rows", [](const std::filesystem::path &) { testRows(); }},
-                                        {"overlay", [](const std::filesystem::path &) { testOverlay(); }},
-                                        {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp); }},
-                                        {"start", [](const std::filesystem::path &tmp) { testStart(tmp); }},
-                                        {"game's lines", [](const std::filesystem::path &tmp) { testGameLines(tmp); }},
-                                        {"profile", [](const std::filesystem::path &tmp) { testProfile(tmp); }},
-                                    });
+    kSuite("common.unit.subtitles",
+           {
+               {"names", [](const std::filesystem::path &) { testNames(); }},
+               {"table", [](const std::filesystem::path &) { testTable(); }},
+               {"pack", [](const std::filesystem::path &) { testPack(); }},
+               {"choice", [](const std::filesystem::path &) { testChoice(); }},
+               {"timing", [](const std::filesystem::path &) { testTiming(); }},
+               {"rows", [](const std::filesystem::path &) { testRows(); }},
+               {"overlay", [](const std::filesystem::path &) { testOverlay(); }},
+               {"fonts", [](const std::filesystem::path &tmp) { testFonts(tmp); }},
+               {"start", [](const std::filesystem::path &tmp) { testStart(tmp); }},
+               {"game's lines", [](const std::filesystem::path &tmp) { testGameLines(tmp); }},
+               {"no words on file", [](const std::filesystem::path &tmp) { testUnwritten(tmp); }},
+               {"profile", [](const std::filesystem::path &tmp) { testProfile(tmp); }},
+           });

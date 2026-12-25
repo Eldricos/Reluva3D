@@ -1,10 +1,16 @@
-export: 9fb2fb660d2d4bbc | made up: 1900 lines
+export: 42b3b29f10b7ce1b | made up: 1900 lines
 check: translated: 1900 of the game's 1900 lines
 check: untranslated: 0
 check: out of date (the game's English changed): 0
 check: not the game's text: 0
 check: letters its font can't draw: 1896
 check: too long for where it's drawn: 161
+check: subtitles: 5000 of the game's 5000 spoken lines translated
+check: subtitles untranslated: 0
+check: subtitles out of date (the game's English changed): 0
+check: subtitles not the game's lines (another span of a sound it has a line for): 0
+check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
+check: subtitles with letters their font can't draw: 0
 check: translation check: 2057 problem(s)
 conversations: 955 labels shown, 955 of them the pack's
 own menu: 4 labels, 0ec1d4fd1b143ccc

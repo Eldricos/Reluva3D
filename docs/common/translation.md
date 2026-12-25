@@ -9,7 +9,7 @@ a game come after it works there.
 Status: the first phase (T1 to T7, Orient Express in Latin-script
 languages) accepted by the owner on 2026-12-24; the second (T8 to T14,
 the five other games whose text Reluva draws) on 2026-12-25. The third
-(subtitles over the game) under way: T15, T16 and T17 done.
+(subtitles over the game) under way: T15 to T18 done.
 
 ## What it is
 
@@ -814,8 +814,9 @@ one a sound (`common/subtitles.h`):
 
 ```text
 sound	from	to	speaker	english	translation
-turn_ms			Butler	Miss Scarlet, it is your turn.	Mademoiselle Scarlet, à vous de jouer.
+com010/4			Computer	Turbolifts to the Habitat Ring are not currently functional.	...
 com02y/26	0	2400	Sisko	...	...
+roll die			Butler		
 ```
 
 - `sound` is the sound's name as the engine plays it, lower case, `/`
@@ -826,10 +827,11 @@ com02y/26	0	2400	Sisko	...	...
   into lines; both empty, the line is the whole sound's. A sound has one
   line for the whole or spans that don't overlap.
 - `speaker` is who says it, shown with the setting below. A cell's
-  escapes are a text table's (`\t`, `\n`, `\\`); a line with no words
-  is refused, and 100,000 lines at most.
-- An empty `translation` shows the `english`: a pack of the game's own
-  English (T18) is one whose translations are empty.
+  escapes are a text table's (`\t`, `\n`, `\\`), and 100,000 lines at
+  most. A line with no words is a place for them, as `translation-export`
+  writes one for a sound whose words aren't on file: read, never shown.
+- An empty `translation` shows the `english`: an English pack of words
+  that aren't on file (T18, below) is one whose translations are empty.
 
 It isn't one of the pack's text tables: `readTranslationPack` leaves it
 out, and a pack of only subtitles is a pack with no text lines.
@@ -883,6 +885,7 @@ Since T16:
 | Game | What is told | Where |
 |---|---|---|
 | Clue | The butler's 34 lines, by file, with their lengths; stopped when the next starts or the game's sounds stop. Told with no sound device too, so the lines are still shown; not with *Butler Voice* off, as a line is shown with what is heard | `Play::sound`, `Play::stopSounds` |
+| Clue (T18) | The same, its words a pack's alone: the 28 not on the ticker, each with its length, as places (`TranslationAdapter::subtitles`); the six turn lines the ticker shows never drawn over it | `butlerLines`, `clue::translationAdapter` |
 | Harbinger (T17) | Each conversation line said with its voice, by its dialogue and line (`com010/4`), with its length; stopped when the next starts or the conversation ends; told by the game's own clock, and with no sound device too | `Game::startSpeech`, `Game::stopSubtitle` |
 
 The tools: `reluva-tool clue game-run <game> -translation <pack>
@@ -901,8 +904,10 @@ them in its English (`TranslationAdapter::subtitles`), and
   speaker where it names one, if the pack's line is for the same sound
   and span and was made from the same English; else in the game's
   English. An out-of-date line is shown in English, as the text's are;
-- then the pack's lines for sounds the game has no words for (its
-  engine couldn't read them): the pack fills the gap;
+- for a sound whose words aren't on file, the pack's lines for it, as
+  [below](#subtitles-over-a-game) (T18);
+- then the pack's lines for sounds the game doesn't name (its engine
+  couldn't read them, as two of Harbinger's): the pack fills the gap;
 - a pack's line for another span of a sound the game has a line for
   isn't shown: the game's line is.
 
@@ -912,10 +917,37 @@ write and check them with the text: `translation-export` writes
 `subtitles.tsv` of the game's lines, keeping the pack's (`-made-up`
 fills them too); `translation-check` says how many are translated, and
 which are untranslated, out of date, of a span the game hasn't, or for
-sounds the game has no words for, and the lines with letters the
+sounds the game doesn't name, and the lines with letters the
 subtitles' font (the pack's or the system's) lacks. An engine whose clock
 isn't the System's gives its own (`SubtitleStart::clock`), and clears
 the track when its clock starts again (`SubtitleTrack::clear`).
+
+**Sounds whose words aren't on file** (T18). The engine gives them too,
+with no English, their lengths where it knows them, and marks those
+whose words the game shows itself (`SubtitleLine::length`,
+`shownByGame`). Their words are written by a person who listened, never
+by a machine, and none are committed: an English pack (`en`) holds
+them in `english`, its translations empty; a pack of another language
+holds them in both, or in `translation` alone. So:
+
+- `translation-export <game> <pack> -language en -spoken-only` writes a
+  pack of the subtitles alone, a pack's tables left as they are (and
+  refused for a game whose spoken lines Reluva doesn't know): a place,
+  with no words, for each such
+  sound, for its listener to fill in, splitting a long one into spans
+  if they like (`from` and `to`, in the time the game plays it); an
+  export into a pack that has them keeps theirs. `-made-up` fills the
+  places with the sound's name, made up (`[Ťëśť: řőłł ďíë~~~~]`): never
+  anyone's words.
+- the game shows each span the pack has words for, with the game's
+  speaker where the pack names none, and nothing for a place; places
+  alone don't make the language one with subtitles, for the game's way;
+- `translation-check` says how many of those sounds are written, which
+  aren't, which lines are in English alone (all of an English pack's),
+  and as problems a span from at or after its sound's end and a line
+  for words the game shows itself: neither is ever shown. A pack's line
+  for a sound the engine doesn't name is shown as it is, if the game
+  plays it, and listed.
 
 ### The plan
 
@@ -1117,7 +1149,7 @@ The rounds, each tested with synthetic data, then the real game:
 17. **T17, Harbinger's spoken lines** (done: [above](#subtitles-over-a-game), and below): its `CCQ` lines as the
     English of `subtitles.tsv`, each shown when its voice is played;
     the English shown with no pack, as a setting.
-18. **T18, games with voices and no words on file**: a pack may hold
+18. **T18, games with voices and no words on file** (done: [above](#subtitles-over-a-game), and below): a pack may hold
     a line's English too, written by a person who listened (never
     machine transcribed), as an English subtitles pack (`en`): its
     check says which sounds it covers. The first game the audit finds
@@ -1256,6 +1288,41 @@ would let a long line be split where it's said, rather than paged
 through; a shared profile's setting; the launcher's progress, which
 counts the text's lines, not the subtitles'.
 
+**T18, games with voices and no words on file** (2026-12-25): Clue's
+butler, the audit's best fit, as [above](#subtitles-over-a-game);
+`common.unit.subtitles`' *no words on file* case and
+`clue.unit.translation`'s *butler's lines* (his 34 lines' files, and
+their lengths from sounds made in the test, at Clue.exe's rate). With
+the real Clue (the US install, 2.0):
+
+- **28 places** written by `translation-export -language en
+  -spoken-only`, each *Butler*'s: the four prompts, and the disproving
+  and accusing lines of each suspect; not the six turn lines. Nothing
+  else in the pack: its text tables aren't an English pack's.
+- **A pack of made-up test words** (*Test words, not his: roll the
+  die.*, none of them the butler's), with a sound split in two spans, a
+  span past its sound's end, a turn line and a sound that isn't his:
+  `translation-check` says 3 of the 28 written, the 25 others, the four
+  lines in English only, and two problems, the late span and the turn
+  line; the other sound listed.
+- **Played** (`game-run -translation <pack> -subtitles speaker
+  -shots`): *5 lines (0 translated; 4 the pack's for sounds whose words
+  aren't on file)*; the human's first turn's prompt shown at 38 to 40 s
+  as *Butler: Test words, not his: roll the die.*, the game's speaker,
+  as the pack names none; the turn's line before it not drawn over the
+  ticker.
+- **The game-files steps** (`clue.gamedata.translation`, `-play`, and
+  Harbinger's): their English copy of a pack now keeps
+  `subtitles.tsv`'s six columns, which it took as a text table's five;
+  Harbinger's records, made before T17, brought up to its subtitles and
+  Clue's to the butler's places.
+
+Not done in T18: the butler's words themselves, a person's to write;
+the other games without words on file (ATTWN's chapter narration,
+Harbinger's crew calls, next by the audit), which need their engines to
+name their sounds; a span's times in the file's time rather than the
+game's (Clue plays its sounds 65/64 fast, so a span 1.5 % early).
+
 ### Decisions
 
 | Date | Decision | Why |
@@ -1314,6 +1381,10 @@ counts the text's lines, not the subtitles'.
 | 2026-12-25 | The game's own lines shown with no pack, when asked | Harbinger had no subtitles: off by the game's way, unless the pack holds them; *On* shows its English |
 | 2026-12-25 | A pack's line for a sound the game has no words for is shown | Where the engine can't read the words (Harbinger's two lines in broken notes), a pack fills the gap |
 | 2026-12-25 | Harbinger's subtitles on its own clock | Its tools step the game without the System's clock; the overlay reads the game's milliseconds |
+| 2026-12-25 | A line with no words in `subtitles.tsv` is a place, not an error | The export writes one for each sound whose words aren't on file, for a person to fill in; a table of places must read back |
+| 2026-12-25 | Clue's six turn lines left out of the subtitles | The ticker shows *..., it is your turn.* as it's said, in the pack's language too: shown twice otherwise |
+| 2026-12-25 | An English pack of the subtitles alone (`-spoken-only`) | An English pack has nothing to do with the game's text; its tables would only be the English again |
+| 2026-12-25 | Made-up lines for sounds with no words are the sound's name | Never anyone's words: no listening, no transcribing, as the plan holds |
 
 ## Sources and checks
 

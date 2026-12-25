@@ -215,8 +215,12 @@ std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem
         }
     }
     // The game's own lines, translated where the pack has them; else the pack's.
-    const std::vector<SubtitleLine> lines = start.game.empty() ? packLines : shownSubtitleLines(start.game, packLines);
-    const SubtitleMode mode = subtitleChoiceMode(choice, !packLines.empty());
+    std::vector<SubtitleLine> lines = start.game.empty() ? packLines : shownSubtitleLines(start.game, packLines);
+    std::erase_if(lines, [](const SubtitleLine &line) { return line.text().empty(); });
+    // Places for words not yet written don't make a language one with subtitles.
+    const bool packHasThem =
+        std::any_of(packLines.begin(), packLines.end(), [](const SubtitleLine &line) { return !line.text().empty(); });
+    const SubtitleMode mode = subtitleChoiceMode(choice, packHasThem);
     if (mode == SubtitleMode::kOff || lines.empty()) {
         if (mode != SubtitleMode::kOff)
             tell("on, but the language has none");
@@ -238,15 +242,25 @@ std::shared_ptr<SubtitleTrack> startSubtitles(System &sys, const std::filesystem
         return nullptr;
     }
     overlay->setKeepClear(start.keepClear);
+    std::set<std::string> unwritten; // the game's sounds with no words on file
+    for (const SubtitleLine &line : start.game)
+        if (line.english.empty() && !line.shownByGame)
+            unwritten.insert(line.sound);
     size_t lacking = 0;
     size_t translated = 0;
+    size_t written = 0;
     for (const SubtitleLine &line : lines) {
         lacking += !overlay->missingLetters((mode == SubtitleMode::kSpeaker ? line.speaker : "") + line.text()).empty();
         translated += !line.translation.empty();
+        written += unwritten.contains(line.sound);
     }
     std::string count = std::to_string(lines.size()) + " lines";
-    if (!start.game.empty())
-        count += " (" + std::to_string(translated) + " translated)";
+    if (!start.game.empty()) {
+        count += " (" + std::to_string(translated) + " translated";
+        if (!unwritten.empty())
+            count += "; " + std::to_string(written) + " the pack's for sounds whose words aren't on file";
+        count += ")";
+    }
     tell(count + (mode == SubtitleMode::kSpeaker ? ", with who speaks" : "") + ", in " + fontName);
     if (lacking)
         tell(std::to_string(lacking) + " lines with letters the font lacks");

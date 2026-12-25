@@ -191,17 +191,20 @@ public:
                                                      : _target.savePath / clue::kPreferencesFile);
         game.configureInput(_target.settings);
         // The butler's lines over the picture, clear of the bar he's heard over;
-        // the tools name a pack and a setting.
+        // the tools name a pack and a setting. His words aren't on file: a pack's are shown.
         {
             constexpr int kBar = clue::kScreenH - clue::kBarTop;
+            const SubtitleStart start{
+                .game = clue::translationAdapter()->subtitles(
+                    *clue::gameFiles(std::shared_ptr<const clue::GameData>(&_data, [](const clue::GameData *) {}))),
+                .keepClear = kBar};
             std::vector<std::string> told;
             const auto choice = _target.settings.find("subtitles");
             if (_target.content)
-                game.setSubtitles(startSubtitles(_sys, *_target.content, &told, {.keepClear = kBar}));
+                game.setSubtitles(startSubtitles(_sys, *_target.content, &told, start));
             else if (pack != _target.settings.end())
                 game.setSubtitles(startSubtitles(_sys, pack->second,
-                                                 choice == _target.settings.end() ? "" : choice->second, &told,
-                                                 {.keepClear = kBar}));
+                                                 choice == _target.settings.end() ? "" : choice->second, &told, start));
             for (const std::string &line : told)
                 log::warning("%s", line.c_str());
         }

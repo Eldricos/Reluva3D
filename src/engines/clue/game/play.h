@@ -48,6 +48,15 @@ namespace reluva::clue {
 inline void playAsClueExe(audio::Sound &s) {
     s.rate = s.rate * 65 / 64;
 }
+/** One of the butler's lines: its sound's file, and whether the ticker shows its words too. */
+struct ButlerLine {
+    std::string file;
+    bool onTicker = false;
+};
+
+/** Every line the butler says, as Play says them (its 34). */
+std::vector<ButlerLine> butlerLines();
+
 /**
  * And at volume 100 of Miles' 127 (0x42EB80, 0x42ECB0, 0x42EBC0 pass 0x64),
  * under the master volume.

@@ -7,6 +7,7 @@
 // layer the game reads.
 
 #include "engines/clue/formats/resi.h"
+#include "engines/clue/game/play.h"
 #include "engines/clue/game_data.h"
 #include "engines/clue/own_text.h"
 #include "engines/clue/translation.h"
@@ -18,6 +19,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <set>
 
 namespace reluva::clue::testing {
 
@@ -366,6 +368,62 @@ static void testOverlong() {
     CHECK(overlong("setup.txt", "line 1", std::string(300, 'E')) == "fits");
 }
 
+// A PCM WAV of `frames` silent 8-bit mono samples at `rate`.
+static Bytes silentWav(uint32_t rate, uint32_t frames) {
+    Bytes out;
+    const auto text = [&](const char *s) { out.insert(out.end(), s, s + 4); };
+    const auto u32 = [&](uint32_t v) {
+        for (int i = 0; i < 4; i++)
+            out.push_back(uint8_t(v >> (8 * i)));
+    };
+    const auto u16 = [&](uint16_t v) {
+        out.push_back(uint8_t(v));
+        out.push_back(uint8_t(v >> 8));
+    };
+    text("RIFF");
+    u32(36 + frames);
+    text("WAVE");
+    text("fmt ");
+    u32(16);
+    u16(1);
+    u16(1);
+    u32(rate);
+    u32(rate);
+    u16(1);
+    u16(8);
+    text("data");
+    u32(frames);
+    out.insert(out.end(), frames, uint8_t(128));
+    return out;
+}
+
+// T18: the butler's lines, whose words aren't on file, as the subtitles' places.
+static void testButlerLines() {
+    const std::vector<ButlerLine> lines = butlerLines();
+    CHECK(lines.size() == 34);
+    std::set<std::string> files;
+    size_t ticker = 0;
+    for (const ButlerLine &line : lines) {
+        files.insert(line.file);
+        ticker += line.onTicker;
+        CHECK(line.onTicker == line.file.starts_with("turn_"));
+    }
+    CHECK(files.size() == 34 && ticker == 6);
+    CHECK(files.count("roll die.WAV") && files.count("can disprove MS.WAV") && files.count("accuse incorrect PP.WAV"));
+
+    // A second's sound at 11025 Hz, heard at 65/64 of its rate; a file missing or not a sound: no line.
+    const Files game({{"roll die.WAV", silentWav(11025, 11025)},
+                      {"turn_MS.WAV", silentWav(11025, 5513)},
+                      {"accused correct MS.WAV", bytesOf("not a sound")}});
+    const std::vector<SubtitleLine> said = translationAdapter()->subtitles(game);
+    CHECK(said.size() == 2);
+    if (said.size() == 2) {
+        CHECK(said[0].sound == "turn_ms" && said[0].shownByGame && said[0].length == 492);
+        CHECK(said[1].sound == "roll die" && !said[1].shownByGame && said[1].length == 984);
+        CHECK(said[1].speaker == "Butler" && said[1].english.empty() && said[1].translation.empty());
+    }
+}
+
 static void testTranslateFiles(const std::filesystem::path &tmp) {
     const auto game = tmp / "game";
     test::writeFile(game / "Data" / "Classic" / "Text" / "TickerStrings.txt", bytesOf("One.\r\nTwo.\r\n"));
@@ -423,6 +481,7 @@ static const reluva::test::Suite
             {"say", [](const std::filesystem::path &) { testSay(); }},
             {"font letters", [](const std::filesystem::path &) { testFontLetters(); }},
             {"too long", [](const std::filesystem::path &) { testOverlong(); }},
-            {"translate files", [](const std::filesystem::path &tmp) { testTranslateFiles(tmp); }}});
+            {"translate files", [](const std::filesystem::path &tmp) { testTranslateFiles(tmp); }},
+            {"butler's lines", [](const std::filesystem::path &) { testButlerLines(); }}});
 
 } // namespace reluva::clue::testing

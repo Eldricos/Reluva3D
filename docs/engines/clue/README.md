@@ -189,7 +189,15 @@ Reluva's own English (its network screens, the players' levels), in
 Windows-1252, with letters the fonts lack built of their own
 ([translation.md](../../common/translation.md#clue)). The US set and
 the UK set each need a pack of their own. `reluva-tool clue game-run
-<game> -translation <pack>` plays with one outside the launcher.
+<game> -translation <pack> [-subtitles on|speaker]` plays with one
+outside the launcher.
+
+The butler's spoken lines can be shown over the picture as subtitles,
+from a pack's `subtitles.tsv`. His words aren't on file, so a pack's
+are written by someone who listened: `reluva-tool translation-export
+<game> <pack> -language en -spoken-only` writes an English pack's 28
+places for them, and `translation-check` says which are written
+([translation.md](../../common/translation.md#subtitles-over-a-game)).
 
 ## This folder
 

@@ -65,6 +65,15 @@ std::map<LineKey, const SubtitleLine *> byKey(const std::vector<SubtitleLine> &l
     return out;
 }
 
+// The lines with words, by sound, in their table's order.
+std::map<std::string, std::vector<const SubtitleLine *>> bySound(const std::vector<SubtitleLine> &lines) {
+    std::map<std::string, std::vector<const SubtitleLine *>> out;
+    for (const SubtitleLine &line : lines)
+        if (!line.text().empty())
+            out[line.sound].push_back(&line);
+    return out;
+}
+
 } // namespace
 
 bool validSubtitleChoice(std::string_view choice) {
@@ -144,8 +153,6 @@ Error parseSubtitleTable(std::string_view text, std::string_view name, std::vect
             return Error::fail(where(name, number) + e.message);
         if (Error e = unescapeTableCell(cells[5], next.translation))
             return Error::fail(where(name, number) + e.message);
-        if (next.text().empty())
-            return Error::fail(where(name, number) + "no words");
         if (lines.size() == kSubtitleLines)
             return Error::fail(std::string(name) + ": more lines than a pack's subtitles may hold");
         next.line = number;
@@ -217,9 +224,24 @@ std::string subtitleLineName(const SubtitleLine &line) {
 std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &game,
                                              const std::vector<SubtitleLine> &pack) {
     const auto packs = byKey(pack);
+    const auto spoken = bySound(pack);
     std::vector<SubtitleLine> out;
     out.reserve(game.size());
     for (SubtitleLine line : game) {
+        if (line.shownByGame)
+            continue;
+        if (line.english.empty()) {
+            const auto found = spoken.find(line.sound);
+            if (found != spoken.end())
+                for (const SubtitleLine *said : found->second) {
+                    SubtitleLine written = *said;
+                    if (written.speaker.empty())
+                        written.speaker = line.speaker;
+                    written.length = line.length;
+                    out.push_back(std::move(written));
+                }
+            continue;
+        }
         line.translation.clear();
         const auto found = packs.find(keyOf(line));
         if (found != packs.end() && found->second->english == line.english && !found->second->translation.empty()) {
@@ -233,7 +255,7 @@ std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &ga
     for (const SubtitleLine &line : game)
         said.insert(line.sound);
     for (const SubtitleLine &line : pack)
-        if (!said.contains(line.sound))
+        if (!said.contains(line.sound) && !line.text().empty())
             out.push_back(line);
     return out;
 }
@@ -247,8 +269,9 @@ std::vector<SubtitleLine> exportSubtitles(const std::vector<SubtitleLine> &game,
     // A sound the pack has lines for keeps them alone: added beside another span of it, the
     // game's would make a table that can't be read (one sound said whole and in spans).
     for (SubtitleLine line : game)
-        if (!packed.contains(line.sound)) {
+        if (!packed.contains(line.sound) && !line.shownByGame) {
             line.translation.clear();
+            line.length = 0;
             out.push_back(std::move(line));
         }
     return out;
@@ -258,7 +281,27 @@ SubtitleCheck checkSubtitles(const std::vector<SubtitleLine> &pack, const std::v
     SubtitleCheck out;
     const auto games = byKey(game);
     const auto packs = byKey(pack);
+    const auto spoken = bySound(pack);
+    std::map<std::string, const SubtitleLine *> sounds;
     for (const SubtitleLine &line : game) {
+        sounds.emplace(line.sound, &line);
+        if (line.shownByGame)
+            continue;
+        if (line.english.empty()) {
+            const auto found = spoken.find(line.sound);
+            if (found == spoken.end()) {
+                out.unwritten.push_back(subtitleLineName(line));
+                continue;
+            }
+            ++out.written;
+            for (const SubtitleLine *said : found->second) {
+                if (said->translation.empty())
+                    out.englishOnly.push_back(subtitleLineName(*said));
+                if (line.length != 0 && said->to != 0 && said->from >= line.length)
+                    out.pastEnd.push_back(subtitleLineName(*said));
+            }
+            continue;
+        }
         const auto found = packs.find(keyOf(line));
         if (found == packs.end() || found->second->translation.empty())
             out.untranslated.push_back(subtitleLineName(line));
@@ -267,14 +310,17 @@ SubtitleCheck checkSubtitles(const std::vector<SubtitleLine> &pack, const std::v
         else
             ++out.translated;
     }
-    std::set<std::string> said;
-    for (const SubtitleLine &line : game)
-        said.insert(line.sound);
-    for (const SubtitleLine &line : pack)
-        if (!said.contains(line.sound))
+    for (const SubtitleLine &line : pack) {
+        if (line.text().empty())
+            continue;
+        const auto sound = sounds.find(line.sound);
+        if (sound == sounds.end())
             out.added.push_back(subtitleLineName(line));
-        else if (!games.contains(keyOf(line)))
+        else if (sound->second->shownByGame)
+            out.shownByGame.push_back(subtitleLineName(line));
+        else if (!sound->second->english.empty() && !games.contains(keyOf(line)))
             out.unknown.push_back(subtitleLineName(line));
+    }
     return out;
 }
 
@@ -288,9 +334,13 @@ uint32_t subtitleReadingTime(std::string_view text) {
     return uint32_t(1000 + 60 * std::min<size_t>(letters, 1000));
 }
 
-SubtitleTrack::SubtitleTrack(std::vector<SubtitleLine> lines) : _count(lines.size()) {
+SubtitleTrack::SubtitleTrack(std::vector<SubtitleLine> lines) {
+    // A place for words not yet written is no line to show.
     for (auto &line : lines)
-        _bySound[line.sound].push_back(std::move(line));
+        if (!line.text().empty()) {
+            _bySound[line.sound].push_back(std::move(line));
+            ++_count;
+        }
     for (auto &[sound, said] : _bySound)
         std::stable_sort(said.begin(), said.end(),
                          [](const SubtitleLine &a, const SubtitleLine &b) { return a.from < b.from; });

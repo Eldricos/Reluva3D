@@ -50,6 +50,11 @@ struct SubtitleLine {
     std::string english;
     std::string translation; ///< empty: shown in English
     size_t line = 0;         ///< its line in the table, from 1
+    /** Of an engine's own lines (TranslationAdapter::subtitles), not in a table. */
+    ///@{
+    uint32_t length = 0;      ///< the sound's, in milliseconds; 0: not known
+    bool shownByGame = false; ///< the game shows these words itself, so they are never drawn over it
+    ///@}
     /** What is shown: the translation, else the English. */
     const std::string &text() const { return translation.empty() ? english : translation; }
     bool operator==(const SubtitleLine &) const = default;
@@ -69,7 +74,9 @@ std::string subtitleSoundName(std::string_view name);
  * `speaker`, `english` and `translation`. `from` and `to` are whole
  * milliseconds into the sound, `from` before `to`, or both empty for the
  * whole of it; a sound has one line for the whole, or lines of spans that
- * don't overlap. A line with no words is refused.
+ * don't overlap. A line with no words is a place for them, as
+ * translation-export writes one for a sound whose words aren't on file:
+ * read, never shown.
  * @param name The table's, for messages.
  */
 Error parseSubtitleTable(std::string_view text, std::string_view name, std::vector<SubtitleLine> &out);
@@ -87,10 +94,12 @@ std::string subtitleLineName(const SubtitleLine &line);
  * What is shown of a game's own spoken lines with a pack's: each of
  * `game`'s, its translation and speaker the pack's line's for the same
  * sound and span where that one was made from the same English and is
- * translated; else the game's English. Then the pack's lines for sounds
- * the game has no words for (the engine couldn't read them), as they
- * are. A pack's line of another span of a sound the game has a line for
- * isn't shown.
+ * translated; else the game's English. For a sound of `game`'s with no
+ * words on file, the pack's lines for it, each span, with the game's
+ * speaker where they name none. Then the pack's lines for sounds `game`
+ * hasn't, as they are. Never a line the game shows itself, nor a pack's
+ * of another span of a sound the game has words for, nor one with no
+ * words.
  */
 std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &game,
                                              const std::vector<SubtitleLine> &pack);
@@ -99,17 +108,29 @@ std::vector<SubtitleLine> shownSubtitleLines(const std::vector<SubtitleLine> &ga
  * A pack's subtitles brought up to the game's spoken lines: each of
  * `pack`'s as it is (an out-of-date one is the translator's to update),
  * then each of `game`'s for a sound it has no line for, untranslated, in
- * the game's order.
+ * the game's order; with no words where the game has none on file, a
+ * place for a person to write them. Not the lines the game shows itself.
  */
 std::vector<SubtitleLine> exportSubtitles(const std::vector<SubtitleLine> &game, const std::vector<SubtitleLine> &pack);
 
 /** A pack's subtitles held up to the game's spoken lines (checkSubtitles). */
 struct SubtitleCheck {
-    size_t translated = 0;                 ///< the game's lines the pack translates, up to date
-    std::vector<std::string> untranslated; ///< the game's lines it hasn't, or leaves empty
+    /** Of the game's lines with their English on file. */
+    ///@{
+    size_t translated = 0;                 ///< the pack translates, up to date
+    std::vector<std::string> untranslated; ///< it hasn't, or leaves empty
     std::vector<std::string> outOfDate;    ///< made from English the game's line no longer has
     std::vector<std::string> unknown;      ///< a span the game hasn't, of a sound it has a line for
-    std::vector<std::string> added;        ///< for sounds the game has no words for: shown as they are
+    ///@}
+    /** Of the game's sounds with no words on file (T18). */
+    ///@{
+    size_t written = 0;                   ///< the pack has words for
+    std::vector<std::string> unwritten;   ///< it hasn't
+    std::vector<std::string> englishOnly; ///< the pack's lines for them in English alone, untranslated
+    std::vector<std::string> pastEnd;     ///< the pack's spans from at or after the sound's end: never shown
+    ///@}
+    std::vector<std::string> shownByGame; ///< the pack's lines for words the game shows itself: never drawn
+    std::vector<std::string> added;       ///< for sounds the game hasn't: shown as they are
 };
 
 /** How much of `game`'s lines `pack` translates, and what of it isn't the game's (subtitleLineName each). */
@@ -142,7 +163,7 @@ public:
 
     /** Whether a line is said with the sound (as subtitleSoundName gives it). */
     bool has(std::string_view sound) const;
-    /** How many lines it holds. */
+    /** How many lines it holds; a place with no words isn't one. */
     size_t size() const { return _count; }
     /**
      * The sound started at `now`, in milliseconds of the engine's clock.

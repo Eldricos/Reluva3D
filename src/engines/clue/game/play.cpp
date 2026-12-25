@@ -130,6 +130,17 @@ const char *promptVoice(int line) {
     }
 }
 
+// The butler's lines of a suspect: the turn's, the disproving's and the accusation's.
+std::string turnVoice(int suspect) {
+    return std::string("turn_") + kVoice[suspect] + ".WAV";
+}
+std::string disproveVoice(bool can, int suspect) {
+    return std::string(can ? "can disprove " : "cannot disprove ") + kVoice[suspect] + ".WAV";
+}
+std::string accusedVoice(bool right, int suspect) {
+    return std::string(right ? "accused correct " : "accuse incorrect ") + kVoice[suspect] + ".WAV";
+}
+
 // Where cards go in the cards window (from the bottom right), and the
 // holes in the choice window's summary for the suspect, room and weapon.
 const int kHandX[6] = {111, 18, 111, 18, 111, 18};
@@ -251,6 +262,22 @@ int facingOf(int dx, int dy) {
 }
 
 } // namespace
+
+std::vector<ButlerLine> butlerLines() {
+    std::vector<ButlerLine> out;
+    // The turn's are the ticker's "..., it is your turn." too.
+    for (int s = 0; s < kSuspectCount; s++)
+        out.push_back({turnVoice(s), true});
+    for (int line : {kRoll, kRollPassage, kRollSuggest, kRollPassageSuggest})
+        out.push_back({promptVoice(line), false});
+    for (bool yes : {true, false})
+        for (int s = 0; s < kSuspectCount; s++)
+            out.push_back({disproveVoice(yes, s), false});
+    for (bool yes : {true, false})
+        for (int s = 0; s < kSuspectCount; s++)
+            out.push_back({accusedVoice(yes, s), false});
+    return out;
+}
 
 Play::Play(System &sys, Surface &screen, const GameData &data, audio::Mixer *mixer, const Resi &resi,
            const Fonts &fonts, Mansion &mansion, const Level &level)
@@ -478,7 +505,7 @@ void Play::beginTurn() {
     pause(kTurnPanMs);
     then([this, s] {
         say(line(s, kYourTurn));
-        sound(std::string("turn_") + kVoice[s] + ".WAV", true);
+        sound(turnVoice(s), true);
     });
     if (localTurn())
         then([this] { promptHuman(); });
@@ -1044,7 +1071,7 @@ void Play::suggestionMade() {
         then([this, p] {
             showTold(p, false);
             say(line(p, kCannotDisprove));
-            sound(std::string("cannot disprove ") + kVoice[p] + ".WAV", true);
+            sound(disproveVoice(false, p), true);
         });
         pause(kToldMs);
     }
@@ -1053,7 +1080,7 @@ void Play::suggestionMade() {
         then([this, d] {
             showTold(d, true);
             say(line(d, kCanDisprove));
-            sound(std::string("can disprove ") + kVoice[d] + ".WAV", true);
+            sound(disproveVoice(true, d), true);
         });
         pause(kToldMs);
         then([this, d, s] {
@@ -1107,7 +1134,7 @@ void Play::accusationMade(const Accusation &a) {
             // Right: the solution, then (Continue) the murderer in prison,
             // then the main menu (as recorded).
             say(line(s, kAccusedRight));
-            sound(std::string("accused correct ") + kVoice[s] + ".WAV", true);
+            sound(accusedVoice(true, s), true);
             pause(1500);
             then([this] { showSolution(3); });
             if (_look.suggestMovies) {
@@ -1121,7 +1148,7 @@ void Play::accusationMade(const Accusation &a) {
             if (_players[size_t(k)].kind != Player::kNone)
                 _ai[size_t(k)].observeAccusation(a, s);
         say(line(s, kAccusedWrong));
-        sound(std::string("accuse incorrect ") + kVoice[s] + ".WAV", true);
+        sound(accusedVoice(false, s), true);
         placeWalkers(false); // off a doorway
         pause(1500);
         // With no human left in the game, it is over: the solution, then
