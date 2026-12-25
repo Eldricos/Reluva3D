@@ -86,7 +86,10 @@ install open from 0.7 to 2.5 in 2 seconds.
 - **Out:** along a curve 100 ahead of it across the plane, tangents its
   heading × 45 at each end, at the same speeds (0x54d3f0). At its end the
   ship carries out the order it held, or stops; it's out of the queue
-  (0x54dcf0).
+  (0x54dcf0). Read in the program's memory in A Line in the Sand, the
+  Borg's ships out of the transwarp gate at (3829, 3581) stood 116 and
+  122 from its middle once stopped, sliding on past the curve's end;
+  Reluva's stop at its end, 100 out *(confirmed)*.
 - **Closing:** an open wormhole whose queues and its partner's are all
   empty plays `closeSound` and closes, with its partner (0x451a80).
 

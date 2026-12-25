@@ -1148,8 +1148,17 @@ fields, and there was no saved game of the program's to check one on.
   ships and turrets, all take it as their nearest, and the destroyer,
   untouched till 437, is dead at 442.9. Its moon attack has four ships
   meanwhile, so its `bcruise117`, alone on the (5000, 4600) attack,
-  waits there till 436.9 *(confirmed)*. What turns the destroyer east
-  is open. The other
+  waits there till 436.9 *(confirmed)*. The destroyer's slot turns it:
+  the four go through the Borg's transwarp gate to (3829, 3581) just
+  before, and the move's grid gives each slot to the ship nearest it
+  (0x47c420, as Reluva's). Reluva's come out at its top speed, all
+  stopped 100 out by 400, the battleship 9 east of the destroyer, so
+  the battleship takes the front row's west slot and the destroyer,
+  given the east one, crosses over to it at its route's first point.
+  The program's go at their impulse speed: when the move is given, at
+  408.6, `bbattle9` is still on its way out, 92 from the gate's middle,
+  and `bdestroy11`, out first, has slid on to 122, 38 west of it, so
+  the destroyer keeps the west *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
