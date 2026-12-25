@@ -19,6 +19,7 @@ add_library(reluva_audio STATIC
     fm_synth.cpp
     general_midi.cpp
     ima4.cpp
+    imuse.cpp
     midi.cpp
     midi_file.cpp
     midi_player.cpp

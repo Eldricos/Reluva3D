@@ -55,6 +55,41 @@ struct MidiFile {
  */
 Error readMidi(std::span<const uint8_t> data, MidiFile &out);
 
+/** A MIDI file's track with every message in it, as the file has them. */
+struct MidiTrack {
+    static constexpr uint8_t kSystemExclusive = 0xf0;
+    static constexpr uint8_t kMeta = 0xff;
+    /** The types of the meta messages that tell the time. */
+    ///@{
+    static constexpr uint8_t kEnd = 0x2f;
+    static constexpr uint8_t kTempo = 0x51;
+    static constexpr uint8_t kTimeSignature = 0x58;
+    ///@}
+
+    struct Event {
+        uint32_t tick = 0;
+        uint8_t status = 0; // as MidiEvent's, or one of the two kinds here
+        uint8_t data1 = 0;  // a meta message's type
+        uint8_t data2 = 0;
+        std::vector<uint8_t> body; // what's in one of the two kinds here
+        /** The microseconds to a quarter note a tempo sets; 0 if it isn't one. */
+        uint32_t tempo() const;
+    };
+    std::vector<Event> events; // without its end
+    uint32_t ticks = 0;        // to its end
+    bool cutShort = false;     // it stops in the middle of a message, which is left out
+};
+
+/** A MIDI file's tracks apart from each other, as those of format 2 are to be. */
+struct MidiTracks {
+    int format = 0;
+    int division = 0; // ticks to a quarter note; or, from 0x8000, a time in film frames
+    std::vector<MidiTrack> tracks;
+};
+
+/** Reads a MIDI file of any format, or one in a RIFF file, as its tracks. */
+Error readMidiTracks(std::span<const uint8_t> data, MidiTracks &out);
+
 /**
  * Which part of a file made for Windows 3.1's MIDI Mapper to play: it may
  * hold its music twice, for "extended" synthesizers on channels 1 to 10 and

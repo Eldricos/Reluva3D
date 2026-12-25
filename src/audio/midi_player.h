@@ -59,6 +59,15 @@ private:
 };
 
 /**
+ * Fills an OutputStream's frames from a synthesizer, in pieces that end
+ * where the next message is due: in `untilNext()` seconds, which
+ * `advance()` lets pass. Silence without a synthesizer. `mix` is room to
+ * work in.
+ */
+void renderInTime(MidiSynth *synth, int16_t *out, int frames, int rate, std::vector<float> &mix,
+                  const std::function<double()> &untilNext, const std::function<void(double seconds)> &advance);
+
+/**
  * A MIDI file playing through the mixer (Mixer::playOutput) on a
  * synthesizer. Thread-safe: read() runs on the audio thread.
  */

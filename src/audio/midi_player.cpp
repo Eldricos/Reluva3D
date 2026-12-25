@@ -5,6 +5,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <utility>
 
 namespace reluva::audio {
@@ -127,32 +128,36 @@ void MidiPlayer::setPaused(bool paused) {
     _paused = paused;
 }
 
+void renderInTime(MidiSynth *synth, int16_t *out, int frames, int rate, std::vector<float> &mix,
+                  const std::function<double()> &untilNext, const std::function<void(double seconds)> &advance) {
+    mix.assign(size_t(frames) * 2, 0);
+    for (int done = 0; synth && done < frames;) {
+        advance(0); // what's due already
+        const int piece = int(std::clamp(std::ceil(untilNext() * rate), 1.0, double(frames - done)));
+        synth->render(mix.data() + size_t(done) * 2, size_t(piece));
+        advance(double(piece) / rate);
+        done += piece;
+    }
+    for (size_t i = 0; i < mix.size(); ++i)
+        out[i] = int16_t(std::lround(std::clamp(mix[i], -1.0f, 1.0f) * 32767));
+}
+
 void MidiPlayer::read(int16_t *out, int frames, int rate) {
     const std::scoped_lock lock(_mutex);
-    _mix.assign(size_t(frames) * 2, 0);
     if (!_synth || _synth->rate() != rate) {
         _synth = _makeSynth(rate);
         // One made midway has to be told what the last one was.
         if (_synth && _sequencer.position() > 0 && !_sequencer.finished())
             _sequencer.seek(_sequencer.position());
     }
-    if (_synth) {
-        // In pieces that end where the next message is due.
-        for (int done = 0; done < frames;) {
-            int piece = frames - done;
-            if (!_paused && !_sequencer.finished()) {
-                _sequencer.advance(0);
-                const double due = std::ceil(_sequencer.untilNext() * rate);
-                piece = int(std::clamp(due, 1.0, double(piece)));
-            }
-            _synth->render(_mix.data() + size_t(done) * 2, size_t(piece));
-            if (!_paused)
-                _sequencer.advance(double(piece) / rate);
-            done += piece;
-        }
-    }
-    for (size_t i = 0; i < _mix.size(); ++i)
-        out[i] = int16_t(std::lround(std::clamp(_mix[i], -1.0f, 1.0f) * 32767));
+    const auto still = [this] { return _paused || _sequencer.finished(); };
+    renderInTime(
+        _synth.get(), out, frames, rate, _mix,
+        [&] { return still() ? std::numeric_limits<double>::infinity() : _sequencer.untilNext(); },
+        [&](double seconds) {
+            if (!still())
+                _sequencer.advance(seconds);
+        });
 }
 
 } // namespace reluva::audio

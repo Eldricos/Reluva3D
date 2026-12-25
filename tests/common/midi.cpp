@@ -197,6 +197,21 @@ void testMidiFile() {
 
 using Message = std::array<int, 3>;
 
+void testMidiTracks() {
+    // Format 2's tracks apart, with what readMidi leaves out; the last stops in a message.
+    const Bytes first = {0,    0xc1, 5,    0x81, 0x48, 0xff, 0x51, 3,    0x03, 0xd0,
+                         0x90, 0,    0xf0, 2,    0x7d, 0xf7, 10,   0xff, 0x2f, 0};
+    const Bytes second = {0, 0x90, 60, 100, 100, 60};
+    MidiTracks file;
+    CHECK(!readMidiTracks(midi(2, 480, {first, second}), file) && file.format == 2 && file.division == 480);
+    CHECK(file.tracks.size() == 2 && !file.tracks[0].cutShort && file.tracks[1].cutShort);
+    const auto &events = file.tracks[0].events;
+    CHECK(events.size() == 3 && file.tracks[0].ticks == 210 && events[0].status == 0xc1 && events[0].data1 == 5);
+    CHECK(events[1].tick == 200 && events[1].tempo() == 250000 && !events[0].tempo());
+    CHECK(events[2].status == MidiTrack::kSystemExclusive && events[2].body == Bytes({0x7d, 0xf7}));
+    CHECK(file.tracks[1].events.size() == 1 && file.tracks[1].ticks == 100);
+}
+
 void testSequencer() {
     // Volume, a note from 0 to 0.5 s, another at 1 s; 1.5 s in all.
     auto file = std::make_shared<MidiFile>();
@@ -466,6 +481,7 @@ static const reluva::test::Suite kSuite("common.unit.midi",
                                             {"WAV formats", [](const std::filesystem::path &) { testWavFormats(); }},
                                             {"VOC files", [](const std::filesystem::path &) { testVoc(); }},
                                             {"MIDI files", [](const std::filesystem::path &) { testMidiFile(); }},
+                                            {"tracks apart", [](const std::filesystem::path &) { testMidiTracks(); }},
                                             {"sequencer", [](const std::filesystem::path &) { testSequencer(); }},
                                             {"FM synthesizer", [](const std::filesystem::path &) { testFMSynth(); }},
                                             {"SoundFont", [](const std::filesystem::path &) { testSoundFont(); }},

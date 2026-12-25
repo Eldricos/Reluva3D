@@ -75,64 +75,63 @@ struct TrackReader {
     }
 };
 
-Error readTrack(std::span<const uint8_t> data, MidiFile &out, std::vector<TempoChange> &tempos) {
-    constexpr uint8_t kMeta = 0xff;
-    constexpr uint8_t kMetaEnd = 0x2f;
-    constexpr uint8_t kMetaTempo = 0x51;
+Error readTrack(std::span<const uint8_t> data, MidiTrack &out) {
     TrackReader r{data};
     uint64_t tick = 0;
     uint8_t running = 0;
     while (r.at < data.size()) {
-        tick += r.number();
+        const uint32_t wait = r.number();
+        if (r.bad)
+            break;
+        tick += wait;
         if (tick > kMaxTicks)
             return Error::fail("The MIDI file is too long");
-        uint8_t status = r.byte();
-        if (status == kMeta) {
-            const uint8_t type = r.byte();
+        out.ticks = uint32_t(tick);
+        MidiTrack::Event e;
+        e.tick = uint32_t(tick);
+        e.status = r.byte();
+        if (e.status == MidiTrack::kMeta) {
+            e.data1 = r.byte();
             const auto body = r.block();
             if (r.bad)
                 break;
-            if (type == kMetaEnd)
+            if (e.data1 == MidiTrack::kEnd)
+                return Error::success();
+            e.body.assign(body.begin(), body.end());
+            out.events.push_back(std::move(e));
+            continue;
+        }
+        if (e.status == MidiTrack::kSystemExclusive || e.status == 0xf7) { // the second goes on with one
+            const auto body = r.block();
+            if (r.bad)
                 break;
-            if (type == kMetaTempo && body.size() >= 3) {
-                const uint32_t microseconds = uint32_t(body[0]) << 16 | uint32_t(body[1]) << 8 | body[2];
-                if (microseconds)
-                    tempos.push_back({uint32_t(tick), microseconds});
-            }
-            continue;
-        }
-        if (status == 0xf0 || status == 0xf7) { // system exclusive
-            r.block();
             running = 0;
+            e.body.assign(body.begin(), body.end());
+            out.events.push_back(std::move(e));
             continue;
         }
-        if (status >= 0xf0)
+        if (e.status >= 0xf0)
             return Error::fail("The MIDI file has a message that can't be in one");
-        MidiEvent e;
-        e.tick = uint32_t(tick);
-        if (status & 0x80) {
-            running = status;
+        if (e.status & 0x80) {
+            running = e.status;
             e.data1 = r.byte();
         } else {
             // A byte of data: the same status as the last message.
-            e.data1 = status;
-            status = running;
-            if (!status)
+            e.data1 = e.status;
+            e.status = running;
+            if (!running)
                 return Error::fail("The MIDI file has data without a message");
         }
-        e.status = status;
-        const int kind = e.kind();
+        const int kind = e.status & 0xf0;
         if (kind != 0xc0 && kind != 0xd0)
             e.data2 = r.byte();
         if (r.bad)
             break;
         if ((e.data1 | e.data2) & 0x80)
             return Error::fail("The MIDI file has a message cut short by another");
-        out.events.push_back(e);
+        out.events.push_back(std::move(e));
     }
-    if (r.bad)
-        return Error::fail("The MIDI file has a track that's cut short");
-    out.ticks = std::max(out.ticks, uint32_t(tick));
+    out.cutShort = r.bad;
     return Error::success();
 }
 
@@ -156,33 +155,57 @@ double MidiFile::tickAt(double s) const {
     return t.tick + (s - t.seconds) / t.secondsPerTick;
 }
 
-Error readMidi(std::span<const uint8_t> data, MidiFile &out) {
-    out = MidiFile{};
+uint32_t MidiTrack::Event::tempo() const {
+    if (status != kMeta || data1 != kTempo || body.size() < 3)
+        return 0;
+    return uint32_t(body[0]) << 16 | uint32_t(body[1]) << 8 | body[2];
+}
+
+Error readMidiTracks(std::span<const uint8_t> data, MidiTracks &out) {
+    out = MidiTracks{};
     const auto d = unwrap(data);
     if (!isTag(d, 0, "MThd") || d.size() < 14 || readBE32(d.data() + 4) < 6)
         return Error::fail("Not a MIDI file");
-    const int format = readBE16(d.data() + 8);
-    const uint16_t division = readBE16(d.data() + 12);
-    if (format > 1)
-        return Error::fail("The MIDI file is of format " + std::to_string(format) + ", which isn't read");
-    if (!division)
+    out.format = readBE16(d.data() + 8);
+    out.division = readBE16(d.data() + 12);
+    if (!out.division)
         return Error::fail("The MIDI file has no measure of time");
-    std::vector<TempoChange> tempos;
-    size_t tracks = 0;
     for (size_t at = 8 + size_t(readBE32(d.data() + 4)); at < d.size() && d.size() - at >= 8;) {
         const size_t size = readBE32(d.data() + at + 4);
         const size_t body = at + 8;
         const size_t there = std::min(size, d.size() - body);
         // Chunks of other kinds are to be passed over.
         if (isTag(d, at, "MTrk")) {
-            ++tracks;
-            if (Error err = readTrack(d.subspan(body, there), out, tempos))
+            if (Error err = readTrack(d.subspan(body, there), out.tracks.emplace_back()))
                 return err;
         }
         at = body + there;
     }
-    if (!tracks)
+    if (out.tracks.empty())
         return Error::fail("The MIDI file has no tracks");
+    return Error::success();
+}
+
+Error readMidi(std::span<const uint8_t> data, MidiFile &out) {
+    out = MidiFile{};
+    MidiTracks file;
+    if (Error err = readMidiTracks(data, file))
+        return err;
+    if (file.format > 1)
+        return Error::fail("The MIDI file is of format " + std::to_string(file.format) + ", which isn't read");
+    const auto division = uint16_t(file.division);
+    std::vector<TempoChange> tempos;
+    for (const MidiTrack &track : file.tracks) {
+        if (track.cutShort)
+            return Error::fail("The MIDI file has a track that's cut short");
+        out.ticks = std::max(out.ticks, track.ticks);
+        for (const MidiTrack::Event &e : track.events) {
+            if (const uint32_t microseconds = e.tempo())
+                tempos.push_back({e.tick, microseconds});
+            else if (e.status < 0xf0)
+                out.events.push_back({e.tick, 0, e.status, e.data1, e.data2});
+        }
+    }
 
     // Tracks in their order where they have messages at one time.
     std::stable_sort(out.events.begin(), out.events.end(),

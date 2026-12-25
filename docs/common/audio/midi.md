@@ -3,7 +3,8 @@
 ## What it is
 
 Standard MIDI Files: music as notes for a synthesizer. Read by
-`src/audio/midi_file.cpp` (`readMidi`) and played by
+`src/audio/midi_file.cpp` (`readMidi`, or `readMidiTracks` for the tracks as
+the file has them) and played by
 `src/audio/midi_player.cpp`: `MidiSequencer` sends the messages in time,
 to anything; `MidiPlayer` plays them through the mixer on one of two
 synthesizers, [FM](fm.md) or [samples](soundfont.md).
@@ -20,12 +21,17 @@ programs play goes to [General MIDI instruments](general-midi.md) instead.
   `keepPart` keeps one part.
 - On either synthesizer: program, bank, volume, expression, pan, modulation,
   the sustain pedal, pitch bend and its range, and the resets.
+- Every message of every track, system exclusive ones and texts too, in
+  files of any format, with `readMidiTracks`. Format 2's tracks are pieces
+  of their own, so it's for the reader's caller to play them:
+  [iMUSE](imuse.md) does.
 
-Left out: format 2, system exclusive messages, texts and lyrics, key and
-channel pressure, and the Roland GS and Yamaha XG extensions but for banks.
+Left out of what `MidiPlayer` plays: format 2, system exclusive messages,
+texts and lyrics, key and channel pressure, and the Roland GS and Yamaha XG
+extensions but for banks.
 
-There's no setting for a player's own instrument file yet: it comes with
-the first game that plays MIDI.
+A player's own instrument file is a setting of each game that plays MIDI
+(`settings::kMidiInstruments`), and `audio::loadInstruments` reads it.
 
 ## How it works
 
@@ -33,6 +39,10 @@ Every track's messages become one list, in order of time and then of
 track, each with its seconds worked out from the tempos. `MidiPlayer`
 renders up to the next message, sends it, and goes on, so notes start on
 their own frame whatever size the mixer asks for.
+
+`readMidiTracks` keeps a track that stops in the middle of a message, up to
+that message, and marks it as cut short: the last tracks of two of Dark
+Forces' files are.
 
 A seek lets every note go, resets the controllers, and sends again
 everything but notes from the start up to the new place.
@@ -51,9 +61,12 @@ drums are moved to channel 10.
   [authoring guidelines](https://learn.microsoft.com/en-us/previous-versions/ms706219(v=vs.85))
   for the two parts.
 - **Checked** by `common.unit.midi`: the messages sent and their times, and
-  each synthesizer's pitch and level. No game's file has been tried.
+  each synthesizer's pitch and level; and `readMidiTracks` on a file of
+  format 2 made in the test, damaged and cut short. Dark Forces' 55 files are
+  read with it.
 
 ## Used by
 
 - **`simant`**: SimAnt's music, through
   [MMSYSTEM](../x86/win16-multimedia.md).
+- **`jedi`**: Dark Forces' music, with `readMidiTracks`.
