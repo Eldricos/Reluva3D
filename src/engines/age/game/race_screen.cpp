@@ -9,6 +9,7 @@
 
 #include "engines/age/ui/screen.h"
 
+#include "common/achievements.h"
 #include "graphics/font.h"
 #include "engines/age/game/city_collision.h"
 
@@ -24,6 +25,7 @@ constexpr int kFrameW = 640;
 constexpr int kFrameH = 480;
 constexpr float kPi = 3.14159265358979f;
 constexpr float kBigAir = 1;    // seconds off the ground that count as big air (Reluva's)
+constexpr float kFlying = 5;    // metres a second: slower isn't a jump, but a car hung up on something
 constexpr float kCountdown = 3; // seconds before the start
 // metres: the camera over the grid at the countdown's start
 constexpr float kStartHigh = 28;
@@ -323,6 +325,7 @@ void RaceScreen::activate() {
     _strings.load(_ctx.files);
     _roster.load(_ctx.savePath);
     _record.load(_ctx.savePath, _roster.driver().file);
+    recordChanged();
     _level = _roster.driver().professional ? 1 : 0;
     _front = std::make_unique<FrontEnd>(_ctx.files, _cities, _cars, _strings, _record);
     if (!_front->loaded())
@@ -336,6 +339,7 @@ void RaceScreen::activate() {
             _net.reset();
         _front->multiplayer = _net != nullptr;
         _front->setDrivers(&_roster);
+        _front->mayOpenAll = !fairPlay();
         _front->choice().professional = _roster.driver().professional;
         _game = std::make_unique<GameMenus>(_ctx.sys, _ctx.files, _strings, _ctx.mixer, _ctx.savePath);
         if (!_game->loaded())
@@ -414,6 +418,9 @@ bool RaceScreen::carIsOpen(int car) const {
 void RaceScreen::switchDriver() {
     // Another driver: their record, their level.
     _record.load(_ctx.savePath, _roster.driver().file);
+    recordChanged();
+    if (_ctx.achievements)
+        _ctx.achievements->interrupt(); // what they've done before isn't done now
     _level = _roster.driver().professional ? 1 : 0;
     if (_front) {
         _front->choice().professional = _roster.driver().professional;
@@ -424,10 +431,7 @@ void RaceScreen::switchDriver() {
 void RaceScreen::recordResult() {
     // Once a race: its place (a Blitz finished in time, first), or the
     // lesson passed; saved at once.
-    // Not a race run in changed conditions: "the race statistics are
-    // recorded for races under default conditions only" (jpg/hoff_dlg).
-    if (_recorded || _racers.empty() || _state != State::kFinished || _netGame || _replaying ||
-        (_conditionsChanged && !lesson()))
+    if (_recorded || _racers.empty() || _state != State::kFinished || _netGame || _replaying || !counts())
         return;
     _recorded = true;
     const std::string &map = _cities[size_t(_city)].map;
@@ -470,19 +474,115 @@ void RaceScreen::recordResult() {
     } else {
         if (player.finishTime < 0)
             return;
-        int place = 1;
-        for (const Racer &r : _racers)
-            if (!r.player && r.finishTime >= 0 && r.finishTime < player.finishTime)
-                ++place;
-        _record.raced(map, _race.kind, _raceIndex, _level == 1, _race.kind == RaceKind::kBlitz ? 1 : place,
-                      player.finishTime);
+        _record.raced(map, _race.kind, _raceIndex, _level == 1, playerPlace(), player.finishTime);
     }
+    recordChanged();
     if (Error err = _record.save(); err && !_ctx.savePath.empty())
         _error = err.message;
     const std::vector<bool> after = opened();
     for (size_t i = 0; i < rewards.size(); ++i)
         if (after[i] && !before[i])
             _unlockMessage += (_unlockMessage.empty() ? "" : " ") + rewards[i].message;
+}
+
+bool RaceScreen::fairPlay() const {
+    return _ctx.achievements && _ctx.achievements->play() == achievements::Play::kFair;
+}
+
+void RaceScreen::recordChanged() {
+    const SearchSet &files = _ctx.files;
+    _driverProgress.setRecord(
+        _record, [&files](const std::string &city, RaceKind kind) { return int(raceNames(files, city, kind).size()); });
+}
+
+// Whether the race under way is one the record takes. Not a race run in
+// changed conditions: "the race statistics are recorded for races under
+// default conditions only" (jpg/hoff_dlg).
+bool RaceScreen::counts() const {
+    return (lesson() || !_conditionsChanged) && !(_strayed && fairPlay());
+}
+
+// The player's place once finished: a Blitz finished in time is won.
+int RaceScreen::playerPlace() const {
+    const Racer &player = _racers.front();
+    int place = 1;
+    for (const Racer &r : _racers)
+        if (_race.kind != RaceKind::kBlitz && !r.player && r.finishTime >= 0 && r.finishTime < player.finishTime)
+            ++place;
+    return place;
+}
+
+// The achievements judged by the race as it is now, after a step of it. A
+// multiplayer game's isn't, nor a replay's.
+void RaceScreen::judge(float dt) {
+    if ((!_ctx.achievements && !_progressWatcher) || _netGame || _replaying || _racers.empty())
+        return;
+    const Racer &player = _racers.front();
+    const CarSim &sim = player.car->sim;
+    const RaceSettings &set = _race.settings[size_t(_level)];
+    RaceStanding now;
+    now.kind = _race.kind;
+    now.stunt = stunt();
+    now.london = _cities[size_t(_city)].map == "london";
+    now.professional = _level == 1;
+    now.weather = set.weather;
+    now.traffic = lesson() ? _race.lesson.ambient : set.ambient;
+    now.opponents = int(_racers.size()) - 1;
+    now.car = _cars[size_t(_car)].base;
+    // A lesson's last checkpoint can be reached in a way that fails it.
+    const bool done = lesson() ? _judge.result() == LessonJudge::Result::kPassed : player.finishTime >= 0;
+    now.finished = _state == State::kFinished && done && counts();
+    now.place = now.finished ? playerPlace() : 0;
+    if (_race.kind == RaceKind::kBlitz && set.timeLimit > 0)
+        now.timeLeft = set.timeLimit - std::max(0.0f, _clock);
+    now.touches = _life.carTouches();
+    now.damage = _wear.fraction();
+    now.putBack = player.resets;
+    now.speed = std::fabs(sim.forwardSpeed());
+    now.grounded = std::any_of(sim.wheels.begin(), sim.wheels.end(), [](const CarSim::Wheel &w) { return w.contact; });
+    // Not one on its roof, or hung up on a wall.
+    now.airborne = !now.grounded && sim.orientation.y[1] > 0.5f && length(sim.velocity) > kFlying;
+    now.chasing = _life.police().chasing();
+    now.busted = _life.police().busted();
+    now.wrecked = _wear.wrecked();
+    now.shortOf = stunt() ? flatDistance(sim.position, _pierEnd) : 0;
+    _driverProgress.step(now, dt);
+    if (_progressWatcher)
+        for (const std::string &name : DriverProgress::facts()) {
+            const auto value = _driverProgress.fact(name);
+            const auto told = _progressTold.find(name);
+            if (told == _progressTold.end() || told->second != value) {
+                _progressTold[name] = value;
+                _progressWatcher(name, value);
+            }
+        }
+    if (_ctx.achievements)
+        _ctx.achievements->tick([this](const std::string &name) { return _driverProgress.fact(name); });
+}
+
+Error RaceScreen::startChosen(const ChosenRace &chosen) {
+    const auto city =
+        std::find_if(_cities.begin(), _cities.end(), [&](const CityInfo &c) { return c.map == chosen.city; });
+    const auto car = std::find_if(_cars.begin(), _cars.end(), [&](const CarInfo &c) { return c.base == chosen.car; });
+    const auto kind = std::find(std::begin(kKinds), std::end(kKinds), chosen.kind);
+    if (city == _cities.end() || car == _cars.end() || kind == std::end(kKinds))
+        return Error::fail("No such city, car or kind of race");
+    if (!_racers.empty())
+        endRace();
+    _city = int(city - _cities.begin());
+    _kind = int(kind - std::begin(kKinds));
+    _level = chosen.professional ? 1 : 0;
+    _car = int(car - _cars.begin());
+    loadCity();
+    _raceNames = raceNames(_ctx.files, chosen.city, chosen.kind);
+    if (chosen.index < 0 || chosen.index >= int(_raceNames.size()))
+        return Error::fail("No such race");
+    _raceIndex = chosen.index;
+    _conditionsChanged = false;
+    _selfDriving = true;
+    _error.clear();
+    startRace();
+    return _error.empty() ? Error::success() : Error::fail(_error);
 }
 
 void RaceScreen::startRace() {
@@ -495,6 +595,10 @@ void RaceScreen::startRace() {
         return;
     }
     _recorded = false;
+    if (!_replaying) {
+        _driverProgress.start();
+        _strayed = false;
+    }
     if (Error err = loadRace(_ctx.files, map, kKinds[_kind], _raceIndex, _race)) {
         _error = err.message;
         return;
@@ -549,6 +653,13 @@ void RaceScreen::startRace() {
     _wear.load(_ctx.files, _cars[size_t(_car)].base, *player.car);
     if (_smoke)
         _smoke->clear();
+    if (_selfDriving) {
+        std::vector<Vec3> gates;
+        for (size_t k = 0; k < _targets.size(); ++k)
+            gates.push_back(targetPoint(k).position);
+        size_t loopFrom = 0;
+        player.driver.start(routePath(_roads, start.position, gates, false, loopFrom, &_botRoads), 0, 1);
+    }
     _racers.push_back(std::move(player));
 
     // The race's aimap, read over the city's: the opponents' cars and
@@ -798,6 +909,8 @@ void RaceScreen::stepRace(float dt) {
                 }
                 if (_wear.wrecked())
                     c.throttle = 0; // the engine's dead
+                if (_selfDriving)
+                    c = r.driver.drive(sim, dt);
                 c.shift = _shift;
                 _shift = 0;
                 sim.manual = _manual;
@@ -1145,7 +1258,7 @@ void RaceScreen::handleEvent(const Event &ev) {
         } else if (ev.key == key::kReturn || ev.key == key::kKpEnter) {
             startRace();
         } else if (ev.key == 'u') {
-            _openAll = !_openAll;
+            _openAll = !_openAll && !fairPlay();
             _error.clear();
         }
         return;
@@ -1665,8 +1778,10 @@ void RaceScreen::drawMenu() {
         font::drawText(_overlay, 40, y + 10, buf, {180, 180, 180});
     }
     font::drawText(_overlay, 40, kFrameH - 40,
-                   std::string("Up/Down: choose  Left/Right: change  Enter: race  U: open everything (") +
-                       (_openAll ? "on" : "off") + ")",
+                   std::string("Up/Down: choose  Left/Right: change  Enter: race") +
+                       (fairPlay() ? ""
+                        : _openAll ? "  U: open everything (on)"
+                                   : "  U: open everything (off)"),
                    {150, 200, 255});
     if (!_error.empty())
         font::drawText(_overlay, 40, kFrameH - 24, _error, {255, 120, 120});
@@ -1919,6 +2034,7 @@ void RaceScreen::update(uint64_t nowMs) {
             recordFrame(dt);
             stepRace(dt);
             markRecording();
+            judge(dt);
         }
         GameMusic::State music;
         // Waiting for the start counts as on the move, not stopped.

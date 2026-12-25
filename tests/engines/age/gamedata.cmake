@@ -25,6 +25,13 @@
 #            Esc; a checksum of every screen shown, and its titles
 #            (viewer-run). It's given the archives and the program alone,
 #            as it lists whatever else is in the folder
+#   play-files the files that decide how the game plays, against the
+#            releases fair play knows (play-files)
+#   progress what the achievements are judged by, as the car drives itself
+#            through races and a stunt of the game's with everything open
+#            (race)
+#   fair     the same in a fair session: the key that opens everything does
+#            nothing, and what's locked can't be driven (race)
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/age/data/gamedata/<release>/<step>.txt. The step passes when
@@ -51,6 +58,26 @@ if(release MATCHES "\\(en, windows\\)")
 else()
     set(slug "unknown-release")
 endif()
+
+# `age race` in an empty save folder; what the achievements are judged by,
+# and how each race ends, recorded without its times.
+function(record_race name play)
+    set(dir "${OUTPUT}/${STEP}/${name}")
+    file(REMOVE_RECURSE "${dir}")
+    run_tool(log age race "${game_dir}" "${dir}" ${play} ${ARGN})
+    file(REMOVE_RECURSE "${dir}")
+    file(WRITE "${OUTPUT}/${STEP}/${name}.txt" "${log}")
+    string(REPLACE ";" "," log "${log}")
+    string(REGEX MATCHALL "\\[(progress|race)\\] [^\n]*" lines "${log}")
+    foreach(line IN LISTS lines)
+        if(line MATCHES "^(\\[race\\] [^ ]+: [^0-9,]*([0-9][a-z]+)?)")
+            set(record "${record}${name}: ${CMAKE_MATCH_1}\n")
+        elseif(line MATCHES "^\\[progress\\]" AND NOT line MATCHES ": 0$")
+            set(record "${record}${name}: ${line}\n")
+        endif()
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()
 
 if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
@@ -92,6 +119,13 @@ elseif(STEP STREQUAL "viewer")
     endforeach()
     record_run(viewer "left by:" age viewer-run "${dir}")
     file(REMOVE_RECURSE "${dir}")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release: " age play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    record_race(races casual key u limit 200 london:checkpoint:2:a:vppanozgt sf:cruise:1:a:vpcop)
+elseif(STEP STREQUAL "fair")
+    record_race(races fair key u limit 200 sf:circuit:9:a:vpcop london:checkpoint:2:a:vppanozgt
+        sf:cruise:1:a:vpcop replay 20 london:checkpoint:2:a:vppanoz)
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()

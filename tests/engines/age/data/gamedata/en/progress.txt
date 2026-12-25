@@ -1,0 +1,4 @@
+races: [progress] london.checkpoint: 1
+races: [progress] earned: Your Own Way
+races: [race] london:checkpoint:2:a:vppanozgt: You finished 1st
+races: [race] sf:cruise:1:a:vpcop: Great job!  You can stop on a dime!  

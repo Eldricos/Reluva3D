@@ -19,6 +19,8 @@
 #include "common/verify.h"
 #include "engines/age/filesystem.h"
 #include "engines/age/formats/ar_archive.h"
+#include "engines/age/game/play_files.h"
+#include "engines/age/game/progress.h"
 #include "engines/age/games.h"
 #include "engines/age/ui/screen.h"
 #include "engines/engine.h"
@@ -87,6 +89,7 @@ public:
 
         ScreenContext ctx{_sys, _screen, _files, _game, warnings, audioOut ? &mixer : nullptr, _target.savePath};
         ctx.openingPlayed = opening;
+        ctx.achievements = _target.achievements;
         std::vector<std::unique_ptr<Page>> pages;
         auto race = std::make_unique<RaceScreen>(ctx);
         auto *raceScreen = race.get();
@@ -299,9 +302,17 @@ public:
         caps.resumeRestriction = "Midtown Madness 2 has no saved games: each driver's record carries over by itself.";
         if (caps.actionBindings)
             caps.joystickEventMode = JoystickEventMode::kRaw;
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        if (gameId == "mm2")
+            caps.achievementFacts = DriverProgress::facts();
+        else
+            caps.achievementsRestriction = "They have only been made for Midtown Madness 2.";
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != "mm2")
+            return MetaEngine::fairPlayProblems(target);
+        return alteredPlayFiles(playFiles(target.path), playReleases());
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

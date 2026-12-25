@@ -189,8 +189,10 @@ public:
     };
     /** The garage's window for the car (empty off the garage). */
     Rect carWindow() const;
-    // "U": everything open, whatever the record says.
+    // "U": everything open, whatever the record says; and whether the key
+    // does that (not in fair play).
     bool openAll = false;
+    bool mayOpenAll = true;
     // Whether the main menu's Multiplayer button leads anywhere.
     bool multiplayer = false;
     /**

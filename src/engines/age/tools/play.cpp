@@ -8,15 +8,26 @@
 // pages say they need one; the rest is drawn. Used by the game-files test
 // (tests/engines/age/gamedata.cmake).
 
+#include "common/achievements.h"
 #include "common/headless_system.h"
+#include "devtools/null_renderer.h"
 #include "devtools/tool.h"
+#include "engines/achievement_sets.h"
+#include "engines/age/filesystem.h"
+#include "engines/age/game/play_files.h"
+#include "engines/age/games.h"
+#include "engines/age/ui/screen.h"
 #include "engines/registry.h"
 #include "engines/viewer_registry.h"
 
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
+#include <map>
 #include <memory>
+#include <optional>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -160,12 +171,162 @@ int cmdViewerRun(int argc, char **argv) {
                      key::kDown, key::kDown, key::kDown, key::kReturn, key::kEscape, key::kTab, key::kEscape});
 }
 
+// A System whose 3D renderer draws nothing, for the race screen.
+class RacingSystem : public HeadlessSystem {
+public:
+    Error init3D(int, int, gfx::Renderer3D *&out) override {
+        out = &_renderer;
+        return Error::success();
+    }
+
+private:
+    NullRenderer _renderer;
+};
+
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool age play-files <game folder>\n");
+        return 2;
+    }
+    const std::vector<PlayFiles> files = age::playFiles(argv[2]);
+    for (const PlayFiles &f : files)
+        std::printf("%-28s %zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const PlayRelease *release = playRelease(files, age::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
+// "sf:blitz:0:a:vpbug".
+bool parseRace(const std::string &text, age::RaceScreen::ChosenRace &out) {
+    std::vector<std::string> parts;
+    std::istringstream in(text);
+    for (std::string part; std::getline(in, part, ':');)
+        parts.push_back(part);
+    static const std::map<std::string, age::RaceKind> kKinds = {{"blitz", age::RaceKind::kBlitz},
+                                                                {"circuit", age::RaceKind::kCircuit},
+                                                                {"checkpoint", age::RaceKind::kCheckpoint},
+                                                                {"lesson", age::RaceKind::kCrashCourse},
+                                                                {"cruise", age::RaceKind::kCruise}};
+    if (parts.size() != 5 || !kKinds.count(parts[1]))
+        return false;
+    out = {parts[0], kKinds.at(parts[1]), std::atoi(parts[2].c_str()), parts[3] == "p", parts[4]};
+    return true;
+}
+
+int cmdRace(int argc, char **argv) {
+    const std::string play = argc > 4 ? argv[4] : "";
+    if (argc < 6 || (play != "fair" && play != "casual")) {
+        std::fprintf(stderr, "usage: reluva-tool age race <game folder> <save folder> <fair | casual> "
+                             "[<city>:<kind>:<n>:<a | p>:<car> | key <letter> | limit <s> | replay <s>]...\n");
+        return 2;
+    }
+    SearchSet files;
+    std::vector<std::string> warnings;
+    achievements::AchievementSet set;
+    Error err = age::mountGame(files, argv[2], warnings);
+    if (!err)
+        err = builtInAchievements("age", "mm2", set);
+    if (err) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    achievements::UnlockStore unlocks;
+    achievements::Session session(
+        "age/mm2", std::move(set), play == "fair" ? achievements::Play::kFair : achievements::Play::kCasual, unlocks,
+        [](const achievements::Event &event) {
+            if (event.achievement)
+                std::printf("[progress] earned: %s\n", event.achievement->title.c_str());
+        },
+        [] { return int64_t(1); });
+    RacingSystem sys;
+    Surface screen;
+    screen.create(age::kScreenW, age::kScreenH, PixelFormat::kRGBA32);
+    age::ScreenContext ctx{sys, screen, files, age::games().front(), warnings, nullptr, argv[3], true, &session};
+    age::RaceScreen race(ctx);
+    if (race.count() == 0) {
+        std::fprintf(stderr, "No races in %s\n", argv[2]);
+        return 1;
+    }
+    // The race's own facts change all the time: said once it's over.
+    std::map<std::string, std::optional<int64_t>> raceFacts;
+    race.watchProgress([&](const std::string &name, std::optional<int64_t> value) {
+        const bool running = name.compare(0, 5, "race.") == 0;
+        if (running)
+            raceFacts[name] = value;
+        else if (value)
+            std::printf("[progress] %s: %lld\n", name.c_str(), static_cast<long long>(*value));
+    });
+    race.activate();
+    uint64_t now = 1000;
+    uint64_t limit = 600;
+    uint64_t replayAt = 0;
+    for (int i = 5; i < argc; ++i) {
+        const std::string step = argv[i];
+        age::RaceScreen::ChosenRace chosen;
+        if (step == "key" && i + 1 < argc) {
+            race.handleEvent(keyDown(uint32_t(argv[++i][0])));
+        } else if (step == "limit" && i + 1 < argc) {
+            limit = uint64_t(std::atoi(argv[++i]));
+        } else if (step == "replay" && i + 1 < argc) {
+            replayAt = uint64_t(std::atoi(argv[++i]));
+        } else if (!parseRace(step, chosen)) {
+            std::fprintf(stderr, "what is \"%s\"?\n", step.c_str());
+            return 2;
+        } else if (Error failed = race.startChosen(chosen)) {
+            std::printf("[race] %s: %s\n", step.c_str(), failed.message.c_str());
+        } else {
+            const uint64_t start = now;
+            while (!race.raceEnded() && now - start < limit * 1000) {
+                race.update(now += 16);
+                if (replayAt && now - start >= replayAt * 1000) {
+                    // The pause menu's third line; out of the replay,
+                    // without saving it, and out of the pause.
+                    for (const uint32_t k : {key::kEscape, key::kDown, key::kDown, key::kReturn}) {
+                        race.handleEvent(keyDown(k));
+                        race.update(now += 16);
+                    }
+                    for (int f = 0; f < 60; ++f)
+                        race.update(now += 16);
+                    for (int n = 0; n < 3; ++n) {
+                        race.handleEvent(keyDown(key::kEscape));
+                        race.update(now += 16);
+                    }
+                    std::printf("[race] taken up again after its replay\n");
+                    replayAt = 0;
+                }
+            }
+            race.update(now += 16); // what it earned on the step after
+            std::printf("[race] %s: %s, %.1f s\n", step.c_str(), race.raceEnded() ? race.outcome().c_str() : "not over",
+                        double(now - start) / 1000);
+            std::string facts;
+            for (const auto &[name, value] : raceFacts)
+                if (value)
+                    facts += " " + name.substr(5) + "=" + std::to_string(*value);
+            std::printf("[race]%s\n", facts.c_str());
+        }
+    }
+    return 0;
+}
+
 const Commands kCommands("age",
                          {
                              {"game-run", "<game folder>",
                               "run the game headless: the opening skipped and the race screen left; a checksum of "
                               "every screen shown and the window's titles",
                               cmdGameRun},
+                             {"play-files", "<game folder>",
+                              "the files that decide how the game plays, a digest of each kind, and the release "
+                              "they're of",
+                              cmdPlayFiles},
+                             {"race",
+                              "<game folder> <save folder> <fair | casual> "
+                              "[<city>:<kind>:<n>:<a | p>:<car> | key <letter> | limit <s> | replay <s>]...",
+                              "run races one after another without a window (sf:blitz:0:a:vpbug: the kinds are blitz, "
+                              "circuit, checkpoint, lesson and cruise), the car driving itself through the "
+                              "checkpoints: how each ends, and what the achievements are judged by as it changes; "
+                              "or press a key in the menus first, or have the next race stopped after some seconds "
+                              "to watch its replay",
+                              cmdRace},
                              {"viewer-run", "<game folder>",
                               "run the data viewer headless: its pages in turn, a few keys on the textures and the "
                               "files, then Esc; a checksum of every screen shown and the window's titles",

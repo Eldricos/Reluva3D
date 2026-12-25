@@ -13,6 +13,7 @@ files built in the tests and needing no game files, so they run in CI:
 
 | Suite | What it checks |
 |---|---|
+| `age.unit.achievements` | The achievements: what they are judged by, the set earned on made-up races, the files fair play checks |
 | `age.unit.detection` | Finding the game: the English release by `mm2core.ar`, any other as an unknown release; importing from the CD (its setup left out) and from the install |
 | `age.unit.formats` | The game's files read: archives and mounting them, textures, models, cities, placed models, tuning text, bounds, races, road maps, AI settings, pedestrians, path sets, tunnels, the dashboard's files |
 | `age.unit.driving` | The cars: collision, the simulation, engine sounds, their files, a game controller, texture quality |
@@ -71,8 +72,11 @@ variable the steps show as skipped.
 | `age.gamedata.cars` | Every car driven on a flat plane by Reluva's simulation (0-60, 0-100, the quarter mile, top speed, 60-0), ranked against the game's figures for it (`age cars`; [car-simulation.md](systems/car-simulation.md#against-the-games-figures)) |
 | `age.gamedata.play` | The game run headless: the opening skipped, the race screen (which says it needs 3D) left (`age game-run`) |
 | `age.gamedata.viewer` | The data viewer run headless: its pages in turn, a few keys on the textures and the files, then **Esc** (`age viewer-run`). It is given the archives and the program alone, as it lists whatever else is in the folder |
+| `age.gamedata.play-files` | The [files that decide how the game plays](systems/achievements.md#the-files-that-decide-how-the-game-plays), against the releases fair play knows (`age play-files`) |
+| `age.gamedata.progress` | What the achievements are judged by, with everything open, as a car drives itself through a London Checkpoint race and the stunt (`age race`) |
+| `age.gamedata.fair` | The same in a fair session: **U** opens nothing, a locked race and a locked car are refused, and a race stopped for its instant replay and taken up again still counts |
 
-`game-run` and `viewer-run` run on a System with no window whose clock
+`game-run`, `viewer-run` and `race` run on a System with no window whose clock
 moves only as the game waits, so every run is the same. What each command
 prints (the game's folder and timings taken out) is checksummed, with a
 summary line, into a record: `tests/engines/age/data/gamedata/<release>/<step>.txt`.
@@ -100,7 +104,8 @@ step's message says), and commit them. See
 ### What the automated checks don't cover
 
 - Anything drawn in 3D: the tests have no GPU, so the race screen, the
-  Drive, World and Models pages are only checked to say so.
+  Drive, World and Models pages are only checked to say so. `race` runs
+  the race screen on a renderer that draws nothing.
 - How the cars handle, and whether the traffic, police and opponents
   behave as the game's do: only playing, against recordings, can say.
 - Sound and music, by ear.

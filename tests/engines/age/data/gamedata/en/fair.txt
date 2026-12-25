@@ -1,0 +1,6 @@
+races: [race] sf:circuit:9:a:vpcop: Locked: see the menu
+races: [race] london:checkpoint:2:a:vppanozgt: Locked: see the menu
+races: [race] sf:cruise:1:a:vpcop: Great job!  You can stop on a dime!  
+races: [progress] london.checkpoint: 1
+races: [progress] earned: Your Own Way
+races: [race] london:checkpoint:2:a:vppanoz: You finished 1st

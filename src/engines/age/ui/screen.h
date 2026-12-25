@@ -27,6 +27,7 @@
 #include "engines/age/formats/lang.h"
 #include "engines/age/game/lesson.h"
 #include "engines/age/ui/pad_input.h"
+#include "engines/age/game/progress.h"
 #include "common/input_actions.h"
 #include "common/settings.h"
 #include <set>
@@ -52,8 +53,13 @@
 #include <set>
 #include <functional>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
+
+namespace reluva::achievements {
+class Session;
+}
 
 namespace reluva::age {
 
@@ -67,6 +73,8 @@ struct ScreenContext {
     audio::Mixer *mixer = nullptr;            // sound output; none if the system has no audio
     std::filesystem::path savePath;           // where this game's own files go (GameTarget::savePath); may be empty
     bool openingPlayed = false;               // the opening movie has played: no splash picture after it
+    /** The game's achievements (GameTarget::achievements), judged as the race screen plays; null for none. */
+    achievements::Session *achievements = nullptr;
 };
 
 /** A screen runPages shows: one of the data viewer's pages, or the game. */
@@ -229,8 +237,41 @@ public:
     /** Whether the player chose to quit from the game's menus. */
     bool wantsToQuit() const override { return _quit; }
 
+    /** A race for startChosen(): as the menus' choices, by the files' names. */
+    struct ChosenRace {
+        std::string city; ///< "sf" or "london".
+        RaceKind kind = RaceKind::kBlitz;
+        int index = 0;
+        bool professional = false;
+        std::string car; ///< Its base name.
+    };
+    /**
+     * Starts a race without the menus, the car driving itself through its
+     * checkpoints: for tools. Fails, as the menus would, on one that isn't
+     * open to the driver.
+     */
+    Error startChosen(const ChosenRace &chosen);
+    /** Whether the race under way has ended. */
+    bool raceEnded() const { return _state == State::kFinished; }
+    /** What the results say of the race that ended. */
+    const std::string &outcome() const { return _outcome; }
+    /** Told of each fact the achievements are judged by as it changes: for tools. */
+    void watchProgress(std::function<void(const std::string &name, std::optional<int64_t> value)> watcher) {
+        _progressWatcher = std::move(watcher);
+    }
+
 private:
     std::function<void()> _optionsCommitted;
+    // The achievements (docs/engines/age/games/mm2/systems/achievements.md).
+    DriverProgress _driverProgress;
+    std::function<void(const std::string &name, std::optional<int64_t> value)> _progressWatcher;
+    std::map<std::string, std::optional<int64_t>> _progressTold; // the watcher's
+    bool _selfDriving = false;                                   // startChosen()'s
+    bool fairPlay() const;
+    void recordChanged();
+    void judge(float dt);
+    bool counts() const;
+    int playerPlace() const;
     enum class State { kMenu, kCountdown, kRacing, kFinished };
     struct Racer {
         std::unique_ptr<CarActor> car;
@@ -403,6 +444,11 @@ private:
     void switchDriver();
     bool _openAll = false;  // U: every race and car open, whatever the record says
     bool _recorded = false; // this race's result is in the record
+    // Where a race stopped to replay it was left, and whether the replay
+    // brought it back anywhere else.
+    Vec3 _leftAt{};
+    size_t _leftNext = 0;
+    bool _strayed = false;
 
     std::unique_ptr<FrontEnd> _front;   // the game's menus, when their files are there
     std::unique_ptr<CarActor> _showCar; // the garage's car

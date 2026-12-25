@@ -594,7 +594,7 @@ FrontEnd::Action FrontEnd::handle(const Event &ev) {
         action = Action::kChanged;
         break;
     case 'u':
-        openAll = !openAll;
+        openAll = !openAll && mayOpenAll;
         break;
     default:
         break;
@@ -844,8 +844,9 @@ void FrontEnd::draw(Surface &o) {
         if (const image::Image *d = _pictures.jpg(desc))
             drawPicture(o, *d, 40, 396);
     font::drawText(o, 4, o.h - 12,
-                   std::string("Up/Down, Left/Right, Enter, Esc; U: everything open (") + (openAll ? "on" : "off") +
-                       ")",
+                   std::string("Up/Down, Left/Right, Enter, Esc") + (!mayOpenAll ? ""
+                                                                     : openAll   ? "; U: everything open (on)"
+                                                                                 : "; U: everything open (off)"),
                    {200, 200, 200});
 }
 

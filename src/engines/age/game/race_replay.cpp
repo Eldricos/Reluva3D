@@ -91,6 +91,11 @@ void RaceScreen::recordFrame(float dt) {
     f.padThrottle = uint8_t(std::lround(_pad.throttle * 255));
     f.padBrake = uint8_t(std::lround(_pad.brake * 255));
     _recording.frames.push_back(f);
+    // Driven by what the replay has, or a race taken up again from its
+    // instant replay wouldn't be where it was left.
+    _pad.steer = float(f.padSteer) / 127;
+    _pad.throttle = float(f.padThrottle) / 255;
+    _pad.brake = float(f.padBrake) / 255;
 }
 
 void RaceScreen::markRecording() {
@@ -213,8 +218,13 @@ void RaceScreen::endReplay() {
     _pad = {};
     if (_replayReturn == ReplayReturn::kResults)
         _results = true;
-    else
+    else {
+        const Racer &player = _racers.front();
+        _strayed = _strayed || player.next != _leftNext || length(player.car->sim.position - _leftAt) > kDiverged;
+        if (_strayed && fairPlay()) // where the results say what a race opened
+            _unlockMessage = "Not counted in fair play: its replay didn't end where the race was left.";
         _paused = true;
+    }
     _replayReturn = ReplayReturn::kMenu;
 }
 

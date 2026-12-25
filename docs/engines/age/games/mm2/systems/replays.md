@@ -17,7 +17,9 @@ race (and lesson) is recorded as it's driven:
 - what it was started with: the city, the race, the level, the car and
   its colour, and the options that change how the car drives or what's
   in the city (auto reverse, steering sensitivity, pedestrians shown);
-- each frame's time step and the keys held.
+- each frame's time step and the keys held, and a controller's sticks and
+  triggers in a byte each. The race itself is driven by those rounded
+  values, so that one taken up again after its replay is where it was.
 
 Played back, the race is started as it was and stepped with those same
 times and keys. Everything else follows from the race's seeds and the

@@ -40,7 +40,9 @@ reluva_add_engine(age
         game/opponent.cpp
         game/options.cpp
         game/pedestrians.cpp
+        game/play_files.cpp
         game/police.cpp
+        game/progress.cpp
         game/props.cpp
         game/race_cruise.cpp
         game/race_net.cpp
@@ -94,6 +96,7 @@ reluva_add_engine_tools(age
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/age)
 reluva_add_engine_tests(age
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
         ${tests}/unit/driving.cpp
@@ -102,7 +105,7 @@ reluva_add_engine_tests(age
         ${tests}/unit/network.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.driving unit.city unit.game unit.network engine)
+        unit.achievements unit.detection unit.formats unit.driving unit.city unit.game unit.network engine)
 
 # Its engine test with the game's own files (tests/engines/age/gamedata.cmake):
 # RELUVA_MM2=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -111,4 +114,4 @@ reluva_add_gamedata_test(age
     GAME mm2
     ENV RELUVA_MM2
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release archives files cars play viewer)
+    STEPS release archives files cars play viewer play-files progress fair)

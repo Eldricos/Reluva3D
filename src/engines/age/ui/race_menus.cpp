@@ -105,6 +105,8 @@ void RaceScreen::instantReplay(ReplayReturn back) {
     if (_recording.empty())
         return;
     _replayReturn = back;
+    _leftAt = _racers.front().car->sim.position;
+    _leftNext = _racers.front().next;
     _replayOfThisRace = true;
     _replaySaved = false;
     _paused = _results = false;

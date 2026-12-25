@@ -50,7 +50,8 @@ The drivers are chosen, created and deleted on the main menu
   paint job is 2 there and `vpsemi_lck4` in the pictures. So a reward is
   matched to its rule by car, city and kind; when a result opens it, its
   message shows on the results screen.
-- **U** in the menus opens everything, for looking round.
+- **U** in the menus opens everything, for looking round, but not in a
+  [fair session](achievements.md#in-reluva).
 
 ## In Reluva
 

@@ -7,8 +7,8 @@
 > Express, And Then There Were None, The Mystery of the Mummy, Star Trek:
 > Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO Alpha Team,
 > LEGO Island, Jedi Knight, Mysteries of the Sith, Elite Force (single
-> player) and The Fallen have first sets, not final, and have been checked
-> for fair play; the testbed has a made-up one.
+> player), The Fallen and Midtown Madness 2 have first sets, not final, and
+> have been checked for fair play; the testbed has a made-up one.
 > The rules of RetroAchievements quoted here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -200,7 +200,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `legoisland` | A word that turns on its makers' keys, `OGEL`, and three keys of theirs that work without it ([its page](engines/legoisland/systems/achievements.md#cheats)). They do nothing in a fair session |
 | `jk` | 18 words typed in play, which do nothing in a fair session, and its makers' menus, which *Level Select* and `commandline` open and so are refused ([its page](engines/sith/games/jk/systems/achievements.md#cheats)) |
 | `mots` | Sixteen words typed in play, which do nothing in a fair session, and its makers' menus, which *Level Select* and `commandline` open and so are refused ([its page](engines/sith/games/mots/systems/achievements.md#cheats)) |
-| The others | Not looked for |
+| `mm2` | None found, but its program is encrypted and can't be read ([its page](engines/age/games/mm2/systems/achievements.md#cheats)). **U** in Reluva's menus for it opens every race and car, and does nothing in a fair session |
 
 ### Game files
 
@@ -232,6 +232,7 @@ engine does and counted, not only hashed one by one.
 | `mots` | US 1.0, its install or an import from its CD | [achievements.md](engines/sith/games/mots/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `stvef` | 1.2, with or without the Expansion Pack | [achievements.md](engines/idtech3/games/stvef/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `ds9fallen` | English | [achievements.md](engines/unreal/games/ds9fallen/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `mm2` | English | [achievements.md](engines/age/games/mm2/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -323,7 +324,7 @@ Each is useful without the next, and only the last needs anything of RA.
    [ds9harbinger](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested. Begun with `motoe`, `attwn`, `shmummy`,
-   `stgenerations`, `clue`, `stvef` and `ds9fallen` (rewritten), and
+   `stgenerations`, `clue`, `stvef`, `ds9fallen` and `mm2` (rewritten), and
    `nfs2se`, `yahtzee`, `jinx`, `legoalphateam`, `legoisland`, `jk` and
    `mots` (in the emulator), which have first sets
    ([motoe](engines/awe/games/motoe/systems/achievements.md),
@@ -339,7 +340,8 @@ Each is useful without the next, and only the last needs anything of RA.
    [jk](engines/sith/games/jk/systems/achievements.md),
    [mots](engines/sith/games/mots/systems/achievements.md),
    [stvef](engines/idtech3/games/stvef/systems/achievements.md),
-   [ds9fallen](engines/unreal/games/ds9fallen/systems/achievements.md)).
+   [ds9fallen](engines/unreal/games/ds9fallen/systems/achievements.md),
+   [mm2](engines/age/games/mm2/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.
 
