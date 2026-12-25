@@ -282,8 +282,9 @@ Windows does when it fails, and dialog boxes are made but not drawn
     size*, 1 to 4 times): its coordinates stay the game's, scaled into
     the renderer's frame with the viewports, so the 3D has that many
     times the pixels while the picture is the same. The back buffer's 2D
-    is enlarged to match, each pixel to the nearest, as sharp as the game
-    drew it. The mouse's place and movement come in the larger frame's
+    goes to the renderer at the game's size, and the renderer enlarges it
+    to match on the GPU, each pixel to the nearest, as sharp as the game
+    drew it (`gfx::Renderer3D::endFrame`). The mouse's place and movement come in the larger frame's
     pixels, and are divided back down, so the pointer lands where it
     points and the view turns as fast as at 1 times.
 

@@ -306,20 +306,9 @@ void SceneGpu::draw(const Scene *scene, const Surface &overlay) {
             _renderer->draw(call);
         }
     }
-    // The 2D enlarged to the renderer's size, each of its pixels to the
-    // nearest: as sharp as the game drew it.
-    const Surface *over = &overlay;
-    if (overlay.w != width || overlay.h != height) {
-        _scaledOverlay.create(width, height, PixelFormat::kRGBA32);
-        for (int y = 0; y < height; ++y) {
-            const auto *src = reinterpret_cast<const uint32_t *>(overlay.row(y * overlay.h / height));
-            auto *dst = reinterpret_cast<uint32_t *>(_scaledOverlay.row(y));
-            for (int x = 0; x < width; ++x)
-                dst[x] = src[x * overlay.w / width];
-        }
-        over = &_scaledOverlay;
-    }
-    _renderer->endFrame(over);
+    // The 2D at the game's size: the renderer enlarges it, each of its
+    // pixels to the nearest, as sharp as the game drew it.
+    _renderer->endFrame(&overlay);
     // Textures not drawn with for a while: the game has let go of them, or
     // will make them again.
     for (auto it = _textures.begin(); it != _textures.end();)

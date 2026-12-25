@@ -524,8 +524,11 @@ public:
         return 1;
     }
     /**
-     * Presents the frame, with `overlay` (RGBA32, the frame's size, blended
-     * by its alpha) on top if given.
+     * Presents the frame, with `overlay` (RGBA32, blended by its alpha) on
+     * top if given. An overlay of any size covers the whole frame: one of
+     * another size is enlarged (or shrunk) to it by the nearest pixel, so a
+     * game's 2D at its own size stays whole pixels over a frame a whole
+     * multiple of it, and then is shown as one of the frame's size would be.
      */
     virtual void endFrame(const Surface *overlay) = 0;
     /**

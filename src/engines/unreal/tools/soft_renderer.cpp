@@ -546,16 +546,20 @@ void SoftRenderer3D::endFrame(const Surface *overlay) {
     std::array<uint8_t, 256> curve{};
     for (int i = 0; i < 256; ++i)
         curve[size_t(i)] = uint8_t(std::clamp(maths::pow(float(i) / 255.0f, 1 / _gamma), 0.0f, 1.0f) * 255.0f + 0.5f);
+    const bool overlaid = overlay && overlay->w > 0 && overlay->h > 0 && overlay->format == PixelFormat::kRGBA32;
     for (int y = 0; y < _h; ++y) {
         const uint8_t *in = _color.row(y);
         uint8_t *out = _frame.row(y);
-        const uint8_t *over = overlay && overlay->w == _w && overlay->h == _h ? overlay->row(y) : nullptr;
+        // Each of the frame's pixels takes the overlay's nearest to its
+        // centre, as a GPU's nearest sampling does.
+        const uint8_t *over = overlaid ? overlay->row((2 * y + 1) * overlay->h / (2 * _h)) : nullptr;
         for (int x = 0; x < _w; ++x)
             for (int k = 0; k < 3; ++k) {
                 float c = float(curve[in[x * 4 + k]]);
                 if (over) {
-                    const float a = float(over[x * 4 + 3]) / 255.0f;
-                    c = c * (1 - a) + float(over[x * 4 + k]) * a;
+                    const uint8_t *o = over + size_t((2 * x + 1) * overlay->w / (2 * _w)) * 4;
+                    const float a = float(o[3]) / 255.0f;
+                    c = c * (1 - a) + float(o[k]) * a;
                 }
                 out[x * 4 + k] = uint8_t(c + 0.5f);
                 out[x * 4 + 3] = 255;

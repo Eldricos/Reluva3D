@@ -19,8 +19,9 @@ namespace reluva {
 /**
  * gfx::Renderer3D on SDL's GPU API (Vulkan, Metal). Frames are drawn into a
  * texture of the requested size which SDL's renderer then scales into the
- * window, with the 2D overlay on top, so the launcher's renderer and this
- * share one GPU device.
+ * window, with the 2D overlay on top (brought to the frame's size on the
+ * GPU first, by the nearest pixel, if it's another size), so the launcher's
+ * renderer and this share one GPU device.
  */
 class SdlGpuRenderer : public gfx::Renderer3D {
 public:
@@ -98,6 +99,9 @@ public:
 
 private:
     void capture(SDL_GPUTexture *frame);
+    // The overlay sent up, and the texture to show over the frame for it;
+    // null if it can't be.
+    SDL_Texture *showOverlay(const Surface &overlay);
     // The multisampled targets for _samples (none for 1), made again
     // when it changes; the pipelines go with them.
     bool makeMultisampleTargets();
@@ -180,11 +184,15 @@ private:
     SDL_GPUTexture *_msaaColor = nullptr;
     SDL_GPUTexture *_msaaDepth = nullptr;
     SDL_Texture *_colorView = nullptr;
+    // The overlay at its own size; one of another size than the frame's is
+    // drawn into _overlayFrame (made when one first comes) at the frame's,
+    // which is shown in its place.
     SDL_Texture *_overlay = nullptr;
+    SDL_Texture *_overlayFrame = nullptr;
     SDL_ScaleMode _scaleMode = SDL_SCALEMODE_PIXELART;
     std::function<void()> _beforePresent;
     bool _lastBrightened = false;
-    bool _lastOverlay = false;
+    SDL_Texture *_lastOverlay = nullptr; // shown over the last frame, if any
     bool _hasPresentedFrame = false;
     // The frame through the brightness curve, shown instead when it isn't
     // 1: drawn from the frame (a texture of it, _frameTexture) with a quad

@@ -629,7 +629,7 @@ int cmdHost(int argc, char **argv) {
         if (!keep || !sceneGpu.capture(rgba) || rgba.size() != size_t(w) * size_t(h) * 4)
             return;
         // The capture is without the overlay: put over it as the renderer
-        // does, enlarged as SceneGpu enlarges it.
+        // does, enlarged by whole pixels.
         for (int y = 0; y < h; ++y) {
             const uint8_t *row = overlay.row(y / gpuScale);
             for (int x = 0; x < w; ++x) {

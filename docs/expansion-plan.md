@@ -36,7 +36,7 @@ Read from the source in December 2026.
 | Direct3D ([directx.md](common/x86/directx.md)) | 1 to 7, and 8 with vertex and pixel shaders 1.x interpreted on the processor, drawn by a software rasterizer or compute kernels, at the game's own resolution | Direct3D 8 offered to any game (`MediaLibraries::Machine::directX8` has it, with DirectInput 8 and DirectSound 8, but no host turns it on yet), Direct3D 9, multisampling |
 | Glide ([glide.md](common/graphics/glide.md)) | Glide 2.1, 2 and 3 on five boards, with the Voodoo's 16-bit pixels, dither and filtering, in software and on the GPU, and the Voodoo2 and 3's video filter; the player's board, filter, dither and gamma in the launcher | Higher resolution, FSAA; only NFS offers it |
 | Presentation | SDL's renderer on SDL_GPU (Vulkan or Metal): letterboxed, stretched, filled or whole multiples; sharp, nearest or smooth, 3D frames too; window 1x to 8x | Any post-processing stage; aspect correction; overscan crop. A Windows PC without Vulkan has no GPU device at all, so no 3D (`src/backends/platform/sdl3/sdl_system.cpp`) |
-| Higher resolution and anti-aliasing | Only in engines that do it themselves: render scale in Sith and NFS (their 2D enlarged on the processor), multisampling in Sith and AWE; Jedi Knight's Direct3D scenes replayed on the GPU at 1x to 4x (`src/engines/sith/render/scene_gpu.h`) | Anything shared: every hosted Direct3D, OpenGL and Glide game draws at its own resolution |
+| Higher resolution and anti-aliasing | Only in engines that do it themselves: render scale in Sith and NFS (their 2D enlarged by the renderer, on the GPU), multisampling in Sith and AWE; Jedi Knight's Direct3D scenes replayed on the GPU at 1x to 4x (`src/engines/sith/render/scene_gpu.h`) | Anything shared: every hosted Direct3D, OpenGL and Glide game draws at its own resolution |
 | Choosing the graphics API | NFS's own `renderer` choice; nothing shared | A per-game choice for hosted games, card profiles |
 | Sound | DirectSound 1 to 7 with 3D, EAX 2, A3D, WINMM, MIDI, ACM's PCM and ADPCM; DirectSound 8 opt-in, refusing effects | OpenAL, EAX 3 and 4, DirectSound 8's effects, ACM's MP3; music, effects and speech volumes for every game; a player's choice of MIDI synthesizer for every game (SimAnt alone has one: `midi_instruments`, a SoundFont or DLS file) |
 | Films and installers | Bink, Smacker, Cinepak, Indeo 5, AVI, QuickTime; ZIP, InstallShield's .Z archives and 7 cabinets (`src/common/installshield.cpp`), Wise, Setup Factory, COMPRESS.EXE's SZDD and KWAJ (with MSZIP), ISO 9660 and CUE sheets | MPEG-1 and 2, WMV, Indeo 3 and 4; Microsoft cabinets, InstallShield 5, 6 and 8 to 12, Windows Installer, other disc images |
@@ -84,8 +84,8 @@ were low, and the figures here are the corrected ones.
 ### Quick wins
 
 Small, independent and visible. Each is one pull request, and none needs
-another. E1, A1, F1, C1, C2 and C3 are done; what is left of each is
-under its section.
+another. E1, A1, F1, C1, C2, C3 and B2 are done; what is left of each
+is under its section.
 
 | Item | What it gives | Effort |
 |---|---|---|
@@ -186,7 +186,7 @@ There are three kinds of games:
 | Item | What | Effort | Needs |
 |---|---|---|---|
 | B1 | `GraphicsCapabilities` on `MetaEngine` and one set of graphics keys (a capability-gated Graphics page), with multisampling 2, 4 or 8 and texture quality (forced trilinear, anisotropy, LOD bias, applied in `draw.frag` as Metal's samplers have no bias) for every Renderer3D engine | M | the [key register](#shared-rules) |
-| B2 | Renderer3D's overlay of any size; Sith and NFS stop enlarging theirs | S | |
+| B2 | Renderer3D's overlay of any size; Sith and NFS stop enlarging theirs. Done: an overlay of another size is brought to the frame's size on the GPU, by the nearest pixel, before it's scaled into the window, so it looks as one the engine enlarged by whole pixels itself would, in every *Pixels* mode; the render check compares it with one enlarged on the processor. A HUD scaling of its own (`hud_scaling`) is still to come | S | |
 | B3 | One list of display modes, with more, widescreen and the desktop's own (from `System::desktopMode`), offered per game through `EnumDisplaySettings`, DirectDraw and Direct3D 8 | S | |
 | B4 | `System` keeps the picture's size apart from its logical size | S | A3 |
 | B5 | Render scale inside the GPU renderer, 1x to 4x or "as the window", for every Renderer3D engine; Sith and NFS move onto it | M | B1, B2, B4 |

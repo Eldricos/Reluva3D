@@ -565,6 +565,11 @@ renderer and compares them with the reference frames there:
 - **The comparison.** Probe points must match within a tolerance, and the
   whole frame must match in 4×4 blocks, but for a few at edges, which GPUs
   rasterize slightly differently.
+- **The overlay.** Last, overlays of half and three quarters of the
+  frame's size, which the renderer enlarges, must leave the window exactly
+  as overlays of the frame's size enlarged by the check itself, by the
+  nearest pixel, in each of the *Pixels* modes. This needs no reference
+  frames: the window is read back before it's presented.
 - **In CI** it runs on Linux (Vulkan, on Mesa's software driver), and on
   macOS (Metal) when that job is started by hand.
 - **On Linux without a display,** run it under `xvfb-run`.

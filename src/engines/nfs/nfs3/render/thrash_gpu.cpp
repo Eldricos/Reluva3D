@@ -197,18 +197,7 @@ void ThrashGpu::draw(const std::vector<const ThrashFrame *> &frames, const Surfa
             _renderer->draw(call);
         }
     }
-    // An overlay the game's size (a movie's frame), enlarged to the frame's.
-    if (overlay && (overlay->w != _renderer->width() || overlay->h != _renderer->height()) && overlay->w > 0 &&
-        overlay->h > 0) {
-        _scaledOverlay.create(_renderer->width(), _renderer->height(), PixelFormat::kRGBA32);
-        for (int y = 0; y < _scaledOverlay.h; ++y) {
-            const uint32_t *src = reinterpret_cast<const uint32_t *>(overlay->row(y * overlay->h / _scaledOverlay.h));
-            uint32_t *dst = reinterpret_cast<uint32_t *>(_scaledOverlay.row(y));
-            for (int x = 0; x < _scaledOverlay.w; ++x)
-                dst[x] = src[x * overlay->w / _scaledOverlay.w];
-        }
-        overlay = &_scaledOverlay;
-    }
+    // An overlay at the game's size (a movie's frame), which the renderer enlarges to the frame's.
     _renderer->endFrame(overlay);
     for (gfx::TextureId id : _retired)
         _renderer->destroyTexture(id);

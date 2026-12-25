@@ -248,7 +248,8 @@ private:
 // A scene of the game's 640x480, drawn on a renderer twice the size: its
 // viewport and pixels where they'd be at the larger size (Direct3D's pixel
 // centres, on whole numbers, at the middle of the GPU's 2x2), depths
-// turned round for its greater test, and the 2D enlarged.
+// turned round for its greater test, and the 2D left at the game's size
+// for the renderer to enlarge.
 void testSceneScaled() {
     using Scene = x86::DirectX::Scene;
     Scene scene;
@@ -305,10 +306,10 @@ void testSceneScaled() {
               std::abs(r.vertices[1].uv2[0] - 64 / 255.0f) < 1e-6f);
     }
     CHECK(std::abs(r.gamma - 2) < 0.01f); // the ramp as the nearest power
-    CHECK(r.shown.w == 1280 && r.shown.h == 960);
-    if (r.shown.w == 1280) {
-        CHECK(r.shown.row(2)[4 * 2] == 200 && r.shown.row(3)[4 * 3 + 3] == 255); // (1, 1) is (2, 2) to (3, 3)
-        CHECK(r.shown.row(4)[4 * 4 + 3] == 0 && r.shown.row(1)[4 * 1 + 3] == 0);
+    CHECK(r.shown.w == 640 && r.shown.h == 480);
+    if (r.shown.w == 640) {
+        CHECK(r.shown.row(1)[4 * 1] == 200 && r.shown.row(1)[4 * 1 + 3] == 255);
+        CHECK(r.shown.row(2)[4 * 2 + 3] == 0 && r.shown.row(0)[3] == 0);
     }
     gpu.setRenderer(nullptr);
 }

@@ -57,8 +57,7 @@ private:
     gfx::MeshId _mesh = 0;
     size_t _indexCapacity = 0; // indices 0, 1, 2... set this far
     std::vector<gfx::Vertex> _vertices;
-    Surface _scaledOverlay;                             // an overlay of the game's size, enlarged to the renderer's
-    std::map<uint32_t, ThrashFrame::Texture> _textures; // by handle: what they hold
+    std::map<uint32_t, ThrashFrame::Texture> _textures;                      // by handle: what they hold
     std::map<std::tuple<uint32_t, bool, bool>, gfx::TextureId> _gpuTextures; // by handle, wrapping, nearest
     // Textures replaced while a frame was being drawn (a draw already made
     // may use them): destroyed once it's shown.
