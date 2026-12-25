@@ -2,11 +2,12 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // James Bond 007: Nightfire: the engine's MetaEngine (its name, the releases it recognises,
-// making an Engine to run one) and its Engine. Started from the template
-// (cmake/NewEngine.cmake): so far it recognises the game and shows an empty
-// screen.
+// what the launcher's library shows and checks of them, making an Engine to
+// run one) and its Engine. Started from the template (cmake/NewEngine.cmake):
+// so far it recognises the game and shows an empty screen.
 
 #include "common/detection.h"
+#include "common/verify.h"
 #include "engines/engine.h"
 
 namespace reluva::nightfire {
@@ -44,6 +45,9 @@ const std::vector<GameVariant> kFallback = {
       {"bond/assets.007", "", -1}}},
 };
 
+// Why Continue Game, manual pause and a frame cap aren't offered.
+const char *const kNotRunYet = "Reluva doesn't run the game's own program yet.";
+
 /**
  * The game running: for now an empty screen until the player quits.
  */
@@ -77,7 +81,8 @@ private:
 
 /**
  * The engine as the launcher sees it: its name, the releases it
- * recognises, and making a NightfireEngine to run one.
+ * recognises, their name, icon, files and capabilities in the library, and
+ * making a NightfireEngine to run one.
  */
 class NightfireMetaEngine : public MetaEngine {
 public:
@@ -89,6 +94,44 @@ public:
         if (found.empty())
             found = detectFromTable(id(), kFallback, dir);
         return found;
+    }
+
+    GameTitleInfo titleInfo(const std::string &gameId, const std::filesystem::path &dir) const override {
+        GameTitleInfo title;
+        if (gameId != "nightfire")
+            return title;
+        title.name = name();
+        // Only kVariants' release is known; an unknown one's version and language aren't.
+        if (!detectFromTable(id(), kVariants, dir).empty()) {
+            title.version = "1.0";
+            title.language = "English";
+        }
+        return title;
+    }
+
+    // Bond.exe's icon is in its resources, which SafeDisc leaves plain;
+    // engine.dll's serves a copy without Bond.exe, which detection allows.
+    std::vector<std::string> iconCandidates(const std::string &gameId) const override {
+        return gameId == "nightfire" ? std::vector<std::string>{"Bond.exe", "engine.dll"} : std::vector<std::string>{};
+    }
+
+    // The files detection knows the release by: a missing one is named; one
+    // that isn't 1.0's makes the copy an unknown release, whose files are
+    // checked by name alone.
+    Error verifyGameFiles(const std::string &gameId, const std::filesystem::path &dir) const override {
+        return verifyFiles(dir, releaseChecks(kVariants, kFallback, gameId, dir));
+    }
+
+    // nativeControls stays kUnreviewed until the game runs and its own key
+    // settings have been looked at.
+    GameplayCapabilities gameplayCapabilities(const std::string &gameId) const override {
+        GameplayCapabilities caps;
+        if (gameId != "nightfire")
+            return caps;
+        caps.resumeRestriction = kNotRunYet;
+        caps.pauseRestriction = kNotRunYet;
+        caps.fpsRestriction = kNotRunYet;
+        return caps;
     }
 
     // Use the shared System clock and focus-pause policy in gameplay.

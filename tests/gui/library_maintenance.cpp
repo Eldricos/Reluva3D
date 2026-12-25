@@ -275,6 +275,7 @@ void testMetadata(const fs::path &) {
                                                             {"newworlds", "newworlds"},
                                                             {"nfs", "nfs2se"},
                                                             {"nfs", "nfs3"},
+                                                            {"nightfire", "nightfire"},
                                                             {"phoenixvr", "shmummy"},
                                                             {"scoobydoo", "jinx"},
                                                             {"simant", "simant"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"nightfire", "nightfire", "James Bond 007: Nightfire"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,8 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        // Not run yet, and its own key settings not looked at.
+        {"nightfire", "nightfire", Group::kUnreviewed},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };

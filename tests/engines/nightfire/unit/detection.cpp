@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// James Bond 007: Nightfire's unit tests: detection, on made-up installs.
+// James Bond 007: Nightfire's unit tests: detection, on made-up installs,
+// and the files the library takes the game's icon from.
 // Add a file (and its topic, in the engine's CMakeLists.txt) for each part
 // of the engine as it grows.
 
@@ -10,6 +11,8 @@
 #include "tests/support/test.h"
 
 #include <fstream>
+#include <string>
+#include <vector>
 
 using namespace reluva;
 
@@ -85,6 +88,13 @@ void testNamesCase(const std::filesystem::path &tmp) {
     CHECK(found.size() == 1 && found[0].gameId == "nightfire");
 }
 
+// The library's icon: Bond.exe's, else engine.dll's, for a copy without Bond.exe.
+void testIconCandidates() {
+    const MetaEngine *engine = findEngine("nightfire");
+    const std::vector<std::string> icons = {"Bond.exe", "engine.dll"};
+    CHECK(engine && engine->iconCandidates("nightfire") == icons && engine->iconCandidates("other").empty());
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -96,4 +106,5 @@ static const reluva::test::Suite
                {"key file missing", [](const std::filesystem::path &tmp) { testKeyFileMissing(tmp); }},
                {"wrong place", [](const std::filesystem::path &tmp) { testWrongPlace(tmp); }},
                {"names in any case", [](const std::filesystem::path &tmp) { testNamesCase(tmp); }},
+               {"icon candidates", [](const std::filesystem::path &) { testIconCandidates(); }},
            });

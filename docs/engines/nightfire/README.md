@@ -51,7 +51,8 @@ subfolders as it grows (the game's formats, its pages, its game logic). -->
 
 | Path | What |
 |---|---|
-| `nightfire.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `nightfire.cpp` | The `MetaEngine` (name, detection table, the library's details, making an `Engine`) and the `Engine` |
+| `metadata/` | What the launcher says of the game, each fact with its source |
 | `tools/` | `reluva-tool nightfire` commands (`reluva-tool help nightfire` lists them) |
 
 ## Tests

@@ -10,13 +10,15 @@ files):
 
 | Suite | What it checks |
 |---|---|
-| `nightfire.unit.detection` | Recognising the game's releases |
+| `nightfire.unit.detection` | Recognising the game's releases; its icon candidates, `Bond.exe` then `engine.dll`, and none for another game |
 
 ### The basic engine test
 
 `nightfire.engine` (`tests/engines/nightfire/engine.cpp`), without the
 game's files: a small install of its own, taken through what playing
-does, against its record (`data/engine-record.txt`).
+does, against its record (`data/engine-record.txt`). Its *verify game
+files* case checks Verify Game Files fails on that install without
+`engine.dll`.
 
 ### The game-files test
 

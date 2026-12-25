@@ -1,3 +1,4 @@
 # The record of nightfire.engine (tests/engines/nightfire/engine.cpp).
 # Written by `reluva-tests nightfire.engine --update`; review its diff before committing.
-detect.games: 0
+detect.games: 1
+detect.description: James Bond 007: Nightfire (unknown release)
