@@ -3,6 +3,7 @@
 
 #include "engines/strata/content/palette.h"
 #include "engines/strata/content/textures.h"
+#include "engines/strata/editor/edit_ops.h"
 #include "engines/strata/render/renderer.h"
 #include "engines/strata/starter/demo.h"
 #include "engines/strata/world/geometry.h"
@@ -10,6 +11,7 @@
 #include "tests/support/test.h"
 
 #include <cinttypes>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -34,6 +36,10 @@ struct Kit {
         return maps.front().second;
     }
 };
+
+bool nearly(float a, float b, float within) {
+    return std::fabs(a - b) <= within;
+}
 
 // A view from `at` in its sector, at eye height.
 Camera view(const Level &level, Vec2 at, float angle, float pitch = 0) {
@@ -142,10 +148,93 @@ void testChecksums(const std::filesystem::path &) {
     }
 }
 
+// Two rooms, 0 to 256 and 320 to 576 along x, 128 deep and high, a solid wall each side of the gap between;
+// and a sprite 8 wide and 32 tall, all one colour.
+struct Rooms {
+    Kit k;
+    Level level;
+    SpriteFrame frame;
+    int first = kNone;
+    int second = kNone;
+
+    Rooms() {
+        edit::SectorStyle s;
+        s.sector.ceilZ = 128;
+        s.sector.floorTex = k.textures.find("FLOOR_TILE");
+        s.sector.ceilTex = k.textures.find("CEIL_TILE");
+        s.wall = k.textures.find("TECH");
+        std::string error;
+        first = edit::drawRectangle(level, {0, 0}, {256, 128}, s, error);
+        second = edit::drawRectangle(level, {320, 0}, {576, 128}, s, error);
+        CHECK(first != kNone && second != kNone);
+        level.rebuild();
+        frame.w = 8;
+        frame.h = 32;
+        frame.originX = 4;
+        frame.originY = 32;
+        frame.px.assign(size_t(frame.w * frame.h), uint8_t(rampIndex(kRed, 10)));
+        frame.fullbright = true;
+        k.renderer.picking = true;
+    }
+
+    SpriteInstance sprite(Vec2 at) const {
+        SpriteInstance s;
+        s.pos = at;
+        s.frame = &frame;
+        s.sector = level.sectorAt(at);
+        s.id = 7;
+        return s;
+    }
+
+    // From (64, 64) facing east, the sprites among it; kept, as pick() reads the frame last drawn.
+    Frame shown;
+    std::vector<uint8_t> draw(std::vector<SpriteInstance> sprites = {}) {
+        shown.create(160, 100);
+        k.renderer.render(level, view(level, {64, 64}, 0), sprites, 0, shown);
+        return shown.px;
+    }
+};
+
+// What a pixel shows: the wall ahead, the floor below it and the ceiling above, each with the sector it's seen
+// from; and a sprite, by the id it was given, nearer than the wall.
+void testPicks(const std::filesystem::path &) {
+    Rooms r;
+    r.draw();
+    const Pick wall = r.k.renderer.pick(80, 50);
+    CHECK(wall.kind == Pick::kMiddle && wall.sector == r.first);
+    const Wall &w = r.level.walls[size_t(wall.index)];
+    CHECK(r.level.start(w).x == 256 && r.level.end(w).x == 256);
+    CHECK(nearly(wall.depth, 192, 0.5f));
+    const Pick floor = r.k.renderer.pick(80, 99);
+    CHECK(floor.kind == Pick::kFloor && floor.index == r.first && floor.sector == r.first);
+    const Pick ceiling = r.k.renderer.pick(80, 0);
+    CHECK(ceiling.kind == Pick::kCeiling && ceiling.index == r.first);
+
+    r.draw({r.sprite({160, 64})});
+    const Pick sprite = r.k.renderer.pick(80, 70);
+    CHECK(sprite.kind == Pick::kSprite && sprite.index == 7);
+    CHECK(nearly(sprite.depth, 96, 0.5f));
+    CHECK(r.k.renderer.pick(80, 30).kind == Pick::kMiddle); // above its head
+}
+
+// A sprite behind a wall isn't drawn, nor picked: one in the room past the gap leaves the picture as it was,
+// while the same sprite in the near room shows.
+void testSpriteBehindWall(const std::filesystem::path &) {
+    Rooms r;
+    const std::vector<uint8_t> empty = r.draw();
+    CHECK(r.draw({r.sprite({448, 64})}) == empty);
+    CHECK(r.k.renderer.pick(80, 60).kind == Pick::kMiddle);
+    CHECK(r.draw({r.sprite({200, 64})}) != empty);
+    CHECK(r.k.renderer.pick(80, 60).kind == Pick::kSprite);
+}
+
 } // namespace
 
-static const reluva::test::Suite kSuite("strata.unit.render",
-                                        {
-                                            {"no holes", [](const std::filesystem::path &tmp) { testNoHoles(tmp); }},
-                                            {"checksums", [](const std::filesystem::path &tmp) { testChecksums(tmp); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("strata.unit.render",
+           {
+               {"no holes", [](const std::filesystem::path &tmp) { testNoHoles(tmp); }},
+               {"checksums", [](const std::filesystem::path &tmp) { testChecksums(tmp); }},
+               {"picks", [](const std::filesystem::path &tmp) { testPicks(tmp); }},
+               {"sprite behind a wall", [](const std::filesystem::path &tmp) { testSpriteBehindWall(tmp); }},
+           });

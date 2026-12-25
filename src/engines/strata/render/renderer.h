@@ -153,6 +153,8 @@ private:
     const Level *_level = nullptr;
     std::vector<float> _depth;
     std::vector<uint32_t> _pick;
+    // A sprite's pixels' depth, for pick(): kept apart from _depth, as sprites don't hide one another by it.
+    std::vector<float> _spriteDepth;
     std::vector<int> _skyColumn;       // the sky texture's column for each screen column
     std::vector<PlaneHeights> _planes; // by sector, as this frame draws them
     std::vector<Masked> _masked;

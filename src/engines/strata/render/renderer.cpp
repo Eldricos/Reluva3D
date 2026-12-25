@@ -60,8 +60,10 @@ void Renderer::render(const Level &level, const Camera &camera, std::span<const 
     const int h = out.h;
     std::fill(out.px.begin(), out.px.end(), rampIndex(kGray, 1));
     _depth.assign(size_t(w) * size_t(h), kFar);
-    if (picking)
+    if (picking) {
         _pick.assign(size_t(w) * size_t(h), 0);
+        _spriteDepth.assign(size_t(w) * size_t(h), kFar);
+    }
     _forward = direction(camera.angle);
     _right = {_forward.y, -_forward.x};
     _focal = float(w) / 2 / float(maths::tan(radians(std::clamp(fov, 30.0f, 150.0f)) / 2));
@@ -435,8 +437,10 @@ void Renderer::drawSprite(const SpriteInstance &s) {
             } else {
                 _out->px[at] = shade[c];
             }
-            if (picking)
+            if (picking) {
                 _pick[at] = pickValue(Pick::kSprite, int(s.id), false);
+                _spriteDepth[at] = depth;
+            }
         }
     }
 }
@@ -450,7 +454,7 @@ Pick Renderer::pick(int x, int y) const {
     p.kind = Pick::Kind(v >> 28);
     p.index = p.kind == Pick::kNothing ? kNone : int((v & 0x0fffffffu) >> 1);
     p.backSide = (v & 1) != 0;
-    p.depth = _depth[at];
+    p.depth = p.kind == Pick::kSprite ? _spriteDepth[at] : _depth[at];
     if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling) {
         p.sector = p.index;
     } else if (p.kind != Pick::kSprite && p.kind != Pick::kNothing && _level &&

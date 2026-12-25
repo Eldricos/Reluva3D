@@ -116,8 +116,11 @@ can't be seen in.
 ### Picking
 
 For the editor's 3D view, the renderer can keep what each pixel shows
-(which wall and which part of it, which floor, ceiling or thing), so a
-click selects it ([editor.md](editor.md#the-3d-view)).
+(which wall and which part of it, which floor, ceiling or thing, and how
+far away), so a click selects it ([editor.md](editor.md#the-3d-view)).
+A thing's distance is kept apart from the walls' and planes', as things
+don't hide one another by it: they're drawn from the farthest to the
+nearest.
 
 ## In Reluva
 
@@ -149,5 +152,5 @@ reach, gets its usage and no picture.
   `reluva-tool strata render` and `reluva-tool strata tour`, of every
   demo map ([TESTING.md](../TESTING.md#last-checked)); and by
   `strata.unit.render`, which draws every pixel of views from all over
-  the demo maps, their walls and corners included, and keeps checksums
-  of fixed views.
+  the demo maps, their walls and corners included, keeps checksums of
+  fixed views, and checks what's picked and that a wall hides a thing.
