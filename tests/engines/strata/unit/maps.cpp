@@ -213,6 +213,139 @@ void testManyWalls(const std::filesystem::path &) {
     CHECK(rights == 1); // the room's side whole again
 }
 
+// The vertices of sector `s`, each once.
+std::vector<int> sectorVertices(const Level &level, int s) {
+    std::vector<int> out;
+    for (const Wall &w : level.walls)
+        if (w.front == s || w.back == s)
+            for (int v : {w.v1, w.v2})
+                if (std::find(out.begin(), out.end(), v) == out.end())
+                    out.push_back(v);
+    return out;
+}
+
+// Sector `s`'s vertices moved by `by`, then joined as a drag drops them.
+edit::Joined moveAndJoin(Level &level, int s, Vec2 by) {
+    const std::vector<int> moved = sectorVertices(level, s);
+    for (int v : moved)
+        level.vertices[size_t(v)] += by;
+    level.rebuild();
+    return edit::joinMoved(level, moved);
+}
+
+int twoSidedBetween(const Level &level, int a, int b) {
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if ((w.front == a && w.back == b) || (w.front == b && w.back == a))
+            return int(i);
+    }
+    return kNone;
+}
+
+// Whether every wall has its front on its left, as level.h has it, and its back (or nothing) on its right.
+bool facesRight(const Level &level) {
+    for (const Wall &w : level.walls) {
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        const Vec2 left = normalized(Vec2{a.y - b.y, b.x - a.x});
+        const Vec2 mid = (a + b) * 0.5f;
+        if (level.sectorAt(mid + left * 2) != w.front || level.sectorAt(mid - left * 2) != w.back)
+            return false;
+    }
+    return true;
+}
+
+// A room dropped against another opens onto it, whole or in part; one collapsed by a vertex dropped on its
+// neighbour goes; two drawn over each other aren't joined.
+void testJoining(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const int tech = k.textures.find("TECH");
+
+    // Moved against the middle of A's east wall: the wall splits round it, and the two become one opening, A's
+    // wall texture above and below it where B's floor is higher and its ceiling lower.
+    Level level;
+    const int a = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int b = edit::drawRectangle(level, {300, 64}, {428, 192}, k.style(16, 96), error);
+    CHECK(countTwoSided(level) == 0);
+    const edit::Joined side = moveAndJoin(level, b, {-44, 0});
+    CHECK(side.splits == 2 && side.openings == 1 && side.vertices == 0 && side.goneSectors.empty());
+    CHECK(level.walls.size() == 9 && level.vertices.size() == 8);
+    const int opening = twoSidedBetween(level, a, b);
+    CHECK(opening != kNone && countTwoSided(level) == 1);
+    if (opening != kNone) {
+        const Wall &w = level.walls[size_t(opening)];
+        CHECK(std::min(level.start(w).y, level.end(w).y) == 64 && std::max(level.start(w).y, level.end(w).y) == 192);
+        CHECK(w.sideFacing(a).upper == tech && w.sideFacing(a).lower == tech && w.sideFacing(a).middle == kNone);
+        CHECK(w.sideFacing(b).middle == kNone && w.sideFacing(b).upper == kNone && w.sideFacing(b).lower == kNone);
+    }
+    CHECK(facesRight(level));
+    CHECK(level.sectorAt({128, 128}) == a && level.sectorAt({300, 128}) == b);
+
+    // Overlapping A's wall in part: both walls split, the halves that meet one opening, the rest solid.
+    Level part;
+    const int pa = edit::drawRectangle(part, {0, 0}, {256, 256}, k.style(), error);
+    const int pb = edit::drawRectangle(part, {300, 128}, {428, 384}, k.style(), error);
+    const edit::Joined overlap = moveAndJoin(part, pb, {-44, 0});
+    CHECK(overlap.splits == 2 && overlap.openings == 1);
+    const int half = twoSidedBetween(part, pa, pb);
+    CHECK(half != kNone && countTwoSided(part) == 1);
+    if (half != kNone) {
+        const Wall &w = part.walls[size_t(half)];
+        CHECK(std::min(part.start(w).y, part.end(w).y) == 128 && std::max(part.start(w).y, part.end(w).y) == 256);
+    }
+    CHECK(facesRight(part));
+
+    // A corner dropped on another's: the two vertices become one, and nothing else changes.
+    Level corner;
+    edit::drawRectangle(corner, {0, 0}, {256, 256}, k.style(), error);
+    const int cb = edit::drawSector(corner, {{300, 300}, {400, 300}, {400, 400}}, k.style(), error);
+    const edit::Joined corners = moveAndJoin(corner, cb, {-44, -44});
+    CHECK(corners.vertices == 1 && corners.splits == 0 && corners.openings == 0);
+    CHECK(corner.vertices.size() == 6 && corner.walls.size() == 7);
+
+    // A triangle's corner dropped on another: it has no area left, and goes with its walls.
+    Level alone;
+    edit::drawSector(alone, {{0, 0}, {128, 0}, {64, 64}}, k.style(), error);
+    const edit::Joined collapsed = edit::joinMoved(alone, {});
+    CHECK(!collapsed.any());
+    alone.vertices[2] = {0, 0};
+    const edit::Joined gone = edit::joinMoved(alone, {2});
+    CHECK(gone.goneSectors == std::vector<int>({0}));
+    CHECK(alone.walls.empty() && alone.sectors.empty() && alone.vertices.empty());
+
+    // One opening onto A, collapsed onto A's side: A has its wall back, solid, in the triangle's texture.
+    Level between;
+    edit::drawRectangle(between, {0, 0}, {128, 128}, k.style(), error);
+    edit::SectorStyle other = k.style();
+    other.wall = k.textures.find("BRICK");
+    const int tri = edit::drawSector(between, {{128, 0}, {192, 64}, {128, 128}}, other, error);
+    CHECK(countTwoSided(between) == 1);
+    int apex = kNone;
+    for (size_t v = 0; v < between.vertices.size(); ++v)
+        if (between.vertices[v] == Vec2(192, 64))
+            apex = int(v);
+    CHECK(apex != kNone);
+    between.vertices[size_t(apex)] = {128, 64};
+    const edit::Joined squashed = edit::joinMoved(between, {apex});
+    CHECK(squashed.goneSectors == std::vector<int>({tri}));
+    CHECK(between.sectors.size() == 1 && countTwoSided(between) == 0 && between.walls.size() == 5);
+    for (const Wall &w : between.walls) {
+        CHECK(w.front == 0);
+        if (between.start(w).x == 128 && between.end(w).x == 128)
+            CHECK(w.frontSide.middle == k.textures.find("BRICK"));
+    }
+    CHECK(facesRight(between));
+
+    // Two rooms dropped one over the other share their corners, but their walls, facing the same way, stay two.
+    Level over;
+    edit::drawRectangle(over, {0, 0}, {128, 128}, k.style(), error);
+    const int ob = edit::drawRectangle(over, {200, 0}, {328, 128}, k.style(), error);
+    const edit::Joined onTop = moveAndJoin(over, ob, {-200, 0});
+    CHECK(onTop.vertices == 4 && onTop.openings == 0 && onTop.removed == 0);
+    CHECK(over.walls.size() == 8 && over.sectors.size() == 2);
+}
+
 // Removing a message renumbers what shows the ones after it; what showed it shows none.
 void testRemoveMessage(const std::filesystem::path &) {
     Kit k;
@@ -425,6 +558,7 @@ static const reluva::test::Suite
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
+               {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},

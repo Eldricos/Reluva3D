@@ -171,6 +171,72 @@ void testPicksAfterChange(const std::filesystem::path &tmp) {
     CHECK(k.editor->level().sectors.empty());
 }
 
+int countTwoSided(const Level &level) {
+    return int(std::count_if(level.walls.begin(), level.walls.end(), [](const Wall &w) { return w.twoSided(); }));
+}
+
+// A room drawn south of the hall, dragged up against it, opens onto it where they meet; one undo takes the drag
+// and the join back. A triangle's corner dropped on another's takes the triangle away.
+void testJoinOnDrop(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const int hall = level.sectorAt({64, 64});
+    const int openings = countTwoSided(level);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    const int room = level.sectorAt({96, -112});
+    CHECK(room != kNone && room != hall);
+    const size_t walls = level.walls.size();
+
+    k.key('3'); // the Select tool again
+    k.mouse(EventType::kMouseMove, {96, -128});
+    k.mouse(EventType::kMouseDown, {96, -128});
+    k.mouse(EventType::kMouseMove, {96, -96});
+    k.mouse(EventType::kMouseMove, {96, -64});
+    k.mouse(EventType::kMouseUp, {96, -64});
+    CHECK(level.sectorAt({96, -32}) == room);
+    CHECK(countTwoSided(level) == openings + 1);
+    // The hall's south wall split at the room's corners, and one of its halves and the room's wall made one.
+    CHECK(level.walls.size() == walls + 1);
+    bool found = false;
+    for (const Wall &w : level.walls)
+        if (w.twoSided() && ((w.front == hall && w.back == room) || (w.front == room && w.back == hall))) {
+            found = true;
+            CHECK(level.start(w).y == 0 && level.end(w).y == 0);
+            CHECK(std::min(level.start(w).x, level.end(w).x) == 32 &&
+                  std::max(level.start(w).x, level.end(w).x) == 160);
+            // The hall's ceiling is higher: its wall's texture shows above the opening.
+            CHECK(w.sideFacing(hall).upper == k.content.textures.find("LAB_STRIPE"));
+            CHECK(w.sideFacing(room).middle == kNone);
+        }
+    CHECK(found);
+
+    k.key('z', keymod::kCtrl);
+    CHECK(k.hasVertex({32, -160}) && !k.hasVertex({32, 0}));
+    CHECK(countTwoSided(level) == openings && level.walls.size() == walls);
+
+    // A triangle west of the hall, its top corner dropped on its bottom left one.
+    const size_t sectors = level.sectors.size();
+    k.key('d');
+    for (Vec2 p : {Vec2{-96, 32}, Vec2{-32, 32}, Vec2{-64, 96}, Vec2{-96, 32}}) {
+        k.mouse(EventType::kMouseMove, p);
+        k.mouse(EventType::kMouseDown, p);
+        k.mouse(EventType::kMouseUp, p);
+    }
+    CHECK(level.sectors.size() == sectors + 1);
+    k.key('1');
+    k.mouse(EventType::kMouseMove, {-64, 96});
+    k.mouse(EventType::kMouseDown, {-64, 96});
+    k.mouse(EventType::kMouseMove, {-80, 64});
+    k.mouse(EventType::kMouseMove, {-96, 32});
+    k.mouse(EventType::kMouseUp, {-96, 32});
+    CHECK(level.sectors.size() == sectors);
+    CHECK(!k.hasVertex({-32, 32}) && !k.hasVertex({-96, 32}));
+}
+
 // A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
 void testWallPick(const std::filesystem::path &) {
     Palette palette;
@@ -204,4 +270,5 @@ static const reluva::test::Suite
                {"escape cancels a drag", [](const std::filesystem::path &tmp) { testEscapeCancelsDrag(tmp); }},
                {"picks after a change", [](const std::filesystem::path &tmp) { testPicksAfterChange(tmp); }},
                {"wall pick", [](const std::filesystem::path &tmp) { testWallPick(tmp); }},
+               {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
            });

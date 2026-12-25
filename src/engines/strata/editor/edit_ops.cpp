@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <cstddef>
 #include <cmath>
+#include <map>
 #include <utility>
 
 namespace reluva::strata::edit {
@@ -145,19 +146,29 @@ bool insidePolygon(const std::vector<Vec2> &points, Vec2 p) {
     return inside;
 }
 
-int splitWall(Level &level, int wall, Vec2 p) {
-    const int nv = int(level.vertices.size());
-    level.vertices.push_back(p);
+namespace {
+
+// splitWall() at a vertex there already: the second half is added at the end.
+void splitWallAt(Level &level, int wall, int vertex) {
+    const Vec2 p = level.vertices[size_t(vertex)];
     Wall second = level.walls[size_t(wall)];
     Wall &first = level.walls[size_t(wall)];
     const float firstLength = length(p - level.vertices[size_t(first.v1)]);
     const float secondLength = length(level.vertices[size_t(first.v2)] - p);
-    first.v2 = nv;
-    second.v1 = nv;
+    first.v2 = vertex;
+    second.v1 = vertex;
     // The textures carry on across the split as they were.
     second.frontSide.offsetX += firstLength;
     first.backSide.offsetX += secondLength;
     level.walls.push_back(second);
+}
+
+} // namespace
+
+int splitWall(Level &level, int wall, Vec2 p) {
+    const int nv = int(level.vertices.size());
+    level.vertices.push_back(p);
+    splitWallAt(level, wall, nv);
     return nv;
 }
 
@@ -340,6 +351,240 @@ int drawRectangle(Level &level, Vec2 a, Vec2 b, const SectorStyle &style, std::s
 
 void removeUnusedVertices(Level &level) {
     sweepVertices(level);
+}
+
+namespace {
+
+// A wall seen going from vertex `a` to its other end, whichever way it runs: the sectors either side, the sides
+// facing them, and whether each side was a solid wall's.
+struct Facing {
+    int left = kNone;
+    int right = kNone;
+    Side leftSide;
+    Side rightSide;
+    bool leftSolid = false;
+    bool rightSolid = false;
+};
+
+Facing facingFrom(const Wall &w, int a) {
+    const bool solid = !w.twoSided();
+    if (w.v1 == a)
+        return {w.front, w.back, w.frontSide, w.backSide, solid, false};
+    return {w.back, w.front, w.backSide, w.frontSide, false, solid};
+}
+
+// A solid wall's side made an opening's: its texture shows above and below, where the sector beyond needs it.
+void openSide(Side &side, const Sector &own, const Sector &other) {
+    if (other.ceilZ < own.ceilZ && side.upper == kNone)
+        side.upper = side.middle;
+    if (other.floorZ > own.floorZ && side.lower == kNone)
+        side.lower = side.middle;
+    side.middle = kNone;
+}
+
+// Walls `keep` and `other`, between the same two vertices, made one in `keep`: 0 if they can't be (two sectors on
+// the same side, drawn over each other), 1 if `other` is to go, 2 if both are.
+int mergePair(Level &level, int keep, int other, Joined &joined) {
+    Wall &k = level.walls[size_t(keep)];
+    const Wall &o = level.walls[size_t(other)];
+    const Facing p = facingFrom(k, k.v1);
+    const Facing q = facingFrom(o, k.v1);
+    if (p.left == q.left && p.right == q.right) {
+        ++joined.removed;
+        return 1;
+    }
+    // Between the two is a sector of no area, or nothing: what's either side of the pair is what's left.
+    Facing out;
+    Side gap[2];
+    if (p.right == q.left) {
+        out = {p.left, q.right, p.leftSide, q.rightSide, p.leftSolid, q.rightSolid};
+        gap[0] = p.rightSide;
+        gap[1] = q.leftSide;
+    } else if (q.right == p.left) {
+        out = {q.left, p.right, q.leftSide, p.rightSide, q.leftSolid, p.rightSolid};
+        gap[0] = q.rightSide;
+        gap[1] = p.leftSide;
+    } else {
+        return 0;
+    }
+    if (out.left == out.right) {
+        joined.removed += 2;
+        return 2;
+    }
+    if (k.special == 0) {
+        k.special = o.special;
+        k.tag = o.tag;
+    }
+    if (out.left != kNone && out.right != kNone) {
+        const Sector &l = level.sectors[size_t(out.left)];
+        const Sector &r = level.sectors[size_t(out.right)];
+        if (out.leftSolid)
+            openSide(out.leftSide, l, r);
+        if (out.rightSolid)
+            openSide(out.rightSide, r, l);
+        k.front = out.left;
+        k.back = out.right;
+        k.frontSide = out.leftSide;
+        k.backSide = out.rightSide;
+        ++joined.openings;
+        return 1;
+    }
+    // A sector on one side only: a solid wall facing it, its texture the gone sector's wall's if it had none.
+    const bool onLeft = out.left != kNone;
+    Side side = onLeft ? out.leftSide : out.rightSide;
+    for (int t : {gap[0].middle, gap[1].middle, side.lower, side.upper})
+        if (side.middle == kNone)
+            side.middle = t;
+    if (!onLeft)
+        std::swap(k.v1, k.v2);
+    k.front = onLeft ? out.left : out.right;
+    k.back = kNone;
+    k.frontSide = side;
+    k.backSide = Side();
+    ++joined.removed;
+    return 1;
+}
+
+std::vector<int> wallsPerSector(const Level &level) {
+    std::vector<int> count(level.sectors.size(), 0);
+    for (const Wall &w : level.walls)
+        for (int s : {w.front, w.back})
+            if (s >= 0 && size_t(s) < count.size())
+                ++count[size_t(s)];
+    return count;
+}
+
+} // namespace
+
+Joined joinMoved(Level &level, const std::vector<int> &moved) {
+    Joined joined;
+    const size_t nv = level.vertices.size();
+    std::vector<char> isMoved(nv, 0);
+    for (int v : moved)
+        if (v >= 0 && size_t(v) < nv)
+            isMoved[size_t(v)] = 1;
+    std::vector<char> used(nv, 0);
+    for (const Wall &w : level.walls)
+        used[size_t(w.v1)] = used[size_t(w.v2)] = 1;
+    const std::vector<int> wallsBefore = wallsPerSector(level);
+
+    // Vertices onto vertices: each merged into `into`, followed to the end of the chain.
+    std::vector<int> into(nv);
+    for (size_t v = 0; v < nv; ++v)
+        into[v] = int(v);
+    for (size_t v = 0; v < nv; ++v) {
+        if (!isMoved[v] || !used[v] || into[v] != int(v))
+            continue;
+        int best = kNone;
+        float bestD = kMerge;
+        for (size_t o = 0; o < nv; ++o) {
+            if (o == v || !used[o] || into[o] != int(o))
+                continue;
+            const float d = length(level.vertices[o] - level.vertices[v]);
+            if (d < bestD) {
+                bestD = d;
+                best = int(o);
+            }
+        }
+        if (best == kNone)
+            continue;
+        const int keep = isMoved[size_t(best)] ? std::min(int(v), best) : best;
+        into[size_t(keep == best ? int(v) : best)] = keep;
+        isMoved[size_t(keep)] = 1;
+        ++joined.vertices;
+    }
+    const auto root = [&into](int v) {
+        while (into[size_t(v)] != v)
+            v = into[size_t(v)];
+        return v;
+    };
+    std::fill(used.begin(), used.end(), 0);
+    for (Wall &w : level.walls) {
+        w.v1 = root(w.v1);
+        w.v2 = root(w.v2);
+        used[size_t(w.v1)] = used[size_t(w.v2)] = 1;
+    }
+
+    // Walls split at the vertices on them: any vertex on a wall that moved, a moved one on any wall.
+    std::vector<int> all;
+    std::vector<int> movedOnly;
+    for (size_t v = 0; v < nv; ++v)
+        if (used[v]) {
+            all.push_back(int(v));
+            if (isMoved[v])
+                movedOnly.push_back(int(v));
+        }
+    std::vector<char> touched;
+    for (const Wall &w : level.walls)
+        touched.push_back(isMoved[size_t(w.v1)] || isMoved[size_t(w.v2)]);
+    // Splitting adds the second half at the end, where this loop comes to it too.
+    for (size_t wi = 0; wi < level.walls.size(); ++wi) {
+        for (bool again = true; again;) {
+            again = false;
+            const Wall w = level.walls[wi];
+            if (w.v1 == w.v2)
+                break;
+            const Vec2 a = level.start(w);
+            const Vec2 b = level.end(w);
+            Box box;
+            box.add(a);
+            box.add(b);
+            for (int v : touched[wi] ? all : movedOnly) {
+                const Vec2 p = level.vertices[size_t(v)];
+                if (v == w.v1 || v == w.v2 || !box.contains(p, kMerge) || length(p - a) < kMerge ||
+                    length(p - b) < kMerge || distanceToSegment(p, a, b) >= kMerge)
+                    continue;
+                splitWallAt(level, int(wi), v);
+                const char moves = touched[wi];
+                touched.push_back(moves);
+                ++joined.splits;
+                again = true;
+                break;
+            }
+        }
+    }
+
+    // Walls of no length go; two between the same vertices become one, or none.
+    std::vector<char> erased(level.walls.size(), 0);
+    std::map<std::pair<int, int>, std::vector<int>> between;
+    for (size_t wi = 0; wi < level.walls.size(); ++wi) {
+        const Wall &w = level.walls[wi];
+        if (w.v1 == w.v2) {
+            erased[wi] = 1;
+            ++joined.removed;
+        } else {
+            between[{std::min(w.v1, w.v2), std::max(w.v1, w.v2)}].push_back(int(wi));
+        }
+    }
+    for (const auto &[ends, list] : between)
+        for (size_t x = 0; x < list.size(); ++x)
+            for (size_t y = x + 1; y < list.size() && !erased[size_t(list[x])]; ++y) {
+                if (erased[size_t(list[y])])
+                    continue;
+                const int merged = mergePair(level, list[x], list[y], joined);
+                if (merged >= 1)
+                    erased[size_t(list[y])] = 1;
+                if (merged == 2)
+                    erased[size_t(list[x])] = 1;
+            }
+    if (!joined.any())
+        return joined;
+    std::vector<int> gone;
+    for (size_t wi = 0; wi < erased.size(); ++wi)
+        if (erased[wi])
+            gone.push_back(int(wi));
+    eraseWalls(level, gone);
+
+    // A sector that lost every wall had no area left.
+    const std::vector<int> wallsAfter = wallsPerSector(level);
+    for (int s = int(level.sectors.size()) - 1; s >= 0; --s)
+        if (wallsBefore[size_t(s)] > 0 && wallsAfter[size_t(s)] == 0) {
+            renumberSectorsAfterRemoving(level, s);
+            joined.goneSectors.insert(joined.goneSectors.begin(), s);
+        }
+    sweepVertices(level);
+    level.rebuild();
+    return joined;
 }
 
 void deleteSector(Level &level, int sector, int wall) {

@@ -930,6 +930,7 @@ void Editor::drawPopup() {
             {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},
+            {"Drag and drop", "What's dropped joins what it touches"},
             {"Right-drag, arrows, wheel", "Pan and zoom"},
             {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},
             {"PageUp / PageDown", "Floor up or down 8 (Alt: ceiling; Shift: by 1)"},

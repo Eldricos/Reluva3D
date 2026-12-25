@@ -160,6 +160,9 @@ private:
     void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
     void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
 
+    // editor_geometry.cpp: joining what's dropped to what it touches.
+    void joinDropped(const std::vector<int> &vertices);
+
     // editor_draw.cpp: the map from above, and in 3D.
     void drawMap();
     void draw3D();

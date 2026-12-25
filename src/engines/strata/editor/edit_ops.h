@@ -72,6 +72,35 @@ bool deleteVertex(Level &level, int vertex, std::string &error);
 /** Removes vertices no wall uses, renumbering the walls'. */
 void removeUnusedVertices(Level &level);
 
+/** What joinMoved() did, for the editor to say. */
+struct Joined {
+    int vertices = 0;             // vertices merged onto others
+    int splits = 0;               // walls split where a vertex lies on them
+    int openings = 0;             // pairs of walls made one opening between their sectors
+    int removed = 0;              // walls taken away: of no length, or a pair left around no area
+    std::vector<int> goneSectors; // sectors left with no walls, removed: their numbers before, lowest first
+
+    /** Whether it changed the map. */
+    bool any() const { return vertices + splits + openings + removed > 0 || !goneSectors.empty(); }
+};
+
+/**
+ * Joins what has just moved (a drag dropped, a paste) to what it touches.
+ * Each of `moved` within kMerge of another vertex becomes that one (the
+ * one that didn't move, if either). A wall is split where a moved vertex
+ * lies on it, and a wall that moved where any vertex does, so walls that
+ * overlap in part meet end to end. Two walls between the same two
+ * vertices become one: two solid walls back to back an opening between
+ * their sectors, their middle textures its upper and lower where its
+ * heights need them; a pair around a sector of no area (one collapsed by
+ * the move) the wall between that sector's neighbours, or nothing. The
+ * wall kept is the lower numbered, with its flags, special and tag, or
+ * the other's special and tag where it has none. A sector left with no
+ * walls goes, and so do vertices no wall uses. Walls that cross aren't
+ * joined.
+ */
+Joined joinMoved(Level &level, const std::vector<int> &moved);
+
 /** Turns an opening round, so its front is its back. Nothing for a solid wall. */
 void flipWall(Level &level, int wall);
 
