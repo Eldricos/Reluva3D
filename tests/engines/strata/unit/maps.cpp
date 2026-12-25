@@ -570,6 +570,32 @@ void testCopyPaste(const std::filesystem::path &) {
     CHECK(facesRight(room));
 }
 
+// A paste a long wall would go in and out of through two of its corners, its ends and middle outside it, is
+// refused, the map as it was; one against that wall, its corners on it, opens onto it, every sector closed.
+void testPasteOverLongWall(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    edit::drawRectangle(level, {-1024, -512}, {1024, 128}, k.style(), error);
+    edit::drawRectangle(level, {-1024, 128}, {1024, 512}, k.style(), error);
+    CHECK(level.walls.size() == 7 && countTwoSided(level) == 1);
+    Level piece;
+    CHECK(edit::drawSector(piece, {{256, 0}, {512, 0}, {512, 128}, {512, 256}, {256, 256}, {256, 128}}, k.style(),
+                           error) == 0);
+    const std::string before = writeMap(level, k.textures);
+    error.clear();
+    CHECK(edit::pasteSectors(level, piece, {0, 0}, k.things, error).empty());
+    CHECK(error.find("cover a wall") != std::string::npos);
+    CHECK(writeMap(level, k.textures) == before);
+
+    Level against;
+    edit::drawRectangle(against, {256, 128}, {512, 256}, k.style(16), error);
+    CHECK(edit::pasteSectors(level, against, {0, 0}, k.things, error).size() == 1);
+    CHECK(countTwoSided(level) == 6);
+    for (const Problem &p : checkMap(level, k.textures, k.things))
+        CHECK(p.text.find("isn't closed") == std::string::npos);
+}
+
 // A terminal and a message wall pasted into a map without their text show it, added after the map's own.
 void testPasteMessageTag(const std::filesystem::path &) {
     Kit k;
@@ -1654,6 +1680,7 @@ static const reluva::test::Suite
                {"joining only what moved", [](const std::filesystem::path &tmp) { testJoinOnlyMoved(tmp); }},
                {"joining a big map", [](const std::filesystem::path &tmp) { testJoinBigMap(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
+               {"paste over a long wall", [](const std::filesystem::path &tmp) { testPasteOverLongWall(tmp); }},
                {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
                {"paste kept tag", [](const std::filesystem::path &tmp) { testPasteKeptTag(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},

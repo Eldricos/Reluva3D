@@ -926,6 +926,40 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
                 error = "The pasted sectors would cover a wall.";
                 return {};
             }
+    // A wall can go in and out of the piece through its corners, its ends and middle outside: the join would split
+    // it at those corners, so each part between them is tested too. By wall, how far along it each corner is.
+    std::vector<std::pair<int, float>> cuts;
+    for (const Vec2 &p : moved.vertices) {
+        level.wallsNear(p, kMerge, near);
+        for (int wi : near) {
+            const Wall &w = level.walls[size_t(wi)];
+            const Vec2 a = level.start(w);
+            const Vec2 b = level.end(w);
+            float along;
+            if (length(p - a) >= kMerge && length(p - b) >= kMerge &&
+                length(closestOnSegment(p, a, b, &along) - p) < kMerge)
+                cuts.emplace_back(wi, along);
+        }
+    }
+    std::stable_sort(cuts.begin(), cuts.end(), [](const auto &x, const auto &y) {
+        return x.first != y.first ? x.first < y.first : x.second < y.second;
+    });
+    for (size_t i = 0; i < cuts.size();) {
+        const int wi = cuts[i].first;
+        const Vec2 a = level.start(level.walls[size_t(wi)]);
+        const Vec2 b = level.end(level.walls[size_t(wi)]);
+        for (float from = 0;; ++i) {
+            const bool more = i < cuts.size() && cuts[i].first == wi;
+            const float to = more ? cuts[i].second : 1;
+            if (covered(moved, movedSectors, a + (b - a) * ((from + to) / 2), near)) {
+                error = "The pasted sectors would cover a wall.";
+                return {};
+            }
+            if (!more)
+                break;
+            from = to;
+        }
+    }
 
     Level work = level;
     const int v0 = int(work.vertices.size());

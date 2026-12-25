@@ -130,8 +130,8 @@ Level copySectors(const Level &level, const std::vector<int> &sectors, const Thi
  * @param joined If not null, what the join did.
  * @return The new sectors, lowest first; none, `level` left as it was,
  *         with why in `error`, if the piece has no sectors, or none with
- *         any area once joined, or would cross a wall or cover a wall or
- *         a sector.
+ *         any area once joined, or would cross a wall or cover a wall, a
+ *         part of one between its corners, or a sector.
  */
 std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, const ThingCatalog &things,
                               std::string &error, Joined *joined = nullptr);

@@ -92,8 +92,9 @@ A paste is joined to what it touches as a drop is
 ([Joining what's dropped](#joining-whats-dropped)), and its walls that
 lie over a sector open onto it, as a sector drawn there would: a crate
 pasted in a room is a platform in it. One that would cross a wall, or
-cover a wall or a whole sector, or whose sectors are all left with no
-area once joined, is refused, saying why.
+cover a wall, a part of one between its corners or a whole sector, or
+whose sectors are all left with no area once joined, is refused, saying
+why.
 
 - **What's copied:** an opening onto a sector not copied becomes a solid
   wall, keeping the side facing the copy, with the *new sector* walls'
