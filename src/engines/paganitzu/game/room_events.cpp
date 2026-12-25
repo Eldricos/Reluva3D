@@ -57,7 +57,7 @@ Outcome Rules::roomEvent() {
         _show.message(65);
         hint(68);
     }
-    if (const Inscription *found = std::ranges::find_if(
+    if (const auto found = std::ranges::find_if(
             kInscriptions, [&](const Inscription &i) { return i.room == room && i.cell == _state.al; });
         found != kInscriptions.end() && (found->standsOn || _state.inscriptionStage == 0)) {
         readInscription(found->message, found->standsOn);
