@@ -39,11 +39,6 @@ Every file is read; [formats/](formats/) has a page for each kind.
   to 3, and about 750 in each of 4 and 5, Borland's C library among them
   (counted by how functions start, so roughly).
 
-### What Reluva hasn't got yet
-
-- 320x200 shown as a monitor showed it, 4:3. Pictures are shown with
-  square pixels, so these would look too wide.
-
 ## Phases
 
 Each phase ends with something that runs, is tested and is committed.
@@ -75,12 +70,16 @@ Each phase ends with something that runs, is tested and is committed.
    [4 and 5](systems/galaxy-steps.md).
    Gate: the same keys twice give the same record from the original. They do
    in all five, as do the demos of episodes 4 and 5.
-4. **Episode 1** (next): drawing and scrolling, Keen's walking, jumping, pogo and
-   shooting, the world map, each creature and object, the menus, the
-   status and text screens, saving, high scores and the ending.
+4. **Episode 1** (done, but for a whole game played by a person): drawing and
+   scrolling, [Keen's](systems/vorticons-keen.md) walking, jumping, pogo and
+   shooting, [the map](systems/vorticons-map.md), each
+   [creature](systems/vorticons-creatures.md) and
+   [thing](systems/vorticons-tiles.md), the
+   [menus, windows, texts and ending](systems/vorticons-menus.md),
+   [saving and high scores](formats/vorticons-saves.md).
    Gate: a scripted run of the first level gives the original's record
    step for step; then the game played from start to ending.
-5. **Episodes 2 and 3:** what each adds to episode 1's engine: its
+5. **Episodes 2 and 3** (next): what each adds to episode 1's engine: its
    creatures, its rules, its tables and its ending.
    Gate: each played from start to ending.
 6. **Episode 4:** the second engine: its graphics cache, tiles in two
@@ -132,8 +131,8 @@ What [CONTRIBUTING.md](../../../CONTRIBUTING.md) allows, for these games:
   is held to it.
 - **Time.** The originals move by how much time went by since the last
   step, which differs from one machine to another. Records are compared step
-  by step with each step's length given, not by the clock. How long Reluva's
-  own steps are is settled in phase 4; a fast computer gave 6 ticks each.
+  by step with each step's length given, not by the clock. Reluva's
+  own steps are a fast computer's, 6 ticks each.
 - **Episodes 1 to 3 have no demos** to check with, so scripted keys have to
   do. The harness puts them in the game's memory, as keys sent from outside
   land on one step or the next by chance.

@@ -5,19 +5,34 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
 
 ## By choice
 
-None yet.
+- **Every step is as on a fast computer:** 6 of the clock's ticks, about 24
+  steps a second. The original's steps grew with a slower computer
+  ([the clock](../../systems/vorticons-steps.md#the-clock)).
+- **Joysticks and pads are the launcher's.** The game's joystick set-up (F4)
+  isn't there, and *Game Controls* binds them instead. F1's help still
+  speaks of it, as it's the game's own text.
+- **Its files go in Reluva's folder** for the game: saved games, scores and
+  settings. Those beside the game are read, never changed
+  ([saves](../../formats/vorticons-saves.md#in-reluva)).
+- **Leaving for DOS** closes the game without the text screen that the
+  original leaves behind. The data viewer shows it.
 
 ## Bugs fixed
 
-None yet.
+None. Those that change how the game plays are kept, such as
+[boxes left of a level](../../systems/vorticons-screen.md#sprites) and the
+[creatures placed before Keen](../../systems/vorticons-creatures.md#numbers-in-a-level).
 
 ## Not yet as the original
 
-- **The game can't be played yet.** Starting it says so, and the launcher has
-  no controls, options or saved games to offer for it. See the engine's
-  [PLAN.md](../../PLAN.md).
+- **The border doesn't flash** when a Vorticon dies: the original runs colours
+  through the edge round the picture, which Reluva doesn't show.
 
 ## Additions outside the game
 
+- **Continue Game** in the launcher lists the saved games, and starts at one.
+- **Shoot** can have a key or button of its own. The game's own way, jump and
+  pogo together, works too.
+- **Pause/Break** pauses, where the launcher's setting has it do so.
 - **Verify Game Files** checks every file of release 1.31
   ([files.md](../../formats/files.md#in-reluva)).

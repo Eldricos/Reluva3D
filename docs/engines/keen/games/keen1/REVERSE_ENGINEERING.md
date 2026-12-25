@@ -38,6 +38,12 @@ extended. The facts themselves are on their pages, each with its source.
 - **How the game runs** was read in the program, then tried on records of the
   original played step by step
   ([how episodes 1 to 3 run](../../systems/vorticons-steps.md#sources-and-checks)).
+- **What episode 1 does** was read function by function, then written anew from
+  notes of the rules, and held to the original in two ways: the same list of
+  keys played in both and their records compared step by step, and the same
+  keys given to both in real time and their screens compared pixel by pixel.
+- **What no level shows** (switches, bridges) was tried in a copy of a level
+  changed to have it, in both.
 - **The other episodes' programs:** what was found in this one was looked for
   in 2's and 3's by code that differs only in its addresses, then read
   there. Episode 5 was done the same way from 4.
@@ -55,6 +61,8 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool keen check <folder> <game id>` | reads every file to its end, and lists what's in each with a digest |
 | `reluva-tool keen export <folder> <game id> <new folder> [list]` | writes everything, or one list of it, as PNG and WAV files |
 | `reluva-tool keen registers <folder> <game id> <song>` | lists a song's writes to the AdLib, each with its tick |
+| `reluva-tool keen record <folder> keen1 <keys> <record> [seed]` | plays a level or the map from a list of keys, and writes down each step, as `harness/record.py` does for an original |
+| `reluva-tool keen play <folder> keen1 <script> <new folder> [save]` | plays the whole game from a script of keys and times, and writes the screens it asks for |
 | `reluva-tool import <folder> [destination] --game <game id>` | lists what would be imported, or imports it |
 | `reluva-tool unlzexe <program> [output]` | unpacks the program, for a disassembler to read |
 

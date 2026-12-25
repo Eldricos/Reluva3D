@@ -1,6 +1,6 @@
 # Commander Keen: how episodes 1 to 3 run
 
-> **Status:** partial · **Code:** `src/engines/keen/vorticons/` (its files only) · **Checked against:** the original running · **Confidence:** from the code unless marked
+> **Status:** partial · **Code:** `src/engines/keen/vorticons/world.cpp`, `movement.cpp`, `random.cpp`, `console.cpp` · **Checked against:** the original running · **Confidence:** from the code unless marked
 
 ## Overview
 
@@ -10,8 +10,10 @@ go in a step depends on how much time went by since the last one, so a slow
 computer skips ahead instead of slowing down.
 
 This page is what every object rests on: the clock, the order of a step,
-the objects' memory, falling, and random numbers. What each creature does
-isn't here yet.
+the objects' memory, falling, walls and random numbers. What they do is told
+for episode 1 alone so far: [Keen](vorticons-keen.md), [the
+tiles](vorticons-tiles.md), [the creatures](vorticons-creatures.md) and [the
+map](vorticons-map.md).
 
 ## How it works
 
@@ -113,8 +115,18 @@ with its own amount, up to 120 either way.
 
 Then (`0x2c6d`) the speed the step ended with, times its ticks, is added
 too. So a falling object goes about twice as far as its speed says
-*(confirmed)*. The move is cut to 3,840 either way, 15/16 of a tile, and the
-map's walls stop it (`0x2c97`).
+*(confirmed)*. The move is cut to 3,840 either way, 15/16 of a tile.
+
+Walls then stop it (`0x2c97`), first down or up, then to the side
+*(confirmed)*:
+
+- They're only looked for where the edge of the box that leads comes into
+  another tile, along the tiles that the edge now touches, from the top or the
+  left.
+- A tile stops an edge by the [table's number](../formats/vorticons-program.md#the-tiles-table)
+  for the side that meets it: a box falls on a tile's top.
+- At the first that does, the box is put against it, and its speed that way
+  is 0. So a box already inside a wall goes on through it.
 
 ### Random numbers
 
@@ -145,9 +157,14 @@ back (`0x5b3d` to `0x5bc9`). Nothing in it calls that.
 
 ## In Reluva
 
-Not there yet: phase 4 of the [plan](../PLAN.md#phases) plays episode 1.
-The harness that steps an original is in
-[tools/keen-re/](../../../../tools/keen-re/README.md).
+Episode 1 runs so. Its steps are those of a fast computer: 6 ticks, and more
+only where Reluva's own computer can't keep up.
+
+- **The time of day** that random numbers start from is the computer's.
+- **DEMO files** aren't read.
+- **The harness** that steps an original is in
+  [tools/keen-re/](../../../../tools/keen-re/README.md); `reluva-tool keen record`
+  writes the same record from Reluva.
 
 ## Sources and checks
 
@@ -160,15 +177,18 @@ The harness that steps an original is in
   250 states in episode 1, 302 in 2 and 254 in 3, none missing.
 - **The rule for falling** gave the move and speed of 629 of the 692
   recorded steps in which an object's speed down grew. In 33 of the others it
-  ended at a stop; in 25 Keen was on the pogo stick, which slows by 2 a tick
-  in its bounce *(inferred)*; the last 5 weren't looked into.
+  ended at a stop; in 25 Keen was [rising on the pogo
+  stick](vorticons-keen.md#the-pogo-stick), which slows by 2 a tick; the last 5 weren't looked into.
 - **The adding random numbers** were followed through 40 changes of their
   memory, each reached by the rule.
 - **The same keys twice** gave the same record in each episode: on the
   map, in the first level, and in 450 steps of keys chosen at random in the
   second.
+- **Episode 1 in Reluva** gives the original's record for the same keys
+  ([how that was tried](vorticons-keen.md#sources-and-checks)), which all of the
+  above but the function keys' windows is part of.
 
 ## Open questions
 
-- What each object's own values are for, and the pogo stick's own rule for
-  rising: phases 4 and 5 find them, object by object.
+- What each object's own values are for in episodes 2 and 3: phase 5 finds
+  them, object by object.

@@ -8,7 +8,7 @@ published by Apogee Software in 1990. Game id `keen1`, on the
 
 | Release | Program | State |
 |---|---|---|
-| English 1.31, DOS, from a later CD of the five games | `KEEN1.EXE`, 51,190 bytes, MD5 `8b2b1f335bb49e0b81ad66af582de2ef` | Recognised, imported and every file checked |
+| English 1.31, DOS, from a later CD of the five games | `KEEN1.EXE`, 51,190 bytes, MD5 `8b2b1f335bb49e0b81ad66af582de2ef` | Played, imported and every file checked |
 
 A folder with another `KEEN1.EXE` and the game's main data files is
 taken for an unknown release. Other releases are published: 1.1, 1.3,
@@ -18,9 +18,31 @@ has been at hand.
 
 ## Where it stands
 
-Recognised, imported and its files checked; everything in them can be seen
-and heard in the data viewer. It can't be played yet: starting it says so.
-It's phase 4 of the [plan](../../PLAN.md#phases).
+It plays, from its title to its ending: the map, the sixteen levels, every
+creature and thing in them, the menus, saving, high scores and the texts. Given
+the same keys, Reluva and the original go through the same steps
+([how that was tried](../../systems/vorticons-keen.md#sources-and-checks)).
+
+A whole game played by a person hasn't been recorded yet. Release 1.31 alone
+plays, as the game's words and tables are found by their places in its
+program; another says that it's not known.
+
+## Playing
+
+| Key | What it does |
+|---|---|
+| Arrows, or the keypad with its corners | walk; on the map, go anywhere |
+| Ctrl | jump, higher the longer it's held; go into a level |
+| Alt | the pogo stick, on and off; go into a level |
+| Ctrl and Alt together | shoot |
+| Space | what Keen has, and the score |
+| F1, F2, F3 | help, sound, the game's own choice of keys |
+| F5 | save, on the map |
+| Escape | leave, or go to the title |
+
+*Game Controls* in the launcher changes them, and has a pad's: the stick or its
+cross to walk, the lower button to jump, the left one for the pogo stick, the
+right one to shoot, the upper one for the status.
 
 ## Using it
 

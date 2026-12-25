@@ -51,13 +51,14 @@ Unpacked, they hold what their data files can't be read without, or lack
 ### What the games write
 
 Beside their own files, in the folder they run from. The names are in the
-programs; only the high scores' files were seen written.
+programs. Episode 1's were seen written, and have
+[a page](vorticons-saves.md); of the others, only the high scores.
 
 | File | Episodes | What |
 |---|---|---|
 | `SAVED?.CK1` | 1 to 3 | saved games |
 | `SCORES.CK1` | 1 to 3 | the high scores |
-| `CTLPANEL.CK1` | 1 to 3 | the keys and other settings *(guessed)* |
+| `CTLPANEL.CK1` | 1 to 3 | the keys and other settings |
 | `SAVEGAM?.CK4` | 4, 5 | saved games |
 | `CONFIG.CK4` | 4, 5 | the settings *(inferred)* |
 
@@ -112,4 +113,4 @@ text reader. `orderfrm.txt` is an order form of March 2001.
 
 ## Open questions
 
-- What `CTLPANEL` and `CONFIG` hold.
+- What `CONFIG` holds.
