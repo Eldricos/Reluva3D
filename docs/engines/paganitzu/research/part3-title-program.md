@@ -38,6 +38,7 @@ Segment `0000` has it as far as the fight, and `08dd` the rest.
 
 | Address | What it does |
 |---|---|
+| `0036` | The ending on CGA: `0517` and `0632` a picture with its text, `070c` a box |
 | `03de` | The skull sends Al |
 | `0941` | Through time |
 | `0b7a`, `109c` | Maria comes, and speaks |

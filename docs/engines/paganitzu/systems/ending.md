@@ -159,7 +159,7 @@ In `paga3.018`, segment `0000`, and from the spirit on `08dd`.
 - **Part 1's** is the same, with one step of light where EGA has several.
 - **Part 2's** middle scene and ending are the same, but that Al doesn't blink,
   and his coat behind the skull is a black box.
-- **Part 3's** is told otherwise, by the game's own program: still pictures
+- **Part 3's** is told otherwise (`0000:0036` in `paga3.018`): still pictures
   (`P3CGA`..., in `.009`) with messages 751 to 952, 17 seconds a page or until a
   key. "The End" follows, as on EGA, with `CGAEND`.
 

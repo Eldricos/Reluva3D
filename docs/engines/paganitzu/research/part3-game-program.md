@@ -32,6 +32,7 @@ Everything here is read from the code. The rules it adds up to are on the
 | `6544` | Al pushed |
 | `6930` | Sparkling statues |
 | `6a3d` | Ooze |
+| `9135` | On CGA, the background white and black by turns |
 | `6bb2` | A boulder pushed |
 | `6e27` | A statue pushed; `714e` it breaks |
 | `72f9` | Ends a half step at once |
