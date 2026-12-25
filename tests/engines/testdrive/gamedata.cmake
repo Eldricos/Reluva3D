@@ -2,7 +2,12 @@
 # Copyright (C) 2026 The Reluva contributors
 
 # Test Drive's engine test with the game's own files. See
-# docs/engines/testdrive/TESTING.md.
+# docs/engines/testdrive/TESTING.md. Its steps:
+#   release  what the game is taken for
+#   files    every file read: how much is in each, with a checksum (check)
+#   viewer   the data viewer, headless: every page, then Esc, with a
+#            checksum of the screens shown (viewer-run)
+# SCORES is in neither, as it's the player's own.
 include("${HELPERS}")
 gamedata_begin("the one holding TDEGA.EXE")
 
@@ -15,6 +20,10 @@ set(release "${CMAKE_MATCH_1}")
 
 if(STEP STREQUAL "release")
     set(record "release: ${release}\n")
+elseif(STEP STREQUAL "files")
+    record_run(check "picture files" testdrive check "${game_dir}")
+elseif(STEP STREQUAL "viewer")
+    record_run(viewer-run "left by" testdrive viewer-run "${game_dir}")
 endif()
 
 gamedata_end("${release}" "1.1-ega")

@@ -15,10 +15,22 @@ reluva_add_engine(testdrive
         formats/scores.cpp
         formats/tunes.cpp)
 
+# Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
+reluva_add_engine_viewers(testdrive
+    ACCESSOR testdriveMetaViewer
+    SOURCES
+        pages/car_page.cpp
+        pages/picture_page.cpp
+        pages/road_page.cpp
+        pages/table_page.cpp
+        pages/tune_page.cpp
+        pages/viewer.cpp)
+
 # Its reluva-tool commands (reluva-tool help testdrive lists them).
 reluva_add_engine_tools(testdrive
     SOURCES
-        tools/files.cpp)
+        tools/files.cpp
+        tools/viewer.cpp)
 
 # Its tests (tests/engines/testdrive/), in reluva-tests: the unit tests by
 # topic, and the engine test, without game files (its record in
@@ -38,4 +50,4 @@ reluva_add_gamedata_test(testdrive
     GAME testdrive
     ENV RELUVA_TESTDRIVE
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release)
+    STEPS release files viewer)

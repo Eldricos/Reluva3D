@@ -3,3 +3,7 @@
 detect.empty: 0
 detect.games: 1
 run: The game can't be played yet: so far Reluva only recognises it and checks its files.
+viewer.result: ok
+viewer.left: by Esc
+viewer.screens: 25 02dab42cb2e9856f
+viewer.damaged: BETA.SS is missing
