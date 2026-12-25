@@ -20,6 +20,11 @@ namespace {
 
 constexpr size_t kUndoSteps = 200;
 
+// "1 wall", "2 walls".
+std::string several(size_t n, const std::string &one) {
+    return std::to_string(n) + " " + one + (n == 1 ? "" : "s");
+}
+
 } // namespace
 
 Editor::Editor(System &sys, Content &content, Canvas &canvas)
@@ -402,47 +407,52 @@ void Editor::leave(Request then) {
 }
 
 void Editor::copyProperties() {
-    if (_3d && _picked.kind != Pick::kNothing) {
+    // In 3D, the texture under the mouse when it was clicked; and, there as from above, the settings of what's selected.
+    std::string copied;
+    if (_3d && _picked.kind != Pick::kNothing && _picked.kind != Pick::kSprite) {
         const Pick &p = _picked;
         if (p.kind == Pick::kFloor || p.kind == Pick::kCeiling) {
             const Sector &s = _level.sectors[size_t(p.index)];
             _clip.texture = p.kind == Pick::kFloor ? s.floorTex : s.ceilTex;
-        } else if (p.kind != Pick::kSprite) {
+        } else {
             const Wall &w = _level.walls[size_t(p.index)];
             const Side &side = p.backSide ? w.backSide : w.frontSide;
             _clip.texture = p.kind == Pick::kUpper ? side.upper : p.kind == Pick::kLower ? side.lower : side.middle;
         }
-        status("Copied the texture " + _content.textures.name(_clip.texture) + ".");
-        return;
+        copied = "the texture " + _content.textures.name(_clip.texture);
     }
-    if (_selection.empty()) {
-        status("Select something to copy its settings.");
-        return;
+    const auto also = [&copied](const std::string &what) { copied += (copied.empty() ? "" : " and ") + what; };
+    if (!_selection.empty()) {
+        const int i = *_selection.begin();
+        switch (_mode) {
+        case Mode::kSectors:
+            _clip.sector = true;
+            _clip.sectorValue = _level.sectors[size_t(i)];
+            also("sector " + std::to_string(i) + "'s settings");
+            break;
+        case Mode::kWalls:
+            _clip.wall = true;
+            _clip.wallValue = _level.walls[size_t(i)];
+            also("wall " + std::to_string(i) + "'s settings");
+            break;
+        case Mode::kThings:
+            _clip.thing = true;
+            _clip.thingValue = _level.things[size_t(i)];
+            also("thing " + std::to_string(i) + "'s settings");
+            break;
+        case Mode::kVertices:
+            break;
+        }
     }
-    const int i = *_selection.begin();
-    switch (_mode) {
-    case Mode::kSectors:
-        _clip.sector = true;
-        _clip.sectorValue = _level.sectors[size_t(i)];
-        status("Copied sector " + std::to_string(i) + "'s settings.");
-        break;
-    case Mode::kWalls:
-        _clip.wall = true;
-        _clip.wallValue = _level.walls[size_t(i)];
-        status("Copied wall " + std::to_string(i) + "'s settings.");
-        break;
-    case Mode::kThings:
-        _clip.thing = true;
-        _clip.thingValue = _level.things[size_t(i)];
-        status("Copied thing " + std::to_string(i) + "'s settings.");
-        break;
-    case Mode::kVertices:
-        break;
-    }
+    if (copied.empty())
+        status(_mode == Mode::kVertices && !_selection.empty() ? "A vertex has no settings to copy."
+                                                               : "Select something to copy its settings.");
+    else
+        status("Copied " + copied + ".");
 }
 
-void Editor::pasteProperties() {
-    if (_3d && _picked.kind != Pick::kNothing && _picked.kind != Pick::kSprite) {
+void Editor::pasteProperties(bool everything) {
+    if (!everything && _3d && _picked.kind != Pick::kNothing && _picked.kind != Pick::kSprite) {
         if (_clip.texture == kNone) {
             status("Copy a texture first (Ctrl+C on a surface).");
             return;
@@ -475,36 +485,126 @@ void Editor::pasteProperties() {
     change();
     for (int i : _selection) {
         if (_mode == Mode::kSectors) {
-            Sector &s = _level.sectors[size_t(i)];
-            const Sector &c = _clip.sectorValue;
-            s.floorZ = c.floorZ;
-            s.ceilZ = c.ceilZ;
-            s.floorTex = c.floorTex;
-            s.ceilTex = c.ceilTex;
-            s.light = c.light;
-            s.lightFx = c.lightFx;
-            s.damage = c.damage;
-            s.flags = c.flags;
+            edit::pasteSector(_level.sectors[size_t(i)], _clip.sectorValue, everything);
         } else if (_mode == Mode::kWalls) {
-            Wall &w = _level.walls[size_t(i)];
-            const Wall &c = _clip.wallValue;
-            w.frontSide = c.frontSide;
-            if (w.twoSided())
-                w.backSide = c.backSide;
-            w.flags = c.flags;
-            w.special = c.special;
-            w.tag = c.tag;
+            edit::pasteWall(_level.walls[size_t(i)], _clip.wallValue, everything);
         } else {
+            // A thing's look is its kind.
             Thing &t = _level.things[size_t(i)];
             const Thing &c = _clip.thingValue;
             t.type = c.type;
-            t.angle = c.angle;
-            t.flags = c.flags;
-            t.tag = c.tag;
+            if (everything) {
+                t.angle = c.angle;
+                t.flags = c.flags;
+                t.tag = c.tag;
+            }
         }
     }
     changed();
-    status("Pasted onto " + std::to_string(_selection.size()) + ".");
+    const char *kind = _mode == Mode::kSectors ? "sector" : _mode == Mode::kWalls ? "wall" : "thing";
+    status(std::string(everything ? "Pasted everything onto " : "Pasted the look onto ") +
+           several(_selection.size(), kind) + ".");
+}
+
+void Editor::alignFrom(edit::SideRef side, edit::Part part, bool matchY) {
+    change();
+    const std::vector<edit::SideRef> reached = edit::alignAcross(_level, side, part, _content.textures, matchY);
+    if (reached.size() < 2) {
+        _undo.pop_back();
+        status(reached.empty() ? "That part has no texture to line up." : "No wall joins this one with its texture.");
+        return;
+    }
+    changed();
+    status("Lined the texture up across " + several(reached.size() - 1, "more wall") + ".");
+}
+
+void Editor::alignSelected(bool back, bool matchY) {
+    // One wall: as far as the texture goes. More: only across them, each run of them from its lowest numbered.
+    const std::set<int> only = _selection.size() > 1 ? _selection : std::set<int>{};
+    std::set<int> done;
+    size_t lined = 0;
+    change();
+    for (int wi : _selection) {
+        const edit::SideRef from{wi, back};
+        const std::optional<edit::Part> part = edit::shownPart(_level, from);
+        if (done.contains(wi) || !part)
+            continue;
+        const std::vector<edit::SideRef> reached =
+            edit::alignAcross(_level, from, *part, _content.textures, matchY, only);
+        for (const edit::SideRef &s : reached)
+            done.insert(s.wall);
+        lined += reached.empty() ? 0 : reached.size() - 1;
+    }
+    if (lined == 0) {
+        _undo.pop_back();
+        status("No wall joins these with its texture.");
+        return;
+    }
+    changed();
+    status("Lined the texture up across " + several(lined, "more wall") + ".");
+}
+
+void Editor::replaceTexture(int from, bool inSelection) {
+    if (from == kNone) {
+        chooseTexture(
+            [this, inSelection](int tex) {
+                if (tex == kNone)
+                    status("(none) can't be replaced: choose a texture.");
+                else
+                    replaceTexture(tex, inSelection);
+            },
+            _mode == Mode::kSectors, "Replace which texture?");
+        return;
+    }
+    const std::string name = _content.textures.name(from);
+    chooseTexture(
+        [this, from, inSelection, name](int to) {
+            if (to == kNone || to == from) {
+                status(to == kNone ? "A texture can't be replaced with (none)." : "That's the same texture.");
+                return;
+            }
+            edit::TextureScope scope;
+            if (inSelection) {
+                scope.wholeMap = false;
+                if (_mode == Mode::kWalls)
+                    scope.walls = _selection;
+                else if (_mode == Mode::kSectors)
+                    scope.sectors = _selection;
+            }
+            change();
+            const edit::Replaced r = edit::replaceTexture(_level, from, to, scope);
+            const std::string where = inSelection ? " in the selection." : ".";
+            if (r.walls + r.sectors == 0) {
+                _undo.pop_back();
+                status("No " + name + " to replace" + where);
+                return;
+            }
+            changed();
+            status("Replaced " + name + " with " + _content.textures.name(to) + " on " +
+                   several(size_t(r.walls), "wall") + " and " + several(size_t(r.sectors), "sector") + where);
+        },
+        _mode == Mode::kSectors, "Replace " + name + " with");
+}
+
+void Editor::selectUsing(bool sectors) {
+    chooseTexture(
+        [this, sectors](int tex) {
+            if (tex == kNone) {
+                status("Choose a texture: (none) selects nothing.");
+                return;
+            }
+            const std::vector<int> found = sectors ? edit::sectorsUsing(_level, tex) : edit::wallsUsing(_level, tex);
+            const std::string name = _content.textures.name(tex);
+            if (found.empty()) {
+                status(std::string(sectors ? "No sector has " : "No wall has ") + name + ".");
+                return;
+            }
+            setMode(sectors ? Mode::kSectors : Mode::kWalls);
+            _selection = std::set<int>(found.begin(), found.end());
+            status(several(found.size(), sectors ? "sector" : "wall") + (found.size() == 1 ? " has " : " have ") +
+                   name + ".");
+        },
+        sectors, sectors ? "Select the sectors with" : "Select the walls with");
 }
 
 } // namespace reluva::strata

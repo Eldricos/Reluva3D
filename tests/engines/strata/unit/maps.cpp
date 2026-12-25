@@ -9,6 +9,7 @@
 #include "engines/strata/content/textures.h"
 #include "engines/strata/editor/checks.h"
 #include "engines/strata/editor/edit_ops.h"
+#include "engines/strata/editor/texture_ops.h"
 #include "engines/strata/formats/map_file.h"
 #include "engines/strata/game/things.h"
 #include "engines/strata/project.h"
@@ -19,6 +20,7 @@
 
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <fstream>
 
 using namespace reluva;
@@ -411,6 +413,208 @@ void testChecks(const std::filesystem::path &) {
         CHECK(checkMap(map, k.textures, k.things).empty());
 }
 
+// Two rooms side by side, opening onto each other at x 200: the first 200 by 120, its floor 0 and ceiling 128;
+// the second 130 by 120, its floor 16 and ceiling 160.
+Level twoRooms(const Kit &k, int &a, int &b) {
+    Level level;
+    std::string error;
+    a = edit::drawRectangle(level, {0, 0}, {200, 120}, k.style(), error);
+    b = edit::drawRectangle(level, {200, 0}, {330, 120}, k.style(16, 160), error);
+    CHECK(a != kNone && b != kNone);
+    return level;
+}
+
+int wallFrom(const Level &level, Vec2 from, Vec2 to) {
+    for (size_t i = 0; i < level.walls.size(); ++i)
+        if (level.start(level.walls[i]) == from && level.end(level.walls[i]) == to)
+            return int(i);
+    CHECK(false);
+    return 0;
+}
+
+// An offset as the renderer wraps it, 0 to `size`.
+float wrap(float v, int size) {
+    return v - std::floor(v / float(size)) * float(size);
+}
+
+bool near(float a, float b) {
+    return std::fabs(a - b) < 1e-3f;
+}
+
+// Lining a texture up across walls: round a room, each wall's offset across its texture carried on from the one
+// before; a back side runs from its wall's end to its start; at a corner the straightest goes on, into the next
+// room; the offsets up hang the rows at the same heights, pegged or not.
+void testAlignAcross(const std::filesystem::path &) {
+    Kit k;
+    const Texture &tech = k.textures[k.textures.find("TECH")];
+    std::string error;
+    Level room;
+    edit::drawRectangle(room, {0, 0}, {200, 120}, k.style(), error);
+    const int bottom = wallFrom(room, {0, 0}, {200, 0});
+    room.walls[size_t(bottom)].frontSide.offsetX = 10;
+    const auto reached = edit::alignAcross(room, {bottom, false}, edit::Part::kMiddle, k.textures, false);
+    CHECK(reached.size() == 4 && reached[0] == (edit::SideRef{bottom, false}));
+    const auto offsetX = [](const Level &l, int w, bool back = false) {
+        return (back ? l.walls[size_t(w)].backSide : l.walls[size_t(w)].frontSide).offsetX;
+    };
+    CHECK(offsetX(room, bottom) == 10);
+    CHECK(near(offsetX(room, wallFrom(room, {200, 0}, {200, 120})), wrap(210, tech.width)));
+    CHECK(near(offsetX(room, wallFrom(room, {200, 120}, {0, 120})), wrap(330, tech.width)));
+    CHECK(near(offsetX(room, wallFrom(room, {0, 120}, {0, 0})), wrap(530, tech.width)));
+
+    // The opening's back faces the second room, running down from (200, 120) to (200, 0); the first room's north
+    // wall, which would go straight on, is another texture.
+    int a = kNone;
+    int b = kNone;
+    Level rooms = twoRooms(k, a, b);
+    const int opening = wallFrom(rooms, {200, 0}, {200, 120});
+    rooms.walls[size_t(opening)].backSide.upper = k.textures.find("TECH");
+    rooms.walls[size_t(wallFrom(rooms, {200, 120}, {0, 120}))].frontSide.middle = k.textures.find("BRICK");
+    const int top = wallFrom(rooms, {330, 120}, {200, 120});
+    rooms.walls[size_t(top)].frontSide.offsetX = 7;
+    CHECK(edit::alignAcross(rooms, {top, false}, edit::Part::kMiddle, k.textures, false).size() == 4);
+    CHECK(near(offsetX(rooms, opening, true), wrap(137, tech.width)));
+    CHECK(near(offsetX(rooms, wallFrom(rooms, {200, 0}, {330, 0})), wrap(257, tech.width)));
+    CHECK(near(offsetX(rooms, wallFrom(rooms, {330, 0}, {330, 120})), wrap(387, tech.width)));
+
+    // From the first room's south wall: on into the second room, straight, rather than up the step's face, which
+    // has the texture too; round the second and back along the first's north wall.
+    rooms = twoRooms(k, a, b);
+    rooms.walls[size_t(opening)].frontSide.lower = k.textures.find("TECH");
+    const int east = wallFrom(rooms, {330, 0}, {330, 120});
+    rooms.walls[size_t(east)].flags |= wallflag::kLowerUnpegged;
+    const int south = wallFrom(rooms, {0, 0}, {200, 0});
+    CHECK(edit::alignAcross(rooms, {south, false}, edit::Part::kMiddle, k.textures, true).size() == 6);
+    const Wall &step = rooms.walls[size_t(opening)];
+    CHECK(step.frontSide.offsetX == 0 && step.frontSide.offsetY == 0);
+    const Wall &south2 = rooms.walls[size_t(wallFrom(rooms, {200, 0}, {330, 0}))];
+    CHECK(near(south2.frontSide.offsetX, wrap(200, tech.width)));
+    // Hung from a ceiling 32 higher; standing on a floor of 16 with the texture's height above it; from a ceiling
+    // of the same height.
+    CHECK(near(south2.frontSide.offsetY, wrap(32, tech.height)));
+    CHECK(near(rooms.walls[size_t(east)].frontSide.offsetY, wrap(16 + float(tech.height) - 128, tech.height)));
+    CHECK(near(rooms.walls[size_t(wallFrom(rooms, {200, 120}, {0, 120}))].frontSide.offsetY, 0));
+    CHECK(near(offsetX(rooms, wallFrom(rooms, {0, 120}, {0, 0})), wrap(200 + 130 + 120 + 130 + 200, tech.width)));
+
+    // Only the walls given; and nothing from a part with no texture, a solid wall's back, or no wall.
+    rooms = twoRooms(k, a, b);
+    CHECK(edit::alignAcross(rooms, {south, false}, edit::Part::kMiddle, k.textures, false,
+                            {south, wallFrom(rooms, {200, 0}, {330, 0})})
+              .size() == 2);
+    CHECK(edit::alignAcross(rooms, {opening, false}, edit::Part::kUpper, k.textures, false).empty());
+    CHECK(edit::alignAcross(rooms, {south, true}, edit::Part::kMiddle, k.textures, false).empty());
+    CHECK(edit::alignAcross(rooms, {int(rooms.walls.size()), false}, edit::Part::kMiddle, k.textures, false).empty());
+    CHECK(edit::shownPart(rooms, {opening, false}) == edit::Part::kLower);
+    CHECK(edit::shownPart(rooms, {opening, true}) == edit::Part::kUpper);
+    CHECK(edit::shownPart(rooms, {south, false}) == edit::Part::kMiddle);
+    CHECK(!edit::shownPart(rooms, {south, true}));
+}
+
+// Replacing a texture: none for one, or one for none, is refused; a sector's walls are the sides facing it.
+void testReplaceTexture(const std::filesystem::path &) {
+    Kit k;
+    int a = kNone;
+    int b = kNone;
+    Level level = twoRooms(k, a, b);
+    const int tech = k.textures.find("TECH");
+    const int brick = k.textures.find("BRICK");
+    const int metal = k.textures.find("METAL");
+    const int tile = k.textures.find("FLOOR_TILE");
+    const int opening = wallFrom(level, {200, 0}, {200, 120});
+    const auto same = [](edit::Replaced r, int walls, int sectors) { return r.walls == walls && r.sectors == sectors; };
+    const std::string before = writeMap(level, k.textures);
+    CHECK(same(edit::replaceTexture(level, kNone, brick, {}), 0, 0));
+    CHECK(same(edit::replaceTexture(level, tech, kNone, {}), 0, 0));
+    CHECK(same(edit::replaceTexture(level, tech, tech, {}), 0, 0));
+    CHECK(writeMap(level, k.textures) == before);
+
+    edit::TextureScope second;
+    second.wholeMap = false;
+    second.sectors = {b};
+    CHECK(same(edit::replaceTexture(level, metal, brick, second), 1, 0));
+    CHECK(level.walls[size_t(opening)].backSide.upper == brick);
+    CHECK(same(edit::replaceTexture(level, tech, brick, second), 3, 0));
+    CHECK(same(edit::replaceTexture(level, tile, brick, second), 0, 1));
+    CHECK(level.sectors[size_t(a)].floorTex == tile);
+    CHECK(same(edit::replaceTexture(level, tech, brick, {}), 3, 0));
+    CHECK(edit::wallsUsing(level, tech).empty());
+    CHECK(edit::wallsUsing(level, brick).size() == 7);
+    CHECK(edit::sectorsUsing(level, brick) == std::vector<int>{b});
+    CHECK(edit::sectorsUsing(level, tile) == std::vector<int>{a});
+    CHECK(edit::wallsUsing(level, kNone).empty());
+
+    edit::TextureScope walls;
+    walls.wholeMap = false;
+    walls.walls = {opening};
+    CHECK(same(edit::replaceTexture(level, k.textures.find("STEP"), tech, walls), 1, 0));
+    CHECK(level.walls[size_t(opening)].frontSide.lower == tech);
+}
+
+// Pasting a wall's look part by part: a solid wall keeps a texture, an opening its upper and lower and its back;
+// pasting everything takes its special, tag and flags too. A sector's look is its floor and ceiling.
+void testPasteLook(const std::filesystem::path &) {
+    Kit k;
+    int a = kNone;
+    int b = kNone;
+    const Level level = twoRooms(k, a, b);
+    const int tech = k.textures.find("TECH");
+    const int step = k.textures.find("STEP");
+    const int metal = k.textures.find("METAL");
+    const int grate = k.textures.find("GRATE");
+    const Wall solid = level.walls[size_t(wallFrom(level, {0, 0}, {200, 0}))];
+    Wall opening = level.walls[size_t(wallFrom(level, {200, 0}, {200, 120}))];
+    CHECK(opening.frontSide.lower == step && opening.backSide.upper == metal);
+
+    Wall w = solid;
+    edit::pasteWall(w, opening, false);
+    CHECK(w.frontSide.middle == step);
+    Wall bare = opening;
+    bare.frontSide = Side();
+    bare.frontSide.offsetX = 5;
+    w = solid;
+    edit::pasteWall(w, bare, false);
+    CHECK(w.frontSide.middle == tech && w.frontSide.offsetX == 5);
+
+    opening.frontSide.middle = grate;
+    w = opening;
+    Wall from = solid;
+    from.frontSide.offsetY = 3;
+    edit::pasteWall(w, from, false);
+    CHECK(w.frontSide.upper == tech && w.frontSide.lower == tech && w.frontSide.middle == grate);
+    CHECK(w.backSide.upper == tech && w.backSide.lower == tech && w.backSide.offsetY == 3);
+    CHECK(w.front == opening.front && w.back == opening.back);
+
+    // Opening onto opening: each side's, but none for a part that has one; the grate as it is.
+    w = opening;
+    from = level.walls[size_t(wallFrom(level, {200, 0}, {200, 120}))];
+    from.backSide.upper = kNone;
+    from.frontSide.lower = tech;
+    edit::pasteWall(w, from, false);
+    CHECK(w.backSide.upper == metal && w.frontSide.lower == tech && w.frontSide.middle == kNone);
+
+    from = opening;
+    from.special = lineSpecialId("door");
+    from.tag = 3;
+    from.flags = wallflag::kBlockMonsters;
+    w = solid;
+    edit::pasteWall(w, from, false);
+    CHECK(w.special == 0 && w.tag == 0 && w.flags == 0);
+    edit::pasteWall(w, from, true);
+    CHECK(w.special == from.special && w.tag == 3 && w.flags == wallflag::kBlockMonsters);
+    CHECK(w.frontSide.middle == step);
+
+    Sector s = level.sectors[size_t(a)];
+    Sector like = level.sectors[size_t(b)];
+    like.floorTex = k.textures.find("DIRT");
+    like.ceilTex = kNone;
+    like.tag = 4;
+    edit::pasteSector(s, like, false);
+    CHECK(s.floorTex == like.floorTex && s.ceilTex == level.sectors[size_t(a)].ceilTex);
+    CHECK(s.floorZ == 0 && s.ceilZ == 128 && s.tag == 0);
+    edit::pasteSector(s, like, true);
+    CHECK(s.floorZ == 16 && s.ceilZ == 160 && s.tag == 4 && s.ceilTex != kNone);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -428,4 +632,7 @@ static const reluva::test::Suite
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},
+               {"align across", [](const std::filesystem::path &tmp) { testAlignAcross(tmp); }},
+               {"replace texture", [](const std::filesystem::path &tmp) { testReplaceTexture(tmp); }},
+               {"paste the look", [](const std::filesystem::path &tmp) { testPasteLook(tmp); }},
            });

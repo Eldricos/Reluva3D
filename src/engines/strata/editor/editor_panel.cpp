@@ -187,9 +187,10 @@ void Editor::startTyping(const std::string &label, const std::string &text,
     _sys.setTextInput(true);
 }
 
-void Editor::chooseTexture(std::function<void(int)> then, bool flats) {
+void Editor::chooseTexture(std::function<void(int)> then, bool flats, std::string title) {
     _onTexture = std::move(then);
     _flatsOnly = flats;
+    _textureTitle = std::move(title);
     _popup = Popup::kTextures;
     _filter.clear();
     _scroll = 0;
@@ -271,6 +272,9 @@ void Editor::panelMap(int &y) {
     field(y, "Walls", std::to_string(_level.walls.size()), {});
     field(y, "Sectors", std::to_string(_level.sectors.size()), {});
     field(y, "Things", std::to_string(_level.things.size()), {});
+    heading(y, "Textures");
+    buttonRow(y, {{"Replace a texture", [this] { replaceTexture(kNone, false); }}});
+    buttonRow(y, {{"Select walls", [this] { selectUsing(false); }}, {"Select sectors", [this] { selectUsing(true); }}});
     heading(y, "New sectors");
     textField(
         y, "Floor height", number(_style.sector.floorZ),
@@ -382,10 +386,14 @@ void Editor::panelWalls(int &y) {
         };
         offset("Offset across", side.offsetX, true);
         offset("Offset up", side.offsetY, false);
+        buttonRow(y, {{"Align across", [this, back] { alignSelected(back, false); }},
+                      {"Across and up", [this, back] { alignSelected(back, true); }}});
     };
     sideFields(false);
     if (w.twoSided())
         sideFields(true);
+    buttonRow(y, {{"Replace texture", [this] { replaceTexture(kNone, true); }},
+                  {"Select by texture", [this] { selectUsing(false); }}});
 
     heading(y, "Special");
     const LineSpecial *sp = lineSpecial(w.special);
@@ -461,6 +469,8 @@ void Editor::panelSectors(int &y) {
           [this, each] { chooseTexture([each](int t) { each([&](Sector &x) { x.floorTex = t; }); }, true); });
     field(y, "Ceiling", _content.textures.name(s.ceilTex),
           [this, each] { chooseTexture([each](int t) { each([&](Sector &x) { x.ceilTex = t; }); }, true); });
+    buttonRow(y, {{"Replace texture", [this] { replaceTexture(kNone, true); }},
+                  {"Select by texture", [this] { selectUsing(true); }}});
     textField(
         y, "Light", std::to_string(s.light),
         [each](const std::string &str) {
@@ -633,7 +643,7 @@ void Editor::drawPopup() {
     case Popup::kNone:
         break;
     case Popup::kTextures: {
-        title(_flatsOnly ? "Floor or ceiling texture" : "Wall texture");
+        title(!_textureTitle.empty() ? _textureTitle : _flatsOnly ? "Floor or ceiling texture" : "Wall texture");
         filterLine();
         // The kind wanted first.
         std::vector<int> order;
@@ -936,13 +946,14 @@ void Editor::drawPopup() {
             {"= and -", "Light up or down (sectors), zoom (otherwise)"},
             {", and .", "Turn the things selected"},
             {"F (walls), O (sectors), J", "Flip walls, make a door, make a lift"},
-            {"Ctrl+C, Ctrl+V", "Copy and paste settings (in 3D: textures)"},
+            {"Ctrl+C, Ctrl+V, Ctrl+E", "Copy settings; paste only the look (textures), or everything"},
             {"Ctrl+Z, Ctrl+Y", "Undo, redo"},
             {"Ctrl+S, Ctrl+O, H", "Save, the project and its maps, the map's settings"},
             {"F5, F9, Shift+F9", "Checks, test from the start, test from the 3D camera"},
             {"3D: WASD, Space, C", "Move, up, down; right-drag to look; click to pick"},
             {"3D: PageUp/PageDown", "The floor or ceiling under the mouse up or down"},
             {"3D: arrows, T, U", "The texture's offsets, choose it, unpeg it"},
+            {"3D: L, Shift+L, R", "Align the texture across the walls on (Shift: up too); replace it"},
             {"3D: Enter", "Test from here"},
         };
         for (const auto &l : lines) {

@@ -530,7 +530,10 @@ void Editor::keyDown(const Event &e) {
             copyProperties();
             return;
         case 'v':
-            pasteProperties();
+            pasteProperties(false);
+            return;
+        case 'e':
+            pasteProperties(true);
             return;
         case 'o':
             _popup = Popup::kMaps;
@@ -711,7 +714,9 @@ void Editor::key3D(const Event &e) {
         if (k == 'c')
             copyProperties();
         else if (k == 'v')
-            pasteProperties();
+            pasteProperties(false);
+        else if (k == 'e')
+            pasteProperties(true);
         else if (k == 'z')
             shift(e) ? redo() : undo();
         else if (k == 'y')
@@ -835,6 +840,29 @@ void Editor::key3D(const Event &e) {
                 changed();
             },
             plane);
+        return;
+    case 'l':
+        if (wall)
+            alignFrom({p.index, p.backSide},
+                      p.kind == Pick::kUpper   ? edit::Part::kUpper
+                      : p.kind == Pick::kLower ? edit::Part::kLower
+                                               : edit::Part::kMiddle,
+                      shift(e));
+        return;
+    case 'r':
+        if (p.kind != Pick::kSprite) {
+            const Wall *w = wall ? &_level.walls[size_t(p.index)] : nullptr;
+            const Side *side = w ? (p.backSide ? &w->backSide : &w->frontSide) : nullptr;
+            const int tex = p.kind == Pick::kFloor     ? _level.sectors[size_t(p.index)].floorTex
+                            : p.kind == Pick::kCeiling ? _level.sectors[size_t(p.index)].ceilTex
+                            : p.kind == Pick::kUpper   ? side->upper
+                            : p.kind == Pick::kLower   ? side->lower
+                                                       : side->middle;
+            if (tex == kNone)
+                status("There's no texture there to replace.");
+            else
+                replaceTexture(tex, false);
+        }
         return;
     case 'u':
         if (wall) {
