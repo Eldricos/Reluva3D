@@ -574,6 +574,46 @@ void testSaveTexturesByName(const std::filesystem::path &) {
     CHECK(b.level.walls[0].frontSide.middle == there);
 }
 
+// A save keeps an actor's state as a place in its thing's states: a project whose things.ini makes another thing
+// first, so the states are numbered otherwise, loads it right, and one whose thing has fewer states refuses it.
+void testSaveStatesByThing(const std::filesystem::path &tmp) {
+    const std::initializer_list<Thing> placed = {thing("player1", 64, 0), thing("guard", 300, 180)};
+    Play a({512}, 0, placed);
+    retune(a, tmp, "[guard]\nbase=grunt\nframes=GUARD\n");
+    a.world->god = true;
+    a.run(kTicRate * 2);
+    const Actor *saved = find(a, "guard");
+    CHECK(saved != nullptr);
+    if (!saved)
+        return;
+    const int place = saved->state - a.things[saved->def].firstState;
+    CHECK(place > 0);
+    MemoryWriteStream out;
+    Serializer save(nullptr, &out);
+    a.world->sync(save);
+
+    Play b({512}, 0, placed);
+    retune(b, tmp, "[alpha]\nbase=crawler\n[guard]\nbase=grunt\nframes=GUARD\n");
+    MemoryReadStream in(out.data());
+    Serializer load(&in, nullptr);
+    b.world->sync(load);
+    CHECK(!load.err());
+    const Actor *loaded = find(b, "guard");
+    CHECK(loaded != nullptr);
+    if (loaded) {
+        CHECK(loaded->state != saved->state);
+        CHECK(loaded->state - b.things[loaded->def].firstState == place);
+        CHECK(b.things.states()[size_t(loaded->state)].frame == a.things.states()[size_t(saved->state)].frame);
+    }
+
+    Play c({512}, 0, placed);
+    retune(c, tmp, "[guard]\nbase=lamp\n");
+    MemoryReadStream again(out.data());
+    Serializer refuse(&again, nullptr);
+    c.world->sync(refuse);
+    CHECK(refuse.err());
+}
+
 // A save damaged anywhere is refused or loads into a world that plays on; never more than that.
 void testDamagedSaves(const std::filesystem::path &) {
     Play a("map01");
@@ -643,5 +683,6 @@ static const reluva::test::Suite
                {"save goes on", [](const std::filesystem::path &tmp) { testSaveGoesOn(tmp); }},
                {"save of another map", [](const std::filesystem::path &tmp) { testSaveOfAnotherMap(tmp); }},
                {"save textures by name", [](const std::filesystem::path &tmp) { testSaveTexturesByName(tmp); }},
+               {"save states by thing", [](const std::filesystem::path &tmp) { testSaveStatesByThing(tmp); }},
                {"damaged saves", [](const std::filesystem::path &tmp) { testDamagedSaves(tmp); }},
            });

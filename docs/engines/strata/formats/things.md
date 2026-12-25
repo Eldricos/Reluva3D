@@ -146,15 +146,18 @@ frames=REVOLVER REVOLVER_FIRE
 The file is read line by line, in its order: `[name]` begins a
 section, `key=value` sets something in it, and lines starting `#` or `;`
 are comments. A section named twice is read as one. A section naming no
-thing and giving no `base`, a key that isn't one, a value that isn't a number where one is
-wanted or is out of its range, a `drop` or `projectile` naming no such
-thing, a sound no file or built-in sound has, a setting before any
-section, and a line that is neither, is left
+thing and giving no `base`, a key that isn't one, a value that isn't a
+number where one is wanted or is out of its range, a `drop` or
+`projectile` naming no such thing, a sound no file or built-in sound
+has, a setting before any section, and a line that is neither, is left
 out with a warning naming the file and the line (`things.ini line 4:
 [grunt] damage_min: 1e20 is outside 0 to 10000`); so are both ends of a
 damage range whose least is more than its most. The warnings are counted
-on the title screen and listed in the editor's map info. Saved games keep things by type, so a project that changes its
-`things.ini` still loads its saves.
+on the title screen and listed in the editor's map info. Saved games
+keep things by type, and each one's state as a place in its own run of
+states ([saves.md](saves.md#the-world)), so a project that changes its
+`things.ini`, or makes new things before one, still loads its saves; a
+save whose thing has fewer states now than its place is refused.
 
 A section that would make a new thing but has no `base`, a new thing's
 name of other characters, a `base` naming no thing, and things made from

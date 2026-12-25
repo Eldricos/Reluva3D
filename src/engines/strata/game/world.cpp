@@ -820,7 +820,17 @@ void World::sync(Serializer &s) {
                 return;
             }
         }
-        s.syncAsInt(a.state, 4);
+        // As a place in its thing's run of states, which moves in the catalog with what things.ini makes before it.
+        const ThingDef &d = _catalog[a.def];
+        int place = a.state - d.firstState;
+        s.syncAsInt(place, 4);
+        if (s.isLoading()) {
+            if (place < 0 || place >= d.stateCount) {
+                s.fail();
+                return;
+            }
+            a.state = d.firstState + place;
+        }
         s.syncAsInt(a.tics, 4);
         syncVec(s, a.pos);
         syncVec(s, a.vel);
