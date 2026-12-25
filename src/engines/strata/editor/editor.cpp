@@ -66,6 +66,8 @@ void Editor::open(const std::string &name) {
     _dirty = false;
     _undo.clear();
     _redo.clear();
+    _redoDropped.clear();
+    _oldestDropped.reset();
     _selection.clear();
     _polygon.clear();
     _drag = {};
@@ -122,9 +124,24 @@ Error Editor::save() {
 
 void Editor::change() {
     _undo.push_back(_level);
-    if (_undo.size() > kUndoSteps)
+    _oldestDropped.reset();
+    if (_undo.size() > kUndoSteps) {
+        _oldestDropped = std::move(_undo.front());
         _undo.erase(_undo.begin());
+    }
+    _redoDropped = std::move(_redo);
     _redo.clear();
+}
+
+void Editor::unchange() {
+    if (_undo.empty())
+        return;
+    _undo.pop_back();
+    if (_oldestDropped)
+        _undo.insert(_undo.begin(), std::move(*_oldestDropped));
+    _oldestDropped.reset();
+    _redo = std::move(_redoDropped);
+    _redoDropped.clear();
 }
 
 void Editor::changed() {
@@ -167,6 +184,8 @@ void Editor::forgetGonePicks() {
 }
 
 void Editor::undo() {
+    _redoDropped.clear();
+    _oldestDropped.reset();
     if (_undo.empty()) {
         status("Nothing to undo.");
         return;
@@ -182,6 +201,8 @@ void Editor::undo() {
 }
 
 void Editor::redo() {
+    _redoDropped.clear();
+    _oldestDropped.reset();
     if (_redo.empty()) {
         status("Nothing to redo.");
         return;
@@ -253,7 +274,7 @@ void Editor::deleteSelection() {
         break;
     }
     if (failed == int(order.size()) && failed > 0) {
-        _undo.pop_back();
+        unchange();
         status(error);
         return;
     }
@@ -332,7 +353,7 @@ void Editor::finishPolygon() {
     std::string error;
     const int s = edit::drawSector(_level, _polygon, styleAt(mid), error);
     if (s == kNone) {
-        _undo.pop_back();
+        unchange();
         status("Can't make that sector: " + error);
         return;
     }

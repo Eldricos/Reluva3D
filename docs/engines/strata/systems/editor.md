@@ -373,7 +373,9 @@ does.
 
 ### Undo, saving and testing
 
-Ctrl+Z and Ctrl+Y undo and redo, 200 steps. Ctrl+S saves the map,
+Ctrl+Z and Ctrl+Y undo and redo, 200 steps. What turns out to change
+nothing, like a click that selects or light already at its limit, takes
+no step and leaves what there is to redo. Ctrl+S saves the map,
 whatever its problems, saying how many errors it has. F9 plays the map
 from its player start at the skill chosen on the panel, Shift+F9 from
 the 3D camera; in play, Escape and **Back to the Editor** return to the

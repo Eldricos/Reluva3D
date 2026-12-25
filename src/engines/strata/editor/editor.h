@@ -100,6 +100,7 @@ private:
     // editor.cpp: the map, changes, undo.
     void loadDefaults();
     void change();          // before a change: what undo goes back to
+    void unchange();        // after change(), for a change that didn't happen: the steps as they were
     void changed();         // after one: rebuilt, unsaved
     void forgetGonePicks(); // the 3D view's picks, if what they name is gone
     void undo();
@@ -205,6 +206,9 @@ private:
     bool _dirty = false;
     std::vector<Level> _undo;
     std::vector<Level> _redo;
+    // What the last change() dropped, for unchange() to put back.
+    std::vector<Level> _redoDropped;
+    std::optional<Level> _oldestDropped;
 
     Mode _mode = Mode::kSectors;
     Tool _tool = Tool::kSelect;

@@ -836,6 +836,94 @@ void testRefusedKeepsRedo(const std::filesystem::path &tmp) {
     redoes("No wall joins this one with its texture.");
 }
 
+// What changes nothing after an undo leaves it to redo: a click that selects without moving, a drag put back
+// with Escape, and light already as high as it goes, in 2D and in 3D. Nor does it lose the oldest step when
+// all of them are in use.
+void testStepsKeepRedo(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    // A click inside the player's sector, at its start.
+    const auto clickSector = [&k] {
+        const Vec2 s = k.editor->toScreen(k.editor->level().things[0].pos);
+        Event e;
+        e.button = MouseButton::kLeft;
+        e.mouseX = int(s.x + 0.5f);
+        e.mouseY = int(s.y + 0.5f);
+        e.clicks = 1;
+        for (EventType type : {EventType::kMouseMove, EventType::kMouseDown, EventType::kMouseUp}) {
+            e.type = type;
+            k.send(e);
+        }
+    };
+    const Level &level = k.editor->level();
+    const int sector = level.sectorAt(level.things[0].pos);
+    CHECK(sector != kNone);
+    k.key('3');
+    clickSector();
+    for (int i = 0; i < 20; ++i)
+        k.key('=');
+    CHECK(level.sectors[size_t(sector)].light == 255);
+    k.key(key::kPageUp);
+    const std::string raised = mapText(k);
+    k.key('z', keymod::kCtrl);
+    const std::string before = mapText(k);
+    CHECK(raised != before);
+    const auto redoes = [&](const char *what) {
+        if (mapText(k) != before)
+            test::fail(std::string(what) + " changed the map");
+        k.key('y', keymod::kCtrl);
+        if (mapText(k) != raised)
+            test::fail(std::string(what) + " lost the redo");
+        k.key('z', keymod::kCtrl);
+    };
+    clickSector();
+    redoes("a click");
+    k.key('=');
+    redoes("light at the top");
+
+    const Vec2 at = k.editor->toScreen(level.things[0].pos);
+    Event e;
+    e.button = MouseButton::kLeft;
+    e.mouseX = int(at.x + 0.5f);
+    e.mouseY = int(at.y + 0.5f);
+    e.type = EventType::kMouseDown;
+    k.send(e);
+    e.type = EventType::kMouseMove;
+    e.mouseX += 40;
+    k.send(e);
+    k.key(key::kEscape);
+    e.type = EventType::kMouseUp;
+    k.send(e);
+    redoes("an Escaped drag");
+
+    k.key(key::kTab);
+    e = {};
+    e.type = EventType::kMouseMove;
+    e.mouseX = 640;
+    e.mouseY = 700;
+    k.send(e);
+    k.key('=');
+    redoes("light at the top in 3D");
+    k.key(key::kTab);
+
+    // All the steps in use: one that changes nothing keeps the first.
+    clickSector();
+    for (int i = 0; i < 300; ++i)
+        k.key(i % 2 ? key::kPageDown : key::kPageUp);
+    const std::string last = mapText(k);
+    clickSector();
+    int undone = 0;
+    while (true) {
+        k.key('z', keymod::kCtrl);
+        if (k.editor->statusText() == "Nothing to undo.")
+            break;
+        ++undone;
+    }
+    CHECK(undone == 200);
+    for (int i = 0; i < undone; ++i)
+        k.key('y', keymod::kCtrl);
+    CHECK(mapText(k) == last);
+}
+
 // A texture the map names but no file provides, which the checks say is there, is listed to replace and to
 // select by, though never to put on a surface.
 void testMissingTexture(const std::filesystem::path &tmp) {
@@ -922,6 +1010,7 @@ static const reluva::test::Suite
                {"special fields where taken", [](const std::filesystem::path &tmp) { testSpecialFields(tmp); }},
                {"prefab while naming", [](const std::filesystem::path &tmp) { testPrefabNaming(tmp); }},
                {"refused keeps redo", [](const std::filesystem::path &tmp) { testRefusedKeepsRedo(tmp); }},
+               {"steps keep redo", [](const std::filesystem::path &tmp) { testStepsKeepRedo(tmp); }},
                {"missing texture", [](const std::filesystem::path &tmp) { testMissingTexture(tmp); }},
                {"copy and paste in 3D", [](const std::filesystem::path &tmp) { testCopyPaste3D(tmp); }},
            });

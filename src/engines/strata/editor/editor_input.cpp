@@ -197,8 +197,7 @@ void Editor::cancelDrag() {
         for (size_t i = 0; i < _drag.things.size(); ++i)
             _level.things[size_t(_drag.things[i])].pos = _drag.thingFrom[i];
         _level.rebuild();
-        if (!_undo.empty())
-            _undo.pop_back();
+        unchange();
     }
     _drag = {};
     status("Left as it was.");
@@ -426,7 +425,7 @@ void Editor::mouseUp(const Event &e) {
         std::string error;
         const int s = edit::drawRectangle(_level, d.start, d.now, styleAt((d.start + d.now) * 0.5f), error);
         if (s == kNone) {
-            _undo.pop_back();
+            unchange();
             status("Can't make that sector: " + error);
             return;
         }
@@ -442,8 +441,7 @@ void Editor::mouseUp(const Event &e) {
         return;
     }
     if (!d.moved) {
-        if (!_undo.empty())
-            _undo.pop_back(); // the change() startDrag made, for a move that didn't happen
+        unchange(); // startDrag's, for a move that didn't happen
         return;
     }
     joinDropped(d.vertices);
@@ -668,9 +666,16 @@ void Editor::keyDown(const Event &e) {
         if (_mode == Mode::kSectors && !_selection.empty()) {
             const int step = (k == '=' || k == key::kKpPlus) ? 16 : -16;
             change();
-            for (int s : _selection)
-                _level.sectors[size_t(s)].light = std::clamp(_level.sectors[size_t(s)].light + step, 0, 255);
-            changed();
+            bool moved = false;
+            for (int s : _selection) {
+                int &light = _level.sectors[size_t(s)].light;
+                moved |= std::clamp(light + step, 0, 255) != light;
+                light = std::clamp(light + step, 0, 255);
+            }
+            if (moved)
+                changed();
+            else
+                unchange();
             status("Light " + std::to_string(_level.sectors[size_t(*_selection.begin())].light) + ".");
         } else {
             _zoom = std::clamp(_zoom * (k == '=' || k == key::kKpPlus ? 1.25f : 0.8f), 0.02f, 16.0f);
@@ -793,8 +798,12 @@ void Editor::key3D(const Event &e) {
         if (sector != kNone) {
             change();
             Sector &s = _level.sectors[size_t(sector)];
+            const int was = s.light;
             s.light = std::clamp(s.light + ((k == '=' || k == key::kKpPlus) ? 16 : -16), 0, 255);
-            changed();
+            if (s.light == was)
+                unchange();
+            else
+                changed();
             status("Light " + std::to_string(s.light) + ".");
         }
         return;

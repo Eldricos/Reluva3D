@@ -509,7 +509,7 @@ void Editor::panelWalls(int &y) {
                        const std::vector<int> made =
                            edit::splitInHalf(_level, std::vector<int>(_selection.begin(), _selection.end()));
                        if (made.empty()) {
-                           _undo.pop_back();
+                           unchange();
                            status("Too short to split.");
                            return;
                        }
