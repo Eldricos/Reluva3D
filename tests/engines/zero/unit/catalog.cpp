@@ -36,7 +36,8 @@ void testCatalog(const std::filesystem::path &dir) {
     write(dir / "NAB/one.lvl",
           file(join(
               {named(tag("tex_"), "sand", 1), chunk(tag("lvl_"), join({u32s({5, uint32_t(nested.size())}), nested})),
-               chunk(tag("entc"), join({chunk(tag("BASE"), text("prop")), chunk(tag("TYPE"), text("crate"))}))})));
+               chunk(tag("entc"), join({chunk(tag("BASE"), text("prop")), chunk(tag("TYPE"), text("crate"))})),
+               chunk(tag("prim"), join({chunk(tag("INFO"), text("crate")), chunk(tag("NAME"), text("p_side"))}))})));
     write(dir / "NAB/two.lvl", file(named(tag("tex_"), "sky", 3)));
     write(dir / "TAT/three.LVL", file(named(tag("tex_"), "sand", 4)));
     write(dir / "TAT/bad.lvl", {1, 2, 3});
@@ -51,7 +52,7 @@ void testCatalog(const std::filesystem::path &dir) {
         return;
     CHECK(catalog.files()[0] == std::string("NAB/one.lvl"));
     CHECK(catalog.problems().size() == size_t(1));
-    CHECK(catalog.entries().size() == size_t(5)); // the nested level's own aside
+    CHECK(catalog.entries().size() == size_t(6)); // the nested level's own aside
 
     const auto markOf = [&](const char *name, size_t from) {
         const CatalogEntry *entry = catalog.find(tag("tex_"), name, from);
@@ -67,6 +68,8 @@ void testCatalog(const std::filesystem::path &dir) {
     CHECK(markOf("sky", 3) == 3); // then any
     CHECK(markOf("sea", 0) == 0);
     CHECK(catalog.find(tag("entc"), "crate", 0) != nullptr);
+    CHECK(catalog.find(tag("prim"), "crate", 0) != nullptr); // by its model, not its first shape
+    CHECK(catalog.find(tag("prim"), "p_side", 0) == nullptr);
     CHECK(bool(catalog.open(dir / "none")));
 }
 

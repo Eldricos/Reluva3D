@@ -38,7 +38,8 @@ void takeName(const UcfbChunk &chunk, CatalogEntry &out) {
             out.hash = c.u32(0);
             return;
         }
-        if (chunk.tag == tag("skel") ? c.tag == tag("INFO") : c.tag == tag("NAME") || c.tag == tag("TYPE")) {
+        const bool inInfo = chunk.tag == tag("skel") || chunk.tag == tag("prim");
+        if (inInfo ? c.tag == tag("INFO") : c.tag == tag("NAME") || c.tag == tag("TYPE")) {
             out.name = c.text();
             out.hash = out.name.empty() ? 0 : hashName(out.name);
             return;
