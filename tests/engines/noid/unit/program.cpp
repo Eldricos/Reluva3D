@@ -64,8 +64,8 @@ void testTables(const std::filesystem::path &) {
 
     const Floor &one = t.floors[1];
     CHECK(one.mostNoids == 1 && one.waves.size() == 1 && one.waves[0].storey == 3 && one.waves[0].fromLeft);
-    CHECK(one.shutLeft == (std::array<bool, 3>{false, true, false}));
-    CHECK(one.shutRight == (std::array<bool, 3>{false, false, true}));
+    CHECK(one.doors.shutLeft == (std::array<bool, 3>{false, true, false}));
+    CHECK(one.doors.shutRight == (std::array<bool, 3>{false, false, true}));
     CHECK(one.keys.size() == 2 && one.keys[1].x == 144 && one.keys[1].y == 10);
     CHECK(t.floors[2].trapDoors.size() == 1 && t.floors[2].trapDoors[0].storey == 3 &&
           t.floors[2].trapDoors[0].x == 104);

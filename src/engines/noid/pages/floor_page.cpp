@@ -124,9 +124,9 @@ private:
         _placed.clear();
         for (int storey = 1; storey <= kStoreys; ++storey) {
             const int y = _data.tables.doorY[size_t(storey - 1)];
-            if (floor.shutLeft[size_t(storey - 1)])
+            if (floor.doors.shutLeft[size_t(storey - 1)])
                 thing(screen, doorPicture(true, false), kDoorLeftX, y, kDoorMark, "shut door");
-            if (floor.shutRight[size_t(storey - 1)])
+            if (floor.doors.shutRight[size_t(storey - 1)])
                 thing(screen, doorPicture(false, false), kDoorRightX, y, kDoorMark, "shut door");
         }
         for (const Phone &phone : floor.phones)

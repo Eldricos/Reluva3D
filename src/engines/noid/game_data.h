@@ -44,5 +44,12 @@ Error loadGameData(const std::filesystem::path &dir, GameData &out);
 
 /** A floor as it's first shown: its picture, doors, furniture and keys. */
 Picture drawFloor(const GameData &data, int floor);
+/** The same with other doors shut; the one that's locked is like any other. */
+Picture drawFloor(const GameData &data, int floor, const Doors &doors);
+/** Parts of it by themselves, which the game draws again over whoever passes behind them. */
+///@{
+void drawDoors(Picture &screen, const GameData &data, int floor, const Doors &doors);
+void drawFurniture(Picture &screen, const GameData &data, int floor);
+///@}
 
 } // namespace reluva::noid

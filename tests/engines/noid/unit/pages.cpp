@@ -33,7 +33,7 @@ GameData makeData() {
     data.tables.player[5] = {0};
     data.tables.noids[2] = {0};
     Floor &floor = data.tables.floors[1];
-    floor.shutLeft[1] = true;
+    floor.doors.shutLeft[1] = true;
     floor.waves.push_back({1, true, NoidKind::kWalking, 50, 8});
     floor.keys.push_back({100, 10});
     floor.trapDoors.push_back({2, 200});

@@ -169,8 +169,8 @@ Error readTables(std::span<const uint8_t> data, ProgramTables &out) {
             continue; // it has no doors
         for (size_t i = 0; i < size_t(kStoreys); ++i) {
             const size_t row = kDoors + floor * 6 + size_t(kStoreys) - 1 - i;
-            f.shutLeft[i] = in.byte(row) != 0;
-            f.shutRight[i] = in.byte(row + size_t(kStoreys)) != 0;
+            f.doors.shutLeft[i] = in.byte(row) != 0;
+            f.doors.shutRight[i] = in.byte(row + size_t(kStoreys)) != 0;
         }
     }
     if (Error e = readWaves(in, tables))

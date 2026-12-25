@@ -106,26 +106,22 @@ Error loadGameData(const std::filesystem::path &dir, GameData &out) {
     return Error::success();
 }
 
-Picture drawFloor(const GameData &data, int floor) {
-    Picture screen = Picture::blank(kScreenW, kScreenH);
-    if (floor < 0 || floor >= kFloors)
-        return screen;
-    if (const Picture *p = data.picture(floorPictureFile(floor)))
-        copyPicture(screen, *p, 0, 0);
-    const auto background = [&](int index) { return data.picture("BACKGR.XYZ", index); };
-    const Floor &f = data.tables.floors[size_t(floor)];
+void drawDoors(Picture &screen, const GameData &data, int floor, const Doors &doors) {
     // Every door, open ones too, on the floors that have them (068b:0001).
-    for (int storey = 1; storey <= kStoreys && floor != kStreet && floor != kRoof; ++storey) {
-        const size_t i = size_t(storey - 1);
-        const bool locked = floor == kLockedDoorFloor && storey == kLockedDoorStorey;
-        if (const Picture *p = background(locked ? kLockedDoorPicture : doorPicture(true, f.shutLeft[i])))
+    if (floor == kStreet || floor == kRoof)
+        return;
+    for (size_t i = 0; i < size_t(kStoreys); ++i) {
+        if (const Picture *p = data.picture("BACKGR.XYZ", doorPicture(true, doors.shutLeft[i])))
             copyPicture(screen, *p, kDoorLeftX, data.tables.doorY[i]);
-        if (const Picture *p = background(doorPicture(false, f.shutRight[i])))
+        if (const Picture *p = data.picture("BACKGR.XYZ", doorPicture(false, doors.shutRight[i])))
             copyPicture(screen, *p, kDoorRightX, data.tables.doorY[i]);
     }
-    for (const Furniture &thing : f.furniture) {
+}
+
+void drawFurniture(Picture &screen, const GameData &data, int floor) {
+    for (const Furniture &thing : data.tables.floors[size_t(floor)].furniture) {
         // Two are drawn whole; the others are masks, after their pictures (07a8:000e).
-        const Picture *p = background(thing.picture);
+        const Picture *p = data.picture("BACKGR.XYZ", thing.picture);
         if (thing.picture == 13 || thing.picture == 14) {
             if (p)
                 copyPicture(screen, *p, thing.x, thing.y);
@@ -133,15 +129,34 @@ Picture drawFloor(const GameData &data, int floor) {
         }
         if (p)
             maskPicture(screen, *p, thing.x, thing.y);
-        if (const Picture *over = background(thing.picture - 1))
+        if (const Picture *over = data.picture("BACKGR.XYZ", thing.picture - 1))
             addPicture(screen, *over, thing.x, thing.y);
     }
-    for (const Key &key : f.keys) {
-        if (const Picture *mask = background(kKeyMask))
+}
+
+Picture drawFloor(const GameData &data, int floor, const Doors &doors) {
+    Picture screen = Picture::blank(kScreenW, kScreenH);
+    if (floor < 0 || floor >= kFloors)
+        return screen;
+    if (const Picture *p = data.picture(floorPictureFile(floor)))
+        copyPicture(screen, *p, 0, 0);
+    drawDoors(screen, data, floor, doors);
+    drawFurniture(screen, data, floor);
+    for (const Key &key : data.tables.floors[size_t(floor)].keys) {
+        if (const Picture *mask = data.picture("BACKGR.XYZ", kKeyMask))
             maskPicture(screen, *mask, key.x, key.y);
-        if (const Picture *p = background(kKeyPicture))
+        if (const Picture *p = data.picture("BACKGR.XYZ", kKeyPicture))
             addPicture(screen, *p, key.x, key.y);
     }
+    return screen;
+}
+
+Picture drawFloor(const GameData &data, int floor) {
+    if (floor < 0 || floor >= kFloors)
+        return Picture::blank(kScreenW, kScreenH);
+    Picture screen = drawFloor(data, floor, data.tables.floors[size_t(floor)].doors);
+    if (const Picture *locked = data.picture("BACKGR.XYZ", kLockedDoorPicture); locked && floor == kLockedDoorFloor)
+        copyPicture(screen, *locked, kDoorLeftX, data.tables.doorY[size_t(kLockedDoorStorey - 1)]);
     return screen;
 }
 

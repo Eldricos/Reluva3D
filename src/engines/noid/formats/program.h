@@ -101,11 +101,16 @@ struct Phone {
     PhoneKind kind = PhoneKind::kBomb;
 };
 
+/** Which of a floor's doors are shut, by storey from the bottom. */
+struct Doors {
+    std::array<bool, kStoreys> shutLeft{};
+    std::array<bool, kStoreys> shutRight{};
+};
+
 /** What stands on a floor, and who comes. */
 struct Floor {
-    std::array<bool, kStoreys> shutLeft{};  ///< The doors that are, by storey from the bottom.
-    std::array<bool, kStoreys> shutRight{}; ///< On the other side.
-    int mostNoids = 0;                      ///< At once.
+    Doors doors;
+    int mostNoids = 0; ///< At once.
     std::vector<Wave> waves;
     std::vector<Furniture> furniture;
     std::vector<Key> keys;

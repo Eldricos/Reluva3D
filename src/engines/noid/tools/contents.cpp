@@ -117,7 +117,7 @@ int cmdCheck(int argc, char **argv) {
         const Floor &f = t.floors[size_t(i)];
         int doors = 0;
         for (size_t s = 0; s < size_t(kStoreys); ++s)
-            doors += f.shutLeft[s] + f.shutRight[s];
+            doors += f.doors.shutLeft[s] + f.doors.shutRight[s];
         std::printf("floor %-2d     %2zu waves, %d shut doors, %zu phones, %zu keys, %zu trap doors, %zu furniture "
                     "(%08x)\n",
                     i, f.waves.size(), doors, f.phones.size(), f.keys.size(), f.trapDoors.size(), f.furniture.size(),
