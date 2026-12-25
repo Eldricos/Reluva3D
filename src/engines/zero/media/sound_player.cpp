@@ -4,6 +4,7 @@
 #include "engines/zero/media/sound_player.h"
 
 #include "common/log.h"
+#include "common/maths.h"
 #include "common/random.h"
 
 #include <algorithm>
@@ -13,27 +14,11 @@ namespace reluva::zero {
 
 namespace {
 
-constexpr int kDeepest = 8; // sounds within sounds
-// Settings whose names aren't known: whether the parts come in order, and a layer.
-constexpr uint32_t kInOrder = 0x4d5af670;
-constexpr uint32_t kLayer = 0x07a640f6;
+constexpr int kDeepest = 8;         // sounds within sounds
 constexpr float kDelayUnit = 0.25f; // a scripts' delay of 1, in seconds (0x42c5eb)
-
-const ConfigItem *findHashed(const ConfigItem &item, uint32_t name) {
-    const auto it =
-        std::find_if(item.items.begin(), item.items.end(), [name](const ConfigItem &i) { return i.name == name; });
-    return it == item.items.end() ? nullptr : &*it;
-}
-
-uint32_t hashOf(const ConfigItem &item, std::string_view name) {
-    const ConfigItem *found = item.find(name);
-    return found && !found->values.empty() ? found->values[0] : 0;
-}
-
-float numberOf(const ConfigItem &item, std::string_view name, float other) {
-    const ConfigItem *found = item.find(name);
-    return found && !found->values.empty() ? found->number(0) : other;
-}
+constexpr size_t kHeard = 32;       // samples at once (0x6fb0c0)
+constexpr size_t kKept = 96;        // with those that play on unheard
+constexpr size_t kLongestQueue = 4; // pieces waiting for one stream (0x5e0a9b)
 
 audio::SoundType typeOf(uint32_t bus) {
     if (bus == hashName("music") || bus == hashName("shellmusic") || bus == hashName("ingamemusic"))
@@ -41,7 +26,26 @@ audio::SoundType typeOf(uint32_t bus) {
     return bus == hashName("voiceover") ? audio::SoundType::kSpeech : audio::SoundType::kEffects;
 }
 
+bool isStream(const SoundSettings::Sound &sound) {
+    return sound.kind == SoundSettings::Sound::Kind::kStream;
+}
+
 } // namespace
+
+void SoundPlayer::Fade::start(float first, float last, float seconds) {
+    from = first;
+    to = last;
+    time = 0;
+    length = std::max(seconds, 0.0f);
+    now = length > 0 ? from : to;
+}
+
+void SoundPlayer::Fade::update(float seconds) {
+    if (time >= length)
+        return;
+    time = std::min(time + seconds, length);
+    now = from + (to - from) * (time / length);
+}
 
 // The bus all others go through.
 uint32_t SoundPlayer::rootBus() {
@@ -49,53 +53,7 @@ uint32_t SoundPlayer::rootBus() {
 }
 
 void SoundPlayer::learn(const ConfigItem &settings) {
-    for (const ConfigItem &item : settings.items) {
-        if (item.name == hashName("Bus")) {
-            Bus &bus = _buses[hashOf(item, "Name")];
-            bus.parent = hashOf(item, "Parent");
-            bus.gain = numberOf(item, "Gain", 1);
-        } else if (item.name == hashName("SoundProperties")) {
-            learnOne(item, Properties::Kind::kSample);
-        } else if (item.name == hashName("SoundStreamProperties")) {
-            learnOne(item, Properties::Kind::kStream);
-        } else if (item.name == hashName("SoundLayered")) {
-            learnOne(item, Properties::Kind::kLayered);
-        }
-    }
-}
-
-void SoundPlayer::learnOne(const ConfigItem &item, Properties::Kind kind) {
-    Properties p;
-    const auto from = _sounds.find(hashOf(item, "Inherit"));
-    if (from != _sounds.end())
-        p = from->second;
-    p.kind = kind;
-    p.gain = numberOf(item, "Gain", p.gain);
-    p.gainDev = numberOf(item, "GainDev", p.gainDev);
-    p.pitch = numberOf(item, "Pitch", p.pitch);
-    p.pitchDev = numberOf(item, "PitchDev", p.pitchDev);
-    p.pan = numberOf(item, "Pan", p.pan);
-    p.looping = numberOf(item, "Looping", p.looping ? 1.0f : 0.0f) != 0;
-    if (const ConfigItem *order = findHashed(item, kInOrder))
-        p.inOrder = order->number(0) != 0;
-    if (const uint32_t bus = hashOf(item, "Bus"))
-        p.bus = bus;
-    if (const uint32_t stream = hashOf(item, "Stream"))
-        p.stream = stream;
-    const ConfigItem *list = item.find(kind == Properties::Kind::kStream ? "SegmentList" : "SampleList");
-    if (kind == Properties::Kind::kLayered)
-        list = &item;
-    if (list) {
-        p.parts.clear();
-        for (const ConfigItem &part : list->items) {
-            const bool named = kind == Properties::Kind::kLayered
-                                   ? part.name == kLayer
-                                   : part.name == hashName("Segment") || part.name == hashName("Sample");
-            if (named && !part.values.empty())
-                p.parts.push_back({part.values[0], part.values.size() > 1 ? part.number(1) : 1.0f});
-        }
-    }
-    _sounds[hashOf(item, "Name")] = std::move(p);
+    _settings.learn(settings);
 }
 
 Error SoundPlayer::addPacks(const std::filesystem::path &file) {
@@ -123,13 +81,12 @@ int SoundPlayer::streamNumber(const std::string &name) const {
     return 0;
 }
 
-std::shared_ptr<const audio::Sound> SoundPlayer::load(const Properties &properties, uint32_t id) {
+std::shared_ptr<const audio::Sound> SoundPlayer::load(const Sound &sound, uint32_t id) {
     const Pack *pack = nullptr;
     const PackItem *item = nullptr;
-    const bool stream = properties.kind == Properties::Kind::kStream;
-    if (stream) {
+    if (isStream(sound)) {
         for (const Pack &p : _packs)
-            if (p.kind == Pack::Kind::kStream && p.name == properties.stream && !item) {
+            if (p.kind == Pack::Kind::kStream && p.name == sound.stream && !item) {
                 pack = &p;
                 item = p.find(id);
             }
@@ -143,76 +100,212 @@ std::shared_ptr<const audio::Sound> SoundPlayer::load(const Properties &properti
     }
     if (!item)
         return nullptr;
-    auto sound = std::make_shared<audio::Sound>();
-    if (Error err = loadPackSound(*pack, *item, *sound)) {
+    auto loaded = std::make_shared<audio::Sound>();
+    if (Error err = loadPackSound(*pack, *item, *loaded)) {
         log::warning("%s", err.message.c_str());
         return nullptr;
     }
     // Streams are long, and seldom the same twice.
-    if (!stream)
-        _loaded[id] = sound;
-    return sound;
+    if (!isStream(sound))
+        _loaded[id] = loaded;
+    return loaded;
 }
 
-size_t SoundPlayer::choose(Properties &properties) {
-    if (properties.inOrder) {
-        const size_t chosen = properties.next % properties.parts.size();
-        properties.next = chosen + 1;
-        return chosen;
+// By 0x5f2000: a chance that fails uses up the interval too.
+bool SoundPlayer::isDue(uint32_t name, const Sound &sound) {
+    SoundState &state = _states[name];
+    if (_now < state.allowed)
+        return false;
+    if (sound.interval != 0 || sound.intervalDev != 0) {
+        const float stray = random::between(_random, -sound.intervalDev, sound.intervalDev);
+        state.allowed = _now + double(sound.interval + stray);
     }
+    return sound.probability >= 1 || random::unit(_random) < sound.probability;
+}
+
+size_t SoundPlayer::choose(uint32_t name, const Sound &sound) {
+    if (sound.inOrder)
+        return _states[name].next++ % sound.parts.size();
     float all = 0;
-    for (const Part &part : properties.parts)
+    for (const SoundSettings::Part &part : sound.parts)
         all += part.weight;
     float left = random::unit(_random) * all;
-    for (size_t i = 0; i < properties.parts.size(); ++i) {
-        left -= properties.parts[i].weight;
+    for (size_t i = 0; i < sound.parts.size(); ++i) {
+        left -= sound.parts[i].weight;
         if (left < 0)
             return i;
     }
     return 0;
 }
 
-int SoundPlayer::volumeOf(const Playing &playing) const {
-    const float gain = _enabled ? playing.gain * gainOf(playing.bus) : 0;
-    return std::clamp(int(std::lround(gain * float(audio::kMaxVolume))), 0, audio::kMaxVolume);
+size_t SoundPlayer::streamsPlaying(uint32_t stream) const {
+    return size_t(std::count_if(_playing.begin(), _playing.end(), [&](const Playing &p) {
+        return isStream(*p.sound) && p.sound->stream == stream && _mixer.isPlaying(p.handle);
+    }));
 }
 
-bool SoundPlayer::playNamed(uint32_t name, int depth) {
-    const auto it = _sounds.find(name);
-    if (it == _sounds.end() || it->second.parts.empty() || depth > kDeepest)
+size_t SoundPlayer::streamsOpen(uint32_t stream) const {
+    const auto it = _opened.find(stream);
+    return it == _opened.end() ? 1 : std::max<size_t>(it->second, 1);
+}
+
+float SoundPlayer::distanceGain(const Sound &sound, const std::optional<SoundPlace> &place,
+                                const SoundFactors &factors) const {
+    if (!sound.placed || !place)
+        return 1;
+    SoundRange range = place->rangeOf(sound.range);
+    range.minimum *= factors.minimum;
+    range.maximum *= factors.maximum;
+    range.mute *= factors.mute;
+    range.rollOff *= factors.rollOff;
+    range.rollInDistance *= factors.rollInDistance;
+    const gfx::Vec3 &at = place->position;
+    const gfx::Vec3 &from = _listener.position;
+    return gainAt(range, maths::hypot(at[0] - from[0], at[1] - from[1], at[2] - from[2]));
+}
+
+// By 0x5f1d27 and 0x5f1d70: how much a sound matters among the others, by
+// its priority and loudness.
+float SoundPlayer::rankOf(const Sound &sound, float gain) const {
+    return sound.priority * sound.bias + (1 - sound.bias) * gain;
+}
+
+PlayId SoundPlayer::play(uint32_t name, const std::optional<SoundPlace> &place) {
+    if (!_enabled)
+        return kNotPlayed;
+    const PlayId id = ++_lastId;
+    return playNow({id, name, 0, nullptr, place, 0}, 0) ? id : kNotPlayed;
+}
+
+bool SoundPlayer::playNow(const Request &request, int depth) {
+    const Sound *sound = _settings.sound(request.name);
+    if (!sound || depth > kDeepest)
         return false;
-    Properties &p = it->second;
-    if (p.kind == Properties::Kind::kLayered) {
-        for (const Part &part : p.parts)
-            playNamed(part.id, depth + 1);
-        return true;
+    if (sound->kind == Sound::Kind::kParameterized) {
+        Request layers = request;
+        layers.name = sound->layered;
+        layers.graphs = sound;
+        return playNow(layers, depth + 1);
     }
-    const std::shared_ptr<const audio::Sound> sound = load(p, p.parts[choose(p)].id);
-    if (!sound)
+    if (sound->kind == Sound::Kind::kLayered) {
+        bool any = false;
+        for (const SoundSettings::Layer &layer : sound->layers) {
+            Request part = request;
+            part.name = layer.sound;
+            part.layer = layer.name;
+            part.seconds = layer.delay;
+            if (layer.delayDev != 0)
+                part.seconds += random::between(_random, -layer.delayDev, layer.delayDev);
+            if (part.seconds > 0) {
+                _delayed.push_back(part);
+                any = true;
+            } else if (playNow(part, depth + 1)) {
+                any = true;
+            }
+        }
+        return any;
+    }
+    if (sound->parts.empty() || distanceGain(*sound, request.place, {}) <= 0 || !isDue(request.name, *sound))
         return false;
+    const std::shared_ptr<const audio::Sound> loaded = load(*sound, sound->parts[choose(request.name, *sound)].id);
+    if (!loaded)
+        return false;
+    if (isStream(*sound) && streamsPlaying(sound->stream) >= streamsOpen(sound->stream)) {
+        const auto last = std::find_if(_playing.rbegin(), _playing.rend(), [sound](const Playing &p) {
+            return isStream(*p.sound) && p.sound->stream == sound->stream;
+        });
+        _mixer.stop(last->handle);
+        _playing.erase(std::next(last).base());
+    }
     Playing playing;
-    playing.name = name;
-    playing.bus = p.bus;
-    const float louder = random::between(_random, -p.gainDev, p.gainDev);
-    playing.gain = p.gain + louder;
-    if (p.kind == Properties::Kind::kStream) {
-        playing.stream = p.stream;
-        // A stream has one thing playing at a time.
-        for (const Playing &other : _playing)
-            if (other.stream == p.stream)
-                _mixer.stop(other.handle);
-    }
-    playing.handle = _mixer.play(sound, typeOf(p.bus), volumeOf(playing),
-                                 int(std::lround(p.pan * float(audio::kMaxPan))), p.looping);
-    const float higher = random::between(_random, -p.pitchDev, p.pitchDev);
-    if (p.pitch + higher > 0 && p.pitch + higher != 1)
-        _mixer.setRate(playing.handle, double(p.pitch + higher));
-    _playing.push_back(playing);
+    playing.id = request.id;
+    playing.name = request.name;
+    playing.layer = request.layer;
+    playing.sound = sound;
+    playing.graphs = request.graphs;
+    playing.place = request.place;
+    playing.gain = sound->gain + random::between(_random, -sound->gainDev, sound->gainDev);
+    playing.pitch = sound->pitch + random::between(_random, -sound->pitchDev, sound->pitchDev);
+    playing.handle = _mixer.play(loaded, typeOf(sound->bus), 0, 0, sound->looping);
+    if (sound->startsAnywhere)
+        _mixer.seek(playing.handle, double(random::unit(_random)) * double(loaded->frames()));
+    this->place(playing);
+    _playing.push_back(std::move(playing));
     return true;
 }
 
-bool SoundPlayer::play(const std::string &name) {
-    return _enabled && playNamed(hashName(name), 0);
+void SoundPlayer::playInTurn(const std::string &name) {
+    const Sound *sound = _settings.sound(hashName(name));
+    if (!sound || !isStream(*sound) || !_enabled)
+        return;
+    if (streamsPlaying(sound->stream) < streamsOpen(sound->stream)) {
+        play(name);
+        return;
+    }
+    const auto less = [this](const Request &a, const Request &b) {
+        return rankOf(*_settings.sound(a.name), 1) < rankOf(*_settings.sound(b.name), 1);
+    };
+    _queue.push_back({++_lastId, hashName(name), 0, nullptr, {}, 0});
+    std::vector<size_t> same;
+    for (size_t i = 0; i < _queue.size(); ++i)
+        if (_settings.sound(_queue[i].name)->stream == sound->stream)
+            same.push_back(i);
+    if (same.size() <= kLongestQueue)
+        return;
+    const size_t least =
+        *std::min_element(same.begin(), same.end(), [&](size_t a, size_t b) { return less(_queue[a], _queue[b]); });
+    _queue.erase(_queue.begin() + std::ptrdiff_t(least));
+}
+
+// How a sound is heard, but for how many there are.
+void SoundPlayer::place(Playing &playing) {
+    const Sound &sound = *playing.sound;
+    SoundFactors factors;
+    if (const auto inputs = _inputs.find(playing.id); playing.graphs && inputs != _inputs.end())
+        factors = _settings.factors(*playing.graphs, playing.layer, inputs->second);
+    float gain = std::clamp(playing.gain * factors.gain, 0.0f, 1.0f) * distanceGain(sound, playing.place, factors);
+    playing.rank = rankOf(sound, gain);
+    if (const auto fade = _fades.find(playing.id); fade != _fades.end())
+        gain *= fade->second.now;
+    const bool placed = sound.placed && playing.place;
+    const SpeakerGains to =
+        placed ? speakersFor(_listener, playing.place->position) : speakersFor(sound.pan * factors.pan);
+    const float louder = std::max(to.left, to.right);
+    const float pan = to.right >= to.left ? 1 - to.left / louder : to.right / louder - 1;
+    float pitch = playing.pitch * factors.pitch;
+    if (placed && sound.doppler)
+        pitch *= dopplerOf(_listener, *playing.place);
+    _mixer.setPan(playing.handle, int(std::lround(pan * float(audio::kMaxPan))));
+    _mixer.setRate(playing.handle, double(std::max(pitch, 0.0f)));
+    const float volume = _enabled ? gain * louder * gainOf(sound.bus) : 0;
+    _mixer.setVolume(playing.handle,
+                     std::clamp(int(std::lround(volume * float(audio::kMaxVolume))), 0, audio::kMaxVolume));
+}
+
+// Of more samples than there are voices, those that matter least play on
+// unheard, and of too many of those the rest are dropped.
+void SoundPlayer::rank() {
+    std::vector<size_t> order;
+    for (size_t i = 0; i < _playing.size(); ++i)
+        if (!isStream(*_playing[i].sound))
+            order.push_back(i);
+    if (order.size() <= kHeard)
+        return;
+    std::stable_sort(order.begin(), order.end(),
+                     [this](size_t a, size_t b) { return _playing[a].rank > _playing[b].rank; });
+    for (size_t i = kHeard; i < order.size(); ++i) {
+        if (i < kKept)
+            _mixer.setVolume(_playing[order[i]].handle, 0);
+        else
+            _mixer.stop(_playing[order[i]].handle);
+    }
+}
+
+void SoundPlayer::stop(PlayId id) {
+    for (const Playing &playing : _playing)
+        if (playing.id == id)
+            _mixer.stop(playing.handle);
+    std::erase_if(_delayed, [id](const Request &r) { return r.id == id; });
 }
 
 void SoundPlayer::stop(const std::string &name) {
@@ -221,10 +314,35 @@ void SoundPlayer::stop(const std::string &name) {
             _mixer.stop(playing.handle);
 }
 
+bool SoundPlayer::isPlaying(PlayId id) const {
+    return std::any_of(_delayed.begin(), _delayed.end(), [id](const Request &r) { return r.id == id; }) ||
+           std::any_of(_playing.begin(), _playing.end(),
+                       [this, id](const Playing &p) { return p.id == id && _mixer.isPlaying(p.handle); });
+}
+
 bool SoundPlayer::isPlaying(const std::string &name) const {
     return std::any_of(_playing.begin(), _playing.end(), [this, hashed = hashName(name)](const Playing &playing) {
         return playing.name == hashed && _mixer.isPlaying(playing.handle);
     });
+}
+
+void SoundPlayer::move(PlayId id, const SoundPlace &place) {
+    for (Playing &playing : _playing)
+        if (playing.id == id)
+            playing.place = place;
+    for (Request &request : _delayed)
+        if (request.id == id)
+            request.place = place;
+}
+
+void SoundPlayer::setInput(PlayId id, const std::string &input, float value) {
+    if (isPlaying(id))
+        _inputs[id][hashName(input)] = value;
+}
+
+void SoundPlayer::fade(PlayId id, float from, float gain, float seconds) {
+    if (isPlaying(id))
+        _fades[id].start(from, gain, seconds);
 }
 
 void SoundPlayer::playLater(const std::string &name, int slot, float quarters) {
@@ -237,7 +355,7 @@ void SoundPlayer::stopStream(int number) {
     for (const Pack &pack : _packs)
         if (pack.kind == Pack::Kind::kStream && ++n == number)
             for (const Playing &playing : _playing)
-                if (playing.stream == pack.name)
+                if (isStream(*playing.sound) && playing.sound->stream == pack.name)
                     _mixer.stop(playing.handle);
 }
 
@@ -245,18 +363,14 @@ void SoundPlayer::setMusic(const std::string &name) {
     const uint32_t wanted = name.empty() ? 0 : hashName(name);
     if (wanted == _music)
         return;
-    const auto stop = [this](uint32_t music) {
-        const auto it = _sounds.find(music);
+    if (const Sound *before = _settings.sound(_music))
         for (const Playing &playing : _playing)
-            if (it != _sounds.end() && playing.stream && playing.stream == it->second.stream)
+            if (isStream(*playing.sound) && playing.sound->stream == before->stream)
                 _mixer.stop(playing.handle);
-    };
-    if (_music)
-        stop(_music);
     _music = wanted;
     _musicPause = 0;
     if (_music)
-        playNamed(_music, 0);
+        play(_music);
 }
 
 bool SoundPlayer::isMusic(const std::string &name) const {
@@ -264,15 +378,10 @@ bool SoundPlayer::isMusic(const std::string &name) const {
 }
 
 void SoundPlayer::fadeBus(const std::string &name, float gain, float seconds, float from) {
-    const auto it = _buses.find(hashName(name));
-    if (it == _buses.end())
+    if (!_settings.bus(hashName(name)))
         return;
-    Bus &bus = it->second;
-    bus.fadeFrom = from < 0 ? bus.fade : from;
-    bus.fadeTo = gain;
-    bus.fadeTime = 0;
-    bus.fadeLength = seconds;
-    bus.fade = seconds > 0 ? bus.fadeFrom : gain;
+    Fade &fade = _buses[hashName(name)].fade;
+    fade.start(from < 0 ? fade.now : from, gain, seconds);
 }
 
 void SoundPlayer::setVolumes(float music, float effects, float voice, float master) {
@@ -287,14 +396,15 @@ void SoundPlayer::setVolumes(float music, float effects, float voice, float mast
 float SoundPlayer::gainOf(uint32_t name) const {
     float gain = 1;
     for (int depth = 0; depth < kDeepest; ++depth) {
-        const auto it = _buses.find(name);
-        if (it != _buses.end())
-            gain *= it->second.gain * it->second.volume * it->second.fade;
+        const SoundSettings::Bus *bus = _settings.bus(name);
+        if (bus)
+            gain *= bus->gain;
+        if (const auto state = _buses.find(name); state != _buses.end())
+            gain *= state->second.volume * state->second.fade.now;
         if (name == rootBus())
             break;
         // A bus whose parent isn't there goes straight to the last.
-        const uint32_t parent = it == _buses.end() ? 0 : it->second.parent;
-        name = _buses.count(parent) ? parent : rootBus();
+        name = bus && _settings.bus(bus->parent) ? bus->parent : rootBus();
     }
     return gain;
 }
@@ -307,16 +417,47 @@ void SoundPlayer::setEnabled(bool on) {
     _enabled = on;
 }
 
-void SoundPlayer::update(float seconds) {
-    for (auto &[name, bus] : _buses) {
-        if (bus.fadeTime >= bus.fadeLength)
+void SoundPlayer::updateBuses(float seconds) {
+    // Speech makes the rest quieter (0x5ddcc0): the bus it does it to fades
+    // as the scripts would fade it.
+    for (const auto &[name, bus] : _settings.buses()) {
+        if (!bus.quietens)
             continue;
-        bus.fadeTime = std::min(bus.fadeTime + seconds, bus.fadeLength);
-        bus.fade = bus.fadeFrom + (bus.fadeTo - bus.fadeFrom) * (bus.fadeTime / bus.fadeLength);
+        const bool sounding = std::any_of(_playing.begin(), _playing.end(),
+                                          [name = name](const Playing &p) { return p.sound->bus == name; });
+        if (std::exchange(_buses[name].sounding, sounding) == sounding)
+            continue;
+        Fade &fade = _buses[bus.quietens].fade;
+        fade.start(fade.now, sounding ? 1 - bus.quieter : 1, sounding ? bus.leadIn : bus.leadOut);
     }
-    std::erase_if(_playing, [this](const Playing &p) { return !_mixer.isPlaying(p.handle); });
-    for (const Playing &playing : _playing)
-        _mixer.setVolume(playing.handle, volumeOf(playing));
+    for (auto &[name, bus] : _buses)
+        bus.fade.update(seconds);
+    for (auto &[id, fade] : _fades)
+        fade.update(seconds);
+}
+
+void SoundPlayer::updateWaiting(float seconds) {
+    std::vector<Request> due;
+    for (Request &request : _delayed)
+        if ((request.seconds -= seconds) <= 0)
+            due.push_back(request);
+    std::erase_if(_delayed, [](const Request &r) { return r.seconds <= 0; });
+    for (const Request &request : due)
+        playNow(request, 1);
+
+    std::stable_sort(_queue.begin(), _queue.end(), [this](const Request &a, const Request &b) {
+        return rankOf(*_settings.sound(a.name), 1) > rankOf(*_settings.sound(b.name), 1);
+    });
+    for (size_t i = 0; i < _queue.size();) {
+        const uint32_t stream = _settings.sound(_queue[i].name)->stream;
+        if (streamsPlaying(stream) >= streamsOpen(stream)) {
+            ++i;
+            continue;
+        }
+        playNow(_queue[i], 0);
+        _queue.erase(_queue.begin() + std::ptrdiff_t(i));
+    }
+
     for (Waiting &waiting : _waiting) {
         if (waiting.name.empty())
             continue;
@@ -326,17 +467,31 @@ void SoundPlayer::update(float seconds) {
         play(waiting.name);
         waiting = {};
     }
-    const auto music = _sounds.find(_music);
-    if (music == _sounds.end())
-        return;
-    const uint32_t stream = music->second.stream;
-    if (std::any_of(_playing.begin(), _playing.end(), [stream](const Playing &p) { return p.stream == stream; }))
+}
+
+void SoundPlayer::updateMusic(float seconds) {
+    const Sound *music = _settings.sound(_music);
+    if (!music || streamsPlaying(music->stream) > 0)
         return;
     _musicPause += seconds;
     if (_musicPause < _musicInterval)
         return;
     _musicPause = 0;
-    playNamed(_music, 0);
+    play(_music);
+}
+
+void SoundPlayer::update(float seconds) {
+    _now += double(seconds);
+    std::erase_if(_playing, [this](const Playing &p) { return !_mixer.isPlaying(p.handle); });
+    const auto over = [this](const auto &item) { return !isPlaying(item.first); };
+    std::erase_if(_inputs, over);
+    std::erase_if(_fades, over);
+    updateWaiting(seconds);
+    updateMusic(seconds);
+    updateBuses(seconds);
+    for (Playing &playing : _playing)
+        place(playing);
+    rank();
 }
 
 } // namespace reluva::zero

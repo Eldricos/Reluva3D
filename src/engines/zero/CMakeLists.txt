@@ -25,7 +25,10 @@ reluva_add_engine(zero
         interface/painter.cpp
         interface/screens.cpp
         media/film_player.cpp
+        media/music_player.cpp
         media/sound_player.cpp
+        media/sound_settings.cpp
+        media/sound_space.cpp
         render/assets.cpp
         render/map_scene.cpp
         render/plant_patch.cpp
@@ -80,12 +83,13 @@ reluva_add_engine_tests(zero
         ${tests}/unit/packs.cpp
         ${tests}/unit/script.cpp
         ${tests}/unit/shell.cpp
+        ${tests}/unit/sounds.cpp
         ${tests}/unit/textures.cpp
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
         unit.catalog unit.detection unit.import unit.interface unit.maps unit.models unit.names unit.packs
-        unit.script unit.shell unit.textures unit.ucfb engine)
+        unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
 # RELUVA_SWBF=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
