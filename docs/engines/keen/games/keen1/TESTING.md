@@ -44,7 +44,7 @@ RELUVA_KEEN1=/path/to/the/folder ctest --test-dir build -R keen.keen1.gamedata
 | `import` | Imports it into a folder of its own, where it's found alone and whole |
 | `damaged` | Spoils a copy three ways (a file missing, one changed, the program changed) and checks that Verify Game Files names each |
 | `data` | Reads every file to its end: what's in each and a digest of it, a line to a file |
-| `play` | Plays each level and the map from the lists of keys in `tests/engines/keen/data/keys/`: how many steps each takes, and a digest of its record. The records were compared with the original's once, so a change here is a change from the original |
+| `play` | Plays each level, the map, and a whole game from its start to its ending, from the lists of keys in `tests/engines/keen/data/keys/`: how many steps each takes, and a digest of its record. The records were compared with the original's once, so a change here is a change from the original |
 
 Its records are in `tests/engines/keen/data/gamedata/keen1-1.31/`.
 
@@ -79,4 +79,4 @@ its files were at hand as copies.
 |---|---|---|---|
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test; in the launcher, listed for import with the other four, and not importable from a folder lacking some of its files |
 | 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | The game-files test with every file read; its map and two screens of help against the original in DOSBox; the data viewer |
-| 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | Every level and the map against the original, step by step; its screens against the original's in DOSBox; in its own window: pausing and losing focus with a key held, going on, and leaving while paused. By scripts, not by a person |
+| 25 December 2026 | English 1.31 | Linux (x86-64, GCC) | Every level, the map and a whole game against the original, step by step; its screens against the original's in DOSBox; in its own window: pausing and losing focus with a key held, going on, and leaving while paused. By scripts, not by a person |

@@ -1,0 +1,13 @@
+# Shoots with no shots, then takes a prize of 500 points in the first level.
+level 1
+wait 20
+press ctrl alt
+wait 20
+release ctrl alt
+wait 20
+place 79 4
+wait 40
+press right
+wait 30
+release right
+wait 20

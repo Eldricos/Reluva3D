@@ -1,17 +1,19 @@
-level01: 711 steps, a056eae09e9a36765551bb629fae8e58
-level02: 711 steps, 064fdbc1f07bd9c7d982a0dd690431b7
-level03: 512 steps, 26a54d060a316d70183cb4622839c0a7
-level04: 725 steps, 37bb573e0f3eb1fc2b5ba07ff956d7f1
-level05: the level ended, 680 steps, c267f3013ffaf8357584ae8c04f97f65
-level06: 724 steps, e398c9fedcde99009a05ecf9e57b8e26
-level07: the level ended, 579 steps, 09e3d70b3008e94985b66fe07a841535
-level08: 710 steps, 16657c3a79ba638c1af0a73e5b235739
-level09: 718 steps, 6a5cc6c52b90683e698d5bd21b3c23bc
-level10: the level ended, 266 steps, 698bab6862602dae2967374bb6f7fcb2
-level11: 715 steps, fa711862ae8b415d09f77e36abc3f208
-level12: 714 steps, c35dfd259d735265a1ce8066ea81edb2
-level13: 708 steps, 495d2eb216ff454aad6bbbe7b8aaf5c2
-level14: the level ended, 476 steps, 65ac16b44251f2786e610eb762846849
-level15: 708 steps, 68d7997680fb13ae39f96454e8fdc72a
-level16: 724 steps, fa45c6451a2bb7ea45397966288529e9
-map: 622 steps, 02dcc855f483bd33bfd538b3f2e36e20
+extra: 151 steps, eaa8b732535e79357020a266dcc05983
+game: 23602 steps, 7b64c3ba1679e393929acb5b001c3590
+level01: 711 steps, dc8c3dfa8f8b424bb96b9790a2e3b806
+level02: 711 steps, d2a95dc99f6de3ce72fa03e8dd67c02b
+level03: 512 steps, b49dbc842a920a8c33e7c4293f837073
+level04: 725 steps, d811e27eef349b711c06844dfcfc66c3
+level05: the level ended, 680 steps, 8bde212f92b3dc58d46db26764cf35a3
+level06: 724 steps, deabcbfb4de99222241e8bde45df9525
+level07: the level ended, 579 steps, 4aabedd78f7ed91cdd8949a53ce5b545
+level08: 710 steps, a4c8060bef8f9d2791a20b94fb2c676e
+level09: 718 steps, d69a803e6b4309d836fea8b60b905851
+level10: the level ended, 266 steps, 183d3bf79a2d2c6c1ee3a057b15c0daa
+level11: 715 steps, 2cab429b414c2e316d976c36f3df74e2
+level12: 714 steps, c6010e5799ae6368666f72488d3f7765
+level13: 708 steps, 81dcfd556399bcbb919f02d6a69b55f0
+level14: the level ended, 476 steps, 7f10e9d09d1f1e22f62f83fc25c17740
+level15: 708 steps, 2e2d9755a4bda3fdf8892507942c9b20
+level16: 724 steps, 28b386657b990af5f39ff5bd007e670b
+map: 622 steps, a800be1131733ef3157297065f0ad504

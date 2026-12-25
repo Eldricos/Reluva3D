@@ -56,7 +56,7 @@ A command to a line; `#` starts a comment. `keys/` has a few.
 
 | Command | What it does |
 |---|---|
-| `level <n>` | Starts in a level. Only first in the list; without it, or `demo`, the list starts on the map of a new game |
+| `level <n>` | Starts in a level. Only first in the list; without it, or `demo`, the list starts on the map of a new game, and goes on into the levels |
 | `demo <n>` | Starts one of the title's demos, 0 to 3, in episodes 4 and 5. Only first in the list |
 | `ticks <n>` | Ticks of the clock in each step from here on; 6 in episodes 1 to 3 and 3 in 4 and 5 if it isn't said |
 | `wait <n>` | Goes on for so many steps with the keys as they are |
@@ -78,8 +78,9 @@ list in Reluva, and writes the record that `record.py` does. Give both the same
 
     python3 -I harness/compare.py /tmp/original /tmp/reluva
 
-The lists that were tried so, one to a level and one for the map, are in
-[tests/engines/keen/data/keys/](../../tests/engines/keen/data/keys/), at seed 11.
+The lists that were tried so are in
+[tests/engines/keen/data/keys/](../../tests/engines/keen/data/keys/), at seed
+11: one to a level, one for the map, and `game.keys`, a whole game.
 
 ### A record
 
@@ -94,6 +95,11 @@ numbers, and keys held), then under it only what changed since the last:
 | `object <n>` | One object: its number in the table, or its address in 4 and 5 |
 | `thing <n>` | A door, platform or tile that moves, episodes 1 to 3 |
 | `map <plane> <x> <y> <tile>` | A tile that changed |
+
+On the map of episodes 1 to 3 there are no objects, only where Keen is
+(`keen`), and no clock, which goes on from what came before. What the original
+still has in memory from the last level isn't written, and neither are Keen and
+the controls until a level's first step, when they're still the map's.
 
 What an object's values are:
 [episodes 1 to 3](../../docs/engines/keen/systems/vorticons-steps.md#objects),

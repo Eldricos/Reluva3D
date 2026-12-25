@@ -11,10 +11,8 @@ running original.
 - **The rate of the sounds,** 145.65 steps a second, is the program's and was
   heard in DOSBox from episodes 2 and 3; here only a walk's few steps were
   recorded.
-- **Statues,** the points of 500 and 1,000, the extra Keen, shooting with no
-  shots and tiles in secret places were in no run compared step by step
+- **The switch that shakes the earth,** which no level has
   ([tiles](../../systems/vorticons-tiles.md#sources-and-checks)).
-- **The switch that shakes the earth,** which no level has.
 
 ## Seen running, not traced in the code
 

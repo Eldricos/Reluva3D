@@ -222,24 +222,26 @@ public:
     Recorder(std::vector<Command> commands, Game &game, PlayedSystem &system, std::ostream &out)
         : _commands(std::move(commands)), _game(game), _sys(system), _out(out) {}
 
-    void start(const Overworld &map) {
-        _map = &map;
-        _number = kMapLevel;
-        _started = false;
-    }
-    void start(World &world, int number) {
-        _world = &world;
-        _number = number;
-        _tiles = world.level().tiles;
-        _started = false;
-    }
+    /** From the map; it goes on into the levels. */
+    void start(const Overworld &map) { _map = &map; }
+    /** One level alone. */
+    void start(World &world) { _only = &world; }
 
     // The ticks of the step that comes. Leaves the game after the last.
     int step() {
-        // The first wait is before the picture is shown.
-        if (!_started) {
-            _started = true;
-            return Console::kLeastTicks;
+        const int number = _game.world ? _game.world->number() : kMapLevel;
+        if (number != _number) {
+            const bool first = !_number;
+            _number = number;
+            _tiles.clear();
+            _objects.clear();
+            _waitsHere = 0;
+            _last.clear();
+            // The record starts once the picture is shown.
+            if (first) {
+                ++_waitsHere;
+                return Console::kLeastTicks;
+            }
         }
         write(_steps ? _ticks : 0);
         for (const uint32_t key : _toRelease)
@@ -259,14 +261,17 @@ public:
     int steps() const { return _steps; }
 
 private:
+    // Whether a step has gone by in this level: there are two waits before.
+    bool played() const { return _waitsHere > 1; }
+
     void obey(const Command &command) {
         if (command.name == "ticks") {
             _ticks = command.number();
         } else if (command.name == "wait") {
             _waits = command.number();
         } else if (command.name == "place") {
-            if (_world && command.arguments.size() == 2)
-                _world->placeKeen(command.number() * kTile, std::atoi(command.arguments[1].c_str()) * kTile);
+            if (_only && command.arguments.size() == 2)
+                _only->placeKeen(command.number() * kTile, std::atoi(command.arguments[1].c_str()) * kTile);
         } else if (command.name == "answer") {
             std::vector<uint32_t> keys;
             for (const std::string &name : command.arguments)
@@ -304,45 +309,57 @@ private:
         std::string held;
         for (const std::string &name : _held)
             held += (held.empty() ? "" : "+") + name;
-        _out << "step " << _steps << " ticks " << ticks << " clock " << _game.console.lastStep() << " random "
-             << int(_game.random.place()) << " keys " << (held.empty() ? "-" : held) << '\n';
+        const World *world = _game.world;
+        // As record.py leaves out what the original only has from before: the
+        // clock on the map, and the controls before a level's first step.
+        _out << "step " << _steps << " ticks " << ticks << " clock "
+             << (world ? std::to_string(_game.console.lastStep()) : "-") << " random " << int(_game.random.place())
+             << " keys " << (held.empty() ? "-" : held) << '\n';
         std::ostringstream line;
-        // The original keeps no copy of them on the map.
-        const Controls controls = _world ? _world->controls() : Controls();
-        line << "direction=" << (_world && _steps ? controls.direction : 0) << " jump=" << controls.jump
-             << " pogo=" << controls.pogo;
-        put("controls", line.str());
-        line.str({});
+        if (world && played()) {
+            const Controls &controls = world->controls();
+            line << "direction=" << controls.direction << " jump=" << controls.jump << " pogo=" << controls.pogo;
+            put("controls", line.str());
+            line.str({});
+        }
         const Progress &progress = _game.progress;
-        line << "level=" << _number << " view_x=" << (_world ? _world->viewX() : _map->view().x)
-             << " view_y=" << (_world ? _world->viewY() : _map->view().y) << " score=" << progress.score
-             << " lives=" << progress.lives << " shots=" << progress.shots << " pogo=" << progress.pogo
-             << " leaving=" << (_world && _world->leaving());
+        line << "level=" << _number << " view_x=" << (world ? world->viewX() : _map->view().x)
+             << " view_y=" << (world ? world->viewY() : _map->view().y) << " score=" << progress.score
+             << " lives=" << progress.lives << " shots=" << progress.shots << " pogo=" << progress.pogo;
+        if (world)
+            line << " leaving=" << world->leaving();
         put("state", line.str());
         std::string sums;
         for (const uint16_t word : _game.random.sums())
             for (const int byte : {word & 0xff, word >> 8})
                 sums += hex(byte, 2);
         put("sums", sums);
-        if (_world)
-            writeObjects();
-        const Level &level = _world ? _world->level() : _map->level();
-        // The map is only there once it's played.
-        if (_steps == 0 && _map)
-            _tiles = level.tiles;
-        for (size_t at = 0; at < level.tiles.size(); ++at)
-            if (_tiles[at] != level.tiles[at])
-                _out << "  map 0 " << at % size_t(level.width) << ' ' << at / size_t(level.width) << ' '
-                     << level.tiles[at] << '\n';
-        _tiles = level.tiles;
+        if (world)
+            writeObjects(*world);
+        else
+            put("keen", "x=" + std::to_string(progress.mapX) + " y=" + std::to_string(progress.mapY));
+        const Level &level = world ? world->level() : _map->level();
+        writePlane(0, _tiles, level.tiles, level.width);
+        writePlane(1, _objects, level.objects, level.width);
         ++_steps;
+        ++_waitsHere;
     }
 
-    void writeObjects() {
-        const auto &objects = _world->objects();
-        for (size_t i = 0; i < objects.size(); ++i)
-            put("object " + std::to_string(i), describe(objects[i], i == 0));
-        const auto &things = _world->things();
+    // What changed since the last step, or nothing at the first of a level.
+    void writePlane(int number, std::vector<uint16_t> &last, const std::vector<uint16_t> &now, int width) {
+        for (size_t at = 0; at < std::min(last.size(), now.size()); ++at)
+            if (last[at] != now[at])
+                _out << "  map " << number << ' ' << at % size_t(width) << ' ' << at / size_t(width) << ' ' << now[at]
+                     << '\n';
+        last = now;
+    }
+
+    void writeObjects(const World &world) {
+        const auto &objects = world.objects();
+        // Until his first step Keen's box is the one from the map.
+        for (size_t i = played() ? 0 : 1; i < objects.size(); ++i)
+            put("object " + std::to_string(i), describe(objects[i]));
+        const auto &things = world.things();
         for (size_t i = 0; i < things.size(); ++i)
             put("thing " + std::to_string(i), describe(things[i]));
     }
@@ -353,23 +370,15 @@ private:
         return text.data();
     }
 
-    std::string describe(const Object &o, bool keen) const {
+    static std::string describe(const Object &o) {
         if (o.kind == Kind::kNone)
             return "free";
-        Box box = o.box;
-        // The original still has Keen's box from the map before his first step.
-        if (_steps == 0 && keen) {
-            const Sprite &sprite = _game.data.graphics.sprites[size_t(sprite::kMapDown)];
-            const Progress &progress = _game.progress;
-            box = {progress.mapX + sprite.left * kPixel, progress.mapY + sprite.top * kPixel,
-                   progress.mapX + sprite.right * kPixel, progress.mapY + sprite.bottom * kPixel};
-        }
         std::ostringstream line;
-        line << "kind=" << int(o.kind) << " active=" << o.awake << " x=" << o.x << " y=" << o.y << " left=" << box.left
-             << " top=" << box.top << " right=" << box.right << " bottom=" << box.bottom << " move_x=" << o.moveX
-             << " move_y=" << o.moveY << " speed_x=" << o.speedX << " speed_y=" << o.speedY << " w36=" << o.hits
-             << " w38=" << o.firstPicture << " picture=" << o.picture << " time=" << o.time << " w44=" << o.own
-             << " w46=" << o.next << " w48=" << o.stood << " think=" << hex(addressOf(o.action), 4)
+        line << "kind=" << int(o.kind) << " active=" << o.awake << " x=" << o.x << " y=" << o.y
+             << " left=" << o.box.left << " top=" << o.box.top << " right=" << o.box.right << " bottom=" << o.box.bottom
+             << " move_x=" << o.moveX << " move_y=" << o.moveY << " speed_x=" << o.speedX << " speed_y=" << o.speedY
+             << " w36=" << o.hits << " w38=" << o.firstPicture << " picture=" << o.picture << " time=" << o.time
+             << " w44=" << o.own << " w46=" << o.next << " w48=" << o.stood << " think=" << hex(addressOf(o.action), 4)
              << " touch=" << hex(addressOf(o.contact), 4);
         return line.str();
     }
@@ -390,20 +399,20 @@ private:
     Game &_game;
     PlayedSystem &_sys;
     std::ostream &_out;
-    // The one of them that's played.
-    World *_world = nullptr;
+    World *_only = nullptr;
     const Overworld *_map = nullptr;
-    int _number = 0;
-    bool _started = false;
+    int _number = 0; // the level's, or kMapLevel
     size_t _next = 0;
     int _waits = 0;
     int _ticks = Console::kLeastTicks;
     int _steps = 0;
+    int _waitsHere = 0; // in this level, or on the map since the last one
     std::set<std::string> _held;
     std::vector<uint32_t> _toRelease;
     std::vector<std::string> _tapped;
     std::map<std::string, std::string> _last;
     std::vector<uint16_t> _tiles;
+    std::vector<uint16_t> _objects;
 };
 
 int cmdRecord(int argc, char **argv) {
@@ -451,7 +460,7 @@ int cmdRecord(int argc, char **argv) {
             map.play();
         } else {
             World world(game, number);
-            recorder.start(world, number);
+            recorder.start(world);
             world.play();
         }
         std::printf("the level ended\n");
@@ -462,6 +471,6 @@ int cmdRecord(int argc, char **argv) {
 
 const reluva::tool::Commands
     kCommands("keen", {{"record", "<game folder> keen1 <keys file> <record> [seed]",
-                        "play a level or the map from a list of keys, and write down each step", cmdRecord}});
+                        "play a level, or from the map on, from a list of keys, and write down each step", cmdRecord}});
 
 } // namespace

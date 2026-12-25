@@ -78,7 +78,8 @@ Each phase ends with something that runs, is tested and is committed.
    [menus, windows, texts and ending](systems/vorticons-menus.md),
    [saving and high scores](formats/vorticons-saves.md).
    Gate: a scripted run of the first level gives the original's record
-   step for step; then the game played from start to ending.
+   step for step; then the game played from start to ending. Runs of every
+   level do, and so does a whole game, whose keys a program found.
 5. **Episodes 2 and 3** (next): what each adds to episode 1's engine: its
    creatures, its rules, its tables and its ending.
    Gate: each played from start to ending.

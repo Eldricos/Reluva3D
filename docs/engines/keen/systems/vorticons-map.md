@@ -76,7 +76,8 @@ they are in the program's.
 
 - **Where the facts come from:** episode 1's program, at the addresses given;
   the map's numbers from its file.
-- **How it was checked:** five walks on the map, four of them at random, made
-  in the original and in Reluva, gave the same record at each step but for the
-  clock, which starts at another time. The windows, the teleporters and the
+- **How it was checked:** five walks on the map, four of them at random, and
+  [a whole game](vorticons-keen.md#sources-and-checks), with each teleporter
+  in it, gave the same record at each step in the original and in Reluva, but
+  for the clock, which goes on from what came before. The windows and the
   game's end were compared as pictures.

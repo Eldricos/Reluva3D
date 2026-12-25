@@ -21,9 +21,11 @@ has been at hand.
 It plays, from its title to its ending: the map, the sixteen levels, every
 creature and thing in them, the menus, saving, high scores and the texts. Given
 the same keys, Reluva and the original go through the same steps
-([how that was tried](../../systems/vorticons-keen.md#sources-and-checks)).
+([how that was tried](../../systems/vorticons-keen.md#sources-and-checks)): a
+whole game of all sixteen levels too, played by a program that finds its way
+by trying.
 
-A whole game played by a person hasn't been recorded yet. Release 1.31 alone
+One played by a person hasn't been recorded yet. Release 1.31 alone
 plays, as the game's words and tables are found by their places in its
 program; another says that it's not known.
 

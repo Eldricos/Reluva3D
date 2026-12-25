@@ -42,6 +42,8 @@ public:
     int32_t viewY() const { return _view.y; }
     const Controls &controls() const { return _controls; }
     ///@}
+    /** Which level it is. */
+    int number() const { return _number; }
     /** As the program numbers how it ends; 0 while it goes on. */
     int leaving() const { return _leaving; }
     /** Puts Keen somewhere else, with the view around him. */

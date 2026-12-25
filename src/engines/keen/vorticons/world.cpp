@@ -103,6 +103,7 @@ LevelEnd World::play() {
     o.y = _progress.mapY;
     _game.god = false;
     _game.scene.setLevel(_level);
+    _game.world = this;
     _console.setClock(0);
     _console.restartStep();
     placeObjects();
@@ -116,6 +117,7 @@ LevelEnd World::play() {
     _viewTileY = tileOf(_view.y);
     while (!_game.toTitle && !_leaving && keen().kind != Kind::kNone)
         step();
+    _game.world = nullptr;
     _game.keen = keen();
     _game.lastControls = _lastControls;
     if (_game.toTitle)

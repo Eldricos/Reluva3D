@@ -82,9 +82,9 @@ where the original would read or write other memory.
 
 - **Where the facts come from:** episode 1's program, at the addresses given.
 - **How it was checked:** in the runs named on
-  [Keen's page](vorticons-keen.md#sources-and-checks): the four doors, two of
-  the keys, the points but for 500 and 1,000, the parts, the raygun, the pogo
-  stick, the exit and the teleporter. A light switch and a bridge, in a copy
-  of level 1 and of the tiles' table changed to have them, played in both. A statue's window was
-  compared as a picture. What's in no run is *(from the code)*.
+  [Keen's page](vorticons-keen.md#sources-and-checks): everything that the
+  levels have. A light switch and a bridge, in a copy of level 1 and of the
+  tiles' table changed to have them, played in both. A statue's window was
+  compared as a picture. What no level has, the switch that shakes the earth
+  among it, is *(from the code)*.
 - **What's in the levels** was counted in their files.

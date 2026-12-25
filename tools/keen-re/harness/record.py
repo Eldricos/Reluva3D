@@ -47,6 +47,7 @@ class Recorder:
         self._last = {}
         self._planes = None
         self._level = None
+        self._before = 0
         self.steps = 0
 
     def _put(self, name, values):
@@ -95,18 +96,48 @@ class Recorder:
     def step(self, ticks, keys):
         """Writes the state the game stopped at, after a step of so many ticks with these keys held."""
         o, p = self._original, self._original.program
-        clock = o.number(p.last_clock, 4)
+        level = o.number(p.level)
+        if level != self._level:
+            # A level waits twice before its first step; a record begins at the second.
+            self._level, self._before = level, 2 if self.steps else 1
+            self._last, self._planes = {}, None
+        # On the map of episodes 1 to 3 the clock goes on from what came before, and
+        # the last level's objects are still there; until a level's first step, Keen
+        # and the controls are the map's.
+        on_map = not p.far and level == p.map_level
+        settled = p.far or not self._before
+        self._before = max(0, self._before - 1)
+        clock = "-" if on_map else o.number(p.last_clock, 4)
         random = int.from_bytes(o.image(p.random, 2), "little")
         held = "+".join(sorted(keys)) or "-"
         self._out.write(f"step {self.steps} ticks {ticks} clock {clock} random {random} keys {held}\n")
         self.steps += 1
-        self._put("controls", [f"{name}={o.number(at, size, True)}" for name, at, size in p.controls])
-        self._put("state", [f"level={o.number(p.level)}"] +
-                  [f"{name}={o.number(at, size, True)}" for name, at, size in p.numbers])  # yapf: disable
+        if settled and not on_map:
+            self._put("controls", [f"{name}={o.number(at, size, True)}" for name, at, size in p.controls])
+        self._put("state", [f"level={level}"] + [f"{name}={o.number(at, size, True)}" for name, at, size in p.numbers
+                                                 if not (on_map and name == "leaving")])  # yapf: disable
         if p.sums:
             self._put("sums", [o.data(p.sums, 40).hex()])
+        if on_map:
+            x, y = struct.unpack("<2i", o.data(p.objects + 4, 8))
+            self._put("keen", [f"x={x}", f"y={y}"])
+        else:
+            self._write_objects(settled)
+        width, planes = self._map()
+        if self._planes:
+            for i, (old, new) in enumerate(zip(self._planes, planes)):
+                if old != new:
+                    for at in (a for a in range(len(new)) if a >= len(old) or old[a] != new[a]):
+                        self._out.write(f"  map {i} {at % width} {at // width} {new[at]}\n")
+        self._planes = planes
+
+    def _write_objects(self, settled):
+        """The objects, Keen among them once he's `settled`, and the tiles that move."""
+        o, p = self._original, self._original.program
         seen = set()
         for order, at in enumerate(self._objects()):
+            if order == 0 and not settled:
+                continue
             name = f"object {order if p.count else format(at, '04x')}"
             fields = self._fields(at)
             seen.add(name)
@@ -119,13 +150,6 @@ class Recorder:
         if p.things:
             for i in range(o.number(p.thing_count)):
                 self._put(f"thing {i}", [f"{v}" for v in struct.unpack("<4i10h", o.data(p.things + i * 36, 36))])
-        width, planes = self._map()
-        if self._planes and self._level == o.number(p.level):
-            for i, (old, new) in enumerate(zip(self._planes, planes)):
-                if old != new:
-                    for at in (a for a in range(len(new)) if a >= len(old) or old[a] != new[a]):
-                        self._out.write(f"  map {i} {at % width} {at // width} {new[at]}\n")
-        self._planes, self._level = planes, o.number(p.level)
 
 
 def play(original, commands, out):

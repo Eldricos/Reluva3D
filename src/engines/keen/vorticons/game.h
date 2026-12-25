@@ -20,6 +20,8 @@
 
 namespace reluva::keen::vorticons {
 
+class World;
+
 /** The game as it stands, whichever part of it is running. */
 struct Game {
     /** @param savePath May be empty: then nothing is kept. */
@@ -54,6 +56,7 @@ struct Game {
     Object keen;
     Controls lastControls;
     ///@}
+    const World *world = nullptr; ///< The level being played, if there is one, for a record of what happens.
     int32_t lastExtraLife = 0;    ///< The score at which there was one.
     bool god = false;             ///< Nothing kills Keen.
     bool toTitle = false;         ///< The player has asked to leave for the title.

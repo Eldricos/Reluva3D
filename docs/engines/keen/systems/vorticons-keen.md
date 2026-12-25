@@ -116,5 +116,9 @@ As above. His border doesn't flash
   step was, until the level ended: there the two records stop at different
   places. In the last, a list with no key for a statue's message, the two
   read it differently from there on. The lists cover every level.
-- **What the runs hadn't:** he was frozen in one of them only, and never tried
-  to shoot with no shots left *(from the code)*.
+- **A whole game,** all sixteen levels from the start to the ending without
+  cheats, 23,602 steps, was the same at every step in both, on the map and in
+  the levels. The keys were found by a program that tried them at random in
+  Reluva and kept what got further; they're in the
+  [game-files test](../games/keen1/TESTING.md#the-game-files-test-with-your-own-copy-of-the-game).
+  What it lacks, a prize of 500 points, is in a last short list.
