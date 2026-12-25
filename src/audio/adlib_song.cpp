@@ -446,22 +446,35 @@ bool AdLibPlayer::ended() const {
     return _loops && _sequencer.timesPlayed() >= _loops;
 }
 
+void AdLibPlayer::write() {
+    for (const auto &w : _writes)
+        _chip.write(w.reg, w.value);
+}
+
 int AdLibPlayer::read(int16_t *out, int samples) {
+    const bool held = _held;
+    if (held && !_silenced) {
+        _writes.clear();
+        _sequencer.silence(_writes);
+        write();
+    }
+    _silenced = held;
     int written = 0;
     while (written < samples) {
-        while (_untilStep < 1 && !ended()) {
+        while (!held && _untilStep < 1 && !ended()) {
             _writes.clear();
             const int ticks = _sequencer.step(_writes);
             if (ended())
                 _sequencer.silence(_writes);
-            for (const auto &w : _writes)
-                _chip.write(w.reg, w.value);
+            write();
             _untilStep += ticks * _rate / _sequencer.tickRate();
         }
         if (ended())
             break;
+        // Notes let go of die away, held or not.
         out[written++] = _chip.next()[0];
-        --_untilStep;
+        if (!held)
+            --_untilStep;
     }
     return written;
 }

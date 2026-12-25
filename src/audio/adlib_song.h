@@ -8,6 +8,7 @@
 #include "common/types.h"
 
 #include <array>
+#include <atomic>
 #include <cstdint>
 #include <span>
 #include <string>
@@ -122,18 +123,28 @@ public:
     /** Plays it `loops` times (0: until stopped), at `rate` samples a second. */
     AdLibPlayer(AdLibSong song, std::vector<AdLibInstrument> instruments, int rate, int loops = 1);
 
+    /**
+     * Lets go of every note and stays there in the song, or goes on from
+     * there. Can be called while it plays, from another thread.
+     */
+    void setHeld(bool held) { _held = held; }
+
     int read(int16_t *out, int samples) override;
     bool stereo() const override { return false; }
     int rate() const override { return _rate; }
     bool ended() const override;
 
 private:
+    void write();
+
     AdLibSequencer _sequencer;
     OPLChip _chip;
     std::vector<AdLibSequencer::Write> _writes;
     int _rate;
     int _loops;
     double _untilStep = 0; // samples
+    std::atomic<bool> _held = false;
+    bool _silenced = false; // the notes were let go of for it
 };
 
 } // namespace reluva::audio

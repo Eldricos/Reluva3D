@@ -81,6 +81,9 @@ What the driver does with them:
 - **Drums.** The bass drum and the tom-tom have a pitch. The snare drum's is
   always seven semitones above the tom-tom's; the cymbal and hi-hat go by
   those two.
+- **Holding a song** (`AdLibPlayer::setHeld`) lets go of its notes, which
+  die away, and goes on later with what comes next. A note held through it
+  isn't started again.
 - **The end.** A looping song starts again a tick later, from its first
   event: the first delay isn't waited again.
 

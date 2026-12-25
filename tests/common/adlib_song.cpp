@@ -216,6 +216,17 @@ void testSound(const std::filesystem::path &) {
     CHECK(std::abs(pitch(part(1.6, 2.4)) - 440) < 5);
     CHECK(player.read(sound.data(), 100) == 0);
 
+    // Held, its notes are let go of, and no more come until it goes on.
+    AdLibPlayer held(song(events), plainInstruments(), kRate, 0);
+    held.read(sound.data(), kRate / 2);
+    held.setHeld(true);
+    CHECK(held.read(sound.data(), kRate) == kRate && loudest(part(0.2, 0.9)) < 50);
+    held.read(sound.data(), 3 * kRate);
+    CHECK(loudest(part(0.1, 2.9)) < 50);
+    held.setHeld(false);
+    held.read(sound.data(), 3 * kRate);
+    CHECK(loudest(part(0.1, 0.9)) < 50 && std::abs(pitch(part(1.1, 1.9)) - 440) < 5);
+
     // One with no length can still be asked for a part, and played on for ever.
     AdLibPlayer empty(song({0, 0xfc}), {}, kRate, 0);
     CHECK(empty.read(sound.data(), 1000) == 1000 && !empty.ended());
