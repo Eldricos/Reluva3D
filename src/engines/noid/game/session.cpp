@@ -205,7 +205,8 @@ void Session::box(const Picture &picture) {
 std::optional<int> Session::accessCode(const Picture &picture) {
     std::optional<int> code;
     showBox(picture, middleX(picture), middleY(picture), [&] { code = typeCode(); });
-    return code;
+    // 000 is as good, for a cheat (0299:01a9).
+    return _console.cheating() && code == 0 ? _game.code() : code;
 }
 
 // On the computer's screen, whose blank blinks where the next figure goes (0299:000b).

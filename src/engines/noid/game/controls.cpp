@@ -54,6 +54,16 @@ constexpr const char *kStickUp = "stick_up";
 constexpr const char *kStickDown = "stick_down";
 constexpr const char *kButtons[] = {"button_1", "button_2"};
 
+// What the program does with them once it's started with SYZYGY (0525:039f, 0525:03c9, 0525:03d9).
+Command cheatOf(uint32_t key, uint16_t mods) {
+    if (!(mods & keymod::kAlt))
+        return Command::kOther;
+    return key == 'k'   ? Command::kMoreKeys
+           : key == 'n' ? Command::kMoreAvoiders
+           : key == 'm' ? Command::kMorePizzas
+                        : Command::kOther;
+}
+
 } // namespace
 
 std::vector<input::Action> controlActions() {
@@ -75,7 +85,8 @@ std::vector<input::Action> controlActions() {
     return actions;
 }
 
-Controls::Controls(const std::map<std::string, std::string> &settings) : _down(std::size(kKeyActions)) {
+Controls::Controls(const std::map<std::string, std::string> &settings, bool cheats)
+    : _cheats(cheats), _down(std::size(kKeyActions)) {
     const std::vector<input::Action> actions = controlActions();
     _keys.configure(actions, settings);
     _keys.setContext(kKeysContext);
@@ -135,7 +146,7 @@ std::vector<KeyPress> Controls::event(const Event &event) {
     }
     // The program is given no sign of a Shift, Ctrl or Alt by itself.
     if (pressed && presses.empty() && (event.key < key::kLShift || event.key > key::kRAlt)) {
-        _last = {event.key, Command::kOther};
+        _last = {event.key, _cheats ? cheatOf(event.key, event.mods) : Command::kOther};
         _lastAction.reset();
         presses.push_back(*_last);
     }

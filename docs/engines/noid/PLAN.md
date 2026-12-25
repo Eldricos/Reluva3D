@@ -67,11 +67,12 @@ them or from anyone else's.
    and tones, and the speaker's tunes for a PC without an
    AdLib](systems/sound.md), at the pitches and times recorded from the
    original.
-7. **The launcher** (next). The whole
-   [checklist](../../launcher-integration.md#checklist); see
-   [Launcher](#launcher).
-8. **Checked against the original.** The same run in Reluva and DOSBox,
-   from the same random seed; a whole game won by a person; the CGA
+7. **The launcher** (done, 2026-12-25). The whole
+   [checklist](../../launcher-integration.md#checklist), as
+   [below](#launcher): [Game Controls, the joystick](systems/controls.md),
+   Manual Pause, and developer settings.
+8. **Checked against the original** (next). The same run in Reluva and
+   DOSBox, from the same random seed; a whole game won by a person; the CGA
    picture, if wanted.
 
 Each phase has unit tests on files made in code, steps in the basic engine
@@ -85,9 +86,11 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | Icon | The generated one: a DOS program holds none |
 | Continue Game | Not offered: the game has no saves (`resumeRestriction`) |
 | Frame rate | Not offered: the game steps 9.1 times a second (`fpsRestriction`) |
-| Manual pause | Offered, once checked with the music; the game's own (Esc) stays |
-| Game Controls | Every action, on key, mouse or controller. No controls menu of its own, so `kLauncherOnly` |
-| Options | Music on AdLib or the speaker (done), and the program's own switches worth keeping (its `SYZYGY` cheats as a developer setting) |
+| Manual pause | Offered everywhere; the game's own (Esc) stays |
+| Game Controls | Every key and the joystick, on key, mouse or controller. No controls menu of its own, so `kLauncherOnly` |
+| Options | Music on AdLib or the speaker. For developers, [the game's cheats](systems/controls.md#cheats) and which screen to start on |
+| Players, driving devices | One player, by the program; nothing is driven |
+| Mouse | Does nothing until Game Controls gives it something; its pointer is hidden |
 | Documents | None known |
 
 ### Risks
@@ -110,4 +113,5 @@ test, and a step in the game-files test (`RELUVA_NOID`).
 | 2026-12-25 | EGA first; CGA perhaps later; Hercules not | EGA is what this release is for. The program makes its CGA pictures from the same files as it loads them (`03be:0bd5`; seen in DOSBox), so it can follow cheaply |
 | 2026-12-25 | Unpacking, `.MUS` songs and the PC speaker go in shared code | Other DOS games will need them |
 | 2026-12-25 | Fades and waits as in DOSBox at 3,000 cycles | The game times them by the PC, and gets it wrong on fast ones. There, its milliseconds come out true |
+| 2026-12-25 | A controller is the game's joystick, not more keys | Its stick then walks, runs and stops as the original's does, and that can be compared with it |
 | 2026-12-25 | Effects and laughs at the speed the game aims for, not one PC's | It plays them faster the faster the PC is; the aim is one number, and close to a PC of its day |

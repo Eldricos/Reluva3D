@@ -201,7 +201,7 @@ void testTyping(const std::filesystem::path &) {
     GameData data = test::makeNoidData();
     data.tables.floors[size_t(kLockedDoorFloor)].phones = {{1, 150, PhoneKind::kComputer}};
     data.tables.floors[size_t(kLockedDoorFloor)].doors.shutLeft[size_t(kLockedDoorStorey - 1)] = true;
-    const auto type = [&](const std::vector<uint32_t> &keys, const std::vector<uint32_t> &then) {
+    const auto type = [&](const std::vector<uint32_t> &keys, const std::vector<uint32_t> &then, bool cheats = false) {
         test::NoidPlayer system;
         system.press(8000, key::kReturn);
         uint64_t at = 16000;
@@ -213,7 +213,7 @@ void testTyping(const std::filesystem::path &) {
         for (const uint32_t key : then)
             system.press(at += 200, key);
         system.add(48000, EventType::kQuit);
-        Console console(system, Controls());
+        Console console(system, Controls({}, cheats));
         CHECK(!console.open());
         Session session(console, data, 1);
         session.run(kLockedDoorFloor);
@@ -235,6 +235,8 @@ void testTyping(const std::filesystem::path &) {
           std::pair(5, kOpened));
     CHECK(type({a, b, other, key::kReturn}, {}) == std::pair(4, kFloorScore));
     CHECK(type({a, b, c, key::kEscape}, {a, b, c, key::kReturn}) == std::pair(5, kOpened));
+    CHECK(type({'0', '0', '0', key::kReturn}, {}) == std::pair(4, kFloorScore));
+    CHECK(type({'0', '0', '0', key::kReturn}, {}, true) == std::pair(5, kOpened));
 }
 
 // From the last door to the title.

@@ -28,6 +28,9 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   buttons once a frame, and misses one pressed and let go in between.
 - **Shift, Ctrl or Alt with a key** makes it another key, as Game Controls
   has it: Shift-R does nothing, where the original takes it for R.
+- **The game's cheats are developer settings,** and only the four that help
+  to study it ([controls.md](systems/controls.md#cheats)). Esc still stops
+  the game with them on.
 - **Loading takes no time.** The original shows the title while it starts,
   and stops for up to a few seconds after the fade to each floor.
 - **Alt-X goes back to the launcher,** where the original goes back to DOS.

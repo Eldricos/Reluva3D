@@ -218,6 +218,14 @@ void testJoystick(const std::filesystem::path &) {
     CHECK(play.host.count("avoider") == 1 && game.status().avoiders == 4 && !p.is(kJumping));
 }
 
+void testCheats(const std::filesystem::path &) {
+    Play play(1);
+    const Status before = play.game.status();
+    play.step({Command::kMoreKeys, Command::kMoreAvoiders, Command::kMorePizzas});
+    const Status &status = play.game.status();
+    CHECK(status.keys == before.keys + 1 && status.avoiders == before.avoiders + 1 && status.lives == before.lives + 1);
+}
+
 void testScore(const std::filesystem::path &) {
     Play play(1);
     Game &game = play.game;
@@ -311,6 +319,7 @@ static const test::Suite kSuite("noid.unit.game", {{"walking", testWalking},
                                                    {"climbing", testClimbing},
                                                    {"doors", testDoors},
                                                    {"joystick", testJoystick},
+                                                   {"cheats", testCheats},
                                                    {"score", testScore},
                                                    {"picture", testPicture},
                                                    {"status bar", testStatusBar}});

@@ -32,8 +32,8 @@ std::vector<input::Action> controlActions();
 /** Turns what the player does into the game's keys and joystick. */
 class Controls {
 public:
-    /** `settings` has the player's own bindings (GameTarget::settings). */
-    explicit Controls(const std::map<std::string, std::string> &settings = {});
+    /** `settings` has the player's own bindings (GameTarget::settings). A cheat has keys nobody can change. */
+    explicit Controls(const std::map<std::string, std::string> &settings = {}, bool cheats = false);
 
     /** The keys the window's event presses. A key held repeats: that's for its caller to do. */
     std::vector<KeyPress> event(const Event &event);
@@ -48,12 +48,15 @@ public:
     /** Forgets the buttons that were. */
     void dropButtons() { _tapped = {}; }
 
+    bool cheating() const { return _cheats; }
+
 private:
     std::vector<KeyPress> look(uint32_t key, bool pressing = true);
     void release();
 
     input::Resolver _keys;
     input::Resolver _joystick;
+    bool _cheats;
     std::vector<bool> _down;           // by the keys' actions, in order
     std::array<bool, 2> _buttons = {}; // the joystick's
     std::array<bool, 2> _tapped = {};

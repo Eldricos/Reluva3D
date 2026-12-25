@@ -6,6 +6,7 @@
 
 #include "audio/mixer.h"
 #include "common/bytes.h"
+#include "common/developer.h"
 #include "common/settings.h"
 #include "common/stream.h"
 #include "common/system.h"
@@ -19,6 +20,8 @@
 
 #include <algorithm>
 #include <array>
+#include <cstdlib>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -36,6 +39,10 @@ constexpr int64_t kProgramSize = 106292; // version 1.1's
 constexpr const char *kMusicDevice = "music_device";
 constexpr const char *kOnAdLib = "adlib";
 constexpr const char *kOnSpeaker = "speaker";
+
+// Developer settings.
+constexpr const char *kCheatKeys = "cheat_keys";
+constexpr const char *kStartFloor = "start_floor";
 
 // By the program alone, so that a copy with other files missing is still
 // known, and Verify Game Files can name them.
@@ -115,23 +122,28 @@ public:
         if (Error e = loadGameData(_target.path, data))
             return e;
         _sys.setWindowTitle("Avoid the Noid");
-        Console console(_sys, Controls(_target.settings));
+        const bool cheats = developerMode() && setting(kCheatKeys) == "1";
+        Console console(_sys, Controls(_target.settings, cheats));
         if (Error e = console.open())
             return e;
         audio::Mixer mixer(_sys.audioRate());
         mixer.setMasterVolume(settings::volume(_target.settings, settings::kMasterVolume));
         const bool heard = !audio::startMixerOutput(_sys, mixer);
-        const auto device = _target.settings.find(kMusicDevice);
-        const bool onSpeaker = device != _target.settings.end() && device->second == kOnSpeaker;
+        const std::string start = developerMode() ? setting(kStartFloor) : "";
         Session(console, data, uint16_t(_sys.getMillis()), heard ? &mixer : nullptr,
-                onSpeaker ? MusicDevice::kSpeaker : MusicDevice::kAdLib)
-            .run();
+                setting(kMusicDevice) == kOnSpeaker ? MusicDevice::kSpeaker : MusicDevice::kAdLib)
+            .run(start.empty() ? std::nullopt : std::optional(std::clamp(std::atoi(start.c_str()), kStreet, kRoof)));
         if (heard)
             _sys.stopAudio();
         return Error::success();
     }
 
 private:
+    std::string setting(const char *key) const {
+        const auto it = _target.settings.find(key);
+        return it == _target.settings.end() ? "" : it->second;
+    }
+
     System &_sys;
     GameTarget _target;
 };
@@ -175,13 +187,32 @@ public:
     }
 
     std::vector<GameOption> engineOptions() const override {
-        return {{kMusicDevice,
-                 "Music Played On",
-                 "An AdLib card, or the PC's own speaker as on a PC without one. The game had both.",
-                 true,
-                 {{kOnAdLib, "AdLib"}, {kOnSpeaker, "PC Speaker"}},
-                 false,
-                 {}}};
+        std::vector<GameOption> options = {
+            {kMusicDevice,
+             "Music Played On",
+             "An AdLib card, or the PC's own speaker as on a PC without one. The game had both.",
+             true,
+             {{kOnAdLib, "AdLib"}, {kOnSpeaker, "PC Speaker"}},
+             false,
+             {}}};
+        // For studying it (docs/engines/noid/systems/controls.md); in developer mode only.
+        if (!developerMode())
+            return options;
+        std::vector<std::pair<std::string, std::string>> floors = {{"", "The Title, as the Game Does"}};
+        for (int floor = kStreet + 1; floor < kRoof; ++floor)
+            floors.emplace_back(std::to_string(floor), "Floors " + std::to_string(floor * kStoreys - 2) + "-" +
+                                                           std::to_string(floor * kStoreys));
+        floors.emplace_back(std::to_string(kRoof), "The Roof");
+        options.push_back({kCheatKeys,
+                           "Developer: Cheat Keys",
+                           "The game's own: Alt+K gives a key, Alt+N a Noid Avoider and Alt+M a pizza, and 000 opens\n"
+                           "floor 29's door.",
+                           false,
+                           {},
+                           false,
+                           {}});
+        options.push_back({kStartFloor, "Developer: Start At", "Where the game starts", true, floors, false, {}});
+        return options;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

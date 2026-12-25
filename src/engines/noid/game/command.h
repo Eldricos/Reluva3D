@@ -29,6 +29,10 @@ enum class Command {
     kSamples,   ///< The sampled sounds: effects and laughs.
     kAllSound,  ///< Music, tones and samples.
     kQuit,
+    // One more of each, for a player who cheats:
+    kMoreKeys,
+    kMoreAvoiders,
+    kMorePizzas,
 };
 
 /** How the joystick is held (0525:08fd): each way from -1 to 1, left and up below 0. */

@@ -56,6 +56,8 @@ public:
     void dropKeys();
     /** The joystick, with each button that's down or was since the last time. */
     Stick stick() { return _controls.stick(); }
+    /** Whether the player cheats. */
+    bool cheating() const { return _controls.cheating(); }
 
     /** Whether the player has closed the window or gone back to the launcher. */
     bool left() const { return _left; }

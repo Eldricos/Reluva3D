@@ -46,6 +46,23 @@ button 1, and to the lower right and press button 2 (`0525:0bca`). What it
 read there is all the way over, and the thirds are of that. Ctrl-J turns the
 joystick on and off in play (`0525:07a9`) *(from the code)*.
 
+### Cheats
+
+All *(from the code)*, for a game started with the word `SYZYGY`:
+
+| Key | Does |
+|---|---|
+| Alt-K | One more key, and 100 points (`0525:039f`) |
+| Alt-M | One more pizza (`0525:03c9`) |
+| Alt-N | One more Noid Avoider (`0525:03d9`) |
+| 000 | At [the computer](building.md#floor-29s-computer), as good as the code (`0299:01a9`) |
+| F, T, C, digits | Blow the player up; slow the game; show the picture behind it; wait each frame |
+
+Esc doesn't stop the game then.
+
+A word that's a number and `FF` starts the game on that screen: `11FF` on the
+roof.
+
 ## In Reluva
 
 - `noid::Controls` turns what the player does into the game's keys and the
@@ -66,6 +83,9 @@ joystick on and off in play (`0525:07a9`) *(from the code)*.
   a held key does ([screens.md](screens.md#keys)).
 - **Pause/Break** stops all of it, sound and clock too, once Manual Pause is
   on in Game Settings. So does leaving the window.
+- **Developer settings,** in Game Settings with developer mode on: *Cheat
+  Keys* for Alt-K, Alt-M, Alt-N and 000, and *Start At* for any screen but
+  the street. The other cheats aren't there.
 
 ## Sources and checks
 
@@ -79,7 +99,7 @@ joystick on and off in play (`0525:07a9`) *(from the code)*.
   wrong. Passed over were 160 that lasted only a moment, in a fade or half
   drawn. One film was followed only until a pizza was lost.
 - `noid.unit.controls` tests the bindings and a start by controller, and
-  `noid.unit.game` what the joystick does in play.
+  `noid.unit.game` what the joystick and cheats do in play.
 
 ## Open questions
 

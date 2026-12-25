@@ -82,6 +82,13 @@ void testKeys(const std::filesystem::path &) {
     CHECK(press(controls, 's') == Commands{Command::kAllSound});
     CHECK(press(controls, 's', keymod::kCtrl) == Commands{Command::kAllSound});
     CHECK(press(controls, key::kLShift).empty());
+    // Those of a cheat are any others without one.
+    CHECK(press(controls, 'k', keymod::kAlt) == Commands{Command::kOther});
+    Controls cheating({}, true);
+    CHECK(press(cheating, 'k', keymod::kAlt) == Commands{Command::kMoreKeys});
+    CHECK(press(cheating, 'n', keymod::kAlt) == Commands{Command::kMoreAvoiders});
+    CHECK(press(cheating, 'm', keymod::kAlt) == Commands{Command::kMorePizzas});
+    CHECK(press(cheating, 'm') == Commands{Command::kOther});
 }
 
 void testHeld(const std::filesystem::path &) {

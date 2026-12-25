@@ -29,8 +29,8 @@ by Eli's Software Encyclopedia; neither has been seen here. The Commodore
   door, with the music on an AdLib or the PC's speaker.
 - **Game Controls** puts every key, and the joystick, on any key, mouse
   button or controller.
-- **Still to come** is what [PLAN.md](PLAN.md) has next: more of the launcher's
-  settings, and a whole game played by a person, beside the original.
+- **Still to come** is what [PLAN.md](PLAN.md) has next: a whole game played
+  by a person, beside the original.
 
 ## Using it
 
@@ -87,7 +87,7 @@ list, or as `reluva-viewer <folder>`. **Tab** switches between its pages:
 | [formats/program.md](formats/program.md) | The tables in its program: floors, animations, phones |
 | [systems/screens.md](systems/screens.md) | The title, fades, clock, keys, status bar |
 | [systems/player.md](systems/player.md) | How the player moves, and from floor to floor |
-| [systems/controls.md](systems/controls.md) | The joystick, and what Game Controls does |
+| [systems/controls.md](systems/controls.md) | The joystick, the game's cheats, and what Game Controls does |
 | [systems/noids.md](systems/noids.md) | The Noids, their rockets, their plane and Noid Avoiders |
 | [systems/building.md](systems/building.md) | Doors, keys, trap doors, phones, the computer, the clock, and a game's end, lost or won |
 | [systems/sound.md](systems/sound.md) | What's heard when: music, tones, sampled sounds, and the keys for them |

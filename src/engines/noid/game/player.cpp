@@ -19,6 +19,7 @@ constexpr int kRoofY = 145;
 
 constexpr int kSpeedStep = 4;
 constexpr int kTopSpeed = 8;
+constexpr int kCheatedKeyScore = 100;
 constexpr int kLeapSpeed = 6; // of one from standing still
 // How far the stick is from its middle, of all it can be, for walking and for
 // running or climbing (0525:0bca).
@@ -195,6 +196,19 @@ void Game::obey(Host &host, Command command) {
         break;
     case Command::kPause:
         host.pause();
+        break;
+    case Command::kMoreKeys: // 0525:039f, and the others after it
+        ++_status.keys;
+        _score += kCheatedKeyScore;
+        showPossessions();
+        break;
+    case Command::kMoreAvoiders:
+        ++_status.avoiders;
+        showPossessions();
+        break;
+    case Command::kMorePizzas:
+        ++_status.lives;
+        showPossessions();
         break;
     default: // somebody else's
         break;
