@@ -8,6 +8,7 @@ reluva_add_engine(carmen
     SOURCES
         carmen.cpp
         detection.cpp
+        formats/animation.cpp
         formats/font.cpp
         formats/picture.cpp
         formats/place.cpp

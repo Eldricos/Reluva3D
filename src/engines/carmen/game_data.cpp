@@ -162,6 +162,19 @@ Colors GameData::colorsOf(const Resource &picture) const {
     return _program.colors();
 }
 
+Error GameData::loadSet(DataFile file, uint16_t id, std::vector<Picture> &pictures,
+                        std::optional<Colors> &colors) const {
+    PictureSet set;
+    if (Error err = readPictureSet(this->file(file).get(id), set))
+        return inFile(file, err);
+    pictures.assign(size_t(set.count), {});
+    for (size_t i = 0; i < pictures.size(); ++i)
+        if (Error err = readPicture(this->file(file).get(uint16_t(id + 1 + i)), pictures[i]))
+            return inFile(file, err);
+    colors = set.colors;
+    return Error::success();
+}
+
 std::string GameData::writeOut(std::string_view text, const Names &names) const {
     return carmen::writeOut(text, _dictionary, names);
 }

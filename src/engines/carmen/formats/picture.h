@@ -18,6 +18,15 @@ namespace reluva::carmen {
 constexpr int kColors = 16;
 using Colors = std::array<Color, kColors>;
 
+/** A colour's red, green or blue on VGA goes from 0 to this. */
+constexpr int kBrightest = 63;
+/** A colour as VGA shows it. */
+constexpr Color vgaColor(int red, int green, int blue) {
+    // The high bits again below, so that the brightest is the brightest here too.
+    const auto wide = [](int level) { return uint8_t(level << 2 | level >> 4); };
+    return {wide(red), wide(green), wide(blue)};
+}
+
 /** How many bytes a palette is, with its colours for every display. */
 constexpr size_t kPaletteSize = 99;
 

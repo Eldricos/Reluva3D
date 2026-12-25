@@ -12,6 +12,7 @@
 #include <array>
 #include <cstdint>
 #include <filesystem>
+#include <optional>
 #include <span>
 #include <string>
 #include <string_view>
@@ -60,6 +61,8 @@ public:
 
     /** The colours the game shows a picture in. */
     Colors colorsOf(const Resource &picture) const;
+    /** A set's pictures, each a pixel to a byte, and its colours: none if they're the program's. */
+    Error loadSet(DataFile file, uint16_t id, std::vector<Picture> &pictures, std::optional<Colors> &colors) const;
     /** A text in full, with the game's dictionary (carmen::writeOut). */
     std::string writeOut(std::string_view text, const Names &names = {}) const;
 

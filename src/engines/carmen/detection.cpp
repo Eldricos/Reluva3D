@@ -41,7 +41,21 @@ const std::vector<Release> &releases() {
           {"DIGISND1.DAT", 11995, "c899e59a3cc8d8d09cc441780e29d96f", "47520b960bf962bc5c29ccdec49b45bf"},
           {"DIGISND2.DAT", 93975, "a4aa35e73a8dbe8355fcb587755bc08d", "1a2e765a3096a12680178246d7015e16"},
           {"MIDISND.DAT", 14038, "42aa0ee2be2b265476937d17cd847a63", "755c15ea70bb144ba6d50ea3e55d5ccb"}},
-         {0x17d6, 0x3aea, 0x435e, {{Text::kAbout, 0x1ee4}}}},
+         {.dataSegment = 0x17d6,
+          .pointerSegment = 0x1771,
+          .font = 0x3aea,
+          .palette = 0x435e,
+          .titleGlow = 0x154,
+          .titleAnimation = 0x14bc,
+          .texts = {{Text::kAbout, 0x1ee4},
+                    {Text::kCopyright, 0x1a5},
+                    {Text::kWhere, 0xf0},
+                    {Text::kLeave, 0x2014},
+                    {Text::kYes, 0x4985},
+                    {Text::kNo, 0x4989},
+                    {Text::kPressAnyKey, 0x42c4},
+                    {Text::kMouseMode, 0x1ea0},
+                    {Text::kKeyboardMode, 0x1ebb}}}},
     };
     return kReleases;
 }

@@ -10,6 +10,7 @@
 #include "common/fs.h"
 #include "common/stream.h"
 #include "engines/carmen/detection.h"
+#include "engines/carmen/formats/animation.h"
 #include "engines/carmen/formats/place.h"
 #include "tests/support/big_endian_writer.h"
 #include "tests/support/mz_writer.h"
@@ -93,6 +94,58 @@ inline CarmenBytes makePicture() {
     return {2, 0, 4, 0, 0, 0xb0, 0x01, 0x23, 0x45, 0x67};
 }
 
+/** An unpacked picture, 8 x 4, all of one colour, 1 to 15. */
+inline CarmenBytes makeBlock(int color) {
+    CarmenBytes out = {4, 0, 8, 0, 0, 0xb0};
+    out.resize(out.size() + size_t(4) * 4, uint8_t(color * 0x11));
+    return out;
+}
+
+/** A shape, 9 x 1, of its first and last pixels. */
+inline CarmenBytes makeShape() {
+    return {1, 0, 9, 0, 0, 0, 0x80, 0x80};
+}
+
+/** Adds a set of pictures after `id`: blocks, each of its place's colour, but for the shapes from one place to the next. */
+inline void addPictureSet(std::map<uint16_t, CarmenBytes> &resources, uint16_t id, int count, int shapesFrom = 0,
+                          int shapesTo = 0) {
+    resources[id] = joined({{uint8_t(count), 0}, makePalette(id % 64)});
+    for (int i = 0; i < count; ++i)
+        resources[uint16_t(id + 1 + i)] = i >= shapesFrom && i < shapesTo ? makeShape() : makeBlock(i % 15 + 1);
+}
+
+/** The mouse pointer: a pixel that points, one right and two down from its corner, in a square of nine. */
+inline CarmenBytes makePointer() {
+    MemoryWriteStream out;
+    out.writeUint16LE(2);
+    out.writeUint16LE(1);
+    for (int row = 0; row < 16; ++row)
+        out.writeUint16LE(row >= 1 && row <= 3 ? 0x1fff : 0xffff);
+    for (int row = 0; row < 16; ++row)
+        out.writeUint16LE(row == 2 ? 0x4000 : 0);
+    return out.data();
+}
+
+/** A sprite that goes through four pictures, nine ticks each, at the lower left of an area at (8, 58). */
+inline CarmenBytes makeAnimation() {
+    using Op = carmen::Animation::Op;
+    MemoryWriteStream out;
+    for (const int edge : {58, 8, 117, 312}) // top, left, bottom, right
+        out.writeUint16LE(uint16_t(edge));
+    const auto step = [&](Op op, uint8_t a, uint8_t b, uint8_t c) {
+        for (const uint8_t byte : {uint8_t(op), a, b, c})
+            out.writeByte(byte);
+    };
+    out.writeByte(2); // see-through
+    out.writeByte(0); // over what's on the screen
+    step(Op::kFrames, 0, 0, 3);
+    step(Op::kX, 0, 0, 0);
+    step(Op::kY, 0, 0, 0);
+    step(Op::kPlay, 4, 9, 0);
+    out.writeByte(uint8_t(Op::kEnd));
+    return out.data();
+}
+
 /** A tune of one note, half a second long. */
 inline CarmenBytes makeTune() {
     BigEndianWriter midi;
@@ -101,11 +154,25 @@ inline CarmenBytes makeTune() {
     return midi.data;
 }
 
-/** Makes the install, and gives the release it is: every file with its own hashes, as the known releases have. */
-inline carmen::Release makeCarmen(const std::filesystem::path &dir) {
+/**
+ * Makes the install, and gives the release it is: every file with its own
+ * hashes, as the known releases have.
+ * @param playable With every set of pictures the game loads as it's played.
+ */
+inline carmen::Release makeCarmen(const std::filesystem::path &dir, bool playable = false) {
     using namespace std::string_literals;
+    using carmen::Text;
     std::filesystem::create_directories(dir);
-    carmen::Release release{"test", "en", {}, {2, 0x10, 0xa0, {{carmen::Text::kAbout, 0x60}}}};
+    carmen::Release release{"test",
+                            "en",
+                            {},
+                            {.dataSegment = 2,
+                             .pointerSegment = 0x42,
+                             .font = 0x10,
+                             .palette = 0xa0,
+                             .titleGlow = 0x180,
+                             .titleAnimation = 0x1d0,
+                             .texts = {{Text::kAbout, 0x60}}}};
     MzImage program;
     program.memory.resize(0x2000);
     const auto place = [&](size_t offset, const CarmenBytes &bytes) {
@@ -114,6 +181,26 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir) {
     place(0x10, makeCarmenFont());
     place(0x60, textBytes("Made up\rVersion test"));
     place(0xa0, makePalette(1));
+    CarmenBytes glow;
+    for (int i = 0; i < 26; ++i)
+        glow.insert(glow.end(), {uint8_t(i), 0, 0});
+    place(0x180, glow);
+    place(0x1d0, makeAnimation());
+    place(0x400, makePointer());
+    // A text's length tells which it is, as the font has no more than two letters to show.
+    uint16_t next = 0x240;
+    for (const auto &[id, words] : std::map<Text, std::string>{{Text::kCopyright, "AAAAA"},
+                                                               {Text::kWhere, "AAAA"},
+                                                               {Text::kLeave, "AAA"},
+                                                               {Text::kYes, "A"},
+                                                               {Text::kNo, "AA"},
+                                                               {Text::kPressAnyKey, "BBB"},
+                                                               {Text::kMouseMode, "B"},
+                                                               {Text::kKeyboardMode, "BB"}}) {
+        release.program.texts[id] = next;
+        place(next, textBytes(words));
+        next = uint16_t(next + words.size() + 1);
+    }
 
     const auto write = [&](const std::string &name, const CarmenBytes &bytes) {
         writeFile(dir / name, bytes);
@@ -127,23 +214,38 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir) {
     CarmenBytes people;
     for (int i = 0; i < 6; ++i)
         people = joined({people, makePalette(10 + i)});
-    write("CAR4.DAT", makeResourceFile({
-                          {1, instruments},
-                          {40, joined({{2, 0}, makePalette(2)})},
-                          {41, makePicture()},
-                          {42, {1, 0, 9, 0, 0, 0, 0x80, 0x80}}, // a shape, of its first and last pixels
-                          {71, makePicture()},
-                          {72, makePicture()},
-                          {800, people},
-                          {6500, joined({makePalette(20), makePalette(21)})},
-                          // Pieces 1 and 2, bytes 255 - 1 and 255 - 2 but for one.
-                          {7001, joined({{3}, textBytes(""), textBytes(" the "), textBytes("ing")})},
-                          {7050, joined({{1},
-                                         textBytes("Look\xfd at\xfe"
-                                                   "door.")})},
-                          // Long enough for damage past what detection looks at.
-                          {8003, joined({{1}, textBytes(std::string(6000, 'z'))})},
-                      }));
+    std::map<uint16_t, CarmenBytes> main = {
+        {1, instruments},
+        {40, joined({{2, 0}, makePalette(2)})},
+        {41, makePicture()},
+        {42, makeShape()},
+        {71, makePicture()},
+        {72, makePicture()},
+        {800, people},
+        {6500, joined({makePalette(20), makePalette(21)})},
+        // Pieces 1 and 2, bytes 255 - 1 and 255 - 2 but for one.
+        {7001, joined({{3}, textBytes(""), textBytes(" the "), textBytes("ing")})},
+        {7050, joined({{1},
+                       textBytes("Look\xfd at\xfe"
+                                 "door.")})},
+        // Long enough for damage past what detection looks at.
+        {8003, joined({{1}, textBytes(std::string(6000, 'z'))})},
+    };
+    std::map<uint16_t, CarmenBytes> bubble = {{65476, {1, 1}}, {65477, makePicture()}};
+    if (playable) {
+        addPictureSet(main, 50, 6, 1, 6); // a crown, its makers, the sparkles
+        addPictureSet(main, 30, 1);       // the title's name
+        addPictureSet(main, 40, 5, 4, 5); // its letters, growing, and the credits
+        addPictureSet(main, 65, 1);       // the building
+        addPictureSet(main, 80, 17);      // the hall
+        addPictureSet(main, 100, 19);     // the lift
+        for (int floor = 0; floor < 6; ++floor)
+            addPictureSet(main, uint16_t(140 + 5 * floor), floor < 2 ? 4 : 1);
+        bubble[65476] = {7, 1};
+        for (int i = 0; i < 7; ++i)
+            bubble[uint16_t(65477 + i)] = makeBlock(i + 1);
+    }
+    write("CAR4.DAT", makeResourceFile(main));
     std::map<uint16_t, CarmenBytes> places;
     for (int i = 0; i < carmen::kPlaces; ++i) {
         const uint16_t id = carmen::placeId(i);
@@ -167,7 +269,7 @@ inline carmen::Release makeCarmen(const std::filesystem::path &dir) {
     }
     write("COUNTRY.DAT", makeResourceFile(places));
     write("DOSSIERS.DAT", makeResourceFile({{850, makePicture()}}));
-    write("BUBBLE.DAT", makeResourceFile({{65476, {1, 1}}, {65477, makePicture()}}));
+    write("BUBBLE.DAT", makeResourceFile(bubble));
     // Two notes and a rest, over and over: a tenth of a second at 100 ticks.
     write("IBM_SND.DAT", makeResourceFile({{10005, {0x80, 100, 0, 0xb8, 0x01, 5, 0, 0, 3, 0x70, 0x03, 2, 0x12, 0}}}));
     write("DIGISND1.DAT", makeResourceFile({{10009, {1, 0xf8, 0x2a, 3, 0, 0, 0, 8, 0x80, 0xff, 0}}}));

@@ -127,11 +127,10 @@ Error readPalette(std::span<const uint8_t> data, Colors &out) {
     if (data.size() < kPaletteSize)
         return Error::fail("The palette is cut short");
     const auto levels = data.subspan(kVga, size_t(kColors) * 3);
-    if (data[2] != kColors || std::ranges::any_of(levels, [](uint8_t level) { return level > 63; }))
+    if (data[2] != kColors || std::ranges::any_of(levels, [](uint8_t level) { return level > kBrightest; }))
         return Error::fail("The palette is damaged");
-    const auto widened = [&](size_t i) { return uint8_t(levels[i] << 2 | levels[i] >> 4); };
     for (size_t i = 0; i < size_t(kColors); ++i)
-        out[i] = {widened(i * 3), widened(i * 3 + 1), widened(i * 3 + 2)};
+        out[i] = vgaColor(levels[i * 3], levels[i * 3 + 1], levels[i * 3 + 2]);
     return Error::success();
 }
 

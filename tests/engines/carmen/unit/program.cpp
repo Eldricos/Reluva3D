@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// What Carmen Sandiego keeps in its program: the texts and the font.
+// What Carmen Sandiego keeps in its program: the texts, the font, the mouse
+// pointer, and the title's colours and animation.
 
+#include "engines/carmen/formats/animation.h"
 #include "engines/carmen/formats/font.h"
 #include "engines/carmen/formats/program.h"
 #include "tests/engines/carmen/install.h"
@@ -41,6 +43,22 @@ void testFont() {
     CHECK(font.characters.size() == 3);
 }
 
+void testAnimation() {
+    const std::vector<uint8_t> bytes = test::makeAnimation();
+    carmen::Animation animation;
+    CHECK(!carmen::readAnimation(bytes, animation));
+    CHECK(animation.area == Rect(8, 58, 312, 117) && animation.seeThrough && !animation.background);
+    CHECK(animation.steps.size() == 4 && animation.steps[0].op == carmen::Animation::Op::kFrames);
+    CHECK(animation.steps[0].args[2] == 3 && animation.steps[3].args[1] == 9);
+    CHECK((carmen::Animation::Step{carmen::Animation::Op::kX, {0, 0xfe, 0xff}}.word(1) == -2));
+
+    for (size_t size = 0; size < bytes.size(); ++size)
+        CHECK(carmen::readAnimation(std::span(bytes).first(size), animation));
+    std::vector<uint8_t> bad = bytes;
+    bad[10] = 14; // no such step
+    CHECK(carmen::readAnimation(bad, animation) && animation.steps.size() == 4);
+}
+
 void testProgram(const std::filesystem::path &tmp) {
     const carmen::Release release = test::makeCarmen(tmp);
     carmen::Program program;
@@ -48,11 +66,25 @@ void testProgram(const std::filesystem::path &tmp) {
     CHECK(!program.open(tmp / carmen::kProgram, release.program));
     CHECK(program.font().find('B') && program.text(carmen::Text::kAbout) == "Made up\rVersion test");
 
+    const carmen::Pointer &pointer = program.pointer();
+    CHECK(pointer.hotX == 1 && pointer.hotY == 2 && pointer.inside[2] == 0x4000 && pointer.around[1] == 0x1fff);
+    CHECK(program.titleGlow()[25].r == carmen::vgaColor(25, 0, 0).r && program.titleGlow()[25].g == 0);
+    CHECK(program.titleAnimation().steps.size() == 4);
+
     CHECK(program.open(tmp / "NONE.EXE", release.program));
     CHECK(program.open(tmp / "CAR4.DAT", release.program));
     // Another release's places.
     carmen::ProgramLayout wrong = release.program;
     wrong.font = 0x4000;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.pointerSegment = 0xffff;
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.titleGlow = wrong.texts[carmen::Text::kAbout]; // letters are brighter than any colour
+    CHECK(program.open(tmp / carmen::kProgram, wrong));
+    wrong = release.program;
+    wrong.titleAnimation = 0xffff;
     CHECK(program.open(tmp / carmen::kProgram, wrong));
     for (const uint16_t place : {0x100, 0xffff}) { // nothing written, past the end
         wrong = release.program;
@@ -63,5 +95,7 @@ void testProgram(const std::filesystem::path &tmp) {
 
 } // namespace
 
-static const test::Suite kSuite("carmen.unit.program", {{"font", [](const std::filesystem::path &) { testFont(); }},
-                                                        {"program", testProgram}});
+static const test::Suite kSuite("carmen.unit.program",
+                                {{"font", [](const std::filesystem::path &) { testFont(); }},
+                                 {"animation", [](const std::filesystem::path &) { testAnimation(); }},
+                                 {"program", testProgram}});
