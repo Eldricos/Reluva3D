@@ -7,34 +7,31 @@
 
 namespace reluva::wof {
 
+uint64_t msToTicks(uint64_t ms) {
+    return ms * audio::PCSpeaker::kClock / (uint64_t(kTickCounts) * 1000);
+}
+
 uint64_t ticksToMs(uint64_t ticks) {
     const uint64_t counts = ticks * kTickCounts * 1000;
     return (counts + audio::PCSpeaker::kClock - 1) / audio::PCSpeaker::kClock;
 }
 
-void StepPlayer::start(Steps steps, uint64_t nowMs) {
+void StepPlayer::start(Steps steps, uint64_t at) {
     _steps = std::move(steps);
     _next = 0;
-    _startMs = nowMs;
-    _ticks = 0;
-    update(nowMs);
+    _at = at;
 }
 
-bool StepPlayer::update(uint64_t nowMs) {
-    bool drawn = false;
-    while (playing() && nowMs >= _startMs + ticksToMs(_ticks)) {
-        if (_next == _steps.size()) {
-            stop();
-            break;
-        }
+void StepPlayer::update(uint64_t now) {
+    while (playing() && now >= _at) {
+        if (_next == _steps.size())
+            return stop();
         const Step &step = _steps[_next++];
         step.draw();
         if (step.sound && _play)
             _play(*step.sound);
-        _ticks += uint64_t(step.ticks);
-        drawn = true;
+        _at += uint64_t(step.ticks);
     }
-    return drawn;
 }
 
 } // namespace reluva::wof

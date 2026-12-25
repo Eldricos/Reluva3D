@@ -62,6 +62,8 @@ Bytes wofProgram() {
     text("LAP ALL");
     next = 0x702;
     text("WHO");
+    next = 0xbdc;
+    text("NO %c");
 
     // Three notes each, the second silent; the last three repeat.
     const std::array<size_t, 6> tunes = {0xd7e, 0xd86, 0xd92, 0xda2, 0xe5a, 0xf92};

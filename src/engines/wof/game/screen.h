@@ -81,8 +81,8 @@ public:
     ///@}
     /** The same across the whole of the screen's foot. */
     void sayAtFoot(std::string_view first, std::string_view second);
-    /** The letter typed, inside the brackets of the question. */
-    void answerQuestion(char letter);
+    /** The letter chosen, inside the brackets of the question for a vowel or for a consonant. */
+    void answerQuestion(char letter, bool vowelAsked);
     /** Shows a choice as taken by turning its colours over; the same again turns them back. */
     void mark(Choice choice);
     /** Does so to a player's total, as they've won the round. */

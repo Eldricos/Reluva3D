@@ -26,7 +26,7 @@ void drawText(Surface &screen, int column, int row, const std::string &text, Ink
 
 std::vector<std::unique_ptr<Page>> makePages(Surface &screen, const GameData &data, audio::PCSpeaker &speaker) {
     std::vector<std::unique_ptr<Page>> pages;
-    pages.push_back(makeScreenPage(screen, data, speaker));
+    pages.push_back(makeRoundPage(screen, data, speaker));
     pages.push_back(makeWheelPage(screen, data));
     pages.push_back(makeHostessPage(screen, data));
     pages.push_back(makeTunePage(screen, data, speaker));

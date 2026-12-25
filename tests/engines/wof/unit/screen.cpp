@@ -237,10 +237,10 @@ void testWords(const std::filesystem::path &tmp) {
     CHECK(pixelAt(screen, 307, 196) == kBlack && pixelAt(screen, 96, 197) == kBlack);
     // The brackets are a letter further for a consonant.
     Surface said = screen.surface();
-    screen.answerQuestion('E');
+    screen.answerQuestion('E', true);
     CHECK(pixelAt(screen, 214, 184) == kBlack && *draw::at(said, 214, 184) == kYellow);
     screen.surface() = said;
-    screen.answerQuestion('K');
+    screen.answerQuestion('K', false);
     CHECK(pixelAt(screen, 214, 184) == kYellow && pixelAt(screen, 222, 184) == kBlack);
 
     screen.say("TWO", "LINES");
@@ -290,25 +290,34 @@ void testSteps() {
     CHECK(ticksToMs(0) == 0 && ticksToMs(1) == 16 && ticksToMs(64) == 1000 && ticksToMs(64 * 3600) == 3599910);
     std::string log;
     StepPlayer player([&](TuneId id) { log += id == TuneId::kDing ? "!" : "."; });
-    CHECK(!player.playing() && !player.update(5));
+    player.update(5);
+    CHECK(!player.playing() && log.empty());
     const auto say = [&](const char *what) { return [&log, what] { log += what; }; };
-    player.start({{say("a"), 3, TuneId::kDing}, {say("b")}, {say("c"), 5, TuneId::kTick}}, 1000);
+    player.start({{say("a"), 3, TuneId::kDing}, {say("b")}, {say("c"), 5, TuneId::kTick}}, 10);
+    CHECK(log.empty() && player.playing());
+    player.update(12);
     CHECK(log == "a!" && player.playing());
-    CHECK(!player.update(1046) && log == "a!");
-    CHECK(player.update(1047) && log == "a!bc." && player.playing());
-    CHECK(!player.update(1124) && player.playing());
-    CHECK(!player.update(1125) && !player.playing());
+    player.update(13);
+    CHECK(log == "a!bc." && player.playing());
+    player.update(17);
+    CHECK(player.playing());
+    player.update(18);
+    CHECK(!player.playing() && player.end() == 18);
     // A late look catches up; a new start and a stop leave out what's to come.
     log.clear();
     player.start({{say("a"), 3}, {say("b"), 3}, {say("c"), 3}}, 0);
-    CHECK(player.update(5000) && log == "abc" && !player.playing());
-    player.start({{say("d"), 3}, {say("e")}}, 6000);
-    player.start({{say("f"), 3}, {say("g")}}, 6000);
+    player.update(50);
+    CHECK(log == "abc" && !player.playing() && player.end() == 9);
+    player.start({{say("d"), 3}, {say("e")}}, 60);
+    player.start({{say("f"), 3}, {say("g")}}, 60);
+    player.update(60);
     player.stop();
-    CHECK(!player.update(9000) && log == "abcdf");
+    player.update(90);
+    CHECK(log == "abcf" && !player.playing());
     StepPlayer silent;
     silent.start({{say("h"), 0, TuneId::kDing}}, 0);
-    CHECK(log == "abcdfh" && !silent.playing());
+    silent.update(0);
+    CHECK(log == "abcfh" && !silent.playing());
 }
 
 } // namespace

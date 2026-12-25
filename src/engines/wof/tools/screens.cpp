@@ -148,7 +148,7 @@ bool drawCall(wof::Screen &screen, const Call &call, wof::Steps &steps) {
         else
             screen.mark(wof::Choice(call.number(1)));
     } else if (name == "entered") {
-        screen.answerQuestion(call.text(1)[0]);
+        screen.answerQuestion(call.text(1)[0], call.number(2) == 0);
     } else if (name == "checks") {
         screen.drawChecks();
     } else if (name == "wheel") {

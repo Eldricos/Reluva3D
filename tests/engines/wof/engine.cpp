@@ -97,11 +97,16 @@ void engineTest(const std::filesystem::path &tmp) {
     const MetaViewer *viewer = findViewer("wof");
     if (!viewer)
         return test::fail("wof has no viewer");
-    PressingSystem viewing({'x',        'a',        key::kReturn, key::kDown,  key::kSpace, key::kRight,
-                            'p',        key::kTab,  key::kDown,   key::kRight, key::kSpace, key::kTab,
-                            'b',        'm',        key::kRight,  key::kTab,   key::kDown,  key::kReturn,
-                            key::kEnd,  key::kDown, key::kDown,   key::kSpace, key::kTab,   key::kRight,
-                            key::kHome, key::kTab,  key::kTab,    key::kEscape});
+    constexpr uint32_t kSpin = key::kF1;
+    constexpr uint32_t kPeople = key::kF1 + 8;
+    // The round's keys: those while the wheel turns do nothing. Then only the computer plays.
+    PressingSystem viewing(
+        {key::kSpace, 'x',         'x',         kSpin,      'x',         'x',          key::kPageDown,
+         key::kUp,    kPeople,     kPeople,     kPeople,    key::kSpace, 'x',          'x',
+         'x',         'x',         key::kTab,   key::kDown, key::kRight, key::kSpace,  key::kTab,
+         'b',         'm',         key::kRight, key::kTab,  key::kDown,  key::kReturn, key::kEnd,
+         key::kDown,  key::kDown,  key::kSpace, key::kTab,  key::kRight, key::kHome,   key::kTab,
+         key::kTab,   key::kEscape});
     const Error viewed = viewer->create(viewing, target)->run();
     rec.add("viewer.result", viewed ? "error: " + viewed.message : std::string("ok"));
     rec.add("viewer.left", viewing.overran ? "not by Esc" : "by Esc");

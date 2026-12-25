@@ -42,7 +42,7 @@ std::vector<std::unique_ptr<Page>> makePages(Surface &screen, const GameData &da
 
 /** Each page (its file has its keys). */
 ///@{
-std::unique_ptr<Page> makeScreenPage(Surface &screen, const GameData &data, audio::PCSpeaker &speaker);
+std::unique_ptr<Page> makeRoundPage(Surface &screen, const GameData &data, audio::PCSpeaker &speaker);
 std::unique_ptr<Page> makeWheelPage(Surface &screen, const GameData &data);
 std::unique_ptr<Page> makeHostessPage(Surface &screen, const GameData &data);
 std::unique_ptr<Page> makeTunePage(Surface &screen, const GameData &data, audio::PCSpeaker &speaker);

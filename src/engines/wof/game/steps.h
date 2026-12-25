@@ -24,30 +24,34 @@ struct Step {
 };
 using Steps = std::vector<Step>;
 
-/** How long after the timer's start its tick `ticks` comes, in milliseconds, rounded up. */
+/** The timer's ticks in some milliseconds, and the first of those that has so many ticks. */
+///@{
+uint64_t msToTicks(uint64_t ms);
 uint64_t ticksToMs(uint64_t ticks);
+///@}
 
-/** Plays steps by a clock. */
+/** Plays steps by the timer's ticks. */
 class StepPlayer {
 public:
     /** `play` is given each sound as its step comes; none leaves them out. */
     explicit StepPlayer(std::function<void(TuneId)> play = {}) : _play(std::move(play)) {}
 
-    /** Draws the first of `steps`, in place of what was playing. */
-    void start(Steps steps, uint64_t nowMs);
+    /** Starts `steps` at tick `at`, in place of what was playing. Nothing is drawn before update(). */
+    void start(Steps steps, uint64_t at);
     /** Leaves out the steps still to come. */
     void stop() { _steps.clear(); }
-    /** Draws the steps whose time has come by `nowMs`. @return Whether there was one. */
-    bool update(uint64_t nowMs);
+    /** Draws the steps whose time has come by tick `now`. */
+    void update(uint64_t now);
     /** Whether the last step still stands, or some are to come. */
     bool playing() const { return !_steps.empty(); }
+    /** The tick the last step stood until, once it's no longer playing(). */
+    uint64_t end() const { return _at; }
 
 private:
     std::function<void(TuneId)> _play;
     Steps _steps;
     size_t _next = 0;
-    uint64_t _startMs = 0;
-    uint64_t _ticks = 0; // from the start to the next step
+    uint64_t _at = 0; // the next step's tick, or the end's
 };
 
 } // namespace reluva::wof

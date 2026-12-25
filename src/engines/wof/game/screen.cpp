@@ -220,10 +220,9 @@ void Screen::sayAtFoot(std::string_view first, std::string_view second) {
     write(_surface, 2, 197, second, kBlack, kWideSpaces);
 }
 
-void Screen::answerQuestion(char letter) {
+void Screen::answerQuestion(char letter, bool vowelAsked) {
     // The two questions' brackets are a letter apart (0x0452, 0x0969).
-    const bool vowel = std::string_view("AEIOU").find(letter) != std::string_view::npos;
-    write(_surface, vowel ? 214 : 222, 190, std::string_view(&letter, 1), kBlack, kWideSpaces);
+    write(_surface, vowelAsked ? 214 : 222, 190, std::string_view(&letter, 1), kBlack, kWideSpaces);
 }
 
 void Screen::mark(Choice choice) {

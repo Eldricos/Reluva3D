@@ -7,5 +7,5 @@ run.refused: 1
 viewer.result: ok
 viewer.left: by Esc
 viewer.size: 320x200 at 4:3
-viewer.screens: 53 2e539025fd9fc402
-viewer.titles: Wheel of Fortune: Screen, Puzzle 0 / Wheel of Fortune: Screen, Puzzle 1 / Wheel of Fortune: Wheel, Round 1 / Wheel of Fortune: Wheel, Round 2 / Wheel of Fortune: Hostess, Picture 0 / Wheel of Fortune: Hostess, Mask 0 / Wheel of Fortune: Hostess, Mask 1 / Wheel of Fortune: Tunes, Tick / Wheel of Fortune: Tunes, Letter Found / Wheel of Fortune: Tunes, Turn Lost / Wheel of Fortune: Tunes, Solved / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Puzzles, Game 1 / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Champions / Wheel of Fortune: Screen, Puzzle 1
+viewer.screens: 75 d872f26d353335e0
+viewer.titles: Wheel of Fortune: Round 1, Puzzle 0, 1 Person / Wheel of Fortune: Round 1, Puzzle 1, 1 Person / Wheel of Fortune: Round 3, Puzzle 1, 1 Person / Wheel of Fortune: Round 3, Puzzle 1, 2 People / Wheel of Fortune: Round 3, Puzzle 1, 3 People / Wheel of Fortune: Round 3, Puzzle 1, 0 People / Wheel of Fortune: Wheel, Round 1 / Wheel of Fortune: Wheel, Round 2 / Wheel of Fortune: Hostess, Picture 0 / Wheel of Fortune: Hostess, Mask 0 / Wheel of Fortune: Hostess, Mask 1 / Wheel of Fortune: Tunes, Tick / Wheel of Fortune: Tunes, Letter Found / Wheel of Fortune: Tunes, Turn Lost / Wheel of Fortune: Tunes, Solved / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Puzzles, Game 1 / Wheel of Fortune: Puzzles, Game 0 / Wheel of Fortune: Champions / Wheel of Fortune: Round 3, Puzzle 1, 0 People
