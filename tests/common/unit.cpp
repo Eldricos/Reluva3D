@@ -34,6 +34,7 @@
 #include "common/headless_system.h"
 #include "graphics/gfx3d.h"
 #include "image/image.h"
+#include "image/pcx.h"
 #include "common/installshield_z.h"
 #include "common/md4.h"
 #include "common/md5.h"
@@ -2089,6 +2090,98 @@ static void testCursors() {
     CHECK(sys.cursor().empty() && !sys.cursorVisible() && sys.cursorChanges() == 2);
 }
 
+static void testPcx() {
+    // Three pixels across in rows of four bytes, two rows: a run over the first, single bytes.
+    std::vector<uint8_t> file(128);
+    file[0] = 10;
+    file[1] = 5;
+    file[2] = 1;
+    file[3] = 8;
+    writeLE16(&file[8], 2);
+    writeLE16(&file[10], 1);
+    file[65] = 1;
+    writeLE16(&file[66], 4);
+    file.insert(file.end(), {0xc4, 1, 2, 0xc1, 0xff, 1, 0, 12});
+    file.resize(file.size() + 768);
+    uint8_t *palette = file.data() + file.size() - 768;
+    palette[1 * 3] = 200;
+    palette[2 * 3 + 1] = 100;
+    palette[255 * 3 + 2] = 50;
+    image::Image picture;
+    std::vector<uint8_t> indices;
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices));
+    CHECK((indices == std::vector<uint8_t>{1, 1, 1, 2, 255, 1}));
+    CHECK(!image::decode(file, picture) && picture.w == 3 && picture.h == 2);
+    CHECK(picture.pixel(2, 0)[0] == 200 && picture.pixel(0, 1)[1] == 100 && picture.pixel(1, 1)[2] == 50);
+    CHECK(picture.pixel(1, 1)[3] == 255);
+    file[file.size() - 769] = 0; // no palette
+    CHECK(image::decodePcx(file.data(), file.size(), picture));
+
+    // Red, green and blue rows of a picture of one row.
+    file[65] = 3;
+    writeLE16(&file[10], 0);
+    file.resize(128);
+    file.insert(file.end(), {1, 2, 3, 0, 4, 5, 6, 0, 7, 8, 9, 0});
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices) && indices.empty());
+    CHECK(picture.pixel(1, 0)[0] == 2 && picture.pixel(1, 0)[1] == 5 && picture.pixel(1, 0)[2] == 8);
+    file.pop_back();
+    CHECK(image::decodePcx(file.data(), file.size(), picture));
+}
+
+static void testSmallPcx() {
+    const auto colorAt = [](const image::Image &picture, int x, int y) {
+        const uint8_t *p = picture.pixel(x, y);
+        return unsigned(p[0]) << 16 | unsigned(p[1]) << 8 | p[2];
+    };
+    // Ten pixels of 16 colours, from the picture's own left edge: a row of two bytes for each of four planes.
+    std::vector<uint8_t> file(128);
+    file[0] = 10;
+    file[1] = 5;
+    file[2] = 1;
+    file[3] = 1;
+    writeLE16(&file[4], 34);
+    writeLE16(&file[8], 43);
+    file[65] = 4;
+    writeLE16(&file[66], 2);
+    file[16 + 15 * 3 + 1] = 77; // colour 15 in the picture's own palette
+    file.insert(file.end(), {0x80, 0x40, 0x41, 0x40, 0xc4, 0x40});
+    image::Image picture;
+    std::vector<uint8_t> indices;
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices));
+    CHECK(picture.w == 10 && picture.h == 1);
+    CHECK((indices == std::vector<uint8_t>{1, 14, 0, 0, 0, 0, 0, 2, 0, 15}));
+    CHECK(colorAt(picture, 9, 0) == 0x004d00 && colorAt(picture, 1, 0) == 0);
+    // Version 3 is without a palette: EGA's.
+    file[1] = 3;
+    CHECK(!image::decode(file, picture) && colorAt(picture, 9, 0) == 0xffffff && colorAt(picture, 1, 0) == 0xffff55);
+    writeLE16(&file[8], 34 + 16); // a pixel more than a row holds
+    CHECK(image::decodePcx(file.data(), file.size(), picture, &indices) && indices.empty());
+
+    // One plane of one bit is black and white, whatever the palette.
+    file[1] = 5;
+    file[65] = 1;
+    writeLE16(&file[8], 35);
+    file.resize(128);
+    file.insert(file.end(), {0x40, 0});
+    CHECK(!image::decodePcx(file.data(), file.size(), picture) && colorAt(picture, 1, 0) == 0xffffff);
+
+    // CGA's four colours: a blue background, then cyan, magenta and white, bright and plain.
+    file[3] = 2;
+    writeLE16(&file[8], 34 + 4);
+    file[16] = 0x10;
+    file[19] = 0x60;
+    file.resize(128);
+    file.insert(file.end(), {0x1b, 0x80});
+    CHECK(!image::decodePcx(file.data(), file.size(), picture, &indices));
+    CHECK((indices == std::vector<uint8_t>{0, 1, 2, 3, 2}));
+    CHECK(colorAt(picture, 0, 0) == 0x0000aa && colorAt(picture, 1, 0) == 0x55ffff);
+    CHECK(colorAt(picture, 2, 0) == 0xff55ff && colorAt(picture, 3, 0) == 0xffffff);
+    file[19] = 0;
+    CHECK(!image::decodePcx(file.data(), file.size(), picture) && colorAt(picture, 3, 0) == 0xaa5500);
+    file[65] = 2; // CGA's has one plane
+    CHECK(!image::isPcx(file.data(), file.size()) && image::decodePcx(file.data(), file.size(), picture));
+}
+
 static void testTiff() {
     // Little-endian: two pixels across, two strips of one row.
     std::vector<uint8_t> file(200);
@@ -2129,6 +2222,8 @@ static const reluva::test::Suite
                     {"8-bit drawing and palettes", [](const std::filesystem::path &) { testDrawAndPalette(); }},
                     {"cursors", [](const std::filesystem::path &) { testCursors(); }},
                     {"bmp with its palette", [](const std::filesystem::path &) { testBmp(); }},
+                    {"pcx", [](const std::filesystem::path &) { testPcx(); }},
+                    {"small pcx", [](const std::filesystem::path &) { testSmallPcx(); }},
                     {"tiff", [](const std::filesystem::path &) { testTiff(); }},
                 });
 

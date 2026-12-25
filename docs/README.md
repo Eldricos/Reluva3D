@@ -38,6 +38,7 @@ Laid out as `src/common/` is, a page per component:
   3dfx's Glide 2 and 3 in software and on the GPU, for a game's own Voodoo
   renderer; Windows' picture formats, drawn or decoded:
   [bitmaps](common/graphics/bitmaps.md),
+  [PCX pictures](common/graphics/pcx.md),
   [icons and cursors](common/graphics/icons.md),
   [bitmap and vector fonts](common/graphics/windows-fonts.md) and
   [metafiles](common/graphics/metafile.md), on
