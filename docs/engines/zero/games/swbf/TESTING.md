@@ -49,6 +49,7 @@ RELUVA_SWBF=<install> RELUVA_SWBF_CDS=<folder of the CDs> ctest --test-dir build
 | `open` | Every texture, font, text, model, animation, sky, effect and map opens; every effect goes on till it's over; what they name that isn't there: 14 textures |
 | `sounds` | Every sample (1,560) and piece of a stream (1,270) decodes, as long as it should be; what the settings and maps name is looked up, and every sound a map has by itself, or for soldiers on its ground, is there |
 | `scripts` | Lua reads all 151 scripts, and all 44 missions' set their battles up |
+| `battle` | `nab1c` fought to its end between the computer's soldiers, twice: each side wins when its soldiers are the good ones |
 | `fight` | Every class of soldier put on `nab1`, moved every way it can with its animations, and each of its weapons used on an enemy, a wound or whoever else it's for |
 | `menus` | The menus walked without a window: a player made; Instant Action, a campaign and Galactic Conquest up to the map they start; the options; multiplayer; and 400 clicks and keys by chance. No script may stop with an error |
 | `import` | The game imported from the CDs (`RELUVA_SWBF_CDS`: their images, or a folder each), every file compared with the install's |

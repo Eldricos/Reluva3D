@@ -22,6 +22,8 @@
 #   fight    every class of soldier put on a map, moved about, and each of its
 #            weapons used (fight)
 #   scripts  every compiled script read, and every mission set up (scripts)
+#   battle   a mission fought to its end between the computer's soldiers, won
+#            by each side (battle)
 #   menus    the menus walked by their own scripts, a way at a time, to the
 #            maps they end at, and by chance (menus)
 #   import   the game imported from its three CDs (import, from the folder
@@ -66,6 +68,9 @@ elseif(STEP STREQUAL "fight")
     record_run(fight "[0-9]+ (classes|things)" zero fight "${game_dir}")
 elseif(STEP STREQUAL "scripts")
     record_run(scripts "scripts" zero scripts "${game_dir}")
+elseif(STEP STREQUAL "battle")
+    record_run(first "won" zero battle "${game_dir}" nab1c 1)
+    record_run(second "won" zero battle "${game_dir}" nab1c 2)
 elseif(STEP STREQUAL "menus")
     # A player is made first, whose folder the other ways start from.
     set(player "${OUTPUT}/menus/player")

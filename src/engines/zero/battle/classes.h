@@ -57,6 +57,7 @@ struct SoldierClass {
     HealthType healthType = HealthType::kPerson;
     float maxHealth = 100;
     float addHealth = 0; ///< A second.
+    bool capturesPosts = true;
     std::vector<WeaponSlot> weapons;
 
     float acceleration = 70;
@@ -144,6 +145,12 @@ struct WeaponClass {
     float strengthMost = 1;  ///< and held.
     float elevation = 0;     ///< How much above where it's aimed, in radians.
     int maxItems = 0;        ///< Left lying at once; 0: any number.
+
+    float rangeLeast = 0; ///< How far off the computer's soldiers use it, in metres:
+    float rangeBest = 0;  ///< where they like to be; 0 without a say,
+    float rangeMost = 0;  ///< and the farthest; 0 without a say.
+    bool forEnemies = true;
+    std::array<bool, kHealthTypes> forTypes{true, true, true, true, true}; ///< What it's for shooting at.
 
     float zoom = 1;     ///< How many times nearer, at first,
     float zoomMost = 1; ///< and at most.

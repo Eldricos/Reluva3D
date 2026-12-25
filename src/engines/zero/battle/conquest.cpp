@@ -1,0 +1,527 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/zero/battle/conquest.h"
+
+#include "common/fs.h"
+#include "common/maths.h"
+#include "common/random.h"
+#include "engines/zero/battle/vectors.h"
+
+#include <algorithm>
+#include <cstdlib>
+#include <limits>
+#include <utility>
+
+namespace reluva::zero {
+
+namespace {
+
+constexpr float kRespawnTime = 4;    // (0x4eeae0)
+constexpr float kBodyTime = 10;      // the dead lie there for
+constexpr float kLastStand = 20;     // without a post (0x4fdf90)
+constexpr float kReserveGrace = 900; // without reserves, before the worst begin to die
+constexpr float kReserveStep = 15;   // and between one and the next
+constexpr float kBleedPoint = 4;     // of the rate times seconds, for each reinforcement
+constexpr float kFirstWave = 0.1f;   // (0x4fc7f6)
+constexpr float kEarlyWave = 1;      // after each of the first (0x4fd030)
+constexpr int kEarlyWaves = 3;
+constexpr float kLethal = 1e6f;
+constexpr int kNeverOut = std::numeric_limits<int>::max();
+
+// As the settings of posts have them, by Side.
+constexpr const char *kSideNames[kSides] = {"", "Alliance", "Empire", "Republic", "CIS", "Locals"};
+
+float numberOf(const std::string &value, float otherwise) {
+    return value.empty() ? otherwise : std::strtof(value.c_str(), nullptr);
+}
+
+// The second soldier near a post counts for half the first, and so on.
+float speedOf(int count) {
+    float speed = 0;
+    for (float each = 1; count > 0; --count, each /= 2)
+        speed += each;
+    return speed;
+}
+
+} // namespace
+
+CommandPost::CommandPost(const PostSetup &setup, const Battlefield &field)
+    : _setup(&setup), _name(setup.name), _label(setup.value("Label")), _place(setup.place), _object(setup.object),
+      _team(int(numberOf(setup.value("Team"), 0))), _captureTime(numberOf(setup.value("CaptureTime"), 10)),
+      _neutralizeTime(numberOf(setup.value("NeutralizeTime"), 6)),
+      _bleedValue(int(numberOf(setup.value("ValueBleed"), 100))), _capture(field.region(setup.value("CaptureRegion"))),
+      _allyCount(int(numberOf(setup.value("AllyCount"), 0))) {
+    if (_team < 0 || _team >= int(kTeams))
+        _team = 0;
+    for (size_t side = 1; side < kSides; ++side) {
+        _attackValues[side] = numberOf(setup.value(std::string("Value_ATK_") + kSideNames[side]), 100);
+        _defendValues[side] = numberOf(setup.value(std::string("Value_DEF_") + kSideNames[side]), 100);
+    }
+    if (const MapPath *path = field.path(setup.value("SpawnPath")))
+        _spawns = path->nodes;
+    if (const MapPath *path = field.path(setup.value("AllyPath")))
+        _allySpawns = path->nodes;
+}
+
+float CommandPost::taken() const {
+    return std::clamp(_taking / _captureTime, 0.0f, 1.0f);
+}
+
+float CommandPost::lost() const {
+    return std::clamp(_losing / _neutralizeTime, 0.0f, 1.0f);
+}
+
+// (0x4f45c0)
+CommandPost::Change CommandPost::update(float seconds, const std::array<int, kTeams> &near) {
+    int sides = 0;
+    int alone = 0;
+    for (int team = 1; team < int(kTeams); ++team)
+        if (near[size_t(team)] > 0) {
+            ++sides;
+            alone = team;
+        }
+    _contested = sides > 1;
+    if (_team == 0) {
+        if (sides != 1)
+            return Change::kNone;
+        const float by = speedOf(near[size_t(alone)]) * seconds;
+        if (_taker == alone) {
+            _taking += by;
+        } else {
+            _taking -= by;
+            if (_taking <= 0) {
+                _taker = alone;
+                _taking = -_taking;
+            }
+        }
+        if (_taking <= _captureTime)
+            return Change::kNone;
+        _team = alone;
+        _taker = 0;
+        _taking = 0;
+        _losing = 0;
+        return Change::kCaptured;
+    }
+    if (sides == 0 || (sides == 1 && alone == _team)) {
+        const bool saved = _losing > 0 && sides > 0;
+        _losing = 0;
+        return saved ? Change::kSaved : Change::kNone;
+    }
+    const bool begins = _losing <= 0 && _contested;
+    for (int team = 1; team < int(kTeams); ++team)
+        if (team != _team)
+            _losing += speedOf(near[size_t(team)]) * seconds;
+    if (_losing < _neutralizeTime)
+        return begins ? Change::kUnderAttack : Change::kNone;
+    _team = 0;
+    _losing = 0;
+    _taking = 0;
+    _taker = sides == 1 ? alone : 0;
+    return Change::kLost;
+}
+
+Conquest::Conquest(Battle &battle, const Battlefield &field, const MissionSetup &setup, size_t file, uint32_t seed)
+    : _battle(battle), _field(field), _setup(setup), _file(file), _random(seed), _toWave(kFirstWave) {
+    for (const PostSetup &post : field.posts())
+        _posts.emplace_back(post, field);
+    for (const std::string &name : setup.deathRegions)
+        if (const WorldRegion *region = field.region(name))
+            _deathRegions.push_back(region);
+    for (size_t i = 0; i < kTeams; ++i) {
+        Team &team = _teams[i];
+        team.setup = &setup.teams[i];
+        team.reinforcements = team.setup->reinforcements;
+        team.initial = team.setup->reinforcements;
+        const auto &relations = team.setup->relations;
+        for (size_t other = 0; other < kTeams; ++other)
+            battle.setRelation(int(i), int(other), relations[other]);
+        // Locals take posts for the one side they're for (0x4fd5c1).
+        const bool likesFirst = relations[1] == Relation::kFriend;
+        const bool likesSecond = relations[2] == Relation::kFriend;
+        team.capturesFor = i <= 2 || likesFirst == likesSecond ? (i <= 2 ? int(i) : 0) : (likesFirst ? 1 : 2);
+        for (int unit = 0; !team.setup->classes.empty() && unit < team.setup->units; ++unit) {
+            Character character;
+            character.team = int(i);
+            character.names[0] = uint32_t(random::below(_random, 64));
+            character.names[1] = uint32_t(random::below(_random, 64));
+            _characters.push_back(character);
+        }
+    }
+}
+
+int Conquest::addPlayer(int team) {
+    for (size_t i = 0; i < _characters.size(); ++i) {
+        Character &character = _characters[i];
+        if (character.team == team && !character.player && character.fighter < 0) {
+            character.player = true;
+            character.ready = false;
+            return int(i);
+        }
+    }
+    return -1;
+}
+
+void Conquest::choose(int character, int unit, int post) {
+    Character &who = _characters[size_t(character)];
+    who.unit = unit;
+    who.post = post;
+    who.wave = -1;
+    who.ready = true;
+}
+
+ConquestEvent &Conquest::tell(ConquestEvent::Kind kind) {
+    _events.push_back({.kind = kind});
+    return _events.back();
+}
+
+std::vector<ConquestEvent> Conquest::takeEvents() {
+    return std::exchange(_events, {});
+}
+
+const Fighter *Conquest::fighterOf(int character) const {
+    const int fighter = _characters[size_t(character)].fighter;
+    return fighter < 0 ? nullptr : std::as_const(_battle).fighter(fighter);
+}
+
+int Conquest::characterOf(int fighter) const {
+    const auto it = _whose.find(fighter);
+    return it == _whose.end() ? -1 : it->second;
+}
+
+// (0x4f3a50)
+bool Conquest::canSpawn(int team, int post) const {
+    if (post < 0 || post >= int(_posts.size()))
+        return false;
+    const CommandPost &where = _posts[size_t(post)];
+    if (where.team() == team)
+        return !where.spawns().empty();
+    return where.team() != 0 && _battle.areFriends(where.team(), team) && !where.allySpawns().empty();
+}
+
+int Conquest::nearestSpawn(int team, const gfx::Vec3 &place) const {
+    int best = -1;
+    float nearest = 0;
+    for (int post = 0; post < int(_posts.size()); ++post) {
+        if (!canSpawn(team, post))
+            continue;
+        const float far = length(minus(originOf(_posts[size_t(post)].place()), place));
+        if (best < 0 || far < nearest) {
+            best = post;
+            nearest = far;
+        }
+    }
+    return best;
+}
+
+int Conquest::unitCount(int team, int unit) const {
+    return int(std::count_if(_characters.begin(), _characters.end(), [&](const Character &each) {
+        return each.team == team && each.unit == unit && (each.fighter >= 0 || each.wave >= 0);
+    }));
+}
+
+float Conquest::bleedRate(const TeamSetup &setup, int value) {
+    for (const TeamSetup::Bleed &bleed : setup.bleeds) // the lowest first
+        if (value <= bleed.value)
+            return bleed.rate;
+    return 0;
+}
+
+void Conquest::update(float seconds, const std::vector<BattleEvent> &events) {
+    for (const BattleEvent &event : events)
+        if (event.kind == BattleEvent::Kind::kDeath)
+            takeDeath(event);
+    for (Body &body : _bodies)
+        if (body.left -= seconds; body.left <= 0)
+            _battle.remove(body.fighter);
+    std::erase_if(_bodies, [](const Body &body) { return body.left <= 0; });
+    if (_winner != 0)
+        return;
+    killInRegions();
+    updatePosts(seconds);
+    for (int team = 1; team < int(kTeams); ++team)
+        if (!_teams[size_t(team)].setup->classes.empty())
+            updateTeam(seconds, team);
+    updateWaves(seconds);
+    for (int i = 0; i < int(_characters.size()); ++i)
+        updateCharacter(seconds, i);
+    checkOver();
+}
+
+// (0x4eeae0)
+void Conquest::takeDeath(const BattleEvent &event) {
+    const int number = characterOf(event.fighter);
+    if (number < 0 || _characters[size_t(number)].fighter != event.fighter)
+        return;
+    Character &who = _characters[size_t(number)];
+    Team &team = _teams[size_t(who.team)];
+    --team.living;
+    if (team.reinforcements >= 1 && team.reinforcements != kNeverOut)
+        --team.reinforcements;
+    ++who.deaths;
+    who.fighter = -1;
+    who.wait = kRespawnTime;
+    who.wave = -1;
+    who.ready = !who.player;
+    _bodies.push_back({event.fighter, kBodyTime});
+    const int by = characterOf(event.by);
+    if (by >= 0 && by != number) {
+        Character &killer = _characters[size_t(by)];
+        ++(_battle.areFriends(killer.team, who.team) ? killer.teamKills : killer.kills);
+    }
+    ConquestEvent &told = tell(ConquestEvent::Kind::kDied);
+    told.character = number;
+    told.by = by;
+    told.team = who.team;
+}
+
+void Conquest::updatePosts(float seconds) {
+    for (size_t i = 0; i < _posts.size(); ++i) {
+        CommandPost &post = _posts[i];
+        std::array<int, kTeams> near{};
+        std::vector<Character *> takers;
+        for (Character &who : _characters) {
+            const Fighter *fighter = who.fighter < 0 ? nullptr : _battle.fighter(who.fighter);
+            const int side = _teams[size_t(who.team)].capturesFor;
+            if (!fighter || side == 0 || !fighter->body.type().capturesPosts || !fighter->body.alive() ||
+                !post.isNear(fighter->body.place()))
+                continue;
+            ++near[size_t(side)];
+            takers.push_back(&who);
+        }
+        const int before = post.team();
+        const CommandPost::Change change = post.update(seconds, near);
+        if (change == CommandPost::Change::kNone)
+            continue;
+        if (change == CommandPost::Change::kCaptured) // (0x4f7c80)
+            for (Character *who : takers)
+                ++who->captures;
+        ConquestEvent &told = tell(ConquestEvent::Kind::kPost);
+        told.post = int(i);
+        told.change = change;
+        told.team = change == CommandPost::Change::kCaptured ? post.team() : before;
+    }
+}
+
+// (0x4fdf90)
+void Conquest::updateTeam(float seconds, int number) {
+    Team &team = _teams[size_t(number)];
+    if (number > 2) {
+        // Locals fight on while their friends have more to come.
+        const int friends = team.capturesFor;
+        if (friends != 0 && _teams[size_t(friends)].reinforcements <= _teams[size_t(friends)].living)
+            team.reinforcements = 0;
+        return;
+    }
+    int value = 0;
+    int held = 0;
+    for (const CommandPost &post : _posts) {
+        // A post that's nobody's counts for one each way.
+        value += post.team() == number ? post.bleedValue() : (post.team() == 0 ? 1 : 0);
+        held += post.team() == number;
+    }
+    team.bleedRate = 0;
+    if (team.reinforcements > team.living) {
+        team.bleedRate = bleedRate(*team.setup, value);
+    } else if (!team.isOut) {
+        team.isOut = true;
+        team.outTime = -kReserveGrace;
+    } else {
+        team.outTime += seconds;
+        if (team.outTime >= 0) {
+            killWorst(number);
+            team.outTime -= kReserveStep;
+        }
+    }
+    if (team.bleedRate > 0) {
+        team.bleedTotal += seconds * team.bleedRate;
+        if (team.bleedTotal >= kBleedPoint) {
+            team.bleedTotal -= kBleedPoint;
+            if (team.reinforcements >= 1)
+                --team.reinforcements;
+        }
+    }
+    if (value == 0) {
+        if (!team.isCounting) {
+            team.isCounting = true;
+            team.countdown = kLastStand;
+            tell(ConquestEvent::Kind::kNoPosts).team = number;
+        }
+        team.countdown -= seconds;
+        if (team.countdown <= 0)
+            team.reinforcements = 0;
+    } else if (held > 0) {
+        team.isCounting = false;
+    }
+}
+
+void Conquest::killWorst(int team) {
+    int worst = -1;
+    for (int i = 0; i < int(_characters.size()); ++i) {
+        const Character &who = _characters[size_t(i)];
+        if (who.team == team && !who.player && who.fighter >= 0 &&
+            (worst < 0 || who.score() < _characters[size_t(worst)].score()))
+            worst = i;
+    }
+    if (worst < 0)
+        return;
+    static constexpr std::array<float, kHealthTypes> kScales{1, 1, 1, 1, 1};
+    if (Fighter *fighter = _battle.fighter(_characters[size_t(worst)].fighter))
+        _battle.hurt(*fighter, kLethal, kScales, 0, -1, {0, -1, 0});
+}
+
+void Conquest::killInRegions() {
+    if (_deathRegions.empty())
+        return;
+    static constexpr std::array<float, kHealthTypes> kScales{1, 1, 1, 1, 1};
+    for (const auto &fighter : _battle.fighters())
+        for (const WorldRegion *region : _deathRegions)
+            if (fighter->body.alive() && region->contains(fighter->body.place()))
+                _battle.hurt(*fighter, kLethal, kScales, 0, -1, {0, -1, 0});
+}
+
+// (0x4fcf40)
+void Conquest::updateWaves(float seconds) {
+    _toWave -= seconds;
+    _toSlot -= seconds;
+    if (_toWave <= 0) {
+        _toWave += _wave < kEarlyWaves ? kEarlyWave : _setup.spawnPeriod;
+        ++_wave;
+        _slot = 0;
+        _toSlot = 0;
+    }
+    while (_toSlot <= 0) {
+        ++_slot;
+        _toSlot += _setup.spawnStep;
+    }
+}
+
+// By how many more of each the computer may have (0x4fd9f0).
+int Conquest::pickUnit(int team) {
+    const std::vector<TeamSetup::UnitClass> &classes = _teams[size_t(team)].setup->classes;
+    std::vector<int> room;
+    int total = 0;
+    for (int unit = 0; unit < int(classes.size()); ++unit) {
+        room.push_back(std::max(0, classes[size_t(unit)].most - unitCount(team, unit)));
+        total += room.back();
+    }
+    if (total == 0)
+        return random::below(_random, int(classes.size()));
+    int at = random::below(_random, total);
+    int unit = 0;
+    while (at >= room[size_t(unit)])
+        at -= room[size_t(unit++)];
+    return unit;
+}
+
+// (0x4c9250)
+int Conquest::pickPost(int team) {
+    std::vector<int> usable;
+    for (int post = 0; post < int(_posts.size()); ++post)
+        if (canSpawn(team, post))
+            usable.push_back(post);
+    return usable.empty() ? -1 : usable[size_t(random::below(_random, int(usable.size())))];
+}
+
+void Conquest::takePlace(Character &character) {
+    character.wave = _wave + 1;
+    character.slot = 0;
+    // One after another from the same post.
+    const auto taken = [&] {
+        return std::any_of(_characters.begin(), _characters.end(), [&](const Character &other) {
+            return &other != &character && other.fighter < 0 && other.wave >= 0 && other.post == character.post &&
+                   other.slot == character.slot;
+        });
+    };
+    while (taken())
+        ++character.slot;
+}
+
+// (0x4efc20)
+void Conquest::updateCharacter(float seconds, int number) {
+    Character &who = _characters[size_t(number)];
+    const Team &team = _teams[size_t(who.team)];
+    if (who.fighter >= 0)
+        return;
+    who.wait -= seconds;
+    if (who.wait > 0 || !who.ready)
+        return;
+    if (!who.player && team.reinforcements <= team.living) {
+        who.wave = -1;
+        return;
+    }
+    if (who.wave < 0) {
+        if (!who.player)
+            who.unit = pickUnit(who.team);
+        if (!who.player || !canSpawn(who.team, who.post))
+            who.post = pickPost(who.team);
+        if (who.post < 0)
+            return;
+        takePlace(who);
+        return;
+    }
+    // The post was lost while they waited.
+    if (!canSpawn(who.team, who.post)) {
+        who.wave = -1;
+        return;
+    }
+    if (_wave > who.wave || (_wave == who.wave && _slot > who.slot))
+        spawn(number);
+}
+
+// (0x4eeee0)
+void Conquest::spawn(int number) {
+    constexpr float kSpread = 1.5f;
+    Character &who = _characters[size_t(number)];
+    Team &team = _teams[size_t(who.team)];
+    const CommandPost &post = _posts[size_t(who.post)];
+    if (who.team > 2) {
+        // As many allies as the posts they may come from allow.
+        int64_t room = 0;
+        for (const CommandPost &each : _posts)
+            if (_battle.areFriends(each.team(), who.team))
+                room += each.allyCount();
+        if (team.living >= room)
+            return;
+    }
+    const auto &nodes = post.team() == who.team ? post.spawns() : post.allySpawns();
+    const MapPath::Node &node = nodes[size_t(random::below(_random, int(nodes.size())))];
+    const float aside = random::between(_random, -kSpread, kSpread);
+    const float ahead = random::between(_random, -kSpread, kSpread);
+    // Beside the node if that's open ground, or right on it.
+    gfx::Vec3 at = node.place;
+    const auto ground = [&](const gfx::Vec3 &from) {
+        return _field.world().ray(plus(from, {0, 2, 0}), plus(from, {0, -10, 0}), Stops::kSoldiers);
+    };
+    const gfx::Vec3 beside = plus(at, {aside, 0, ahead});
+    if (!_field.world().ray(plus(at, {0, 1, 0}), plus(beside, {0, 1, 0}), Stops::kSoldiers))
+        at = beside;
+    if (const auto below = ground(at))
+        at = below->point;
+    const std::string &type = team.setup->classes[size_t(who.unit)].name;
+    who.fighter = _battle.spawn(type, _file, who.team, at, node.yaw);
+    if (who.fighter < 0) {
+        who.wait = kRespawnTime;
+        return;
+    }
+    _battle.fighter(who.fighter)->player = who.player;
+    _whose[who.fighter] = number;
+    who.wave = -1;
+    ++team.living;
+    ConquestEvent &told = tell(ConquestEvent::Kind::kSpawned);
+    told.character = number;
+    told.team = who.team;
+    told.post = who.post;
+}
+
+// (0x4fcc30)
+void Conquest::checkOver() {
+    const bool firstLost = _teams[1].reinforcements <= 0;
+    const bool secondLost = _teams[2].reinforcements <= 0;
+    if (!firstLost && !secondLost)
+        return;
+    _winner = secondLost ? 1 : 2;
+    tell(ConquestEvent::Kind::kOver).team = _winner;
+}
+
+} // namespace reluva::zero

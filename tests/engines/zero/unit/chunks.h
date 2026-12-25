@@ -10,6 +10,7 @@
 
 #include <initializer_list>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::zero::testing {
@@ -64,6 +65,16 @@ inline Data chunk(uint32_t kind, const Data &data) {
 /** What a chunk built from `data` reads as; it lasts as long as `data`. */
 inline UcfbChunk as(uint32_t kind, const Data &data) {
     return {kind, data.data(), data.size()};
+}
+
+using Settings = std::vector<std::pair<std::string, std::string>>;
+
+/** A class's chunk, its properties given by name. */
+inline Data classOf(uint32_t kind, const char *base, const char *name, const Settings &settings) {
+    Data out = join({chunk(tag("BASE"), text(base)), chunk(tag("TYPE"), text(name))});
+    for (const auto &[property, value] : settings)
+        out = join({out, chunk(tag("PROP"), join({u32s({hashName(property)}), text(value)}))});
+    return chunk(kind, out);
 }
 
 } // namespace reluva::zero::testing

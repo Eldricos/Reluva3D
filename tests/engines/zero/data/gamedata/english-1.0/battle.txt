@@ -1,0 +1,2 @@
+first: 9871ad98cb663db4 | CIS won
+second: 32259eb94e782fb5 | Republic won

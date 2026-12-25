@@ -22,15 +22,6 @@ using namespace reluva::zero::testing;
 
 namespace {
 
-using Settings = std::vector<std::pair<std::string, std::string>>;
-
-Data classOf(uint32_t kind, const char *base, const char *name, const Settings &settings) {
-    Data out = join({chunk(tag("BASE"), text(base)), chunk(tag("TYPE"), text(name))});
-    for (const auto &[property, value] : settings)
-        out = join({out, chunk(tag("PROP"), join({u32s({hashName(property)}), text(value)}))});
-    return chunk(kind, out);
-}
-
 void near(float a, float b, float by = 0.01f) {
     CHECK(std::abs(a - b) <= by);
 }

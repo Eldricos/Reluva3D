@@ -321,6 +321,41 @@ void takeSpecial(uint32_t property, const std::string &value, WeaponClass &out) 
     }
 }
 
+// What the computer's soldiers use it for (0x4e3916).
+void takeUse(uint32_t property, const std::string &value, WeaponClass &out) {
+    switch (property) {
+    case hashName("MinRange"):
+        out.rangeLeast = number(value);
+        break;
+    case hashName("OptimalRange"):
+        out.rangeBest = number(value);
+        break;
+    case hashName("MaxRange"):
+        out.rangeMost = number(value);
+        break;
+    case hashName("TargetEnemy"):
+        out.forEnemies = truth(value);
+        break;
+    case hashName("TargetPerson"):
+        out.forTypes[size_t(HealthType::kPerson)] = truth(value);
+        break;
+    case hashName("TargetAnimal"):
+        out.forTypes[size_t(HealthType::kAnimal)] = truth(value);
+        break;
+    case hashName("TargetDroid"):
+        out.forTypes[size_t(HealthType::kDroid)] = truth(value);
+        break;
+    case hashName("TargetVehicle"):
+        out.forTypes[size_t(HealthType::kVehicle)] = truth(value);
+        break;
+    case hashName("TargetBuilding"):
+        out.forTypes[size_t(HealthType::kBuilding)] = truth(value);
+        break;
+    default:
+        break;
+    }
+}
+
 void takeWeapon(uint32_t property, const std::string &value, WeaponClass &out) {
     constexpr float kLeastTime = 0.01f; // of the program's
     switch (property) {
@@ -385,6 +420,7 @@ void takeWeapon(uint32_t property, const std::string &value, WeaponClass &out) {
         takeSpread(property, value, out);
         takeSpecial(property, value, out);
         takeWeaponLook(property, value, out);
+        takeUse(property, value, out);
         break;
     }
 }
@@ -740,6 +776,9 @@ void takeSoldier(uint32_t property, const std::string &value, SoldierClass &out)
         break;
     case hashName("AddHealth"):
         out.addHealth = number(value);
+        break;
+    case hashName("CapturePosts"):
+        out.capturesPosts = truth(value);
         break;
     case hashName("Acceleraton"): // spelt so in the files
         out.acceleration = number(value);

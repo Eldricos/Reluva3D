@@ -10,6 +10,9 @@ reluva_add_engine(zero
         battle/battlefield.cpp
         battle/classes.cpp
         battle/collision_world.cpp
+        battle/computer_soldiers.cpp
+        battle/conquest.cpp
+        battle/navigator.cpp
         battle/shots.cpp
         battle/soldier.cpp
         battle/soldier_camera.cpp
@@ -72,6 +75,7 @@ target_link_libraries(reluva_engine_zero PRIVATE reluva_lua)
 reluva_add_engine_tools(zero
     SOURCES
         tools/assets.cpp
+        tools/battle.cpp
         tools/chunks.cpp
         tools/fight.cpp
         tools/files.cpp
@@ -100,6 +104,8 @@ reluva_add_engine_tests(zero
         ${tests}/unit/battle.cpp
         ${tests}/unit/catalog.cpp
         ${tests}/unit/collision.cpp
+        ${tests}/unit/computers.cpp
+        ${tests}/unit/conquest.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/effects.cpp
         ${tests}/unit/import.cpp
@@ -115,7 +121,8 @@ reluva_add_engine_tests(zero
         ${tests}/unit/ucfb.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.battle unit.catalog unit.collision unit.detection unit.effects unit.import unit.interface unit.maps unit.models unit.names unit.packs
+        unit.battle unit.catalog unit.collision unit.computers unit.conquest
+        unit.detection unit.effects unit.import unit.interface unit.maps unit.models unit.names unit.packs
         unit.script unit.shell unit.sounds unit.textures unit.ucfb engine)
 
 # Its test with the game's own files (tests/engines/zero/gamedata.cmake):
@@ -125,4 +132,4 @@ reluva_add_gamedata_test(zero
     GAME swbf
     ENV RELUVA_SWBF
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release files open sounds fight scripts menus import)
+    STEPS release files open sounds fight scripts battle menus import)

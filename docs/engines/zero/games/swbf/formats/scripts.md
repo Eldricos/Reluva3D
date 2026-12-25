@@ -36,7 +36,8 @@ The same in all 151:
 
 The program names the functions it gives scripts: 452 start with
 `ScriptCB_`, the menus' among them (`ScriptCB_AddIFScreen`), and the
-missions' have plain names (`AddUnitClass`, `SetReinforcementCount`).
+missions' have plain names (`AddUnitClass`, `SetReinforcementCount`):
+[battles.md](../systems/battles.md#what-a-missions-script-sets-up).
 
 - **Running one:** `ScriptCB_DoFile` finds a script by its name's hash,
   runs it, and clears up what the scripts no longer use (0x42ec30). The

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <map>
 #include <numbers>
+#include <utility>
 
 namespace reluva::zero {
 
@@ -43,15 +44,21 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
     _world.clear();
     _water.reset();
     _posts.clear();
-    World map;
+    _paths.clear();
+    _plan = {};
+    _map = {};
     LoadedChunk loaded;
     for (const CatalogEntry &entry : catalog.entries()) {
-        if (entry.file != file || (entry.tag != tag("wrld") && entry.tag != tag("tern")))
+        constexpr uint32_t kWanted[] = {tag("wrld"), tag("tern"), tag("PATH"), tag("plan")};
+        if (entry.file != file || std::find(std::begin(kWanted), std::end(kWanted), entry.tag) == std::end(kWanted))
             continue;
         if (Error err = catalog.load(entry, loaded))
             return err;
-        if (entry.tag == tag("wrld")) {
-            if (Error err = readWorld(loaded.chunk(), map))
+        if (entry.tag != tag("tern")) {
+            const UcfbChunk chunk = loaded.chunk();
+            if (Error err = entry.tag == tag("wrld")   ? readWorld(chunk, _map)
+                            : entry.tag == tag("PATH") ? readPaths(chunk, _paths)
+                                                       : _plan.read(chunk))
                 return err;
             continue;
         }
@@ -67,9 +74,8 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
         CollisionModel model;
     };
     std::map<std::string, Kind> kinds;
-    _objects = std::move(map.objects);
-    for (size_t i = 0; i < _objects.size(); ++i) {
-        const WorldObject &object = _objects[i];
+    for (size_t i = 0; i < _map.objects.size(); ++i) {
+        const WorldObject &object = _map.objects[i];
         const auto [it, added] = kinds.try_emplace(object.type);
         Kind &kind = it->second;
         if (added) {
@@ -79,12 +85,40 @@ Error Battlefield::load(const Catalog &catalog, size_t file) {
             if (const std::string geometry = geometryOf(object, kind.type); !geometry.empty())
                 kind.model = loadCollision(catalog, geometry, file);
         }
-        if (fs::toLower(kind.type.base) == "commandpost")
-            _posts.push_back(originOf(object.place));
+        if (fs::toLower(kind.type.base) == "commandpost") {
+            PostSetup post{object.name, file, int(i), object.place, kind.type.properties};
+            post.properties.insert(post.properties.end(), object.properties.begin(), object.properties.end());
+            _posts.push_back(std::move(post));
+        }
         _world.addObject(kind.model, kind.type, object.place, int(i));
     }
     _world.finish();
     return Error::success();
+}
+
+void Battlefield::take(CollisionWorld world, World map, std::vector<MapPath> paths, std::vector<PostSetup> posts) {
+    _world = std::move(world);
+    _water.reset();
+    _map = std::move(map);
+    _paths = std::move(paths);
+    _plan = {};
+    _posts = std::move(posts);
+}
+
+const WorldRegion *Battlefield::region(const std::string &name) const {
+    const std::string wanted = fs::toLower(name);
+    for (const WorldRegion &region : _map.regions)
+        if (fs::toLower(region.name) == wanted)
+            return &region;
+    return nullptr;
+}
+
+const MapPath *Battlefield::path(const std::string &name) const {
+    const std::string wanted = fs::toLower(name);
+    for (const MapPath &path : _paths)
+        if (fs::toLower(path.name) == wanted)
+            return &path;
+    return nullptr;
 }
 
 std::optional<gfx::Vec3> Battlefield::groundAt(const gfx::Vec3 &place) const {
@@ -127,8 +161,8 @@ std::optional<StartPlace> Battlefield::openGround(const gfx::Vec3 &near, float a
 }
 
 std::optional<StartPlace> Battlefield::start(float ahead) const {
-    for (const gfx::Vec3 &post : _posts)
-        if (std::optional<StartPlace> found = openGround(post, ahead))
+    for (const PostSetup &post : _posts)
+        if (std::optional<StartPlace> found = openGround(originOf(post.place), ahead))
             return found;
     return std::nullopt;
 }

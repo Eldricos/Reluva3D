@@ -76,8 +76,10 @@ PageUp and PageDown go by 10, Home and End to the ends.
 | [formats/sounds.md](formats/sounds.md) | Sample banks, streams, and what the settings say of sounds |
 | [formats/movies.md](formats/movies.md) | The films' file |
 | [systems/animation.md](systems/animation.md) | Which animations soldiers show, and how they're mixed |
+| [systems/battles.md](systems/battles.md) | What a mission's script sets up; command posts, reinforcements, waves, and who wins |
 | [systems/battle-drawing.md](systems/battle-drawing.md) | The cameras, the first person's arms, shots, flashes, blades and shadows |
 | [systems/collision.md](systems/collision.md) | What stops soldiers and shots |
+| [systems/computer-soldiers.md](systems/computer-soldiers.md) | Where the computer's soldiers go, whom they see, how they fight |
 | [systems/drawing.md](systems/drawing.md) | How a map is drawn: light, shading, near and far |
 | [systems/interface.md](systems/interface.md) | The menus: objects, texts, screens, keys, and what the scripts ask for |
 | [systems/loading.md](systems/loading.md) | The loading screen |
