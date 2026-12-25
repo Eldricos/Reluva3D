@@ -313,8 +313,10 @@ C++ library have pages of their own ([directx.md](directx.md),
   path back as it is.
 - **`win32_registry.cpp`: the registry and COM.** An in-memory registry,
   seeded with the installed locales. The engine can add an installer's
-  values and hear of the program's writes. `RegDeleteKeyA` deletes a key
-  and its values as Windows NT does, not one with keys under it
+  values and hear of the program's writes (`registryWritten`) and of each
+  value it asks for by name, there or not, once a call in either form
+  (`registryRead`; not of those it enumerates). `RegDeleteKeyA` deletes a
+  key and its values as Windows NT does, not one with keys under it
   (`ERROR_ACCESS_DENIED`); the engine isn't told of a deletion.
   `CoCreateInstance` asks the engine's `createComObject`; with none, no
   class is registered.
@@ -569,8 +571,8 @@ always at its end). Calling one names it as missing.
   - `MulDiv`'s rounding, date and time text, the performance counter.
 - It makes a window with a native window procedure and checks the
   messages it gets, the queue, frame sizes, and closing. It also checks
-  the registry's keys, values, sizes and enumeration, and
-  `CoCreateInstance`.
+  the registry's keys, values, sizes and enumeration, the reads the
+  engine is told of, and `CoCreateInstance`.
 - `testUserAndKernelMore` checks a window timer's `WM_TIMER` on a clock
   the test sets, a window's style and user data, the work area,
   `MoveWindow`, WIN.INI's defaults, and, with host threads, a semaphore
@@ -618,9 +620,9 @@ always at its end). Calling one names it as missing.
 - `tests/common/windows_xp.cpp` (`common.unit.windows_xp`) checks
   `provideXpCalls`: that it replaces nothing and adds nothing unasked;
   the version and its comparison; text; files, INI files and times, with
-  and without drives; the registry's two forms; windows, the display's
-  modes and monitor; the keyboard; and paths. No program has run on it
-  yet.
+  and without drives; the registry's two forms, a UTF-16 read told of
+  once; windows, the display's modes and monitor; the keyboard; and
+  paths. No program has run on it yet.
 - `tests/common/msvcr7.cpp` (`common.unit.msvcr7`) checks both of Visual
   C++ .NET's runtimes: each under its own name and with its own state;
   arguments; `longjmp`, in machine code; casts to

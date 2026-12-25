@@ -235,6 +235,8 @@ void Win32Process::addRegistryStandIns() {
         const std::string name = c.arg(1) ? c.string(c.arg(1)) : std::string();
         uint32_t type = 0;
         auto value = registryValue(k->path, name, &type);
+        if (registryRead)
+            registryRead(k->path, name, value.has_value());
         if (!value)
             return kErrorFileNotFound;
         const uint32_t typeOut = c.arg(3);
@@ -465,6 +467,13 @@ void Win32Process::addXpRegistryCalls() {
         if (const uint32_t error = callStandIn(a, "RegQueryValueExA", {c.arg(0), name, 0, type, 0, size}))
             return error;
         const uint32_t data = scratch.block(c.read32(size));
+        // The same read again, for the data: the engine was told of it once,
+        // and is told of the next read even if this one ends the run.
+        struct Quiet {
+            decltype(registryRead) &hook;
+            decltype(registryRead) kept;
+            ~Quiet() { hook = std::move(kept); }
+        } quiet{registryRead, std::exchange(registryRead, nullptr)};
         if (const uint32_t error = callStandIn(a, "RegQueryValueExA", {c.arg(0), name, 0, type, data, size}))
             return error;
         if (c.arg(3))

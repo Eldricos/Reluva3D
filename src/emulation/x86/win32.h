@@ -853,6 +853,10 @@ public:
                                                       uint32_t *type = nullptr) const;
     ///@}
     std::function<void(const std::string &key, const std::string &name)> registryWritten;
+    // Each value the program asks for by name (RegQueryValueExA or its
+    // UTF-16 form, once a call): its key, its name, and whether it was
+    // there. A value enumerated (RegEnumValue) isn't told of.
+    std::function<void(const std::string &key, const std::string &name, bool found)> registryRead;
 
     // GDI's device contexts (win32_gdi.cpp).
 

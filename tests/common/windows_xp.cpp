@@ -307,9 +307,19 @@ void testRegistry() {
     CHECK(kept && std::string(kept->begin(), kept->end()) == std::string("C:\\Game") + '\0');
     const uint32_t size = h.block(4);
     const uint32_t type = h.block(4);
+    // The engine is told of each read once, though the narrow form is asked twice.
+    std::vector<std::string> reads;
+    h.process.registryRead = [&reads](const std::string &k, const std::string &n, bool found) {
+        reads.push_back(k + " " + n + (found ? "" : " (not there)"));
+    };
     CHECK(h.call(a, "RegQueryValueExW", {key, h.wide("path"), 0, type, 0, size}) == 0 && cpu.read32(size) == 16);
     CHECK(h.call(a, "RegQueryValueExW", {key, h.wide("path"), 0, type, out, size}) == 0 &&
           h.wideAt(out) == "C:\\Game" && cpu.read32(type) == 1);
+    CHECK(h.call(a, "RegQueryValueExW", {key, h.wide("none"), 0, type, out, size}) == 2);
+    CHECK(reads == std::vector<std::string>({"HKEY_LOCAL_MACHINE\\Software\\Game path",
+                                             "HKEY_LOCAL_MACHINE\\Software\\Game path",
+                                             "HKEY_LOCAL_MACHINE\\Software\\Game none (not there)"}));
+    h.process.registryRead = nullptr;
     cpu.write32(size, 15);
     CHECK(h.call(a, "RegQueryValueExW", {key, h.wide("path"), 0, 0, out, size}) == 234 && cpu.read32(size) == 16);
     // A number's bytes stay as they are.

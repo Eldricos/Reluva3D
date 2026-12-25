@@ -849,8 +849,8 @@ static void testWindowsAndRegistry() {
     CHECK(!cpu.call(fn("KERNEL32.dll", "lstrcpyA"), {copy, text("copied")}, r) && r == copy &&
           cpu.string(copy) == "copied");
 
-    // The registry: a key made, a value set and read back; Windows' own
-    // locale list enumerated.
+    // The registry: a key made, a value set and read back, the engine told
+    // of each read; Windows' own locale list enumerated.
     const uint32_t key = process.memory().alloc(4);
     const uint32_t disposition = process.memory().alloc(4);
     CHECK(!cpu.call(fn("ADVAPI32.dll", "RegCreateKeyExA"),
@@ -868,12 +868,22 @@ static void testWindowsAndRegistry() {
     const uint32_t type = process.memory().alloc(4);
     const uint32_t data = process.memory().alloc(16);
     const uint32_t size = process.memory().alloc(4);
+    std::vector<std::string> reads;
+    process.registryRead = [&reads](const std::string &k, const std::string &n, bool found) {
+        reads.push_back(k + " " + n + (found ? "" : " (not there)"));
+    };
     cpu.write32(size, 2);
     CHECK(!cpu.call(fn("ADVAPI32.dll", "RegQueryValueExA"), {cpu.read32(key), text("path"), 0, type, data, size}, r) &&
           r == 234 && cpu.read32(size) == 4);
     cpu.write32(size, 16);
     CHECK(!cpu.call(fn("ADVAPI32.dll", "RegQueryValueExA"), {cpu.read32(key), text("path"), 0, type, data, size}, r) &&
           r == 0 && cpu.read32(type) == 1 && cpu.string(data) == "D:\\");
+    CHECK(!cpu.call(fn("ADVAPI32.dll", "RegQueryValueExA"), {cpu.read32(key), text("Other"), 0, type, data, size}, r) &&
+          r == 2);
+    CHECK(reads == std::vector<std::string>({"HKEY_LOCAL_MACHINE\\Software\\Test\\Game path",
+                                             "HKEY_LOCAL_MACHINE\\Software\\Test\\Game path",
+                                             "HKEY_LOCAL_MACHINE\\Software\\Test\\Game Other (not there)"}));
+    process.registryRead = nullptr;
     CHECK(process.registryValue("HKEY_LOCAL_MACHINE\\Software\\Test\\Game", "Path").has_value());
     CHECK(!cpu.call(fn("ADVAPI32.dll", "RegOpenKeyExA"),
                     {0x80000002u, text("System\\CurrentControlSet\\Control\\Nls\\Locale"), 0, 1, key}, r) &&
