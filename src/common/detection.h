@@ -166,6 +166,13 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
                          const std::function<bool(const std::string &relative)> &take = {});
 
 /**
+ * `plans` a game at a time, in the order they came: a CD may hold several.
+ * Plans are for one game when its ID is the same, or when they share a
+ * languageGroup.
+ */
+std::vector<std::vector<ImportPlan>> importGames(std::vector<ImportPlan> plans);
+
+/**
  * Plan indices for distinct languages of the first game's platform, or empty
  * for a single language. A plan is the first game's when its game ID is, or
  * when both share a languageGroup.

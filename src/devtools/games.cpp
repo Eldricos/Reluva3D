@@ -36,25 +36,46 @@ int cmdDetect(int argc, char **argv) {
     return found.empty() ? 1 : 0;
 }
 
+// Leaves the plans of the game with the ID `wanted`, or of the only one; false, having said why, if there's no telling.
+bool chooseGame(std::vector<reluva::ImportPlan> &plans, const std::string &wanted) {
+    auto games = reluva::importGames(std::move(plans));
+    const auto chosen = std::ranges::find_if(games, [&](const std::vector<reluva::ImportPlan> &game) {
+        return (wanted.empty() && games.size() == 1) ||
+               std::ranges::any_of(game, [&](const reluva::ImportPlan &plan) { return plan.game.gameId == wanted; });
+    });
+    if (chosen != games.end()) {
+        plans = std::move(*chosen);
+        return true;
+    }
+    std::fprintf(stderr, "%s. Choose one with --game:\n",
+                 wanted.empty() ? "several games found" : (wanted + " isn't one of the games found").c_str());
+    for (const std::vector<reluva::ImportPlan> &game : games)
+        std::fprintf(stderr, "  %-16s %s\n", game.front().game.gameId.c_str(), game.front().game.description.c_str());
+    return false;
+}
+
 int cmdImport(int argc, char **argv) {
     constexpr const char *kUsage =
-        "usage: reluva-tool import <source folder> [destination folder] [--language <code>] [-patch file]...\n";
+        "usage: reluva-tool import <source folder> [destination folder] [--game <id>] [--language <code>] "
+        "[-patch file]...\n";
     if (argc < 3) {
         std::fputs(kUsage, stderr);
         return 1;
     }
     std::vector<std::string> patches;
     std::vector<std::string> positional;
+    std::string game;
     std::string language;
     for (int i = 3; i < argc; ++i) {
         if (std::strcmp(argv[i], "-patch") == 0 && i + 1 < argc)
             patches.emplace_back(argv[++i]);
-        else if (std::strcmp(argv[i], "--language") == 0) {
-            if (!language.empty() || i + 1 == argc || !argv[i + 1][0] || argv[i + 1][0] == '-') {
+        else if (std::strcmp(argv[i], "--language") == 0 || std::strcmp(argv[i], "--game") == 0) {
+            std::string &value = std::strcmp(argv[i], "--game") == 0 ? game : language;
+            if (!value.empty() || i + 1 == argc || !argv[i + 1][0] || argv[i + 1][0] == '-') {
                 std::fputs(kUsage, stderr);
                 return 1;
             }
-            language = argv[++i];
+            value = argv[++i];
         } else
             positional.emplace_back(argv[i]);
     }
@@ -63,6 +84,9 @@ int cmdImport(int argc, char **argv) {
         std::printf("nothing to import found in %s\n", argv[2]);
         return 1;
     }
+    // Listing shows every game; copying takes one.
+    if ((!game.empty() || !positional.empty()) && !chooseGame(plans, game))
+        return 1;
     const auto choices = reluva::importLanguageChoices(plans);
     if (!language.empty()) {
         const auto selected = std::find_if(choices.begin(), choices.end(),
@@ -94,6 +118,8 @@ int cmdImport(int argc, char **argv) {
                     double(plan.totalBytes()) / (1024 * 1024));
         for (const std::string &note : plan.notes)
             std::printf("  %s\n", note.c_str());
+        if (!plan.incomplete.empty())
+            std::printf("  %s\n", plan.incomplete.c_str());
         for (const reluva::ImportPlan::File &f : plan.files) {
             std::string where;
             if (f.packed)
@@ -128,7 +154,8 @@ int cmdImport(int argc, char **argv) {
 const Commands kCommands("",
                          {
                              {"detect", "<folder>", "what the launcher finds in a folder (Add Game)", cmdDetect},
-                             {"import", "<source folder> [destination folder] [--language <code>] [-patch file]...",
+                             {"import",
+                              "<source folder> [destination folder] [--game <id>] [--language <code>] [-patch file]...",
                               "import a game as Import Game does: list what a folder holds to import, or copy it to a "
                               "destination, applying patches",
                               cmdImport},

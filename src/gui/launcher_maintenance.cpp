@@ -1257,14 +1257,21 @@ void Launcher::drawPortableMigration(bool &quit) {
 void Launcher::offerImport(std::vector<ImportPlan> plans, const std::string &source) {
     _patchTarget.clear();
     _importLocateTarget.clear();
+    _importSource = source;
+    _importGames = importGames(std::move(plans));
+    chooseImportGame(0, _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary));
+    if (_importGames.size() == 1)
+        _importGames.clear();
+}
+
+void Launcher::chooseImportGame(size_t index, const std::filesystem::path &root) {
+    std::vector<ImportPlan> plans = _importGames[index];
+    _importGame = index;
     _importLanguages.clear();
     _importLanguage = 0;
-    for (size_t index : importLanguageChoices(plans))
-        _importLanguages.push_back(std::move(plans[index]));
+    for (size_t language : importLanguageChoices(plans))
+        _importLanguages.push_back(std::move(plans[language]));
     _importPlan = _importLanguages.empty() ? std::move(plans.front()) : _importLanguages.front();
-    _importSource = source;
-    // A new folder in the library, named after the game.
-    const std::filesystem::path root = _defaultLibrary.empty() ? _libraryDir : std::filesystem::path(_defaultLibrary);
     _importDest = freeGameFolder(root, _importPlan->game.gameId);
 }
 
@@ -1407,6 +1414,35 @@ void Launcher::drawImport() {
     if (!ImGui::BeginPopupModal("Import Game", nullptr, ImGuiWindowFlags_AlwaysAutoResize))
         return;
     const bool patching = !_patchTarget.empty();
+    if (!_importGames.empty()) {
+        ImGui::BeginDisabled(_importRunning || _pickState->pending);
+        const float rows = float(std::min<size_t>(5, _importGames.size()));
+        const float height = rows * ImGui::GetTextLineHeightWithSpacing() + ImGui::GetStyle().FramePadding.y * 2;
+        // Wide enough for the longest name: a series' games may differ only at the end.
+        float width = 0;
+        for (const std::vector<ImportPlan> &game : _importGames)
+            width = std::max(width, ImGui::CalcTextSize(game.front().game.description.c_str()).x);
+        width += ImGui::GetStyle().FramePadding.x * 2 + ImGui::GetStyle().ScrollbarSize;
+        if (ImGui::BeginListBox("Game", ImVec2(width, height))) {
+            for (size_t index = 0; index < _importGames.size(); ++index) {
+                const bool selected = index == _importGame;
+                ImGui::PushID(int(index));
+                if (ImGui::Selectable(_importGames[index].front().game.description.c_str(), selected) && !selected) {
+                    // What was added to this one (a patch, a disc) is there on coming back to it.
+                    if (!_importLanguages.empty())
+                        _importLanguages[_importLanguage] = *_importPlan;
+                    _importGames[_importGame] =
+                        _importLanguages.empty() ? std::vector<ImportPlan>{*_importPlan} : _importLanguages;
+                    chooseImportGame(index, _importDest.parent_path());
+                }
+                if (selected)
+                    ImGui::SetItemDefaultFocus();
+                ImGui::PopID();
+            }
+            ImGui::EndListBox();
+        }
+        ImGui::EndDisabled();
+    }
     if (!_importLanguages.empty()) {
         ImGui::BeginDisabled(_importRunning || _pickState->pending);
         const float rows = float(std::min<size_t>(4, _importLanguages.size()));
@@ -1495,6 +1531,7 @@ void Launcher::drawImport() {
         if (ImGui::Button("Cancel")) {
             _importPlan.reset();
             _importLanguages.clear();
+            _importGames.clear();
             _patchTarget.clear();
             _importLocateTarget.clear();
             ImGui::CloseCurrentPopup();
@@ -1600,6 +1637,7 @@ void Launcher::finishImport() {
     _importPlan.reset();
     const bool multilingual = !_importLanguages.empty();
     _importLanguages.clear();
+    _importGames.clear();
     const std::string patched = std::exchange(_patchTarget, std::string());
     const std::string locateTarget = std::exchange(_importLocateTarget, std::string());
     if (!error.empty()) {

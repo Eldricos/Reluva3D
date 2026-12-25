@@ -63,6 +63,27 @@ size_t addFolderToImport(ImportPlan &plan, const std::filesystem::path &from, co
     return added;
 }
 
+namespace {
+
+// One game under one ID, or sold under several and grouped for that.
+bool sameGame(const ImportPlan &a, const ImportPlan &b) {
+    return a.game.engineId == b.game.engineId &&
+           (a.game.gameId == b.game.gameId || (!a.languageGroup.empty() && a.languageGroup == b.languageGroup));
+}
+
+} // namespace
+
+std::vector<std::vector<ImportPlan>> importGames(std::vector<ImportPlan> plans) {
+    std::vector<std::vector<ImportPlan>> games;
+    for (ImportPlan &plan : plans) {
+        auto game = std::ranges::find_if(games, [&](const auto &known) { return sameGame(known.front(), plan); });
+        if (game == games.end())
+            game = games.emplace(games.end());
+        game->push_back(std::move(plan));
+    }
+    return games;
+}
+
 std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) {
     if (plans.empty() || plans.front().game.language.empty())
         return {};
@@ -71,10 +92,7 @@ std::vector<size_t> importLanguageChoices(const std::vector<ImportPlan> &plans) 
     std::vector<size_t> choices;
     for (size_t index = 0; index < plans.size(); ++index) {
         const DetectedGame &game = plans[index].game;
-        const bool sameGame =
-            game.gameId == first.gameId ||
-            (!plans.front().languageGroup.empty() && plans[index].languageGroup == plans.front().languageGroup);
-        if (game.engineId == first.engineId && sameGame && game.platform == first.platform && !game.language.empty() &&
+        if (sameGame(plans.front(), plans[index]) && game.platform == first.platform && !game.language.empty() &&
             seen.insert(game.language).second)
             choices.push_back(index);
     }

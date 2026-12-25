@@ -134,6 +134,8 @@ private:
     // what's in its folder now (a patch added since, say).
     GameTarget launchTarget(const std::string &name);
     void offerImport(std::vector<ImportPlan> plans, const std::string &source);
+    // Import Game's plan made the one for a game of _importGames, copied into a new folder in `root`.
+    void chooseImportGame(size_t index, const std::filesystem::path &root);
     void drawImport();
     void drawMaintenance();
     void handleMaintenancePick(const std::string &path);
@@ -387,6 +389,9 @@ private:
     std::filesystem::path _libraryDir;
     std::optional<ImportPlan> _importPlan;
     std::vector<ImportPlan> _importLanguages;
+    // Every game found, each with its plans; empty for a single one.
+    std::vector<std::vector<ImportPlan>> _importGames;
+    size_t _importGame = 0;
     // The library entry an import is for, from Locate Game's Discs Needed:
     // pointed at the imported folder instead of a new entry added.
     std::string _importLocateTarget;

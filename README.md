@@ -225,9 +225,10 @@ render check and troubleshooting.
 - **Import Game...** copies a game from its CD, a disc image, or an install
   into Reluva's own library folder. It takes only the files Reluva needs, so
   nothing has to be installed, on any system. Some engines can apply a
-  game's patches and expansions as they're copied. If the source offers
+  game's patches and expansions as they're copied. If the source holds
+  several games, **Game** lets you choose which to import; if it offers
   more than one supported language for the game, **Language** lets you
-  pick the edition to import.
+  pick the edition.
 - **Start** (or a double-click) plays the selected game. Settings for the
   selected game, where an engine has them, are shown below the buttons.
 - **Keys** in the list: Enter starts the selected game, Delete asks

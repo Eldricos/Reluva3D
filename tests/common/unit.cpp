@@ -175,6 +175,27 @@ static void testImportLanguageChoices() {
     CHECK(importLanguageChoices(plans) == std::vector<size_t>({0, 1}));
 }
 
+// A CD of several games, one of them under two names: each game's plans together, as they came.
+static void testImportGames() {
+    std::vector<ImportPlan> plans(5);
+    plans[0].game = {"engine", "first", "First, English", "en", "dos"};
+    plans[1].game = {"engine", "second", "Second", "en", "dos"};
+    plans[2].game = {"engine", "first", "First, French", "fr", "dos"};
+    plans[3].game = {"other", "first", "Another engine's", "en", "dos"};
+    plans[4].game = {"engine", "second-uk", "Second, by its other name", "en-gb", "dos"};
+    plans[1].languageGroup = plans[4].languageGroup = "second";
+    std::vector<std::vector<std::string>> found;
+    for (const std::vector<ImportPlan> &game : importGames(plans)) {
+        found.emplace_back();
+        for (const ImportPlan &plan : game)
+            found.back().push_back(plan.game.description);
+    }
+    CHECK(found ==
+          std::vector<std::vector<std::string>>(
+              {{"First, English", "First, French"}, {"Second", "Second, by its other name"}, {"Another engine's"}}));
+    CHECK(importGames({}).empty());
+}
+
 static void testConfig(const std::filesystem::path &tmp) {
     std::filesystem::create_directories(tmp);
     auto path = tmp / "test.ini";
@@ -1899,6 +1920,7 @@ static const reluva::test::Suite kFilesSuite(
     {
         {"filesystem and detection", [](const std::filesystem::path &tmp) { testFsAndDetection(tmp / "fs"); }},
         {"import language choices", [](const std::filesystem::path &) { testImportLanguageChoices(); }},
+        {"import games", [](const std::filesystem::path &) { testImportGames(); }},
         {"folder into an import", [](const std::filesystem::path &tmp) { testAddFolderToImport(tmp / "add"); }},
         {"config", [](const std::filesystem::path &tmp) { testConfig(tmp / "cfg"); }},
         {"search set", [](const std::filesystem::path &tmp) { testSearchSet(tmp / "search"); }},
