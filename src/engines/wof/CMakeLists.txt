@@ -14,9 +14,13 @@ reluva_add_engine(wof
         formats/program.cpp
         formats/puzzles.cpp
         game/answer.cpp
+        game/bonus_play.cpp
         game/computer.cpp
         game/flow.cpp
+        game/game.cpp
         game/hostess.cpp
+        game/new_players.cpp
+        game/panels.cpp
         game/round_play.cpp
         game/rules.cpp
         game/screen.cpp
@@ -53,12 +57,13 @@ reluva_add_engine_tests(wof
         ${tests}/install.cpp
         ${tests}/unit/detection.cpp
         ${tests}/unit/formats.cpp
+        ${tests}/unit/game.cpp
         ${tests}/unit/round.cpp
         ${tests}/unit/rules.cpp
         ${tests}/unit/screen.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.formats unit.round unit.rules unit.screen engine)
+        unit.detection unit.formats unit.game unit.round unit.rules unit.screen engine)
 
 # Its engine test with the game's own files, when it has one (see
 # docs/DEVELOPMENT.md, Engine tests):
