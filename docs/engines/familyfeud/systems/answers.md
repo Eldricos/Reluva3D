@@ -1,6 +1,6 @@
 # Family Feud: typing an answer, and whether it counts
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/familyfeud/game/typed_line.h`, `src/engines/familyfeud/game/matcher.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -101,13 +101,22 @@ All are kept, as which answers count is the game:
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md#phases).
+- **`TypedLine`** is an answer as it's typed. It keeps what Backspace has
+  taken back past the end, which the original's matcher can come upon.
+- **`Matcher`** is `0x7b04`, try by try in the same order, oddities
+  included. Its letters to exchange come from the player's `menu.exe`.
+- **`reluva-tool familyfeud match`** tells which answer a typed one counts
+  as.
+- **Missing:** the keyboard, the line on the screen and the clock
+  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
-- **How it was checked:** the original's own matcher and a model of these
-  rules gave the same for 28,560 answers, over all 760 questions, right
+- **How it was checked:** Reluva's matcher and the original's own gave the
+  same for every answer tried, over all 760 questions
+  ([how](../TESTING.md#against-the-originals-own-code)). Before that, a
+  model of these rules had given the same for 28,560 answers, over all 760 questions, right
   and wrong and misspelt in every way above, and left the same letters
   behind. So did its two typing routines, for 480 answers typed with keys
   at random

@@ -1,6 +1,6 @@
 # Family Feud: names and champions
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/familyfeud/game/game.h`, `src/engines/familyfeud/formats/player_files.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -50,12 +50,18 @@ another. It starts from the names again.
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md#phases).
+- **`Game`** takes the families' names, new or from the list, gives the
+  computer's family its own, and works out the winnings.
+- **`recordWinner()`** puts the winner in the list and takes the loser out.
+- Winnings are added up in 32 bits, as in the original, so that a list
+  edited by hand can't do harm.
+- **Missing:** the screens, and writing `champs.lst` as the list changes
+  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
 - **How it was checked:** in whole games played by the original's own
-  program and a model of these rules, with lists of none, one, three, nine
-  and ten champions; the files both wrote were the same
+  program, by a model of these rules and by Reluva, with lists of none, one, three, nine
+  and ten champions; the lists they ended with were the same
   ([how](../TESTING.md#against-the-originals-own-code)).

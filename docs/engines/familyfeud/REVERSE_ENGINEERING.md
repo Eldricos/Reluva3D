@@ -65,6 +65,25 @@ read, and none is to be.
 | `pictures <game folder> [output folder]` | Lists every picture and its place, and writes them as PNG files |
 | `tunes <game folder>` | Prints the tunes |
 | `record <champs.lst or flags.ff>` | Prints the champions, or the sets asked |
+| `match <game folder> qs\|fq <number> <question, 1-10>` | For each line typed, prints the place of the answer it counts as, or 0, and how it's left spelt |
+| `play <game folder> <script>` | Plays whole games by the rules, without a screen, and prints what comes of each step |
+
+### A script for `play`
+
+One thing a line, in the order the game asks for them. If the next line isn't
+what the game wants, it says so and stops. The files in the folder are read,
+and never written.
+
+| Line | What it is |
+|---|---|
+| `clock <count>` | The PC's count of ticks, each time a number is drawn from it ([questions.md](systems/questions.md#random-numbers)) |
+| `players <1 or 2>` | How many families play |
+| `name <text>`, `champion <place>` | A family's name, new or from the list, from 1 |
+| `look`, `look space`, `look other` | What the player has pressed by each look at the keyboard, before the computer rings |
+| `ring <1 or 2>` | The family that rings first, when two play |
+| `answer <text>` | An answer, with a backspace character for Backspace |
+| `late <text>` | One not finished in time |
+| `choice <1 or 2>` | To play, or to pass |
 
 `reluva-tool esi-font <file.esi>` prints a font's characters.
 

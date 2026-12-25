@@ -1,6 +1,6 @@
 # Family Feud: which questions are asked
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/familyfeud/game/question_choice.h`, `src/engines/familyfeud/game/random.h` · **Checked against:** the original's own code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -91,13 +91,20 @@ each round.
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md#phases).
+- **`drawQuestions()`** chooses a set and marks it.
+- **`Random`** is the original's random numbers. It's given its clock, so
+  that a test can say what's drawn.
+- **Every answer starts covered:** marks left from an earlier game aren't
+  kept ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#bugs-fixed)).
+- **A question file that can't be read** is passed over like a missing one.
+- **Missing:** the clock itself, and writing `flags.ff` as a set is chosen
+  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
 - **How it was checked:** in whole games played by the original's own
-  program and a model of these rules, with `flags.ff` new, partly used, used
+  program, by a model of these rules and by Reluva, with `flags.ff` new, partly used, used
   up, cut short and missing, and with question files missing. The marks left
-  from an earlier game were found so: the two did the same up to the hang
+  from an earlier game were found so: the model did the same up to the hang
   ([how](../TESTING.md#against-the-originals-own-code)).

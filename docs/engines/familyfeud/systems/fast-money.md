@@ -1,6 +1,6 @@
 # Family Feud: Fast Money
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/familyfeud/game/fast_money.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -44,13 +44,18 @@ on top. A returning champion's earlier winnings are added to that
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md#phases).
+- **`FastMoney`** draws the two members, takes their answers and shows
+  them one by one. As in the original, an answer is matched again when it's
+  shown, by then perhaps respelt.
+- **`Game`** adds up what the family wins, and draws the computer's excuse.
+- **Missing:** the screen and the 15 seconds
+  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
 - **How it was checked:** in whole games played by the original's own
-  program and a model of these rules
+  program, by a model of these rules and by Reluva
   ([how](../TESTING.md#against-the-originals-own-code)). In the running
   game, 663 points in the rounds and 251 in Fast Money won $10,914, and an
   answer given twice was asked for again.

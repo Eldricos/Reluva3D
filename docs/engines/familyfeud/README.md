@@ -8,7 +8,7 @@ and is to play it, written anew. It's for this one game. Engine id
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | Every file read, and shown in the data viewer; can't be played yet |
+| Family Feud | `familyfeud` | ShareData, 1987 | DOS | One, English; its program gives no version | Every file read, and the rules done; can't be played yet |
 
 Another release for DOS is taken as *unknown release*, by its files' names.
 The Apple II and Commodore 64 versions are other programs, and later Family
@@ -20,8 +20,11 @@ Feud games are other games: this runs none of them.
 - **Every file is read:** questions, pictures, fonts, champions, the
   questions asked, and the tunes and tables in the program. The data viewer
   shows them.
-- **The rules are known,** from the whole of the game's own code, and
-  written up. None of them is in Reluva yet.
+- **The rules are done:** which answers count, the rounds, the computer's
+  family, Fast Money and the champions. Whole games come out as the
+  original's own program plays them
+  ([TESTING.md](TESTING.md#against-the-originals-own-code)).
+- **There's no screen or sound** to play them with.
 - Starting it only says it can't be played yet. The way there, in phases, is
   in [PLAN.md](PLAN.md).
 
@@ -64,6 +67,7 @@ files into one folder first, if they aren't in one.
 | `familyfeud.cpp` | The `MetaEngine` (detection, checking files) and the `Engine` |
 | `formats/` | A reader for each kind of file, and for the tables and tunes in `menu.exe` |
 | `game_data.h` | `GameData`: a game's folder opened, with everything the engine draws from |
+| `game/` | The rules, without a screen: `Game` is a whole game, `Round` and `FastMoney` its parts, `Matcher` whether an answer counts |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details in the launcher |
 | `tools/` | `reluva-tool familyfeud` commands (`reluva-tool help familyfeud` lists them) |

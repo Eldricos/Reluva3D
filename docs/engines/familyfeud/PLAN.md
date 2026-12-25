@@ -65,16 +65,17 @@ Each phase ends with something that runs, is tested and is committed.
    Money, champions. *Gate:* no rule left that phase 4 would have to guess.
    How it was met: a model of the rules plays whole games as the original's
    own program does ([TESTING.md](TESTING.md#against-the-originals-own-code)).
-4. **The rules, without a screen** (next): the answer matcher, the choice of
-   questions, random numbers, scoring and the computer's family. *Gate:*
-   the matcher agrees with the original's own (see
-   [Checking against the original](#checking-against-the-original)) on
-   every question.
-5. **The rounds played:** the title, family names, face-offs, the board,
+4. **The rules, without a screen** (done): the answer matcher, the choice of
+   questions, random numbers, the rounds, the computer's family, Fast Money
+   and the champions. *Gate:* the matcher agrees with the original's own on
+   every question. How it was met, and whole games too:
+   [TESTING.md](TESTING.md#against-the-originals-own-code).
+5. **The rounds played** (next): the title, family names, face-offs, the board,
    the families, the clock, strikes, and the PC speaker. *Gate:* the same
    questions and keys give the same screens and scores as the original,
    for one family and for two.
-6. **The whole game:** Fast Money, winnings, champions, playing again.
+6. **The whole game:** the screens of Fast Money, the winnings and the
+   champions, their files written, and playing again.
    *Gate:* played from title to ending both ways.
 7. **The launcher checklist and playthroughs:** the game-files test, and a
    whole game of each kind by a person.
@@ -84,9 +85,8 @@ Each phase ends with something that runs, is tested and is committed.
 - **The rules are checked by the original's own code.** A script loads the
   player's `menu.exe` into a bare 16-bit processor, with no DOS and no
   screen, and calls the matcher with any answer, or plays whole games. The
-  pages' rules, as a model in Python, have been held against it so. The
-  engine's own will be too: its matcher over all 760 questions, with every
-  answer misspelt in each way the matcher forgives, and in ways it doesn't.
+  engine's rules are held against it with `reluva-tool familyfeud match`
+  and `play` ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#the-tools)).
 - **The original runs here,** in DOSBox without a window, with scripted
   keys and screenshots. DOSBox is only a tool for looking; none of its
   code is read or used.

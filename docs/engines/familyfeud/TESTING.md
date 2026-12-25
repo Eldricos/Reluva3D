@@ -16,6 +16,10 @@ files):
 | `familyfeud.unit.pictures` | The order of a picture's rows and pixels, its bounds, and that the pictures placed by the code fill their files |
 | `familyfeud.unit.program` | The tables, tunes and words in a made-up `menu.exe`; each table spoilt is told by name; damage |
 | `familyfeud.unit.game_data` | A made-up folder opened whole, the people going on from one file to the next, and each file missing or cut short |
+| `familyfeud.unit.answers` | Typing, with Backspace and stray spaces; what each mark in a pattern does; each way an answer is respelt, in its order; the oddities kept |
+| `familyfeud.unit.question_choice` | The random numbers; which set is chosen, new, used once, all used up, and with files missing |
+| `familyfeud.unit.rounds` | Who wins a face-off, both wrong, play and pass, whose turn it is, strikes, the steal, points; what the computer's family does, and who rings first |
+| `familyfeud.unit.game` | Fast Money; whole games against the computer and of two families, won and lost; the champions' list, full and not |
 
 The fonts are shared: `common.unit.esi_font`.
 
@@ -44,9 +48,17 @@ the game's files is compared with what `reluva-tool familyfeud` does.
 | Fonts | `0x84d5` | Every character of both fonts | The same |
 | Champions | `0x47d2` | 19 files: the one at hand, and odd ones made up | The same |
 
-The rules aren't in Reluva yet, so what's compared for them is a model of
-[their pages](README.md#this-folder), written for this and not in the
-repository:
+The rules are compared so too, with the same keys, answers and clock given to
+both:
+
+| What | The original's routine | Compared | Result |
+|---|---|---|---|
+| Whether an answer counts | `0x411a`, then `0x7b04` | 142,800 answers over all 760 questions, typed key by key, right, wrong and misspelt in the ways it forgives, some with letters taken back: which one it is, and how it's left spelt | The same |
+| Whole games | `0x02f9` | 1,140 sittings of one or two games, for one family and for two, with lists of champions and `flags.ff` files new, used up, cut short and missing, and with question files missing. Compared were who rings, whose turn it is, each answer opened, strikes, scores, Fast Money's two players and answers, the computer's excuse, the winner's place, in 240 of them the families' names, and the champions and questions asked at the end: 165,461 steps | The same, with the original's [marks from an earlier game](systems/questions.md#marks-left-from-an-earlier-game) cleared as each game starts |
+
+What Reluva has no part of yet, the waits, tunes and screens' order, was
+compared for a model of [the rules' pages](README.md#this-folder), written
+for this and not in the repository:
 
 | What | The original's routine | Compared | Result |
 |---|---|---|---|
@@ -93,4 +105,5 @@ With the tools:
 |---|---|---|---|
 | 2026-12-25 | ShareData, 1987 | Linux, on a virtual screen | The list above, in the launcher, by scripted clicks and screenshots: the played copy, one without the two files play writes, and one with `qs7.ff` taken out and `logo.cut` cut short |
 | 2026-12-25 | ShareData, 1987 | Linux | The files against [the original's own code](#against-the-originals-own-code), and the list for the tools, the viewer on a virtual screen |
+| 2026-12-25 | ShareData, 1987 | Linux | Reluva's rules against [the original's own code](#against-the-originals-own-code) |
 | 2026-12-25 | ShareData, 1987 | Linux, the original in DOSBox | The pages' rules against [the original's own code](#against-the-originals-own-code), and one whole game of two families |

@@ -1,6 +1,6 @@
 # Family Feud: the four rounds
 
-> **Status:** not started · **Code:** none yet · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/familyfeud/game/round.h`, `src/engines/familyfeud/game/computer.h`, `src/engines/familyfeud/game/game.h` · **Checked against:** the original's own code, in whole games · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -119,13 +119,22 @@ have the same, it's family 1** (`0x137f`).
 
 ## In Reluva
 
-Not done yet: [PLAN.md](../PLAN.md#phases).
+- **`Round`** knows whose turn it is, for what, and what each answer comes
+  to. It has no clock: an answer that's too late is given to it as a wrong
+  one.
+- **`ComputerFamily`** and **`RingRace`** decide by chance what the
+  computer's family does, each number drawn when the original draws it.
+- **`Game`** plays the four rounds and keeps the scores.
+- **`reluva-tool familyfeud play`** plays whole games by a script.
+- **Missing:** everything seen and heard, and the waits
+  ([PLAN.md](../PLAN.md#phases)).
 
 ## Sources and checks
 
 - **Where the facts come from:** `menu.exe`, at the addresses given.
-- **How it was checked:** a model of these rules and the original's own
-  program played the same games, whole, and did the same at every step
+- **How it was checked:** the original's own program, a model of these
+  rules and Reluva played the same games, whole, and did the same at every
+  step
   ([how](../TESTING.md#against-the-originals-own-code)). One game of two
   families was then played to its end in the running game, and scored as
   these rules say.
