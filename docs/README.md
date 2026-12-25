@@ -52,7 +52,9 @@ Laid out as `src/common/` is, a page per component:
   music, played on [DLS](common/audio/dls.md) instruments by a
   synthesizer of Reluva's own; [MIDI music](common/audio/general-midi.md)
   on instruments of its own too; [the tracker music player](common/audio/tracker.md)
-  (MOD, S3M, XM, IT); [AIFF sounds](common/audio/aiff.md) and
+  (MOD, S3M, XM, IT); the [SN76496](common/audio/sn76496.md) of the PCjr and
+  the Tandy 1000, and [the PC's speaker](common/audio/pc-speaker.md);
+  [AIFF sounds](common/audio/aiff.md) and
   [IMA 4:1](common/audio/ima4.md); [ADPCM](common/audio/adpcm.md) sounds;
   [the mixer](common/audio/mixer.md)'s filters, reverb and muffling; and
   [environments](common/audio/environments.md), EAX's reverberating places.
