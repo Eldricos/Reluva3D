@@ -4507,6 +4507,38 @@ White Wedding, each named in a copy of one save at 1,000:
 - **Patrol** (the "Default" one): not won *(confirmed)*.
   - Attacked, and held off at 12 to 20: lost at 5:48 and 6:07, the
     enemy at 0.95 and 0.88.
+- **With a second ship:** the five lost were played again with an L-BB
+  battleship, Stang (BPV 371, 8,013), bought at the base. The shipyard's
+  stock moved while it was open: the L-BB was row 8 at 16,500 and row 3
+  (y 236) at 19,500, where it was clicked and bought. That left 6,583
+  prestige. Lightningclaw stayed first in the fleet, so the pilot flew
+  it and Stang fought alone. When Lightningclaw was lost, the pilot
+  went on in Stang *(confirmed)*.
+  - The battles grew with the fleet. Ambushee had four Mirak, two from
+    each side (Sinew Bow and Wind Chime, Hero's Blood and Devourer).
+    Convoy Raid had five cargo ships and two escorts (Death Howl and
+    Star Hunter). Base Defense had four attackers, with two allies
+    named "Default" beside Slaughterer. Shipyard Defense had four
+    attackers and four IKV ships with the Spacedocks. The "Default"
+    Patrol had Battle Roar and Bone Hammer.
+  - **Ambushee: won.** The western pair attacked first, then the
+    eastern: "Astounding Victory!" at 8:05, 600 bonus prestige.
+    Lightningclaw was lost at 29,275; Stang finished the last at
+    39,256.
+  - **Shipyard Defense: won.** War Claw and Skin of Sea attacked first,
+    then Hero's Blood and Deadlands: "Congratulations. You successfully
+    defended the shipyard", 450 prestige, 6:20, both ships kept.
+  - **The "Default" Patrol: won.** Held off at 12 to 20: "Astounding
+    Victory", 300 prestige, 7:50, both ships kept. Attacked without the
+    stand-off: "Victory", 150, 7:03, with Lightningclaw lost.
+  - **Convoy Raid: a draw.** Escorts first, it was lost. Cargo ships
+    first, in two orders, two of the five were destroyed before
+    Lightningclaw was lost: "Draw", 75 prestige, "You managed to stop
+    some of their shipment. Not enough, but it will have to do", at
+    13:53 and 12:25.
+  - **Base Defense: not won.** Attacked in two orders, capped at 12, and
+    held off at 12 to 20: both ships were lost by 28,500 to 33,500, and
+    the two "Default" allies by 25,800.
 
 The bonus Conquest campaigns *(confirmed)*. The install has eight more
 campaign lists, `Assets/Scripts/Campaigns/ConquestBonus/Conquest <empire>
