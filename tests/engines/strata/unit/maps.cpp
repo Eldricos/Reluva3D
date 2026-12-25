@@ -861,6 +861,19 @@ void testRunToSharedRun(const std::filesystem::path &tmp) {
     CHECK(pain.size() >= 2 && pain[1] == &things.states()[size_t(brute.melee)]);
 }
 
+// An editor_frame left out leaves the editor showing the new spawn's first frame, as if it weren't given.
+void testRefusedEditorFrame(const std::filesystem::path &tmp) {
+    write(tmp / "things.ini", "[lamp]\neditor_frame=x-y\nspawn=NEWLAMP 5, NEWLAMP2 5, loop\n"
+                              "[guard]\nbase=grunt\neditor_frame=a b\nspawn=GSTAND 10 look, loop\n");
+    ThingCatalog things;
+    const auto warnings = things.applyOverrides(tmp / "things.ini");
+    CHECK(warned(warnings, "things.ini line 2: [lamp] editor_frame: "));
+    CHECK(warned(warnings, "things.ini line 6: [guard] editor_frame: "));
+    CHECK(warnings.size() == 2);
+    CHECK(things[things.find("lamp")].editorFrame == "NEWLAMP");
+    CHECK(things[things.find("guard")].editorFrame == "GSTAND");
+}
+
 // A run of states that can't be read, or would leave its thing stuck, is left out with a warning naming its line.
 void testStatesInDataRefused(const std::filesystem::path &tmp) {
     write(tmp / "things.ini", "[x]\nbase=grunt\n"                                // 1-2
@@ -1315,6 +1328,7 @@ static const reluva::test::Suite
                {"frames without a new part", [](const std::filesystem::path &tmp) { testFramesWithoutNewPart(tmp); }},
                {"states in data", [](const std::filesystem::path &tmp) { testStatesInData(tmp); }},
                {"run to a shared run", [](const std::filesystem::path &tmp) { testRunToSharedRun(tmp); }},
+               {"refused editor frame", [](const std::filesystem::path &tmp) { testRefusedEditorFrame(tmp); }},
                {"states in data refused", [](const std::filesystem::path &tmp) { testStatesInDataRefused(tmp); }},
                {"sounds by name", [](const std::filesystem::path &tmp) { testSoundsByName(tmp); }},
                {"weapons in things.ini", [](const std::filesystem::path &tmp) { testWeaponsIni(tmp); }},

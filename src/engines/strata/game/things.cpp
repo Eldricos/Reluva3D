@@ -511,8 +511,9 @@ void applyThing(const Reading &r, ThingDef &d, const IniSection &section, bool m
             std::erase_if(runs, [&](const RunSetting &o) { return o.run == rs.run; });
             runs.push_back(std::move(rs));
         } else if (key == "editor_frame") {
-            editorFrame = true;
-            if (!frameNamed(value, d.editorFrame))
+            if (frameNamed(value, d.editorFrame))
+                editorFrame = true;
+            else
                 set.warn(value + " isn't a frame's name");
         } else if (key == "flags") {
             if (place)
