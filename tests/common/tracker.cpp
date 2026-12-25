@@ -407,7 +407,7 @@ void testTracker() {
             for (size_t i = 0x40; i < cut.size(); i += 61) // and some bytes changed
                 cut[i] ^= 0x5A;
             if (!loadTrackerModule(cut, m))
-                renderTrackerModule(m, 8000, 0, 0.2, s);
+                (void)renderTrackerModule(m, 8000, 0, 0.2, s); // played or refused
         }
     CHECK(!loadTrackerModule(modBytes, m) && bool(renderTrackerModule(m, 44100, 99, 1, s))); // no such order
 }

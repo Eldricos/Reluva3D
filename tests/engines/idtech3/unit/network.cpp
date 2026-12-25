@@ -760,11 +760,11 @@ static void testSnapshotCulling(const std::filesystem::path &tmp) {
     CHECK((numbers() == std::set<int32_t>{1, 3, 4}));
     // Seeing each other but in two areas no open portal joins: still not.
     map->visData = {0x3, 0x3};
-    game.runFrame();
+    CHECK(!game.runFrame());
     CHECK((numbers() == std::set<int32_t>{1, 3, 4}));
     // With every area counted as joined (cm_noAreas), everything.
     cvars.set("cm_noAreas", "1");
-    game.runFrame();
+    CHECK(!game.runFrame());
     CHECK((numbers() == std::set<int32_t>{1, 2, 3, 4}));
     std::filesystem::remove_all(tmp);
 }

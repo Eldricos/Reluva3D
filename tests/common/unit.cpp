@@ -2308,7 +2308,7 @@ static void testTiff() {
     image::Image out;
     CHECK(!image::decode(file, out) && out.w == 2 && out.h == 2);
     CHECK(out.pixel(1, 0)[0] == 3 && out.pixel(1, 1)[2] == 15 && out.pixel(1, 1)[3] == 255);
-    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { image::decode(damaged, out); });
+    test::eachDamaged(file, 2000, [&](const std::vector<uint8_t> &damaged) { (void)image::decode(damaged, out); });
     writeLE32(&file[134], 198);
     CHECK(image::decode(file, out));
 }
