@@ -1122,8 +1122,20 @@ fields, and there was no saved game of the program's to check one on.
   533: its loader made the computer's attack a script's order, which
   the computer never sends on. Loaded as the computer's, the squad
   bids for the moon's (5800, 5000) attack at 12000, over the west
-  yard's (1400, 4600) at 11000, and stays; what made the program's
-  plan send it west is open *(confirmed)*. The other
+  yard's (1400, 4600) at 11000, and stays *(confirmed)*. The program's
+  plan read from memory at 523.6 to 524.8 has the same goals,
+  priorities and bids: five ships, each a squad of its own, on the moon's attack,
+  committed 1406 of strength against the 1200 it wants. `bcruise117`
+  dies by 523.96; the four left are 1125, short, and at the next plan
+  all four are committed to the west yard's, which wants 300
+  *(confirmed)*. From the save Reluva's moon has three bidders more,
+  the ships its yards had just put out: the program's squads for those
+  were made while the yards held them and bid for nothing, and its
+  saves keep no pairings, so Reluva's loader pairs them afresh. Played
+  from the start, Reluva's force comes later, 182 by the turret at
+  527.8, and four new ships, made one squad at 544, bid for the moon
+  before its first loss at 548, so it keeps its strength and stays
+  *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
