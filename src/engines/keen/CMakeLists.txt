@@ -19,7 +19,15 @@ reluva_add_engine(keen
         galaxy/huffman.cpp
         galaxy/maps.cpp
         galaxy/program.cpp
-        galaxy/text.cpp)
+        galaxy/text.cpp
+        vorticons/data.cpp
+        vorticons/graphics.cpp
+        vorticons/level.cpp
+        vorticons/lzw.cpp
+        vorticons/program.cpp
+        vorticons/screen.cpp
+        vorticons/sounds.cpp
+        vorticons/text.cpp)
 
 # Its reluva-tool commands (reluva-tool help keen lists them).
 reluva_add_engine_tools(keen
@@ -36,9 +44,10 @@ reluva_add_engine_tests(keen
         ${tests}/unit/detection.cpp
         ${tests}/unit/galaxy.cpp
         ${tests}/unit/import.cpp
+        ${tests}/unit/vorticons.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.import unit.galaxy engine)
+        unit.detection unit.import unit.vorticons unit.galaxy engine)
 
 # Its engine test with the games' own files, a game at a time
 # (tests/engines/keen/gamedata.cmake): RELUVA_KEEN1=<a folder with episode 1>
