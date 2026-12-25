@@ -266,6 +266,7 @@ void testMetadata(const fs::path &) {
                                                             {"awe", "attwn"},
                                                             {"awe", "motoe"},
                                                             {"botf", "botf"},
+                                                            {"carmen", "carmentime"},
                                                             {"clue", "clue"},
                                                             {"clue", "clue-uk"},
                                                             {"idtech3", "stvef"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"carmen", "carmentime", "Where in Time is Carmen Sandiego?"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -395,6 +397,7 @@ void testNativeControlsGroups(const fs::path &) {
         {"phoenixvr", "shmummy", Group::kLauncherOnly},
         {"scoobydoo", "jinx", Group::kLauncherOnly},
         {"simant", "simant", Group::kLauncherOnly},
+        {"carmen", "carmentime", Group::kLauncherOnly},
         {"stgenerations", "stgenerations", Group::kSynced},
         {"sith", "jk", Group::kSynced},
         {"sith", "mots", Group::kSynced},

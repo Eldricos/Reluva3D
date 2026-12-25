@@ -1,0 +1,2 @@
+texts: 6447ffd8d933fd22
+font: b5274f68980cf637 | 105 characters from 0x1f, 7 rows above the line, 2 below, 1 between lines, 1 after a character

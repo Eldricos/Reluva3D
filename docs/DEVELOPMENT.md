@@ -350,7 +350,9 @@ Need for Speed III and II SE (`nfs`, `RELUVA_NFS3` and `RELUVA_NFS2SE`, see
 the Sphinx (`scoobydoo`, `RELUVA_JINX`, see
 [its TESTING.md](engines/scoobydoo/games/jinx/TESTING.md)), SimAnt
 (`simant`, `RELUVA_SIMANT`, see
-[its TESTING.md](engines/simant/TESTING.md)), and Jedi Knight and
+[its TESTING.md](engines/simant/TESTING.md)), Where in Time is Carmen
+Sandiego (`carmen`, `RELUVA_CARMEN`, see
+[its TESTING.md](engines/carmen/TESTING.md)), and Jedi Knight and
 Mysteries of the Sith (`sith`, `RELUVA_JK` and `RELUVA_MOTS`, see
 [Jedi Knight's TESTING.md](engines/sith/games/jk/TESTING.md) and
 [Mysteries of the Sith's](engines/sith/games/mots/TESTING.md)).
@@ -543,7 +545,9 @@ already. Then:
    that runs `test::checkVerifyGameFiles` (`tests/support/verify.h`) on
    the made-up install, naming a file of the release to delete and an
    archive to damage. It checks a whole install passes and both are
-   named.
+   named. Where no made-up install can pass for a release, as when every
+   file is known by its hash, run `test::checkVerification` on the
+   engine's own function, given a release of the test's (`carmen`'s does).
 4. **Make runs repeatable.** Any clock or random seed the game's code sees
    must be fixed for the tests (as `-fixedclock` does), or the records
    won't repeat.

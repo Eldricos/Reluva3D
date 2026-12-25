@@ -1,20 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Carmen Sandiego as a whole, without any game's files: the basic engine test, run
-// by ctest and CI. It makes a small install of its own, takes the engine
-// through what playing does, and writes what happens into a record (counts,
-// checksums: tests/support/record.h), compared with
-// tests/engines/carmen/data/engine-record.txt.
+// Carmen Sandiego as a whole, without the game's files. What happens goes in
+// a record (tests/support/record.h), compared with
+// tests/engines/carmen/data/engine-record.txt. So far that's only what the
+// launcher is told of the game, which can't be played yet.
 //
 //   reluva-tests carmen.engine [--update]
-//
-// So far it only checks the install isn't taken for a game: add steps as
-// the engine learns to read and run its games (see
-// tests/engines/idtech3/engine.cpp), then --update and review the record.
 
+#include "common/headless_system.h"
 #include "engines/registry.h"
-
+#include "tests/engines/carmen/install.h"
 #include "tests/support/record.h"
 #include "tests/support/test.h"
 
@@ -29,14 +25,21 @@ void engineTest(const std::filesystem::path &tmp) {
     const MetaEngine *engine = findEngine("carmen");
     if (!engine)
         return test::fail("carmen isn't registered");
-    rec.add("detect.games", static_cast<int64_t>(engine->detect(dir).size()));
+    rec.add("detect.empty", static_cast<int64_t>(engine->detect(dir).size()));
+    const carmen::Release release = test::makeCarmen(dir);
+    rec.add("detect.games", static_cast<int64_t>(carmen::detectIn({release}, dir).size()));
+
+    // A release it doesn't know doesn't start, and says so.
+    GameTarget target;
+    target.gameId = carmen::kGameId;
+    target.path = dir;
+    HeadlessSystem system;
+    const Error e = engine->create(system, target)->run();
+    CHECK(e && e.message.find("Verify Game Files") != std::string::npos);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/carmen/data/engine-record.txt", "carmen.engine",
               "tests/engines/carmen/engine.cpp");
 }
 
 } // namespace
 
-static const reluva::test::Suite kSuite("carmen.engine",
-                                        {
-                                            {"play through", [](const std::filesystem::path &tmp) { engineTest(tmp); }},
-                                        });
+static const test::Suite kSuite("carmen.engine", {{"play through", engineTest}});

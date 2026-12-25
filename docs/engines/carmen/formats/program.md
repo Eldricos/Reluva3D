@@ -1,28 +1,20 @@
 # Carmen Sandiego: the program (`CARMEN.EXE`)
 
-> **Status:** partial · **Code:** none yet · **Checked on:** version 1.1 (119,257 bytes, MD5 `7a9c0d1ad2785a5ae860d84e33b53cff`) · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/carmen/formats/program.cpp`, `src/engines/carmen/formats/font.cpp`, `src/common/mz.cpp` · **Checked on:** version 1.1 (119,257 bytes, MD5 `7a9c0d1ad2785a5ae860d84e33b53cff`) · **Confidence:** confirmed unless marked
 
 ## Overview
 
 Besides its code, the program holds part of the game's data: about 175
-texts, its tables and its font. Reluva has to read them from the player's
-own copy, at places that are right for this version only.
+texts, its tables and its font. Reluva reads them from the player's own
+copy, at places that are right for this version only.
 
 ## Layout
 
 ### The packed file
 
-A DOS program (`MZ`) packed with Microsoft's EXEPACK: its code starts by
-unpacking the rest in memory. Unpacked, it's 118,288 bytes, with 1,798
-relocations.
-
-EXEPACK's own header is at the program's packed entry point, ending in the
-letters `RB`. It has the real entry point (138d:03ec) and stack
-(1e57:1000), and how much to unpack. The packed data is read backwards from
-its end, as blocks: a command byte, a `u16` length, and either a byte to
-repeat (0xb0) or that many bytes to copy (0xb2). A command with its lowest
-bit set is the last. The relocations follow the unpacking code, as 16
-lists, one for each 64 KB, of a `u16` count and `u16` offsets.
+A [DOS program packed with EXEPACK](../../../common/mz.md). Unpacked, it's
+118,288 bytes, with 1,798 relocations; it starts at 138d:03ec, with its
+stack at 1e57:1000.
 
 ### The unpacked program
 
@@ -36,47 +28,74 @@ does *(from the code)*, are in
 
 About 175 strings, 8.5 KB, in the data segment: what the staff say, the
 letters, messages during a case, labels and errors. Each ends in 0 and is
-written out in full. Some have C's `%s` and `%d` in them, for a name or a
-number.
+written out in full, its lines ended by `\r`. Some have C's `%s` and `%d`
+in them, for a name or a number.
+
+`reluva-tool carmen texts` lists all there may be, 312, with where they
+are: the names of files, C's own messages and some chance ones too.
+
+| Place | What |
+|---|---|
+| DS:1ee4 | The game's title and version, shown by Ctrl-V (0349:0108) *(from the code)* |
 
 ### The font
 
-In the data segment, at DS:3aea:
+In the data segment, at DS:3aea. DS:4d02 leads to it.
 
 | Offset | Size | Field |
 |---|---|---|
 | 0 | 1 | the first character: 0x1f |
 | 1 | 1 | the last: 0x87 |
-| 2 | 2 | 7: a capital's height *(inferred)* |
-| 4 | 2 | 2: the depth below the line *(inferred)* |
-| 6 | 4 | two `u16` of 1: spacing *(inferred)* |
+| 2 | 2 | 7: the rows above the line letters stand on |
+| 4 | 2 | 2: the rows below it |
+| 6 | 2 | 1: the rows between two lines |
+| 8 | 2 | 1: the space after each character |
 | 10 | 2 each | where each of the 105 characters is, from the font's start |
 
 A character:
 
 | Offset | Size | Field |
 |---|---|---|
-| 0 | 2 | height, in rows from the top; 0 for a space |
+| 0 | 2 | height, in rows from the top of its line; 0 for a space |
 | 2 | 2 | width |
-| 4 | 2 | 0, 1, 2 or 5: the space after it *(inferred)* |
+| 4 | 2 | the bytes in a row; 0 for a space |
 | 6 | | the rows, one bit a pixel, highest bit first, each a whole number of bytes |
 
+Character 0x1f is ø, as in the copyright's Brøderbund (DS:01a5).
 Characters 0x7f to 0x87 are drawings, such as an arrow, and not letters
 *(inferred)*.
 
+## Behaviour
+
+*(from the code)*, but for what's said to have been seen.
+
+- **A character takes** its width and the space after it (0857:4cf1). One
+  the font doesn't have takes no room and isn't drawn.
+- **Lines** are 10 rows apart: those above, below and between
+  (0857:562d). A line ends at `\r`, or where it's full: at its last space
+  or after its last `-` (0857:55c5).
+- **For the display** the font is written out again as the game starts;
+  for VGA, a byte for each pixel (0857:a778).
+- **Keys that work anywhere** (0349:0000), each with a message: Tab turns
+  between the keyboard, a mouse and a joystick, Ctrl-S turns the sound on
+  or off, and Ctrl-V shows the version.
+
 ## In Reluva
 
-Not read yet: phase 2 of the [plan](../PLAN.md), with the reader of packed
-DOS programs in the shared code.
+`carmen::Program` unpacks the program and takes the font and the texts from
+it by their places, which `releases()` in
+`src/engines/carmen/detection.cpp` holds for each release. So far only the
+text above has its place there: each is added with the part of the game
+that shows it, and so is each table.
 
 ## Sources and checks
 
 - **Where the facts come from:** the file, its unpacking code read and
-  followed, and its unpacked data.
-- **How it was checked:** a prototype unpacked it to the size its header
-  gives, and the result disassembles as whole functions. All 105
-  characters fill the font's bytes exactly, and those looked at are the
-  right letters.
+  followed, its unpacked data, and the code at the addresses above.
+- **How it was checked:** all 105 characters fill the font's bytes
+  exactly, and lines written with `reluva-tool carmen font` read as they
+  should. The game-files test reads both again
+  ([TESTING.md](../TESTING.md#the-game-files-test)).
 
 ## Open questions
 

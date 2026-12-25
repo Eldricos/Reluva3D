@@ -1,0 +1,27 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+# Copyright (C) 2026 The Reluva contributors
+
+# Carmen Sandiego's engine test with the game's own files. See
+# docs/engines/carmen/TESTING.md.
+include("${HELPERS}")
+gamedata_begin("the one holding CARMEN.EXE")
+
+run_tool(detected detect "${game_dir}")
+string(REGEX MATCH "carmen/carmentime: ([^\n]*\\(([0-9.]+)\\)[^\n]*)\n" found "${detected}")
+if(NOT found)
+    message(FATAL_ERROR "Where in Time is Carmen Sandiego wasn't found in ${game_dir}:\n${detected}")
+endif()
+set(release "${CMAKE_MATCH_1}")
+set(version "${CMAKE_MATCH_2}")
+
+if(STEP STREQUAL "release")
+    set(record "release: ${release}\n")
+    record_run(files "every file" verify carmen/carmentime "${game_dir}")
+elseif(STEP STREQUAL "program")
+    record_run(texts "" carmen texts "${game_dir}")
+    # Every letter and figure.
+    record_run(font "characters from" carmen font "${game_dir}"
+        "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz 0123456789")
+endif()
+
+gamedata_end("${release}" "${version}")

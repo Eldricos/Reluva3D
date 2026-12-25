@@ -1,0 +1,2 @@
+release: Where in Time is Carmen Sandiego? (1.1) (en, dos)
+files: 95f51e776c7ac555 | every file the game needs is there and whole

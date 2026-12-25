@@ -13,6 +13,7 @@
 #include <cctype>
 #include <filesystem>
 #include <fstream>
+#include <functional>
 #include <string>
 
 namespace reluva::test {
@@ -36,38 +37,46 @@ inline std::filesystem::path findInAnyCase(const std::filesystem::path &dir, con
 }
 
 /**
- * Checks `engineId`'s Verify Game Files on `install`, a made-up install of
- * `gameId`: whole, it passes; then with `missing` deleted and `damaged`
- * overwritten with text, it fails, naming each ("X is missing", "Y: why")
- * and not `whole`, a file left as it was. Engines that check only what
- * detection does give "" for `damaged` and `whole`: their message names no
- * file, so only the failure is checked. Leaves the install broken.
+ * Checks `verify`, which is `engine`'s Verify Game Files on `install`, a
+ * made-up install: whole, it passes; then with `missing` deleted and
+ * `damaged` overwritten with text, it fails, naming each ("X is missing",
+ * "Y: why") and not `whole`, a file left as it was. Engines that check only
+ * what detection does give "" for `damaged` and `whole`: their message names
+ * no file, so only the failure is checked. Leaves the install broken.
  */
+inline void checkVerification(const std::string &engine, const std::function<Error()> &verify,
+                              const std::filesystem::path &install, const std::string &missing,
+                              const std::string &damaged = {}, const std::string &whole = {}) {
+    if (Error err = verify())
+        return fail(engine + ": a whole install fails Verify Game Files: " + err.message);
+
+    std::error_code ec;
+    if (!std::filesystem::remove(findInAnyCase(install, missing), ec))
+        return fail(engine + ": " + missing + " isn't in the made-up install");
+    if (!damaged.empty())
+        std::ofstream(findInAnyCase(install, damaged), std::ios::binary | std::ios::trunc)
+            << "Not what the game wrote here.";
+    const Error err = verify();
+    if (!err)
+        return fail(engine + ": Verify Game Files passes without " + missing);
+    if (damaged.empty())
+        return;
+    for (const std::string &named : {missing + " is missing", damaged + ": "})
+        if (err.message.find(named) == std::string::npos)
+            fail(engine + ": Verify Game Files doesn't say \"" + named + "\": " + err.message);
+    if (!whole.empty() && err.message.find(whole) != std::string::npos)
+        fail(engine + ": Verify Game Files names " + whole + ", which is whole: " + err.message);
+}
+
+/** checkVerification on `engineId`'s verifyGameFiles, for `gameId`. */
 inline void checkVerifyGameFiles(const std::string &engineId, const std::string &gameId,
                                  const std::filesystem::path &install, const std::string &missing,
                                  const std::string &damaged = {}, const std::string &whole = {}) {
     const MetaEngine *engine = findEngine(engineId);
     if (!engine)
         return fail(engineId + " isn't registered");
-    if (Error err = engine->verifyGameFiles(gameId, install))
-        return fail(engineId + ": a whole install fails Verify Game Files: " + err.message);
-
-    std::error_code ec;
-    if (!std::filesystem::remove(findInAnyCase(install, missing), ec))
-        return fail(engineId + ": " + missing + " isn't in the made-up install");
-    if (!damaged.empty())
-        std::ofstream(findInAnyCase(install, damaged), std::ios::binary | std::ios::trunc)
-            << "Not what the game wrote here.";
-    const Error err = engine->verifyGameFiles(gameId, install);
-    if (!err)
-        return fail(engineId + ": Verify Game Files passes without " + missing);
-    if (damaged.empty())
-        return;
-    for (const std::string &named : {missing + " is missing", damaged + ": "})
-        if (err.message.find(named) == std::string::npos)
-            fail(engineId + ": Verify Game Files doesn't say \"" + named + "\": " + err.message);
-    if (!whole.empty() && err.message.find(whole) != std::string::npos)
-        fail(engineId + ": Verify Game Files names " + whole + ", which is whole: " + err.message);
+    checkVerification(
+        engineId, [&] { return engine->verifyGameFiles(gameId, install); }, install, missing, damaged, whole);
 }
 
 } // namespace reluva::test

@@ -69,16 +69,15 @@ Each phase ends with something that runs, is tested and is committed.
    out as an engine for one game; its standard pages; its row in the
    README's table; and a page for each of the game's formats. It builds
    and its tests pass, but it recognises nothing yet.
-2. **The player's program, and detection** (next). A shared reader for DOS
-   programs, unpacking EXEPACK, in `src/common/` with its page in
-   `docs/common/` and tests on a program packed in the test itself.
-   `kVariants` for version 1.1, by its program and data files, never by
-   the three files the game writes. The texts, tables and font found in
-   the program by offsets kept for each release; Verify Game Files over
-   every file the game needs. *Gate:* the copy is recognised, added with
-   Add Game and verified; a missing or damaged file is named; another
-   version's program isn't taken for this one.
-3. **Readers, tools and the data viewer.** The container, pictures,
+2. **The player's program, and detection** (done). A shared
+   [reader for DOS programs](../../common/mz.md), unpacking EXEPACK.
+   Version 1.1 recognised by its program and data files, never by the
+   three files the game writes; Verify Game Files over every file the game
+   needs. The font, and the texts by offsets kept for each release: each
+   text and table gets its place with the part of the game that uses it.
+   The [launcher checklist](#the-launcher-checklist-for-this-game)'s first
+   items.
+3. **Readers, tools and the data viewer** (next). The container, pictures,
    palettes, texts, places, speaker sounds, digitised sounds and
    instruments, with `reluva-tool` commands to list, extract and check
    them, and viewer pages for places, pictures, texts and sounds.
@@ -124,9 +123,9 @@ and Covox sound; and other releases, as copies are found.
 
 | Item | What it will be |
 |---|---|
-| Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the generated one, unless the game is found to hold a picture that suits *(guessed)* |
-| Import, Discs Needed, Missing content | None: Add Game on the folder is enough, and a folder without a file the game needs is refused, naming the file |
-| Verify Game Files | Sizes and hashes of the nine files the game reads; the three it writes only looked at for their size, and allowed to be missing |
+| Game details, name, icon | `carmentime`'s metadata record, each fact with its source. A DOS program has no icon, so the generated one, unless the game is found to hold a picture that suits *(guessed)*. Done, but for its compatibility, which goes with what works |
+| Import, Discs Needed, Missing content | None: Add Game on the folder is enough. A folder without a file the game needs isn't taken for the game: *Discs Needed*, which would name the file, needs an import to go on to |
+| Verify Game Files | Done: sizes and hashes, to the last byte, of the nine files the game reads. The three it writes aren't looked at: Reluva will keep its own in the saves folder |
 | Saves | Roster, Hall of Fame and cases under `GameTarget::savePath`; the game's folder is never written to |
 | Controls | The original's keys, with the pointer, press and back as actions for any input. The original has no controls menu, as far as seen: `kLauncherOnly` |
 | Options | *Sound Device*, and what is decided for the encyclopedia question. Not *MIDI Instruments*: General MIDI's would be the wrong ones |

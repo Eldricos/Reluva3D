@@ -1,7 +1,7 @@
 # Carmen Sandiego: unconfirmed items
 
 What hasn't been checked against the running original. Nothing here is in
-Reluva's code yet: these are the facts it will rest on.
+Reluva's code yet: these are facts it will rest on.
 
 ## Read from the code, not seen running
 
@@ -31,7 +31,6 @@ Reluva's code yet: these are the facts it will rest on.
 - **Travel follows the places' joins** ([formats/places.md](formats/places.md)).
 - **The object** in a place's small picture is the one its last text
   describes ([formats/places.md](formats/places.md)).
-- **The font's spacing** ([formats/program.md](formats/program.md)).
 
 ## Guessed
 
@@ -42,4 +41,7 @@ Reluva's code yet: these are the facts it will rest on.
 
 ## Settled
 
-None yet.
+- **The font's spacing**, by the code that draws it: the rows above, below
+  and between lines, and one space after every character. What had been
+  taken for each character's own space is how many bytes its rows are
+  ([formats/program.md](formats/program.md#the-font)).

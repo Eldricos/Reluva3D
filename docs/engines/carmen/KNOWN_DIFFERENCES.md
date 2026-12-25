@@ -13,7 +13,7 @@ None yet.
 
 ## Not yet as the original
 
-- **The game doesn't run yet:** the engine shows an empty screen.
+- **The game doesn't run yet:** started, it says so.
 
 ## Additions outside the game
 

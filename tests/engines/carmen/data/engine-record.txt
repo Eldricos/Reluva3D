@@ -1,3 +1,4 @@
 # The record of carmen.engine (tests/engines/carmen/engine.cpp).
 # Written by `reluva-tests carmen.engine --update`; review its diff before committing.
-detect.games: 0
+detect.empty: 0
+detect.games: 1

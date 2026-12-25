@@ -91,11 +91,15 @@ checking for enough memory, and the sound's are in
 | Command | What it does |
 |---|---|
 | `reluva-tool carmen files` | Lists every file in a game's folder, with its size |
+| `reluva-tool carmen texts` | Lists every text in the program, with its offset in the data segment |
+| `reluva-tool carmen font` | Writes words in the game's font |
+| `reluva-tool mz-info` | Unpacks the program, and writes out its memory if asked |
+| `reluva-tool mz-disasm` | Shows the program's instructions, from any segment:offset in these pages |
 
 ## Working files not included
 
-- **The unpacked program and its disassembly.** Any tool that unpacks
-  EXEPACK, and any 16-bit disassembler, make them again from your own copy.
+- **The unpacked program and its disassembly.** The two last commands above
+  make them again from your own copy.
 - **The Python prototypes.** The format pages say all that they did; the
   engine's own readers and commands take their place in phase 3 of the
   [plan](PLAN.md).

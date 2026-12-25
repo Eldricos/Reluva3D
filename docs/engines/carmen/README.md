@@ -9,20 +9,30 @@ way. Engine id `carmen`, in `src/engines/carmen/`.
 
 | Game | Game id | Publisher, year | Platform | Releases recognised | State |
 |---|---|---|---|---|---|
-| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | None yet; worked out from the English "IBM Version 1.1", copyright 1989 and 1990 | Not yet recognised |
+| Where in Time is Carmen Sandiego | `carmentime` | Brøderbund, 1989 | DOS | "IBM Version 1.1", English, copyright 1989 and 1990 | Recognised and checked; not playable yet |
 
 ## Where it stands
 
-Started from the template: it recognises nothing yet, and shows an empty
-screen. The game's files are worked out ([formats/](#this-folder)), but not
-yet read by Reluva. What comes next is in [PLAN.md](PLAN.md).
+Reluva recognises the game, checks its files, and reads the font from its
+program. Started, it only says it can't be played yet. The rest of the
+game's files are worked out ([formats/](#this-folder)), but not yet read by
+Reluva. What comes next is in [PLAN.md](PLAN.md).
 
 ## Using it
 
-There's nothing to play yet. The game will be added with *Add Game...* on
-the folder its files are in: an installed copy, or the files of its
+There's nothing to play yet, but the game can be added, with *Add Game...*
+on the folder its files are in: an installed copy, or the files of its
 floppies together in one folder, which are the same. It needs no import,
 as the game's installer only copies its files.
+
+It's found by all nine files it reads (`src/engines/carmen/detection.cpp`),
+so a folder that lacks one, such as a single floppy's, isn't taken for the
+game. Once it's added, *Verify Game Files* names each file that's missing
+or damaged. The three files it writes aren't looked at.
+
+Another version isn't recognised, as where its program keeps the texts and
+the font isn't known. To add one, unpack its program with `reluva-tool
+mz-info`, find those places, and list them with its files in `releases()`.
 
 ## This folder
 
@@ -46,7 +56,10 @@ as the game's installer only copies its files.
 
 | Path | What |
 |---|---|
-| `carmen.cpp` | The `MetaEngine` (name, detection table, making an `Engine`) and the `Engine` |
+| `carmen.cpp` | The `MetaEngine`, as the launcher sees the game, and the `Engine` |
+| `detection.cpp` | The releases: their files, and where their programs keep what Reluva reads; finding and verifying them |
+| `formats/` | Readers: the program, and the font in it |
+| `metadata/` | The game's details for the launcher |
 | `tools/` | `reluva-tool carmen` commands (`reluva-tool help carmen` lists them) |
 
 ## Tests
