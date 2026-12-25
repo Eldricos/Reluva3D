@@ -263,6 +263,7 @@ void testMetadata(const fs::path &) {
     // Every game's known-issues page is in the repository.
     for (const auto &[engine, game] :
          std::vector<std::pair<const char *, const char *>>{{"age", "mm2"},
+                                                            {"agi", "mumg"},
                                                             {"awe", "attwn"},
                                                             {"awe", "motoe"},
                                                             {"botf", "botf"},
@@ -358,6 +359,7 @@ const std::vector<KnownGame> &everyGame() {
         {"ishell", "crystalkey", "The Crystal Key"},
         {"scoobydoo", "jinx", "Scooby-Doo! Jinx at the Sphinx"},
         {"simant", "simant", "SimAnt"},
+        {"agi", "mumg", "Mixed-Up Mother Goose"},
         {"testbed", "testbed", "", false}};
     return kGames;
 }
@@ -406,6 +408,7 @@ void testNativeControlsGroups(const fs::path &) {
         // Game Options holds the volumes and the screen size, no keys.
         {"newworlds", "newworlds", Group::kLauncherOnly},
         {"ishell", "crystalkey", Group::kLauncherOnly},
+        {"agi", "mumg", Group::kLauncherOnly},
         // A diagnostic: nothing to say of the game's own.
         {"testbed", "testbed", Group::kUnreviewed},
     };
@@ -542,8 +545,8 @@ void testVerifyEmpty(const fs::path &tmp) {
 // Settings offers "All <engine> Games" only for an engine made for several
 // games; one with more than one game's record must say it is.
 void testSeveralGames(const fs::path &) {
-    const std::set<std::string> several = {"age", "awe",       "idtech3", "ishell", "netimmerse",
-                                           "nfs", "phoenixvr", "sith",    "unreal"};
+    const std::set<std::string> several = {"age",        "agi", "awe",       "idtech3", "ishell",
+                                           "netimmerse", "nfs", "phoenixvr", "sith",    "unreal"};
     std::map<std::string, std::set<std::string>> records;
     for (const auto &[engine, game] : metadata::games())
         records[engine].insert(game);

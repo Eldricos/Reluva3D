@@ -1,0 +1,6 @@
+# The record of agi.engine (tests/engines/agi/engine.cpp).
+# Written by `reluva-tests agi.engine --update`; review its diff before committing.
+detect.games: 1
+detect.description: Mixed-Up Mother Goose (unknown release)
+verify.whole: whole
+verify.short: A file the game needs is missing or damaged: vol.2: view 2 runs past the end of vol.2

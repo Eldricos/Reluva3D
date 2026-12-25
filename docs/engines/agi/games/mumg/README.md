@@ -1,0 +1,46 @@
+# Mixed-Up Mother Goose
+
+Roberta Williams's game for young children, published by Sierra On-Line in
+1987: a child walks about Mother Goose Land, and gives each nursery
+rhyme's people back what they've lost. Game id `mumg`, run by
+[the AGI engine](../../README.md).
+
+## Releases
+
+| Release | Recognised by | State |
+|---|---|---|
+| English, DOS, interpreter 2.915 | the nine files the game itself is in, by size and MD5 (`motherGooseFiles`, `src/engines/agi/detection.cpp`) | Recognised, and its files checked; not yet playable |
+
+A game that calls itself `MG` in its first script, as this one does
+([logic.md](formats/logic.md#behaviour)), but whose files are others, is
+taken for an unknown release. The versions for other computers, and the
+later remakes on Sierra's next engine, haven't been looked at.
+
+## Where it stands
+
+It can be added to the launcher, which shows its details and checks its
+files. Starting it only says that it can't be played yet. What comes next
+is in [PLAN.md](PLAN.md).
+
+## Using it
+
+Copy the game's files from its floppy disks into one folder, or use the
+folder it was installed to, and choose that folder with *Add Game...*.
+These nine files are needed, the names in capitals or not: `logdir`,
+`picdir`, `viewdir`, `snddir`, `vol.0`, `vol.1`, `vol.2`, `object` and
+`words.tok`. The original's program isn't used, nor its original disk.
+
+There's nothing to import: the game has no CD, and its files are on the
+floppies as they're used.
+
+## This folder
+
+| Page | What's in it |
+|---|---|
+| This page | The game's releases, where it stands, how to add it |
+| `formats/` | The game's own files, a page each: [where everything is](formats/resources.md), [scripts](formats/logic.md) |
+| [PLAN.md](PLAN.md) | The plan, its risks and decisions |
+| [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
+| [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |
+| [TESTING.md](TESTING.md) | The tests, and what to check by hand |
+| [REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md) | How it was worked out, and the tools |

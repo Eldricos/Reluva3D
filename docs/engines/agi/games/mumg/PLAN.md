@@ -10,9 +10,10 @@ loading, and the ending.
 
 ### What the files show
 
-From a first look at a folder copied from the floppies. Each fact moves to
-its own page, with its source, in phases 1 and 2. Addresses in `agi` are
-offsets into the program after its 512-byte header.
+From a first look at a folder copied from the floppies. Where the resources
+are and how a script is laid out are on their own pages
+([formats/](formats/resources.md)); the rest move to theirs in phase 2.
+Addresses in `agi` are offsets into the program after its 512-byte header.
 
 - **The game is data for a general interpreter.** `agi` is the interpreter
   (39,424 bytes), `agidata.ovl` its data and the `*_graf.ovl` and
@@ -56,14 +57,14 @@ offsets into the program after its 512-byte header.
 
 Each phase ends with something that runs, is tested and is committed.
 
-1. **The engine's start** (next): the template (`cmake/NewEngine.cmake`,
-   engine `agi`, "AGI"), in the family layout with this game as `mumg`; the
-   standard pages; the rows in the READMEs' tables; detection of this
+1. **The engine's start** (done, December 2026): the template
+   (`cmake/NewEngine.cmake`, engine `agi`, "AGI"), in the family layout with
+   this game as `mumg`; the standard pages; the rows in the READMEs' tables; detection of this
    release, and of others by their files as unsupported ones;
    `metadata/mumg.ini`; Verify Game Files, reading every resource's header.
    Gate: *Add Game...* finds the game, and a missing or damaged volume is
    named.
-2. **The files** (after 1): readers in `formats/` for the directories and
+2. **The files** (next): readers in `formats/` for the directories and
    volumes, scripts, pictures, views, sounds, words, objects and saves, each
    with its page and unit tests on data made in code; `reluva-tool agi`
    commands to list, print and check each kind; the game-files test
@@ -103,7 +104,7 @@ What each item comes to for this game, to be held to in phase 7:
 | Icon | A generated one: a DOS program has none. `iconCandidates` still names the game's program |
 | Several games | `runsSeveralGames` is true |
 | Import, patches and expansions | None: the game is a folder copied from floppies, added with *Add Game...*. The game's docs say so |
-| Discs Needed, Missing content | None: there's no CD. A copy without the second floppy's `vol.2` isn't recognised |
+| Discs Needed, Missing content | None: there's no CD. A copy without one of its volumes isn't recognised |
 | Saves and backups | Under `GameTarget::savePath`. Saves found in the game's folder are copied there the first time; that folder is never written to |
 | Remapping controls | Every one: the directions, Enter, Escape, the menu, and the game's function keys, on keyboard and controller |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
