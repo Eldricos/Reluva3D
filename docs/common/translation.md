@@ -959,6 +959,71 @@ subtitles over the game. Text in pictures (Harbinger's menu buttons,
 Clue's suspects' names, Orient Express's passport) isn't a line and
 stays English.
 
+### The third phase: subtitles over the game
+
+Planned 2026-12-25, after the second phase was accepted: a game's
+spoken lines shown as subtitles Reluva draws over its picture, where
+the game shows none, in the player's language or in English, and the
+text of the games whose own programs draw it. Still Latin-script
+languages.
+
+What is known before the audit:
+
+- Harbinger holds its 5,941 spoken lines in its conversations' files
+  (`CCQ`) but never loads them, and draws no subtitles
+  (`stharbinger/research/dialogue.md`). The words are on file; when
+  each is said is the conversation's.
+- Jedi Knight and Mysteries of the Sith draw their own cut scenes'
+  subtitles, from `COG_` strings in `.uni` files, in the programs
+  Reluva runs in its x86 emulator. Elite Force sends a cut scene's
+  voice line to its client game as a text key (`ct`), which it draws.
+  Their text is translatable as files are; their fonts are the
+  programs'.
+- For the rest (LEGO Island, LEGO Alpha Team, Midtown Madness 2, the
+  Need for Speeds, Ultimate Yahtzee, Birth of the Federation), whether
+  their voices' words are anywhere on file isn't known.
+- Reluva's own drawing has no font with Latin-1's letters: its
+  launcher's is ImGui's, ASCII only, and no font may be committed.
+
+The rounds, each tested with synthetic data, then the real game:
+
+15. **T15, audit**: for each game not yet done, what it says aloud
+    (voices, their files and count), whether the words are on file,
+    how Reluva knows a line is being said (the sound it plays, the
+    script that plays it), the text its own program draws and its
+    fonts, and what stands in the way.
+16. **T16, subtitles over a game, shared**: a pack's `subtitles.tsv`,
+    a line keyed by the sound it is said with; Reluva shown when each
+    sound starts and stops by the engine, and drawing the line over the
+    game's picture, after the game's own drawing: wrapped to the picture, two lines at most at once,
+    held as long as the sound plays and a reading time more, at a size
+    the picture's. A setting of the profile's: subtitles off, on, or
+    on with who speaks. Its font: the pack's, else the system's
+    (Arial on Windows, Helvetica on macOS, DejaVu Sans or Noto Sans on
+    Linux), found by name; the check says what letters each lacks.
+17. **T17, Harbinger's spoken lines**: its `CCQ` lines as the
+    English of `subtitles.tsv`, each shown when its voice is played;
+    the English shown with no pack, as a setting.
+18. **T18, games with voices and no words on file**: a pack may hold
+    a line's English too, written by a person who listened (never
+    machine transcribed), as an English subtitles pack (`en`): its
+    check says which sounds it covers. The first game the audit finds
+    the best fit.
+19. **T19, the text their own programs draw**: Jedi Knight's, Mysteries
+    of the Sith's and Elite Force's strings and their fonts, as the
+    second phase's games were, where the audit finds the program reads
+    them from files Reluva can lay a pack's over.
+20. **T20, acceptance with the real games**: each subtitle seen on
+    screen with a made-up pack, played until said, with shots.
+
+Questions for the owner, with what the plan takes if not told
+otherwise: Harbinger first, as its words are on file; the overlay's
+font the pack's, else the system's, none committed; English
+subtitles as a pack of their own where the game has no words on file,
+written by people; subtitles off by default where the game had none,
+on when the profile's language holds them; the hosted and emulated
+games' own text in T19, after the overlay.
+
 ### Decisions
 
 | Date | Decision | Why |
