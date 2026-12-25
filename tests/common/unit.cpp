@@ -372,6 +372,72 @@ static void testMp3() {
     Sound t;
     CHECK(!decodeSound(tagged, t) && t.samples == s.samples);
     CHECK(bool(decodeMp3(std::vector<uint8_t>(100, 0), t))); // no frames
+    test::eachDamaged(tone, 500, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
+}
+
+// What an Ogg Vorbis file is made of here.
+struct VorbisParts {
+    uint32_t channels = 1;
+    uint32_t submaps = 1; // the 16th has the highest of 64 floors
+    uint8_t blocks = 0;   // the sizes of its two kinds, powers of 2: the shorter one's in the lower half
+    bool values = false;  // whether it has any: all channels' as one, from the 16th on, 498 to a code
+    std::vector<std::vector<uint8_t>> audio;
+};
+
+static std::vector<uint8_t> vorbisOf(const VorbisParts &parts) {
+    std::vector<uint8_t> file;
+    auto page = [&file, pages = uint8_t(0)](uint8_t kind, const std::vector<std::vector<uint8_t>> &packets) mutable {
+        std::vector<uint8_t> head = {'O', 'g', 'g', 'S', 0, kind, 0, 1, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, pages++, 0, 0, 0};
+        std::vector<uint8_t> sizes;
+        std::vector<uint8_t> body;
+        for (const std::vector<uint8_t> &packet : packets) {
+            sizes.insert(sizes.end(), packet.size() / 255, 255);
+            sizes.push_back(uint8_t(packet.size() % 255));
+            body.insert(body.end(), packet.begin(), packet.end());
+        }
+        head.insert(head.end(), {0, 0, 0, 0, uint8_t(sizes.size())}); // the checksum isn't looked at
+        for (const std::vector<uint8_t> &part : {head, sizes, body})
+            file.insert(file.end(), part.begin(), part.end());
+    };
+    // Numbers of any width one after another, from the lowest bit up.
+    const auto packed = [](std::vector<uint8_t> start,
+                           std::initializer_list<std::vector<std::pair<int, uint32_t>>> all) {
+        size_t bit = start.size() * 8;
+        for (const std::vector<std::pair<int, uint32_t>> &fields : all)
+            for (const auto &[width, value] : fields)
+                for (int i = 0; i < width; ++i, ++bit) {
+                    start.resize(bit / 8 + 1);
+                    start[bit / 8] |= uint8_t((value >> i & 1) << bit % 8);
+                }
+        return start;
+    };
+    using Fields = std::vector<std::pair<int, uint32_t>>;
+    Fields floors = {{6, 63}};
+    for (int i = 0; i < 64; ++i)
+        floors.insert(floors.end(), {{16, 1}, {5, 0}, {2, 0}, {4, 7}});
+    Fields mapping = {{6, 0}, {16, 0}, {1, 1}, {4, parts.submaps - 1}, {1, 0}, {2, 0}};
+    for (uint32_t i = 0; parts.submaps > 1 && i < parts.channels; ++i)
+        mapping.emplace_back(4, 0); // each channel is in the first
+    for (uint32_t i = 0; i < parts.submaps; ++i)
+        mapping.insert(mapping.end(), {{8, 0}, {8, i == 15 ? 63u : 0u}, {8, 0}});
+    // Two books of two codes each, 0 and 1: one that only counts, one of values.
+    Fields books = {{8, 1}, {24, 0x564342}, {16, 1}, {24, 2}, {1, 0}, {1, 0}, {5, 0}, {5, 0}, {4, 0}};
+    books.insert(books.end(), {{24, 0x564342}, {16, 498}, {24, 2}, {1, 0}, {1, 0}, {5, 0}, {5, 0}});
+    books.insert(books.end(), {{4, 2}, {32, 0}, {32, 0}, {4, 0}, {1, 0}});
+    books.insert(books.end(), 2 * 498, {1, 1});
+    books.insert(books.end(), {{6, 0}, {16, 0}});
+    Fields residue = {{6, 0}, {16, 1}, {24, 0}, {24, 128}, {24, 31}, {6, 0}, {8, 0}, {3, 0}, {1, 0}};
+    if (parts.values)
+        residue = {{6, 0}, {16, 2}, {24, 15}, {24, 64}, {24, 48}, {6, 0}, {8, 0}, {3, 1}, {1, 0}, {8, 1}};
+    // One for the shorter blocks, one for the longer.
+    const Fields modes = {{6, 1}, {1, 0}, {16, 0}, {16, 0}, {8, 0}, {1, 1}, {16, 0}, {16, 0}, {8, 0}, {1, 1}};
+    page(2,
+         {packed({1, 'v', 'o', 'r', 'b', 'i', 's'},
+                 {{{32, 0}, {8, parts.channels}, {32, 44100}, {32, 0}, {32, 0}, {32, 0}, {8, parts.blocks}, {8, 1}}})});
+    page(0, {{3, 'v', 'o', 'r', 'b', 'i', 's', 0, 0, 0, 0, 0, 0, 0, 0, 1},
+             packed({5, 'v', 'o', 'r', 'b', 'i', 's'}, {books, floors, residue, mapping, modes})});
+    page(0, parts.audio);
+    return file;
 }
 
 // The same tone as Ogg Vorbis and as FLAC: their rate, length and
@@ -402,6 +468,24 @@ static void testVorbisAndFlac() {
 
     const std::vector<uint8_t> junk(100, 7);
     CHECK(bool(decodeVorbis(junk, t)) && bool(decodeFlac(junk, t)));
+
+    for (const std::vector<uint8_t> *file : {&ogg, &flac})
+        test::eachDamaged(*file, 1000, [&t](const std::vector<uint8_t> &damaged) { (void)decodeSound(damaged, t); });
+    // Comments said to be so many that a list of them, in bytes, wouldn't fit in 32 bits.
+    std::vector<uint8_t> crowded = ogg;
+    constexpr uint8_t kComments[] = {3, 'v', 'o', 'r', 'b', 'i', 's'};
+    const auto comments = std::search(crowded.begin(), crowded.end(), std::begin(kComments), std::end(kComments));
+    CHECK(comments != crowded.end());
+    const size_t vendor = size_t(comments - crowded.begin()) + std::size(kComments);
+    writeLE32(crowded.data() + vendor + 4 + readLE32(crowded.data() + vendor), 0x20000001);
+    CHECK(bool(decodeVorbis(crowded, t)));
+    // As many submaps as four bits can say: the last one's floor went where the first one's residue was.
+    VorbisParts parts{1, 16, 0x88, false, std::vector<std::vector<uint8_t>>(20, std::vector<uint8_t>(52, 0x56))};
+    (void)decodeVorbis(vorbisOf(parts), t);
+    CHECK(t.samples.size() < 100000);
+    // More values to a code than are left of 16 channels' blocks of 64: the last code's were read past their end.
+    parts = {16, 1, 0x66, true, std::vector<std::vector<uint8_t>>(4, {0b11111100, 0b00000011, 0, 0, 0b11111100, 255})};
+    CHECK(!decodeVorbis(vorbisOf(parts), t) && t.channels == 16);
 }
 
 static void testMixer() {

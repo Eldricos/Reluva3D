@@ -755,8 +755,8 @@ typedef struct
    uint16 coupling_steps;
    MappingChannel *chan;
    uint8  submaps;
-   uint8  submap_floor[15]; // varies
-   uint8  submap_residue[15]; // varies
+   uint8  submap_floor[16]; // varies; Reluva: there can be 16, as in the next, not 15
+   uint8  submap_residue[16]; // varies
 } Mapping;
 
 typedef struct
@@ -819,6 +819,7 @@ struct stb_vorbis
    ProbedPage p_first, p_last;
 
   // memory management
+   void *temps[4]; // Reluva: setup_temp_malloc's, for vorbis_deinit to free where the headers are given up on
    stb_vorbis_alloc alloc;
    int setup_offset;
    int temp_offset;
@@ -947,9 +948,16 @@ static void *make_block_array(void *mem, int count, int size)
    return p;
 }
 
-static void *setup_malloc(vorb *f, int sz)
+// Reluva: the most the headers may ask for in all. Sizes come in as they were
+// worked out, not cut down to an int, so that one a damaged file makes too
+// large is refused here.
+#define SETUP_MOST  (64u << 20)
+
+static void *setup_malloc(vorb *f, size_t size)
 {
-   sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+   int sz;
+   if (f->setup_memory_required > SETUP_MOST || size > SETUP_MOST - f->setup_memory_required) return NULL;
+   sz = ((int) size+7) & ~7; // round up to nearest 8 for alignment of future allocs.
    f->setup_memory_required += sz;
    if (f->alloc.alloc_buffer) {
       void *p = (char *) f->alloc.alloc_buffer + f->setup_offset;
@@ -966,23 +974,32 @@ static void setup_free(vorb *f, void *p)
    free(p);
 }
 
-static void *setup_temp_malloc(vorb *f, int sz)
+static void *setup_temp_malloc(vorb *f, size_t size)
 {
-   sz = (sz+7) & ~7; // round up to nearest 8 for alignment of future allocs.
+   int sz;
+   if (size > SETUP_MOST) return NULL; // Reluva: as setup_malloc
+   sz = ((int) size+7) & ~7; // round up to nearest 8 for alignment of future allocs.
    if (f->alloc.alloc_buffer) {
       if (f->temp_offset - sz < f->setup_offset) return NULL;
       f->temp_offset -= sz;
       return (char *) f->alloc.alloc_buffer + f->temp_offset;
    }
-   return malloc(sz);
+   for (sz=0; sz < 4; ++sz)
+      if (f->temps[sz] == NULL)
+         return f->temps[sz] = size ? malloc(size) : NULL;
+   return NULL;
 }
 
 static void setup_temp_free(vorb *f, void *p, int sz)
 {
+   int i;
    if (f->alloc.alloc_buffer) {
       f->temp_offset += (sz+7)&~7;
       return;
    }
+   for (i=0; i < 4; ++i) // Reluva: so that vorbis_deinit doesn't free it again
+      if (f->temps[i] == p)
+         f->temps[i] = NULL;
    free(p);
 }
 
@@ -1753,7 +1770,7 @@ static int codebook_decode_scalar(vorb *f, Codebook *c)
 
 #define DECODE(var,f,c)                                       \
    DECODE_RAW(var,f,c)                                        \
-   if (c->sparse) var = c->sorted_values[var];
+   if (c->sparse && var >= 0) var = c->sorted_values[var]; /* Reluva: no codes, no values */
 
 #ifndef STB_VORBIS_DIVIDES_IN_CODEBOOK
   #define DECODE_VQ(var,f,c)   DECODE_RAW(var,f,c)
@@ -1888,7 +1905,7 @@ static int codebook_decode_deinterleave_repeat(vorb *f, Codebook *c, float **out
       // buffer (len*ch), our current offset within it (p_inter*ch)+(c_inter),
       // and the length we'll be using (effective)
       if (c_inter + p_inter*ch + effective > len * ch) {
-         effective = len*ch - (p_inter*ch - c_inter);
+         effective = len*ch - (p_inter*ch + c_inter); // Reluva: + c_inter, not -: only what's left
       }
 
    #ifdef STB_VORBIS_DIVIDES_IN_CODEBOOK
@@ -3650,24 +3667,30 @@ static int start_decoder(vorb *f)
    if (!vorbis_validate(header))                    return error(f, VORBIS_invalid_setup);
    //file vendor
    len = get32_packet(f);
-   f->vendor = (char*)setup_malloc(f, sizeof(char) * (len+1));
+   if (len < 0)                                     return error(f, VORBIS_invalid_setup); // Reluva
+   f->vendor = (char*)setup_malloc(f, sizeof(char) * ((size_t) len+1));
    if (f->vendor == NULL)                           return error(f, VORBIS_outofmem);
    for(i=0; i < len; ++i) {
       f->vendor[i] = get8_packet(f);
    }
    f->vendor[len] = (char)'\0';
    //user comments
-   f->comment_list_length = get32_packet(f);
+   // Reluva: the length is kept once there's a list of it, its comments all
+   // NULL, for vorbis_deinit to go by.
+   k = get32_packet(f);
    f->comment_list = NULL;
-   if (f->comment_list_length > 0)
+   if (k > 0)
    {
-      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (f->comment_list_length));
+      f->comment_list = (char**) setup_malloc(f, sizeof(char*) * (size_t) k);
       if (f->comment_list == NULL)                  return error(f, VORBIS_outofmem);
+      memset(f->comment_list, 0, sizeof(char*) * (size_t) k);
+      f->comment_list_length = k;
    }
 
    for(i=0; i < f->comment_list_length; ++i) {
       len = get32_packet(f);
-      f->comment_list[i] = (char*)setup_malloc(f, sizeof(char) * (len+1));
+      if (len < 0)                                  return error(f, VORBIS_invalid_setup); // Reluva
+      f->comment_list[i] = (char*)setup_malloc(f, sizeof(char) * ((size_t) len+1));
       if (f->comment_list[i] == NULL)               return error(f, VORBIS_outofmem);
 
       for(j=0; j < len; ++j) {
@@ -3857,6 +3880,8 @@ static int start_decoder(vorb *f)
             if (values < 0) return error(f, VORBIS_invalid_setup);
             c->lookup_values = (uint32) values;
          } else {
+            // Reluva: more than fit in 32 bits would seem few.
+            if ((size_t) c->entries * (size_t) c->dimensions > SETUP_MOST) return error(f, VORBIS_invalid_setup);
             c->lookup_values = c->entries * c->dimensions;
          }
          if (c->lookup_values == 0) return error(f, VORBIS_invalid_setup);
@@ -4209,6 +4234,8 @@ static void vorbis_deinit(stb_vorbis *p)
 {
    int i,j;
 
+   for (i=0; i < 4; ++i) // Reluva: those still held where the headers were given up on
+      setup_free(p, p->temps[i]);
    setup_free(p, p->vendor);
    for (i=0; i < p->comment_list_length; ++i) {
       setup_free(p, p->comment_list[i]);
@@ -4233,7 +4260,7 @@ static void vorbis_deinit(stb_vorbis *p)
          Codebook *c = p->codebooks + i;
          setup_free(p, c->codeword_lengths);
          setup_free(p, c->multiplicands);
-         setup_free(p, c->codewords);
+         if (!c->sparse) setup_free(p, c->codewords); // Reluva: a sparse one's are among the temps
          setup_free(p, c->sorted_codewords);
          // c->sorted_values[-1] is the first entry in the array
          setup_free(p, c->sorted_values ? c->sorted_values-1 : NULL);
