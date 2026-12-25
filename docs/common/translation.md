@@ -974,8 +974,8 @@ What is known before the audit:
   (`stharbinger/research/dialogue.md`). The words are on file; when
   each is said is the conversation's.
 - Jedi Knight and Mysteries of the Sith draw their own cut scenes'
-  subtitles, from `COG_` strings in `.uni` files, in the programs
-  Reluva runs in its x86 emulator. Elite Force sends a cut scene's
+  subtitles, from strings in `.uni` files, in the programs Reluva runs
+  in its x86 emulator. Elite Force sends a cut scene's
   voice line to its client game as a text key (`ct`), which it draws.
   Their text is translatable as files are; their fonts are the
   programs'.
@@ -987,7 +987,7 @@ What is known before the audit:
 
 The rounds, each tested with synthetic data, then the real game:
 
-15. **T15, audit**: for each game not yet done, what it says aloud
+15. **T15, audit** (done: below): for each game not yet done, what it says aloud
     (voices, their files and count), whether the words are on file,
     how Reluva knows a line is being said (the sound it plays, the
     script that plays it), the text its own program draws and its
@@ -1021,8 +1021,66 @@ otherwise: Harbinger first, as its words are on file; the overlay's
 font the pack's, else the system's, none committed; English
 subtitles as a pack of their own where the game has no words on file,
 written by people; subtitles off by default where the game had none,
-on when the profile's language holds them; the hosted and emulated
-games' own text in T19, after the overlay.
+on when the profile's language holds them, and never for a line the
+game shows itself; the hosted and emulated games' own text in T19,
+after the overlay.
+
+**T15, the audit** (2026-12-25): each game's install read, sounds and
+lines counted, and Reluva's code read where each sound is played and
+each frame drawn; every count checked again by a second reader, and the
+disputed ones measured a third time. No one listened: where a sound's
+words aren't on file, whether it is speech at all is the file's name's
+guess, and whether a line on file is what the voice says word for word
+isn't checked anywhere.
+
+| Game | Spoken | Words on file | How Reluva knows a line is said |
+|---|---|---|---|
+| Harbinger | 5,942 conversation clips in 72 `DIALOGUE` archives (5,001 with sound, 5.25 h); 56 crew calls in the action sequences' `.VCE` cue lists; 24 movies with sound | The conversations': `CCQ` (in `SSE.ALL`), 5,941 lines, ASCII, a clip by its dialogue and line; 4,990 with text and sound, 15 text and no sound (stage text, a hum), 10 sound and only a note; `COM02Y` has 84 clips to 83 lines, so it may be one out from line 26. The words with their timings again in `PHONEMES` (50,853 words). The crew calls' and movies': none | `Game::startSpeech` plays every conversation line, its end known to the millisecond; the crew calls in `Arcade::playSound`, its handle dropped; movies by their frame clock |
+| Elite Force | Scripted lines of the cut scenes and missions (ICARUS); 1,588 combat and AI calls; 42 Bink movies; the Expansion's tour narration | The scripted lines': `real_scripts/<map>/*.pre`, 1,985 voice lines with text, 200 without, in English, German and French (the Expansion's only English and German), keyed by the sound's path. The calls', the movies': none | The scripts' sounds through the sound system call Reluva serves the game's code. The game shows a cut scene's lines itself; with its default `g_subtitles` 2 it leaves the mission's lines unshown (18 shown to 25 with 1, in `voy1`'s first 3,000 frames) |
+| Jedi Knight | Level lines played by cogs (135 voice files named), stormtroopers' and others' calls by sound class, Capture the Flag's announcer | Cut scenes': `ui\cutstrings.uni`, 187 `CUT_n` strings, chosen by a per-frame track in 20 Smacker files, shown by the game with full subtitles on. Calls: 190 of 486 sound-class lines carry their words as a comment. Level lines: a few print a `COG_` string beside them | Inside its own program, in the x86 emulator: Reluva sees only DirectSound buffers, not which sound they hold |
+| Mysteries of the Sith | 497 voice files (`voice\`), 34 calls in `sound\`, 46 in `voiceuu\` named by nothing | 494 of the 497 have a `COG_<digits>` string of their number (22 of the calls' are only a label: *being hit 1*); cut scenes' as `COG_` strings by their `TRES` chunk, shown by the game | As Jedi Knight's |
+| LEGO Island | About 1,000 clips in 26 `.SI` files: the characters, the Infomaniac on the radio, voice-overs | None: the `.SI` files name their objects only | Not known: in 400 frames of the hosted program DirectSound's `Play` was never called |
+| LEGO Alpha Team | Training voice-over (112 clips), Ogel's monologues (12, 4.6 to 38 s), mission goals, briefings, names of parts and units | Goals (55), briefings (14) and names (88 of 95) in its `*_EN.TXT` tables, by their ids, shown by the game; training and Ogel: none | The sounds the game's code hands to Reluva's sound layer (`AddSource`), by name; music and ambience come that way too |
+| Midtown Madness 2 | Race announcers, Crash Course instructors, Cops and Robbers' announcer, menu words, drivers' and pedestrians' shouts | None: 526 `.csv` cue tables name an event's clips, not their words | Reluva's own code plays each; some drop the handle |
+| Need for Speed III | Police radio (three voices a track), the dispatcher, officers at the car, race calls, the showroom's narration; English, and on the CD Spanish | None (`text.eng`'s 1,929 strings are the HUD's) | The hosted program's sound calls; where a bank's slot starts, not yet traced |
+| Need for Speed II SE | The showroom's narration (169 sounds, English; Spanish too), the race's calls and countdown in five languages | None | Not known |
+| Ultimate Yahtzee | One word, *Yahtzee!* (and an older take of it) | Its name is its words | The sound library's calls, served by Reluva; not tried |
+| Birth of the Federation (no install here: its docs and code only) | The interface's and advisors' lines in `english.snd`, the opening movie, the empires' movies, the endings | None known; 20 `.scr` files guessed to be the endings', not decoded | Reluva's own code plays the interface's; the endings aren't played yet |
+| The games already done | OE: 23 movies without a table; ATTWN: the chapter cards' narration, 35 movies; Generations: 1,318 sounds without a `.TXT` (short calls, mostly), 14 movies; Clue: the butler (34 lines), its videos; The Fallen: its intro | ATTWN: two movies' words in its dialogue tables. The rest: none | Each in Reluva's own code: the butler's voice already held in `Play::sound` |
+
+What it means for the rounds:
+
+- **A line has three kinds of key**: a sound's name (a path, lower
+  case, no extension: most games); an archive's entry (Harbinger's
+  dialogue and line, Birth of the Federation's `english.snd` entry, a
+  Need for Speed bank and slot, with its language); or a movie or long
+  sound and a span of its time.
+- **A line the game already shows isn't shown again**: Elite Force's
+  cut scenes at the player's `g_subtitles`, Mysteries of the Sith's
+  printed lines, Alpha Team's goals and briefings, and the five games
+  already subtitled.
+- **Three groups by what Reluva knows**: in its own code, ready
+  (Harbinger, Clue, Orient Express and ATTWN, Generations, The Fallen,
+  Midtown Madness 2, Birth of the Federation); through the stand-ins
+  it serves a hosted game's code, measured (Elite Force, Alpha Team) or
+  near (Yahtzee); and not yet known (Jedi Knight and Mysteries of the
+  Sith, whose sounds are buffers; LEGO Island; both Need for Speeds).
+  T16 serves the first two; the third stays a named gap until traced.
+- **The best first game with no words on file** (T18): Clue's butler,
+  34 lines of 2 to 3 seconds, keyed by file, its sound already held in
+  Reluva's code and nothing on screen for it. Then ATTWN's chapter
+  narration and Harbinger's crew calls.
+- **Text the programs draw** (T19): Jedi Knight's, Mysteries of the
+  Sith's (whose program asks for loose files before its archives,
+  measured) and Elite Force's can be laid over as files. Alpha Team's
+  `*_EN.TXT`, the Need for Speeds' text files, Midtown Madness 2's
+  `mmlang.dll`, Yahtzee's string tables and Birth of the Federation's
+  are as near, though no adapter reads them yet; Yahtzee's breaks
+  Reluva's own matches of its English captions. LEGO Island's text is
+  pictures.
+- **Not in this phase**: Star Trek: New Worlds, not yet playable; and
+  any movie or sound whose words aren't on file, until a person writes
+  them.
 
 ### Decisions
 

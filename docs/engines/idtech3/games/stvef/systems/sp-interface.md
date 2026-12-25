@@ -549,6 +549,18 @@ The game uses it two ways:
 - Showing a subtitle stops the intro's scrolling text (`st "<text key>"`).
 - `CG_INIT` is passed the number of server commands the client has
   received so far, which the client game counts on from.
+- With `g_subtitles` 1 the mission's scripted lines are sent too, not
+  only a cut scene's: in `voy1`'s first 3,000 frames, 25 `ct` commands
+  against the default's 18 (the patched release, measured December 2026 with
+  `sp-run -cgame -find`). The extra 7 are lines such as
+  `janeway/voy1/backtogether`.
+- The words are in `real_scripts/<map>/behaved.pre` and `extra.pre`
+  (BehavEd's text, CRLF): a line is a sound's path and its text in
+  quotes, with the speaker, or the path and `NOTEXT`. There are
+  `_deutsch` and `_francais` copies, the Expansion's tables without the
+  French; some names are upper case (`BEHAVED_francais.PRE`). Over the
+  English ones (110 files, counted December 2026): 1,985 voice lines
+  with text, 200 without, 388 other sounds.
 
 ### Ambient sound sets
 

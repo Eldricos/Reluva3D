@@ -53,6 +53,11 @@ None yet.
 * `HAN.FNT`'s `` @ ^ _ ` { | } ~ `` are drawn as other shapes (blanks, an
   underlined `A`, `B` and `a`, ™, ©), seen in its glyphs; whether the game
   draws them anywhere isn't traced.
+* `COM02Y`'s clips and lines may be one apart from line 26 on: its `.LST`
+  has 84 clips to `CCQ`'s 83 lines, and from there pairs of neighbours
+  have text without sound and sound without text (counted December 2026,
+  for the translation's subtitles). Every other dialogue's counts agree.
+  Which is right isn't known without listening.
 
 ## Guessed
 
