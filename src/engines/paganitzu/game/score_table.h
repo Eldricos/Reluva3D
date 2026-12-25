@@ -14,14 +14,13 @@
 namespace reluva::paganitzu {
 
 /**
- * Part 1's five best scores (docs/engines/paganitzu/systems/score-and-lives.md#the-high-scores),
+ * A part's five best scores (docs/engines/paganitzu/systems/score-and-lives.md#the-high-scores),
  * in the original's file. Reluva writes it into a folder of its own; what
  * the original left beside its files is read till that folder has one.
  */
 class ScoreTable {
 public:
-    ScoreTable(std::filesystem::path saves, std::filesystem::path game)
-        : _saves(std::move(saves)), _game(std::move(game)) {}
+    ScoreTable(int part, std::filesystem::path saves, std::filesystem::path game);
 
     /** Reads the file; without one that can be read, the scores are the original's first, by the players given. */
     void load(const std::array<std::string, 5> &firstPlayers);
@@ -32,6 +31,7 @@ public:
     Error add(const std::string &name, int score);
 
 private:
+    std::string _name;
     std::filesystem::path _saves;
     std::filesystem::path _game;
     HighScores _scores;

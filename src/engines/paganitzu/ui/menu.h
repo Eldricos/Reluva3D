@@ -3,8 +3,8 @@
 
 #pragma once
 
-#include "engines/paganitzu/game/saved_game.h"
-#include "engines/paganitzu/game/state.h"
+#include "engines/paganitzu/game/part_state.h"
+#include "engines/paganitzu/game/save_slots.h"
 #include "engines/paganitzu/render/painter.h"
 #include "engines/paganitzu/ui/console.h"
 
@@ -27,14 +27,16 @@ struct MenuChoice {
     int code = 0; ///< As typed.
 };
 
+struct MenuTexts;
+
 /**
- * Part 1's menu (docs/engines/paganitzu/systems/menu.md), over the room,
+ * A part's menu (docs/engines/paganitzu/systems/menu.md), over the room,
  * which it leaves to be drawn again. All it's given must outlive it.
  */
 class Menu {
 public:
     /** @param seed For which of its two pictures shows. */
-    Menu(Painter &painter, Console &console, const SaveSlots &slots, State &state, uint32_t seed);
+    Menu(Painter &painter, Console &console, const SaveSlots &slots, PartState &state, uint32_t seed);
 
     MenuChoice run();
     /** Shows that the game is over, for a while or until a key. */
@@ -65,7 +67,8 @@ private:
     Painter &_painter;
     Console &_console;
     const SaveSlots &_slots;
-    State &_state;
+    PartState &_state;
+    const MenuTexts &_texts;
     std::mt19937 _random;
 };
 

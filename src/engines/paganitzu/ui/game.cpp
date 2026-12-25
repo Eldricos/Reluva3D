@@ -3,8 +3,6 @@
 
 #include "engines/paganitzu/ui/game.h"
 
-#include "engines/paganitzu/ui/boxes.h"
-#include "engines/paganitzu/ui/ending.h"
 #include "engines/paganitzu/ui/story.h"
 #include "engines/paganitzu/ui/title.h"
 
@@ -17,16 +15,13 @@ namespace {
 
 constexpr int kHalfTicks = 2;
 
-// The pause's box is over these cells of the top row (0x6a06).
-constexpr int kPauseFirst = 6;
-constexpr int kPauseLast = 11;
-
 } // namespace
 
 Game::Game(System &system, const GameTarget &target, const Artwork &art, uint32_t seed)
-    : _target(target), _slots(target.savePath, target.path), _scores(target.savePath, target.path), _painter(art),
-      _console(system, target, _painter.screen()), _stage(_painter, _console, _state, seed),
-      _rules(_state, art.rooms, _stage, seed + 1), _menu(_painter, _console, _slots, _state, seed + 2),
+    : _target(target), _slots(art.part, target.savePath, target.path), _scores(art.part, target.savePath, target.path),
+      _painter(art), _console(system, target, art.part, _painter.screen()),
+      _play(makePlay(art.part, _painter, _console, seed)), _state(_play->state()), _rules(_play->rules()),
+      _stage(_play->stage()), _menu(_painter, _console, _slots, _state, seed + 2),
       _scene(_painter, _console, seed + 3) {
 }
 
@@ -48,12 +43,12 @@ Error Game::run() {
             return Error::success();
     }
     while (!_console.isLeaving()) {
-        if (_state.dead ? playDead() : playPass())
+        if (_state.dead && !_rules.playsOnDead() ? playDead() : playPass())
             continue;
         _console.controls().setInBox(true);
         _console.startProgram(true);
         if (std::exchange(_isWon, false))
-            Ending(_scene).play();
+            playEnding(_painter.art().part, _scene);
         if (!visitTitle())
             break;
     }
@@ -73,14 +68,14 @@ bool Game::visitTitle() {
 }
 
 void Game::startGame() {
-    _state = {};
+    _state.clear();
     _stage.openPanel();
     _rules.startGame();
 }
 
 /** False once the game is over or won. */
 bool Game::playPass() {
-    constexpr int kFlows = 8; // the original's water flows as often as the PC manages
+    const int flows = _stage.look().flows;
     _rules.beginPass();
     for (const bool second : {false, true}) {
         const uint64_t start = _console.tick();
@@ -98,9 +93,9 @@ bool Game::playPass() {
         _stage.sparkle(second);
         if (second) {
             const uint64_t flowing = (start + 1) * Console::kTickClocks;
-            for (int i = 0; i < kFlows; ++i) {
-                _console.waitForClock(flowing + uint64_t(i) * Console::kTickClocks / kFlows);
-                _rules.flowWater();
+            for (int i = 0; i < flows; ++i) {
+                _console.waitForClock(flowing + uint64_t(i) * Console::kTickClocks / uint64_t(flows));
+                _rules.flow();
             }
         }
         _console.waitForTick(start + uint64_t(kHalfTicks));
@@ -111,6 +106,15 @@ bool Game::playPass() {
 }
 
 bool Game::goesOn(Outcome outcome) {
+    if (outcome == Outcome::kMiddleScene) {
+        _console.controls().setInBox(true);
+        _console.startProgram(true);
+        playMiddleScene(_painter.art().part, _scene);
+        _console.startProgram(false);
+        _console.controls().setInBox(false);
+        _stage.openPanel();
+        _rules.startAfterScene();
+    }
     _isWon = outcome == Outcome::kWon;
     return !_isWon;
 }
@@ -121,12 +125,13 @@ bool Game::playDead() {
         return asked == Asked::kNewPass;
     _rules.deadHalf();
     _stage.lieDead();
-    _rules.flowWater();
+    if (_stage.look().flowsWhenDead)
+        _rules.flow();
     _console.waitForTick(start + uint64_t(_stage.deadHalfTicks()));
     return true;
 }
 
-// The program doesn't look at these while an arrow is held (0x29cb); here a press is never missed.
+// The program doesn't look at these while an arrow is held (0x29cb in paga1.002); here a press is never missed.
 Game::Asked Game::readCommands() {
     Controls &controls = _console.controls();
     if (controls.take(Command::kMenu))
@@ -134,9 +139,11 @@ Game::Asked Game::readCommands() {
     if (controls.take(Command::kGiveUp) || (_state.dead && controls.take(Command::kStartAgain)))
         return startAgain();
     if (controls.take(Command::kPause)) {
-        pause();
+        _stage.pause();
         return Asked::kWait;
     }
+    if (!_state.dead && controls.take(Command::kUseThing) && _rules.useThing())
+        return Asked::kWait;
     controls.forget();
     return Asked::kNothing;
 }
@@ -177,17 +184,6 @@ Game::Asked Game::startAgain() {
         return Asked::kNewPass;
     _menu.gameOver();
     return Asked::kEnd;
-}
-
-void Game::pause() {
-    _console.controls().setInBox(true);
-    openBox(_painter, _console, Painter::areaOf(kPauseFirst, kPauseLast));
-    _painter.text(_painter.art().program.text(ProgramText::kPaused));
-    _console.waitForKey();
-    _console.controls().setInBox(false);
-    _painter.cells(_state, kPauseFirst, kPauseLast);
-    if (_state.al >= kPauseFirst && _state.al <= kPauseLast)
-        _stage.redraw();
 }
 
 } // namespace reluva::paganitzu

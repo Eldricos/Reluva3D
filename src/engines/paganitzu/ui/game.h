@@ -5,23 +5,25 @@
 
 #include "common/system.h"
 #include "engines/engine.h"
-#include "engines/paganitzu/game/rules.h"
-#include "engines/paganitzu/game/saved_game.h"
+#include "engines/paganitzu/game/part_rules.h"
+#include "engines/paganitzu/game/part_state.h"
+#include "engines/paganitzu/game/save_slots.h"
 #include "engines/paganitzu/game/score_table.h"
-#include "engines/paganitzu/game/state.h"
+#include "engines/paganitzu/parts.h"
 #include "engines/paganitzu/render/artwork.h"
 #include "engines/paganitzu/render/painter.h"
 #include "engines/paganitzu/ui/console.h"
 #include "engines/paganitzu/ui/menu.h"
 #include "engines/paganitzu/ui/scene.h"
-#include "engines/paganitzu/ui/stage.h"
+#include "engines/paganitzu/ui/part_stage.h"
 
 #include <cstdint>
+#include <memory>
 
 namespace reluva::paganitzu {
 
 /**
- * Part 1 from its title to its ending: the play's passes and their halves,
+ * A part from its title to its ending: the play's passes and their halves,
  * and the keys that do more than move Al
  * (docs/engines/paganitzu/systems/game-loop.md).
  */
@@ -47,7 +49,6 @@ private:
     Asked readCommands();
     Asked openMenu();
     Asked startAgain();
-    void pause();
     bool playPass();
     bool goesOn(Outcome outcome);
     bool playDead();
@@ -55,11 +56,12 @@ private:
     const GameTarget &_target;
     SaveSlots _slots;
     ScoreTable _scores;
-    State _state;
     Painter _painter;
     Console _console;
-    Stage _stage;
-    Rules _rules;
+    std::unique_ptr<Play> _play;
+    PartState &_state;
+    PartRules &_rules;
+    PartStage &_stage;
     Menu _menu;
     Scene _scene;
     bool _isWon = false;

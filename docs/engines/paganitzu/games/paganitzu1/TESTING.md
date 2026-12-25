@@ -12,7 +12,7 @@ files). They cover all three parts:
 |---|---|
 | `paganitzu.unit.detection` | The table of releases; what each file of them holds; an unknown release; the three parts in one folder; *Verify Game Files* naming a missing file and a damaged one |
 | `paganitzu.unit.pictures` | Memory saved by BASIC; tiles for EGA and CGA; rooms, their tables and each part's tiles; picture libraries; each cut short or damaged |
-| `paganitzu.unit.rules` | Part 1's rules on made-up rooms: each thing Al meets, boulders, creatures, points and lives, pads, every room's own event, the codes |
+| `paganitzu.unit.part1_rules` | Part 1's rules on made-up rooms: each thing Al meets, boulders, creatures, points and lives, pads, every room's own event, the codes |
 | `paganitzu.unit.saved_games` | Part 1's saved games written and read back, and with each word damaged in turn; the five places |
 | `paganitzu.unit.play` | The controls, typing among them; the speaker's waiting; the texts out of the game's program |
 | `paganitzu.unit.texts` | Messages; `DRAW`, the font and its outlines; saved games and high scores; each part's sounds |

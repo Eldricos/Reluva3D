@@ -8,34 +8,68 @@
 #include "engines/paganitzu/ui/boxes.h"
 
 #include <array>
+#include <cstddef>
 #include <string>
 
 namespace reluva::paganitzu {
 
+/** The menu's messages, by their numbers in the part's file. */
+struct MenuTexts {
+    int items;
+    int keys;
+    int noSaving;
+    int areYouSure;
+    int toRestart;
+    int toQuit;
+    int soundEffects;
+    int enterCode;
+    int helpPage;
+    int selectFile;
+    int toSave;
+    int toRestore;
+    int saving;
+    int loading;
+    int saveError;
+    int loadError;
+};
+
 namespace {
+
+constexpr std::array<MenuTexts, 2> kTexts{{{.items = 1,
+                                            .keys = 8,
+                                            .noSaving = 10,
+                                            .areYouSure = 15,
+                                            .toRestart = 17,
+                                            .toQuit = 18,
+                                            .soundEffects = 19,
+                                            .enterCode = 21,
+                                            .helpPage = 30,
+                                            .selectFile = 40,
+                                            .toSave = 41,
+                                            .toRestore = 47,
+                                            .saving = 51,
+                                            .loading = 52,
+                                            .saveError = 53,
+                                            .loadError = 58},
+                                           {.items = 201,
+                                            .keys = 208,
+                                            .noSaving = 210,
+                                            .areYouSure = 213,
+                                            .toRestart = 215,
+                                            .toQuit = 216,
+                                            .soundEffects = 217,
+                                            .enterCode = 219,
+                                            .helpPage = 228,
+                                            .selectFile = 240,
+                                            .toSave = 241,
+                                            .toRestore = 247,
+                                            .saving = 251,
+                                            .loading = 252,
+                                            .saveError = 253,
+                                            .loadError = 258}}};
 
 /** The items, by their lines' numbers. */
 enum Item { kSave = 1, kLoad, kHelp, kSound, kRestart, kQuit, kReturn };
-
-/** Messages by their numbers in the file. */
-namespace text {
-constexpr int kItems = 1;
-constexpr int kKeys = 8;
-constexpr int kNoSaving = 10;
-constexpr int kAreYouSure = 15;
-constexpr int kToRestart = 17;
-constexpr int kToQuit = 18;
-constexpr int kSoundEffects = 19;
-constexpr int kEnterCode = 21;
-constexpr int kHelpPage = 30;
-constexpr int kSelectFile = 40;
-constexpr int kToSave = 41;
-constexpr int kToRestore = 47;
-constexpr int kSaving = 51;
-constexpr int kLoading = 52;
-constexpr int kSaveError = 53;
-constexpr int kLoadError = 58;
-} // namespace text
 
 /** Answers' pictures, each of two tiles: dim, then lit. */
 namespace answer {
@@ -58,8 +92,9 @@ constexpr int kFilesTop = 119;
 
 } // namespace
 
-Menu::Menu(Painter &painter, Console &console, const SaveSlots &slots, State &state, uint32_t seed)
-    : _painter(painter), _console(console), _slots(slots), _state(state), _random(seed) {
+Menu::Menu(Painter &painter, Console &console, const SaveSlots &slots, PartState &state, uint32_t seed)
+    : _painter(painter), _console(console), _slots(slots), _state(state),
+      _texts(kTexts.at(size_t(painter.art().part - 1))), _random(seed) {
 }
 
 void Menu::openPage() {
@@ -79,10 +114,10 @@ MenuChoice Menu::run() {
     openPage();
     while (!_console.isLeaving()) {
         clear();
-        _painter.message(text::kItems);
+        _painter.message(_texts.items);
         if (_state.dead)
-            _painter.message(text::kNoSaving); // over the first item, in a darker colour
-        _painter.message(text::kKeys);
+            _painter.message(_texts.noSaving); // over the first item, in a darker colour
+        _painter.message(_texts.keys);
         const int first = _state.dead ? kLoad : kSave;
         if (!_state.dead)
             _console.controls().forget();
@@ -103,17 +138,17 @@ MenuChoice Menu::run() {
         } else if (*item == kHelp) {
             help();
         } else if (*item == kSound) {
-            _painter.message(text::kSoundEffects);
+            _painter.message(_texts.soundEffects);
             if (const Answer on = ask(answer::kYes, answer::kNo); on != Answer::kNone)
                 _console.setSoundOn(on == Answer::kFirst);
         } else if (*item == kRestart) {
-            _painter.message(text::kAreYouSure);
-            _painter.message(text::kToRestart);
+            _painter.message(_texts.areYouSure);
+            _painter.message(_texts.toRestart);
             if (ask(answer::kYes, answer::kOops) == Answer::kFirst)
                 return {MenuChoice::Kind::kNewGame};
         } else if (*item == kQuit) {
-            _painter.message(text::kAreYouSure);
-            _painter.message(text::kToQuit);
+            _painter.message(_texts.areYouSure);
+            _painter.message(_texts.toQuit);
             if (ask(answer::kQuit, answer::kOops) == Answer::kFirst)
                 return {MenuChoice::Kind::kQuit};
         } else {
@@ -202,7 +237,7 @@ Point Menu::writeFile(int slot, uint8_t color) {
 }
 
 void Menu::showFiles(int message) {
-    _painter.message(text::kSelectFile);
+    _painter.message(_texts.selectFile);
     _painter.message(message);
     for (int slot = 1; slot <= SaveSlots::kCount; ++slot) {
         Point pen = writeFile(slot, ega::kLightCyan);
@@ -213,7 +248,7 @@ void Menu::showFiles(int message) {
         for (const MessageLine &line : _painter.art().program.text(ProgramText::kUsed))
             _painter.write(line.text, pen, ega::kLightCyan);
     }
-    _painter.message(text::kKeys);
+    _painter.message(_texts.keys);
 }
 
 /** The place chosen, or none to go back. Says what's done with it. */
@@ -237,34 +272,34 @@ void Menu::sayBeside(int message) {
 
 void Menu::save() {
     int item = 1;
-    showFiles(text::kToSave);
-    while (const std::optional<int> slot = chooseFile(item, text::kSaving)) {
+    showFiles(_texts.toSave);
+    while (const std::optional<int> slot = chooseFile(item, _texts.saving)) {
         item = *slot;
         const Error err = _slots.save(*slot, _state);
         if (!err)
             return;
         log::warning("paganitzu: %s", err.message.c_str());
-        sayBeside(text::kSaveError);
+        sayBeside(_texts.saveError);
     }
 }
 
 bool Menu::load() {
     int item = 1;
-    showFiles(text::kToRestore);
-    while (const std::optional<int> slot = chooseFile(item, text::kLoading)) {
+    showFiles(_texts.toRestore);
+    while (const std::optional<int> slot = chooseFile(item, _texts.loading)) {
         item = *slot;
         const Error err = _slots.load(*slot, _state);
         if (!err)
             return true;
         log::warning("paganitzu: %s", err.message.c_str());
-        sayBeside(text::kLoadError);
+        sayBeside(_texts.loadError);
     }
     return false;
 }
 
 void Menu::help() {
     openBox(_painter, _console, kPage);
-    _painter.message(text::kHelpPage);
+    _painter.message(_texts.helpPage);
     _console.waitForKey();
     openPage();
 }
@@ -276,7 +311,7 @@ std::optional<int> Menu::typeCode() {
     constexpr Rect kFirstDigit(223, 133, 229, 139);
     constexpr int kBlinkTicks = 10;
     Controls &controls = _console.controls();
-    _painter.message(text::kEnterCode);
+    _painter.message(_texts.enterCode);
     draw::frameRect(_painter.screen(), kCodeArea.left, kCodeArea.top, kCodeArea.width(), kCodeArea.height(),
                     ega::kCyan);
     controls.forget();

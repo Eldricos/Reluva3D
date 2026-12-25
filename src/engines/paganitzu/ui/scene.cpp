@@ -6,9 +6,11 @@
 #include "audio/pc_speaker.h"
 #include "common/log.h"
 
+#include <algorithm>
 #include <array>
 #include <cstddef>
 #include <string>
+#include <utility>
 #include <vector>
 
 namespace reluva::paganitzu {
@@ -19,6 +21,8 @@ namespace {
 constexpr Console::Colors kDark{};
 constexpr Console::Colors kDarker{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1};
 constexpr Console::Colors kDim{0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 4, 8};
+constexpr Console::Colors kDarkerAmongDulled{0, 1, 2, 3, 4, 5, 6, 7, 1, 1, 2, 1, 4, 5, 1, 1};
+constexpr Console::Colors kDimAmongDulled{0, 1, 2, 3, 4, 5, 6, 7, 1, 1, 2, 1, 4, 5, 4, 8};
 constexpr Console::Colors kBrightDulled{0, 1, 2, 3, 4, 5, 6, 7, 1, 1, 2, 3, 4, 5, 6, 7};     // on the way out
 constexpr Console::Colors kOnlyBrightDulled{0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 2, 3, 4, 5, 6, 7}; // on the way in
 
@@ -57,10 +61,10 @@ void Scene::put(const Surface &picture, Point at) {
     _screen.picture(picture, wholeByte(at));
 }
 
-void Scene::appear(Reveal way, const Surface &picture, Point at, int grain) {
+void Scene::appear(Reveal way, const Surface &picture, Point at, int grain, int milliseconds) {
     const std::vector<RevealPiece> pieces = revealPieces(way, picture.w, picture.h, grain, _random);
     const uint64_t start = _console.clock();
-    const uint64_t length = uint64_t(lengthOf(way)) * audio::kPcTimerClock / 1000;
+    const uint64_t length = uint64_t(milliseconds ? milliseconds : lengthOf(way)) * audio::kPcTimerClock / 1000;
     at = wholeByte(at);
     for (size_t i = 0; i < pieces.size(); ++i) {
         const RevealPiece &piece = pieces[i];
@@ -73,16 +77,29 @@ void Scene::showPage(Rect part, Point at, int grain) {
     appear(Reveal::kScattered, _page.grab(part), at, grain);
 }
 
+void Scene::turnPage() {
+    std::swap(_screen.screen(), _page.screen());
+}
+
 void Scene::darken() {
     _console.setColors(kDark);
 }
 
 void Scene::fadeOut() {
-    for (const Console::Colors &colors : {kBrightDulled, kDim, kDarker}) {
+    const bool keepsDark = art().part != 1;
+    // Part 1's dark colours go to black with the second step, and the others' stay till the last.
+    const auto step = [&](Console::Colors colors, size_t first) {
+        if (keepsDark)
+            std::copy_n(_console.colors().begin(), first, colors.begin());
         _console.setColors(colors);
         _console.delay(1);
-    }
+    };
+    step(kBrightDulled, 8);
+    step(keepsDark ? kDimAmongDulled : kDim, 8);
+    step(keepsDark ? kDarkerAmongDulled : kDarker, 8);
     darken();
+    if (keepsDark)
+        _console.delay(1);
 }
 
 void Scene::fadeIn() {
@@ -91,6 +108,8 @@ void Scene::fadeIn() {
         _console.delay(1);
     }
     _console.setColors(Console::kOwnColors);
+    if (art().part != 1)
+        _console.delay(1);
 }
 
 void Scene::startAnew() {
@@ -98,9 +117,13 @@ void Scene::startAnew() {
     _screen.clear();
 }
 
-void Scene::wait(int seconds) {
+int Scene::ticksIn(int seconds) {
     constexpr int kTicksIn1000Seconds = 18207;
-    _console.delay((seconds * kTicksIn1000Seconds + 999) / 1000);
+    return (seconds * kTicksIn1000Seconds + 999) / 1000;
+}
+
+void Scene::wait(int seconds) {
+    _console.delay(ticksIn(seconds));
 }
 
 } // namespace reluva::paganitzu

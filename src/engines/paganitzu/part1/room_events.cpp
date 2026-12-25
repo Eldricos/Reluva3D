@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The rooms' own events, Rules' part at the end of a pass
+// Part 1's rooms' own events, at the end of a pass
 // (docs/engines/paganitzu/systems/room-events.md).
 
-#include "engines/paganitzu/game/rules.h"
+#include "engines/paganitzu/part1/rules.h"
 
 #include <algorithm>
 #include <array>
 #include <cstddef>
 
-namespace reluva::paganitzu {
+namespace reluva::paganitzu::part1 {
 
 namespace {
 
@@ -117,11 +117,6 @@ void Rules::hint(int number) {
     _show.messagesEnd();
 }
 
-void Rules::hint(ProgramText text) {
-    _show.message(text);
-    _show.messagesEnd();
-}
-
 bool Rules::usePads() {
     if (_state.moved)
         return false;
@@ -159,7 +154,7 @@ void Rules::readInscription(int message, int standsOn) {
     if (_state.roomNumber == 14)
         _state.hair = Hair::kWig;
     _show.inscriptionRead();
-    countPoints(kInscriptionPoints * _worth);
+    countPoints(kInscriptionPoints);
     _show.roomChanged();
 }
 
@@ -222,4 +217,4 @@ void Rules::lightRoom() {
     _show.roomChanged();
 }
 
-} // namespace reluva::paganitzu
+} // namespace reluva::paganitzu::part1

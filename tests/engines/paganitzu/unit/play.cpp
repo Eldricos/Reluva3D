@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// Paganitzu's unit tests: what Part 1 is played by, its controls and its
+// Paganitzu's unit tests: what a part is played by, its controls and its
 // speaker, and the texts read from its program.
 
 #include "engines/paganitzu/audio/speaker.h"
 #include "engines/paganitzu/formats/program.h"
-#include "engines/paganitzu/game/rules.h"
+#include "engines/paganitzu/game/part_rules.h"
 #include "engines/paganitzu/ui/controls.h"
 
 #include "tests/engines/paganitzu/files.h"
@@ -23,6 +23,8 @@ using namespace reluva;
 using namespace reluva::paganitzu;
 
 namespace {
+
+constexpr int kPart = 1;
 
 Event keyEvent(EventType type, uint32_t key, bool repeat = false) {
     Event event;
@@ -41,7 +43,7 @@ Event up(uint32_t key) {
 }
 
 void testSteps() {
-    Controls controls({});
+    Controls controls(kPart, {});
     CHECK(controls.step() == 0);
     controls.event(down(key::kLeft));
     CHECK(controls.step() == kStepLeft);
@@ -54,7 +56,7 @@ void testSteps() {
 }
 
 void testCommands() {
-    Controls controls({});
+    Controls controls(kPart, {});
     controls.controller(nullptr);
     controls.event(down(key::kF1));
     CHECK(controls.isHeld(Command::kMenu) && controls.take(Command::kMenu) && !controls.take(Command::kMenu));
@@ -81,7 +83,7 @@ void testCommands() {
 }
 
 void testCodeKeys() {
-    Controls controls({});
+    Controls controls(kPart, {});
     for (const uint32_t key : {uint32_t(key::kLCtrl), uint32_t('a')})
         controls.event(down(key));
     CHECK(!controls.codeKeysHeld());
@@ -96,10 +98,10 @@ void testCodeKeys() {
 }
 
 void testSpeaker() {
-    Speaker speaker;
+    Speaker speaker(kPart);
     // Till the first tune a beep waits for the one before it.
     CHECK(speaker.play(SoundEffect::kStop, 0) > 0);
-    speaker = {};
+    speaker = Speaker(kPart);
     const uint64_t later = 1'000'000'000;
     CHECK(speaker.play(SoundEffect::kFanfare, 0) == 0);
     CHECK(speaker.play(SoundEffect::kStop, later) == later);
@@ -111,7 +113,7 @@ void testSpeaker() {
     CHECK(played > 30 && played < 40);
 
     // The game's program, started again by the title's, waits for its beeps once more.
-    speaker = {};
+    speaker = Speaker(kPart);
     speaker.startProgram(true);
     const std::vector<Beep> crackle{{100, 1.0f}, {200, 0.0f}, {300, 0.5f}};
     CHECK(speaker.play(crackle, 0) == 0);
@@ -125,8 +127,8 @@ void testSpeaker() {
 
 void testProgramTexts() {
     ProgramTexts texts;
-    const std::vector<uint8_t> program = test::makeProgram();
-    CHECK(!texts.read(program));
+    const std::vector<uint8_t> program = test::makeProgram1();
+    CHECK(!texts.read(kPart, program));
     const std::span<const MessageLine> shut = texts.text(ProgramText::kDoorShut);
     CHECK(shut.size() == 3 && texts.text(ProgramText::kUsed).size() == 1);
     if (shut.size() != 3)
@@ -136,16 +138,16 @@ void testProgramTexts() {
 
     std::vector<uint8_t> other = program;
     other.back() = 7; // no character
-    CHECK(texts.read(other) && texts.text(ProgramText::kDoorShut).empty());
-    CHECK(texts.read(std::span(program).first(program.size() - 1)));
+    CHECK(texts.read(kPart, other) && texts.text(ProgramText::kDoorShut).empty());
+    CHECK(texts.read(kPart, std::span(program).first(program.size() - 1)));
     other = program;
     other.insert(other.begin() + 60, 0); // all of them a byte further on
-    CHECK(texts.read(other));
-    CHECK(texts.read({}));
+    CHECK(texts.read(kPart, other));
+    CHECK(texts.read(kPart, {}));
 }
 
 void testAnyKey() {
-    Controls controls({});
+    Controls controls(kPart, {});
     controls.setInBox(true);
     controls.controller(nullptr);
     CHECK(!controls.takeAnyKey());
@@ -167,7 +169,7 @@ void testAnyKey() {
 }
 
 void testTyping() {
-    Controls controls({});
+    Controls controls(kPart, {});
     controls.setInBox(true);
     controls.controller(nullptr);
     controls.event(down(key::kReturn)); // let go once the keyboard types

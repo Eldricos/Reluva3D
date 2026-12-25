@@ -11,7 +11,6 @@ namespace reluva::paganitzu {
 
 namespace {
 
-constexpr int kPart = 1;
 constexpr size_t kMostWaiting = 38; // notes, besides the one playing
 
 } // namespace
@@ -24,7 +23,7 @@ void Speaker::playThrough(audio::Mixer &mixer) {
 uint64_t Speaker::play(SoundEffect effect, uint64_t now) {
     if (!_on)
         return now;
-    const Notes made = makeNotes(kPart, int(effect));
+    const Notes made = makeNotes(_part, int(effect));
     _inBackground = _inBackground || made.isTune;
     now = queue(made, now);
     if (_queue) {

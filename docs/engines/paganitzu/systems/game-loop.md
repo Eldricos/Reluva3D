@@ -1,6 +1,6 @@
 # Paganitzu: a room, from its start to its end
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp`, `src/engines/paganitzu/ui/game.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/ui/game.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -103,7 +103,7 @@ same halves give the same room.
 
 `Rules` (`game/`) has the rules, half step by half step, and knows nothing of
 time or the screen. It tells a `Show` what happens as it does: `Stage`
-(`ui/stage.cpp`) draws and plays it. `Game` (`ui/game.cpp`) runs the passes,
+(`part1/stage.cpp`) draws and plays it. `Game` (`ui/game.cpp`) runs the passes,
 waits between the halves and reads the keys.
 
 - **A half** ends 2 ticks after the tick it began in, by the system's clock,

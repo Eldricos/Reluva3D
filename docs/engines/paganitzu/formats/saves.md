@@ -1,6 +1,6 @@
 # Paganitzu: saved games and high scores (`.SAV`, `.SCO`)
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/formats/saves.cpp`, `src/engines/paganitzu/game/saved_game.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/formats/saves.cpp`, `src/engines/paganitzu/part1/saved_game.cpp` · **Checked on:** a player's seven saved games and three tables of scores · **Confidence:** confirmed unless marked
 
 ## Overview
 

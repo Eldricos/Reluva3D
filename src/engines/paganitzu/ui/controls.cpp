@@ -3,8 +3,9 @@
 
 #include "engines/paganitzu/ui/controls.h"
 
-#include "engines/paganitzu/game/rules.h"
+#include "engines/paganitzu/game/part_state.h"
 
+#include <algorithm>
 #include <array>
 #include <string_view>
 #include <utility>
@@ -26,6 +27,8 @@ const char *idOf(Command command) {
         return "give_up";
     case Command::kStartAgain:
         return "start_again";
+    case Command::kUseThing:
+        return "amulet";
     case Command::kUp:
         return "menu_up";
     case Command::kDown:
@@ -46,23 +49,33 @@ constexpr std::array<std::pair<const char *, int>, 4> kSteps{
 
 } // namespace
 
-std::vector<input::Action> playActions() {
-    return {{"up", "Up", kPlay, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
-            {"down", "Down", kPlay, {"key:DownArrow", "pad:GamepadDpadDown", "axis:1+"}},
-            {"left", "Left", kPlay, {"key:LeftArrow", "pad:GamepadDpadLeft", "axis:0-"}},
-            {"right", "Right", kPlay, {"key:RightArrow", "pad:GamepadDpadRight", "axis:0+"}},
-            {"menu", "Game Menu", kPlay, {"key:F1", "key:Escape", "pad:GamepadStart"}},
-            {"pause", "Pause", kPlay, {"key:P", "pad:GamepadBack"}},
-            {"give_up", "Give Up a Life and Start the Room Again", kPlay, {"key:F6", "pad:GamepadFaceUp"}},
-            {"start_again", "Start the Room Again Once Dead", kPlay, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
-            {"menu_up", "Menu Up", kMenu, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
-            {"menu_down", "Menu Down", kMenu, {"key:DownArrow", "pad:GamepadDpadDown", "axis:1+"}},
-            {"menu_other", "The Other Answer", kMenu, {"key:Tab"}},
-            {"select", "Select, or Close a Message", kMenu, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
-            {"back", "Go Back, or Close a Message", kMenu, {"key:Escape", "pad:GamepadFaceRight"}}};
+std::vector<input::Action> playActions(int part) {
+    std::vector<input::Action> actions{
+        {"up", "Up", kPlay, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
+        {"down", "Down", kPlay, {"key:DownArrow", "pad:GamepadDpadDown", "axis:1+"}},
+        {"left", "Left", kPlay, {"key:LeftArrow", "pad:GamepadDpadLeft", "axis:0-"}},
+        {"right", "Right", kPlay, {"key:RightArrow", "pad:GamepadDpadRight", "axis:0+"}},
+        {"menu", "Game Menu", kPlay, {"key:F1", "key:Escape", "pad:GamepadStart"}},
+        {"pause", "Pause", kPlay, {"key:P", "pad:GamepadBack"}},
+        {"give_up", "Give Up a Life and Start the Room Again", kPlay, {"key:F6", "pad:GamepadFaceUp"}},
+        {"start_again", "Start the Room Again Once Dead", kPlay, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
+        {"menu_up", "Menu Up", kMenu, {"key:UpArrow", "pad:GamepadDpadUp", "axis:1-"}},
+        {"menu_down", "Menu Down", kMenu, {"key:DownArrow", "pad:GamepadDpadDown", "axis:1+"}},
+        {"menu_other", "The Other Answer", kMenu, {"key:Tab"}},
+        {"select", "Select, or Close a Message", kMenu, {"key:Enter", "key:Space", "pad:GamepadFaceDown"}},
+        {"back", "Go Back, or Close a Message", kMenu, {"key:Escape", "pad:GamepadFaceRight"}}};
+    if (part == 2) {
+        const auto startAgain = std::ranges::find(actions, "start_again", &input::Action::id);
+        startAgain->conflictGroup = "once alive, once dead"; // as in the original
+        input::Action amulet = *startAgain;
+        amulet.id = "amulet";
+        amulet.label = "Put Down an Amulet";
+        actions.insert(startAgain, std::move(amulet));
+    }
+    return actions;
 }
 
-Controls::Controls(const std::map<std::string, std::string> &settings) : _actions(playActions()) {
+Controls::Controls(int part, const std::map<std::string, std::string> &settings) : _actions(playActions(part)) {
     _resolver.configure(_actions, settings);
     setInBox(false);
 }

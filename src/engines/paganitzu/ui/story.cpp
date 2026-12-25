@@ -4,15 +4,13 @@
 #include "engines/paganitzu/ui/story.h"
 
 #include "audio/pc_speaker.h"
-
-#include <array>
+#include "engines/paganitzu/ui/title_look.h"
 
 namespace reluva::paganitzu {
 
 namespace {
 
 constexpr int kReadingTicks = 547; // half a minute (0x495d)
-constexpr std::array<int, 6> kStoryMessages{228, 236, 245, 254, 263, 274};
 
 /** Moves a logo there by so many pixels at a time; false once the player skips it. */
 bool slideLogo(Scene &scene, const char *name, Point from, Point to, Point by) {
@@ -31,6 +29,24 @@ bool slideLogo(Scene &scene, const char *name, Point from, Point to, Point by) {
     return true;
 }
 
+/** Shows a picture and all that's told over it; false once the player skips it. */
+bool tell(Scene &scene, const StoryPicture &told) {
+    constexpr int kGrain = 16;
+    Console &console = scene.console();
+    const Surface picture = Scene::load(scene.art().opening, told.name);
+    scene.appear(Reveal::kSpiral, picture, told.at);
+    for (const int message : told.messages) {
+        Painter &page = scene.page();
+        page.clear();
+        page.part(picture, told.onPage, told.at);
+        page.outlined(scene.art().messages.message(size_t(message)));
+        scene.showPage(told.turned, told.turnedAt, kGrain);
+        if (console.isLeaving() || console.nextKey(kReadingTicks) == Console::Answer::kBack)
+            return false;
+    }
+    return true;
+}
+
 } // namespace
 
 // 0x05a5
@@ -39,11 +55,7 @@ void playStory(Scene &scene) {
     constexpr int kBottom = 190;
     constexpr int kRight = 319;
     constexpr int kLastLogoY = 130;
-    constexpr Point kPictureAt(5, 5);
-    // The picture's left and top edges are off the page the text is written on, and so black from then on.
-    constexpr Rect kOnPage(5, 5, 320, 200);
-    constexpr Rect kShown(0, 0, 320, 192);
-    constexpr int kGrain = 16;
+    const TitleLook &look = titleLook(scene.art().part);
     Console &console = scene.console();
     scene.screen().clear();
     console.setColors(Console::kOwnColors);
@@ -54,19 +66,13 @@ void playStory(Scene &scene) {
         scene.wait(1);
     console.controls().forget(); // the logos take every key, though only Escape does anything
     scene.wait(1);
-    scene.startAnew();
-    scene.fadeIn();
-    const Surface picture = Scene::load(scene.art().opening, "P1_BACKE.PCC");
-    scene.appear(Reveal::kSpiral, picture, kPictureAt);
-    for (const int message : kStoryMessages) {
-        Painter &page = scene.page();
-        page.clear();
-        page.part(picture, kOnPage, kPictureAt);
-        page.outlined(scene.art().messages.message(size_t(message)));
-        scene.showPage(kShown, {0, kPictureAt.y}, kGrain);
-        if (console.isLeaving() || console.nextKey(kReadingTicks) == Console::Answer::kBack)
-            break;
+    if (scene.art().part == 1) {
+        scene.startAnew();
+        scene.fadeIn();
     }
+    for (const StoryPicture &told : look.story)
+        if (!tell(scene, told))
+            break;
     scene.startAnew();
 }
 

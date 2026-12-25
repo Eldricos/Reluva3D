@@ -1,13 +1,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// reluva-tool's Paganitzu command that runs Part 1 as the launcher does, its
+// reluva-tool's Paganitzu command that runs a part as the launcher does, its
 // screen and menu too, by keys pressed at given times.
 
 #include "common/headless_system.h"
 #include "common/save_replace.h"
 #include "devtools/tool.h"
 #include "engines/paganitzu/formats/pictures.h"
+#include "engines/paganitzu/parts.h"
 #include "engines/paganitzu/render/artwork.h"
 #include "engines/paganitzu/tools/support.h"
 #include "engines/paganitzu/ui/game.h"
@@ -120,6 +121,9 @@ private:
     void take(const std::string &name) {
         Checksum sum;
         sum.add(_screen);
+        for (const Color &color : _palette)
+            for (const uint8_t part : {color.r, color.g, color.b})
+                sum.add(part);
         std::printf("%8" PRIu64 " ms  %s, sum %016" PRIx64 "\n", getMillis(), name.c_str(), sum.sum);
         if (!name.ends_with(".png"))
             return;
@@ -145,8 +149,8 @@ int cmdRun(int argc, char **argv) {
     const Folder folder(argv[2]);
     if (!folder.part)
         return 1;
-    if (folder.part->number != 1)
-        return fail("only Part 1 can be played yet");
+    if (!isPlayed(folder.part->number))
+        return fail("this part can't be played yet");
     MovesSystem system;
     for (int i = 5; i < argc; ++i)
         if (!system.read(argv[i]))
@@ -174,7 +178,7 @@ int cmdRun(int argc, char **argv) {
 const Commands kCommands("paganitzu",
                          {
                              {"run", "<game folder> <saves folder> <saved game, or 0> <moves>...",
-                              "run Part 1, its menu too: a move is a wait in ms, a key pressed (Up, F1, "
+                              "run a part, its menu too: a move is a wait in ms, a key pressed (Up, F1, "
                               "Enter, p), +key held (+7 for a digit's), -key let go, :TEXT typed, or =picture.png",
                               cmdRun},
                          });

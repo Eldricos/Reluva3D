@@ -4,7 +4,7 @@
 #pragma once
 
 #include "audio/mixer.h"
-#include "engines/paganitzu/game/show.h"
+#include "engines/paganitzu/game/part_show.h"
 #include "engines/paganitzu/game/sounds.h"
 
 #include <cstdint>
@@ -16,12 +16,14 @@
 namespace reluva::paganitzu {
 
 /**
- * Part 1's sounds as BASIC plays them: one after another, waiting their
+ * A part's sounds as BASIC plays them: one after another, waiting their
  * turn (docs/common/audio/pc-speaker.md). Times are in the PC timer's
  * clocks (audio::kPcTimerClock a second), and pass the same unheard.
  */
 class Speaker {
 public:
+    explicit Speaker(int part) : _part(part) {}
+
     /** Has the sounds heard, through a mixer that outlives it. */
     void playThrough(audio::Mixer &mixer);
 
@@ -46,6 +48,7 @@ public:
 private:
     uint64_t queue(const Notes &made, uint64_t now);
 
+    int _part;
     bool _on = true;
     bool _inBackground = false; // from the first tune on; till then each beep waits for the one before
     std::deque<uint64_t> _ends; // of the note playing and of those that wait

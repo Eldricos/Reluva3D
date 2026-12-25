@@ -30,11 +30,11 @@ const char *const kFileName = "P1_HIGH.SCO";
 
 void testTexts() {
     TitleTexts texts;
-    const std::vector<uint8_t> program = test::makeProgram();
-    CHECK(!texts.read(program));
+    const std::vector<uint8_t> program = test::makeProgram1();
+    CHECK(!texts.read(1, program));
     CHECK(texts.pressEnter == std::string(13, 'O') && texts.yourScore == std::string(15, 'U'));
     CHECK(texts.bestPlayers[0] == std::string(13, 'P') && texts.bestPlayers[4] == std::string(5, 'T'));
-    CHECK(texts.read(std::span(program).first(0x500)));
+    CHECK(texts.read(1, std::span(program).first(0x500)));
     CHECK(texts.pressEnter.empty() && texts.bestPlayers[0].empty());
 }
 
@@ -43,7 +43,7 @@ void testScoreTable(const std::filesystem::path &tmp) {
     const std::filesystem::path saves = tmp / "saves";
     std::filesystem::create_directories(game);
     std::filesystem::create_directories(saves);
-    ScoreTable table(saves, game);
+    ScoreTable table(1, saves, game);
     table.load(kFirstPlayers);
     CHECK(table.scores()[0] == HighScore("P", 5555) && table.scores()[4] == HighScore("T", 1111));
     CHECK(!table.takes(1111) && table.takes(1112) && !std::filesystem::exists(saves / kFileName));
@@ -54,7 +54,7 @@ void testScoreTable(const std::filesystem::path &tmp) {
     CHECK(table.scores()[4].name == "S" && !table.takes(2222));
     CHECK(!table.add("", 60000));
     CHECK(table.scores()[0] == HighScore("", 60000) && table.scores()[1].name == "P");
-    ScoreTable again(saves, game);
+    ScoreTable again(1, saves, game);
     again.load(kFirstPlayers);
     CHECK(again.scores() == table.scores());
 
@@ -66,7 +66,7 @@ void testScoreTable(const std::filesystem::path &tmp) {
     again.load(kFirstPlayers);
     CHECK(again.scores()[0] == HighScore("A", 5));
     CHECK(!again.add("Z", 9));
-    ScoreTable originals({}, game);
+    ScoreTable originals(1, {}, game);
     originals.load(kFirstPlayers);
     CHECK(originals.scores()[0] == HighScore("A", 5));
     again.load(kFirstPlayers);

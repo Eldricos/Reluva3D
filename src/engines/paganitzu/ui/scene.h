@@ -15,7 +15,7 @@
 namespace reluva::paganitzu {
 
 /**
- * What Part 1's title program and its ending show things with: the screen,
+ * What the parts' title programs show things with: the screen,
  * a page beside it to make the next picture on, and the ways from one to
  * the other (docs/engines/paganitzu/systems/title.md#how-pictures-appear).
  */
@@ -38,10 +38,13 @@ public:
      */
     ///@{
     void put(const Surface &picture, Point at);
-    void appear(Reveal way, const Surface &picture, Point at, int grain = kGrain);
+    /** @param milliseconds How long it takes; 0 for as long as on the PCs the game was made for, about. */
+    void appear(Reveal way, const Surface &picture, Point at, int grain = kGrain, int milliseconds = 0);
     ///@}
     /** A part of the page dissolves onto the screen. */
     void showPage(Rect part, Point at, int grain = kGrain);
+    /** Shows the page, and what was on the screen is on the page. */
+    void turnPage();
 
     /** Every colour black at once, so that what's drawn next isn't seen. */
     void darken();
@@ -53,7 +56,8 @@ public:
     /** Fades out, and starts on an empty screen. */
     void startAnew();
 
-    /** Waits as long as the program's waits of so many seconds. */
+    /** As long as the program's waits of so many seconds. */
+    static int ticksIn(int seconds);
     void wait(int seconds);
 
 private:

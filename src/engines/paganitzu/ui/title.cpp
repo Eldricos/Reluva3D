@@ -5,6 +5,7 @@
 
 #include "common/log.h"
 #include "common/random.h"
+#include "audio/pc_speaker.h"
 
 #include <array>
 #include <cstddef>
@@ -12,6 +13,7 @@
 #include <string>
 #include <string_view>
 #include <utility>
+#include <vector>
 
 namespace reluva::paganitzu {
 
@@ -24,44 +26,14 @@ constexpr int kAbout = 3;
 constexpr int kOrder = 4;
 constexpr int kLeave = 5;
 
-namespace text {
-constexpr int kMakers = 285;
-constexpr int kAbout = 303;
-constexpr int kMoreAbout = 320;
-constexpr int kCheats = 339;
-constexpr int kParts = 358;
-constexpr int kPrices = 380;
-constexpr int kGuidePrice = 389;
-constexpr int kGuide = 396;
-constexpr int kPressAKey = 407;
-constexpr int kNewScore = 408;
-} // namespace text
-
 // The title's window, and the first of the page's, which come in it: the menu, the scores and the makers.
 constexpr Point kWindowAt(43, 136);
 constexpr Rect kWindow(0, 0, 239, 64);
 constexpr int kNextWindow = 67; // to its top from the last one's
 
-// What the text left of Al's picture is written on.
-constexpr Rect kAlsPage(5, 5, 190, 200);
+// What the text beside a picture is written on: a page from 5 to 189, and what fills its last byte.
+constexpr Rect kTextPage(5, 5, 197, 200);
 constexpr int kPageGrain = 16;
-
-struct GleamStep {
-    const char *picture;
-    Point at;
-};
-constexpr Point kNameAt(20, 60);
-constexpr Point kStarAt(290, 36);
-// 0x3220
-constexpr std::array<GleamStep, 9> kGleamSteps{{{"P1_ROSE2.PCC", kNameAt},
-                                                {"P1_ROSE3.PCC", kNameAt},
-                                                {"P1_ROSE4.PCC", kNameAt},
-                                                {"P1_ROSE1.PCC", kNameAt},
-                                                {"P1SPARK1.PCC", kStarAt},
-                                                {"P1SPARK2.PCC", kStarAt},
-                                                {"P1SPARK3.PCC", kStarAt},
-                                                {"P1SPARK2.PCC", kStarAt},
-                                                {"P1SPARK1.PCC", kStarAt}}};
 
 std::string sixDigits(int score) {
     std::string digits = std::to_string(score);
@@ -79,9 +51,9 @@ void blink(Painter &screen, Point left, Point right, uint64_t ticks) {
 
 } // namespace
 
-Title::Title(Scene &scene, ScoreTable &scores) : _scene(scene), _scores(scores) {
-    for (size_t i = 0; i < _gleam.size(); ++i)
-        _gleam.at(i) = Scene::load(scene.art().title, kGleamSteps.at(i).picture);
+Title::Title(Scene &scene, ScoreTable &scores) : _look(titleLook(scene.art().part)), _scene(scene), _scores(scores) {
+    for (const GleamStep &step : _look.gleam)
+        _gleam.push_back(Scene::load(scene.art().title, step.picture));
 }
 
 // 0x1113
@@ -134,14 +106,14 @@ void Title::draw() {
     const PictureLibrary &library = _scene.art().title;
     screen.clear();
     _scene.darken();
-    screen.picture(Scene::load(library, "P1_TITEG.PCC"), {});
+    screen.picture(Scene::load(library, _look.title), {});
     page.clear();
     page.part(Scene::load(library, "P2BAKTIT.PCC"), kWindows, {});
     Rect scores = kWindow;
     scores.translate(0, kNextWindow);
     page.picture(page.grab(scores), {scores.left, scores.top + kNextWindow});
     page.fill(kScoresTitle, ega::kBlack);
-    page.message(text::kMakers);
+    page.message(_look.makers);
     for (size_t i = 0; i < kPlaces.size(); ++i) {
         const HighScore &score = _scores.scores().at(i);
         const int y = kFirstY + int(i) * kLineHeight;
@@ -208,7 +180,7 @@ bool Title::readWindow(Window window, int ticks) {
 
 /** The next step of the gleam that runs over the part's name and ends in a star, when it's time. */
 void Title::moveGleam() {
-    constexpr int kLastStep = int(kGleamSteps.size()) + 1;
+    const int lastStep = int(_gleam.size()) + int(_look.gleamRests);
     constexpr int kStepTicks = 2;
     constexpr int kOdds = 40; // of its starting again, a step
     constexpr size_t kAtRest = 3;
@@ -217,34 +189,46 @@ void Title::moveGleam() {
     if (now < _gleamMovesAt)
         return;
     _gleamMovesAt = now + kStepTicks;
-    if (_gleamStep == kLastStep && random::below(_scene.random(), kOdds) != 0)
+    if (_look.gleamRests && _gleamStep == lastStep && random::below(_scene.random(), kOdds) != 0)
         return;
-    _gleamStep = _gleamStep % kLastStep + 1;
-    if (_gleamStep < kLastStep) {
-        _scene.put(_gleam.at(size_t(_gleamStep - 1)), kGleamSteps.at(size_t(_gleamStep - 1)).at);
+    _gleamStep = _gleamStep % lastStep + 1;
+    if (_gleamStep <= int(_gleam.size())) {
+        _scene.put(_gleam.at(size_t(_gleamStep - 1)), _look.gleam.at(size_t(_gleamStep - 1)).at);
         return;
     }
-    _scene.put(_gleam.at(kAtRest), kNameAt);
+    _scene.put(_gleam.at(kAtRest), _look.gleam.at(kAtRest).at);
     for (const Rect place : kStarsPlace)
         _scene.screen().fill(place, ega::kBlack);
 }
 
-/** Al's portrait, with an empty page for what's beside it. */
-void Title::showAl() {
-    constexpr Point kAlAt(197, 5);
-    _scene.screen().clear();
+/** Al's portrait or the dagger, with an empty page for what's beside it. */
+void Title::showBesideText() {
+    constexpr int kStride = 8;
+    constexpr int kStepUs = 11'700; // about, on the PCs the game was made for
+    Console &console = _scene.console();
+    Painter &screen = _scene.screen();
+    screen.clear();
     _scene.fadeIn();
-    _scene.appear(Reveal::kFromRight, Scene::load(_scene.art().title, "P1ALSPIE.PCC"), kAlAt);
+    const Surface picture = Scene::load(_scene.art().title, _look.besideText);
+    Point at = _look.besideTextAt;
+    _scene.appear(Reveal::kFromRight, picture, at);
+    uint64_t next = console.clock();
+    for (; at.x < _look.besideTextMovesTo; next += uint64_t(kStepUs) * audio::kPcTimerClock / 1'000'000) {
+        console.waitForClock(next);
+        at.x += kStride;
+        screen.fill({at.x - kStride, 0, at.x + 1, 200}, ega::kBlack);
+        _scene.put(picture, at);
+    }
     _scene.page().clear();
 }
 
 // 0x263d
 void Title::about() {
-    showAl();
-    for (const int message : {text::kAbout, text::kMoreAbout}) {
+    showBesideText();
+    for (const int message : _look.about) {
         _scene.page().clear();
         _scene.page().message(message);
-        _scene.showPage(kAlsPage, {kAlsPage.left, kAlsPage.top}, kPageGrain);
+        _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
         if (!waitForEnter())
             return;
     }
@@ -258,34 +242,25 @@ void Title::order() {
     constexpr int kBelowTitle = 7;
     Painter &page = _scene.page();
     const auto show = [&] { _scene.showPage({0, 0, page.screen().w, page.screen().h}, {}, kPageGrain); };
-    const auto read = [&] {
-        _scene.screen().message(text::kPressAKey);
-        return _scene.console().nextKey() != Console::Answer::kSelect;
-    };
     page.clear();
-    page.message(text::kCheats);
+    page.message(_look.cheats);
     _scene.fadeIn();
     show();
     if (!waitForEnter())
         return;
     page.clear();
     page.picture(Scene::load(_scene.art().title, "CARDSE.PCC"), kCardsAt);
-    page.message(text::kGuide);
-    page.message(text::kGuidePrice);
-    show();
-    if (read())
-        return;
-    page.fill(kAbove, ega::kBlack);
-    page.fill(kBeside, ega::kBlack);
-    page.message(text::kParts);
-    show();
-    if (read())
-        return;
-    page.fill({kAbove.left, kBelowTitle, kAbove.right, kAbove.bottom}, ega::kBlack);
-    page.fill(kBeside, ega::kBlack);
-    page.message(text::kPrices);
-    show();
-    read();
+    for (const OrderPage &shown : _look.order) {
+        page.fill({kAbove.left, shown.hasLastTitle ? kBelowTitle : kAbove.top, kAbove.right, kAbove.bottom},
+                  ega::kBlack);
+        page.fill(kBeside, ega::kBlack);
+        for (const int message : shown.messages)
+            page.message(message);
+        show();
+        _scene.screen().message(_look.pressAKey);
+        if (_scene.console().nextKey() != Console::Answer::kSelect)
+            return;
+    }
 }
 
 /** Asks for Enter at the bottom, with arrows; false if the player would rather go back. */
@@ -316,13 +291,13 @@ void Title::enterScore(int score) {
     constexpr Rect kNameBox(11, 146, 151, 165);
     if (!_scores.takes(score))
         return;
-    showAl();
+    showBesideText();
     Painter &page = _scene.page();
-    page.message(text::kNewScore);
+    page.message(_look.newScore);
     Point pen = kScoreAt;
     page.write(_scene.art().titleTexts.yourScore + sixDigits(score) + ".", pen, ega::kLightCyan);
     page.box(kNameBox);
-    _scene.showPage(kAlsPage, {kAlsPage.left, kAlsPage.top}, kPageGrain);
+    _scene.showPage(kTextPage, {kTextPage.left, kTextPage.top}, kPageGrain);
     const std::string name = typeName();
     if (_scene.console().isLeaving())
         return;

@@ -1,6 +1,6 @@
 # Paganitzu: the ending
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/ui/ending.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/ending.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

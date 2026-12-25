@@ -1,16 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/paganitzu/ui/stage.h"
+#include "engines/paganitzu/part1/stage.h"
 
 #include "common/random.h"
-#include "engines/paganitzu/game/rules.h"
 #include "engines/paganitzu/ui/boxes.h"
 
 #include <algorithm>
 #include <array>
 
-namespace reluva::paganitzu {
+namespace reluva::paganitzu::part1 {
 
 namespace {
 
@@ -28,37 +27,90 @@ constexpr int kHairTicks = 274;
 // The kPauseMs below are for what the original does as fast as the PC manages: as on DOSBox at 8,000 cycles
 // (docs/engines/paganitzu/systems/game-loop.md#in-reluva).
 
-constexpr int kPointsDigits = 5;
-constexpr Point kPointsAt(192, 80);
+/** The numbers of the room tiles that a room's cells alone don't call for. */
+namespace tile {
+constexpr int kFirstPuff = 4;
+constexpr int kLastPuff = 9;
+constexpr int kSnakeRight = 10; // four each way
+constexpr int kSnakeLeft = 14;
+constexpr int kKey = 18;
+constexpr int kStoneCrumbles = 19; // four
+constexpr int kWallCrumbles = 20;  // two
+constexpr int kGlow = 25;
+constexpr int kFloor = 27;
+constexpr int kBoulder = 28;
+constexpr int kSunkBoulder = 29;
+constexpr int kGem = 30;
+constexpr int kSpiderHalfWay = 42;
+constexpr int kShot = 43;
+constexpr int kBurning = 44; // two
+constexpr int kStone = 46;
+constexpr int kBrokenPipe = 81;
+constexpr int kBaldAl = 83;    // four, as his own
+constexpr int kFlyingWig = 87; // four, the last as it lies
+constexpr int kDoor = 91;
+constexpr int kSpearPoint = 92;
+constexpr int kAlStruck = 93;
+constexpr int kAlCrumbles = 94; // six; the last is what's left of him
+constexpr int kAlsRemains = 99;
+} // namespace tile
 
-constexpr int kPart = 1;
+constexpr std::array<int, 8> kSparkle{31, 32, 33, 34, 35, 36, 35, tile::kGem};
 
-bool isFlowing(int what) {
-    return (what >= thing::kFirstWater && what <= thing::kLastWater) ||
-           (what >= thing::kFirstPipeEnd && what <= thing::kLastPipeEnd);
-}
+constexpr PartLook kLook{.part = 1,
+                         .panel = {.left = 1, .message = 24, .color = ega::kCyan, .key = tile::kKey},
+                         .gem = thing::kGem,
+                         .floor = tile::kFloor,
+                         .door = tile::kDoor,
+                         .glow = tile::kGlow,
+                         .boulder = tile::kBoulder,
+                         .sunkBoulder = tile::kSunkBoulder,
+                         .sparkle = kSparkle,
+                         .flows = 8, // the original's flows as often as the PC manages
+                         .flowsWhenDead = true};
 
 } // namespace
 
 Stage::Stage(Painter &painter, Console &console, const State &state, uint32_t seed)
-    : _painter(painter), _console(console), _state(state), _random(seed) {
+    : PartStage(painter, console, state, kLook, seed), _painter(painter), _console(console), _state(state) {
 }
 
 void Stage::stateLoaded() {
-    _look = {};
-    _sparkles.clear();
+    PartStage::stateLoaded();
+    _turnedToStone = false;
 }
 
-void Stage::openPanel() {
-    draw::fill(_painter.screen(), ega::kBlack);
-    openBox(_painter, _console, {1, 0, 51, 192});
-    _painter.panel();
-    _painter.numbers(_state);
+// By 0986:1f22.
+void Stage::drawCell(int cell) {
+    const int what = _state.cell(cell);
+    if (_state.dark || what == thing::kSpearShaft) {
+        _painter.tile(tile::kFloor, cell);
+        if (!_state.dark)
+            drawShaft(cell, 0, kCellSize - 1);
+    } else if (what == thing::kAlLit) {
+        _painter.tile(kAlTile + 2, cell);
+    } else {
+        PartStage::drawCell(cell);
+    }
 }
 
-void Stage::redraw() {
-    _painter.numbers(_state);
-    _painter.room(_state, _look);
+int Stage::alsTile() const {
+    return _state.hair == Hair::kBald ? tile::kBaldAl : kAlTile;
+}
+
+int Stage::remainsTile() const {
+    return _turnedToStone ? tile::kStoneCrumbles + 3 : tile::kAlsRemains;
+}
+
+bool Stage::isFlowing(int what) const {
+    return (what >= thing::kFirstWater && what <= thing::kLastWater) ||
+           (what >= thing::kFirstPipeEnd && what <= thing::kLastPipeEnd);
+}
+
+void Stage::drawShaft(int cell, int top, int bottom) {
+    const Point at = Painter::placeOf(cell);
+    for (const int x : {4, 8, 12})
+        _painter.line({at.x + x, at.y + top}, {at.x + x, at.y + bottom}, ega::kCyan);
 }
 
 void Stage::endPass() {
@@ -70,28 +122,6 @@ void Stage::endPass() {
     _painter.arrowDown({172, 171}, _creatureStep < kLitSteps ? ega::kYellow : ega::kBlack);
 }
 
-void Stage::roomVanishes() {
-    constexpr int kAtOnce = 4;
-    constexpr int kPauseMs = 6;
-    stateLoaded();
-    _appeared = 0;
-    const Room &order = _painter.art().rooms.drawOrder();
-    int count = 0;
-    for (auto cell = order.rbegin(); cell != order.rend(); ++cell) {
-        _painter.tile(tile::kGlow, *cell + 1);
-        if (++count % kAtOnce == 0)
-            _console.pause(kPauseMs);
-    }
-}
-
-void Stage::cellAppears(int cell) {
-    constexpr int kAtOnce = 4;
-    constexpr int kPauseMs = 12;
-    _painter.cell(_state, cell);
-    if (++_appeared % kAtOnce == 0)
-        _console.pause(kPauseMs);
-}
-
 void Stage::roomWarmsUp() {
     sparkle(true);
     _console.delay(2);
@@ -99,51 +129,6 @@ void Stage::roomWarmsUp() {
 
 void Stage::alAppears() {
     puff(_state.al);
-    alStands(_state.al);
-}
-
-// 0x3e76
-void Stage::sparkle(bool another) {
-    constexpr std::array<int, 8> kTiles{
-        tile::kFirstSparkle,     tile::kFirstSparkle + 1, tile::kFirstSparkle + 2, tile::kFirstSparkle + 3,
-        tile::kFirstSparkle + 4, tile::kFirstSparkle + 5, tile::kFirstSparkle + 4, tile::kGem};
-    if (another && _state.gemCount > 0) {
-        const int cell = _state.gems.at(size_t(random::below(_random, _state.gemCount)));
-        if (std::ranges::none_of(_sparkles, [&](const Sparkle &s) { return s.cell == cell; }))
-            _sparkles.push_back({cell});
-    }
-    for (Sparkle &gem : _sparkles) {
-        if (_state.cell(gem.cell) != thing::kGem)
-            gem.step = int(kTiles.size());
-        else
-            _painter.tile(kTiles.at(size_t(gem.step++)), gem.cell);
-    }
-    std::erase_if(_sparkles, [&](const Sparkle &s) { return size_t(s.step) >= kTiles.size(); });
-}
-
-// 0x418b
-void Stage::waterFlows(int first, int second) {
-    for (const int cell : {first, second})
-        if (const int what = _state.cell(cell); isFlowing(what))
-            _painter.tile(*tileOf(kPart, what) + int(_secondWaterTile), cell);
-    _secondWaterTile = !_secondWaterTile;
-}
-
-void Stage::alStands(int cell) {
-    _painter.tile((_state.hair == Hair::kBald ? tile::kBaldAl : tile::kAl) + (_state.looksRight ? 0 : 2), cell);
-}
-
-void Stage::alSetsOff(int from) {
-    _painter.tile(tile::kFloor, from);
-    _console.play(SoundEffect::kStep);
-    _look.halfWay = true;
-    if (_state.al != from)
-        _painter.al(_state, _look);
-}
-
-void Stage::alArrives() {
-    _painter.clearHalfWay(_state, _state.al, _state.step);
-    _look.halfWay = false;
     alStands(_state.al);
 }
 
@@ -157,7 +142,7 @@ void Stage::crumble(int firstTile, int count) {
 
 void Stage::lieDead() {
     sparkle(false);
-    if (!_look.turnedToStone)
+    if (!_turnedToStone)
         return;
     // Smoke rises from what's left, each new pixel of it a little to one side of the last (0x2691, 0x28e9).
     constexpr int kSmokeLeft = 7;
@@ -191,37 +176,26 @@ void Stage::wallBreaks(int cell) {
     _painter.tile(tile::kWallCrumbles + 1, cell);
     _console.play(SoundEffect::kBreak);
     _console.delay(1);
-    _painter.cell(_state, cell);
+    drawCell(cell);
 }
 
-void Stage::boulderMoves(int /*from*/, int to) {
-    if (!_state.dark) { // 1.01 shows it all the same; 1.02 doesn't
-        _painter.halfWay(tile::kFloor, to, _state.step);
-        _painter.tile(tile::kBoulder, to);
-    }
-    _console.play(SoundEffect::kPush);
+void Stage::boulderMoves(int from, int to) {
+    if (_state.dark) // 1.01 shows it all the same; 1.02 doesn't
+        _console.play(SoundEffect::kPush);
+    else
+        PartStage::boulderMoves(from, to);
 }
 
 void Stage::boulderSinks(int from, int to) {
-    _painter.tile(tile::kFloor, from);
-    _painter.tile(tile::kSunkBoulder, to);
-    _console.play(SoundEffect::kSplash);
+    PartStage::boulderSinks(from, to);
     _console.delay(1);
-    _painter.cell(_state, to);
-}
-
-void Stage::doorOpens() {
-    _painter.tile(tile::kDoor, _state.exit);
-    _painter.invert(Painter::areaOf(_state.exit, _state.exit));
-    _console.play(SoundEffect::kDoorOpens);
-    _console.delay(1);
-    _painter.tile(tile::kDoor, _state.exit);
+    drawCell(to);
 }
 
 void Stage::padMovesAl(int from) {
     puff(from);
     puff(_state.al);
-    _painter.tile((_state.hair == Hair::kBald ? tile::kBaldAl : tile::kAl) + 2, _state.al);
+    _painter.tile(alsTile() + 2, _state.al);
 }
 
 void Stage::wigFlies(int cell) {
@@ -246,42 +220,6 @@ void Stage::alLeaves() {
     alStands(_state.exit);
 }
 
-// 0x6fc3
-void Stage::pointsWon(int points) {
-    constexpr int kFirstCell = 69;
-    constexpr int kLastCell = 108;
-    constexpr int kFlashTicks = 28; // a second and a half
-    const Point topLeft = Painter::placeOf(kFirstCell);
-    const Point end = Painter::placeOf(kLastCell);
-    openBox(_painter, _console, {topLeft.x + 10, topLeft.y + 10, end.x + 6, end.y + 6});
-    _painter.number(points, kPointsDigits, kPointsAt);
-    for (int i = 0; i < kFlashTicks; ++i) {
-        _painter.text(_painter.art().program.text(ProgramText::kBonusPoints), i % 2 ? ega::kRed : ega::kYellow);
-        _console.delay(1);
-    }
-}
-
-void Stage::pointsLeft(int points) {
-    constexpr int kPauseMs = 6;
-    _painter.number(points, kPointsDigits, kPointsAt);
-    _console.play(SoundEffect::kCount);
-    _console.pause(kPauseMs);
-}
-
-void Stage::pointsCounted() {
-    _console.delay(2);
-}
-
-// 0x632a
-void Stage::lifeWon() {
-    constexpr Rect kPicture(6, 79, 22, 95);
-    _painter.invert(kPicture);
-    _console.play(SoundEffect::kFanfare);
-    _painter.numbers(_state);
-    _console.delay(1);
-    _painter.invert(kPicture);
-}
-
 void Stage::creaturesTurn() {
     constexpr int kSteps = 6;
     _creatureStep = (_creatureStep + 1) % kSteps;
@@ -291,12 +229,12 @@ void Stage::spiderSetsOff(const Creature &spider, int from) {
     if (_state.cell(from) == thing::kFloor)
         _painter.tile(tile::kFloor, from);
     if (!_state.dark)
-        _painter.halfWay(tile::kSpiderHalfWay, spider.cell, spider.way);
+        drawHalfWay(tile::kSpiderHalfWay, spider.cell, spider.way);
 }
 
 void Stage::spiderArrives(const Creature &spider) {
-    _painter.clearHalfWay(_state, spider.cell, spider.way);
-    _painter.cell(_state, spider.cell);
+    clearHalfWay(spider.cell, spider.way);
+    drawCell(spider.cell);
 }
 
 void Stage::gemAppears(int cell) {
@@ -312,7 +250,7 @@ void Stage::snakeSways(int cell, bool looksRight) {
 // 0x5dc2
 void Stage::snakeSpits(int cell, bool looksRight) {
     const int step = looksRight ? kStepRight : kStepLeft;
-    _painter.tile(tile::kAl, _state.al);
+    _painter.tile(kAlTile, _state.al);
     for (int shot = cell + step; shot != _state.al; shot += step) {
         _painter.tile(tile::kShot, shot);
         _console.delay(1);
@@ -323,13 +261,13 @@ void Stage::snakeSpits(int cell, bool looksRight) {
 void Stage::spearRises(int cell) {
     _painter.tile(tile::kSpearPoint, cell);
     _painter.tile(tile::kFloor, cell + kStepDown);
-    _painter.shaft(cell + kStepDown, 0, kCellSize - 1);
+    drawShaft(cell + kStepDown, 0, kCellSize - 1);
 }
 
 void Stage::bleed(int left, int width, int top, int rows, int drops) {
     for (int y = top; y < top + rows; ++y)
         for (int i = 0; i < drops; ++i) {
-            const int x = left + int(random::below(_random, width));
+            const int x = left + int(random::below(generator(), width));
             if (y >= 0 && x >= 0 && x < _painter.screen().w)
                 *draw::at(_painter.screen(), x, y) = ega::kRed;
         }
@@ -342,7 +280,7 @@ void Stage::spearLiftsAl(int from) {
     if (rowOf(from) + 1 < kRoomRows)
         _painter.tile(tile::kFloor, from + kStepDown);
     _painter.tile(tile::kAlStruck, from);
-    _painter.shaft(from, 10, 2 * kCellSize - 1);
+    drawShaft(from, 10, 2 * kCellSize - 1);
     bleed(at.x - 2, 20, at.y, 10, 4);
     _console.pause(kPauseMs);
 }
@@ -362,18 +300,19 @@ void Stage::turnToStone() {
     crumble(tile::kStoneCrumbles, 4);
     _console.play(SoundEffect::kThud);
     _console.delay(1);
-    _look.turnedToStone = true;
+    _turnedToStone = true;
     _smokeAt = 7;
     _smokeStep = 1;
 }
 
 void Stage::alDies(Death death) {
     constexpr int kTurns = 25;
-    _look = {};
+    setHalfWay(false);
+    _turnedToStone = false;
     switch (death) {
     case Death::kSpider:
         for (int i = 0; i < kTurns; ++i)
-            for (const int number : {tile::kAl + 1, tile::kAl + 3}) {
+            for (const int number : {kAlTile + 1, kAlTile + 3}) {
                 _painter.tile(number, _state.al);
                 _console.play(SoundEffect::kDying);
             }
@@ -448,9 +387,9 @@ void Stage::slideRight(Rect wall, int steps, int right, int dragged) {
 
 // 0x15f4
 void Stage::wallCrushesAl() {
-    _painter.clearHalfWay(_state, _state.al, _state.step);
-    _look.halfWay = false;
-    _painter.tile(tile::kAl, _state.al);
+    clearHalfWay(_state.al, _state.step);
+    setHalfWay(false);
+    _painter.tile(kAlTile, _state.al);
     const Rect wall = Painter::areaOf(_state.al - 2, _state.al - 1);
     slideRight(wall, kCellSize, wall.right + kCellSize);
 }
@@ -469,7 +408,7 @@ void Stage::wallsOpen() {
     // The last goes down, into the wall below.
     const Rect cell = Painter::areaOf(26, 26);
     Surface &screen = _painter.screen();
-    const Surface wall = _painter.art().tiles.at(size_t(*tileOf(kPart, _state.cell(26))));
+    const Surface wall = _painter.art().tiles.at(size_t(*tileOf(kLook.part, _state.cell(26))));
     for (int i = 1; i <= kCellSize; ++i) {
         _console.play(SoundEffect::kSlide);
         for (int y = cell.top + i; y < cell.bottom; ++y)
@@ -477,13 +416,6 @@ void Stage::wallsOpen() {
         std::fill_n(draw::at(screen, cell.left, cell.top + i - 1), kCellSize, ega::kBlack);
         _console.delay(1);
     }
-}
-
-void Stage::openMessage(int first, int last) {
-    _boxFirst = first;
-    _boxLast = last;
-    _console.controls().setInBox(true);
-    openBox(_painter, _console, Painter::areaOf(first, last));
 }
 
 void Stage::message(int number) {
@@ -506,13 +438,6 @@ void Stage::message(ProgramText text) {
                                                           : kHintTicks);
 }
 
-void Stage::messagesEnd() {
-    _console.controls().setInBox(false);
-    _painter.cells(_state, _boxFirst, _boxLast);
-    if (_state.al >= _boxFirst && _state.al <= _boxLast)
-        _painter.al(_state, _look);
-}
-
 // 0x6c60
 void Stage::inscriptionFound(int number) {
     constexpr int kHeading = 93;
@@ -529,4 +454,4 @@ void Stage::inscriptionRead() {
     _console.controls().setInBox(false);
 }
 
-} // namespace reluva::paganitzu
+} // namespace reluva::paganitzu::part1

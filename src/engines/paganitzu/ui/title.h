@@ -5,15 +5,16 @@
 
 #include "engines/paganitzu/game/score_table.h"
 #include "engines/paganitzu/ui/scene.h"
+#include "engines/paganitzu/ui/title_look.h"
 
-#include <array>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace reluva::paganitzu {
 
 /**
- * Part 1's title, its menu and the pages from there
+ * A part's title, its menu and the pages from there
  * (docs/engines/paganitzu/systems/title.md). All it's given must outlive it.
  */
 class Title {
@@ -38,15 +39,16 @@ private:
     void moveGleam();
     void about();
     void order();
-    void showAl();
+    void showBesideText();
     bool waitForEnter();
     std::string typeName();
 
+    const TitleLook &_look;
     Scene &_scene;
     ScoreTable &_scores;
-    std::array<Surface, 9> _gleam; // its steps' pictures
-    int _gleamStep = 0;            // the one shown, from 1; the tenth clears up, and stays
-    uint64_t _gleamMovesAt = 0;    // in ticks
+    std::vector<Surface> _gleam; // its steps' pictures
+    int _gleamStep = 0;          // the one shown, from 1; Part 1's tenth clears up, and stays
+    uint64_t _gleamMovesAt = 0;  // in ticks
     int _item = 1;
     bool _scoreIsNew = false;
 };

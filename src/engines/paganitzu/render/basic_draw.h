@@ -1,0 +1,21 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#pragma once
+
+#include "common/types.h"
+#include "graphics/draw.h"
+
+#include <string_view>
+
+namespace reluva::paganitzu {
+
+/**
+ * Draws what a string tells BASIC's DRAW to, from a point on: moves of so
+ * many pixels each way (U D L R, and E F G H between them), B to move
+ * without drawing, N to come back, and C for the colour. What else DRAW
+ * knows, the game doesn't use so.
+ */
+void basicDraw(Surface &screen, std::string_view commands, Point at);
+
+} // namespace reluva::paganitzu

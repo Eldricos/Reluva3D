@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-// The creatures' part of Rules: spiders, snakes and spikes
+// The creatures' part of Part 1's rules: spiders, snakes and spikes
 // (docs/engines/paganitzu/systems/creatures.md).
 
-#include "engines/paganitzu/game/rules.h"
+#include "engines/paganitzu/part1/rules.h"
 
 #include <algorithm>
 #include <array>
 #include <cstdlib>
-#include <utility>
 
-namespace reluva::paganitzu {
+namespace reluva::paganitzu::part1 {
 
 namespace {
 
@@ -55,26 +54,19 @@ Outcome Rules::moveSpider(Creature &spider) {
         _show.spiderArrives(spider);
         return Outcome::kGoesOn;
     }
-    const auto isOpen = [&](int step) { return _state.cell(spider.cell + step) == thing::kFloor; };
-    const int way = spider.way;
-    if (isOpen(spider.side)) {
-        spider.way = std::exchange(spider.side, -way);
-    } else if (isOpen(way)) {
-        // straight on
-    } else if (isOpen(-spider.side)) {
-        spider.way = -spider.side;
-        spider.side = way;
-    } else if (std::ranges::none_of(kAround, isOpen)) {
-        trapSpider(spider);
-        return Outcome::kGoesOn;
-    } else {
-        spider.way = -way;
-        spider.side = -spider.side;
+    if (!findWay(spider.cell, spider.way, spider.side)) {
+        const auto isOpen = [&](int step) { return _state.cell(spider.cell + step) == thing::kFloor; };
+        if (std::ranges::none_of(kAround, isOpen)) {
+            trapSpider(spider);
+        } else {
+            spider.way = -spider.way;
+            spider.side = -spider.side;
+        }
         return Outcome::kGoesOn;
     }
 
     const int apart = std::abs(_state.al - spider.cell);
-    if (!_state.dead && !_unkillable && (apart <= 1 || apart == kRoomColumns)) {
+    if (!_state.dead && !isUnkillable() && (apart <= 1 || apart == kRoomColumns)) {
         die(Death::kSpider);
         return Outcome::kDied;
     }
@@ -94,8 +86,7 @@ void Rules::trapSpider(Creature &spider) {
     std::ranges::transform(kAround, around.begin(), [&](int step) { return _state.cell(spider.cell + step); });
     const auto makeGem = [&](int cell) {
         _state.setCell(cell, thing::kGem);
-        if (_state.gemCount < int(_state.gems.size()))
-            _state.gems.at(size_t(_state.gemCount++)) = cell;
+        addGem(cell);
         _show.gemAppears(cell);
     };
     spider.kind = Creature::Kind::kNone;
@@ -104,7 +95,7 @@ void Rules::trapSpider(Creature &spider) {
         if (turnsToGem(around.at(i)))
             makeGem(spider.cell + kAround.at(i));
     spider.cell = 1;
-    addScore(kSpiderPoints * _worth);
+    addScore(kSpiderPoints);
 }
 
 Outcome Rules::watchFor(const Creature &snake) {
@@ -112,7 +103,7 @@ Outcome Rules::watchFor(const Creature &snake) {
     // All the snakes share where they look, so one in Al's column looks where the one before does (0x59b2).
     if (columnOf(al) != columnOf(snake.cell))
         _snakesLookRight = columnOf(al) > columnOf(snake.cell);
-    if (rowOf(al) == rowOf(snake.cell) && !_unkillable && !_state.dead) {
+    if (rowOf(al) == rowOf(snake.cell) && !isUnkillable() && !_state.dead) {
         const int step = _snakesLookRight ? kStepRight : kStepLeft;
         int cell = snake.cell + step;
         while (cell != al && _state.cell(cell) == thing::kFloor)
@@ -141,7 +132,7 @@ Outcome Rules::raiseSpear(Creature &spikes) {
     _state.setCell(spikes.spear, thing::kSpearShaft);
     spikes.spear += kStepUp;
     // The original has a second spear take him from the first, and with something solid above them, for ever.
-    if (spikes.spear == _state.al && !_unkillable && !_speared) {
+    if (spikes.spear == _state.al && !isUnkillable() && !_speared) {
         spikes.spearRising = false;
         liftAl(spikes);
         return Outcome::kDied;
@@ -179,4 +170,4 @@ void Rules::die(Death death) {
         creaturesTurn(); // once more as he crumbles, before the halves go on (0x281d)
 }
 
-} // namespace reluva::paganitzu
+} // namespace reluva::paganitzu::part1

@@ -16,8 +16,8 @@
 
 namespace reluva::paganitzu {
 
-/** Every control Part 1's play reads, for Game Controls (docs/engines/paganitzu/systems/menu.md#in-reluva). */
-std::vector<input::Action> playActions();
+/** Every control the part's play reads, for Game Controls (docs/engines/paganitzu/systems/menu.md#in-reluva). */
+std::vector<input::Action> playActions(int part);
 
 /** What a press asks for, in the room or in a box or menu. */
 enum class Command {
@@ -25,6 +25,7 @@ enum class Command {
     kPause,
     kGiveUp,     ///< A life, to start the room again.
     kStartAgain, ///< The same, once Al is dead.
+    kUseThing,   ///< Part 2's: an amulet is put down.
     kUp,
     kDown,
     kOther, ///< The other of two answers.
@@ -39,7 +40,7 @@ enum class Command {
 class Controls {
 public:
     /** With the bindings kept in the settings given, or the defaults where there are none. */
-    explicit Controls(const std::map<std::string, std::string> &settings);
+    Controls(int part, const std::map<std::string, std::string> &settings);
 
     /** The controller's state now, or null for none; then the events that have come since. */
     ///@{

@@ -16,27 +16,35 @@ reluva_add_engine(paganitzu
         formats/pictures.cpp
         formats/program.cpp
         formats/rooms.cpp
+        formats/saved_words.cpp
         formats/saves.cpp
-        game/creatures.cpp
-        game/room_events.cpp
-        game/rules.cpp
-        game/saved_game.cpp
+        game/part_rules.cpp
+        game/save_slots.cpp
         game/score_table.cpp
         game/sounds.cpp
         paganitzu.cpp
+        part1/creatures.cpp
+        part1/ending.cpp
+        part1/room_events.cpp
+        part1/rules.cpp
+        part1/saved_game.cpp
+        part1/stage.cpp
+        parts.cpp
         render/artwork.cpp
+        render/basic_draw.cpp
         render/painter.cpp
         render/reveal.cpp
         ui/boxes.cpp
         ui/console.cpp
         ui/controls.cpp
-        ui/ending.cpp
         ui/game.cpp
         ui/menu.cpp
+        ui/part_stage.cpp
         ui/scene.cpp
-        ui/stage.cpp
         ui/story.cpp
-        ui/title.cpp)
+        ui/storyteller.cpp
+        ui/title.cpp
+        ui/title_look.cpp)
 
 # Its data viewer, in reluva-viewer (docs/DEVELOPMENT.md, The data viewer).
 reluva_add_engine_viewers(paganitzu
@@ -65,13 +73,13 @@ reluva_add_engine_tests(paganitzu
         ${tests}/unit/detection.cpp
         ${tests}/unit/pictures.cpp
         ${tests}/unit/play.cpp
-        ${tests}/unit/rules.cpp
+        ${tests}/unit/part1_rules.cpp
         ${tests}/unit/saved_games.cpp
         ${tests}/unit/texts.cpp
         ${tests}/unit/title.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.detection unit.pictures unit.play unit.rules unit.saved_games
+        unit.detection unit.pictures unit.part1_rules unit.play unit.saved_games
         unit.texts unit.title engine)
 
 # Its engine tests with the games' own files (tests/engines/paganitzu/gamedata.cmake),

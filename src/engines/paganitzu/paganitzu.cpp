@@ -6,7 +6,9 @@
 
 #include "engines/engine.h"
 #include "engines/paganitzu/detection.h"
-#include "engines/paganitzu/game/saved_game.h"
+#include "engines/paganitzu/game/part_state.h"
+#include "engines/paganitzu/game/save_slots.h"
+#include "engines/paganitzu/parts.h"
 #include "engines/paganitzu/render/artwork.h"
 #include "engines/paganitzu/ui/controls.h"
 #include "engines/paganitzu/ui/game.h"
@@ -26,22 +28,22 @@ namespace {
 const char *const kNotPlayedYet = "Reluva recognises Paganitzu, but can only play its Part 1 yet.";
 
 bool isPlayed(const Part *part) {
-    return part && part->number == 1;
+    return part && paganitzu::isPlayed(part->number);
 }
 
 /** The saved games the menu's five places hold; one that can't be read isn't among them. */
-std::vector<SavedGameInfo> listSaves(const GameTarget &target) {
+std::vector<SavedGameInfo> listSaves(int part, const GameTarget &target) {
     std::vector<SavedGameInfo> saves;
-    const SaveSlots slots(target.savePath, target.path);
+    const SaveSlots slots(part, target.savePath, target.path);
     for (int slot = 1; slot <= SaveSlots::kCount; ++slot) {
         const std::optional<std::filesystem::path> file = slots.find(slot);
-        State state;
-        if (!file || slots.load(slot, state))
+        const std::unique_ptr<PartState> state = makeState(part);
+        if (!file || slots.load(slot, *state))
             continue;
         SavedGameInfo save;
         save.id = std::to_string(slot);
-        save.label = "File " + save.id + ": room " + std::to_string(state.roomNumber) + ", " +
-                     std::to_string(state.score) + " points";
+        save.label = "File " + save.id + ": room " + std::to_string(state->roomNumber) + ", " +
+                     std::to_string(state->score) + " points";
         std::error_code failed;
         const auto written = std::filesystem::last_write_time(*file, failed);
         if (!failed)
@@ -64,7 +66,8 @@ public:
         if (!isPlayed(part))
             return Error::fail(kNotPlayedYet);
         const std::string &save = _target.resumeSave;
-        if (!save.empty() && std::ranges::none_of(listSaves(_target), [&](const auto &s) { return s.id == save; }))
+        if (!save.empty() &&
+            std::ranges::none_of(listSaves(part->number, _target), [&](const auto &s) { return s.id == save; }))
             return Error::fail("paganitzu: no saved game " + save);
         Artwork art;
         if (Error err = art.load(*part, _target.path))
@@ -133,11 +136,13 @@ public:
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
-        return isPlayed(findPart(target.gameId)) ? listSaves(target) : std::vector<SavedGameInfo>{};
+        const Part *part = findPart(target.gameId);
+        return isPlayed(part) ? listSaves(part->number, target) : std::vector<SavedGameInfo>{};
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {
-        return isPlayed(findPart(gameId)) ? playActions() : std::vector<InputAction>{};
+        const Part *part = findPart(gameId);
+        return isPlayed(part) ? playActions(part->number) : std::vector<InputAction>{};
     }
 
     std::unique_ptr<Engine> create(System &system, const GameTarget &target) const override {

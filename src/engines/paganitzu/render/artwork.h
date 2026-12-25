@@ -16,13 +16,21 @@
 
 namespace reluva::paganitzu {
 
-/** What Part 1 is drawn with, for an EGA screen. */
+/** What a part is drawn with, for an EGA screen. */
 struct Artwork {
+    int part = 1; ///< 1 to 3.
     Rooms rooms;
-    std::vector<Surface> tiles;            ///< A room's.
-    std::vector<Surface> digits;           ///< 0 to 9.
-    std::vector<Surface> menuTiles;        ///< The menu's two pictures, answers, and "Game over".
-    std::vector<Surface> inscriptionTiles; ///< The stone that inscriptions are on, column by column.
+    std::vector<Surface> tiles;     ///< A room's.
+    std::vector<Surface> digits;    ///< 0 to 9.
+    std::vector<Surface> menuTiles; ///< The menu's two pictures, answers, and "Game over".
+    /** The scenes' in the middle of play, column by column but for the dream's: empty for what a part hasn't. */
+    ///@{
+    std::vector<Surface> inscriptionTiles; ///< Part 1's: the stone that inscriptions are on.
+    std::vector<Surface> faceTiles;        ///< Part 2's: the face that tells the hints,
+    std::vector<Surface> mouthTiles;       ///< and beside it, with its mouths.
+    std::vector<Surface> dreamTiles;
+    std::vector<Surface> sceneTiles; ///< Part 2's, in its middle scene: flames, and Al's eyes.
+    ///@}
     Font font;
     Messages messages;
     /** The two programs' texts, empty for one that Reluva doesn't know their places in. */

@@ -1,0 +1,75 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// Copyright (C) 2026 The Reluva contributors
+
+#include "engines/paganitzu/render/basic_draw.h"
+
+#include <algorithm>
+#include <cstdint>
+
+namespace reluva::paganitzu {
+
+namespace {
+
+constexpr uint8_t kWhite = 15;
+
+Point directionOf(char command) {
+    switch (command) {
+    case 'U':
+        return {0, -1};
+    case 'D':
+        return {0, 1};
+    case 'L':
+        return {-1, 0};
+    case 'R':
+        return {1, 0};
+    case 'E':
+        return {1, -1};
+    case 'F':
+        return {1, 1};
+    case 'G':
+        return {-1, 1};
+    case 'H':
+        return {-1, -1};
+    default:
+        return {0, 0};
+    }
+}
+
+} // namespace
+
+void basicDraw(Surface &screen, std::string_view commands, Point at) {
+    constexpr int kFarthest = 999;
+    uint8_t color = kWhite;
+    bool isBlank = false;
+    bool comesBack = false;
+    while (!commands.empty()) {
+        const char command = commands.front();
+        commands.remove_prefix(1);
+        int number = 0;
+        bool hasNumber = false;
+        for (; !commands.empty() && commands.front() >= '0' && commands.front() <= '9'; commands.remove_prefix(1)) {
+            number = std::min(number * 10 + (commands.front() - '0'), kFarthest);
+            hasNumber = true;
+        }
+        if (command == 'C') {
+            color = uint8_t(number);
+        } else if (command == 'B') {
+            isBlank = true;
+        } else if (command == 'N') {
+            comesBack = true;
+        } else if (const Point way = directionOf(command); way.x || way.y) {
+            const int steps = hasNumber ? number : 1;
+            for (int i = 0; i <= steps && !isBlank; ++i) {
+                const Point pixel(at.x + way.x * i, at.y + way.y * i);
+                if (pixel.x >= 0 && pixel.x < screen.w && pixel.y >= 0 && pixel.y < screen.h)
+                    *draw::at(screen, pixel.x, pixel.y) = color;
+            }
+            if (!comesBack)
+                at = {at.x + way.x * steps, at.y + way.y * steps};
+            isBlank = false;
+            comesBack = false;
+        }
+    }
+}
+
+} // namespace reluva::paganitzu

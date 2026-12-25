@@ -1,6 +1,6 @@
 # Paganitzu: creatures
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/creatures.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/creatures.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

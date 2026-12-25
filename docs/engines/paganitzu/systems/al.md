@@ -1,6 +1,6 @@
 # Paganitzu: Al, and what he walks into
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/rules.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

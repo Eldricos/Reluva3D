@@ -1,6 +1,6 @@
 # Paganitzu: score, lives and high scores
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/rules.cpp`, `src/engines/paganitzu/game/score_table.cpp`, `src/engines/paganitzu/ui/title.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/rules.cpp`, `src/engines/paganitzu/game/score_table.cpp`, `src/engines/paganitzu/ui/title.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

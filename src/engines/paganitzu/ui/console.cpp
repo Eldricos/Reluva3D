@@ -18,8 +18,9 @@ constexpr uint64_t kLongestMs = 5; // between two looks at the controls
 
 } // namespace
 
-Console::Console(System &system, const GameTarget &target, const Surface &screen)
-    : _system(system), _target(target), _screen(screen), _mixer(system.audioRate()), _controls(target.settings) {
+Console::Console(System &system, const GameTarget &target, int part, const Surface &screen)
+    : _system(system), _target(target), _screen(screen), _mixer(system.audioRate()), _speaker(part),
+      _controls(part, target.settings) {
     _mixer.setMasterVolume(settings::volume(target.settings, settings::kMasterVolume));
 }
 

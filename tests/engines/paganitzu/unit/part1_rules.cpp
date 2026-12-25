@@ -4,9 +4,9 @@
 // Paganitzu's unit tests: Part 1's rules, on made-up rooms.
 
 #include "engines/paganitzu/formats/rooms.h"
-#include "engines/paganitzu/game/rules.h"
-#include "engines/paganitzu/game/show.h"
-#include "engines/paganitzu/game/state.h"
+#include "engines/paganitzu/part1/rules.h"
+#include "engines/paganitzu/part1/show.h"
+#include "engines/paganitzu/part1/state.h"
 
 #include "tests/engines/paganitzu/files.h"
 #include "tests/support/test.h"
@@ -20,8 +20,11 @@
 
 using namespace reluva;
 using namespace reluva::paganitzu;
+using namespace reluva::paganitzu::part1;
 
 namespace {
+
+namespace thing = part1::thing;
 
 constexpr int kQuietRoom = 3; // where nothing happens by itself
 
@@ -111,7 +114,7 @@ void testStart() {
     CHECK(state.bonus == 500 && state.looksRight && !state.dark && !state.dead);
     // The lists are in the order the room appears in.
     CHECK(state.gemCount == 2 && state.gems[0] == 22 && state.gems[1] == 21);
-    CHECK(state.waterCount == 3 && state.waters[0] == 36 && state.waters[1] == 38 && state.waters[2] == 37);
+    CHECK(state.flowCount == 3 && state.flows[0] == 36 && state.flows[1] == 38 && state.flows[2] == 37);
     CHECK(state.creatureCount == 2 && state.creatures[0].kind == Creature::Kind::kSnake);
     CHECK(state.creatures[1].kind == Creature::Kind::kSpikes && state.creatures[1].cell == 67);
     CHECK(state.pads[0].first == 52 && state.pads[0].second == 54 && state.pads[1].first == 53);
@@ -430,7 +433,7 @@ void testCodes() {
 } // namespace
 
 static const reluva::test::Suite
-    kSuite("paganitzu.unit.rules",
+    kSuite("paganitzu.unit.part1_rules",
            {
                {"a room's start", [](const std::filesystem::path &) { testStart(); }},
                {"steps", [](const std::filesystem::path &) { testSteps(); }},

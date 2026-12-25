@@ -1,18 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Copyright (C) 2026 The Reluva contributors
 
-#include "engines/paganitzu/ui/ending.h"
+#include "engines/paganitzu/part1/ending.h"
 
 #include "common/random.h"
-#include "engines/paganitzu/ui/boxes.h"
 
 #include <algorithm>
 #include <cstddef>
 #include <cstdint>
-#include <optional>
-#include <string>
 
-namespace reluva::paganitzu {
+namespace reluva::paganitzu::part1 {
 
 namespace {
 
@@ -25,23 +22,20 @@ constexpr int kStarColor = 10;
 constexpr Point kPillarAt(128, 156);
 constexpr int kSphereX = 102; // over the pillar
 
-constexpr int kSeenMs = 17; // for what's gone at once in the original to be seen at all
-
 // 0755:2154 and 0755:224e: a flash, a tick's wait and thunder.
 constexpr std::string_view kLightning = "f.f.f.f.f.ffft.f.f.f.fffft";
 constexpr std::string_view kLongLightning = "ff.f.f.f.f.ffft.f.f.f.f.fffft";
 
 } // namespace
 
-Ending::Ending(Scene &scene) : _scene(scene), _console(scene.console()), _screen(scene.screen()) {
-    const PictureLibrary &library = scene.art().ending;
-    _sphere = {Scene::load(library, "OMI1.PCC"), Scene::load(library, "OMI2.PCC"), Scene::load(library, "OMI3.PCC")};
+Ending::Ending(Scene &scene)
+    : Storyteller(scene), _sphere{load(scene, "OMI1.PCC"), load(scene, "OMI2.PCC"), load(scene, "OMI3.PCC")} {
 }
 
 void Ending::play() {
     do
         tell();
-    while (askAgain());
+    while (askAgain({211, 216}, 223));
 }
 
 // 0755:018e
@@ -50,13 +44,11 @@ void Ending::tell() {
     _scene.darken();
     still("AL_NORM.PCC", {112, 0});
     sayFor(126, 8);
-    still("PILLAR1.PCC", {105, 110});
+    still("PILLAR1.PCC", {104, 110});
     sayFor(129, 8);
-    still("AL_HAPPY.PCC", {97, 0});
-    sayFor(131, 9);
-    unsay(131);
-    sayFor(136, 9);
-    unsay(136);
+    still("AL_HAPPY.PCC", {96, 0});
+    sayOnce(131, 9);
+    sayOnce(136, 9);
     sayFor(143, 4);
     lightning(kLightning);
     still("AL_NORM.PCC", {112, 0});
@@ -72,59 +64,13 @@ void Ending::tell() {
     sphereFrees();
     sphereTalks();
     sphereFades();
-    still("AL_POOR.PCC", {97, 0});
+    still("AL_POOR.PCC", {96, 0});
     sayFor(200, 10);
     still("AL_MAD.PCC", {112, 0});
     sayFor(205, 10);
     lightning(kLightning);
     _scene.wait(2);
     _screen.clear();
-}
-
-bool Ending::askAgain() {
-    constexpr Rect kBox(59, 50, 260, 151);
-    for (const int message : {211, 216}) {
-        openBox(_screen, _console, kBox);
-        sayFor(message, 9);
-    }
-    openBox(_screen, _console, kBox);
-    say(223);
-    _console.setTyping(true);
-    std::optional<bool> again;
-    while (!again && !_console.isLeaving()) {
-        const char answer = _console.controls().takeCharacter().value_or(0);
-        if (answer == 'y' || answer == 'Y' || _console.controls().take(Command::kSelect))
-            again = true;
-        if (answer == 'n' || answer == 'N' || answer == '\x1b' || _console.controls().take(Command::kBack))
-            again = false;
-        _console.pause(1);
-    }
-    _console.setTyping(false);
-    return again.value_or(false);
-}
-
-/** The next picture, alone on the screen. */
-void Ending::still(std::string_view picture, Point at) {
-    _scene.startAnew();
-    _scene.put(Scene::load(_scene.art().ending, picture), at);
-    _scene.fadeIn();
-}
-
-/** Letter by letter, a tick for each that isn't a digit or sign (0x4a52); erasing takes as long. */
-void Ending::write(int message, bool erases) {
-    for (const MessageLine &line : _scene.art().messages.message(size_t(message))) {
-        Point pen(line.x, line.y);
-        for (const char letter : line.text) {
-            _screen.write(std::string(1, letter), pen, erases ? ega::kBlack : uint8_t(line.egaColor));
-            if (letter >= 'A' && letter <= 'Z')
-                _console.delay(1);
-        }
-    }
-}
-
-void Ending::sayFor(int message, int seconds) {
-    say(message);
-    _scene.wait(seconds);
 }
 
 // 0755:0d11
@@ -164,7 +110,7 @@ void Ending::sphereRises() {
 void Ending::sphereFrees() {
     constexpr int kGround = 189;
     constexpr int kNearestX = 173;
-    const Surface pillar = Scene::load(_scene.art().ending, "PILLAR2.PCC");
+    const Surface pillar = load("PILLAR2.PCC");
     for (int y = kPillarAt.y; y <= kGround; ++y) {
         _screen.fill({140, y - 1, 171, y + 1}, ega::kBlack);
         if (y < kGround)
@@ -196,7 +142,7 @@ void Ending::sphereTalks() {
         for (size_t i = 0; i < kAlsColors.size(); ++i)
             _console.setColor(kAlsColors.at(i), kLights.at(light).at(i));
         if (light == 0)
-            _scene.put(Scene::load(_scene.art().ending, "AL_DUMB.PCC"), kAlAt);
+            _scene.put(load("AL_DUMB.PCC"), kAlAt);
         drift();
     }
     speak(154, 80);
@@ -205,7 +151,7 @@ void Ending::sphereTalks() {
     speak(173, 80);
     speak(185, 30);
     lightning(kLightning);
-    _scene.put(Scene::load(_scene.art().ending, "AL_HURT.PCC"), kAlAt);
+    _scene.put(load("AL_HURT.PCC"), kAlAt);
     say(188);
     lightning(kLongLightning);
     lightning(kLightning);
@@ -295,37 +241,4 @@ void Ending::setSphereColors(int dim, int middle, int bright) {
     _console.setColor(kSphereBright, bright);
 }
 
-void Ending::lightning(std::string_view pattern) {
-    for (const char part : pattern) {
-        if (part == 'f')
-            flash();
-        else if (part == 't')
-            thunder();
-        else
-            _console.delay(1);
-    }
-}
-
-/** The background is white for as long as the crackle holds the program (0755:234b). */
-void Ending::flash() {
-    constexpr int kCrackles = 10;
-    std::array<Beep, size_t(kCrackles) * 2> beeps;
-    for (size_t i = 0; i < beeps.size(); ++i)
-        beeps.at(i) = {(i % 2 ? 350 : 140) + int(random::below(_scene.random(), 100)), 0.05f};
-    _console.setColor(ega::kBlack, ega::kWhite);
-    _console.pause(kSeenMs);
-    _console.play(beeps);
-    _console.setColor(ega::kBlack, ega::kBlack);
-}
-
-// 0755:2455
-void Ending::thunder() {
-    constexpr int kRumbles = 75;
-    std::array<Beep, size_t(kRumbles) * 2> beeps;
-    for (size_t i = 0; i < beeps.size(); ++i)
-        beeps.at(i) = i % 2 ? Beep{100 + int(random::below(_scene.random(), 100)), 0.05f}
-                            : Beep{40 + int(random::below(_scene.random(), 5)), 0.05f};
-    _console.play(beeps);
-}
-
-} // namespace reluva::paganitzu
+} // namespace reluva::paganitzu::part1

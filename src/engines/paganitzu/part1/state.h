@@ -3,20 +3,24 @@
 
 #pragma once
 
-#include "engines/paganitzu/formats/rooms.h"
+#include "engines/paganitzu/game/part_state.h"
 
 #include <array>
 #include <cstddef>
 #include <cstdint>
+#include <span>
+#include <vector>
 
-namespace reluva::paganitzu {
+namespace reluva::paganitzu::part1 {
 
 /**
  * What a cell of Part 1's rooms holds, as the rooms file and saved games
  * number it (docs/engines/paganitzu/formats/rooms.md#part-1s-things).
  */
 namespace thing {
-constexpr int kFloor = 0;
+using paganitzu::thing::kAlStands;
+using paganitzu::thing::kFloor;
+using paganitzu::thing::kOpenDoor;
 constexpr int kFirstWall = 1;
 constexpr int kLastWall = 4;
 constexpr int kFirstGemWall = 5; ///< Breaks, and leaves a gem.
@@ -44,23 +48,10 @@ constexpr int kRubble = 46;
 constexpr int kAl = 47; ///< As he sets off, and where he starts.
 constexpr int kWig = 48;
 constexpr int kSpearShaft = 49;
-constexpr int kAlLit = 50;    ///< Al, when room 17's light has just come on.
-constexpr int kAlStands = 67; ///< Al, as the creatures move.
+constexpr int kAlLit = 50; ///< Al, when room 17's light has just come on.
 constexpr int kFirstPad = 71;
 constexpr int kLastPad = 82;
-constexpr int kOpenDoor = 100;
 } // namespace thing
-
-/** The cells are numbered from 1 at the top left, 16 to a row, as in the original and its pages. */
-///@{
-constexpr int kCells = kRoomColumns * kRoomRows;
-constexpr int columnOf(int cell) {
-    return (cell - 1) % kRoomColumns;
-}
-constexpr int rowOf(int cell) {
-    return (cell - 1) / kRoomColumns;
-}
-///@}
 
 /** One of a room's spiders, snakes and spikes. */
 struct Creature {
@@ -83,54 +74,23 @@ struct Pads {
     int second = 0;
 };
 
-/**
- * Part 1's game as it stands: what a saved game keeps
- * (docs/engines/paganitzu/formats/saves.md). Lists keep what an earlier
- * room left in them past their counts, as the original's do.
- */
-struct State {
+/** Part 1's game as it stands. */
+struct State : PartState {
     static constexpr size_t kMostCreatures = 15;
     static constexpr size_t kMostSpikes = 12; ///< The spears a saved game has places for.
 
-    int roomNumber = 1;
-    int al = 1;
-    int exit = 1;
-    int score = 0;
-    int lives = 4;   ///< Those after the one being played.
-    int bonus = 500; ///< Left of the room's.
-    int keys = 0;    ///< Still to find.
+    void clear() override { *this = {}; }
+    std::vector<uint8_t> save() const override;
+    Error load(std::span<const uint8_t> file) override;
 
     int creatureCount = 0;
     std::array<Creature, kMostCreatures> creatures;
-    int gemCount = 0;
-    std::array<int, kCells> gems{}; ///< Their cells, taken ones too.
-    int waterCount = 0;
-    std::array<int, kCells> waters{};
-    std::array<int, 2> waterShown{1, 0}; ///< Places in `waters`, from 1, that were drawn last.
     std::array<Pads, thing::kLastPad - thing::kFirstPad + 1> pads;
 
     Hair hair = Hair::kOwn;
     int wigCell = 0; ///< Where the wig lies; 0 for nowhere.
     bool dark = false;
-    bool moved = false; ///< By a pad, which then doesn't work until he tries to move.
-    bool dead = false;
-    bool looksRight = true;
-    int step = 0;             ///< The last one Al took: 1, -1, 16 or -16.
-    int hintStage = 0;        ///< How far the room's hints have come.
-    int inscriptionStage = 0; ///< How far its inscription has.
-    int passes = 0;           ///< Since the bonus last fell.
-
-    /** What a cell holds; a wall for one outside the room. */
-    int cell(int number) const { return number >= 1 && number <= kCells ? _cells.at(size_t(number - 1)) : 1; }
-    void setCell(int number, int what) {
-        if (number >= 1 && number <= kCells)
-            _cells.at(size_t(number - 1)) = uint16_t(what);
-    }
-    const Room &room() const { return _cells; }
-    void setRoom(const Room &room) { _cells = room; }
-
-private:
-    Room _cells{};
+    int inscriptionStage = 0; ///< How far the room's inscription has come.
 };
 
-} // namespace reluva::paganitzu
+} // namespace reluva::paganitzu::part1

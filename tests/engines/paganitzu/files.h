@@ -10,6 +10,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <initializer_list>
+#include <span>
 #include <string>
 #include <string_view>
 #include <utility>
@@ -67,36 +68,50 @@ inline std::vector<uint8_t> makeCgaTile(int color) {
     return tile.padTo(138).data;
 }
 
+/** What a letter of a made-up room stands for, as a part numbers it. */
+using Thing = std::pair<char, int>;
+constexpr std::array<Thing, 18> kThings1{{{'.', 0},
+                                          {'#', 1},
+                                          {'G', 5}, // a wall with a gem in it
+                                          {'b', 7}, // one that breaks
+                                          {'k', 9},
+                                          {'g', 10},
+                                          {'O', 11},
+                                          {'~', 29},
+                                          {'S', 38}, // spiders: off to the right, and to the left
+                                          {'s', 40},
+                                          {'D', 42},
+                                          {'^', 43},
+                                          {'Z', 44},
+                                          {'r', 46},
+                                          {'A', 47},
+                                          {'W', 48},
+                                          {'p', 71}, // pads, of two pairs
+                                          {'q', 72}}};
+
+/** Of Part 2: a wall with each thing in it, and what's in the first five places of levers and burners is on. */
+constexpr std::array<Thing, 28> kThings2{
+    {{'.', 0},  {'#', 1},  {'G', 5},             // walls with a gem, a key, an amulet and a mask in them
+     {'K', 6},  {'M', 7},  {'V', 8},  {'b', 13}, // one that breaks
+     {'~', 17}, {'r', 26}, {'g', 27}, {'k', 28}, {'m', 29}, {'v', 30}, {'O', 31}, {'c', 35}, // a crawler, off to the right
+     {'h', 36}, // an amulet with a wraith in it
+     {'w', 43}, // a wraith, off to the right
+     {'^', 44}, // burners and levers: on the floor and then the ceiling, first on
+     {'n', 49}, {'T', 54}, {'t', 59}, {'x', 63}, {'D', 65}, {'A', 67}, {'J', 68}, {'j', 73}, {'L', 78}, {'l', 83}}};
+
 /**
- * A room of Part 1's that's all wall but for `rows`, whose first letter is
- * for the second cell of the room's second row, number 18. `.` is a floor,
- * `#` a wall, and the rest as the function has them.
+ * A room that's all wall but for `rows`, whose first letter is for the
+ * second cell of the room's second row, number 18. `.` is a floor, `#` a
+ * wall, and the rest as the part's list has them.
  */
-inline paganitzu::Room makeRoom(std::initializer_list<std::string_view> rows) {
-    constexpr std::array<std::pair<char, int>, 18> kThings{{{'.', 0},
-                                                            {'#', 1},
-                                                            {'G', 5}, // a wall with a gem in it
-                                                            {'b', 7}, // one that breaks
-                                                            {'k', 9},
-                                                            {'g', 10},
-                                                            {'O', 11},
-                                                            {'~', 29},
-                                                            {'S', 38}, // spiders: off to the right, and to the left
-                                                            {'s', 40},
-                                                            {'D', 42},
-                                                            {'^', 43},
-                                                            {'Z', 44},
-                                                            {'r', 46},
-                                                            {'A', 47},
-                                                            {'W', 48},
-                                                            {'p', 71}, // pads, of two pairs
-                                                            {'q', 72}}};
+inline paganitzu::Room makeRoom(std::initializer_list<std::string_view> rows,
+                                std::span<const Thing> things = kThings1) {
     paganitzu::Room room;
     room.fill(1);
     size_t start = paganitzu::kRoomColumns + 1;
     for (const std::string_view row : rows) {
         for (size_t i = 0; i < row.size(); ++i)
-            room.at(start + i) = uint16_t(std::ranges::find(kThings, row[i], &std::pair<char, int>::first)->second);
+            room.at(start + i) = uint16_t(std::ranges::find(things, row[i], &Thing::first)->second);
         start += paganitzu::kRoomColumns;
     }
     return room;
@@ -132,28 +147,50 @@ inline std::vector<uint8_t> makeFont() {
     return file.data;
 }
 
-/**
- * A program with texts where both of Part 1's have their own: how far each
- * is from the name before them, how long, and the letter it's made of.
- */
-inline std::vector<uint8_t> makeProgram() {
-    struct Text {
-        size_t offset;
-        int length;
-        char letter;
-    };
-    constexpr std::array<Text, 21> kTexts{
+/** Where a program has a text: how far it is from the name before the texts, how long, and the letter it's made of. */
+struct TextPlace {
+    size_t offset;
+    int length;
+    char letter;
+};
+
+/** A program of Part `part` with these texts. */
+inline std::vector<uint8_t> makeProgram(int part, std::span<const TextPlace> texts) {
+    FileWriter file;
+    file.text("MZ made up").padTo(32);
+    const size_t start = file.data.size();
+    file.text("PAGA").u8('0' + part).text(".003");
+    for (const auto &[offset, length, letter] : texts)
+        file.padTo(start + offset - 4).u16(length).u16(0).text(std::string(size_t(length), letter));
+    return file.data;
+}
+
+/** One with texts where both of Part 1's have their own. */
+inline std::vector<uint8_t> makeProgram1() {
+    constexpr std::array<TextPlace, 21> kTexts{
         {{0xea, 29, 'A'},  {0x118, 21, 'B'}, {0x140, 27, 'C'}, {0x16c, 15, 'D'}, {0x220, 13, 'O'}, {0x322, 29, 'E'},
          {0x350, 28, 'F'}, {0x37c, 19, 'G'}, {0x3a8, 29, 'H'}, {0x3d6, 27, 'I'}, {0x402, 19, 'J'}, {0x63c, 11, 'K'},
          {0x678, 12, 'L'}, {0x696, 13, 'P'}, {0x6a8, 14, 'Q'}, {0x6ba, 10, 'R'}, {0x6c8, 7, 'S'},  {0x6d4, 5, 'T'},
          {0x6de, 15, 'U'}, {0x7b8, 4, 'M'},  {0x80a, 4, 'N'}}};
-    FileWriter file;
-    file.text("MZ made up").padTo(32);
-    const size_t start = file.data.size();
-    file.text("PAGA1.003");
-    for (const auto &[offset, length, letter] : kTexts)
-        file.padTo(start + offset - 4).u16(length).u16(0).text(std::string(size_t(length), letter));
-    return file.data;
+    return makeProgram(1, kTexts);
+}
+
+/** One with texts where both of Part 2's have theirs, and an amulet's drawing, as BASIC's DRAW has it, that's a line. */
+inline std::vector<uint8_t> makeProgram2() {
+    constexpr size_t kDrawingAt = 0x9e6;
+    constexpr std::array<TextPlace, 36> kTexts{
+        {{0xbc, 35, 'A'},  {0xf0, 37, 'B'},       {0x126, 32, 'C'}, {0x156, 31, 'D'}, {0x186, 38, 'E'},
+         {0x1bc, 36, 'F'}, {0x230, 13, 'O'},      {0x35e, 39, 'G'}, {0x396, 36, 'H'}, {0x3ca, 35, 'I'},
+         {0x3fe, 38, 'J'}, {0x434, 14, 'K'},      {0x476, 35, 'L'}, {0x4aa, 34, 'M'}, {0x4dc, 34, 'N'},
+         {0x50e, 36, 'V'}, {0x542, 31, 'W'},      {0x572, 28, 'X'}, {0x59e, 28, 'Y'}, {0x5ca, 30, 'Z'},
+         {0x5f8, 28, 'A'}, {0x62a, 33, 'B'},      {0x668, 13, 'P'}, {0x67a, 14, 'Q'}, {0x68c, 10, 'R'},
+         {0x69a, 7, 'S'},  {0x6a6, 5, 'T'},       {0x6b0, 15, 'U'}, {0x7b6, 29, 'C'}, {0x7e4, 28, 'D'},
+         {0x810, 19, 'E'}, {kDrawingAt, 77, ' '}, {0xb3e, 11, 'F'}, {0xb90, 12, 'G'}, {0xdb0, 4, 'H'},
+         {0xe02, 4, 'I'}}};
+    std::vector<uint8_t> program = makeProgram(2, kTexts);
+    constexpr size_t kTextsAt = 32;
+    std::ranges::copy(std::string_view("R3D3"), program.begin() + kTextsAt + kDrawingAt);
+    return program;
 }
 
 /** A PCX picture of 8x1, for EGA (four planes) or CGA. */

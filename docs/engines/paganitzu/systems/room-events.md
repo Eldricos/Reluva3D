@@ -1,6 +1,6 @@
 # Paganitzu: the rooms' own events
 
-> **Status:** partial · **Code:** `src/engines/paganitzu/game/room_events.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
+> **Status:** partial · **Code:** `src/engines/paganitzu/part1/room_events.cpp` · **Checked against:** the original running · **Confidence:** confirmed unless marked
 
 ## Overview
 

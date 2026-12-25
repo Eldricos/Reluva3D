@@ -7,7 +7,7 @@
 #include "common/system.h"
 #include "engines/engine.h"
 #include "engines/paganitzu/audio/speaker.h"
-#include "engines/paganitzu/game/show.h"
+#include "engines/paganitzu/game/part_show.h"
 #include "engines/paganitzu/ui/controls.h"
 
 #include <array>
@@ -18,7 +18,7 @@
 namespace reluva::paganitzu {
 
 /**
- * The PC that Part 1's program finds itself on: its clock, its keys and
+ * The PC that a part's program finds itself on: its clock, its keys and
  * its speaker. The program holds everything while it waits, so each wait
  * here shows the screen and reads the player's controls meanwhile.
  *
@@ -31,8 +31,12 @@ public:
     /** How many of the PC timer's clocks a tick is. */
     static constexpr uint64_t kTickClocks = 65536;
 
-    /** All must outlive it. The screen is what's shown, as it is at the time. */
-    Console(System &system, const GameTarget &target, const Surface &screen);
+    /**
+     * All must outlive it.
+     * @param part The one (1-3) whose sounds it plays.
+     * @param screen What's shown, as it is at the time.
+     */
+    Console(System &system, const GameTarget &target, int part, const Surface &screen);
     ~Console();
     Console(const Console &) = delete;
     Console &operator=(const Console &) = delete;
@@ -63,6 +67,7 @@ public:
     using Colors = std::array<uint8_t, 16>;
     static constexpr Colors kOwnColors{0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15};
     void setColors(const Colors &colors);
+    const Colors &colors() const { return _colors; }
     void setColor(int which, int shownAs);
     ///@}
 
