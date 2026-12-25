@@ -30,6 +30,10 @@ but where Reluva reaches into it; one known:
 
 ## Additions outside the game
 
+- **Achievements** of Reluva's own, and a fair play mode for them, in
+  which its cheats do nothing and players saved in the install's own
+  folder aren't seen ([systems/achievements.md](systems/achievements.md)).
+  In the launcher's *More...*.
 - **Remapped controls:** the *Keyboard* actions work from the mouse and a
   controller too, by the game's own keys, as for Jedi Knight
   ([../jk/KNOWN_DIFFERENCES.md](../jk/KNOWN_DIFFERENCES.md)).

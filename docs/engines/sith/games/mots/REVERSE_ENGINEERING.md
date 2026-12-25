@@ -35,7 +35,10 @@ extended. The facts themselves are on their pages, each with its source.
 
 `reluva-tool help sith` lists the engine's commands
 (`src/engines/sith/tools/`); `host` and `disasm` were used, `host` changed
-by hand to run `JKM.EXE` until the game is known to Reluva.
+by hand to run `JKM.EXE` until the game is known to Reluva. `host
+-progress` shows what achievements are judged by as it changes, and
+`play-files` the files fair play checks
+([systems/achievements.md](systems/achievements.md)).
 
 ## Working files not included
 

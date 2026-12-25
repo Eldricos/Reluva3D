@@ -10,6 +10,7 @@
 #include "engines/sith/folders.h"
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
+#include "engines/sith/host/play_files.h"
 
 #include <cstdint>
 #include <cstdio>
@@ -95,12 +96,30 @@ int cmdGob(int argc, char **argv) {
     return 0;
 }
 
+int cmdPlayFiles(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool sith play-files <install>\n");
+        return 2;
+    }
+    const reluva::sith::GameFolders folders = reluva::sith::findFolders(argv[2], {});
+    const std::vector<reluva::PlayFiles> files = reluva::sith::playFiles(folders, {});
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-10s %3zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    for (const std::string &name : reluva::sith::looseData(folders, {}))
+        std::printf("outside the archives: %s\n", name.c_str());
+    const reluva::PlayRelease *release = reluva::playRelease(files, reluva::sith::playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 const Commands
-    kCommands("sith", {
-                          {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
-                          {"folders", "<install> [cd1path] [cd2path]",
-                           "the game recognised in an install, where its CDs were found, and their music", cmdFolders},
-                          {"gob", "<archive.gob>", "a .gob archive's index: offsets, sizes and names", cmdGob},
-                      });
+    kCommands("sith",
+              {
+                  {"files", "<game folder>", "list every file in a game's folder, with its size", cmdFiles},
+                  {"folders", "<install> [cd1path] [cd2path]",
+                   "the game recognised in an install, where its CDs were found, and their music", cmdFolders},
+                  {"gob", "<archive.gob>", "a .gob archive's index: offsets, sizes and names", cmdGob},
+                  {"play-files", "<install>", "the files fair play checks, and the release they are", cmdPlayFiles},
+              });
 
 } // namespace

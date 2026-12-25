@@ -72,3 +72,21 @@ function(record_wide name width seconds until)
     string(REGEX MATCH "frame sizes: [^\n]*" sizes "${host_log}")
     set(record "${record}${widened}\n${sizes}\n" PARENT_SCOPE)
 endfunction()
+
+# What achievements are judged by in a run (sith host -progress), kept as
+# <name>: each change, and each achievement earned, without the seconds it
+# came at.
+function(record_progress name seconds)
+    set(out "${OUTPUT}/${STEP}")
+    file(REMOVE_RECURSE "${out}/write")
+    file(MAKE_DIRECTORY "${out}/write")
+    run_tool(log sith host "${game_dir}" -seconds ${seconds} -progress -write "${out}/write" ${ARGN})
+    file(REMOVE_RECURSE "${out}/write")
+    file(WRITE "${out}/${name}.txt" "${log}")
+    string(REGEX MATCHALL "\\[(progress|earned)\\] [^\n]*" lines "${log}")
+    foreach(line IN LISTS lines)
+        string(REGEX REPLACE ", [0-9.]+ s$" "" line "${line}")
+        set(record "${record}${name}: ${line}\n")
+    endforeach()
+    set(record "${record}" PARENT_SCOPE)
+endfunction()

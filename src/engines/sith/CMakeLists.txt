@@ -14,7 +14,10 @@ reluva_add_engine(sith
         game_files.cpp
         games.cpp
         import.cpp
+        host/episode_progress.cpp
+        host/fair_play.cpp
         host/game_process.cpp
+        host/play_files.cpp
         host/player.cpp
         render/draw3d.cpp
         render/scene_gpu.cpp
@@ -64,6 +67,7 @@ reluva_add_engine_tools(sith WITH_SDL
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/sith)
 reluva_add_engine_tests(sith
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/action_keys.cpp
         ${tests}/unit/controls.cpp
         ${tests}/unit/detection.cpp
@@ -76,7 +80,7 @@ reluva_add_engine_tests(sith
         ${tests}/unit/render.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.action_keys unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render engine)
+        unit.achievements unit.action_keys unit.controls unit.detection unit.folders unit.formats unit.gob unit.import unit.levels unit.models unit.render engine)
 
 # Its engine test with the game's own files (see docs/DEVELOPMENT.md,
 # Engine tests, and tests/engines/sith/gamedata.cmake).
@@ -90,4 +94,4 @@ reluva_add_gamedata_test(sith
     GAME mots
     ENV RELUVA_MOTS
     SCRIPT ${tests}/gamedata_mots.cmake
-    STEPS release formats movies start level wide wide1610 wide219 widesw)
+    STEPS release formats movies start level wide wide1610 wide219 widesw play-files progress fair)

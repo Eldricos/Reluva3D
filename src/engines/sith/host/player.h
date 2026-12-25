@@ -26,9 +26,13 @@
 namespace reluva::audio {
 class Mixer;
 }
+namespace reluva::achievements {
+class Session;
+}
 
 namespace reluva::sith {
 
+class EpisodeProgress;
 class GameProcess;
 
 /**
@@ -82,6 +86,12 @@ public:
     void setWidescreen(int width) { _wideWidth = width; }
     /** Starts the game's thread, which loads and runs the program; call once. */
     void start();
+    /**
+     * What to judge by how the player is getting on, at each frame on the
+     * game's thread, and whether the game is played fairly (GameProcess::setFairPlay);
+     * null for neither. Before start(); must outlive the player.
+     */
+    void setAchievements(achievements::Session *session) { _achievements = session; }
     /** Request acknowledged suspension or release it. Only for offline sessions. */
     bool pause(bool suspend);
     /**
@@ -129,6 +139,7 @@ public:
 
 private:
     void work();
+    void judge();                      // on the game's thread: the achievements, as things stand
     void drain();                      // on the game's thread: applies the queued input
     void offerPads(GameProcess &game); // on the game's thread: the controllers as they are now
 
@@ -138,6 +149,8 @@ private:
     audio::Mixer *_mixer;
     x86::DirectPlay::Network _network;
     GameProcess *_game = nullptr; // the game thread's, while it runs
+    achievements::Session *_achievements = nullptr;
+    std::unique_ptr<EpisodeProgress> _progress; // the game thread's, while it runs
     std::thread _thread;
     std::mutex _mutex;
     std::deque<Event> _events;

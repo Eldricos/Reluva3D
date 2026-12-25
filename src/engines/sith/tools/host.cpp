@@ -5,6 +5,7 @@
 // emulator: how far it gets, and what it asks for that nothing stands in
 // for (docs/engines/sith/games/jk/systems/hosting.md).
 
+#include "common/achievements.h"
 #include "common/events.h"
 #include "audio/mixer.h"
 #include "audio/wav.h"
@@ -20,8 +21,10 @@
 #include "emulation/x86/directx/directx.h"
 #include "emulation/x86/dplay.h"
 #include "emulation/x86/win32.h"
+#include "engines/achievement_sets.h"
 #include "engines/sith/folders.h"
 #include "engines/sith/games.h"
+#include "engines/sith/host/episode_progress.h"
 #include "engines/sith/host/game_process.h"
 #include "engines/sith/render/scene_gpu.h"
 #include "image/image.h"
@@ -40,6 +43,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <string>
 #include <thread>
 #include <vector>
@@ -102,6 +106,50 @@ bool parseKeys(const std::string &text, std::vector<KeyPress> &out) {
     return true;
 }
 
+// For -progress: each fact as it changes, and the game's own set, judged as in play.
+class ProgressReport {
+public:
+    ProgressReport(const x86::Cpu &cpu, const sith::GameInfo &game, std::function<double()> now)
+        : _progress(cpu, game.program), _now(std::move(now)) {
+        reluva::achievements::AchievementSet set;
+        if (Error e = reluva::builtInAchievements("sith", game.gameId, set))
+            std::fprintf(stderr, "%s\n", e.message.c_str());
+        _session = std::make_unique<reluva::achievements::Session>(
+            std::string("sith/") + game.gameId, std::move(set), reluva::achievements::Play::kCasual, _store,
+            [this](const reluva::achievements::Event &event) {
+                if (event.achievement)
+                    std::printf("[earned] %s, %.1f s\n", event.achievement->id.c_str(), _now());
+            },
+            [] { return 1; });
+    }
+
+    void loading(bool starts) {
+        std::printf("[progress] a saved game %s, %.1f s\n", starts ? "loading" : "loaded", _now());
+        _progress.setLoading(starts);
+        _session->interrupt();
+    }
+
+    void judge() {
+        for (const std::string &name : sith::EpisodeProgress::facts()) {
+            const auto now = _progress.fact(name);
+            if (auto &before = _facts[name]; now != before) {
+                std::printf("[progress] %s: %s, %.1f s\n", name.c_str(), now ? std::to_string(*now).c_str() : "none",
+                            _now());
+                before = now;
+            }
+        }
+        std::fflush(stdout);
+        _session->tick([this](const std::string &name) { return _progress.fact(name); });
+    }
+
+private:
+    sith::EpisodeProgress _progress;
+    std::function<double()> _now;
+    reluva::achievements::UnlockStore _store;
+    std::unique_ptr<reluva::achievements::Session> _session;
+    std::map<std::string, std::optional<int64_t>> _facts;
+};
+
 // The game's program under the emulator for up to `seconds`, from `install` with CD 1
 // in drive D, saying what it opens, writes and shows.
 int cmdHost(int argc, char **argv) {
@@ -111,7 +159,8 @@ int cmdHost(int argc, char **argv) {
             "usage: reluva-tool sith host <install> [-seconds N] [-args \"...\"] [-png file] "
             "[-files] [-calls] [-d3d] [-net] [-join address] [-keys \"s:key,...\"] [-skim] [-cheat word] "
             "[-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] [-peek address] [-wav file] "
-            "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]\n");
+            "[-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width] "
+            "[-progress] [-fair]\n");
         return 2;
     }
     const std::filesystem::path install = argv[2];
@@ -139,7 +188,9 @@ int cmdHost(int argc, char **argv) {
     int gpuSamples = 1;         // multisampling, as the device has it
     double framesPerSecond = 0; // the most frames a second shown; 0: as fast as they come
     bool everyFrame = false;
-    int wideWidth = 0; // widescreen, the mode this wide
+    bool showProgress = false; // see ProgressReport
+    bool fair = false;         // as in a fair session (GameProcess::setFairPlay)
+    int wideWidth = 0;         // widescreen, the mode this wide
     for (int i = 3; i < argc; ++i) {
         const std::string a = argv[i];
         if (a == "-seconds" && i + 1 < argc)
@@ -188,6 +239,10 @@ int cmdHost(int argc, char **argv) {
             framesPerSecond = std::atof(argv[++i]);
         else if (a == "-everyframe")
             everyFrame = true;
+        else if (a == "-progress")
+            showProgress = true;
+        else if (a == "-fair")
+            fair = true;
         else if (a == "-wide" && i + 1 < argc)
             wideWidth = std::atoi(argv[++i]);
     }
@@ -239,6 +294,10 @@ int cmdHost(int argc, char **argv) {
                 std::printf("network: can't find %s\n", host.c_str());
         }
     }
+    game.setFairPlay(fair);
+    std::unique_ptr<ProgressReport> progress;
+    if (showProgress)
+        game.setLoading([&progress](bool starts) { progress->loading(starts); });
     if (Error err = game.load()) {
         std::printf("%s\n", err.message.c_str());
         return 1;
@@ -327,6 +386,8 @@ int cmdHost(int argc, char **argv) {
     // their times, each held a tenth of a second.
     const auto start = std::chrono::steady_clock::now();
     auto elapsed = [&] { return std::chrono::duration<double>(std::chrono::steady_clock::now() - start).count(); };
+    if (showProgress)
+        progress = std::make_unique<ProgressReport>(cpu, *folders.game, elapsed);
     std::mutex tickMutex;
     // Each level and cut scene said as the game first looks for it (a loose
     // file before the archives'); with -skim, a cut scene skipped after a
@@ -657,6 +718,8 @@ int cmdHost(int argc, char **argv) {
     std::vector<std::pair<int, int>> sizes; // of the frames shown, in the order first shown
     directX.presented = [&](const x86::DirectX::Frame &f) {
         ++frames;
+        if (progress)
+            progress->judge();
         if (std::find(sizes.begin(), sizes.end(), std::pair(f.width, f.height)) == sizes.end())
             sizes.emplace_back(f.width, f.height);
         // -fps: paced as the player paces them.
@@ -801,7 +864,7 @@ const Commands kCommands(
         {"host",
          "<install> [-seconds N] [-args \"...\"] [-png file] [-files] [-calls] [-d3d] [-net] [-join address] [-keys "
          "\"s:key,...\"] [-skim] [-cheat word] [-pad \"s:control=value,...\"] [-close seconds] [-frames N folder] "
-         "[-peek address] [-wav file] [-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width]",
+         "[-peek address] [-wav file] [-write folder] [-gpu folder] [-gpuplay folder] [-gpuscale N] [-gpuaa N] [-fps N] [-everyframe] [-wide width] [-progress] [-fair]",
          "run the retail JK.EXE or JKM.EXE in the x86 emulator: how far it gets", cmdHost},
         {"disasm", "<program> <address> [count]", "the program's instructions from an address (hexadecimal) on",
          cmdDisasm},

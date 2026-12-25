@@ -32,6 +32,14 @@
 #   wide219  the same at 21:9 (1120 by 480)
 #   widesw   the same at 16:9 drawn by the game's own renderer, in 8-bit
 #            colour; the others through Direct3D (-d3d)
+#   play-files  the files fair play checks, and the release they are
+#            (sith play-files)
+#   progress what achievements are judged by as it changes, and those
+#            earned (sith host -progress): a player made and New Game, the
+#            cheats for every weapon and power typed, then the one that ends
+#            the level
+#   fair     the same as a fair session has it, where the cheats typed do
+#            nothing (-fair)
 # As for Jedi Knight, the host steps record only what a run decides
 # itself, the clicks at set seconds (gamedata_host.cmake).
 #
@@ -54,6 +62,23 @@ endif()
 set(release "${CMAKE_MATCH_1}")
 string(TOLOWER "mots-${release}" slug)
 string(REGEX REPLACE "[ ,]+" "-" slug "${slug}")
+
+# At New Player, a player "mara", then Single Player and New Game, the
+# level's opening skipped; then diediedie, iamagod and gameover.
+set(new_game_and_cheats -keys "4:esc,10:m,10.3:a,10.6:r,10.9:a,12:enter,16:click318x217,20:click295x108,30:esc")
+foreach(word IN ITEMS "34;d;i;e;d;i;e;d;i;e" "38.5;i;a;m;a;g;o;d" "43;g;a;m;e;o;v;e;r")
+    list(POP_FRONT word at)
+    string(REPLACE "." ";" parts "${at}.0")
+    list(GET parts 0 second)
+    list(GET parts 1 tenths)
+    math(EXPR now "${second} * 10 + ${tenths}")
+    foreach(key IN ITEMS t ${word} enter)
+        math(EXPR whole "${now} / 10")
+        math(EXPR rest "${now} % 10")
+        string(APPEND new_game_and_cheats ",${whole}.${rest}:${key}")
+        math(EXPR now "${now} + 3")
+    endforeach()
+endforeach()
 
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
@@ -100,6 +125,12 @@ elseif(STEP MATCHES "^wide")
     endif()
     record_wide(${STEP} ${width} 50 "s1l1_rebelbase\\.jkl" ${drawing} -skim
         -keys "4:esc,10:m,10.3:a,10.6:r,10.9:a,12:enter,16:click318x217,20:click295x108")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release: Mysteries of the Sith" sith play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    record_progress(casual 52 ${new_game_and_cheats})
+elseif(STEP STREQUAL "fair")
+    record_progress(fair 52 -fair ${new_game_and_cheats})
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

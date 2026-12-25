@@ -16,6 +16,7 @@
 
 #include <atomic>
 #include <filesystem>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <string>
@@ -44,6 +45,18 @@ public:
     GameProcess(const GameFolders &folders, const std::filesystem::path &saveFolder,
                 const std::string &commandLine = {});
     ~GameProcess();
+
+    /**
+     * For a fair session, before load(): the program is loaded without its
+     * cheats (leaveOutCheats), and isn't shown the players and saved games
+     * in the install's own folder or on the CDs, only the save folder's.
+     */
+    void setFairPlay(bool fair);
+    /**
+     * Called on the game's thread as a saved game starts to be restored
+     * (true) and once it has been (false): see watchLoading. Before load().
+     */
+    void setLoading(std::function<void(bool)> loading) { _loading = std::move(loading); }
 
     /**
      * Loads SMACKW32.DLL, if there is one, and the program from the
@@ -143,10 +156,14 @@ private:
     std::unique_ptr<x86::CdAudio> _cdAudio;
     const x86::Win32Process::Module *_exe = nullptr;
     int _cdInDrive = 0;
+    std::filesystem::path _saveFolder;
+    bool _fairPlay = false;
+    std::function<void(bool)> _loading;
     bool _widescreen = false;
     bool _viewWidened = false;
     bool _wideDirect3D = false;
     bool _sightKept = false;
+    void insertInstall(); // as drive C
     void hookCdCheck();
     void hookFocalLength();
     void keepSightShape();

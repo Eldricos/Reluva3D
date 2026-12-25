@@ -4,6 +4,8 @@
 #include "engines/sith/host/player.h"
 
 #include "audio/mixer.h"
+#include "common/achievements.h"
+#include "engines/sith/host/episode_progress.h"
 #include "engines/sith/host/game_process.h"
 
 #include <algorithm>
@@ -136,6 +138,15 @@ std::string Player::takeOutput() {
 void Player::work() {
     GameProcess game(_folders, _saveFolder, _commandLine);
     game.directPlay().network = _network;
+    if (_achievements) {
+        game.setFairPlay(_achievements->play() == achievements::Play::kFair);
+        // What a saved game brings with it isn't the player's doing now.
+        game.setLoading([this](bool loading) {
+            if (_progress)
+                _progress->setLoading(loading);
+            _achievements->interrupt();
+        });
+    }
     if (_wideWidth)
         game.useWidescreen(_wideWidth, _keepScenes);
     // Drawn on the GPU: the game's 3D acceleration on, without which it
@@ -179,6 +190,7 @@ void Player::work() {
             ++_frameNumber;
         }
         _frameReady.notify_all();
+        judge();
         drain();
     };
     // While every thread waits, the network is still answered.
@@ -202,9 +214,12 @@ void Player::work() {
     Error e = game.load();
     if (!e && _updateEveryFrame)
         game.updateEveryFrame();
+    if (!e && _achievements && _folders.game)
+        _progress = std::make_unique<EpisodeProgress>(game.cpu(), _folders.game->program);
     uint32_t exitCode = 0;
     if (!e)
         e = game.run(exitCode);
+    _progress.reset(); // it reads the program's memory
     bool forced = false;
     {
         std::lock_guard<std::mutex> lock(_mutex);
@@ -254,6 +269,11 @@ void Player::offerPads(GameProcess &game) {
         if (connected)
             joysticks.set(int(i), x86::Joysticks::stateOf(pad));
     }
+}
+
+void Player::judge() {
+    if (_progress)
+        _achievements->tick([this](const std::string &name) { return _progress->fact(name); });
 }
 
 void Player::drain() {

@@ -16,6 +16,8 @@
 #include "engines/sith/folders.h"
 #include "engines/sith/formats/gob.h"
 #include "engines/sith/games.h"
+#include "engines/sith/host/episode_progress.h"
+#include "engines/sith/host/play_files.h"
 #include "engines/sith/host/player.h"
 #include "engines/sith/action_keys.h"
 #include "engines/sith/virtual_joystick_mapping.h"
@@ -240,6 +242,7 @@ private:
             everyFrame = true;
         }
         player.setPacing(framesPerSecond, everyFrame);
+        player.setAchievements(_target.achievements);
         player.start();
         const auto networkSetting = _target.settings.find("network");
         const bool offline = networkSetting != _target.settings.end() && networkSetting->second == "off";
@@ -566,9 +569,31 @@ public:
                                 "Play setting Off.";
         caps.fpsRestriction = "The game's own Frame Rate setting paces it; a second limit on top would upset the "
                               "game's timing.";
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        if (gameId == "mots")
+            caps.achievementFacts = EpisodeProgress::facts();
+        else
+            caps.achievementsRestriction =
+                "None have been made yet: Reluva would have to read the game's progress from its own program.";
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        if (target.gameId != "mots")
+            return MetaEngine::fairPlayProblems(target);
+        const GameFolders folders = findFolders(target.path, target.settings);
+        std::vector<std::string> problems = alteredPlayFiles(playFiles(folders, target.savePath), playReleases());
+        for (const std::string &name : looseData(folders, target.savePath))
+            problems.push_back("The game could read \"" + name + "\" in place of its own data: move it away.");
+        const auto setting = [&target](const char *key) {
+            const auto it = target.settings.find(key);
+            return it == target.settings.end() ? std::string() : it->second;
+        };
+        if (setting("levelselect") == "on")
+            problems.emplace_back("Its Level Select setting is on: turn it off.");
+        // Read from reluva.ini whatever the build; among what it can hold are its makers' options.
+        if (!setting("commandline").empty())
+            problems.emplace_back("Its commandline setting is set, in reluva.ini.");
+        return problems;
     }
 
     std::vector<InputAction> inputActions(const std::string &gameId) const override {

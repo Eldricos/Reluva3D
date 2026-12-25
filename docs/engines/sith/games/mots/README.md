@@ -2,7 +2,8 @@
 
 Game id `mots`, on the [Sith engine](../../README.md), Jedi Knight's
 expansion; its code is in `src/engines/sith/`, with
-[Jedi Knight's](../jk/README.md).
+[Jedi Knight's](../jk/README.md). It has
+[achievements](systems/achievements.md) of Reluva's own.
 
 ## Releases
 
@@ -179,6 +180,9 @@ there are the US release's (`kPrograms`,
   running: its own saving of them to the registry (`0x417560`, called
   from its end at `0x4013d5`, as Jedi Knight's at `0x4148f0`) run for it
   *(confirmed)*.
+- **For achievements** ([systems/achievements.md](systems/achievements.md)):
+  its three calls to restore a saved game tell Reluva of it, and in a fair
+  session the cheats' words aren't known (`src/engines/sith/host/fair_play.cpp`).
 
 ### Its cheats
 

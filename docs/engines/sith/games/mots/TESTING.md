@@ -17,6 +17,7 @@ check this game too:
 | `sith.unit.levels` (coloured light) | Surfaces with four lights a corner |
 | `sith.unit.render` (coloured light) | A polygon lit by colour: each channel of the texel times the corners', made a byte, held at 1 |
 | `sith.unit.formats`, `sith.unit.models` | Sound class numbers as the game reads them; an animation's lines after its nodes left alone |
+| `sith.unit.achievements` | What achievements are judged by, in a game made up in the program's memory: every fact, the whole set earned, nothing earned by a saved game loaded; the cheats taken out, and left where the code isn't as expected; what fair play refuses, and players in the install's own folder left out |
 
 ### The basic engine test
 
@@ -39,6 +40,9 @@ The engine's, `sith.engine`, on Jedi Knight's files.
 | `wide1610` | The same at 16:10, 768 by 480 (`-wide 768`) |
 | `wide219` | The same at 21:9, 1120 by 480 (`-wide 1120`) |
 | `widesw` | The same at 16:9 drawn by the game's own renderer in 8-bit colour; the three above through Direct3D (`-d3d`) |
+| `play-files` | The files fair play checks, and the release they are (`play-files`) |
+| `progress` | What achievements are judged by, as it changes, and those earned (`host -progress`), in the record as they are: a player made, *New Game*, `diediedie`, `iamagod` and `gameover` typed |
+| `fair` | The same in a fair session (`-fair`), where the words typed do nothing |
 
 Like Jedi Knight's, the host steps record only what a run decides
 itself: past the level a step stops at, neither the levels and cut
@@ -71,6 +75,7 @@ after four seconds.
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | US retail | Linux, `host -progress` | The achievements over the whole episode, and what a fair session refuses ([systems/achievements.md](systems/achievements.md#sources-and-checks)) |
 | November 2026 | US retail | Linux | *Widescreen* 16:10 and 21:9 with *3D Drawing* in software through `reluva`, from a new player: the menus 4:3 in the middle, then the first level drawn by the game's own renderer across the window, both gauges in its corners; `host -wide 768` and `-wide 1120` said the game's renderer drew, at 768 and 1120 by 480 |
 | November 2026 | US retail | Linux | *Widescreen* 16:9 with *3D Drawing* in software through `reluva`, from a new player: the menus 4:3 in the middle, then the first level drawn by the game's own renderer across the window, both gauges in its corners. The `widesw` step made and passed again with the other widescreen steps |
 | November 2026 | US retail | Linux | The cheats left: `freebird` (*Fly mode on*), `morelife` (*Heal*), `cartograph` (*All Map*) typed in the first level; `youarehere 0 0 0` moved Mara outside it, `quickzap 1` back to its start after walking; `makeitwork 1` and `40` ran, the game going on |

@@ -5,6 +5,7 @@
 
 #include "common/fs.h"
 #include "common/stream.h"
+#include "engines/sith/host/fair_play.h"
 
 #include <algorithm>
 #include <chrono>
@@ -13,6 +14,7 @@
 #include <fstream>
 #include <system_error>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 namespace reluva::sith {
@@ -53,14 +55,14 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
                          const std::string &commandLine)
     : _folders(folders), _game(folders.game ? *folders.game : games().front()),
       _registryKey(std::string("HKEY_LOCAL_MACHINE\\") + _game.registryKey),
-      _cpu(std::make_unique<x86::Cpu>(256u << 20)) {
+      _cpu(std::make_unique<x86::Cpu>(256u << 20)), _saveFolder(saveFolder) {
     std::error_code ec;
     std::filesystem::create_directories(saveFolder, ec);
     _process = std::make_unique<x86::Win32Process>(*_cpu, _game.program, true, true);
     x86::Win32Process &p = *_process;
     p.setProgram(_game.program, "C:\\");
     p.setCommandLine(_game.program + std::string(commandLine.empty() ? "" : " ") + commandLine);
-    p.addDrive({'C', folders.install, saveFolder, 3, "JEDI", 0x12345678});
+    insertInstall();
     insertCd(1);
     // The settings the game keeps in the registry (its display, its last
     // player...), as it left them; then where it's installed, as its
@@ -110,6 +112,20 @@ GameProcess::GameProcess(const GameFolders &folders, const std::filesystem::path
 
 GameProcess::~GameProcess() = default;
 
+void GameProcess::insertInstall() {
+    x86::Win32Process::Drive drive{'C', _folders.install, _saveFolder, 3, "JEDI", 0x12345678};
+    if (_fairPlay)
+        drive.leftOut = {"player", "resource\\player"};
+    _process->addDrive(std::move(drive));
+}
+
+void GameProcess::setFairPlay(bool fair) {
+    _fairPlay = fair;
+    insertInstall();
+    if (const int number = std::exchange(_cdInDrive, 0))
+        insertCd(number);
+}
+
 Error GameProcess::load() {
     std::vector<uint8_t> file;
     const x86::Win32Process::Module *smack = nullptr;
@@ -128,6 +144,13 @@ Error GameProcess::load() {
     if (Error e = _process->load(_game.program, file, _exe))
         return Error::fail(std::string(_game.program) + ": " + e.message);
     hookCdCheck();
+    // Without them achievements could be earned unfairly, which only a fair session needs to rule out.
+    if (_loading)
+        if (Error e = watchLoading(*_cpu, *_process, _game.program, _loading); e && _fairPlay)
+            return e;
+    if (_fairPlay)
+        if (Error e = leaveOutCheats(*_cpu, _game.program))
+            return e;
     if (_widescreen) {
         hookFocalLength();
         keepSightShape();
@@ -186,12 +209,14 @@ bool GameProcess::insertCd(int number) {
         return false;
     if (number == _cdInDrive)
         return true;
-    _process->addDrive({'D',
-                        _folders.cds[size_t(number - 1)],
-                        {},
-                        5,
-                        _game.cdLabels[size_t(number - 1)],
-                        0x0ced0u + uint32_t(number)});
+    _process->addDrive(
+        {'D',
+         _folders.cds[size_t(number - 1)],
+         {},
+         5,
+         _game.cdLabels[size_t(number - 1)],
+         0x0ced0u + uint32_t(number),
+         _fairPlay ? std::vector<std::string>{"gamedata\\resource\\player"} : std::vector<std::string>{}});
     _cdInDrive = number;
     if (_cdAudio)
         _cdAudio->discChanged();
