@@ -6,7 +6,9 @@
 #include "engines/platformer/formats/text_file.h"
 
 #include <algorithm>
+#include <limits>
 #include <set>
+#include <utility>
 
 namespace reluva::platformer {
 
@@ -26,6 +28,9 @@ PropSpec idProp() {
 }
 PropSpec colorProp(const char *fallback) {
     return {"color", "Colour", PropKind::kChoice, fallback, {"red", "blue", "green", "yellow"}};
+}
+PropSpec onProp(const char *fallback) {
+    return {"on", "At First", PropKind::kChoice, fallback, {"off", "on"}};
 }
 
 std::vector<ObjectSpec> makeSpecs() {
@@ -199,6 +204,7 @@ std::vector<ObjectSpec> makeSpecs() {
          "platform",
          "Moves until an arrow turns it; a switch can stop and start it",
          {idProp(),
+          onProp("on"),
           {"dir", "Moving", PropKind::kChoice, "right", kDirections},
           {"speed", "Speed", PropKind::kNumber, "12", {}, 1, 64}}},
         {"arrow",
@@ -241,7 +247,7 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          "",
          "The front tiles in its area come and go with a switch",
-         {idProp(), {"on", "At First", PropKind::kChoice, "off", {"off", "on"}}}},
+         {idProp(), onProp("off")}},
         {"holder",
          "Gem Holder",
          "Mechanisms",
@@ -270,8 +276,9 @@ std::vector<ObjectSpec> makeSpecs() {
          1,
          4,
          "",
-         "A beam fatal to touch, on and off in turn; a switch stops it",
+         "A beam fatal to touch, on and off in turn; a switch stops and starts it",
          {idProp(),
+          onProp("on"),
           {"on_ticks", "Ticks On", PropKind::kNumber, "90", {}, 1, 6000},
           {"off_ticks", "Ticks Off", PropKind::kNumber, "90", {}, 0, 6000},
           {"delay", "Ticks Late", PropKind::kNumber, "0", {}, 0, 6000}}},
@@ -309,6 +316,19 @@ std::vector<ObjectSpec> makeSpecs() {
     };
 }
 
+// Whether a value is one a property can have: a choice among its own, a number in its range; any for the rest.
+bool allowed(const PropSpec &prop, const std::string &value) {
+    int number = 0;
+    switch (prop.kind) {
+    case PropKind::kNumber:
+        return parseNumber(value, number, prop.min, prop.max);
+    case PropKind::kChoice:
+        return std::find(prop.choices.begin(), prop.choices.end(), value) != prop.choices.end();
+    default:
+        return true;
+    }
+}
+
 } // namespace
 
 const std::vector<ObjectSpec> &objectSpecs() {
@@ -331,12 +351,18 @@ const PropSpec *findPropSpec(const ObjectSpec &spec, std::string_view key) {
 }
 
 std::string objectProp(const LevelObject &object, const std::string &key) {
-    const auto it = object.props.find(key);
-    if (it != object.props.end())
-        return it->second;
     const ObjectSpec *spec = findObjectSpec(object.type);
     const PropSpec *prop = spec ? findPropSpec(*spec, key) : nullptr;
-    return prop ? prop->fallback : "";
+    const auto it = object.props.find(key);
+    if (it == object.props.end())
+        return prop ? prop->fallback : "";
+    if (!prop || allowed(*prop, it->second))
+        return it->second;
+    int number = 0;
+    if (prop->kind == PropKind::kNumber &&
+        parseNumber(it->second, number, std::numeric_limits<int>::min(), std::numeric_limits<int>::max()))
+        return std::to_string(std::clamp(number, prop->min, prop->max));
+    return prop->fallback;
 }
 
 int objectNumber(const LevelObject &object, const std::string &key, int fallback) {
@@ -386,10 +412,15 @@ bool parseDirection(std::string_view name, Direction &out) {
 std::vector<std::string> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists) {
     std::vector<std::string> problems;
     std::set<std::string> ids;
+    std::set<std::pair<int, int>> goals;
     int starts = 0;
     for (const LevelObject &object : level.objects) {
         if (object.type == "start")
             ++starts;
+        // A saved game knows a goal item by its tile.
+        if (object.type == "goal" && !goals.insert({object.x, object.y}).second)
+            problems.push_back("Two Goal Items are at " + std::to_string(object.x) + "," + std::to_string(object.y) +
+                               ", which saved games can't tell apart");
         const std::string id = object.prop("id");
         if (!id.empty() && !ids.insert(id).second)
             problems.push_back("Two objects are named " + id);
@@ -412,6 +443,9 @@ std::vector<std::string> checkLevel(const Level &level, const std::function<bool
                                (level.kind == LevelKind::kMap ? "map" : "level") + at);
         for (const PropSpec &prop : spec->props) {
             const std::string value = object.prop(prop.key);
+            if (object.props.count(prop.key) && !allowed(prop, value))
+                problems.push_back(std::string("The ") + spec->label + at + " can't have " + prop.label + " \"" +
+                                   value + "\": the game uses " + objectProp(object, prop.key));
             if (prop.kind == PropKind::kLink && !value.empty() && !ids.count(value))
                 problems.push_back(std::string("The ") + spec->label + at + "'s target " + value + " isn't there");
             if (prop.kind == PropKind::kLink && value.empty() && object.type != "teleport")

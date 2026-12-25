@@ -71,6 +71,7 @@ Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info) {
     std::vector<TextSection> sections;
     if (Error err = splitSections(text, sections))
         return err;
+    std::vector<TileInfo> read = info;
     for (const TextSection &section : sections) {
         if (section.name != "tiles")
             continue;
@@ -79,7 +80,7 @@ Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info) {
             std::string key;
             std::string value;
             int tile = 0;
-            if (!keyValue(section.lines[i], key, value) || !parseNumber(key, tile, 1, int(info.size()) - 1))
+            if (!keyValue(section.lines[i], key, value) || !parseNumber(key, tile, 1, kMaxTiles - 1))
                 return Error::fail(text::format("line %d: not a tile of the tileset", line));
             TileInfo t;
             std::vector<std::string> words;
@@ -111,17 +112,25 @@ Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info) {
                     // anim=<next tile>:<ticks>
                     const size_t colon = arg.find(':');
                     good = hasArg && colon != std::string::npos &&
-                           parseNumber(std::string_view(arg).substr(0, colon), t.animNext, 0, int(info.size()) - 1) &&
+                           parseNumber(std::string_view(arg).substr(0, colon), t.animNext, 0, kMaxTiles - 1) &&
                            parseNumber(std::string_view(arg).substr(colon + 1), t.animTicks, 1, 6000);
+                    // Into a tile the picture hasn't, it can't be shown: none.
+                    if (good && t.animNext >= int(info.size())) {
+                        t.animNext = -1;
+                        t.animTicks = 0;
+                    }
                 } else {
                     good = false;
                 }
                 if (!good)
                     return Error::fail(text::format("line %d: \"%s\" isn't something a tile does", line, word.c_str()));
             }
-            info[size_t(tile)] = t;
+            // Past the picture's end, as when it's been made smaller, the line is for no tile.
+            if (tile < int(read.size()))
+                read[size_t(tile)] = t;
         }
     }
+    info = std::move(read);
     return Error::success();
 }
 
@@ -129,8 +138,6 @@ std::string writeTileInfo(const std::vector<TileInfo> &info) {
     std::string out = "# What each tile does (docs/engines/platformer/formats/tiles-ini.md).\n[tiles]\n";
     for (size_t i = 1; i < info.size(); ++i) {
         const TileInfo &t = info[i];
-        if (t == TileInfo())
-            continue;
         std::string words;
         const auto add = [&](const std::string &word) { words += (words.empty() ? "" : " ") + word; };
         if (t.solid == side::kAll) {
@@ -151,9 +158,11 @@ std::string writeTileInfo(const std::vector<TileInfo> &info) {
             add(std::string("kind=") + tileKindName(t.kind));
         if (t.front)
             add("front");
-        if (t.animNext >= 0)
+        // An animation of no ticks doesn't play (animatedTile), and the file can't have one.
+        if (t.animNext >= 0 && t.animTicks > 0)
             add("anim=" + std::to_string(t.animNext) + ":" + std::to_string(t.animTicks));
-        out += std::to_string(i) + "=" + words + "\n";
+        if (!words.empty())
+            out += std::to_string(i) + "=" + words + "\n";
     }
     return out;
 }

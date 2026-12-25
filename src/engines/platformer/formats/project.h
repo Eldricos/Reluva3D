@@ -4,10 +4,12 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/platformer/formats/text_file.h"
 
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace reluva::platformer {
 
@@ -59,6 +61,7 @@ struct Project {
     std::string mapMusic;
     bool editor = true; // whether the main menu offers the level editor
     Tuning tuning;
+    UnusedLines unused; // [game]'s and [player]'s keys and the sections the engine doesn't know
 
     /** Equal when every field is. */
     bool operator==(const Project &) const = default;
@@ -70,7 +73,10 @@ struct Project {
  */
 bool isProjectText(std::string_view text);
 
-/** Reads a game.ini. @return An error naming the line at fault. */
+/**
+ * Reads a game.ini; other keys of [game] and [player], and other sections,
+ * are kept in Project::unused. @return An error naming the line at fault.
+ */
 Error parseProject(std::string_view text, Project &out);
 
 /** A game.ini as parseProject reads it back. */
@@ -78,5 +84,15 @@ std::string writeProject(const Project &project);
 
 /** Reads a game's game.ini from its folder. */
 Error loadProject(const std::filesystem::path &dir, Project &out);
+
+/**
+ * The files in a game's levels/, music/ and own folder, of the kind it
+ * reads from each (.lvl, .mid, .png), that it can't use for their names
+ * (plainFileName), each with its folder (`levels/Level 2.lvl`), in order.
+ */
+std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir);
+
+/** Why a file can't be used for its name, as a sentence that starts with it. */
+std::string badFileName(const std::string &file);
 
 } // namespace reluva::platformer

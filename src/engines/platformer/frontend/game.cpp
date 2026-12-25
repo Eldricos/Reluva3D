@@ -85,6 +85,16 @@ void centred(Surface &s, int y, const std::string &text, Color c, int scale = 1)
     canvas::shadowText(s, (s.w - canvas::textWidth(text, scale)) / 2, y, text, c, scale);
 }
 
+// Whether the player's feet at (x, y), in units, would be inside the map and out of its walls (tiles solid all
+// round, which can't be walked into): a spot saved before the map was edited may not be.
+bool roomOnMap(const World &map, int x, int y) {
+    for (int ty = (y - kMapHeight) >> 8; ty <= (y - 1) >> 8; ++ty)
+        for (int tx = (x - kMapHalfWidth) >> 8; tx <= (x + kMapHalfWidth - 1) >> 8; ++tx)
+            if (map.tileAt(tx, ty).solid == side::kAll)
+                return false;
+    return true;
+}
+
 } // namespace
 
 void loadPreferences(const std::filesystem::path &savePath, Preferences &out) {
@@ -192,13 +202,13 @@ bool Game::step() {
         _last = now;
     _behind += (now - _last) * kTicksPerSecond;
     _last = now;
+    _millis = now;
     _input.frame(_sys, now);
     update();
     if (_quit)
         return false;
     draw();
     _sys.updateScreen(_screen);
-    ++_frames;
     if (_behind < 1000)
         _sys.delayMillis(2);
     return true;
@@ -287,6 +297,8 @@ void Game::update() {
                 _screenNow = Screen::kMenu;
             }
         }
+        // Enter on no name does nothing, and isn't kept to end the name at the first letter typed.
+        _nameAccepted = false;
         break;
     case Screen::kMenu: {
         if (_menus.empty()) {
@@ -574,10 +586,8 @@ void Game::newGame(int skill) {
     _progress.nextLife = _project.extraLife;
     _inGame = true;
     _menus.clear();
-    if (!enter(_project.start, false)) {
-        _inGame = false;
-        showMessage("This game's first level, " + _project.start + ", can't be read.");
-    }
+    if (!enter(_project.start, false))
+        cantRead("This game's first level, " + _project.start + ", can't be read.");
 }
 
 bool Game::enter(const std::string &file, bool fromMap) {
@@ -591,8 +601,10 @@ bool Game::enter(const std::string &file, bool fromMap) {
     _world.emplace(level, file, _art.tiles(), _project, _progress.skill, carriedFromProgress(), _progress.taken,
                    _progress.done);
     if (level.kind == LevelKind::kMap) {
-        if (_progress.map == file && (_progress.mapX != 0 || _progress.mapY != 0))
-            _world->placePlayer(_progress.mapX * kUnit, _progress.mapY * kUnit);
+        const int x = _progress.mapX * kUnit;
+        const int y = _progress.mapY * kUnit;
+        if (_progress.map == file && (x != 0 || y != 0) && roomOnMap(*_world, x, y))
+            _world->placePlayer(x, y);
         _progress.map = file;
         _progress.level.clear();
         _sounds.music(level.music.empty() ? _project.mapMusic : level.music);
@@ -617,7 +629,7 @@ void Game::playSounds() {
 
 void Game::tickPlay() {
     World &world = *_world;
-    world.tick(_input.controls());
+    world.tick(_input.takeControls());
     playSounds();
     if (world.takeCheckpoint())
         _checkpoint = world;
@@ -669,10 +681,15 @@ void Game::levelDone() {
         showText("The End", ending.empty() ? "Well done: you have finished " + _project.title + "!" : ending);
         return;
     }
-    if (!_progress.map.empty() && enter(_progress.map, false))
+    // A game with a map goes back to it, one without on to the level's next; with neither, it's won. One named that
+    // can't be read is the game's fault, and no win.
+    const bool toMap = !_progress.map.empty();
+    const std::string to = toMap ? _progress.map : next;
+    if (!to.empty()) {
+        if (!enter(to, false))
+            cantRead((toMap ? "The map " : "The level ") + to + " can't be read.");
         return;
-    if (!next.empty() && enter(next, false))
-        return;
+    }
     _won = true;
     _pending = Pending::kAfterText;
     _world.reset();
@@ -710,14 +727,32 @@ void Game::restartLevel() {
         _input.clear();
         return;
     }
-    if (!enter(_progress.level, false))
-        backToMap();
+    const std::string level = _progress.level;
+    if (enter(level, false))
+        return;
+    // Back to the map for another, where there's one.
+    _progress.level.clear();
+    const std::string message = "The level " + level + " can't be read.";
+    if (!_progress.map.empty() && enter(_progress.map, false))
+        showMessage(message);
+    else
+        cantRead(message);
 }
 
 void Game::backToMap() {
     _progress.level.clear();
-    if (_progress.map.empty() || !enter(_progress.map, false))
-        gameOver(false);
+    if (!enter(_progress.map, false))
+        cantRead("The map " + _progress.map + " can't be read.");
+}
+
+void Game::cantRead(const std::string &message) {
+    // The game's fault, not the player's: no game over, and no high score.
+    _inGame = false;
+    _world.reset();
+    _checkpoint.reset();
+    _menus.clear();
+    _sounds.music(_project.titleMusic);
+    showMessage(message);
 }
 
 void Game::gameOver(bool won) {
@@ -814,7 +849,7 @@ void Game::draw() {
     }
     switch (_screenNow) {
     case Screen::kTitle:
-        if (_frames / 30 % 2 == 0)
+        if (_millis / 500 % 2)
             centred(s, 176, "Press a Key", kWhite);
         break;
     case Screen::kMenu:
@@ -844,7 +879,7 @@ void Game::draw() {
         drawScores();
         break;
     case Screen::kNameEntry:
-        drawWindow(_namePrompt, {_name + (_frames / 20 % 2 ? "_" : " ")}, 40);
+        drawWindow(_namePrompt, {_name + (_millis / 400 % 2 ? "_" : " ")}, 40);
         break;
     case Screen::kPlay:
         break;
@@ -917,7 +952,7 @@ void Game::drawMenu(const Menu &menu) {
         const MenuItem &item = menu.items[i];
         const bool here = int(i) == menu.selected;
         if (here)
-            drawSprite(s, _art, _frames / 12 % 2 ? "item.drop1" : "item.drop0", x + 14, ty + 9);
+            drawSprite(s, _art, _millis / 200 % 2 ? "item.drop1" : "item.drop0", x + 14, ty + 9);
         canvas::text(s, x + 24, ty, item.label, !item.enabled ? kDim : here ? kWhite : kGrey);
         ty += font::kLineHeight;
     }

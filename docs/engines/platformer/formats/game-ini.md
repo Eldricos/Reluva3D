@@ -14,7 +14,12 @@ its name, and lists it by its title. The rest of the game is beside it:
 ## Layout
 
 The same text as levels' ([lvl.md](lvl.md#layout)). A file whose `[game]`
-has no `engine=platformer` isn't one of this engine's.
+has no `engine=platformer` isn't one of this engine's. Keys of `[game]`
+and `[player]` other than those below, and other sections, whatever
+lines they hold, are kept, unused: the editor writes them back as they
+were, the keys after those it knows and the sections at the end.
+Comments and blank lines are not kept: a game.ini the editor saves has
+no comment but its own first line.
 
 ### [game]
 
@@ -23,15 +28,20 @@ has no `engine=platformer` isn't one of this engine's.
 | `engine` | `platformer` | Needed |
 | `title` | The game's name | Untitled Game |
 | `author` | Who made it, shown on the title screen | None |
-| `start` | The level or map a new game begins in, in `levels/` | `world.lvl` |
+| `start` | The level or map a new game begins in, in `levels/` (not empty) | `world.lvl` |
 | `lives` | At the start of a game, 0 to 99 (0 plays as 1) | 3 |
-| `extra_life` | A life each time the score passes a multiple of this; 0 for none | 20000 |
-| `drops_for_life` | A life for collecting this many drops; 0 for none | 100 |
+| `extra_life` | A life each time the score passes a multiple of this, up to 100000000; 0 for none | 20000 |
+| `drops_for_life` | A life for collecting this many drops, up to 10000; 0 for none | 100 |
 | `ammo` | Shots at the start, 0 to 99 | 5 |
-| `goal_count` | Goal items that win the game once all are collected; 0: the levels win it | 0 |
+| `goal_count` | Goal items that win the game once all are collected, up to 1000; 0: the levels win it | 0 |
 | `goal_name` | What the goal items are called in the status window | goal items |
 | `title_music`, `map_music` | `.mid` files in `music/` for the title screen and the world map | None |
 | `editor` | `0` keeps the Level Editor out of the main menu | `1` |
+
+`start`, `title_music` and `map_music` are file names as the game takes
+them ([lvl.md](lvl.md#overview)). A value out of its range, a file named
+otherwise, or a line that isn't `key=value` refuses the file, with its
+line.
 
 ### [player]
 

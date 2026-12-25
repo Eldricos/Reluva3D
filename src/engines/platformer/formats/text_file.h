@@ -8,6 +8,7 @@
 #include <filesystem>
 #include <string>
 #include <string_view>
+#include <utility>
 #include <vector>
 
 namespace reluva::platformer {
@@ -24,9 +25,33 @@ struct TextSection {
 
 /**
  * Splits a file into its sections. Lines before the first section are
- * an error, but for comments; so is a file over `maxBytes`.
+ * an error, but for comments; so is a file over `maxBytes`. A UTF-8
+ * byte-order mark at the start is skipped.
  */
 Error splitSections(std::string_view text, std::vector<TextSection> &out, size_t maxBytes = 16u << 20);
+
+/**
+ * The lines of a file that its reader doesn't use: keys it doesn't know
+ * in the sections it reads, and whole sections it doesn't read. Kept to
+ * be written back, so that a later version's settings, or a person's own,
+ * outlive a save. Comments and blank lines aren't kept.
+ */
+struct UnusedLines {
+    std::vector<std::pair<std::string, std::string>> keys;                  // a read section's name, and the line
+    std::vector<std::pair<std::string, std::vector<std::string>>> sections; // a section not read, and its lines
+
+    /** Keeps a line of a section that's read. */
+    void addKey(const std::string &section, const std::string &line);
+    /** Keeps a section that isn't read, whole. */
+    void addSection(const TextSection &section);
+    /** The lines kept of a section that's read, each ending in a new line; empty for none. */
+    std::string keysOf(const std::string &section) const;
+    /** The sections kept whole, each after a blank line and its [name]. */
+    std::string writeSections() const;
+
+    /** Equal when every line is. */
+    bool operator==(const UnusedLines &) const = default;
+};
 
 /** A `key=value` line, both trimmed; false if it has no `=` or no key. */
 bool keyValue(std::string_view line, std::string &key, std::string &value);
@@ -57,8 +82,9 @@ bool readText(const std::filesystem::path &path, std::string &out, size_t maxByt
 Error writeText(const std::filesystem::path &path, std::string_view text);
 
 /**
- * Whether `name` is a plain file name for a project's file: letters,
- * digits, `-`, `_` and `.`, not starting with a dot, with no folders.
+ * Whether `name` is a plain file name for a project's file: up to 64
+ * letters, digits, `-`, `_` and `.`, not starting with a dot or with two
+ * dots together, with no folders.
  * Names from a project's own files are checked so, so that none reaches
  * outside it.
  */

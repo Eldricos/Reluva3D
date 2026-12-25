@@ -32,8 +32,8 @@ the title in it. The engine runs any number of them.
   window, the score box, signs' messages, checkpoints, extra lives, the
   ending, and high scores at the end of a game.
 - **Moving:** walking, jumping higher the longer jump is held, the pogo
-  stick, poles, grabbing ledges, slopes, ice, platforms that stand up or
-  fall through, looking up and down ([physics.md](systems/physics.md)).
+  stick, poles, grabbing ledges, slopes, ice, planks and platforms stood
+  on and dropped through, looking up and down ([physics.md](systems/physics.md)).
 - **The level editor:** both planes of tiles and the objects, drawn with
   a pencil, a box or a fill, brushes of several tiles, undo, every
   object's settings, the level's and game.ini's, the tiles' own, a check
@@ -60,6 +60,13 @@ the title in it. The engine runs any number of them.
   in `sounds/` and music in `music/`; the engine's own are used for
   what it hasn't ([art.md](systems/art.md)). `reluva-tool platformer
   export-art <folder>` writes the engine's own art out to start from.
+- **Checking a game:** `reluva-tool platformer check <folder>` reads its
+  game.ini, art and every level and says what's wrong with each, as the
+  editor's Check does for the level open, and names the files the game
+  can't use for their names
+  ([objects.md](systems/objects.md#checking-a-level));
+  `reluva-tool platformer render <folder> <level.lvl> <out.png>` draws a
+  whole level as it starts, at Hard.
 - **Saved games** are in the game's save folder, `saves/slot1.sav` to
   `slot6.sav`; the launcher's Continue Game goes on with them.
 

@@ -16,6 +16,15 @@ constexpr uint64_t kRepeatEvery = 110;
 const char *const kMenuIds[size_t(MenuKey::kCount)] = {"menu_up",    "menu_down", "menu_left",
                                                        "menu_right", "accept",    "back"};
 
+// The World's controls and the actions they're read from.
+struct Move {
+    bool Controls::*field;
+    const char *id;
+};
+const Move kMoves[] = {{&Controls::left, "left"},  {&Controls::right, "right"}, {&Controls::up, "up"},
+                       {&Controls::down, "down"},  {&Controls::jump, "jump"},   {&Controls::pogo, "pogo"},
+                       {&Controls::shoot, "shoot"}};
+
 } // namespace
 
 std::vector<input::Action> controlActions() {
@@ -62,28 +71,56 @@ void ControlInput::clear() {
     }
     _statusWas = _menuWas = true;
     _statusPressed = _menuPressed = false;
+    _moveSeen = _moveWas = {};
+    _statusSeen = _menuSeen = false;
     _any = _anyEvent = false;
 }
 
 void ControlInput::event(const Event &event) {
     _resolver.event(event);
-    if ((event.type == EventType::kKeyDown && !event.repeat) || event.type == EventType::kMouseDown ||
-        event.type == EventType::kJoyButtonDown)
+    const bool down = (event.type == EventType::kKeyDown && !event.repeat) || event.type == EventType::kMouseDown ||
+                      event.type == EventType::kJoyButtonDown;
+    if (down)
         _anyEvent = true;
+    // What it pressed is kept, as its key may be up again before the frame or the tick reads it. Axes, which come
+    // in floods, count only as they're held then.
+    if (down || event.type == EventType::kJoyHat)
+        latch();
+}
+
+void ControlInput::latch() {
+    if (!_playing)
+        return;
+    for (const Move &move : kMoves)
+        _moveSeen.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
+    _statusSeen = _statusSeen || _resolver.value("status") > .5f;
+    _menuSeen = _menuSeen || _resolver.value("menu") > .5f;
 }
 
 void ControlInput::frame(System &sys, uint64_t millis) {
     GamepadState pad;
-    _resolver.controller(0, sys.readGamepad(0, pad) ? &pad : nullptr);
+    const bool padded = sys.readGamepad(0, pad);
+    _resolver.controller(0, padded ? &pad : nullptr);
     _any = _anyEvent;
     _anyEvent = false;
     if (_playing) {
+        // A pad's button seen newly down is kept for the next tick, which may be frames away. Keys, and a
+        // joystick's buttons and hat, were kept as their events came.
+        if (padded) {
+            for (const Move &move : kMoves) {
+                const bool held = _resolver.value(move.id) > .5f;
+                if (held && !(_moveWas.*move.field))
+                    _moveSeen.*move.field = true;
+                _moveWas.*move.field = held;
+            }
+        }
         const bool status = _resolver.value("status") > .5f;
         const bool menu = _resolver.value("menu") > .5f;
-        _statusPressed = status && !_statusWas;
-        _menuPressed = menu && !_menuWas;
+        _statusPressed = (status || _statusSeen) && !_statusWas;
+        _menuPressed = (menu || _menuSeen) && !_menuWas;
         _statusWas = status;
         _menuWas = menu;
+        _statusSeen = _menuSeen = false;
         for (bool &p : _pressed)
             p = false;
     } else {
@@ -104,17 +141,13 @@ void ControlInput::frame(System &sys, uint64_t millis) {
     _resolver.beginFrame();
 }
 
-Controls ControlInput::controls() const {
+Controls ControlInput::takeControls() {
     Controls c;
     if (!_playing)
         return c;
-    c.left = _resolver.value("left") > .5f;
-    c.right = _resolver.value("right") > .5f;
-    c.up = _resolver.value("up") > .5f;
-    c.down = _resolver.value("down") > .5f;
-    c.jump = _resolver.value("jump") > .5f;
-    c.pogo = _resolver.value("pogo") > .5f;
-    c.shoot = _resolver.value("shoot") > .5f;
+    for (const Move &move : kMoves)
+        c.*move.field = _moveSeen.*move.field || _resolver.value(move.id) > .5f;
+    _moveSeen = {};
     return c;
 }
 

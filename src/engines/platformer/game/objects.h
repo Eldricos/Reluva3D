@@ -64,7 +64,10 @@ const PropSpec *findPropSpec(const ObjectSpec &spec, std::string_view key);
 /** An object's size in tiles: an area's own, else its type's. */
 void objectSize(const LevelObject &object, int &w, int &h);
 
-/** An object's property, or its type's default for it when it isn't set. */
+/**
+ * An object's property as the game takes it: its type's default when it
+ * isn't set or isn't one of its choices, a number brought into its range.
+ */
 std::string objectProp(const LevelObject &object, const std::string &key);
 
 /** The same as a whole number, or `fallback` when it isn't one. */
@@ -98,7 +101,8 @@ bool parseDirection(std::string_view name, Direction &out);
 /**
  * Problems with a level that the game would play around but that its
  * author would want to know: no start, a link to no object, a level that
- * isn't there. Each a sentence; none for a level without any.
+ * isn't there, a value a property can't have, two goal items on one tile.
+ * Each a sentence; none for a level without any.
  * @param levelExists Whether a level file of that name is in the game.
  */
 std::vector<std::string> checkLevel(const Level &level, const std::function<bool(const std::string &)> &levelExists);

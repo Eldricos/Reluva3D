@@ -15,6 +15,8 @@
 
 #include <algorithm>
 #include <cctype>
+#include <cstdlib>
+#include <utility>
 
 namespace reluva::platformer {
 
@@ -323,10 +325,26 @@ void Editor::mouseMove(const Event &ev) {
     }
     int tx = 0;
     int ty = 0;
-    if ((_leftDown || _rightDown) && toTile(_mouseX, _mouseY, tx, ty) && (tx != _lastTx || ty != _lastTy)) {
-        _lastTx = tx;
-        _lastTy = ty;
-        mapClick(tx, ty, _rightDown, false);
+    if (!(_leftDown || _rightDown) || !toTile(_mouseX, _mouseY, tx, ty))
+        return;
+    // Each tile of the line from the last one (Bresenham's), as a quick mouse gives a move for only some
+    // of the tiles it passes.
+    const int stepX = tx > _lastTx ? 1 : -1;
+    const int stepY = ty > _lastTy ? 1 : -1;
+    const int spanX = std::abs(tx - _lastTx);
+    const int spanY = -std::abs(ty - _lastTy);
+    int error = spanX + spanY;
+    while (_lastTx != tx || _lastTy != ty) {
+        const int twice = 2 * error;
+        if (twice >= spanY) {
+            error += spanY;
+            _lastTx += stepX;
+        }
+        if (twice <= spanX) {
+            error += spanX;
+            _lastTy += stepY;
+        }
+        mapClick(_lastTx, _lastTy, _rightDown, false);
     }
 }
 
@@ -730,6 +748,7 @@ void Editor::undo() {
         message("Nothing to undo");
         return;
     }
+    newStroke();
     _redo.push_back(std::move(_level));
     _level = std::move(_undo.back());
     _undo.pop_back();
@@ -743,12 +762,20 @@ void Editor::redo() {
         message("Nothing to redo");
         return;
     }
+    newStroke();
     _undo.push_back(std::move(_level));
     _level = std::move(_redo.back());
     _redo.pop_back();
     _dirty = true;
     _selected = -1;
     _picking = false;
+}
+
+void Editor::newStroke() {
+    // What a held button does after this is a step of its own; an object being dragged may be gone, or another.
+    _strokeSaved = false;
+    _dragObject = -1;
+    _resizing = false;
 }
 
 std::filesystem::path Editor::levelsDir() const {
@@ -786,6 +813,18 @@ bool Editor::save() {
 }
 
 bool Editor::saveTiles() {
+    // What couldn't be read isn't here to be saved again, so it's written over only when the maker says so.
+    if (!_art.tilesProblem().empty() && !std::exchange(_overwriteTiles, false)) {
+        message(_art.tilesProblem());
+        confirm("The game's tiles couldn't be read. Save over them with these settings?",
+                {{"Save Over",
+                  [this] {
+                      _overwriteTiles = true;
+                      save();
+                  }},
+                 {"Don't Save", [this] { message("The tiles' settings aren't saved"); }}});
+        return false;
+    }
     // The engine's tiles are copied into the game to keep settings of the game's own with them.
     if (!_art.ownTiles() && !writeFile(_dir / "tiles.png", image::encodePng(_art.tiles().image))) {
         message("Couldn't save tiles.png");
@@ -797,25 +836,27 @@ bool Editor::saveTiles() {
         message("Couldn't save tiles.ini: " + e.message);
         return false;
     }
+    // Read back as the game will read it, so that a file it wouldn't take is told of now.
     const std::vector<TileInfo> kept = _art.tiles().info;
-    _art.load(_dir);
-    if (_art.tiles().info.size() == kept.size())
-        _art.tiles().info = kept;
-    _tilesDirty = false;
-    return true;
+    _artProblems = _art.load(_dir);
+    std::vector<TileInfo> &info = _art.tiles().info;
+    const size_t both = std::min(kept.size(), info.size());
+    if (std::equal(kept.begin(), kept.begin() + std::ptrdiff_t(both), info.begin())) {
+        _tilesDirty = false;
+        return true;
+    }
+    // The settings stay as they were set, for each tile the picture still has, to be saved again.
+    std::copy_n(kept.begin(), both, info.begin());
+    message("tiles.ini doesn't read back as it was set" +
+            (_artProblems.empty() ? std::string() : ": " + _artProblems.front()));
+    return false;
 }
 
 std::vector<std::string> Editor::levelFiles() const {
-    std::vector<std::string> files;
-    std::error_code ec;
-    for (const auto &entry : std::filesystem::directory_iterator(levelsDir(), ec))
-        if (entry.is_regular_file(ec) && hasExtension(entry.path(), ".lvl"))
-            files.push_back(entry.path().filename().string());
-    std::stable_sort(files.begin(), files.end());
-    return files;
+    return gameFiles(kLevelsFolder, ".lvl");
 }
 
-std::vector<std::string> Editor::gameFiles(const char *folder, const char *extension) const {
+std::vector<std::string> Editor::allFiles(const char *folder, const char *extension) const {
     std::vector<std::string> files;
     const auto dir = folder[0] ? fs::findDirectory(_dir, folder) : std::optional<std::filesystem::path>(_dir);
     if (!dir)
@@ -828,9 +869,15 @@ std::vector<std::string> Editor::gameFiles(const char *folder, const char *exten
     return files;
 }
 
+std::vector<std::string> Editor::gameFiles(const char *folder, const char *extension) const {
+    std::vector<std::string> files = allFiles(folder, extension);
+    std::erase_if(files, [](const std::string &file) { return !plainFileName(file); });
+    return files;
+}
+
 bool Editor::openLevel(const std::string &file) {
     if (!plainFileName(file)) {
-        message(file + " isn't a level's file name");
+        message(badFileName(file));
         return false;
     }
     Level level;
@@ -943,6 +990,8 @@ void Editor::checkNow() {
     });
     for (const std::string &problem : _artProblems)
         _problems.push_back(problem);
+    for (const std::string &file : badlyNamedFiles(_dir))
+        _problems.push_back(badFileName(file));
 }
 
 void Editor::askLeave() {
@@ -960,7 +1009,8 @@ void Editor::askLeave() {
 }
 
 void Editor::askOpen(const std::string &file) {
-    if (!_dirty) {
+    // A name it can't open is told at once, not after asking about saving.
+    if (!_dirty || !plainFileName(file)) {
         openLevel(file);
         return;
     }
@@ -1120,7 +1170,7 @@ void Editor::testFrame() {
         if (!_testMessage.empty())
             continue;
         World &world = *_test;
-        world.tick(_input.controls());
+        world.tick(_input.takeControls());
         for (const Sfx sfx : world.takeSounds())
             _sounds.play(sfx);
         world.takeCheckpoint();

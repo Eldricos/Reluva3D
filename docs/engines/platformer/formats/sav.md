@@ -30,11 +30,13 @@ One `[saved game]` section:
 | `map`, `map_x`, `map_y` | The world map the player is on, and where (pixels, the player's feet) |
 | `level` | The level the player is in: going on starts it again |
 | `done` | The levels finished, between commas |
-| `taken` | Goal items collected, `<level>#<object's number>`, between commas |
+| `taken` | Goal items collected, each `<level>#<x>,<y>`, the goal's tile, between spaces |
 | `saved` | When, in seconds since 1970, for the launcher's list |
 
-A saved game needs a `map` or a `level`; one with neither, or a value
-that isn't a number where one is wanted, isn't one.
+A saved game needs a `map` or a `level`; one with neither, or a value it
+can't have (a number out of its range, or a level named as the game
+doesn't take names, [lvl.md](lvl.md#overview)), isn't one. The name is
+kept to its first 40 characters.
 
 ### scores.txt
 
@@ -49,9 +51,12 @@ A `[preferences]` section: `sound`, `music` and `score_box`, each `0` or
 
 ## Behaviour
 
-Saved on the map, a game goes on from where the player stood; saved in a
-level, from that level's start with what the player had when they came
-in ([front-end.md](../systems/front-end.md#saved-games)). The launcher's
+Saved on the map, a game goes on from where the player stood, while that
+spot is still inside the map and out of its walls (tiles solid all
+round); if the map has changed so that it isn't, from the map's start.
+Saved in a level, it goes on from that level's start with what the player
+had when they came in
+([front-end.md](../systems/front-end.md#saved-games)). The launcher's
 Continue Game lists a saved game only while its map or level is still in
 the game.
 

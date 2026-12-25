@@ -4,6 +4,7 @@
 #include "engines/platformer/formats/save.h"
 
 #include "common/text.h"
+#include "engines/platformer/formats/level.h"
 #include "engines/platformer/formats/text_file.h"
 
 #include <charconv>
@@ -18,27 +19,37 @@ bool parseBig(std::string_view text, int64_t &out) {
     return ec == std::errc() && ptr == end && !text.empty() && out >= 0 && out < (int64_t(1) << 50);
 }
 
-std::set<std::string> parseList(const std::string &value, bool &good) {
+// Whether it's "<level>#<x>,<y>": a goal item, by its level's file and its tile.
+bool goalItem(std::string_view name) {
+    const size_t hash = name.find('#');
+    const size_t comma = name.find(',', hash);
+    int x = 0;
+    int y = 0;
+    return comma != std::string_view::npos && plainFileName(name.substr(0, hash)) &&
+           parseNumber(name.substr(hash + 1, comma - hash - 1), x, 0, kMaxLevelSize - 1) &&
+           parseNumber(name.substr(comma + 1), y, 0, kMaxLevelSize - 1);
+}
+
+// Names between `separator`s, each one that `valid` takes.
+std::set<std::string> parseList(const std::string &value, char separator, bool (*valid)(std::string_view), bool &good) {
     std::set<std::string> out;
-    for (const std::string &item : text::split(value, ',')) {
+    for (const std::string &item : text::split(value, separator)) {
         const std::string name = text::trim(item);
         if (name.empty())
             continue;
-        // "<level>#<object>" for a goal item; a level's file alone otherwise.
-        const size_t hash = name.find('#');
-        int object = 0;
-        if (!plainFileName(name.substr(0, hash)) ||
-            (hash != std::string::npos && !parseNumber(std::string_view(name).substr(hash + 1), object, 0, 1 << 20)))
-            good = false;
+        good = good && valid(name);
         out.insert(name);
     }
     return out;
 }
 
-std::string writeList(const std::set<std::string> &items) {
+std::string writeList(const std::set<std::string> &items, char separator) {
     std::string out;
-    for (const std::string &item : items)
-        out += (out.empty() ? "" : ",") + item;
+    for (const std::string &item : items) {
+        if (!out.empty())
+            out += separator;
+        out += item;
+    }
     return out;
 }
 
@@ -84,9 +95,9 @@ Error parseProgress(std::string_view text, Progress &out) {
         else if (key == "level")
             good = (p.level = value).empty() || plainFileName(value);
         else if (key == "done")
-            p.done = parseList(value, good);
+            p.done = parseList(value, ',', plainFileName, good);
         else if (key == "taken")
-            p.taken = parseList(value, good);
+            p.taken = parseList(value, ' ', goalItem, good);
         else if (key == "saved")
             good = parseBig(value, p.saved);
         if (!good)
@@ -110,8 +121,8 @@ std::string writeProgress(const Progress &p) {
         out += text::format("map=%s\nmap_x=%d\nmap_y=%d\n", p.map.c_str(), p.mapX, p.mapY);
     if (!p.level.empty())
         out += "level=" + p.level + "\n";
-    out += "done=" + writeList(p.done) + "\n";
-    out += "taken=" + writeList(p.taken) + "\n";
+    out += "done=" + writeList(p.done, ',') + "\n";
+    out += "taken=" + writeList(p.taken, ' ') + "\n";
     out += text::format("saved=%lld\n", static_cast<long long>(p.saved));
     return out;
 }

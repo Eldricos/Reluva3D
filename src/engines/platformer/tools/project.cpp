@@ -2,7 +2,7 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's platformer commands: for making a game's files and
-// checking them (docs/engines/platformer/README.md, Making a game).
+// checking them (docs/engines/platformer/README.md, Using it).
 
 #include "devtools/tool.h"
 
@@ -116,6 +116,10 @@ int cmdCheck(int argc, char **argv) {
     };
     if (!exists(project.start)) {
         std::printf("game.ini: the start level, %s, isn't in levels/\n", project.start.c_str());
+        ++problems;
+    }
+    for (const std::string &file : badlyNamedFiles(dir)) {
+        std::printf("%s\n", badFileName(file).c_str());
         ++problems;
     }
     int count = 0;

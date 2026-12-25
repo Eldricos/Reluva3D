@@ -39,11 +39,18 @@ public:
     const image::Image *backdrop(const std::string &file) const;
     /** Whether the game has its own tiles. */
     bool ownTiles() const { return _ownTiles; }
+    /**
+     * What's wrong with the game's tiles.png or tiles.ini, there but not
+     * read whole, so that the tiles played aren't all they hold; empty when
+     * nothing is.
+     */
+    const std::string &tilesProblem() const { return _tilesProblem; }
 
 private:
     TileSet _tiles;
     SpriteSheet _sprites; // the game's; the engine's are builtinSprites()
     bool _ownTiles = false;
+    std::string _tilesProblem;
     std::filesystem::path _dir;
     mutable std::map<std::string, image::Image> _backdrops;
 };

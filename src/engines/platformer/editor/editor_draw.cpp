@@ -20,6 +20,9 @@ namespace {
 
 constexpr int kRowH = 11;
 constexpr int kLabelW = 78;
+// A tile's time in an animation, in ticks: given when Turns Into is set first, and the most tiles.ini takes.
+constexpr int kAnimTicks = 10;
+constexpr int kMaxAnimTicks = 6000;
 
 const Color kBackground = {28, 28, 40};
 const Color kPanelColour = {44, 44, 60};
@@ -419,16 +422,26 @@ void Editor::drawTileInfo(int x, int y, int w) {
                          message("That isn't one of the tiles");
                          return;
                      }
-                     _art.tiles().info[size_t(t)].animNext = n;
+                     // An animation has a time, as tiles.ini needs; no animation has none.
+                     TileInfo &set = _art.tiles().info[size_t(t)];
+                     set.animNext = n;
+                     if (n < 0)
+                         set.animTicks = 0;
+                     else if (set.animTicks <= 0)
+                         set.animTicks = kAnimTicks;
                      _tilesDirty = true;
                  });
     });
     y = row(x, y, w, "After Ticks", std::to_string(info.animTicks), [this, &info, t] {
+        if (info.animNext < 0) {
+            message("Set the tile it turns into first");
+            return;
+        }
         typeInto("Ticks (60 a second) before it turns", std::to_string(info.animTicks),
                  [this, t](const std::string &text) {
                      int n = 0;
-                     if (!parseNumber(text, n, 0, 6000)) {
-                         message("A number from 0 to 6000");
+                     if (!parseNumber(text, n, 1, kMaxAnimTicks)) {
+                         message(text::format("A number from 1 to %d", kMaxAnimTicks));
                          return;
                      }
                      _art.tiles().info[size_t(t)].animTicks = n;
@@ -810,13 +823,14 @@ void Editor::drawOpen(int x, int y, int w, int h) {
         });
     });
     y += kRowH + 8;
-    const std::vector<std::string> files = levelFiles();
+    // Those whose names the game can't use too, to say so when clicked.
+    const std::vector<std::string> files = allFiles(kLevelsFolder, ".lvl");
     const int shown = (h - (y - kMapTop)) / kRowH;
     _openTop = std::clamp(_openTop, 0, std::max(0, int(files.size()) - shown));
     for (int i = _openTop; i < int(files.size()) && i < _openTop + shown; ++i) {
         const std::string &file = files[size_t(i)];
         const bool here = file == _file;
-        const std::string mark = file == _project.start ? "first" : "";
+        const std::string mark = !plainFileName(file) ? "(bad name)" : file == _project.start ? "first" : "";
         y = row(x, y, w, file, here ? "(open)" : mark, [this, file] { askOpen(file); });
     }
 }

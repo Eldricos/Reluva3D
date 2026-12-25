@@ -7,6 +7,9 @@
 #include "common/text.h"
 #include "engines/platformer/formats/text_file.h"
 
+#include <algorithm>
+#include <iterator>
+#include <optional>
 #include <utility>
 #include <vector>
 
@@ -65,6 +68,11 @@ Error parseProject(std::string_view text, Project &out) {
         return err;
     Project p;
     for (const TextSection &section : sections) {
+        // Another's lines are kept as they are, whatever they hold, as a level's are.
+        if (section.name != "game" && section.name != "player") {
+            p.unused.addSection(section);
+            continue;
+        }
         for (size_t i = 0; i < section.lines.size(); ++i) {
             const int line = section.lineNumbers[i];
             std::string key;
@@ -101,10 +109,15 @@ Error parseProject(std::string_view text, Project &out) {
                     good = file(p.mapMusic);
                 else if (key == "editor")
                     p.editor = value != "0";
+                else if (key != "engine")
+                    p.unused.addKey(section.name, section.lines[i]);
             } else if (section.name == "player") {
-                for (const TuningKey &t : kTuningKeys)
-                    if (key == t.key)
-                        good = parseNumber(value, p.tuning.*t.field, t.min, t.max);
+                const auto t = std::find_if(std::begin(kTuningKeys), std::end(kTuningKeys),
+                                            [&](const TuningKey &k) { return key == k.key; });
+                if (t == std::end(kTuningKeys))
+                    p.unused.addKey(section.name, section.lines[i]);
+                else
+                    good = parseNumber(value, p.tuning.*t->field, t->min, t->max);
             }
             if (!good)
                 return Error::fail(
@@ -130,14 +143,16 @@ std::string writeProject(const Project &p) {
     if (!p.mapMusic.empty())
         out += "map_music=" + p.mapMusic + "\n";
     out += std::string("editor=") + (p.editor ? "1" : "0") + "\n";
+    out += p.unused.keysOf("game");
     const Tuning defaults;
     std::string player;
     for (const TuningKey &t : kTuningKeys)
         if (p.tuning.*t.field != defaults.*t.field)
             player += text::format("%s=%d\n", t.key, p.tuning.*t.field);
+    player += p.unused.keysOf("player");
     if (!player.empty())
         out += "\n[player]\n" + player;
-    return out;
+    return out + p.unused.writeSections();
 }
 
 Error loadProject(const std::filesystem::path &dir, Project &out) {
@@ -148,6 +163,35 @@ Error loadProject(const std::filesystem::path &dir, Project &out) {
     if (Error err = parseProject(text, out))
         return Error::fail(std::string(kProjectFile) + ": " + err.message);
     return Error::success();
+}
+
+std::vector<std::string> badlyNamedFiles(const std::filesystem::path &gameDir) {
+    const struct {
+        const char *folder;
+        const char *extension;
+    } kinds[] = {{kLevelsFolder, ".lvl"}, {kMusicFolder, ".mid"}, {"", ".png"}};
+    std::vector<std::string> bad;
+    for (const auto &kind : kinds) {
+        const auto dir = kind.folder[0] ? fs::findDirectory(gameDir, kind.folder) : std::optional(gameDir);
+        if (!dir)
+            continue;
+        std::vector<std::string> files;
+        std::error_code ec;
+        for (const auto &entry : std::filesystem::directory_iterator(*dir, ec)) {
+            const std::string name = entry.path().filename().string();
+            if (entry.is_regular_file(ec) && text::toLower(entry.path().extension().string()) == kind.extension &&
+                !plainFileName(name))
+                files.push_back((kind.folder[0] ? std::string(kind.folder) + "/" : std::string()) + name);
+        }
+        std::stable_sort(files.begin(), files.end());
+        bad.insert(bad.end(), files.begin(), files.end());
+    }
+    return bad;
+}
+
+std::string badFileName(const std::string &file) {
+    // Short enough for the editor's status line beside a level's name.
+    return file + " can't be used: up to 64 letters, digits, -, _ and dots, no dot first or two together";
 }
 
 } // namespace reluva::platformer

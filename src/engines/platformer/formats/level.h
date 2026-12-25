@@ -4,6 +4,7 @@
 #pragma once
 
 #include "common/types.h"
+#include "engines/platformer/formats/text_file.h"
 
 #include <array>
 #include <cstdint>
@@ -64,6 +65,7 @@ struct Level {
     bool final = false;    // leaving it by its exit wins the game
     std::array<std::vector<uint16_t>, kPlanes> planes; // width x height tile numbers, rows top first
     std::vector<LevelObject> objects;
+    UnusedLines unused; // [level]'s keys and the sections the engine doesn't know
 
     /** Makes it `w` x `h` tiles, every one empty, with no objects. */
     void create(int w, int h);
@@ -93,6 +95,7 @@ struct Level {
  * Reads a level from its text: a [level] section of properties, a
  * [background] and a [foreground] section of rows of tile numbers, and an
  * [objects] section, a line for each (docs/engines/platformer/formats/lvl.md).
+ * Other keys of [level], and other sections, are kept in Level::unused.
  * @param tiles How many tiles the tileset has: a larger number is refused.
  * @return An error naming the line at fault; `out` is then empty.
  */

@@ -33,7 +33,8 @@ struct Play {
     Project project;
     World world;
 
-    explicit Play(const Level &level) : world(level, "test.lvl", builtinTiles(), project, kNormal, Carried{}) {}
+    explicit Play(const Level &level, const TileSet &tiles = builtinTiles())
+        : world(level, "test.lvl", tiles, project, kNormal, Carried{}) {}
 
     void run(int ticks, const Controls &in = {}) {
         for (int i = 0; i < ticks; ++i)
@@ -153,6 +154,67 @@ void testLedges() {
     CHECK(play.p().y == kFloor);
 }
 
+// Down and jump drop through a platform, stopped or moving, even one going down faster than the player falls.
+void testDropPlatform() {
+    for (const char *dir : {"stop", "right", "up", "down"}) {
+        Level level = flatLevel();
+        level.objects[0].y = 7;
+        level.objects.push_back({"platform", 2, 8, 1, 1, {{"dir", dir}, {"speed", "64"}}});
+        Play play(level);
+        play.run(5);
+        CHECK(play.p().state == PlayerState::kGround && play.p().platform >= 0);
+        play.run(1, press(&Controls::down));
+        play.run(1, both(&Controls::down, &Controls::jump));
+        bool caught = false;
+        bool landed = false;
+        for (int i = 0; i < 60 && !landed; ++i) {
+            play.run(1);
+            caught = caught || play.p().platform >= 0;
+            landed = play.p().state == PlayerState::kGround && play.p().y == kFloor;
+        }
+        CHECK(!caught);
+        CHECK(landed);
+    }
+
+    // From a platform less than the drop above the ground (a falling one sinking onto it, or one going down slowly),
+    // onto the ground, not into it.
+    for (const LevelObject &o : {LevelObject{"fallplat", 2, 11, 1, 1, {}},
+                                 LevelObject{"platform", 2, 8, 1, 1, {{"dir", "down"}, {"speed", "4"}}}}) {
+        Level level = flatLevel();
+        level.objects[0].y = o.y - 1;
+        level.objects.push_back(o);
+        Play play(level);
+        for (int i = 0; i < 400 && !(play.p().platform >= 0 && play.p().y > kFloor - 4 * kUnit); ++i)
+            play.run(1);
+        CHECK(play.p().platform >= 0 && play.p().y < kFloor);
+        play.run(1, press(&Controls::down));
+        play.run(1, both(&Controls::down, &Controls::jump));
+        int lowest = play.p().y;
+        for (int i = 0; i < 60; ++i) {
+            play.run(1);
+            lowest = std::max(lowest, play.p().y);
+        }
+        CHECK(lowest == kFloor);
+        CHECK(play.p().state == PlayerState::kGround && play.p().y == kFloor);
+    }
+
+    // Dropped through a platform low over the ground, the player jumps back up onto it.
+    Level low = flatLevel();
+    low.objects[0].y = 10;
+    low.objects.push_back({"platform", 2, 11, 1, 1, {{"dir", "stop"}}});
+    Play play(low);
+    play.run(5);
+    CHECK(play.p().platform >= 0);
+    play.run(1, press(&Controls::down));
+    play.run(1, both(&Controls::down, &Controls::jump));
+    play.run(40);
+    CHECK(play.p().state == PlayerState::kGround && play.p().y == kFloor);
+    play.run(30, press(&Controls::jump));
+    play.run(60);
+    CHECK(play.p().state == PlayerState::kGround && play.p().platform >= 0);
+    CHECK(play.p().y == 11 * kTileUnits);
+}
+
 void testPole() {
     Level level = flatLevel();
     for (int y = 4; y < 12; ++y)
@@ -222,6 +284,53 @@ void testHazard() {
     CHECK(play.world.outcome() == Outcome::kDied);
 }
 
+// A hazard that is also solid kills pressed against: stood on, walked into, bumped into from below.
+void testSolidHazard() {
+    TileSet tiles = builtinTiles();
+    tiles.info[tile::kStone].kind = TileKind::kHazard;
+
+    Level floor = flatLevel();
+    for (int x = 8; x < 12; ++x)
+        floor.setTile(kFrontPlane, x, 12, tile::kStone);
+    Play stood(floor, tiles);
+    stood.run(100, press(&Controls::right));
+    CHECK(stood.p().state == PlayerState::kDead);
+    CHECK(stood.p().x < 9 * kTileUnits);
+
+    Level wall = flatLevel();
+    for (int y = 9; y < 12; ++y)
+        wall.setTile(kFrontPlane, 10, y, tile::kStone);
+    Play walked(wall, tiles);
+    walked.run(200, press(&Controls::right));
+    CHECK(walked.p().state == PlayerState::kDead);
+
+    Level ceiling = flatLevel();
+    for (int x = 0; x < 8; ++x)
+        ceiling.setTile(kFrontPlane, x, 9, tile::kStone);
+    Play bumped(ceiling, tiles);
+    bumped.run(1);
+    CHECK(bumped.p().state == PlayerState::kGround);
+    bumped.run(20, press(&Controls::jump));
+    CHECK(bumped.p().state == PlayerState::kDead);
+
+    // Bounced on with the pogo stick.
+    Level wide = flatLevel();
+    for (int x = 8; x < 30; ++x)
+        wide.setTile(kFrontPlane, x, 12, tile::kStone);
+    Play bounced(wide, tiles);
+    bounced.run(1);
+    bounced.run(1, press(&Controls::pogo));
+    CHECK(bounced.p().state == PlayerState::kPogo);
+    bounced.run(300, press(&Controls::right));
+    CHECK(bounced.p().state == PlayerState::kDead);
+    CHECK(bounced.p().x < 12 * kTileUnits);
+
+    // Not touching it, the player is safe.
+    Play near(wall, tiles);
+    near.run(60, press(&Controls::right));
+    CHECK(near.p().state == PlayerState::kGround);
+}
+
 void testFallOut() {
     Level level = flatLevel();
     for (int x = 8; x < 12; ++x)
@@ -234,17 +343,19 @@ void testFallOut() {
 
 } // namespace
 
-static const reluva::test::Suite kSuite("platformer.unit.physics",
-                                        {
-                                            {"stands", [](const std::filesystem::path &) { testStands(); }},
-                                            {"walks", [](const std::filesystem::path &) { testWalks(); }},
-                                            {"jumps", [](const std::filesystem::path &) { testJumps(); }},
-                                            {"wall", [](const std::filesystem::path &) { testWall(); }},
-                                            {"slopes", [](const std::filesystem::path &) { testSlopes(); }},
-                                            {"ledges", [](const std::filesystem::path &) { testLedges(); }},
-                                            {"pole", [](const std::filesystem::path &) { testPole(); }},
-                                            {"ledge grab", [](const std::filesystem::path &) { testLedgeGrab(); }},
-                                            {"pogo", [](const std::filesystem::path &) { testPogo(); }},
-                                            {"hazard", [](const std::filesystem::path &) { testHazard(); }},
-                                            {"fall out", [](const std::filesystem::path &) { testFallOut(); }},
-                                        });
+static const reluva::test::Suite
+    kSuite("platformer.unit.physics", {
+                                          {"stands", [](const std::filesystem::path &) { testStands(); }},
+                                          {"walks", [](const std::filesystem::path &) { testWalks(); }},
+                                          {"jumps", [](const std::filesystem::path &) { testJumps(); }},
+                                          {"wall", [](const std::filesystem::path &) { testWall(); }},
+                                          {"slopes", [](const std::filesystem::path &) { testSlopes(); }},
+                                          {"ledges", [](const std::filesystem::path &) { testLedges(); }},
+                                          {"drop platform", [](const std::filesystem::path &) { testDropPlatform(); }},
+                                          {"pole", [](const std::filesystem::path &) { testPole(); }},
+                                          {"ledge grab", [](const std::filesystem::path &) { testLedgeGrab(); }},
+                                          {"pogo", [](const std::filesystem::path &) { testPogo(); }},
+                                          {"hazard", [](const std::filesystem::path &) { testHazard(); }},
+                                          {"solid hazard", [](const std::filesystem::path &) { testSolidHazard(); }},
+                                          {"fall out", [](const std::filesystem::path &) { testFallOut(); }},
+                                      });

@@ -52,6 +52,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     _dir = gameDir;
     _tiles = builtinTiles();
     _ownTiles = false;
+    _tilesProblem.clear();
     _sprites = {};
     _backdrops.clear();
     std::string problem;
@@ -59,7 +60,7 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
     if (readImage(gameDir, "tiles.png", tiles, problem)) {
         const int count = tilesInImage(tiles.w, tiles.h);
         if (count < 2) {
-            problems.push_back("tiles.png is too small to hold a tile");
+            _tilesProblem = "tiles.png is too small to hold a tile";
         } else {
             TileSet own;
             own.image = std::move(tiles);
@@ -67,14 +68,16 @@ std::vector<std::string> Art::load(const std::filesystem::path &gameDir) {
             std::string text;
             if (const auto ini = fs::findFile(gameDir, "tiles.ini"); ini && readText(*ini, text)) {
                 if (const Error e = parseTileInfo(text, own.info))
-                    problems.push_back("tiles.ini: " + e.message);
+                    _tilesProblem = "tiles.ini: " + e.message;
             }
             _tiles = std::move(own);
             _ownTiles = true;
         }
-    } else if (!problem.empty()) {
-        problems.push_back(problem);
+    } else {
+        _tilesProblem = problem;
     }
+    if (!_tilesProblem.empty())
+        problems.push_back(_tilesProblem);
     problem.clear();
     image::Image sprites;
     if (readImage(gameDir, "sprites.png", sprites, problem)) {
@@ -424,7 +427,9 @@ void drawWorld(Surface &s, const World &world, const Art &art, const Camera &cam
 
     const Player &p = world.player();
     const std::string frame = playerFrame(p);
-    if (!frame.empty()) {
+    // Blinking, 4 ticks on and 4 off, while nothing that moves can kill them.
+    const bool blinkedOut = p.safeTicks / 4 % 2 == 1;
+    if (!frame.empty() && !blinkedOut) {
         const bool flip = p.state == PlayerState::kMap ? p.mapDx < 0 : p.dir < 0;
         drawSprite(s, art, frame, pixels(p.x) - camera.x, pixels(p.y) - camera.y, flip);
     }

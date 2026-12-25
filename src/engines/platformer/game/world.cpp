@@ -49,6 +49,10 @@ World::World(const Level &level, const std::string &file, const TileSet &tiles, 
         spawn(_level.objects[i], int(i), done);
     _actors.insert(_actors.end(), _spawned.begin(), _spawned.end());
     _spawned.clear();
+    // Only made here, and their places never reused in play.
+    for (size_t i = 0; i < _actors.size(); ++i)
+        if (_actors[i].type == ActorType::kPlatform || _actors[i].type == ActorType::kFallPlatform)
+            _platforms.push_back(int(i));
     startPosition(_respawnX, _respawnY);
     placePlayer(_respawnX, _respawnY);
 }
@@ -78,15 +82,16 @@ void World::placePlayer(int x, int y) {
 }
 
 void World::respawn() {
-    placePlayer(_respawnX, _respawnY);
-    _outcome = Outcome::kPlaying;
-    _enter.clear();
+    startAt(_respawnX, _respawnY);
+    _player.safeTicks = kRespawnSafeTicks;
 }
 
 void World::startAt(int x, int y) {
     _respawnX = x;
     _respawnY = y;
-    respawn();
+    placePlayer(x, y);
+    _outcome = Outcome::kPlaying;
+    _enter.clear();
 }
 
 void World::cancelEnter() {
@@ -143,7 +148,7 @@ const TileInfo &World::tileAt(int tx, int ty) const {
     return _tiles->at(_level.tile(kFrontPlane, tx, ty));
 }
 
-int World::floorBetween(int x, int halfWidth, int from, int to, int *platform) const {
+int World::floorBetween(int x, int halfWidth, int from, int to, int *platform, int skip) const {
     if (platform)
         *platform = -1;
     if (to < from)
@@ -178,9 +183,9 @@ int World::floorBetween(int x, int halfWidth, int from, int to, int *platform) c
     }
     if (!platform)
         return best;
-    for (size_t i = 0; i < _actors.size(); ++i) {
-        const Actor &a = _actors[i];
-        if (!a.alive || (a.type != ActorType::kPlatform && a.type != ActorType::kFallPlatform))
+    for (const int i : _platforms) {
+        const Actor &a = _actors[size_t(i)];
+        if (!a.alive || i == skip)
             continue;
         const int top = a.y - a.height;
         if (top < from - kPlatformGrace || top > to || x + halfWidth <= a.x - a.halfWidth ||
@@ -188,7 +193,7 @@ int World::floorBetween(int x, int halfWidth, int from, int to, int *platform) c
             continue;
         if (best < 0 || top < best) {
             best = top;
-            *platform = int(i);
+            *platform = i;
         }
     }
     return best;

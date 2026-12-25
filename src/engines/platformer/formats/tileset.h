@@ -48,7 +48,7 @@ struct TileInfo {
     TileKind kind = TileKind::kNone;
     bool front = false; // drawn in front of the player and the things in the level
     int animNext = -1;  // the tile it turns into, for an animation; -1: none
-    int animTicks = 0;  // after this many of the game's ticks (60 a second)
+    int animTicks = 0;  // after this many of the game's ticks (60 a second), 1-6000; 0 with no animation
 
     /** Equal when every field is. */
     bool operator==(const TileInfo &) const = default;
@@ -92,7 +92,10 @@ int tilesInImage(int width, int height);
 /**
  * Reads tiles.ini: a [tiles] section with a line for each tile that does
  * anything, `<tile>=<words>` (docs/engines/platformer/formats/tiles-ini.md).
- * `info` keeps its size; a line for a tile past its end is an error.
+ * `info` keeps its size: a line for a tile past its end, or an animation
+ * into one, is passed over, so that a picture made smaller keeps the
+ * settings of the tiles it still has. It's changed only when the whole
+ * file is good, so that an error leaves it as it was.
  */
 Error parseTileInfo(std::string_view text, std::vector<TileInfo> &info);
 

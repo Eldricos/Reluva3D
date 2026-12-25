@@ -11,7 +11,9 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
   new, not taken from any game of the genre ([REVERSE_ENGINEERING.md](REVERSE_ENGINEERING.md#sources)).
 - **A game is plain text files.** Levels, settings and saved games are
   text, to be read and changed by hand or kept in version control, not
-  packed binary files ([lvl.md](formats/lvl.md)).
+  packed binary files ([lvl.md](formats/lvl.md)). The editor writes back
+  the keys and sections it doesn't know, but not comments
+  ([lvl.md](formats/lvl.md#other-sections)).
 - **Saving in a level goes back to its start.** A saved game keeps where
   the player was on the map, but in a level only which level; loaded, the
   level starts again, with what the player had when they came in
@@ -19,6 +21,13 @@ hasn't been checked by a person playing goes in [UNCONFIRMED.md](UNCONFIRMED.md)
 - **A checkpoint keeps the level as it was.** Losing a life after
   touching one goes back to the level as it was then, with one life fewer,
   not to the level's start ([objects.md](systems/objects.md#the-player)).
+  The player comes back blinking, out of reach of enemies, darts and beams
+  for a second and a half, so that what was beside the checkpoint can't
+  take every life ([physics.md](systems/physics.md#hazards)).
+- **A level's points count once it's finished.** Losing a life takes the
+  score back to what it was as the level began, or for Try Again, as its
+  checkpoint was touched; a game over has the score the last level began
+  with ([front-end.md](systems/front-end.md#losing-a-life)).
 - **No score is a high score.** A game ended with a score of 0 doesn't
   go in the table ([front-end.md](systems/front-end.md#high-scores)).
 

@@ -12,6 +12,8 @@ namespace {
 // How far the feet follow the ground up and down from one tick to the next.
 constexpr int kStepUp = 6 * kUnit;
 constexpr int kStepDown = 8 * kUnit;
+// How far down and jump put the feet through a floor.
+constexpr int kDrop = 4 * kUnit;
 // How much of the bottom walls don't stop, walking: enough for a 45-degree slope under half the width.
 constexpr int kWalkMargin = kPlayerHalfWidth + kUnit;
 // The hands, below the top of the head.
@@ -43,6 +45,17 @@ void World::tickPlayer(const Controls &in) {
         --p.shootTicks;
     if (p.noGrab > 0)
         --p.noGrab;
+    if (p.safeTicks > 0)
+        --p.safeTicks;
+    if (p.dropped >= 0) {
+        // Clear of it once beside it, wholly below, or above it and not falling: a platform going down faster
+        // than the player falls is still passed through.
+        const Box body = p.box();
+        const Box from = _actors[size_t(p.dropped)].box();
+        const bool above = body.bottom <= from.top && (p.state == PlayerState::kGround || p.vy < 0);
+        if (body.right <= from.left || body.left >= from.right || body.top >= from.bottom || above)
+            p.dropped = -1;
+    }
     const int want = in.left == in.right ? 0 : in.left ? -1 : 1;
     const PlayerState was = p.state;
     switch (p.state) {
@@ -89,12 +102,13 @@ void World::tickPlayer(const Controls &in) {
     }
     p.look = toward(p.look, lookTarget, 3);
 
-    if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor)
-        touch();
     if (p.state != PlayerState::kDead && p.y - kPlayerHeight > _level.height * kTileUnits) {
         p.fell = true;
         kill();
     }
+    // Last, so that a checkpoint it lights is lit only for a player who lives through the tick.
+    if (p.state != PlayerState::kDead && p.state != PlayerState::kDoor)
+        touch();
 }
 
 bool World::onLedgeTile() const {
@@ -128,9 +142,16 @@ void World::tickGround(const Controls &in, int want) {
 
     if (pressed(in.jump, _was.jump)) {
         if (in.down && onLedgeTile()) {
-            p.y += 4 * kUnit;
+            // Off a platform, ground within the drop is stood on: the drop would end inside it.
+            const int ground = p.platform >= 0 ? floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + kDrop) : -1;
             p.vy = 0;
+            p.dropped = p.platform;
             p.platform = -1;
+            if (ground >= 0) {
+                p.y = ground;
+                return;
+            }
+            p.y += kDrop;
             p.state = PlayerState::kAir;
             return;
         }
@@ -166,8 +187,16 @@ void World::tickGround(const Controls &in, int want) {
     p.walkTicks = p.vx != 0 ? p.walkTicks + 1 : 0;
 
     int platform = -1;
-    const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y - kStepUp, p.y + kStepDown, &platform);
+    const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y - kStepUp, p.y + kStepDown, &platform, p.dropped);
     if (floor < 0) {
+        p.vy = 0;
+        p.jumpTicks = 0;
+        p.platform = -1;
+        p.state = PlayerState::kAir;
+        return;
+    }
+    if (platform >= 0 && floor < p.y && moveUp(p.x, p.y, kPlayerHalfWidth, kPlayerHeight, floor - p.y)) {
+        // Lifted into a ceiling, the player is left under it, and falls.
         p.vy = 0;
         p.jumpTicks = 0;
         p.platform = -1;
@@ -182,6 +211,7 @@ void World::tickAir(const Controls &in, int want) {
     Player &p = _player;
     const Tuning &t = _project->tuning;
     const bool pogo = p.state == PlayerState::kPogo;
+    p.platform = -1;
     if (pressed(in.pogo, _was.pogo)) {
         p.state = pogo ? PlayerState::kAir : PlayerState::kPogo;
         p.jumpTicks = 0;
@@ -216,14 +246,20 @@ void World::tickAir(const Controls &in, int want) {
         }
     } else {
         int platform = -1;
-        const int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform);
+        int floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy, &platform, p.dropped);
+        // Nor does a platform coming up past the feet catch them against a ceiling: they fall past it.
+        int y = p.y;
+        if (platform >= 0 && floor < p.y && moveUp(p.x, y, kPlayerHalfWidth, kPlayerHeight, floor - p.y)) {
+            floor = floorBetween(p.x, kPlayerHalfWidth, p.y, p.y + p.vy);
+            platform = -1;
+        }
         if (floor >= 0) {
             p.y = floor;
             p.platform = platform;
             if (p.state == PlayerState::kPogo) {
+                // The platform bounced off is kept to the tick's end, for touch() to tell it from tiles.
                 p.vy = -(in.jump ? t.pogoHigh : t.pogo);
                 p.jumpTicks = in.jump ? t.pogoHold : 0;
-                p.platform = -1;
                 sound(Sfx::kPogo);
             } else {
                 if (p.vy > t.maxFall / 2)
@@ -462,12 +498,38 @@ void World::touch() {
     const Box body = p.box();
     // A little smaller for what hurts, so that a near miss is a miss.
     const Box hurt = {body.left + 2 * kUnit, body.top + 3 * kUnit, body.right - 2 * kUnit, body.bottom - kUnit};
-    for (int tx = hurt.left >> 8; tx <= (hurt.right - 1) >> 8; ++tx)
-        for (int ty = hurt.top >> 8; ty <= hurt.bottom >> 8; ++ty)
-            if (tileAt(tx, ty).kind == TileKind::kHazard) {
-                kill();
-                return;
+    // Hazard tiles in a block of them, solid on the given side (0 for any).
+    const auto hazard = [&](int left, int top, int right, int bottom, uint8_t face) {
+        for (int tx = left; tx <= right; ++tx)
+            for (int ty = top; ty <= bottom; ++ty) {
+                const TileInfo &info = tileAt(tx, ty);
+                if (info.kind == TileKind::kHazard && (info.solid & face) == face)
+                    return true;
             }
+        return false;
+    };
+    const int across = hurt.left >> 8;
+    const int acrossEnd = (hurt.right - 1) >> 8;
+    const int down = hurt.top >> 8;
+    const int downEnd = (hurt.bottom - 1) >> 8;
+    // A solid one stops the body at its face, short of the hurt box: pressed against it, the player touches it.
+    const bool onTiles = (p.state == PlayerState::kGround || p.state == PlayerState::kPogo) && p.platform < 0;
+    const int under = body.bottom >> 8;
+    const int ahead = body.right >> 8;
+    const int behind = (body.left >> 8) - 1;
+    const int above = (body.top >> 8) - 1;
+    const bool pressed =
+        (onTiles && body.bottom % kTileUnits == 0 && hazard(across, under, acrossEnd, under, side::kTop)) ||
+        (body.right % kTileUnits == 0 && hazard(ahead, down, ahead, downEnd, side::kLeft)) ||
+        (body.left % kTileUnits == 0 && hazard(behind, down, behind, downEnd, side::kRight)) ||
+        (body.top % kTileUnits == 0 && hazard(across, above, acrossEnd, above, side::kBottom));
+    if (pressed || hazard(across, down, acrossEnd, hurt.bottom >> 8, 0)) {
+        kill();
+        return;
+    }
+    // Back after a life lost, what moves can't kill for a while; the tiles still can.
+    const bool safe = p.safeTicks > 0;
+    Actor *reached = nullptr;
     const Box reach = {body.left - 2 * kUnit, body.top, body.right + 2 * kUnit, body.bottom};
     for (Actor &a : _actors) {
         if (!a.alive)
@@ -483,32 +545,27 @@ void World::touch() {
         case ActorType::kCharger:
         case ActorType::kDropper:
         case ActorType::kGuard:
-            if (a.state != kStunned && hurt.overlaps(a.box()) &&
+            if (!safe && a.state != kStunned && hurt.overlaps(a.box()) &&
                 !(a.type == ActorType::kDropper && a.state == kHanging)) {
                 kill();
                 return;
             }
             break;
         case ActorType::kDart:
-            if (hurt.overlaps(a.box())) {
+            if (!safe && hurt.overlaps(a.box())) {
                 kill();
                 return;
             }
             break;
         case ActorType::kZapper:
-            if (zapperLit(a) && hurt.overlaps(beamBox(a))) {
+            if (!safe && zapperLit(a) && hurt.overlaps(beamBox(a))) {
                 kill();
                 return;
             }
             break;
         case ActorType::kCheckpoint:
-            if (!a.on && body.overlaps(a.box())) {
-                a.on = true;
-                _checkpoint = true;
-                _respawnX = a.x;
-                _respawnY = a.y;
-                sound(Sfx::kCheckpoint);
-            }
+            if (!a.on && body.overlaps(a.box()))
+                reached = &a;
             break;
         case ActorType::kDoor:
             if (a.on && a.kind >= 0 && _keys[size_t(a.kind)] > 0 && reach.overlaps(a.box())) {
@@ -527,6 +584,15 @@ void World::touch() {
         default:
             break;
         }
+    }
+    // After all else touched, so that it isn't lit on the tick something kills the player: the world kept for it
+    // would be one in which they're dying.
+    if (reached) {
+        reached->on = true;
+        _checkpoint = true;
+        _respawnX = reached->x;
+        _respawnY = reached->y;
+        sound(Sfx::kCheckpoint);
     }
 }
 

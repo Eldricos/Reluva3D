@@ -19,14 +19,16 @@ them:
 
 | Names | When |
 |---|---|
-| `jump`, `land`, `pogo`, `bump`, `ledge` | Moving: a jump, a hard landing, a bounce, a head on a ceiling, grabbing a ledge |
+| `jump`, `land`, `pogo`, `bump`, `ledge` | Moving: a jump, a hard landing, a bounce, a head on a ceiling (or, on the map, an entrance done already), grabbing a ledge |
 | `shoot`, `shot-hit`, `no-ammo`, `stun` | A shot, it meeting a wall, no shots left, an enemy hit |
-| `points`, `drop`, `life`, `key`, `ammo`, `goal` | Collecting each item; `life` for any extra life |
+| `points`, `drop`, `life`, `key`, `ammo`, `goal` | Collecting each item; `life` for any extra life, `key` for a holder taking a gem too |
 | `door`, `switch`, `checkpoint`, `teleport`, `exit`, `enter` | A door opening, a switch, a checkpoint, a teleporter, an exit, an entrance |
 | `die` | Losing a life |
 | `menu-move`, `menu-pick` | The menus |
 
-A WAV can be any Reluva's sound decoder reads (`src/audio/decode.h`).
+A WAV can be any Reluva's sound decoder reads (`src/audio/decode.h`); one
+it can't is logged, and the engine's played instead. Each sound plays one
+at a time, as a speaker would: made again, it starts over.
 
 ### Music
 

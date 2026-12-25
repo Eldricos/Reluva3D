@@ -5,16 +5,21 @@
 // keys do it, on a new game's first level (docs/engines/platformer/systems/editor.md).
 
 #include "common/headless_system.h"
+#include "common/stream.h"
 #include "engines/platformer/editor/editor.h"
 #include "engines/platformer/formats/text_file.h"
 #include "engines/platformer/game/objects.h"
 #include "engines/platformer/render/art.h"
+#include "engines/platformer/render/canvas.h"
 #include "engines/platformer/sample/sample_game.h"
+#include "image/image.h"
 
 #include "tests/support/test.h"
 
 #include <algorithm>
 #include <deque>
+#include <set>
+#include <tuple>
 
 using namespace reluva;
 using namespace reluva::platformer;
@@ -41,17 +46,58 @@ public:
         ev.type = EventType::kKeyUp;
         events.push_back(ev);
     }
+    void mouse(EventType type, int x, int y, MouseButton button = MouseButton::kLeft) {
+        Event ev;
+        ev.type = type;
+        ev.mouseX = x;
+        ev.mouseY = y;
+        ev.button = button;
+        events.push_back(ev);
+    }
+    void click(int x, int y, MouseButton button = MouseButton::kLeft) {
+        mouse(EventType::kMouseMove, x, y);
+        mouse(EventType::kMouseDown, x, y, button);
+        mouse(EventType::kMouseUp, x, y, button);
+    }
+    void type(const std::string &text) {
+        Event ev;
+        ev.type = EventType::kTextInput;
+        text.copy(ev.text, sizeof(ev.text) - 1);
+        events.push_back(ev);
+    }
 };
+
+// Where the editor's screen is clicked: a tile of the zoomed level is 32 of its pixels each way.
+constexpr int kZoomedTile = 32;
+// The panel's rows, at its left: the toolbar's buttons, and the rows of the Level, Game and tile panels.
+constexpr int kPanelRowX = 520;
+constexpr int kLevelButtonX = 395;
+constexpr int kGameButtonX = 431;
+constexpr int kOpenButtonX = 465;
+constexpr int kCheckButtonX = 498;
+constexpr int kToolbarY = 10;
+
+// The tiles of a plane that differ between two levels of one size.
+std::vector<std::pair<int, int>> changedTiles(const Level &a, const Level &b, Plane plane) {
+    std::vector<std::pair<int, int>> tiles;
+    for (int y = 0; y < a.height; ++y)
+        for (int x = 0; x < a.width; ++x)
+            if (a.tile(plane, x, y) != b.tile(plane, x, y))
+                tiles.push_back({x, y});
+    return tiles;
+}
 
 struct Editing {
     QueueSystem sys;
     GameTarget target;
     std::unique_ptr<Editor> editor;
 
-    explicit Editing(const std::filesystem::path &tmp) {
+    // A new game; with `made`, the one an Editing before it made, opened afresh.
+    explicit Editing(const std::filesystem::path &tmp, bool made = false) {
         target.path = tmp / "game";
         target.savePath = tmp / "saves";
-        CHECK(!writeNewGame(target.path, "Edits", true));
+        if (!made)
+            CHECK(!writeNewGame(target.path, "Edits", true));
         editor = std::make_unique<Editor>(sys, target, nullptr);
         CHECK(!editor->open());
     }
@@ -131,6 +177,14 @@ void testObjects(const std::filesystem::path &tmp) {
     CHECK(e.count("door") == 1);
     ed.undo();
     CHECK(e.count("door") == 2);
+    // A platform and a zapper are set on or off at first, as a bridge is.
+    for (const char *type : {"platform", "zapper", "bridge"}) {
+        const PropSpec *on = findPropSpec(*findObjectSpec(type), "on");
+        CHECK(on && std::string(on->label) == "At First");
+    }
+    const int platform = ed.placeObject("platform", 4, 6);
+    ed.setProp(platform, "on", "off");
+    CHECK(objectProp(e.level().objects[size_t(platform)], "on") == "off");
 }
 
 void testResizeAndSave(const std::filesystem::path &tmp) {
@@ -193,6 +247,356 @@ void testLeave(const std::filesystem::path &tmp) {
     CHECK(changed.ed().dirty()); // the question took the key, not undo
 }
 
+// A quick drag gives a move for only some of the tiles it passes: every one between is drawn, or erased.
+void testQuickDrag(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    ed.setBrush(tile::kBrick);
+    const Level before = e.level();
+    const int x = 100;
+    const int y = 100;
+    e.sys.mouse(EventType::kMouseMove, x, y);
+    e.sys.mouse(EventType::kMouseDown, x, y);
+    e.sys.mouse(EventType::kMouseMove, x + 5 * kZoomedTile, y);
+    e.sys.mouse(EventType::kMouseMove, x + 5 * kZoomedTile, y + 3 * kZoomedTile);
+    e.sys.mouse(EventType::kMouseUp, x + 5 * kZoomedTile, y + 3 * kZoomedTile);
+    CHECK(ed.step());
+    const auto drawn = changedTiles(before, e.level(), kFrontPlane);
+    CHECK(drawn.size() == 9);
+    if (drawn.empty())
+        return;
+    const auto [x0, y0] = drawn.front();
+    for (int i = 0; i <= 5; ++i)
+        CHECK(e.level().tile(kFrontPlane, x0 + i, y0) == tile::kBrick);
+    for (int j = 1; j <= 3; ++j)
+        CHECK(e.level().tile(kFrontPlane, x0 + 5, y0 + j) == tile::kBrick);
+    // One drag, one step to undo.
+    ed.undo();
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+    ed.redo();
+    e.sys.key('e');
+    e.sys.mouse(EventType::kMouseMove, x + 5 * kZoomedTile, y + 3 * kZoomedTile);
+    e.sys.mouse(EventType::kMouseDown, x + 5 * kZoomedTile, y + 3 * kZoomedTile);
+    e.sys.mouse(EventType::kMouseMove, x + 5 * kZoomedTile, y);
+    e.sys.mouse(EventType::kMouseMove, x, y);
+    e.sys.mouse(EventType::kMouseUp, x, y);
+    CHECK(ed.step());
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+}
+
+// Undo or redo in a drag ends its step: the rest of the drag is one of its own, and an object is let go.
+void testUndoInDrag(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    ed.setBrush(tile::kBrick);
+    const Level before = e.level();
+    const int x = 100;
+    const int y = 100;
+    e.sys.mouse(EventType::kMouseMove, x, y);
+    e.sys.mouse(EventType::kMouseDown, x, y);
+    e.sys.mouse(EventType::kMouseMove, x + 2 * kZoomedTile, y);
+    CHECK(ed.step());
+    const auto drawn = changedTiles(before, e.level(), kFrontPlane);
+    CHECK(drawn.size() == 3);
+    if (drawn.empty())
+        return;
+    const auto [tx, ty] = drawn.front();
+    e.sys.key('z', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+    e.sys.mouse(EventType::kMouseMove, x + 2 * kZoomedTile, y + 2 * kZoomedTile);
+    e.sys.mouse(EventType::kMouseUp, x + 2 * kZoomedTile, y + 2 * kZoomedTile);
+    CHECK(ed.step());
+    const Level after = e.level();
+    CHECK(after.tile(kFrontPlane, tx + 2, ty + 2) == tile::kBrick);
+    ed.undo();
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+    ed.redo();
+    CHECK(writeLevel(e.level()) == writeLevel(after));
+    ed.undo();
+
+    // An object dragged, the drag undone: what's under the mouse stays put.
+    ed.setLayer(Editor::Layer::kObjects);
+    const int walker = ed.placeObject("walker", tx, ty);
+    CHECK(walker >= 0);
+    if (walker < 0)
+        return;
+    const LevelObject placed = e.level().objects[size_t(walker)];
+    e.sys.mouse(EventType::kMouseMove, x, y);
+    e.sys.mouse(EventType::kMouseDown, x, y);
+    e.sys.mouse(EventType::kMouseMove, x + 2 * kZoomedTile, y);
+    e.sys.key('z', keymod::kCtrl);
+    e.sys.mouse(EventType::kMouseMove, x + 4 * kZoomedTile, y);
+    e.sys.mouse(EventType::kMouseUp, x + 4 * kZoomedTile, y);
+    CHECK(ed.step());
+    CHECK(e.level().objects[size_t(walker)] == placed);
+    ed.undo();
+    CHECK(writeLevel(e.level()) == writeLevel(before));
+}
+
+// A tile's animation set in its panel, saved, and read back as the game reads it.
+void testTileSettings(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    // The palette, 10 tiles a row of 17 pixels from (465, 24); the tile's rows below it.
+    const int t = tile::kCrystal;
+    const int turnsIntoY = 234;
+    const int afterTicksY = 245;
+    const auto setRowOf = [&](Editing &in, int rowY, const std::string &text) {
+        in.sys.click(kPanelRowX, rowY);
+        for (int i = 0; i < 6; ++i)
+            in.sys.key(key::kBackspace);
+        in.sys.type(text);
+        in.sys.key(key::kReturn);
+        CHECK(in.ed().step());
+    };
+    const auto setRow = [&](int rowY, const std::string &text) { setRowOf(e, rowY, text); };
+    const auto showTile = [&](Editing &in) {
+        CHECK(in.ed().step());
+        in.sys.click(465 + (t % 10) * 17 + 8, 24 + (t / 10) * 17 + 8, MouseButton::kRight);
+        CHECK(in.ed().step());
+    };
+    showTile(e);
+    // Turns Into alone: After Ticks is given a time of its own.
+    setRow(turnsIntoY, std::to_string(tile::kMushroom));
+    // After Ticks takes 1 to 6000, as tiles.ini does.
+    setRow(afterTicksY, "0");
+    CHECK(ed.status().find("1 to 6000") != std::string::npos);
+    e.sys.key('s', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(!ed.dirty());
+    std::vector<TileInfo> expected = builtinTiles().info;
+    expected[size_t(t)].animNext = tile::kMushroom;
+    expected[size_t(t)].animTicks = 10;
+    Art fresh;
+    CHECK(fresh.load(e.target.path).empty());
+    CHECK(fresh.tiles().info == expected);
+    // Turns Into emptied: no animation, and no time for one.
+    setRow(turnsIntoY, "");
+    setRow(afterTicksY, "30");
+    e.sys.key('s', keymod::kCtrl);
+    CHECK(ed.step());
+    CHECK(!ed.dirty());
+    CHECK(fresh.load(e.target.path).empty());
+    CHECK(fresh.tiles().info == builtinTiles().info);
+
+    // tiles.png made smaller by another program, its last row taken off: the tiles it still has keep their
+    // settings, saved from the editor open as it changed and from one opened afresh.
+    const image::Image &whole = builtinTiles().image;
+    image::Image small;
+    small.w = whole.w;
+    small.h = whole.h - kTileSize;
+    small.rgba.assign(whole.rgba.begin(), whole.rgba.begin() + std::ptrdiff_t(size_t(small.w) * size_t(small.h) * 4));
+    CHECK(writeFile(e.target.path / "tiles.png", image::encodePng(small)));
+    const size_t left = size_t(tilesInImage(small.w, small.h));
+    CHECK(size_t(t) < left && left < builtinTiles().info.size());
+    const auto kept = [&](int ticks) {
+        CHECK(fresh.load(e.target.path).empty());
+        const std::vector<TileInfo> &info = fresh.tiles().info;
+        CHECK(info.size() == left);
+        for (size_t i = 0; i < info.size(); ++i)
+            if (i != size_t(t))
+                CHECK(info[i] == builtinTiles().info[i]);
+        CHECK(info[size_t(t)].animNext == tile::kMushroom && info[size_t(t)].animTicks == ticks);
+    };
+    setRow(turnsIntoY, std::to_string(tile::kMushroom));
+    setRow(afterTicksY, "20");
+    CHECK(ed.save());
+    kept(20);
+    Editing afresh(tmp, true);
+    CHECK(afresh.ed().status().find("F1") != std::string::npos);
+    showTile(afresh);
+    setRowOf(afresh, afterTicksY, "25");
+    afresh.sys.key('s', keymod::kCtrl);
+    CHECK(afresh.ed().step());
+    CHECK(!afresh.ed().dirty());
+    kept(25);
+
+    // A tiles.ini that can't be read isn't here to be saved again: saving asks before writing over it.
+    std::string text;
+    CHECK(readText(e.target.path / "tiles.ini", text));
+    const std::string broken = text + "2=sollid\n";
+    CHECK(!writeText(e.target.path / "tiles.ini", broken));
+    Editing unread(tmp, true);
+    Editor &u = unread.ed();
+    CHECK(u.status().find("sollid") != std::string::npos);
+    showTile(unread);
+    setRowOf(unread, turnsIntoY, std::to_string(tile::kMushroom));
+    setRowOf(unread, afterTicksY, "40");
+    unread.sys.key('s', keymod::kCtrl);
+    CHECK(u.step());
+    const auto onDisk = [&] {
+        std::string now;
+        CHECK(readText(e.target.path / "tiles.ini", now));
+        return now;
+    };
+    CHECK(u.dirty());
+    CHECK(onDisk() == broken);
+    // The dialog's two buttons, either side of the screen's middle.
+    const int dontSaveX = kEditorW / 2 + 37;
+    const int saveOverX = kEditorW / 2 - 37;
+    const int buttonY = kEditorH / 2 + 9;
+    unread.sys.click(dontSaveX, buttonY);
+    CHECK(u.step());
+    CHECK(u.dirty());
+    CHECK(onDisk() == broken);
+    CHECK(u.status() == "The tiles' settings aren't saved");
+    unread.sys.key('s', keymod::kCtrl);
+    CHECK(u.step());
+    unread.sys.click(saveOverX, buttonY);
+    CHECK(u.step());
+    CHECK(!u.dirty());
+    CHECK(onDisk() != broken);
+    CHECK(fresh.load(e.target.path).empty());
+    CHECK(fresh.tiles().info[size_t(t)].animTicks == 40);
+}
+
+// The pickers offer only the files the game can use; Open and Check name the others.
+void testPickers(const std::filesystem::path &tmp) {
+    Editing e(tmp);
+    Editor &ed = e.ed();
+    const std::filesystem::path dir = e.target.path;
+    std::filesystem::create_directories(dir / kMusicFolder);
+    for (const char *name : {"Forest Theme.mid", "theme.mid"})
+        CHECK(!writeText(dir / kMusicFolder / name, ""));
+    for (const char *name : {"Sky Picture.png", "sky.png"})
+        CHECK(!writeText(dir / name, ""));
+    CHECK(!saveLevel(dir / kLevelsFolder / "Level 2.lvl", e.level()));
+    CHECK(!saveLevel(dir / kLevelsFolder / "level3.lvl", e.level()));
+    // Each picker clicked through all it has and more, the game saved and read back each time.
+    std::set<std::string> music;
+    std::set<std::string> pictures;
+    std::set<std::string> next;
+    CHECK(ed.step());
+    e.sys.click(kLevelButtonX, kToolbarY);
+    CHECK(ed.step());
+    for (int i = 0; i < 4; ++i) {
+        for (const int y : {133, 155, 166}) // Music, Backdrop, Next Level
+            e.sys.click(kPanelRowX, y);
+        CHECK(ed.step());
+        music.insert(e.level().music);
+        pictures.insert(e.level().backdrop);
+        next.insert(e.level().next);
+        CHECK(ed.save());
+        Level level;
+        CHECK(!loadLevel(dir / kLevelsFolder / ed.file(), level));
+    }
+    CHECK((music == std::set<std::string>{"", "theme.mid"}));
+    CHECK((pictures == std::set<std::string>{"", "sky.png"}));
+    CHECK((next == std::set<std::string>{"", "level1.lvl", "level3.lvl"}));
+    std::set<std::string> first;
+    std::set<std::string> title;
+    std::set<std::string> map;
+    e.sys.click(kGameButtonX, kToolbarY);
+    CHECK(ed.step());
+    for (int i = 0; i < 4; ++i) {
+        for (const int y : {64, 141, 152}) // First Level, Title Music, Map Music
+            e.sys.click(kPanelRowX, y);
+        CHECK(ed.step());
+        CHECK(ed.save());
+        Project project;
+        CHECK(!loadProject(dir, project));
+        first.insert(project.start);
+        title.insert(project.titleMusic);
+        map.insert(project.mapMusic);
+    }
+    CHECK((first == std::set<std::string>{"level1.lvl", "level3.lvl"}));
+    CHECK((title == std::set<std::string>{"", "theme.mid"}));
+    CHECK((map == std::set<std::string>{"", "theme.mid"}));
+
+    // On a map, an entrance's level and a gate's.
+    CHECK(ed.newLevel("map2", LevelKind::kMap));
+    ed.setLayer(Editor::Layer::kFront);
+    ed.setBrush(tile::kBrick);
+    const Level plain = e.level();
+    e.sys.click(100, 100);
+    CHECK(ed.step());
+    const auto drawn = changedTiles(plain, e.level(), kFrontPlane);
+    CHECK(drawn.size() == 1);
+    if (drawn.empty())
+        return;
+    ed.undo();
+    const auto [tx, ty] = drawn.front();
+    const int entrance = ed.placeObject("entrance", tx, ty);
+    const int gate = ed.placeObject("gate", tx + 2, ty);
+    CHECK(entrance >= 0 && gate >= 0);
+    if (entrance < 0 || gate < 0)
+        return;
+    ed.setLayer(Editor::Layer::kObjects);
+    // Below the map's object types, 9 a row of 25 pixels: the chosen object's name, then its rows.
+    const auto onMap = std::count_if(objectSpecs().begin(), objectSpecs().end(),
+                                     [](const ObjectSpec &spec) { return spec.where != Where::kLevel; });
+    const int propsY = 69 + int((onMap + 8) / 9) * 25;
+    for (const auto &[index, clickX, rowY] :
+         {std::tuple{entrance, 100, propsY}, std::tuple{gate, 100 + 2 * kZoomedTile, propsY + 11}}) {
+        CHECK(ed.step());
+        e.sys.click(clickX, 100);
+        CHECK(ed.step());
+        std::set<std::string> levels;
+        for (int i = 0; i < 5; ++i) {
+            e.sys.click(kPanelRowX, rowY + 5);
+            CHECK(ed.step());
+            const std::string chosen = e.level().objects[size_t(index)].prop("level");
+            CHECK(plainFileName(chosen));
+            levels.insert(chosen);
+        }
+        CHECK((levels == std::set<std::string>{"level1.lvl", "level3.lvl", "map2.lvl"}));
+    }
+
+    // Open lists the level whose name the game can't use, and says why when it's clicked.
+    e.sys.click(kOpenButtonX, kToolbarY);
+    CHECK(ed.step());
+    e.sys.click(kPanelRowX, 61);
+    CHECK(ed.step());
+    CHECK(ed.file() == "map2.lvl");
+    CHECK(ed.status().find("Level 2.lvl can't be used") != std::string::npos);
+    // The rule in full, as plainFileName has it, in what the status line has room for.
+    CHECK(ed.status().find("-, _ and dots, no dot first or two together") != std::string::npos);
+    CHECK(canvas::textWidth(ed.status()) <= kEditorW - canvas::textWidth(ed.file()) - 16);
+    e.sys.click(kCheckButtonX, kToolbarY);
+    CHECK(ed.step());
+    const auto says = [&](const std::string &text) {
+        return std::any_of(ed.problems().begin(), ed.problems().end(),
+                           [&](const std::string &p) { return p.find(text) != std::string::npos; });
+    };
+    CHECK(says("levels/Level 2.lvl can't be used"));
+    CHECK(says("music/Forest Theme.mid can't be used"));
+    CHECK(says("Sky Picture.png can't be used"));
+    CHECK(!says("theme.mid can't") && !says("sky.png can't") && !says("level3.lvl can't"));
+}
+
+// Saved, what the engine doesn't know in a level and in game.ini is still there.
+void testKeepsUnused(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "game";
+    CHECK(!writeNewGame(dir, "Kept", true));
+    std::string text;
+    CHECK(readText(dir / kLevelsFolder / "level1.lvl", text));
+    text.insert(text.find("[background]"), "weather=rain\n");
+    CHECK(!writeText(dir / kLevelsFolder / "level1.lvl", text + "\n[notes]\nA cave goes here\n"));
+    CHECK(readText(dir / kProjectFile, text));
+    CHECK(!writeText(dir / kProjectFile, text + "\n[credits]\nmusic=Someone\n"));
+    QueueSystem sys;
+    GameTarget target;
+    target.path = dir;
+    target.savePath = tmp / "saves";
+    Editor ed(sys, target, nullptr);
+    CHECK(!ed.open());
+    ed.setBrush(tile::kBrick);
+    ed.paint(1, 1);
+    CHECK(ed.step());
+    sys.click(kGameButtonX, kToolbarY);
+    CHECK(ed.step());
+    sys.click(kPanelRowX, 163); // Editor Shown
+    CHECK(ed.step());
+    CHECK(ed.save());
+    CHECK(readText(dir / kLevelsFolder / "level1.lvl", text));
+    CHECK(text.find("\nweather=rain\n") < text.find("[background]"));
+    CHECK(text.find("\n[notes]\nA cave goes here\n") != std::string::npos);
+    CHECK(readText(dir / kProjectFile, text));
+    CHECK(text.find("editor=0") != std::string::npos);
+    CHECK(text.find("\n[credits]\nmusic=Someone\n") != std::string::npos);
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -204,4 +608,9 @@ static const reluva::test::Suite
                {"resize and save", [](const std::filesystem::path &tmp) { testResizeAndSave(tmp); }},
                {"playtest", [](const std::filesystem::path &tmp) { testPlaytest(tmp); }},
                {"leave", [](const std::filesystem::path &tmp) { testLeave(tmp); }},
+               {"quick drag", [](const std::filesystem::path &tmp) { testQuickDrag(tmp); }},
+               {"undo in a drag", [](const std::filesystem::path &tmp) { testUndoInDrag(tmp); }},
+               {"tile settings", [](const std::filesystem::path &tmp) { testTileSettings(tmp); }},
+               {"pickers", [](const std::filesystem::path &tmp) { testPickers(tmp); }},
+               {"keeps unused", [](const std::filesystem::path &tmp) { testKeepsUnused(tmp); }},
            });

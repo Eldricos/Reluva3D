@@ -16,6 +16,8 @@
 
 #include "tests/support/test.h"
 
+#include <algorithm>
+
 using namespace reluva;
 using namespace reluva::platformer;
 
@@ -48,6 +50,48 @@ void testLevelRoundTrip() {
     CHECK(back.planes == level.planes);
     CHECK(back.objects == level.objects);
     CHECK(writeLevel(back) == writeLevel(level));
+    // A byte-order mark before the first line.
+    Level marked;
+    CHECK(!parseLevel("\xEF\xBB\xBF" + writeLevel(level), marked));
+    CHECK(writeLevel(marked) == writeLevel(level));
+}
+
+// What the engine doesn't know, a later version's keys and sections, is written back as it was.
+void testUnusedKept() {
+    std::string text = writeLevel(smallLevel());
+    text.insert(text.find("[background]"), "glow=3 4\n");
+    text += "\n[notes]\nHere be = dragons\nsee \"the map\"\n[empty]\n";
+    Level level;
+    CHECK(!parseLevel(text, level));
+    const std::string written = writeLevel(level);
+    CHECK(written.find("\nglow=3 4\n") < written.find("[background]"));
+    CHECK(written.find("\n[notes]\nHere be = dragons\nsee \"the map\"\n") != std::string::npos);
+    CHECK(written.find("\n[empty]\n") != std::string::npos);
+    Level back;
+    CHECK(!parseLevel(written, back));
+    CHECK(writeLevel(back) == written);
+
+    Project p;
+    p.title = "Kept";
+    std::string game = writeProject(p);
+    game.insert(game.find("editor="), "difficulty=gentle\n");
+    game += "\n[player]\nswim=12\njump=60\n\n[launcher]\nicon=big.png\n\n[notes]\nA cave goes here\n";
+    Project project;
+    CHECK(!parseProject(game, project));
+    CHECK(project.tuning.jump == 60);
+    const std::string again = writeProject(project);
+    CHECK(again.find("\ndifficulty=gentle\n") < again.find("[player]"));
+    CHECK(again.find("[player]\njump=60\nswim=12\n") != std::string::npos);
+    CHECK(again.find("\n[launcher]\nicon=big.png\n") != std::string::npos);
+    CHECK(again.find("\n[notes]\nA cave goes here\n") != std::string::npos);
+    Project projectBack;
+    CHECK(!parseProject(again, projectBack));
+    CHECK(projectBack == project);
+    CHECK(writeProject(projectBack) == again);
+    // [player] is written for a key kept alone, every number the default.
+    Project tuned;
+    CHECK(!parseProject("[game]\nengine=platformer\n[player]\nswim=12\n", tuned));
+    CHECK(writeProject(tuned).find("[player]\nswim=12\n") != std::string::npos);
 }
 
 void testLevelDamaged() {
@@ -102,6 +146,13 @@ void testProject() {
     CHECK(!parseProject(text, back));
     CHECK(back == p);
     CHECK(!isProjectText("[game]\nengine=other\n"));
+    // A byte-order mark, as some editors save UTF-8 with, before the first line.
+    const std::string marked = "\xEF\xBB\xBF" + text;
+    CHECK(isProjectText(marked));
+    CHECK(!isProjectText("\xEF\xBB\xBF[game]\nengine=other\n"));
+    CHECK(isProjectText("\xEF\xBB\xBF[game]\nengine=platformer\n"));
+    CHECK(!parseProject(marked, back));
+    CHECK(back == p);
     CHECK(parseProject("[game]\nengine=platformer\nlives=500\n", back));
     CHECK(parseProject("[game]\nengine=platformer\njunk\n", back));
     CHECK(parseProject("[player]\njump=0\n[game]\nengine=platformer\n", back));
@@ -117,12 +168,17 @@ void testProgress() {
     p.mapX = 100;
     p.mapY = 200;
     p.done = {"a.lvl", "b.lvl"};
-    p.taken = {"a.lvl#3"};
+    p.taken = {"a.lvl#3,4", "b.lvl#10,2"};
     Progress back;
     CHECK(!parseProgress(writeProgress(p), back));
     CHECK(back.name == p.name && back.skill == p.skill && back.score == p.score && back.lives == p.lives);
     CHECK(back.map == p.map && back.mapX == 100 && back.mapY == 200);
     CHECK(back.done == p.done && back.taken == p.taken);
+    // A goal item is named by its tile, x and y.
+    for (const char *taken : {"a.lvl#3", "a.lvl#3,x", "a.lvl", "../a.lvl#3,4", "a.lvl#-1,4"})
+        CHECK(parseProgress(std::string("[saved game]\nlevel=a.lvl\ntaken=") + taken + "\n", back));
+    CHECK(!parseProgress("[saved game]\nlevel=a.lvl\ntaken=a.lvl#3,4 b.lvl#0,0\n", back));
+    CHECK((back.taken == std::set<std::string>{"a.lvl#3,4", "b.lvl#0,0"}));
     CHECK(parseProgress("[saved game]\nscore=1\n", back)); // nowhere to go on from
     CHECK(parseProgress("garbage", back));
     CHECK(saveFile("/s", 3) == std::filesystem::path("/s") / "saves" / "slot3.sav");
@@ -155,6 +211,32 @@ void testTileInfo() {
     CHECK(back == info);
     CHECK(parseTileInfo("[tiles]\n9 solid=all\n", back));
     CHECK(parseTileInfo("[tiles]\n1 slope=sideways\n", back));
+    // A bad line refuses the whole file: no tile, before it or after, takes its settings. A line for a tile past
+    // the picture's end is still read, to be refused for a bad word.
+    for (const char *bad : {"[tiles]\n1=top\n3=anim=4:0\n5=solid\n", "[tiles]\n1=top\n9=sollid\n5=solid\n",
+                            "[tiles]\n1=top\n0=solid\n", "[tiles]\n1=top\n4096=solid\n", "[tiles]\nx=solid\n"}) {
+        std::vector<TileInfo> kept = info;
+        CHECK(parseTileInfo(bad, kept));
+        CHECK(kept == info);
+    }
+    // One for a tile past the picture's end, as when the picture is made smaller, is passed over, as is an
+    // animation into such a tile: the rest are read.
+    std::vector<TileInfo> fewer(6);
+    CHECK(!parseTileInfo("[tiles]\n1=top\n9=solid\n3=kind=hazard anim=9:12\n5=solid\n", fewer));
+    CHECK(fewer.size() == 6);
+    CHECK(fewer[1].solid == side::kTop && fewer[5].solid == side::kAll);
+    CHECK(fewer[3].kind == TileKind::kHazard && fewer[3].animNext == -1 && fewer[3].animTicks == 0);
+    // An animation of no ticks doesn't play, so it isn't written as one the file can't have.
+    std::vector<TileInfo> still(6);
+    still[2].solid = side::kTop;
+    still[2].animNext = 3;
+    still[4].animNext = 1;
+    const std::string stillText = writeTileInfo(still);
+    CHECK(stillText.find(":0") == std::string::npos);
+    CHECK(stillText.find("4=") == std::string::npos);
+    std::vector<TileInfo> stillBack(6);
+    CHECK(!parseTileInfo(stillText, stillBack));
+    CHECK(stillBack[2].solid == side::kTop && stillBack[2].animNext == -1);
     // The built-in tiles' own settings write and read back the same.
     std::vector<TileInfo> builtin(builtinTiles().info.size());
     CHECK(!parseTileInfo(writeTileInfo(builtinTiles().info), builtin));
@@ -196,6 +278,20 @@ void testTextFile() {
     CHECK(quoteWord("b c") == "\"b c\"");
 }
 
+// The files of a game it can't use for their names, of the kinds it reads from each folder, as Check names them.
+void testBadFileNames(const std::filesystem::path &tmp) {
+    const std::filesystem::path dir = tmp / "game";
+    std::filesystem::create_directories(dir / kLevelsFolder);
+    std::filesystem::create_directories(dir / kMusicFolder);
+    for (const char *file : {"levels/Level 2.lvl", "levels/level3.lvl", "levels/a..b.LVL", "levels/notes here.txt",
+                             "music/Forest Theme.mid", "music/theme.mid", "Sky Picture.png", "sky.png"})
+        CHECK(!writeText(dir / file, ""));
+    CHECK((badlyNamedFiles(dir) == std::vector<std::string>{"levels/Level 2.lvl", "levels/a..b.LVL",
+                                                            "music/Forest Theme.mid", "Sky Picture.png"}));
+    CHECK(badFileName("levels/Level 2.lvl").starts_with("levels/Level 2.lvl can't be used: up to 64 letters"));
+    CHECK(badlyNamedFiles(tmp / "none").empty());
+}
+
 // The sample's levels are fine by checkLevel, and its tunes are MIDI files.
 void testSample() {
     const auto levels = sampleLevels();
@@ -234,6 +330,25 @@ void testCheckLevel() {
     const auto problems = checkLevel(level, [](const std::string &) { return false; });
     // No start, a link to nothing, a map's object in a level, a missing level, an unknown type.
     CHECK(problems.size() >= 5);
+
+    // Values a property can't have, and two goal items on one tile.
+    Level values;
+    values.create(10, 10);
+    values.objects.push_back({"start", 1, 1, 1, 1, {}});
+    values.objects.push_back({"exit", 2, 1, 1, 1, {}});
+    values.objects.push_back({"points", 3, 1, 1, 1, {{"value", "-1000"}}});
+    values.objects.push_back({"walker", 4, 1, 1, 1, {{"dir", "up"}, {"shots", "21"}}});
+    values.objects.push_back({"ammo", 5, 1, 1, 1, {{"amount", "lots"}}});
+    values.objects.push_back({"goal", 6, 1, 1, 1, {}});
+    values.objects.push_back({"goal", 6, 1, 1, 1, {}});
+    values.objects.push_back({"zapper", 7, 1, 1, 4, {{"on_ticks", "6000"}, {"on", "on"}}});
+    const auto found = checkLevel(values, [](const std::string &) { return false; });
+    CHECK(found.size() == 5);
+    const auto says = [&](const std::string &text) {
+        return std::any_of(found.begin(), found.end(),
+                           [&](const std::string &p) { return p.find(text) != std::string::npos; });
+    };
+    CHECK(says("-1000") && says("up") && says("21") && says("lots") && says("6,1"));
 }
 
 } // namespace
@@ -244,12 +359,14 @@ static const reluva::test::Suite
                {"level round trip", [](const std::filesystem::path &) { testLevelRoundTrip(); }},
                {"level damaged", [](const std::filesystem::path &) { testLevelDamaged(); }},
                {"level resize", [](const std::filesystem::path &) { testLevelResize(); }},
+               {"unused kept", [](const std::filesystem::path &) { testUnusedKept(); }},
                {"project", [](const std::filesystem::path &) { testProject(); }},
                {"progress", [](const std::filesystem::path &) { testProgress(); }},
                {"high scores", [](const std::filesystem::path &) { testHighScores(); }},
                {"tile info", [](const std::filesystem::path &) { testTileInfo(); }},
                {"sprite frames", [](const std::filesystem::path &) { testSpriteFrames(); }},
                {"text file", [](const std::filesystem::path &) { testTextFile(); }},
+               {"bad file names", [](const std::filesystem::path &tmp) { testBadFileNames(tmp); }},
                {"sample", [](const std::filesystem::path &) { testSample(); }},
                {"check level", [](const std::filesystem::path &) { testCheckLevel(); }},
            });

@@ -191,13 +191,18 @@ Error parseLevel(std::string_view text, Level &out, int tiles) {
         } else if (key == "final") {
             level.final = value == "1";
             good = value == "0" || value == "1";
+        } else {
+            level.unused.addKey("level", props->lines[i]);
         }
-        // Other keys are left for later versions of the format.
         if (!good)
             return Error::fail(lineError(number, "\"" + value + "\" isn't a value " + key + " can have"));
     }
     if (level.width == 0 || level.height == 0)
         return Error::fail("[level] doesn't give its width and height");
+    for (const TextSection &s : sections)
+        if (s.name != "level" && s.name != kPlaneSections[kBackPlane] && s.name != kPlaneSections[kFrontPlane] &&
+            s.name != "objects")
+            level.unused.addSection(s);
     level.create(level.width, level.height);
     for (int p = 0; p < kPlanes; ++p) {
         const TextSection *plane = find(kPlaneSections[p]);
@@ -238,6 +243,7 @@ std::string writeLevel(const Level &level) {
         out += "next=" + level.next + "\n";
     if (level.final)
         out += "final=1\n";
+    out += level.unused.keysOf("level");
     for (int p = 0; p < kPlanes; ++p) {
         out += std::string("\n[") + kPlaneSections[p] + "]\n";
         for (int y = 0; y < level.height; ++y)
@@ -252,7 +258,7 @@ std::string writeLevel(const Level &level) {
             out += " " + key + "=" + quoteWord(value);
         out += "\n";
     }
-    return out;
+    return out + level.unused.writeSections();
 }
 
 Error loadLevel(const std::filesystem::path &file, Level &out, int tiles) {

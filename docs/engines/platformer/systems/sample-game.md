@@ -25,12 +25,14 @@ to Crystal Caves.
 | File | Name | What it shows |
 |---|---|---|
 | `meadow.lvl` | Bramble Meadow | A hill of slopes, a pit of spikes and a plank across it, a checkpoint, a pole up to ledges, the red key gem and its door, a wall to grab or bounce over; walkers, hoppers and a flyer |
-| `caves.lvl` | Crystal Caves | Lava and the bridge a switch puts over it, ledges up to a pole, the blue key gem and its door, ledges down over a lake of lava; droppers, flyers and a hopper |
+| `caves.lvl` | Crystal Caves | Lava and the bridge a switch puts over it, a checkpoint, ledges up to a pole, the blue key gem and its door, ledges down over a lake of lava; droppers, flyers and a hopper |
 | `base.lvl` | Moon Base | Zapper beams in turn and one on until switched off, a moving platform over spikes, the green gem's holder and the door it opens, a shooter's darts; chargers, a guard and a dropper |
 | `clouds.lvl` | Cloud Tops | Ledges in the sky, falling platforms, an island of ice, a lift up to the high clouds, a checkpoint; one of each enemy that walks, hops, flies or charges |
 
-Each has its goal item, the sky seed; Bramble Meadow, Crystal Caves and
-Cloud Tops have enemies only at Normal and Hard.
+Each has its goal item, the sky seed. Most enemies are there at every
+difficulty; a few are added at Normal and Hard: in Bramble Meadow a
+hopper, and at Hard a walker as well; in Crystal Caves a dropper; in
+Cloud Tops the charger. Moon Base is the same at each.
 
 ### Game.ini and its files
 

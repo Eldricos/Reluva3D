@@ -38,8 +38,8 @@ picture refuses the file.
 | Names | What |
 |---|---|
 | `player.stand`, `walk0`-`walk3`, `jump`, `fall`, `shoot`, `shootup`, `shootdown`, `lookup`, `lookdown`, `back`, `die0`-`die1`, `hang`, `climb0`-`climb1`, `pole0`-`pole1`, `poleshoot`, `pogo0`-`pogo1` | The player in a level (after `player.`) |
-| `map.down0`-`1`, `map.up0`-`1`, `map.side0`-`1` | The player on the world map |
-| `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned |
+| `player.map.down0`-`1`, `player.map.up0`-`1`, `player.map.side0`-`1` | The player on the world map |
+| `walker0`-`1`, `hopper0`-`1`, `flyer0`-`1`, `charger0`-`1`, `charger.run0`-`1`, `dropper0`-`1`, `guard0`-`1`, `shooter`, `shooter.up`, `shooter.down` | Enemies; `<enemy>.stun` stunned, for all but the guard and the shooter |
 | `dart0`-`1`, `dart.v0`-`1`, `shot0`-`1`, `zap0`-`1`, `stars0`-`2` | Darts across and up or down, the player's shots and their hits, a stunned enemy's stars |
 | `item.100` ... `item.5000`, `item.drop0`-`1`, `item.life`, `item.ammo`, `item.key.<colour>`, `item.goal0`-`1` | Items |
 | `platform`, `fallplat`, `switch.off`/`on`, `holder.empty`, `holder.<colour>`, `checkpoint.off`/`on`, `sign`, `exit`, `teleport0`-`1`, `entrance`, `entrance.done` | Everything else |

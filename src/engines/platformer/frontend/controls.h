@@ -21,9 +21,12 @@ std::vector<input::Action> controlActions();
 enum class MenuKey { kUp, kDown, kLeft, kRight, kAccept, kBack, kCount };
 
 /**
- * The player's controls through the launcher's bindings: read each frame,
- * as the World's Controls in play and as key presses, repeated while held,
- * in the menus.
+ * The player's controls through the launcher's bindings: as the World's
+ * Controls each tick in play, and as key presses, repeated while held, in
+ * the menus. In play, a key, mouse button, or joystick button or hat
+ * pressed counts for the next tick even if let go before it; a gamepad's
+ * button does once a frame has read it down; axes count only as they're
+ * held when read.
  */
 class ControlInput {
 public:
@@ -36,8 +39,12 @@ public:
     /** Reads the controllers and works out the frame's presses; then poll the events of the next. */
     void frame(System &sys, uint64_t millis);
 
-    /** The controls as they're held, in play. */
-    Controls controls() const;
+    /**
+     * The controls for the World's next tick, in play: what's held, and
+     * what was pressed since the last tick, though let go since. Taking
+     * them forgets the latter.
+     */
+    Controls takeControls();
     /** Whether the status window or the menu was newly asked for, in play. */
     ///@{
     bool statusPressed() const { return _statusPressed; }
@@ -51,8 +58,14 @@ public:
     void clear();
 
 private:
+    void latch();
+
     input::Resolver _resolver;
     bool _playing = false;
+    Controls _moveSeen;       // pressed since the last tick
+    Controls _moveWas;        // held at the last frame read with a pad
+    bool _statusSeen = false; // pressed since the last frame
+    bool _menuSeen = false;
     bool _statusWas = false;
     bool _menuWas = false;
     bool _statusPressed = false;

@@ -24,6 +24,12 @@ constexpr int kTileUnits = kTileSize * kUnit;
 ///@}
 /** The game's ticks a second: the world moves on by one each tick. */
 constexpr int kTicksPerSecond = 60;
+/**
+ * How long after coming back from a lost life that enemies, darts and
+ * zapper beams can't kill, in ticks, so that what was beside the checkpoint
+ * can't take every life in turn.
+ */
+constexpr int kRespawnSafeTicks = 90;
 
 /** The player's size, in units: in a level, and walking a map (just the feet). */
 ///@{
@@ -97,7 +103,7 @@ struct Actor {
     int object = -1; // its object's number in the level; -1 for one made in play (a shot)
     int x = 0;       // the world's units
     int y = 0;
-    int vx = 0;
+    int vx = 0; // speed; a platform's move this tick, which carries what stands on it
     int vy = 0;
     int halfWidth = 0;
     int height = 0;
@@ -155,8 +161,10 @@ struct Player {
     int walkTicks = 0;  // walking, for the frames
     int lookTicks = 0;  // up held (negative) or down held
     int look = 0;       // how far the view is moved for it, in pixels
-    int platform = -1;  // the actor stood on
+    int platform = -1;  // the actor stood on, or bounced off on the pogo stick this tick
+    int dropped = -1;   // the platform dropped through, no floor until the player is clear of it
     int noGrab = 0;     // ticks before a ledge or a pole can be caught again
+    int safeTicks = 0;  // left of kRespawnSafeTicks
     int ledgeX = 0;     // where it ends up, climbing onto a ledge
     int ledgeY = 0;
     int fromX = 0; // where it hung from, climbing
@@ -239,7 +247,7 @@ public:
     ///@}
     /** Key gems held, by colour. */
     const std::array<int, 4> &keys() const { return _keys; }
-    /** Goal items collected, as "<file>#<object>". */
+    /** Goal items collected, as "<file>#<x>,<y>", by the goal's tile. */
     const std::set<std::string> &taken() const { return _taken; }
     /** Ticks since it began. */
     uint64_t ticks() const { return _ticks; }
@@ -261,7 +269,11 @@ public:
 
     /** Puts the player at (x, y), standing (or walking the map), as at the level's start. */
     void placePlayer(int x, int y);
-    /** Puts the player back at the last checkpoint touched, or the start, playing again. */
+    /**
+     * Puts the player back at the last checkpoint touched, or the start,
+     * playing again, and for kRespawnSafeTicks out of reach of enemies,
+     * darts and zapper beams.
+     */
     void respawn();
     /** Starts the player somewhere else, and back there after losing a life: the editor's "try from here". */
     void startAt(int x, int y);
@@ -279,9 +291,10 @@ public:
      * `x`, `halfWidth` either side, in units. On a slope only the tile
      * under the middle counts, so that the feet follow it.
      * @param platform Where to say which platform it is, if platforms count.
+     * @param skip A platform that doesn't count, by its number in actors(); -1 for none.
      * @return -1 when there's none.
      */
-    int floorBetween(int x, int halfWidth, int from, int to, int *platform = nullptr) const;
+    int floorBetween(int x, int halfWidth, int from, int to, int *platform = nullptr, int skip = -1) const;
     /**
      * Moves a thing across by `dx`, stopping it at the first wall.
      * @param margin How much of its bottom walls don't stop, so that it
@@ -325,7 +338,7 @@ private:
     void hitShot(Actor &a);
     void collect(Actor &a);
     void addScore(int points, int x, int y);
-    void addLife();
+    void addLife(int64_t count = 1);
     void work(const std::string &target);
     void setBridge(Actor &a, bool on);
     void openArea(Actor &a);
@@ -345,6 +358,7 @@ private:
     std::set<std::string> _taken;
     std::vector<Actor> _actors;
     std::vector<Actor> _spawned; // made this tick, added at its end
+    std::vector<int> _platforms; // where in _actors the platforms are, for the floors they make
     std::vector<int8_t> _arrows; // each tile's arrow: 1 + (dx + 1) + 3 * (dy + 1); 0 for none
     Player _player;
     Controls _was; // last tick's, for what's newly pressed

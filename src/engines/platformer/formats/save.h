@@ -36,7 +36,7 @@ struct Progress {
     int mapY = 0;
     std::string level;           // the level being played; empty on the map
     std::set<std::string> done;  // the levels finished
-    std::set<std::string> taken; // goal items collected, as "<level>#<object>", the object's number in the level
+    std::set<std::string> taken; // goal items collected, as "<level>#<x>,<y>", by the goal's tile
     int64_t saved = 0;           // Unix seconds (UTC); 0 unknown
 
     /** Equal when every field is. */

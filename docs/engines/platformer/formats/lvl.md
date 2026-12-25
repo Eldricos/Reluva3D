@@ -5,8 +5,9 @@
 ## Overview
 
 Each level and each world map of a game is a text file in its `levels/`
-folder, named in lower case with letters, digits, `-` and `_`
-(`meadow.lvl`). game.ini's `start` names the first
+folder, named with up to 64 letters, digits, `-`, `_` and `.`, not
+starting with `.` or with two together (`meadow.lvl`); the game can't
+use a file named otherwise. game.ini's `start` names the first
 ([game-ini.md](game-ini.md)); maps' entrances and levels' `next` name the
 others. The level editor writes them ([editor.md](../systems/editor.md));
 they can be changed by hand as well.
@@ -14,7 +15,8 @@ they can be changed by hand as well.
 ## Layout
 
 Lines of `key=value` in `[sections]`. Blank lines, and lines starting
-with `#` or `;`, are left out. Spaces at a line's ends don't count.
+with `#` or `;`, are left out. Spaces at a line's ends don't count, and
+a UTF-8 byte-order mark at the start of the file is skipped.
 A file is read whole or not at all: any line it can't take refuses it,
 with the line's number.
 
@@ -31,7 +33,11 @@ with the line's number.
 | `next` | The level after it, in a game without a world map | None |
 | `final` | `1`: leaving it by its exit wins the game | `0` |
 
-Other keys are left alone, for later versions.
+`music`, `backdrop` and `next` are file names as the game takes them,
+like a level's own; another name refuses the file.
+
+Other keys are kept, unused: the editor writes them back as they were,
+after the keys it knows, so that a later version's settings outlive a save.
 
 ### [background] and [foreground]
 
@@ -67,6 +73,12 @@ the file. The types and what each property does are in
 [objects.md](../systems/objects.md); a property a type doesn't take is
 kept, unused. Up to 20000 objects.
 
+### Other sections
+
+A section other than these four is kept, unused, and the editor writes
+it back whole at the end of the file. Comments and blank lines are not
+kept: a level the editor saves has no comment but its own first line.
+
 ## In Reluva
 
 `parseLevel` and `writeLevel` (`src/engines/platformer/formats/level.cpp`)
@@ -74,9 +86,10 @@ read and write it; the editor saves it through `saveLevel`, which writes a
 new file and then puts it in place, so a level is never left half
 written. `checkLevel` (`src/engines/platformer/game/objects.cpp`) names
 what a game would play around: no start, a link to no object, an object
-of a map in a level, a level that isn't there. `reluva-tool platformer
-check` runs it on every level of a game, and `reluva-tool platformer
-render` draws one into a picture.
+of a map in a level, a level that isn't there, a value a property can't
+have ([objects.md](../systems/objects.md#checking-a-level)).
+`reluva-tool platformer check` runs it on every level of a game, and
+`reluva-tool platformer render` draws one into a picture.
 
 ## Sources and checks
 

@@ -16,6 +16,9 @@ Error splitSections(std::string_view text, std::vector<TextSection> &out, size_t
     out.clear();
     if (text.size() > maxBytes)
         return Error::fail("the file is too large");
+    // A byte-order mark, as some editors on Windows start UTF-8 with, isn't part of the first line.
+    if (text.starts_with("\xEF\xBB\xBF"))
+        text.remove_prefix(3);
     int number = 0;
     size_t at = 0;
     while (at < text.size()) {
@@ -39,6 +42,32 @@ Error splitSections(std::string_view text, std::vector<TextSection> &out, size_t
         out.back().lineNumbers.push_back(number);
     }
     return Error::success();
+}
+
+void UnusedLines::addKey(const std::string &section, const std::string &line) {
+    keys.push_back({section, line});
+}
+
+void UnusedLines::addSection(const TextSection &section) {
+    sections.push_back({section.name, section.lines});
+}
+
+std::string UnusedLines::keysOf(const std::string &section) const {
+    std::string out;
+    for (const auto &[name, line] : keys)
+        if (name == section)
+            out += line + "\n";
+    return out;
+}
+
+std::string UnusedLines::writeSections() const {
+    std::string out;
+    for (const auto &[name, lines] : sections) {
+        out += "\n[" + name + "]\n";
+        for (const std::string &line : lines)
+            out += line + "\n";
+    }
+    return out;
 }
 
 bool keyValue(std::string_view line, std::string &key, std::string &value) {

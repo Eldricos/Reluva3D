@@ -63,6 +63,8 @@ public:
     bool step();
     /** The screen as last drawn. */
     const Surface &screen() const { return _screen; }
+    /** The last message or text shown, as wrapped for the screen. */
+    const std::vector<std::string> &lines() const { return _lines; }
     /** The level or map playing, if any. */
     const World *world() const { return _world ? &*_world : nullptr; }
     /** Where the game has got to. */
@@ -110,6 +112,7 @@ private:
     void gameOver(bool won);
     void restartLevel();
     void backToMap();
+    void cantRead(const std::string &message);
     Carried carriedFromProgress() const;
     void takeCarried(const Carried &carried);
     void playSounds();
@@ -157,7 +160,7 @@ private:
     bool _inGame = false; // a game started, to go back to from the menu
     Camera _camera;
     int _cardTicks = 0;
-    uint64_t _frames = 0;
+    uint64_t _millis = 0; // the clock as this frame began, for what blinks
     uint64_t _last = 0;
     uint64_t _behind = 0; // sixtieths of a millisecond not yet ticked
     bool _quit = false;

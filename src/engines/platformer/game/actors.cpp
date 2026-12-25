@@ -27,6 +27,11 @@ int wave(uint64_t ticks, int period, int amplitude) {
     return p < half ? v : -v;
 }
 
+// A goal item's name in a saved game: by its tile, which placing and deleting other objects doesn't change.
+std::string goalName(const std::string &file, const LevelObject &o) {
+    return file + "#" + std::to_string(o.x) + "," + std::to_string(o.y);
+}
+
 bool isEnemy(ActorType type) {
     switch (type) {
     case ActorType::kWalker:
@@ -91,11 +96,11 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
     } else if (type == "life") {
         item(ItemKind::kLife, 0, 7, 13);
     } else if (type == "ammo") {
-        item(ItemKind::kAmmo, std::clamp(objectNumber(o, "amount", 5), 1, 99), 5, 14);
+        item(ItemKind::kAmmo, objectNumber(o, "amount", 5), 5, 14);
     } else if (type == "key") {
         item(ItemKind::kKey, std::max(0, keyColor(objectProp(o, "color"))), 6, 12);
     } else if (type == "goal") {
-        if (_taken.count(_file + "#" + std::to_string(index)))
+        if (_taken.count(goalName(_file, o)))
             return;
         item(ItemKind::kGoal, 0, 7, 16);
     } else if (type == "walker") {
@@ -122,7 +127,7 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.dx = d.dx;
         a.dy = d.dy;
         a.dir = d.dx > 0 ? 1 : -1;
-        a.value = std::max(20, objectNumber(o, "interval", 120));
+        a.value = objectNumber(o, "interval", 120);
         a.timer = a.value;
     } else if (type == "platform" || type == "fallplat") {
         a.type = type == "platform" ? ActorType::kPlatform : ActorType::kFallPlatform;
@@ -137,7 +142,8 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
             a.dx = d.dx;
             a.dy = d.dy;
         }
-        a.speed = std::clamp(objectNumber(o, "speed", 12), 1, 64);
+        a.speed = objectNumber(o, "speed", 12);
+        a.on = objectProp(o, "on") != "off";
     } else if (type == "arrow") {
         Direction d;
         if (_level.inside(o.x, o.y) && parseDirection(objectProp(o, "dir"), d))
@@ -163,9 +169,10 @@ void World::spawn(const LevelObject &o, int index, const std::set<std::string> &
         a.on = false;
     } else if (type == "zapper") {
         area(ActorType::kZapper);
-        a.value = std::max(1, objectNumber(o, "on_ticks", 90));
-        a.speed = std::max(0, objectNumber(o, "off_ticks", 90));
-        a.timer = std::max(0, objectNumber(o, "delay", 0));
+        a.value = objectNumber(o, "on_ticks", 90);
+        a.speed = objectNumber(o, "off_ticks", 90);
+        a.timer = objectNumber(o, "delay", 0);
+        a.on = objectProp(o, "on") != "off";
     } else if (type == "checkpoint" || type == "exit") {
         a.type = type == "exit" ? ActorType::kExit : ActorType::kCheckpoint;
         a.height = 2 * kTileUnits;
@@ -274,7 +281,8 @@ bool World::walk(Actor &a, int speed, bool turnAtEdges) const {
     bool turn = moveAcross(a.x, a.y, a.halfWidth, a.height, a.dir * speed, a.ground ? a.halfWidth + kUnit : 0);
     if (!turn && turnAtEdges && a.ground) {
         const int ahead = a.x + a.dir * a.halfWidth;
-        turn = floorBetween(ahead, kUnit, a.y - kStep, a.y + kStep) < 0;
+        int platform = -1; // asked for, so that platforms count
+        turn = floorBetween(ahead, kUnit, a.y - kStep, a.y + kStep, &platform) < 0;
     }
     if (turn)
         a.dir = -a.dir;
@@ -282,11 +290,21 @@ bool World::walk(Actor &a, int speed, bool turnAtEdges) const {
 }
 
 void World::fall(Actor &a) const {
+    int platform = -1;
     if (a.ground) {
-        const int floor = floorBetween(a.x, a.halfWidth, a.y - kStep, a.y + kStep);
+        const int floor = floorBetween(a.x, a.halfWidth, a.y - kStep, a.y + kStep, &platform);
         if (floor >= 0) {
-            a.y = floor;
             a.vy = 0;
+            if (platform >= 0 && floor < a.y && moveUp(a.x, a.y, a.halfWidth, a.height, floor - a.y)) {
+                // Lifted into a ceiling, it's left under it, off the platform, as the player is.
+                a.ground = false;
+                return;
+            }
+            a.y = floor;
+            // Up and down it follows by the floor; across it's carried, as the player is. A platform later in
+            // the list hasn't moved yet this tick: its last move comes to the same.
+            if (platform >= 0)
+                moveAcross(a.x, a.y, a.halfWidth, a.height, _actors[size_t(platform)].vx, a.halfWidth + kUnit);
             return;
         }
         a.ground = false;
@@ -296,7 +314,11 @@ void World::fall(Actor &a) const {
         if (moveUp(a.x, a.y, a.halfWidth, a.height, a.vy))
             a.vy = 0;
     } else {
-        const int floor = floorBetween(a.x, a.halfWidth, a.y, a.y + a.vy);
+        int floor = floorBetween(a.x, a.halfWidth, a.y, a.y + a.vy, &platform);
+        // Nor does a platform coming up past its feet catch it against a ceiling: it falls past it.
+        int y = a.y;
+        if (platform >= 0 && floor < a.y && moveUp(a.x, y, a.halfWidth, a.height, floor - a.y))
+            floor = floorBetween(a.x, a.halfWidth, a.y, a.y + a.vy);
         if (floor >= 0) {
             a.y = floor;
             a.vy = 0;
@@ -393,6 +415,8 @@ void World::tickEnemy(Actor &a) {
             }
             break;
         case kLanded:
+            // On a platform, it rides it or falls off.
+            fall(a);
             if (--a.timer <= 0) {
                 a.state = kRising;
                 a.ground = false;
@@ -516,6 +540,8 @@ bool World::hitEnemy(Actor &e) {
 }
 
 void World::tickPlatform(Actor &a, int index) {
+    a.vx = 0;
+    a.vy = 0;
     int dx = 0;
     int dy = 0;
     const bool ridden = _player.state == PlayerState::kGround && _player.platform == index;
@@ -530,7 +556,13 @@ void World::tickPlatform(Actor &a, int index) {
         const int tx = (gx + dx) >> 8;
         const int ty = (gy + dy) >> 8;
         const int tile = _level.inside(tx, ty) ? ty * _level.width + tx : -1;
-        if (tile < 0) {
+        // Back the other way rather than past the level's edge, on any side, or with the player standing on it,
+        // their head out of its top: the view goes no higher.
+        const Box box = a.box();
+        const int roof = ridden ? kPlayerHeight : 0;
+        const bool out = (dx < 0 && box.left + dx < 0) || (dx > 0 && box.right + dx > _level.width * kTileUnits) ||
+                         (dy < 0 && box.top + dy < roof) || (dy > 0 && box.bottom + dy > _level.height * kTileUnits);
+        if (out || tile < 0) {
             a.dx = -a.dx;
             a.dy = -a.dy;
             return;
@@ -553,14 +585,24 @@ void World::tickPlatform(Actor &a, int index) {
             }
         }
     } else {
-        // Sinks while stood on, and comes back up after.
-        if (ridden && a.y - a.height < (_level.height + 2) * kTileUnits)
+        // Sinks while stood on, through any tiles, but no lower than ground under the player's feet: it rests there
+        // till they leave it, so that they aren't on it and off it in turn. Then it comes back up.
+        const Player &p = _player;
+        const int top = a.y - a.height;
+        const bool over = p.state == PlayerState::kGround && p.y == top && p.x + kPlayerHalfWidth > a.x - a.halfWidth &&
+                          p.x - kPlayerHalfWidth < a.x + a.halfWidth;
+        const int ground = over ? floorBetween(p.x, kPlayerHalfWidth, top, top + kUnit) : -1;
+        if (ground >= 0)
+            dy = ground - top;
+        else if (ridden && top < (_level.height + 2) * kTileUnits)
             dy = kUnit;
         else if (!ridden && a.y > a.homeY)
             dy = -std::min(kUnit / 2, a.y - a.homeY);
     }
     a.x += dx;
     a.y += dy;
+    a.vx = dx;
+    a.vy = dy;
     if (!ridden)
         return;
     Player &p = _player;
@@ -606,7 +648,7 @@ void World::collect(Actor &a) {
         break;
     case ItemKind::kGoal:
         ++_carried.goals;
-        _taken.insert(_file + "#" + std::to_string(a.object));
+        _taken.insert(goalName(_file, _level.objects[size_t(a.object)]));
         sound(Sfx::kGoal);
         break;
     }
@@ -616,9 +658,11 @@ void World::collect(Actor &a) {
 void World::addScore(int points, int x, int y) {
     _carried.score += points;
     const int every = _project->extraLife;
-    while (every > 0 && _carried.score >= _carried.nextLife) {
-        _carried.nextLife += every;
-        addLife();
+    if (every > 0 && _carried.score >= _carried.nextLife) {
+        // Each multiple passed is a life, the sound once.
+        const int64_t lives = (_carried.score - _carried.nextLife) / every + 1;
+        _carried.nextLife += lives * every;
+        addLife(lives);
     }
     Actor popup;
     popup.type = ActorType::kPopup;
@@ -629,8 +673,8 @@ void World::addScore(int points, int x, int y) {
     add(popup);
 }
 
-void World::addLife() {
-    _carried.lives = std::min(99, _carried.lives + 1);
+void World::addLife(int64_t count) {
+    _carried.lives = int(std::min<int64_t>(99, _carried.lives + count));
     sound(Sfx::kLife);
 }
 

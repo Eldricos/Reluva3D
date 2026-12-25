@@ -67,6 +67,8 @@ public:
     const Surface &screen() const { return _screen; }
     /** What the status line says now. */
     const std::string &status() const { return _status; }
+    /** What Check found, the last time it looked. */
+    const std::vector<std::string> &problems() const { return _problems; }
 
     /** What the mouse and keys do, for the tests too; tile positions are the level's. */
     ///@{
@@ -88,6 +90,7 @@ public:
     bool openLevel(const std::string &file);
     bool newLevel(const std::string &file, LevelKind kind);
     void playtest(bool fromMouse);
+    /** The game's levels and maps whose names it can use, as levels/ has them. */
     std::vector<std::string> levelFiles() const;
     ///@}
 
@@ -149,11 +152,15 @@ private:
     void setArea(int index, int w, int h);
     std::string nextId(const std::string &type) const;
     int objectAt(int tx, int ty) const;
-    void edit(); // before each change, for undo
+    void edit();      // before each change, for undo
+    void newStroke(); // the mouse held after an undo or redo: its own step
 
     // Files.
     std::filesystem::path levelsDir() const;
     std::filesystem::path levelPath(const std::string &file) const;
+    // A folder's files with the extension ("" for the game's own folder), sorted: all of them, or those
+    // named as the game takes them (plainFileName), the only ones offered.
+    std::vector<std::string> allFiles(const char *folder, const char *extension) const;
     std::vector<std::string> gameFiles(const char *folder, const char *extension) const;
     bool saveTiles();
     bool saveAs(const std::string &file);
@@ -214,6 +221,7 @@ private:
     bool _dirty = false;
     bool _projectDirty = false;
     bool _tilesDirty = false;
+    bool _overwriteTiles = false; // the maker said to save over tile files that couldn't be read, once
     std::vector<Level> _undo;
     std::vector<Level> _redo;
     bool _inStroke = false; // a mouse button held on the level
