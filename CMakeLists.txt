@@ -124,6 +124,7 @@ endif()
 
 # --- shared code: a library per folder (each folder's CMakeLists.txt) ------
 # common/ is the core the others build on; none of them may use SDL.
+add_subdirectory(third_party/lua)
 add_subdirectory(third_party/musl)
 add_subdirectory(src/common)
 add_subdirectory(src/audio)
