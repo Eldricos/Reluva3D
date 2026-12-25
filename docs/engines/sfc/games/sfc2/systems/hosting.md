@@ -4876,7 +4876,7 @@ disruptors, an ESG and two Ph-2s) and 50 prestige.
     fits the matcher trying Starbase Construction first with a base
     station in the fleet
     ([scr.md](../formats/scr.md#how-a-story-mission-is-offered))
-    *(confirmed: with no base station, the same move offered it)*.
+    *(confirmed)*: with no base station, the same move offered it.
   - The steps that won:
     - MAP (53, 254) at 10,400, the station's hex (375, 285) at
       10,700, SHIPYARD at 13,500.
