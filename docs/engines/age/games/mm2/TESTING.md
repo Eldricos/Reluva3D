@@ -70,7 +70,7 @@ variable the steps show as skipped.
 | `age.gamedata.files` | Every texture, model, city, road map, placement list, path set and visibility file read; those it can't, named (`age check`) |
 | `age.gamedata.cars` | Every car driven on a flat plane by Reluva's simulation (0-60, 0-100, the quarter mile, top speed, 60-0), ranked against the game's figures for it (`age cars`; [car-simulation.md](systems/car-simulation.md#against-the-games-figures)) |
 | `age.gamedata.play` | The game run headless: the opening skipped, the race screen (which says it needs 3D) left (`age game-run`) |
-| `age.gamedata.viewer` | The data viewer run headless: its pages in turn, a few keys on the textures and the files, then **Esc** (`age viewer-run`) |
+| `age.gamedata.viewer` | The data viewer run headless: its pages in turn, a few keys on the textures and the files, then **Esc** (`age viewer-run`). It is given the archives and the program alone, as it lists whatever else is in the folder |
 
 `game-run` and `viewer-run` run on a System with no window whose clock
 moves only as the game waits, so every run is the same. What each command

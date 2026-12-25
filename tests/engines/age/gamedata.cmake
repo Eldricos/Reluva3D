@@ -23,7 +23,8 @@
 #   viewer   the data viewer, headless, as reluva-viewer runs it: its
 #            pages in turn, a few keys on the textures and the files, then
 #            Esc; a checksum of every screen shown, and its titles
-#            (viewer-run)
+#            (viewer-run). It's given the archives and the program alone,
+#            as it lists whatever else is in the folder
 # A command that fails fails the step. What each prints (paths and timings
 # taken out) is checksummed, with a summary line, into a record:
 # tests/engines/age/data/gamedata/<release>/<step>.txt. The step passes when
@@ -78,7 +79,19 @@ elseif(STEP STREQUAL "cars")
 elseif(STEP STREQUAL "play")
     record_run(play "screens:" age game-run "${game_dir}")
 elseif(STEP STREQUAL "viewer")
-    record_run(viewer "left by:" age viewer-run "${game_dir}")
+    set(dir "${OUTPUT}/viewer/game")
+    file(REMOVE_RECURSE "${dir}")
+    file(MAKE_DIRECTORY "${dir}")
+    file(GLOB entries "${game_dir}/*")
+    foreach(path IN LISTS entries)
+        get_filename_component(leaf "${path}" NAME)
+        string(TOLOWER "${leaf}" lower)
+        if(lower MATCHES "\\.ar$" OR lower STREQUAL "midtown2.exe")
+            file(CREATE_LINK "${path}" "${dir}/${lower}" COPY_ON_ERROR SYMBOLIC)
+        endif()
+    endforeach()
+    record_run(viewer "left by:" age viewer-run "${dir}")
+    file(REMOVE_RECURSE "${dir}")
 else()
     message(FATAL_ERROR "No step ${STEP}")
 endif()
