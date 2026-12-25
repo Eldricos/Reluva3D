@@ -386,6 +386,10 @@ instructions at an address ([disasm.md](../../../common/x86/disasm.md)).
   repository.
 - **How it was checked:** run on the English 1.0 release, imported from
   its CD (November 2026).
+- **The machine:** `legoisland.engine`'s record has the settings read,
+  set and unreadable (`settings.machine`), and the process told of them,
+  unset and set, with the version's loader (`process.machine`). The game
+  under any of them hasn't been run.
 
 ## Open questions
 

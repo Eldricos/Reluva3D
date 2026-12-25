@@ -1033,6 +1033,12 @@ The host differed in two ways, and the runs show what each did:
   pictures.
 - **How it was checked:** each step in a run. The time stamp table was
   checked against the headers of all eight resource files.
+- **The machine:** `scoobydoo.unit.machine` checks the launcher's rows,
+  the shared ones with the clock's tooltip for a count by the clock, and
+  the process unset and set: with no profile, version or loader, then
+  the profile, clock, version and its loader asked for, with the
+  registry's `~MHz` at the clock asked for. The game under any of them
+  hasn't been run.
 
 ### Compared with a recording
 

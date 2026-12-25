@@ -35,6 +35,9 @@ program, against its record (`data/engine-record.txt`):
   late frame shown when it's ready, the next ones not hurried;
 - the process's registry as the installer and the setup leave it, then
   with settings, and the joystick reported;
+- the machine's settings read, set and unreadable, and the process told
+  of them, unset (no profile, 1000 MHz, no version or loader) and set
+  (the profile, clock and version asked for, and the version's loader);
 - the program loaded, played on its thread and run by the engine as the
   launcher runs it, each stopping with the error it should;
 - Verify Game Files, on the install with a world database and SI

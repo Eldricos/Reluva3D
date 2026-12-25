@@ -19,6 +19,7 @@ files):
 | `scoobydoo.unit.animation` | An animation's parts played over time: a part's frames at their times, a loop back to its mark, a frame that holds, and the first frame that shows anything |
 | `scoobydoo.unit.scripts` | A scripts file built in the test: its classes and entries, references, animations, the dig site's still, the scene played with a sequence run in it (its line, the speaker's lips and a film the steps wait for), and the data viewer's pages on it with pictures files built for it: the scene drawn and its sequence run, the pictures in turn, an entry's records |
 | `scoobydoo.unit.import` | Importing from a copy of the CD, an install with the CD added, and the CD's image: which files go where, what the notes say, and when the import is incomplete; an install without the CD's files needing its disc |
+| `scoobydoo.unit.machine` | The machine the program is told of: the launcher's rows, the shared ones with the clock's tooltip for a count by the clock; the process unset (no profile, version or loader) and set (the profile, clock and version asked for, the version's loader, the registry's `~MHz` at the clock asked for, not the profile's) |
 
 ### The basic engine test
 
