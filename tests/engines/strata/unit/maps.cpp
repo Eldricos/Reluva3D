@@ -502,6 +502,46 @@ void testPasteMessageTag(const std::filesystem::path &) {
     }
 }
 
+// Pasted into another map, the tags a piece keeps aren't handed to its own sectors and destinations: a switch
+// naming a door not copied, and a teleporter whose destination wasn't, still name neither.
+void testPasteKeptTag(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    Level level;
+    const int room = edit::drawRectangle(level, {0, 0}, {512, 512}, k.style(), error);
+    const int l1 = edit::drawRectangle(level, {64, 64}, {128, 128}, k.style(32), error);
+    const int l2 = edit::drawRectangle(level, {256, 64}, {320, 128}, k.style(32), error);
+    const int door = edit::drawRectangle(level, {1000, 0}, {1128, 128}, k.style(), error);
+    level.sectors[size_t(l1)].tag = 1;
+    level.sectors[size_t(door)].tag = 2;
+    level.sectors[size_t(l2)].tag = 5;
+    for (Wall &w : level.walls) {
+        if (level.start(w).x == 0 && level.end(w).x == 0) {
+            w.special = *specialNamed("door_open_switch");
+            w.tag = 2;
+        }
+        if (level.start(w).x == 512 && level.end(w).x == 512) {
+            w.special = *specialNamed("teleport");
+            w.tag = 3;
+        }
+    }
+    level.things.push_back({"teleport_dest", {1064, 64}, 0, thingflag::kAllSkills, 3});
+    level.things.push_back({"teleport_dest", {400, 400}, 0, thingflag::kAllSkills, 6});
+    level.rebuild();
+    const Level copy = edit::copySectors(level, {room, l1, l2}, k.things, k.textures.find("SUPPORT"));
+    Level other;
+    CHECK(edit::pasteSectors(other, copy, {2000, 2000}, k.things, error).size() == 3);
+    for (const Wall &w : other.walls) {
+        if (w.special == *specialNamed("door_open_switch"))
+            CHECK(w.tag == 2);
+        if (w.special == *specialNamed("teleport"))
+            CHECK(w.tag == 3);
+    }
+    for (const Sector &s : other.sectors)
+        CHECK(s.tag != 2 && s.tag != 3);
+    CHECK(other.things.size() == 1 && other.things[0].tag != 2 && other.things[0].tag != 3);
+}
+
 // A prefab is a map file in the project's prefabs folder, read back as saved; one damaged, missing, or with
 // nothing to insert is refused, naming the file and what's wrong.
 void testPrefabs(const std::filesystem::path &tmp) {
@@ -1327,6 +1367,7 @@ static const reluva::test::Suite
                {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
+               {"paste kept tag", [](const std::filesystem::path &tmp) { testPasteKeptTag(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"paste collapses", [](const std::filesystem::path &tmp) { testPasteCollapses(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},

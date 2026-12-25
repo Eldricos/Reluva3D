@@ -92,7 +92,7 @@ area once joined, is refused, saying why.
   face, seen from the room it opens onto) aren't kept: a door pasted on
   its own keeps its special, but needs **Door** again for its face.
 - **Tags:** a tag a copied sector has gets a number no tag in the map
-  has, and the copied walls and monsters naming it follow, so a copied
+  or the copy has, and the copied walls and monsters naming it follow, so a copied
   lift or door with its switch works by itself, not with the one it was
   copied from, and a copied bridge rises when the copied guards die
   ([gameplay.md](gameplay.md#when-tagged-monsters-die)); so does a copied teleport destination's

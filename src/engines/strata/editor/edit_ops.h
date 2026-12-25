@@ -115,9 +115,9 @@ Level copySectors(const Level &level, const std::vector<int> &sectors, const Thi
  * `offset`, and joins it to what it touches (joinMoved()). Its solid
  * walls that lie over a sector open onto it, as a sector drawn there
  * would. A sector tag in the piece, and a teleport destination's, gets a
- * number no tag in `level` has, and the piece's walls that name it
- * follow, so a copied lift or teleporter works by itself; other tags are
- * kept, so a copied switch still works what it worked. A terminal or
+ * number no tag in `level` or the piece has, and the piece's walls that
+ * name it follow, so a copied lift or teleporter works by itself; other
+ * tags are kept, so a copied switch still works what it worked. A terminal or
  * message wall shows the same text: the map's message with that text,
  * else one added.
  * @param joined If not null, what the join did.

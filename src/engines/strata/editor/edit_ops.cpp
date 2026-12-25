@@ -730,14 +730,17 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
     const int v0 = int(work.vertices.size());
     const int s0 = int(work.sectors.size());
     const size_t w0 = work.walls.size();
-    // New tags count on from the highest of any kind, so none can be taken for another's.
+    // New tags count on from the highest of any kind, the piece's too, so none can be taken for another's nor
+    // for one the piece keeps (a switch naming a sector not copied).
     int top = 0;
-    for (const Sector &s : work.sectors)
-        top = std::max(top, s.tag);
-    for (const Wall &w : work.walls)
-        top = std::max(top, w.tag);
-    for (const Thing &t : work.things)
-        top = std::max(top, t.tag);
+    for (const Level *l : {&work, &moved}) {
+        for (const Sector &s : l->sectors)
+            top = std::max(top, s.tag);
+        for (const Wall &w : l->walls)
+            top = std::max(top, w.tag);
+        for (const Thing &t : l->things)
+            top = std::max(top, t.tag);
+    }
     std::map<int, int> sectorTags;
     std::map<int, int> destinationTags;
     for (const Sector &s : moved.sectors)
