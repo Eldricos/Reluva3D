@@ -7,7 +7,6 @@
 #include "engines/testdrive/formats/text_file.h"
 
 #include <algorithm>
-#include <array>
 #include <charconv>
 #include <cstddef>
 
@@ -71,9 +70,10 @@ std::vector<uint8_t> writeScores(const std::vector<Score> &scores) {
         line += score.car.substr(0, kName);
         line.resize(2 * kName, ' ');
         line += std::to_string(score.points);
-        std::array<char, 2> sum{};
-        const auto end = std::to_chars(sum.begin(), sum.end(), scoreChecksum(line, place), 16).ptr;
-        out += line + "\r\n" + std::string(sum.begin(), end) + "\r\n";
+        std::string sum(2, ' ');
+        sum.resize(size_t(std::to_chars(sum.data(), sum.data() + sum.size(), scoreChecksum(line, place), 16).ptr -
+                          sum.data()));
+        out += line + "\r\n" + sum + "\r\n";
     }
     return {out.begin(), out.end()};
 }
