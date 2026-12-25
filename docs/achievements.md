@@ -6,9 +6,9 @@
 > Harbinger, Need for Speed III, Need for Speed II SE, Murder on the Orient
 > Express, And Then There Were None, The Mystery of the Mummy, Star Trek:
 > Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO Alpha Team,
-> LEGO Island, Jedi Knight, Mysteries of the Sith and Elite Force (single
-> player) have first sets, not final, and have been checked for fair play;
-> the testbed has a made-up one.
+> LEGO Island, Jedi Knight, Mysteries of the Sith, Elite Force (single
+> player) and The Fallen have first sets, not final, and have been checked
+> for fair play; the testbed has a made-up one.
 > The rules of RetroAchievements quoted here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
@@ -192,6 +192,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `stvef` | Single player's commands, given by a key bound to one, and its makers' settings ([its page](engines/idtech3/games/stvef/systems/achievements.md#cheats)). They do nothing in a fair session |
 | `stgenerations` | Two names for a saved game, which Reluva's engine doesn't have ([its page](engines/stgenerations/systems/achievements.md#cheats)). Its own `story` and `combat` settings work from `reluva.ini` in any build, so they are refused |
 | `shmummy` | Keys that skip level 2's slider puzzle and level 4's start, and a hot spot that solves part of level 5's grid ([its page](engines/phoenixvr/games/shmummy/systems/achievements.md#cheats)). They do nothing in a fair session |
+| `ds9fallen` | Commands given by a key bound to one, F8 (which skips a level) among them, a console, and settings ([its page](engines/unreal/games/ds9fallen/systems/achievements.md#cheats)). They do nothing in a fair session |
 | `clue` | A command-line word that makes every roll a six, which Reluva's engine doesn't have ([its page](engines/clue/systems/achievements.md#cheats)) |
 | `yahtzee` | None found ([its page](engines/yahtzee/systems/achievements.md#cheats)). A match loaded from a save earns nothing, as it could be loaded until the dice were kind |
 | `jinx` | None found ([its page](engines/scoobydoo/games/jinx/systems/achievements.md#cheats)). Its makers' `Scooby.ini`, and Reluva's settings for it, can name the culprit, so they are refused |
@@ -230,6 +231,7 @@ engine does and counted, not only hashed one by one.
 | `jk` | US 1.0, its install or an import from its CDs | [achievements.md](engines/sith/games/jk/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `mots` | US 1.0, its install or an import from its CD | [achievements.md](engines/sith/games/mots/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `stvef` | 1.2, with or without the Expansion Pack | [achievements.md](engines/idtech3/games/stvef/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `ds9fallen` | English | [achievements.md](engines/unreal/games/ds9fallen/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
 size and time. That is a convenience a player could fool, like the rest of
@@ -321,9 +323,9 @@ Each is useful without the next, and only the last needs anything of RA.
    [ds9harbinger](engines/stharbinger/systems/achievements.md)).
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested. Begun with `motoe`, `attwn`, `shmummy`,
-   `stgenerations`, `clue` and `stvef` (rewritten), and `nfs2se`, `yahtzee`,
-   `jinx`, `legoalphateam`, `legoisland`, `jk` and `mots` (in the emulator),
-   which have first sets
+   `stgenerations`, `clue`, `stvef` and `ds9fallen` (rewritten), and
+   `nfs2se`, `yahtzee`, `jinx`, `legoalphateam`, `legoisland`, `jk` and
+   `mots` (in the emulator), which have first sets
    ([motoe](engines/awe/games/motoe/systems/achievements.md),
    [attwn](engines/awe/games/attwn/systems/achievements.md),
    [shmummy](engines/phoenixvr/games/shmummy/systems/achievements.md),
@@ -336,7 +338,8 @@ Each is useful without the next, and only the last needs anything of RA.
    [legoisland](engines/legoisland/systems/achievements.md),
    [jk](engines/sith/games/jk/systems/achievements.md),
    [mots](engines/sith/games/mots/systems/achievements.md),
-   [stvef](engines/idtech3/games/stvef/systems/achievements.md)).
+   [stvef](engines/idtech3/games/stvef/systems/achievements.md),
+   [ds9fallen](engines/unreal/games/ds9fallen/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.
 

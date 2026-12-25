@@ -8,6 +8,7 @@
 #include "engines/unreal/render/view.h"
 #include "common/input_actions.h"
 #include "engines/unreal/render/gameplay_input.h"
+#include <functional>
 #include <map>
 #include <optional>
 #include <set>
@@ -283,6 +284,9 @@ public:
     void travel(const std::string &url, bool items = false);
     /** Resume a validated local save through the native travel path, reporting failure. */
     Error resumeLocalSave(const std::string &id);
+    /** Told of each fact the achievements are judged by as it changes: for tools. */
+    using ProgressWatcher = std::function<void(const std::string &name, std::optional<int64_t> value)>;
+    void watchProgress(ProgressWatcher watcher) { _progressWatcher = std::move(watcher); }
     /** Playing with the game's own view, Escape is the game's (its menu). */
     bool ownsKey(uint32_t k) const override { return _play && !_freeCam && k == key::kEscape; }
     /**
@@ -477,6 +481,17 @@ private:
     FrameTimes _frameTimes;
     bool _game = false;
     bool viewerKeys() const;
+    bool fairPlay() const;
+    void judge();
+    StoryProgress _progress;
+    ProgressWatcher _progressWatcher;
+    std::map<std::string, std::optional<int64_t>> _watched;
+    // Why the next level is started: travel says, else it's picked.
+    struct Arriving {
+        StoryProgress::How how = StoryProgress::How::kPicked;
+        std::string url;
+    };
+    Arriving _arriving;
     // What goes with the player into the next level started (travel).
     std::string _pendingTravel;
     float _pendingPlayedTime = -1;

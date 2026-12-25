@@ -161,6 +161,8 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
   and `autoplay.dsm` in `Maps` (setup's list of what to remove). Reluva
   writes none of these, and doesn't list or load the original's own
   saves for Continue Game; copied into `Saves`, they load.
+- **Achievements:** a first set, not final
+  ([achievements.md](systems/achievements.md)).
 - **The game's controls:** the launcher's and the game's own are kept in
   step when the player turns that on ([playing.md](systems/playing.md)).
   The left mouse button drags to look, so an action bound to it alone
@@ -172,7 +174,7 @@ for speed is in [systems/playing.md](systems/playing.md#in-reluva).
 |---|---|
 | This page | Where it stands, how to use it |
 | [formats/](formats/) | The game's files: [packages](formats/package.md), [textures and palettes](formats/texture.md), [sounds and music](formats/sound.md), [BSP models](formats/model.md), [meshes](formats/mesh.md), [fonts](formats/font.md), [documents, objectives and map strings](formats/int.md), [dialogue tables](formats/dialogue-tables.md), [compiled UnrealScript](formats/script.md), [saved games](formats/save.md) |
-| [systems/](systems/) | How the game behaves: [the UnrealScript VM](systems/script-vm.md), [a level's actors and ticks](systems/level.md), [movement](systems/movement.md), [climbing](systems/climbing.md), [collision](systems/collision.md), [the AI](systems/ai.md), [dialogue](systems/dialogue.md), [the HUD](systems/hud.md), [the menus](systems/menus.md), [sound and music](systems/sound.md), [effects](systems/effects.md), [saved games](systems/saves.md), [documents and objectives](systems/documents.md), [splines](systems/splines.md), [animation](systems/animation.md), [bones and attachment points](systems/bones.md), [playing a level](systems/playing.md), [lighting](systems/lighting.md), [shadows, coronas, fog and the rest of a frame](systems/rendering.md), [movers, the sky zone and sprites](systems/actors.md) |
+| [systems/](systems/) | How the game behaves: [the UnrealScript VM](systems/script-vm.md), [a level's actors and ticks](systems/level.md), [movement](systems/movement.md), [climbing](systems/climbing.md), [collision](systems/collision.md), [the AI](systems/ai.md), [dialogue](systems/dialogue.md), [the HUD](systems/hud.md), [the menus](systems/menus.md), [sound and music](systems/sound.md), [effects](systems/effects.md), [saved games](systems/saves.md), [documents and objectives](systems/documents.md), [splines](systems/splines.md), [animation](systems/animation.md), [bones and attachment points](systems/bones.md), [playing a level](systems/playing.md), [achievements](systems/achievements.md), [lighting](systems/lighting.md), [shadows, coronas, fog and the rest of a frame](systems/rendering.md), [movers, the sky zone and sprites](systems/actors.md) |
 | [research/](research/README.md) | Working notes: the comparison with a full playthrough's recording |
 | [KNOWN_DIFFERENCES.md](KNOWN_DIFFERENCES.md) | Where Reluva knowingly differs from the original |
 | [UNCONFIRMED.md](UNCONFIRMED.md) | What hasn't been confirmed against the original |

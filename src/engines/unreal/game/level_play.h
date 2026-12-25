@@ -14,6 +14,7 @@
 #include "common/input_actions.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/package_set.h"
+#include "engines/unreal/game/story_progress.h"
 #include "engines/unreal/vm/vm.h"
 #include "engines/unreal/vm/vm_level.h"
 
@@ -91,6 +92,8 @@ public:
 
     /** Sets the level's scripts up; start() starts it. `packages` and `map` must outlive it. */
     LevelPlay(const PackageSet &packages, const Package &map);
+    /** For fair play, before start(): no command a key is bound to cheats, and no setting changes the rules. */
+    void keepFair();
     /**
      * Starts the level and logs a player in (as the .ini's [URL] says), at
      * the start tagged `portal` if one is given; or, given a saved game of
@@ -442,6 +445,8 @@ public:
     std::string title();
     std::vector<std::string> activeObjectives();
     ///@}
+    /** What the achievements are judged by, of this level. */
+    StoryProgress::Level storyLevel();
     /** The name of the state the player's pawn is in ("none" if none). */
     std::string playerState();
 
@@ -520,6 +525,7 @@ private:
         }
     };
     std::unordered_map<WallKey, bool, WallHash> _walls; // wallBetween's answers
+    bool _fair = false;
     VmObject *_player = nullptr;
     std::string _loginError;
     float _time = 0;

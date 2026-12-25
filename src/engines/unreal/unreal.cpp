@@ -9,6 +9,7 @@
 // with every level and the game's files, is in pages/viewer.cpp.
 
 #include "audio/mixer.h"
+#include "common/achievements.h"
 #include "common/config.h"
 #include "common/native_binding_sync.h"
 #include "common/settings.h"
@@ -17,6 +18,8 @@
 #include "engines/unreal/formats/package.h"
 #include "engines/unreal/formats/package_set.h"
 #include "engines/unreal/game/native_bindings.h"
+#include "engines/unreal/game/play_files.h"
+#include "engines/unreal/game/story_progress.h"
 #include "engines/unreal/games.h"
 #include "engines/unreal/render/level_view.h"
 #include "engines/unreal/ui/movie.h"
@@ -38,8 +41,10 @@ constexpr int kScreenH = 480;
 
 // The level the game starts in: its own .ini's LocalMap, else the one the
 // install shipped with (Default.ini, which the original copies to make it).
-std::string startMap(const PackageSet &packages) {
-    for (const std::filesystem::path &file : {packages.iniFile(), packages.iniFile().parent_path() / "Default.ini"}) {
+// Played fairly, always that: the .ini could name a story's last level.
+std::string startMap(const PackageSet &packages, bool fair) {
+    const std::filesystem::path shipped = packages.iniFile().parent_path() / "Default.ini";
+    for (const std::filesystem::path &file : {fair ? shipped : packages.iniFile(), shipped}) {
         std::ifstream in(file, std::ios::binary);
         if (!in)
             continue;
@@ -61,7 +66,8 @@ public:
         std::vector<std::string> warnings;
         if (Error err = _packages.open(_target.path, _game.iniName, &warnings))
             return err;
-        const std::string map = startMap(_packages);
+        const bool fair = _target.achievements && _target.achievements->play() == achievements::Play::kFair;
+        const std::string map = startMap(_packages, fair);
         if (map.empty() && _target.resumeSave.empty())
             return Error::fail("The game's .ini names no level to start in ([URL] LocalMap)");
 
@@ -83,6 +89,7 @@ public:
             ctx.configFolder = _target.savePath / "Config";
         }
         ctx.gameFolder = _target.path;
+        ctx.achievements = _target.achievements;
 
         // The intro first, while there's one; Esc, Space or Enter skip it.
         MoviePlayer movies(ctx);
@@ -260,9 +267,21 @@ public:
             caps.pauseRestriction = "Pause has only been checked with The Fallen.";
             caps.fpsRestriction = "The frame rate cap has only been checked with The Fallen.";
         }
-        caps.achievementsRestriction =
-            "None have been made yet: Reluva's engine for the game doesn't report its progress for them.";
+        if (gameId == "ds9fallen")
+            caps.achievementFacts = unreal::StoryProgress::facts();
+        else
+            caps.achievementsRestriction = "They have only been made for The Fallen.";
         return caps;
+    }
+
+    std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
+        const GameInfo *game = findGame(target.gameId);
+        unreal::PackageSet packages;
+        if (!game || target.gameId != "ds9fallen")
+            return MetaEngine::fairPlayProblems(target);
+        if (Error err = packages.open(target.path, game->iniName))
+            return {err.message + "."};
+        return alteredPlayFiles(unreal::playFiles(packages), unreal::playReleases());
     }
 
     std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {

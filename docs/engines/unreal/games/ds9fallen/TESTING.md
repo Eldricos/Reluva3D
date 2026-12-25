@@ -14,6 +14,7 @@ files). `reluva-tests unreal` runs them, and `ctest` with the rest.
 
 | Suite | What it checks |
 |---|---|
+| `unreal.unit.achievements` | What the achievements are judged by, the set earned on made-up stories, the settings and files fair play keeps to |
 | `unreal.unit.packages` | Compact indices, the package tables, properties, search paths and detection, the map extension, a saved game written over while played, a dialogue table, a saved game's mesh state |
 | `unreal.unit.textures` | Textures (stored and compressed), procedural and animated textures |
 | `unreal.unit.sounds` | Sounds, their errors, and the streamed MP3s that stand in for the placeholders |
@@ -51,6 +52,9 @@ either the steps are skipped.
 | `levels` | Every map's scripts run for 20 seconds, the player logged in (`unreal run -all`) |
 | `play` | M04_KiraL1 played: the rifle drawn, the game saved and loaded back; a console `set` written and read again on M01_SiskoL1A (`unreal play`) |
 | `bindings` | DefUser.ini's bindings for each gameplay action beside the launcher's defaults (`unreal bindings`), movement and command actions: 56 of 56 |
+| `play-files` | The files fair play checks, and the release they are (`unreal play-files`) |
+| `progress` | What the achievements are judged by as it changes, and those earned: the training, parts of each story and its end; a game saved, loaded, saved over and loaded (`unreal play`) |
+| `fair` | The game's cheats and settings that change its rules, which do nothing in a fair session, beside one that isn't |
 
 Each command's output, with the game's folder and the timings taken out,
 is checksummed, with a summary line, into a record in
@@ -125,6 +129,9 @@ controller monitor's Live Action Preview; Continue Game; manual pause
 (sound, held keys, timers, animation, physics, quitting while paused);
 the frame range at 60 and 120 with VSync on and off; the release notes
 from Documents; play statistics after a session.
+
+Each achievement earned by playing
+([achievements.md](systems/achievements.md)): none has been yet.
 
 ## A playthrough by hand
 

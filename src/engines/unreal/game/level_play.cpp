@@ -56,6 +56,11 @@ LevelPlay::LevelPlay(const PackageSet &packages, const Package &map)
     _actorName = _vm->name("Actor");
 }
 
+void LevelPlay::keepFair() {
+    _fair = true;
+    _vm->keepRules(true);
+}
+
 Error LevelPlay::start(const std::string &portal, const std::filesystem::path &saved,
                        const std::filesystem::path &saveFolder, const std::filesystem::path &configFolder,
                        LevelStart *changes) {
@@ -81,6 +86,9 @@ Error LevelPlay::start(const std::string &portal, const std::filesystem::path &s
         _player = _level->login(iniSetting(_packages, "URL", "Class"), iniSetting(_packages, "URL", "Name"),
                                 _loginError, portal);
     }
+    // Saved by a key, the game has it as pressCommand left it for the key.
+    if (const VmProperty *p = _fair && _player ? _player->cls->findProperty(_vm->name("bCheatConsole")) : nullptr)
+        _player->values[size_t(p->slot)] = _player->cls->defaults[size_t(p->slot)];
     if (watch) {
         watch->finish(*changes);
         changes->player = _player ? _player->cls->name : std::string();
@@ -370,6 +378,14 @@ bool LevelPlay::pressKey(const std::string &key, bool down) {
     return pressCommand(key, down ? inputSetting(key) : std::string{}, down);
 }
 
+// Only what a console could run, and of that neither command that cheats
+// without asking bCheatConsole: JumpPos moves the player anywhere, and Walk
+// (PlayerPawn's, for after Fly) puts a dead one back on their feet.
+static bool fairCommand(const VmFunction &function, const std::string &name) {
+    const std::string command = fs::toLower(name);
+    return (function.flags & funcflag::kExec) && command != "jumppos" && command != "walk";
+}
+
 bool LevelPlay::pressCommand(const std::string &owner, const std::string &binding, bool down) {
     const auto physical = fs::toLower(owner);
     std::vector<std::string> commands;
@@ -397,15 +413,17 @@ bool LevelPlay::pressCommand(const std::string &owner, const std::string &bindin
         if (fs::toLower(verb) == "button") {
             const auto button = rest.substr(0, rest.find(' '));
             const bool held = _buttonOwners.update(fs::toLower(button), physical, down);
-            if (_player && !_player->deleted)
-                if (Value *v = _player->find(*_vm, button))
+            if (_player && !_player->deleted) {
+                const VmProperty *p = _player->cls->findProperty(_vm->name(button));
+                if (Value *v = p && _fair && !(p->flags & propflag::kInput) ? nullptr : _player->find(*_vm, button))
                     v->i = held ? 1 : 0;
+            }
             continue;
         }
         if (!down || !_player || _player->deleted)
             continue;
         VmFunction *f = _vm->findFunction(_player, _vm->name(verb));
-        if (!f)
+        if (!f || (_fair && !fairCommand(*f, verb)))
             continue;
         std::vector<Value> args;
         if (!rest.empty() && !f->params.empty()) {
@@ -428,7 +446,17 @@ bool LevelPlay::pressCommand(const std::string &owner, const std::string &bindin
                 break;
             }
         }
+        // The game's cheats, the level skipped with F8 and the player raised
+        // from the dead with AltFire (Lazarus) among them, ask bCheatConsole,
+        // which the game came with on. Only commands find it off: the levels'
+        // own slow motion (CTVE_SloMo) asks it too.
+        Value *cheats = _fair ? _player->find(*_vm, "bCheatConsole") : nullptr;
+        const bool had = cheats && cheats->asBool();
+        if (cheats)
+            *cheats = Value::boolValue(false);
         _vm->invoke(f, _player, args);
+        if (cheats && !_player->deleted)
+            *_player->find(*_vm, "bCheatConsole") = Value::boolValue(had);
     }
     return any;
 }
@@ -1004,6 +1032,32 @@ std::vector<std::string> LevelPlay::activeObjectives() {
             out.push_back(t.s);
     }
     return out;
+}
+
+StoryProgress::Level LevelPlay::storyLevel() {
+    StoryProgress::Level level;
+    level.map = std::filesystem::path(_level->mapName()).stem().string();
+    // DS9_Kira, DS9_KiraEVA, DS9_KiraCard...
+    const std::string pawn = _player ? fs::toLower(_player->cls->name) : std::string();
+    for (const auto &[prefix, character] :
+         {std::pair{"ds9_sisko", Character::kSisko}, std::pair{"ds9_kira", Character::kKira},
+          std::pair{"ds9_worf", Character::kWorf}})
+        if (pawn.rfind(prefix, 0) == 0)
+            level.character = character;
+    VmObject *info = _level->levelInfo();
+    const VmProperty *titles = info ? info->cls->findProperty(_vm->name("Objective_Title")) : nullptr;
+    const VmProperty *states = info ? info->cls->findProperty(_vm->name("Objective_State")) : nullptr;
+    if (titles && states)
+        for (int k = 0; k < titles->arrayDim && k < states->arrayDim; ++k) {
+            level.objectives.emplace_back();
+            if (!info->values[size_t(titles->slot + k)].s.empty())
+                level.objectives.back() = info->values[size_t(states->slot + k)].asInt();
+        }
+    for (VmObject *a : _level->actors())
+        if (!a->deleted && a->cls->name == "DS9_Beacon")
+            if (const Value *on = a->find(*_vm, "bBeaconOn"); on && !on->asBool())
+                ++level.beaconsOff;
+    return level;
 }
 
 VmObject *LevelPlay::actorAt(int32_t ref) {

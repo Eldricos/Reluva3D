@@ -11,8 +11,10 @@
 #include "audio/decode.h"
 #include "audio/wav.h"
 #include "graphics/font.h"
+#include "common/achievements.h"
 #include "common/fs.h"
 
+#include "engines/achievement_sets.h"
 #include "engines/unreal/formats/game_save.h"
 #include "engines/unreal/formats/actors.h"
 #include "engines/unreal/formats/class_defaults.h"
@@ -29,6 +31,7 @@
 #include "engines/unreal/game/collision.h"
 #include "engines/unreal/game/level_play.h"
 #include "engines/unreal/game/native_bindings.h"
+#include "engines/unreal/game/play_files.h"
 #include "engines/unreal/game/zones.h"
 #include "engines/unreal/formats/model.h"
 #include "engines/unreal/formats/package_set.h"
@@ -486,6 +489,25 @@ private:
     std::string _title;
 };
 
+int cmdUePlayFiles(int argc, char **argv) {
+    if (argc < 3) {
+        std::fprintf(stderr, "usage: reluva-tool unreal play-files <game folder>\n");
+        return 2;
+    }
+    using namespace reluva::unreal;
+    PackageSet set;
+    if (reluva::Error err = set.open(argv[2], "DS9.ini")) {
+        std::fprintf(stderr, "%s\n", err.message.c_str());
+        return 1;
+    }
+    const std::vector<reluva::PlayFiles> files = playFiles(set);
+    for (const reluva::PlayFiles &f : files)
+        std::printf("%-10s %zu files  %s\n", f.what.c_str(), f.count, f.digest.c_str());
+    const reluva::PlayRelease *release = playRelease(files, playReleases());
+    std::printf("release: %s\n", release ? release->name.c_str() : "not a known one");
+    return 0;
+}
+
 // play <game folder> <map> [step...]: the Maps page on that map, driven
 // by steps, its frames drawn in software. Steps: play (Enter), wait <s>,
 // travel <url> (to "Map/Portal" and playing, as the game's ClientTravel;
@@ -502,14 +524,16 @@ private:
 // playing), places <class part> (the live actors of such classes and
 // where they are), prop <actor> <property> and call <actor> <function>
 // ("player": the player's pawn), drag <dx> <dy>, click <x> <y> (the left
-// button, there), shot <file.ppm> (the next frame, saved).
+// button, there), shot <file.ppm> (the next frame, saved), progress (what
+// the achievements are judged by, as it changes from now on, and those
+// earned), fair (the same, played fairly).
 int cmdUePlay(int argc, char **argv) {
     if (argc < 4) {
         std::fprintf(
             stderr,
             "usage: reluva-tool unreal play <game folder> <map> [play | wait <s> | hold <key> <s> | "
             "teleport <actor> <dx> <dy> <dz> <yaw> | camera <x> <y> <z> <yaw> <pitch> | places <class> | where | view | lines | actor <name> | prop <actor> <property> | call <actor> <function> | console <command> | down <key> | up <key> | press <key> | travel <url> [items] | saves <dir> | config <dir> | watch <actor> | "
-            "drag <dx> <dy> | click <x> <y> | shot <file.ppm>]...\n");
+            "drag <dx> <dy> | click <x> <y> | shot <file.ppm> | progress | fair]...\n");
         return 2;
     }
     using namespace reluva::unreal;
@@ -562,6 +586,8 @@ int cmdUePlay(int argc, char **argv) {
             return reluva::key::kF1 + uint32_t(std::atoi(k.c_str() + 1) - 1);
         return k.empty() ? 0 : uint32_t(k[0]);
     };
+    reluva::achievements::UnlockStore unlocks;
+    std::unique_ptr<reluva::achievements::Session> achievements;
     auto send = [&](reluva::EventType type, uint32_t key) {
         reluva::Event ev;
         ev.type = type;
@@ -576,6 +602,24 @@ int cmdUePlay(int argc, char **argv) {
             send(reluva::EventType::kKeyDown, reluva::key::kReturn);
             send(reluva::EventType::kKeyUp, reluva::key::kReturn);
             std::printf("play: %s\n", page.playing() ? "playing" : "didn't start");
+        } else if (step == "progress" || step == "fair") {
+            using namespace reluva::achievements;
+            AchievementSet achievementSet;
+            if (reluva::Error err = reluva::builtInAchievements("unreal", "ds9fallen", achievementSet)) {
+                std::fprintf(stderr, "%s\n", err.message.c_str());
+                return 1;
+            }
+            achievements = std::make_unique<Session>(
+                "unreal/ds9fallen", std::move(achievementSet), step == "fair" ? Play::kFair : Play::kCasual, unlocks,
+                [](const reluva::achievements::Event &event) {
+                    if (event.achievement)
+                        std::printf("[progress] earned: %s\n", event.achievement->title.c_str());
+                },
+                [] { return int64_t(1); });
+            ctx.achievements = achievements.get();
+            page.watchProgress([](const std::string &name, std::optional<int64_t> value) {
+                std::printf("[progress] %s: %s\n", name.c_str(), value ? std::to_string(*value).c_str() : "none");
+            });
         } else if (step == "wait" && i + 1 < argc) {
             const float s = float(std::atof(argv[++i]));
             for (int f = 0; f < int(s * 30); ++f)
@@ -2011,6 +2055,8 @@ const reluva::tool::Commands kCommands(
         {"play", "<game folder> <map> [step...]",
          "plays a level without a window, driven by steps (play, wait <s>, press <key>, shot <file.ppm>...)",
          cmdUePlay},
+        {"play-files", "<game folder>", "the files fair play checks in The Fallen, and the release they are",
+         cmdUePlayFiles},
         {"trace", "<game folder> <map> x y z x2 y2 z2 [ex ey ez]",
          "a box moved through a level's BSP: where it stops, and the surface it hit", cmdUeTrace},
         {"ledges", "<game folder> <map> [max | ladders | lights <effect>]",

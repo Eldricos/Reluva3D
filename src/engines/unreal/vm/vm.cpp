@@ -920,9 +920,26 @@ const Vm::IniFile &Vm::iniFileAt(const std::filesystem::path &file) {
     return _iniFiles.emplace(fileKey, std::move(parsed)).first->second;
 }
 
+// GameInfo's settings are the game's speed, monsters and aiming; MyAutoAim
+// is how far the player's own aiming reaches (CTV_Player's AutoTargetRange).
+static bool isRule(const std::string &section, const std::string &key) {
+    const std::string s = lower(section);
+    return s.ends_with("gameinfo") || lower(key) == "myautoaim";
+}
+
 // A setting from the .ini files, in the order applyConfig says. One set
 // while running comes first.
 const std::string *Vm::configSetting(const std::string &section, const std::string &key) {
+    if (_rulesKept && isRule(section, key)) {
+        const std::filesystem::path system = _packages.iniFile().parent_path();
+        for (const char *name : {"DefUser.ini", "Default.ini"}) {
+            const IniFile &ini = iniFileAt(system / name);
+            if (auto sec = ini.find(lower(section)); sec != ini.end())
+                if (auto value = sec->second.find(lower(key)); value != sec->second.end())
+                    return &value->second;
+        }
+        return nullptr;
+    }
     if (auto sec = _configSet.find(lower(section)); sec != _configSet.end())
         if (auto value = sec->second.find(lower(key)); value != sec->second.end())
             return &value->second;

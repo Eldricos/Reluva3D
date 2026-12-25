@@ -69,10 +69,10 @@ In `src/engines/unreal/`:
 
 ## Tests
 
-- `reluva-tests unreal` runs its unit tests (`unreal.unit.packages`,
-  `unreal.unit.textures`, `unreal.unit.sounds`, `unreal.unit.levels`,
-  `unreal.unit.meshes`, `unreal.unit.script`) and its engine test
-  (`unreal.engine`), in `tests/engines/unreal/`.
+- `reluva-tests unreal` runs its unit tests (`unreal.unit.achievements`,
+  `unreal.unit.packages`, `unreal.unit.textures`, `unreal.unit.sounds`,
+  `unreal.unit.levels`, `unreal.unit.meshes`, `unreal.unit.script`) and
+  its engine test (`unreal.engine`), in `tests/engines/unreal/`.
 - `ctest -L gamedata -R unreal` runs the game-files test, on your own copy
   of The Fallen: see
   [docs/DEVELOPMENT.md](../../DEVELOPMENT.md#engine-tests).

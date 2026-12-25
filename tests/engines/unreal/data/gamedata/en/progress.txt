@@ -1,0 +1,158 @@
+training: [progress] character: 3
+training: [progress] training: 0
+training: travel: playing
+training: [progress] character: 1
+training: [progress] training: 1
+training: [progress] earned: Holodeck Safeties On
+training: travel: playing
+sisko: [progress] character: 1
+sisko: [progress] mission: 4
+sisko: [progress] level: 9
+sisko: [progress] unbroken: 1
+sisko: [progress] objectives-done: 0
+sisko: [progress] beacons-off: 0
+sisko: travel: playing
+sisko: [progress] objective-1: 0
+sisko: [progress] objective-2: 0
+sisko: [progress] objective-3: 0
+sisko: [progress] objective-4: 0
+sisko: call DS9_Beacon1.Trigger: done
+sisko: [progress] beacons-off: 1
+sisko: call DS9_Beacon2.Trigger: done
+sisko: [progress] beacons-off: 2
+sisko: call DS9_Beacon3.Trigger: done
+sisko: [progress] beacons-off: 3
+sisko: [progress] earned: Going Dark
+sisko: [progress] mission: 5
+sisko: [progress] level: 11
+sisko: [progress] beacons-off: none
+sisko: [progress] objective-1: none
+sisko: [progress] objective-2: none
+sisko: [progress] objective-3: none
+sisko: [progress] objective-4: none
+sisko: [progress] earned: Shore Leave Cancelled
+sisko: travel: playing
+sisko: [progress] objective-1: 0
+sisko: [progress] objective-2: 0
+sisko: [progress] objective-3: 0
+sisko: [progress] objective-4: 0
+sisko: [progress] objective-5: 0
+sisko: call DS9_ObjectivesTrigger14.Trigger: done
+sisko: [progress] objectives-done: 1
+sisko: [progress] objective-4: 1
+sisko: [progress] earned: Red Handed
+sisko: [progress] mission: 6
+sisko: [progress] level: none
+sisko: [progress] objectives-done: none
+sisko: [progress] objective-1: none
+sisko: [progress] objective-2: none
+sisko: [progress] objective-3: none
+sisko: [progress] objective-4: none
+sisko: [progress] objective-5: none
+sisko: [progress] earned: The Wreck Of The Ulysses
+sisko: travel: playing
+kira: [progress] character: 2
+kira: [progress] mission: 10
+kira: [progress] level: 35
+kira: [progress] unbroken: 1
+kira: [progress] objectives-done: 0
+kira: travel: playing
+kira: [progress] objective-1: 0
+kira: [progress] objective-2: 0
+kira: [progress] objective-3: 0
+kira: [progress] objective-4: 0
+kira: [progress] level: none
+kira: [progress] objectives-done: none
+kira: [progress] objective-1: none
+kira: [progress] objective-2: none
+kira: [progress] objective-3: none
+kira: [progress] objective-4: none
+kira: travel: playing
+kira: [progress] mission: 11
+kira: [progress] earned: The Major's Story
+kira: [progress] earned: No Second Thoughts
+kira: travel: playing
+worf: [progress] character: 3
+worf: [progress] mission: 7
+worf: [progress] level: 52
+worf: [progress] unbroken: 1
+worf: [progress] objectives-done: 0
+worf: travel: playing
+worf: [progress] objective-1: 0
+worf: [progress] objective-2: 0
+worf: [progress] objective-3: 0
+worf: [progress] objective-4: 0
+worf: [progress] objective-5: 0
+worf: call DS9_ObjectivesTrigger0.Trigger: done
+worf: [progress] objectives-done: 1
+worf: [progress] objective-2: 1
+worf: call DS9_ObjectivesTrigger1.Trigger: done
+worf: [progress] objectives-done: 2
+worf: [progress] objective-3: 1
+worf: call DS9_ObjectivesTrigger2.Trigger: done
+worf: [progress] objectives-done: 3
+worf: [progress] objective-1: 1
+worf: [progress] earned: Peer Review
+worf: [progress] level: none
+worf: [progress] objectives-done: none
+worf: [progress] objective-1: none
+worf: [progress] objective-2: none
+worf: [progress] objective-3: none
+worf: [progress] objective-4: none
+worf: [progress] objective-5: none
+worf: travel: playing
+worf: [progress] mission: 10
+worf: [progress] earned: Cold Case
+worf: travel: playing
+back: [progress] character: 2
+back: [progress] mission: 3
+back: [progress] level: 29
+back: [progress] unbroken: 1
+back: [progress] objectives-done: 0
+back: travel: playing
+back: [progress] objective-1: 0
+back: [progress] objective-2: 0
+back: [progress] objective-3: 0
+back: [progress] objective-4: 0
+back: [progress] objective-5: 0
+back: [progress] objective-6: 0
+back: [progress] objective-7: 0
+back: [progress] objective-8: 0
+back: [progress] objective-9: 0
+back: savegame: saved
+back: [progress] unbroken: 0
+back: [progress] objective-1: none
+back: [progress] objective-2: none
+back: [progress] objective-3: none
+back: [progress] objective-4: none
+back: [progress] objective-5: none
+back: [progress] objective-6: none
+back: [progress] objective-7: none
+back: [progress] objective-8: none
+back: [progress] objective-9: none
+back: travel: playing
+back: [progress] objective-1: 0
+back: [progress] objective-2: 0
+back: [progress] objective-3: 0
+back: [progress] objective-4: 0
+back: [progress] objective-5: 0
+back: [progress] objective-6: 0
+back: [progress] objective-7: 0
+back: [progress] objective-8: 0
+back: [progress] objective-9: 0
+back: travel: playing
+back: savegame: saved
+back: travel: playing
+back: [progress] mission: 4
+back: [progress] level: none
+back: [progress] objectives-done: none
+back: [progress] objective-1: none
+back: [progress] objective-2: none
+back: [progress] objective-3: none
+back: [progress] objective-4: none
+back: [progress] objective-5: none
+back: [progress] objective-6: none
+back: [progress] objective-7: none
+back: [progress] objective-8: none
+back: [progress] objective-9: none
+back: [progress] earned: House Call

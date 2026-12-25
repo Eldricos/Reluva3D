@@ -38,7 +38,7 @@ The whole design, with what is still to be built, is in
   build, `RELUVA_` environment variables, and what the game's engine gives.
 - **Saves of their own** for fair sessions.
 
-Fifteen games have achievements so far, first sets, and have been checked for
+Sixteen games have achievements so far, first sets, and have been checked for
 fair play: Harbinger (`ds9harbinger`,
 [its page](../engines/stharbinger/systems/achievements.md)), Need for
 Speed III (`nfs3`, [its page](../engines/nfs/games/nfs3/systems/achievements.md)),
@@ -61,9 +61,11 @@ LEGO Alpha Team (`legoalphateam`,
 LEGO Island (`legoisland`,
 [its page](../engines/legoisland/systems/achievements.md)), Jedi Knight
 (`jk`, [its page](../engines/sith/games/jk/systems/achievements.md)),
-Mysteries of the Sith (`mots`, [its page](../engines/sith/games/mots/systems/achievements.md))
-and Elite Force (`stvef`,
-[its page](../engines/idtech3/games/stvef/systems/achievements.md)).
+Mysteries of the Sith (`mots`, [its page](../engines/sith/games/mots/systems/achievements.md)),
+Elite Force (`stvef`,
+[its page](../engines/idtech3/games/stvef/systems/achievements.md)) and
+The Fallen (`ds9fallen`,
+[its page](../engines/unreal/games/ds9fallen/systems/achievements.md)).
 The testbed has a made-up set and a cheat, to try them with.
 
 ## The format
@@ -187,5 +189,6 @@ choice of fair play. Fair play needs a build without developer features
 The testbed, Harbinger, Need for Speed III, Need for Speed II SE, Murder on
 the Orient Express, And Then There Were None, The Mystery of the Mummy,
 Star Trek: Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO
-Alpha Team, LEGO Island, Jedi Knight, Mysteries of the Sith and Elite Force.
+Alpha Team, LEGO Island, Jedi Knight, Mysteries of the Sith, Elite Force
+and The Fallen.
 Every other game says in the launcher why it has none.

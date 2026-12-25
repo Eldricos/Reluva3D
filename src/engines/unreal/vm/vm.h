@@ -674,6 +674,15 @@ public:
      */
     void setConfig(const std::string &section, const std::string &key, const std::string &value);
     /**
+     * For fair play: the settings that change the game's rules (GameInfo's,
+     * the player's MyAutoAim) are read only from the files the game came
+     * with, and "set" changes no actor's class but the HUD's.
+     */
+    ///@{
+    void keepRules(bool keep) { _rulesKept = keep; }
+    bool rulesKept() const { return _rulesKept; }
+    ///@}
+    /**
      * Where settings are written (Reluva's folder for the game, not the
      * game's own); empty: they last only as long as this VM.
      */
@@ -870,6 +879,7 @@ private:
     std::map<std::string, std::filesystem::path> _savedInputSources;
     IniFile _configSet; // settings changed while running (setConfig)
     std::filesystem::path _configFolder;
+    bool _rulesKept = false;
     const IniFile &iniFileAt(const std::filesystem::path &file);
     std::filesystem::path configFile(const std::string &configName) const;
     std::string configText(const VmProperty &prop, const Value &v) const;

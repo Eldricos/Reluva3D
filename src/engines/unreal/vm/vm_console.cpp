@@ -112,8 +112,13 @@ std::string command(NativeCall &c, const std::string &text) {
     if (verb == "set" && w.size() >= 3) {
         const std::string section = sectionOf(c.vm, w[1]);
         const std::string value = w.size() > 3 ? w[3] : std::string();
-        c.vm.setConfig(section, w[2], value);
         VmClass *cls = c.vm.findClass(section);
+        // Of the actors, the game's own scripts set only the HUD's; the rest
+        // are its controls, picture and sound.
+        if (cls && c.vm.rulesKept() && cls->isA(c.vm.findClass("Engine.Actor")) &&
+            !cls->isA(c.vm.findClass("Engine.HUD")))
+            return {};
+        c.vm.setConfig(section, w[2], value);
         const VmProperty *p = cls ? cls->findProperty(c.vm.name(w[2])) : nullptr;
         if (!p)
             return {};

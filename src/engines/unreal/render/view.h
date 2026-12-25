@@ -36,6 +36,10 @@
 #include <string>
 #include <vector>
 
+namespace reluva::achievements {
+class Session;
+}
+
 namespace reluva::unreal {
 
 /**
@@ -64,6 +68,8 @@ struct ViewContext {
      * only while a level plays.
      */
     std::filesystem::path configFolder{};
+    /** The game's achievements (GameTarget::achievements), judged as the Maps page plays; null for none. */
+    achievements::Session *achievements = nullptr;
     /** The game's own folder (its movies are found from it). */
     std::filesystem::path gameFolder{};
     /** The Fallen's shared animation sets, read the first time a page needs them. */

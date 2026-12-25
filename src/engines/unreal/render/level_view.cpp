@@ -8,6 +8,7 @@
 
 #include "engines/unreal/render/level_view.h"
 
+#include "common/achievements.h"
 #include "common/developer.h"
 
 #include "engines/unreal/formats/actors.h"
@@ -1763,6 +1764,7 @@ void LevelView::update(uint64_t nowMs) {
     if (_play) {
         const auto playFrom = std::chrono::steady_clock::now();
         updatePlay(dt);
+        judge();
         _frameTimes.play =
             std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - playFrom).count();
         // Its sounds, heard from the game's camera.
@@ -3274,6 +3276,10 @@ Error LevelView::resumeLocalSave(const std::string &id) {
 
 void LevelView::travel(const std::string &url, bool items) {
     const std::string lower = fs::toLower(url);
+    _arriving = {lower.rfind("?restart", 0) == 0             ? StoryProgress::How::kRestart
+                 : lower.find("?load=") != std::string::npos ? StoryProgress::How::kLoad
+                                                             : StoryProgress::How::kTravel,
+                 url};
     if (items && _play)
         _play->level().travelItems() = true;
     // What goes with the player, as the engine has it: its played time
@@ -3355,6 +3361,8 @@ void LevelView::travel(const std::string &url, bool items) {
 // none, and why in `error`, if it couldn't start.
 std::unique_ptr<LevelPlay> LevelView::startForPlay(const Package &map, LevelStart &changes, std::string &error) {
     auto play = std::make_unique<LevelPlay>(_ctx.packages, map);
+    if (fairPlay())
+        play->keepFair();
     play->level().incomingTravel() = std::exchange(_pendingTravel, std::string());
     play->level().carriedPlayedTime() = std::exchange(_pendingPlayedTime, -1.0f);
     const auto t0 = std::chrono::steady_clock::now();
@@ -3367,7 +3375,26 @@ std::unique_ptr<LevelPlay> LevelView::startForPlay(const Package &map, LevelStar
     return play;
 }
 
+bool LevelView::fairPlay() const {
+    return _ctx.achievements && _ctx.achievements->play() == achievements::Play::kFair;
+}
+
+// The achievements judged by the level as it is now.
+void LevelView::judge() {
+    if (!_ctx.achievements)
+        return;
+    const StoryProgress::Level level = _play->storyLevel();
+    if (_progressWatcher)
+        for (const std::string &name : StoryProgress::facts()) {
+            const std::optional<int64_t> value = _progress.fact(level, name);
+            if (std::exchange(_watched[name], value) != value)
+                _progressWatcher(name, value);
+        }
+    _ctx.achievements->tick([&](const std::string &name) { return _progress.fact(level, name); });
+}
+
 void LevelView::startPlay(const std::string &portal, const std::filesystem::path &saved) {
+    const Arriving arriving = std::exchange(_arriving, {});
     stopPlay();
     const Package *pkg = _names.empty() ? nullptr : _ctx.packages.get(_names[size_t(_index)]);
     std::unique_ptr<LevelPlay> play = std::move(_started);
@@ -3381,6 +3408,8 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
     }
     if (!play) {
         play = std::make_unique<LevelPlay>(_ctx.packages, *pkg);
+        if (fairPlay())
+            play->keepFair();
         play->level().incomingTravel() = std::exchange(_pendingTravel, std::string());
         play->level().carriedPlayedTime() = std::exchange(_pendingPlayedTime, -1.0f);
         if (Error err = play->start(portal, saved, _ctx.saveFolder, _ctx.configFolder)) {
@@ -3408,6 +3437,9 @@ void LevelView::startPlay(const std::string &portal, const std::filesystem::path
     _heldKeys[kFast].clear();
     _held[kFast] = false;
     _play = std::move(play);
+    if (!_progress.begin(arriving.how, arriving.url, _play->storyLevel()) && _ctx.achievements)
+        _ctx.achievements->interrupt();
+    judge();
     // The game's controls page can't bind keys to, or away from, an action
     // the launcher has moved: play wouldn't follow them.
     _play->vm().lockInputBindings([this](const std::string &key, const std::string &binding) {

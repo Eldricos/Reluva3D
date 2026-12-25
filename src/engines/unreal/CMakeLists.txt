@@ -25,6 +25,8 @@ reluva_add_engine(unreal
         game/collision.cpp
         game/level_play.cpp
         game/native_bindings.cpp
+        game/play_files.cpp
+        game/story_progress.cpp
         game/zones.cpp
         games.cpp
         render/level_view.cpp
@@ -77,6 +79,7 @@ reluva_add_engine_tools(unreal
 set(tests ${PROJECT_SOURCE_DIR}/tests/engines/unreal)
 reluva_add_engine_tests(unreal
     SOURCES
+        ${tests}/unit/achievements.cpp
         ${tests}/unit/packages.cpp
         ${tests}/unit/textures.cpp
         ${tests}/unit/sounds.cpp
@@ -85,7 +88,8 @@ reluva_add_engine_tests(unreal
         ${tests}/unit/script.cpp
         ${tests}/engine.cpp
     TOPICS
-        unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script engine)
+        unit.achievements unit.packages unit.textures unit.sounds unit.levels unit.meshes unit.script
+        engine)
 
 # Its engine test with the game's own files (tests/engines/unreal/gamedata.cmake):
 # RELUVA_DS9FALLEN=<the game's folder> ctest -L gamedata. See docs/DEVELOPMENT.md
@@ -94,4 +98,4 @@ reluva_add_gamedata_test(unreal
     GAME ds9fallen
     ENV RELUVA_DS9FALLEN
     SCRIPT ${tests}/gamedata.cmake
-    STEPS release packages points scripts levels play bindings)
+    STEPS release packages points scripts levels play bindings play-files progress fair)
