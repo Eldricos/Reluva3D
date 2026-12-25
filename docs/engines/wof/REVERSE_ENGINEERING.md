@@ -41,11 +41,38 @@ extended. The facts themselves are on their pages, each with its source.
 - **Then whole games were,** with their keys, sounds and random seeds, and
   Reluva made to play them again
   ([playing.md](systems/playing.md#sources-and-checks)).
-- **What it can't show:** text is in another font, as a PC's letters are in
-  its ROM; the speaker is logged, not heard; drawing is as fast as the
-  processor's speed is set, not as a real PC's memory allows.
+- **The stand-in was checked against DOSBox,** an emulator of a whole PC: the
+  same keys were typed there, and what it showed and played was filmed
+  ([below](#the-stand-in-against-dosbox)).
+- **What neither can show:** how fast a real PC of 1987 draws, and how its
+  speaker sounds.
 - **The puzzle picked first** was found by running a copy with none marked
   as used, twice, with the clock, the speed and the players changed.
+
+### The stand-in against DOSBox
+
+Reluva was compared with the program on a stand-in for a PC, written from the
+same reading of the program as these pages. If that reading were wrong
+somewhere, both would be wrong the same way. So `tools/wof-re/dosbox.py` plays
+the same keys in DOSBox 0.74, which others wrote for any DOS program, and
+compares its film with the recording. Four whole games were, December 2026:
+`names`, `leave2`, `tie` and `late`.
+
+- **The screens** are the same to the pixel, up to where a second game's random
+  numbers part: 2,707 of 2,736. The rest are the first of each, before the
+  film begins, 24 where the clock is a second on, and one that's there for no
+  time.
+- **The waits** between them are the same on average, to 0.1 ms, and none is
+  more than 58 ms out. A frame of the film is 17.
+- **The notes** have the same pitch and length, to a tick, but for the first of
+  each, begun before the film, and one a key cut.
+- **A spin,** filmed by itself: its 48 waits are the
+  [formula](systems/screen.md#the-wheel)'s, never a tick behind or ahead in
+  all.
+
+**What can't be compared so** is what random numbers decide, as they're seeded
+from how often a loop ran: where the wheel stops, the computer's players, and
+the next game's puzzle.
 
 ## The tools
 
@@ -62,10 +89,11 @@ extended. The facts themselves are on their pages, each with its source.
 | `tune` | Saves a tune as a WAVE file, as the PC's speaker plays it |
 | `font` | Saves Reluva's letters as a PC's ROM has its own, for the scripts |
 | `screens` | Has Reluva draw what a script recorded, and compares each screen and its time |
-| `games` | Has Reluva play what a script recorded, from the title on, with the same keys, and compares every screen, sound and time, and what was saved |
+| `games` | Has Reluva play what a script recorded, from the title on, with the same keys, and compares every screen, sound and time, and what was saved. It can save the keys |
+| `replay` | Plays the keys `games` saved, and prints a checksum of each screen, the sounds and what was saved |
 
-But for `font`'s, what they save and print is the game's: keep it out of the
-repository.
+But for `font`'s and the keys, what they save and print is the game's: keep it
+out of the repository.
 
 The research scripts are in
 [tools/wof-re/](../../../tools/wof-re/README.md): they unpack, disassemble
@@ -77,3 +105,4 @@ and run the program.
 - **Its disassembly:** `tools/wof-re/disasm.py`.
 - **Pictures and logs of it running:** `tools/wof-re/pc.py`.
 - **Its screens as it draws them:** `tools/wof-re/screens.py`.
+- **Films of it in DOSBox:** `tools/wof-re/dosbox.py`.

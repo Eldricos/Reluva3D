@@ -23,6 +23,8 @@ hasn't been settled goes in [UNCONFIRMED.md](UNCONFIRMED.md).
   [answers.md](formats/answers.md#in-reluva)).
 - **`CLIST.DAT`** written by Reluva has zeros where the original leaves
   pieces of older names ([clist.md](formats/clist.md)). Neither reads them.
+- **Ctrl+M and Ctrl+H** aren't Return and Backspace, as they are to DOS
+  ([controls.md](systems/controls.md#keys-as-dos-gives-them)).
 
 Why, and those decided on for what's still to be built, are in
 [PLAN.md](PLAN.md#decisions).

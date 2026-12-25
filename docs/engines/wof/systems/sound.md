@@ -57,7 +57,10 @@ The timer's stops need nothing in Reluva but the end of the tune.
 - **Where the facts come from:** the program's code and data, at the
   addresses given.
 - **How it was checked:** what a whole game in the original told the timer
-  and the speaker was logged by `tools/wof-re/pc.py`. It was read, not
-  heard.
+  and the speaker was logged by `tools/wof-re/pc.py`.
+- **What came out of the speaker** was measured in DOSBox, over four games:
+  each note's pitch and length were those logged
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-stand-in-against-dosbox)).
+  No person has listened to them beside the original's.
 - **When each is played** was compared with Reluva's over whole games
   ([playing.md](playing.md#sources-and-checks)) *(confirmed)*.

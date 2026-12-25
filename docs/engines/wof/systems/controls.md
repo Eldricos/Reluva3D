@@ -1,6 +1,6 @@
 # Wheel of Fortune: controls
 
-> **Status:** done · **Code:** `src/engines/wof/controls.cpp` · **Checked against:** the code, and the original's answers to its own keys in whole games · **Confidence:** confirmed for the game's keys, from the code and DOS's rules for Shift, Ctrl and Alt
+> **Status:** done · **Code:** `src/engines/wof/controls.cpp` · **Checked against:** the code, and the original's answers to its keys · **Confidence:** confirmed
 
 ## Overview
 
@@ -31,7 +31,7 @@ What a key does depends on what's being asked
 ### Keys as DOS gives them
 
 The program asks DOS for each key (`int 0x21`, function 6, at `0x4d20` and
-`0x4d3c`). By DOS's own rules, then *(inferred)*:
+`0x4d3c`), so its rules hold *(confirmed)*:
 
 - **Shift, Ctrl, Alt and the locks** are no keys by themselves, so they
   aren't "any key".
@@ -70,6 +70,11 @@ The program asks DOS for each key (`int 0x21`, function 6, at `0x4d20` and
 
 - **Where the facts come from:** the program's code, at the addresses given,
   and here and on [playing.md](playing.md).
+- **With Shift, Ctrl and Alt,** keys were pressed in the original in DOSBox:
+  each alone on the title, then Shift+F1 there; at the question of how many
+  play, F1, F3 and F5 with one or another; in a name, Shift+A, Ctrl+D, Alt+E,
+  Shift+Backspace, Shift+Return, Ctrl+H and Ctrl+M. So were the locks, F11 and
+  F12 on the title.
 - `wof.unit.controls` checks every control with a key, a mouse button and a
   controller's button, and that the game's own keys are themselves whatever is
   asked. What was tried in the real program is in
@@ -77,5 +82,4 @@ The program asks DOS for each key (`int 0x21`, function 6, at `0x4d20` and
 
 ## Open questions
 
-- Shift, Ctrl and Alt in the running original:
-  [UNCONFIRMED.md](../UNCONFIRMED.md#inferred).
+None.

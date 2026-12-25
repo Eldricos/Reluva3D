@@ -213,6 +213,9 @@ she's gone until she next moves.
   1,820 drawings, none has a pixel that differs.
 - **The times** are the same, for each screen and for each whole
   walk or spin.
+- **In DOSBox** the original's screens were the same as those recorded, and as
+  long there, over four games; and a spin's steps were the formula's
+  ([REVERSE_ENGINEERING.md](../REVERSE_ENGINEERING.md#the-stand-in-against-dosbox)).
 - **Whole games** were compared after that, by the keys alone
   ([playing.md](playing.md#sources-and-checks)): everything on this page came
   up.
