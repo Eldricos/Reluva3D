@@ -548,6 +548,26 @@ void testPrefabs(const std::filesystem::path &tmp) {
     refused("missing", "missing.smap: can't be opened");
 }
 
+// A prefab whose only sector has no area reads, but pasting it is refused with the reason, the map as it was.
+void testPasteCollapses(const std::filesystem::path &tmp) {
+    Kit k;
+    std::string error;
+    write(tmp / "flat.smap", "strata-map 1\nvertex 0 0\nvertex 64 0\n"
+                             "sector floor=0 ceiling=128 floortex=- ceiltex=- light=1\n"
+                             "wall 0 1 front=0 fm=TECH\nwall 1 0 front=0 fm=TECH\n"
+                             "message \"Hello\"\nthing crate 32 0 angle=0\n");
+    Level flat;
+    CHECK(!loadPrefab(tmp / "flat.smap", k.textures, flat));
+    Level level;
+    edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    level.info.messages = {"one"};
+    const std::string before = writeMap(level, k.textures);
+    error.clear();
+    CHECK(edit::pasteSectors(level, flat, {1000, 1000}, k.things, error).empty());
+    CHECK(error.find("no area") != std::string::npos);
+    CHECK(writeMap(level, k.textures) == before);
+}
+
 // Removing a message renumbers what shows the ones after it; what showed it shows none.
 void testRemoveMessage(const std::filesystem::path &) {
     Kit k;
@@ -1308,6 +1328,7 @@ static const reluva::test::Suite
                {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
                {"paste message tag", [](const std::filesystem::path &tmp) { testPasteMessageTag(tmp); }},
                {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
+               {"paste collapses", [](const std::filesystem::path &tmp) { testPasteCollapses(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"new things", [](const std::filesystem::path &tmp) { testNewThings(tmp); }},
                {"new things refused", [](const std::filesystem::path &tmp) { testNewThingsRefused(tmp); }},

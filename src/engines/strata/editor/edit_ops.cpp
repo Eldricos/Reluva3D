@@ -827,6 +827,10 @@ std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, con
         error = "The pasted sectors would cover a sector.";
         return {};
     }
+    if (made.empty()) {
+        error = "The pasted sectors have no area.";
+        return {};
+    }
     level = std::move(work);
     if (joined)
         *joined = join;
