@@ -121,6 +121,7 @@ std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data);
 /** Each kind's page. */
 ///@{
 std::unique_ptr<Page> makeLevelPage(const ViewerData &data);
+std::unique_ptr<Page> makeViewPage(const ViewerData &data);
 std::unique_ptr<Page> makePathPage(const ViewerData &data);
 std::unique_ptr<Page> makeTexturePage(const ViewerData &data);
 std::unique_ptr<Page> makeSpritePage(const ViewerData &data);

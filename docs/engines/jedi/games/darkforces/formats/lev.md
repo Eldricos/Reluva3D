@@ -144,7 +144,8 @@ don't.
   texture that isn't there, which the program follows without looking.
 - The data viewer's *Levels* page draws its map, all of it or by layers,
   with what its `.o` places.
-- `loadScene` (`src/engines/jedi/world/scene.h`) builds from it what's drawn.
+- `loadScene` (`src/engines/jedi/world/scene.h`) builds from it what's drawn, and
+  the viewer's *Views* page shows it from within.
 - `reluva-tool jedi formats <install> lev` reads them all.
 
 ## Sources and checks

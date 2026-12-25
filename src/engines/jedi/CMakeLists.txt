@@ -62,7 +62,8 @@ reluva_add_engine_viewers(jedi
         pages/model_pages.cpp
         pages/picture_pages.cpp
         pages/sound_pages.cpp
-        pages/text_pages.cpp)
+        pages/text_pages.cpp
+        pages/view_pages.cpp)
 
 # Its reluva-tool commands (reluva-tool help jedi lists them).
 reluva_add_engine_tools(jedi

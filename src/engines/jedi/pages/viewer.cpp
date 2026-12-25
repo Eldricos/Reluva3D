@@ -161,6 +161,7 @@ void step(size_t &index, size_t n, bool forward) {
 std::vector<std::unique_ptr<Page>> makePages(const ViewerData &data) {
     std::vector<std::unique_ptr<Page>> pages;
     pages.push_back(makeLevelPage(data));
+    pages.push_back(makeViewPage(data));
     pages.push_back(makeTexturePage(data));
     pages.push_back(makeSpritePage(data));
     pages.push_back(makeModelPage(data));
