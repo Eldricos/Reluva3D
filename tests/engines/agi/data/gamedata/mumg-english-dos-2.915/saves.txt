@@ -2,3 +2,5 @@ saving: 350d4bcdc0ec7762 | 2740 ticks, 1348 cycles, 880 screens, checksum 9510ef
 saving.left: 2b0735f76443c58d
 loading: 48a303fa79c1719e | 444 ticks, 212 cycles, 141 screens, checksum bcf68203
 loading.left: 2b0735f76443c58d
+resuming: 64041812a7737bc2 | 95 ticks, 46 cycles, 38 screens, checksum 7813b7ab
+resuming.left: 405c09f2cb432bca

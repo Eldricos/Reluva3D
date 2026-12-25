@@ -67,12 +67,17 @@ None of these shows in this game:
 
 ## Not yet as the original
 
-- None known.
+- **The picture is a little flat.** A monitor of 1987 showed its 320 by 200
+  dots on a screen of 4 by 3, so each was a fifth taller than wide. Reluva
+  shows them square, as it does in every game.
 
 ## Additions outside the game
 
 - **Its keys can be changed**, and a controller used, in *Game Controls*
   ([input.md](systems/input.md#in-reluva)).
+- **Continue Game**, in the launcher, goes straight to a saved game
+  ([saving.md](systems/saving.md#in-reluva)).
+- **Pausing**, with *Pause/Break* or when its window isn't the one in use.
 - **Playing from a list of keys**, with `reluva-tool agi play`.
 - **Checking the game's files**, with *Verify Game Files* in the launcher
   and with `reluva-tool agi check`.

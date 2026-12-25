@@ -30,9 +30,12 @@ public:
 
     explicit Player(Moves moves) : _moves(std::move(moves)) {}
 
-    Error play(const std::filesystem::path &dir, const std::filesystem::path &saves) {
+    /** @param slot A saved game to start in; 0 for none. */
+    Error play(const std::filesystem::path &dir, const std::filesystem::path &saves, int slot = 0) {
         Interpreter game(*this, 1, SoundDevice::kTandy);
         game.setSaves(saves);
+        if (slot)
+            game.goOnWith(slot);
         _game = &game;
         const Error opened = game.open(dir);
         return opened ? opened : game.run();
@@ -221,6 +224,40 @@ void testFull(const std::filesystem::path &tmp) {
     CHECK(saved(saves, 1) == "Ann" && saved(saves, 2) == "Ben" && saved(saves, 3) == "Ann");
 }
 
+// Started in a saved game, it's as if that had been chosen from the list at the start.
+void testStartIn(const std::filesystem::path &tmp) {
+    const std::filesystem::path saves = tmp / "saves";
+    makeGame(tmp / "ann", "Ann");
+    std::vector<uint8_t> before;
+    Player ann({{4, go(3)},
+                {8, go(3)}, // which stops
+                {10, press('s')},
+                {12, go(5)},
+                {13, press(pckey::kEnter)},
+                {17, [&](Interpreter &game) {
+                     CHECK(game.stage().figure(0).x > 50);
+                     before = ann.shown;
+                 }}});
+    CHECK(!ann.play(tmp / "ann", saves) && saved(saves, 2) == "Ann");
+
+    makeGame(tmp / "ben", "Ben");
+    Player ben({{3,
+                 [&](Interpreter &game) {
+                     const State &state = game.state();
+                     CHECK(ben.shown == before && state.variables[variable::kRoom] == 2);
+                     CHECK(game.stage().figure(0).x > 50 && state.variables[101] == 1);
+                     // The keys are there, and the player is known by the saved game's name.
+                     game.input().addKey('s');
+                 }},
+                {8, [&](Interpreter &game) { CHECK(game.cycles() > 4); }}});
+    CHECK(!ben.play(tmp / "ben", saves, 2));
+    CHECK(saved(saves, 1).empty() && saved(saves, 2) == "Ann");
+
+    // One that isn't there isn't taken for a new game.
+    Player nobody({{8, go(0)}});
+    CHECK(nobody.play(tmp / "ben", saves, 3).message.find("TESTSG.3 can't be read") != std::string::npos);
+}
+
 void testFaults(const std::filesystem::path &tmp) {
     // A damaged one is told of, and the game goes on.
     const std::filesystem::path saves = tmp / "saves";
@@ -264,6 +301,7 @@ static const reluva::test::Suite kSuite("agi.unit.saving", {
                                                                {"there and back", testBack},
                                                                {"the list", testList},
                                                                {"a full list", testFull},
+                                                               {"started in", testStartIn},
                                                                {"faults", testFaults},
                                                                {"the interpreter's words", testWords},
                                                            });

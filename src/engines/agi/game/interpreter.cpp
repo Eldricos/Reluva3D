@@ -136,6 +136,8 @@ void Interpreter::cycle() {
     uint8_t score = value(variable::kScore);
     const bool sound = _state.flags[flag::kSound];
     runScript(kMainScript);
+    if (_toGoOnWith && going())
+        startInSavedGame();
     while (_roomChanged && going()) {
         _roomChanged = false;
         value(variable::kUnknownWord) = 0;

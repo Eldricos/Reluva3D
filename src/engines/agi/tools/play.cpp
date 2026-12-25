@@ -96,6 +96,9 @@ private:
         } else if (what == "saves") {
             std::getline(words >> std::ws, name);
             _game->setSaves(name);
+        } else if (what == "resume") {
+            words >> number;
+            _game->goOnWith(number);
         } else if (what == "record") {
             std::getline(words >> std::ws, _folder);
         } else if (what == "look") {

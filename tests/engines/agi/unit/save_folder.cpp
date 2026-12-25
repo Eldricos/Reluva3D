@@ -65,6 +65,7 @@ void testCopying(const std::filesystem::path &tmp) {
     from.setPath(tmp / "game");
     CHECK(!from.write(1, gameOf("Ann")) && !from.write(5, gameOf("Ben")));
     copySavesOnce("TEST", tmp / "game", {});
+    CHECK(holdsSaves("TEST", tmp / "game") && !holdsSaves("ELSE", tmp / "game") && !holdsSaves("TEST", tmp / "saves"));
     copySavesOnce("ELSE", tmp / "game", tmp / "saves");
     CHECK(!std::filesystem::exists(tmp / "saves"));
     copySavesOnce("TEST", tmp / "game", tmp / "saves");

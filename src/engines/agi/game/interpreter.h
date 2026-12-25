@@ -69,6 +69,11 @@ public:
     Error open(const std::filesystem::path &dir);
     /** Where games are saved; until it's told, none can be. */
     void setSaves(const std::filesystem::path &dir) { _saves.setPath(dir); }
+    /**
+     * Has the game go on with a saved one, by its number, as if it had been
+     * chosen from the list at the start. One that can't be ends it with an error.
+     */
+    void goOnWith(int number) { _toGoOnWith = number; }
     /** Plays until the game or the host ends it. @return An error if the game can't go on, saying why. */
     Error run();
 
@@ -130,6 +135,7 @@ private:
     bool loadForRoom(ResourceType type, uint8_t number);
     void saveGame();
     void restoreGame();
+    void startInSavedGame();
     void tell(const std::string &message);
     std::optional<int> chooseSlot(bool toSave);
     std::optional<size_t> chooseFrom(const std::vector<SaveFolder::Slot> &slots, const std::string &message);
@@ -192,6 +198,7 @@ private:
     std::string _gameId;
     std::string _saveName; // the player's game's
     bool _slotsListed = false;
+    std::optional<int> _toGoOnWith;  // until the scripts have set the game up
     std::vector<SavedEvent> _events; // in this room, to be done again
     int _mostEvents = 0;
     int _picture = 0; // the last drawn

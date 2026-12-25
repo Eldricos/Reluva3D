@@ -162,6 +162,50 @@ void testWheel() {
     CHECK(taken(queue) == Numbers({2000 + '=', 2000 + '=', 2000 + '='}));
 }
 
+// Each action does the same from any kind of input as from a key.
+void testAnyInput() {
+    Event click;
+    click.button = MouseButton::kMiddle;
+    Event turn;
+    turn.type = EventType::kMouseWheel;
+    turn.wheelY = -1;
+    GamepadState button;
+    button.buttons = 1U << kPadNorth;
+    GamepadState stick;
+    stick.axes[3] = 0.9f;
+    for (const input::Action &action : playActions()) {
+        const auto from = [&](const std::string &token) {
+            Controls controls({{input::bindingKey(action), token}});
+            InputQueue queue;
+            queue.holdKeys();
+            if (token == "key:J")
+                controls.event(keyEvent(EventType::kKeyDown, 'j'), queue);
+            click.type = EventType::kMouseDown;
+            if (token == "mouse:middle")
+                controls.event(click, queue);
+            if (token == "wheel:down")
+                controls.event(turn, queue);
+            const GamepadState *const pad = token.starts_with("pad")    ? &button
+                                            : token.starts_with("axis") ? &stick
+                                                                        : nullptr;
+            controls.step({pad, nullptr}, queue);
+            Numbers done = taken(queue);
+            controls.event(keyEvent(EventType::kKeyUp, 'j'), queue);
+            click.type = EventType::kMouseUp;
+            controls.event(click, queue);
+            controls.step({nullptr, nullptr}, queue);
+            controls.step({nullptr, nullptr}, queue);
+            const Numbers after = taken(queue);
+            done.insert(done.end(), after.begin(), after.end());
+            return done;
+        };
+        const Numbers byKey = from("key:J");
+        CHECK(!byKey.empty() && byKey.size() <= 2);
+        for (const char *const token : {"mouse:middle", "wheel:down", "pad:GamepadFaceUp", "axis:3+"})
+            CHECK(from(token) == byKey);
+    }
+}
+
 } // namespace
 
 static const reluva::test::Suite
@@ -172,4 +216,5 @@ static const reluva::test::Suite
                                  {"walking", [](const std::filesystem::path &) { testWalking(); }},
                                  {"bound by the player", [](const std::filesystem::path &) { testBoundByPlayer(); }},
                                  {"wheel", [](const std::filesystem::path &) { testWheel(); }},
+                                 {"any input", [](const std::filesystem::path &) { testAnyInput(); }},
                              });

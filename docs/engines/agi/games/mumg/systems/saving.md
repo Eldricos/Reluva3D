@@ -85,6 +85,11 @@ the files are.
 - **The words of the list** are read from the interpreter's `agidata.ovl`,
   when it's the one of version 2.915. Without it Reluva has words of its
   own (`own_texts.cpp`). They are the same for the question before quitting.
+- **Continue Game** starts in a saved game (`Interpreter::goOnWith`). The
+  first cycle goes by first, as in it logic 0 makes the menus, which aren't
+  in a save, and says what the game calls itself. Then the game is loaded as
+  if it had been chosen from the list at the start. One that can't be loaded
+  ends in an error, not a new game.
 - **What a damaged file says** isn't trusted. What can't be so is taken for
   damage, and the rest stops the game with a message if it asks for what
   isn't there.
@@ -106,5 +111,7 @@ the files are.
 - 2,400 saves with bytes changed at random, or cut short, were loaded and
   gone on with, with the compiler's address and undefined-behaviour checks.
   None broke Reluva: each was played on or refused with a message.
+- Four saved games gone on with by *Continue Game* and from the list came to
+  the same screens and the same variables, but for the clock's.
 - `agi.unit.save`, `agi.unit.save_folder`, `agi.unit.saving`, `agi.engine`;
   and `agi.gamedata.saves` with the game's files.

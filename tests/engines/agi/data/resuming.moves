@@ -1,0 +1,14 @@
+# Starting in what saving.moves and loading.moves left, as Continue Game does
+# (TESTING.md).
+resume 1
+wait 10
+look
+go 7
+wait 60
+go 0
+look
+key 0x3f00
+wait 4
+key enter
+wait 20
+look

@@ -9,6 +9,7 @@
 #include <algorithm>
 #include <array>
 #include <optional>
+#include <utility>
 
 namespace reluva::agi {
 
@@ -67,6 +68,20 @@ void Interpreter::restoreGame() {
     }
     closeWindow();
     _clockStopped = false;
+}
+
+// A saved game has no menus, and is found by what the game calls itself. The
+// first script gives both in its first cycle, so that goes by before this.
+void Interpreter::startInSavedGame() {
+    const int number = *std::exchange(_toGoOnWith, std::nullopt);
+    SavedGame game;
+    Error err = _saves.read(_gameId, number, game);
+    if (!err)
+        err = goBackTo(game);
+    if (err)
+        return _state.fail("The saved game can't be gone on with: " + err.message);
+    _slotsListed = true;
+    _saveName = game.description;
 }
 
 void Interpreter::tell(const std::string &message) {

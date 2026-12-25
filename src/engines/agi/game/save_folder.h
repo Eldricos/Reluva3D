@@ -16,6 +16,9 @@ namespace reluva::agi {
 /** How many saved games there can be at once. */
 constexpr int kSaveSlots = 12;
 
+/** What the file for one of them is called. */
+std::string saveFileName(const std::string &gameId, int number);
+
 /**
  * Where a game's saved games are: files named as the original's, by what
  * the game calls itself: MGSG.1 to MGSG.12 for `MG`
@@ -46,6 +49,9 @@ public:
 private:
     std::filesystem::path _dir;
 };
+
+/** Whether a folder has a file named as any of a game's saved games is. */
+bool holdsSaves(const std::string &gameId, const std::filesystem::path &dir);
 
 /**
  * Copies the saved games in one folder to another, if that has none: those

@@ -39,10 +39,18 @@ These nine files are needed, the names in capitals or not: `logdir`,
 `picdir`, `viewdir`, `snddir`, `vol.0`, `vol.1`, `vol.2`, `object` and
 `words.tok`. The original's program isn't used, nor its original disk.
 
+The arrow keys or a controller walk the child. *Esc*, or a controller's
+*Start*, opens the menu, and *F1* tells of the game's other keys. Each can be
+changed in *Game Controls*. A new child's name has to be typed on a keyboard.
+
 Each child's game is saved by itself when the child is new, and with *F5*
 after that. It is kept with Reluva's other saves, not in the game's folder.
 Saves already in that folder are copied the first time the game is started.
-The game asks at its start whose to go on with.
+The game asks at its start whose to go on with. *Continue Game* goes straight
+to the last one saved, and *Saved Games...* to any other.
+
+The game stops while its window isn't the one in use, and with *Pause/Break*
+where *Manual Pause* is on in its settings.
 
 *Sound*, in the game's settings, is what it plays on: a Tandy 1000, in three
 voices and a noise as the music was written, or a PC's speaker, which plays

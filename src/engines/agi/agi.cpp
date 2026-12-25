@@ -8,10 +8,13 @@
 #include "engines/agi/controls.h"
 #include "engines/agi/detection.h"
 #include "engines/agi/game/interpreter.h"
+#include "engines/agi/game/save_folder.h"
 #include "engines/agi/game/sound_output.h"
 #include "engines/engine.h"
 
 #include <algorithm>
+#include <chrono>
+#include <optional>
 
 namespace reluva::agi {
 
@@ -27,6 +30,20 @@ SoundDevice soundDevice(const GameTarget &target) {
     return speaker ? SoundDevice::kSpeaker : SoundDevice::kTandy;
 }
 
+// A saved game's id for the launcher is its file's name.
+std::optional<int> saveNumber(const std::string &id) {
+    for (int number = 1; number <= kSaveSlots; ++number)
+        if (id == saveFileName(kMotherGooseName, number))
+            return number;
+    return std::nullopt;
+}
+
+int64_t unixSeconds(std::filesystem::file_time_type time) {
+    using namespace std::chrono;
+    const auto sinceNow = time - std::filesystem::file_time_type::clock::now();
+    return duration_cast<seconds>(sinceNow + system_clock::now().time_since_epoch()).count();
+}
+
 /** The game running, until the player or the game itself quits. */
 class AgiEngine : public Engine, private Host {
 public:
@@ -40,6 +57,12 @@ public:
             return err;
         copySavesOnce(kMotherGooseName, _target.path, _target.savePath);
         _game.setSaves(_target.savePath);
+        if (!_target.resumeSave.empty()) {
+            const std::optional<int> number = saveNumber(_target.resumeSave);
+            if (!number)
+                return Error::fail("agi: no saved game " + _target.resumeSave);
+            _game.goOnWith(*number);
+        }
         if (Error err = _sys.initGraphics(kScreenWidth, kScreenHeight, PixelFormat::kCLUT8))
             return err;
         _sys.setPalette(kColours.data(), 0, int(kColours.size()));
@@ -143,11 +166,30 @@ public:
         // Its menus have none: Special holds the sound, the monitor and the joystick.
         caps.nativeControls = NativeControls::kLauncherOnly;
         caps.actionBindings = true;
-        caps.resumeRestriction =
-            "The game asks who is playing when it starts, and goes on from that child's saved game.";
-        caps.pauseRestriction = "Pausing hasn't been tried with this game yet.";
-        caps.fpsRestriction = "The game moves in steps of its own, as fast as its Speed menu says.";
+        caps.resume = true;
+        caps.manualPause = true;
+        caps.fpsRestriction =
+            "The game is drawn only 20 times a second, as the original is, so there is nothing to limit.";
         return caps;
+    }
+
+    std::vector<SavedGameInfo> savedGames(const GameTarget &target) const override {
+        std::vector<SavedGameInfo> found;
+        if (target.gameId != kMotherGooseId || target.savePath.empty())
+            return found;
+        // The original's own, where starting the game will copy them.
+        SaveFolder folder;
+        folder.setPath(holdsSaves(kMotherGooseName, target.savePath) ? target.savePath : target.path);
+        for (const SaveFolder::Slot &slot : folder.slots(kMotherGooseName)) {
+            SavedGame game;
+            if (!slot.taken || folder.read(kMotherGooseName, slot.number, game))
+                continue;
+            found.push_back({saveFileName(kMotherGooseName, slot.number),
+                             slot.description + ", " + std::to_string(game.variables[variable::kScore]) + " of " +
+                                 std::to_string(game.variables[variable::kMostScore]) + " rhymes",
+                             unixSeconds(slot.time)});
+        }
+        return found;
     }
 
     std::vector<GameOption> engineOptions() const override {

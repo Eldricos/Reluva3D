@@ -87,17 +87,18 @@ Each phase ends with something that runs, is tested and is committed.
    under the player's saves folder, starting again, and the ending.
    Gate: a scripted run from a new game to the ending without an error, and
    `MGSG.1` loaded as the original loads it.
-7. **The launcher checklist and a playthrough** (next, and last): every item of the
+7. **The launcher checklist and a playthrough** (last; the checklist done,
+   December 2026, the playthrough next): every item of the
    [launcher checklist](../../../../launcher-integration.md#checklist), as
    below, and a whole playthrough by a person.
 
 ### The launcher checklist
 
-What each item comes to for this game, to be held to in phase 7:
+What each item comes to for this game:
 
-| Item | Plan |
+| Item | For this game |
 |---|---|
-| Game details, title, Verify Game Files, tests that list every game | In phase 1 |
+| Game details, title, Verify Game Files, tests that list every game | Done |
 | Icon | A generated one: a DOS program has none. `iconCandidates` still names the game's program |
 | Several games | `runsSeveralGames` is true |
 | Import, patches and expansions | None: the game is a folder copied from floppies, added with *Add Game...*. The game's docs say so |
@@ -105,10 +106,11 @@ What each item comes to for this game, to be held to in phase 7:
 | Saves and backups | Under `GameTarget::savePath`. Saves found in the game's folder are copied there the first time; that folder is never written to |
 | Remapping controls | Every one: the directions, Enter, Escape, the menu, and the game's function keys, on keyboard and controller |
 | The game's own controls | `kLauncherOnly`: it has no controls menu |
-| Options | Sound (Tandy or PC speaker), in phase 5. Other displays later |
+| Options | *Sound*: a Tandy 1000 or a PC's speaker. Other displays, perhaps later |
 | Documents | None known yet |
-| Continue Game | Offered, from the game's own saves |
-| Manual pause, frame rate | Offered if they check out in phase 7; the reason why not otherwise |
+| Continue Game | Offered, from the game's own saves ([saving.md](systems/saving.md#in-reluva)) |
+| Manual pause | Offered, everywhere in the game |
+| Frame rate | No limit is offered: the game is drawn only 20 times a second |
 
 ### Risks
 

@@ -20,7 +20,8 @@
 #   walk     played from the title to a walk between rooms, by the moves in
 #            data/walk.moves (agi play)
 #   saves    a game saved, loaded, and saved again, by data/saving.moves;
-#            then gone on with in another run, by data/loading.moves
+#            then gone on with in another run, by data/loading.moves; and in
+#            one that starts in it, by data/resuming.moves
 #   whole    a whole game, from a new one to the ending and another new one,
 #            by data/whole.moves
 # What each prints is checksummed, with a summary line, into a record:
@@ -61,7 +62,7 @@ elseif(STEP STREQUAL "walk")
 elseif(STEP STREQUAL "saves")
     set(work "${OUTPUT}/saves/work")
     file(REMOVE_RECURSE "${work}")
-    foreach(run IN ITEMS saving loading)
+    foreach(run IN ITEMS saving loading resuming)
         file(READ "${CMAKE_CURRENT_LIST_DIR}/data/${run}.moves" moves)
         file(WRITE "${work}/${run}.moves" "saves ${work}/saves\n${moves}")
         record_run(${run} "checksum" agi play "${game_dir}" "${work}/${run}.moves" 12345)

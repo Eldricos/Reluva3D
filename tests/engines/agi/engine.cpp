@@ -3,8 +3,8 @@
 
 // AGI as a whole, without any game's files: the basic engine test, run by
 // ctest and CI. It makes a small game of its own, has the engine find it and
-// check its files; plays another; saves and loads in one more; and goes
-// through the pages of its data viewer on the last.
+// check its files; plays another; saves, loads and starts in a saved game in
+// others; and goes through the pages of its data viewer on the last.
 // What happens is compared with its record
 // (tests/engines/agi/data/engine-record.txt).
 //
@@ -181,7 +181,8 @@ public:
 
     bool pollEvent(Event &event) override {
         constexpr uint64_t kLongest = 20000;
-        if (getMillis() > kLongest) {
+        if (getMillis() > kLongest && !_left) {
+            _left = true;
             event.type = EventType::kQuit;
             return true;
         }
@@ -214,6 +215,7 @@ private:
     std::string _name;
     std::vector<Move> _moves;
     size_t _next = 0;
+    bool _left = false;
     char _typed = 0; // by the last key
     AudioCallback _audio;
     int16_t _loudest = 0;
@@ -243,6 +245,9 @@ void playTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::
     rec.add("play.heard", system.heard());
 }
 
+constexpr uint32_t kF5 = key::kF1 + 4;
+constexpr uint32_t kF7 = key::kF1 + 6;
+
 /** A game that is saved with F5, loaded with F7, and left with Esc; it counts in a variable how often it was loaded. */
 test::AgiGame savedGame() {
     using agi::ResourceType;
@@ -266,8 +271,6 @@ test::AgiGame savedGame() {
 
 /** A save from the original in the game's folder is loaded, and the folder is left as it was. */
 void savesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
-    constexpr uint32_t kF5 = key::kF1 + 4;
-    constexpr uint32_t kF7 = key::kF1 + 6;
     const std::filesystem::path dir = tmp / "saved";
     savedGame().write(dir);
     GameTarget target;
@@ -301,6 +304,55 @@ void savesTest(const MetaEngine &engine, const std::filesystem::path &tmp, test:
     CHECK(!folder.read("MG", 1, inSaves) && inSaves.variables[100] == 1);
 }
 
+/** Continue Game: what the launcher is told of the saved games, and starting in one. */
+void resumeTest(const MetaEngine &engine, const std::filesystem::path &tmp, test::Record &rec) {
+    GameTarget target;
+    target.engineId = "agi";
+    target.gameId = "mumg";
+    target.description = "A game made up";
+    target.path = tmp / "resumed";
+    target.savePath = tmp / "resumed-saves";
+    savedGame().write(target.path);
+    CHECK(engine.savedGames(target).empty());
+
+    // The original's in the game's folder count until there are others.
+    test::Record unkept;
+    Player saver(unkept, "saver", {{kF5, 300, 360}, {key::kReturn, 600, 660}, {key::kEscape, 900, 960}});
+    CHECK(!engine.create(saver, target)->run());
+    agi::SavedGame game;
+    agi::SaveFolder folder;
+    folder.setPath(target.savePath);
+    CHECK(!folder.read("MG", 1, game));
+    std::filesystem::remove_all(target.savePath);
+    game.description = "Ben";
+    game.variables[agi::variable::kScore] = 5;
+    game.variables[agi::variable::kMostScore] = 18;
+    folder.setPath(target.path);
+    CHECK(!folder.write(2, game) && !folder.write(3, game));
+    std::filesystem::resize_file(target.path / "MGSG.3", 300);
+    std::vector<SavedGameInfo> saves = engine.savedGames(target);
+    CHECK(saves.size() == 1 && saves[0].id == "MGSG.2" && saves[0].label == "Ben, 5 of 18 rhymes");
+    CHECK(saves[0].modified > 0 && !std::filesystem::exists(target.savePath));
+
+    target.resumeSave = "MGSG.2";
+    Player player(rec, "resume", {{kF5, 300, 360}, {key::kEscape, 600, 660}});
+    CHECK(!engine.create(player, target)->run());
+    folder.setPath(target.savePath);
+    CHECK(!folder.read("MG", 2, game) && game.variables[100] == 1 && game.description == "Ben");
+    folder.setPath(target.path);
+    CHECK(!folder.read("MG", 2, game) && game.variables[100] == 0);
+
+    std::filesystem::remove(target.path / "MGSG.2");
+    saves = engine.savedGames(target);
+    CHECK(saves.size() == 1 && saves[0].id == "MGSG.2");
+
+    for (const char *const damagedOrNone : {"MGSG.3", "MGSG.4", "MGSG.13", "../MGSG.2"}) {
+        target.resumeSave = damagedOrNone;
+        Player nobody(rec, "none", {});
+        CHECK(engine.create(nobody, target)->run());
+    }
+}
+
 void engineTest(const std::filesystem::path &tmp) {
     const std::filesystem::path dir = tmp / "install";
     test::madeUpGame("MG").write(dir);
@@ -320,6 +372,7 @@ void engineTest(const std::filesystem::path &tmp) {
     rec.add("verify.short", message);
     playTest(*engine, tmp, rec);
     savesTest(*engine, tmp, rec);
+    resumeTest(*engine, tmp, rec);
     viewerTest(tmp, rec);
     rec.check(RELUVA_SOURCE_DIR "/tests/engines/agi/data/engine-record.txt", "agi.engine",
               "tests/engines/agi/engine.cpp");

@@ -11,14 +11,10 @@
 
 namespace reluva::agi {
 
-namespace {
-
 // 0x5a97
-std::string fileName(const std::string &gameId, int number) {
+std::string saveFileName(const std::string &gameId, int number) {
     return gameId + "SG." + std::to_string(number);
 }
-
-} // namespace
 
 // 0x8ac4
 std::array<SaveFolder::Slot, kSaveSlots> SaveFolder::slots(const std::string &gameId) const {
@@ -26,7 +22,7 @@ std::array<SaveFolder::Slot, kSaveSlots> SaveFolder::slots(const std::string &ga
     for (size_t i = 0; i < found.size(); ++i) {
         Slot &slot = found[i];
         slot.number = int(i) + 1;
-        const auto path = usable() ? fs::findFile(_dir, fileName(gameId, slot.number)) : std::nullopt;
+        const auto path = usable() ? fs::findFile(_dir, saveFileName(gameId, slot.number)) : std::nullopt;
         std::vector<uint8_t> file;
         if (!path || !readFile(*path, file))
             continue;
@@ -42,7 +38,7 @@ std::array<SaveFolder::Slot, kSaveSlots> SaveFolder::slots(const std::string &ga
 }
 
 Error SaveFolder::read(const std::string &gameId, int number, SavedGame &out) const {
-    const std::string name = fileName(gameId, number);
+    const std::string name = saveFileName(gameId, number);
     const auto path = fs::findFile(_dir, name);
     std::vector<uint8_t> file;
     if (!path || !readFile(*path, file))
@@ -52,7 +48,7 @@ Error SaveFolder::read(const std::string &gameId, int number, SavedGame &out) co
 }
 
 Error SaveFolder::write(int number, const SavedGame &game) const {
-    const std::string name = fileName(game.gameId, number);
+    const std::string name = saveFileName(game.gameId, number);
     const auto inside = fs::pathInside(_dir, name);
     const std::vector<uint8_t> file = writeSave(game);
     if (!usable() || !inside || file.empty())
@@ -69,16 +65,20 @@ Error SaveFolder::write(int number, const SavedGame &game) const {
     return error ? Error::fail(name + " can't be written: " + error.message()) : Error::success();
 }
 
+bool holdsSaves(const std::string &gameId, const std::filesystem::path &dir) {
+    for (int number = 1; number <= kSaveSlots; ++number)
+        if (fs::findFile(dir, saveFileName(gameId, number)))
+            return true;
+    return false;
+}
+
 void copySavesOnce(const std::string &gameId, const std::filesystem::path &from, const std::filesystem::path &to) {
-    if (to.empty())
+    if (to.empty() || holdsSaves(gameId, to))
         return;
     std::vector<std::filesystem::path> found;
-    for (int number = 1; number <= kSaveSlots; ++number) {
-        if (fs::findFile(to, fileName(gameId, number)))
-            return;
-        if (const auto path = fs::findFile(from, fileName(gameId, number)))
+    for (int number = 1; number <= kSaveSlots; ++number)
+        if (const auto path = fs::findFile(from, saveFileName(gameId, number)))
             found.push_back(*path);
-    }
     if (found.empty())
         return;
     std::error_code error;

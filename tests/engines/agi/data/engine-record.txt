@@ -33,6 +33,9 @@ load.3: e1874bf448b10d25
 load.4: e1874bf448b10d25
 load.5: e1874bf448b10d25
 load.6: e1874bf448b10d25
+resume.0: e1874bf448b10d25
+resume.1: e1874bf448b10d25
+resume.2: e1874bf448b10d25
 viewer.0: A game made up: Pictures d5488bacce57a0fb
 viewer.1: A game made up: Pictures 51ee0ccde7a7e9ed
 viewer.2: A game made up: Pictures aefb0f29738213ed

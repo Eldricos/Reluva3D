@@ -13,7 +13,7 @@ files):
 | `agi.unit.canvas` | Drawing each kind of a picture's steps: slanted and very long lines, fills, each sort of pen; cels behind and in front of things, over marks on the ground and off the edges; a thing added to a picture with the outline round its feet |
 | `agi.unit.code` | Reading a script's code into instructions, and printing them; code that is cut short, has unknown commands or jumps to nowhere |
 | `agi.unit.detection` | Recognising an unknown release, leaving another AGI game alone; checking the files of a listed release and of an unknown one, whole, missing and damaged |
-| `agi.unit.input` | The queue of what the player did; keys, walking, controllers and the wheel, as bound by default and by the player; typing |
+| `agi.unit.input` | The queue of what the player did; keys, walking, controllers and the wheel, as bound by default and by the player; every action from a key, a mouse button, the wheel, a controller's button and its stick; typing |
 | `agi.unit.interpreter` | Made-up games played from their files: sums and calls, changing rooms, keys and waiting for one, messages, a line typed, how long sounds take and what is heard of them, a figure, and what stops the game |
 | `agi.unit.logic` | Reading a script's code and messages, whole and damaged |
 | `agi.unit.menus` | Where the menus are, going through them, choosing, and items turned off |
@@ -21,7 +21,7 @@ files):
 | `agi.unit.resources` | Reading the directories and volumes, whole and damaged |
 | `agi.unit.save` | Reading each part of a saved game, and writing it again the same; damaged ones, and one of another interpreter's |
 | `agi.unit.save_folder` | The twelve places for saved games, written and read; other games' files; copying the original's saves once |
-| `agi.unit.saving` | A made-up game saved, changed and loaded back as it was; choosing from the list, a full one, and knowing the game by its name; damaged saves |
+| `agi.unit.saving` | A made-up game saved, changed and loaded back as it was; choosing from the list, a full one, and knowing the game by its name; starting in a saved game; damaged saves |
 | `agi.unit.screen` | Showing a picture and its priorities; writing and clearing letters; a message's window, its place and its closing; the text screen; a menu's box |
 | `agi.unit.sound` | Reading a sound's notes, whole and damaged |
 | `agi.unit.sound_player` | What a sound sends to the chip and to the speaker, each sixtieth of a second: its parts, notes dying away, turned down, stopped; and how long it's heard |
@@ -39,7 +39,8 @@ whole and with a volume cut short. Another is played through the engine:
 a sound plays, a name is typed, a message closed, the player walked, and
 the menu used to quit. One more is saved. With that save in its folder, as
 the original leaves them, it's loaded and saved again, and its folder must
-stay as it was. The last is opened in the data viewer, and each of its pages
+stay as it was. Its saved games are listed as the launcher lists them, and
+it's started in one, as *Continue Game* does. The last is opened in the data viewer, and each of its pages
 looked at. What happens is compared with its record
 (`data/engine-record.txt`).
 
@@ -67,7 +68,7 @@ RELUVA_MUMG="$HOME/Games/Mother Goose" ctest --test-dir build -R agi.gamedata
 | `agi.gamedata.drawings` | Every picture, and every view's cels, are drawn as they were before (`reluva-tool agi drawings`): the pictures as compared with the original |
 | `agi.gamedata.sounds` | Each sound's length, and what is sent to play it on a Tandy and on a PC's speaker, as when it was [compared with the original](#against-the-original) (`reluva-tool agi sounds`) |
 | `agi.gamedata.walk` | The game played from its title through a new child, into another room and back, by `data/walk.moves`: every screen is as it was before, when it was [compared with the original](#against-the-original) |
-| `agi.gamedata.saves` | A game saved, loaded in another room and saved again, by `data/saving.moves`; then chosen from the list in another run, and gone on with, by `data/loading.moves`: every screen and the saved file are as before. The list has the words of the original's `agidata.ovl`, so that file has to be in the folder |
+| `agi.gamedata.saves` | A game saved, loaded in another room and saved again, by `data/saving.moves`; then chosen from the list in another run, and gone on with, by `data/loading.moves`, and in a third that starts in it, by `data/resuming.moves`: every screen and the saved file are as before. The list has the words of the original's `agidata.ovl`, so that file has to be in the folder |
 | `agi.gamedata.whole` | A whole game, by `data/whole.moves`: a new child, all twenty things carried, all eighteen rhymes, the ending, and the start of another game: every screen is as before |
 
 After a change that is meant to alter a record, make it again with
@@ -90,6 +91,7 @@ same game. A line each:
 | `go D` | Holds a direction, 1 to 8, up and on clockwise; 0 lets go |
 | `shot FILE` | Writes the screen as a PNG |
 | `saves FOLDER` | From here on, games are saved in that folder, and loaded from it. Without it there's nowhere to save |
+| `resume N` | As the first moves, after `saves`: starts in saved game *N*, as *Continue Game* does |
 | `record FOLDER` | From here on, writes a PNG for each change of the screen, named by its tick |
 | `look` | Prints the variables and flags that are set, and the figures drawn |
 | `#` | Starts a note |
@@ -172,6 +174,11 @@ With your own copy, check that:
 - [ ] *F5* and *Enter* save the game. Started again, the game lists the
   child, and *Enter* goes on from there, with what was carried and done.
 - [ ] *F7* and *Enter* go back to the last save.
+- [ ] *Continue Game* starts where the last save was made. *Saved Games...*
+  lists each child, with the rhymes done.
+- [ ] Going to another window stops the game and its music, and coming back
+  goes on with both. So does *Pause/Break*, with *Manual Pause* on.
+- [ ] *Alt+Enter* fills the screen and goes back to the window.
 - [ ] With all eighteen rhymes, Mother Goose comes for the child, and the
   game ends in the bedroom.
 - [ ] A controller's d-pad and stick walk the child, and *Game Controls* can
@@ -196,3 +203,6 @@ With your own copy, check that:
 | 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | Nine whole games, each with another seed, to the ending; 56 games of keys at random with saving and loading among them, 16 of them, and 2,400 damaged saves, with the compiler's address and undefined-behaviour checks |
 | 25 December 2026 | English, DOS | Linux, against DOSBox 0.74-3 | Every rhyme, the ending, and saves loaded in both ([Against the original](#against-the-original)) |
 | 25 December 2026 | English, DOS | Linux, in a window (Xvfb), its sound recorded | The title's tune on both devices, turned down, stopped by a key; and a sound in the data viewer |
+| 25 December 2026 | English, DOS | Linux, in a window (Xvfb) | The launcher: *Continue Game* and *Saved Games...*, from the original's save in the game's folder and from Reluva's; saving over it and going back to the launcher; the generated icon; the details, with their reasons; the settings' tabs; *Game Controls*, all 18 actions, and the *Live Action Preview*; walking and saving by mouse buttons and the wheel; the language in the window's title; *F12*; play statistics; *Verify Game Files* with `vol.1` taken away and put back; *Locate Game...* in the place of *Start* without it, or without the folder |
+| 25 December 2026 | English, DOS | Linux, in a window (Xvfb), its sound recorded | Pausing with *Pause/Break* at the title, with an arrow held, and with a window open: nothing moves, keys pressed meanwhile do nothing, and the tune goes on from where it stopped; closing the window, and *Ctrl+F5*, while paused; pausing when another window is in use. Not checked: full screen, and a real controller |
+| 25 December 2026 | English, DOS | Linux, `reluva-tool agi play` | 500 damaged saves started in, as *Continue Game* does, with the compiler's address and undefined-behaviour checks: each was played on with or ended in an error that says what is wrong, and none crashed or hung |
