@@ -141,19 +141,19 @@ void Console::waitTicks(int ticks) {
     _tick = tickAt(_time);
 }
 
-Command Console::takeKey() {
+KeyPress Console::takeKey() {
     while (_keys.empty() && !_left)
         wait(kShowEvery);
     if (_keys.empty())
-        return Command::kOther;
-    const Command command = _keys.front();
+        return {};
+    const KeyPress press = _keys.front();
     _keys.pop_front();
-    return command;
+    return press;
 }
 
-void Console::press(Command command) {
+void Console::press(const KeyPress &press) {
     if (_keys.size() < kMostKeys)
-        _keys.push_back(command);
+        _keys.push_back(press);
 }
 
 void Console::takeEvents() {
@@ -166,25 +166,24 @@ void Console::takeEvents() {
             break;
         case EventType::kKeyDown:
             if (const auto command = commandOf(event.key, event.mods); command && !event.repeat) {
-                press(*command);
-                _heldKey = event.key;
-                _heldCommand = *command;
+                _held = {event.key, *command};
+                press(_held);
                 _nextRepeat = now() + kRepeatDelay;
             }
             break;
         case EventType::kKeyUp:
-            if (event.key == _heldKey)
-                _heldKey = key::kUnknown;
+            if (event.key == _held.key)
+                _held = {};
             break;
         case EventType::kFocusLost:
-            _heldKey = key::kUnknown;
+            _held = {};
             break;
         default:
             break;
         }
     }
-    for (; _heldKey != key::kUnknown && now() >= _nextRepeat; _nextRepeat += kRepeatEvery)
-        press(_heldCommand);
+    for (; _held.key != key::kUnknown && now() >= _nextRepeat; _nextRepeat += kRepeatEvery)
+        press(_held);
 }
 
 } // namespace reluva::noid

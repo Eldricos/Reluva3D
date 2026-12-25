@@ -42,7 +42,7 @@ void Session::run(std::optional<int> floor) {
         play(*floor);
     while (!_console.left()) {
         showTitle();
-        if (_console.takeKey() == Command::kQuit)
+        if (_console.takeKey().command == Command::kQuit)
             _console.leave();
         if (!_console.left())
             play(kStreet);
@@ -92,7 +92,7 @@ void Session::showTitle() {
 void Session::credits() {
     const Picture screen = fullScreen(_data.picture("CREDITS.XYZ"));
     fadeTo(screen, FadeKind::kInterleaved);
-    if (waitForKey(15) && _console.takeKey() == Command::kQuit)
+    if (waitForKey(15) && _console.takeKey().command == Command::kQuit)
         _console.leave();
 }
 
@@ -135,7 +135,7 @@ void Session::play(int floor) {
 std::optional<Command> Session::key() {
     if (!_console.hasKey())
         return std::nullopt;
-    const Command command = _console.takeKey();
+    const Command command = _console.takeKey().command;
     if (command == Command::kQuit)
         _console.leave();
     return command;

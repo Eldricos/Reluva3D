@@ -24,6 +24,12 @@ namespace reluva::noid {
 /** What a key asks of the game; nothing for one its PC gives a program no sign of. */
 std::optional<Command> commandOf(uint32_t key, uint16_t mods);
 
+/** A key pressed. */
+struct KeyPress {
+    uint32_t key = key::kUnknown;
+    Command command = Command::kOther; ///< What it asks of a game in play.
+};
+
 /** The console a game is played on. Once the player has left, no wait lasts and no key is waited for. */
 class Console {
 public:
@@ -47,8 +53,8 @@ public:
     void waitTicks(int ticks);
 
     bool hasKey() const { return !_keys.empty(); }
-    /** The next key pressed, waiting for it if need be. */
-    Command takeKey();
+    /** The next key pressed, waiting for it if need be; none once the player has left. */
+    KeyPress takeKey();
     void dropKeys() { _keys.clear(); }
 
     /** Whether the player has closed the window or gone back to the launcher. */
@@ -60,7 +66,7 @@ private:
     int64_t now() const;
     void update();
     void takeEvents();
-    void press(Command command);
+    void press(const KeyPress &press);
 
     System &_sys;
     Picture _own = Picture::blank(kScreenW, kScreenH);
@@ -69,9 +75,8 @@ private:
     int64_t _time = 0;  ///< When the last wait ended, on the game's clock, in microseconds.
     int64_t _start = 0; ///< When that clock started, on the system's.
     int64_t _tick = 0;  ///< The PC clock's tick at the end of the last waitTicks().
-    std::deque<Command> _keys;
-    uint32_t _heldKey = key::kUnknown; ///< The last key pressed, while it's down: it repeats.
-    Command _heldCommand = Command::kOther;
+    std::deque<KeyPress> _keys;
+    KeyPress _held; ///< The last key pressed, while it's down: it repeats.
     int64_t _nextRepeat = 0;
     bool _left = false;
 };

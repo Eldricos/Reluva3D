@@ -48,7 +48,7 @@ void testFades(const std::filesystem::path &) {
 std::vector<Command> takeKeys(Console &console) {
     std::vector<Command> keys;
     while (console.hasKey())
-        keys.push_back(console.takeKey());
+        keys.push_back(console.takeKey().command);
     return keys;
 }
 
@@ -61,6 +61,7 @@ void testKeys(const std::filesystem::path &) {
     test::NoidPlayer system;
     system.press(100, key::kRight);
     system.press(120, key::kSpace, 1000);
+    system.press(3000, '7');
     Console console(system);
     CHECK(!console.open() && system.width() == kScreenW && !system.cursorVisible());
     console.wait(50000);
@@ -77,6 +78,8 @@ void testKeys(const std::filesystem::path &) {
     CHECK(last == 3 || last == 4);
     console.wait(1000000);
     CHECK(!console.hasKey());
+    const KeyPress press = console.takeKey();
+    CHECK(press.key == '7' && press.command == Command::kOther && system.getMillis() >= 3000);
     CHECK(system.frames() > 100);
 }
 
@@ -92,7 +95,7 @@ void testMostKeys(const std::filesystem::path &) {
     console.wait(1500000);
     CHECK(takeKeys(console).size() == 15);
     // Leaving ends every wait.
-    CHECK(console.takeKey() == Command::kOther && console.left() && system.getMillis() < 2100);
+    CHECK(console.takeKey().command == Command::kOther && console.left() && system.getMillis() < 2100);
     console.wait(5000000);
     CHECK(system.getMillis() < 2100);
 }
