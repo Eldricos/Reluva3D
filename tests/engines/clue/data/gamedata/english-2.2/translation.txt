@@ -1,16 +1,24 @@
-clue-export: 266be4025c1c8af9 | translation: 4508 lines in 6 tables, 4508 of them new
+clue-export: 318804c21e7ea5c6 | translation: 4508 lines in 6 tables, 4508 of them new
 clue credits.tsv: 3f83dd54840dd50c
 clue dialogs.tsv: 1f4f3edee8a48346
 clue how-to-play.tsv: c8069ef7dc6145ad
 clue notepad.tsv: 107e0980060f12df
 clue reluva.tsv: 60f0122052367995
+clue subtitles.tsv: 8bdfdde4c3413bb5
 clue ticker.tsv: 0dc6652d18cb6b45
-clue-again: cd31373b908f1435 | translation: 4508 lines in 6 tables, 0 of them new
-clue-check: da276af33a44515e | translation check: 0 problem(s)
+clue-again: 3380427d50414c31 | translation: 4508 lines in 6 tables, 0 of them new
+clue-check: 399fcbb8efb4d5aa | translation check: 0 problem(s)
 clue check: translated: 4508 of the game's 4508 lines
 clue check: untranslated: 0
 clue check: out of date (the game's English changed): 0
 clue check: not the game's text: 0
 clue check: letters its font can't draw: 34
 clue check: too long for where it's drawn: 0
+clue check: subtitles: 0 of the game's 28 sounds with no words on file written
+clue check: subtitles not written: 28
+clue check: subtitles in English only (as an English pack's all are): 0
+clue check: subtitles from after their sound's end (never shown): 0
+clue check: subtitles for words the game shows itself (never shown): 0
+clue check: subtitles for sounds not the game's lines (shown as they are, where the game plays them): 0
+clue check: subtitles with letters their font can't draw: 0
 clue check: translation check: 34 problem(s)

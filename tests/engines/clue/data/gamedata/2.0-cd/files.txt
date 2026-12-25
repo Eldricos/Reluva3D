@@ -1,2 +1,2 @@
-files: b17de711939f6678 | dialogInfo.res: read, 42 dialogs, 626 controls, pictures they name: 0 missing or failed
-files-uk: e24abd72e74ae916 | dialogInfo.res: read, 42 dialogs, 626 controls, pictures they name: 0 missing or failed
+files: b6d408d7240ad8cc | dialogInfo.res: read, 42 dialogs, 626 controls, pictures they name: 0 missing or failed
+files-uk: d19c38fc79d926c9 | dialogInfo.res: read, 42 dialogs, 626 controls, pictures they name: 0 missing or failed
