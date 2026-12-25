@@ -263,7 +263,8 @@ void testLeaving(const fs::path &tmp) {
     stage.play(key::kRight, 25);
     stage.play(key::kLShift, 20);
     stage.play(key::kEscape, 1); // which keeps it, should the program not end well
-    const Unfinished::Game *left = Unfinished(tmp / "saves").find("a.txt", level);
+    const Unfinished unfinished(tmp / "saves");
+    const Unfinished::Game *left = unfinished.find("a.txt", level);
     CHECK(left == nullptr || left->moves == 3);
     CHECK(stage.ctx.unfinished.find("a.txt", level) != nullptr);
     stage.play(key::kUp, 1);

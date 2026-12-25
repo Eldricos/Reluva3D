@@ -33,7 +33,8 @@ public:
     /** Reads what's there; a file that can't be read counts as none. */
     explicit Unfinished(const std::filesystem::path &folder);
     /** The game left in a level, by its file; null if there's none, or what decides a game has changed in the level. */
-    const Game *find(const std::string &file, const Level &level) const;
+    const Game *find(const std::string &file, const Level &level) const &;
+    const Game *find(const std::string &file, const Level &level) const && = delete; // it would be gone with the list
     /** The file of the level left last; empty if there's none. */
     std::string last() const;
     /**

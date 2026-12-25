@@ -605,7 +605,8 @@ void engineTest(const std::filesystem::path &tmp) {
         player.press(key::kReturn);
         player.look("left again");
         (void)engine->create(player, target)->run();
-        const Unfinished::Game *left = Unfinished(target.savePath).find(pack.levels[0].file, level);
+        const Unfinished unfinished(target.savePath);
+        const Unfinished::Game *left = unfinished.find(pack.levels[0].file, level);
         rec.add("left.game", left ? movesText(left->moves) + ", " + left->run : "none");
     }
 

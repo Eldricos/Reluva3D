@@ -64,7 +64,7 @@ Unfinished::Unfinished(const std::filesystem::path &folder) : _file(folder / "un
     }
 }
 
-const Unfinished::Game *Unfinished::find(const std::string &file, const Level &level) const {
+const Unfinished::Game *Unfinished::find(const std::string &file, const Level &level) const & {
     const auto at = _games.find(file);
     return at == _games.end() || at->second.level != hashOf(level) ? nullptr : &at->second;
 }
