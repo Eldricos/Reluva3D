@@ -232,6 +232,24 @@ public:
      * ("DLL!function"); calling one fails the run.
      */
     const std::vector<std::string> &missingImports() const { return _missing; }
+    /** What load() binds an import to. */
+    enum class Binding {
+        kNothing,      // a function that fails the run, as missingImports() lists, or none (no room for it)
+        kStandIn,      // what's provided: a stand-in, or the host's own
+        kExport,       // a loaded module's export
+        kWhenImported, // provideWhenImported()'s, which provides() doesn't know of
+    };
+    /**
+     * What load() would bind dll!function to now (by ordinal if `function`
+     * is empty), changing nothing: which of a program's imports nothing
+     * stands in for, without loading it.
+     */
+    Binding binding(const std::string &dll, const std::string &function, uint32_t ordinal = 0) const;
+    /**
+     * The name the loader knows a DLL by, whatever its case, ".dll" added
+     * to one without an extension: "kernel32.dll" for "KERNEL32".
+     */
+    static std::string dllKey(const std::string &name);
 
     // What the program writes for a debugger, or to its standard output
     // and error (its C runtime's messages).
@@ -914,6 +932,7 @@ private:
     // "dll!function" (lower-case dll) -> native address
     std::map<std::string, uint32_t> _provided;
     std::vector<std::string> _missing;
+    std::set<uint32_t> _unbound; // the addresses in _provided of the functions bind() makes for _missing
     std::map<std::string, Cpu::Native> _whenImported; // by key, as _provided
     uint32_t _stackTop = 0;
     uint32_t _tib = 0;
@@ -1197,6 +1216,8 @@ private:
     };
     std::map<uint32_t, Search> _searches;
     uint32_t bind(const std::string &dll, const std::string &function, uint32_t ordinal);
+    // A loaded module's export bind() takes (not one forwarded); 0 if none.
+    uint32_t exportFor(const std::string &dll, const std::string &function, uint32_t ordinal) const;
     uint32_t moduleHandle(const std::string &name) const;
     // A DLL from the program's files, loaded and started (LoadLibraryA's).
     const Module *loadFromDisk(const std::string &name);

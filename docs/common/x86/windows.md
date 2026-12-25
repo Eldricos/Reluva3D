@@ -32,7 +32,8 @@ C++ library have pages of their own ([directx.md](directx.md),
   - the standard handles, whose output is passed on.
 
   An import nothing stands in for is bound to a function that fails the
-  run, naming it. Threads and windows aren't there yet.
+  run, naming it. `binding` says what an import would be bound to,
+  without loading anything.
 - **`win32_files.cpp`: files.** The program's Windows paths become paths on
   this machine through `mapPath`, which the engine provides. These are
   stood in for:
@@ -627,6 +628,13 @@ always at its end). Calling one names it as missing.
   numbers and time. A small program compiled by clang for Windows, with
   the same kinds of casts, files and jumps, was also run on each; no game
   has.
+- `tests/common/unit.cpp` (`common.unit.x86`, "binding") loads DLLs made
+  in code (`tests/support/pe_writer.h`), checking that what `binding` says
+  of each import before the load is what the load binds: an export by
+  name and by number, a function provided only once it's imported, and
+  what nothing stands in for, which stays so for the next DLL until it's
+  provided; a stand-in before an export; and one the processor had no
+  room for, which binds nothing.
 
 ## Used by
 

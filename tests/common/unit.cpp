@@ -55,6 +55,7 @@
 #include "video/smush.h"
 #include "emulation/x86/cpu.h"
 #include "emulation/x86/disasm.h"
+#include "emulation/x86/msvcrt.h"
 #include "emulation/x86/win32.h"
 #include "common/zip.h"
 #include "common/inflate.h"
@@ -64,6 +65,7 @@
 #include "tests/support/damage.h"
 #include "tests/support/installshield_writer.h"
 #include "tests/support/iso_writer.h"
+#include "tests/support/pe_writer.h"
 #include "tests/support/setup_factory_writer.h"
 #include "tests/support/test.h"
 #include "tests/support/zip_writer.h"
@@ -1304,6 +1306,79 @@ static void testX86Dll() {
     const x86::Win32Process::Module *movedAgain = nullptr;
     CHECK(!small.load("early.dll", atProgram, movedAgain));
     CHECK(movedAgain && (movedAgain->base + movedAgain->size <= 0x400000 || movedAgain->base >= 0x40f000));
+}
+
+// What the loader says an import would be bound to, before a program is
+// loaded, is what loading it binds.
+static void testX86Binding() {
+    using Binding = x86::Win32Process::Binding;
+    x86::Cpu cpu(16u << 20);
+    x86::Win32Process process(cpu);
+    CHECK(process.binding("KERNEL32.dll", "GetVersion") == Binding::kStandIn);
+    CHECK(process.binding("kernel32", "NoSuchFunction") == Binding::kNothing);
+    CHECK(process.binding("NOSUCH.dll", "", 5) == Binding::kNothing);
+    x86::addMsvcrt(process);
+    CHECK(process.binding("msvcrt.dll", "_setjmp3") == Binding::kWhenImported &&
+          !process.provides("MSVCRT.dll", "_setjmp3"));
+
+    // A DLL loaded already binds what it exports, by name or by number.
+    test::TestPe game;
+    game.code = {0xc3, 0xc3};
+    game.exportName = "GAME.dll";
+    game.exports = {{"Start", 0x1001}, {"Run", 0x1000}};
+    const std::vector<uint8_t> gameFile = test::buildPe(game);
+    PeImage parsed;
+    CHECK(!parsePe(gameFile, parsed) && parsed.exportName == "GAME.dll" && parsed.exports.size() == 2);
+    const x86::Win32Process::Module *gameModule = nullptr;
+    CHECK(!process.load("game.dll", gameFile, gameModule) && gameModule);
+    CHECK(process.binding("Game.dll", "Run") == Binding::kExport &&
+          process.binding("GAME.dll", "", 1) == Binding::kExport);
+    CHECK(process.binding("GAME.dll", "Stop") == Binding::kNothing &&
+          process.binding("GAME.dll", "", 3) == Binding::kNothing);
+    CHECK(gameModule && gameModule->exportAddress("Start") == gameModule->base + 0x1001);
+
+    test::TestPe user;
+    user.imports = {{"KERNEL32.dll", {{"GetVersion"}, {"NoSuchFunction"}}},
+                    {"MSVCRT.dll", {{"_setjmp3"}, {"NoSuchToo"}}},
+                    {"GAME.dll", {{"Run"}, {"", 2}, {"", 3}}}};
+    const std::vector<uint8_t> userFile = test::buildPe(user);
+    CHECK(!parsePe(userFile, parsed) && parsed.imports.size() == 3 && parsed.imports[2].functions.size() == 3 &&
+          parsed.imports[2].functions[1].ordinal == 2 && parsed.imports[1].functions[0].name == "_setjmp3");
+    std::vector<std::string> unbound;
+    for (const auto &[dll, functions] : user.imports)
+        for (const test::PeImport &f : functions)
+            if (process.binding(dll, f.name, f.ordinal) == Binding::kNothing)
+                unbound.push_back(dll + "!" + (f.name.empty() ? "#" + std::to_string(f.ordinal) : f.name));
+    const size_t before = process.missingImports().size();
+    const x86::Win32Process::Module *userModule = nullptr;
+    CHECK(!process.load("user.dll", userFile, userModule) && userModule);
+    const std::vector<std::string> missing(process.missingImports().begin() + long(before),
+                                           process.missingImports().end());
+    CHECK(missing == unbound && unbound.size() == 3);
+
+    // Its stand-in for what's missing is kept for the next DLL that imports
+    // it, which still finds nothing, until something is provided.
+    CHECK(process.binding("KERNEL32.dll", "NoSuchFunction") == Binding::kNothing &&
+          process.provides("KERNEL32.dll", "NoSuchFunction"));
+    CHECK(process.binding("MSVCRT.dll", "_setjmp3") == Binding::kStandIn);
+    process.provideStdcall("KERNEL32.dll", "NoSuchFunction", 0, [](x86::Cpu &) { return 1u; });
+    CHECK(process.binding("KERNEL32.dll", "NoSuchFunction") == Binding::kStandIn);
+
+    // A stand-in comes before a loaded module's export.
+    process.provideStdcall("GAME.dll", "Run", 0, [](x86::Cpu &) { return 1u; });
+    CHECK(process.binding("game", "Run") == Binding::kStandIn && x86::Win32Process::dllKey("GAME") == "game.dll");
+
+    // A stand-in the processor has no room for is no stand-in. The room is
+    // what a bare process takes, counted from the natives it makes.
+    x86::Cpu roomy(16u << 20);
+    const x86::Win32Process bare(roomy);
+    uint32_t natives = 0;
+    while (roomy.nativeName(roomy.nativeBase() + (natives + 1) * 16)) // the first is a stride past the range's start
+        ++natives;
+    x86::Cpu full(16u << 20, natives);
+    x86::Win32Process crowded(full);
+    crowded.provideStdcall("GAME.dll", "Late", 0, [](x86::Cpu &) { return 1u; });
+    CHECK(crowded.provides("GAME.dll", "Late") && crowded.binding("GAME.dll", "Late") == Binding::kNothing);
 }
 
 static void testStreams(const std::filesystem::path &tmp) {
@@ -3010,5 +3085,6 @@ static const reluva::test::Suite
     kX86Suite("common.unit.x86", {
                                      {"instructions", [](const std::filesystem::path &) { testX86Instructions(); }},
                                      {"test dll", [](const std::filesystem::path &) { testX86Dll(); }},
+                                     {"binding", [](const std::filesystem::path &) { testX86Binding(); }},
                                      {"disassembler", [](const std::filesystem::path &) { testX86Disassembler(); }},
                                  });

@@ -22,14 +22,6 @@ std::string lower(std::string s) {
     return s;
 }
 
-// "kernel32.dll" from "KERNEL32", "kernel32.DLL"...
-std::string dllKey(const std::string &name) {
-    std::string s = lower(name);
-    if (s.find('.') == std::string::npos)
-        s += ".dll";
-    return s;
-}
-
 uint64_t steadyMs() {
     return uint64_t(
         std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch())
@@ -499,15 +491,28 @@ void Win32Process::stdcall(const char *dll, const char *name, int args, std::fun
     });
 }
 
+std::string Win32Process::dllKey(const std::string &name) {
+    std::string s = lower(name);
+    if (s.find('.') == std::string::npos)
+        s += ".dll";
+    return s;
+}
+
+uint32_t Win32Process::exportFor(const std::string &dll, const std::string &function, uint32_t ordinal) const {
+    if (const Module *m = module(dll))
+        for (const PeImage::Export &e : m->image.exports)
+            if ((function.empty() ? e.ordinal == ordinal : e.name == function) && e.forwarder.empty())
+                return m->base + e.rva;
+    return 0;
+}
+
 uint32_t Win32Process::bind(const std::string &dll, const std::string &function, uint32_t ordinal) {
     const std::string name = function.empty() ? "#" + std::to_string(ordinal) : function;
     const std::string key = dllKey(dll) + "!" + name;
     if (auto it = _provided.find(key); it != _provided.end())
         return it->second;
-    if (const Module *m = module(dll))
-        for (const PeImage::Export &e : m->image.exports)
-            if ((function.empty() ? e.ordinal == ordinal : e.name == function) && e.forwarder.empty())
-                return m->base + e.rva;
+    if (const uint32_t address = exportFor(dll, function, ordinal))
+        return address;
     if (auto it = _whenImported.find(key); it != _whenImported.end())
         return provide(dll, name, it->second);
     _missing.push_back(dll + "!" + name);
@@ -517,7 +522,22 @@ uint32_t Win32Process::bind(const std::string &dll, const std::string &function,
         return 0u;
     });
     _provided[key] = address;
+    _unbound.insert(address);
     return address;
+}
+
+Win32Process::Binding Win32Process::binding(const std::string &dll, const std::string &function,
+                                            uint32_t ordinal) const {
+    const std::string key = dllKey(dll) + "!" + (function.empty() ? "#" + std::to_string(ordinal) : function);
+    // A function bind() made for an import nothing stood in for stays in
+    // _provided, so that later importers share it, until something is
+    // provided in its place.
+    // 0: a stand-in the processor had no room for, which bind() hands on.
+    if (auto it = _provided.find(key); it != _provided.end())
+        return !it->second || _unbound.count(it->second) ? Binding::kNothing : Binding::kStandIn;
+    if (exportFor(dll, function, ordinal))
+        return Binding::kExport;
+    return _whenImported.count(key) ? Binding::kWhenImported : Binding::kNothing;
 }
 
 Error Win32Process::load(const std::string &name, const std::vector<uint8_t> &file, const Module *&out) {
