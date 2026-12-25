@@ -387,6 +387,12 @@ Error GameHost::engineCommand(const std::vector<std::string> &w, bool &handled) 
             }
         if (target < 0 || !_clientsInUse.count(target))
             return Error::success();
+        // The one playing on the server, whom a vote may name (stvoyHM.exe 0x42e927).
+        if (_reserved.count(target)) {
+            if (print)
+                print("Can not kick host player\n");
+            return Error::success();
+        }
         if (_botClients.count(target))
             return disconnectClient(target);
         // Players: the network server sends them off and disconnects them.

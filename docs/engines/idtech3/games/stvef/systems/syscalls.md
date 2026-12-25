@@ -390,6 +390,10 @@ source, `cmd.c` and `sv_ccmds.c`). Reluva then leaves those still waiting
 to the next frame, so that a level that restarts itself as it starts can't
 hold one up.
 
+`kick`, which a vote runs too, never drops the player on the server
+itself ("Can not kick host player", `stvoyHM.exe` 0x42e927); nor does
+Reluva's `clientkick`.
+
 A match ends with the server game running `vstr nextmap` (ExitLevel,
 1.2's qagame instruction 3400) once every human player has pressed fire
 or use in the intermission. The engine sets `nextmap` to `map_restart 0`

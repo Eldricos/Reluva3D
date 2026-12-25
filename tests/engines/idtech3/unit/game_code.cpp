@@ -204,6 +204,10 @@ static void testGameHost(const std::filesystem::path &tmp) {
     CHECK(!game.connectClient(0, "", refused) && refused == "No name given" && game.clientSlotFree(0));
     CHECK(!game.connectClient(0, "\\name\\Reluva\\model\\munro", refused) && refused.empty());
     CHECK(!game.beginClient(0));
+    // Whoever plays on the server can't be kicked; others can.
+    CHECK(!game.serverCommand("kick 0") && game.drops().size() == 1);
+    game.reserveClient(0);
+    CHECK(!game.serverCommand("kick 0") && !game.serverCommand("clientkick 0") && game.drops().size() == 1);
     CHECK(!game.call(31, {}, r) && r == 4 && game.linked().count(4));
     CHECK(game.entityVec(4, 272)[0] == 0 && game.entityVec(4, 272)[2] == 309); // the spawn point, 9 up
     // Its commands, field by field in Elite Force's usercmd_t.
