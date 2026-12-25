@@ -446,25 +446,7 @@ void Editor::mouseUp(const Event &e) {
             _undo.pop_back(); // the change() startDrag made, for a move that didn't happen
         return;
     }
-    // Vertices dropped onto others become one.
-    if (_mode == Mode::kVertices && d.vertices.size() == 1) {
-        const int v = d.vertices[0];
-        for (size_t o = 0; o < _level.vertices.size(); ++o)
-            if (int(o) != v && length(_level.vertices[o] - _level.vertices[size_t(v)]) < edit::kMerge) {
-                for (Wall &w : _level.walls) {
-                    if (w.v1 == v)
-                        w.v1 = int(o);
-                    if (w.v2 == v)
-                        w.v2 = int(o);
-                }
-                // A wall from the vertex to itself now: gone.
-                std::erase_if(_level.walls, [](const Wall &w) { return w.v1 == w.v2; });
-                edit::removeUnusedVertices(_level);
-                _selection.clear();
-                status("Joined the vertices.");
-                break;
-            }
-    }
+    joinDropped(d.vertices);
     changed();
 }
 
@@ -512,6 +494,8 @@ void Editor::mouseMove(const Event &e) {
 void Editor::keyDown(const Event &e) {
     const uint32_t k = e.key;
     const float pan = 64 / _zoom;
+    if (ctrl(e) && shift(e) && geometryKey(k))
+        return;
     if (ctrl(e)) {
         switch (k) {
         case 'z':

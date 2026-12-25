@@ -109,10 +109,13 @@ Error Project::save() const {
     return Error::success();
 }
 
-std::vector<std::string> Project::maps() const {
+namespace {
+
+// The names of the map files in `folder`, sorted.
+std::vector<std::string> mapNamesIn(const std::filesystem::path &folder) {
     std::vector<std::string> out;
     std::error_code ec;
-    for (const auto &entry : std::filesystem::directory_iterator(dir / kMapsFolder, ec)) {
+    for (const auto &entry : std::filesystem::directory_iterator(folder, ec)) {
         if (!entry.is_regular_file(ec) || fs::toLower(entry.path().extension().string()) != kMapExtension)
             continue;
         const std::string name = entry.path().stem().string();
@@ -123,11 +126,29 @@ std::vector<std::string> Project::maps() const {
     return out;
 }
 
-std::filesystem::path Project::mapFile(const std::string &name) const {
-    // A map's name is matched in any case, as on Windows.
-    if (const auto found = fs::findFile(dir / kMapsFolder, name + kMapExtension))
+// A map file's name is matched in any case, as on Windows.
+std::filesystem::path mapFileIn(const std::filesystem::path &folder, const std::string &name) {
+    if (const auto found = fs::findFile(folder, name + kMapExtension))
         return *found;
-    return dir / kMapsFolder / (name + kMapExtension);
+    return folder / (name + kMapExtension);
+}
+
+} // namespace
+
+std::vector<std::string> Project::maps() const {
+    return mapNamesIn(dir / kMapsFolder);
+}
+
+std::filesystem::path Project::mapFile(const std::string &name) const {
+    return mapFileIn(dir / kMapsFolder, name);
+}
+
+std::vector<std::string> Project::prefabs() const {
+    return mapNamesIn(dir / kPrefabsFolder);
+}
+
+std::filesystem::path Project::prefabFile(const std::string &name) const {
+    return mapFileIn(dir / kPrefabsFolder, name);
 }
 
 bool validMapName(const std::string &name) {

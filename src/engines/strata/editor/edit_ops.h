@@ -72,6 +72,62 @@ bool deleteVertex(Level &level, int vertex, std::string &error);
 /** Removes vertices no wall uses, renumbering the walls'. */
 void removeUnusedVertices(Level &level);
 
+/** What joinMoved() did, for the editor to say. */
+struct Joined {
+    int vertices = 0;             // vertices merged onto others
+    int splits = 0;               // walls split where a vertex lies on them
+    int openings = 0;             // pairs of walls made one opening between their sectors
+    int removed = 0;              // walls taken away: of no length, or a pair left around no area
+    std::vector<int> goneSectors; // sectors left with no walls, removed: their numbers before, lowest first
+
+    /** Whether it changed the map. */
+    bool any() const { return vertices + splits + openings + removed > 0 || !goneSectors.empty(); }
+};
+
+/**
+ * Joins what has just moved (a drag dropped, a paste) to what it touches.
+ * Each of `moved` within kMerge of another vertex becomes that one (the
+ * one that didn't move, if either). A wall is split where a moved vertex
+ * lies on it, and a wall that moved where any vertex does, so walls that
+ * overlap in part meet end to end. Two walls between the same two
+ * vertices become one: two solid walls back to back an opening between
+ * their sectors, their middle textures its upper and lower where its
+ * heights need them; a pair around a sector of no area (one collapsed by
+ * the move) the wall between that sector's neighbours, or nothing. The
+ * wall kept is the lower numbered, with its flags, special and tag, or
+ * the other's special and tag where it has none. A sector left with no
+ * walls goes, and so do vertices no wall uses. Walls that cross aren't
+ * joined.
+ */
+Joined joinMoved(Level &level, const std::vector<int> &moved);
+
+/**
+ * Sectors of `level` as a map of their own, to paste: their walls and
+ * vertices, the things standing in them, and the messages those things
+ * and walls show, numbered from 1 in the map's order. An opening onto a
+ * sector not copied becomes a solid wall, keeping the side facing the
+ * copy, with `wall` as its texture where that side has none.
+ */
+Level copySectors(const Level &level, const std::vector<int> &sectors, const ThingCatalog &things, int wall);
+
+/**
+ * Puts `piece` (copySectors()'s, or a prefab's) into `level`, moved by
+ * `offset`, and joins it to what it touches (joinMoved()). Its solid
+ * walls that lie over a sector open onto it, as a sector drawn there
+ * would. A sector tag in the piece, and a teleport destination's, gets a
+ * number no tag in `level` has, and the piece's walls that name it
+ * follow, so a copied lift or teleporter works by itself; other tags are
+ * kept, so a copied switch still works what it worked. A terminal or
+ * message wall shows the same text: the map's message with that text,
+ * else one added.
+ * @param joined If not null, what the join did.
+ * @return The new sectors, lowest first; none, `level` left as it was,
+ *         with why in `error`, if the piece has no sectors, or would
+ *         cross a wall or cover a wall or a sector.
+ */
+std::vector<int> pasteSectors(Level &level, const Level &piece, Vec2 offset, const ThingCatalog &things,
+                              std::string &error, Joined *joined = nullptr);
+
 /** Turns an opening round, so its front is its back. Nothing for a solid wall. */
 void flipWall(Level &level, int wall);
 

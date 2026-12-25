@@ -35,4 +35,12 @@ Error loadMap(const std::filesystem::path &file, TextureSet &textures, Level &ou
 /** writeMap() to a file, replacing it only once the whole map is written. */
 Error saveMap(const std::filesystem::path &file, const Level &level, const TextureSet &textures);
 
+/**
+ * loadMap() of a prefab (docs/engines/strata/formats/smap.md#prefabs),
+ * refusing one with nothing to insert: no sectors, a sector with no
+ * walls, or a thing further out than a corner may be.
+ * @return An error naming the file and what's wrong; `out` is then empty.
+ */
+Error loadPrefab(const std::filesystem::path &file, TextureSet &textures, Level &out);
+
 } // namespace reluva::strata

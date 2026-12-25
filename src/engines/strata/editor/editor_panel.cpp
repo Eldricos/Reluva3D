@@ -833,6 +833,40 @@ void Editor::drawPopup() {
         }
         break;
     }
+    case Popup::kPrefabs: {
+        title("Prefabs");
+        c.text(px + pad, y,
+               _geometry.sectors.empty() ? std::string("Nothing copied: select sectors and press Ctrl+Shift+C.")
+                                         : "Copied: " + _geometryName + ".",
+               size, kDim);
+        y += int(30 * _u);
+        const bool typingName = _typing && _typing->label == "Prefab name";
+        row("Save what's copied as a prefab:  " + (typingName ? _typing->text + "_" : std::string("click to name it")),
+            "", typingName ? kAccent : kText,
+            [this] { startTyping("Prefab name", "", [this](const std::string &name) { savePrefab(name); }); });
+        y += int(10 * _u);
+        c.text(px + pad, y, "The project's prefabs: click one to insert it at the middle of the view", size, kAccent,
+               true);
+        y += int(28 * _u);
+        filterLine();
+        std::vector<std::string> shown;
+        for (const std::string &name : _content.project.prefabs())
+            if (matches(name, _filter))
+                shown.push_back(name);
+        if (shown.empty())
+            c.text(px + pad, y,
+                   _filter.empty() ? "None yet: a prefab saved here goes in the project's prefabs folder."
+                                   : "None has that in its name.",
+                   size, kDim);
+        const int visible = std::max(1, (py + ph - pad - y) / int(26 * _u));
+        _scroll = std::min(_scroll, std::max(0, int(shown.size()) - visible));
+        for (size_t n = size_t(_scroll); n < shown.size(); ++n) {
+            const std::string name = shown[n];
+            if (!row(name, "", kText, [this, name] { insertPrefab(name); }))
+                break;
+        }
+        break;
+    }
     case Popup::kMaps: {
         title("The project: " + _content.project.title);
         Project &p = _content.project;
@@ -940,6 +974,9 @@ void Editor::drawPopup() {
             {"Click, Shift+click, drag", "Select, add to it, move it; drag on nothing for a box"},
             {"Double-click, Insert", "A thing (Things mode), or a vertex on a wall"},
             {"Delete", "Delete what's selected"},
+            {"Drag and drop", "What's dropped joins what it touches"},
+            {"Ctrl+Shift+C, Ctrl+Shift+V", "Copy the sectors selected, paste them at the mouse"},
+            {"Ctrl+Shift+P", "Prefabs: save what's copied as one, insert one"},
             {"Right-drag, arrows, wheel", "Pan and zoom"},
             {"G, [ and ]", "Snap to the grid on or off, the grid finer or coarser"},
             {"PageUp / PageDown", "Floor up or down 8 (Alt: ceiling; Shift: by 1)"},

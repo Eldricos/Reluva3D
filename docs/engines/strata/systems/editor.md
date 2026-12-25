@@ -22,12 +22,36 @@ or L), **Sectors** (3 or S) and **Things** (4 or T). A click selects
 what's under the mouse, Shift+click adds to the selection, a drag on
 nothing selects what's in its box, and a drag on what's selected moves
 it, snapped to the grid (G turns snapping off, `[` and `]` make the grid
-finer and coarser). A vertex dropped on another joins them. What's
+finer and coarser). Dropped, it joins what it touches
+([Joining what's dropped](#joining-whats-dropped)). What's
 dragged stops whole at the map's edge, 32768 from 0 each way, keeping
 its shape; Escape in the middle of a drag puts it back, and other keys
 wait until it's dropped. Ctrl+A
 selects everything. The right or middle button drags the view; the wheel
 zooms.
+
+### Joining what's dropped
+
+Whatever is dragged, in any mode, is joined to what it touches where
+it's dropped, in the same undo step as the drag:
+
+- A corner dropped within half a unit of another becomes that one.
+- A wall is split where a dropped corner lies on it, and a dropped wall
+  where any corner lies on it, so walls that overlap in part meet end
+  to end.
+- Two solid walls back to back, of two sectors, become one opening
+  between them: a room dragged against another opens onto it. Where the
+  sector beyond has a higher floor or a lower ceiling, a side keeps its
+  wall texture below or above the opening.
+- A sector squashed flat, a corner dropped on its neighbour, goes; what
+  was either side of it is left with one wall between, solid, in the
+  squashed sector's wall texture, where there's nothing on one side.
+- Of two walls made one, the lower numbered is kept, with its flags,
+  special and tag, or the other's special and tag where it has none.
+
+Walls that cross aren't joined, nor two sectors dropped one over the
+other: their walls, facing the same way, stay two. The status line says
+what was joined.
 
 ### Drawing
 
@@ -45,6 +69,50 @@ Insert (or a double-click) adds a thing at the mouse in Things mode, or
 splits the wall under it in the others. Delete deletes what's selected:
 a vertex between two walls joins them; a sector inside another becomes a
 solid pillar of the outer one's wall texture.
+
+### Copying and pasting sectors
+
+Ctrl+Shift+C, in Sectors mode, copies the selected sectors with their
+walls, their corners and the things standing in them; Ctrl+Shift+V
+pastes them at the mouse (at the middle of the view when the mouse is
+off the map), and selects them. They're moved by whole grid steps, so
+what was on the grid stays on it. This is apart from Ctrl+C and Ctrl+V,
+which copy settings ([The panel](#the-panel)).
+
+A paste is joined to what it touches as a drop is
+([Joining what's dropped](#joining-whats-dropped)), and its walls that
+lie over a sector open onto it, as a sector drawn there would: a crate
+pasted in a room is a platform in it. One that would cross a wall, or
+cover a wall or a whole sector, is refused, saying why.
+
+- **What's copied:** an opening onto a sector not copied becomes a solid
+  wall, keeping the side facing the copy, with the *new sector* walls'
+  texture where that side has none. Its other side's textures (a door's
+  face, seen from the room it opens onto) aren't kept: a door pasted on
+  its own keeps its special, but needs **Door** again for its face.
+- **Tags:** a tag a copied sector has gets a number no tag in the map
+  has, and the copied walls naming it follow, so a copied lift or door
+  with its switch works by itself, not with the one it was copied from;
+  so does a copied teleport destination's tag, with the teleporters
+  naming it. A tag naming a sector that wasn't copied is kept: a copied
+  switch works what it worked.
+- **Messages:** a copied terminal or message wall shows the same text:
+  the map's message with that text, or a message added at the end. One
+  naming no message shows none.
+
+### Prefabs
+
+Ctrl+Shift+P opens the project's prefabs: sectors saved to insert in any
+of its maps, each a map file in its `prefabs/` folder
+([smap.md](../formats/smap.md#prefabs)). Its first row saves what's
+copied (Ctrl+Shift+C) as a prefab, by a name of letters, digits, `_` and
+`-`, asking before it replaces one. Clicking a prefab inserts it at the
+middle of the view as a paste is, selected to be dragged where it goes;
+where it can't go, the status line says why, and Ctrl+Shift+V pastes it
+at the mouse instead. A prefab that doesn't read, or has nothing to
+insert, is refused with the reason, the map left as it was. A prefab
+isn't changed by inserting it: to change one, insert it, change it, copy
+it and save it again by its name.
 
 ### The panel
 
@@ -243,8 +311,10 @@ editor as it was. Quitting with the map unsaved asks first.
 
 `Editor` (`src/engines/strata/editor/editor.cpp`, with its drawing in
 `src/engines/strata/editor/editor_draw.cpp`, its input in
-`src/engines/strata/editor/editor_input.cpp` and its panel and popups in
-`src/engines/strata/editor/editor_panel.cpp`); the operations on maps,
+`src/engines/strata/editor/editor_input.cpp`, its panel and popups in
+`src/engines/strata/editor/editor_panel.cpp`, and joining what's dropped,
+copying and pasting sectors and prefabs in
+`src/engines/strata/editor/editor_geometry.cpp`); the operations on maps,
 which the tests use too, in `src/engines/strata/editor/edit_ops.cpp` and,
 for textures (lining up, replacing, finding and pasting the look),
 `src/engines/strata/editor/texture_ops.cpp`, and the checks in
@@ -262,13 +332,15 @@ Strata's own music.
 - **Where the facts come from:** Strata's own code; the editor is its
   own.
 - **How it was checked:** `strata.unit.maps` draws, deletes and checks
-  maps with the editor's operations, and lines up, replaces and pastes
-  textures with them; `strata.unit.checks` makes a map
+  maps with the editor's operations, joins what's dropped, pastes
+  sectors and reads prefabs with them, and lines up, replaces and pastes
+  textures; `strata.unit.checks` makes a map
   for each of the checks of shapes, heights and names, and one too big
   to check pair by pair, and checks a project's episodes and frames,
   and what `reluva-tool strata check` lists of a project made to have
   a problem of each kind, and of the demo; `strata.unit.editor` pastes
   settings, lines up and replaces textures and selects by them with the
-  keys and the panel; `strata.engine` draws a room in the editor with
+  keys and the panel, and drags rooms together, copies and pastes them
+  and saves and inserts prefabs; `strata.engine` draws a room in the editor with
   the mouse and saves it; `reluva-tool strata tour` pictures the editor
   in 2D and 3D ([TESTING.md](../TESTING.md#automated-checks)).

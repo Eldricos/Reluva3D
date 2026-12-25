@@ -481,4 +481,25 @@ Error saveMap(const std::filesystem::path &file, const Level &level, const Textu
     return Error::success();
 }
 
+Error loadPrefab(const std::filesystem::path &file, TextureSet &textures, Level &out) {
+    if (Error e = loadMap(file, textures, out)) {
+        out = Level();
+        return e;
+    }
+    std::string wrong;
+    if (out.sectors.empty())
+        wrong = "it has no sectors";
+    for (size_t s = 0; s < out.sectors.size() && wrong.empty(); ++s)
+        if (out.sectors[s].walls.empty())
+            wrong = "its sector " + std::to_string(s) + " has no walls";
+    // A thing far out would drag the paste's box off the map with it.
+    for (size_t t = 0; t < out.things.size() && wrong.empty(); ++t)
+        if (std::fabs(out.things[t].pos.x) > kMaxCoordinate || std::fabs(out.things[t].pos.y) > kMaxCoordinate)
+            wrong = "its thing " + std::to_string(t) + " is further from 0 than " + std::to_string(int(kMaxCoordinate));
+    if (wrong.empty())
+        return Error::success();
+    out = Level();
+    return Error::fail(file.filename().string() + ": " + wrong);
+}
+
 } // namespace reluva::strata

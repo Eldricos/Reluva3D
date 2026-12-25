@@ -215,6 +215,310 @@ void testManyWalls(const std::filesystem::path &) {
     CHECK(rights == 1); // the room's side whole again
 }
 
+// The vertices of sector `s`, each once.
+std::vector<int> sectorVertices(const Level &level, int s) {
+    std::vector<int> out;
+    for (const Wall &w : level.walls)
+        if (w.front == s || w.back == s)
+            for (int v : {w.v1, w.v2})
+                if (std::find(out.begin(), out.end(), v) == out.end())
+                    out.push_back(v);
+    return out;
+}
+
+// Sector `s`'s vertices moved by `by`, then joined as a drag drops them.
+edit::Joined moveAndJoin(Level &level, int s, Vec2 by) {
+    const std::vector<int> moved = sectorVertices(level, s);
+    for (int v : moved)
+        level.vertices[size_t(v)] += by;
+    level.rebuild();
+    return edit::joinMoved(level, moved);
+}
+
+int twoSidedBetween(const Level &level, int a, int b) {
+    for (size_t i = 0; i < level.walls.size(); ++i) {
+        const Wall &w = level.walls[i];
+        if ((w.front == a && w.back == b) || (w.front == b && w.back == a))
+            return int(i);
+    }
+    return kNone;
+}
+
+// Whether every wall has its front on its left, as level.h has it, and its back (or nothing) on its right.
+bool facesRight(const Level &level) {
+    for (const Wall &w : level.walls) {
+        const Vec2 a = level.start(w);
+        const Vec2 b = level.end(w);
+        const Vec2 left = normalized(Vec2{a.y - b.y, b.x - a.x});
+        const Vec2 mid = (a + b) * 0.5f;
+        if (level.sectorAt(mid + left * 2) != w.front || level.sectorAt(mid - left * 2) != w.back)
+            return false;
+    }
+    return true;
+}
+
+// A room dropped against another opens onto it, whole or in part; one collapsed by a vertex dropped on its
+// neighbour goes; two drawn over each other aren't joined.
+void testJoining(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const int tech = k.textures.find("TECH");
+
+    // Moved against the middle of A's east wall: the wall splits round it, and the two become one opening, A's
+    // wall texture above and below it where B's floor is higher and its ceiling lower.
+    Level level;
+    const int a = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int b = edit::drawRectangle(level, {300, 64}, {428, 192}, k.style(16, 96), error);
+    CHECK(countTwoSided(level) == 0);
+    const edit::Joined side = moveAndJoin(level, b, {-44, 0});
+    CHECK(side.splits == 2 && side.openings == 1 && side.vertices == 0 && side.goneSectors.empty());
+    CHECK(level.walls.size() == 9 && level.vertices.size() == 8);
+    const int opening = twoSidedBetween(level, a, b);
+    CHECK(opening != kNone && countTwoSided(level) == 1);
+    if (opening != kNone) {
+        const Wall &w = level.walls[size_t(opening)];
+        CHECK(std::min(level.start(w).y, level.end(w).y) == 64 && std::max(level.start(w).y, level.end(w).y) == 192);
+        CHECK(w.sideFacing(a).upper == tech && w.sideFacing(a).lower == tech && w.sideFacing(a).middle == kNone);
+        CHECK(w.sideFacing(b).middle == kNone && w.sideFacing(b).upper == kNone && w.sideFacing(b).lower == kNone);
+    }
+    CHECK(facesRight(level));
+    CHECK(level.sectorAt({128, 128}) == a && level.sectorAt({300, 128}) == b);
+
+    // Overlapping A's wall in part: both walls split, the halves that meet one opening, the rest solid.
+    Level part;
+    const int pa = edit::drawRectangle(part, {0, 0}, {256, 256}, k.style(), error);
+    const int pb = edit::drawRectangle(part, {300, 128}, {428, 384}, k.style(), error);
+    const edit::Joined overlap = moveAndJoin(part, pb, {-44, 0});
+    CHECK(overlap.splits == 2 && overlap.openings == 1);
+    const int half = twoSidedBetween(part, pa, pb);
+    CHECK(half != kNone && countTwoSided(part) == 1);
+    if (half != kNone) {
+        const Wall &w = part.walls[size_t(half)];
+        CHECK(std::min(part.start(w).y, part.end(w).y) == 128 && std::max(part.start(w).y, part.end(w).y) == 256);
+    }
+    CHECK(facesRight(part));
+
+    // A corner dropped on another's: the two vertices become one, and nothing else changes.
+    Level corner;
+    edit::drawRectangle(corner, {0, 0}, {256, 256}, k.style(), error);
+    const int cb = edit::drawSector(corner, {{300, 300}, {400, 300}, {400, 400}}, k.style(), error);
+    const edit::Joined corners = moveAndJoin(corner, cb, {-44, -44});
+    CHECK(corners.vertices == 1 && corners.splits == 0 && corners.openings == 0);
+    CHECK(corner.vertices.size() == 6 && corner.walls.size() == 7);
+
+    // A triangle's corner dropped on another: it has no area left, and goes with its walls.
+    Level alone;
+    edit::drawSector(alone, {{0, 0}, {128, 0}, {64, 64}}, k.style(), error);
+    const edit::Joined collapsed = edit::joinMoved(alone, {});
+    CHECK(!collapsed.any());
+    alone.vertices[2] = {0, 0};
+    const edit::Joined gone = edit::joinMoved(alone, {2});
+    CHECK(gone.goneSectors == std::vector<int>({0}));
+    CHECK(alone.walls.empty() && alone.sectors.empty() && alone.vertices.empty());
+
+    // One opening onto A, collapsed onto A's side: A has its wall back, solid, in the triangle's texture.
+    Level between;
+    edit::drawRectangle(between, {0, 0}, {128, 128}, k.style(), error);
+    edit::SectorStyle other = k.style();
+    other.wall = k.textures.find("BRICK");
+    const int tri = edit::drawSector(between, {{128, 0}, {192, 64}, {128, 128}}, other, error);
+    CHECK(countTwoSided(between) == 1);
+    int apex = kNone;
+    for (size_t v = 0; v < between.vertices.size(); ++v)
+        if (between.vertices[v] == Vec2(192, 64))
+            apex = int(v);
+    CHECK(apex != kNone);
+    between.vertices[size_t(apex)] = {128, 64};
+    const edit::Joined squashed = edit::joinMoved(between, {apex});
+    CHECK(squashed.goneSectors == std::vector<int>({tri}));
+    CHECK(between.sectors.size() == 1 && countTwoSided(between) == 0 && between.walls.size() == 5);
+    for (const Wall &w : between.walls) {
+        CHECK(w.front == 0);
+        if (between.start(w).x == 128 && between.end(w).x == 128)
+            CHECK(w.frontSide.middle == k.textures.find("BRICK"));
+    }
+    CHECK(facesRight(between));
+
+    // Two rooms dropped one over the other share their corners, but their walls, facing the same way, stay two.
+    Level over;
+    edit::drawRectangle(over, {0, 0}, {128, 128}, k.style(), error);
+    const int ob = edit::drawRectangle(over, {200, 0}, {328, 128}, k.style(), error);
+    const edit::Joined onTop = moveAndJoin(over, ob, {-200, 0});
+    CHECK(onTop.vertices == 4 && onTop.openings == 0 && onTop.removed == 0);
+    CHECK(over.walls.size() == 8 && over.sectors.size() == 2);
+}
+
+// Copied sectors keep their walls, things and messages, an opening onto what isn't copied made solid; pasted,
+// they join what they touch, their own tags renumbered and the others kept; a paste that would cross or cover
+// what's there is refused, and one inside a room opens onto it.
+void testCopyPaste(const std::filesystem::path &) {
+    Kit k;
+    std::string error;
+    const int wall = k.textures.find("SUPPORT");
+    Level level;
+    const int a = edit::drawRectangle(level, {0, 0}, {256, 256}, k.style(), error);
+    const int lift = edit::drawRectangle(level, {64, 64}, {128, 128}, k.style(64), error);
+    const int b = edit::drawRectangle(level, {256, 64}, {384, 192}, k.style(), error);
+    edit::makeLift(level, lift, k.textures);
+    const int liftTag = level.sectors[size_t(lift)].tag;
+    level.sectors[size_t(b)].tag = 7;
+    level.info.messages = {"one", "two"};
+    for (Wall &w : level.walls) {
+        // A switch on A's west wall raising B; a teleporter in A's opening onto B.
+        if (level.start(w).x == 0 && level.end(w).x == 0) {
+            w.special = lineSpecialId("floor_raise_switch");
+            w.tag = 7;
+        }
+        if (w.twoSided() && level.start(w).x == 256) {
+            w.special = lineSpecialId("teleport");
+            w.tag = 3;
+        }
+    }
+    level.things.push_back({"player1", {32, 32}, 0, thingflag::kAllSkills, 0});
+    level.things.push_back({"terminal", {200, 200}, 0, thingflag::kAllSkills, 2});
+    level.things.push_back({"teleport_dest", {32, 200}, 0, thingflag::kAllSkills, 3});
+    level.things.push_back({"grunt", {320, 128}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+
+    const Level copy = edit::copySectors(level, {lift, a}, k.things, wall);
+    CHECK(copy.sectors.size() == 2 && copy.walls.size() == 10 && copy.vertices.size() == 10);
+    CHECK(countTwoSided(copy) == 4);
+    CHECK(copy.things.size() == 3);
+    CHECK(copy.info.messages == std::vector<std::string>({"two"}));
+    for (const Thing &t : copy.things)
+        if (t.type == "terminal")
+            CHECK(t.tag == 1);
+    int solid = 0;
+    for (const Wall &w : copy.walls)
+        if (copy.start(w).x == 256 && copy.end(w).x == 256 && std::min(copy.start(w).y, copy.end(w).y) == 64) {
+            ++solid;
+            CHECK(!w.twoSided() && w.front == 0 && w.frontSide.middle == wall);
+            CHECK(w.special == lineSpecialId("teleport") && w.tag == 3);
+        }
+    CHECK(solid == 1);
+    CHECK(facesRight(copy));
+
+    // Pasted north of A: back to back with A's north wall, an opening; the lift and its walls get a tag of their
+    // own, as does the teleport destination with its teleporter; the switch still raises B; the terminal shows
+    // the map's "two".
+    const size_t walls = level.walls.size();
+    const int openings = countTwoSided(level);
+    edit::Joined joined;
+    const std::vector<int> made = edit::pasteSectors(level, copy, {0, 256}, k.things, error, &joined);
+    CHECK(made == std::vector<int>({3, 4}));
+    CHECK(joined.openings == 1 && joined.vertices == 2);
+    CHECK(level.walls.size() == walls + 9 && countTwoSided(level) == openings + 5);
+    CHECK(level.info.messages.size() == 2);
+    const int newLift = level.sectorAt({96, 352});
+    CHECK(newLift == 4 && level.sectors[size_t(newLift)].tag != liftTag && level.sectors[size_t(newLift)].tag > 7);
+    std::vector<int> switches;
+    std::vector<int> teleporters;
+    for (const Wall &w : level.walls) {
+        if (w.special == lineSpecialId("lift"))
+            CHECK(w.tag == level.sectors[size_t(w.front == a || w.back == a ? lift : newLift)].tag);
+        if (w.special == lineSpecialId("floor_raise_switch"))
+            switches.push_back(w.tag);
+        if (w.special == lineSpecialId("teleport"))
+            teleporters.push_back(w.tag);
+    }
+    CHECK(switches == std::vector<int>({7, 7}));
+    CHECK(teleporters.size() == 2 && teleporters[0] == 3 && teleporters[1] != 3);
+    int destinations = 0;
+    for (const Thing &t : level.things) {
+        if (t.type == "terminal")
+            CHECK(t.tag == 2);
+        if (t.type == "teleport_dest" && t.pos.y > 256) {
+            CHECK(teleporters.size() == 2 && t.tag == teleporters[1]);
+            ++destinations;
+        }
+    }
+    CHECK(destinations == 1 && level.things.size() == 7);
+    CHECK(facesRight(level));
+
+    // Into another map: the message is added there.
+    Level other;
+    CHECK(edit::pasteSectors(other, copy, {1000, 1000}, k.things, error).size() == 2);
+    CHECK(other.info.messages == std::vector<std::string>({"two"}));
+
+    // Refused, the map as it was: over A's walls, around a room, on top of one, and nothing.
+    const std::string before = writeMap(level, k.textures);
+    error.clear();
+    CHECK(edit::pasteSectors(level, copy, {100, 30}, k.things, error).empty());
+    CHECK(error.find("cross") != std::string::npos);
+    Level big;
+    edit::drawRectangle(big, {0, 0}, {1024, 1024}, k.style(), error);
+    CHECK(edit::pasteSectors(level, big, {-512, -512}, k.things, error).empty());
+    CHECK(error.find("cover a wall") != std::string::npos);
+    Level same;
+    edit::drawRectangle(same, {0, 0}, {128, 128}, k.style(), error);
+    CHECK(edit::pasteSectors(level, same, {256, 64}, k.things, error).empty());
+    CHECK(error.find("cover a sector") != std::string::npos);
+    CHECK(edit::pasteSectors(level, Level(), {0, 0}, k.things, error).empty());
+    CHECK(writeMap(level, k.textures) == before);
+
+    // A crate pasted in a room opens onto it all round; against the room's wall, that wall is the crate's.
+    Level crate;
+    edit::drawRectangle(crate, {0, 0}, {32, 32}, k.style(32), error);
+    Level room;
+    edit::drawRectangle(room, {0, 0}, {256, 256}, k.style(), error);
+    const std::vector<int> in = edit::pasteSectors(room, crate, {100, 100}, k.things, error);
+    CHECK(in == std::vector<int>({1}) && countTwoSided(room) == 4);
+    CHECK(room.sectorAt({116, 116}) == 1 && room.sectorAt({50, 50}) == 0);
+    for (const Wall &w : room.walls)
+        if (w.twoSided())
+            CHECK(w.sideFacing(0).lower == k.textures.find("TECH"));
+    const std::vector<int> against = edit::pasteSectors(room, crate, {224, 0}, k.things, error);
+    CHECK(against == std::vector<int>({2}) && countTwoSided(room) == 4 + 2);
+    CHECK(room.sectorAt({240, 16}) == 2 && room.sectorAt({200, 16}) == 0);
+    CHECK(facesRight(room));
+}
+
+// A prefab is a map file in the project's prefabs folder, read back as saved; one damaged, missing, or with
+// nothing to insert is refused, naming the file and what's wrong.
+void testPrefabs(const std::filesystem::path &tmp) {
+    Kit k;
+    std::string error;
+    Level level;
+    edit::drawRectangle(level, {0, 0}, {128, 128}, k.style(), error);
+    const int crate = edit::drawRectangle(level, {32, 32}, {64, 64}, k.style(32), error);
+    level.things.push_back({"crate", {48, 48}, 0, thingflag::kAllSkills, 0});
+    level.rebuild();
+    const Level piece = edit::copySectors(level, {crate}, k.things, k.textures.find("TECH"));
+
+    Project project;
+    project.dir = tmp / "game";
+    const auto folder = project.folder(kPrefabsFolder);
+    std::filesystem::create_directories(folder);
+    CHECK(project.prefabs().empty());
+    CHECK(!saveMap(project.prefabFile("crate"), piece, k.textures));
+    write(folder / "Broken.smap", "strata-map 1\nvertex 0 0\nwall 0 1\n");
+    write(folder / "empty.smap", "strata-map 1\nvertex 0 0\n");
+    write(folder / "bare.smap", "strata-map 1\nsector floor=0 ceiling=128 floortex=- ceiltex=- light=1\n");
+    write(folder / "far.smap", writeMap(piece, k.textures) + "thing crate 99999 0 angle=0\n");
+    write(folder / "not a name.smap", writeMap(piece, k.textures));
+    write(folder / "notes.txt", "not a prefab");
+    CHECK(project.prefabs() == std::vector<std::string>({"Broken", "bare", "crate", "empty", "far"}));
+    CHECK(project.prefabFile("CRATE") == folder / "crate.smap");
+
+    Level back;
+    CHECK(!loadPrefab(project.prefabFile("crate"), k.textures, back));
+    CHECK(writeMap(back, k.textures) == writeMap(piece, k.textures));
+    CHECK(back.sectors.size() == 1 && back.things.size() == 1);
+
+    const auto refused = [&](const char *name, const char *why) {
+        Level out;
+        out.vertices.push_back({1, 1});
+        const Error e = loadPrefab(project.prefabFile(name), k.textures, out);
+        CHECK(e && e.message.find(why) != std::string::npos);
+        CHECK(out.vertices.empty() && out.walls.empty() && out.sectors.empty());
+    };
+    refused("broken", "Broken.smap, line 3");
+    refused("empty", "has no sectors");
+    refused("bare", "sector 0 has no walls");
+    refused("far", "thing 1 is further from 0");
+    refused("missing", "missing.smap: can't be opened");
+}
+
 // Removing a message renumbers what shows the ones after it; what showed it shows none.
 void testRemoveMessage(const std::filesystem::path &) {
     Kit k;
@@ -629,6 +933,9 @@ static const reluva::test::Suite
                {"checks", [](const std::filesystem::path &tmp) { testChecks(tmp); }},
                {"drag to the edge", [](const std::filesystem::path &tmp) { testDragToEdge(tmp); }},
                {"many walls", [](const std::filesystem::path &tmp) { testManyWalls(tmp); }},
+               {"joining", [](const std::filesystem::path &tmp) { testJoining(tmp); }},
+               {"copy and paste", [](const std::filesystem::path &tmp) { testCopyPaste(tmp); }},
+               {"prefabs", [](const std::filesystem::path &tmp) { testPrefabs(tmp); }},
                {"remove message", [](const std::filesystem::path &tmp) { testRemoveMessage(tmp); }},
                {"things.ini", [](const std::filesystem::path &tmp) { testThingsIni(tmp); }},
                {"project file", [](const std::filesystem::path &tmp) { testProjectFile(tmp); }},

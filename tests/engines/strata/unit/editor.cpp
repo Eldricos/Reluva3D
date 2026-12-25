@@ -21,6 +21,8 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cstdio>
+#include <fstream>
 #include <memory>
 #include <set>
 #include <string>
@@ -175,6 +177,204 @@ void testPicksAfterChange(const std::filesystem::path &tmp) {
     k.key('v', keymod::kCtrl);
     k.key(key::kPageUp);
     CHECK(k.editor->level().sectors.empty());
+}
+
+int countTwoSided(const Level &level) {
+    return int(std::count_if(level.walls.begin(), level.walls.end(), [](const Wall &w) { return w.twoSided(); }));
+}
+
+// A room drawn south of the hall, dragged up against it, opens onto it where they meet; one undo takes the drag
+// and the join back. A triangle's corner dropped on another's takes the triangle away.
+void testJoinOnDrop(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const int hall = level.sectorAt({64, 64});
+    const int openings = countTwoSided(level);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    const int room = level.sectorAt({96, -112});
+    CHECK(room != kNone && room != hall);
+    const size_t walls = level.walls.size();
+
+    k.key('3'); // the Select tool again
+    k.mouse(EventType::kMouseMove, {96, -128});
+    k.mouse(EventType::kMouseDown, {96, -128});
+    k.mouse(EventType::kMouseMove, {96, -96});
+    k.mouse(EventType::kMouseMove, {96, -64});
+    k.mouse(EventType::kMouseUp, {96, -64});
+    CHECK(level.sectorAt({96, -32}) == room);
+    CHECK(countTwoSided(level) == openings + 1);
+    // The hall's south wall split at the room's corners, and one of its halves and the room's wall made one.
+    CHECK(level.walls.size() == walls + 1);
+    bool found = false;
+    for (const Wall &w : level.walls)
+        if (w.twoSided() && ((w.front == hall && w.back == room) || (w.front == room && w.back == hall))) {
+            found = true;
+            CHECK(level.start(w).y == 0 && level.end(w).y == 0);
+            CHECK(std::min(level.start(w).x, level.end(w).x) == 32 &&
+                  std::max(level.start(w).x, level.end(w).x) == 160);
+            // The hall's ceiling is higher: its wall's texture shows above the opening.
+            CHECK(w.sideFacing(hall).upper == k.content.textures.find("LAB_STRIPE"));
+            CHECK(w.sideFacing(room).middle == kNone);
+        }
+    CHECK(found);
+
+    k.key('z', keymod::kCtrl);
+    CHECK(k.hasVertex({32, -160}) && !k.hasVertex({32, 0}));
+    CHECK(countTwoSided(level) == openings && level.walls.size() == walls);
+
+    // A triangle west of the hall, its top corner dropped on its bottom left one.
+    const size_t sectors = level.sectors.size();
+    k.key('d');
+    for (Vec2 p : {Vec2{-96, 32}, Vec2{-32, 32}, Vec2{-64, 96}, Vec2{-96, 32}}) {
+        k.mouse(EventType::kMouseMove, p);
+        k.mouse(EventType::kMouseDown, p);
+        k.mouse(EventType::kMouseUp, p);
+    }
+    CHECK(level.sectors.size() == sectors + 1);
+    k.key('1');
+    k.mouse(EventType::kMouseMove, {-64, 96});
+    k.mouse(EventType::kMouseDown, {-64, 96});
+    k.mouse(EventType::kMouseMove, {-80, 64});
+    k.mouse(EventType::kMouseMove, {-96, 32});
+    k.mouse(EventType::kMouseUp, {-96, 32});
+    CHECK(level.sectors.size() == sectors);
+    CHECK(!k.hasVertex({-32, 32}) && !k.hasVertex({-96, 32}));
+}
+
+// Ctrl+Shift+C copies the room drawn south of the hall, and Ctrl+Shift+V pastes it at the mouse, west of it,
+// opening onto it, selected; one undo takes it away. The settings Ctrl+C and Ctrl+V copy are another matter.
+void testCopyPasteKeys(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    const size_t sectors = level.sectors.size();
+    k.key('v', both); // nothing copied yet
+    CHECK(level.sectors.size() == sectors);
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    k.key('3');
+    const int room = level.sectorAt({96, -112});
+    CHECK(room == int(sectors));
+    k.key('c', both);
+    const int openings = countTwoSided(level);
+    // Ctrl+V pastes settings, of which none were copied.
+    const std::string before = writeMap(level, k.content.textures);
+    k.key('v', keymod::kCtrl);
+    CHECK(writeMap(level, k.content.textures) == before);
+
+    k.mouse(EventType::kMouseMove, {-32, -128});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 2);
+    const int pasted = level.sectorAt({-32, -112});
+    CHECK(pasted == int(sectors) + 1);
+    CHECK(k.hasVertex({-96, -160}) && k.hasVertex({-96, -64}));
+    CHECK(countTwoSided(level) == openings + 1);
+    bool found = false;
+    for (const Wall &w : level.walls)
+        found |= (w.front == room && w.back == pasted) || (w.front == pasted && w.back == room);
+    CHECK(found);
+    // Selected alone: PageUp raises its floor, not the room's.
+    k.key(key::kPageUp);
+    CHECK(level.sectors[size_t(pasted)].floorZ == 8 && level.sectors[size_t(room)].floorZ == 0);
+    // A paste refused, over the room itself, leaves what's to redo.
+    k.key('z', keymod::kCtrl);
+    k.mouse(EventType::kMouseMove, {96, -112});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 2);
+    k.key('y', keymod::kCtrl);
+    CHECK(level.sectors[size_t(pasted)].floorZ == 8);
+    k.key('z', keymod::kCtrl);
+    k.key('z', keymod::kCtrl);
+    CHECK(level.sectors.size() == sectors + 1 && countTwoSided(level) == openings);
+}
+
+// The Prefabs popup at 1280 by 800: its row to save what's copied, and its list's rows.
+constexpr int kPrefabX = 400;
+constexpr int kSaveRowY = 139;
+int prefabRowY(int n) {
+    return 233 + 26 * n;
+}
+
+// The room drawn south of the hall, copied, saved as a prefab from the Prefabs popup, and again over it once
+// asked; then inserted at the middle of the view: refused there, as it would cross the courtyard's wall, but
+// copied to paste at the mouse, and inserted once the view is over open ground. A damaged prefab, and one
+// gone since the list was drawn, are refused with a message, the map left as it was.
+void testPrefabPopup(const std::filesystem::path &tmp) {
+    Kit k(tmp);
+    const Level &level = k.editor->level();
+    const uint16_t both = keymod::kCtrl | keymod::kShift;
+    k.key('r');
+    k.mouse(EventType::kMouseMove, {32, -160});
+    k.mouse(EventType::kMouseDown, {32, -160});
+    k.mouse(EventType::kMouseMove, {160, -64});
+    k.mouse(EventType::kMouseUp, {160, -64});
+    k.key('3');
+    k.key('c', both);
+    const auto folder = tmp / "game" / "prefabs";
+    const auto typeName = [&k](const char *name) {
+        k.click(kPrefabX, kSaveRowY);
+        Event e;
+        e.type = EventType::kTextInput;
+        std::snprintf(e.text, sizeof e.text, "%s", name);
+        k.send(e);
+        k.key(key::kReturn);
+    };
+    k.key('p', both);
+    typeName("bad name");
+    CHECK(!std::filesystem::exists(folder));
+    typeName("crate");
+    CHECK(std::filesystem::is_regular_file(folder / "crate.smap"));
+    CHECK(k.editor->statusText() == "Saved the prefab crate.");
+    std::filesystem::remove(folder / "crate.smap");
+    std::ofstream(folder / "crate.smap") << "mine";
+    typeName("crate");
+    k.click(560, 417); // Yes, replace it
+    CHECK(k.editor->statusText() == "Saved the prefab crate.");
+    Level back;
+    CHECK(!loadPrefab(folder / "crate.smap", k.content.textures, back) && back.sectors.size() == 1);
+    k.key(key::kEscape);
+
+    const size_t sectors = level.sectors.size();
+    const std::string before = writeMap(level, k.content.textures);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(k.editor->statusText().find("Can't paste there") != std::string::npos);
+    CHECK(k.editor->statusText().find("Ctrl+Shift+V") != std::string::npos);
+    CHECK(writeMap(level, k.content.textures) == before);
+    k.mouse(EventType::kMouseMove, {-32, -128});
+    k.key('v', both);
+    CHECK(level.sectors.size() == sectors + 1 && level.sectorAt({-32, -112}) == int(sectors));
+    for (int i = 0; i < 8; ++i)
+        k.key(key::kLeft);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(level.sectors.size() == sectors + 2 && level.sectorAt({-192, 368}) == int(sectors) + 1);
+
+    // Listed first, a broken one; then one deleted once the list is drawn.
+    std::ofstream(folder / "broken.smap") << "strata-map 1\nwall 0 1\n";
+    const std::string now = writeMap(level, k.content.textures);
+    k.key('p', both);
+    k.click(kPrefabX, prefabRowY(0));
+    CHECK(k.editor->statusText().find("Can't insert broken: broken.smap, line 2") != std::string::npos);
+    Event e;
+    e.button = MouseButton::kLeft;
+    e.mouseX = kPrefabX;
+    e.mouseY = prefabRowY(1);
+    e.clicks = 1;
+    e.type = EventType::kMouseMove;
+    k.send(e);
+    std::filesystem::remove(folder / "crate.smap");
+    e.type = EventType::kMouseDown;
+    k.editor->event(e);
+    CHECK(k.editor->statusText().find("Can't insert crate: crate.smap: can't be opened") != std::string::npos);
+    CHECK(writeMap(level, k.content.textures) == now);
 }
 
 // A wall the renderer shows says which sector it's seen from, as floors and ceilings do.
@@ -496,4 +696,7 @@ static const reluva::test::Suite
                {"align on the panel", [](const std::filesystem::path &tmp) { testAlignPanel(tmp); }},
                {"replace in 3D", [](const std::filesystem::path &tmp) { testReplace3D(tmp); }},
                {"replace and select on the panel", [](const std::filesystem::path &tmp) { testReplacePanel(tmp); }},
+               {"join on drop", [](const std::filesystem::path &tmp) { testJoinOnDrop(tmp); }},
+               {"copy and paste sectors", [](const std::filesystem::path &tmp) { testCopyPasteKeys(tmp); }},
+               {"prefabs", [](const std::filesystem::path &tmp) { testPrefabPopup(tmp); }},
            });

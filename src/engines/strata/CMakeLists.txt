@@ -32,6 +32,7 @@ reluva_add_engine(strata
         editor/edit_ops.cpp
         editor/editor.cpp
         editor/editor_draw.cpp
+        editor/editor_geometry.cpp
         editor/editor_input.cpp
         editor/editor_panel.cpp
         editor/texture_ops.cpp

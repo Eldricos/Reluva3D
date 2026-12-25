@@ -62,11 +62,13 @@ public:
 
     /** Where a point of the map is in the 2D view, as last drawn: for tests that click on the map. */
     Vec2 toScreen(Vec2 p) const;
+    /** What the status line last said: for tests. */
+    const std::string &statusText() const { return _status; }
 
 private:
     enum class Mode { kVertices, kWalls, kSectors, kThings };
     enum class Tool { kSelect, kPolygon, kRectangle };
-    enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm };
+    enum class Popup { kNone, kTextures, kThings, kSpecials, kMapInfo, kMaps, kChecks, kHelp, kConfirm, kPrefabs };
 
     // A place on screen that does something when clicked, found again from the last frame drawn.
     struct Hit {
@@ -166,6 +168,16 @@ private:
     void confirm(const std::string &text, std::function<void()> yes, std::function<void()> no);
     void startTyping(const std::string &label, const std::string &text, std::function<void(const std::string &)> apply);
 
+    // editor_geometry.cpp: joining what's dropped to what it touches, copying and pasting sectors, prefabs.
+    void joinDropped(const std::vector<int> &vertices);
+    bool geometryKey(uint32_t k); // Ctrl+Shift and `k`, if it's one of these
+    void copyGeometry();
+    void pasteGeometry();
+    bool pasteGeometryAt(Vec2 at);
+    void openPrefabs();
+    void savePrefab(const std::string &name);
+    void insertPrefab(const std::string &name);
+
     // editor_draw.cpp: the map from above, and in 3D.
     void drawMap();
     void draw3D();
@@ -233,6 +245,11 @@ private:
         Thing thingValue;
         int texture = kNone;
     } _clip;
+
+    // Sectors copied with their walls and things (Ctrl+Shift+C), or a prefab, kept apart from the settings
+    // copied; and what they are, for the Prefabs popup.
+    Level _geometry;
+    std::string _geometryName;
 
     std::vector<Problem> _problems;
     std::string _status;
