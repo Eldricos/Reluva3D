@@ -694,7 +694,10 @@ side's powers, takes the game down the dark side's branch), and
 `-frames <seconds> <folder>` saves a frame each so many seconds. The
 cheats are the game's: 18 words, each byte XOR `0xc5`, from `0x53c680`,
 each tied to a handler as the console starts (`0x41f240` to `0x41f5ff`)
-*(from the code)*. `-pad "<seconds>:<control>=<value>,..."` connects a game controller and
+*(from the code)*. `-progress` says what
+achievements are judged by as it changes, and which are earned, and `-fair`
+runs the game as in a fair session ([achievements.md](achievements.md)).
+`-pad "<seconds>:<control>=<value>,..."` connects a game controller and
 moves it at those moments (`lx` `ly` `rx` `ry` -1 to 1, `lt` `rt` 0 to
 1, the buttons `a` `b` `x` `y` `lb` `rb` `back` `start` `ls` `rs` `up`
 `down` `left` `right` 1 or 0; `2.lx` and so on, a second controller's). `-net` gives the game the machine's network for multiplayer (and

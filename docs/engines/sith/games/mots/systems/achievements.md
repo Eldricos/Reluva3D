@@ -16,9 +16,10 @@ original has none.
 | `level` | The level being played, 1 to 14 in the episode's order |
 | `levels-done` | How many levels come before where the episode stands: 0 in the first, 14 at the finale |
 | `secrets`, `secrets-left` | The level's secret areas found, and still to find. A level without any has no `secrets-left` |
-| `goal-1` to `goal-4` | 1 once that objective of the level's is done, in the order of the game's *Objectives* |
+| `goal-1` to `goal-5` | 1 once that objective of the level's is done, in the order of the game's *Objectives* |
 | `bystanders` | The harmless people, and those on the player's side, that the player has killed since the game began, by the game's own count: a droid is half of one. Rounded up |
 | `powers`, `mastered` | How many Force powers the player has, and how many at their highest rank, 4 |
+| `side`, `pure-power` | Always 0: they are [Jedi Knight's](../../jk/systems/achievements.md) |
 | `guns` | How many of these are carried: the Bryar pistol, stormtrooper rifle, repeater, rail detonator, concussion rifle, Blastech pistol and carbonite gun |
 
 `level`, the secrets and the objectives have a value only in a level, its
@@ -37,7 +38,7 @@ In `JKM.EXE`'s memory:
 | The local player's number | `0x8d40a0` |
 | What each player holds | A float for each bin of `items.dat`, 24 bytes apart, from `0x9aa028`; players `0x13b4` apart (`0x517b80`) |
 | The difficulty | `0x9d3a10`, from 0 |
-| The episode | `0x5ad3f8`: its type (1 single player), how many steps it has, the current one, and the list of them (`0x40fd50`) |
+| The episode | `0x5ad3f8`: its type (1 single player), how many steps it has, the current one, and the list of them (`0x40fd50`), followed as [Jedi Knight's](../../jk/systems/achievements.md#the-episodes-steps) is |
 | A step of the episode | 0x40 bytes: at `+0xc` 0 for a level and 1 for a cut scene, at `+0x10` its file |
 | Which of its screens the program is in | `0x5ad418`: 5 play, 6 the pause menu, 7 the level's end, 9 the Force powers, others cut scenes and menus (the table at `0x57d4f0`) |
 | 1 while a level is ready to play | `0x5ad424` (`0x403fc1`) |

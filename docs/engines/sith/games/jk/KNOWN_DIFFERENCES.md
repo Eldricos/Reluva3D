@@ -61,6 +61,10 @@ None yet.
 
 ## Additions outside the game
 
+- **Achievements** of Reluva's own, and a fair play mode for them, in
+  which its cheats do nothing and players saved in the install's own
+  folder aren't seen ([systems/achievements.md](systems/achievements.md)).
+  In the launcher's *More...*.
 - **Widescreen:** the *Widescreen* setting has the game play on a 16:9,
   16:10 or 21:9 screen, seeing more at the sides, by offering it a mode
   it never had and changing its focal length as it runs

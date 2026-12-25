@@ -17,6 +17,7 @@ files):
 | `sith.unit.gob` | Reading `.gob` archives (names with either separator and in any case), refusing broken ones, and the install's set of them |
 | `sith.unit.import` | Importing from CD 1 and adding CD 2, what's copied and where, what isn't imported from, and that the result is recognised and finds its CDs |
 | `sith.unit.folders` | Telling the CDs apart by `JK_.CD`, and finding them in and beside an install and by the settings |
+| `sith.unit.achievements` | What achievements are judged by, in a game made up in the program's memory: every fact, the two sides and a level lost, the whole set earned, nothing earned by a saved game loaded; the cheats taken out, and left where the code isn't as expected; what fair play refuses, and players in the install's own folder left out. Mysteries of the Sith's too |
 
 ### The basic engine test
 
@@ -54,6 +55,9 @@ the game, one step each:
 | `wide1610` | The same at 16:10, 768 by 480 (`-wide 768`) |
 | `wide219` | The same at 21:9, 1120 by 480 (`-wide 1120`) |
 | `widesw` | The same at 16:9 drawn by the game's own renderer in 8-bit colour; the three above through Direct3D (`-d3d`) |
+| `play-files` | The files fair play checks, and the release they are (`play-files`) |
+| `progress` | What achievements are judged by, as it changes, and those earned (`host -progress`), in the record as they are: a player made, *New Game*, `red5`, `sithlord` and `thereisnotry` typed |
+| `fair` | The same in a fair session (`-fair`), where the words typed do nothing |
 
 The game runs on the machine's clock, not an instruction clock, so the
 hosted steps keep only what the run decides itself, up to a point any
@@ -149,6 +153,7 @@ graphics card:
 
 | Date | Release | Platform | What was checked |
 |---|---|---|---|
+| December 2026 | US retail | Linux, `host -progress` | The achievements over both sides of the episode, and what a fair session refuses ([systems/achievements.md](systems/achievements.md#sources-and-checks)) |
 | November 2026 | US retail | Linux | *Widescreen* 16:10 and 21:9 with *3D Drawing* in software through `reluva`, from a new player: the menus 4:3 in the middle, then the first level drawn by the game's own renderer across the window, both gauges in its corners; `host -wide 768` and `-wide 1120` said the game's renderer drew, at 768 and 1120 by 480 |
 | November 2026 | US retail | Linux | *Widescreen* 16:9 with *3D Drawing* in software through `reluva`, from a new player: the menus 4:3 in the middle, then the first level drawn by the game's own renderer across the window, both gauges in its corners. The `widesw` step made and passed again with the other widescreen steps |
 | November 2026 | US retail | Linux | *Setup*'s *Advanced Display Settings*, with `-devMode`: each choice tried into Nar Shaddaa ([systems/hosting.md](systems/hosting.md), step 25); the level drawn in all but *Vertex* geometry, which stops the game, and wireframe through Direct3D, which draws no world. The software renderer in an 8-bit mode of 854 by 480, a trial: the level drawn across it |

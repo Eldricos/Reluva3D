@@ -1,28 +1,35 @@
 casual: [progress] difficulty: 2
 casual: [progress] levels-done: 0
+casual: [progress] side: 0
 casual: [progress] bystanders: 0
 casual: [progress] powers: 0
 casual: [progress] mastered: 0
+casual: [progress] pure-power: 0
 casual: [progress] guns: 1
 casual: [progress] difficulty: none
 casual: [progress] levels-done: none
+casual: [progress] side: none
 casual: [progress] bystanders: none
 casual: [progress] powers: none
 casual: [progress] mastered: none
+casual: [progress] pure-power: none
 casual: [progress] guns: none
 casual: [progress] difficulty: 2
 casual: [progress] level: 1
 casual: [progress] levels-done: 0
+casual: [progress] side: 0
 casual: [progress] secrets: 0
 casual: [progress] secrets-left: 6
 casual: [progress] bystanders: 0
 casual: [progress] powers: 4
 casual: [progress] mastered: 0
+casual: [progress] pure-power: 0
 casual: [progress] guns: 1
 casual: [progress] goal-1: 0
 casual: [progress] goal-2: 0
 casual: [progress] goal-3: 0
 casual: [progress] goal-4: 0
+casual: [progress] goal-5: 0
 casual: [progress] guns: 7
 casual: [earned] armed
 casual: [progress] powers: 17
@@ -30,12 +37,13 @@ casual: [progress] mastered: 17
 casual: [earned] first-mastery
 casual: [earned] many-powers
 casual: [earned] five-masteries
+casual: [progress] level: none
 casual: [progress] levels-done: 1
 casual: [earned] rebel-base
-casual: [progress] level: none
 casual: [progress] secrets: none
 casual: [progress] secrets-left: none
 casual: [progress] goal-1: none
 casual: [progress] goal-2: none
 casual: [progress] goal-3: none
 casual: [progress] goal-4: none
+casual: [progress] goal-5: none

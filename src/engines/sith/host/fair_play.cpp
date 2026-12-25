@@ -27,6 +27,11 @@ struct Code {
 };
 
 constexpr Code kPrograms[] = {
+    {"JK.EXE",
+     0x41fdec,                 // in 0x41fd60
+     {0x85, 0xf6, 0x74, 0x24}, // test esi, esi; je 0x41fe14
+     0x4dab70,
+     {0x4da75b, 0x4da9dd, 0x4dab47}},
     {"JKM.EXE",
      0x4232a7,                 // in 0x4231f0
      {0x85, 0xf6, 0x74, 0x25}, // test esi, esi; je 0x4232d0

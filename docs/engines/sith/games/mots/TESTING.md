@@ -17,7 +17,7 @@ check this game too:
 | `sith.unit.levels` (coloured light) | Surfaces with four lights a corner |
 | `sith.unit.render` (coloured light) | A polygon lit by colour: each channel of the texel times the corners', made a byte, held at 1 |
 | `sith.unit.formats`, `sith.unit.models` | Sound class numbers as the game reads them; an animation's lines after its nodes left alone |
-| `sith.unit.achievements` | What achievements are judged by, in a game made up in the program's memory: every fact, the whole set earned, nothing earned by a saved game loaded; the cheats taken out, and left where the code isn't as expected; what fair play refuses, and players in the install's own folder left out |
+| `sith.unit.achievements` | What achievements are judged by, in a game made up in the program's memory, for each of the two games: every fact, the whole set earned, nothing earned by a saved game loaded; the cheats taken out, and left where the code isn't as expected; what fair play refuses, and players in the install's own folder left out |
 
 ### The basic engine test
 

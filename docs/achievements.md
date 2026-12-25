@@ -6,9 +6,9 @@
 > Harbinger, Need for Speed III, Need for Speed II SE, Murder on the Orient
 > Express, And Then There Were None, The Mystery of the Mummy, Star Trek:
 > Generations, Clue, Ultimate Yahtzee, Jinx at the Sphinx, LEGO Alpha Team,
-> LEGO Island and Mysteries of the Sith have first sets, not final, and have
-> been checked for fair play; the testbed has a made-up one. The rules of
-> RetroAchievements quoted here were read in December 2026.
+> LEGO Island, Jedi Knight and Mysteries of the Sith have first sets, not
+> final, and have been checked for fair play; the testbed has a made-up one.
+> The rules of RetroAchievements quoted here were read in December 2026.
 
 How Reluva gives its games achievements of its own, how they are kept to
 fair play, and how [RetroAchievements](https://retroachievements.org) (RA
@@ -196,6 +196,7 @@ can have a fair session. "None found" is an answer; "not looked for" isn't.
 | `jinx` | None found ([its page](engines/scoobydoo/games/jinx/systems/achievements.md#cheats)). Its makers' `Scooby.ini`, and Reluva's settings for it, can name the culprit, so they are refused |
 | `legoalphateam` | A password that turns on its makers' Puzzle Editor, which can't be typed in a fair session, and settings of theirs in `Config.txt`, which are refused ([its page](engines/netimmerse/games/legoalphateam/systems/achievements.md#cheats)) |
 | `legoisland` | A word that turns on its makers' keys, `OGEL`, and three keys of theirs that work without it ([its page](engines/legoisland/systems/achievements.md#cheats)). They do nothing in a fair session |
+| `jk` | 18 words typed in play, which do nothing in a fair session, and its makers' menus, which *Level Select* and `commandline` open and so are refused ([its page](engines/sith/games/jk/systems/achievements.md#cheats)) |
 | `mots` | Sixteen words typed in play, which do nothing in a fair session, and its makers' menus, which *Level Select* and `commandline` open and so are refused ([its page](engines/sith/games/mots/systems/achievements.md#cheats)) |
 | The others | Not looked for |
 
@@ -225,6 +226,7 @@ engine does and counted, not only hashed one by one.
 | `jinx` | English CD | [achievements.md](engines/scoobydoo/games/jinx/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `legoalphateam` | English CD, installed | [achievements.md](engines/netimmerse/games/legoalphateam/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `legoisland` | English 1.0, imported from its CD | [achievements.md](engines/legoisland/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
+| `jk` | US 1.0, its install or an import from its CDs | [achievements.md](engines/sith/games/jk/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 | `mots` | US 1.0, its install or an import from its CD | [achievements.md](engines/sith/games/mots/systems/achievements.md#the-files-that-decide-how-the-game-plays) |
 
 Hashing a large game takes time, so a result can be kept with each file's
@@ -318,8 +320,8 @@ Each is useful without the next, and only the last needs anything of RA.
 5. **More games,** each with its cheats looked for, its files listed and
    its set tested. Begun with `motoe`, `attwn`, `shmummy`,
    `stgenerations` and `clue` (rewritten), and `nfs2se`, `yahtzee`,
-   `jinx`, `legoalphateam`, `legoisland` and `mots` (in the emulator), which have
-   first sets
+   `jinx`, `legoalphateam`, `legoisland`, `jk` and `mots` (in the emulator),
+   which have first sets
    ([motoe](engines/awe/games/motoe/systems/achievements.md),
    [attwn](engines/awe/games/attwn/systems/achievements.md),
    [shmummy](engines/phoenixvr/games/shmummy/systems/achievements.md),
@@ -330,6 +332,7 @@ Each is useful without the next, and only the last needs anything of RA.
    [jinx](engines/scoobydoo/games/jinx/systems/achievements.md),
    [legoalphateam](engines/netimmerse/games/legoalphateam/systems/achievements.md),
    [legoisland](engines/legoisland/systems/achievements.md),
+   [jk](engines/sith/games/jk/systems/achievements.md),
    [mots](engines/sith/games/mots/systems/achievements.md)).
 6. **RA, if it agrees:** casual mode for games with a set there, then its
    hardcore mode, after its list of requirements and an application.

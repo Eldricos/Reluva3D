@@ -569,17 +569,11 @@ public:
                                 "Play setting Off.";
         caps.fpsRestriction = "The game's own Frame Rate setting paces it; a second limit on top would upset the "
                               "game's timing.";
-        if (gameId == "mots")
-            caps.achievementFacts = EpisodeProgress::facts();
-        else
-            caps.achievementsRestriction =
-                "None have been made yet: Reluva would have to read the game's progress from its own program.";
+        caps.achievementFacts = EpisodeProgress::facts();
         return caps;
     }
 
     std::vector<std::string> fairPlayProblems(const GameTarget &target) const override {
-        if (target.gameId != "mots")
-            return MetaEngine::fairPlayProblems(target);
         const GameFolders folders = findFolders(target.path, target.settings);
         std::vector<std::string> problems = alteredPlayFiles(playFiles(folders, target.savePath), playReleases());
         for (const std::string &name : looseData(folders, target.savePath))

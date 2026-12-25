@@ -15,8 +15,8 @@ namespace reluva::sith {
 /**
  * What achievements are judged by: how the player is getting on in the
  * single player episode, read from the memory of the game's program
- * (docs/engines/sith/games/mots/systems/achievements.md). For use on the
- * game's thread, between its frames.
+ * (docs/engines/sith/games/jk/systems/achievements.md, and Mysteries of the
+ * Sith's own page). For use on the game's thread, between its frames.
  */
 class EpisodeProgress {
 public:
@@ -44,8 +44,14 @@ private:
     bool playing() const;
     bool ownEpisode() const; // not one a player has added
     float inventory(uint32_t bin) const;
-    /** How many LEVEL steps the episode has up to and with step `last`. */
-    int64_t levelsTo(int64_t last) const;
+    /** How far along the episode is. */
+    struct Place {
+        int64_t levelsDone = 0;
+        int64_t side = 0; ///< 1 the light side, 2 the dark one, 0 before the choice or without one.
+        bool inLevel = false;
+    };
+    /** Nothing where only losing a level leads: the cut scene of a defeat. */
+    std::optional<Place> place() const;
     bool inLevel() const;
 
     const x86::Cpu &_cpu;

@@ -31,6 +31,14 @@
 #   wide219  the same at 21:9 (1120 by 480)
 #   widesw   the same at 16:9 drawn by the game's own renderer, in 8-bit
 #            colour; the others through Direct3D (-d3d)
+#   play-files  the files fair play checks, and the release they are
+#            (sith play-files)
+#   progress what achievements are judged by as it changes, and those
+#            earned (sith host -progress): New Game, the cheats for every
+#            weapon and the dark side's powers typed, then the one that ends
+#            the level
+#   fair     the same as a fair session has it, where the cheats typed do
+#            nothing (-fair)
 # The game runs on the machine's clock, so the host steps record only what
 # a run decides itself, cut off at a point it reaches on any machine fast
 # enough to play the game: the clicks come at set seconds.
@@ -65,6 +73,10 @@ include("${CMAKE_CURRENT_LIST_DIR}/gamedata_host.cmake")
 # clicked: at these seconds the game is waiting for each.
 set(new_game "4:esc,12:k,12.3:y,12.6:l,12.9:e,14:click517x449,18:click318x187,22:click294x109")
 
+# The same, with the opening cut scene of the level skipped, and the cheats.
+type_words(typed "34;red5" "38;sithlord" "43;thereisnotry")
+set(new_game_and_cheats -keys "${new_game},26:esc${typed}")
+
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")
     run_tool(folders sith folders "${game_dir}")
@@ -90,6 +102,12 @@ elseif(STEP STREQUAL "wide219")
     record_wide(wide219 1120 45 "01narshadda\\.jkl" -d3d -skim -keys "${new_game}")
 elseif(STEP STREQUAL "widesw")
     record_wide(widesw 854 45 "01narshadda\\.jkl" -skim -keys "${new_game}")
+elseif(STEP STREQUAL "play-files")
+    record_run(play-files "release: Jedi Knight" sith play-files "${game_dir}")
+elseif(STEP STREQUAL "progress")
+    record_progress(casual 52 ${new_game_and_cheats})
+elseif(STEP STREQUAL "fair")
+    record_progress(fair 52 -fair ${new_game_and_cheats})
 else()
     message(FATAL_ERROR "Unknown step ${STEP}")
 endif()

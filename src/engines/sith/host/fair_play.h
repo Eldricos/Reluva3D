@@ -18,7 +18,7 @@ namespace reluva::sith {
 /**
  * Takes the cheats typed in play out of `program` (GameInfo::program), once
  * loaded: none of their words is known any more
- * (docs/engines/sith/games/mots/systems/achievements.md). Fails for a
+ * (docs/engines/sith/games/jk/systems/achievements.md). Fails for a
  * program that isn't known.
  */
 Error leaveOutCheats(x86::Cpu &cpu, const std::string &program);

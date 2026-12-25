@@ -64,6 +64,7 @@ extended. The facts themselves are on their pages, each with its source.
 | `reluva-tool sith host <install> [-seconds N] [-args "..."] [-png file] [-files]` | The retail `JK.EXE` run in the x86 emulator: what it opens and asks for, and where it stops |
 | `reluva-tool sith disasm <JK.EXE> <address> [count]` | The program's instructions from an address on |
 | `reluva-tool sith page <install> <page> [keys...] <out.png>` | One of the data viewer's pages drawn after the keys given, as a PNG |
+| `reluva-tool sith play-files <install>` | The files fair play checks, and the release they are ([systems/achievements.md](systems/achievements.md#the-files-that-decide-how-the-game-plays)) |
 | `reluva-tool sith folders <install>` | The game recognised in an install, and where each CD was found |
 
 ## Working files not included

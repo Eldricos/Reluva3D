@@ -73,13 +73,16 @@ std::vector<PlayFiles> playFiles(const GameFolders &folders, const std::filesyst
         for (const char *name : {folders.game->program, "SMACKW32.DLL"})
             if (const auto file = fs::findFile(folders.install, name))
                 program.emplace(fs::toLower(name), *file);
-    // Whatever their names: the game offers every episode, and adds every archive in Resource (0x411440).
+    // Whatever their names: the game offers every episode, and adds every archive in Resource (0x40f220 in
+    // Jedi Knight, 0x411440 in Mysteries of the Sith).
     return {digested("program", program), digested("episodes", archives(folders.install, save, "Episode")),
             digested("archives", archives(folders.install, save, "Resource"))};
 }
 
 const std::vector<PlayRelease> &playReleases() {
     static const std::vector<PlayRelease> kReleases = {
+        {"Jedi Knight: Dark Forces II, US 1.0",
+         {"214c1d91ecc792782e40e01be8b5996b", "b703d8151b94ca16b0e3d1575b5c4c00", "c8950234f9d7117336c982603e9ab2b1"}},
         {"Mysteries of the Sith, US 1.0",
          {"6ae4e2a30a443710a97737e7058a3df3", "4605e6816effb27a40fa527d66ae2e04", "94e08e82ddf2b84be10cfe32d7e4b9c2"}},
     };

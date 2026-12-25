@@ -53,7 +53,7 @@ game is found to share it (docs/DOCUMENTATION_STANDARD.md).
 | Path | What |
 |---|---|
 | `sith.cpp` | The `MetaEngine` (detection, making an `Engine`) and the `Engine`: the game in the window |
-| `host/` | The game's program (`JK.EXE`, `JKM.EXE`) run in the x86 emulator: the process and its devices (`game_process.cpp`), and the game's own thread, its frames and input (`player.cpp`) |
+| `host/` | The game's program (`JK.EXE`, `JKM.EXE`) run in the x86 emulator: the process and its devices (`game_process.cpp`), the game's own thread, its frames and input (`player.cpp`), and what achievements are judged by and fair play takes out and checks (`episode_progress.cpp`, `fair_play.cpp`, `play_files.cpp`) |
 | `games.cpp` | The games, their programs and CDs, and their releases |
 | `cut_scene.cpp` | A cut scene, Smacker (Jedi Knight's) or SMUSH (Mysteries of the Sith's) |
 | `folders.cpp` | Telling the CDs apart, finding them for an install, and their cut scenes |

@@ -64,21 +64,10 @@ string(TOLOWER "mots-${release}" slug)
 string(REGEX REPLACE "[ ,]+" "-" slug "${slug}")
 
 # At New Player, a player "mara", then Single Player and New Game, the
-# level's opening skipped; then diediedie, iamagod and gameover.
-set(new_game_and_cheats -keys "4:esc,10:m,10.3:a,10.6:r,10.9:a,12:enter,16:click318x217,20:click295x108,30:esc")
-foreach(word IN ITEMS "34;d;i;e;d;i;e;d;i;e" "38.5;i;a;m;a;g;o;d" "43;g;a;m;e;o;v;e;r")
-    list(POP_FRONT word at)
-    string(REPLACE "." ";" parts "${at}.0")
-    list(GET parts 0 second)
-    list(GET parts 1 tenths)
-    math(EXPR now "${second} * 10 + ${tenths}")
-    foreach(key IN ITEMS t ${word} enter)
-        math(EXPR whole "${now} / 10")
-        math(EXPR rest "${now} % 10")
-        string(APPEND new_game_and_cheats ",${whole}.${rest}:${key}")
-        math(EXPR now "${now} + 3")
-    endforeach()
-endforeach()
+# level's opening skipped; then the cheats.
+type_words(typed "34;diediedie" "38.5;iamagod" "43;gameover")
+set(new_game_and_cheats
+    -keys "4:esc,10:m,10.3:a,10.6:r,10.9:a,12:enter,16:click318x217,20:click295x108,30:esc${typed}")
 
 if(STEP STREQUAL "release")
     set(record "${record}release: ${release}\n")

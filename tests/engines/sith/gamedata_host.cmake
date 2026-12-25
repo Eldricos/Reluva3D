@@ -73,6 +73,31 @@ function(record_wide name width seconds until)
     set(record "${record}${widened}\n${sizes}\n" PARENT_SCOPE)
 endfunction()
 
+# Keys that type words through the chat key (T), for -keys: each word given
+# as "second;word".
+function(type_words result)
+    set(keys "")
+    foreach(at_word IN LISTS ARGN)
+        if(NOT DEFINED at)
+            set(at "${at_word}")
+            continue()
+        endif()
+        string(REPLACE "." ";" parts "${at}.0")
+        list(GET parts 0 second)
+        list(GET parts 1 tenths)
+        math(EXPR now "${second} * 10 + ${tenths}")
+        string(REGEX MATCHALL "." letters "${at_word}")
+        foreach(key IN ITEMS t ${letters} enter)
+            math(EXPR whole "${now} / 10")
+            math(EXPR rest "${now} % 10")
+            string(APPEND keys ",${whole}.${rest}:${key}")
+            math(EXPR now "${now} + 3")
+        endforeach()
+        unset(at)
+    endforeach()
+    set(${result} "${keys}" PARENT_SCOPE)
+endfunction()
+
 # What achievements are judged by in a run (sith host -progress), kept as
 # <name>: each change, and each achievement earned, without the seconds it
 # came at.

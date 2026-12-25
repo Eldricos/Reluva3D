@@ -4,7 +4,10 @@ What Reluva does that hasn't been checked against the running original.
 
 ## Read from the code, not seen running
 
-None.
+- **Achievements:** the facts for a secret area found, a bystander killed,
+  Protection and Deadly Sight earned by stars, and the game finished on
+  Hard. Earning those achievements by hand would settle it
+  ([systems/achievements.md](systems/achievements.md#sources-and-checks)).
 
 ## Seen running, not traced in the code
 
