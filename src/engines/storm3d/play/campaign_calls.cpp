@@ -219,6 +219,15 @@ void MissionView::runScriptOrders() {
             }
             const int found = huntTarget(unit);
             if (found < 0) {
+                // With nothing found, its way's end is what it heads for,
+                // as a point is (0x42e160, 0x428079): A Line in the Sand's
+                // Borg cruiser, hunting 446 from an explore goal's middle,
+                // stood there 90 seconds when stopped at once.
+                if (ship.goal && std::hypot(ship.at[0] - (*ship.goal)[0], ship.at[1] - (*ship.goal)[1],
+                                            ship.at[2] - (*ship.goal)[2]) -
+                                         units[unit].radius() >
+                                     std::max(0.0f, reachOf(unit) - 50))
+                    break;
                 ship.goal.reset();
                 done = true;
             } else {

@@ -1103,7 +1103,17 @@ fields, and there was no saved game of the program's to check one on.
   their way. That cruiser is one more than the program's: on its way to
   (4200, 1800) it stopped at (4472, 1446) at 478.9, from 72 to 6.5 in a
   second with a leg of its way left, stood there to 569.8, and was then
-  sent at (5994, 4951) *(confirmed)*; what stopped it is open. The other
+  sent at (5994, 4951) *(confirmed)*. It was hunting, the order the
+  computer gives a ship near its goal's middle, and found nothing; the
+  program's hunt then goes on to its way's end, stopping within its
+  reach less 50 of it (0x428079, 0x42caa0) *(from the code)*, where
+  Reluva's stopped at once. Going on, Reluva's cruiser stops at
+  (4306, 1567) at 486, is sent on at 504 and is by the turret at 552,
+  so turret 24 falls at 613.8 and the yard at 752.7 *(confirmed)*. The
+  program's two cruisers there at 522, `bcruise120` 187 from the
+  turret and `bcruise221` 343, are dead by 567 with the turret
+  standing, in reach of `moonbase`; Reluva's stands 293 from it and
+  lives to 580 *(confirmed)*. The other
   missions' reruns with it, cut short at 829 to 1239 seconds where
   they ran 14 at once on four processors, part from the run before
   within 30 to 120 seconds, mostly by their freighters; Federation 2
