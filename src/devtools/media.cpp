@@ -2,9 +2,9 @@
 // Copyright (C) 2026 The Reluva contributors
 
 // reluva-tool's shared commands for games' media: a CD image's audio
-// tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures and
-// MIDI files (common/cue.h, video/avi.h, video/quicktime.h, video/flic.h,
-// video/pict.h, audio/midi.h).
+// tracks, AVI and QuickTime movies, FLIC animations, Macintosh pictures,
+// ESI fonts and MIDI files (common/cue.h, video/avi.h, video/quicktime.h,
+// video/flic.h, video/pict.h, graphics/esi_font.h, audio/midi.h).
 
 #include "audio/decode.h"
 #include "audio/fm_synth.h"
@@ -17,6 +17,7 @@
 #include "common/bytes.h"
 #include "common/cue.h"
 #include "common/maths.h"
+#include "graphics/esi_font.h"
 #include "image/image.h"
 #include "common/stream.h"
 #include "video/avi.h"
@@ -150,6 +151,34 @@ int cmdPicture(int argc, char **argv) {
     }
     std::printf("%dx%d%s\n", image.w, image.h, pict ? ", a Macintosh picture" : "");
     return argc > 3 && !reluva::writeFile(argv[3], reluva::image::encodeTga(image)) ? 1 : 0;
+}
+
+// An ESI font's characters, each with its code and width, drawn in text.
+int cmdEsiFont(int argc, char **argv) {
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: reluva-tool esi-font <file.esi>\n");
+        return 2;
+    }
+    Bytes data;
+    if (!readFile(argv[2], data))
+        return 1;
+    reluva::EsiFont font;
+    if (const reluva::Error e = font.load(data)) {
+        std::fprintf(stderr, "%s: %s\n", argv[2], e.message.c_str());
+        return 1;
+    }
+    std::printf("%d characters, %d rows, %d of them above the line\n", font.count(), font.height(), font.ascent());
+    for (int i = 0; i < font.count(); ++i) {
+        const auto character = uint8_t(font.firstChar() + i);
+        std::printf("%d, %d wide\n", character, font.width(character));
+        for (int y = 0; y < font.height(); ++y) {
+            std::string row;
+            for (int x = 0; x < font.pictureWidth(); ++x)
+                row += font.pixel(character, x, y) ? '#' : '.';
+            std::printf("  %s\n", row.c_str());
+        }
+    }
+    return 0;
 }
 
 // A QuickTime movie's tracks, its sounds decoded, and each frame of its
@@ -559,6 +588,7 @@ const Commands kCommands(
              cmdMovFrames},
             {"picture", "<file.pct> [out.tga]", "decode a Macintosh PICT, or a picture of a common kind, to a TGA",
              cmdPicture},
+            {"esi-font", "<file.esi>", "an ESI font's characters, drawn in text", cmdEsiFont},
             {"flic-frames", "<file.flc> [output dir] [frame number... | all]",
              "a FLIC's header; decode every frame, writing those asked for as TGA files", cmdFlicFrames},
             {"cue-rip", "<file.cue> [output dir]",
