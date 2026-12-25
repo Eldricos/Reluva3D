@@ -29,6 +29,10 @@ Windows' and Creative's sets can't be copied. So music doesn't have the
 sounds a given card's driver gave it. Each was measured, and its level set
 so that all play about as loud, drums apart.
 
+**Writes.** The chip takes a write every other sample. Registers that have
+their value already aren't written, or a tune that sets up every channel at its
+start would have its first notes wait for some 40 ms.
+
 **Levels.** Velocity, volume and expression each count squared, as General
 MIDI recommends, added up as attenuation in the chip's steps of 0.75 dB.
 

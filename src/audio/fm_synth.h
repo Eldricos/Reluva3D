@@ -45,6 +45,7 @@ private:
         bool held = false; // let go of under the sustain pedal
         uint64_t since = 0;
     };
+    void writeRegister(int reg, uint8_t value);
     void write(int voice, int reg, uint8_t value);
     void writeOperator(int voice, int reg, bool carrier, uint8_t value);
     void writeSettings(int voice); // what the channel's controllers change
@@ -54,6 +55,7 @@ private:
     int freeVoice() const;
 
     std::unique_ptr<Chip> _chip;
+    std::array<int, 0x200> _written; // what each register was last set to; -1: nothing yet
     std::array<Voice, 18> _voices{};
     uint64_t _clock = 0; // counts notes started and let go
 };

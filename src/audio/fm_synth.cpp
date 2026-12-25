@@ -13,6 +13,7 @@
 #include <algorithm>
 #include <cmath>
 #include <span>
+#include <utility>
 
 namespace reluva::audio {
 
@@ -47,24 +48,32 @@ struct FMSynth::Chip {
 };
 
 FMSynth::FMSynth(int rate) : MidiSynth(rate), _chip(std::make_unique<Chip>()) {
+    _written.fill(-1);
     OPL3_Reset(&_chip->opl, uint32_t(rate));
     OPL3_WriteReg(&_chip->opl, 0x105, 1); // as an OPL3, not an OPL2
 }
 
 FMSynth::~FMSynth() = default;
 
-void FMSynth::write(int voice, int reg, uint8_t value) {
-    const int bank = voice / kPerBank * 0x100;
+void FMSynth::writeRegister(int reg, uint8_t value) {
+    // A tune's start sets every channel up again. Each write takes the chip
+    // two samples, so all those that change nothing would keep its first
+    // notes waiting for some 40 ms.
+    if (std::exchange(_written[size_t(reg)], value) == value)
+        return;
     // Buffered, as the chip takes them no faster: a key let go and pressed
     // again between two samples would otherwise not be noticed.
-    OPL3_WriteRegBuffered(&_chip->opl, uint16_t(bank + reg + voice % kPerBank), value);
+    OPL3_WriteRegBuffered(&_chip->opl, uint16_t(reg), value);
+}
+
+void FMSynth::write(int voice, int reg, uint8_t value) {
+    writeRegister(voice / kPerBank * 0x100 + reg + voice % kPerBank, value);
 }
 
 void FMSynth::writeOperator(int voice, int reg, bool carrier, uint8_t value) {
-    const int bank = voice / kPerBank * 0x100;
     const int column = voice % kPerBank;
     const int slot = column / 3 * 8 + column % 3 + (carrier ? 3 : 0);
-    OPL3_WriteRegBuffered(&_chip->opl, uint16_t(bank + reg + slot), value);
+    writeRegister(voice / kPerBank * 0x100 + reg + slot, value);
 }
 
 void FMSynth::writeSettings(int index) {

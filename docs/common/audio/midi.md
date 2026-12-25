@@ -58,8 +58,9 @@ drums are moved to channel 10.
   [authoring guidelines](https://learn.microsoft.com/en-us/previous-versions/ms706219(v=vs.85))
   for the two parts.
 - **Checked** by `common.unit.midi`: the messages sent and their times, a loop
-  of a tune that ends quiet or fades out, one of a steady volume, and each
-  synthesizer's pitch and level. No game's file has been tried.
+  of a tune that ends quiet or fades out, one of a steady volume, one whose
+  first notes are many, and each synthesizer's pitch and level. No game's file
+  has been tried.
 
 ## Used by
 

@@ -283,6 +283,25 @@ void testSequencer() {
     const int usual = bend(pass.size() - 1000, pass.size());
     left.read(pass.data(), int(pass.size() / 2), 22050);
     CHECK(usual > 100 && bend(0, 1000) < usual * 3 / 2 && bend(1, 1000) < usual / 10);
+    // A loop's first note is on time, however many voices have been used.
+    auto chords = std::make_shared<MidiFile>();
+    std::vector<uint8_t> track;
+    for (const uint8_t status : {0x90, 0x80})
+        for (uint8_t i = 0; i < 16; ++i) {
+            const uint8_t first = i == 0 && status == 0x80 ? 20 : 0;
+            track.insert(track.end(), {first, uint8_t(status | i % 4), uint8_t(50 + i), 100});
+        }
+    track.insert(track.end(), {0x81, 0x00, 0xff, 0x2f, 0});
+    CHECK(!readMidi(midi(0, 100, {track}), *chords));
+    MidiPlayer onTime(chords, [](int rate) { return std::make_unique<FMSynth>(rate); });
+    onTime.setLoop(true);
+    pass.resize(size_t(chords->seconds * 22050) * 2);
+    const auto starts = [&] {
+        onTime.read(pass.data(), int(pass.size() / 2), 22050);
+        return std::find_if(pass.begin(), pass.end(), [](int16_t v) { return std::abs(v) > 500; }) - pass.begin();
+    };
+    const std::ptrdiff_t start = starts();
+    CHECK(start < std::ptrdiff_t(pass.size()) && std::abs(starts() - start) < 2 * 22050 * 3 / 1000);
     // A loop with no length ends.
     player.seek(0);
     player.setLoop(true, 9);
