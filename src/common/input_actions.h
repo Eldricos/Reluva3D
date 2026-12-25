@@ -244,6 +244,8 @@ public:
     void clear();
     /** Strongest alternative value, signed for analogue actions; digital values are zero or one. */
     float value(const std::string &id) const;
+    /** The actions whose value isn't zero, by one look at the inputs: for many of them, quicker than each value. */
+    std::set<std::string> held() const;
     /** Temporarily mask normalized event tokens represented by accepted polled bindings. */
     void suppressPolledEvents(const Resolver &polled, const BindingAliases &aliases);
 
@@ -297,10 +299,11 @@ public:
         }
     }
     std::set<std::string> observe(const Resolver &resolver, const std::vector<Action> &actions) {
+        const std::set<std::string> active = resolver.held();
         std::set<std::string> held;
         std::set<std::string> pressed;
         for (const auto &action : actions) {
-            if (resolver.value(action.id) == 0)
+            if (!active.count(action.id))
                 continue;
             held.insert(action.id);
             if (_armed && !_held.count(action.id))

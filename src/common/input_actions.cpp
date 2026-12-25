@@ -26,43 +26,43 @@ uint32_t keyCode(const std::string &s) {
         if (n > 0)
             return key::kF1 + n - 1;
     }
-    const std::map<std::string, uint32_t> names = {{"Space", key::kSpace},
-                                                   {"Enter", key::kReturn},
-                                                   {"Tab", key::kTab},
-                                                   {"Escape", key::kEscape},
-                                                   {"Backspace", key::kBackspace},
-                                                   {"Delete", key::kDelete},
-                                                   {"UpArrow", key::kUp},
-                                                   {"DownArrow", key::kDown},
-                                                   {"LeftArrow", key::kLeft},
-                                                   {"RightArrow", key::kRight},
-                                                   {"Home", key::kHome},
-                                                   {"End", key::kEnd},
-                                                   {"PageUp", key::kPageUp},
-                                                   {"PageDown", key::kPageDown},
-                                                   {"Insert", key::kInsert},
-                                                   {"LeftShift", key::kLShift},
-                                                   {"RightShift", key::kRShift},
-                                                   {"LeftCtrl", key::kLCtrl},
-                                                   {"RightCtrl", key::kRCtrl},
-                                                   {"LeftAlt", key::kLAlt},
-                                                   {"RightAlt", key::kRAlt},
-                                                   {"KeypadDecimal", key::kKpPeriod},
-                                                   {"KeypadEnter", key::kKpEnter},
-                                                   {"KeypadAdd", key::kKpPlus},
-                                                   {"KeypadSubtract", key::kKpMinus},
-                                                   {"KeypadMultiply", key::kKpMultiply},
-                                                   {"KeypadDivide", key::kKpDivide},
-                                                   // As the launcher's key capture names them.
-                                                   {"Comma", ','},
-                                                   {"Period", '.'},
-                                                   {"Minus", '-'},
-                                                   {"Equal", '='},
-                                                   {"Slash", '/'},
-                                                   {"LeftBracket", '['},
-                                                   {"RightBracket", ']'}};
-    auto it = names.find(s);
-    return it == names.end() ? 0 : it->second;
+    static const std::map<std::string, uint32_t> kNames = {{"Space", key::kSpace},
+                                                           {"Enter", key::kReturn},
+                                                           {"Tab", key::kTab},
+                                                           {"Escape", key::kEscape},
+                                                           {"Backspace", key::kBackspace},
+                                                           {"Delete", key::kDelete},
+                                                           {"UpArrow", key::kUp},
+                                                           {"DownArrow", key::kDown},
+                                                           {"LeftArrow", key::kLeft},
+                                                           {"RightArrow", key::kRight},
+                                                           {"Home", key::kHome},
+                                                           {"End", key::kEnd},
+                                                           {"PageUp", key::kPageUp},
+                                                           {"PageDown", key::kPageDown},
+                                                           {"Insert", key::kInsert},
+                                                           {"LeftShift", key::kLShift},
+                                                           {"RightShift", key::kRShift},
+                                                           {"LeftCtrl", key::kLCtrl},
+                                                           {"RightCtrl", key::kRCtrl},
+                                                           {"LeftAlt", key::kLAlt},
+                                                           {"RightAlt", key::kRAlt},
+                                                           {"KeypadDecimal", key::kKpPeriod},
+                                                           {"KeypadEnter", key::kKpEnter},
+                                                           {"KeypadAdd", key::kKpPlus},
+                                                           {"KeypadSubtract", key::kKpMinus},
+                                                           {"KeypadMultiply", key::kKpMultiply},
+                                                           {"KeypadDivide", key::kKpDivide},
+                                                           // As the launcher's key capture names them.
+                                                           {"Comma", ','},
+                                                           {"Period", '.'},
+                                                           {"Minus", '-'},
+                                                           {"Equal", '='},
+                                                           {"Slash", '/'},
+                                                           {"LeftBracket", '['},
+                                                           {"RightBracket", ']'}};
+    const auto it = kNames.find(s);
+    return it == kNames.end() ? 0 : it->second;
 }
 uint32_t parseKey(std::string s, uint16_t &mods) {
     mods = 0;
@@ -1007,6 +1007,13 @@ std::vector<Resolver::AcceptedBinding> Resolver::acceptedBindings() const {
         }
     }
     return accepted;
+}
+
+std::set<std::string> Resolver::held() const {
+    std::set<std::string> ids;
+    for (const auto &[action, token] : acceptedBindings())
+        ids.insert(action->id);
+    return ids;
 }
 
 float Resolver::value(const std::string &id) const {

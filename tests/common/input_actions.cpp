@@ -11,6 +11,7 @@
 #include <filesystem>
 #include <fstream>
 #include <limits>
+#include <set>
 
 namespace {
 using namespace reluva;
@@ -1183,6 +1184,7 @@ void testResolver() {
     CHECK(resolver.value("gear") == 1);
     CHECK(resolver.value("auxgear") == 1);
     CHECK(near(resolver.value("auxpedal"), .8f));
+    CHECK((resolver.held() == std::set<std::string>{"move", "gear", "auxgear", "auxpedal"}));
     p1.pedals.axisCount = 0;
     resolver.controller(0, &p1);
     CHECK(resolver.value("auxpedal") == 0);
@@ -1215,7 +1217,7 @@ void testResolver() {
     CHECK(resolver.value("gear") == 0);
     e.type = EventType::kFocusLost;
     resolver.event(e);
-    CHECK(resolver.value("move") == 0 && resolver.value("shift") == 0);
+    CHECK(resolver.value("move") == 0 && resolver.value("shift") == 0 && resolver.held().empty());
     resolver.setContext("menu");
     e.type = EventType::kMouseWheel;
     e.wheelY = 1;

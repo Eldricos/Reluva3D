@@ -116,6 +116,8 @@ Supply nullptr for disconnected controllers. Do not feed gameplay actions
 during text entry or focus loss. Context switches clear held state.
 The resolver selects the strongest alternative; digital values use a threshold
 and analogue values may be signed or exceed one for mouse motion.
+A game that looks at many actions at once asks held() for those whose value
+isn't zero: value() reads every binding again for each.
 
 Overrides use binding.<context>.<action-id> keys. Missing keys use native
 defaults, empty values unbind, and semicolon-separated tokens supply up to
