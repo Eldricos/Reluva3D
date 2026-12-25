@@ -17,9 +17,11 @@ release*. ShareData's later editions haven't been looked at.
 - The game is recognised, and Verify Game Files checks it.
 - All its files are read, and the [data viewer](#the-data-viewer) shows what
   they hold.
-- The screen it's played on is drawn, the same as the original's to the pixel
-  but for its letters. The data viewer has it with a puzzle to try.
-- Starting it says that it can't be played yet.
+- A round can be played in the data viewer, by people and the computer. It goes
+  as the original's does, to the tick, and looks the same to the pixel but for
+  its letters.
+- Starting the game says that it can't be played yet: what's around the rounds
+  is missing.
 - How the original works is written up, most of it from its code, in
   [formats/](#this-folder) and [systems/](#this-folder). What's next is in
   the [plan](PLAN.md).
@@ -43,7 +45,7 @@ game's. Tab goes to the next page, Esc leaves.
 
 | Page | What | Keys |
 |---|---|---|
-| Screen | A puzzle on the game's own screen, to see its parts at work; there are no turns, and the scores are made up | A letter: call it; Space: spin; Enter: show the rest; Left/Right: the puzzle; Up/Down: the wheel's round |
+| Round | A round of the game, played as it is there | F1, F3, F5, letters, Backspace, Enter: as the game asks; Page Up/Down: the puzzle; Up/Down: which round it's played as; F9: how many people, none to three. The last three start it again |
 | Wheel | Each round's wheel, the wedge at its pointer, and the program's list of them | Left/Right: turn it; Up/Down: the round; Space: turn it by itself |
 | Hostess | Her 20 pictures, through their masks | Left/Right: the one named; B: what's behind them; M: the masks |
 | Tunes | The tunes and effects, a bar for each note | Up/Down: the tune; Space or Enter: play or stop |
@@ -78,7 +80,7 @@ game's. Tab goes to the next page, Esc leaves.
 | `wof.cpp` | The `MetaEngine`: recognising the game, checking its files |
 | `game_data.cpp` | Everything read from the game's folder |
 | `formats/` | The readers: the program, the pictures, the puzzles, the champions |
-| `game/` | The game's screen: the board, the hostess, the wheel, the scores and messages |
+| `game/` | A round: its rules, the computer's players, how it's played by the clock, and its screen |
 | `pages/` | The data viewer's pages |
 | `metadata/` | The game's details, for the launcher |
 | `tools/` | `reluva-tool wof` commands (`reluva-tool help wof` lists them) |

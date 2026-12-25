@@ -1,6 +1,6 @@
 # Wheel of Fortune: the computer's players
 
-> **Status:** not started · **Checked against:** two games seen in the running original, and the code · **Confidence:** from the code
+> **Status:** done · **Checked against:** the running original, whole rounds to the tick, and the code · **Confidence:** confirmed unless marked
 
 ## Overview
 
@@ -33,8 +33,9 @@ holds:
 the first 7 if `r` was 30 or more, the next 7 if it was less. From there it
 takes the first that hasn't been called, going round.
 
-In case 6 it takes the one it starts at, called or not. If it was, the turn
-is lost: its one kind of mistake.
+In case 6 it takes the one it starts at, called or not, and at once, without
+the pause it makes before other letters. If it was called, the turn is lost: its
+one kind of mistake.
 
 ### Choosing a vowel
 
@@ -42,7 +43,8 @@ is lost: its one kind of mistake.
 
 ### Solving
 
-`0x0777`. It fills the hidden letters in one by one, 50 ticks apart.
+`0x0777`. It fills the hidden letters in one by one, 50 ticks apart, the first
+after 114. Any sound still playing is stopped first.
 
 ### A free spin
 
@@ -51,14 +53,22 @@ is lost: its one kind of mistake.
 ### Pauses
 
 It waits, so that people can follow: 16 ticks before it chooses and
-again as it does, 64 before a letter, 128 before it solves.
+again as it does, 64 before a letter, 128 before it solves, 100 before it takes a
+free spin or doesn't. When it has solved a round, the end stands until 300
+ticks have passed since the game last began to count.
 
 ## In Reluva
 
-Not done yet.
+`src/engines/wof/game/computer.cpp`, as above, with one random number drawn
+wherever the original draws one. The pauses are in `round_play.cpp`.
 
 ## Sources and checks
 
 - **Where the facts come from:** the program's code, at the addresses given.
-- **How it was checked:** the computer's turns were seen in the running
-  original. The percentages weren't counted there.
+- **How it was checked:** rounds with one and two of the computer's players in
+  them were recorded from the running original, and Reluva's made the same
+  choices, at the same ticks, from the same random numbers
+  ([playing.md](playing.md#sources-and-checks)). The unit tests have what it does
+  for each number it can draw.
+- That exactly 20%, 40% or 70% hidden, or $500, falls on the side given is
+  *(from the code)*: no recorded turn is known to have had one.

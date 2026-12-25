@@ -38,11 +38,12 @@ Each ends with something that runs, with its tests and docs.
    table, drawn natively and compared pixel by pixel with the original's
    memory: text too, with our letters in its ROM's place. The data viewer
    has a page of it at work.
-5. **The rules** (next). Turns, spinning, vowels, solving, free spins, bankruptcy,
+5. **The rules** (done). Turns, spinning, vowels, solving, free spins, bankruptcy,
    scores and the computer's players, kept apart from the drawing so they
-   can be tested without the game's files. `random::msvcRand` already
-   gives the same numbers as the game's generator (`0x9c23`).
-6. **A whole game.** The title, players and names, three rounds, the bonus
+   are tested without the game's files. Whole rounds were compared with the
+   original's, by the same keys: every screen, sound and time. The data
+   viewer has a round to play.
+6. **A whole game** (next). The title, players and names, three rounds, the bonus
    round, the champions list, leaving, and all the sound.
 7. **The launcher**, by [its checklist](../../launcher-integration.md#checklist):
    - Used puzzles and champions are saved in Reluva's folder for the game,

@@ -127,7 +127,7 @@ turn. They change with the first picture of the wheel after 16 ticks.
 | Free spins | 9 wide, at 297 | Yellow on red; black if none |
 
 Amounts end 4 pixels before their box does, and none is shown for 0. The
-winner's total blinks by turning its colours over.
+winner's total has its colours turned over.
 
 ### Messages and time
 
@@ -157,8 +157,8 @@ champions list: each with the phase that builds it
 - What takes time is made as a list of steps, each a picture, its ticks and a
   sound; `steps.cpp` plays one by the clock. So the same drawing serves the
   game, the data viewer and the tests.
-- Nothing is played with it yet. The data viewer's Screen page shows it at
-  work.
+- A round is played on it ([playing.md](playing.md#in-reluva)): the data
+  viewer's Round page has one.
 - The letters are [Reluva's own](../../../common/graphics/pc-font.md), and so
   differ from the PC's. The colours are
   [cga.md](../../../common/graphics/cga.md)'s, shown in
@@ -177,10 +177,11 @@ champions list: each with the phase that builds it
   it kept what it was given, and every screen until it ended.
   `reluva-tool wof screens` had Reluva draw the same: of 11,125 screens, in
   1,820 drawings, none has a pixel that differs.
-- **The times** are the same to a tick, for each screen and for each whole
+- **The times** are the same, for each screen and for each whole
   walk or spin.
-- **What the runs didn't show:** a player with more than one free spin, and
-  the bonus round's six letters more than once.
+- **Whole rounds** were compared after that, one with two free spins held
+  ([playing.md](playing.md#sources-and-checks)).
+- **What the runs didn't show:** the bonus round's six letters more than once.
 
 ## Open questions
 

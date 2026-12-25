@@ -1,6 +1,6 @@
 # Wheel of Fortune: playing
 
-> **Status:** not started · **Checked against:** a whole game in the running original, and the code · **Confidence:** from the code unless marked
+> **Status:** partial · **Checked against:** the running original, whole rounds to the tick, and the code · **Confidence:** a round is confirmed; the rest is from the code unless marked
 
 ## Overview
 
@@ -62,6 +62,8 @@ The player chooses, within 10 seconds *(confirmed)* (`0x0153`):
   (`0x1b7c`).
 - **When time runs out,** the turn is lost: here, for a letter and in
   solving (`0x2da5`).
+- **The time a question is asked** starts its clock, and keys pressed before
+  then are lost ([Keys](#keys)).
 
 ### The wheel
 
@@ -82,7 +84,8 @@ The player chooses, within 10 seconds *(confirmed)* (`0x0153`):
 ### Letters
 
 - **A consonant** (`0x0878`), within 10 seconds, pays the wedge's sum for
-  each time it's in the puzzle. A vowel typed here loses the turn.
+  each time it's in the puzzle. A vowel typed here loses the turn, and isn't
+  called.
 - **A vowel** (`0x0363`) costs $250 however often it's there. It's paid
   before the letter is chosen, so running out of time loses it too.
 - **A letter already called, or one that isn't there,** loses the turn.
@@ -98,8 +101,36 @@ hidden as gaps. The player types those only, within 30 seconds
 - The cursor goes to the next gap by itself; Backspace, Left and Delete go
   back one.
 - Return ends it at any time. It's right when every gap's letter is.
-- With nothing hidden, it's right at once.
+- With nothing hidden, it's right without typing.
 - A wrong answer or no time left loses the turn.
+
+### Waits
+
+What's drawn stands for a while before the game goes on, in ticks:
+
+| After | Ticks |
+|---|---|
+| The key that starts a round | 64 |
+| Bankrupt; a letter that isn't there, was called, or is a vowel in a consonant's place; a wrong answer; time running out | 200 |
+| Then, after a wrong answer, the scores drawn again | 100 |
+| Lose A Turn, Free Spin | 100 |
+| A letter typed that was called already, before it's said | 32 |
+| Buy Vowel chosen | 32 |
+| Told that only vowels are left | 80, a ding every 16 |
+| Solve chosen, before the answer is asked for | 128 |
+| Yes or No to a free spin | 100 |
+| A round solved with every letter already shown | 320 |
+
+- **The 200 are two pauses of 100** (`0x1cc3`), and each starts the game's
+  count of ticks again. Solve's 128 are counted from wherever that count last
+  began, not from the choice. So when a player can only solve, right after
+  another lost the turn, just 28 are left to wait; and a person who took two
+  seconds to choose waits no more.
+- **An answer given within its first second** waits until 32 ticks of it are
+  over (`0x075a`).
+- The computer's own waits are in
+  [computer-players.md](computer-players.md#pauses), and the hostess's and the
+  wheel's in [screen.md](screen.md).
 
 ### Scores
 
@@ -134,7 +165,8 @@ hidden as gaps. The player types those only, within 30 seconds
 - **It isn't seeded when the program starts,** so everything random before
   the first turn is the same each time: the board's dots, the computer's
   names, and the first puzzles, which were seen to be.
-- **A key pressed as a person chooses in their turn** seeds it (`0x01b1`)
+- **Any key pressed as a person chooses in their turn** seeds it (`0x01b1`),
+  one that chooses nothing too,
   with how many times the waiting loop has run since the program started,
   in 16 bits: chance, in effect, as it depends on the PC's speed.
 
@@ -142,14 +174,26 @@ hidden as gaps. The player types those only, within 30 seconds
 
 - Letters are taken in either case.
 - **Keys typed ahead are thrown away** between one step and the next
-  (`0x240e`) *(confirmed)*.
+  (`0x240e`), and always before a question *(confirmed)*.
 - **End** among those, or pressed when the game looks for them, asks whether
   to leave: End again leaves, any other key goes on (`0x2f7e`).
 - Ctrl+C does nothing (`0x4cba`).
 
 ## In Reluva
 
-Not done yet: the game can't be played.
+A round is done, and nothing around it: the title, the players' names, three
+rounds in a row, the bonus round and leaving. The game can't be played yet, but
+the data viewer's Round page plays any puzzle as any of the three rounds.
+
+- `src/engines/wof/game/rules.cpp` has the rules of a round, with no screen
+  and no clock: whose turn it is, what can be chosen, what a letter does,
+  scores. `answer.cpp` is what's typed to solve it.
+- `round_play.cpp` plays one: it's given keys and the time, asks, waits and
+  draws with `screen.cpp`. It's looked at as often as the program likes: it
+  goes on from when each wait was over, not from when that was noticed.
+- `chance.h` has the random numbers. They're seeded at the same moments, but
+  from how long people have taken to choose, in milliseconds
+  ([KNOWN_DIFFERENCES.md](../KNOWN_DIFFERENCES.md#by-choice)).
 
 ## Sources and checks
 
@@ -157,6 +201,14 @@ Not done yet: the game can't be played.
 - **How it was checked:** a whole game by three people was played in the
   original, run by `tools/wof-re/pc.py`: a letter, three rounds solved, and
   a bonus round won. Two shorter ones had the computer's players in them.
+- **Rounds were compared with Reluva's** by `reluva-tool wof rounds`, given the
+  same keys and the same seeds ([TESTING.md](../TESTING.md#comparing-it-with-the-original)).
+  In 15, played by one to three people, every screen, sound and time was
+  the same: 17,534 screens and 11,420 sounds. So were 39 recorded while it was
+  built, and 8 made to have a player hold two free spins. Between them,
+  everything a round has on this page came up.
+- In three of those, keys were typed at set times, during the waits too: of
+  1,881, the original took 73 and Reluva does the same with them.
 - The steps' lengths were worked out from the formula, and the tables read
   from the file.
 

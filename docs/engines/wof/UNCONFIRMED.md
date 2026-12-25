@@ -1,14 +1,11 @@
 # Wheel of Fortune: unconfirmed items
 
 What Reluva does that hasn't been checked against the running original.
-Reluva doesn't play the game yet, so these are what its pages say and
-nobody has seen: worth watching for before each is built.
+Reluva plays only single rounds yet, so most of these are what its pages say
+and nobody has seen: worth watching for before each is built.
 
 ## Read from the code, not seen running
 
-- **How often the computer's players spin, buy and solve**
-  ([computer-players.md](systems/computer-players.md)): their turns were
-  seen, but not counted.
 - **Free spins kept into the next game**
   ([playing.md](systems/playing.md#scores)). Two games in one run, with a
   free spin won in the first and no bonus round won, would show it.
@@ -33,6 +30,9 @@ None.
 
 ## Settled
 
+- **How the computer's players choose,** every wait in a round, and holding two
+  free spins: recorded and compared, December 2026
+  ([computer-players.md](systems/computer-players.md#sources-and-checks)).
 - **The hostess claps** while the wheel spins, and **a letter's place is the
   row its capitals stand on**: compared with the original's screen, December
   2026 ([screen.md](systems/screen.md#sources-and-checks)).

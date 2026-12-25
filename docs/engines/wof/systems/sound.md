@@ -45,8 +45,8 @@ a tune starts. After that the timer is only given each note's divisor
 ## In Reluva
 
 Not in the game yet. The data viewer's Tunes page plays them, with
-[pc-speaker.md](../../../common/audio/pc-speaker.md)'s code, and its Screen
-page the tick and the ding where the game does. `reluva-tool wof tune` saves
+[pc-speaker.md](../../../common/audio/pc-speaker.md)'s code, and its Round
+page those of a round, where the game does. `reluva-tool wof tune` saves
 one as a WAVE file.
 
 ## Sources and checks
